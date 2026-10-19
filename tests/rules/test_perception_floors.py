@@ -62,6 +62,8 @@ from perception.pixel_scale import MIN_BBOX_MOTION_PX, MIN_BBOX_MOTION_SAMPLES
 from perception.room import RoomStage
 from perception.tick import LogLedger
 from perception.track import (
+    ATTENTION_AWAY_MIN_S,
+    ATTENTION_WINDOW_S,
     ATTENTION_YAW_MAX,
     UNKNOWN_STABLE_SECONDS,
     TrackManager,
@@ -982,13 +984,23 @@ def test_the_three_arms_partition_one_process_with_all_three_nonzero():
         0-10 s   a face at `AWAY`, fresh          both arms shut
         10-18 s  the same face turns to `LOOKING` the dwell arm alone
         18-22 s  still looking, past the dwell    the gate OPENS (`absorbs`)
-        22-28 s  turns away again, past the dwell the attention arm alone
+        22-34 s  turns away again, past the dwell the attention arm alone
 
     -- so the identity is asserted over a process in which each term is a
     different, non-zero number, and the sum is checked against `assignments`,
     the population the four counters partition (every observation that matched a
     person; the withheld and absorbed ones are those that also cleared
     `ABSORB_MIN_COS`).
+
+    TASK 227 ACT TWO LENGTHENED THE LAST PHASE, and the reason is a real
+    change to this gate's second arm rather than a fixture detail. The
+    attention flag is now held through an away period shorter than
+    `ATTENTION_AWAY_MIN_S` (a drop and a return inside it is one episode, not
+    two), so `bank_is_open`'s attention arm stays OPEN for up to that long
+    after he looks away. Six seconds of `AWAY` no longer shuts it and the
+    attention arm could never fire alone; twelve does. The widening is the
+    safe direction for this gate -- its other arm is a 20 s dwell -- and it is
+    stated here because this is the consumer that feels it.
     """
     rig = Rig()
     rig.run(10.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
@@ -999,8 +1011,15 @@ def test_the_three_arms_partition_one_process_with_all_three_nonzero():
         "fires alone")
     rig.run(4.0, lambda n: [moving_face(emb=A, yaw=LOOKING, tick_n=n)])
     assert person.banked_at is not None, "the gate never opened in this run"
-    rig.run(6.0, lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
-    assert _track_attentive(rig) == [False]
+    #: Past `ATTENTION_AWAY_MIN_S` plus the median window, or the flag is
+    #: still attentive and the third arm never fires -- derived from the
+    #: constants rather than written as a number, so a change to either moves
+    #: this fixture with it.
+    rig.run(ATTENTION_AWAY_MIN_S + ATTENTION_WINDOW_S + 0.5,
+            lambda n: [moving_face(emb=A, yaw=AWAY, tick_n=n)])
+    assert _track_attentive(rig) == [False], (
+        "the away phase must actually end the episode, or the attention arm "
+        "never fires alone and the third term is zero")
     assert person.dwell_s(rig.mono[0]) > ANON_WAKE_DWELL_S
 
     # ONE person, so nothing here is a sum over two visits

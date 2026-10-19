@@ -72,6 +72,7 @@ measured 0.267-0.330 band. Offline: no ONNX, no GPU, no camera, no store.
 from __future__ import annotations
 
 from perception.people import PersonsStage, entity_key
+from perception.row_keys import YAW_DIST_KEYS, YAW_DIST_N
 from perception.track import (
     GRAVEYARD_PURGE_S,
     IDENTITY_LINGER_S,
@@ -1001,6 +1002,23 @@ def test_the_ladder_only_goes_up_now_and_the_counters_say_which_way():
         "and not an absence")
 
     described = stage.describe()["counters"]
+    # TASK 227 ACT ONE: the yaw-ratio distribution's seven keys joined this
+    # block, and this equality caught them -- which is what it is for. They are
+    # split out rather than folded into the literal below for the same reason
+    # the arrival pair is read from the stage: their subject is the attention
+    # cone, not the ladder, and their values belong to
+    # test_person_attentive_flip.py. MEMBERSHIP STAYS STRICT IN BOTH
+    # DIRECTIONS: the names come from `row_keys`' declaration, never from the
+    # writer, so a key the writer invents still reds here, and a declared key
+    # the writer drops reds too.
+    yaw = {k: v for k, v in described.items() if k in YAW_DIST_KEYS}
+    assert set(yaw) == set(YAW_DIST_KEYS), (
+        f"the declared yaw keys and the stage's disagree: {sorted(yaw)} "
+        f"against {sorted(YAW_DIST_KEYS)}")
+    assert yaw[YAW_DIST_N] > 0, (
+        "a run with a face in frame tallied no median at all")
+    assert sum(v for k, v in yaw.items() if k != YAW_DIST_N) == yaw[YAW_DIST_N]
+    described = {k: v for k, v in described.items() if k not in YAW_DIST_KEYS}
     assert described == {
         "key_migrated_up": model.key_migrated_up,
         "key_migrated_down": 0,

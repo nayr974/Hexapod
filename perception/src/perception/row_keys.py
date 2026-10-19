@@ -118,7 +118,13 @@ __all__ = [
     "OBJECT_RE_MINTS_REHYDRATED",
     "PERCEPTION_EVENTS",
     "ATTENTIVE_FLIP_ATTENTIVE",
+    "ATTENTIVE_FLIP_DETAIL_KEYS",
     "ATTENTIVE_FLIP_PRIOR_S",
+    "ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN",
+    "ATTENTIVE_FLIP_PRIOR_YAW_N",
+    "ATTENTIVE_FLIP_SCHEMA",
+    "ATTENTIVE_FLIP_VERSION",
+    "ATTENTIVE_FLIP_YAW_MEDIAN",
     "PERSON_ATTENTIVE_FLIP",
     "PERSON_ENTER",
     "PERSON_IDENTITY_RESOLVED",
@@ -255,6 +261,9 @@ __all__ = [
     "TICK_TICKS",
     "TICK_WINDOW_S",
     "WAKE",
+    "YAW_DIST_BUCKET_KEYS",
+    "YAW_DIST_KEYS",
+    "YAW_DIST_N",
     "Surface",
 ]
 
@@ -426,6 +435,123 @@ PERSON_MINTED = "person.minted"
 PERSON_ATTENTIVE_FLIP = "person.attentive_flip"
 ATTENTIVE_FLIP_ATTENTIVE = "attentive"
 ATTENTIVE_FLIP_PRIOR_S = "prior_s"
+
+# ------------------------------------------------------- task 227 act one
+# THE YAW RATIO ON THE FLIP ROW. Until 2026-10-19 the median yaw ratio that
+# `ATTENTION_YAW_MAX` is a threshold on was published on NO surface: not on
+# this row (which carried the flag only), not in any perception ledger row,
+# not on `room_now`, not on the scene, not on `/health`, not in `faces.json`.
+# It lived as a local in `track.Track._update_attention`. So the 31 attentive
+# episodes gx10-1 measured on 2026-10-18 could not be re-cut at a tighter cone
+# and a live sample had nothing to sample, which is why brief 227 step 3 is
+# two acts with a PUBLICATION first (RYAN-DECISIONS 93 rules the cone narrower
+# from a DAY of his real desk posture, on a threshold table at 0.30 / 0.25 /
+# 0.20; this is what makes that table buildable).
+#
+# IT IS A RATIO AND NOT A COORDINATE. The yaw ratio is
+# `abs(nose_x - eye_centre_x) / (mouth_y - eye_y)`, dimensionless, on rules 3's
+# scale "~0.3 at 30 deg, ~0.5 at 45 deg, ~0.8 at 60 deg"
+# (`docs/rules/perception.md` section 3, "Yaw ratio"). Nothing here publishes a
+# bearing, a bbox, a landmark, a raw yaw angle or a pose; those are coordinates
+# about his home and stay off every surface.
+
+#: The decision-window median THIS FLIP'S COMPARISON ACTED ON -- the value
+#: `track.py`'s `median <= bar` tested on the tick the flag turned, over
+#: `ATTENTION_WINDOW_S` 1.5 s, which is the quantity the threshold acts on and
+#: NOT an average over the episode.
+#:
+#: WHY IT IS NOT THE FIGURE TO BUILD THE THRESHOLD TABLE FROM, said here
+#: because a reader will reach for it first: at a flip the median is pinned
+#: NEAR THE BAR BY CONSTRUCTION (at or just under 0.35 on a flip to attentive,
+#: just over 0.47 on a flip away), so a table cut on this column would measure
+#: the bar and not his posture. It is on the row because it is the one value
+#: that says what the comparison saw, which is what makes a disputed flip
+#: readable. `ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN` is the figure for the table.
+#:
+#: ABSENT IS `None`, NEVER A MISSING KEY AND NEVER 0.0. 0.0 is a perfectly
+#: frontal head and a legitimate reading; `None` is "no median was computed",
+#: which `attention_read` makes impossible for a row this writer emits and
+#: which is written anyway rather than defaulted, because a reader that
+#: `.get(key, 0.0)`s cannot tell the two apart (CLAUDE.md, the getattr-default
+#: entry). A row with no such KEY AT ALL is a pre-227 row, which
+#: `ATTENTIVE_FLIP_VERSION` is how a reader tells.
+ATTENTIVE_FLIP_YAW_MEDIAN = "yaw_median"
+
+#: THE PER-EPISODE MEDIAN, and the one figure the threshold table reads. The
+#: median of the per-tick decision-window medians over the state interval that
+#: just ENDED -- so on a flip to not-attentive it is the median over the
+#: attentive EPISODE, and on a flip to attentive it is the median over the away
+#: gap. It mirrors `ATTENTIVE_FLIP_PRIOR_S` exactly, which is already "how long
+#: the previous value held": same interval, same edge, one a duration and one a
+#: ratio.
+#:
+#: EVERY VALUE IN IT IS THE SAME QUANTITY `:818`'s BAR ACTS ON. It is a median
+#: of medians over the 1.5 s window, not a median of raw per-frame ratios, so
+#: "how many of his episodes would a 0.25 cone have refused" is read straight
+#: off this column against the bar with no interpolation and no second
+#: definition of attentive. Exact to `track.YAW_TALLY_STEP` 0.001.
+#:
+#: IT EXCLUDES THE READINGS ACT TWO'S HOLD IGNORED, and that is load-bearing.
+#: While the away-time debounce holds the flag attentive, the medians arriving
+#: are above the bar; counting them into the episode's own median makes this
+#: field a figure about the debounce. Measured on the fixture that caught it
+#: before this shipped: a 6 s look followed by a sustained look-away published
+#: 0.8 -- the away value -- instead of 0.1, because the 10 s hold contributed
+#: twice as many ticks as the look. `Track.attention_reading_counts` is the
+#: predicate; the shortfall is visible in `ATTENTIVE_FLIP_PRIOR_YAW_N`, which
+#: on a flip away is `prior_s / tick` minus the held ticks.
+#:
+#: `None` is ABSENT (no reading landed in the interval), 0.0 is frontal, and
+#: `ATTENTIVE_FLIP_PRIOR_YAW_N` is the denominator: it is 0 exactly when this
+#: is `None`.
+ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN = "prior_yaw_median"
+
+#: How many per-tick decision-window medians went into
+#: `ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN`. THE DENOMINATOR, on the row, because a
+#: median over 7 samples (a 0.89 s episode at the 8 Hz tick) and one over 2,250
+#: (a 281.8 s episode) are different claims and the figure alone cannot say
+#: which it is. 0 exactly when the median is `None`, which is what makes ABSENT
+#: distinguishable from a measured 0.0 by a second, independent field.
+ATTENTIVE_FLIP_PRIOR_YAW_N = "prior_yaw_n"
+
+#: THE ROW'S SHAPE VERSION, and the reason it exists is the COUNTER-MEANING
+#: RULE: task 227 act two gives the flag a minimum away-time
+#: (`track.ATTENTION_AWAY_MIN_S`), so the EPISODE BOUNDARIES this series
+#: records move -- a drop and a return inside the debounce is now one episode
+#: where it used to be two, and `prior_s` on a flip away is inflated by
+#: however much of the debounce elapsed. A series whose meaning changes under
+#: its own name is renamed or carries the version at which the meaning turned
+#: (CLAUDE.md). Renaming `person.attentive_flip` would retire 9,658 rows of
+#: history and every reader of the name, so it carries the version.
+#:
+#: THE PRECEDENT FOLLOWED, rather than a second convention invented: an
+#: integer schema under a `version` key, the shape `ONSET_VERSION`/
+#: `ONSET_SCHEMA` (`row_keys.py`, read by `speech_onset.py:270`),
+#: `SPEAKING_VERSION`/`SPEAKING_SCHEMA` (read by `gist.py:742`) and
+#: `persons_store.STATE_VERSION` all use, with that module's own rule for when
+#: it moves: "bumped when a field changes meaning, never when one is added"
+#: (`persons_store.py:113-115`).
+#:
+#: HOW A READER TELLS THE THREE STATES APART. No `version` key -> a row
+#: written before 2026-10-19, per-flag-edge episodes, no yaw ratio published.
+#: `version` 2 -> debounced episodes, the three yaw fields present (possibly
+#: `None`). A reader that wants one meaning filters on it; a reader that pools
+#: the two is pooling two quantities, which is what this key exists to say out
+#: loud. Version 1 is NEVER WRITTEN: the pre-227 writer wrote no version at
+#: all, so claiming 1 for those rows retroactively would be a claim about rows
+#: this code never touched.
+ATTENTIVE_FLIP_VERSION = "version"
+ATTENTIVE_FLIP_SCHEMA = 2
+
+#: Every key `people.PeopleModel._attention_flips` puts in the row's `detail`,
+#: declared as a set so a round-trip test can assert the writer's own dict
+#: EQUALS it (`tests/rules/test_person_attentive_flip.py`). `key`, `identity`
+#: and `pid` are the `Event`'s own columns, not detail keys, and are not here.
+ATTENTIVE_FLIP_DETAIL_KEYS: frozenset[str] = frozenset({
+    ATTENTIVE_FLIP_ATTENTIVE, ATTENTIVE_FLIP_PRIOR_S,
+    ATTENTIVE_FLIP_YAW_MEDIAN, ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN,
+    ATTENTIVE_FLIP_PRIOR_YAW_N, ATTENTIVE_FLIP_VERSION,
+})
 OBJECT_ENTER = "object.enter"
 OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"
@@ -1106,6 +1232,64 @@ TICK_CONNECTION = "connection"
 #: been frozen for seventeen hours. A write failure is a fault that counts, not
 #: a warning that carries on.
 TICK_STORE = "store"
+
+# ------------------------------------------------------- task 227 act one
+# THE YAW-RATIO DISTRIBUTION ON `tick_summary`, AND WHERE ON THE ROW IT LIVES.
+#
+# These are NOT top-level `tick_summary` keys and are deliberately absent from
+# `TICK_SUMMARY_WRITES`, which `tests/rules/test_row_keys.py` asserts EQUALS
+# the top-level keys `PerceptionTick.summary_row` writes. They live one level
+# down, at `tick_summary.stage_counters.persons.<key>`, which is the path
+# `tick.PerceptionTick.stage_counters` puts any stage's `counters` dict at.
+#
+# WHY THAT ROUTE AND NOT A NEW TOP-LEVEL KEY. `stage_counters`' own docstring
+# states the contract: "The one thing a stage must do to be visible here is put
+# its counters in a dict called `counters`. That is the whole contract." It
+# walks `describe()` and collects SCALARS ONLY, counting and logging any nested
+# dict it drops -- so a `{"buckets": {...}}` sub-object under `counters` would
+# be dropped, and a top-level key would need `tick.py` to reach a stage it does
+# not hold by name (`build_stages` puts bound methods in a list; the walk
+# resolves `__self__`). Flat integer counters take the designed path with no
+# change in `tick.py` at all, which is also the task-149 precedent for adding a
+# counter without reding `test_perception_identity_linger.py`'s exact-dict
+# assertion on the TRACKER's own counters.
+#
+# READ THEM WITH `json_each`, NEVER `json_extract` (CLAUDE.md, the
+# key-looks-like-a-path entry): `stage_counters` holds `persons` as a key with
+# no dot, but its siblings `persons.tracker` and `persons.ledger` contain
+# literal dots on the same row, and a reader who guesses a path there gets NULL
+# for ever.
+#
+# WHAT A READER DOES WITH THEM. The bands are the threshold table's own values
+# (`track.YAW_DIST_EDGES`), so "how many of his readings would a 0.25 cone have
+# called attentive" is `le_020 + le_025` over `n`. The counts are CUMULATIVE
+# FOR THE LIFE OF THE PROCESS, like every other stage counter on this row, so a
+# window is the newest row's counts minus an earlier row's OF THE SAME PROCESS
+# (`tick_started` / `tick_stopped` on the row stream say which child wrote a
+# row). `n` 0 with the bands 0 is a process that has computed no median --
+# nobody in frame, or every track under `ATTENTION_MIN_SAMPLES` -- which is
+# ABSENT, and is distinguishable from a frontal-head reading because a frontal
+# head puts `n` at 1 or more with the count in `le_020`.
+
+#: How many decision-window medians have been tallied, over every track. The
+#: DENOMINATOR, without which a band count is not a distribution.
+YAW_DIST_N = "yaw_n"
+
+#: `track.YAW_BUCKET_NAMES`, each under the `yaw_` prefix the siblings use.
+#: MIRRORED FROM `track.py` ON PURPOSE and held equal to it by
+#: `tests/rules/test_person_attentive_flip.py`: the bands are defined where the
+#: medians are born and declared here where the row is declared, which is the
+#: reader-and-writer-share-the-constant rule across a module boundary that has
+#: no third module to put it in.
+YAW_DIST_BUCKET_KEYS: tuple[str, ...] = (
+    "yaw_le_020", "yaw_le_025", "yaw_le_030",
+    "yaw_le_035", "yaw_le_047", "yaw_gt_047")
+
+#: Every key the yaw distribution contributes to
+#: `tick_summary.stage_counters.persons`. Asserted against the real
+#: `PersonsStage.describe()["counters"]` by the same test, so a key renamed in
+#: the writer fails here in both directions.
+YAW_DIST_KEYS: frozenset[str] = frozenset({YAW_DIST_N, *YAW_DIST_BUCKET_KEYS})
 
 TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     EVENT, TICK_WINDOW_S, TICK_FROM, TICK_TO, TICK_TICKS, TICK_FRAMES_IN,

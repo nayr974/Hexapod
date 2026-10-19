@@ -60,6 +60,11 @@ from .persons import (
 from .row_keys import (
     ATTENTIVE_FLIP_ATTENTIVE,
     ATTENTIVE_FLIP_PRIOR_S,
+    ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN,
+    ATTENTIVE_FLIP_PRIOR_YAW_N,
+    ATTENTIVE_FLIP_SCHEMA,
+    ATTENTIVE_FLIP_VERSION,
+    ATTENTIVE_FLIP_YAW_MEDIAN,
     MIGRATION_DOWN,
     MIGRATION_LATERAL,
     MIGRATION_UNKNOWN,
@@ -67,6 +72,8 @@ from .row_keys import (
     PERSON_ATTENTIVE_FLIP,
     PERSON_MIGRATION_DIRECTION,
     PERSON_MIGRATION_TO_KEY,
+    YAW_DIST_BUCKET_KEYS,
+    YAW_DIST_N,
 )
 from .track import (
     ATTENTION_MIN_SAMPLES,
@@ -74,9 +81,11 @@ from .track import (
     STATUS_KNOWN,
     STATUS_UNCERTAIN,
     STATUS_UNKNOWN_STABLE,
+    YAW_BUCKET_NAMES,
     NoCameraMotion,
     Track,
     TrackManager,
+    YawTally,
 )
 
 log = logging.getLogger(__name__)
@@ -283,6 +292,19 @@ class PersonEntity:
     #: these and emits nothing. Neither is published (`as_dict` is unchanged).
     attention_state: bool | None = None
     attention_since: float | None = None
+    #: TASK 227 STEP 3 ACT ONE: the decision-window yaw medians observed since
+    #: `attention_since`, tallied so the flip row can carry the PER-EPISODE
+    #: median of the exact quantity `track.py`'s bar acts on. Created on this
+    #: person's first reading and reset at every flip, so it always covers the
+    #: same interval `ATTENTIVE_FLIP_PRIOR_S` measures and the two fields on
+    #: the row cannot describe different spans.
+    #:
+    #: `None` until the first reading, like the two above, and not published by
+    #: `as_dict` -- the ROW carries the derived median and the count, never the
+    #: tally. A `YawTally` is bounded whatever the interval's length (see its
+    #: own note), which is what makes it safe on an entity that can sit
+    #: not-attentive for hours.
+    attention_yaw: YawTally | None = None
 
     def age_s(self, now: float) -> float:
         """Seconds since the last sighting, **as published**.
@@ -651,6 +673,26 @@ def attention_read(track: Track) -> bool:
     return len(track.yaws) >= ATTENTION_MIN_SAMPLES
 
 
+def _yaw_dist_counters(tracker: TrackManager) -> dict[str, int]:
+    """TASK 227 ACT ONE: the yaw-ratio distribution as flat scalar counters.
+
+    The ONE place the two spellings of a band meet: `track.YAW_BUCKET_NAMES`
+    (where the medians are tallied) and `row_keys.YAW_DIST_BUCKET_KEYS` (where
+    the row is declared). They are zipped positionally, in `YAW_DIST_EDGES`'
+    order, and the lengths are asserted equal rather than trusted -- a band
+    added to one and not the other would otherwise shift every count by one
+    band and publish a convincing wrong distribution.
+    """
+    assert len(YAW_BUCKET_NAMES) == len(YAW_DIST_BUCKET_KEYS), (
+        "track.YAW_BUCKET_NAMES and row_keys.YAW_DIST_BUCKET_KEYS disagree: "
+        f"{YAW_BUCKET_NAMES} against {YAW_DIST_BUCKET_KEYS}")
+    buckets = tracker.yaw_dist.buckets()
+    out: dict[str, int] = {YAW_DIST_N: tracker.yaw_dist.n}
+    for name, key in zip(YAW_BUCKET_NAMES, YAW_DIST_BUCKET_KEYS, strict=True):
+        out[key] = buckets[name]
+    return out
+
+
 def _resolution_evidence(track: Track, old_key: str) -> dict[str, Any]:
     """`person.identity_resolved`'s detail: the claim, and what backs it.
 
@@ -848,7 +890,12 @@ class PeopleModel:
         #: A4: one attention reading per ENTITY per tick, the last sighting's
         #: (the same last-wins `sight` gives the published flag), keyed by the
         #: object because a rekey inside `_bind` can change `entity.key`.
-        readings: dict[int, tuple[PersonEntity, bool]] = {}
+        #: TASK 227 ACT ONE adds the third term: the decision-window median
+        #: this tick's comparison acted on. `attention_read` is True exactly
+        #: when `_update_attention` computed one, so a reading in this map
+        #: always carries a float and never a defaulted 0.0 -- asserted at the
+        #: site rather than papered over with a `getattr` default.
+        readings: dict[int, tuple[PersonEntity, bool, float, bool]] = {}
         for track in tracks:
             if track.misses != 0:
                 continue
@@ -875,7 +922,21 @@ class PeopleModel:
             prior_seen.setdefault(entity.key, self.key_last_seen.get(entity.key))
             self.key_last_seen[entity.key] = now
             if attention_read(track):
-                readings[id(entity)] = (entity, bool(track.attentive))
+                median = track.yaw_median
+                #: NOT a `getattr` and NOT an `or 0.0`: `attention_read` is
+                #: the writer's own predicate for "a median was computed this
+                #: tick", so a None here is the two disagreeing, which is a
+                #: defect to see and not a value to invent (CLAUDE.md, a
+                #: getattr default cannot report ABSENT).
+                assert median is not None, (
+                    "attention_read says a median was computed and "
+                    "Track.yaw_median is None")
+                #: The fourth term: whether this median is a reading OF the
+                #: published state, or one act two's hold is ignoring. See
+                #: `Track.attention_reading_counts` for why the per-episode
+                #: median must not count the second kind.
+                readings[id(entity)] = (entity, bool(track.attentive), median,
+                                        track.attention_reading_counts())
             # TASK 36 PART H.5: THE RE-GREET RULE MEASURES ABSENCE, AND A MAN
             # WITH HIS HAND ON HIS FACE IS NOT ABSENT.
             #
@@ -930,8 +991,9 @@ class PeopleModel:
     # ---- attention -------------------------------------------------------
 
     @staticmethod
-    def _attention_flips(readings: Iterable[tuple[PersonEntity, bool]],
-                         now: float, emitted: list[Event]) -> None:
+    def _attention_flips(
+            readings: Iterable[tuple[PersonEntity, bool, float, bool]],
+            now: float, emitted: list[Event]) -> None:
         """SOCIAL-AUTONOMY A4: one `person.attentive_flip` per TRANSITION of a
         person's head-pose attention, never per tick.
 
@@ -955,21 +1017,70 @@ class PeopleModel:
         `prior_s` for the first flip is measured from the first reading, which
         comes after the admission floor, so it is a LOWER bound on the time the
         state really held -- conservative for a ">= N s" rule.
+
+        TASK 227 ACT ONE PUTS THE YAW RATIO ON THE ROW, and the clock is
+        unchanged: `now` is the tick's own reading, handed down from
+        `PeopleModel.update`, and every stamp and duration below is in that
+        domain. The three new fields are
+          * `yaw_median` -- the decision-window median THIS flip's comparison
+            acted on (pinned near the bar by construction; it says what the
+            comparison saw);
+          * `prior_yaw_median` -- the median over the state interval that just
+            ENDED, which is the per-episode figure Ryan's threshold table at
+            0.30 / 0.25 / 0.20 is to be cut on. It covers exactly the interval
+            `prior_s` measures, because the tally is reset on the same line the
+            stamp is;
+          * `prior_yaw_n` -- its denominator.
+        Each is written UNCONDITIONALLY, with `None` for ABSENT, so no reader
+        has to default a missing field and read a legitimate 0.0 (a perfectly
+        frontal head) and "nothing measured" as the same number.
+
+        TASK 227 ACT TWO MOVES THE EPISODE BOUNDARIES, which is why the row
+        carries `ATTENTIVE_FLIP_SCHEMA`: the tracker now holds the flag through
+        an away period shorter than `ATTENTION_AWAY_MIN_S`, so a drop and a
+        return inside it produce NO rows here at all where they used to produce
+        two, and `prior_s` on a flip away includes however much of the debounce
+        elapsed. The counter-meaning rule in CLAUDE.md asks for a rename or the
+        version at which the meaning turned; renaming this event would retire
+        the series' whole history and every reader of the name, so it carries
+        the version, in the integer-schema form `ONSET_SCHEMA`,
+        `SPEAKING_SCHEMA` and `persons_store.STATE_VERSION` already use.
         """
-        for entity, attentive in readings:
-            if entity.attention_state is None or entity.attention_since is None:
+        for entity, attentive, median, counts in readings:
+            if (entity.attention_state is None or entity.attention_since is None
+                    or entity.attention_yaw is None):
                 entity.attention_state = attentive
                 entity.attention_since = now
+                entity.attention_yaw = YawTally()
+                if counts:
+                    entity.attention_yaw.add(median)
                 continue
             if attentive == entity.attention_state:
+                #: `counts` is False exactly while act two holds the flag
+                #: through an away period; those medians are readings of the
+                #: away, not of the episode, and are not tallied into it.
+                if counts:
+                    entity.attention_yaw.add(median)
                 continue
+            #: The median of the interval that just ended, taken BEFORE the
+            #: reset, and this tick's own median is NOT in it: it is the first
+            #: reading of the new state, which is what `yaw_median` carries.
+            prior_median = entity.attention_yaw.median()
+            prior_n = entity.attention_yaw.n
             emitted.append(Event(
                 PERSON_ATTENTIVE_FLIP, now, entity.key,
                 identity=entity.identity, pid=entity.pid,
                 detail={ATTENTIVE_FLIP_ATTENTIVE: attentive,
-                        ATTENTIVE_FLIP_PRIOR_S: round(now - entity.attention_since, 3)}))
+                        ATTENTIVE_FLIP_PRIOR_S: round(now - entity.attention_since, 3),
+                        ATTENTIVE_FLIP_YAW_MEDIAN: round(median, 4),
+                        ATTENTIVE_FLIP_PRIOR_YAW_MEDIAN: prior_median,
+                        ATTENTIVE_FLIP_PRIOR_YAW_N: prior_n,
+                        ATTENTIVE_FLIP_VERSION: ATTENTIVE_FLIP_SCHEMA}))
             entity.attention_state = attentive
             entity.attention_since = now
+            entity.attention_yaw.reset()
+            if counts:
+                entity.attention_yaw.add(median)
 
     # ---- keying and migration -------------------------------------------
 
@@ -2313,6 +2424,26 @@ class PersonsStage:
                 #: for ever (CLAUDE.md, the key-looks-like-a-path entry).
                 "arrival_wakes_minted": self.arrival_wakes_minted,
                 "arrival_wakes_latched": self.arrival_wakes_latched,
+                #: TASK 227 STEP 3 ACT ONE: THE YAW-RATIO DISTRIBUTION, flat
+                #: integer counters so `tick.stage_counters`' scalars-only walk
+                #: collects them at `tick_summary.stage_counters['persons']`
+                #: with no change in `tick.py` -- the contract that docstring
+                #: states, and the task-149 precedent for putting a new counter
+                #: HERE rather than under `tracker`, whose counters
+                #: `test_perception_identity_linger.py` asserts as an exact
+                #: dict.
+                #:
+                #: A DISTRIBUTION AND NOT A COORDINATE: counts per
+                #: dimensionless-ratio band, over every track together, with no
+                #: key, no identity, no bearing, no box and no angle on the row.
+                #: The bands are `track.YAW_DIST_EDGES`, which are Ryan's own
+                #: threshold-table values (0.30 / 0.25 / 0.20) plus today's two
+                #: bars, so a day of these counts IS the table.
+                #:
+                #: The tally lives on the TRACKER because that is where the
+                #: medians are computed; it is published here because this is
+                #: the object the stage walk can see.
+                **_yaw_dist_counters(self.tracker),
             },
             # Task 35 Part B.1: the admission floor, quoted from the one place
             # it is defined, with the count of sightings it turned away.

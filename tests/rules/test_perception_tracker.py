@@ -82,6 +82,7 @@ from perception.track import (
     ASSIGN_ALPHA_IOU,
     ASSIGN_BETA_EMBEDDING,
     ASSIGN_COMBINED_THRESHOLD,
+    ATTENTION_AWAY_MIN_S,
     ATTENTION_MIN_SAMPLES,
     ATTENTION_WINDOW_S,
     ATTENTION_YAW_HYST,
@@ -105,8 +106,12 @@ from perception.track import (
     TRACK_TTL_S,
     UNKNOWN_STABLE_SECONDS,
     WINDOW_SECONDS,
+    YAW_BUCKET_NAMES,
+    YAW_DIST_EDGES,
+    YAW_TALLY_CAP,
     NoCameraMotion,
     TrackManager,
+    YawTally,
     displacement_for_iou,
 )
 
@@ -486,6 +491,16 @@ def test_a_face_that_was_not_embedded_injects_no_none_vote():
 
 
 def test_attention_is_the_median_yaw_ratio_with_hysteresis():
+    """rules 3's angle hysteresis, UNCHANGED by task 227 act two.
+
+    The third leg used to be 12 ticks (1.5 s) past the hysteresis bar and
+    asserted the flag False. Act two adds a minimum AWAY-TIME
+    (`ATTENTION_AWAY_MIN_S`), so 1.5 s past the bar no longer ends the
+    episode and the leg is extended past the debounce. The leg that this test
+    is ABOUT -- a median between 0.35 and 0.47 not ending the episode -- is
+    untouched, and `test_the_angle_hysteresis_and_the_time_debounce_are_two_
+    knobs` below is what tells the two mechanisms apart.
+    """
     mgr = TrackManager()
     t = 1000.0
     for _ in range(6):                     # looking at the camera
@@ -497,9 +512,23 @@ def test_attention_is_the_median_yaw_ratio_with_hysteresis():
         run(mgr, [face(emb=A, yaw=ATTENTION_YAW_MAX + 0.05)], t)
         t += TICK
     assert track.attentive is True
-    for _ in range(12):                    # past 0.35 + 0.12
-        run(mgr, [face(emb=A, yaw=ATTENTION_YAW_MAX + ATTENTION_YAW_HYST + 0.05)], t)
+    assert track.attention_away_since is None, (
+        "a median inside the angle hysteresis is not an away reading and "
+        "must not start act two's timer")
+    away_bar = ATTENTION_YAW_MAX + ATTENTION_YAW_HYST + 0.05
+    for _ in range(12):                    # past 0.35 + 0.12, 1.5 s of it
+        run(mgr, [face(emb=A, yaw=away_bar)], t)
         t += TICK
+    assert track.attentive is True, (
+        "1.5 s past the bar is inside ATTENTION_AWAY_MIN_S -- act two")
+    #: Past the debounce, in the TRACKER'S OWN CLOCK: `t` is the only clock
+    #: `run` hands `assign`/`update`, and the round trip is asserted against
+    #: `attention_away_since + ATTENTION_AWAY_MIN_S` below, never against this
+    #: process's wall clock.
+    while track.attentive:
+        run(mgr, [face(emb=A, yaw=away_bar)], t)
+        t += TICK
+        assert t < 1000.0 + ATTENTION_AWAY_MIN_S + 10.0, "the flag never dropped"
     assert track.attentive is False
 
 
@@ -508,6 +537,341 @@ def test_attention_holds_its_value_below_the_minimum_sample_count():
     run(mgr, [face(emb=A, yaw=0.05)], 1000.0)
     assert len(mgr.live()[0].yaws) < ATTENTION_MIN_SAMPLES
     assert mgr.live()[0].attentive is False
+
+
+# ---------------------------------------------------------------- task 227
+# ACT TWO: the minimum away-time, and ACT ONE: the median on a surface.
+#
+# WHAT MAKES EACH OF THESE FAIL, read before what makes it pass:
+#   * the debounce test fails if `_update_attention` drops the flag on the
+#     first above-bar window (the pre-227 behaviour) -- driven as a flap
+#     shorter than `ATTENTION_AWAY_MIN_S` producing a flip;
+#   * the two-knobs test fails if either knob is removed: delete the angle
+#     hysteresis and the 0.40 leg starts the timer; delete the debounce and
+#     the 0.60 leg ends the episode in 1.5 s;
+#   * the published-median test fails if `yaw_median` is left at a previous
+#     tick's value (driven by a tick that computes none) or is 0.0-by-default
+#     on a tick that computed nothing;
+#   * the distribution test fails if the tally counts a per-FRAME ratio rather
+#     than the decision-window median (the frames differ from their median by
+#     construction in its fixture), and if a band is dropped from the dict.
+
+
+def test_a_flap_shorter_than_the_away_minimum_is_the_same_episode():
+    """ACT TWO, the whole point. A drop and a return inside
+    `ATTENTION_AWAY_MIN_S` produces NO flip at all: it is one episode
+    continuing, not two episodes with a gap.
+
+    REVERSE-APPLY shows a 0.89 s flap (the shortest of his 31 measured
+    episodes) counting as its own episode, which is the behaviour this
+    replaces.
+    """
+    mgr = TrackManager()
+    t = 1000.0
+    away = ATTENTION_YAW_MAX + ATTENTION_YAW_HYST + 0.2
+    flips = 0
+
+    def tick(yaw: float) -> None:
+        nonlocal t, flips
+        before = mgr.live()[0].attentive if mgr.live() else False
+        run(mgr, [face(emb=A, yaw=yaw)], t)
+        after = mgr.live()[0].attentive
+        flips += int(before != after)
+        t += TICK
+
+    for _ in range(24):                   # 3 s of looking: the episode opens
+        tick(0.1)
+    track = mgr.live()[0]
+    assert track.attentive is True
+    assert flips == 1, "the rising edge is one flip"
+
+    #: A FLAP: away for 0.89 s (7 ticks), the shortest hold in the 31
+    #: episodes measured on his track 2026-10-18, then back.
+    for _ in range(7):
+        tick(away)
+    assert track.attentive is True, "the flag must hold through a 0.875 s away"
+    for _ in range(24):
+        tick(0.1)
+    assert track.attentive is True
+    assert flips == 1, (
+        "a drop and a return inside the debounce must produce no flip: "
+        f"saw {flips}")
+    assert track.attention_away_since is None, (
+        "an attentive reading cancels the away period outright")
+
+
+def test_the_away_minimum_is_measured_in_the_trackers_own_clock():
+    """A TIMING ARM STATES WHOSE CLOCK ITS STAMP IS BUILT IN.
+
+    `run` hands `assign` and `update` one float, `t`, and
+    `_update_attention` reads no clock of its own, so
+    `attention_away_since` is in that domain and nothing here is compared
+    against this process's wall clock. The round trip asserted is the
+    subject's own `attention_away_since + ATTENTION_AWAY_MIN_S`: the flag is
+    still attentive on the last tick strictly before it and not attentive on
+    the first tick at or after it.
+    """
+    mgr = TrackManager()
+    t = 1000.0
+    away = ATTENTION_YAW_MAX + ATTENTION_YAW_HYST + 0.2
+    for _ in range(24):
+        run(mgr, [face(emb=A, yaw=0.1)], t)
+        t += TICK
+    track = mgr.live()[0]
+    assert track.attentive is True
+
+    #: The timer starts on the tick whose MEDIAN first rises past the bar,
+    #: which is several ticks after the first away FRAME: the median is over
+    #: `ATTENTION_WINDOW_S`, so one away frame among a window of attentive
+    #: ones does not move it. The fixture reads the anchor off the subject
+    #: rather than predicting which tick it lands on.
+    first_away_tick = None
+    while track.attention_away_since is None:
+        assert t < 1000.0 + 60.0, "the median never rose past the bar"
+        first_away_tick = t
+        run(mgr, [face(emb=A, yaw=away)], t)
+        t += TICK
+    assert track.attention_away_since == first_away_tick, (
+        "the anchor is the tick the median rose, in the clock that tick was "
+        f"handed: {track.attention_away_since} against {first_away_tick}")
+    assert track.attentive is True, "the episode is held open, not ended"
+    deadline = track.attention_away_since + ATTENTION_AWAY_MIN_S
+
+    last_attentive_at = None
+    dropped_at = None
+    while dropped_at is None:
+        assert t < first_away_tick + ATTENTION_AWAY_MIN_S + 5.0, "never dropped"
+        at = t
+        run(mgr, [face(emb=A, yaw=away)], t)
+        t += TICK
+        if track.attentive:
+            last_attentive_at = at
+        else:
+            dropped_at = at
+
+    assert last_attentive_at is not None
+    assert last_attentive_at < deadline, (
+        f"held attentive at {last_attentive_at} which is at or past the "
+        f"subject's own deadline {deadline}")
+    assert dropped_at >= deadline, (
+        f"dropped at {dropped_at}, before the subject's own deadline {deadline}")
+    #: And one tick of slack is all the grid can cost: the drop is on the
+    #: first tick at or after the deadline, not later.
+    assert dropped_at - deadline < TICK + 1e-9
+
+
+def test_the_angle_hysteresis_and_the_time_debounce_are_two_knobs():
+    """`ATTENTION_YAW_HYST` is NOT made redundant by act two, and this is the
+    fixture where removing either one changes the answer.
+
+    A median of 0.40 is above `ATTENTION_YAW_MAX` 0.35 and below the
+    hysteresis bar 0.47: the angle knob says it is not an away reading at
+    all, so no timer starts and the episode never ends however long it holds.
+    A median of 0.60 is above both: the timer starts and the episode ends
+    after `ATTENTION_AWAY_MIN_S`. Delete the angle hysteresis and the first
+    leg ends the episode; delete the debounce and the second ends it in 1.5 s.
+    """
+    mgr = TrackManager()
+    t = 1000.0
+    for _ in range(24):
+        run(mgr, [face(emb=A, yaw=0.1)], t)
+        t += TICK
+    track = mgr.live()[0]
+    assert track.attentive is True
+
+    inside = 0.40
+    assert ATTENTION_YAW_MAX < inside < ATTENTION_YAW_MAX + ATTENTION_YAW_HYST
+    held_for = 3.0 * ATTENTION_AWAY_MIN_S
+    end = t + held_for
+    while t < end:
+        run(mgr, [face(emb=A, yaw=inside)], t)
+        t += TICK
+    assert track.attentive is True, (
+        "a median inside the angle hysteresis never ends an episode, however "
+        "long it holds -- that is the angle knob, not the time knob")
+    assert track.attention_away_since is None
+
+    outside = 0.60
+    assert outside > ATTENTION_YAW_MAX + ATTENTION_YAW_HYST
+    end = t + ATTENTION_AWAY_MIN_S + 3.0
+    while t < end and track.attentive:
+        run(mgr, [face(emb=A, yaw=outside)], t)
+        t += TICK
+    assert track.attentive is False, (
+        "a median past the hysteresis bar does end the episode, after the "
+        "away minimum -- that is the time knob")
+
+
+def test_the_decision_window_median_is_published_on_the_track():
+    """ACT ONE at the writer: `Track.yaw_median` is the value `median <= bar`
+    acted on THIS tick, and `None` when no median was computed.
+
+    A tick below `ATTENTION_MIN_SAMPLES` must leave `None` and not a stale
+    value from an earlier tick: a reader cannot tell a stale median from a
+    fresh one, and the flag's own early return is exactly the state this
+    `None` records.
+    """
+    mgr = TrackManager()
+    t = 1000.0
+    run(mgr, [face(emb=A, yaw=0.1)], t)
+    track = mgr.live()[0]
+    assert len(track.yaws) < ATTENTION_MIN_SAMPLES
+    assert track.yaw_median is None, "one yaw is not a reading"
+
+    t += TICK
+    run(mgr, [face(emb=A, yaw=0.3)], t)
+    assert track.yaw_median == pytest.approx(0.2), (
+        "the median of (0.1, 0.3) over the 1.5 s window")
+
+    #: THE ONE VALUE THE THRESHOLD ACTS ON. The flag agrees with the
+    #: published median against the live bar, by construction rather than by
+    #: a second comparison in the test.
+    bar = ATTENTION_YAW_MAX + ATTENTION_YAW_HYST if track.attentive else ATTENTION_YAW_MAX
+    assert (track.yaw_median <= bar) is track.attentive
+
+    #: A tick with no detection computes nothing once the window drains, and
+    #: the stashed median goes back to ABSENT rather than lingering.
+    t += ATTENTION_WINDOW_S + TICK
+    run(mgr, [], t)
+    assert track.yaw_median is None, (
+        "a tick that computed no median must publish None, not the last one")
+
+
+def test_the_tracker_tallies_the_medians_not_the_frames():
+    """ACT ONE's distribution counts the DECISION-WINDOW MEDIAN, which is the
+    quantity the threshold acts on, and not the per-frame ratio.
+
+    The expectation is BUILT FROM THE SUBJECT'S OWN PER-TICK
+    `Track.yaw_median`, collected tick by tick, rather than from this test's
+    arithmetic about the window's length -- which is how the first cut of this
+    fixture was wrong (a 1.5 s window at a 0.125 s tick holds 13 samples, not
+    12, so an alternating fixture's median alternates with the parity rather
+    than settling).
+
+    The DISCRIMINATION is asserted, not assumed: the same frames tallied
+    per-FRAME give a different distribution, so a tracker that counted frames
+    would fail this.
+    """
+    mgr = TrackManager()
+    t = 1000.0
+    frames: list[float] = []
+    expected = YawTally()
+    for i in range(40):
+        yaw = 0.10 if i % 2 else 0.50
+        run(mgr, [face(emb=A, yaw=yaw)], t)
+        frames.append(yaw)
+        #: Read off the writer's own field, the one the comparison acted on.
+        if mgr.live()[0].yaw_median is not None:
+            expected.add(mgr.live()[0].yaw_median)
+        t += TICK
+
+    dist = mgr.yaw_dist
+    assert dist.n == expected.n == 39, (
+        "one median per tick that computed one: 40 ticks, the first below "
+        f"ATTENTION_MIN_SAMPLES, saw n={dist.n}")
+    assert dist.buckets() == expected.buckets(), (
+        f"the tally is not the per-tick medians: {dist.buckets()} against "
+        f"{expected.buckets()}")
+    assert dist.median() == expected.median()
+    assert sum(dist.buckets().values()) == dist.n, "the bands must sum to n"
+    assert set(dist.buckets()) == set(YAW_BUCKET_NAMES), (
+        "every band is always a key, at zero if nothing landed in it")
+
+    #: AND THE FIXTURE DISCRIMINATES. A tally of the frames themselves is a
+    #: different distribution, so this test can tell the two apart.
+    per_frame = YawTally()
+    for yaw in frames:
+        per_frame.add(yaw)
+    assert per_frame.buckets() != dist.buckets(), (
+        "the fixture cannot tell a frame tally from a median tally, so it "
+        "proves nothing about which one the tracker counts")
+
+
+def test_the_tally_separates_absent_from_a_frontal_zero():
+    """A published ratio that is ABSENT must be distinguishable from a
+    published 0.0 (a perfectly frontal head). `median()` is `None` for the
+    first and 0.0 for the second, and `n` is the independent witness.
+    """
+    empty = YawTally()
+    assert empty.median() is None and empty.n == 0
+    assert empty.buckets() == {name: 0 for name in YAW_BUCKET_NAMES}
+
+    frontal = YawTally()
+    frontal.add(0.0)
+    assert frontal.median() == 0.0 and frontal.n == 1
+    assert frontal.buckets()["le_020"] == 1
+    #: And the two are not equal under any reader that checks the pair, which
+    #: is the distinction a `.get(key, 0.0)` destroys.
+    assert (empty.median(), empty.n) != (frontal.median(), frontal.n)
+
+
+def test_the_tally_is_bounded_and_its_median_is_exact_to_the_step():
+    """A not-attentive state can hold for hours at 8 Hz, so the tally is a
+    counter and not a list. The key space is bounded by `YAW_TALLY_CAP` over
+    the step whatever the duration, and the median is still a value that was
+    really tallied.
+    """
+    tally = YawTally()
+    for i in range(20_000):
+        tally.add((i % 1000) / 1000.0)
+    assert tally.n == 20_000
+    assert len(tally.counts) <= int(YAW_TALLY_CAP / 0.001) + 1
+    assert tally.median() in tally.counts, (
+        "the published median must be a value the threshold could have "
+        "compared, not the mean of two keys")
+
+    #: A non-finite ratio is not a reading. `Track.yaw_ratio` defaults to
+    #: `inf`, so this is the value a caller that stopped filtering would send.
+    bad = YawTally()
+    bad.add(float("inf"))
+    bad.add(float("nan"))
+    assert bad.n == 0 and bad.median() is None
+
+    #: Over the cap everything lands in one over-bucket rather than growing
+    #: the key space without limit.
+    over = YawTally()
+    over.add(YAW_TALLY_CAP + 50.0)
+    assert over.n == 1 and over.median() == YAW_TALLY_CAP
+    assert over.buckets()["gt_047"] == 1
+
+
+def test_the_bands_are_ryans_threshold_table_and_todays_two_bars():
+    """The published bands are not a choice of the tally's: they are the
+    values Ryan's threshold table is to be read at (0.30 / 0.25 / 0.20,
+    RYAN-DECISIONS 93) plus the live enter bar and the live hysteresis bar, so
+    a day of counts IS the table with no interpolation."""
+    assert YAW_DIST_EDGES == (0.20, 0.25, 0.30, ATTENTION_YAW_MAX,
+                              ATTENTION_YAW_MAX + ATTENTION_YAW_HYST)
+    assert len(YAW_BUCKET_NAMES) == len(YAW_DIST_EDGES) + 1
+    #: `<=` on each edge, matching `median <= bar` at the live comparison, so
+    #: a ratio exactly AT a threshold is counted on the attentive side of it.
+    for edge, name in zip(YAW_DIST_EDGES, YAW_BUCKET_NAMES, strict=False):
+        tally = YawTally()
+        tally.add(edge)
+        assert tally.buckets()[name] == 1, (edge, name, tally.buckets())
+
+
+def test_the_away_minimum_is_the_value_the_derivation_names():
+    """The knob's own value, pinned so a change has to be a deliberate edit
+    to a test that names the measurement it rests on.
+
+    10.0 s: the design's own "a look" opening already names 10 s not-attentive
+    as the bar for a NEW look (`docs/rules/perception.md` section 3's
+    `person.attentive_flip` row; `PeopleModel._attention_flips`' docstring),
+    and his 31 measured episodes of 2026-10-18 replayed through this code at
+    this value become 26 -- five merged, every one of them itself a look under
+    10 s. (Arithmetic on the raw gaps says six; the sixth is the first
+    episode's gap, and an episode with no predecessor has nothing to merge
+    into. The product's count is the one in the record.) 12 s is the first
+    value that merges a sustained look, and takes two of 21 s and over.
+
+    AND `ATTENTION_YAW_MAX` STAYS AT 0.35 IN THIS TASK: the cone narrows only
+    after a day of his real desk posture, on Ryan's word on the table.
+    `test_every_carried_constant_is_the_carried_value` pins the two carried
+    constants; this says in one place that act two did not move them.
+    """
+    assert ATTENTION_AWAY_MIN_S == 10.0
+    assert (ATTENTION_YAW_MAX, ATTENTION_YAW_HYST) == (0.35, 0.12)
 
 
 # =====================================================================

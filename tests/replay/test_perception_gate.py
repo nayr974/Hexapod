@@ -342,3 +342,213 @@ def test_the_recorded_sequence_replays_clean(tmp_path, name, frames):
     #   * `wake["delivered"]`, which is `false` on every wake here because the
     #     replay harness has no brain to deliver to. Any delivery assertion
     #     would pass vacuously (gx10-1's catch).
+
+
+# =====================================================================
+# TASK 227 STEP 3 ACT TWO: the recordings' attentive episodes, before and
+# after the away-time debounce.
+#
+# THE RULE THAT READS THEM, NAMED: there is none. `perception/replay.py`
+# declares R1, R2, R3, R3b, R4 and R5 and `grep -c attentive` over it is 0, so
+# no replay rule has ever asserted anything about the attention flag and none
+# can report a count before and after. The instrument is therefore BUILT here
+# and named here: `count_attentive_episodes`, which counts
+# `person.attentive_flip` rows with `attentive` true in the replay report's own
+# `events` array (`RunObserver.__call__` records every event the people model
+# emits, and `room.py` flattens the detail onto the row, so the new act-one
+# fields ride it too).
+#
+# BEFORE AND AFTER ARE ONE MEASUREMENT ON ONE TREE. The BEFORE arm runs the
+# same tree with `ATTENTION_AWAY_MIN_S` overridden to 0.0 in the child, which
+# `_update_attention` is written to make exactly the pre-227 behaviour (the
+# elapsed on the first above-bar tick is 0.0 and `0.0 < 0.0` is False, so the
+# flag drops that tick as `median <= bar` alone used to). Nothing in the tree
+# is edited, no production knob is added, and the override is visible in the
+# command. That the override TOOK is not assumed: the arm asserts the child
+# printed the value it was given, and the two arms' counts are reported
+# whatever they are.
+#
+# WHAT MAKES THIS FAIL: a debounce that SPLITS episodes (after > before), a
+# debounce that erases a recording's attention entirely (after == 0 where
+# before > 0), a debounce that SHORTENS the total attentive time (the flag is
+# held longer, never less), or an override that did not take (the two arms
+# reading identical counts on a recording that has any flap at all is reported,
+# not asserted, because a recording may legitimately contain none).
+# =====================================================================
+
+#: The override the BEFORE arm runs with, and the one the AFTER arm runs with
+#: (None = the tree's own value, read back from the child so the report carries
+#: what actually ran rather than what this file believes).
+_PRE_227_AWAY_MIN_S = 0.0
+
+
+def _replay_cmd(seq: pathlib.Path, report: pathlib.Path,
+                derived: pathlib.Path, away_min_s: float | None) -> list[str]:
+    """`perception-tick --replay ...`, optionally with the away minimum
+    overridden in the child.
+
+    The override runs the console script's own entry point
+    (`perception.tick:main`, `perception/pyproject.toml:69`) rather than a
+    reimplementation of it, so the BEFORE arm exercises the same code path as
+    the AFTER arm and differs in one float.
+    """
+    tail = ["--replay", str(seq), "--assert-rules", "--report", str(report),
+            "--derived-dir", str(derived)]
+    if away_min_s is None:
+        return ["uv", "run", "--no-sync", *_overlay(), "perception-tick", *tail]
+    prelude = (
+        "import sys;"
+        "import perception.track as _t;"
+        f"_t.ATTENTION_AWAY_MIN_S = {away_min_s!r};"
+        "print('### MARKER 227-cone-agent replay child "
+        "ATTENTION_AWAY_MIN_S =', _t.ATTENTION_AWAY_MIN_S, flush=True);"
+        "from perception.tick import main as _m;"
+        "sys.exit(_m())"
+    )
+    return ["uv", "run", "--no-sync", *_overlay(), "python", "-c", prelude, *tail]
+
+
+def count_attentive_episodes(report: dict) -> dict[str, float]:
+    """THE INSTRUMENT, and it prints what it matched.
+
+    An EPISODE is one `person.attentive_flip` row whose `attentive` is true --
+    the opening edge -- which is the same definition `brain`'s look input uses
+    (one raise per episode edge). The closing edges carry `prior_s`, the
+    episode's own length, so the total attentive time comes off the same rows.
+
+    Returns the count, the closed-episode count, the total attentive seconds,
+    and the per-key breakdown, so a zero can be told from a blind read: a
+    report with no `events` array at all raises rather than returning 0.
+    """
+    events = report["events"]            # KeyError, not a zero, if absent
+    flips = [e for e in events
+             if e.get("type") == "person.attentive_flip"
+             or e.get("event") == "person.attentive_flip"]
+    opened = [e for e in flips if e.get("attentive") is True]
+    closed = [e for e in flips if e.get("attentive") is False]
+    return {
+        "flips": len(flips),
+        "episodes": len(opened),
+        "closed": len(closed),
+        "attentive_s": round(sum(float(e.get("prior_s") or 0.0) for e in closed), 3),
+        "keys": len({e.get("key") for e in flips}),
+    }
+
+
+@pytest.mark.slow
+@pytest.mark.replay
+@pytest.mark.parametrize("name,frames", sorted(SEQUENCES.items()))
+def test_the_recordings_attentive_episodes_survive_the_away_debounce(
+        tmp_path, name, frames):
+    """TASK 227 ACT TWO's check on the recordings: known attentive episodes
+    survive the minimum away-time -- they are merged, never split, never
+    erased, and the attentive time never shrinks."""
+    seq = ARCHIVE / name
+    if not seq.is_dir():
+        pytest.skip(
+            f"no recording at {seq} -- this gate runs on gx10-1, where the "
+            f"sequences live outside the repo (CLAUDE.md's 5 MB rule).")
+    if shutil.which("uv") is None:                         # pragma: no cover
+        pytest.skip("no uv on PATH to build the overlay with")
+
+    from perception.track import ATTENTION_AWAY_MIN_S
+
+    watched = [seq / "manifest.jsonl", seq / "meta.json"]
+    before_sha = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    listing_before = sorted(p.name for p in seq.iterdir())
+
+    arms: dict[str, dict] = {}
+    for arm, override in (("before", _PRE_227_AWAY_MIN_S), ("after", None)):
+        report = tmp_path / f"{name}-{arm}.json"
+        derived = tmp_path / f"{name}-{arm}-derived"
+        cmd = _replay_cmd(seq, report, derived, override)
+        run = subprocess.run(cmd, capture_output=True, text=True,
+                             timeout=TIMEOUT_S, cwd=str(UNIT.parents[1]),
+                             env={**os.environ, "PERCEPTION_MINT_CROPS": "0"})
+        assert run.returncode == 0, (
+            f"[{arm}] `{' '.join(cmd)}` exited {run.returncode}\n"
+            f"--- stdout tail ---\n{run.stdout[-2000:]}\n"
+            f"--- stderr, whole ---\n{run.stderr}")
+        #: THE ARTEFACT'S SIZE AND CONTENT BEFORE ITS EXIT CODE: an empty
+        #: instrument exits 0, and e3b0c442 is the sha256 of nothing.
+        assert report.is_file(), f"[{arm}] no report at {report}"
+        raw = report.read_bytes()
+        print(f"### MARKER 227-cone-agent replay {name} {arm}: report "
+              f"{len(raw)} bytes sha16 "
+              f"{hashlib.sha256(raw).hexdigest()[:16]}")
+        assert len(raw) > 1000, f"[{arm}] report is {len(raw)} bytes"
+        data = json.loads(raw)
+        assert data["ticks"] > 0, data
+
+        #: THE OVERRIDE TOOK, asserted and not assumed. The child prints the
+        #: value it is running with; the AFTER arm runs the console script and
+        #: so prints nothing, and its value is the tree's own.
+        if override is not None:
+            marker = f"ATTENTION_AWAY_MIN_S = {override}"
+            assert marker in run.stdout, (
+                f"[{arm}] the child never printed the override; "
+                f"stdout tail:\n{run.stdout[-2000:]}")
+        arms[arm] = data
+
+    #: The recording is read-only input, on both arms.
+    after_sha = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in watched}
+    assert after_sha == before_sha, f"the replay changed the recording at {seq}"
+    assert sorted(p.name for p in seq.iterdir()) == listing_before
+
+    counts = {arm: count_attentive_episodes(data) for arm, data in arms.items()}
+    print(f"### MARKER 227-cone-agent {name} ATTENTION_AWAY_MIN_S "
+          f"{_PRE_227_AWAY_MIN_S} -> {ATTENTION_AWAY_MIN_S}: {counts}")
+
+    b, a = counts["before"], counts["after"]
+
+    #: A BLIND READ IS NOT A ZERO. If the pre-227 arm found no episodes at all
+    #: there is nothing for this gate to say, and it says so rather than
+    #: passing on two zeros.
+    if b["episodes"] == 0:
+        pytest.skip(
+            f"{name} carries no attentive episode even at "
+            f"ATTENTION_AWAY_MIN_S {_PRE_227_AWAY_MIN_S} "
+            f"(flips {b['flips']}, keys {b['keys']}), so there is nothing "
+            f"for the debounce to merge; the counts are printed above")
+
+    #: 1. MERGED, NEVER SPLIT.
+    assert a["episodes"] <= b["episodes"], (
+        f"the debounce SPLIT episodes on {name}: "
+        f"{b['episodes']} -> {a['episodes']}")
+
+    #: 2. NEVER ERASED. The recordings' known attention survives: a person who
+    #: looked at the robot still produces an episode.
+    assert a["episodes"] >= 1, (
+        f"the debounce erased every attentive episode on {name}: "
+        f"{b['episodes']} -> 0")
+
+    #: 3. THE ATTENTIVE TIME DOES NOT SHRINK. The flag is held longer by the
+    #: debounce and never less, so the summed episode length can only rise.
+    #: Measured on the CLOSED episodes of each arm, which is what `prior_s`
+    #: reports; the tolerance is one tick, for an episode still open at the
+    #: end of the recording.
+    assert a["attentive_s"] >= b["attentive_s"] - 0.125, (
+        f"the debounce lost attentive time on {name}: "
+        f"{b['attentive_s']} s -> {a['attentive_s']} s")
+
+    #: 4. ACT ONE RODE THE SAME RUN. The ratio is on the flip rows and the
+    #: distribution is on the persons block, measured on real frames rather
+    #: than a fixture -- and a row that carries the keys with nothing in them
+    #: would pass a presence check, so the values are read.
+    after_events = [e for e in arms["after"]["events"]
+                    if e.get("type") == "person.attentive_flip"
+                    or e.get("event") == "person.attentive_flip"]
+    assert after_events, "no flip row on the after arm to read act one off"
+    for row in after_events:
+        assert row["version"] == 2, row
+        assert row["yaw_median"] is not None, row
+        assert (row["prior_yaw_median"] is None) == (row["prior_yaw_n"] == 0), (
+            f"ABSENT and 0.0 are not distinguishable on this row: {row}")
+    persons = arms["after"]["persons"]["counters"]
+    assert persons["yaw_n"] > 0, (
+        f"the yaw distribution is empty on a recording of a face: {persons}")
+    bands = {k: v for k, v in persons.items() if k.startswith("yaw_")
+             and k != "yaw_n"}
+    assert sum(bands.values()) == persons["yaw_n"], (persons["yaw_n"], bands)
+    print(f"### MARKER 227-cone-agent {name} yaw distribution: "
+          f"n={persons['yaw_n']} {bands}")
