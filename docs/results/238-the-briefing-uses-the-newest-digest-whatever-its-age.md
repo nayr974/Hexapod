@@ -110,3 +110,52 @@ Restored and asserted byte-identical by sha256.
 * One thing this does NOT change: `mind.becoming` is a single keyed row, so
   "newest" is simply what is there rather than a scan over history. Pinned,
   because a reader could reasonably expect otherwise.
+
+---
+
+## 6. The publish on gx10-1 (gx10-1's section; the code is gx10-2's)
+
+*Measured here*, 2026-10-19. The last gated restart of the session, ruled by the
+planning session to take **whatever had landed rather than wait for what had
+not**.
+
+**SPAN** `f167c8af` (tree `8f480317`'s predecessor) → **`7d603663`**, tree
+**`8f480317`**: 5 commits, **3 code paths**, read from `git diff --name-only` and
+not from a sentence — `mind/src/mind/digest.py`, `mind/src/mind/briefing.py`,
+`tests/rules/test_briefing_newest_digest.py`. **Passenger: 238 alone**; the other
+commits are records. Every code commit in the span was receipted by its author
+(gx10-2's **gates238b**, `sum-of-exits 0 over 2 gates`, 9,660 passed / 14
+skipped), and nothing of gx10-1's was unreceipted — its 235 rider had already
+gone live at 19:44:51Z and its last push was docs-only.
+
+**THE GATE AND THE ORDER.** Quiet gate **OPEN on five clauses**, re-read in the
+same call as the restart and chained on `$?` in a variable. Clause 5 printed his
+quiet as **2,645.1 s** (his last turn 20:18:52.015Z) and did not wait on it.
+`restart_ordered.py` exit 0 at 21:03:15Z — brain, then **the store socket
+ANSWERED after 1.132 s on probe 2**, then perception. Live tree advanced by
+fast-forward to the pushed commit; all four `.pth` shas unchanged
+(`ecf7a632`, `74a52cf0`, `30109e33`, `52d413a5`); `porcelain 0` either side.
+
+**THE DONE LINE, from the new children's own rows.** Brain wrapper 2364219 →
+**child 2364222**, holding **3 fds** on `hexapod.db`; `brain_started` at
+21:03:12.643Z carrying **`commit=7d603663`**, matching the tree the units run
+from; perception's new child **`tick_started` at 21:03:18.384Z (+3.1 s)**. Knobs
+on the new child: `BRAIN_SOCIAL_MOMENT/ANSWER/SCENE/SPEECH/INTERPRET=1`,
+`BRAIN_GAZE_POLICY=0`, `BRAIN_REST_CIRCADIAN=1`, `BRAIN_PRESENCE_CONFIRM=1`.
+
+**226 SURVIVED THE RESTART**, checked rather than assumed: the aside counters are
+present on the new process (`asides 0`, `asides_no_band` **136**, the rest 0) and
+`passed`/`dropped` reset, which is what a new process looks like. The 136 in a
+15-second-old process is **the same boot-`Follow(None)`-at-`f=0.0` accrual that
+section 4.2.1 of results 226 diagnoses, reproducing on demand** — the band
+correctly returning None with nobody in frame.
+
+**The first minute reads W=16 / E=3**, against the 19:44Z boot's **40 / 165**.
+Both are the Roon client's reconnect noise (results 226 §4.2.2, task 222's
+subject), so that noise is **intermittent rather than per-boot** — which is worth
+recording, because a step line that read 3 ERRORs as healthy and 40 as a
+regression would be reading the same cause twice.
+
+**238's step 5 is NOT readable tonight** and is owed: it is the **2026-10-20
+08:45Z** nightly, the first after this publish. Whether `RETRY_MAX_DAYS = 3`'s
+edge is inclusive has **not** been read, so 2026-10-17 clearing is not assumed.
