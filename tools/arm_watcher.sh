@@ -211,6 +211,61 @@ esac
 test "$CEILING" -gt 0 || die "--ceiling must be greater than 0"
 test "${#CMD[@]}" -gt 0 || die "no command: everything after -- is the command, and -- is required"
 
+#: ============== AN ENGINE OUTAGE HAS A TRACKED OWNER (brief 235 step 3) ======
+#: **`four_gates.sh` DOES NOT TOUCH THE ENGINE -- stopping it is the caller's
+#: business, as its own header says, and it has NO executable `docker` line
+#: anywhere in it.** So `--engine-outage tier-a` handed to the gates is a bare
+#: DECLARATION: it names what the window stops so the job grid can be read
+#: against it, and it stops nothing.
+#:
+#: On 2026-10-19 that was measured on gx10-1. FIVE of five receipts over three
+#: days (gates227, 227b, 227c, 225, gates232pub) were armed straight at
+#: `tools/four_gates.sh`, FOUR of them declaring `--engine-outage tier-a`, and
+#: none through the wrapper that actually stops Tier A and arms the restart
+#: guard. Four receipts therefore announced `grid: verdict CLEAR (declared
+#: outage: tier-a)` over an engine with `RestartCount 0` and a `StartedAt` from
+#: the previous evening -- a declared outage that never happened, which is the
+#: `box_census.sh` no-caller shape on the one file standing between that box and
+#: another 62-hour Tier A outage.
+#:
+#: A rule in a header did not stop it: `four_gates.sh` named the wrapper in
+#: prose the whole time. So the launch is REFUSED here, where the argv is, which
+#: is clause (1)'s principle applied to a calling convention -- make the wrong
+#: form unreachable rather than forbidden. 234 makes the gates themselves refuse
+#: an outage they cannot verify; this is the brace to that belt, and it fires
+#: BEFORE the log is truncated and before anything is armed.
+#:
+#: SCANNED OVER THE WHOLE COMMAND AND NOT JUST `CMD[0]`, because the live
+#: callers run `bash tools/four_gates.sh ...` -- a basename test on the program
+#: would have read `bash` and passed the exact shape this refuses.
+#:
+#: Only the TWO-TOKEN `--engine-outage` is matched. `--engine-outage=tier-a` is
+#: left alone deliberately: it is not a form the gates' parser accepts, so their
+#: own "unknown flag" refusal is the right speaker, and swallowing it here would
+#: turn a usage error into an invented clean run.
+_declares_outage=0 _names_gates=0 _via_wrapper=0
+for _w in "${CMD[@]}"; do
+  case "$_w" in
+    --engine-outage)                     _declares_outage=1 ;;
+    four_gates.sh|*/four_gates.sh)       _names_gates=1 ;;
+    window_receipt.sh|*/window_receipt.sh) _via_wrapper=1 ;;
+  esac
+done
+if [ "$_declares_outage" = 1 ] && [ "$_names_gates" = 1 ] && [ "$_via_wrapper" = 0 ]; then
+  die "REFUSING: this command declares --engine-outage and runs four_gates.sh directly.
+  four_gates.sh does not stop the engine -- it has no executable docker line at all --
+  so the flag is a DECLARATION and nothing here would have taken the outage it names.
+  On 2026-10-19 four of five receipts on gx10-1 did exactly this, announcing a declared
+  tier-a outage over an engine with RestartCount 0: a window that was never opened, and
+  no restart guard armed against the 62-hour shape.
+  Arm the TRACKED wrapper instead, which stops Tier A and arms the guard first:
+    tools/arm_watcher.sh --task <N> --unit <name> --ceiling <secs> \\
+        -- tools/window_receipt.sh <worktree> <archive-dir> <guard-min> \\
+           --window-minutes <T> --engine-outage tier-a
+  NOTHING HAS BEEN ARMED and the log has not been touched. (A receipt that genuinely
+  takes no outage is unaffected: drop the flag and this refusal does not fire.)" 8
+fi
+
 #: THE PROGRAM IS RESOLVED TO AN ABSOLUTE PATH HERE (clause 6), so the failure is a
 #: readable message now rather than exit 127 inside a unit that --collect then reaps.
 WORKDIR=${WORKDIR:-$REPO}

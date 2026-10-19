@@ -361,3 +361,100 @@ def test_THE_LAUNCHER_IS_EXECUTABLE_AND_TRACKED():
     tracked = subprocess.run(["git", "ls-files", "--error-unmatch", "tools/arm_watcher.sh"],
                              cwd=REPO, capture_output=True, text=True)
     assert tracked.returncode == 0, "tools/arm_watcher.sh is not tracked"
+
+
+# ===================== THE ENGINE OUTAGE'S TRACKED OWNER (brief 235 step 3) ====
+#: `four_gates.sh` has NO executable `docker` line, so `--engine-outage tier-a`
+#: handed to it is a bare DECLARATION -- it names what the window stops for the
+#: job grid and stops nothing. On 2026-10-19, five of five receipts over three
+#: days on gx10-1 were armed straight at the gates, four declaring that flag,
+#: none through `tools/window_receipt.sh`, the file that actually stops Tier A
+#: and arms the 62-hour restart guard. Four receipts announced a tier-a outage
+#: over an engine with `RestartCount 0`.
+#:
+#: The arms below drive the refusal and the ALLOW in the same shape, because a
+#: refusal nobody has watched permit the legitimate case is a refusal that will
+#: be switched off at 2 a.m.
+
+def test_ARM_WATCHER_REFUSES_THE_GATES_WITH_AN_ENGINE_OUTAGE(box):
+    """The exact live shape: `bash tools/four_gates.sh ... --engine-outage tier-a`.
+
+    `bash` first ON PURPOSE -- that is how gx10-1's wrapper and its hand-typed
+    launches spell it, and a basename test on the program would read `bash` and
+    pass the very shape this refuses. So the scan is over the whole command.
+
+    The assertion is THE EFFECT: nothing was armed. An exit code alone would
+    pass under a subject that refuses after arming.
+    """
+    rc, out = box("--task", "99", "--unit", "g1", "--ceiling", "5100", "--",
+                  "bash", "tools/four_gates.sh", "--window-minutes", "70",
+                  "--engine-outage", "tier-a", "/tmp/out")
+    assert rc == 8, out
+    assert "declares --engine-outage and runs four_gates.sh directly" in out
+    assert "tools/window_receipt.sh" in out, "the refusal must name the tracked wrapper"
+    assert box.argv() == "", "nothing may be armed by a refused launch"
+    assert not (box.archive / "99/g1.log").exists(), (
+        "the refusal must fire BEFORE the log is truncated")
+
+
+def test_ARM_WATCHER_ALLOWS_THE_SAME_OUTAGE_THROUGH_THE_TRACKED_WRAPPER(box):
+    """The permitted direction, driven -- otherwise the refusal is untested as a gate.
+
+    `tools/window_receipt.sh` is resolved against the WORKDIR by clause (6), so
+    this arm also asserts the wrapper is present and executable in the tree: a
+    calling convention that points at a file nobody tracked is the fault brief
+    235 exists to end.
+    """
+    rc, out = box("--task", "99", "--unit", "g2", "--ceiling", "5100", "--",
+                  "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "70",
+                  "--window-minutes", "70", "--engine-outage", "tier-a")
+    assert rc == 0, out
+    argv = box.argv().splitlines()
+    tail = argv[argv.index("--"):]
+    assert tail[1] == str(REPO / "tools/window_receipt.sh"), tail
+    assert "--engine-outage" in tail and "tier-a" in tail, tail
+
+
+def test_ARM_WATCHER_STILL_ALLOWS_THE_GATES_WITH_NO_OUTAGE_DECLARED(box):
+    """The negative control: the refusal is about the DECLARATION, not the gates.
+
+    A LIGHT receipt arms `four_gates.sh` directly and declares nothing, which is
+    gx10-2's documented launch line. If this arm ever goes red the refusal has
+    become a blanket ban on the tool it was meant to protect.
+    """
+    rc, out = box("--task", "99", "--unit", "g3", "--ceiling", "5100", "--",
+                  "bash", "tools/four_gates.sh", "--window-minutes", "70", "/tmp/out")
+    assert rc == 0, out
+    assert "tools/four_gates.sh" in box.argv()
+
+
+def test_THE_EQUALS_FORM_IS_LEFT_TO_THE_GATES_OWN_USAGE_REFUSAL(box):
+    """`--engine-outage=tier-a` is not a form the gates' parser accepts.
+
+    Left alone deliberately, so their own "unknown flag" refusal speaks rather
+    than this filter swallowing a usage error and inventing a clean run. The
+    same choice `window_receipt.sh` makes about its own argv filter.
+    """
+    rc, out = box("--task", "99", "--unit", "g4", "--ceiling", "5100", "--",
+                  "bash", "tools/four_gates.sh", "--engine-outage=tier-a", "/tmp/out")
+    assert rc == 0, out
+    assert "--engine-outage=tier-a" in box.argv()
+
+
+def test_THE_TRACKED_WRAPPER_IS_WHAT_THE_REFUSAL_POINTS_AT(box):
+    """A deferral or a convention that points at nothing is how annotations vanish.
+
+    This file's sibling arm asserts `four_gates.sh` names its launcher; this one
+    asserts the launcher's own refusal names a wrapper that EXISTS, is TRACKED
+    and is EXECUTABLE. `window_receipt.sh:78` was cited in CLAUDE.md for days
+    against a file that was on origin zero times.
+    """
+    wrapper = REPO / "tools/window_receipt.sh"
+    assert wrapper.is_file(), f"{wrapper} is missing"
+    assert os.access(wrapper, os.X_OK), f"{wrapper} is not executable"
+    tracked = subprocess.run(
+        ["git", "ls-files", "--error-unmatch", "tools/window_receipt.sh"],
+        cwd=REPO, capture_output=True, text=True)
+    assert tracked.returncode == 0, "tools/window_receipt.sh is not tracked"
+    assert "tools/window_receipt.sh" in TOOL.read_text(), (
+        "the launcher's refusal must name the tracked wrapper by path")
