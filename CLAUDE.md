@@ -3704,6 +3704,18 @@ other worker's box; a brief names the box it is for.
   --list-boots`, not against the gap between a stamp and the next boot: gx10-2
   first read gates221b's death as eighteen hours BEFORE the reboot (a fifth
   unexplained stop) when it died four seconds before the box did.
+- A PERCEPTION RESTART IS NOT DONE UNTIL THE NEW CHILD'S `tick_started` EXISTS, AND THE
+  GAP BEFORE IT IS A WINDOW IN WHICH THE BRAIN SAYS THE CAMERA IS BROKEN (gx10-1,
+  2026-10-19 03:18Z, self-reported): `systemctl restart perception` returned at
+  03:18:49.7Z, the first `tick_started` came 13.9 s later (decoder warm-up, TensorRT
+  plans, the gallery load), Ryan spoke 0.9 s into the gap, and his reply rendered
+  over the `room_now` row the stopped reader had left two hours earlier (`camera_ok`
+  False, 2 h 22 m stale), so the room block said 'the camera is not ok' about a
+  camera serving 30 ms frames, and the model repeated 'dark' for 25 turns after
+  sight returned. The step line was written from `systemctl`'s exit. A dead camera
+  and a dead reader produce the same sentence because `blocks.py:324` tests the flag
+  before the age (brief 230); and a restart's done line reads the new child's first
+  row first, as the rule three entries up already says of every publish.
 - A WRAPPER ON A RECONNECTING CLIENT'S LIVE OBJECT DIES AT THE FIRST RECONNECT, WHICH IS
   THE EVENT IT WAS BUILT FOR (222, gx10-2, 2026-10-19): `roonapi.py:842` hardcodes the
   socket's construction and `_socket_watcher` calls `_server_setup` again on every
