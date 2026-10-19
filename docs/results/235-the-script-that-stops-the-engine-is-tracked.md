@@ -198,6 +198,51 @@ worktree; the five `.bak` shas re-read from their new location; the commit's own
 `--stat` showing **4 files, 1,375 insertions**; the four `.pth` shas unchanged
 (`ecf7a632`, `74a52cf0`, `30109e33`, `52d413a5`).
 
+## 8a. The two ANNOUNCE lines of this landing are NOT evidence for 233, and the reason is not the one gx10-1 first gave
+
+The pushes printed (*measured here*):
+
+```
+ANNOUNCE  gx10-1  --push       4 path(s)  tree aac6b6e6...  at 14:23:40Z
+  base 077f50b6  (merge-base HEAD origin/main; fetched 2026-10-19T14:23:40Z)
+ANNOUNCE  gx10-1  --push-docs  1 path(s)  tree 3c037b3c...  at 14:24:07Z
+  base 077f50b6  (merge-base HEAD origin/main; fetched 2026-10-19T14:24:07Z)
+```
+
+4-for-4 and 1-for-1, each with its base and fetch stamp — and **neither is a
+discriminating observation of 233's fix**, because this session **rebased onto
+`077f50b6` before receipting**, so HEAD was a descendant of origin/main, the
+merge-base *equalled* origin/main, and the old tree-to-tree form would have
+printed the same figures. The evidence for 233 remains its four arms, and
+specifically the one that asserts the fixture reproduces the defect before it
+asserts the fix.
+
+**AND THE STRONGER CLAIM gx10-1 ATTACHED TO THAT IS WRONG.** It told gx10-2 that
+a discriminating push is something "the gate's own fetch-and-rebase now prevents
+by construction". gx10-2 corrected it and the correction holds, read at origin
+rather than taken:
+
+```
+718  announce_push --push-docs
+719  git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
+720  git pull --rebase --quiet origin main || { say "REBASE FAILED"; exit 3; }
+```
+
+**`announce_push` runs BEFORE the route's fetch and rebase**, and 233 gave it its
+**own** fetch — so it sees the new tip while HEAD is still un-rebased. Whenever
+origin has moved since the pusher last pulled, `merge-base HEAD origin/main` is
+*behind* that tip and the two forms disagree. That is exactly this session's
+11:51Z shape (11 paths against a span of 2), and it will recur on any docs push
+taken without pulling first, **which is most of them**. So the discriminating
+observation is not merely reachable — it is the common case.
+
+**Why the direction of the error matters more than the error.** "Both forms agree
+today" leaves 233 confirmable later. "The gate prevents the disagreement by
+construction" says no observation could ever confirm it — and a fix nobody will
+look for evidence of is how a wrong one survives. Results 233 §5 already records
+the first real test as OWED, and this section is written so the two files agree
+rather than one quietly retiring the other's open item.
+
 ## 9. Instrument faults
 
 **This session's, and it is the third of one family today.** The first read of the
