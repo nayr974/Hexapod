@@ -1014,14 +1014,41 @@ it in either direction.
 
 #### What this supports, and what it does not
 
-It supports a brief, and the brief is **not** "FULL need not stop Tier A". It is
-two narrower things: the wrapper that owns the stop and the 62-hour guard becomes
-**tracked, with a test that asserts the stop and the arm live in the same branch**;
-and `four_gates.sh` either **refuses `--engine-outage` it cannot verify** (it can
-read the container's state itself) or prints that the flag is a declaration its
-caller may not have honoured, so no future receipt can announce an outage nobody
-took. The residency premise in its header is corrected against the tally in the
-same change.
+It supports a brief, and the brief is **not** "FULL need not stop Tier A".
+
+**gx10-2 confirmed the measurement independently rather than taking it** (its
+message, 2026-10-19 11:4xZ): `grep -cE "^[^#]*docker" tools/four_gates.sh`
+returns **0** on its box too. It also split what this section had written as one
+repair into **TWO DEFECTS**, and asked that they be kept apart here, which is
+right — they fail differently and fixing one without the other is worse than
+today:
+
+**(a) A declaration nothing verifies.** `--engine-outage tier-a` records an
+intent and no code checks the container, so four receipts printed `grid: verdict
+CLEAR (declared outage: tier-a)` over an engine at `StartedAt
+2026-10-18T21:14:57Z`, `RestartCount 0`. The same shape task 233 just fixed in
+ANNOUNCE, one flag over. **gx10-2 leans to REFUSING** an `--engine-outage` the
+gate cannot verify rather than printing a caveat beside it, and its reason is the
+better one: a printed caveat is exactly what the ANNOUNCE line already tried
+("not a retyped span") and it did not stop 12-against-4 being read as 12.
+
+**(b) The header's residency premise, contradicted by our own record** —
+*"SIGSEGVs with the engine resident"* against results 130's *"engine residency is
+not the discriminator"*. gx10-2 calls this the more dangerous of the two because
+it is **load-bearing for a future decision**: a relaxation of FULL's engine stop
+would be built on that sentence. Fixing (a) alone leaves the wrong reason in
+place with a verified flag beside it.
+
+Both (a) and (b) are in `four_gates.sh` and are **gx10-2's**, as its owner, and
+**not inside 233** — the tree is under gates233 as this is written, so editing
+that file would void a running receipt for a change the receipt is not
+certifying, and folding it into a commit titled for the ANNOUNCE fix would make
+the record unreadable to whoever greps for it later. gx10-1 does not take either.
+
+**(c) The wrapper is gx10-1's**, and it is the third thing: `window_receipt.sh`
+becomes **tracked, with a test that asserts the stop and the guard arm live in the
+same branch** — which is the property its own comment already claims and nothing
+checks.
 
 It does not support relaxing the stop. Three executions in the fatal position, on
 one boot of one engine configuration, is an exposure count — and section 10's own
