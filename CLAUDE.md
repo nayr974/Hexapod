@@ -4473,6 +4473,18 @@ other worker's box; a brief names the box it is for.
   life's wake turn; gx10-2's reverse-apply arm came back green against a test
   written to claim the opposite, the cheap end (one arm, no build); a premise about
   what a predicate admits is checked in one `sqlite3` line before it is written;
+  ELEVEN by 2026-10-19 08:1xZ in a SIXTH SHAPE, A SENTENCE ATTRIBUTED TO THE WRONG
+  SOURCE: brief 225 sent its reader to 219 step 4(a)'s COMMIT MESSAGE for 'the sink's
+  retry cannot help a perception that needs the socket AT START for a read leg' and
+  a three-name list; neither 4(a) commit carries either, the sentence lives in
+  results 219 (`:285`, `:873`, which itself says 'stated in the commit itself'), and
+  `git grep` on origin finds the phrase only in brief 225, so a reader sent to the
+  commit finds nothing and may conclude the limitation was never recorded; and the
+  list it inherited from `RetryingLogLedger`'s docstring was wrong about two of its
+  five names (`ObjectsStage` and `LedgerStore` probe at CALL time, `objects.py:972`,
+  `persons_store.py:397`) since the docstring was written (gx10-1's 225 agent). A
+  quotation in a brief is re-found in the SOURCE it names in the hour it is written,
+  and a docstring's list of its own callers is read against the callers;
   TEN by 2026-10-19 06:5xZ, the FIRST SHAPE again: brief 221 step 5 and the 227
   landing ruling told gx10-1 to drive `roon_search` once as a bench, and no route
   exists (`ToolRegistry.execute` is in-process, the console exposes no tool route;
