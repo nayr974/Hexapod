@@ -132,3 +132,5 @@ glances-away half from BUILT-OFF to LIVE; the planning session writes 3.2's
 prose line at the landing). One receipt (LIGHT unless the span says FULL),
 announced to gx10-1 with its tree and due time. Report once at done. Order on
 gx10-2: 224, then 226, then 222, 223, 207, 199, results 205's open section.
+
+AMENDED 2026-10-19 17:09Z (gx10-2's step 1, accepted): the aside's absence says WHY. Three mutually exclusive refusal counters beside `asides` (`unwired`: no seam, the moment not constructed; `no_band`: the band says none for this focus state; `err`: the seam threw), summing to the tick count so they can be added; the first cut let a throwing seam count twice and was fixed. The reason: the cadence reads `f` off `self.social_moment`, which `app.py:2719` builds only under `BRAIN_SOCIAL_MOMENT`, so with that knob off the asides vanish silently (the fail-open-below-ERROR family). STEP 4's PUBLISH STEP LINE (gx10-1) reads `BRAIN_SOCIAL_MOMENT`'s live value from the running child's environ, that one name only, never from memory or a default; if it is off, 226 lands correct and inert and the counters say so.
