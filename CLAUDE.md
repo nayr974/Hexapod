@@ -3695,6 +3695,18 @@ other worker's box; a brief names the box it is for.
   --list-boots`, not against the gap between a stamp and the next boot: gx10-2
   first read gates221b's death as eighteen hours BEFORE the reboot (a fifth
   unexplained stop) when it died four seconds before the box did.
+- A BACKOFF COMPUTED AS `2.0 ** streak` OVERFLOWS, AND AN EXCEPTION RAISED INSIDE AN
+  `except` WHOSE CONTRACT IS TO SWALLOW ESCAPES PAST EVERY GUARD ABOVE IT (229's near
+  miss, gx10-1, 2026-10-19, found by the task's own reverse-apply, which removed the
+  skip gate and reached the streak in 0.2 s): `OverflowError` past 1,024 consecutive
+  failures, raised by `_note_failure` inside `fetch()`'s `except`, whose caller never
+  expects to see a failed pull, so the raise would have reached `tick.py:886` OUTSIDE
+  the stage loop's try and taken the whole perception tick down with the camera as the
+  apparent cause, 2.84 h into a refused outage or 8.53 h into an unreachable one, with
+  Ryan's Pi off that very night. A backoff clamps its exponent (or its result) before
+  the power is taken, a bookkeeping call inside an `except` is itself guarded, and a
+  retry schedule is driven to its ceiling by a test with the streak in the thousands,
+  never only to its first few steps.
 - A DOCSTRING THAT ASSERTS A SCOPE THE LINE DOES NOT IMPLEMENT IS THE THIRD FACE OF
   THE COMMENT-AGAINST-THE-LINE RULE (2026-10-17, gx10-2's 220): `scene.py:490-497` said
   'no non-terminal run ON `reachy`' over `console/api._runs_in_flight`, which
