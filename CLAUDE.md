@@ -3528,7 +3528,11 @@ other worker's box; a brief names the box it is for.
   kills and what recovers it, and the record counts that cost beside his turns.
   The inter-box hold on code pushes during a receipt is a different thing (it
   prevents voided work, not downtime) and stays. And THE WIRING IS ASSERTED ON
-  EVERY BOX THAT RUNS THE PROCEDURE: gx10-1's `window_receipt.sh:78` called
+  EVERY BOX THAT RUNS THE PROCEDURE: gx10-1's `window_receipt.sh:78` (then an
+  untracked file in `~/bench-archive`, which no reader could open; TRACKED as
+  `tools/window_receipt.sh` by 235 on 2026-10-19, the call site now `:419`, and
+  235's step 0 found it had also been UNCALLED by every receipt of the previous
+  three days, 5 of 5 going straight to `four_gates.sh`) called
   `four_gates.sh` with NO grid arguments, so no receipt on the box the briefs
   were written for carried a grid line from 180's landing until gates188, while
   gx10-2, calling the script directly, had it throughout (the `box_census.sh`
