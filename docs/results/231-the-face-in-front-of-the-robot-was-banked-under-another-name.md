@@ -1,0 +1,307 @@
+# 231: the face in front of the robot was banked under another name
+
+Box: gx10-1. A FINDING NOTE, not a landing: no code changed, nothing was
+published, and no brief number was spent before this file existed (the planning
+session's ruling, 2026-10-19).
+
+Serves `docs/architecture/personality.md` section 2.1 (the room model:
+perception's gallery, the anonymous banks for strangers, and the three rungs an
+identity is spelled on).
+
+**No audit row moved by this note, and that is deliberate.** An audit row
+records what the robot DOES; this note records a reading of the store and
+changes nothing the robot does, so there is nothing for a row to say. The
+second reason is a collision that already happened tonight: gx10-2 holds
+section 2.1's row inside a running receipt (gates230), a previous agent moved
+that row and had to revert it, so **this note does not touch
+`personality.md` at all** and that file is byte-identical to `origin/main`'s.
+The reading below belongs to 2.1 and will be annotated there by whoever lands
+the mechanism, once the mechanism is known.
+
+**PRIVACY.** This note is about face data, so it carries counts, lengths,
+thresholds, dimensionless ratios and dates, and nothing else. No embeddings, no
+per-person similarity scores, no bearings, no boxes, no landmarks, no poses, no
+yaw angles, no camera frame or anything derived from one, no transcript text and
+no `state`-key listings. Two identities are named because they are ours and
+already in the record (`id:Ryan`, `id:Siddhang`); two person ids are named
+because they are hex handles (`450ed9`, `dae668`). No third identity appears,
+named or hinted.
+
+**PROVENANCE.** Every figure below was **measured on gx10-1** on 2026-10-19,
+read-only, against the live store. This file was written in the records worktree
+by a session that ran no store query of its own, so the SQL printed beside a
+count is **the query FORM the figure stands on**, written here against
+`brain/src/brain/store/schema.sql`, and is not a transcript of the command
+gx10-1 typed. Where that distinction matters it is marked. The three code
+citations in section 3 and the one in section 2.1 were **re-read in this hour**
+in both `/home/ryan/Repos/hexapod-227rec` and the live tree, and the verdicts
+are stated. The only relayed item is the gates230 hold above.
+
+---
+
+## 1. The subject
+
+Ryan sat in front of the robot from **03:19:05Z to 03:45:57Z** on 2026-10-19.
+Throughout that span `/health.social.moment` read `best_who` = `anon:` and
+`policy_who` = `anon:`, and **never any `id:` rung**. The robot followed him as
+an unrecognised person while holding **42 facts** and a **100-character
+summary** about him.
+
+**THE STATED SPAN AND THE STATED DURATION DISAGREE AND ARE BOTH KEPT HERE.**
+The bracket above is **26 min 52 s**; gx10-1's own words for it were "~24
+minutes". One of the two is a sampled sub-window and the note does not know
+which, so the stamps lead and the duration is not used in any arithmetic.
+
+At the **21:53Z** restart earlier the same evening the robot HAD recognised
+him: `person.enter` on the `id:` rung, twice. So this is a change inside one
+evening and not a standing condition. (The calendar date of that restart was
+not stated to this note; against a 2026-10-19T03:19Z subject "earlier the same
+evening" reads as 2026-10-18, and that is not asserted here.)
+
+---
+
+## 2. What is NOT the cause
+
+Three hypotheses, all refuted. **The refutations matter more than the open
+mechanism in section 4**, because each of them is a place a reader would
+otherwise go first, and one of them was gx10-1's own false alarm.
+
+### 2.1 Not the gallery read leg
+
+225 step 0 named a silent leg in the consolidate hook: the gallery reload
+cannot be allowed to cost a tick, so its failures are swallowed, and a gallery
+that never loaded would read exactly like a gallery that voted and refused.
+
+It loaded. **139 prototype rows across 48 person keys** were bound and
+available to the vote.
+
+```sql
+SELECT COUNT(*), COUNT(DISTINCT person_key) FROM face_prototypes;
+```
+
+**CITATION, re-read in this hour.** The brief for this note cites that leg at
+`perception/src/perception/tick.py:1490`. In both trees `:1490` is `if
+persist:`; the swallowed reload is the next statement but one, `:1492`
+(`faces.reload_gallery()`), and the docstring sentence that names the swallow is
+`:1484-1486` ("`LedgerStore.save` swallows its own store failures, and
+`FaceStage.reload_gallery` swallows its own"). The citation lands in the right
+function and on the wrong line; the function is `make_on_consolidate` and the
+leg is real.
+
+### 2.2 Not lighting
+
+`state.room_now.lighting` read `{'class': 'normal', 'mean': 0.4155}` (a
+dimensionless mean, not a frame). `camera_dark_s` was **0.0 on every row** in
+the window, and `camera_dark` rows number **0 ever**.
+
+```sql
+SELECT COUNT(*) FROM ledger
+ WHERE source = 'perception' AND json_extract(json,'$.event') = 'camera_dark';
+```
+
+### 2.3 THE RETRACTION, dated in place: not a broken join
+
+**Withdrawn 2026-10-19, same night, by gx10-1, before it reached any other
+file.** An exact-equality join read:
+
+| the wrong reading | what it would have meant |
+| --- | --- |
+| **0** prototypes for `id:Ryan` | his bank does not exist |
+| **0 of 2** named rows with any vectors | no named person has a bank |
+| **48 of 48** banks orphaned | every bank unreachable from any person row |
+
+That is a catastrophic store defect, and it was an artefact of the reader.
+`face_prototypes.person_key` is **rung-prefixed** (`'anon:450ed9'`; the column's
+own comment in `schema.sql:353` is "`entities.key` of the person row"), and
+`entities.face_person_id` is **bare hex** (`'450ed9'`), so
+
+```sql
+-- WRONG: matches nothing, ever, on any row
+... FROM face_prototypes p JOIN entities e ON p.person_key = e.face_person_id
+```
+
+cannot match a single row in either direction. Corrected with a suffix join
+**and a printed control showing the shape of each side before the join ran**:
+
+```sql
+SELECT e.key, e.face_person_id, COUNT(p.id)
+  FROM entities e
+  LEFT JOIN face_prototypes p ON p.person_key = 'anon:' || e.face_person_id
+ WHERE e.key LIKE 'id:%'
+ GROUP BY e.key;
+```
+
+| the corrected reading | |
+| --- | --- |
+| `id:Ryan` -> pid `450ed9` | **12** prototypes |
+| `id:Siddhang` -> pid `dae668` | **12** prototypes |
+| named rows with vectors | **2 of 2** |
+| banks unreachable from an `id:` row | **46 of 48**, which is expected: those 46 are anon strangers |
+
+**The gallery itself documents both key shapes**, verbatim at
+`perception/src/perception/gallery.py:395-399`:
+
+> A named row's `face_person_id` is the pid, `anon:<pid>` is where its twelve
+> slots are, and this maps one back to the other.
+
+(The quoted sentence occupies `:395-397` inside the cited `:395-399` block; the
+remaining two lines are the pre-migration-0012 clause. The range resolves and
+contains the sentence.) So the join was sound and documented, and the bug was
+the reader's alone.
+
+**`CLAUDE.md` records this exact trap against this project already** -- "a
+presence row's `$.pid` is bare hex while the ledger's `person_key` is
+`anon:<hex>`, so an exact join reads 0 of 521 where a suffix join reads 24. A
+join across two writers is shown a row it must match before its zero is
+believed" (2026-09-26, task 113). It was recorded, and it was repeated anyway.
+What caught it the second time was the same thing the entry asks for: the
+printed control of each side's shape.
+
+---
+
+## 3. So the vote ran and did not resolve
+
+All three citations below were **re-read in this hour and all three resolve**,
+at identical line numbers in the records worktree (`6bcac32c`) and in the live
+tree (`45ca4ab8`):
+
+| citation | line | resolves |
+| --- | --- | --- |
+| `gallery.py:68` | `MATCH_THRESHOLD = 0.4` | yes |
+| `gallery.py:252` | `if score < MATCH_THRESHOLD:` -> `continue` | yes |
+| `gallery.py:72` | `SCORE_TOPK = 3` | yes |
+
+`score` is the mean of the top `SCORE_TOPK` similarities for that person
+(`:247`), so the refusal at `:252` is a refusal against a three-sample mean and
+not against a single best match. The gallery was loaded (2.1), the room was lit
+(2.2), his bank held its twelve slots (2.3) -- and the vote returned no match
+for the whole span.
+
+---
+
+## 4. The measurement that is this note's reason for existing
+
+**Stated as a correlation, with the mechanism OPEN.**
+
+A **12-vector bank** whose `first_seen` is **2026-10-19T03:25:37Z** and
+`last_seen` **03:48:56Z** -- built while he sat in front of the robot -- has
+`person_key` **`anon:dae668`**. And `anon:dae668`'s entity row is
+**`merged_into 'id:Siddhang'`**, the other named person.
+
+Meanwhile `entities['id:Ryan']` carries `face_person_id` **`450ed9`**,
+`enrolled_by` **`'conversation'`**, `last_seen` **2026-10-19T00:02:44.229Z** --
+three hours and nineteen minutes before he sat down, and never moved during the
+span.
+
+In the same half hour the ledger holds **`person.key_migrated` 39 rows** and
+**`person.minted` 9**.
+
+```sql
+SELECT person_key, COUNT(*), MIN(first_seen), MAX(last_seen)
+  FROM face_prototypes GROUP BY person_key HAVING COUNT(*) >= 8;
+
+SELECT key, face_person_id, enrolled_by, merged_into, last_seen
+  FROM entities WHERE key IN ('id:Ryan', 'anon:dae668');
+
+SELECT json_extract(json,'$.event'), COUNT(*) FROM ledger
+ WHERE source = 'perception' AND ts >= '2026-10-19T03:19:05'
+   AND ts <  '2026-10-19T03:49:00'
+   AND json_extract(json,'$.event') IN ('person.key_migrated','person.minted')
+ GROUP BY 1;
+```
+
+So: **the evening's new vectors of the face in front of the robot accumulated
+under a bank that merges to someone else, while the roster key stayed `anon:`.**
+
+**TWO READINGS HERE ARE ONE READING, and the note says so rather than counting
+them twice.** `anon:dae668` is the bank `id:Siddhang`'s `face_person_id`
+resolves to in 2.3, and `person_key` is unique per bank with
+`prototype_index` capped at 0..11 (`schema.sql:354`), so the twelve prototypes
+attributed to `id:Siddhang` in 2.3 and the twelve-vector bank built tonight are
+**the same twelve rows**. They are not two independent measurements. A
+consequence follows IF the bank's `first_seen` above is the minimum over its
+twelve rows: then that bank holds only tonight's vectors, i.e. its slots turned
+over completely. The aggregation was not stated to this note, so that is an open
+reading and not a claim.
+
+### THE MECHANISM IS OPEN
+
+gx10-1 has **not** read the path that chooses which bank a prototype is appended
+to, **nor** the demotion clause, **nor** the `merged_into` writer. **This is a
+correlation in the store, not an established cause.** Nothing here establishes
+that the merge caused the refusal, that the refusal caused the merge, or that
+either caused the other; a third writer upstream of both is not excluded.
+
+Ryan has flagged something adjacent before -- that most minted face ids were his
+own face. This reading is **consistent with that report** and **does not claim
+to explain it**.
+
+---
+
+## 5. Two further measurements, neither a cause
+
+Both are context for section 4 and neither is offered as a mechanism.
+
+* The banks holding **>= 8 vectors are 5** (four of 12, one of 10), and **all
+  five have `anon:` entity keys** -- four `merged`, one `live`. Not one
+  substantial bank sits under an `id:` key.
+* `entities` holds **2 rows on the `id:` rung** against **205 carrying a
+  `face_person_id`**.
+
+```sql
+SELECT COUNT(*) FROM entities WHERE key LIKE 'id:%';
+SELECT COUNT(*) FROM entities WHERE face_person_id IS NOT NULL;
+```
+
+The arithmetic is consistent with 2.1's census: five banks at >= 8 account for
+58 of the 139 prototype rows, leaving 81 spread across the other 43 person
+keys.
+
+---
+
+## 6. What this note owes and does not have
+
+Both are **OWED**, and neither is manufactured here.
+
+**6a. The writer read (OWED).** The three paths named in section 4 as unread:
+the append path that chooses a bank for a new prototype, the demotion clause
+that lets an `id:` rung go, and the one writer of `entities.merged_into`. Until
+those are read, section 4 stays a correlation. The starting points, by name and
+not by line number, because this note's own citation check in 2.1 found a line
+number one statement off: `persons_store.save` (the 60 s bank pass),
+`perception/src/perception/persons.py`, the identity-linger clause in
+`perception/src/perception/track.py`, and the `merged_into` writer reachable
+from `brain/src/brain/store/acl.py:284`'s column set.
+
+```sql
+-- the writer column answers for every row ever written, and is silent for
+-- rows that do not exist, which is where an AST census is the right tool
+SELECT writer, COUNT(*) FROM face_prototypes GROUP BY writer;
+```
+
+**6b. A live re-check when Ryan is next in frame (OWED).** Read, in one call,
+`/health.social.moment`'s `best_who` and `policy_who`, and in the same minute:
+
+```sql
+SELECT key, face_person_id, merged_into, last_seen FROM entities
+ WHERE key LIKE 'id:%';
+SELECT person_key, COUNT(*), MAX(last_seen) FROM face_prototypes
+ GROUP BY person_key HAVING COUNT(*) >= 8;
+```
+
+The discriminating question is whether a NEW bank is being opened under a
+merged `anon:` key while he is recognised, or only while he is not.
+
+---
+
+## 7. The record
+
+* **No audit row moved.** `docs/architecture/personality.md` is untouched by
+  this note and byte-identical to `origin/main`'s; section 2.1's row moves with
+  **230**, gx10-2's, which was inside a running receipt (gates230) when this
+  was written. The reading above belongs to 2.1 and is annotated there by
+  whoever lands the mechanism.
+* Nothing was fixed and nothing is proposed here.
+* The retraction in 2.3 is dated in place, 2026-10-19, and the two figures it
+  withdrew (`0` prototypes for `id:Ryan`; `48 of 48` banks orphaned) must not
+  be quoted from anywhere.
