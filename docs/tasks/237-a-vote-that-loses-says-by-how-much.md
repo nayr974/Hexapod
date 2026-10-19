@@ -73,3 +73,5 @@ through the tracked wrapper, its `docker inspect` before and after in results
 235; announced to gx10-2 with its tree and due time. The 2.1 audit row annotated
 in the same push (the planning session's prose line at the landing). Order on
 gx10-1: now; the owed reads as their events arrive.
+
+LANDED, LIVE AND DONE 2026-10-19 19:06Z (gx10-1): code c751b481 and e61395f3 (gates237 FULL green, taken THROUGH `tools/window_receipt.sh`, 235's owed read), published 16:35:36Z by the ordered restart; results 237 and the 2.1 audit row at 6f566fac. Step 4 read over 2 h 8 m of him in frame: 49,920 votes, 48,504 cleared (97.16 percent), 1,416 lost (195 under 0.20, 660 in 0.20-0.30, 561 in 0.30-0.40), 39.6 percent of refusals within 0.10 of the threshold; `person.identity_edge` 51 rows; `person.bank_append` 0 (his bank full, ARRIVING). The window's cost from `window_cost.py`: 1 of his turns, 3 faculty passes. The drain fix (RYAN-DECISIONS 97, accepted) rode this landing.

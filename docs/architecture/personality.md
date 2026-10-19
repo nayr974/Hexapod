@@ -83,7 +83,14 @@ hysteresis and resurrection, a gallery of enrolled people and **anonymous
 banks** for strangers, so a stranger who visits twice is the same stranger and
 introducing them names a bank that already exists. Identity is spelled on
 three rungs (`tr:` a track, `anon:` a known stranger, `id:` a named person) and
-every migration between rungs is a row that says which way it went. Presence is
+every migration between rungs is a row that says which way it went. A face
+match that loses says by how much: the best score below the threshold is kept
+on the roster row and counted by band each tick, every change between named
+and unnamed leaves a row, and every new face sample records which bank it went
+into, so a night when the robot treats him as a stranger can be read as a
+distribution against the threshold instead of an absence (237, live 2026-10-19
+16:35Z; the first read: 97 percent of his face's votes clear, the refusals
+narrow). Presence is
 the detection's age (`in_view` within four seconds) and a roster that outlives
 a glance away by tens of seconds, two different zeros. Objects carry persistent
 keys across sightings and a bearing in the body's frame, so the robot can turn
