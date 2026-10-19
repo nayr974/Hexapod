@@ -1878,7 +1878,13 @@ other worker's box; a brief names the box it is for.
   run: `make units-install` sat before the guard and re-installed six unit
   files under a line reading DRY RUN (no behavioural effect, assessed after);
   the guard's proof is the target's mtime unchanged across the run. And an
-  incoming check's base is `merge-base HEAD origin/main`, never HEAD: the same
+  incoming check's base is `merge-base HEAD origin/main`, never HEAD (AND THE
+  OUTGOING SPAN'S, 2026-10-19, 233: `push_gate.sh`'s ANNOUNCE line diffed
+  `origin/main..HEAD` and announced 12 paths for a span of 4, eight of them the
+  other box's; `A..B` is a COMMIT RANGE to `git log` and a TREE PAIR to `git diff`,
+  and the file used both spellings one line apart with only one wrong, the
+  two-spellings family with no misspelling in it; the base is the merge-base after
+  a fetch and the line names it): the same
   session read its own unpushed app.py as "CODE ARRIVED" for the third time.
 - A query result is read in the same call as the sentence that quotes
   it, the clock rule's twin: a stale reading does not announce itself,
@@ -2751,7 +2757,7 @@ other worker's box; a brief names the box it is for.
   entry about the fault that froze `passed` at 22 while `dropped` climbed to
   8,429, which is itself the stale-citation rule this file states three
   paragraphs about); fixed brain-side in
-  `frame_who` (3cf370a4, roster-key space: `id:<label>` else `track:<id>`): on 2026-10-09 with Ryan in the room and identified,
+  `frame_who` (3cf370a4, roster-key space: `id:<label>` else `track:<id>`; AND THAT COMMIT INVENTED THE TRACKER RUNG'S SPELLING, `track:` where perception writes `tr:` (`people.py:414,588`), so a fix for a namespace mismatch shipped a second one a rung down, 12 `track:` pose rows against 1,072 `tr:` person keys and 0 `anon:` pose rows ever; brief 236, gx10-2, 2026-10-19; a rung's spelling has one owner both packages import): on 2026-10-09 with Ryan in the room and identified,
   `passed` froze at 22 while `dropped` climbed to 8,429 and the relay's cursor
   tracked the document's seq in lockstep (a healthy feed discarded whole),
   which from outside read as `policy: follow`, i.e. working; the fault dates

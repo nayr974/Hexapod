@@ -1,0 +1,56 @@
+# 236: one spelling for the tracker rung
+
+Box: **gx10-2** (brain code; a half-hour change). Author: the planning session,
+2026-10-19 12:0xZ, on gx10-2's read confirmed by gx10-1's census. Serves
+**`docs/architecture/personality.md` section 3.1** (the gaze policy: the person
+the head follows is named by perception's own roster key) and section 14's
+rule. Third person.
+
+## The fault, measured
+
+`brain/body/gaze_policy.py:441` spells the tracker rung `TRACK_WHO_PREFIX =
+"track:"`; perception spells it `tr:` (`perception/people.py:414` `TRACK_RUNG =
+"tr:"`, `:588` `return f"tr:{track.track_id}"`). gx10-1's all-time pose-row
+census: `who` prefixes `id:` 28,760, `track:` 12, `anon:` 0 ever, against
+person-row keys `id:` 16,528, `anon:` 2,177, `tr:` 1,072. An exact join on the
+tracker rung is a clean zero for ever. The provenance: CLAUDE.md records
+`3cf370a4` as the repair for `frame_who` returning bare `'Ryan'` where `Follow`
+carried `'id:Ryan'` (the fault that froze `passed` at 22 while `dropped` climbed
+to 8,429); that commit moved `frame_who` into roster-key space, got the `id:`
+rung right, and INVENTED the tracker rung's spelling instead of reading
+perception's. A fix for a namespace mismatch shipped a second namespace mismatch
+one rung down. 224's `who` on the frame (perception's own key) now carries the
+right spelling on every frame from a perception that has it, so the fault is
+live only on the fallback ladder for an older frame and in every reader that
+joins pose rows to person rows by the `track:` prefix.
+
+## Steps
+
+0. **Re-read the premises** (every spelling of the tracker rung across
+   `brain/`, `perception/`, `tests/` and `docs/contracts/`, by grep for both
+   forms with the counts; every reader that joins on it). Record what does not
+   reproduce.
+
+1. **One owner.** The rung spellings (`id:`, `anon:`, `tr:`) live in one place
+   both packages import (the pattern `PERCEPTION_ROOM_HEARTBEAT_S` already
+   uses; `row_keys`' deliberate duplicate pair held equal by
+   `test_the_two_keys_modules_agree` is the fallback if a shared import is not
+   available across the two packages), and `frame_who`'s fallback ladder spells
+   `tr:` from it.
+
+2. **The pose rows already written are not rewritten**; a reader that joins on
+   the rung accepts both spellings for rows older than the landing, by a cut
+   date written beside the join, and results 236 records the 12 `track:` rows
+   as the pre-landing population.
+
+3. **Tests.** The two packages' spellings asserted equal by import, not by
+   literal; `frame_who` on an older frame with a track id and no `who` yields
+   `tr:<id>`; by reverse-apply the pre-fix ladder yields `track:<id>` (the live
+   defect, asserted).
+
+## Acceptance
+
+Results 236 with the census and the reverse-apply red; receipt by
+`tools/receipt_mode.py`, announced to gx10-1; the 3.1 audit row annotated in
+the same push (the planning session's prose line at the landing). Order on
+gx10-2: after 226, before 234.
