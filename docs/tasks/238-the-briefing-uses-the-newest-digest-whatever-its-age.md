@@ -46,3 +46,5 @@ session's prose line at the landing). Order on gx10-2: after 226, before 234
 (a one-knob change); 96's ruling is the whole specification.
 
 LANDED AND DONE 2026-10-19 20:06Z (gx10-2, read from origin at the 20:05Z check-in): code and results 238 with the 9 audit row at db60804b (19:55Z); live at gx10-1's next gated brain restart with 226.
+
+DONE REPORT 2026-10-19 21:03Z (gx10-2): gates238b LIGHT green on tree b9904c19 (19:44:38Z to 19:54:13Z, 9,660 passed plus 14 skipped, reconciled against gates235u's 9,645 plus 16 as +13 arms and the two tokenizer cases); the push refused first (the planning session's b726401a landed during the gates, exit 5 on ancestry), the union taken under the documented docs-only narrowing (`make lint` on the union, both mind files sha256-identical at origin). `Digest.newest` beside `Digest.of`, the nightly legs' date-exact read kept and pinned by the arm asserting nothing moved; no age limit, pinned at 1, 7, 30 and 365 days; the digest's date travels with every line it produced; reverse-apply 8 of 13 red.
