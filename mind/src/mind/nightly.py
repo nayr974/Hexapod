@@ -126,6 +126,8 @@ DONE = "done"
 FAILED = "failed"
 TIMEOUT = "timeout"
 SKIPPED = "skipped"
+DEFERRED = "deferred"
+ABANDONED = "abandoned"
 
 
 # ------------------------------------------------------------- the context
@@ -386,7 +388,12 @@ class FacultyRun:
 
 #: `jobs.last_status` values a stamp writes. `success` is the only one that
 #: satisfies the resume guard; the rest are the gap the next night sees.
-STATUS = {DONE: "success", FAILED: "error", TIMEOUT: "timeout", SKIPPED: "skipped"}
+#: TASK 232 adds two. `deferred` is "the engine was not there, this date is
+#: still owed"; `abandoned` is "it was owed for RETRY_MAX_DAYS and is now a gap
+#: its dependants can see". Both are distinct from `error`, which keeps its
+#: meaning: the leg ran, reached a model, and did not do its job.
+STATUS = {DONE: "success", FAILED: "error", TIMEOUT: "timeout", SKIPPED: "skipped",
+          DEFERRED: "deferred", ABANDONED: "abandoned"}
 
 #: The key a faculty says "I ran and did not do my job" with. Task 18 Part F,
 #: finding F2, and the planning session's ruling of 2026-09-07 on it, verbatim:
@@ -404,17 +411,101 @@ STATUS = {DONE: "success", FAILED: "error", TIMEOUT: "timeout", SKIPPED: "skippe
 OK_KEY = "ok"
 
 
+#: Re-exported from the seam that sets it so this module has ONE spelling of
+#: the mark and not a copy. `becoming` imports nothing from here at module
+#: scope, so the direction is safe.
+from .becoming import UNREACHABLE_PREFIX  # noqa: E402
+
+#: TASK 232: how many nights a date may be re-offered before it is abandoned.
+#:
+#: THREE, and the reason is the digest's inputs rather than a round number. A
+#: faculty's corpus is `ledger` rows for its target date, which do not expire,
+#: so a digest produced three days late is still THAT DAY'S digest and not a
+#: worse one -- the lateness costs the briefing a surface for three mornings,
+#: not the digest its content. The bound exists at all because an unbounded
+#: retry of a date nobody will ever serve is how a window fills with corpses:
+#: at N dates owed, every night runs N times the legs.
+#:
+#: Three also covers the observed failure mode with room. Both recorded errors
+#: were single bad minutes -- `@2026-09-28` at the scheduled grid into an
+#: ordinary bad minute of Tier A, `@2026-10-17` at a boot catch-up 4.6 min into
+#: a weight load -- and either would have been caught by the NEXT night.
+RETRY_MAX_DAYS = 3
+
+
+#: The gateway's own word for "I did not send this call", unchanged since
+#: before 232 and NOT re-spelled by it: `tests/rules/test_mind_briefing.py:233`
+#: asserts a faculty's outcome carries exactly `"held"`, so the seam keeps its
+#: vocabulary and the CLASSIFICATION happens here instead.
+HELD_WHY = "held"
+
+
+def deferrable_why(outcome: Mapping[str, Any] | None) -> str:
+    """The reason, when a faculty failed WITHOUT A MODEL EVER ANSWERING.
+
+    Task 232. Two classes, and the record says both are real:
+
+    * **the engine was not there** -- `becoming.call_json` marks it with
+      `UNREACHABLE_PREFIX`. `nightly:becoming@2026-10-17` died this way in
+      0.546 s on a `ConnectError` at a boot catch-up, 4.6 min into a weight
+      load.
+    * **the gateway held the call** -- `why` is exactly `"held"`.
+      `nightly:becoming@2026-09-28` died this way in 0.369 s at the scheduled
+      08:45Z grid, its own `after_guards.outcome` reading
+      `{"action": "comprehend", "error": "held", "ok": false}`.
+
+    **BOTH, BECAUSE HELD IS HALF THE POPULATION.** 232's first cut deferred
+    only the connection class, on the reasoning that `held` is the gateway
+    working as designed and had no observed occurrences. gx10-1's census of
+    its `jobs` table refuted the second half: of the two recorded `becoming`
+    failures in 39 nights, ONE IS A HELD CALL, and a `deferred` class that
+    covered only connection failures would have saved the 10-17 digest and
+    not the 09-28 one. What the two share is the thing that matters -- no
+    model ever saw the work, so nothing about the night argues against
+    offering the date again.
+
+    `becoming.call_json` is the one seam every nightly model call goes through
+    (verified, not taken from its docstring: no faculty reaches
+    `complete_json` or `stream_json` by any other route), so both marks arrive
+    here without a second channel.
+
+    Returns "" when the outcome is neither, so the caller branches on a string
+    it can also log.
+    """
+    if not isinstance(outcome, Mapping):
+        return ""
+    for key in ("why", "reason", "error"):
+        text = outcome.get(key)
+        if not isinstance(text, str):
+            continue
+        if text.startswith(UNREACHABLE_PREFIX) or text == HELD_WHY:
+            return text
+    return ""
+
+
 def failed_outcome(state: str, outcome: Mapping[str, Any] | None) -> str:
-    """`done` becomes `failed` when the outcome says `ok: false` (F2).
+    """`done` becomes `failed` when the outcome says `ok: false` (F2), or
+    `deferred` when NO MODEL EVER ANSWERED -- the engine was
+    not there, or the gateway held the call (task 232).
 
     Only an explicit `False` counts. A faculty that returns no `ok` key at all
     (predict, loom, the reflective nightlies) is unchanged, and so is one that
     returns `ok: True` with a `skipped` reason -- "I ran, there was nothing to
     do" is a success and always was.
+
+    THE SPLIT IS THE POINT. `error` means the leg reached a model and did not
+    do its job, which is a fact about the night that will not change on a
+    retry. `deferred` means nothing answered, which says nothing at all about
+    the work and is the one case where offering the same date again is honest.
+    Before 232 both were `error`, both were stamped on a dated one-shot that
+    never fires twice, and `becoming`'s 2026-10-17 digest was lost to a 0.546 s
+    `ConnectError` 4.6 minutes into an engine's weight load.
     """
     if state != DONE or not isinstance(outcome, Mapping):
         return state
-    return FAILED if outcome.get(OK_KEY) is False else state
+    if outcome.get(OK_KEY) is not False:
+        return state
+    return DEFERRED if deferrable_why(outcome) else FAILED
 
 
 def week_of(day: date) -> date:
@@ -487,6 +578,15 @@ def stamp(store: StoreLike, run: FacultyRun, day: date, *, writer: str,
         "window": f"{window[0]}-{window[1]}",
         "deps": list(deps),
     }
+    #: TASK 232: how many times this (faculty, date) has been attempted,
+    #: carried on the row rather than counted from the ledger, because the
+    #: ledger cannot distinguish a leg re-offered after a deferral from the
+    #: same leg run twice by a hand `--date`. Read from the row being
+    #: replaced, so the count survives the rewrite that a one-shot stamp
+    #: otherwise erases -- the whole reason the two lost digests looked like
+    #: single events rather than a leg that had used up its only chance.
+    prior = stamp_row(store, run.name, day, cadence=cadence) or {}
+    detail["attempts"] = attempts_of(prior) + 1
     value: dict[str, Any] = {
         "schedule": f"{window[0]}-{window[1]}",
         "after_guards": detail,
@@ -520,6 +620,131 @@ def missing_for(
     """Which faculties still owe `day` a run. The resume set."""
     chosen = faculties if faculties is not None else registry()
     return [f.name for f in chosen if not stamped(store, f.name, day, cadence=f.cadence)]
+
+
+def attempts_of(row: Mapping[str, Any] | None) -> int:
+    """How many times this (faculty, date) has been attempted. Task 232.
+
+    **IT LIVES IN `after_guards`, NOT IN A COLUMN**, and that is a reading of
+    the schema rather than a preference: `jobs` has a fixed column set
+    (`id, key, ts, updated_at, writer, schedule, misfire_policy, after_guards,
+    last_start, last_end, last_status, running_pid, wall_cap_s`) and the store
+    REFUSES an unknown key rather than silently dropping it -- the first cut of
+    232 put `attempts` at the top level and `Store.set` raised `ColumnError`.
+    `after_guards` is already the detail blob the row carries for exactly this
+    kind of thing, so the count needs no migration and rides where
+    `/health.nightly` already renders it.
+
+    Absent reads as 0, so every stamp written before 232 counts as one prior
+    attempt once it is rewritten, which is the direction that under-retries
+    rather than over-retries an old date.
+    """
+    if not isinstance(row, Mapping):
+        return 0
+    guards = row.get("after_guards")
+    if isinstance(guards, Mapping):
+        return int(guards.get("attempts") or 0)
+    return 0
+
+
+def retryable(store: StoreLike, faculty: str, day: date, *,
+              cadence: str = "nightly", max_days: int = RETRY_MAX_DAYS) -> bool:
+    """May `day` be offered to `faculty` again? Task 232 step 2.
+
+    True when the leg has a stamp that is NOT success and has been attempted
+    fewer than `max_days` times. False for a leg that never ran at all on that
+    date -- a date with no stamp is not a retry, it is a night that did not
+    happen, and offering every such date would re-run the whole history.
+    """
+    row = stamp_row(store, faculty, day, cadence=cadence)
+    if not row or row.get("last_status") == STATUS[DONE]:
+        return False
+    if row.get("last_status") == STATUS[ABANDONED]:
+        return False
+    return attempts_of(row) < max_days
+
+
+def abandon_exhausted(store: StoreLike, today: date, *, writer: str,
+                      faculties: Sequence[Faculty] | None = None,
+                      max_days: int = RETRY_MAX_DAYS) -> dict[str, list[str]]:
+    """Stamp `abandoned` on every leg that used its last offer. Task 232 step 2.
+
+    A GAP ITS DEPENDANTS CAN SEE, which is the whole point of the bound: a
+    date that stops being retried must say so, or it reverts to the state 232
+    exists to fix -- a dated row frozen at `error` that nobody reads and
+    nothing will ever touch again. `abandoned` is terminal, `retryable`
+    refuses it, and `stamped` still reads it as not-success so the gap stays
+    visible to `/health.nightly` and to `digest.gaps`.
+
+    Run BEFORE the owed pass, so a leg promoted here is not also offered this
+    night: the promotion and the offer read the same `attempts`, and doing
+    them in the other order would spend a fourth attempt on a leg the bound
+    had already retired.
+
+    Returns `{date: [faculty, ...]}` for what it retired, for the caller's log.
+    """
+    chosen = faculties if faculties is not None else registry()
+    out: dict[str, list[str]] = {}
+    for back in range(max_days + 1, 0, -1):
+        day = today - _dt.timedelta(days=back)
+        retired: list[str] = []
+        for f in chosen:
+            row = stamp_row(store, f.name, day, cadence=f.cadence)
+            if not row:
+                continue
+            status = row.get("last_status")
+            if status in (STATUS[DONE], STATUS[ABANDONED]):
+                continue
+            if attempts_of(row) < max_days:
+                continue
+            value = dict(row)
+            guards = dict(value.get("after_guards") or {})
+            guards["abandoned_after"] = attempts_of(row)
+            guards["abandoned_reason"] = (
+                f"owed for {max_days} attempts and never completed; "
+                f"last status {status}")
+            value["after_guards"] = guards
+            value["last_status"] = STATUS[ABANDONED]
+            for column in ("id", "key", "ts", "updated_at", "writer"):
+                value.pop(column, None)
+            try:
+                store.set("jobs", stamp_name(f.name, day, cadence=f.cadence),
+                          value, writer=writer)
+                retired.append(f.name)
+            except Exception:  # noqa: BLE001 - a stamp write must not kill the window
+                log.warning("nightly: abandon stamp failed for %s @ %s",
+                            f.name, day, exc_info=True)
+        if retired:
+            out[day.isoformat()] = retired
+    return out
+
+
+def owed_dates(store: StoreLike, today: date, *,
+               faculties: Sequence[Faculty] | None = None,
+               max_days: int = RETRY_MAX_DAYS) -> dict[str, list[str]]:
+    """Dates BEFORE `today` that legs still owe and may still be offered.
+
+    **THE DEFECT THIS EXISTS FOR.** `arm_resume` only ever targets the date of
+    the window it is standing in (`brain/scheduler/nightly.py`, the
+    `if not (begin <= now < finish): return None` guard), so a leg that failed
+    at the window's end, or at a boot catch-up outside any window, is never
+    offered its date again -- the next window targets the next date, and the
+    dated one-shot row `nightly:<leg>@<date>` keeps its `error` for ever.
+    Twenty green legs beside one red is the shape nobody reads.
+
+    Returns `{date.isoformat(): [faculty, ...]}` for the `max_days` days
+    before `today`, oldest first, so the caller runs the oldest owed date
+    first and a backlog drains in order rather than by luck.
+    """
+    chosen = faculties if faculties is not None else registry()
+    out: dict[str, list[str]] = {}
+    for back in range(max_days, 0, -1):
+        day = today - _dt.timedelta(days=back)
+        names = [f.name for f in chosen
+                 if retryable(store, f.name, day, cadence=f.cadence, max_days=max_days)]
+        if names:
+            out[day.isoformat()] = names
+    return out
 
 
 # ------------------------------------------------- the gateway, from a child

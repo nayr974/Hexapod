@@ -390,6 +390,33 @@ def comprehend_deadline_s(
     return round(min(sized, float(cap_s)), 1)
 
 
+#: TASK 232: the exception names that mean THE ENGINE WAS NOT THERE, as opposed
+#: to a model that answered and answered badly. Matched by name, the way
+#: `GatewayHeld` already is, because `mind/pyproject.toml` declares
+#: `dependencies = []` -- mind can import neither `brain` nor `httpx`, so the
+#: classes themselves are not importable here and an `isinstance` is not
+#: available. The set is closed and a name outside it falls through to the
+#: ordinary error path, which is the safe direction: an unrecognised failure
+#: is stamped `error` and keeps today's behaviour rather than silently
+#: becoming a retry.
+#:
+#: `ConnectError` is the one the record carries: `nightly:becoming@2026-10-17`
+#: died on it in 0.546 s at the boot catch-up of 2026-10-18T21:19:33Z, 4.6 min
+#: into the engine's weight load (results 223 section 7.2). The others are the
+#: same condition by another transport: `TierUnavailable` is the brain's own
+#: word for it (CLAUDE.md, "tier a dropped the connection"), and the two
+#: builtins are what a bare socket raises when nothing is listening.
+UNREACHABLE_EXC = frozenset({
+    "ConnectError", "ConnectTimeout", "ConnectionRefusedError",
+    "ConnectionError", "TierUnavailable",
+})
+
+#: Carried on the `why` so the stamp can tell the two apart without a second
+#: channel. Read only by `nightly.unreachable_why`; a faculty's outcome shows
+#: it verbatim, which is what a reader of `/health.nightly` wants to see.
+UNREACHABLE_PREFIX = "engine unreachable: "
+
+
 def call_json(
     ctx: Any,
     messages: Sequence[Mapping[str, Any]],
@@ -433,7 +460,18 @@ def call_json(
         )
     except Exception as exc:  # noqa: BLE001 - a failed call is an outcome
         name = type(exc).__name__
-        why = "held" if name == "GatewayHeld" else f"{name}: {exc}"
+        if name == "GatewayHeld":
+            why = "held"
+        elif name in UNREACHABLE_EXC:
+            #: TASK 232. THE ENGINE WAS NOT THERE, which is not the same outcome as
+            #: a model that answered badly, and the night must not spend its one
+            #: dated shot on it. Prefixed rather than given its own return value so
+            #: every existing caller keeps the `(payload, why)` contract and shows
+            #: the reason in its outcome exactly as before; `nightly.unreachable_why`
+            #: is the one reader of the prefix.
+            why = f"{UNREACHABLE_PREFIX}{name}: {exc}"
+        else:
+            why = f"{name}: {exc}"
         log.info("becoming: %s call did not complete (%s)", consumer, why)
         return None, why
     return (dict(reply) if isinstance(reply, Mapping) else None), (

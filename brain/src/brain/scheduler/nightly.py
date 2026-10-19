@@ -418,7 +418,61 @@ class NightlyWindow:
         self.last = payload
         states = {f["name"]: f["state"] for f in payload.get("faculties", [])}
         log.info("nightly: window for %s done: %s", day, states)
+        payload["owed"] = await self._run_owed(day)
         return payload
+
+    async def _run_owed(self, today: _dt.date) -> dict[str, Any]:
+        """Offer earlier dates that are still owed. **Task 232 step 2.**
+
+        THE DEFECT THIS CLOSES. `arm_resume` targets only the date of the
+        window it is standing in, and refuses outright outside one
+        (`if not (begin <= now < finish): return None`), so a leg that failed
+        at the window's end -- or at a boot catch-up outside any window -- was
+        never offered its date again: the next window targets the next date,
+        and `nightly:<leg>@<date>` kept its `error` for ever. That is how
+        `becoming`'s 2026-10-17 digest was lost to a 0.546 s `ConnectError`,
+        and why the loss was permanent rather than late.
+
+        It runs AFTER tonight's own window, never instead of it: tonight's
+        date is the one a reader is waiting on, and a backlog must not delay
+        it. Oldest owed date first, so a backlog drains in order.
+
+        The pool does the rest with machinery it already had: `only=` limits
+        the run to the legs that owe that date, and `resume=True` skips any
+        that reached success in between, so "fan-out is non-atomic, do not
+        wholesale re-run" holds unchanged.
+        """
+        from mind.nightly import abandon_exhausted, owed_dates
+
+        out: dict[str, Any] = {}
+        try:
+            retired = await asyncio.to_thread(
+                abandon_exhausted, self.store, today, writer=self.pool.writer,
+                faculties=self.pool.faculties())
+            owed = await asyncio.to_thread(
+                owed_dates, self.store, today, faculties=self.pool.faculties())
+        except Exception:  # noqa: BLE001 - a retry must never cost the window
+            log.warning("nightly: owed-date scan failed", exc_info=True)
+            return {"error": "scan failed"}
+        if retired:
+            log.info("nightly: abandoned after the retry bound: %s", retired)
+            out["abandoned"] = retired
+        for iso_day, names in owed.items():
+            day = _dt.date.fromisoformat(iso_day)
+            log.info("nightly: re-offering %s to %d owed faculties: %s",
+                     iso_day, len(names), ", ".join(names))
+            try:
+                payload = await asyncio.to_thread(
+                    self.pool.run, self.store, target_date=day, only=names)
+            except Exception:  # noqa: BLE001
+                log.warning("nightly: re-offer of %s failed", iso_day, exc_info=True)
+                out.setdefault("failed", []).append(iso_day)
+                continue
+            out.setdefault("retried", {})[iso_day] = {
+                f["name"]: f["state"] for f in payload.get("faculties", [])
+                if f["name"] in set(names)
+            }
+        return out
 
     def _gateway_call(self) -> Callable[[dict], dict] | None:
         if not self.config.gateway or self.gateway is None:
