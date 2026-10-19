@@ -1479,7 +1479,13 @@ TICK_HEAD_BACKOFF_S = "backoff_s"
 #: The class being held, or `None` outside an outage -- `None` and never `""`,
 #: which sqlite3's shell renders identically.
 TICK_HEAD_FAIL_CLASS = "fail_class"
-#: The current outage's first failed attempt, ISO, or `None`.
+#: The current outage's first failed attempt, ISO, or `None`. STAMPED ONCE
+#: WHEN THE OUTAGE OPENS AND STORED, never derived at read time: `summary_row()`
+#: is read more than once and a published instant that differs between two
+#: reads of one row is a lying row. `TICK_HEAD_OUTAGE_S` beside it IS derived,
+#: because an age is supposed to grow. `since + outage_s` is not an instant a
+#: reader should compute -- the stamp is wall, the age monotonic, and the row's
+#: own `ts` says when it was written.
 TICK_HEAD_OUTAGE_SINCE = "outage_since"
 #: Its length at this row, seconds, or `None`.
 TICK_HEAD_OUTAGE_S = "outage_s"

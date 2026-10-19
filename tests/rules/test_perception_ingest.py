@@ -1294,42 +1294,96 @@ def test_the_first_success_writes_the_closing_row_with_the_outages_length(
     assert snap[TICK_HEAD_OUTAGE_S] is None
 
 
-def test_the_outages_start_and_its_length_agree_in_one_clock_domain(raising_http):
-    """THE TWO-CLOCK-DOMAINS CHECK, and it is the reason `since` is derived
-    from the monotonic delta rather than stamped at the open.
+def test_the_outage_start_is_stamped_once_at_the_open_and_never_moves(raising_http):
+    """THE ARM THAT REPLACES A WRONG INVARIANT, and the history matters because
+    the wrong one caused a real defect.
 
-    `seconds` is a difference in the fetcher's injected clock; `since` must be
-    a WALL instant a reader can join on. Stamped separately at the open, the
-    two disagree by the whole offset under any injected clock and `since +
-    seconds` is a wrong instant -- which is how a damper on this stack came to
-    be silently inert. Derived from one source, they agree in every domain,
-    and this arm is the one that would see it.
+    The first version of this arm asserted `since + seconds` lands at the
+    moment the row was read. That is NOT a property of the row: `since` is a
+    wall instant and `seconds` a monotonic duration, they describe the same
+    span, and they agree in production -- where both clocks advance together --
+    and may disagree under an injected monotonic clock, which is a fact about a
+    test harness. No reader adds them; the row's own `ts` says when it was
+    written.
+
+    Asserting it pushed `outage_since` into being DERIVED at read time, and a
+    derived instant cannot agree with itself: `summary_row()` is read more than
+    once and the field differed by one millisecond between two reads of one
+    row. `make test-clock` at +400 days caught it, where the epoch's larger
+    float magnitude stops the millisecond rounding landing the same way twice;
+    at +0 both reads rounded together and the tree was green.
+
+    THE TWO PROPERTIES THAT ARE REAL, and both are asserted here:
+      * IDEMPOTENT -- every read of a live outage returns the same instant
+        (`test_the_counter_survives_a_summary_row_being_read_twice` asserts it
+        through the row; this asserts it at the fetcher);
+      * STAMPED AT THE OPEN -- it is the instant the outage began, not the
+        instant somebody looked. Only an injected WALL clock can tell those
+        apart: a fake monotonic clock races ahead while the real wall clock
+        barely moves, so an open-stamp and a read-stamp land within a
+        millisecond of each other and nothing separates them. With `wall`
+        injected, the test moves wall time by an hour between the open and the
+        read and the stamp must not follow.
     """
     import datetime as dt
 
     clock = FakeClock()
+    wall = FakeClock()
+    wall.t = 1_800_000_000.0           # a fixed wall epoch the test owns
     recorder, _ = _rows_at_the_fetch_site()
-    fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock)
-    _drive(fetcher, clock, 90.0)
+    fetcher = HeadFetcher(Config(), swallowed=recorder, clock=clock, wall=wall)
 
-    wall_before = dt.datetime.now(dt.UTC)
-    snap = fetcher.backoff_snapshot()
-    wall_after = dt.datetime.now(dt.UTC)
+    _drive(fetcher, clock, 5.0)
+    opened_at_wall = wall.t
+    first = fetcher.backoff_snapshot()
+    assert first[TICK_HEAD_OUTAGE_SINCE] is not None
 
-    since = dt.datetime.fromisoformat(
-        snap[TICK_HEAD_OUTAGE_SINCE].replace("Z", "+00:00"))
-    length = snap[TICK_HEAD_OUTAGE_S]
-    assert length == pytest.approx(90.0, abs=0.2), length
-    #: `since + length` lands at the moment the snapshot was taken, which is
-    #: between the two wall reads either side of it. The fake clock has moved
-    #: 90 s and the wall clock has moved almost none, so a `since` stamped at
-    #: the open would fail this by about ninety seconds.
-    landed = since + dt.timedelta(seconds=length)
-    assert wall_before - dt.timedelta(seconds=1) <= landed <= (
-        wall_after + dt.timedelta(seconds=1)), (
-        f"since + seconds = {landed}, outside the wall window "
-        f"[{wall_before}, {wall_after}] -- the two fields are in different "
-        "clock domains")
+    #: 1. IDEMPOTENT, read twice back to back and again after the MONOTONIC
+    #: clock has moved. The derived version failed the third of these.
+    assert fetcher.backoff_snapshot()[TICK_HEAD_OUTAGE_SINCE] == (
+        first[TICK_HEAD_OUTAGE_SINCE]), "two reads disagree"
+    _drive(fetcher, clock, 60.0)
+    later = fetcher.backoff_snapshot()
+    assert later[TICK_HEAD_OUTAGE_SINCE] == first[TICK_HEAD_OUTAGE_SINCE], (
+        f"the stamp moved as the clock advanced: "
+        f"{first[TICK_HEAD_OUTAGE_SINCE]} -> {later[TICK_HEAD_OUTAGE_SINCE]}")
+
+    #: 2. STAMPED AT THE OPEN. An hour of WALL time passes; a read-time stamp
+    #: would jump an hour and a stored one does not. This is the clause the
+    #: injected wall clock exists for.
+    wall.advance(3600.0)
+    after_hour = fetcher.backoff_snapshot()
+    assert after_hour[TICK_HEAD_OUTAGE_SINCE] == first[TICK_HEAD_OUTAGE_SINCE], (
+        "the stamp followed the wall clock, so it is being taken at the read "
+        "and dates the outage to whenever somebody looked")
+    stamped = dt.datetime.fromisoformat(
+        first[TICK_HEAD_OUTAGE_SINCE].replace("Z", "+00:00"))
+    assert abs(stamped.timestamp() - opened_at_wall) <= 5.0, (
+        f"the stamp {stamped.timestamp()} is not the wall instant the outage "
+        f"opened at ({opened_at_wall})")
+
+    #: 3. AND `outage_s` IS AN AGE AND MUST GROW, which is the half that stays
+    #: derived. Asserted beside the stamp so the two lifetimes are one reading.
+    assert later[TICK_HEAD_OUTAGE_S] > first[TICK_HEAD_OUTAGE_S], (
+        "the age did not grow as the clock advanced")
+
+    #: 4. THE PAIR IS SET AND CLEARED TOGETHER. An `_outage_since` without its
+    #: stamp would publish `outage_since` None through a live outage and read
+    #: as "no outage" -- absent and zero, one field apart.
+    import perception.ingest_head as ih
+
+    monkey = ih.http.client.HTTPConnection
+    try:
+        ih.http.client.HTTPConnection = _script_factory([dark_response()])
+        deadline = clock.t + HEAD_BACKOFF_CEILING_REFUSED_S * 3
+        while fetcher.fetch().kind == SKIPPED:
+            clock.advance(1.0 / 14.0)
+            assert clock.t < deadline, "never attempted again"
+    finally:
+        ih.http.client.HTTPConnection = monkey
+    cleared = fetcher.backoff_snapshot()
+    assert cleared[TICK_HEAD_OUTAGE_SINCE] is None
+    assert cleared[TICK_HEAD_OUTAGE_S] is None
 
 
 def test_a_class_change_writes_its_own_row_and_restarts_the_ramp(raising_http):
@@ -1712,7 +1766,21 @@ def test_the_counter_survives_a_summary_row_being_read_twice(raising_http):
         tick.tick()
         clock.advance(1.0 / 14.0)
 
-    #: READ TWICE, UNCHANGED. A take would halve the second answer to zero.
+    #: READ TWICE, UNCHANGED, AND THE WHOLE DICT IS COMPARED -- no field is
+    #: excluded and no tolerance is used, because none is needed.
+    #:
+    #: A take would halve the second answer to zero. A DERIVED INSTANT would
+    #: differ by a millisecond, which is what `outage_since` did until it was
+    #: stamped at the open: `make test-clock` at +400 days caught it, where the
+    #: epoch's larger float magnitude stops the rounding landing the same way
+    #: twice.
+    #:
+    #: The one field that would legitimately move between two reads is
+    #: `outage_s`, an AGE. It is held still rather than excluded: the clock is
+    #: injected (`FakeClock`) and is not advanced between the two calls, so an
+    #: equal dict here is a real reading of every field. Do not weaken this to
+    #: a per-field comparison -- the whole point is that nothing on this block
+    #: moves when the clock does not.
     first = tick.summary_row()[TICK_HEAD_FETCH]
     second = tick.summary_row()[TICK_HEAD_FETCH]
     assert first[TICK_HEAD_ATTEMPTS] > 0, first

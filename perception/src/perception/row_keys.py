@@ -1384,6 +1384,26 @@ TICK_HEAD_BACKOFF_S = "backoff_s"
 TICK_HEAD_FAIL_CLASS = "fail_class"
 #: The first failed attempt of the CURRENT outage, ISO, or `None`. The instant
 #: brief 229 step 2 asks for.
+#:
+#: STAMPED ONCE WHEN THE OUTAGE OPENS AND STORED, never derived at read time,
+#: and that is part of the field's meaning rather than an implementation note:
+#: `summary_row()` is read more than once (`write_summary()` and the replay
+#: report's assembly), and a published instant that differs between two reads
+#: of one row is a lying row. The first cut derived it from the monotonic delta
+#: on every read and differed by ONE MILLISECOND between two reads -- caught by
+#: `make test-clock` at +400 days, where the epoch's larger float magnitude
+#: stops the rounding landing the same way twice; +30 and +180 were green, so
+#: an unshifted run proves nothing about this field.
+#:
+#: `TICK_HEAD_OUTAGE_S` BESIDE IT IS DERIVED, deliberately: it is an AGE and is
+#: supposed to grow between reads. The pair is one instant and one age, which is
+#: the same shape `CameraHealth` keeps as `_fault_since` (a float) and
+#: `_fault_since_ts` (an ISO instant stamped at the transition and stored).
+#:
+#: `since + outage_s` IS NOT AN INSTANT A READER SHOULD COMPUTE. The stamp is
+#: wall and the age is monotonic; they describe one span and agree in
+#: production, where both clocks advance together. The row's own `ts` is what
+#: says when it was written.
 TICK_HEAD_OUTAGE_SINCE = "outage_since"
 #: Its length at this row, seconds, or `None`. On the row so a reader of ONE
 #: row knows how long the head has been gone without differencing two.

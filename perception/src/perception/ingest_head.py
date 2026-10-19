@@ -762,6 +762,7 @@ class HeadFetcher:
     def __init__(self, config: Config, *,
                  swallowed: Callable[[str, BaseException], None] | None = None,
                  clock: Callable[[], float] = time.monotonic,
+                 wall: Callable[[], float] = time.time,
                  ) -> None:
         #: TASK 113. The fetch handler returns an ERROR FetchResult, which the
         #: stage counts -- but the counter says "a fetch failed", not what it
@@ -782,6 +783,16 @@ class HeadFetcher:
         #: silently inert (CLAUDE.md, `told_silent`), and these two are read
         #: within one tick of each other.
         self._clock = clock
+        #: TASK 229: THE WALL CLOCK IS INJECTABLE FOR ONE REASON -- so a test
+        #: can prove `outage_since` was stamped when the outage OPENED and not
+        #: when somebody read the row. With `time.time()` called directly there
+        #: is no way to tell the two apart in a test: a fake monotonic clock
+        #: can race ahead ninety seconds while the real wall clock barely
+        #: moves, so an open-stamp and a read-stamp land within a millisecond
+        #: of each other and no assertion separates them. `tick.py` already
+        #: injects `wall=` into `RoomStage` and `ReplayClock` carries a
+        #: `.wall()`, so this is the module family's own convention.
+        self._wall = wall
         #: Consecutive FAILED ATTEMPTS, never incremented by a skipped tick.
         #: The schedule's exponent.
         self._fail_streak = 0
@@ -792,9 +803,43 @@ class HeadFetcher:
         #: The clock reading the next attempt is allowed at, or None.
         self._next_attempt_at: float | None = None
         #: The first failed attempt of the current outage, in `_clock`'s
-        #: domain. The ONE source for both the ISO instant and the length --
-        #: see `_outage_since_iso`.
+        #: domain (for the LENGTH, which must grow) and as a wall ISO instant
+        #: (for the ROW, which must not move).
+        #:
+        #: BOTH ARE STORED AT THE OPEN, AND THE SECOND ONE WENT AWAY AND CAME
+        #: BACK -- the round trip is the lesson, so it is written down rather
+        #: than quietly settled.
+        #:
+        #: It was first stamped here at the open. I removed it and derived the
+        #: ISO at READ time (`_iso(time.time() - (now - since))`) to close a
+        #: two-clock-domain complaint -- that a wall stamp beside a monotonic
+        #: length made `since + seconds` a wrong instant under an injected
+        #: clock. That derivation introduced a worse fault: `summary_row()` is
+        #: read more than once and a derived instant cannot agree with itself,
+        #: so `outage_since` differed by ONE MILLISECOND between two reads of
+        #: one row. Caught by `test_the_counter_survives_a_summary_row_being_
+        #: read_twice` under `make test-clock` at +400 days, where the epoch's
+        #: larger float magnitude stopped the millisecond rounding landing the
+        #: same way twice; at +0 both reads happened to round together and the
+        #: tree was green.
+        #:
+        #: `CameraHealth` HAD THE ANSWER AND I TOOK HALF OF IT. Its
+        #: `_fault_since_ts` uses the same expression, but `_recompute` returns
+        #: early on `state == self._state`, so it is computed ONCE AT THE
+        #: TRANSITION AND STORED, and `due_report()` returns the stored string.
+        #: I copied the derivation and not the lifetime. It does not have this
+        #: defect; nothing else in this module derives a published instant at
+        #: read time (checked).
+        #:
+        #: AND `since + seconds` IS NOT AN INVARIANT OF THE ROW, which is the
+        #: claim that pushed the first fix the wrong way. `since` is a wall
+        #: instant and `seconds` a monotonic duration; they describe the same
+        #: span and agree in production, where both clocks advance together,
+        #: and they may disagree under an injected monotonic clock, which is a
+        #: property of a test harness and not of the robot. No reader adds
+        #: them -- the row's own `ts` is what says when it was written.
         self._outage_since: float | None = None
+        self._outage_since_ts: str | None = None
         #: Attempts made and ticks declined during the current outage.
         self._outage_attempts = 0
         self._outage_skipped = 0
@@ -832,23 +877,6 @@ class HeadFetcher:
 
     # ---- task 229: the backoff's own reading ------------------------------
 
-    def _outage_since_iso(self) -> str | None:
-        """The current outage's start as an ISO instant, or None.
-
-        ONE SOURCE FOR TWO FIELDS, AND THAT IS THE POINT. The length
-        (`seconds`, `outage_s`) is a difference in `_clock`'s domain; a reader
-        who wants the start as a joinable instant needs a WALL stamp. Taking
-        the wall stamp separately, at the open, makes `since + seconds` a wrong
-        instant under any injected clock -- the two-clock-domains fault, which
-        on this stack made a damper silently inert. Derived here from the
-        monotonic delta instead, exactly as `CameraHealth._recompute` derives
-        `_fault_since_ts` (`_iso(time.time() - (now - since))`), so the two
-        fields agree by construction in every clock domain, a test's included.
-        """
-        if self._outage_since is None:
-            return None
-        return _iso(time.time() - max(0.0, self._clock() - self._outage_since))
-
     def backoff_snapshot(self) -> dict[str, Any]:
         """The four GAUGES for `tick_summary.head_fetch`, read at write time.
 
@@ -860,7 +888,11 @@ class HeadFetcher:
         return {
             TICK_HEAD_BACKOFF_S: round(self._backoff_s, 3),
             TICK_HEAD_FAIL_CLASS: self._fail_class,
-            TICK_HEAD_OUTAGE_SINCE: self._outage_since_iso(),
+            #: THE STORED STAMP, NOT A DERIVATION. `summary_row()` is read
+            #: more than once and a published instant that moves between two
+            #: reads of one row is a lying row; `outage_s` beside it is an AGE
+            #: and is derived, because an age is supposed to grow.
+            TICK_HEAD_OUTAGE_SINCE: self._outage_since_ts,
             TICK_HEAD_OUTAGE_S: (None if since is None
                                  else round(max(0.0, self._clock() - since), 3)),
         }
@@ -949,6 +981,11 @@ class HeadFetcher:
         first = self._outage_since is None
         if first:
             self._outage_since = now
+            #: STAMPED ONCE, HERE, AT THE OPEN. The pair is set together and a
+            #: test asserts they are both set or both clear, because an
+            #: `_outage_since` without its stamp would publish `outage_since`
+            #: None through a live outage and read as "no outage".
+            self._outage_since_ts = _iso(self._wall())
             self._outage_attempts = 0
             self._outage_skipped = 0
         changed = fail_class != self._fail_class
@@ -981,7 +1018,7 @@ class HeadFetcher:
         if self._outage_since is not None:
             self._recovery = {
                 HEAD_FETCH_CLASS: self._fail_class,
-                HEAD_FETCH_SINCE: self._outage_since_iso(),
+                HEAD_FETCH_SINCE: self._outage_since_ts,
                 HEAD_FETCH_SECONDS: round(
                     max(0.0, self._clock() - self._outage_since), 3),
                 HEAD_FETCH_ATTEMPTS: self._outage_attempts,
@@ -992,6 +1029,7 @@ class HeadFetcher:
         self._backoff_s = 0.0
         self._next_attempt_at = None
         self._outage_since = None
+        self._outage_since_ts = None
         self._outage_attempts = 0
         self._outage_skipped = 0
 
@@ -1802,6 +1840,7 @@ class HeadIngest:
         fetcher: HeadFetcher | None = None,
         decoder: Decoder | None = None,
         clock: Callable[[], float] = time.monotonic,
+        wall: Callable[[], float] = time.time,
         swallowed: Callable[[str, BaseException], None] | None = None,
     ) -> None:
         self._cfg = config or Config.from_env()
@@ -1812,7 +1851,7 @@ class HeadIngest:
         #: `fetcher` owns its clock, which is what every test that builds a
         #: `HeadFetcher` directly already does.
         self._fetcher = fetcher or HeadFetcher(
-            self._cfg, swallowed=swallowed, clock=clock)
+            self._cfg, swallowed=swallowed, clock=clock, wall=wall)
         if decoder is None:
             decoder, tried = probe_decoders(self._cfg.decoder)
             self.decoder_attempts = tried
