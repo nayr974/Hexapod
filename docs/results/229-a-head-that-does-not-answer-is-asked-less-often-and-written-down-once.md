@@ -707,3 +707,58 @@ the claim.
   window*; it does not establish that a later window's zero means the same
   thing. Any future read of this counter pairs it with a non-zero sibling writer
   in its own window.
+
+---
+
+## 14. The unreachable class, read live at 232's publish restart (2026-10-19 12:0xZ)
+
+*Measured here*, gx10-1, store read-only. **This is the half of 229 that did not
+need Ryan's power-on**: the brief's closing transition row still waits on it, but
+the REFUSED/UNREACHABLE class is readable whenever the Pi is off, and it was off
+across this restart.
+
+`tick_summary.head_fetch`, every row of the new child's boot (the parent read
+from the writer, `ingest_head.py:1931 head_fetch_snapshot()` — it is **top-level
+on the row, NOT under `stage_counters`**, and this session's first query guessed
+`stage_counters.head_fetch`, whose children are `pose`, `persons*`, `objects`,
+`gist`, `sev*`, `room`, `gaze*`, `faces_feed` and no `head_fetch`):
+
+| ts | attempts | skipped | failures | backoff_s | fail_class | outage_since | outage_s |
+|---|---|---|---|---|---|---|---|
+| 12:05:34.580Z | 2 | 698 | 2 | 30.0 | unreachable | **09:18:48.928Z** | 10005.651 |
+| 12:06:37.937Z | 8 | 478 | 8 | 30.0 | unreachable | **12:05:41.036Z** | 56.900 |
+| 12:07:39.778Z | 2 | 733 | 2 | 30.0 | unreachable | **12:05:41.036Z** | 118.742 |
+
+**Both of 229's fixes are confirmed by this table.**
+
+1. **The backoff holds at its ceiling** — `backoff_s` 30.0, and `skipped` runs
+   478 to 733 against `attempts` 2 to 8, so about 99 % of ticks never reach the
+   dead Pi. `attempts == failures` on every row, which is the correct reading
+   with nothing listening. Against the pre-229 figure this file already records
+   (3,525 rows / 141.9 min = **24.83 swallow rows a minute**), this boot wrote
+   **1 `ingest_head.fetch` swallow row in 1.81 minutes**.
+2. **`outage_since` is STABLE ACROSS READS** — byte-identical `12:05:41.036Z` on
+   the two later rows while `outage_s` grows 56.900 → 118.742. That is the defect
+   `gates227b`'s clock gate found at +400 days only: the start used to be
+   recomputed per read (now minus the elapsed), so two reads of one row returned
+   instants a millisecond apart. The start is stamped once and stored; only the
+   age is derived.
+
+**The first row is the DYING child's final write**, not the new child's: it
+carries `outage_since 09:18:48.928Z`, the *previous* outage, 10,005 s old. The
+boundary-second trap, named rather than averaged in — a post-restart read that
+took "the newest `tick_summary`" would have reported the old outage as current.
+
+**The positive control the 229 rule demands is present**, because a perception
+that comes up with no store socket writes tick lines and ZERO ledger rows
+(2026-10-17: 12.5 min, 1,619 ticks, 0 rows), so a dead socket and a working
+backoff print the same small number: **16 perception ledger rows** since the boot,
+non-zero, on the same socket in the same window. The socket itself answered
+**1.056 s** into the ordered restart, on probe 2.
+
+**One mislabelled control of this session's own, caught at once.** The first
+comparison window taken for "pre-229" was 2026-10-18 21:30–23:30Z and read **0**
+rows — which is the POST-229 state on an evening when the Pi was on and nothing
+failed, not a pre-229 baseline. The genuine pre-229 figure is the 3,525 / 141.9
+min already in this file. A zero from the wrong side of a landing reads exactly
+like a fix working perfectly.
