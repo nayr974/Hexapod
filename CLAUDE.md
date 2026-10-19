@@ -3741,7 +3741,21 @@ other worker's box; a brief names the box it is for.
   Ryan's Pi off that very night. A backoff clamps its exponent (or its result) before
   the power is taken, a bookkeeping call inside an `except` is itself guarded, and a
   retry schedule is driven to its ceiling by a test with the streak in the thousands,
-  never only to its first few steps.
+  never only to its first few steps. AND ITS SECOND DEFECT, FOUND BY THE CLOCK GATE AT
+  +400 DAYS ONLY (gates227b, 2026-10-19): `outage_since` was RECOMPUTED on every read
+  (now minus the elapsed), so two reads of one row returned instants a millisecond
+  apart, latent at +0, +30 and +180 where both reads rounded together and exposed where
+  the epoch's float magnitude moved the millisecond; the old invariant ('the start plus
+  the elapsed equals now', a wall stamp beside a monotonic duration) SPECIFIED the
+  derivation that was the bug. A start is stamped once and stored; only the age is
+  derived; and the gate's 'CALENDAR FINDING' label was the wrong class again (no
+  literal was walked past; the shift was the instrument), read past by checking the
+  assertion against the unshifted run. And THE AFTER-READ OF A BACKOFF CARRIES A
+  POSITIVE CONTROL (gx10-2's flag): a perception that comes up with no store socket
+  writes tick lines and ZERO ledger rows (2026-10-17: 12.5 min, 1,619 tick lines, 0
+  rows), so a dead socket and a working backoff print the same zero; the read pairs
+  the two swallow rows with a sibling writer non-zero on the same socket in the same
+  window and `attempts` climbing on `tick_summary.head_fetch`.
 - A DOCSTRING THAT ASSERTS A SCOPE THE LINE DOES NOT IMPLEMENT IS THE THIRD FACE OF
   THE COMMENT-AGAINST-THE-LINE RULE (2026-10-17, gx10-2's 220): `scene.py:490-497` said
   'no non-terminal run ON `reachy`' over `console/api._runs_in_flight`, which
