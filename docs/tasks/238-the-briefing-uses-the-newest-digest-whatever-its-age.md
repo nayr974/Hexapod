@@ -44,3 +44,5 @@ Results 238; receipt by `tools/receipt_mode.py` (mind: LIGHT), announced to
 gx10-1; the 9 audit row annotated in the same push as the code (the planning
 session's prose line at the landing). Order on gx10-2: after 226, before 234
 (a one-knob change); 96's ruling is the whole specification.
+
+LANDED AND DONE 2026-10-19 20:06Z (gx10-2, read from origin at the 20:05Z check-in): code and results 238 with the 9 audit row at db60804b (19:55Z); live at gx10-1's next gated brain restart with 226.

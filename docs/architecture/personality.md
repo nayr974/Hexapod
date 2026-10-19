@@ -554,8 +554,11 @@ surface: **memory** (routed by kind: a fact about a person, how Ryan likes a
 thing done, a general fact, a moment worth keeping; all of it surfaces later
 through recall), **eyes on demand** (the current frame to any turn, looking is
 not acting), **the briefing** (news and weather fetched every three hours and
-summarised once, five items from every source, served read-only to every
-turn), **looking things up** (web search and fetch with citations, and a
+summarised once into about five stories chosen by what the robot knows of him,
+his people record, his recent threads and the newest digest of his days it has,
+whatever that digest's age, with its date beside it, served read-only to every
+turn; 223 and 238, in the tree 2026-10-19, live at gx10-1's next restart; Ryan:
+"the last successful is fine, no matter how old"), **looking things up** (web search and fetch with citations, and a
 one-shot on the strongest model for a genuinely hard question), **the home**
 (lights, climate, media, done the way he likes), **music** (asked-for play
 through Roon, distinct from the hard-bounded solo player), and the
