@@ -1728,14 +1728,39 @@ which returns 32,237.
 
 ### 28.6 Four further findings, each with its denominator
 
-1. **The pose row cannot measure an unnamed person's look at all**, because two
-   components spell the tracker rung differently: `frame_who`'s fallback is
-   `track:<id>` (`gaze_policy.py:446`) and perception's key is `tr:<id>`
-   (`perception/people.py:588`). All-time pose-row `who` prefixes are `id:`
-   28,760 and `track:` **12**, with **zero `anon:` ever**; person-row keys are
-   `id:` 16,528, `anon:` 2,177, `tr:` 1,072. An exact tracker-rung join returns a
-   clean zero for ever. That is the population step 5's glance-on-mint exists
-   for, and with 0 post-224 pose rows it is **UNMEASURED**.
+1. ~~**The pose row cannot measure an unnamed person's look at all**, because two
+   components spell the tracker rung differently.~~ **RETRACTED THE SAME HOUR,
+   2026-10-19 11:49:54Z, BY READING THE FUNCTION IT IS ABOUT.** The figures are
+   right and the conclusion was pre-224 code stated in the present tense.
+
+   `frame_who` reads the frame's own `who` **first** and returns it unchanged
+   when present; the `label` → `track:<track_id>` ladder is reached **only** when
+   there is none. And perception writes it: `perception/gaze.py:1064` is
+   `who=entity.key`, the entity's own roster key, placed on the frame at `:490`,
+   so `anon:` and `tr:` arrive spelled perception's way. **Task 224 closed this**,
+   and the function's docstring says so explicitly ("all three rungs arrive and a
+   `Follow('anon:…')` matches the person it is about"). The surviving `track:`
+   fallback is **deliberate, for a case neither box had considered**: *"FOR A
+   BRAIN THAT RESTARTED BEFORE PERCEPTION, NOT FOR A MISSING KEY"* — the two
+   processes publish independently, so a brain can be handed frames from an older
+   perception that carry no `who`. So `test_social_gaze_policy.py:831`'s `assert
+   TRACK_WHO_PREFIX == "track:"` pins an intentional legacy path, and a guard
+   asserting the two constants EQUAL would red on correct code.
+
+   **The 12 `track:` rows against zero `anon:` ever are finding 1 of this list
+   and finding 5 below being the same fact**: they are 224's zero live exposure
+   showing through, the fingerprint of an unexercised fix, not a contract that
+   can never match. **This section contained its own refutation** — "224's latch
+   fix has had zero live exposure" sits in §28.5, two subsections above, and this
+   session did not notice that the first explains the second. A ratio that tidy
+   was a reading to re-derive.
+
+   gx10-2's provenance for it was also checked rather than taken, and is wrong in
+   the other direction: `git log -S'track:' --reverse` on that file gives
+   **`0365c8fd`** (2026-09-30), and `3cf370a4^` already holds three occurrences,
+   so the 2026-10-09 namespace repair did not introduce the spelling — it
+   inherited it and promoted it into a named constant. **Neither box should brief
+   this**; what stays owed is 224's exposure, which is one window and not two.
 2. **49 `glance` decisions reached 0 pose rows** (0 of 32,237 carry
    `policy='glance'`). Pre-224 that is consistent with two mechanisms at once —
    the glance pushed nothing, or the stale latch never recorded the kind — and
