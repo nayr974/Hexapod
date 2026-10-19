@@ -900,6 +900,42 @@ class RoomStage:
             "yaw_frame": IDENTITY_TF if body_bearing is None else BODY_FRAME,
             "head_yaw_deg": None if head is None else round(head.yaw_deg, 2),
             "pose_age_s": head_age,
+            # -- TASK 237: THE VOTE, ON THE SURFACE A READER ACTUALLY WATCHES.
+            #
+            # Three fields and at most ONE of the first two is ever non-null
+            # on a given row, which is what makes them readable together:
+            # `match_score` is the winning top-K mean, `match_best_below` is
+            # the best mean that did NOT clear `gallery.MATCH_THRESHOLD`, and
+            # a row with both null is a person whose track has not voted yet
+            # (no embedding this visit) or whose gallery held nothing to
+            # score. `match_below_gap` belongs to `match_best_below` and is
+            # null for a one-label gallery -- null and 0.0 are different
+            # readings and neither is written for the other.
+            #
+            # WHY THE ROSTER AND NOT ONLY A LEDGER ROW. Brief 237 states that
+            # `match_score`/`match_gap` are published here today; they are
+            # NOT. They exist only in `people._resolution_evidence`, the
+            # detail of `person.identity_resolved`, an event that fires when
+            # an identity RESOLVES -- so a night in which the vote never
+            # resolved produced no row carrying a score anywhere, which is
+            # precisely the night of results 231 (26 min 52 s as `anon:`).
+            # A quantity published only by the event that means "it worked"
+            # cannot describe the case where it did not.
+            #
+            # NO LOSING LABEL, NO LOSING KEY, NO LOSING PID. A near miss
+            # against a named person is that person's name beside a
+            # stranger's face; the loser is published as a score and a margin
+            # and nothing else (brief 237 step 1, a privacy requirement). The
+            # WINNER's `id:` key and name ride on `key`/`identity` as they
+            # always have, and `confidence` beside them has been a per-person
+            # cosine mean on this row since task 35, so `match_score` adds no
+            # new category of data to it.
+            "match_score": (None if entity.match_score is None
+                            else round(entity.match_score, 4)),
+            "match_best_below": (None if entity.match_best_below is None
+                                 else round(entity.match_best_below, 4)),
+            "match_below_gap": (None if entity.match_below_gap is None
+                                else round(entity.match_below_gap, 4)),
         }
 
     def _head_pose(self, wall: float) -> tuple[Any, float | None]:

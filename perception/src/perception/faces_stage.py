@@ -41,7 +41,7 @@ from typing import Any
 from .align import align_tile
 from .detect_faces import DEFAULT_SIZE, Detection, FaceDetector
 from .embed_faces import FaceEmbedder
-from .gallery import Gallery, Match, load_gallery
+from .gallery import Gallery, Match, MatchOutcome, load_gallery
 from .ingest_head import FrameSlot
 
 log = logging.getLogger(__name__)
@@ -179,6 +179,18 @@ class Face:
     detection: Detection
     embedding: Any = None
     match: Match | None = None
+    #: TASK 237: THE REFUSAL'S OWN NUMBER, for a frame where `match` is None.
+    #: `best_below` is the best top-K mean that did not clear
+    #: `gallery.MATCH_THRESHOLD` and `below_gap` is its distance to the next
+    #: LABEL, both straight off the one `MatchOutcome` the gallery returned --
+    #: never re-derived here, because a second derivation of a number whose
+    #: whole purpose is to be compared against 0.4 is two answers to one
+    #: question. Both None on a winning frame and both None when the gallery
+    #: had nothing to score (see `MatchOutcome`). No label and no key: brief
+    #: 237's privacy requirement, and the reason this is two floats and not
+    #: the losing `Match`.
+    best_below: float | None = None
+    below_gap: float | None = None
     embed_ms: float = 0.0
     #: `tile_sharpness` of the aligned tile this embedding came from, or None.
     #: Carried to `persons.Prototype.quality` and on to the store row.
@@ -328,7 +340,15 @@ class FaceStage:
                 else:
                     face.embedding = self.embedder.embed_face(frame, face.detection.landmarks)
                 face.quality = tile_sharpness(tile)
-                face.match = self.gallery.match(face.embedding)
+                #: TASK 237: `match_detail` and not `match`, so a vote that
+                #: LOSES leaves its number on the face instead of nowhere.
+                #: One call, one scoring loop; `Gallery.match` is the thin
+                #: projection of this answer and is what every other caller
+                #: still reads.
+                outcome: MatchOutcome = self.gallery.match_detail(face.embedding)
+                face.match = outcome.match
+                face.best_below = outcome.best_below
+                face.below_gap = outcome.below_gap
                 self.faces_embedded += 1
             except Exception as exc:  # noqa: BLE001
                 log.exception("perception.faces: embed failed")

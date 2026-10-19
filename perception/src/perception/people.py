@@ -65,11 +65,27 @@ from .row_keys import (
     ATTENTIVE_FLIP_SCHEMA,
     ATTENTIVE_FLIP_VERSION,
     ATTENTIVE_FLIP_YAW_MEDIAN,
+    BANK_APPEND_MERGED_RESOLVER,
+    BANK_APPEND_MERGED_RUNG,
+    BANK_APPEND_RUNG,
+    BANK_APPEND_TRACK_STATUS,
+    BANK_RESOLVER_GALLERY,
+    IDENTITY_EDGE_DIRECTION,
+    IDENTITY_EDGE_LOST_TO_NAMED,
+    IDENTITY_EDGE_NAMED_TO_LOST,
+    IDENTITY_EDGE_STATUS,
+    IDENTITY_EDGE_TRACK_ID,
+    IDENTITY_EDGE_WAS_STATUS,
+    MATCH_BELOW_GAP,
+    MATCH_BEST_BELOW,
+    MATCH_SCORE,
     MIGRATION_DOWN,
     MIGRATION_LATERAL,
     MIGRATION_UNKNOWN,
     MIGRATION_UP,
     PERSON_ATTENTIVE_FLIP,
+    PERSON_BANK_APPEND,
+    PERSON_IDENTITY_EDGE,
     PERSON_MIGRATION_DIRECTION,
     PERSON_MIGRATION_TO_KEY,
     YAW_DIST_BUCKET_KEYS,
@@ -305,6 +321,28 @@ class PersonEntity:
     #: own note), which is what makes it safe on an entity that can sit
     #: not-attentive for hours.
     attention_yaw: YawTally | None = None
+    #: TASK 237: THE LAST GALLERY READ'S NUMBERS, BOTH SIDES OF THE BAR.
+    #:
+    #: Copied off the track in `sight` beside `confidence` and `attentive`,
+    #: for the same reason those two are: the track dies and the entity
+    #: outlives it by `PERSON_LEAVE_HOLD_S`, and `room.RoomStage._person`
+    #: reads the ENTITY, never the track. Before this task no roster row
+    #: carried a match score of any kind -- `match_score` and `match_gap`
+    #: exist only in `_resolution_evidence`, the detail of
+    #: `person.identity_resolved`, which by definition fires only when an
+    #: identity RESOLVED. So on the night of results 231 the surface a reader
+    #: actually watches said nothing about the vote at all, in either
+    #: direction.
+    #:
+    #: `match_score` is the winning top-K mean (null on a losing vote) and
+    #: `match_best_below` is the best mean that did NOT clear
+    #: `gallery.MATCH_THRESHOLD` (null on a win); `match_below_gap` is that
+    #: loser's distance to the next LABEL, null for a one-label gallery and
+    #: never 0.0. No label and no key for the loser: brief 237's privacy
+    #: requirement.
+    match_score: float | None = None
+    match_best_below: float | None = None
+    match_below_gap: float | None = None
 
     def age_s(self, now: float) -> float:
         """Seconds since the last sighting, **as published**.
@@ -346,6 +384,14 @@ class PersonEntity:
         self.was_known_as = track.was_known_as     # task 36 Part H.1
         self.confidence = track.confidence
         self.attentive = track.attentive
+        #: TASK 237: the matcher's own two numbers, copied TOGETHER from the
+        #: one track in the one statement group, so a row can never pair a
+        #: winning score from one tick with a losing margin from another --
+        #: the same rule `_resolution_evidence` keeps for its four window
+        #: fields and for the same reason.
+        self.match_score = track.last_match_score
+        self.match_best_below = track.last_match_below
+        self.match_below_gap = track.last_match_below_gap
         self.bbox = tuple(track.bbox)        # B.3's bearing, in the frame itself
         self.leave_pending_since = None      # rules 5: a re-enter cancels the hold
 
@@ -606,6 +652,25 @@ def key_rung(key: str) -> int:
         if key.startswith(prefix):
             return rung
     return -1
+
+
+def key_prefix(key: str) -> str | None:
+    """The RUNG PREFIX of a roster key, and never the key. Task 237.
+
+    `id:`, `anon:` or `tr:`, or `None` for a key this ladder does not
+    recognise. It exists so a row can say which rung a bank sits on without
+    publishing whose bank it is: brief 237 allows "the rung prefix only, never
+    the full key or the name", and a row built by slicing a key at the caller
+    would be that rule re-implemented at every site.
+
+    `None` and not a raise, for `key_rung`'s reason: this feeds a published
+    row, and an instrument that raises on an unexpected input stops the tick
+    it was added to observe.
+    """
+    for prefix in _RUNGS:
+        if key.startswith(prefix):
+            return prefix
+    return None
 
 
 def migration_direction(was_key: str, to_key: str) -> str:
@@ -1855,6 +1920,151 @@ class PersonsStage:
         self.ledger.mints.clear()
         return out
 
+    def _identity_edge_rows(self, transitions: list[dict[str, Any]],
+                            now: float) -> list[Event]:
+        """One row per IDENTITY EDGE per track, and never one per frame.
+
+        TASK 237 STEP 2. The two edges brief 237 names -- named to lost and
+        lost to named -- read off `TrackManager.update`'s transition list,
+        which is built from `was_label` and `label` either side of the one
+        call to `recompute` that changes them. A relabel (one name to a
+        DIFFERENT name) is neither of the two and gets no row here; it is
+        already `person.identity_resolved`'s event.
+
+        **WHY THIS IS A TRANSITION ROW AND NOT A STATE ROW.** `update` appends
+        a transition only when `(status, label)` actually moved or the
+        attention flag flipped, so a track voting `None` on every one of forty
+        frames produces ONE entry on the frame its label went away and none on
+        the other thirty-nine. A row per frame at the tick rate would be about
+        eight rows a second per person -- the `camera_motion.shifts` mistake
+        (180,310 rows read as a day's worth) all over again, and useless for
+        the question "when did the vote let go".
+        `tests/rules/test_perception_losing_vote.py` asserts the COUNT over
+        forty frames with one transition, not merely that a row exists.
+
+        THE SCORE AT THE EDGE, FROM BOTH SIDES OF THE BAR. `match_score` is
+        the winner's top-K mean and is null on a named-to-lost edge;
+        `match_best_below` is the best mean that did not clear
+        `gallery.MATCH_THRESHOLD` and is null on a lost-to-named edge. A row
+        with both null is a track whose edge was driven by something other
+        than a scored frame (an embed failure window, a merge), and that is a
+        reading rather than a gap.
+
+        NO LOSING LABEL AND NO LOSING KEY -- SAID PRECISELY, BECAUSE THE
+        IMPRECISE VERSION OF THIS SENTENCE IS FALSE. `was_label` is in the
+        transition dict this method is handed and is published as NO FIELD of
+        this row. What the row's `key` carries is the ENTITY's own key, chosen
+        by `entity_key` from what the track can still CARRY -- and during the
+        identity linger (`IDENTITY_LINGER_S`, 600 s) that is still
+        `id:<name>`, so a named-to-lost row for a track that was Ryan is keyed
+        `id:Ryan` with `identity` null. That is not the loser's identity
+        leaking: it is the room model's own key for a row the robot has
+        already published under that name on the roster, in `entities` and in
+        every sibling person event, and a row keyed any other way could not be
+        joined to that person's story.
+        THE CASE THE PRIVACY RULE IS ABOUT IS THE OTHER ONE: a STRANGER whose
+        face nearly matches a named person. Such a track was never named, so
+        it produces no named-to-lost edge at all, and the score it nearly won
+        with reaches only `match_best_below` on its own `tr:`/`anon:` row with
+        no name anywhere near it -- which is what
+        `test_the_losing_row_carries_no_label_no_key_and_no_pid_of_the_bank`
+        asserts on the real row.
+        """
+        out: list[Event] = []
+        for t in transitions:
+            was, label = t.get("was_label"), t.get("label")
+            if was is None and label is None:
+                continue
+            if was is not None and label is not None:
+                continue
+            track = self.tracker.tracks.get(str(t.get("track_id") or ""))
+            if track is None:
+                #: The track died inside this tick's merges. No row rather
+                #: than a row of nulls: an edge nothing can be read off is not
+                #: evidence about the vote.
+                continue
+            out.append(Event(
+                PERSON_IDENTITY_EDGE, now, entity_key(track, now),
+                identity=label, pid=track.pid,
+                detail={
+                    IDENTITY_EDGE_DIRECTION: (
+                        IDENTITY_EDGE_LOST_TO_NAMED if label is not None
+                        else IDENTITY_EDGE_NAMED_TO_LOST),
+                    IDENTITY_EDGE_TRACK_ID: track.track_id,
+                    IDENTITY_EDGE_STATUS: str(track.status),
+                    IDENTITY_EDGE_WAS_STATUS: (
+                        None if t.get("was_status") is None
+                        else str(t.get("was_status"))),
+                    MATCH_SCORE: (None if track.last_match_score is None
+                                  else round(track.last_match_score, 4)),
+                    MATCH_BEST_BELOW: (None if track.last_match_below is None
+                                       else round(track.last_match_below, 4)),
+                    MATCH_BELOW_GAP: (
+                        None if track.last_match_below_gap is None
+                        else round(track.last_match_below_gap, 4)),
+                }))
+        return out
+
+    def _banked_rows(self, now: float) -> list[Event]:
+        """One row per BANKING DECISION, drained from the ledger.
+
+        TASK 237 STEP 2, and the row results 231 section 4 was reconstructed
+        for want of. The ledger recorded the pid and the cosine where the
+        decision is made (`AnonLedger.banked`); this joins each entry to the
+        track holding that pid, which is where entity keys and rungs live, and
+        asks the gallery whether that key has been retired into another.
+
+        THE RUNG AND NOTHING MORE. `rung` is `id:`, `anon:` or `tr:` -- the
+        PREFIX of the key, never the key, never the name and never the pid's
+        owner. The pid itself rides on the event's own `pid` field, as it does
+        on every sibling person event (`person.minted` publishes a pid and so
+        does `person.enter`), but no human-readable name reaches this row.
+
+        `merged_into_rung` IS THE ANSWER TO RESULTS 231 SECTION 4'S QUESTION,
+        REDUCED TO WHAT MAY BE PUBLISHED. That note's measurement was a bank
+        whose entity row is `merged_into` another NAMED person -- the name is
+        the part that cannot go on a row beside a face, so what is published
+        is whether the key resolves to a DIFFERENT key at all, and which rung
+        that survivor sits on. `anon:` appending into a bank that resolves to
+        an `id:` key is exactly the shape of that night, and it reads off this
+        one field.
+
+        THE RESOLVER IS THE GALLERY'S AND IT IS 60 s OLD. `Gallery.retired` is
+        loaded from `entities.merged_into` on `FaceStage.reload_gallery`'s 60 s
+        refresh, so a merge performed inside the last minute reads as
+        unmerged here. That is a known staleness and it is named on the row by
+        `merged_resolver`, rather than left for a reader to discover: a null
+        there means no gallery was reachable at all, which is a different
+        reading from `merged_into_rung` being null because the key is live.
+        """
+        out: list[Event] = []
+        gallery = getattr(self.faces, "gallery", None)
+        by_pid = {t.pid: t for t in self.tracker.live() if t.pid}
+        for row in self.ledger.banked:
+            track = by_pid.get(row["pid"])
+            key = None if track is None else entity_key(track, now)
+            survivor = None
+            if key is not None and gallery is not None:
+                resolved = gallery.canonical_key(key)
+                survivor = None if resolved == key else resolved
+            out.append(Event(
+                PERSON_BANK_APPEND, now,
+                key if key is not None else f"anon:{row['pid']}",
+                identity=None if track is None else track.label,
+                pid=row["pid"],
+                detail={
+                    **{k: v for k, v in row.items() if k != "pid"},
+                    BANK_APPEND_RUNG: None if key is None else key_prefix(key),
+                    BANK_APPEND_MERGED_RUNG: (
+                        None if survivor is None else key_prefix(survivor)),
+                    BANK_APPEND_MERGED_RESOLVER: (
+                        None if gallery is None else BANK_RESOLVER_GALLERY),
+                    BANK_APPEND_TRACK_STATUS: (
+                        None if track is None else str(track.status)),
+                }))
+        self.ledger.banked.clear()
+        return out
+
     # ---- stage: assign ---------------------------------------------------
 
     def assign_stage(self, slot: Any) -> None:  # noqa: ARG002 -- the slot is the tick's, the faces are the stage's
@@ -1880,7 +2090,16 @@ class PersonsStage:
         self.ticks += 1
 
         # 1. votes, attention, the motion guard, then the two merges (rules 2, 4).
-        self.tracker.update(now, self.last_assign)
+        #
+        # TASK 237: THE RETURN VALUE IS NOW READ. `TrackManager.update`'s own
+        # docstring has said since task 35 that it "returns the per-track
+        # transitions the room model turns into events", and this call
+        # DISCARDED them: the named-to-lost edge was computed on the tick it
+        # happened, by the one object holding both the old and the new label,
+        # and dropped. That is why results 231 could say Ryan was followed as
+        # `anon:` for 26 min 52 s but not when the vote let go, or at what
+        # score. `_identity_edge_rows` below is that edge, written down.
+        transitions = self.tracker.update(now, self.last_assign)
 
         # 2. the anonymous ledger (rules 5). Every tick, including empty ones.
         frame = getattr(self.faces, "frame", None)
@@ -2043,8 +2262,16 @@ class PersonsStage:
         #:
         #: Counts and flags. No embedding, no vector, no bbox.
         minted = self._minted_rows(now)
+        #: TASK 237: the two rows brief 237 step 2 asks for, built here for
+        #: the same reason `minted` is -- this is the only object that holds
+        #: the tracker (the edge, the score, the status), the ledger (the
+        #: banking decision and its cosine) and the gallery (the retirement
+        #: pointer) in one tick. Neither row can be written by any one of
+        #: them alone, which is why neither existed.
+        edges = self._identity_edge_rows(transitions, now)
+        banked = self._banked_rows(now)
         self.last_events = self.people.tick(self.tracker.live(), now)
-        self.last_events = list(self.last_events) + minted
+        self.last_events = list(self.last_events) + minted + edges + banked
 
         # 4. the wakes: one per anon person at 20 s dwell (rules 5), plus any
         #    `arrival:<name>` the room model decided (rules 7). Delivery is

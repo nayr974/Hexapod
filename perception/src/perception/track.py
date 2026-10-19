@@ -42,6 +42,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .gallery import BELOW_BAND_NAMES, below_band
 from .persistence import VIEWPOINT_SHIFT_PX
 from .pixel_scale import MIN_BBOX_MOTION_PX, MIN_BBOX_MOTION_SAMPLES
 
@@ -734,6 +735,32 @@ class Track:
     #: `None` until a frame with an embedding has voted.
     last_match_score: float | None = None
     last_match_gap: float | None = None
+    #: TASK 237: THE SAME TWO NUMBERS FOR THE FRAME WHERE THE VOTE LOST.
+    #:
+    #: `last_match_score` is `None` whenever no label came back, by the line
+    #: below in `vote` -- and the docstring there says why the vote still
+    #: counts: "a `None` here means 'embedded, and the gallery did not name
+    #: it', which is a real vote and the one unknown-stable counts". The vote
+    #: survived and only the NUMBER was thrown away, which is why the night of
+    #: results 231 -- 26 min 52 s following Ryan as `anon:` -- left no score
+    #: anywhere: every tick voted, every vote counted, and not one recorded
+    #: how close the gallery came.
+    #:
+    #: These two are that number. `last_match_below` is the best top-K mean
+    #: that did not clear `gallery.MATCH_THRESHOLD`; `last_match_below_gap` is
+    #: its distance to the next LABEL, `None` for a one-label gallery and
+    #: never 0.0, which is a dead heat between two refused banks.
+    #:
+    #: EXACTLY ONE OF THE TWO PAIRS IS FILLED PER VOTED FRAME, which is what
+    #: makes a row carrying all four readable: a winner has
+    #: `last_match_score` and no `last_match_below`, a loser has
+    #: `last_match_below` and no `last_match_score`, and a loser against an
+    #: empty or unscorable gallery has neither -- ABSENT, not a zero.
+    #:
+    #: No label, no key, no pid of the bank that nearly won: brief 237's
+    #: privacy requirement, which is why this is two floats and not a Match.
+    last_match_below: float | None = None
+    last_match_below_gap: float | None = None
     misses: int = 0
     sightings: int = 1
     motion_validated: bool = False
@@ -979,7 +1006,9 @@ class Track:
             self.yaws.append((now, float(yaw_ratio)))
 
     def vote(self, label: str | None, cos: float, now: float,
-             *, gap: float | None = None) -> None:
+             *, gap: float | None = None,
+             below: float | None = None,
+             below_gap: float | None = None) -> None:
         """One identity observation.
 
         rules 2, "Inline embed failure" (`presence.py:2771-2775`, `2819`):
@@ -996,6 +1025,20 @@ class Track:
         #: number under its own name, plus the gap the caller reads off the Match.
         self.last_match_score = float(cos) if label is not None else None
         self.last_match_gap = gap
+        #: TASK 237: AND THE LOSING FRAME'S NUMBER, which until now was the
+        #: half of this statement that did not exist. Both default to `None`,
+        #: so a caller that passes neither (a unit test predating this task, a
+        #: replay) leaves both ABSENT rather than zero -- and absent is exactly
+        #: the reading the whole night of results 231 produced, which is what
+        #: `tests/rules/test_perception_losing_vote.py` reverse-applies to.
+        #:
+        #: NOT conditioned on `label is None`. The gallery decides which pair
+        #: it filled (`MatchOutcome`: `best_below` is populated only on a
+        #: losing vote) and this stores what it was handed. A second condition
+        #: here would be this module re-deciding a question the matcher has
+        #: already answered, and the two could then disagree.
+        self.last_match_below = below
+        self.last_match_below_gap = below_gap
 
     # ---- the state machine --------------------------------------------
 
@@ -1376,6 +1419,68 @@ class TrackManager:
         #: ACTIVE and so reads like a healthy resolver. Both names here say the
         #: direction they are about.
         self.identity_let_go = 0
+        # ------------------------------------------------------- task 237
+        # THE VOTE CENSUS. Four questions the store could not answer about
+        # the night of results 231: how many votes ran, how many were named,
+        # how many lost, and HOW CLOSE THE LOSERS CAME. The first three were
+        # reconstructible with effort; the fourth had no source at all,
+        # because `Gallery.match` computed the losing best score and
+        # `Track.vote` dropped it (see `last_match_below`).
+        #
+        # WHERE THEY APPEAR. In `describe()["counters"]`, which
+        # `tick.PerceptionTick.stage_counters` walks and publishes at
+        # `tick_summary.stage_counters["persons.tracker"]`. That is the
+        # designed route and it takes no edit in `tick.py` at all -- "the one
+        # thing a stage must do to be visible here is put its counters in a
+        # dict called `counters`" -- and the cost of not taking it has been
+        # paid three times in this repo (`absorbs` and `bank_withheld`
+        # appeared in NO ledger row for thirteen days).
+        #
+        # READ THEM WITH `json_each`, NEVER `json_extract`: the parent key is
+        # `persons.tracker`, with a literal dot, and `json_extract` parses
+        # that dot as nested objects and returns NULL for ever. The form that
+        # works is `json_each(stage_counters) AS j1 WHERE
+        # j1.key='persons.tracker'` and then `json_each(j1.value)`.
+        #
+        # THESE ARE CUMULATIVE FOR THE LIFE OF THE PROCESS, like every other
+        # stage counter on that row and unlike `window_s`/`ticks`/`faults`
+        # beside them. A RATE IS THE DELTA BETWEEN TWO SCRAPES OF ONE
+        # PROCESS, found by the reset or by `tick_started`/`tick_stopped`,
+        # never the figure itself over a window. The brief calls them
+        # "per-tick counts"; they are not, and this is the sentence that says
+        # so rather than leaving a reader to divide by the wrong denominator.
+        #
+        # THE PARTITION IS CLOSED AND ASSERTED, NOT ASSUMED:
+        #   votes_seen == votes_cleared + votes_lost
+        #   votes_lost == votes_lost_no_candidate + sum(votes_lost_bands)
+        # `tests/rules/test_perception_losing_vote.py` asserts both over a
+        # driven run, which is what makes a band of 0 mean "nothing landed
+        # there" instead of "something landed somewhere this table cannot
+        # name".
+        #
+        # ZERO IS NOT ABSENT, AND THE DENOMINATOR IS WHAT TELLS THEM APART.
+        # `votes_seen` 0 is a process that has embedded no face -- nobody in
+        # frame, or no camera -- and every band 0 under it says nothing about
+        # the gallery. `votes_seen` large with `votes_lost` 0 is a process
+        # that recognised everyone it saw. The two readings are otherwise one
+        # absence, which is the fault pattern this repo keeps meeting.
+        #
+        # NO IDENTITY ON ANY OF THEM. Counts only, over all tracks together:
+        # no label, no person key, no pid, and no per-person cosine. The
+        # losing bank's name is not published here, is not a counter name,
+        # and does not reach a log line (brief 237's privacy requirement).
+        self.votes_seen = 0
+        self.votes_cleared = 0
+        self.votes_lost = 0
+        #: A losing vote the gallery could not put a number on: it held no
+        #: bank, or every bank was unscorable. ABSENT, and deliberately NOT
+        #: folded into the lowest band.
+        self.votes_lost_no_candidate = 0
+        #: Band name -> count, every band present from construction so a zero
+        #: band is a measured zero and not a band somebody forgot to emit.
+        #: The names and their edges are `gallery.BELOW_BAND_NAMES` and
+        #: `gallery.BELOW_BAND_EDGES`, whose top edge IS `MATCH_THRESHOLD`.
+        self.votes_lost_bands: dict[str, int] = dict.fromkeys(BELOW_BAND_NAMES, 0)
         #: The clock the last `assign` ran at. Task 36 Part I: `describe()`
         #: reports two linger GAUGES and a gauge needs an instant to be read
         #: at; this is the tick's own reading, taken where every other ageing
@@ -1576,7 +1681,37 @@ class TrackManager:
             #: TASK 112 C.13: the gap travels with the score, from the same
             #: Match, or the event would carry one of the pair and not the other.
             gap = det.match.gap if det.match is not None else None
-            track.vote(label, score, now, gap=gap)
+            #: TASK 237: AND SO DOES THE REFUSAL'S NUMBER, off the same
+            #: `MatchOutcome` the detection was given, with `getattr` defaults
+            #: so a detection object from before this task (a replay fixture, a
+            #: stub) votes exactly as it did rather than raising inside the
+            #: tick. The default is `None` and NOT 0.0 for the reason this
+            #: whole task exists: a zero would be counted in `lt_020` and read
+            #: as "the gallery scored him very badly", which is a measurement,
+            #: where `None` reads as "nobody recorded it", which is the truth.
+            below = getattr(det, "best_below", None)
+            below_gap = getattr(det, "below_gap", None)
+            track.vote(label, score, now, gap=gap,
+                       below=below, below_gap=below_gap)
+            #: TASK 237: THE VOTE CENSUS, counted at the ONE call of the ONE
+            #: method that records a vote -- the same placement, and for the
+            #: same reason, as task 227's `yaw_dist.add` in `update`: a count
+            #: taken anywhere else would be a second enumeration of the votes
+            #: and could disagree with the votes themselves.
+            self.votes_seen += 1
+            if label is not None:
+                self.votes_cleared += 1
+            else:
+                self.votes_lost += 1
+                if below is None:
+                    #: The gallery had no bank it could score (empty, or every
+                    #: bank unscorable). A real vote with no number, which is
+                    #: ABSENT and must not land in a band, or a box with no
+                    #: enrolment would publish a confident distribution of
+                    #: near misses it never measured.
+                    self.votes_lost_no_candidate += 1
+                else:
+                    self.votes_lost_bands[below_band(below)] += 1
         # else: rules 2, "Inline embed failure" -- no vote at all, not a None.
 
     # ---- the update phase: votes, attention, merges --------------------
@@ -1775,6 +1910,18 @@ class TrackManager:
                 "identity_lingering_dead": sum(
                     1 for t in self.graveyard.values() if t.in_identity_linger(at)),
                 "identity_let_go": self.identity_let_go,
+                # TASK 237: the vote census and the losing distribution. See
+                # `__init__` for the route, the cumulative-for-the-process
+                # warning, the closed partition and why a zero band is not an
+                # absent one. Flat integers, because `stage_counters` collects
+                # SCALARS ONLY and would drop a nested `{"bands": {...}}`
+                # object -- loudly, but drop it.
+                "votes": self.votes_seen,
+                "votes_cleared": self.votes_cleared,
+                "votes_lost": self.votes_lost,
+                "votes_lost_no_candidate": self.votes_lost_no_candidate,
+                **{f"votes_lost_{name}": self.votes_lost_bands[name]
+                   for name in BELOW_BAND_NAMES},
             },
         }
 

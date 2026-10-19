@@ -44,6 +44,30 @@ from __future__ import annotations
 from typing import NamedTuple
 
 __all__ = [
+    # -- task 237, the losing vote's number
+    "MATCH_SCORE",
+    "MATCH_BEST_BELOW",
+    "MATCH_BELOW_GAP",
+    "PERSON_IDENTITY_EDGE",
+    "IDENTITY_EDGE_DIRECTION",
+    "IDENTITY_EDGE_NAMED_TO_LOST",
+    "IDENTITY_EDGE_LOST_TO_NAMED",
+    "IDENTITY_EDGE_TRACK_ID",
+    "IDENTITY_EDGE_STATUS",
+    "IDENTITY_EDGE_WAS_STATUS",
+    "IDENTITY_EDGE_DIRECTIONS",
+    "PERSON_BANK_APPEND",
+    "BANK_APPEND_RUNG",
+    "BANK_APPEND_MERGED_RUNG",
+    "BANK_APPEND_MERGED_RESOLVER",
+    "BANK_RESOLVER_GALLERY",
+    "BANK_APPEND_TRACK_STATUS",
+    "VOTE_CENSUS_VOTES",
+    "VOTE_CENSUS_CLEARED",
+    "VOTE_CENSUS_LOST",
+    "VOTE_CENSUS_LOST_NO_CANDIDATE",
+    "VOTE_CENSUS_BAND_KEYS",
+    "VOTE_CENSUS_KEYS",
     "ONSET_BUSY",
     "ONSET_DEADLINE_WALL",
     "ONSET_FILENAME",
@@ -781,6 +805,282 @@ SEV_CALL = "sev_call"
 SEV_PAUSED = "sev_paused"
 SEV_RESUMED = "sev_resumed"
 
+
+# =====================================================================
+# TASK 237 -- A VOTE THAT LOSES SAYS BY HOW MUCH
+# =====================================================================
+#
+# THE FAULT THESE KEYS CLOSE, with both citations as they read before the fix.
+#
+# `gallery.Gallery.match` built the best score per LABEL for EVERY candidate
+# BEFORE the threshold filter -- its own comment said so, because `Match.gap`
+# needs a runner-up that may itself be under the bar -- and then, when nothing
+# cleared `MATCH_THRESHOLD` 0.4, ran `return None` and let the map go out of
+# scope. `track.Track.vote` kept `last_match_score` only WHEN A LABEL WAS
+# RETURNED. And the docstring immediately above that line is the sharpest part
+# of it: "a `None` here means 'embedded, and the gallery did not name it',
+# which is a real vote and the one unknown-stable counts". THE VOTE SURVIVED
+# AND ONLY THE NUMBER WAS THROWN AWAY.
+#
+# So on 2026-10-19 the robot followed Ryan as an unrecognised person for
+# 26 min 52 s with his bank intact, the gallery loaded and the room lit; every
+# tick voted, every vote counted, and not one recorded how close the gallery
+# came. Results 231's mechanism is open for want of exactly that number, and
+# "how far below 0.4 was his face" has no answer in the record.
+#
+# ONE PREMISE OF BRIEF 237 DID NOT REPRODUCE AND IS CORRECTED HERE, because a
+# reader of these keys will otherwise go looking for a surface that does not
+# exist. The brief says "the only published trace of a vote is the ROSTER
+# ROW's `match_score` and `match_gap` (`people.py:707-723`, `track.py:997`)".
+# `track.py:997` is right. The roster row is NOT: `people.py:707-723` is
+# `_resolution_evidence`, the DETAIL OF `person.identity_resolved`, and
+# `match_score`/`match_gap` appear nowhere else in `perception/`, `brain/` or
+# `mind/` -- they were bare string literals in that one function and were
+# declared in neither `row_keys` module. `room.RoomStage._person` published no
+# match score of any kind. That makes the fault WORSE than the brief states:
+# the only surface carrying a vote's score was the event that fires when an
+# identity RESOLVES, so a night in which the vote never resolved could not
+# have carried a number even if `match` had published one.
+#
+# WHAT IS PUBLISHED, AND WHAT IS DELIBERATELY NOT.
+#
+# **NO LABEL AND NO KEY FOR THE LOSER. THIS IS A PRIVACY REQUIREMENT AND NOT
+# A STYLE NOTE** (brief 237 step 1). A near miss against a named person is
+# that person's name beside a stranger's face, on a row that goes to the
+# ledger, the roster, the console and the prompt. The losing vote is published
+# as a SCORE AND A MARGIN and nothing else: not the label, not the person key,
+# not the pid, not a counter named after anybody, and not a log line. The
+# WINNER's name and `id:` key ride on `identity` and `key` exactly as they
+# always have.
+#
+# Where a person key is unavoidable it is published as the RUNG PREFIX only
+# (`id:`, `anon:`, `tr:`) -- never the key, never the name.
+
+#: The three match numbers, as ONE declaration used by every writer of them.
+#:
+#: Declared once and not per surface on purpose: `room.RoomStage._person` (the
+#: roster row) and `people.PersonsStage._identity_edge_rows` (the ledger row)
+#: write the same three quantities, and two constants with one value is the
+#: fault this module exists to prevent one level up. `ROSTER_WRITES` below
+#: therefore names these, rather than `ROSTER_MATCH_*` aliases of them.
+#:
+#: `match_score`   the WINNING top-K mean. Null on a losing vote, and null
+#:                 until a frame with an embedding has voted. Spelled exactly
+#:                 as `people._resolution_evidence` has spelled it since task
+#:                 112 C.13, so one predicate finds both rows.
+#: `match_best_below`
+#:                 the best top-K mean that did NOT clear
+#:                 `gallery.MATCH_THRESHOLD`. Null on a winning vote, and null
+#:                 when the gallery held no bank it could score at all --
+#:                 which is ABSENT and is not a zero. THIS IS THE NUMBER THE
+#:                 NIGHT OF RESULTS 231 DID NOT HAVE.
+#: `match_below_gap`
+#:                 that loser's distance to the best score of a DIFFERENT
+#:                 LABEL, mirroring `Match.gap` one rung down. **Null for a
+#:                 one-label gallery, and null is not 0.0**: 0.0 is a dead
+#:                 heat between two refused banks and null is a gallery that
+#:                 holds one person. Neither is ever written for the other.
+#:
+#: AT MOST ONE OF THE FIRST TWO IS NON-NULL ON ANY ROW, which is what makes
+#: them readable side by side. Both null means the track has not voted, or the
+#: gallery had nothing to score.
+MATCH_SCORE = "match_score"
+MATCH_BEST_BELOW = "match_best_below"
+MATCH_BELOW_GAP = "match_below_gap"
+
+#: `person.identity_edge` -- ONE ROW PER IDENTITY EDGE PER TRACK, and never
+#: one per frame. Written by `people.PersonsStage._identity_edge_rows` from
+#: the transition list `TrackManager.update` has returned since task 35 and
+#: which `people.py` DISCARDED until this task: the named-to-lost edge was
+#: computed on the tick it happened, by the one object holding both labels,
+#: and dropped. That is why results 231 could say Ryan was followed as `anon:`
+#: for 26 min 52 s but not when the vote let go, or at what score.
+#:
+#: The two edges are `named_to_lost` and `lost_to_named`. A relabel (one name
+#: to a DIFFERENT name) is neither and gets no row; it is already
+#: `person.identity_resolved`'s event.
+#:
+#: NOT in `ROOM_EVENT_TYPES`: this is an instrument, and ROOM.md does not need
+#: a line saying the matcher changed its mind about a stranger.
+#:
+#: NO LOSING LABEL AS A FIELD -- AND THE PRECISE VERSION OF THAT SENTENCE,
+#: because the loose one is false. `was_label` is published as no field of
+#: this row. The row's `key` is the ENTITY's own key, chosen by `entity_key`
+#: from what the track can still CARRY, and during the identity linger
+#: (`track.IDENTITY_LINGER_S`, 600 s) that is still `id:<name>` -- so a
+#: named-to-lost row for a track that was Ryan is keyed `id:Ryan` with
+#: `identity` null. That is the room model's own key for a row already
+#: published under that name on the roster, in `entities` and on every sibling
+#: person event; a row keyed any other way could not be joined to that
+#: person's story.
+#:
+#: THE CASE THE PRIVACY RULE IS ABOUT IS THE OTHER ONE: a STRANGER whose face
+#: nearly matches a named person. That track was never named, so it produces
+#: no named-to-lost edge at all, and the score it nearly won with reaches only
+#: `match_best_below` on its own `tr:`/`anon:` row, with no name near it.
+PERSON_IDENTITY_EDGE = "person.identity_edge"
+IDENTITY_EDGE_DIRECTION = "direction"
+IDENTITY_EDGE_NAMED_TO_LOST = "named_to_lost"
+IDENTITY_EDGE_LOST_TO_NAMED = "lost_to_named"
+IDENTITY_EDGE_TRACK_ID = "track_id"
+IDENTITY_EDGE_STATUS = "status"
+IDENTITY_EDGE_WAS_STATUS = "was_status"
+
+#: The closed vocabulary, declared so a reader can check a value it did not
+#: expect and a producer cannot add a third word in silence -- the same reason
+#: `MIGRATION_DIRECTIONS` is declared beside `MIGRATION_UP`.
+IDENTITY_EDGE_DIRECTIONS: frozenset[str] = frozenset({
+    IDENTITY_EDGE_NAMED_TO_LOST, IDENTITY_EDGE_LOST_TO_NAMED,
+})
+
+#: `person.bank_append` -- ONE ROW PER BANKING DECISION. THE ROW RESULTS 231
+#: SECTION 4 NEEDED AND DID NOT HAVE.
+#:
+#: That note's measurement was a 12-vector bank whose `first_seen`
+#: 2026-10-19T03:25:37Z and `last_seen` 03:48:56Z bracket the span Ryan sat in
+#: front of the robot, under a `person_key` whose entity row is `merged_into`
+#: ANOTHER NAMED PERSON -- and it could only be stated as a correlation,
+#: because "gx10-1 has NOT read the path that chooses which bank a prototype
+#: is appended to". That path is `persons.AnonLedger._assign_one`'s absorb
+#: branch; it is the only one that appends to a durable bank; and it wrote
+#: nothing at all. `absorbs` counted gate OPENINGS with no pid, no cosine and
+#: no rung.
+#:
+#: Written by `people.PersonsStage._banked_rows`, which drains
+#: `AnonLedger.banked` and joins each entry to the track holding that pid --
+#: the same arrangement, for the same reason, as `_minted_rows`: the ledger
+#: knows the cosine and must not know entity keys (rules 5: "the only thing
+#: that crosses this module's boundary is a 512-d vector and a little crop
+#: metadata"), and the stage is the one object holding the ledger, the tracker
+#: and the gallery in one tick.
+#:
+#: NOT in `ROOM_EVENT_TYPES`: an instrument.
+#:
+#: `cos` is the LEDGER's own `best_cos` against this pid's bank -- the number
+#: `ABSORB_MIN_COS` was compared with -- and NOT the gallery's vote score.
+#: They are different matchers against different sets and publishing either
+#: under the other's name would be the label-not-the-arithmetic fault.
+#:
+#: ONE ROW PER APPEND, NOT PER OPEN GATE, AND THE RATE IS WHY. `absorbs`
+#: counts gate OPENINGS, which while a dwelling person is in frame is every
+#: tick -- a fixture run of 140 ticks over 35 s measured 60, about 1.7 a
+#: second, on the order of 28,800 ledger rows an hour of presence. The writer
+#: is gated on `Person.absorb`'s own return instead, so a row exists only when
+#: the bank really changed; the bank's shape rules (one prototype per bucket,
+#: K = 12, replace the most redundant) refuse vectors the gate admitted, and
+#: the DIFFERENCE between `absorbs` and the count of these rows is exactly the
+#: number of shape refusals, so nothing is lost by not rowing them.
+PERSON_BANK_APPEND = "person.bank_append"
+
+#: THE RUNG AND NOTHING MORE (`people.key_prefix`): `id:`, `anon:` or `tr:`,
+#: never the key and never the name. Null for a pid with no live track this
+#: tick -- a bank appended for a track that died inside the tick's merges.
+BANK_APPEND_RUNG = "rung"
+
+#: WHETHER THE BANK IS MERGED INTO ANOTHER, REDUCED TO WHAT MAY BE PUBLISHED.
+#: Results 231 section 4's finding is a bank under an `anon:` key that
+#: `merged_into` a NAMED person; the NAME is the part that cannot go on a row
+#: beside a face, so what is published is the RUNG of the survivor the key
+#: resolves to, and null when the key resolves to itself (not merged).
+#: `anon:` appending into a bank that resolves to an `id:` key is exactly the
+#: shape of that night and reads off this one field.
+BANK_APPEND_MERGED_RUNG = "merged_into_rung"
+
+#: WHICH RESOLVER ANSWERED, AND IT IS NOT DECORATION. The pointer comes from
+#: `Gallery.retired`, loaded from `entities.merged_into` on
+#: `FaceStage.reload_gallery`'s 60 s refresh -- so a merge performed inside
+#: the last minute reads as unmerged. Null here means NO gallery was reachable
+#: at all, which is a different reading from `merged_into_rung` being null
+#: because the key is live. Without this field those two absences are one.
+BANK_APPEND_MERGED_RESOLVER = "merged_resolver"
+BANK_RESOLVER_GALLERY = "gallery.retired@60s"
+
+#: The track's status at the moment of the append, so a reader can tell a bank
+#: grown while the person was RECOGNISED from one grown while the vote was
+#: losing -- which is results 231 section 6b's discriminating question
+#: ("whether a NEW bank is being opened under a merged `anon:` key while he is
+#: recognised, or only while he is not") answered from the writer instead of
+#: inferred from a census. Null for a pid with no live track.
+BANK_APPEND_TRACK_STATUS = "track_status"
+
+# ---------------------------------------------------------------------
+# THE VOTE CENSUS ON `tick_summary`
+# ---------------------------------------------------------------------
+#
+# These are NOT in `TICK_SUMMARY_WRITES`, for the same reason `YAW_DIST_KEYS`
+# is not: they live one level down, at
+# `tick_summary.stage_counters["persons.tracker"].<key>`, which is where
+# `tick.PerceptionTick.stage_counters` puts any stage's `counters` dict. Flat
+# integer counters take the designed route with NO edit in `tick.py` at all,
+# and `stage_counters` collects SCALARS ONLY -- a nested `{"bands": {...}}`
+# would be dropped, loudly but dropped.
+#
+# READ THEM WITH `json_each`, NEVER `json_extract`: the parent key is
+# `persons.tracker`, with a LITERAL DOT, and `json_extract` parses that dot as
+# nested objects and returns NULL for ever. The form that works is
+#
+#     SELECT j2.key, j2.value FROM ledger,
+#            json_each(json_extract(json,'$.stage_counters')) AS j1,
+#            json_each(j1.value) AS j2
+#      WHERE j1.key = 'persons.tracker'
+#
+# THE BANDS, WITH THEIR EDGES STATED. `gallery.BELOW_BAND_EDGES` is
+# `(0.2, 0.3, MATCH_THRESHOLD)` and the top edge is READ from the threshold
+# rather than re-typed, so the census cannot drift off the refusal it
+# describes. The lowest band is OPEN AT THE BOTTOM: a cosine between unit
+# vectors runs to -1, so `lt_020` means `(-inf, 0.2)` and a face scoring -0.3
+# against every bank lands in it. Nothing can land above the top edge, because
+# a score at or over the threshold cleared the bar and is not a losing vote.
+#
+# THE PARTITION IS CLOSED AND BOTH HALVES ARE ASSERTED, not assumed:
+#     votes == votes_cleared + votes_lost
+#     votes_lost == votes_lost_no_candidate + sum of the three bands
+# `tests/rules/test_perception_losing_vote.py` asserts both over a driven run.
+# That is what makes a band of 0 mean "nothing landed there" rather than
+# "something landed somewhere this table cannot name".
+#
+# CUMULATIVE FOR THE LIFE OF THE PROCESS, like every other stage counter on
+# that row and unlike `window_s`/`ticks`/`faults` beside them. A RATE IS THE
+# DELTA BETWEEN TWO SCRAPES OF ONE PROCESS. Brief 237 calls them "per-tick
+# counts"; they are not, and this says so rather than leaving a reader to
+# divide by the wrong denominator.
+#
+# ZERO IS NOT ABSENT AND THE DENOMINATOR TELLS THEM APART. `votes` 0 is a
+# process that has embedded no face -- nobody in frame, or no camera -- and
+# every band 0 under it says nothing whatever about the gallery. `votes` large
+# with `votes_lost` 0 is a process that recognised everyone it saw.
+#
+# NO IDENTITY ON ANY OF THEM: counts over all tracks together, no label, no
+# key, no pid, no per-person cosine.
+VOTE_CENSUS_VOTES = "votes"
+VOTE_CENSUS_CLEARED = "votes_cleared"
+VOTE_CENSUS_LOST = "votes_lost"
+
+#: A losing vote the gallery could not put a number on: it held no bank, or
+#: every bank was unscorable. ABSENT, and deliberately NOT folded into
+#: `lt_020` -- a box with `gallery.NO_ENROLMENT` would otherwise publish a
+#: confident distribution of near misses it never measured.
+VOTE_CENSUS_LOST_NO_CANDIDATE = "votes_lost_no_candidate"
+
+#: `gallery.BELOW_BAND_NAMES`, each under the `votes_lost_` prefix the
+#: siblings use. MIRRORED FROM `gallery.py` ON PURPOSE and held equal to it by
+#: `tests/rules/test_perception_losing_vote.py`: the bands are defined where
+#: the scores are born and declared here where the row is declared, which is
+#: the reader-and-writer-share-the-constant rule across a module boundary that
+#: has no third module to put it in -- the same arrangement as
+#: `YAW_DIST_BUCKET_KEYS` against `track.YAW_BUCKET_NAMES`.
+VOTE_CENSUS_BAND_KEYS: tuple[str, ...] = (
+    "votes_lost_lt_020", "votes_lost_020_030", "votes_lost_030_040")
+
+#: Every key the vote census contributes to
+#: `tick_summary.stage_counters["persons.tracker"]`. Asserted against the real
+#: `TrackManager.describe()["counters"]` by the same test, so a key renamed in
+#: the writer fails here in both directions.
+VOTE_CENSUS_KEYS: frozenset[str] = frozenset({
+    VOTE_CENSUS_VOTES, VOTE_CENSUS_CLEARED, VOTE_CENSUS_LOST,
+    VOTE_CENSUS_LOST_NO_CANDIDATE, *VOTE_CENSUS_BAND_KEYS,
+})
+
 #: Every event name above. The lint forbids any of these as a bare string in a
 #: registered file: an event name is the one key both sides key on, it is
 #: unique in the tree, and a typo in one is a query that returns nothing.
@@ -791,6 +1091,10 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
     PERSON_ATTENTIVE_FLIP,
+    # TASK 237. Both are instruments and neither is in
+    # `ROOM_EVENT_TYPES`; being here puts them in `LINTED_EVENTS`,
+    # which is what forbids the bare string in a registered file.
+    PERSON_IDENTITY_EDGE, PERSON_BANK_APPEND,
     OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, OBJECT_RE_MINT,
     SCENE_LIGHTING_CHANGE,
     SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
@@ -1237,6 +1541,14 @@ ROSTER_WRITES: frozenset[str] = frozenset({
     ROSTER_ENTERED, ROSTER_CONFIDENCE, ROSTER_PERSISTENCE, ROSTER_BEARING_RAD,
     ROSTER_BEARING_DEG, ROSTER_FRAME,
     ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
+    # TASK 237: the vote, on the surface a reader actually watches.
+    # Declared under their own names and not `ROSTER_MATCH_*` aliases,
+    # because `people._resolution_evidence`'s ledger row and
+    # `people._identity_edge_rows` spell the same three quantities and
+    # two constants with one value is this module's own fault one level
+    # up. Not in `ROSTER_READS`: nothing reads them off the roster yet,
+    # and a READS set that leads its readers asserts nothing.
+    MATCH_SCORE, MATCH_BEST_BELOW, MATCH_BELOW_GAP,
 })
 
 ROSTER_READS: frozenset[str] = frozenset({

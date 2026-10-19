@@ -581,6 +581,15 @@ def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
         #: purpose -- the set is what stops a counter drifting back to
         #: `describe()`'s top level, where a reader would find it stale for ever.
         "mint_withheld",
+        #: TASK 237: of the gate openings `absorbs` counts, how many APPENDED
+        #: A NEW SLOT. The pair is the point: `_absorb_into` replaces an
+        #: existing bucket's slot in place, so a fixture run measured 60 gate
+        #: openings against ONE append, and the DIFFERENCE between the two is
+        #: every in-place replacement -- the "slots turned over completely"
+        #: reading results 231 section 4 could only guess at, for one integer
+        #: and no ledger rows. Written down here because this set reds until
+        #: somebody does, which is what it is for.
+        "bank_appends",
     }
     assert all(isinstance(v, int) for v in counters.values()), (
         "Part I takes scalars only; a dict under `counters` is dropped")
@@ -604,9 +613,36 @@ def test_the_tracker_publishes_the_linger_gauge_at_the_ticks_own_clock():
     #: pin reds until somebody writes it down. It is a TOTAL beside two
     #: GAUGES, and it reads 0 here because the vote has not let go yet --
     #: which is the only moment the two shapes agree.
-    assert stage.describe()["tracker"]["counters"] == {
-        "identity_lingering_live": 0, "identity_lingering_dead": 0,
-        "identity_let_go": 0}
+    #: TASK 237 adds the vote census to this dict, so the equality is written
+    #: as the three task-149 names plus `row_keys.VOTE_CENSUS_KEYS` rather
+    #: than seven more literals -- the declaration is the thing a reader of
+    #: the tick row consults, and spelling it again here is the two-constants
+    #: fault `row_keys` exists to prevent. The equality itself is untouched:
+    #: a counter arriving in this block still reds until it is declared.
+    from perception.row_keys import VOTE_CENSUS_KEYS
+
+    counters = stage.describe()["tracker"]["counters"]
+    assert set(counters) == {
+        "identity_lingering_live", "identity_lingering_dead",
+        "identity_let_go"} | set(VOTE_CENSUS_KEYS)
+    assert all(counters[k] == 0 for k in (
+        "identity_lingering_live", "identity_lingering_dead",
+        "identity_let_go"))
+    #: THE VOTES THAT HAVE RUN HERE WERE ALL NAMED (`_run` shows the bank's
+    #: own face for the whole 10 s), so the census is an all-hit table and not
+    #: an empty one -- the denominator is asserted non-zero first, because
+    #: every band below reads 0 whether the gallery named everybody or nobody
+    #: ever looked at the camera.
+    #:
+    #: NOT A LITERAL. This was first written `== 1` from a guess about how
+    #: many ticks `_run` drives; it drives eighty. The invariant is what the
+    #: arm is about, and a literal here would pin the rig's tick count in a
+    #: test that is not about the rig's tick count.
+    assert counters["votes"] > 0, "no vote ran; the bands below mean nothing"
+    assert counters["votes"] == counters["votes_cleared"]
+    assert counters["votes_lost"] == 0
+    assert all(counters[k] == 0 for k in VOTE_CENSUS_KEYS
+               if k.startswith("votes_lost"))
 
     _run(stage, faces, clock, [face(emb=HAND)], 20.0)
     assert stage.describe()["tracker"]["counters"]["identity_lingering_live"] == 1

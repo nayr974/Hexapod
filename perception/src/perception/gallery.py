@@ -71,6 +71,51 @@ MATCH_THRESHOLD = 0.4
 #: similarities for that person. CARRY.
 SCORE_TOPK = 3
 
+# ---------------------------------------------------------------- task 237
+# THE BANDS A LOSING VOTE IS COUNTED IN, AND WHY THEY LIVE HERE.
+#
+# `MATCH_THRESHOLD` is the top edge and it is READ, not re-typed: a band table
+# that spelled 0.4 a second time could drift off the refusal it is a census of,
+# and then "how many votes came close" would be a distribution against a bar
+# the matcher is not using. `row_keys.BELOW_BAND_KEYS` declares the row
+# spellings and `tests/rules/test_perception_losing_vote.py` pins the two
+# equal -- the same reader-and-writer-share-the-constant arrangement as
+# `track.YAW_BUCKET_NAMES` against `row_keys.YAW_DIST_BUCKET_KEYS`.
+#
+# THE LOWEST BAND IS OPEN AT THE BOTTOM AND THAT IS NOT A ROUNDING. A cosine
+# between two unit vectors runs to -1, so `< 0.2` means `(-inf, 0.2)` and a
+# face that scores -0.3 against every bank lands in it. A band table whose
+# first bucket read `0.0-0.2` would silently drop every negative score, and a
+# dropped score is exactly the absence this task exists to end.
+#
+# NOTHING CAN LAND ABOVE THE TOP EDGE: a score at or over `MATCH_THRESHOLD`
+# cleared the bar and is not a losing vote at all. The partition is therefore
+# closed over the losing region, and `votes_lost` equals the sum of the three
+# bands plus `votes_lost_no_candidate` (the gallery had no bank to score at
+# all), which is asserted rather than assumed.
+BELOW_BAND_EDGES: tuple[float, float, float] = (0.2, 0.3, MATCH_THRESHOLD)
+
+#: One name per band, in the same order, each the right edge it is open below.
+BELOW_BAND_NAMES: tuple[str, ...] = ("lt_020", "020_030", "030_040")
+
+
+def below_band(score: float) -> str:
+    """Which band a sub-threshold score falls in. The ONE classifier.
+
+    Raises on a score at or above `MATCH_THRESHOLD`, because such a score is
+    not a losing vote and a classifier that quietly answered "030_040" for a
+    winner would put cleared votes in the refusal census -- the band table
+    would then read as a distribution of near misses and be a mix of two
+    populations. The only caller passes a score it has already seen `match`
+    refuse.
+    """
+    for edge, name in zip(BELOW_BAND_EDGES, BELOW_BAND_NAMES, strict=True):
+        if score < edge:
+            return name
+    raise ValueError(
+        f"{score!r} is not below MATCH_THRESHOLD {MATCH_THRESHOLD}: a score "
+        "that cleared the bar is not a losing vote")
+
 
 @dataclass(frozen=True)
 class Match:
@@ -109,6 +154,50 @@ class Match:
                 "score": round(self.score, 4), "best": round(self.best, 4),
                 "n": self.n_compared,
                 "gap": None if self.gap is None else round(self.gap, 4)}
+
+
+@dataclass(frozen=True)
+class MatchOutcome:
+    """ONE GALLERY READ, INCLUDING THE VOTE THAT LOST. TASK 237.
+
+    `Gallery.match` built `by_label` for EVERY candidate before the threshold
+    filter -- its own comment says so -- and then returned `None` and threw the
+    map away when nothing cleared `MATCH_THRESHOLD`. So the number that says
+    how close a refusal came was computed on every losing frame and discarded
+    on every one of them. On 2026-10-19 the robot followed Ryan as an
+    unrecognised person for 26 min 52 s with his bank intact, the gallery
+    loaded and the room lit, and "how far below 0.4 was his face" has no answer
+    anywhere in the store (results 231 section 4, whose mechanism is open for
+    want of exactly this number).
+
+    This is that number, carried out of the one function that computes it.
+
+    `match` is what `Gallery.match` has always returned and is unchanged.
+
+    `best_below` is the best top-K mean that did NOT clear the bar, and it is
+    filled ONLY ON A LOSING VOTE (`match is None`). On a win the winner's own
+    `score` and `gap` already say how the frame was decided, and a
+    `best_below` beside them would be a second quantity under a name a reader
+    would take for the first.
+
+    `below_gap` MIRRORS `Match.gap` EXACTLY, one rung down: the distance from
+    `best_below` to the best score of a DIFFERENT LABEL, and `None` when there
+    was no other label to compare with at all -- a one-label gallery. `None`
+    and 0.0 are different readings and are not collapsed: 0.0 is a dead heat
+    between two people's banks, both refused, and `None` is a gallery that
+    holds one person.
+
+    **NO LABEL AND NO KEY, AND THAT IS A PRIVACY REQUIREMENT AND NOT A STYLE
+    NOTE** (brief 237 step 1). A near miss against a named person is that
+    person's name beside a stranger's face, published on a row that goes to
+    the ledger and the roster. The winner's `id:` key rides on `Match` as it
+    always has; the loser's identity is not published, is not counted under a
+    name, and does not reach a log line.
+    """
+
+    match: Match | None = None
+    best_below: float | None = None
+    below_gap: float | None = None
 
 
 class Gallery:
@@ -227,13 +316,38 @@ class Gallery:
     def match(self, embedding) -> Match | None:
         """The best person at or above the threshold, or None.
 
+        THE CONTRACT IS UNCHANGED AND THAT IS DELIBERATE (task 237). Every
+        caller that only wants the naming -- nine test call sites and the one
+        production reader before this task -- reads this method and reads it
+        exactly as before. The work moved down one level into `match_detail`,
+        which is where the losing vote's number now comes out; this is the
+        thin projection of that answer, so there is ONE scoring loop and no
+        caller can be served a second derivation of it.
+        """
+        return self.match_detail(embedding).match
+
+    def match_detail(self, embedding) -> MatchOutcome:
+        """The whole of one gallery read: the naming AND the refusal's number.
+
         Cosine is a dot product here because both sides are unit vectors
         (`embed_faces.l2_normalise`, and rules 11's "512-d L2-normalized").
+
+        TASK 237, AND THE ONLY CHANGE IS WHAT LEAVES THE FUNCTION. The loop is
+        byte-for-byte the loop that was here: `by_label` was already built for
+        EVERY candidate BEFORE the threshold filter, for `Match.gap`'s sake,
+        and the `return None` below it already held the losing best score in a
+        local that went out of scope. Nothing new is computed and no extra
+        vector arithmetic is done -- the number was always here and was always
+        thrown away. See `MatchOutcome` for what is published and what is NOT.
         """
         import numpy as np
 
         if self.is_empty:
-            return None
+            #: An empty gallery scored nothing, so there is no best-below to
+            #: report. ABSENT, not a score, and not a band: a 0.0 here would
+            #: be counted in `lt_020` and read as "his face scored very badly"
+            #: on a box that holds no banks at all.
+            return MatchOutcome()
         query = np.asarray(embedding, dtype=np.float32).reshape(-1)
         best: Match | None = None
         #: The best score per LABEL, every candidate, BEFORE the threshold
@@ -255,9 +369,25 @@ class Gallery:
                 best = Match(label=label, key=key, score=score,
                              best=float(sims.max()), n_compared=int(sims.size))
         if best is None:
-            return None
+            #: THE LINE THIS TASK EXISTS FOR. `by_label` is right here, with
+            #: the losing best score in it, and until task 237 the next
+            #: statement was `return None`.
+            if not by_label:
+                #: Banks there were, and not one of them could be scored --
+                #: every `sims.size == 0`. Again ABSENT and not a zero.
+                return MatchOutcome()
+            ranked = sorted(by_label.values(), reverse=True)
+            #: `below_gap` is `None` for a one-LABEL gallery, matching
+            #: `Match.gap`'s own rule: one person may hold several banks and a
+            #: gap to his own second bank would read as ambiguity where there
+            #: is none, so the comparison is between labels and a single label
+            #: has nothing to compare against.
+            return MatchOutcome(
+                None, ranked[0],
+                None if len(ranked) < 2 else ranked[0] - ranked[1])
         others = [v for k, v in by_label.items() if k != best.label]
-        return replace(best, gap=None if not others else best.score - max(others))
+        return MatchOutcome(
+            replace(best, gap=None if not others else best.score - max(others)))
 
     def describe(self) -> dict[str, Any]:
         return {

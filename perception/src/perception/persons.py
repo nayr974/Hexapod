@@ -746,6 +746,14 @@ class AnonLedger:
         self.minted = 0
         self.assignments = 0
         self.absorbs = 0
+        #: TASK 237: of those gate openings, how many APPENDED A NEW SLOT.
+        #: `absorbs` alone cannot say: `_absorb_into` replaces an existing
+        #: bucket's slot in place and that is a change but not an append, and
+        #: a fixture run measured 60 gate opens against ONE append. The
+        #: DIFFERENCE between the two is every in-place replacement, which is
+        #: the "slots turned over completely" reading results 231 section 4
+        #: could only guess at, for one integer and no ledger rows.
+        self.bank_appends = 0
         self.consolidates = 0
         #: Task 35 Part B.2: observations that passed the cos 0.6 absorb bar
         #: and were NOT banked because the dwell/attention gate was shut. The
@@ -786,6 +794,27 @@ class AnonLedger:
         #: tick, which is the only object that also holds the track and can say
         #: what its status was. Never read by anything that decides.
         self.mints: list[dict[str, Any]] = []
+        #: TASK 237: ONE ENTRY PER BANKING DECISION -- the row results 231
+        #: section 4 needed and did not have.
+        #:
+        #: THE MEASUREMENT THAT NOTE EXISTS FOR was a 12-vector bank built
+        #: while Ryan sat in front of the robot, under a `person_key` whose
+        #: entity row is `merged_into` ANOTHER NAMED PERSON. It was read out
+        #: of the store by census, after the fact, and could only be stated as
+        #: a correlation: "gx10-1 has NOT read the path that chooses which
+        #: bank a prototype is appended to". That path is `_assign_one`'s
+        #: absorb branch, it is the only one that appends to a durable bank,
+        #: and until now it wrote NOTHING -- so which pid a new prototype went
+        #: under, and at what cosine, was recoverable only by reconstruction.
+        #:
+        #: DRAINED BY THE STAGE, EXACTLY LIKE `mints`. This module knows the
+        #: pid and the cosine and must not know more: rules 5's principle is
+        #: that "the only thing that crosses this module's boundary is a 512-d
+        #: vector and a little crop metadata", and an entity KEY is not that.
+        #: `people.PersonsStage._banked_rows` joins each entry to the track
+        #: holding that pid, which is where keys and rungs live, and emits the
+        #: `person.bank_append` event. Cleared by the drain, not here.
+        self.banked: list[dict[str, Any]] = []
         #: TASK 35 PART C.1: `retired pid -> {into, at, absorbed, refused}`.
         #: A pid that resolved to a labelled person and was folded into that
         #: person's one bank. Kept for the life of the process, published in
@@ -920,8 +949,73 @@ class AnonLedger:
                 # here would be a second answer to the gate's own question.
                 gate = bank_gate_arms(person, attentive=o.attentive, now=now)
                 if gate.is_open:
+                    slots_before = len(person.prototypes)
                     person.absorb(o.embedding, bucket, now, o.quality)
                     self.absorbs += 1
+                    grew = len(person.prototypes) > slots_before
+                    if grew:
+                        self.bank_appends += 1
+                    #: TASK 237: THE DECISION, RECORDED WHERE IT IS MADE.
+                    #:
+                    #: ONE ROW PER APPEND, NOT PER OPEN GATE, AND THE RATE IS WHY --
+                    #: brief 237 step 2: "both counted first by a fixture
+                    #: night before the rate is believed". This is that count,
+                    #: and the first attempt at it was WRONG, measured, and
+                    #: replaced:
+                    #:
+                    #:   `absorbs` (gate opens)  60 over 35 s of one dwelling
+                    #:                           person, about 1.7 a second,
+                    #:                           on the order of 28,800
+                    #:                           ledger rows an hour of
+                    #:                           presence.
+                    #:   `absorb` returned True  60 of 60 -- IDENTICAL, which
+                    #:                           is why gating on it bounded
+                    #:                           nothing. `_absorb_into`
+                    #:                           REPLACES the slot of an
+                    #:                           existing bucket in place, and
+                    #:                           a replacement is a change.
+                    #:   the bank GREW           1 of 60, and `prototypes`
+                    #:                           stayed at 1 throughout.
+                    #:
+                    #: So the row fires on GROWTH -- "a new prototype
+                    #: appended", the brief's own words -- which is bounded by
+                    #: `K_PROTOTYPES` 12 per bank per visit however long the
+                    #: person sits there.
+                    #:
+                    #: WHAT THAT LEAVES UNROWED, SAID HERE RATHER THAN
+                    #: DISCOVERED LATER. In-place replacement of a full or
+                    #: partially-filled bucket writes no row, so the "slots
+                    #: turned over completely" reading of results 231 section
+                    #: 4 is NOT answered by this row. It is answered by the
+                    #: pair of counters instead: `bank_appends` beside
+                    #: `absorbs` in `describe()["counters"]`, whose DIFFERENCE
+                    #: is every in-place replacement, at no row cost at all.
+                    #:
+                    #: `cos` is the cosine THIS decision stood on -- the
+                    #: ledger's own `best_cos` against this pid's bank, which
+                    #: is what `ABSORB_MIN_COS` was compared with four lines
+                    #: up. It is NOT the gallery's vote score: that is a
+                    #: different matcher against a different set, and the two
+                    #: under one name would be the label-not-the-arithmetic
+                    #: fault. `prototypes` is the bank's size AFTER the call,
+                    #: so a reader can watch the twelve slots of results 231
+                    #: section 4 fill in order.
+                    if grew:
+                        self.banked.append({
+                            #: `best_pid`, NEVER the `pid` loop variable
+                            #: above -- that one holds whatever bank the
+                            #: search happened to look at LAST, which on a
+                            #: gallery with more than one bank is a different
+                            #: person's pid. Caught before the first run; a
+                            #: row keyed that way would have attributed
+                            #: appends to the wrong bank silently, which is
+                            #: the exact class of error results 231 was
+                            #: trying to resolve.
+                            "pid": best_pid,
+                            "cos": round(float(best_cos), 4),
+                            "prototypes": len(person.prototypes),
+                            "theta": self.theta,
+                        })
                 else:
                     # The total first, unconditionally: one shut gate is one
                     # "no", whichever arm shut it, and this number keeps the
@@ -1656,6 +1750,10 @@ class AnonLedger:
                 # is here for its whole life. THE ONE NUMBER THAT SEPARATES THE
                 # GUARD WORKING FROM THE GUARD REFUSING PEOPLE.
                 "mint_withheld": self.mint_withheld,
+                # TASK 237: appends, beside `absorbs`' gate openings. See
+                # `__init__` -- the pair's difference is the bank's in-place
+                # turnover.
+                "bank_appends": self.bank_appends,
                 # TASK B.0.1, the two arms of the banking gate. Task 35 B.2's
                 # own numbers, moved here from the top level of this dict so
                 # they reach `tick_summary.stage_counters['persons.ledger']`
