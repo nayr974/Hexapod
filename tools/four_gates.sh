@@ -8,7 +8,7 @@
 #     names what this window stops; --force-window <reason> is ACCEPTED AND
 #     IGNORED (189, RYAN-DECISIONS 77: the grid prints and never holds, so there
 #     is nothing to force -- it is still accepted for one landing because
-#     gx10-1's window_receipt.sh passes it, and removing it would exit 2 before
+#     gx10-1's tools/window_receipt.sh passes it, and removing it would exit 2 before
 #     gate 1 on a --collect unit, which reads as "still starting" over an empty
 #     directory); --grid-at <stamp> reads the grid as of a caller-supplied
 #     instant (dry runs and tests), printed as such.
@@ -40,7 +40,7 @@
 #   tools/arm_watcher.sh --task <NNN> --unit gates<NNN> --ceiling 5100 \
 #       -- tools/four_gates.sh --window-minutes 70 ~/bench-archive/<NNN>/gates<NNN>
 #
-# gx10-1's wrapper is `window_receipt.sh` and carries its own copy of this line; each
+# gx10-1's wrapper is `tools/window_receipt.sh` and carries its own copy of this line; each
 # box asserts its own wiring, because a test on one box that a script forwards its
 # flags says nothing about the other box's wrapper (the `--force-window` finding).
 #
@@ -63,8 +63,27 @@
 # OUTLIVES THE CALLER. Read this before writing another window script.
 # ============================================================================
 # This file does not touch the engine; stopping it is the caller's business.
-# But `test-orders`' replay arm SIGSEGVs with the engine resident (both children
-# at 139, `[nvimgcodec] Failed to retain CUDA primary context`, 32
+# But `test-orders`' replay arm has SIGSEGVed in a receipt's trailing position,
+# and TASK 234 CORRECTS WHAT THIS NOTE USED TO SAY ABOUT WHY. It attributed the
+# crash to the engine being in memory at the time, which our own record
+# contradicts -- the retracted wording is quoted in results 234 rather than
+# here, so the arm that pins its absence cannot match this paragraph. Results
+# 130's
+# flake tally says in its own words "engine residency is not the discriminator",
+# from a within-receipt constant-engine pass/fail pair -- the same arm passing in
+# `make test` and dying in `test-orders` twenty minutes later with `VLLM::Worker`
+# at 89,217 MiB throughout. What it points at is accumulated process and driver
+# state after further complete suites, not the engine being in memory.
+#
+# THE STOP STAYS, and the corrected reason is why it has to: if residency is not
+# the discriminator then nobody has established what is, the per-execution base
+# rate was never derived from the tally's own denominator, and four clean windows
+# on 2026-10-19 are not a rate (gx10-1 measured 0 of 7 executions with stderr at
+# the 826 B healthy baseline and DECLINED to put a p-value on it; gates227b's 4
+# NVRM lines are recorded, not attributed). A relaxation of this stop would have
+# been reasoned from the sentence this paragraph replaces, which is why 234
+# fixed the reason in the same landing as the flag: verifying the declaration
+# while leaving the wrong reason in place is worse than today.
 # NV_ERR_NO_MEMORY kernel lines in its window), so a caller that wants that gate
 # green stops Tier A for the whole run -- and then owns an outage.
 #
@@ -296,7 +315,7 @@ nvrm_self_test() {
 #: with the unit live.
 #:
 #: **THE FILTER IS ONLY AS GOOD AS THIS RECEIPT HAVING ITS OWN CGROUP, which is why
-#: `window_receipt.sh`'s header already says to run itself under `systemd-run --user`.**
+#: `tools/window_receipt.sh`'s header already says to run itself under `systemd-run --user`.**
 #: Run bare from a terminal, this script's cgroup is the terminal's vte-spawn scope, and
 #: an AGENT's pytest in that same scope would read as own-cgroup and be missed -- which
 #: is exactly the 2026-10-02 crossing (an agent's short `tests/rules/` runs overlapping a
@@ -687,6 +706,66 @@ if [ "$MODE" = LIGHT ] && [ -n "$OUTAGES" ]; then
   exit 2
 fi
 
+#: ============================================================ TASK 234
+#:
+#: **A RECEIPT DOES NOT ANNOUNCE AN OUTAGE IT CANNOT SEE.**
+#:
+#: `--engine-outage` was a BARE DECLARATION. This script has never contained an
+#: executable `docker` line -- `grep -cE "^[^#]*docker"` returns 0 here and in
+#: `arm_watcher.sh`, every match being a comment -- because the stop is the
+#: caller's, which line 18 says. But nothing checked that the caller had taken
+#: it. On 2026-10-19 all four of gx10-1's FULL receipts invoked this script
+#: directly under `arm_watcher.sh`, with `tools/window_receipt.sh` (the wrapper that
+#: runs `docker stop -t 30`) in none of their argv, and printed
+#: `grid: verdict CLEAR (declared outage: tier-a)` while `qwen38-flash` read
+#: `StartedAt 2026-10-18T21:14:57Z`, `RestartCount 0`, running throughout.
+#:
+#: A tool printing a figure about the world that nothing verified: the same
+#: shape 233 fixed one flag over, where the ANNOUNCE line counted 12 paths for
+#: a span of 4.
+#:
+#: **A REFUSAL, NOT A CAVEAT**, and that is the lesson of 233 rather than a
+#: preference. The ANNOUNCE line already carried a caveat ("the gate's own
+#: figures and not a retyped span") and twelve was still read as twelve by the
+#: box that wrote it. A caveat beside a wrong figure is read as reassurance.
+#:
+#: It refuses on RUNNING and proceeds on anything else, including a docker it
+#: cannot reach: this script does not own the engine and must not refuse a
+#: receipt because the daemon is absent on a box that has no container. An
+#: unreadable state is NOT a verified one and the grid line says so, which is
+#: the honest middle -- the same posture `tools/window_receipt.sh` takes for an
+#: unresolved venv (left unset and SAID to be unset).
+OUTAGE_SEEN=""
+if [ -n "$OUTAGES" ]; then
+  for _c in $(printf '%s' "$OUTAGES" | tr ',' ' '); do
+    #: The container name the robot's engine runs under is the ONE the caller
+    #: named; this script does not guess it (CLAUDE.md: the live engine's model
+    #: is `Cmd[0]`, and a stays-list built from a flag search came back empty).
+    _name="$_c"
+    case "$_c" in tier-a|tiera) _name="qwen38-flash" ;; esac
+    if ! _state=$(docker inspect -f '{{.State.Running}} {{.State.FinishedAt}}' \
+                    "$_name" 2>/dev/null); then
+      OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c UNREADABLE (no docker, or no such container: $_name)"
+      continue
+    fi
+    case "$_state" in
+      true*)
+        echo "REFUSING: --engine-outage $_c was declared, and $_name IS RUNNING."
+        echo "  docker inspect: $_state"
+        echo "  This script contains no docker line and never stops anything -- the stop is"
+        echo "  the caller's. A receipt that prints a declared outage while the container"
+        echo "  runs is a figure about the world that nothing verified (task 234; the same"
+        echo "  shape as the ANNOUNCE line counting 12 paths for a span of 4, task 233)."
+        echo "  On gx10-2 the caller is tools/window_receipt.sh; invoking four_gates.sh"
+        echo "  directly under arm_watcher.sh declares the outage without taking it, which"
+        echo "  is what four FULL receipts did on 2026-10-19."
+        exit 2 ;;
+      *)
+        OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c verified stopped ($_name, finished ${_state#* })" ;;
+    esac
+  done
+fi
+
 {
   #: THE MODE AND ITS REASONS ARE THE HEADER'S FIRST LINES (brief 193 step 1), so a
   #: reader knows what this receipt covers before reading what it found.
@@ -706,7 +785,7 @@ fi
   #: publish of its own (CLAUDE.md) and in a worktree it is a 249 MB venv.
   GRID_RC=0
   if [ -z "$WINDOW_MIN" ]; then
-    echo "grid: NOT CONSULTED -- no --window-minutes given, so this receipt makes no claim about the brain's job grid (declared outage: ${OUTAGES:-none})"
+    echo "grid: NOT CONSULTED -- no --window-minutes given, so this receipt makes no claim about the brain's job grid (declared outage: ${OUTAGES:-none}; ${OUTAGE_SEEN:-nothing to verify})"
   else
     GRID_ARGS=(--window-minutes "$WINDOW_MIN")
     if [ -n "$GRID_AT" ]; then
@@ -718,7 +797,7 @@ fi
     GRID_OUT=$(python3 "$REPO/tools/job_grid.py" "${GRID_ARGS[@]}" 2>&1) || GRID_RC=$?
     echo "$GRID_OUT"
     if [ "$GRID_RC" -eq 0 ]; then
-      echo "grid: verdict CLEAR (declared outage: ${OUTAGES:-none})"
+      echo "grid: verdict CLEAR (declared outage: ${OUTAGES:-none}; ${OUTAGE_SEEN:-nothing to verify})"
     elif [ -z "$OUTAGES" ]; then
       #: A CLASH WITH NOTHING DECLARED IS NOT THIS RECEIPT'S CASUALTY: it stops no
       #: engine, so the fire it names will run. Recorded, never acted on.
@@ -890,7 +969,7 @@ fi
   #: **IT ASSERTS AND DOES NOT REPAIR.** Setting `PYTHONPATH` here would change what
   #: every gate runs, which is a bigger claim than a receipt should make on its own
   #: authority; the repair belongs in the caller that chose the worktree
-  #: (`window_receipt.sh:272-273` already has it right). A receipt's job is to
+  #: (`tools/window_receipt.sh:272-273` already has it right). A receipt's job is to
   #: refuse to certify a tree it is not actually testing.
   #:
   #: **AND IT PRINTS ITS DENOMINATOR**, because `grep -qv` over the printed lines

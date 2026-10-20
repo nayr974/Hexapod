@@ -2097,7 +2097,13 @@ def test_A_CLEAR_WINDOW_SAYS_CLEAR_AND_RUNS(tmp_path):
         capture_output=True, text=True, cwd=tmp_path, env=env)
     assert got.returncode == 0, got.stdout + got.stderr
     text = (out / "receipt.txt").read_text()
-    assert "grid: verdict CLEAR (declared outage: tier-a)" in text, text
+    #: TASK 234 CHANGED THIS LINE ON PURPOSE: the declaration is now followed
+    #: by what `docker inspect` actually saw, because four FULL receipts printed
+    #: a declared outage over a running container. Asserted as two parts rather
+    #: than relaxed to a substring, so the verdict and the verification are both
+    #: still pinned.
+    assert "grid: verdict CLEAR (declared outage: tier-a;" in text, text
+    assert "UNREADABLE" in text or "verified stopped" in text, text
     assert "grid: CLEAR" in text
     assert "sum-of-exits 0" in text
 
@@ -3123,3 +3129,176 @@ def test_A_TREE_WITH_NO_PACKAGES_SAYS_NOT_APPLICABLE_AND_RUNS(tmp_path):
     assert "import-site NOT APPLICABLE" in text, text
     assert "of 4 src dirs under" in text, text
     assert "GATE lint exit" in text, "the receipt did not proceed"
+
+
+# ------------------------------------------- 234: the outage is verified
+
+
+def _run_gates(tmp_path, stubdir, args):
+    """Drive the REAL script with stub `docker` AND `make` first on PATH.
+
+    **`make` IS STUBBED BECAUSE THE FIRST CUT OF THIS HELPER WAS NOT, AND IT
+    LAUNCHED THE WHOLE SUITE FROM INSIDE THE SUITE.** The outage check refuses
+    before gate 1 only when the container is RUNNING; every other arm here --
+    a stopped container, an unreadable docker, no flag at all -- proceeds past
+    it by design and ran the real `make test`. Two `four_gates.sh` processes
+    with `make test` children were killed by PID, and a third started while the
+    first was being killed because the pytest session was still handing out
+    arms.
+
+    That is brief 180's own lesson, verbatim: *a test of a script whose success
+    path starts real work stubs the work and asserts the stub was CALLED, never
+    lets the real path through.* Committed again here by the box that landed
+    180, which is the "naming a family does not inoculate" rule with the family
+    named in a file three directories away.
+
+    The stub records its argv so an arm can assert the gates were REACHED
+    rather than merely that nothing exploded.
+    """
+    calls = tmp_path / "make-calls"
+    (stubdir / "make").write_text(
+        f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {calls}\nexit 0\n")
+    (stubdir / "make").chmod(0o755)
+    env = {**os.environ, "PATH": f"{stubdir}:{os.environ['PATH']}"}
+    out = subprocess.run(["bash", str(SCRIPT), *args, str(tmp_path / "out")],
+                         capture_output=True, text=True, env=env, cwd=str(REPO))
+    out.make_calls = calls.read_text().splitlines() if calls.exists() else []
+    #: **THE GRID LINE GOES TO THE RECEIPT FILE, NOT STDOUT.** The script wraps
+    #: its body in a `{ ... }` redirected into the output directory; only the
+    #: refusals that fire BEFORE that block reach stdout, which is why the
+    #: running-container arm reads `out.stdout` and the rest read this. The
+    #: first cut asserted against an empty stdout and failed on correct output.
+    receipt = tmp_path / "out" / "receipt.txt"
+    out.receipt = receipt.read_text() if receipt.exists() else ""
+    return out
+
+
+
+def _gates_src() -> str:
+    return (REPO / "tools" / "four_gates.sh").read_text()
+
+
+def test_THE_SCRIPT_STILL_CONTAINS_NO_EXECUTABLE_DOCKER_LINE():
+    """234 added a `docker inspect` READ and must not have added a stop.
+
+    The stop is the caller's -- the script's own line 18 says so -- and a
+    receipt that began stopping engines would be a behaviour change nobody
+    asked for. The denominator is printed because a zero from a grep is the
+    thing this file keeps being wrong about: the count of COMMENT mentions is
+    non-zero and is what makes the executable count meaningful.
+    """
+    src = _gates_src()
+    executable = [ln for ln in src.splitlines()
+                  if "docker" in ln and not ln.lstrip().startswith("#")]
+    mentions = [ln for ln in src.splitlines() if "docker" in ln]
+    assert mentions, "the denominator is zero: this grep is blind"
+    #: Judged on the STATEMENT, not the line: 234's `docker inspect` is split
+    #: over a `\\` continuation, so a per-line "must contain docker inspect"
+    #: test fails on its own second half. The property that matters is that no
+    #: executable docker verb MUTATES anything.
+    joined = " ".join(ln.strip().rstrip("\\") for ln in executable)
+    for verb in ("docker stop", "docker kill", "docker rm", "docker start",
+                 "docker restart", "docker exec", "docker run"):
+        assert verb not in joined, (verb, joined)
+    assert "docker inspect" in joined, joined
+
+
+def test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING(tmp_path):
+    """**THE LIVE DEFECT.** Four FULL receipts on 2026-10-19 printed
+    `grid: verdict CLEAR (declared outage: tier-a)` while `qwen38-flash` ran
+    with `RestartCount 0` throughout, because `--engine-outage` was a bare
+    declaration nothing verified.
+
+    Driven with a STUB `docker` on PATH reporting a running container, so the
+    arm exercises the real script and not a transcription of it.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "docker").write_text(
+        "#!/bin/sh\necho 'true 0001-01-01T00:00:00Z'\n")
+    (stub / "docker").chmod(0o755)
+    out = _run_gates(tmp_path, stub, ["--window-minutes", "5",
+                                      "--engine-outage", "tier-a"])
+    assert out.returncode == 2, out.stdout
+    assert "IS RUNNING" in out.stdout, out.stdout
+    assert "window_receipt.sh" in out.stdout, (
+        "the refusal must name the caller's wrapper, not blame the flag")
+    #: AND IT REFUSED BEFORE THE GATES. A refusal that still ran the suite
+    #: would be a warning wearing a refusal's exit code.
+    assert out.make_calls == [], out.make_calls
+
+
+def test_A_STOPPED_CONTAINER_IS_VERIFIED_AND_SAID_TO_BE(tmp_path):
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "docker").write_text(
+        "#!/bin/sh\necho 'false 2026-10-19T15:15:52Z'\n")
+    (stub / "docker").chmod(0o755)
+    out = _run_gates(tmp_path, stub, ["--window-minutes", "5",
+                                      "--engine-outage", "tier-a"])
+    assert "IS RUNNING" not in out.stdout, out.stdout
+    assert "verified stopped" in out.receipt, out.receipt
+    assert out.make_calls, "the gates were never reached"
+
+
+def test_AN_UNREADABLE_DOCKER_IS_NOT_A_VERIFIED_OUTAGE(tmp_path):
+    """This script does not own the engine. A box with no docker must not have
+    its receipt refused -- but an unreadable state is NOT a verified one, and
+    the grid line has to say which it had. The same posture
+    `window_receipt.sh` takes for an unresolved venv: left unset and SAID to be
+    unset, rather than guessed.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "docker").write_text("#!/bin/sh\nexit 1\n")
+    (stub / "docker").chmod(0o755)
+    out = _run_gates(tmp_path, stub, ["--window-minutes", "5",
+                                      "--engine-outage", "tier-a"])
+    assert "IS RUNNING" not in out.stdout, out.stdout
+    assert "UNREADABLE" in out.receipt, out.receipt
+
+
+def test_NO_DECLARED_OUTAGE_IS_UNCHANGED(tmp_path):
+    """The common path pays nothing: no flag, no inspect, no refusal."""
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "docker").write_text("#!/bin/sh\necho 'true 0001-01-01T00:00:00Z'\n")
+    (stub / "docker").chmod(0o755)
+    out = _run_gates(tmp_path, stub, [])
+    assert "IS RUNNING" not in out.stdout, out.stdout
+
+
+def test_THE_HEADERS_REASON_FOLLOWS_THE_RECORD_AND_NOT_THE_RETRACTED_CLAIM():
+    """234 step 2. The header attributed the replay SIGSEGV to the engine being
+    resident; results 130's flake tally says residency is NOT the discriminator,
+    from a within-receipt constant-engine pass/fail pair. A relaxation of the
+    engine stop would have been reasoned from the retracted sentence.
+
+    The retracted wording is DESCRIBED in the header and quoted only in results
+    234, so this pin cannot match the paragraph that retracts it -- the
+    grep-matches-its-own-docstring fault, which this repo has recorded three
+    times and which the first cut of this very arm would have committed again.
+    """
+    src = _gates_src()
+    assert not re.search(r"SIGSEGVs? with the engine resident", src), (
+        "the retracted claim is stated in the header")
+    assert "residency is not the discriminator" in src
+    assert "THE STOP STAYS" in src, "the correction must not read as a relaxation"
+
+
+def test_THE_HEADER_NAMES_THE_WRAPPER_AS_A_PATH_A_READER_CAN_OPEN():
+    """235 step 3, deferred to 234 by agreement and discharged here.
+
+    `window_receipt.sh` was untracked for its whole life -- 419 lines in
+    `~/bench-archive` owning both the engine stop and the restore guard written
+    after Tier A was down 62 hours -- while CLAUDE.md cited `window_receipt.sh:78`
+    as though a reader could open it. 235 tracked it; this names it by the path
+    it now has, so every citation in this header resolves.
+
+    gx10-1 deliberately did not make this edit while gx10-2 was in the file,
+    which is the hold protocol working at the level of a single word.
+    """
+    src = _gates_src()
+    bare = re.findall(r"(?<![/\w])window_receipt\.sh", src)
+    assert not bare, f"{len(bare)} bare basename(s) left: a reader cannot open them"
+    assert "tools/window_receipt.sh" in src
