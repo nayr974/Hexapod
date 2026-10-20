@@ -3342,6 +3342,20 @@ other worker's box; a brief names the box it is for.
   cleanly-applied commit reached origin and the done report it was meant to
   carry never did (179, gx10-2, 20:4xZ; no markers published, resolved by
   hand at 13b90d69). Every command whose exit a chain tests runs bare.
+  AND THE MIRROR, 2026-10-20 (gates207, gx10-2): an arm that drives the receipt
+  script to COMPLETION cannot run inside the suite, because the script refuses
+  beside a foreign pytest by design (the 2026-10-02 void rule) and inside
+  `test-orders` the suite IS that pytest: two of 234's arms were green in `make
+  test` and red in all three shuffled orders, the census working. The two first
+  repairs were worse than the fault: a `skipif(another pytest is running)` would
+  have made the arms run NOWHERE (`make test` is a pytest too; the
+  `test_perception_sev.py` shape) and matched the author's own `uv run pytest`
+  wrapper (the self-match fault); deleting the arms orphaned a decorator onto the
+  next function (a NameError at collection); and the replacement source-shape arm
+  sliced to EOF on a terminator not in the file and counted an unrelated branch's
+  `exit 2`. The shape: the refusal keeps a behavioural arm (it exits before any
+  census), the proceed paths are pinned on source bounded at BOTH ends, and their
+  live evidence is a real receipt's own line (results 207's 4.2 part).
 - A PATH CLASSIFIER ANSWERS 'DOES THIS PUBLISH CODE', NOT 'DOES A GATE READ THIS':
   179 made `personality.md` and every brief and results file numbered 176+ into
   inputs of `make lint` through `record_check.py`, which reaches them by a
