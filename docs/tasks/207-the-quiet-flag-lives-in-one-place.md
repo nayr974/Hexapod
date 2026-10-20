@@ -50,3 +50,5 @@ report a refusal where they used to report a count.
 Results 207 with step 1's diff, step 2's disposition per reader, the arms'
 output, and the receipt in the classifier's mode (FULL expected: shared test
 infrastructure). Report once at done; then 199.
+
+DONE 2026-10-20 09:12Z (gx10-2, dc280494): gates207 red on three pins, none in the robot's code (results 207's 4.2 part); gates207b FULL green on the fixed tree 88efea27, 08:01:42Z to 09:09:31Z, 9,669 passed plus 14 skipped identical across the three orders, test-clock green at all three offsets, no rebase at the push (origin's tree id equals the receipted one). `-q` out of `addopts` and into the six Makefile sites and `tools/test_orders.py`; `test-clock` now says `-q -q` on purpose where it had the doubling by accident.
