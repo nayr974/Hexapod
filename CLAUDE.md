@@ -4492,6 +4492,14 @@ other worker's box; a brief names the box it is for.
   life's wake turn; gx10-2's reverse-apply arm came back green against a test
   written to claim the opposite, the cheap end (one arm, no build); a premise about
   what a predicate admits is checked in one `sqlite3` line before it is written;
+  FOURTEEN by 2026-10-20 01:1xZ, the first shape, in a READ REQUEST rather than a
+  brief: the planning session told gx10-1 to read `room_now in_view` over a past
+  window, and `in_view` is per roster ENTRY (stamped at `room.py:885`) on a state row
+  holding 'now', so in_view across a past window is structurally unmeasurable; and
+  gx10-1's own agent brief named `frames_new` as a perception counter, which has never
+  been written anywhere (0 rows all-time; the relay's `frames_new` is a different
+  surface). A read request is a brief: its instruments are checked for a writer
+  before it is sent;
   THIRTEEN by 2026-10-19 18:5xZ, the first shape: brief 226 step 1 told the worker the
   moment passes `robot_speaking` beside `f`, and no `self._robot_speaking` exists on the
   `Moment`; the value is a keyword threaded from the scene's `conversation.get
