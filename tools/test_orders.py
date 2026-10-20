@@ -171,7 +171,12 @@ def main(argv: list[str]) -> int:
         seeds = [secrets.randbelow(2**31) for _ in range(args.orders)]
 
     uv = _uv()
-    base_cmd = [uv, "run", "pytest", "-p", PLUGIN]
+    #: TASK 207: `-q` EXPLICITLY. It used to arrive from `pyproject.toml`'s
+    #: `addopts`, which 207 emptied of it -- so a caller that wanted quiet got
+    #: it by accident and a caller that added its own silently got `-qq` and
+    #: lost the summary count line. This command is built here, so its
+    #: verbosity is stated here.
+    base_cmd = [uv, "run", "pytest", "-q", "-p", PLUGIN]
     extra = list(args.pytest_args)
     run_cmd = base_cmd + (["--collect-only"] if args.collect_only else []) + extra
 

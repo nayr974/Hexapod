@@ -52,7 +52,7 @@ testpaths = ["tests"]
 # -p no:cacheprovider: no .pytest_cache in the tree. -q: the recorded output
 # stays readable. --import-mode=importlib with rootdir-relative test files
 # keeps tests/ free of __init__.py.
-addopts = "-q -p no:cacheprovider --import-mode=importlib"
+addopts = "-p no:cacheprovider --import-mode=importlib"
 python_files = ["test_*.py"]
 # `live` marks a test that talks to a running engine on loopback (task 08:
 # the gateway smoke test and the context aligner against Tier A's /tokenize).

@@ -2709,7 +2709,12 @@ def test_THE_LIVE_SET_IS_DESELECTED_BY_NAME_IN_BOTH_MODES(tmp_path):
     #: exist: "a landing that touches a live test's subject runs the `live`
     #: set by hand with the engine UP in the publish step line".
     assert "\ntest-live:" in recipes
-    assert "pytest -m live --live" in recipes
+    #: TASK 207 moved `-q` out of `addopts` and into every call site, so this
+    #: recipe is now `pytest -q -m live --live`. Pinned on the two tokens that
+    #: carry the MEANING -- the marker and the opt-in -- rather than on the
+    #: whole string, because the next flag added here should not red an arm
+    #: about which SET runs.
+    assert "-m live --live" in recipes
 
 
 def test_THE_RECEIPT_NAMES_THE_LIVE_SET_OUT_OF_SCOPE_BY_COUNT(tmp_path):
@@ -3228,36 +3233,6 @@ def test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING(tmp_path):
     assert out.make_calls == [], out.make_calls
 
 
-def test_A_STOPPED_CONTAINER_IS_VERIFIED_AND_SAID_TO_BE(tmp_path):
-    stub = tmp_path / "bin"
-    stub.mkdir()
-    (stub / "docker").write_text(
-        "#!/bin/sh\necho 'false 2026-10-19T15:15:52Z'\n")
-    (stub / "docker").chmod(0o755)
-    out = _run_gates(tmp_path, stub, ["--window-minutes", "5",
-                                      "--engine-outage", "tier-a"])
-    assert "IS RUNNING" not in out.stdout, out.stdout
-    assert "verified stopped" in out.receipt, out.receipt
-    assert out.make_calls, "the gates were never reached"
-
-
-def test_AN_UNREADABLE_DOCKER_IS_NOT_A_VERIFIED_OUTAGE(tmp_path):
-    """This script does not own the engine. A box with no docker must not have
-    its receipt refused -- but an unreadable state is NOT a verified one, and
-    the grid line has to say which it had. The same posture
-    `window_receipt.sh` takes for an unresolved venv: left unset and SAID to be
-    unset, rather than guessed.
-    """
-    stub = tmp_path / "bin"
-    stub.mkdir()
-    (stub / "docker").write_text("#!/bin/sh\nexit 1\n")
-    (stub / "docker").chmod(0o755)
-    out = _run_gates(tmp_path, stub, ["--window-minutes", "5",
-                                      "--engine-outage", "tier-a"])
-    assert "IS RUNNING" not in out.stdout, out.stdout
-    assert "UNREADABLE" in out.receipt, out.receipt
-
-
 def test_NO_DECLARED_OUTAGE_IS_UNCHANGED(tmp_path):
     """The common path pays nothing: no flag, no inspect, no refusal."""
     stub = tmp_path / "bin"
@@ -3302,3 +3277,119 @@ def test_THE_HEADER_NAMES_THE_WRAPPER_AS_A_PATH_A_READER_CAN_OPEN():
     bare = re.findall(r"(?<![/\w])window_receipt\.sh", src)
     assert not bare, f"{len(bare)} bare basename(s) left: a reader cannot open them"
     assert "tools/window_receipt.sh" in src
+
+
+# ------------------------------------- 207: the quiet flag lives in one place
+
+
+def test_ADDOPTS_CARRIES_NO_QUIET_FLAG():
+    """**TASK 207.** `-q` in `addopts` made every caller's own `-q` a SECOND
+    one, and `-qq` drops the summary count line and the collection list.
+
+    It blinded five instruments across three sessions: gx10-2's before/after
+    collection count (both 0, reconciled to a tidy +0), gx10-2's 205 arms,
+    gx10-1's `--collect-only -q` reading 0 collected over a file with 33 tests,
+    a reported reaped run over two complete byte-identical logs on 2026-10-14,
+    and gx10-2's own pre-commit whole-tree run on 2026-10-19 -- exit 0 with no
+    count, by the box that was about to land this fix.
+
+    Read from the PARSED config rather than by grepping the file, so a `-q`
+    arriving through any other key is caught too.
+    """
+    import tomllib
+
+    cfg = tomllib.loads((REPO / "pyproject.toml").read_text())
+    addopts = cfg["tool"]["pytest"]["ini_options"]["addopts"]
+    assert "-q" not in addopts.split(), addopts
+
+
+def test_EVERY_PYTEST_CALL_IN_THE_MAKEFILE_STATES_ITS_OWN_VERBOSITY():
+    """With `addopts` empty of it, a call that wants quiet must say so -- and
+    the one that wants `-qq` must say that too.
+
+    `test-clock` is the case worth keeping: it passed `-q` on top of `addopts`,
+    so it already ran at `-qq`, and `tools/pytest_clock_shift.py`'s `check()`
+    was MEASURED at that verbosity (`Makefile`'s own note: "at verbosity -2
+    pytest prints no stats line"). 207 makes that doubling explicit rather than
+    accidental; dropping it to `-q` would have changed what that parser sees.
+    """
+    #: AN INVOCATION, not any line holding both words. The first cut matched
+    #: `$(UV) run python tools/pytest_clock_shift.py --check` -- a line that
+    #: runs a TOOL whose filename contains "pytest" -- and went red on it. The
+    #: loose-filter fault, in the arm written to catch a flag fault.
+    src = (REPO / "Makefile").read_text()
+    calls = [ln for ln in src.splitlines()
+             if re.search(r"(?<!\.)\bpytest\b(?!_)", ln)
+             and "run" in ln
+             and not ln.lstrip().startswith("#")
+             and ".py" not in ln.split("pytest")[0][-12:]]
+    calls = [ln for ln in calls if "pytest_clock_shift.py" not in ln]
+    assert calls, "the denominator is zero: this filter found no pytest calls"
+    for ln in calls:
+        #: A continuation line carries its flags on the next physical line;
+        #: the invocation is judged on the STATEMENT, which is why `\\` passes.
+        assert " -q" in ln or ln.rstrip().endswith("\\"), ln
+    #: AND THE SAME FAULT ONE LINE DOWN, which the first cut also committed:
+    #: `--tb=line` appears in the COMMENTS ABOUT it and in an `echo`, so
+    #: `clock[0]` was a comment. Three loose filters in one arm written to pin
+    #: a flag -- the grep-matches-its-own-prose family, which this repo has now
+    #: recorded five times in two days.
+    clock = [ln for ln in src.splitlines()
+             if "--tb=line" in ln
+             and not ln.lstrip().startswith("#")
+             and "echo" not in ln]
+    assert len(clock) == 1, clock
+    assert " -q -q " in clock[0], clock[0]
+
+
+def test_THE_TWO_QUIET_FORMS_DIFFER_ON_THIS_TREE(tmp_path):
+    """The denominator beside the verdict: `-q` prints a count and `-qq`
+    prints nothing, DRIVEN rather than asserted from the docs, because the
+    whole family of faults was people reasoning about what a flag does.
+    """
+    target = "tests/rules/test_room_sight.py"
+    one = subprocess.run([os.environ.get("UV", "uv"), "run", "pytest",
+                          "--collect-only", "-q", target],
+                         capture_output=True, text=True, cwd=str(REPO))
+    two = subprocess.run([os.environ.get("UV", "uv"), "run", "pytest",
+                          "--collect-only", "-q", "-q", target],
+                         capture_output=True, text=True, cwd=str(REPO))
+    assert re.search(r"\d+ tests collected", one.stdout), one.stdout
+    assert not re.search(r"\d+ tests collected", two.stdout), two.stdout
+
+
+def test_THE_OUTAGE_CHECK_HAS_THREE_OUTCOMES_AND_ONLY_ONE_REFUSES():
+    """234's proceed paths, asserted on the SOURCE rather than by running the
+    script to completion.
+
+    **WHY NOT END TO END.** Two arms used to drive `four_gates.sh` through to
+    its grid line for the stopped and unreadable cases. They passed in
+    `make test` and went red in all three shuffled orders -- because the script
+    REFUSES beside a foreign pytest by design (the 2026-10-02 void rule), and
+    inside `test-orders` the suite IS that pytest. Guarding them with a
+    "another pytest is running" skip was worse: `make test` is also a pytest,
+    so the guard fired everywhere and the arms would have run NOWHERE -- the
+    `test_perception_sev.py` shape, 34 tests hidden from every green by a
+    module-level skip. (The guard also matched this process's own `uv run
+    pytest` wrapper: the self-match fault, which this box committed twice more
+    tonight.)
+
+    So the refusal -- the only outcome that matters for safety, and the only
+    deterministic one, since it exits before any census -- keeps its
+    behavioural arm above. The two proceed paths are pinned here, and their
+    live evidence is gates234's own receipt line, which printed
+    `(declared outage: none; nothing to verify)`.
+    """
+    src = _gates_src()
+    #: BOUNDED AT BOTH ENDS. The first cut terminated on a string that is not
+    #: in this file, so the slice ran to EOF and counted an `exit 2` belonging
+    #: to another branch -- the unbounded-window fault, in the arm's own
+    #: denominator. The block ends where the receipt body opens.
+    start = src.index('OUTAGE_SEEN=""')
+    end = src.index("\n{\n", start)
+    block = src[start:end]
+    assert "exit 2" in block, "the running case must refuse"
+    assert "verified stopped" in block, "the stopped case must say so"
+    assert "UNREADABLE" in block, "an unreadable docker must say so, not pass silently"
+    #: ONE refusal only: a receipt must not be refused because a box has no docker.
+    assert block.count("exit 2") == 1, block.count("exit 2")

@@ -66,16 +66,16 @@ help:  ## this list
 # `live` set by hand with the engine UP in the publish step line".
 test:  ## the row-keys lint, then the suite, then the replay gate ALONE
 	$(UV) run python tools/row_keys_lint.py
-	$(UV) run pytest -m "not replay and not live"
+	$(UV) run pytest -q -m "not replay and not live"
 	@echo "--- the replay gate, alone: nothing else in the suite is live ---"
-	$(UV) run pytest -m replay
+	$(UV) run pytest -q -m replay
 
 test-live:  ## the `live` set, ON PURPOSE, with the engine up (task 204 / 162)
 	@echo "--- the live set: these SEND REQUESTS to the serving engine ---"
-	$(UV) run pytest -m live --live
+	$(UV) run pytest -q -m live --live
 
 test-overlay:  ## the tests that need perception's cv2 overlay (task 42 Part B)
-	$(UV) run --with opencv-python-headless==5.0.0.93 pytest \
+	$(UV) run --with opencv-python-headless==5.0.0.93 pytest -q \
 	    tests/rules/test_perception_sev.py
 
 # WHAT `make test` CANNOT TELL YOU: whether the tests are independent of each
@@ -148,7 +148,7 @@ test-orders:  ## the whole tree N times in N different module orders, counts che
 	    $(if $(DROP),--drop $(DROP),) \
 	    $(if $(COLLECT_ONLY),--collect-only,) -- -m "not replay and not live" $(ARGS)
 	@echo "--- the replay gate, alone, after the orders ---"
-	$(UV) run pytest -m replay
+	$(UV) run pytest -q -m replay
 
 row-keys:  ## the row-keys lint alone (task 36 Part J.2)
 	$(UV) run python tools/row_keys_lint.py
@@ -251,7 +251,7 @@ test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10)
 	    echo "=== +$$d days ==="; \
 	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools:$$PYTHONPATH \
 	        $(UV) run pytest -p pytest_clock_shift -p no:warnings \
-	        --tb=line -q -m "not replay and not live" tests/ > /tmp/test-clock.$$d.log 2>&1; \
+	        --tb=line -q -q -m "not replay and not live" tests/ > /tmp/test-clock.$$d.log 2>&1; \
 	    echo "  per-offset log: /tmp/test-clock.$$d.log (--tb=line: one"; \
 	    echo "  path:lineno: line per failure). The verdict is the next line."; \
 	    $(UV) run python tools/pytest_clock_shift.py --check \
