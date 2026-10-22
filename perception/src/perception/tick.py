@@ -1901,8 +1901,29 @@ def build_stages(
     # holds none of it, so a gallery leg that never asked says so ONCE, at
     # start, and is silent on the row a reader has every minute. That is what
     # `read_leg_binding` is for.
+    #
+    # AMENDED BY TASK 241 STEP 3, because half of the paragraph above has
+    # changed and a reader must not take the other half on trust.
+    # `FaceStage.describe()` now publishes a dict named `counters`, so the six
+    # counters DO reach `tick_summary` at `$.stage_counters.faces`. What is
+    # still true, and is the sentence that mattered, is the clause about the
+    # GALLERY PROVENANCE: it is not under `counters` and still reaches only
+    # the `tick_started` row.
+    #
+    # TASK 241 STEP 3: `store` AND `clock`, AND THE SINK IS THE SAME OBJECT
+    # `PersonsStage` AND `RoomStage` ALREADY TAKE. The faces stage had no way
+    # to write a row at all, which is the other half of why a zero-face tick
+    # on a fresh frame left nothing behind; it now writes two LATCHED edge rows
+    # (`faces.zero_face` and `faces.embed_divergence`) through
+    # `perception/faces_instruments.py`. `store=sink` on purpose, the log
+    # fallback included, for the reason the `PersonsStage` line below gives:
+    # the rows stay visible on a box with no store socket. `clock` is the
+    # tick's own monotonic clock, so a replay's episode durations come off the
+    # recorded receive times exactly as the tracker's and the room model's
+    # ages do.
     query = getattr(sink, "query", None)
-    faces = FaceStage(query=query if callable(query) else None)
+    faces = FaceStage(query=query if callable(query) else None,
+                      store=sink, clock=clock)
     # TASK 35 PART D: THE MINT'S CROP, AND IT IS NOT A STAGE. `MintCrops` is
     # handed to `PersonsStage` because that is the one object holding the
     # frame, the track's box and the ledger's answer in the same tick; it adds

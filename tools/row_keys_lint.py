@@ -108,6 +108,13 @@ REGISTRY: dict[str, Reg] = {
         PERCEPTION_KEYS, (), "writes the wake and room-event names", events=True),
     "perception/src/perception/objects.py": Reg(
         PERCEPTION_KEYS, (), "writes the four object event names", events=True),
+    "perception/src/perception/faces_instruments.py": Reg(
+        PERCEPTION_KEYS, (),
+        "task 241 step 3: writes `faces.zero_face` and "
+        "`faces.embed_divergence`. Registered in the landing commit, because "
+        "this module's docstring says the whole argument for declaring the "
+        "rows in both key modules is that the writer uses the constants",
+        events=True),
     "perception/src/perception/body_pose.py": Reg(
         PERCEPTION_KEYS, ("body_pose",),
         "task 38 Part E.2: the READER of `state.body_pose`, the other end of "

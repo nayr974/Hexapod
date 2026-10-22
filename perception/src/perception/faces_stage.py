@@ -41,8 +41,15 @@ from typing import Any
 from .align import align_tile
 from .detect_faces import DEFAULT_SIZE, Detection, FaceDetector
 from .embed_faces import FaceEmbedder
+from .faces_instruments import N_ZERO_FACE_FRAMES, FacesInstruments, dominant_why
 from .gallery import Gallery, Match, MatchOutcome, load_gallery
 from .ingest_head import FrameSlot
+from .row_keys import (
+    FACES_DIV_WHY_EMBED_ERROR,
+    FACES_DIV_WHY_NO_EMBEDDER,
+    FACES_DIV_WHY_NO_FRAME,
+    FACES_DIV_WHY_NOT_IDENTIFIABLE,
+)
 
 log = logging.getLogger(__name__)
 
@@ -248,7 +255,10 @@ class FaceStage:
                  gallery: Gallery | None = None,
                  query: Any = None,
                  size: str = DEFAULT_SIZE,
-                 embed: bool = True) -> None:
+                 embed: bool = True,
+                 store: Any = None,
+                 clock: Any = None,
+                 zero_face_n: int = N_ZERO_FACE_FRAMES) -> None:
         self.detector = detector if detector is not None else FaceDetector(size=size)
         self.embedder = embedder
         if embedder is None and embed:
@@ -277,6 +287,18 @@ class FaceStage:
         self.faces_embedded = 0
         self.stale_ticks = 0
         self._tile_warned = False
+        # TASK 241 STEP 3. `store` is the ledger sink, threaded in by
+        # `tick.build_stages`; **None means no row is appended and every other
+        # line here behaves identically**, which is what keeps the four bench
+        # scripts and the eight test call sites that construct a bare
+        # `FaceStage` unchanged. `clock` is the tick's own monotonic clock so a
+        # replay's episode durations come off the recorded receive times, as
+        # the tracker's and the room model's already do.
+        self.instruments = FacesInstruments(
+            store=store,
+            clock=clock if callable(clock) else time.monotonic,
+            n=zero_face_n,
+        )
 
     # ---- stage 1: detect ---------------------------------------------------
 
@@ -289,8 +311,19 @@ class FaceStage:
             # `fresh` is False, so the tracker ages instead of re-seeing them.
             self.stale_ticks += 1
             self.last = result
+            # TASK 241: counted inside an open episode and never an advance of
+            # it. A tick with no new frame is not an observation of zero faces
+            # on a live frame, and if it advanced the counter a dead feed would
+            # read as this fault -- which the 739 samples below 4.0 Hz, all
+            # `frames_in 0`, say would be a real reading and the wrong one.
+            self.instruments.zero_face.observe_stale()
             return
         t0 = time.perf_counter()
+        # TASK 241: did the detector RUN and return a list on this frame? A
+        # detect that threw and a decoder that produced no image both leave
+        # `result.faces` empty while having observed nothing, so neither may
+        # advance the zero-face counter nor reset it.
+        ran = False
         try:
             bgr = as_bgr(slot.frame.image)
             if bgr is None:
@@ -301,6 +334,7 @@ class FaceStage:
                 result.faces = [Face(detection=d) for d in self.detector.detect(bgr)]
                 self.frames_detected += 1
                 self.faces_seen += len(result.faces)
+                ran = True
         except Exception as exc:  # noqa: BLE001 -- a bad frame costs its own tick
             result.error = f"{type(exc).__name__}: {exc}"
             log.exception("perception.faces: detect failed")
@@ -308,6 +342,14 @@ class FaceStage:
             self.last_error = result.error
         result.detect_ms = (time.perf_counter() - t0) * 1000.0
         self.last = result
+        # TASK 241 STEP 3, THE FIRST INSTRUMENT, and it is deliberately the
+        # LAST statement of the stage: everything above runs exactly as it did
+        # before this landed, whatever the latch does or fails to do.
+        if ran:
+            self.instruments.zero_face.observe_fresh(
+                faces=len(result.faces), slot=slot)
+        else:
+            self.instruments.zero_face.observe_error()
 
     detect_stage.name = "detect"  # type: ignore[attr-defined]
 
@@ -315,10 +357,29 @@ class FaceStage:
 
     def identify_stage(self, slot: FrameSlot) -> None:
         result = self.last
-        if not result.fresh or not result.faces or self.embedder is None:
+        if not result.fresh or not result.faces:
+            return
+        if self.embedder is None:
+            # TASK 241: THE SAME EARLY RETURN, SPLIT OUT AND COUNTED. The
+            # condition was `not fresh or not faces or embedder is None` in one
+            # `or`; the control flow is unchanged and the third arm now says so
+            # on a row, because a build that CANNOT embed must not read like a
+            # run that merely saw no embeddable face.
+            self.instruments.divergence.observe(
+                seen=len(result.faces), embedded=0,
+                why=FACES_DIV_WHY_NO_EMBEDDER,
+                seen_total=self.faces_seen,
+                embedded_total=self.faces_embedded, slot=slot)
             return
         t0 = time.perf_counter()
         frame = getattr(self, "_frame", None)
+        # TASK 241 STEP 3, THE SECOND INSTRUMENT'S INPUT: this tick's
+        # embeddings, and which way each unembedded detection failed. Counted
+        # here because this is the only place that knows; `track.py:1715`'s
+        # `else` for a detection with no embedding is a COMMENT with no
+        # statement under it, so downstream of here the fact is gone.
+        embedded_here = 0
+        why_counts: dict[str, int] = {}
         for face in result.faces:
             # rules 4, "Detection gates": roll and yaw decide whether a face is
             # worth embedding, not whether it is a face. A profile keeps its
@@ -326,6 +387,9 @@ class FaceStage:
             # "no None injection that could flip a known track to
             # unknown_stable".
             if not face.detection.identifiable or frame is None:
+                why = (FACES_DIV_WHY_NO_FRAME if frame is None
+                       else FACES_DIV_WHY_NOT_IDENTIFIABLE)
+                why_counts[why] = why_counts.get(why, 0) + 1
                 continue
             t1 = time.perf_counter()
             try:
@@ -350,11 +414,22 @@ class FaceStage:
                 face.best_below = outcome.best_below
                 face.below_gap = outcome.below_gap
                 self.faces_embedded += 1
+                embedded_here += 1
             except Exception as exc:  # noqa: BLE001
                 log.exception("perception.faces: embed failed")
                 result.error = result.error or f"embed: {type(exc).__name__}: {exc}"
+                why_counts[FACES_DIV_WHY_EMBED_ERROR] = (
+                    why_counts.get(FACES_DIV_WHY_EMBED_ERROR, 0) + 1)
             face.embed_ms = (time.perf_counter() - t1) * 1000.0
         result.identify_ms = (time.perf_counter() - t0) * 1000.0
+        # The last statement of the stage, for the reason `detect_stage`'s is:
+        # the identify work above is finished and timed before an instrument
+        # can touch anything.
+        self.instruments.divergence.observe(
+            seen=len(result.faces), embedded=embedded_here,
+            why=dominant_why(why_counts),
+            seen_total=self.faces_seen,
+            embedded_total=self.faces_embedded, slot=slot)
 
     identify_stage.name = "identify"  # type: ignore[attr-defined]
 
@@ -442,9 +517,46 @@ class FaceStage:
             "embedder": self.embedder.describe() if self.embedder else None,
             "gallery": self.gallery.describe(),
             "re_derived": derivation_record(),
+            # TASK 241 STEP 3, AND IT IS ONE KEY FOR SIX NUMBERS THAT HAD
+            # NEVER REACHED A ROW. `tick.stage_counters()` collects, by its own
+            # documented contract, "every dict named `counters`" found by
+            # walking each stage owner's `describe()`: "The one thing a stage
+            # must do to be visible here is put its counters in a dict called
+            # `counters`. That is the whole contract." This method returned
+            # four keys and none of them was that dict, so `frames_detected`,
+            # `detect_errors`, `faces_seen`, `faces_embedded`, `stale_ticks`
+            # and `gallery_reloads` were computed on every tick since task 35
+            # and read **0 of 857,606** perception rows all-time (results 241
+            # section 4.1, each zero against a 49,453-row positive control of
+            # the same query shape). The faces stage is the FOURTH stage to
+            # pay this exact cost, after task 35 Part G's
+            # `wakes_withheld_labelled`, `absorbs` and `bank_withheld`.
+            #
+            # `FaceStage.counters()` was NOT an instrument about the live robot
+            # before this line: its one consumer in the tree is
+            # `tick.py:2543`, the replay guard that refuses a replay whose
+            # detector never ran.
+            #
+            # NO DOT IN THE PATH. `_stage_path` turns `FaceStage` into `faces`,
+            # so these land at `$.stage_counters.faces.<name>` and are
+            # reachable by `json_extract`; a sub-dict here would be keyed
+            # `faces.<something>` and unreachable that way for ever, which is
+            # the trap `persons.tracker` already pays.
+            "counters": self.counters(),
         }
 
     def counters(self) -> dict[str, int]:
+        """The six, unchanged, plus task 241's seven. All on `tick_summary`.
+
+        THE SIX ARE NOT RENAMED AND NOT RE-SCOPED. Every one is the same
+        quantity, cumulative for the life of the process, that it was before
+        the `counters` key above existed -- including `stale_ticks`, which is
+        the faces stage's own and is NOT `gaze.ticks_stale` (results 241
+        section 2.4 corrects four names the brief attributed to this stage).
+        The seven new ones are the instruments' own, and `instrument_rows_lost`
+        is there so that `instrument_rows` has a state beside it that would
+        change if the sink were refusing every append.
+        """
         return {
             "frames_detected": self.frames_detected,
             "detect_errors": self.detect_errors,
@@ -452,6 +564,7 @@ class FaceStage:
             "faces_embedded": self.faces_embedded,
             "stale_ticks": self.stale_ticks,
             "gallery_reloads": self.gallery_reloads,
+            **self.instruments.as_dict(),
         }
 
     def close(self) -> None:

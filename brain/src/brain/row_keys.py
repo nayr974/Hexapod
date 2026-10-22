@@ -574,6 +574,41 @@ __all__ = [
     "READ_LEGS_REFUSED",
     "READ_LEGS_SERVED",
     "READ_LEGS_WHY",
+    # -- task 241, the faces stage's two instruments
+    "FACES_WRITER",
+    "FACES_ZERO_FACE",
+    "FACES_EMBED_DIVERGENCE",
+    "FACES_EDGE",
+    "FACES_EDGE_OPEN",
+    "FACES_EDGE_CLOSE",
+    "FACES_EDGES",
+    "FACES_EPISODE_S",
+    "FACES_ETAG",
+    "FACES_SEQ",
+    "FACES_ZERO_FRAMES",
+    "FACES_ZERO_THRESHOLD",
+    "FACES_ZERO_FRAME_AGE_MS",
+    "FACES_ZERO_AGE_S",
+    "FACES_ZERO_SHA16",
+    "FACES_ZERO_BYTES",
+    "FACES_ZERO_STALE_TICKS",
+    "FACES_ZERO_DETECT_ERRORS",
+    "FACES_ZERO_WRITES",
+    "FACES_DIV_TICKS",
+    "FACES_DIV_SEEN_TICK",
+    "FACES_DIV_EMBEDDED_TICK",
+    "FACES_DIV_UNEMBEDDED",
+    "FACES_DIV_WHY",
+    "FACES_DIV_WHY_NOT_IDENTIFIABLE",
+    "FACES_DIV_WHY_NO_FRAME",
+    "FACES_DIV_WHY_EMBED_ERROR",
+    "FACES_DIV_WHY_NO_EMBEDDER",
+    "FACES_DIV_WHYS",
+    "FACES_DIV_SEEN_TOTAL",
+    "FACES_DIV_EMBEDDED_TOTAL",
+    "FACES_DIV_WRITES",
+    "FACES_COUNTER_KEYS",
+    "FACES_STAGE_PATH",
 ]
 
 
@@ -1301,6 +1336,214 @@ VOTE_CENSUS_KEYS: frozenset[str] = frozenset({
     VOTE_CENSUS_LOST_NO_CANDIDATE, *VOTE_CENSUS_BAND_KEYS,
 })
 
+# =====================================================================
+# TASK 241 STEP 3 -- the faces stage's two instruments
+# =====================================================================
+#
+# THE ABSENCE THESE TWO ROWS CLOSE, MEASURED (results 241 sections 3.1, 4.1).
+# `FaceStage.counters()` has computed six numbers every tick since task 35 and
+# `FaceStage.describe()` published no dict named `counters`, which is the one
+# thing `tick.stage_counters()`' walk collects. So `frames_detected`,
+# `detect_errors`, `faces_seen`, `faces_embedded`, `stale_ticks` and
+# `gallery_reloads` reached **0 of 857,606** perception rows all-time, each
+# zero against a 49,453-row positive control of the same query shape. For a
+# zero-face tick on a fresh frame the stage wrote nothing that distinguished
+# it from any other tick, and the only per-frame camera instrument in the tree
+# (task 140's `camera_heal`) writes a row only on a decided heal and has
+# written none, ever.
+#
+# WHAT THE TWO ROWS ARE. `faces.zero_face` is an EPISODE pair -- one row at the
+# N-th consecutive zero-face fresh frame and one when faces return -- and
+# `faces.embed_divergence` is one row per transition of "faces counted"
+# against "faces embedded". Both are LATCHED: unlatched, the first would write
+# ~14,500 rows a day in an empty room (9.41 fresh frames/s / 56) and the
+# second would flap at the frame rate.
+#
+# BOTH ARE INSTRUMENTS AND NEITHER IS IN `ROOM_EVENT_TYPES`: ROOM.md does not
+# need a line saying the detector saw nobody for six seconds.
+#
+# NO COORDINATES, which is brief 241's own constraint and section 14's rule.
+# No bbox, no landmark, no bearing, no yaw, no frame bytes and no name. The
+# published quantities are a COUNT, a DURATION, the frame's AGE, the frame's
+# IDENTITY (`etag`/`seq`, already the basis of `FrameSlot.fresh`) and a
+# `sha16` -- a sha256 prefix that identifies the bytes without carrying them.
+#
+# WRITTEN BY `perception/faces_instruments.py`, called from
+# `perception/faces_stage.py`'s two stages. Declared in BOTH key modules in
+# the landing commit, so `test_the_two_keys_modules_agree` is what notices if
+# one half ever drifts.
+
+#: `ledger.writer` for both rows. `ledger.source` is `perception`, as for
+#: every other writer whose name starts that way.
+FACES_WRITER = "perception.faces"
+
+#: The episode event, BOTH EDGES UNDER ONE NAME, so "every zero-face episode
+#: this week" is one `$.event` predicate and one index scan rather than two --
+#: the same choice `PERSON_IDENTITY_EDGE` made over two event names.
+FACES_ZERO_FACE = "faces.zero_face"
+
+#: One row per transition of the counted-against-embedded pair.
+FACES_EMBED_DIVERGENCE = "faces.embed_divergence"
+
+#: WHICH EDGE THIS ROW IS, shared by both events. A closed vocabulary,
+#: declared for the reason `IDENTITY_EDGE_DIRECTIONS` is: a reader can check a
+#: value it did not expect, and a producer cannot add a third word in silence.
+FACES_EDGE = "edge"
+FACES_EDGE_OPEN = "open"
+FACES_EDGE_CLOSE = "close"
+FACES_EDGES: frozenset[str] = frozenset({FACES_EDGE_OPEN, FACES_EDGE_CLOSE})
+
+#: How long the episode had been running when this row was written, in
+#: seconds off the tick's own monotonic clock. **This is the field brief 241's
+#: amendment asks for**: the 60 s `tick_summary` grid bounds the 2026-10-20
+#: instance only between 8.1 s and 60 s, and the closing row resolves it to
+#: milliseconds. The episode's START is `ledger.ts` minus this; there is
+#: deliberately no second timestamp on the row.
+FACES_EPISODE_S = "episode_s"
+
+#: THE FRAME'S IDENTITY, shared by both rows so one can be joined to the
+#: other. Not a new quantity: `FrameSlot.fresh` is "a new ETag arrived and was
+#: decoded THIS tick" (`ingest_head.py:1255`), so the ETag is already what the
+#: pipeline means by a distinct frame.
+FACES_ETAG = "etag"
+FACES_SEQ = "seq"
+
+# ---- `faces.zero_face` -------------------------------------------------
+
+#: Consecutive zero-face FRESH frames at the moment of the row: exactly
+#: `threshold` on the opening row, the episode's final count on the closing
+#: one.
+FACES_ZERO_FRAMES = "frames"
+
+#: `N` AS THE ROW SAW IT, published beside the count so a reader of a row from
+#: a past deploy is not comparing it against today's constant. The constant
+#: and its whole derivation are `faces_instruments.N_ZERO_FACE_FRAMES`.
+FACES_ZERO_THRESHOLD = "threshold"
+
+#: The Pi's own `X-Frame-Age-Ms` for this frame -- a duration with both ends on
+#: the Pi's clock, so reading it crosses no clock domain. **NULL, NEVER 0,
+#: against an app that serves no such header** (results 31 C.5.2: six headers,
+#: none a clock): 0 ms would read as a frame captured this instant, which is
+#: the opposite of the fault this row is for.
+FACES_ZERO_FRAME_AGE_MS = "frame_age_ms"
+
+#: `FrameSlot.age_s` -- seconds since the last FRESH frame, which on a fresh
+#: tick is about one tick. Its being near zero is the row's own evidence that
+#: the feed was healthy while the faces were absent, which is the whole
+#: sentence results 241 had to assemble from a different instrument.
+FACES_ZERO_AGE_S = "age_s"
+
+#: sha256 of the JPEG, first 16 hex characters -- the same spelling and width
+#: `brain/body/camera_heal.py` uses, so a row from here and a
+#: `/health.body.camera_heal` reading of the same frame compare directly.
+#: Computed AT THE ROW SITE from `Frame.payload`, once per row and never per
+#: tick; `Frame.as_dict()` still omits the payload. NULL means the bytes were
+#: not available to hash, which is a different reading from a sha that repeats.
+FACES_ZERO_SHA16 = "sha16"
+
+#: `Frame.bytes_len`, so "an empty face list from a real 235 KB JPEG" is one
+#: row and not an inference.
+FACES_ZERO_BYTES = "bytes"
+
+#: Ticks inside this episode that brought NO new frame, and detects that threw
+#: or produced no image. Neither advances the frame counter and neither resets
+#: it -- neither is an observation of zero faces on a live frame -- so they are
+#: counted instead, and a reader can tell a stall under a 9.4 Hz feed from one
+#: where the feed went away in the middle.
+FACES_ZERO_STALE_TICKS = "stale_ticks"
+FACES_ZERO_DETECT_ERRORS = "detect_errors"
+
+#: Every key the episode row carries. Asserted EQUAL to a row built by calling
+#: the real writer, in `tests/rules/test_perception_faces_instruments.py`.
+FACES_ZERO_WRITES: frozenset[str] = frozenset({
+    EVENT, FACES_EDGE, FACES_ZERO_FRAMES, FACES_ZERO_THRESHOLD,
+    FACES_EPISODE_S, FACES_ZERO_STALE_TICKS, FACES_ZERO_DETECT_ERRORS,
+    FACES_ZERO_FRAME_AGE_MS, FACES_ZERO_AGE_S, FACES_ETAG, FACES_SEQ,
+    FACES_ZERO_SHA16, FACES_ZERO_BYTES,
+})
+
+# ---- `faces.embed_divergence` ------------------------------------------
+
+#: Ticks in this divergence episode, including the one that closed it.
+FACES_DIV_TICKS = "ticks"
+
+#: THIS TICK's detections against THIS TICK's embeddings, and their
+#: difference. The per-tick pair and not the cumulative one, because the
+#: cumulative pair cannot say that a divergence is happening NOW.
+FACES_DIV_SEEN_TICK = "faces_seen_tick"
+FACES_DIV_EMBEDDED_TICK = "faces_embedded_tick"
+FACES_DIV_UNEMBEDDED = "unembedded"
+
+#: WHY, from a closed set of four, and the set is the whole of why this row
+#: exists. The vote census (`votes_seen`, `votes_cleared`, `votes_lost`, the
+#: three bands, `votes_lost_no_candidate`) sits inside
+#: `if det.embedding is not None:` at `track.py:1676-1714`, and the `else` for
+#: the other case is a COMMENT with no statement under it (`track.py:1715`,
+#: 'rules 2, "Inline embed failure" -- no vote at all, not a None.'). So a
+#: detection that reaches the tracker with no embedding increments nothing,
+#: anywhere; these four words are the first record of which way it failed.
+#: NULL on a closing row, where nothing diverged.
+FACES_DIV_WHY = "why"
+
+#: roll or yaw past `MAX_EYE_ROLL_DEG` / `MAX_YAW_RATIO`, so the face keeps its
+#: track and casts no vote (`faces_stage.identify_stage`'s `continue`). The
+#: brief's "milder form" and the shape of the 01:26Z instance: two pid-less
+#: `tr:` tracks on the roster with `votes` up 1 in 60 s.
+FACES_DIV_WHY_NOT_IDENTIFIABLE = "not_identifiable"
+#: no host BGR frame to warp a tile out of, so nothing could be embedded.
+FACES_DIV_WHY_NO_FRAME = "no_frame"
+#: the embed or the match raised, and the stage swallowed it per tick.
+FACES_DIV_WHY_EMBED_ERROR = "embed_error"
+#: the stage was built with no embedder at all (`embed=False`), which is a
+#: build and not a fault -- and is published rather than hidden, because a run
+#: that cannot embed must not look like a run that chose not to.
+FACES_DIV_WHY_NO_EMBEDDER = "no_embedder"
+
+FACES_DIV_WHYS: frozenset[str] = frozenset({
+    FACES_DIV_WHY_NOT_IDENTIFIABLE, FACES_DIV_WHY_NO_FRAME,
+    FACES_DIV_WHY_EMBED_ERROR, FACES_DIV_WHY_NO_EMBEDDER,
+})
+
+#: The cumulative pair, process-lifetime, and **the same spelling as the two
+#: counters on `stage_counters.faces`** -- one name for one number, so a
+#: reader joining this row to the minute sampler is comparing the same
+#: quantity and not two near relatives. `faces_seen` against `faces_embedded`
+#: diverging IS brief 241's second instrument, and these are its two halves.
+FACES_DIV_SEEN_TOTAL = "faces_seen"
+FACES_DIV_EMBEDDED_TOTAL = "faces_embedded"
+
+#: Every key the divergence row carries. Asserted EQUAL to a row built by
+#: calling the real writer, in the same test file as `FACES_ZERO_WRITES`.
+FACES_DIV_WRITES: frozenset[str] = frozenset({
+    EVENT, FACES_EDGE, FACES_DIV_TICKS, FACES_DIV_SEEN_TICK,
+    FACES_DIV_EMBEDDED_TICK, FACES_DIV_UNEMBEDDED, FACES_DIV_WHY,
+    FACES_DIV_SEEN_TOTAL, FACES_DIV_EMBEDDED_TOTAL, FACES_EPISODE_S,
+    FACES_ETAG, FACES_SEQ,
+})
+
+#: THE SIX COUNTERS THE WALK COULD NOT SEE, now that `FaceStage.describe()`
+#: publishes a dict named `counters`, plus the seven the instruments add.
+#: Declared here because the brain's `/api/health` lifts stage counters off
+#: this row by name (`brain/console/health.py` does it for
+#: `stage_counters.objects.re_mints`) and a counter name is a spelling two
+#: modules share. Asserted against the real `FaceStage.counters()` in
+#: `tests/rules/test_perception_faces_instruments.py`.
+FACES_COUNTER_KEYS: frozenset[str] = frozenset({
+    "frames_detected", "detect_errors", "faces_seen", "faces_embedded",
+    "stale_ticks", "gallery_reloads",
+    "zero_face_streak", "zero_face_episodes", "zero_face_frames",
+    "embed_divergences", "faces_unembedded",
+    "instrument_rows", "instrument_rows_lost",
+})
+
+#: The stage path those counters land at on `tick_summary`. `_stage_path`
+#: turns `FaceStage` into `faces`, and it has NO DOT in it on purpose: a stage
+#: path containing a literal dot is unreachable by
+#: `json_extract('$.stage_counters.faces.x')` for ever, which is the trap
+#: `persons.tracker` already pays and task 151 recorded.
+FACES_STAGE_PATH = "faces"
+
+
 PERCEPTION_EVENTS: frozenset[str] = frozenset({
     TICK_STARTED, TICK_SUMMARY, TICK_STOPPED, STORE_UPGRADED,
     CAMERA_FAULT, CAMERA_RECOVERED, HEAD_FETCH_RECOVERED,
@@ -1312,6 +1555,10 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     # `ROOM_EVENT_TYPES`; being here puts them in `LINTED_EVENTS`,
     # which is what forbids the bare string in a registered file.
     PERSON_IDENTITY_EDGE, PERSON_BANK_APPEND,
+    # TASK 241. Both are instruments and neither is in
+    # `ROOM_EVENT_TYPES`; being here puts them in `LINTED_EVENTS`, which
+    # is what forbids the bare string in a registered file.
+    FACES_ZERO_FACE, FACES_EMBED_DIVERGENCE,
     OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, OBJECT_RE_MINT,
     SCENE_LIGHTING_CHANGE,
     SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
