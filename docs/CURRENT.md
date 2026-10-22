@@ -35,7 +35,7 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 17:4xZ)
+## Queues (2026-10-22 18:0xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 251 and 243 DONE (9e8cc669, dfce33ae). The publish: `make units-install`,
@@ -54,8 +54,9 @@ gx10-2 (builds brain, mind, social, perception and tools code):
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 DONE (9a119fab; publish gx10-1's). 253 (a dismissal is confirmed by the decision engine and withdraws for 30
    minutes, not 15; Ryan's answers to 98),
-   then 252 (a boot probe that fails retries instead of latching), then 250 (a
-   job that loses its output does not record success).
+   then 254 (the robot can search its own memory on purpose; Ryan's ask), then
+   252 (a boot probe that fails retries instead of latching), then 250 (a job
+   that loses its output does not record success).
 4. 247 (`make precheck` before any receipt is armed), then 246 (the receipt
    checks its shared infrastructure against origin), then 245 (the job grid
    closes a span at its completion row). 251 moved to gx10-1.

@@ -481,8 +481,12 @@ the present never disagree about what time it is (211, 2026-10-16: a recalled
 line rendered its stored UTC stamp beside a local Now line and the inner life
 spent a pass on the gap).
 
-**7.2 Recall that arrives on its own.** Memory reaches conversation without a
-tool call: a fast leg on the turn's critical path over the corpus and this
+**7.2 Recall that arrives on its own, and on request.** Memory reaches
+conversation without a tool call, and the robot can also ask its own memory a
+question when the conversation refers to something the automatic recall did
+not carry (`recall_memory`, 254, under the same scoping and exclusions, so a
+remembered thing reads the same however it arrived; Ryan, 2026-10-22: "Can we
+give the robot the ability to search it's own memories?"). The automatic half: a fast leg on the turn's critical path over the corpus and this
 conversation's spoken turns only, and a warm cache between turns that
 distils the most relevant memories into first-person lines, injected with
 decay so a fact cannot resurface turn after turn. The inner life's and any
