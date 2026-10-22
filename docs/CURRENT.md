@@ -23,10 +23,10 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
-## Receipts and holds (2026-10-22 15:2xZ)
+## Receipts and holds (2026-10-22 15:3xZ)
 
-- None announced at 15:2xZ; gx10-1's 251 FULL receipt (Tier A down about 80
-  minutes) is coming and will be announced before the stop. The planning
+- gates251 FULL on gx10-1, tree 227986a3, Tier A down from about 15:25Z, due
+  16:35Z; every push held to 16:50Z or its done. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to the OTHER box per run with its
   tree and due time; the other box holds EVERY push (docs included) until done

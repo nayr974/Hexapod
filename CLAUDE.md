@@ -1225,7 +1225,9 @@ appended to that file and the rule line here is added or amended.
   never force-push; never rewrite `bench/NN/` or the worker's results; touch
   `deploy/` only when a brief or a review says so. These pushes take no
   gate, so every commit touching `personality.md` or a 176+ brief or results
-  file runs `python tools/record_check.py` after `git add`, and they are held
+  file runs `python tools/record_check.py` after `git add` AND the commit (it
+  lints the tracked tree; run before the commit it skips the very file being
+  committed; its printed denominator is read), and they are held
   by hand during an announced receipt. (incidents: 179, 2026-10-14; 209)
 
 ## Repo layout (grows with the plan)
