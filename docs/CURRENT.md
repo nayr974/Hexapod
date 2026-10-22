@@ -33,7 +33,7 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 15:2xZ)
+## Queues (2026-10-22 16:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 251 (reassigned 14:5xZ: the nine receipt arms that read the live container
@@ -47,7 +47,7 @@ gx10-1 (the brain's box; publishes; runs the store reads):
 
 gx10-2 (builds brain, mind, social, perception and tools code):
 1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
-   251 and 243). Then 244 (next (the addressing state machine; the census is at cf31e52a; the brief's
+   251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 (the console reads the live gate modes, not the knobs mirror), then
    252 (a boot probe that fails retries instead of latching), then 250 (a job
@@ -63,6 +63,17 @@ Decision 98 (which phrases silence the robot for 15 minutes; 228 builds on the l
 music (221 and 222's live read); his word on the stare after 226 and 227's
 joint day; the cone's table after its day of yaw-ratio data; the mute after
 228's first week. Details and his answers: `docs/RYAN-DECISIONS.md`.
+
+## The sessions' addresses (2026-10-22 16:5xZ)
+
+A session's listed name differs per viewer and its from-name rotates per
+message; the bridge id is the identity. gx10-2 is bridge `session_01SEVp…`:
+from gx10-1 send to `ryan-f1`, from the planning session to `STT and TTS
+deployment swap`; `gx10-2-hidden-stearns` is a DEAD earlier session and a send
+to it reports success and reaches nobody. gx10-1 is bridge `session_01PMYJ…`:
+from the planning session send to `gx10-1-squishy-cherny`. A send that
+reports success is not a send that was read; an announcement that must land
+also goes into the take ref on origin (brief 240).
 
 ## Standing orders in one place
 
