@@ -1,0 +1,641 @@
+# 243: the brain waits for its engine before it serves
+
+Box: **gx10-1**. Step 0 by a read-only agent (`read243`), 2026-10-22
+14:0x-14:2xZ. Steps 1 and 2 by the orchestrating session in a worktree at
+`/dev/shm/hexapod-243-build`, built on `origin/main` `cf29be92`. This file is
+written by the step-0 agent, which holds its own figures; every number below
+carries whether it was **measured here** (by `read243`, on this box, read in
+the same call as the sentence quoting it), **builder-measured** (the build
+session's reading, recorded as handed over and not re-taken), or
+**re-derived here** (a builder figure this agent took again itself).
+
+Serves `docs/architecture/personality.md` section 2.5 (hearing: a turn that
+reaches the brain is answered, never dropped into an engine that is not there)
+and section 14's rule. **No audit row of `personality.md` moved, and none
+should yet**: steps 1 and 2 are a commit, not a publish. Nothing has been
+installed and no unit has been restarted, so the robot's behaviour is
+unchanged by this file. The 2.5 annotation belongs to step 3.
+
+Store read `read-only` throughout (`sqlite3 -readonly
+/home/ryan/.local/share/hexapod/hexapod.db`). Code read from the live tree
+`/home/ryan/Repos/Hexapod` at `450228fb`; records read from `origin/main`.
+The box power-cycled 2026-10-22, boot `-1` ending 08:15:36Z and boot `0`
+beginning 08:16:32Z (`journalctl --list-boots`), so every figure about the
+morning is bounded on both sides by that boot's own markers.
+
+**THE BRIEF'S CENTRAL PREMISE DOES NOT HOLD, and it is the premise step 1 was
+written on.** Brief 243 step 1 asks for `wait-engine.sh tier-a` *"(or the
+worker's name)"* to be written, *"reading the engine's port the way
+`tools/quiet_gate.py` does, from `docker inspect` `.Path` and `.Args`, never a
+literal"*. `deploy/wait-engine.sh` has accepted a `tier-a` target since task
+19 Part A.1 (`:71`, `:135-136`), and that target already resolved the live
+port: `deploy/wait-engine.sh tier-a --print-url` prints
+`http://127.0.0.1:18300/health`, exit 0, and the engine answers that URL
+**200** (both measured here; both also taken independently by the build
+session before the build, which additionally counted `wait-engine.sh tier-a`
+in the LOADED `ExecStartPre` value and got **0**, `grep -c` exit 1, read on
+its own line). The gap was never the script. The gap was that the unit never
+called it. The consequence is that step 1 changed **two** files and left
+`deploy/wait-engine.sh` untouched, which is the step-0 read paying for itself.
+
+## 1. The six things to read first
+
+1. **`wait-engine.sh` needed no change.** The `tier-a` target existed and
+   resolved the live port from `BRAIN_TIER_A_URL`. Section 2.1.
+2. **The loaded unit was byte-identical to the tracked one and to
+   `origin/main`'s**, so nothing was owed from a past edit and the absence was
+   the design, not a missed `make units-install`. Section 2.2.
+3. **The measured fault re-derives, with two corrections**: the engine was
+   ready at 08:25:39.310Z, not 08:25:54Z, so the gap is **4 min 35.3 s**; and
+   **zero turns of any source** fell in it. Section 2.3.
+4. **Cold loads are 532-543 s over n=3, and a warm start is not
+   distinguishable from a cold one** -- the hard-power-cycle load was faster
+   than two page-cache-warm ones. Section 2.4.
+5. **The brain's 2-minute prefix warm self-heals; the stable-prefix alignment
+   latches.** The latch cost **5 h 33 m** of unaligned serving on 2026-10-22,
+   against 4 min 35 s of unavailability. Sections 2.5 and 5.
+6. **Past a barrier's bound the unit would retry forever**, because
+   `StartLimitIntervalSec` is 10 s and an attempt costs 603-1860 s. Section
+   2.6.
+
+## 2. Step 0: the premises, re-read
+
+### 2.1 `wait-engine.sh`: its targets, and how each finds a port
+
+`deploy/wait-engine.sh:71` accepts `tier-a|tier-b|tts|stt`. Resolution is
+three-deep and first-hit-wins (`:145-150`), per target: the explicit health
+knob (`BRAIN_TIER_A_HEALTH_URL` and its three siblings, `:135-142`); failing
+that, the service URL the brain itself dials (`BRAIN_TIER_A_URL`) with
+`/health` derived from it by `derive_health` (`:102-119`, scheme + authority +
+`/health`, `ws` becoming `http`, any path, query or fragment dropped);
+failing that, this file's own loopback literal, `http://127.0.0.1:8000` for
+`tier-a` (`:136`). Each env read is one key by name out of `$BRAIN_ENV_FILE`
+(`env_value`, `:92-99`: `sed -n "s/^[[:space:]]*${key}=//p" | tail -n 1`,
+never sourced, never printing a line).
+
+**No target resolves a port from the engine's live argv, and none reads a
+literal in practice.** Measured here: `tier-a --print-url` gives
+`http://127.0.0.1:18300/health` (exit 0) -- the live engine's port, from the
+env file. The literal is reached only when the key is unset, and `:8000`
+answers nothing on this box (curl exit 7, HTTP code `000`, measured here).
+The ExecStartPre line names no address at all, for any target.
+
+What it treats as up is `curl -sf -m 2 "$url"` (`:160`). **`-f` means a
+non-2xx is not up**: a `/health` behind a key would answer 401 and read as
+down. The engine's `/health` is **200** today (measured here).
+
+**The bound is 600 PROBES, not 600 seconds** (`:61-63`: `tries=600`,
+`interval=1`, `probe_timeout=2`; the loop at `:158-168`). Per-probe cost,
+measured here: a refused connection **5.4 ms**, a dropped packet (to an RFC
+5737 TEST-NET address, so nothing on this LAN was probed) **2.010 s**. So the
+same `600` is ~603 s of wall clock against a refusing loopback engine and up
+to **~1806 s** against an unreachable host -- and the refusal line prints
+`$((i * interval))`, i.e. "600 s", in both cases (`:170`). That line is a
+reading to distrust. Past the bound the script exits **1** (`:171`).
+
+To do what `tools/quiet_gate.py` does would need four things `wait-engine.sh`
+has none of (it contains no `docker` at all; `grep -c docker` = 0, exit 1,
+read on its own line): the container name (`BRAIN_ENGINE_CONTAINER`, default
+`qwen38-flash`, `brain/src/brain/app.py:1439`); a `docker inspect --format`
+read of `.Path`/`.Args` (`tools/quiet_gate.py:1276-1296`); a last-wins
+`--port`/`--host` parser handling `--port=18300`, a dangling flag and
+`0.0.0.0`/`::` (`_last_flag_value:1215-1236`, `tier_a_url_from_argv:1239-1275`);
+and an **unreadable-argv exit distinct from down** (`EngineArgvUnreadable`,
+`:1209`), which is the whole reason the gate's mechanism exists. The live argv
+confirms the gate's reading: 43 tokens, `--host 127.0.0.1 --port 18300`
+(`docker inspect`, measured here).
+
+### 2.2 The unit's `ExecStartPre`, as systemd reports it
+
+`systemctl --user show brain.service -p ExecStartPre`, four entries, in order
+(measured here, 14:0xZ): `/bin/mkdir -p /home/ryan/.local/state/hexapod/log`;
+`/bin/mkdir -p /home/ryan/.local/share/hexapod`;
+`/home/ryan/Repos/Hexapod/deploy/wait-engine.sh tts`; `... wait-engine.sh
+stt`. All four `ignore_errors=no`; all four `status=0`; all four at 13:54:03.
+**The brief is confirmed exactly.**
+
+`FragmentPath=/home/ryan/.config/systemd/user/brain.service`. `diff` against
+`deploy/brain.service` in the live tree exits **0**, and `git diff
+origin/main -- deploy/brain.service deploy/wait-engine.sh` is empty: loaded,
+live-tree and `origin/main` are one file. **Nothing was owed from a past
+edit** -- the absent Tier A barrier was the design and not a stale install.
+(Careful reading: `systemctl --user cat` prepends a `# <path>` header line, so
+its line numbers run one ahead of the tracked file's. Results 153 names that
+trap; it is why the comparison above is a `diff` and not a line count.)
+
+Failure-path properties, from `show` and not from the file (measured here):
+`Restart=on-failure`; `RestartUSec=5s`; `TimeoutStartUSec=21min` (1260 s,
+directive at `deploy/brain.service:414` pre-build); `TimeoutStopUSec=10s`;
+`SuccessExitStatus=143`; `RuntimeDirectory=hexapod`;
+`RuntimeDirectoryMode=0700`; `Type=simple`; `NRestarts=0`;
+`ExecMainStartTimestamp=Thu 2026-10-22 13:54:03 UTC`.
+
+### 2.3 The measured fault, re-derived
+
+**The brain side.** `brain_started` at **2026-10-22T08:21:04.020Z**, from
+`ledger`. The event key and the source were both censused before the filter,
+per the rule: today's `source` values are `perception` 31401, `gateway`
+31222, `social` 2292, `model_gateway` 794, `scheduler` 690, `memory` 495,
+`predict` 264 and fourteen smaller, and **`brain` is not among them**; a
+census of `json_extract(json,'$.event') LIKE '%start%'` over today returns
+exactly two keys, `gateway|brain_started|2` and `perception|tick_started|2`.
+All-time `brain_started` count is **179**. Both `brain_started` rows today:
+08:21:04.020Z and 13:54:04.086Z.
+
+**That same row is the primary evidence the engine was down**, and it is
+better than any inference from the engine's side: its `$.engine` object reads
+`"url":"http://127.0.0.1:18300/v1/models"`, `"reachable":false`,
+`"error":"ConnectError: [Errno 111] Connection refused"`, `"probe_ms":3.4`,
+with `agrees` NULL and `agrees_reason` *"the engine did not answer
+(ConnectError: [Errno 111] Connection refused)"*. The brain recorded its own
+blindness at the instant it started serving.
+
+**The engine side**, `docker logs --timestamps qwen38-flash`: container start
+**08:16:43.0375Z** (`docker events`, retained); `Application startup
+complete` **08:25:39.3103Z**; first `GET /v1/models ... 200`
+**08:25:54.1629Z**. There are **3** `Application startup complete` lines today
+(08:25:39, 11:24:05, 13:10:31) and 38 all-time.
+
+So, with the serve line as the engine's readiness:
+
+| from | to | span |
+|---|---|---|
+| `brain_started` 08:21:04.020Z | serve line 08:25:39.310Z | **275.29 s = 4 min 35.3 s** |
+| `brain_started` 08:21:04.020Z | first `/v1/models` 200 08:25:54.163Z | 290.14 s = 4 min 50.1 s |
+| container start 08:16:43.038Z | serve line 08:25:39.310Z | 536.27 s = 8 min 56.3 s |
+| container start 08:16:43.038Z | first 200 08:25:54.163Z | 551.13 s = 9 min 11.1 s |
+
+The brief's "4.8 minutes" and step 1's "9 min 11 s" are both rows 2 and 4:
+they measure when something first **asked**, not when the engine was **ready**.
+The 14.85 s between the serve line and the first probe is nobody looking.
+
+**How many of his turns fell in the window: zero.** `turns` in
+`[08:21:04.020Z, 08:25:54Z]` returns **0 rows of any source** -- not zero of
+his, zero of all. `turns.source` census for today: NULL 32, `voice` 12,
+`presence` 7, `social` 4, `web` 1. His population, `source IN ('voice','web')`:
+**13 today**, **4504 all-time**, first today 02:42:38.542Z, **last ever
+05:44:39.129Z** -- two hours and thirty-one minutes before the power cycle.
+`runs` in the same window: **0 rows of any state**, so `state='ERROR'` is 0,
+against an all-time ERROR denominator of **213 of 16059 runs**. Widening to
+08:16:00-09:00:00Z still returns no `runs` rows at all.
+
+**Say it plainly: the fault is real and its realised cost on 2026-10-22 was
+nothing.** The brief's "any turn of his WOULD have been a `TierUnavailable`
+ERROR run" is a sound counterfactual and the exposure was zero. A fault with
+no exposure in its window is still the fault; the honest figure is zero and
+the reason is that he was asleep.
+
+### 2.4 The cold-load figures the bound is derived from
+
+| start | -> `Application startup complete` | `Model loading took ... seconds` | provenance |
+|---|---|---|---|
+| 08:16:43.0375Z (power cycle, cold page cache) | 08:25:39.310Z -- **536.27 s** | 465.509 s | measured here |
+| 11:15:02.8339Z (gates241 `docker start`) | 11:24:05.675Z -- **542.84 s** | 472.512 s | measured here; start stamp from `journalctl --user -u gates241` |
+| 13:01:38.9444Z (gates241b `docker start`) | 13:10:31.158Z -- **532.21 s** | 457.739 s | measured here; start stamp from `journalctl --user -u gates241b` |
+| 2026-10-10 00:16:31.811Z (**a stop**, not a start) | 00:25:52.948Z -- 561.14 s | 456.451 s | the span is relayed from `docs/results/130-phase-a-arming.md:1914-1916`; the serve line and the load figure measured here |
+| 2026-10-10 04:0xZ (start not recoverable) | 04:03:10.106Z | 478.968 s | measured here |
+
+Spread of container-start-to-serve (n=3, the only three with a known start):
+**10.63 s**; max **542.84 s**; mean 537.1 s. Spread of `Model loading took`
+(n=5, the one figure comparable across all five): **22.52 s**, min 456.451 s,
+max 478.968 s.
+
+**A warm start and a cold start are not distinguishable in these figures.**
+The 08:16 start followed a hard power cycle, so the engine's mmapped NVFP4
+table and its 26.82 GiB PLE table were out of page cache entirely; its model
+load was 465.509 s, which sits **between** the two starts taken minutes after
+the same engine was stopped with its pages still resident (457.739 s and
+472.512 s). On this box, over this population, the page cache does not show up
+in the load figure at all.
+
+A bound has to clear **542.84 s** measured, and **561.14 s** if a `docker stop
+-t 30` is inside the window. `wait-engine.sh`'s existing 600 probes is ~603 s
+of wall clock against loopback, so the margin over the worst figure available
+is about **42 s**. **No single number is recommended here**; the distribution
+is the record and section 4.2 decision 3 says what was chosen and why.
+
+### 2.5 Does a brain that starts with Tier A down degrade anywhere else
+
+One thing recovers on its own and three latch.
+
+**Self-heals: the prefix warm.** `brain/src/brain/app.py:3781` and `:3825`,
+on a 2-minute schedule. Measured in `brain.log` (counts and
+pattern-restricted greps only; the file carries transcripts):
+`context: prefix warm failed (tier a is not answering: ConnectError('All
+connection attempts failed'...))` at 08:21:04,203, 08:23:04,355 and
+08:25:04,544 -- and then **nothing until 10:06:06,957**. The engine's serve
+line is 08:25:39.310Z, so the warm that fired at about 08:27 succeeded, with
+no restart and no intervention. The brief's "the warm loop ... included" does
+not hold: the HTTP path rebuilds per request and the loop retries.
+
+**Latches, all three one-shot at process start:**
+
+1. **The stable-prefix alignment.** `_align()` is called once, at
+   `brain/src/brain/app.py:2395`; its failure path (`:4405-4412`) logs a
+   warning and returns, leaving `self.aligned` None. Measured:
+   `context: aligning the stable prefix` at **08:21:03,137**, then
+   `context: Tier A /tokenize is unreachable ([Errno 111] Connection refused);
+   serving the unaligned prefix` at **08:21:03,157** -- twenty milliseconds
+   later -- and then **no `prefix aligned` and no `prefix REaligned` line
+   anywhere between 08:11:07,587 and 13:54:03,899**. Full stamp census of the
+   three alignment phrases over today: `aligning the stable prefix` twice
+   (08:21:03,137 and 13:54:03,604), `prefix aligned` once (13:54:03,899),
+   `prefix REaligned` twice (08:11:07,587 and 13:54:06,741), `prefix alignment
+   disabled` never. **The brain served an unaligned prefix for 5 h 33 m**,
+   from 08:21:03 to the 13:54:03 restart. Section 5 holds this one.
+2. **The `models.lock`-against-engine comparison on the start row.**
+   `start_rows` probes once (`app.py:796-797`) and the verdict is written into
+   the one `brain_started` row; for that boot `agrees` is NULL.
+3. **Engine boot verification.** One task, created once at `app.py:3267`
+   (`_verify_engine_boot`, `:5693`). Its ledger rows today:
+   `08:21:05.779Z | unavailable | ValueError: boot identity unavailable |
+   lock_agrees NULL | block_agrees NULL` against
+   `13:54:05.325Z | verified | lock_agrees 1 | block_agrees 1`. The matching
+   log line, `engine verification: engine boot verification unavailable`,
+   appears exactly once today, at 08:21:05,779.
+
+Nothing in `mind/` touches Tier A at startup: one comment,
+`mind/src/mind/vitals.py:64`. The "inner life" half of the brief's sentence
+finds no startup-time Tier A dependency.
+
+### 2.6 `Restart=on-failure` past a barrier's bound
+
+**It restarts, and nothing stops it.** Two measured precedents on this box,
+from `journalctl --user -u brain.service`:
+
+* **The exit-code path, 2026-09-25.** `08:17:35 brain.service: Control
+  process exited, code=exited, status=1/FAILURE` -> `Failed with result
+  'exit-code'` -> `Failed to start brain.service` -> `08:17:40 Scheduled
+  restart job, restart counter is at 1` -> `08:18:11 Started`. A *control
+  process* exiting 1 is an `ExecStartPre`, so **a barrier's refusal is a unit
+  failure and `Restart=on-failure` brings it back after `RestartSec=5s`**, the
+  2026-09-25 task 108 rule confirmed on this unit's own journal. The script's
+  exit-1 path is exercised in production: **3** `wait-engine: tts did not
+  answer` lines across `brain.log*` (twelve generations, `zgrep` on a narrow
+  pattern; the live file holds none, which is why a single-file grep would
+  have read zero).
+* **The timeout path, 2026-10-08.** `02:17:13 Failed with result 'timeout'`
+  -> restart counter 1 -> `02:38:19 Failed with result 'timeout'` -> restart
+  counter 2 -> `02:43:23 Failed with result 'signal'`. The period is **21 min
+  06 s** = `TimeoutStartSec` 1260 s + `RestartSec` 5 s. It was ended by an
+  operator's signal, not by systemd.
+
+**The start limiter cannot end it.** Loaded values (measured here):
+`StartLimitBurst=5`, `StartLimitIntervalUSec=**10s**`, `RestartUSec=5s`. One
+failed attempt costs the barrier's bound (~603 s loopback) or
+`TimeoutStartSec`, both two orders of magnitude larger than the 10 s window,
+so five attempts can never fall inside one interval and the unit retries
+**indefinitely**, at roughly one attempt every bound-plus-five-seconds. The
+2026-10-08 pair is that loop, observed twice before a human stopped it.
+
+**And the clock budget breaks with a third barrier.** `TimeoutStartSec=1260`
+was documented as 600 + 600 + 60 (`deploy/brain.service:406-413` pre-build).
+Three 600-probe barriers make the nominal 1860, so a three-barrier unit left
+at 1260 would die on the *start timeout* before the third barrier ever reached
+its own bound -- which is the 2026-10-08 failure mode already happening on
+two. It is not hypothetical slack either: on the 2026-10-22 boot the TTS
+barrier cleared on **probe 257** (`wait-engine: tts healthy at
+http://HOST:8013/health (probe 257)`, the speech host by role, measured here),
+so ~260 s of the 1260 was already spent before a Tier A barrier would have
+begun. Section 4.2 decision 3 is what was done about it.
+
+## 3. What did not reproduce
+
+The most valuable part of a step 0. Five of these correct brief 243, two
+correct the orchestrating session's own prompt to the step-0 agent, and one is
+a record elsewhere in the tree.
+
+1. **"`wait-engine.sh tier-a` needs to be written"** (brief step 1). The
+   target exists (`:71`, `:135-136`) and resolved `http://127.0.0.1:18300/health`
+   before any of this work. Step 1 touched two files and not that one.
+2. **"the engine answered `/v1/models` 200 only at 08:25:54Z"** (brief, The
+   fault, measured). 08:25:54.163Z is the first **request**. The engine was
+   ready at 08:25:39.310Z, 14.85 s earlier. The gap is **4 min 35.3 s**, and
+   "4.8 minutes" measures the probe's lateness, not the engine's.
+3. **"the 2026-10-22 load took 9 min 11 s from container start to 200"**
+   (brief step 1). Container start to serve line is **536.27 s = 8 min
+   56.3 s**. 9 min 11.1 s is container start to the first probe.
+4. **"a bound ... derived from ... the 2026-10-10 boots in results 153"**
+   (brief step 1). `docs/results/153-logs-and-silent-declines.md` holds **no
+   boot figures**. It cites one number -- 9 min 21 s, at its line 947 -- to
+   `docs/results/130-phase-a-arming.md`, and that number is a **stop**-to-serve
+   span including a 20.3 s test arm and a `docker stop -t 30`, not a cold load.
+   The real 2026-10-10 figures had to be taken from the engine's own log
+   (section 2.4, rows 4 and 5).
+5. **"the warm loop and the inner life included"** (brief step 0). The warm
+   loop **recovered unaided** at about 08:27 and needed nothing. The thing
+   that stayed broken for 5 h 33 m is the prefix **alignment**, which the
+   brief does not name, and `mind/` has no startup Tier A dependency at all.
+6. **"eight of his turns into a dead engine"** on 2026-10-13 07:04-07:48Z
+   (brief, The fault, measured). Measured in that window: **7** `runs` rows
+   with `state='ERROR'` (and 7 `PENDING`), and **3** turns with `source IN
+   ('voice','web')`. Neither figure is eight, and the two are different
+   populations -- ERROR *runs* are not *his turns*.
+7. **"any turn of his WOULD have been a `TierUnavailable` ERROR run"**
+   (brief). Sound as a counterfactual; the realised count is **0 turns of any
+   source and 0 `runs` rows of any state** in the window, against 4504 of his
+   turns all-time and 213 ERROR runs all-time.
+8. **"4 `Application startup complete` lines as of 13:53Z"** (the
+   orchestrating session's prompt to `read243`). There are **3** today and 38
+   all-time.
+9. **`origin/main:docs/CURRENT.md`** says the live tree on gx10-1 is
+   `7d603663`; it is `450228fb`. That line is stamped 08:3xZ and the file's own
+   rule is that a stale stamp loses to the handoff, so this is a note and not a
+   fault -- but step 3's reader must not take that hash.
+
+One premise this read could **not** settle: the barrier's wall bound end to
+end. Per-probe costs were measured (5.4 ms refused, 2.010 s dropped) and the
+arithmetic follows from them, but `wait-engine.sh` was not driven to its 600th
+probe, which would have been a 10-to-30-minute foreground run and is a step-1
+test rather than a step-0 read. The measurement that would settle it is a
+`--tries 5 --probe-timeout 2` run against a black-holed address with the
+elapsed time read either side; it is cheap and nobody has taken it.
+
+## 4. Steps 1 and 2: the barrier and its pins
+
+Builder-measured throughout except where marked re-derived. Worktree
+`/dev/shm/hexapod-243-build`, `HEAD 1a77f35d`, `TREE d99a985e`, clean, one
+commit on `cf29be92`.
+
+### 4.1 What changed
+
+Two files: `deploy/brain.service` and `tests/deploy/test_unit_barriers.py`,
+`+401 -14`. **`deploy/wait-engine.sh` is untouched** (re-derived here: `git
+diff --name-only cf29be92..HEAD` lists exactly those two paths). No code under
+`brain/`, `perception/`, `mind/` or `body/` moved.
+
+The unit now carries five `ExecStartPre` entries, of which three call the
+waiter (re-derived here from the worktree file, `grep -nE '^ExecStartPre='`):
+the two `mkdir`s at `:344` and `:349`, then `wait-engine.sh tier-a` at
+`:364`, `tts` at `:372`, `stt` at `:382`. `TimeoutStartSec=1860` at `:527`.
+`systemd-analyze --user verify deploy/brain.service` exits **0** (re-derived
+here, read on its own line).
+
+**Order: Tier A first, then tts, then stt.** The justification recorded at the
+site is explicit that this is **not** about wall time -- the engines come
+ready roughly together, so whichever barrier runs first absorbs the wait and
+the rest clear on their first probe -- but about **which engine a refusal
+names**. Tier A is the root of the chain, so when the chain is down the first
+barrier to refuse is the one naming the cause rather than a symptom. It is
+also the same chain order the two speech barriers were already kept in.
+
+**`TimeoutStartSec` 1260 -> 1860**, keeping the unit's existing convention of
+600 nominal per barrier plus 60 s of slack. The builder **did not rewrite the
+comment at `:63`**, and that restraint is worth recording: that line is a
+*historical* record of task 09 Part B's 660 -> 1260 decision, not a live
+directive. It gained a forward pointer -- "(243 made it THREE barriers and
+1860; the number and its arithmetic live with the directive, at
+TimeoutStartSec below)" -- and the derivation went **with the directive**
+instead. A historical line and a live directive are different objects, and
+editing the first as though it were the second is how a record turns into a
+log; this project has already filed that fault once
+(`prose-about-deployment-is-not-an-instrument`).
+
+### 4.2 The six decisions, as decisions
+
+Owned by the orchestrating session, recorded here with their reasons. None of
+these is an open question.
+
+1. **The env route, not the engine's argv.** The barrier resolves Tier A
+   through `BRAIN_TIER_A_URL`, the key the brain itself dials, so it barriers
+   on **what the brain will actually reach**. That is the invariant section
+   2.5 of `personality.md` states: a turn is answered, never dropped into an
+   engine that is not there. Reading the container's argv would be right about
+   what the engine is *serving*, and the two answers differ only when
+   `brain.env` is stale -- in which case the brain is misconfigured whichever
+   address the barrier probes, and a barrier that passed would be the worse
+   outcome. The argv route would also cost a container name, an argv parser,
+   and a third exit status for unresolvable-versus-down, in a script that has
+   no notion of any of them. The brief's "never a literal" still holds: the
+   `:8000` fallback is reachable only with the key unset, and the ExecStartPre
+   line names no address.
+2. **`/health`, not a completion -- recorded as an explicit DEPARTURE from
+   brief 243 step 1**, which asked for *"a real completion with room to
+   answer, not the route alone"*. On this engine the `/health` 200 and the
+   serve line are the same readiness (section 2.4, n=3), so it is not "the
+   route alone" in the way `/v1/models` would be. **What was traded away,
+   stated**: a completion would additionally catch a model that is loaded,
+   serving `/health`, and unable to **generate**. It would need a POST with a
+   body, the served id `qwen3.8-flash-next`,
+   `chat_template_kwargs.enable_thinking: False`, and a `max_tokens` large
+   enough not to read as broken on a thinking model -- none of which fits a
+   three-knob curl script. If that failure is ever actually seen, the unit
+   names the line to change.
+3. **`TimeoutStartSec` to 1860**, three nominal barriers plus 60 s. The unit
+   now says in terms that 600 per barrier is a **nominal convention and not a
+   worst case**: three barriers against three unreachable hosts would be
+   ~5400 s and would still be running when this clock fires, and a chain that
+   far gone should refuse to start rather than wait ninety minutes. What 1860
+   *is* sized for is the measured cold load, 532-543 s over n=3 with a
+   `docker stop -t 30` adding up to 30 s inside a receipt window.
+4. **The probe bound unchanged at 600**, with the asymmetry written down
+   rather than designed around: 600 probes is ~603 s against a refusing
+   loopback Tier A and up to ~1806 s against a dropped packet on the LAN arm,
+   and the refusal line prints "600 s" either way. 600 is the shape task 09
+   Part B tested, and `TimeoutStartSec` is the real ceiling.
+5. **The `_align()` latch is out of scope and filed separately.** The barrier
+   removes the boot race; it does not touch the latch. Section 5.
+6. **The `curl -sf` reads-401-as-down exposure is out of scope and noted at
+   the site.** The TTS and STT barriers already carry it identically, nothing
+   in this chain is keyed today, and a change here would be a change to all
+   three.
+
+### 4.3 The tests, and three deliberate reds
+
+**Green:** `142 passed, 0 skipped`, pytest exit 0, at `HEAD 1a77f35d` /
+`TREE d99a985e` (builder-measured; not re-taken here, because step 0's pytest
+clause stands). The skip set is **empty** and `-rs` printed no skip section,
+so the count travels as passed-plus-skipped with the set named, per the rule.
+The population is the four test modules that **read the unit file**, found by
+`git ls-files 'tests/**' | xargs grep -l 'brain\.service'` and then filtered
+to readers: `tests/deploy/test_unit_barriers.py`,
+`tests/deploy/test_perception_unit.py`, `tests/rules/test_body_gaze_relay.py`,
+`tests/rules/test_brain_shutdown.py`.
+
+The new pins are two, and they are the two a future edit can break
+independently. `test_the_three_barriers_are_in_chain_order_and_the_timeout_pays_for_them`
+asserts the order `['tier-a','tts','stt']`, that every target is one the
+script's `case` actually knows, and that `TimeoutStartSec` equals
+`len(barriers) * nominal + 60` -- where `nominal` is **read out of
+`wait-engine.sh`'s own `tries=` default**, never retyped, so the unit's
+arithmetic cannot drift from the barrier's. It also asserts the derivation is
+written down beside the number. The second group drives Tier A's URL
+resolution through `--print-url` against fixture env files in `tmp_path`
+(never the real mode-600 file), covering all three levels of the first-hit-wins
+order, a `derive_health` path/query/fragment table, an empty assignment
+falling back rather than probing nothing, the environment beating the file,
+and a scheme-less value **refused with exit 2 and empty stdout**.
+
+That last one is where the brief's step-2 arm was reframed, and the file says
+so. Brief 243 asked for *"the barrier's port resolution driven against a fake
+`docker inspect` with the port in `.Args`, a wrong-port 000 refused as
+unresolvable rather than read as dead"*. Decision 1 made the fake `docker
+inspect` the wrong test -- there is no `docker` call in the path under test
+and a fake one would pin a mechanism deliberately absent -- so the
+"unresolvable, not dead" half is pinned in the env idiom instead: a malformed
+`BRAIN_TIER_A_URL` exits **2**, prints nothing on stdout, and says "no
+scheme" on stderr. The empty-stdout half is the load-bearing one, because
+`url="$(derive_health ...)" || exit 2` leaves `url` empty on the failure path,
+and a barrier that went on to probe an empty URL would be a refusal wearing a
+measurement's clothes.
+
+**The three deliberate reds** (builder-measured). Each was mutated, run,
+reverted with `git checkout --`, and the committed file's sha256 re-matched
+afterwards:
+
+| # | mutation | result |
+|---|---|---|
+| A | the `tier-a` `ExecStartPre` removed | `AssertionError: ['tts','stt'] == ['tier-a','tts','stt']`, exit 1 -- and the pre-existing pin fired too, `assert 2 == 3` |
+| B | `TimeoutStartSec` 1860 -> 1260, barriers intact | `3 barriers x 600 + 60 slack, but the unit says TimeoutStartSec=['1260']`, exit 1 |
+| C | a fourth barrier added, timeout untouched | fails on the **order** assertion, exit 1 |
+
+**Red C's honest limit, as the builder stated it and not softened.** C fires
+on the order assertion, not the arithmetic one. So "adds a fourth barrier
+without touching the timeout" does fail -- but it fails *via order*, which
+means C alone is not evidence that the arithmetic assertion can fire. **Red B
+is what proves that**, and without B that half of the pin would have been a
+green-first arm: an assertion passing under its own live subject, which this
+project has three instances of in one night already
+(`a-green-that-means-nothing`). The reds are run precisely so that this
+distinction is visible instead of assumed.
+
+### 4.4 A step-0 miss, caught by an existing pin
+
+`test_the_brain_barriers_call_the_env_driven_waiter` asserted `len(barriers)
+== 2` and named `tts` then `stt` by index. **Step 0 did not find it.** The
+step-0 read looked at `tests/deploy/test_unit_barriers.py` only for whether a
+tracked-unit pin existed, saw that it did, and did not read what it asserted
+-- so the step-0 report named no test that the build would have to update.
+The pin went red on the build and was updated to three-in-order, keeping its
+own absolute-prefix half that the new pin does not carry.
+
+Recorded as a miss rather than passed over, because it is also the system
+working: **a pin that fires on the change it was written for is the outcome
+the pin is for.** The fault on the reading side is the familiar one -- a
+search of the places a contract lives that returns a true result with no
+signal about its own coverage (`enumerate-the-class-not-the-shape`). Step 0
+established that a pin existed; it did not enumerate what the pin asserted,
+and the two are different questions.
+
+### 4.5 Two faults the builder caught in its own work
+
+1. **A comment that would have broken a future count.** The first draft of the
+   unit's new section quoted `grep -c 'wait-engine.sh tier-a'` as the way to
+   re-check the barrier's presence -- inside the unit file, which now names
+   that target in prose both above and below the Exec line. A future count
+   would have returned 2 against one real barrier: a pool counted as a
+   population, which is the `print-what-the-pattern-matched` family. The
+   comment now says to count `^ExecStartPre=` matches and to print them.
+2. **`ruff format --check` fails on that test file, including pre-existing
+   lines**, and was left alone. `make lint` carries no formatter, so this is
+   not a gate, and reformatting would have put a large unrelated diff inside
+   243's commit. Named here so the next person to open the file is not
+   surprised by it.
+
+### 4.6 The gates that were run
+
+Builder-measured, at `HEAD 1a77f35d` / `TREE d99a985e`: `ruff check` exit 0,
+`tools/shadow_lint.py` exit 0, `tools/record_check.py` exit 0,
+`systemd-analyze --user verify deploy/brain.service` exit 0 (this last
+re-derived here). **No `make lint` and no `make test` were run in the
+worktree, on purpose**: `make lint` creates a `.venv` inside the tree and the
+push gate refuses a tree containing one (exit 11). The receipt is step 3's.
+
+## 5. The latch: 243's neighbour, and NOT 243's subject
+
+Marked as its own section because it is the larger fault and because reading
+the barrier as covering it would be wrong.
+
+`_align()` is called **once**, at `brain/src/brain/app.py:2395`, inside
+`start()`. Its failure path (`:4405-4412`) catches, logs
+`context: Tier A /tokenize is unreachable (...); serving the unaligned
+prefix`, and returns, leaving `self.aligned` None. Nothing re-runs it on the
+engine's return. The three things that can is a tool-family change
+(`_on_tools_changed`, `:4414`, scheduling `realign_and_rewarm`), the nightly
+prelude rebuild, and a restart.
+
+**Measured, 2026-10-22** (section 2.5 carries the full stamp census): the
+alignment attempt at 08:21:03,137, the failure 20 ms later at 08:21:03,157,
+and **no `prefix aligned` and no `prefix REaligned` line between 08:11:07,587
+and the 13:54:03,899 restart**. The brain served an unaligned stable prefix
+for **5 h 33 m**. The engine came back at 08:25:39.310Z and the 2-minute warm
+loop recovered at about 08:27 -- and could not fix this, because the warm
+warms whatever prefix the assembler holds and the alignment is what decides
+what that prefix is.
+
+**So the proportions are the other way round from the brief's.** The
+unavailability was 4 min 35 s with zero exposure. The degradation that
+outlived it was 5 h 33 m of serving at the cache residency the alignment
+exists to buy -- task 03's 898 uncached tokens and 1.0 s TTFT, and Part C's
+14,400-token prefix with 14,112 cached on the second turn, both figures the
+unit's own `WHAT THE BRAIN ITSELF DOES AT STARTUP` comment carries.
+
+Two sibling one-shots latched on the same boot, from the same cause:
+
+* **the `models.lock`-against-engine comparison** on the `brain_started` row
+  (`app.py:796-797`), `agrees` NULL for that boot, so that boot has no record
+  of whether the engine's snapshot matched the manifest; and
+* **engine boot verification** (`_verify_engine_boot`, one task at
+  `app.py:3267`), which recorded
+  `unavailable / ValueError: boot identity unavailable / lock_agrees NULL /
+  block_agrees NULL` at 08:21:05.779Z, against `verified / 1 / 1` at
+  13:54:05.325Z after the restart.
+
+**This is the `open_ledger` shape's third instance.** The canonical one is
+`perception/src/perception/tick.py`'s `open_ledger`, which connects once per
+process, so a missing store socket at start meant 12.5 minutes of log-only
+ticking that read healthy on every surface but the one that mattered; the
+second is the in-process `briefing_read` registration whose only two writers
+are job edges, withdrawn for 2.5 h by a restart while the shipped predicate
+read `fresh=True`. Here it is three readings of Tier A taken once at start and
+never again. The shape is the same each time: a dependency sampled at process
+start, where the dependency's later recovery cannot help because nothing
+re-samples it, and every downstream surface reads healthy.
+
+**The barrier removes the boot race and does not touch the latch.** A Tier A
+that dies *after* the barrier clears -- which is every engine restart, every
+receipt window, every recreate -- still latches the brain unaligned until the
+next restart or nightly rebuild. `app.py` is untouched by 243 and the unit
+says so at the barrier's own comment. This needs its own brief.
+
+## 6. Step 3: the publish -- OWED
+
+Not taken. `make units-install`, the gated restart and the step line are the
+orchestrating session's, and nothing in this file should be read as a claim
+about the installed unit: as of this commit the loaded unit is still the
+four-entry one in section 2.2, `TimeoutStartUSec=21min`.
+
+What the install must show, read back from `systemctl --user show` and not
+from the file:
+
+* `TimeoutStartUSec=**31min**` (1860 s). It reads `21min` today.
+* **five** `ExecStartPre` entries, of which **three** name `wait-engine.sh`,
+  with **tier-a first**, then tts, then stt. Count `^ExecStartPre=` and print
+  the matches; do not `grep -c` the target name, which the unit's prose now
+  also contains (section 4.5).
+
+And the live arm the brief asks for -- an engine stop and a brain restart
+inside a receipt window, read as `brain_started` **after** the engine's serve
+line and not before -- is step 3's too. Its results go in this section.
+
+## 7. Method notes
+
+* Every store read was `sqlite3 -readonly`. Source and event keys were
+  censused before any filter on them (section 2.3); `source='brain'` has never
+  existed, and a zero from a filter on a value that does not exist is
+  indistinguishable from an empty table.
+* `brain.log` carries transcripts, so every read of it was a count or a
+  pattern-restricted `grep -o` whose matched text is printed in full above.
+  The speech engines are named by role; the one barrier line quoted has its
+  host replaced with `HOST`.
+* `grep -c` returns 1 on zero matches, and the loaded-unit count in the lead
+  paragraph is exactly that case: 0 matches, exit 1, read on its own line. No
+  conclusion in this file is drawn from the exit status of a pipeline.
+* The engine container `qwen38-flash` was never stopped, started, restarted or
+  `rm`ed, and no `docker exec` was run. `docker inspect`, `docker logs
+  --timestamps` and `docker events` are reads.
+* The dropped-packet probe cost (section 2.1) was measured against
+  `192.0.2.1`, an RFC 5737 TEST-NET-1 address, so nothing on this LAN was
+  probed and the figure cannot be read as a claim about any box.
+* `systemctl --user` was used only with `show`, `cat`, `status` and
+  `list-units`. No write verb, no `daemon-reload`, no `make units-install`.
