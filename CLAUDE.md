@@ -935,7 +935,9 @@ appended to that file and the rule line here is added or amended.
   `perception/`, is a replay-marked test, or is shared infrastructure
   (`tests/conftest.py`, `tools/pytest_clock_shift`, `pyproject.toml`,
   `Makefile`, `tools/four_gates.sh`; prefixes in `tools/receipt_mode.py`),
-  then FULL (five gates, engine stop). ANY TASK THAT ADDS A ROW-KEY CONSTANT
+  then FULL (five gates, engine stop; its watcher ceiling 7200 s, since the
+  suite outgrew 3600 on 2026-10-22 and killed a green receipt inside
+  test-clock). ANY TASK THAT ADDS A ROW-KEY CONSTANT
   IS FULL whatever else it touches: `brain/row_keys.py` and
   `perception/row_keys.py` are held equal by a test, so the mirror puts a
   `perception/` path in the span (253, 2026-10-22). Orders and clock gates run

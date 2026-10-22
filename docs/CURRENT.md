@@ -24,10 +24,12 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 18:1xZ)
+## Receipts and holds (2026-10-22 19:2xZ)
 
-- gates253 FULL on gx10-2 (stops no engine), tree df589943, due about 18:30Z;
-  every push held to 18:45Z or its done. 228, 244, 251 and 243 are live. The planning
+- gates253b FULL on gx10-2 (stops no engine), tree df589943, re-armed 19:11Z
+  at a 7200 s ceiling after gates253 died on its 3600 s ceiling with every
+  finished gate green; due about 20:23Z; every push held to 20:38Z or its done.
+  228, 244, 251 and 243 are live. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
   its tree and due time, and takes a ref on origin for its window (240); the other box holds EVERY push (docs included) until done
