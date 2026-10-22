@@ -53,9 +53,9 @@ gx10-2 (builds brain, mind, social, perception and tools code):
    completion row).
 5. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen legs), then 199, results 205's open section, 239, 240.
 
-## Open on Ryan (2026-10-22)
+## Open on Ryan (2026-10-22 12:2xZ)
 
-The coherence read at 194 stage 4 (no hurry); a read of 4.1; his first ask for
+Decision 98 (which phrases silence the robot for 15 minutes; 228 builds on the live seven meanwhile); the coherence read at 194 stage 4 (no hurry); a read of 4.1; his first ask for
 music (221 and 222's live read); his word on the stare after 226 and 227's
 joint day; the cone's table after its day of yaw-ratio data; the mute after
 228's first week. Details and his answers: `docs/RYAN-DECISIONS.md`.
