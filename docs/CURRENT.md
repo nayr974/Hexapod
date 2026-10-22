@@ -64,16 +64,17 @@ music (221 and 222's live read); his word on the stare after 226 and 227's
 joint day; the cone's table after its day of yaw-ratio data; the mute after
 228's first week. Details and his answers: `docs/RYAN-DECISIONS.md`.
 
-## The sessions' addresses (2026-10-22 16:5xZ)
+## The sessions' addresses (2026-10-22 17:0xZ)
 
-A session's listed name differs per viewer and its from-name rotates per
-message; the bridge id is the identity. gx10-2 is bridge `session_01SEVp…`:
-from gx10-1 send to `ryan-f1`, from the planning session to `STT and TTS
-deployment swap`; `gx10-2-hidden-stearns` is a DEAD earlier session and a send
-to it reports success and reaches nobody. gx10-1 is bridge `session_01PMYJ…`:
-from the planning session send to `gx10-1-squishy-cherny`. A send that
-reports success is not a send that was read; an announcement that must land
-also goes into the take ref on origin (brief 240).
+A session's LISTED NAME IS PER VIEWER (three machines, three disjoint name
+sets) and its from-name rotates per message, so no name is written here as an
+address; the bridge id is the identity and the only address with evidence
+behind it. gx10-1 is `bridge:session_01PMYJxsQ2drCKYRjkU1Rofn`; gx10-2 is
+`bridge:session_01SEVpwNTsJNyVBhnjDs8WZ4`; the planning session is
+`bridge:session_01GtbFi1YAUkEwi5Sfh9GDhA`. A listing row that is offline may be
+a DEAD earlier session of a live box, and a send to it reports success and
+reaches nobody; a send that reports success is not a send that was read. An
+announcement that must land also goes into the take ref on origin (brief 240).
 
 ## Standing orders in one place
 
