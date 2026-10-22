@@ -735,6 +735,16 @@ appended to that file and the rule line here is added or amended.
   calls each new entry point in production, or record it unreachable. A
   knob declared and read is not consulted: its liveness is the constructor
   it gates in app.py, named in the new child's log. (incidents: 2026-10-03)
+- A CROSS-BOX `file:line` TRAVELS WITH THE BLOB HASH OR THE INCIDENT ID, never a
+  line number alone: a citation moved twice between being written and pushed
+  inside the section about stale citations (results 253's 7.6 part,
+  2026-10-22). (incidents: 2026-10-22)
+- A DECISION FLOOR IS SET FROM THE QUESTION'S MEASURED DISTRIBUTION ON A
+  HELD-OUT SET, never by analogy with another question or from the cost of a
+  wrong answer: every floor on the decision service sat above everything it
+  had ever produced (max 0.83 in 498 decisions; `worth` 0 of 598 over 0.8;
+  `addressed` never asked) and the engine changed nothing for nine days; an
+  inert floor announces itself (brief 255). (incidents: 2026-10-22)
 - A `file:line` not read in this hour is a guess: a brief's citation is read
   when written or carries "verify this"; a ruling is checked against its
   file before relay; a premise's VERSION is read where it lives when work
