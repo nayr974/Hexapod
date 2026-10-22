@@ -909,7 +909,13 @@ appended to that file and the rule line here is added or amended.
   origin (docs included) until "receipt done" or T plus 15 minutes, and asks
   before a code push. `tools/push_gate.sh` enforces it (`--cross-hold
   "<reason>"` the override); on a collision gx10-2, which stops no engine,
-  re-receipts on the union. (incidents: 181-183, 2026-10-15; 209, 2026-10-18)
+  re-receipts on the union. A DEPENDENCY TRAVELS WITH THE RESOURCE, NOT THE
+  DIFF: a receipt's announcement names the BOX and what it serves (gx10-2: the
+  decision service, STT, TTS; gx10-1: Tier A, the store, the Pi link), and a
+  run on the other box that dials one of them waits as a push would; "does it
+  touch my span" was the wrong question when the question was "does it touch
+  my box" (256/255, 2026-10-22). (incidents: 181-183, 2026-10-15; 209,
+  2026-10-18; 2026-10-22)
 - A suite count difference is reconciled per file, never explained as a net.
   (incidents: 183, 2026-10-15)
 - A claim that Ryan is or is not present cites `person.enter` with its query
