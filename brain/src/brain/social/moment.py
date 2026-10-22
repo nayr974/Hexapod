@@ -111,6 +111,23 @@ def band(f: float) -> str:
     return rows.FOCUS_BAND_SILENT
 
 
+def _band_rank(name: str) -> int:
+    """How strong a band is, as a number. HIGHER IS STRONGER. Task 242.
+
+    `rows.FOCUS_BANDS` is declared strongest-first, so the rank is read off its
+    position and the EDGES stay in `band()` alone -- a second expression over
+    the same quantity is how `bid.py:316` and `submit.py:139-140` came to
+    disagree about one robot.
+
+    A name this tuple does not hold ranks below all of them, `key_rung`'s
+    reason: this feeds a comparison inside a gaze decision and must not raise.
+    """
+    try:
+        return len(rows.FOCUS_BANDS) - rows.FOCUS_BANDS.index(name)
+    except ValueError:
+        return -1
+
+
 def hold_window_s(f: float, *, half_life_s: float = rows.FOCUS_HALF_LIFE_S) -> float:
     """Seconds until `f` decays OUT OF THE TRAILING BAND. `decay`'s inverse.
 
@@ -318,9 +335,49 @@ def focus_keys(*, resolved: Sequence[str], present: Sequence[str]) -> list[str]:
          ONE present key for that speaker (`resolved`);
       2. otherwise, when EXACTLY ONE person is present, that key -- the common
          case in this room, and NO JOIN INVENTED;
+      2a. otherwise, when any present key is on the `id:` rung, THE `id:` KEYS
+         ONLY -- task 242, and the argument is below;
       3. otherwise EVERY present key -- a conversation in a room, where the
          robot is in it with all of them and guessing which one spoke would be
          the invented join arm 2 exists to refuse.
+
+    **ARM 2a, TASK 242: ONE MAN, ONE FOCUS.** Arm 3's premise is a GROUP -- the
+    robot in a conversation with everyone in the room -- and that premise is
+    false for the case that produced it here. On 2026-10-20 gx10-1 measured an
+    exchange of fifteen of Ryan's turns in which the head never left Follow and
+    was aimed at SOMEONE ELSE for a quarter of it (`who` was `id:Ryan` for
+    70.3 percent of 337.5 s; Follow on `tr:257cc2` for 41.9 s and `tr:5de475`
+    for 25.8 s, with two of his turns inside a 63.2 s absence), because arm 3
+    raised every present key to 1.0 and `best_focus`'s max then went to
+    whichever duplicate handle of the one man had been raised last. The focus
+    map held 124 keys (`tr:` 100, `anon:` 23, `id:` 1) for a house with one man
+    in it.
+
+    **AND THERE IS NO RESOLUTION TO NARROW BY, WHICH IS WHY THIS IS BY RUNG.**
+    Brief 242 asks for the raise to skip a bare key "the roster or `entities`
+    resolves to the same person", and nothing can: `people.entity_key` is a
+    LADDER OVER ONE TRACK (`id:` else `anon:<pid>` else `tr:<id>`), so one
+    entity has one key and two keys for one man are two ENTITIES -- and `tr:`
+    is the no-pid rung by construction, so neither `room_now.roster`'s `pid`
+    nor the `entities` table can join an unembedded track to `id:Ryan`. That
+    join is brief 241's subject and it is perception's. The scene row this
+    module actually reads carries less still: `scene.person` publishes `who`
+    and `identity`, and `identity` is the CLASS, never a name and never a pid.
+    So the only discriminator in hand is the rung.
+
+    **THE COST OF THE OTHER DIRECTION, STATED, BECAUSE IT IS A REAL COST.** A
+    genuine second person standing on a bare key does not get their `F` raised
+    by Ryan's turn. That is the smaller error in both directions: `F` is the
+    robot's engagement with a PERSON and his turn is evidence about HIM, a
+    stranger still gets raises from their own looks (`_raise_for_looks` is per
+    roster entry and keyed by the entry's own `who`), and the moment either of
+    them says anything the diarizer resolution arm 1 is waiting for resolves
+    it. The error this replaces aims the head at a stale `tr:` bearing for a
+    quarter of a conversation, every time, in a house with one man in it.
+
+    **WHEN NO `id:` KEY IS PRESENT NOTHING CHANGES** -- arm 3 carries every
+    present key exactly as before, which is 224's case (a `tr:` track nobody
+    has resolved stays followable) and the brief's own clause.
 
     `resolved` IS THE ROSTER'S ANSWER, NOT A JOIN THIS FUNCTION MAKES. It is
     "the present person keys the roster resolves for this turn's speaker", and
@@ -346,6 +403,13 @@ def focus_keys(*, resolved: Sequence[str], present: Sequence[str]) -> list[str]:
         return one_resolved
     if len(unique) == 1:
         return unique
+    #: ARM 2a. The `id:` rung is `KEY_RUNG_PREFIXES[0]`, read from the
+    #: declaration rather than typed, so the brain holds no fourth spelling of
+    #: rules 5's ladder.
+    named = [key for key in unique
+             if key.startswith(rows.ID_RUNG_PREFIX)]
+    if named:
+        return named
     return unique
 
 
@@ -923,6 +987,9 @@ class Moment:
         #: one dict is a trap, so the difference is stated rather than inferred.
         self._best_who: str | None = None
         self._best_f: float = 0.0
+        #: How many keys the last tick was decided over. 0 before the first
+        #: tick, which is the honest reading and not a missing one.
+        self._present_n: int = 0
         #: GX10-1, 2026-10-13: **`MomentTask.migrated` COUNTED THE ATTEMPT, NOT
         #: THE MOVE**, and published the total under a comment reading "the
         #: levels that followed a re-key". A successful move and a total no-op
@@ -1001,6 +1068,12 @@ class Moment:
         self._last_row: dict[str, Any] | None = None
         self.writes = 0
         self.openness_rows = 0
+        #: TASK 242: how many focus keys this process has forgotten. A map that
+        #: only ever grew is why 124 keys stood for one man, and a prune with
+        #: no counter would be a silent one -- `asides`' own lesson: a number
+        #: that says the mechanism ran, beside the map size `describe()` already
+        #: renders.
+        self.focus_pruned = 0
         self.focus_rows = 0
         self.policy_sets = 0
         self.loaded = self._load()
@@ -1061,12 +1134,61 @@ class Moment:
         return decay(f, (self._clock() if now is None else now) - at)
 
     def best_focus(self, present: list[str], now: float | None = None) -> tuple[str | None, float]:
-        """The present person with the highest `F`, and that `F`."""
+        """The present person to attend to, and their `F`. **BAND, THEN RUNG, THEN `F`.**
+
+        TASK 242. This used to be `max` over `F` alone with a strict `>`, and
+        for a house with one man in it under three handles that is a coin toss
+        decided by raise order: on 2026-10-20 the head followed `tr:257cc2` for
+        41.9 s and `tr:5de475` for 25.8 s of a 337.5 s exchange with Ryan,
+        aimed at a track that was his own face unembedded while `id:Ryan` sat
+        present with a level a hair lower.
+
+        **THE BRIEF SAYS "AMONG TIED KEYS" AND EXACT TIES ARE NOT THE CASE.**
+        The old code's fault is NOT a tie-break: `focus_of` DECAYS the stored
+        level from its own raise instant, so two keys raised to 1.0 by one turn
+        never sit at 1.0 together -- the later raise is simply worth more now,
+        and the live reading was `anon:450ed9` at 0.3268 against `id:Ryan` at
+        0.3086, raise instants 33 s apart. A preference that fired only on
+        float equality would therefore almost never fire, and worse, the one
+        place it WOULD fire is a frozen test clock. So "tied" has to mean tied
+        in the thing a consumer acts on, which is the BAND: `render` reads
+        `band(best_f)` and not `best_f`, `openness_for` reads a threshold, and
+        `_availability` reads `band == HIGH`.
+
+        So the order is `(band, rung, f)`:
+
+          * **band first**, so a genuinely engaged second person in the high
+            band still outranks a forgotten `id:` key decayed to silence. A
+            rung-dominant rule would have pinned the head on a named person
+            the robot had not spoken to in twenty minutes while someone else
+            was talking to it, which is the same fault with the sign flipped.
+          * **rung second**, so inside one band the strongest handle for a
+            person wins and a duplicate `tr:`/`anon:` key can never take the
+            head off `id:Ryan`.
+          * **`F` last**, which is what it was.
+
+        `FOCUS_BANDS` is ordered strongest-first and is read for the rank
+        rather than restated, so the edges stay in `band()` alone.
+
+        `(None, 0.0)` from an empty roster is unchanged and is a REAL reading,
+        not a failure: see `_best_who`'s block in `__init__`.
+        """
         best: tuple[str | None, float] = (None, 0.0)
+        best_key: tuple[int, int, float] | None = None
         for who in present:
             f = self.focus_of(who, now)
-            if f > best[1]:
-                best = (who, f)
+            #: `f > 0.0` KEEPS THE OLD READING EXACTLY. The pre-242 loop was
+            #: `f > best[1]` from a 0.0 seed, so a roster of keys that hold no
+            #: level at all returned `(None, 0.0)` -- and `describe()`'s
+            #: `best_who` block names that None as the reading that says the
+            #: ROSTER was empty rather than the levels. A comparison seeded
+            #: below zero would have made every present key a candidate and
+            #: retired that instrument in silence.
+            if f <= 0.0:
+                continue
+            key = (_band_rank(band(f)), rows.key_rung(who), f)
+            if best_key is None or key > best_key:
+                best, best_key = (who, f), key
         return best
 
     # ---- the notes ---------------------------------------------------
@@ -1136,6 +1258,54 @@ class Moment:
         else:
             self.migrations_stale += 1
         return self.focus_of(key, now)
+
+    def prune_focus(self, present: list[str], now: float | None = None) -> int:
+        """Forget keys that are gone AND decayed below anything that acts. Task 242.
+
+        **THE MAP WAS PRUNED NOWHERE.** Before 242 `_focus` was written by
+        `note`, `migrate` and `load` and popped ONLY by a migration, and the
+        whole of it is persisted into `state.social.moment` and restored, so it
+        accumulated across every restart: 124 keys on gx10-1 on 2026-10-20
+        (`tr:` 100, `anon:` 23, `id:` 1) for a house with one man in it, every
+        one of them rendered on `/health` by `describe()`.
+
+        **THE BOUND IS A LEVEL, NOT AN AGE, AND IT IS DERIVED.** Brief 242 asks
+        for "longer than the focus half-life"; a time bound has to assume what
+        the raise was worth, and `migrate` and `load` both install levels that
+        are already decayed. The level that matters is the lowest one any
+        consumer acts on, which is `FOCUS_TRAILING_F`: `render`'s second Follow
+        arm is the last thing that reads a level at all, `band()` calls
+        everything under it `silent`, and `hold_window_s` is written against
+        exactly that edge. So a key goes when it is ABSENT from `present` and
+        its decayed level is under `FOCUS_TRAILING_F` -- which from a 1.0 raise
+        is 814.1 s, two half-lives (407.07 s), so the brief's bound is met and
+        exceeded without naming a second constant.
+
+        **ABSENT FROM `present` IS THE OTHER HALF AND IT IS NOT REDUNDANT.** A
+        present person's level is allowed to decay to silence and come back on
+        their next word; dropping it would cost them their history mid-room.
+        The pair is "gone AND spent".
+
+        **`_bands` GOES WITH IT.** Leaving the band behind is the fault
+        `migrate`'s own docstring names: the next time that key returns, the
+        stale band makes the tick write a `social.focus` row about an edge the
+        person never crossed.
+
+        Nothing is pruned that could change a decision: a key under
+        `FOCUS_TRAILING_F` cannot win `best_focus` against anything in a higher
+        band, and when every present key is that low the policy is `Explore`
+        either way. Returns how many went.
+        """
+        at = self._clock() if now is None else now
+        here = {w for w in present if isinstance(w, str)}
+        spent = [who for who in self._focus
+                 if who not in here
+                 and self.focus_of(who, at) < rows.FOCUS_TRAILING_F]
+        for who in spent:
+            self._focus.pop(who, None)
+            self._bands.pop(who, None)
+        self.focus_pruned += len(spent)
+        return len(spent)
 
     def hold_candidate(self, candidate: Any) -> bool:
         """TASK 136 D1: put a candidate on the held queue. False if it bypassed it.
@@ -1434,6 +1604,12 @@ class Moment:
         """
         now = self._clock()
         factor = self.rest_factor()
+        #: TASK 242: BEFORE the decision, so `/health`'s focus map and this
+        #: tick's `best_who` are the same set of keys. It cannot change the
+        #: decision -- every key it drops is absent from `present` and below
+        #: every edge -- which is what makes the order free to choose, so it
+        #: is chosen for the reader.
+        self.prune_focus(present, now)
         who, best = self.best_focus(present, now)
         #: STASHED HERE AND NOT AT THE PUSH. `_policy_who` is set inside the
         #: `set_policy` branch, which only ticks that reach a push ever enter --
@@ -1441,6 +1617,11 @@ class Moment:
         #: through both Follow arms to Explore. A reading taken only on the
         #: ticks that succeeded cannot show the ticks that did not.
         self._best_who, self._best_f = who, best
+        #: TASK 242: THE SIZE, never the keys. The gaze rows carry it so a
+        #: `best_who` of `id:Ryan` can be read against how many handles were
+        #: in the roster at that instant -- the 124-key reading needs a
+        #: denominator, and the keys themselves are the roster's to publish.
+        self._present_n = len(present)
         resting = factor <= 0.0
         withdrawn_who = next((p for p in present if self.withdrawn_from(p)), None)
         openness = openness_for(
@@ -1483,10 +1664,21 @@ class Moment:
             self._append(openness_row(
                 ts=_iso(self._wall()), openness=openness,
                 previous=previous_openness,
-                why=("rest" if resting else
-                     "withdrawn" if withdrawn_who else
-                     "focus" if openness == rows.OPENNESS_ENGAGED else
-                     "activity" if openness == rows.OPENNESS_ABSORBED else "focus"),
+                #: TASK 242: THE LAST TWO ARMS WERE BOTH `focus`. An empty
+                #: room and a man in the room the robot is not attending to
+                #: are the two readings somebody asking why it was not engaged
+                #: actually needs told apart, and they were one word on every
+                #: non-rest row. `present` is the same `bool(present)` the
+                #: openness table was just decided on, so the row says which
+                #: of the two it was from the decider's own input.
+                why=(rows.OPENNESS_WHY_REST if resting else
+                     rows.OPENNESS_WHY_WITHDRAWN if withdrawn_who else
+                     rows.OPENNESS_WHY_FOCUS
+                     if openness == rows.OPENNESS_ENGAGED else
+                     rows.OPENNESS_WHY_ACTIVITY
+                     if openness == rows.OPENNESS_ABSORBED else
+                     rows.OPENNESS_WHY_BELOW_EDGE if present else
+                     rows.OPENNESS_WHY_NOBODY_PRESENT),
                 policy=None if policy is None else policy.kind,
                 interruptible=interruptible))
             self.openness_rows += 1
@@ -1661,12 +1853,40 @@ class Moment:
         #: Same rule, same reason: the moment row carries no focus level, so a
         #: reload that published one would publish a level no tick computed.
         self._best_who, self._best_f = None, 0.0
+        #: Same rule: a reload publishes no roster size, because the row
+        #: carries none and inventing one would be a count no tick took.
+        self._present_n = 0
         self._last_row = payload
         return True
+
+    def gaze_decision(self) -> dict[str, Any]:
+        """The decider's own inputs, for the row a gaze change writes. Task 242.
+
+        One method rather than three `getattr`s at the writer, because the
+        writer is `brain/app.py` and reaches this object LATE-BOUND (the
+        `_aside_band` arrangement: the social block is built far below the
+        relay). A `getattr` with a safe default over a duck-typed object is
+        what read `rest_factor` 1.0 for ever on 2026-10-14 -- it can never
+        report ABSENT -- so this is a named method and a writer that cannot
+        find it writes no fields rather than four zeros.
+
+        `best_band` is derived here and not stored, so it can never disagree
+        with `best_f` on the same row.
+        """
+        return {
+            rows.GAZE_POLICY_BEST_WHO: self._best_who,
+            rows.GAZE_POLICY_BEST_F: round(self._best_f, 4),
+            rows.GAZE_POLICY_BEST_BAND: band(self._best_f),
+            rows.GAZE_POLICY_PRESENT_N: int(self._present_n),
+        }
 
     def describe(self) -> dict[str, Any]:
         return {"openness": self.openness, "writes": self.writes,
                 "openness_rows": self.openness_rows,
+                #: TASK 242, beside `focus` below: the map's SIZE is readable
+                #: from `focus` and this says whether the prune is running, so
+                #: a large map and a dead prune cannot read like a busy room.
+                "focus_pruned": self.focus_pruned,
                 "focus_rows": self.focus_rows, "policy_sets": self.policy_sets,
                 "policy": self._policy_kind,
                 #: TASK 152. `policy` is the KIND and cannot distinguish

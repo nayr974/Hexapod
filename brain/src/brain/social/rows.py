@@ -13,6 +13,8 @@ import sys
 
 from mind import receptivity as _receptivity
 
+from .. import row_keys as _row_keys
+
 #: The ledger source (migration 0018). Kept out of recall's `LEDGER_SOURCES`.
 SOURCE = "social"
 
@@ -32,8 +34,47 @@ PERCEPTION_SOURCE = "perception"
 #: `dwell_s`, `ttl_s` when the policy carries them (`gaze_policy.describe`).
 GAZE_POLICY = "social.gaze_policy"
 
+#: TASK 242: THE QUANTITY EVERY GAZE DECISION READS, ON THE DECISION'S OWN ROW.
+#:
+#: `best_f` goes to `openness_for` and to `render` and decided every one of
+#: these rows, and it appeared on NONE of them (0 of 16,582 on gx10-1,
+#: 2026-10-20) -- so an exchange in which the head followed the wrong person
+#: for a quarter of its length could be read only by reconstructing the
+#: decider's input from other rows. That is the 2026-10-14 `rest_factor`
+#: shape, where a local that decides was `getattr`-ed to a safe default and
+#: read 0 for ever with nothing on any row to contradict it: a local that
+#: decides is written on the decision's row or it cannot be measured.
+#:
+#: `best_who` is a ROSTER KEY, which `scene.py:person`'s own rule admits on a
+#: `social` row ("`who` is the roster key as `room_now` already carries it
+#: ... the design's rule is that `social` rows carry no WORDS, which a roster
+#: key is not"), and this row already carried `who` from `describe()`.
+#: `best_band` is the DISCRETE thing every consumer acts on (`render` reads
+#: `band(best_f)`, not `best_f`), on the row beside the continuous value for
+#: `MOMENT_FOCUS_KEYS`' own reason. `present_n` is a SIZE and never the keys:
+#: the brief asks for the size of `present`, and 124 keys standing for one man
+#: is exactly the reading that needs a denominator rather than a list.
+GAZE_POLICY_BEST_WHO = "best_who"
+GAZE_POLICY_BEST_F = "best_f"
+GAZE_POLICY_BEST_BAND = "best_band"
+GAZE_POLICY_PRESENT_N = "present_n"
+
 #: The keys a `GAZE_POLICY` row may carry, for the round-trip test.
-GAZE_POLICY_KEYS = frozenset({"event", "policy", "from", "who", "dwell_s", "ttl_s"})
+#:
+#: **`bearing_deg` WAS UNDECLARED FROM TASK 226 UNTIL 242, AND THE ARM COULD
+#: NOT SEE IT.** `Brain._gaze_aside_row` writes `bearing_deg` on every aside
+#: row and this set never held it; the round-trip arm
+#: (`test_social_gaze_policy.py:474`) is a CONTAINMENT (`<=`) and drives only
+#: `_gaze_policy_row`, never the aside writer, so an undeclared key on a row
+#: kind the arm does not produce is invisible in both directions. Equality
+#: cannot be used here (the two writers carry different subsets by design), so
+#: 242 adds the arm that drives the aside writer instead -- the declaration is
+#: only as good as the row shapes something actually builds.
+GAZE_POLICY_KEYS = frozenset({
+    "event", "policy", "from", "who", "dwell_s", "ttl_s", "bearing_deg",
+    GAZE_POLICY_BEST_WHO, GAZE_POLICY_BEST_F, GAZE_POLICY_BEST_BAND,
+    GAZE_POLICY_PRESENT_N,
+})
 
 # ------------------------------------------------------------------ task 131
 # B1: the scene and its openings. Design 3.2, with the feed corrected against
@@ -338,6 +379,69 @@ MOMENT_FOCUS_KEYS = frozenset({"who", "f", "raised_by", "since_s", "band"})
 OPENNESS_ROW = "social.openness"
 OPENNESS_ROW_KEYS = frozenset({"event", "ts", "openness", "from", "why",
                                "policy", "interruptible"})
+
+#: TASK 242: `why`, AS A CLOSED VOCABULARY, AND THE TWO WORDS THAT WERE ONE.
+#:
+#: The expression in `Moment.tick` had four arms and its last two were both
+#: the literal `focus`, so EVERY non-rest, non-withdrawn, non-engaged row read
+#: `focus` -- collapsing "there is nobody here to be open to" and "somebody is
+#: here and their `F` is under the edge" into one word, which are the two
+#: readings a person asking why the robot was not engaged actually needs told
+#: apart. One is an empty room and the other is a man in the room the robot is
+#: not attending to.
+#:
+#: Declared as a set for `MIGRATION_DIRECTIONS`' reason: so a reader can check
+#: a value it did not expect and a producer cannot add a sixth word in
+#: silence. `activity` stays although `OPENNESS_ABSORBED` is unreachable today
+#: (`interruptible` is telemetry by ruling, `openness_for`'s own note) --
+#: which is exactly where a wrong value waits through a green gate, so it is
+#: declared and pinned rather than dropped.
+OPENNESS_WHY_REST = "rest"
+OPENNESS_WHY_WITHDRAWN = "withdrawn"
+OPENNESS_WHY_FOCUS = "focus"
+OPENNESS_WHY_ACTIVITY = "activity"
+OPENNESS_WHY_NOBODY_PRESENT = "nobody_present"
+OPENNESS_WHY_BELOW_EDGE = "below_edge"
+OPENNESS_WHYS: frozenset[str] = frozenset({
+    OPENNESS_WHY_REST, OPENNESS_WHY_WITHDRAWN, OPENNESS_WHY_FOCUS,
+    OPENNESS_WHY_ACTIVITY, OPENNESS_WHY_NOBODY_PRESENT,
+    OPENNESS_WHY_BELOW_EDGE,
+})
+
+
+#: TASK 242: the rungs by name, derived from the one declaration so the brain
+#: holds no further spelling of rules 5's ladder. `ID_RUNG_PREFIX` is what
+#: `focus_keys` arm 2a and `best_focus`'s preference are written against.
+ID_RUNG_PREFIX = _row_keys.KEY_RUNG_PREFIXES[0]
+
+
+def key_rung(key: str) -> int:
+    """Which rung of rules 5's ladder `key` sits on. HIGHER IS A STRONGER HANDLE.
+
+    TASK 242. `perception.people.key_rung` is this ladder's owner and the brain
+    must not import `perception`, so this is the brain-side spelling of the
+    same order, read off `row_keys.KEY_RUNG_PREFIXES` (declared in both key
+    modules and pinned against the owner's own ordering by
+    `tests/rules/test_row_keys.py`).
+
+    **THE SCALE IS NOT PERCEPTION'S AND IS NOT COMPARED ACROSS THE BOUNDARY.**
+    The owner's `key_rung` returns 0/1/2 bottom-up and feeds a MIGRATION
+    DIRECTION; this feeds a PREFERENCE and is read top-down from the tuple, so
+    the two numbers are deliberately different quantities with the same name
+    on two sides of a boundary nothing carries a number across. What is pinned
+    equal is the ORDER, which is the thing that would be a fault if it drifted.
+
+    `-1` for a key this ladder does not recognise -- not a raise, for
+    `people.key_rung`'s own reason: this feeds a comparison inside a gaze
+    decision, and an instrument that raises stops the tick it was added to
+    improve. A `-1` is weaker than every real rung, so an unrecognised key
+    loses a tie to a recognised one and never wins by being unreadable.
+    """
+    for rung, prefix in enumerate(reversed(_row_keys.KEY_RUNG_PREFIXES)):
+        if key.startswith(prefix):
+            return rung
+    return -1
+
 FOCUS_ROW = "social.focus"
 FOCUS_ROW_KEYS = frozenset({"event", "ts", "who", "f", "from_band", "band",
                             "raised_by"})
@@ -562,6 +666,27 @@ GLANCE_ASIDE_TRAILING_S = (6.0, 12.0)     # 0.25 <= F < 0.6
 #: a listener looks at the speaker)" -- a multiplier on the period, not a second
 #: band, so there is one band table and one modifier.
 GLANCE_ASIDE_SPEAKING_MUL = 0.5
+
+#: TASK 242: HOW LONG A WINDOW OF ASIDE COUNTERS HAS TO BE TO MEAN ANYTHING.
+#:
+#: The five aside counters are boot-wide, so a past window has no delta
+#: (`row_keys.BODY_GAZE_ASIDES_EVENT` has the whole argument). The window
+#: length is the one number that decision needs, and it is DERIVED from the
+#: cadence it measures rather than typed: at the slow end of the engaged band
+#: one aside is due every `GLANCE_ASIDE_HIGH_S[1]` seconds, so a window of
+#: that length holding zero asides says nothing at all. Times
+#: `ASIDE_WINDOW_PERIODS`, a quiet window is quiet against at least that many
+#: due asides -- and Ryan moving the bands moves the window with them, which
+#: is deviation 1's rule (the explore and aside bands are never restated).
+#:
+#: Eight because the row rate is what it buys: 320 s is about 270 rows a day,
+#: against the 691,200 a per-poll row would be, and eight due asides is a
+#: denominator a reader can divide by. It lives HERE and not in
+#: `body/gaze_relay.py` because `body/` must not import `social/` and a number
+#: defaulted there would be a second copy of a constant that already has a
+#: home -- `GazePolicyDriver.aside_dwell`'s own arrangement.
+ASIDE_WINDOW_PERIODS = 8.0
+ASIDE_WINDOW_S = GLANCE_ASIDE_HIGH_S[1] * ASIDE_WINDOW_PERIODS
 
 #: C1 reads the scene's `interruptible` as a PASS-THROUGH (131 B1.1, ruled into
 #: brief 135 as deviation 4). The openness table maps VALUES to openness, with
@@ -923,8 +1048,23 @@ __all__ = [
     "FOCUS_TRAILING_F",
     "GAZE_POLICY",
     "GAZE_POLICY_KEYS",
+    "GAZE_POLICY_BEST_BAND",
+    "GAZE_POLICY_BEST_F",
+    "GAZE_POLICY_BEST_WHO",
+    "GAZE_POLICY_PRESENT_N",
+    "OPENNESS_WHYS",
+    "ID_RUNG_PREFIX",
+    "key_rung",
+    "OPENNESS_WHY_ACTIVITY",
+    "OPENNESS_WHY_BELOW_EDGE",
+    "OPENNESS_WHY_FOCUS",
+    "OPENNESS_WHY_NOBODY_PRESENT",
+    "OPENNESS_WHY_REST",
+    "OPENNESS_WHY_WITHDRAWN",
     "GLANCE_ASIDE_DWELL_S",
     "GLANCE_ASIDE_HIGH_S",
+    "ASIDE_WINDOW_PERIODS",
+    "ASIDE_WINDOW_S",
     "GLANCE_ASIDE_SPEAKING_MUL",
     "GLANCE_ASIDE_TRAILING_S",
     "IDENTITY_ANON",

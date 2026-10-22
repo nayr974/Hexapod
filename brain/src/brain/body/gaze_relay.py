@@ -843,6 +843,131 @@ class ReachWindow:
                 "closed": self.closed}
 
 
+class AsideWindow:
+    """TASK 242: THE FIVE LOOK-ASIDE COUNTERS, PERIODIC, INTO A ROW.
+
+    **WHY IT EXISTS: TASK 226 BUILT FIVE ZEROS AND NO WINDOW TO READ THEM IN.**
+    `asides` beside `asides_unwired`, `asides_no_band`, `asides_band_error` and
+    `asides_deferred` are five mutually exclusive readings, built so an absent
+    behaviour names its cause rather than reading as one silent zero. All five
+    are BOOT-WIDE on `DriverCounts` and reach `/health` and no row, so the
+    question they were built to answer -- "the head never looked away during
+    that exchange last night; which of the five was it" -- has no delta to read.
+    That is `ReachWindow`'s own fault, which task 168 closed for the drop pair
+    by making it durable and left open for these.
+
+    **IT IS NOT `DropWatch`, AND THAT WAS CHECKED RATHER THAN ASSUMED.** The
+    drop row writes on CHANGE of the drop state and returns None otherwise, so
+    a healthy feed that never drops writes no row for hours; a reader asking
+    about a past window would find none, which is exactly the hole. Hence a
+    row of its own.
+
+    **PERIODIC AND UNCONDITIONAL, which is the opposite rule to the drop
+    row's, for the opposite reason.** The drop watch writes on change because
+    at ~8 Hz a per-poll row is 691,200 a day. Here the unit IS the window --
+    one row per `ASIDE_WINDOW_S`, written whether anything moved or not --
+    because five zeros in a row and NO row must not read alike: an on-change
+    rule would make "the head had no reason to look away" and "the instrument
+    stopped" the same silence, which is the free zero this project keeps
+    paying for. At the window below that is about 270 rows a day.
+
+    **THE WINDOW IS DERIVED FROM THE CADENCE IT MEASURES.** A window shorter
+    than a few aside periods has an uninformative zero: `GLANCE_ASIDE_HIGH_S`
+    is (15, 40) s, so at the slow end of the engaged band one aside is due
+    every 40 s and a 40 s window of zeros says nothing. `ASIDE_WINDOW_S` is
+    that longest period times `ASIDE_WINDOW_PERIODS`, so a quiet window is
+    quiet against at least that many due asides, and Ryan moving the bands
+    moves the window with them -- deviation 1's rule, the explore and aside
+    bands are never restated.
+
+    Deltas, with the window's MEASURED length beside its nominal one
+    (`ReachWindow`'s rule: a reader never divides by a window length they had
+    to guess, and a relay whose poll loop stalled closes a long window), the
+    boot-wide total of the one counter with a cadence, and the window's own
+    sequence number, so a lost row is visible without a timestamp join.
+    """
+
+    #: The counters this window is taken over, from `row_keys` so the delta,
+    #: the row and the test walk ONE declaration and the row keys are the
+    #: driver's own field names (`ReachWindow.FIELDS`' convention).
+    FIELDS: tuple[str, ...] = row_keys.GAZE_ASIDES_FIELDS
+
+    def __init__(self, window_s: float) -> None:
+        #: REQUIRED AND POSITIONAL, no default. `social/rows.ASIDE_WINDOW_S`
+        #: derives it from the aside band Ryan owns, `body/` must not import
+        #: `social/`, and a default here would be a second copy of a constant
+        #: that already has a home -- `GazePolicyDriver.aside_dwell`'s own
+        #: reasoning, which this follows rather than re-decides.
+        self.window_s = float(window_s)
+        self.started: float | None = None
+        self.windows = 0
+        self.rows = 0
+        self.errors = 0
+        self.resets = 0
+        self.last_error: str | None = None
+        #: ZERO, NOT EMPTY, for `DropWatch._base`'s reason: a watcher that
+        #: adopted its baseline from the first poll would swallow that poll's
+        #: asides, and the driver's counters start at zero with it.
+        self._base: dict[str, int] = dict.fromkeys(self.FIELDS, 0)
+
+    def tick(self, at: float, counts: dict[str, int]) -> dict[str, Any] | None:
+        """One poll. The row when the window is full, else None. Never raises.
+
+        Pure except for its own bookkeeping: the caller owns the sink, so a
+        store that cannot take the row costs this watcher nothing and the next
+        window still closes.
+        """
+        taken = {f: int(counts.get(f, 0)) for f in self.FIELDS}
+        if self.started is None:
+            self.started, self._base = float(at), taken
+            return None
+        deltas = {f: taken[f] - self._base[f] for f in self.FIELDS}
+        if any(v < 0 for v in deltas.values()):
+            #: A COUNTER THAT RESET IS THE TELL, `DropWatch`'s own case:
+            #: `GazeRelay.policy` can be replaced wholesale, which starts a
+            #: fresh `DriverCounts` at zero and would make every delta here
+            #: negative for the rest of the process. Re-baseline and COUNT it,
+            #: so the discontinuity is a number somebody can read rather than
+            #: a silence.
+            self.resets += 1
+            self.started, self._base = float(at), taken
+            return None
+        if float(at) - float(self.started) < self.window_s:
+            return None
+        row: dict[str, Any] = {
+            row_keys.EVENT: row_keys.BODY_GAZE_ASIDES_EVENT,
+            **deltas,
+            row_keys.GAZE_ASIDES_WINDOW_S: round(self.window_s, 3),
+            row_keys.GAZE_ASIDES_FOR_S: round(
+                max(0.0, float(at) - float(self.started)), 3),
+            row_keys.GAZE_ASIDES_TOTAL: taken[row_keys.GAZE_ASIDES_TAKEN],
+            row_keys.GAZE_ASIDES_WINDOWS: self.windows + 1,
+        }
+        self.windows += 1
+        self.started, self._base = float(at), taken
+        return row
+
+    def snapshot(self, at: float, counts: dict[str, int]) -> dict[str, Any]:
+        """`/health`'s open window, for `ReachWindow.snapshot`'s reason: the
+        durable row answers "what was it doing last night" and this answers
+        "what is it doing now", and a reader needs both. NO PERSON KEY -- there
+        is none here to carry.
+        """
+        taken = {f: int(counts.get(f, 0)) for f in self.FIELDS}
+        base = self._base
+        return {
+            "window_s": self.window_s,
+            "open": {
+                **{f: taken[f] - base[f] for f in self.FIELDS},
+                row_keys.GAZE_ASIDES_FOR_S: round(
+                    max(0.0, float(at) - float(self.started or at)), 3),
+            },
+            "windows": self.windows, "rows": self.rows,
+            "errors": self.errors, "resets": self.resets,
+            "last_error": self.last_error,
+        }
+
+
 class DropWatch:
     """TASK 168 ITEM 2: the drop state, and ONE ROW PER CHANGE OF IT.
 
@@ -1245,6 +1370,7 @@ class GazeRelay:
         clock: Any = time.time,
         policy: GazePolicyDriver | None = None,
         ledger: Any = None,
+        aside_window_s: float | None = None,
     ) -> None:
         self.hub = hub
         #: TASK 168 ITEM 2: where a `body.gaze_drop` row goes, or None for "the
@@ -1331,6 +1457,15 @@ class GazeRelay:
         #: changes. `reach` answers "what is it doing now" and dies with the
         #: process; this answers "what was it doing at 23:40Z last night".
         self.drop = DropWatch()
+        #: TASK 242: the five aside counters as a per-window delta into a row.
+        #: None -- the default, and every caller that is not `brain/app.py` --
+        #: means NO WINDOW AND NO ROW, so a brain built without the social
+        #: layer behaves exactly as it did before this existed, which is
+        #: `self.ledger`'s own arrangement two dozen lines up. The length comes
+        #: from `social/rows.ASIDE_WINDOW_S` through the owner, because `body/`
+        #: must not import `social/`.
+        self.asides = (None if aside_window_s is None
+                       else AsideWindow(float(aside_window_s)))
 
     # ---- the document ------------------------------------------------
 
@@ -1425,7 +1560,54 @@ class GazeRelay:
         # document AND after the policy's own tick, so the counters this reads
         # are the ones this poll finished with.
         self._drop_watch(at)
+        # TASK 242: and the aside counters, per WINDOW rather than per change.
+        # Last, for `_drop_watch`'s reason: the counters this reads are the
+        # ones this poll finished with.
+        self._aside_watch(at)
         return pushed
+
+    def _aside_counts(self) -> dict[str, int]:
+        """The five aside counters off the driver. Task 242.
+
+        `_reach_counts`' shape and its reason: gathered in one place rather
+        than read at two call sites, and the field names are
+        `row_keys.GAZE_ASIDES_FIELDS`, which ARE `DriverCounts`' own field
+        names -- one declaration, so a counter renamed on the driver cannot
+        leave this reading quietly at zero.
+        """
+        counts = getattr(self.policy, "counts", None)
+        return {f: int(getattr(counts, f, 0) or 0)
+                for f in row_keys.GAZE_ASIDES_FIELDS}
+
+    def _aside_watch(self, at: float) -> None:
+        """One poll of the aside window, and its row when the window closes.
+
+        **NEVER RAISES INTO THE POLL**, `_drop_watch`'s rule verbatim: an
+        instrument that could stop the relay would be a worse fault than the
+        one it records. A failure is counted on `asides.errors` and named on
+        `asides.last_error`, where a census can read it, rather than
+        disappearing below ERROR.
+        """
+        if self.asides is None:
+            return
+        try:
+            row = self.asides.tick(at, self._aside_counts())
+        except Exception as exc:  # noqa: BLE001 - an instrument never stops the relay
+            self.asides.errors += 1
+            self.asides.last_error = f"watch: {type(exc).__name__}: {exc}"
+            self._log_once("asides:watch", logging.ERROR,
+                           "gaze relay: the aside window raised; the poll goes on")
+            return
+        if row is None or self.ledger is None:
+            return
+        try:
+            self.ledger(dict(row))
+            self.asides.rows += 1
+        except Exception as exc:  # noqa: BLE001 - a row never stops the relay
+            self.asides.errors += 1
+            self.asides.last_error = f"row: {type(exc).__name__}: {exc}"
+            self._log_once("asides:row", logging.ERROR,
+                           "gaze relay: an aside-window row could not be written")
 
     def _drop_watch(self, at: float) -> None:
         """One poll of the drop state, and its row if the state changed.
@@ -2103,6 +2285,14 @@ class GazeRelay:
                 #: PERSON KEY -- `hold`'s reason below. `dropping: null` is
                 #: "no frame has been offered yet" and is not False.
                 "dropping": self.drop.snapshot(at),
+                #: TASK 242: the OPEN aside window beside the durable rows,
+                #: `pair`'s own arrangement -- the rows answer "what was it
+                #: doing last night" and this answers "what is it doing now",
+                #: and a reader needs both. `null` when no window length was
+                #: handed down, which says the feature is inert rather than
+                #: quiet.
+                "asides": (None if self.asides is None
+                           else self.asides.snapshot(at, self._aside_counts())),
             },
             "policy": self.policy.snapshot(at=at),
             #: TASK 146 ITEM 1. `hold.snapshot` carries NO PERSON KEY -- the

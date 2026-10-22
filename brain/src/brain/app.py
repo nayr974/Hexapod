@@ -1974,13 +1974,50 @@ class Brain:
 
         return social_scene.in_conversation(self.store)
 
+    def _gaze_decision(self) -> dict[str, Any]:
+        """The decider's own inputs for a gaze row, or `{}`. TASK 242.
+
+        **LATE-BOUND, FOR `_aside_band`'S REASON**: `self.social_moment` is
+        built at the social block far below the relay's construction, so this
+        cannot be a value handed to the row writers; it is read at row time,
+        by which point the moment exists -- or does not, and the row carries
+        the four fields not at all.
+
+        **AND THE ABSENT CASE WRITES NOTHING RATHER THAN ZEROS**, which is the
+        2026-10-14 `rest_factor` lesson: a `getattr` with a safe default over a
+        duck-typed object can never report ABSENT, and `best_f: 0.0` beside
+        `policy: follow` would read as a decision taken at zero focus rather
+        than as a row written with no decider in the process. With
+        `BRAIN_SOCIAL_MOMENT=0` there IS no decider and the fields are
+        honestly missing; `GAZE_POLICY_KEYS` is a containment set for exactly
+        this reason.
+        """
+        moment = getattr(self, "social_moment", None)
+        reading = getattr(moment, "gaze_decision", None)
+        if reading is None:
+            return {}
+        try:
+            out = reading()
+        except Exception:  # noqa: BLE001 - a row never costs the head
+            log.warning("gaze row: the decision reading raised", exc_info=True)
+            return {}
+        return dict(out) if isinstance(out, dict) else {}
+
     def _gaze_policy_row(self, policy: Any, previous: Any, at: float) -> None:
-        """One `social.gaze_policy` row per policy change. Social autonomy A1."""
+        """One `social.gaze_policy` row per policy change. Social autonomy A1.
+
+        TASK 242 puts the decider's own numbers on it: `best_who`, `best_f`,
+        the band and the SIZE of `present`. `best_f` went to `openness_for`
+        and to `render` and decided every one of these rows and appeared on
+        none of them (0 of 16,582), so an exchange in which the head followed
+        the wrong person could only be read by reconstructing the decider's
+        input from other rows.
+        """
         from .body.gaze_policy import describe
         from .social import rows as social_rows
 
         row = {"event": social_rows.GAZE_POLICY, **describe(policy),
-               "from": previous.kind}
+               "from": previous.kind, **self._gaze_decision()}
         self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
                           writer="brain.body.gaze_policy")
 
@@ -1996,7 +2033,10 @@ class Brain:
 
         row = {"event": social_rows.GAZE_POLICY, "policy": "aside",
                "from": "follow", "dwell_s": round(float(dwell_s), 3),
-               "bearing_deg": round(float(bearing_deg), 1)}
+               "bearing_deg": round(float(bearing_deg), 1),
+               #: TASK 242: the same four as the policy row, so a row that
+               #: says the head looked AWAY says who it was looking at.
+               **self._gaze_decision()}
         self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
                           writer="brain.body.gaze_policy")
 
@@ -2657,6 +2697,11 @@ class Brain:
             self.gaze_relay = GazeRelay(
                 self.hub, session_id=cfg.session_id, path=cfg.gaze_path,
                 ledger=gaze_drop_ledger,
+                #: TASK 242: the aside counters' window, derived from the
+                #: aside band in `social/rows.py` and handed down, because
+                #: `body/` must not import `social/` and a default inside the
+                #: relay would be a second copy of Ryan's own constant.
+                aside_window_s=_social_rows.ASIDE_WINDOW_S,
                 policy=GazePolicyDriver(
                     boot_policy(cfg.gaze_policy),
                     on_change=self._gaze_policy_row,

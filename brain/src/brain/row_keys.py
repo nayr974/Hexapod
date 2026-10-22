@@ -186,6 +186,18 @@ __all__ = [
     "BODY_SPEAKER_EVENT",
     "BODY_SPEAKER_PLAYED_S",
     "BODY_SPEAKER_SAMPLES_OUT",
+    "BODY_GAZE_ASIDES_EVENT",
+    "GAZE_ASIDES_BAND_ERROR",
+    "GAZE_ASIDES_DEFERRED",
+    "GAZE_ASIDES_FIELDS",
+    "GAZE_ASIDES_FOR_S",
+    "GAZE_ASIDES_NO_BAND",
+    "GAZE_ASIDES_TAKEN",
+    "GAZE_ASIDES_TOTAL",
+    "GAZE_ASIDES_UNWIRED",
+    "GAZE_ASIDES_WINDOW_S",
+    "GAZE_ASIDES_WINDOWS",
+    "GAZE_ASIDES_WRITES",
     "BODY_GAZE_DROP_EVENT",
     "GAZE_DROP_BLIND_POLLS",
     "GAZE_DROP_DROPPING",
@@ -287,6 +299,7 @@ __all__ = [
     "PERSON_ENTER",
     "PERSON_IDENTITY_RESOLVED",
     "PERSON_KEY_MIGRATED",
+    "KEY_RUNG_PREFIXES",
     "MIGRATION_DIRECTIONS",
     "MIGRATION_DOWN",
     "MIGRATION_LATERAL",
@@ -750,6 +763,34 @@ MIGRATION_UNKNOWN = "unknown"
 MIGRATION_DIRECTIONS: frozenset[str] = frozenset({
     MIGRATION_UP, MIGRATION_DOWN, MIGRATION_LATERAL, MIGRATION_UNKNOWN,
 })
+
+#: TASK 242: THE LADDER'S PREFIXES, HIGHEST RUNG FIRST, AS DATA.
+#:
+#: **WHY A THIRD SPELLING EXISTS AND IS DECLARED RATHER THAN TYPED.**
+#: `people.key_rung` is the ladder's owner and the brain must not import
+#: `perception`, so the brain's decider cannot call it. Before 242 the brain
+#: spelled two of the three prefixes a third time in `tools/enrolment.py`
+#: (`ANON_KEY_PREFIX`, `ID_KEY_PREFIX`, with no `tr:`) and the social layer
+#: compared no rung at all -- which is how `anon:450ed9` came to outrank
+#: `id:Ryan` in `best_focus` for a house with one man in it.
+#:
+#: **DECLARED HERE AND NOT MIRRORED INTO `perception/row_keys.py`**, which is
+#: a deliberate deviation from the two-modules rule: perception already HOLDS
+#: the ladder, in `people._RUNGS` behind `key_rung`, so a copy on that side
+#: would be a fourth spelling with no reader there -- the no-reader fault from
+#: the declaration end. The pin is therefore against the OWNER rather than a
+#: mirror: `test_the_rung_prefixes_are_the_ladders_own_order` drives
+#: `people.key_rung` and `rows.key_rung` over these prefixes and requires the
+#: same ORDER from both, the `ROSTER_STATUS_UNKNOWN_STABLE` arrangement (one
+#: fact, several spellings, one test that cannot let them drift) aimed one
+#: step closer to the thing that would be a fault.
+#:
+#: **ORDER IS THE DECLARATION.** Index 0 is the strongest handle, so a reader
+#: ranks by position and never by a number it has to keep in step with
+#: perception's. A key matching none of them is weaker than all of them (the
+#: `-1` of `key_rung`, for the same reason: this feeds a comparison, not an
+#: exception).
+KEY_RUNG_PREFIXES: tuple[str, ...] = ("id:", "anon:", "tr:")
 #: TASK 113 B.0.2: one row per MINT, and the number it exists for is the one
 #: history never wrote. `_assign_one` `continue`s past every pid under its bar,
 #: so the cosine a refused match scored was retained nowhere -- and of 164
@@ -2904,12 +2945,83 @@ GAZE_DROP_WRITES: frozenset[str] = frozenset({
     GAZE_DROP_BLIND_POLLS, GAZE_DROP_TRANSITIONS,
 })
 
+#: TASK 242: ONE ROW PER WINDOW FOR THE FIVE LOOK-ASIDE COUNTERS.
+#:
+#: **WHY A NEW ROW RATHER THAN A FIELD ON AN EXISTING ONE.** Task 226 built the
+#: five counters to make an absent behaviour name its cause -- `asides` beside
+#: `asides_unwired`, `asides_no_band`, `asides_band_error` and
+#: `asides_deferred`, five mutually exclusive readings where `asides 0` alone
+#: says nothing. All five are BOOT-WIDE on `DriverCounts` and reach
+#: `/health` and NO ROW (`GazePolicyDriver.snapshot`'s
+#: `dict(self.counts.__dict__)`), so a question about a PAST window -- "the
+#: head never looked away during that exchange; which of the five zeros was
+#: it" -- has no delta to read, which is the `ReachWindow` fault task 168
+#: closed for the drop pair and left open for these. `asides` itself is
+#: countable from the per-event aside rows `social.gaze_policy` already
+#: carries; the four refusals have nothing.
+#:
+#: `body.gaze_drop` cannot carry them: it writes on CHANGE of the drop state
+#: and returns None otherwise, so a healthy feed that never drops writes no
+#: row for hours and the window a reader asks about has none. Checked rather
+#: than assumed -- that is what makes this a new row and not a field.
+#:
+#: **PERIODIC AND UNCONDITIONAL, which is the opposite of `body.gaze_drop` and
+#: for the opposite reason.** At ~8 Hz a per-poll row is 691,200 a day and the
+#: drop watch rightly writes on change; here the unit IS the window, one row
+#: per `ASIDE_WINDOW_S`, written whether the counters moved or not. A row of
+#: five zeros is a quiet window and an ABSENT row is a dead writer, and those
+#: two must not read alike -- an on-change rule here would make "nothing
+#: happened" and "the instrument stopped" the same silence, which is the free
+#: zero this repo keeps paying for.
+#:
+#: Deltas, with the window's own length beside them (`ReachWindow`'s rule: a
+#: reader never divides by a window length they had to guess) and the
+#: boot-wide total of the one counter that has a cadence, so a reader can tell
+#: a missed row from a quiet one without a join.
+BODY_GAZE_ASIDES_EVENT = "body.gaze_asides"
+#: The five counters as DELTAS over the closed window. The names are
+#: `DriverCounts`' own field names, because a row key that renamed them would
+#: be the two-spellings fault between the counter and its row.
+GAZE_ASIDES_TAKEN = "asides"
+GAZE_ASIDES_UNWIRED = "asides_unwired"
+GAZE_ASIDES_NO_BAND = "asides_no_band"
+GAZE_ASIDES_BAND_ERROR = "asides_band_error"
+GAZE_ASIDES_DEFERRED = "asides_deferred"
+#: The window this row is the delta over, and how long it really was: the
+#: nominal length and the measured one, because a relay whose poll loop
+#: stalled closes a long window and a reader who assumed the nominal would
+#: divide by the wrong number.
+GAZE_ASIDES_WINDOW_S = "window_s"
+GAZE_ASIDES_FOR_S = "for_s"
+#: The boot-wide total of `asides` at the window's close, so two consecutive
+#: rows that disagree with their own deltas say a row was lost.
+GAZE_ASIDES_TOTAL = "asides_total"
+#: Which window this is since the process started, counting from 1. An
+#: instrument's own sequence, for the same reason `GAZE_DROP_TRANSITIONS` is
+#: on the drop row: a reader can see a gap without a timestamp join.
+GAZE_ASIDES_WINDOWS = "windows"
+#: The keys a `BODY_GAZE_ASIDES_EVENT` row may carry, for the round-trip test.
+#: EQUALITY, not containment, so a writer that drops one fails here too --
+#: which is the arm `GAZE_POLICY_KEYS` could not be, and `bearing_deg` sat
+#: undeclared on every task 226 aside row because of it.
+GAZE_ASIDES_WRITES: frozenset[str] = frozenset({
+    EVENT, GAZE_ASIDES_TAKEN, GAZE_ASIDES_UNWIRED, GAZE_ASIDES_NO_BAND,
+    GAZE_ASIDES_BAND_ERROR, GAZE_ASIDES_DEFERRED, GAZE_ASIDES_WINDOW_S,
+    GAZE_ASIDES_FOR_S, GAZE_ASIDES_TOTAL, GAZE_ASIDES_WINDOWS,
+})
+#: The five counter FIELDS, in one list, so the window's delta, the row and
+#: the test walk one declaration (`ReachWindow.FIELDS`' own convention).
+GAZE_ASIDES_FIELDS: tuple[str, ...] = (
+    GAZE_ASIDES_TAKEN, GAZE_ASIDES_UNWIRED, GAZE_ASIDES_NO_BAND,
+    GAZE_ASIDES_BAND_ERROR, GAZE_ASIDES_DEFERRED,
+)
+
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
-    BODY_GAZE_DROP_EVENT,
+    BODY_GAZE_DROP_EVENT, BODY_GAZE_ASIDES_EVENT,
 })
 
 # =====================================================================

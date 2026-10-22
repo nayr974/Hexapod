@@ -601,13 +601,26 @@ def test_THE_THREE_ARMS_OF_THE_KEY_CHOICE():
     assert keys(resolved=(), present=["id:Ryan"]) == ["id:Ryan"]
     #: ARM 3: a conversation in a room. Every present key, because guessing which
     #: of three people spoke is the invented join arm 2 exists to refuse.
-    assert keys(resolved=(), present=["id:Ryan", "anon:ab", "tr:7"]) == [
-        "id:Ryan", "anon:ab", "tr:7"]
-    #: ARM 1: the roster resolved the speaker to EXACTLY ONE present key.
+    #:
+    #: **RE-POINTED BY TASK 242 AT A ROOM WITH NO NAMED PERSON IN IT, which is
+    #: now the only room arm 3 answers for.** This read `["id:Ryan", "anon:ab",
+    #: "tr:7"]`, and that was the live defect: a bare `tr:`/`anon:` key beside a
+    #: named one is, in this house, a duplicate HANDLE for the one man far more
+    #: often than a second person, so raising all three put a level on Ryan's own
+    #: unembedded face track and the head followed it for a quarter of an
+    #: exchange. The new arm 2a is pinned in
+    #: `tests/rules/test_social_one_focus.py`, which carries the measurement and
+    #: the cost of the other direction; this assertion is NOT relaxed, it is
+    #: moved to the input arm 3 still owns.
+    assert keys(resolved=(), present=["anon:ab", "tr:7"]) == ["anon:ab", "tr:7"]
+    #: ARM 1: the roster resolved the speaker to EXACTLY ONE present key. Still
+    #: BEFORE 2a, so a resolution to a bare key beats the rung: the roster
+    #: knowing who spoke outranks a preference that exists for want of one.
     assert keys(resolved=["anon:ab"], present=["id:Ryan", "anon:ab"]) == ["anon:ab"]
-    #: TWO is not a resolution, so arm 1 does not fire and arm 3 carries it.
+    #: TWO is not a resolution, so arm 1 does not fire -- and since 242 arm 2a
+    #: catches it, not arm 3.
     assert keys(resolved=["id:Ryan", "anon:ab"],
-                present=["id:Ryan", "anon:ab"]) == ["id:Ryan", "anon:ab"]
+                present=["id:Ryan", "anon:ab"]) == ["id:Ryan"]
     #: A resolution to somebody NOT PRESENT is not a resolution either: the level
     #: must land on a key `best_focus(present)` can match, which is the whole
     #: point of this function.

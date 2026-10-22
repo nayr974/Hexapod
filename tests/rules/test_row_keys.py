@@ -533,6 +533,55 @@ def test_the_two_keys_modules_agree(name):
     assert getattr(bk, name) == getattr(pk, name), name
 
 
+def test_the_rung_prefixes_are_the_ladders_own_order():
+    """TASK 242. A THIRD SPELLING OF RULES 5's LADDER, PINNED TO ITS OWNER.
+
+    `people.key_rung` owns the `tr:` < `anon:` < `id:` ladder and the brain must
+    not import `perception`, so the social layer's gaze preference reads
+    `brain.row_keys.KEY_RUNG_PREFIXES` instead -- the
+    `ROSTER_STATUS_UNKNOWN_STABLE` arrangement: one fact, several spellings,
+    one test that cannot let them drift.
+
+    **IT IS NOT MIRRORED INTO `perception/row_keys.py` AND THE PIN IS AGAINST
+    THE OWNER INSTEAD.** A copy on perception's side would be a fourth
+    spelling with no reader there (`people._RUNGS` is the real one), so this
+    drives both FUNCTIONS over the declared prefixes rather than comparing two
+    tables -- one step closer to the thing that would actually be a fault.
+
+    **THE ORDER IS WHAT IS PINNED, NOT THE NUMBERS.** The owner's `key_rung`
+    counts up from the bottom for a MIGRATION DIRECTION; `rows.key_rung` counts
+    for a PREFERENCE and reads the tuple top-down, so the two are deliberately
+    different quantities and no number crosses the boundary. Driven through
+    both functions rather than compared as literals, because a literal table
+    here would be a fourth spelling.
+    """
+    from brain.social import rows as social_rows
+
+    from perception import people
+
+    assert not hasattr(pk, "KEY_RUNG_PREFIXES"), (
+        "a mirror on perception's side would be a fourth spelling with no "
+        "reader there; the pin below is against `people.key_rung` itself")
+    keys = [p + "x" for p in bk.KEY_RUNG_PREFIXES]
+    #: STRONGEST FIRST on both sides, by each side's own function.
+    assert [people.key_rung(k) for k in keys] == sorted(
+        (people.key_rung(k) for k in keys), reverse=True), keys
+    assert [social_rows.key_rung(k) for k in keys] == sorted(
+        (social_rows.key_rung(k) for k in keys), reverse=True), keys
+    #: and the set is the same set the owner recognises: a prefix declared here
+    #: that `key_rung` does not know would rank above nothing.
+    assert all(people.key_rung(k) >= 0 for k in keys)
+    assert people.key_rung("speaker_1") == -1
+    assert social_rows.key_rung("speaker_1") == -1
+    #: the brain's OTHER two spellings, from before 242, are the same strings
+    #: -- pinned rather than re-pointed, so a drift fails here instead of
+    #: becoming a fourth ladder.
+    from brain.tools import enrolment
+
+    assert enrolment.ID_KEY_PREFIX == bk.KEY_RUNG_PREFIXES[0]
+    assert enrolment.ANON_KEY_PREFIX in bk.KEY_RUNG_PREFIXES
+
+
 def test_the_roster_status_value_is_the_trackers_own_word():
     """TASK 133 PART B. A roster `status` VALUE, not a key, mirrored because the
     brain decides a name-ask on it (`presence.CONFIRM_ASKABLE_STATUS`). Three

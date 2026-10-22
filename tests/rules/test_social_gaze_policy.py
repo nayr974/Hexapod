@@ -459,6 +459,14 @@ def test_every_policy_change_writes_one_social_row_with_kinds_and_no_bearing(tmp
 
         owner = _Owner()
         owner.store = store
+        #: TASK 242: the writer now reads the decider's own numbers through
+        #: `Brain._gaze_decision`, so the stub owner carries the REAL method
+        #: bound to it. Without it the attribute error is swallowed by the
+        #: driver's own `on_change` guard and this arm reads zero rows, which
+        #: is how it failed when 242 landed -- a row writer that raises is a
+        #: silence, not a red, which is worth knowing about this seam.
+        owner.social_moment = None
+        owner._gaze_decision = lambda: Brain._gaze_decision(owner)
         driver = GazePolicyDriver(
             FOLLOW_ANY, rng=random.Random(SEED),
             on_change=lambda p, prev, at: Brain._gaze_policy_row(owner, p, prev, at))
