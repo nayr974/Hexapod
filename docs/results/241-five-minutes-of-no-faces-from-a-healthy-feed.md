@@ -494,3 +494,573 @@ samples, the 54.4% no-advance share and the 2-of-83 discriminating population.
   no POST and no camera-body fetch. The two env keys in 3.1 were read with a
   stdlib parser from outside the repo and printed alone; nothing else in
   `brain.env` was read, echoed or grepped.
+
+## 7. Steps 3 and 4: the two instruments, built
+
+Steps 3 and 4 by a build agent (`build241`), 2026-10-22, in the tmpfs worktree
+`/dev/shm/hexapod-241-build` on branch `task-241-build` off `origin/main`
+`432e0b72`. Commit **`bedc210b`**, tree **`836bd8d6`**. Nothing was pushed,
+nothing was restarted, nothing was written under `/home/ryan/Repos/Hexapod`
+(its `git status --porcelain` was empty before and after), and the live venv's
+four editable `.pth` shas were `ecf7a632` body / `74a52cf0` brain /
+`30109e33` mind / `52d413a5` perception before every gate and the same four
+after.
+
+**No behaviour change.** No detector threshold is read or written, no frame can
+be refused, and both new writes are wrapped so that a row never costs a tick --
+the rule `perception/gist.py` and `perception/room.py` already write their edge
+rows under. The one thing the change can do to the robot is append rows, and
+both rows are latched, so the rate is bounded by episodes and not by the frame
+rate.
+
+### 7.1 N, and the four bounds it is placed between
+
+`perception/src/perception/faces_instruments.py`:
+
+```python
+N_ZERO_FACE_FRAMES = 56
+```
+
+with section 4.4's whole derivation in the constant's comment and pinned by two
+tests: `test_n_is_fifty_six_consecutive_zero_face_frames` on the value, and
+`test_the_four_bounds_n_was_derived_against_still_hold`, parametrized over the
+five measured rates, which re-derives the seconds rather than restating them:
+
+| rate (fresh_hz) | provenance | 56 frames |
+|---|---|---|
+| 10.355 | max observed | 5.408 s |
+| 9.406 | **p50, n = 3,947** | 5.954 s |
+| 9.192 | the 2026-10-19 event window's own mean | 6.092 s |
+| 8.214 | p1 | **6.818 s** |
+| 5.198 | the rare floor | 10.773 s |
+
+Each row asserts `> 4.0 s` (the room model's own `in_view` tolerance, so
+nothing fires while the roster still legitimately holds him) and `< 42.0 s`
+(the `person.leave` gate, so the row lands **before** the roster expires and
+names the cause); at p1 and above it asserts `< 8.1 s`, which is the floor the
+60 s sampler leaves on the 2026-10-20 instance and therefore the resolution the
+brief's amendment asks for. **One arithmetic correction to section 4.4:**
+56 / 8.214 is 6.818 s, not 6.817.
+
+**Frames and not seconds is a correctness property, and it is tested as one.**
+`test_a_frame_counter_cannot_fire_on_a_feed_that_delivers_nothing` drives 10,000
+stale ticks and asserts no row and a streak of zero. Section 4.4's 739 samples
+below 4.0 Hz all read `frames_in = 0`; a seconds threshold would have fired on
+every one of them, and that path is perception's dark path and task 140's
+subject, not this row's.
+
+### 7.2 `faces.zero_face`: latched per episode, with a closing row
+
+One row at the N-th consecutive zero-face fresh frame, silence until faces
+return, then a closing row carrying the episode's final consecutive count and
+its duration. Unlatched this is `9.41 / 56 = 0.168` rows a second, **~14,500
+rows a day** in an empty room; latched it is order tens, and the closing row is
+what resolves the duration finer than the 60 s grid.
+
+Both rows carry thirteen keys, declared as `FACES_ZERO_WRITES` in both key
+modules and asserted **equal** to a row the real writer appended:
+
+`event`, `edge` (`open` | `close`), `frames`, `threshold`, `episode_s`,
+`stale_ticks`, `detect_errors`, `frame_age_ms`, `age_s`, `etag`, `seq`,
+`sha16`, `bytes`.
+
+Three decisions worth the record, each measured rather than assumed:
+
+1. **What advances the counter.** Only a fresh frame the detector ran on and
+   returned an empty list for. A stale tick and a failed or imageless detect
+   advance nothing **and reset nothing** -- neither is an observation of zero
+   faces on a live frame, and if either reset it a 300 s stall with one hiccup
+   in it would read as two short ones. Both are counted on the row instead, so
+   a reader can tell a stall under a 9.4 Hz feed from one where the feed went
+   away in the middle, which is the question section 3.2 had to answer from a
+   different instrument.
+2. **`frame_age_ms` is null and never 0** against an app serving no
+   `X-Frame-Age-Ms`. 0 ms would read as a frame captured this instant, which is
+   the opposite of the fault the row is for.
+3. **The sha is computed at the row site**, from `Frame.payload`, once per row
+   and never per tick -- the same `hashlib.sha256(body).hexdigest()[:16]`
+   spelling and width `brain/body/camera_heal.py:526` uses, so a row from here
+   and a `/health.body.camera_heal` reading of the same frame compare without a
+   conversion. `Frame.as_dict()` still omits the payload. A frame with no bytes
+   to hash publishes `sha16: null`, not `e3b0c442...`.
+
+### 7.3 The `counters` key, and the second instrument
+
+`FaceStage.describe()` now publishes a dict named `counters`, which is the one
+thing `tick.stage_counters()`' walk collects. The six counters section 4.1
+measured at **0 of 857,606** rows all-time therefore reach `tick_summary` at
+`$.stage_counters.faces.<name>` from the next start. The six are neither
+renamed nor re-scoped; seven more join them -- `zero_face_streak` (the live
+gauge the 60 s grid could not see), `zero_face_episodes`, `zero_face_frames`,
+`embed_divergences`, `faces_unembedded`, `instrument_rows` and
+`instrument_rows_lost`. The last exists because `instrument_rows` with nothing
+beside it reads identically whether the sink is healthy or refusing every
+append, and a test drives a sink that raises on every call.
+
+**The path has no dot in it**, which is deliberate: `_stage_path` turns
+`FaceStage` into `faces`, and a dotted stage path is unreachable by
+`json_extract('$.stage_counters.faces.x')` for ever -- the trap
+`persons.tracker` already pays and task 151 recorded. `FACES_STAGE_PATH` is
+declared in both modules and the test asserts the absence of the dot.
+
+`faces.embed_divergence` is the per-transition row: one row when this tick's
+detections exceed this tick's embeddings, silence while it persists, one row
+when it resolves. Twelve keys (`FACES_DIV_WRITES`), including a closed
+four-word `why` -- `not_identifiable`, `no_frame`, `embed_error`,
+`no_embedder` -- which is the first record there has ever been of which way it
+failed: section 2.2 established that `track.py:1715`'s `else` for a detection
+with no embedding is a comment with no statement under it, so downstream of
+`identify_stage` the fact is simply gone. The cumulative pair on the row is
+spelled `faces_seen` / `faces_embedded`, the same names as the two counters, so
+a reader joining the row to the minute sampler compares one quantity and not
+two near relatives.
+
+**The divergence state is re-read only on a tick that detected a face.** A tick
+with zero detections is not evidence either way about embedding; without that
+rule an empty room would flap the latch at the frame rate, which is the
+14,500-rows-a-day failure in its second form.
+
+### 7.4 Privacy
+
+No bbox, no landmark, no pose, no bearing, no yaw, no frame bytes, no name, no
+pid and no per-person cosine on either row. What is published is a count, a
+duration, the frame's age, the frame's identity (`etag`/`seq`, already the
+basis of `FrameSlot.fresh`) and a sha16 that identifies the bytes without
+carrying them. `test_no_coordinate_and_no_name_reaches_either_row` asserts it
+as a **closed set** -- the row's keys are exactly the declared set, no key is
+one of twenty-six plausible coordinate spellings, and no value is `bytes`.
+
+### 7.5 Both `row_keys` halves, in one commit
+
+Thirty-four mirrored names in `perception/src/perception/row_keys.py` and
+`brain/src/brain/row_keys.py`, inserted into both files **from one source
+text**, so the two halves could not be typed apart; `diff` of the two blocks is
+empty. Both event names are in `PERCEPTION_EVENTS` and so in `LINTED_EVENTS`,
+which forbids the bare string in a registered file, and
+`perception/faces_instruments.py` is registered in `tools/row_keys_lint.py`
+(24 registered files clean).
+
+The cost of the mirror is visible in the collection count, which is how it is
+known to bite: `test_row_keys.py::test_the_two_keys_modules_agree` is
+parametrized over every uppercase name in perception's module, so the tree
+collected **9,766** items against the control's 9,700 -- 32 new tests plus
+**34** new mirror parameters. A key added to one module alone would be 34
+anchored `FAILED` in a file the change never touched.
+
+### 7.6 Step 4: the reverse-apply, driven
+
+Brief 241 step 4 asks for "a reverse-apply showing the pre-fix stage writes
+nothing across a zero-face stretch (the live absence)". A mutant-against-tests
+audit would show that a regression *would* be caught and never that the fault
+was reproduced, so the pre-fix code itself was run: `faces_stage.py` checked
+out at `432e0b72`, `faces_instruments.py` moved aside, every `__pycache__`
+removed first (a same-size revert inside one mtime second serves a stale
+`.pyc`), and one driver script run against the tree before and after.
+
+**The pre-fix run, verbatim:**
+
+```
+  perception.__file__ = /dev/shm/hexapod-241-build/perception/src/perception/__init__.py
+  faces_instruments   = ABSENT (No module named 'perception.faces_instruments')
+  constructor: store= REFUSED by the constructor (FaceStage.__init__() got an
+               unexpected keyword argument 'store')
+  zero-face fresh frames driven: 300, then one with a face
+  detector.calls               : 301
+  counters()['frames_detected']: 301
+  counters()['faces_seen']     : 1
+  describe() keys              : ['detector', 'embedder', 'gallery', 're_derived']
+  describe() has 'counters'    : False
+  tick.stage_counters() keys   : []
+  ... ['faces'] present        : False
+  ROWS APPENDED TO THE SINK    : 0
+  VERDICT: the stage left NOTHING behind across the zero-face stretch
+```
+
+**The same driver on the committed tree:**
+
+```
+  constructor: store= ACCEPTED
+  describe() keys              : ['counters', 'detector', 'embedder', 'gallery', 're_derived']
+  tick.stage_counters() keys   : ['faces']
+  ROWS APPENDED TO THE SINK    : 2
+      writer=perception.faces event=faces.zero_face edge=open  frames=56
+        etag="salt-56"  seq=56  sha16=d5a9ea86d91da685 bytes=235000
+        frame_age_ms=48.0 stale_ticks=0 detect_errors=0
+      writer=perception.faces event=faces.zero_face edge=close frames=300
+        etag="salt-301" seq=301 sha16=d5a9ea86d91da685 bytes=235000
+```
+
+**What it proves, exactly.** The pre-fix stage ran the detector on all 301
+frames and counted them internally, and the record of the 300-frame zero-face
+stretch was *empty at three independent surfaces*: no row, no `counters` key on
+`describe()`, and an **empty** `tick.stage_counters()` -- which is section
+4.1's 0-of-857,606 reproduced from the writer's side rather than from a row
+census. The constructor could not even take a sink. (The driver's `episode_s`
+reads ~0 because it uses the real monotonic clock and 301 stub frames cost
+about a millisecond; the duration is pinned in the tests, against a clock the
+test advances.)
+
+**A second arm, because an import error is a weak red.** With
+`faces_instruments.py` restored and only the pre-fix *stage* armed, the new
+test file collects and **22 of its 32 tests fail**, the first on
+`TypeError: FaceStage.__init__() got an unexpected keyword argument 'store'`.
+The 10 that pass are exactly those whose subject is the new module alone (N's
+value, the five bounds, `dominant_why`, the latch's `ValueError`, the mirror,
+the gallery guard) -- so the file is seen to fail for the right reason and not
+merely to be green under its own subject.
+
+**The post-condition, against the snapshot and not against an expectation.**
+After disarming: `sha256sum` of both files `diff`-equal to the file written
+before the arm; `git diff` on those two paths byte-identical to what it was
+before (both the empty diff -- `e3b0c442...` is sha256 of nothing, and the
+emptiness is corroborated by a clean `git status --porcelain`, not inferred
+from the sha); the tree id back to the committed one; and the file green again
+at 32 passed, which is what distinguishes a restored tree from a byte-identical
+red.
+
+### 7.7 The pytest verdicts
+
+All runs from the worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`
+exported, `PYTHONPATH` set in its own statement over all four `src` dirs, and
+`perception.__file__` asserted to resolve inside the worktree before any
+verdict was believed.
+
+| run | tree | verdict |
+|---|---|---|
+| the new file | `836bd8d6` | **32 passed, 0 skipped** |
+| the files touched and their neighbours (9 files) | `836bd8d6` | **710 passed, 1 skipped** (`test_perception_faces.py:618`, the cv2 overlay) |
+| whole tree, `-m "not live and not replay"` | `836bd8d6` | **9,724 passed, 16 skipped, 17 deselected, 1 xfailed, 9 failed** |
+| **control: whole tree on `origin/main` `432e0b72`** | `6092f4f7` | **9,657 passed, 16 skipped, 17 deselected, 1 xfailed, 10 failed** |
+
+The arithmetic closes: 9,657 + 66 new collected + 1 = 9,724.
+
+**The 9 failures are not this change's, and the control is how that is known
+rather than asserted.** All nine are in `tests/test_four_gates.py`, all nine
+fail identically on a pristine `origin/main` worktree run back-to-back in the
+same minute, and every one of them is the same live-world refusal:
+
+```
+REFUSING: --engine-outage tier-a was declared, and qwen38-flash IS RUNNING.
+  docker inspect: true 2026-10-22T08:15:27.83705638Z
+```
+
+The engine is serving Ryan, so a test that shells out to `four_gates.sh` with
+`--engine-outage tier-a` declared is refused before it reaches its subject.
+No file either run touched is in the change.
+
+**And the tenth failure goes the other way, which is worth its own line.**
+`test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING` **fails on
+`origin/main` and passes here**, because `four_gates.sh` classifies the span
+`origin/main..HEAD`: in a worktree at `origin/main` that span is 0 paths and
+the script refuses with *"this span classifies LIGHT"* before it ever reaches
+the container gate, so the string `IS RUNNING` the test asserts is absent. The
+test is green only when HEAD carries a FULL-classifying span. That is a check
+whose soundness depends on where it runs, invisible in its own verdict -- the
+named family -- and it is recorded here because a future worktree run on
+`origin/main` will see it red for a reason that has nothing to do with the
+change under test.
+
+The 16 skips, named: nine `test_sev_speech_onset.py` and one
+`test_perception_sev.py` on perception's cv2 overlay
+(`uv run --with opencv-python-headless==5.0.0.93`), one
+`test_perception_faces.py:618` for the same reason, three
+`test_align_head_candidate.py` for model snapshots absent on this box, and one
+`test_receipt_mode.py:449` which needs a real `.venv` inside the tree it runs
+from -- a worktree artefact, not a tree fault. 17 deselected = 11 `live` + 6
+`replay`, counted by collecting each marker alone.
+
+### 7.8 What did not reproduce, in the orchestrating session's own premises
+
+1. **`pyproject.toml:55` does not set `-q`.** The line reads
+   `addopts = "-p no:cacheprovider --import-mode=importlib"`. The comment three
+   lines above it *mentions* `-q` ("`-q`: the recorded output stays readable"),
+   so the premise is a true reading of the comment and a false reading of the
+   value; a second `-q` on the command line would therefore have made it `-q`,
+   not `-qq`. The instruction's effect was right anyway -- no bare `-q` was
+   passed in any reported run -- but the next agent told this would omit `-q`
+   believing the config supplies it, and get full verbose output.
+2. **The "8 anchored FAILED" figure for a one-sided key addition** is specific
+   to a smaller block. Here the mirror parametrization grew by exactly 34, so a
+   key block added to one module alone is **34** anchored `FAILED`.
+3. Everything else reproduced at the line: the `stage_counters` contract
+   sentence at `tick.py`, `Frame.payload` retaining the JPEG with `as_dict()`
+   omitting it, `FrameSlot.frame_age_ms` being `None` against the old app,
+   `FaceStage.describe()`'s four keys with no `counters` among them, and
+   `test_row_keys.py::test_the_two_keys_modules_agree` parametrizing over every
+   uppercase name in perception's module.
+
+## 8. The receipt, and what the window cost
+
+Section 8 by a publishing agent (`pub241`), 2026-10-22, from a third tmpfs
+worktree `/dev/shm/hexapod-241-pub` checked out at the same
+`HEAD bedc210b302de97d122bfd29b10f5c40e0ba3eaf` /
+`TREE 836bd8d61338489a7692beed68b31368b1da572b` the receipt certified. Every
+figure below was **measured on gx10-1 today**, and each carries where it was
+read: *receipt* for `/home/ryan/bench-archive/241/gates241/gates/receipt.txt`,
+*journal* for the `gates241` unit's journal, *cost file* for
+`/home/ryan/bench-archive/241/gates241/window_cost.txt`, *store* for a
+read-only `sqlite3 'file:...hexapod.db?mode=ro'` query. Nothing here was
+re-run: this section reconciles four records against each other and reports
+where they disagree.
+
+### 8.1 The receipt
+
+**Launched 10:04:42.537Z** (journal) as a transient `--user` unit `gates241`,
+`--collect`, running `tools/window_receipt.sh` from the build worktree
+`/dev/shm/hexapod-241-build` with that same tree as its first argument:
+
+```
+/dev/shm/hexapod-241-build /home/ryan/bench-archive/241/gates241 90
+  --window-minutes 70 --engine-outage tier-a
+```
+
+**Mode.** `MODE FULL (classifier rc=1, tool tools/receipt_mode.py)` (journal,
+10:04:44.348Z); `mode: FULL` in the receipt's first line. The classifier gave
+four reasons, one per path, and all four read *"is under `perception/` (the
+replay arm's subject)"* -- `faces_instruments.py`, `faces_stage.py`,
+`row_keys.py`, `tick.py`. The span it classified is **7 paths** over
+`origin/main..HEAD` (receipt), so 4 of the 7 are what forced FULL.
+
+**Tree identity, printed twice.** `HEAD bedc210b302de97d122bfd29b10f5c40e0ba3eaf`,
+`TREE 836bd8d61338489a7692beed68b31368b1da572b`, `dirty-lines-before 0` and
+`dirty-lines-after 0` (receipt; the journal prints the same tree and HEAD at
+10:04:44.387Z). The tree the gates ran on is the tree this file is committed
+on top of.
+
+**The import site, which is the pairing that matters.**
+`import-site: 4 of 4 resolved inside /dev/shm/hexapod-241-build, 4 expected`,
+with `IMPORT-SITE interpreter /home/ryan/Repos/Hexapod/.venv/bin/python`
+(receipt). The worktree's tests ran against the worktree's code, in the live
+venv. A receipt in which those two come apart certifies the wrong pair, and
+both halves are printed rather than assumed.
+
+**Five gates, every one exit 0** (receipt):
+
+```
+RECEIPT end 2026-10-22T11:15:02Z sum-of-exits 0 over 5 gates:
+  lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
+
+| gate | window (receipt) |
+|---|---|
+| lint | 10:04:48Z -> 10:04:52Z |
+| test | 10:04:52Z -> 10:15:44Z |
+| test-overlay | 10:15:44Z -> 10:16:11Z |
+| test-orders | 10:16:11Z -> 10:46:10Z |
+| test-clock | 10:46:10Z -> 11:15:02Z |
+
+**The counts, as passed+skipped with the skip set named.** The `test` gate's
+suite arm: `9733 passed, 16 skipped, 17 deselected, 1 xfailed, 281 warnings in
+574.70s`; its replay arm, a second pytest invocation on the same gate:
+`5 passed, 2 skipped, 9760 deselected, 2 warnings in 74.72s`. `test-overlay`:
+`34 passed in 26.37s`. `test-orders` ran the suite three more times in three
+different module orders at **9733 passed** each (574.67s, 574.36s, 571.74s) plus the
+replay arm again (71.85s). `test-clock` reported `OK: the 5 known artefacts and
+nothing else` at +30, +180 and +400 days, and
+`no literal in tests/ is inside a window the clock is`. All receipt.
+
+**The skip set is named by the receipt itself**, and its two figures meet:
+
+```
+module-skips 1 of 3 declared file(s) stop collection here:
+  34 test(s) uncollected, 17 collected, of 352 test_*.py scanned
+```
+
+`body/test_shell_wsclient.py:29` needs `websockets.sync.server` and imports
+here, so its 6 tests are **inside** the 9733; `rules/test_perception_frame_snapshot.py:20`
+needs numpy and imports here, so its 11 are **inside** it;
+`rules/test_perception_sev.py:81` needs cv2 and its **34** tests are
+UNCOLLECTED by `make test`. Those 34 are exactly the 34 `test-overlay` passed.
+The cv2 set is covered, in a different gate, and the two numbers are the same
+34.
+
+**The midgate census is why the bracket zeros are readings and not
+arithmetic.** `MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s`
+(receipt), having matched its own two processes by name:
+`uv run pytest` (pid 221814) and
+`.venv/bin/python .venv/bin/pytest -q` (pid 221817). The matcher that reports
+`foreign=0` was therefore demonstrated to be able to see a pytest at all, in
+this run, before its zeros were believed. Foreign count was **0 at every
+bracket** -- ten bracket lines (before and after each of the five gates) plus
+two mid-gate samples, twelve `census` lines in all, every one `foreign=0`.
+
+**NVRM, with its denominator.** `nvrm-in-window 0`, and on the same line's
+note `in-window nvrm=0 kernel-lines=2`; the mechanism check reads
+`1426 since boot by the SAME --since mechanism` at the window's close (receipt;
+the same check printed 1424 at the window's open, 70 minutes earlier). A
+non-zero there is what makes the in-window zero a reading rather than a
+`--since` form that matches nothing. `gpu 0 %, 12.12 W`.
+
+**The guard.** `GUARD ARMED, fires Thu 2026-10-22 11:34:44 UTC regardless of
+what happens to this script` (journal, 10:04:44.409Z), and
+`guard disarmed (clean finish)` at 11:24:12.109Z. The watcher read the unit's
+`ActiveState` field and never `is-active`'s exit status, with a vanished unit
+treated as terminal and a 95-minute ceiling.
+
+**Tier A.** `TIER A OUTAGE START` 10:04:44.410Z, with the stop confirmed by
+state rather than by the stop command's exit:
+`stop at 2026-10-22T10:04:44; state exited TierA=000 (expect 000)`
+(journal, 10:04:45.929Z). `TIER A OUTAGE END (start_engine rc=0)` 11:24:12.103Z.
+`rc=0` is a report about an attempt, so the end was verified three further
+ways, all after the fact: `docker inspect qwen38-flash` read
+`status=running startedAt=2026-10-22T11:15:02.833905462Z`; the container log's
+last `Application startup complete` is stamped
+`2026-10-22T11:24:05.675121311Z`, which the journal independently records as
+the serve line it compared against the start
+(`serve line is NEWER than this start -- up`); and
+`GET http://127.0.0.1:18300/v1/models` returned **200** at 11:25:34Z.
+
+One correction of the orchestrating session's own, recorded because the wrong
+instrument read clean: an earlier check aimed `systemctl --user is-active` at a
+unit name that **does not exist**. The engine is a docker container, not a
+`--user` unit, so `inactive`/`dead` was a true answer about nothing at all. The
+three readings above are what settled it, and each of them has the container as
+its subject.
+
+**The grid.** Verdict `PROCEEDING (grid exit 95, outage tier-a)` (receipt).
+The wrapper **refuses** `--force-window` outright, before anything is armed or
+stopped (`tools/window_receipt.sh:302`). This receipt proceeded because the
+outage was declared **and taken** -- `four_gates.sh` verified the container
+stopped before it would run -- not because a hold was overridden.
+
+### 8.2 The cost of the window, measured
+
+The receipt printed three `KILLED --` lines. Those are the grid's **prediction**
+from declared cron spans, not a measurement. What the window actually ate,
+read from the `ledger` and `jobs` in the live store:
+
+**`briefing_fetch` -- a kill, and proven rather than scheduled.** It fired
+10:17:00.105Z and ran **185517.3 ms** with `status=success` (store, scheduler
+row). The fetch half worked: the `integration` row at 10:20:05.621Z reads
+`status=fetched` with `sources=18`, `ok=18`, `items=86`,
+`unrecognised_sources=0`. `briefing_summarize` then fired 10:20:05.623Z and
+wrote, at 10:20:05.625Z:
+
+```
+{"job": "briefing_summarize", "status": "unavailable",
+ "reason": "TierUnavailable: tier a is not answering:
+            ConnectError('All connection attempts failed')",
+ "items": 78, "stories": 0}
+```
+
+In the same millisecond the scheduler wrote its own row for that job:
+`status=success, ms=2.2` -- two milliseconds after the fire. `jobs.last_status`
+for `briefing_fetch` is `success` and for `briefing_summarize` is `success`
+(store). So **78 items reached the summariser, produced 0 stories**, and the
+only surface that records the loss is one `integration` ledger row whose status
+word is `unavailable` -- not an error word, and not a word any scheduler
+surface repeats.
+
+**`boundary_0400` -- a fire inside the outage that the record cannot
+adjudicate.** Its cron is `0 4 * * *` (store, `jobs.schedule`;
+`brain/src/brain/scheduler/jobs.yaml:89`) on `America/Vancouver`
+(`jobs.yaml:74`), which is **11:00Z** -- inside the window. It fired
+11:00:00.027Z, `success` in 0.2 ms, and triggered `prefix_rewarm`
+(`jobs.yaml:93`) at 11:00:00.027Z, `success` in **119.3 ms** (store). There is
+no `unavailable` row, no `reason` field and no error on either. A
+`prefix_rewarm` that is declared to be one Tier A `/tokenize` plus an
+eight-token generation (`jobs.yaml:111-113`), completing in 119.3 ms while
+Tier A was refusing every connection, is a reading that **cannot distinguish**
+"skipped the call" from "made it and swallowed the failure". That is the
+finding. Neither is claimed here.
+
+**`nightly_window` -- the claim refused.** Its `KILLED` line asserts a model
+call can be in flight to 11:55:00Z, derived from the 11400 s `window_spec`
+(receipt grid lines). Measured: it ran 08:45:00.000Z -> 08:46:08.088Z,
+**68.1 s** (`ms=68088.1`, store), over **21 legs for 2026-10-21**, all
+`last_status=success`, the legs themselves bounded 08:45:00.001Z ->
+08:46:08.037Z (store, the 21 `jobs` keys matching `nightly:%@2026-10-21`). It
+finished **1 h 18 min before the window opened**. The completion stamp refuses
+the span.
+
+**The prediction was short by one, and the receipt was not.** The
+orchestrating session predicted ONE real kill beside one claim refused. The
+window ate **TWO** fires. The omission was `boundary_0400`, and the cause was
+failing to convert `0 4 * * *` on `America/Vancouver` to 11:00Z -- the same
+UTC-7 grid conversion already written down as a root cause on 2026-10-17. The
+receipt's three `KILLED` lines were right; the session's reading of them was
+not. Recorded here the way this file records the session's other errors.
+
+**And the window's cost to him, with its controls** (cost file, window
+`[2026-10-22T10:04:44, 2026-10-22T11:24:05]`): **0** of his turns
+(`role='user'` and `source IN ('voice','web')`; the bare `role='user'` count in
+the same window is also 0 and is explicitly *not* his count), and **0** faculty
+passes eaten at gate `gates:not-voice`. Both zeros carry a positive control of
+the same query shape: **148** all-time ERROR runs at that gate, over **16059**
+`runs` rows all time. So they are readings, not dead queries.
+
+### 8.3 Nine tests that are a function of the engine, not of the tree
+
+Earlier today, with Tier A up, `make test` on this box showed **nine** failures
+in `tests/test_four_gates.py` (section 7.7 records them, with a pristine
+`origin/main` control that failed the same nine). Inside this receipt, with
+Tier A stopped, that file contributed **105 passes** to the 9733 and **zero**
+failures. That 105 is derived rather than read off the receipt, which prints
+`-q` totals and no per-file counts: the standalone run below collects 105 from
+this one file, and section 7.7's whole-tree `9,724 passed ... 9 failed` plus
+exactly these nine failures is the receipt's 9733.
+
+The attribution, measured here at 11:26Z with the engine back up -- the file
+run alone against the same worktree, the same venv, the import site asserted
+inside `/dev/shm/hexapod-241-build`:
+
+```
+9 failed, 96 passed in 41.40s
+```
+
+Nine plus 96 is the same 105. Every failure is `assert 2 == 0` on a subprocess
+exit, and the subprocess is `four_gates.sh` invoked with a declared outage. Its
+refusal text, printed by the tool itself, names the cause
+(`tools/four_gates.sh:753-762`, ending `exit 2` at line 762):
+
+```
+REFUSING: --engine-outage tier-a was declared, and qwen38-flash IS RUNNING.
+  docker inspect: true <stamp>
+  This script contains no docker line and never stops anything -- the stop is
+  the caller's. A receipt that prints a declared outage while the container
+  runs is a figure about the world that nothing verified
+```
+
+The stamp in that line is the container's **`FinishedAt`**, not its start:
+`four_gates.sh:746` formats `'{{.State.Running}} {{.State.FinishedAt}}'`, so a
+running container prints `true` beside the time it last stopped. The nine are:
+
+- `test_THE_GRID_DOES_NOT_HOLD_AND_THE_GATES_RUN`
+- `test_THE_WINDOW_IS_THE_CALLERS_CEILING_end_to_end`
+- `test_FORCE_WINDOW_IS_ACCEPTED_AND_IGNORED_AND_SAYS_SO`
+- `test_A_CLEAR_WINDOW_SAYS_CLEAR_AND_RUNS`
+- `test_A_CALLER_SUPPLIED_STAMP_IS_LABELLED_AS_ONE`
+- `test_AN_UNREADABLE_GRID_IS_NOT_AN_EMPTY_ONE_in_the_verdict`
+- `test_THE_VERDICT_LINE_NAMES_THE_IN_FLIGHT_JOB_IT_KILLS`
+- `test_A_COMING_FIRE_IS_NAMED_WITHOUT_THE_IN_FLIGHT_WORDING`
+- `test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills`
+
+Two conclusions follow, and no others.
+
+**First: their verdict is about the box, not about the tree.** These nine read
+the live container's state through a temporary-directory copy of the repo's own
+tool, so what they assert depends on the moment they run. They are green only
+while Tier A is **down**, which means a FULL receipt that takes the outage is
+the only configuration in which they can pass, and any ordinary `make test`
+with the engine up reads red on them. None of this is a defect in the 241
+build, and the receipt above is not green *despite* them -- it is green because
+it is the one arrangement in which they have a subject.
+
+**Second: a filed gap is withdrawn.** `four_gates.sh`'s refusal of a
+declared-but-not-taken outage **exists and fires correctly** -- that is what
+the nine failures are. So the gap the orchestrating session had filed as
+"`four_gates.sh` is missing its `OUTAGE_SEEN` refusal" is withdrawn. What
+remains owed is a different thing: nothing isolates these nine tests from the
+live container, so the suite's verdict on that one file is a function of
+whether the robot's engine happens to be serving.
+
+### 8.4 What is still owed on 241
+
+**Step 5 is owed.** The next zero-face stretch with Ryan in the room, read
+after the two instruments are live, has not been taken -- and the instruments
+are not live. They are in a receipted tree and nothing more until the gated
+restart that follows this publish, so there is no date for step 5 here and
+inventing one would be the thing this file spends its length avoiding. The
+`personality.md` 2.1 annotation belongs to that restart too, for the same
+reason: the row describes the robot's behaviour, and the robot's behaviour does
+not change until the restart does it.
