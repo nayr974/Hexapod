@@ -51,10 +51,13 @@ means this file is behind and the handoff wins.
   is read from gx10-1's restart step line, not yet in results 253. The FULL ceiling is 7200 s. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
-  its tree, due time and the BOX's served resources, and takes a ref on
-  origin for its window (240); the other box holds EVERY push (docs included) until done
-  or due plus 15 minutes; a code push asks the other box first. The planning
-  session's pushes are held by its own hand under the same rule.
+  its tree, due time and the BOX's served resources; the ANNOUNCEMENT IS THE
+  ONLY LIVE CARRIER. The window take ref on origin is brief 240's and UNBUILT
+  (corrected 23:5xZ: `push_gate.sh` takes a ref around its own push only, TTL
+  900 s; a zero under `refs/push-take/*` is absent, not none). The other box
+  holds EVERY push (docs included) until done or due plus 15 minutes; a code
+  push asks the other box first. The planning session's pushes are held by
+  its own hand under the same rule.
 
 ## Queues (2026-10-22 23:4xZ)
 
