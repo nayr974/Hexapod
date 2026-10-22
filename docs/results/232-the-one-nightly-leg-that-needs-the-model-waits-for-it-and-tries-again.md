@@ -319,7 +319,84 @@ not distinguish powered-off from an app not listening), both units `active` with
 `mind_drives`, `mind_agenda` ×20 each by 13:45Z; `briefing_summarize` twice, which
 is a model call, so Tier A is serving).
 
-**232 step 5 remains owed** and is the 2026-10-20 08:45Z nightly: whether the
-retry produces the 2026-10-17 digest or stamps it `deferred`/`abandoned` with its
-reason. This session has **not** read whether the 3-day edge is inclusive and is
-not assuming it clears.
+### 6.1 Step 5, DISCHARGED 2026-10-22 08:2xZ (gx10-1): the retry ran, and this
+file's own prediction was wrong
+
+Serves `docs/architecture/personality.md` section 7.3 (the nightly's retry
+clause); **no audit row moves** -- 7.3's row was moved by the landing at
+b136ea96 and a read that confirms it changes no status word.
+
+The prediction this section carried until today was: "`RETRY_MAX_DAYS` 3 puts
+2026-10-17 at the edge of the window today and out of it tomorrow, so a publish
+after 2026-10-20 reads `abandoned` for that day, not the retry." **It reads
+neither. The retry ran on the 2026-10-20 nightly and succeeded.**
+
+```sql
+SELECT key, last_status, updated_at FROM jobs WHERE key='nightly:becoming@2026-10-17';
+-- nightly:becoming@2026-10-17 | success | 2026-10-20T08:47:34.676Z
+SELECT after_guards FROM jobs WHERE key='nightly:becoming@2026-10-17';
+-- outcome.ok true, action "comprehend", date "2026-10-17", ms 65581.5,
+-- tier "a", exit_code 0, attempts 1, target_date "2026-10-17", cadence "nightly"
+```
+
+The stamp is the 10-20 nightly's own: `nightly_window` ran 08:45:00.001Z and
+stamped `success` at 08:47:34.847Z, 171 ms after the leg. So the 2026-10-17
+`becoming` digest was produced on the retry, 65.6 s of model work on tier a, on
+the first nightly after gx10-1's 2026-10-19T12:05:34Z publish.
+
+The three nightlies since, each `running` -> `success`, with the retry night the
+long one (`source='scheduler'`, `$.job='nightly_window'`):
+
+| fire | success | span |
+|---|---|---|
+| 2026-10-19T08:45:00.002Z | 08:46:18.143Z | 78.1 s |
+| 2026-10-20T08:45:00.001Z | 08:47:34.847Z | **154.8 s** |
+| 2026-10-21T08:45:00.003Z | 08:46:38.622Z | 98.6 s |
+
+`boundary_0400` fired `success` at 11:00:00 on all three days. `mind.becoming`'s
+state row carries `date 2026-10-20`, `updated_at 2026-10-21T08:46:38.483Z`, so
+the newest digest is current and nothing downstream stands on a stale one.
+
+**`/health.nightly` for that night is NOT readable and is not reported.**
+`/health` is an instant; the night in question is two days past. The `jobs` rows
+above are the record that survives, which is the whole reason the stamp exists.
+
+**THE TWO NEW STATUSES HAVE NEVER BEEN WRITTEN**, and this is an instrument
+arriving, not a measurement of the robot:
+
+```sql
+SELECT last_status, COUNT(*) FROM jobs WHERE key LIKE 'nightly:%' GROUP BY 1;
+-- success 846 | timeout 1 | error 1          (848 legs, the denominator)
+SELECT key, last_status, updated_at FROM jobs
+ WHERE key LIKE 'nightly:%' AND last_status IN ('deferred','abandoned');
+-- 0 rows
+```
+
+The only two non-success legs are `nightly:becoming@2026-09-28` (`error`,
+stamped 2026-09-29T08:45:00.773Z -- the one section 2 records as lost) and
+`nightly:people@2026-09-12` (`timeout`, 904,617 ms). Neither can be reached by
+the abandon pass; see 6.2.
+
+### 6.2 OPEN, FOR gx10-2 (232's author): the abandon path's reachability
+
+Put here rather than in a message, on the planning session's routing of
+2026-10-22. gx10-1 read the edge question it had recorded as unread, at the
+lines, and the answer raises a design question that is not gx10-1's to settle.
+
+* The retry predicate is **strict**: `attempts_of(row) < max_days`
+  (`mind/nightly.py:664`), so three attempts exhausts it.
+* `abandon_exhausted` looks back **four** days: `for back in range(max_days + 1,
+  0, -1)` (`mind/nightly.py:689`), against that three-attempt predicate.
+* `attempts_of` returns **0 when the key is absent** (`mind/nightly.py:625-647`,
+  `int(guards.get("attempts") or 0)`), and the key is absent on **39 of 42**
+  `nightly:becoming@*` legs -- 3 carry `attempts: 1`, written by 232's own path.
+
+So `abandoned` is reachable only for a leg that fails inside the last four days
+AND accumulates three attempts in `after_guards`. Every leg predating 232 reads
+0 attempts for ever, and the two historical failures (2026-09-28, 2026-09-12)
+sit permanently outside the four-day lookback, which is why the 0-row census
+above is structural. **The question for gx10-2: is that the intended terminal
+behaviour** -- i.e. is `abandoned` meant only for failures 232 itself witnessed,
+with the pre-232 gaps left as `error` for ever -- **or should the lookback and
+the predicate use the same bound?** gx10-1 is not changing either; the reading
+is recorded so the choice is made by whoever owns the design.
