@@ -45,9 +45,11 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
+from ..turn import gates as gates_mod
+from ..turn.gates import GateConfig
 from .errors import ConsoleError
 
 log = logging.getLogger("brain.console.knobs")
@@ -109,10 +111,33 @@ CATALOGUE: tuple[KnobSpec, ...] = (
     _spec(
         "gate.floor_theta0",
         type="float",
-        value=0.5,
+        #: TASK 244: `FLOOR_THETA0` is 0.35 and this row said 0.5. The seeded
+        #: value is a DECLARATION of what exists and was never read by the
+        #: turn path, so the figure was wrong on Ryan's console and nowhere
+        #: else -- but it is the figure a reader would type back, which is why
+        #: `LIVE_FROM_CONFIG` below now overlays the running value and this
+        #: default is the gate's own constant rather than a second number.
+        value=gates_mod.FLOOR_THETA0,
         min=0.0,
         max=1.0,
         description="Floor gate base threshold theta0.",
+    ),
+    #: TASK 244: THE FOURTH GATE, AND IT IS THE ONE THAT ENFORCES. 228 added
+    #: the addressing gate with `addressing_mode` defaulting to `enforce`, and
+    #: a catalogue that listed three gates meant Ryan's console could neither
+    #: SHOW nor SET the only gate that decides whether the robot answers him.
+    #: A mirror that cannot know about a new gate is this task's fault one
+    #: level up, which is why the pin below asserts the catalogue against
+    #: `GateConfig`'s own mode fields rather than against a count.
+    _spec(
+        "gate.addressing",
+        type="enum",
+        value=GateConfig().addressing_mode,
+        choices=GATE_MODES,
+        description=(
+            "Addressing gate: off, shadow (decide and record, admit anyway), "
+            "enforce. Ships ENFORCE: closed conversations overhear."
+        ),
     ),
     # --- the turn (task 08/10/12). Live: RunEngine reads these per run.
     _spec(
@@ -277,6 +302,7 @@ APPLIERS: dict[str, Applier] = {
     "gate.rest": _gate_field("rest_mode"),
     "gate.floor": _gate_field("floor_mode"),
     "gate.floor_theta0": _gate_field("floor_theta0"),
+    "gate.addressing": _gate_field("addressing_mode"),
     "turn.max_tokens": _engine_attr("max_tokens"),
     "turn.tool_max_iterations": _engine_attr("max_tool_iterations"),
     "turn.recall_deadline_s": _engine_attr("recall_deadline_s"),
@@ -284,7 +310,64 @@ APPLIERS: dict[str, Applier] = {
 }
 
 
-def seed(store: Any, *, writer: str = WRITER + ".seed") -> list[str]:
+#: TASK 244: WHICH KNOBS ARE A VIEW OF THE RUNNING CONFIGURATION, and the
+#: `GateConfig` field each one shows. ONE declaration, used by the overlay, by
+#: the seeder and by the contract test, so a fifth gate cannot arrive in the
+#: catalogue without arriving here.
+#:
+#: WHY AN OVERLAY AND NOT A WRITE-BACK. `GateConfig.from_env` reads the
+#: ENVIRONMENT at `app.py`'s build and never this table, so the row's value and
+#: the running value have two sources and drift the moment `brain.env` differs
+#: from the catalogue -- which is what 244 measured: `gate.rest` read `shadow`
+#: on the console while the robot ran `BRAIN_GATE_REST=enforce` and really
+#: refused 5 of his voice turns that week. A write-back at boot would fix the
+#: display for exactly as long as nothing changed it afterwards; an applier
+#: (`APPLIERS` above) changes the live config without touching the row, so the
+#: display has to be read from the live object or it goes stale again on the
+#: first write. The seeder uses this map too, so a fresh store starts true.
+LIVE_FROM_CONFIG: dict[str, str] = {
+    "gate.presence": "presence_mode",
+    "gate.rest": "rest_mode",
+    "gate.floor": "floor_mode",
+    "gate.addressing": "addressing_mode",
+    "gate.floor_theta0": "floor_theta0",
+}
+
+
+def live_config(brain: Any) -> Any:
+    """The running `GateConfig`, or None when there is no gate stack.
+
+    None is NOT a value: a console reading a brain that has not built its
+    gates yet must say so rather than publish the stored mirror as live.
+    """
+    gates = getattr(brain, "gates", None)
+    return getattr(gates, "config", None) if gates is not None else None
+
+
+def live_values(brain: Any) -> dict[str, Any]:
+    """`{knob name: the running value}` for every knob in `LIVE_FROM_CONFIG`.
+
+    Empty when there is no gate stack, so a caller splats it and the rows fall
+    back to `stored` with their source named -- the 242 shape: an absent
+    reading contributes NO fields rather than zeros.
+    """
+    config = live_config(brain)
+    if config is None:
+        return {}
+    out: dict[str, Any] = {}
+    for key, field in LIVE_FROM_CONFIG.items():
+        try:
+            out[key] = getattr(config, field)
+        except AttributeError:
+            #: A knob naming a field `GateConfig` does not have is a BUG in
+            #: this map, and it must not take the whole route down with it:
+            #: the row falls back to `stored` and the contract test below is
+            #: what fails instead.
+            log.warning("knobs: %s names no GateConfig field %r", key, field)
+    return out
+
+
+def seed(store: Any, *, writer: str = WRITER + ".seed", live: Any = None) -> list[str]:
     """Write every catalogue knob that has no row yet. Returns the names added.
 
     Existing rows are never touched -- not their value, not their bounds. The
@@ -292,6 +375,15 @@ def seed(store: Any, *, writer: str = WRITER + ".seed") -> list[str]:
     should be set to.
     """
     added: list[str] = []
+    #: TASK 244: a fresh row for a knob that MIRRORS the running config is
+    #: seeded from that config and not from the catalogue's default, so a new
+    #: store does not start by misreporting the robot. `live` is the running
+    #: `GateConfig` (or a brain; both are accepted, because the mount has the
+    #: brain and a test has the config).
+    live_now = live_values(live) if live is not None and live_config(live) is not None else (
+        {k: getattr(live, f) for k, f in LIVE_FROM_CONFIG.items()
+         if live is not None and hasattr(live, f)}
+    )
     for spec in CATALOGUE:
         try:
             if store.get("knobs", spec.name) is not None:
@@ -301,7 +393,7 @@ def seed(store: Any, *, writer: str = WRITER + ".seed") -> list[str]:
                 spec.name,
                 {
                     "type": spec.type,
-                    "value": spec.value,
+                    "value": live_now.get(spec.name, spec.value),
                     "min": spec.min,
                     "max": spec.max,
                     "choices": spec.choices,
@@ -389,12 +481,34 @@ def validate(name: str, row: dict[str, Any], value: Any) -> Any:
     return typed
 
 
-def public(row: dict[str, Any]) -> dict[str, Any]:
-    """One knob row as the API renders it: bounds decoded, flags as booleans."""
+def public(row: dict[str, Any], *, live: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """One knob row as the API renders it: bounds decoded, flags as booleans.
+
+    **TASK 244: `value` IS THE RUNNING VALUE WHERE THERE IS ONE, AND `source`
+    SAYS WHICH.** `live` is `live_values(brain)`; for a knob in
+    `LIVE_FROM_CONFIG` whose running value was read, `value` is that value,
+    `source` is `"live"`, and the table's own figure is kept beside it as
+    `stored_value` -- never dropped. Keeping it is the point: Ryan's console
+    read `gate.rest|shadow` over a robot running `enforce`, and a reader who
+    sees `value: enforce, stored_value: shadow` can tell that the mirror was
+    wrong, where a silently corrected row looks like a table that was always
+    right and teaches nobody.
+
+    `source` is `"stored"` when the knob is not a view of the running config,
+    or when there is no gate stack to read -- which is a different silence
+    from a disagreement and says so rather than publishing the mirror as live.
+    """
     out = dict(row)
     out["choices"] = row_bounds(row)["choices"]
     out["restart_required"] = bool(row.get("restart_required"))
     out["live"] = row.get("key") in APPLIERS
+    key = row.get("key")
+    out["source"] = "stored"
+    if live and key in LIVE_FROM_CONFIG and key in live:
+        running = live[key]
+        out["source"] = "live"
+        out["stored_value"] = row.get("value")
+        out["value"] = running
     return out
 
 
@@ -403,6 +517,9 @@ __all__ = [
     "CATALOGUE",
     "CATALOGUE_BY_NAME",
     "GATE_MODES",
+    "LIVE_FROM_CONFIG",
+    "live_config",
+    "live_values",
     "TYPES",
     "WRITER",
     "KnobSpec",

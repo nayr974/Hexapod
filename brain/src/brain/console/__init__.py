@@ -134,7 +134,10 @@ def mount_console(
     if seed_knobs:
         from .knobs import seed
 
-        added = seed(store)
+        #: TASK 244: a fresh row for a gate knob is seeded from the RUNNING
+        #: config, not from the catalogue's default, so a new store does not
+        #: start by misreporting the robot's gate modes to Ryan.
+        added = seed(store, live=brain)
         log.info(
             "console: %d knob(s) declared, %d seeded now (%s)",
             len(CATALOGUE),

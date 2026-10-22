@@ -1078,7 +1078,13 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             raise ConsoleError(404, str(exc), {"table": table, "key": key}) from None
         if row is None:
             raise ConsoleError(404, f"{table}.{key} does not exist", {"table": table, "key": key})
-        return {"table": table, "key": key, "row": knobmod.public(row) if table == "knobs" else row}
+        #: TASK 244: the knobs row is rendered with the RUNNING config overlaid
+        #: where there is one, the same as `/knobs` below, so the two routes
+        #: cannot disagree about one knob.
+        if table == "knobs":
+            return {"table": table, "key": key,
+                    "row": knobmod.public(row, live=knobmod.live_values(api.brain))}
+        return {"table": table, "key": key, "row": row}
 
     # ----------------------------------------------- the overview (task 112 B.1)
 
@@ -1473,7 +1479,17 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def knob_list(request: Request) -> dict[str, Any]:
         api.authorize(request)
         rows = _query(api, "knobs", {}, "key asc", MAX_LIMIT)
-        return {"count": len(rows), "knobs": [knobmod.public(row) for row in rows]}
+        #: TASK 244: READ ONCE FOR THE WHOLE LIST, so every row in one answer
+        #: is overlaid from the same reading of the running config -- two
+        #: reads could straddle an applier and publish two gate modes from
+        #: different instants.
+        live = knobmod.live_values(api.brain)
+        return {"count": len(rows),
+                "knobs": [knobmod.public(row, live=live) for row in rows],
+                #: Named on the envelope so a reader who sees `source:
+                #: stored` on every row can tell "this brain has no gate
+                #: stack" from "none of these knobs mirrors the config".
+                "live_source": "gates.config" if live else None}
 
     @router.put("/knobs/{name}", summary="write one knob, validated against its bounds")
     async def knob_write(name: str, request: Request) -> Any:
