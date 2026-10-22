@@ -634,18 +634,41 @@ run, reported with the brief, and not by the receipt's.
    planning can decide.
 3. **`_stub_box`**, the honest name for the helper that now plants `make`, the
    mode tool and `docker` (§3.1). 41 call sites; its own task.
-4. **An unexplained `+1` in the suite's own arithmetic, recorded rather than
-   resolved.** `test-orders.log:9887` reads
-   `9860/9877 tests collected (17 deselected)`, so 9,860 arms were selected;
-   the test gate's summary for the same selection reads
-   `9844 passed, 16 skipped, 17 deselected, 1 xfailed`, whose outcomes sum to
-   **9,861**. One more outcome than there were selected arms, on four
-   independent passes (the gate's and `test-orders`' three shuffles) that all
-   agree on both numbers. Nothing in 251 depends on it and no explanation is
-   offered here — the likely candidates are how pytest attributes an `xfail`
-   inside a parametrized case, or an arm generated during the run — but it is
-   written down with its file and line because an off-by-one that reproduces
-   four times is not noise, and because a figure nobody has chased should be
-   visible rather than silently absent. It was surfaced by a sub-agent of this
-   session as arithmetic it had **not** checked, and that labelling is the
-   reason it survived into this list.
+4. **A `+1` between collection and the run, reproducing, and FRAMED WRONGLY
+   WHEN FIRST PUBLISHED HERE.** The first wording of this item said "one more
+   outcome than there were selected arms", which pointed the finger at the
+   run's own bookkeeping. It is not that. gx10-2 supplied the check that
+   settles it — a run is internally consistent when its two pytest
+   invocations agree on the same total, each counted as outcomes plus its own
+   deselections, because deselection happens at collection:
+
+       invocation 1  9844 passed + 16 skipped + 1 xfailed + 17 deselected = 9878
+       invocation 2  5 passed + 2 skipped + 9871 deselected               = 9878
+
+   **The run is internally consistent at 9,878.** The mismatch is with
+   collection: `test-orders.log:9887` reads
+   `9860/9877 tests collected (17 deselected)`, and `:9888`, `:11001`,
+   `:12114`, `:13227` and `:13231` all carry 9,877 with the verdict
+   `count ok`. So the honest statement is **the run accounts for one test
+   more than a collect-only pass collects — 9,878 against 9,877 — on the same
+   tree, the same marker expression and the same 17 deselections**, with the
+   baseline and all three shuffles agreeing on 9,877 and the gate's pass and
+   all three shuffles agreeing on 9,878. The mechanism is not known and is
+   not guessed at here; what is now excluded is an extra *outcome*, which is
+   what the first wording claimed.
+
+   **It does not reproduce on gx10-2** (tree `9e8cc669` + 244): its two
+   invocations agree at 9,889. That is a weaker instrument than this one —
+   a LIGHT receipt never runs `test-orders`, so it has no collection line to
+   compare against and can only show the run is self-consistent, which ours
+   is too. So nothing is yet settled about whether this is a property of the
+   suite or of a tree; what is settled is that it is **absent at `a0d46579`
+   by the strongest check a LIGHT receipt can make.**
+
+   Kept here because an off-by-one that reproduces on four passes is not
+   noise. Two provenance notes, both load-bearing: it was surfaced by a
+   sub-agent of this session as arithmetic it had **not** checked, and that
+   labelling is the only reason it survived into this list rather than being
+   dropped; and the correction above came from a peer box applying a check
+   this session had not thought to make, to figures this session had
+   published.
