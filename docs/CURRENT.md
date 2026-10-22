@@ -25,24 +25,27 @@ means this file is behind and the handoff wins.
   on origin); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 17:4xZ)
+## Receipts and holds (2026-10-22 18:1xZ)
 
-- None announced at 17:4xZ (243 on origin dfce33ae). gx10-1 is publishing
-  228, 244, 251 and 243 by the ordered restart. The planning
+- gates253 FULL on gx10-2 (stops no engine), tree df589943, due about 18:30Z;
+  every push held to 18:45Z or its done. gx10-1 is publishing 228, 244, 251
+  and 243 by the ordered restart. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
   its tree and due time, and takes a ref on origin for its window (240); the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 18:0xZ)
+## Queues (2026-10-22 18:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 251 and 243 DONE (9e8cc669, dfce33ae). The publish: `make units-install`,
    the five `ExecStartPre` entries read back from `systemctl --user show`
    (counted as `^ExecStartPre=` lines, never by the script's name), the
    ordered restart (brain, store socket answering, perception).
-3. The owed reads: 242's publish read; a stranger's losing vote and a bank
+3. The owed reads: 253 step 3 (the twenty-sentence reproducibility arm against
+   this box's decision service, after 253 is published; the floor is
+   PROVISIONAL until it passes); 242's publish read; a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
    stranger stands in front of the robot.

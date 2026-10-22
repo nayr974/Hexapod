@@ -935,8 +935,11 @@ appended to that file and the rule line here is added or amended.
   `perception/`, is a replay-marked test, or is shared infrastructure
   (`tests/conftest.py`, `tools/pytest_clock_shift`, `pyproject.toml`,
   `Makefile`, `tools/four_gates.sh`; prefixes in `tools/receipt_mode.py`),
-  then FULL (five gates, engine stop). Orders and clock gates run nightly on
-  gx10-2 against origin. (incidents: 193, 2026-10-15)
+  then FULL (five gates, engine stop). ANY TASK THAT ADDS A ROW-KEY CONSTANT
+  IS FULL whatever else it touches: `brain/row_keys.py` and
+  `perception/row_keys.py` are held equal by a test, so the mirror puts a
+  `perception/` path in the span (253, 2026-10-22). Orders and clock gates run
+  nightly on gx10-2 against origin. (incidents: 193, 2026-10-15)
 - A test driving a diff-selected feature declares its mode (`_mode_tool`,
   default FULL). (incidents: 195, 2026-10-16)
 - Nothing is committed in the live tree, records included: it receives
