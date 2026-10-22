@@ -5020,3 +5020,7 @@ docs/rules/      extracted behaviour rules with source lines and reasons
 bench/NN/        raw output, scripts, logs per task
 deploy/          systemd units, udev rules, model manifest
 ```
+
+## 2026-10-22: five premises in one brief, the planning session's (brief 243)
+
+Brief 243 (a Tier A barrier for the brain) carried five premises that gx10-1's step 0 refuted on the box: the barrier script ALREADY had a `tier-a` target resolving the live port (the brief sent the worker to build one from `docker inspect`); the engine's ready time was the serve line, not the first probe (4 min 35 s, not 4.8 min); the realised cost of the gap was zero turns, the brief having stated the counterfactual as if it were the cost; a cited earlier instance ('eight of his turns') was 7 ERROR runs and 3 of his turns; and a cited load time named a results file that holds no boot figures. The step-line premise rule's count for the planning session passes fifteen with these. The remedy is the one the rule already states: before a brief names an instrument, a figure or a place to look, its author reads the writer, the row and the file; a figure re-quoted from a worker's message is re-read in the results file in the hour it is cited. The new form here is the FIRST premise: a brief that asks for a thing to be built checks that the tree does not already hold it (`grep` the script for the target's name before writing 'add a target').

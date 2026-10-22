@@ -19,7 +19,8 @@ means this file is behind and the handoff wins.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live; its publish read
-  owed); the brain serves before Tier A is up after a
+  owed); a brain that boots against a dead engine serves an unaligned prefix
+  until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
 ## Receipts and holds (2026-10-22 14:1xZ)
@@ -30,7 +31,7 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 14:1xZ)
+## Queues (2026-10-22 14:2xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 243 (a Tier A barrier in the brain's ExecStartPre).
@@ -44,7 +45,8 @@ gx10-2 (builds brain, mind, social, perception and tools code):
 1. 228 (step 1 building from 14:0xZ (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 (the console reads the live gate modes, not the knobs mirror), then
-   250 (a job that loses its output does not record success).
+   252 (a boot probe that fails retries instead of latching), then 250 (a job
+   that loses its output does not record success).
 4. 247 (`make precheck` before any receipt is armed), then 246 and 251 (the
    receipt checks its shared infrastructure against origin; its tests never
    read the live container), then 245 (the job grid closes a span at its
