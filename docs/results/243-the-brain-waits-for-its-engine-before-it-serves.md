@@ -538,8 +538,63 @@ Builder-measured, at `HEAD 1a77f35d` / `TREE d99a985e`: `ruff check` exit 0,
 `tools/shadow_lint.py` exit 0, `tools/record_check.py` exit 0,
 `systemd-analyze --user verify deploy/brain.service` exit 0 (this last
 re-derived here). **No `make lint` and no `make test` were run in the
-worktree, on purpose**: `make lint` creates a `.venv` inside the tree and the
-push gate refuses a tree containing one (exit 11). The receipt is step 3's.
+worktree by the builder, on purpose.**
+
+The reason was recorded here as "`make lint` creates a `.venv` inside the tree
+and the push gate refuses a tree containing one (exit 11)", and that is
+**too broad as written**. `make lint` creates a `.venv` in the tree only when
+`UV_PROJECT_ENVIRONMENT` is unset. The receipt below ran both gates in this
+same worktree and left no `.venv`, because `window_receipt.sh` and the push
+gate both derive `UV_PROJECT_ENVIRONMENT` from `--git-common-dir` and point it
+at the live venv; the push gate prints that derivation and then prints
+`no-venv-in-tree`. So the hazard is an *unset variable*, not `make lint`, and
+the standing rule is to set it rather than to avoid the target. Corrected here
+because the broad form would tell the next session that a worktree cannot be
+linted at all, and the 250 MB `.venv` that cost `gates241` an exit 11 was
+created by exactly the unset-variable case.
+
+### 4.7 The receipt: `gates243b`, green with the engine SERVING
+
+**Measured here.** `gates243b`, a transient `--user` unit, launched
+2026-10-22T17:18:11Z over this span rebased onto `4813839d`:
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 3 path(s) (origin/main..HEAD)
+HEAD b589d49be2174c7074f777e4f71da3dfb3c3caf6
+TREE 8e246a33a7a59d9b606a385b581ae2fe54df1661
+RECEIPT end 2026-10-22T17:29:48Z sum-of-exits 0 over 2 gates: lint 0 test 0
+```
+
+`dirty-lines` 0 before and after, `import-site: 4 of 4 resolved inside
+/dev/shm/hexapod-243-build`, and `MIDGATE PASS test: own-cgroup=2 on attempt
+2 of 20 after 3s`, so the census bracket zeros are readings. The suite:
+`9869 passed, 16 skipped, 17 deselected, 1 xfailed, 281 warnings in 596.03s`,
+then the replay pass `5 passed, 2 skipped, 9896 deselected in 88.74s`, over
+355 `test_*.py` scanned. 690 s wall, 7 min 31.759 s CPU, 2.4 G peak.
+
+**The engine served throughout, and that is the point of this receipt rather
+than an incidental property of it.** `pre-state: running TierA=200`, then
+`NO TIER A OUTAGE -- this span classifies LIGHT`, and `grid: NOT CONSULTED --
+no --window-minutes given, so this receipt makes no claim about the brain's
+job grid`. The first attempt at this receipt, `gates243`, read **RED** against
+a live engine on nine arms of `tests/test_four_gates.py` — which established
+that this box could not pass a LIGHT receipt at all while Tier A was serving,
+and which is what task 251 was then built to fix. **So `gates243b` is 251's
+acceptance in the engine state 251 was about**, taken on a tree that also
+carries 251 and 244, and it is the narrowest possible demonstration: the same
+classification, the same box, the same engine up, two gates instead of a red.
+
+**One clause of this receipt is vacuous and the receipt says so itself.**
+`nvrm-in-window 0` is printed beside `in-window nvrm=0 kernel-lines=0`, so
+**nothing at all was logged inside the window** — the NVRM zero is an absence,
+not a reading about the window. What is verified is the *mechanism*:
+`since-mechanism-check` reads 1444 kernel lines since boot by the same
+`--since` form, and 0 there would void every NVRM row. `gates251` had 4
+kernel lines in-window and so had a real in-window denominator; this one does
+not. Recorded rather than read as a quiet pass, because an instrument with an
+empty denominator exits 0 for the same reason a working one does.
 
 ## 5. The latch: 243's neighbour, and NOT 243's subject
 
@@ -603,7 +658,11 @@ says so at the barrier's own comment. This needs its own brief.
 Not taken. `make units-install`, the gated restart and the step line are the
 orchestrating session's, and nothing in this file should be read as a claim
 about the installed unit: as of this commit the loaded unit is still the
-four-entry one in section 2.2, `TimeoutStartUSec=21min`.
+four-entry one in section 2.2, `TimeoutStartUSec=21min`. **The receipt is NOT
+owed and is not part of this section** — it was taken separately as
+`gates243b` and is recorded in section 4.7; section 4.6 used to say "the
+receipt is step 3's", which conflated certifying the change with installing
+it. They are different acts and only the second is still outstanding.
 
 What the install must show, read back from `systemctl --user show` and not
 from the file:
