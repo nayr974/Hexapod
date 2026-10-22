@@ -810,7 +810,144 @@ def _receipt(tmp_path, *args, env=None, census=None, name="out"):
     return got, out
 
 
-def _stub_make(tmp_path, *, red_gate=None, mode="FULL"):
+# ------------------------------------------- 251: the container is DECLARED
+#
+# **NINE ARMS IN THIS FILE READ THE LIVE `qwen38-flash` UNTIL 2026-10-22.** Every
+# one of them declares `--engine-outage tier-a`; `four_gates.sh` maps `tier-a` to
+# that literal container name and refuses while it is RUNNING, so the arms'
+# verdict was a function of the BOX and of the receipt PHASE and not of the tree:
+# 9 failed / 97 passed on gx10-1 with Tier A up
+# (`~/bench-archive/251/before-engine-up.log`), the same nine green inside a FULL
+# receipt's own outage window, and green on gx10-2 always -- there by the
+# UNREADABLE branch, because the container does not exist on that box, so the
+# refusal never fired and the arms passed for a reason unrelated to anything they
+# assert. Consequence: gx10-1 could not pass a LIGHT receipt while Tier A served
+# (gates243: `sum-of-exits 2`, `anchored-FAILED 9`, these nine names).
+#
+# **THE CONTAINER IS NOW DECLARED EXACTLY THE WAY THE MODE ALREADY IS.** That is
+# `_stub_make`'s own argument, one dimension over: 193 made the gate list a
+# property of the working tree's diff and it reached these tests, and the repair
+# was 160's -- declare what the test is ABOUT, an arm that wants something asks
+# for it, every other arm gets the default and keeps the meaning it was written
+# with. The engine's state is the same kind of ambient fact as the span's
+# classification, so it gets the same seam: `_stub_make` plants a STOPPED
+# container by default (a declared outage then PROCEEDS, which is what the nine
+# were written for) and `docker=DOCKER_RUNNING` asks for the other one.
+#
+# One seam and not eleven call sites, deliberately: a twelfth outage arm added
+# later inherits the stub instead of landing in the hole. The cost of one seam is
+# that a stub which is PRESENT but never REACHED would make all of them pass
+# wrongly at once, which is what
+# `test_THE_PLANTED_DOCKER_IS_REACHED_AND_NOT_MERELY_ON_PATH` is for.
+
+DOCKER_STOPPED = "stopped"
+DOCKER_RUNNING = "running"
+
+#: PINNED STAMPS, and DIFFERENT from each other on purpose: the refusal's
+#: evidence line names `StartedAt` and labels `FinishedAt` as the previous stop,
+#: and an arm asserting that cannot fail if the fixture gives both fields the
+#: same value. These are gates241b's real pair, which is where the fault showed:
+#: the refusal quoted 10:04:45 beside IS RUNNING over a container up since
+#: 11:15:02.
+PLANTED_STARTED_AT = "2026-10-22T11:15:02.833000000Z"
+PLANTED_FINISHED_AT = "2026-10-22T10:04:45.831318538Z"
+
+
+def _docker_calls(tmp_path) -> pathlib.Path:
+    """Where the stub `docker` records that it RAN, one line per invocation.
+
+    **A STUB ON `PATH` IS NOT AN INSTRUMENT UNTIL SOMETHING READS ITS
+    EVIDENCE** (gx10-2's point on brief 251, and it generalises): a stub the
+    script resolves past -- wrong directory, directory not on `PATH`, `PATH`
+    rebuilt downstream, the script calling an absolute path -- passes a
+    presence test in full while the LIVE binary answers the question. The
+    sentinel carries the argv, so an arm can assert which container was asked
+    about and not merely that a file exists.
+    """
+    return tmp_path / "docker-calls"
+
+
+def _stub_docker(tmp_path, state: str = DOCKER_STOPPED) -> pathlib.Path:
+    """`docker` on PATH answering for a PLANTED container. Returns its DIRECTORY.
+
+    The directory, because `_run_gates` takes a stub dir rather than a file.
+
+    **THE FORMAT IS THE ONE THE SCRIPT ACTUALLY READS**, three fields since
+    task 251: `Running StartedAt FinishedAt`. The script branches on the first
+    field, so a stopped container must print a leading `false`; it quotes the
+    second in the refusal and the third in the `verified stopped` line. A
+    two-field stub would leave `$_finished` empty under `set -u`-adjacent
+    reading and the stopped line would say `finished `.
+    """
+    stub = tmp_path / "bin"
+    stub.mkdir(exist_ok=True)
+    running = "true" if state == DOCKER_RUNNING else "false"
+    assert state in (DOCKER_STOPPED, DOCKER_RUNNING), state
+    calls = _docker_calls(tmp_path)
+    (stub / "docker").write_text(NL.join([
+        "#!/usr/bin/env bash",
+        #: THE RECORD FIRST, so an invocation that then fails is still recorded:
+        #: an instrument that logs only its successes reports the attempt and
+        #: not the result, which is this repo's most-repeated fault.
+        f'printf "%s\\n" "$*" >> {calls}',
+        f"printf '%s %s %s\\n' {running} {PLANTED_STARTED_AT} {PLANTED_FINISHED_AT}",
+        "exit 0",
+    ]) + NL)
+    (stub / "docker").chmod(0o755)
+    return stub
+
+
+def _no_docker_env(tmp_path, *, mode="FULL"):
+    """An env whose `PATH` holds **no `docker` at all** -- gx10-2's permanent
+    state, and today invisible on the PROCEEDING path.
+
+    Built by REPLACING each `PATH` directory that holds a `docker` with a
+    directory of symlinks to everything else in it, because on this box
+    `docker` lives in `/usr/bin` beside `git`, `python3`, `sed`, `tr` and
+    `date`: dropping those directories would take the script's whole toolchain
+    with it and the arm would go red for a reason that has nothing to do with
+    its subject.
+
+    **THE ABSENCE IS ASSERTED HERE AND NOT ASSUMED**, with the replaced
+    directories named in the message -- `shutil.which` resolves the way the
+    shell does, so "there is no docker on this PATH" is measured rather than
+    believed, and the toolchain is measured too so a broken farm cannot read as
+    a finding about the script.
+    """
+    env = _stub_make(tmp_path, mode=mode, docker=None)
+    farm = tmp_path / "nodocker"
+    farm.mkdir(exist_ok=True)
+    parts, replaced = [], []
+    for part in env["PATH"].split(os.pathsep):
+        if not part or not pathlib.Path(part).is_dir():
+            parts.append(part)
+            continue
+        if shutil.which("docker", path=part):
+            replaced.append(part)
+            for entry in pathlib.Path(part).iterdir():
+                #: `dockerd` and friends go too: the subject is a box with no
+                #: docker, not a box with a crippled one.
+                if entry.name.startswith("docker") or (farm / entry.name).exists():
+                    continue
+                try:
+                    (farm / entry.name).symlink_to(entry)
+                except OSError:
+                    pass
+            parts.append(str(farm))
+        else:
+            parts.append(part)
+    path = os.pathsep.join(dict.fromkeys(parts))
+    assert shutil.which("docker", path=path) is None, (
+        f"`docker` is still resolvable after replacing {replaced or 'nothing'}: "
+        f"this env is not the absent-docker state it claims to be")
+    for need in ("bash", "git", "python3", "sed", "grep", "tr", "date", "make"):
+        assert shutil.which(need, path=path), (
+            f"`{need}` was lost along with docker (replaced {replaced}), so a "
+            f"red from this env would be about the PATH and not the script")
+    return {**env, "PATH": path}
+
+
+def _stub_make(tmp_path, *, red_gate=None, mode="FULL", docker=DOCKER_STOPPED):
     """`make` on PATH, exiting 2 for one named gate and 0 for the rest, AND the
     mode pinned.
 
@@ -841,6 +978,13 @@ def _stub_make(tmp_path, *, red_gate=None, mode="FULL"):
     body += ["exit 0"]
     (stub / "make").write_text(NL.join(body) + NL)
     (stub / "make").chmod(0o755)
+    #: **AND THE CONTAINER, FOR THE SAME REASON AS THE MODE** (251). Every arm
+    #: that declares `--engine-outage` builds its env here or in a dict spread
+    #: from here, so this is the one place the live `docker` can be taken out of
+    #: these arms' reach. `docker=None` plants nothing, for the one arm whose
+    #: subject is a PATH with no docker on it.
+    if docker is not None:
+        _stub_docker(tmp_path, docker)
     return {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
             "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, mode)}
 
@@ -2301,6 +2445,11 @@ def test_THE_RECEIPT_PROCEEDS_INSIDE_A_RUNNING_CALL_and_names_what_it_kills(tmp_
         "exit 0",
     ]) + NL)
     (stub / "make").chmod(0o755)
+    #: **THE ONE OUTAGE ARM THAT BUILDS ITS ENV BY HAND**, so the `_stub_make`
+    #: seam does not reach it and it read the LIVE container until 251. It plants
+    #: its own `make` to record the gate calls, into the same `bin` directory
+    #: `_stub_docker` writes to, so the stub lands first on the PATH below.
+    _stub_docker(tmp_path, DOCKER_STOPPED)
     env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
            #: PINNED, though a planted repo holds no `receipt_mode.py` and so
            #: takes FULL anyway: deterministic BY ACCIDENT is not deterministic,
@@ -3379,11 +3528,10 @@ def test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING(tmp_path):
     Driven with a STUB `docker` on PATH reporting a running container, so the
     arm exercises the real script and not a transcription of it.
     """
-    stub = tmp_path / "bin"
-    stub.mkdir()
-    (stub / "docker").write_text(
-        "#!/bin/sh\necho 'true 0001-01-01T00:00:00Z'\n")
-    (stub / "docker").chmod(0o755)
+    #: THROUGH THE SHARED HELPER since 251, for the format and for the
+    #: sentinel: the two-field `'true 0001-01-01T00:00:00Z'` this arm used to
+    #: write stopped matching the script's read when it grew a third field.
+    stub = _stub_docker(tmp_path, DOCKER_RUNNING)
     out = _run_gates(tmp_path, stub, ["--window-minutes", "5",
                                       "--engine-outage", "tier-a"])
     assert out.returncode == 2, out.stdout
@@ -3397,12 +3545,321 @@ def test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING(tmp_path):
 
 def test_NO_DECLARED_OUTAGE_IS_UNCHANGED(tmp_path):
     """The common path pays nothing: no flag, no inspect, no refusal."""
-    stub = tmp_path / "bin"
-    stub.mkdir()
-    (stub / "docker").write_text("#!/bin/sh\necho 'true 0001-01-01T00:00:00Z'\n")
-    (stub / "docker").chmod(0o755)
+    stub = _stub_docker(tmp_path, DOCKER_RUNNING)
     out = _run_gates(tmp_path, stub, [])
+    #: AND `docker` WAS NEVER ASKED, which is the half this arm could not state
+    #: before 251: the absence of the refusal string is also what a script that
+    #: inspected the container and misread it would print.
+    assert not _docker_calls(tmp_path).exists(), (
+        _docker_calls(tmp_path).read_text())
     assert "IS RUNNING" not in out.stdout, out.stdout
+
+
+# ------------------------------------- 251: the planted container, three states
+
+
+def _outage_receipt(tmp_path, env, *args, name="outage"):
+    """One planted repo, one planted grid, the real script, the gates stubbed.
+
+    The shape the nine arms above use, factored out for the arms below rather
+    than for them -- re-pointing nine working arms at a new helper in the same
+    commit that changes what they drive would mean a red could be either.
+
+    **PLANTED AND NOT `_run_gates`**, which drives the real script inside THIS
+    repo: `test_THE_OUTAGE_CHECK_HAS_THREE_OUTCOMES_AND_ONLY_ONE_REFUSES`
+    records why two end-to-end arms for the stopped and unreadable cases were
+    withdrawn -- the script refuses beside a foreign pytest by design, and
+    inside `test-orders` the suite IS that pytest. A planted repo with a
+    planted census answers that reading with this receipt's own pid, which is
+    what makes these three arms survive all three shuffled orders.
+    """
+    planted = _plant_census_repo(tmp_path, census_own_during(os.getpid()))
+    _plant_grid(planted.parent.parent)
+    out = tmp_path / name
+    got = subprocess.run(["bash", str(planted), *args, str(out)],
+                         capture_output=True, text=True, cwd=tmp_path, env=env)
+    got.receipt = ((out / "receipt.txt").read_text()
+                   if (out / "receipt.txt").exists() else "")
+    return got, out
+
+
+def _verdict(text):
+    """The ONE verdict line, or the test says how many it found.
+
+    A `in text` assertion over a whole receipt cannot tell a right line from a
+    right line beside a wrong one, and `grid: verdict` is printed from four
+    mutually exclusive branches: if two ever appear, that is the finding.
+    """
+    rows = [r for r in text.splitlines() if "grid: verdict" in r]
+    assert len(rows) == 1, (len(rows), rows)
+    return rows[0]
+
+
+def test_THE_PLANTED_DOCKER_IS_REACHED_AND_NOT_MERELY_ON_PATH(tmp_path):
+    """**A STUB ON `PATH` IS NOT AN INSTRUMENT UNTIL SOMETHING READS ITS
+    EVIDENCE** (gx10-2 on brief 251).
+
+    `_stub_make` plants one `docker` that every outage arm in this file now
+    inherits. That is the point of a single seam and also its whole risk: a
+    stub the script resolves PAST -- wrong directory, `PATH` rebuilt
+    downstream, an absolute `/usr/bin/docker` appearing in the script -- would
+    leave eleven call sites passing at once while the LIVE container answered,
+    which is exactly the state this brief exists to end, restored silently.
+
+    A presence test cannot tell those apart, so the stub records its own
+    invocation and this arm reads the record back: the file must exist, the
+    call must be an `inspect`, and it must name the container the script maps
+    `tier-a` to. The receipt is then asserted to carry what the STUB said and
+    not what this box says -- the engine is running on gx10-1 while this test
+    runs, so `verified stopped` in the receipt is only reachable through the
+    stub.
+    """
+    env = {**_stub_make(tmp_path), "CENSUS_CALLS": str(tmp_path / "calls-reached")}
+    got, _out = _outage_receipt(
+        tmp_path, env, "--window-minutes", "70", "--engine-outage", "tier-a",
+        "--grid-at", CLEAR_AT, name="reached")
+    #: **THE SENTINEL BEFORE THE EXIT STATUS**, deliberately. Driven with the
+    #: stub moved one directory sideways, the exit is 2 and `assert
+    #: got.returncode == 0` fires first with the live container's refusal pasted
+    #: under it -- a red that reads "the script refused" when the finding is
+    #: "the test never reached its own stub". The diagnosis is asserted ahead of
+    #: the symptom so the message names the cause.
+    calls = _docker_calls(tmp_path)
+    assert calls.exists(), (
+        "the stub `docker` was never invoked, so the script resolved past it: "
+        "every outage arm in this file is reading some other binary"
+        f"{NL}{got.stdout}{got.stderr}")
+    recorded = calls.read_text()
+    #: WHAT IT WAS CALLED WITH, not that it was called: a stub invoked for some
+    #: other reason would satisfy a bare existence check.
+    assert "inspect" in recorded, recorded
+    assert "qwen38-flash" in recorded, (
+        "the stub ran but was not asked about the container `tier-a` maps to", recorded)
+    #: AND THE SCRIPT BELIEVED IT. On gx10-1 the live container is RUNNING while
+    #: this arm runs, so this line cannot be produced by the box.
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "tier-a verified stopped (qwen38-flash" in got.receipt, got.receipt
+
+
+def test_EVERY_OUTAGE_SITE_IN_THIS_FILE_PLANTS_ITS_OWN_CONTAINER() -> None:
+    """The structural half, in the shape of
+    `test_EVERY_ARM_THAT_DRIVES_THE_REAL_SCRIPT_PINS_ITS_MODE` and for the same
+    reason: 195 left the mode rule in a docstring and nothing enforced it, and
+    the next helper written in this file skipped it.
+
+    A TWELFTH `--engine-outage` arm added later must not be able to reach the
+    live `docker`. So every function carrying the flag as an ARGV TOKEN is
+    required to plant a container, resolved the way the mode arm resolves its
+    env -- one hop through the helper the arm calls.
+
+    **THE TOKEN, NOT THE WORD.** The flag appears nineteen times in this file
+    and only thirteen are calls; the rest are prose in docstrings and comments
+    and two are assertion messages quoting the script's own refusal. The
+    discriminator is an EXACT string constant equal to the flag: prose embeds
+    it in a sentence, an argv list does not. The matched sites are printed with
+    their line numbers, because a census whose filter is wrong reads clean.
+    """
+    import ast
+
+    src_text = pathlib.Path(__file__).read_text()
+    tree = ast.parse(src_text)
+    FLAG = "--engine-outage"
+    #: THE HELPERS THAT PLANT ONE, and `_no_docker_env` counts: its subject IS
+    #: an absent docker and it proves the absence with `shutil.which` rather
+    #: than inheriting whatever the box has.
+    PLANTERS = {"_stub_make", "_stub_docker", "_no_docker_env"}
+    #: `_run_gates` takes its stub DIRECTORY from its caller, so a call to it
+    #: is only a plant if the caller planted; that is the second hop.
+    VIA_STUBDIR = {"_run_gates"}
+
+    funcs = [n for n in ast.walk(tree)
+             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+
+    def tokens(node) -> bool:
+        return any(isinstance(n, ast.Constant) and n.value == FLAG
+                   for n in ast.walk(node))
+
+    def called(node) -> set[str]:
+        out = set()
+        for c in ast.walk(node):
+            if isinstance(c, ast.Call):
+                name = (getattr(c.func, "id", None)
+                        or getattr(c.func, "attr", None) or "")
+                if name:
+                    out.add(name)
+                #: HOP 1: `docker=None` asks for NO plant, which is a plant
+                #: only when `_no_docker_env` is what asked for it.
+                if name == "_stub_make":
+                    for kw in c.keywords:
+                        if kw.arg == "docker" and isinstance(kw.value, ast.Constant) \
+                                and kw.value.value is None:
+                            out.discard("_stub_make")
+                            out.add("_stub_make(docker=None)")
+        return out
+
+    #: **AND A SITE IS ONE THAT DRIVES SOMETHING.** The first run of this arm
+    #: reported one fault and it was ITSELF: `FLAG = "--engine-outage"` is an
+    #: exact constant, so the census matched its own definition -- the
+    #: grep-matches-its-own-prose fault, which this file records five times and
+    #: which the arm written to catch a blindness committed again. A site has to
+    #: RUN the script to be able to read a container, so the drivers are the
+    #: population and the rest are EXEMPT AND PRINTED, never silently dropped.
+    DRIVERS = {"run", "Popen", "check_output", "check_call",
+               "_run_gates", "_outage_receipt", "_receipt"}
+
+    def drives(node) -> bool:
+        return bool(called(node) & DRIVERS)
+
+    exempt = [(f.name, f.lineno) for f in funcs if tokens(f) and not drives(f)]
+    sites = [(f.name, f.lineno) for f in funcs if tokens(f) and drives(f)]
+    assert exempt, (
+        "no function was exempted, so the `drives` predicate matched every "
+        "function carrying the flag and is not discriminating -- this arm's own "
+        f"definition should be in that list. sites={sites}")
+    #: THE DENOMINATOR, AND THE POPULATION PRINTED. 13 exact-token occurrences
+    #: across 11 functions on 2026-10-22 (nine arms with eleven argv sites, the
+    #: LIGHT refusal arm, the no-ceiling parametrize tuple, and the running
+    #: refusal arm through `_run_gates`); `>=` because arms get added.
+    assert len(sites) >= 10, (
+        f"only {len(sites)} function(s) carry `{FLAG}` as a token -- the filter "
+        f"is blind, not the file clean: {sites}")
+    blind = []
+    for f in funcs:
+        if not tokens(f) or not drives(f):
+            continue
+        names = called(f)
+        if names & PLANTERS:
+            continue
+        if names & VIA_STUBDIR:
+            #: HOP 2: `_run_gates(tmp_path, stub, ...)` -- the caller must have
+            #: built `stub` through a planter.
+            if names & PLANTERS:
+                continue
+            blind.append((f.name, f.lineno, "calls _run_gates but plants nothing"))
+            continue
+        known = names & ({"_stub_make(docker=None)"} | PLANTERS | VIA_STUBDIR)
+        blind.append((f.name, f.lineno, sorted(known) or "no planter"))
+    assert blind == [], (
+        f"{len(blind)} of {len(sites)} site(s) declaring `{FLAG}` plant no "
+        f"container, so they read the box's LIVE `docker` and their verdict is "
+        f"a property of the box and the receipt phase: {blind}. Sites: {sites}. "
+        f"Exempt (carry the flag, drive nothing): {exempt}")
+    #: AND THE SCRIPT'S SIDE OF THE CONTRACT: both PROCEEDING branches carry
+    #: the verification and not only the argv token. Asserted on the source
+    #: because the third state -- declared, nothing read -- is unreachable
+    #: through the loop and so has no behavioural arm.
+    gates = _gates_src()
+    proceeding = [ln for ln in gates.splitlines()
+                  if "grid: verdict PROCEEDING" in ln and not ln.lstrip().startswith("#")]
+    assert len(proceeding) == 2, proceeding
+    for ln in proceeding:
+        assert "${OUTAGE_SEEN:-NOT VERIFIED}" in ln, (
+            "a PROCEEDING line prints the declared token with no provenance", ln)
+
+
+def test_A_PLANTED_STOPPED_CONTAINER_IS_VERIFIED_ON_THE_PROCEEDING_LINE(tmp_path):
+    """**STATE 1 of 3, and the affirmative half of 234 that was missing.**
+
+    `OUTAGE_SEEN` was printed at the `NOT CONSULTED` and `CLEAR` lines only. A
+    FULL receipt with a declared outage reaches NEITHER -- it takes PROCEEDING
+    at grid exit 95 -- so gates241b stopped the engine, verified it stopped,
+    and wrote a `receipt.txt` with no `verified stopped` line in it at all,
+    printing `outage tier-a` beside THE WINDOW KILLS. A reader takes that for
+    the verified fact, which is worse than silence: an absent line invites a
+    question and a line naming the right subject with the wrong provenance
+    answers it wrongly.
+    """
+    env = {**_stub_make(tmp_path, docker=DOCKER_STOPPED),
+           "CENSUS_CALLS": str(tmp_path / "calls-stopped")}
+    got, _out = _outage_receipt(
+        tmp_path, env, "--window-minutes", "70", "--engine-outage", "tier-a",
+        "--grid-at", CLASH_AT, name="stopped")
+    assert got.returncode == 0, got.stdout + got.stderr
+    line = _verdict(got.receipt)
+    assert "grid: verdict PROCEEDING" in line, line
+    #: THE DECLARATION AND THE VERIFICATION, BOTH, IN ONE LINE: the argv token
+    #: stays (a reader needs to know what was asked for) and the reading is
+    #: beside it, naming the container by the name the script resolved.
+    assert "outage tier-a; tier-a verified stopped (qwen38-flash," in line, line
+    assert "NOT VERIFIED" not in line, line
+    #: AND THE WINDOW'S COST IS STILL ON THE SAME LINE -- the verification was
+    #: added beside it, not in place of it.
+    assert "THE WINDOW KILLS: briefing_fetch" in line, line
+    assert "sum-of-exits 0" in got.receipt, got.receipt
+
+
+def test_A_BOX_WITH_NO_DOCKER_SAYS_UNREADABLE_ON_THE_PROCEEDING_LINE(tmp_path):
+    """**STATE 2 of 3: gx10-2's permanent state, invisible on this path today.**
+
+    That box has no `qwen38-flash`, so its `docker inspect` fails and the
+    script takes the UNREADABLE branch -- correctly, since this script does not
+    own the engine and must not refuse a receipt because a daemon is absent.
+    But on the PROCEEDING path the line said `outage tier-a` and nothing else,
+    so an unverifiable outage and a verified one printed the SAME WORDS. An
+    unreadable state is not a verified one; that is 234's own sentence, and the
+    line it was written for was not printing it.
+
+    Driven with no `docker` ANYWHERE on PATH, which `_no_docker_env` asserts
+    with the same resolver the shell uses rather than assuming it.
+    """
+    env = {**_no_docker_env(tmp_path),
+           "CENSUS_CALLS": str(tmp_path / "calls-nodocker")}
+    got, _out = _outage_receipt(
+        tmp_path, env, "--window-minutes", "70", "--engine-outage", "tier-a",
+        "--grid-at", CLASH_AT, name="nodocker")
+    assert got.returncode == 0, got.stdout + got.stderr
+    line = _verdict(got.receipt)
+    assert "grid: verdict PROCEEDING" in line, line
+    assert "tier-a UNREADABLE (no docker, or no such container: qwen38-flash)" in line, line
+    #: NOT SILENCE, AND NOT THE DEFAULT EITHER: an unreadable docker IS a
+    #: reading, and it must not print as "declared, never looked at".
+    assert "NOT VERIFIED" not in line, line
+    assert "verified stopped" not in line, line
+    #: AND NO STUB WAS REACHED, which is what makes this arm about an absent
+    #: docker rather than about a stub that answered unreadably.
+    assert not _docker_calls(tmp_path).exists(), _docker_calls(tmp_path).read_text()
+    assert "sum-of-exits 0" in got.receipt, got.receipt
+
+
+def test_A_PLANTED_RUNNING_CONTAINER_REFUSES_AND_CITES_STARTEDAT(tmp_path):
+    """**STATE 3 of 3: the refusal, and the stamp beside it.**
+
+    gates241b's refusal printed `docker inspect: true
+    2026-10-22T10:04:45.831318538Z` while the container had STARTED at
+    11:15:02.833Z. The format was `{{.State.Running}} {{.State.FinishedAt}}`,
+    so with `Running` true the stamp is the PREVIOUS stop: the verdict keyed on
+    `Running` and was right, and the evidence printed under it read like a
+    stopped container. The named-the-right-subject-with-the-wrong-provenance
+    fault, one line below the line this brief fixed for the same reason.
+
+    **NOT FIXED BY RE-POINTING THE FORMAT AT `StartedAt`**, which is what
+    task 251's amendment asked for: the single `docker inspect` feeds both
+    branches and the stopped branch writes `finished <stamp>`, where
+    `FinishedAt` is exactly right and `StartedAt` would be wrong. Both stamps
+    are carried and each branch names its own; the fixture gives them DIFFERENT
+    values, without which this arm could not fail.
+    """
+    assert PLANTED_STARTED_AT != PLANTED_FINISHED_AT, (
+        "the fixture's two stamps are equal, so this arm cannot tell the "
+        "StartedAt citation from the FinishedAt one it was written against")
+    env = {**_stub_make(tmp_path, docker=DOCKER_RUNNING),
+           "CENSUS_CALLS": str(tmp_path / "calls-running")}
+    got, _out = _outage_receipt(
+        tmp_path, env, "--window-minutes", "70", "--engine-outage", "tier-a",
+        "--grid-at", CLEAR_AT, name="running")
+    assert got.returncode == 2, got.stdout + got.stderr
+    #: PRE-REDIRECT, so this one reads stdout: the refusal fires before the
+    #: `{ ... }` block that writes the receipt file.
+    assert "qwen38-flash IS RUNNING" in got.stdout, got.stdout
+    assert f"StartedAt={PLANTED_STARTED_AT}" in got.stdout, got.stdout
+    #: AND THE PREVIOUS STOP IS LABELLED AS ONE rather than dropped: a reader
+    #: comparing this refusal against an operator's note needs both stamps, and
+    #: the one that is not evidence has to say so.
+    assert f"FinishedAt={PLANTED_FINISHED_AT} is the PREVIOUS stop" in got.stdout, got.stdout
+    #: AND NO GATE RAN: a refusal that had already taken a gate would have
+    #: spent what it refused to spend.
+    assert "GATE " not in got.stdout, got.stdout
+    assert "GATE " not in got.receipt, got.receipt
 
 
 def test_THE_HEADERS_REASON_FOLLOWS_THE_RECORD_AND_NOT_THE_RETRACTED_CLAIM():

@@ -743,15 +743,36 @@ if [ -n "$OUTAGES" ]; then
     #: is `Cmd[0]`, and a stays-list built from a flag search came back empty).
     _name="$_c"
     case "$_c" in tier-a|tiera) _name="qwen38-flash" ;; esac
-    if ! _state=$(docker inspect -f '{{.State.Running}} {{.State.FinishedAt}}' \
+    #: **BOTH STAMPS, AND EACH BRANCH NAMES THE ONE THAT MEANS SOMETHING FOR
+    #: IT** (task 251, 2026-10-22). This read used to format
+    #: `'{{.State.Running}} {{.State.FinishedAt}}'`, and gates241b's refusal
+    #: printed `docker inspect: true 2026-10-22T10:04:45.831318538Z` beside the
+    #: words IS RUNNING over a container that had STARTED at 11:15:02.833Z: the
+    #: stamp was the PREVIOUS stop, so the evidence line read like a stopped
+    #: container while the verdict said the opposite. The verdict keyed on
+    #: `Running` and was right; the figure beside it was about another instance.
+    #:
+    #: **AND NOT SIMPLY RE-POINTED AT `StartedAt`**, which is what task 251's
+    #: amendment asked for: ONE call feeds BOTH branches, and the `*)` branch
+    #: writes `verified stopped (<name>, finished <stamp>)`, where `FinishedAt`
+    #: is exactly the right stamp and `StartedAt` would name when a container
+    #: that is now down last came up. So all three fields are carried and each
+    #: branch names its own.
+    if ! _state=$(docker inspect \
+                    -f '{{.State.Running}} {{.State.StartedAt}} {{.State.FinishedAt}}' \
                     "$_name" 2>/dev/null); then
       OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c UNREADABLE (no docker, or no such container: $_name)"
       continue
     fi
-    case "$_state" in
-      true*)
+    #: THE FIELDS BY NAME, not by `${_state#* }`, which takes "everything after
+    #: the first space" -- correct for two fields and silently wrong for three,
+    #: which would have put both stamps into the stopped line as one string.
+    _running=""; _started=""; _finished=""
+    read -r _running _started _finished <<<"$_state"
+    case "$_running" in
+      true)
         echo "REFUSING: --engine-outage $_c was declared, and $_name IS RUNNING."
-        echo "  docker inspect: $_state"
+        echo "  docker inspect: Running=$_running StartedAt=$_started (FinishedAt=$_finished is the PREVIOUS stop, not this instance)"
         echo "  This script contains no docker line and never stops anything -- the stop is"
         echo "  the caller's. A receipt that prints a declared outage while the container"
         echo "  runs is a figure about the world that nothing verified (task 234; the same"
@@ -761,7 +782,7 @@ if [ -n "$OUTAGES" ]; then
         echo "  is what four FULL receipts did on 2026-10-19."
         exit 2 ;;
       *)
-        OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c verified stopped ($_name, finished ${_state#* })" ;;
+        OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c verified stopped ($_name, finished ${_finished})" ;;
     esac
   done
 fi
@@ -819,6 +840,29 @@ fi
       #: The inter-box hold on CODE PUSHES during a receipt is a different
       #: thing and stays. That one prevents redone work, not downtime, which is
       #: the distinction he drew himself.
+      #: ------------------------------------------------- TASK 251, 2026-10-22
+      #: **THE TWO PROCEEDING LINES THREW THE VERIFICATION AWAY.** They printed
+      #: `outage ${OUTAGES}` -- the ARGV TOKEN -- where `:788` and `:800` print
+      #: `$OUTAGE_SEEN`, and a FULL receipt with a declared outage reaches
+      #: neither of those: it reaches here, at grid exit 95. So gates241b really
+      #: stopped the engine, really verified it stopped, and its `receipt.txt`
+      #: contains no `verified stopped` line at all -- the words "outage tier-a"
+      #: beside THE WINDOW KILLS, which a reader has every reason to take as the
+      #: verified fact. An absent line invites a question; a line naming the
+      #: right subject with the wrong provenance answers it wrongly.
+      #:
+      #: `${OUTAGE_SEEN:-NOT VERIFIED}` makes three states readable:
+      #: declared-and-verified, declared-and-UNREADABLE, and declared with no
+      #: reading at all. The default is unreachable through the loop above and
+      #: is written anyway, because the line's job is to be unable to imply a
+      #: verification that did not happen.
+      #:
+      #: (CHECKED AT THE LOOP, because `:788`/`:800` default to "nothing to
+      #: verify" and that is only safe if the loop cannot leave `OUTAGE_SEEN`
+      #: empty with `$OUTAGES` set: UNREADABLE sets it, verified-stopped sets
+      #: it, and the running case exits 2, so every iteration assigns. The one
+      #: input that defeats it is a degenerate `--engine-outage ,`, which word-
+      #: splits to no iterations at all; not reachable from any caller here.)
       KILLED=$(printf '%s\n' "$GRID_OUT" | sed -n 's/^grid: KILLED -- //p' | tr '\n' '|' | sed 's/|$//; s/|/; /g')
       #: AN UNREADABLE GRID IS NOT AN EMPTY ONE. Both produce no `KILLED` line,
       #: and collapsing them would print "nothing the grid could name" over a
@@ -827,9 +871,9 @@ fi
       #: refusal; 77 removed the refusal, so the distinction has to live in the
       #: words.
       if printf '%s\n' "$GRID_OUT" | grep -q "unreadable grid"; then
-        echo "grid: verdict PROCEEDING (grid exit $GRID_RC, outage ${OUTAGES}) -- THE GRID COULD NOT BE READ, so this receipt makes NO claim about what its window kills"
+        echo "grid: verdict PROCEEDING (grid exit $GRID_RC, outage ${OUTAGES}; ${OUTAGE_SEEN:-NOT VERIFIED}) -- THE GRID COULD NOT BE READ, so this receipt makes NO claim about what its window kills"
       else
-        echo "grid: verdict PROCEEDING (grid exit $GRID_RC, outage ${OUTAGES}) -- THE WINDOW KILLS: ${KILLED:-nothing the grid could name}"
+        echo "grid: verdict PROCEEDING (grid exit $GRID_RC, outage ${OUTAGES}; ${OUTAGE_SEEN:-NOT VERIFIED}) -- THE WINDOW KILLS: ${KILLED:-nothing the grid could name}"
       fi
     fi
   fi
