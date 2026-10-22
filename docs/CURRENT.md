@@ -21,15 +21,16 @@ means this file is behind and the handoff wins.
   landed on origin, publish owed); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
-## Receipts and holds (2026-10-22 13:3xZ)
+## Receipts and holds (2026-10-22 14:0xZ)
 
-- No receipt announced at 13:3xZ (gates241b green, 241 on origin a17d4342).
+- gates242d LIGHT on gx10-2, tree 2d946cc2, due 14:10Z; pushes held to 14:25Z
+  or its done.
 - The hold protocol: a receipt is announced to the OTHER box per run with its
   tree and due time; the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 13:3xZ)
+## Queues (2026-10-22 14:0xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 241 DONE (a17d4342); its gated perception restart, then step 5's live read.
@@ -41,8 +42,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
 4. 248's first live run when it lands.
 
 gx10-2 (builds brain, mind, social, perception and tools code):
-1. 242 DONE (49d9b2e0; publish and step 4's read gx10-1's); a4325f75 free for gates242d.
-2. 228 (the addressing state machine; the census is at cf31e52a; the brief's
+1. 242 DONE (49d9b2e0; publish and step 4's read gx10-1's); gates242d running.
+2. 228 (step 0 done 13:5xZ; step 1 after the receipt) (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 (the console reads the live gate modes, not the knobs mirror), then
    250 (a job that loses its output does not record success).
