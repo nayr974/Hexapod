@@ -325,9 +325,194 @@ stated separately. **Owed, named, and not quietly dropped.**
 
 ---
 
+### 5.4 The run, and what it measured instead (gx10-1)
+
+Run 2026-10-22T20:25:08Z to 20:25:12Z, 4.3 s wall, exit 0. Forty calls through
+`DecisionClient.decide` against this box's configured service, the twenty
+sentences parsed from §5.1 above rather than retyped, each asked twice. Artefact
+`step3-run.json`, 40 records, each carrying `chosen`, the whole `probs` mapping,
+`top_p`, the service's own `latency_ms` and the client's `wall_ms` separately.
+Worktree at 253's commit `9e6d8c91`, tree `2d7a8218`, `brain.__file__` asserted
+inside it. The runner holds none of the sentences and evaluates none of the
+clauses: it parses §5.1 and refuses if the parse is not exactly 1-20, and the
+clause arithmetic below is done against §5.2's literal wording.
+
+**THE CLAUSE VERDICTS, STATED SEPARATELY AS §5.3 DIRECTS. Both are MET.**
+
+| clause | threshold | observed | verdict |
+|---|---|---|---|
+| 1. raw agreement | ≥ 0.90, "36 of 40" = 18 of 20 pairs | **20 of 20 pairs** (40 of 40 calls) | **MET** |
+| 2. agreement given an informative first answer | ≥ 0.90 over the subset | **14 of 14** = 1.0000 | **MET** |
+| 2. the subset's own floor | "at least 24 of the 40" = 12 of 20 pairs | **14 pairs** (28 calls) | **MET** |
+
+**The denominator needed a units argument at verdict time, which is a defect in
+the pre-registration and gx10-2 records it as its own.** Both thresholds are
+written in 40ths while the natural unit of an agreement statistic is pairs;
+twenty sentences asked twice is twenty pairs, so no set of 36 or 24 *pairs*
+exists. gx10-1 first read that as two live readings, one of which failed clause
+2 (14 against 24); that was a **units mismatch, not a second reading** —
+comparing a pair count against a threshold expressed in 40ths. The resolution
+is stronger than picking a unit: **every units-consistent reading agrees.**
+Converting the observation to calls gives 28 ≥ 24; scaling the threshold to
+pairs gives 14 ≥ 12; and reading 40 as an author's miscount of the sentence
+count still gives 0.6 × 20 = 12. All three land on MET, so the verdict is
+reading-invariant and no choice was made after seeing the data. The repair for
+the next pre-registration: state the denominator as a count of the things being
+compared, name the unit in the clause, and give the arithmetic from n.
+
+**AND CLAUSE 1 CANNOT FAIL, WHICH IS WORTH MORE THAN ITS PASS.** Over the
+twenty pairs: 20/20 identical `chosen`, 20/20 identical `top_p` **at exact
+float equality**, 20/20 identical whole `probs` mappings. Three controls, because
+20/20 is also the shape of a broken instrument:
+
+1. the twenty inputs produced **twenty DISTINCT `top_p` values**, so the reader
+   responds to its input and is not returning a constant;
+2. a **fresh process** re-asked n=5, 18 and 20 and returned
+   `0.6822226833731516`, `0.8156674578583099`, `0.3785365932446912` —
+   identical to sixteen significant figures, so it is not in-process state;
+3. `grep -i 'cache\|lru_cache\|memo' brain/src/brain/decision/client.py` is
+   empty, so it is not the client.
+
+The determinism is the service's, and `client.py:476` says why it must be: the
+client reads `payload["answers"][question.kind]`, so **this is a classifier
+returning probabilities over a closed option set, not a sampling generator.**
+Asking it the same text twice is the same computation. Clause 1 is the
+reproducibility test for a model that samples, and there is no sampling here to
+reproduce. §5.2 already guarded against a vacuous pass by hedging, and clause 2
+does catch the all-`unclear` case (its subset would be 0); the vacuity found
+here is one level deeper, in the question rather than the answer. **A reading
+rule stated before the run is still only as good as the mechanism it assumed.**
+
+#### THE RESULT IS NOT EITHER CLAUSE: NOTHING CLEARS THE FLOOR
+
+`top_p` over the forty calls ranges **0.3785 to 0.8157**, median 0.5897.
+`DEFAULT_MIN_P[DISMISSAL.kind]` is **0.9** and `Decision.clears` is `>=`, so
+`consume(answer, min_p=floor)` rejects **0 of 40** — `clears_floor` is false on
+every record. **The dismissal confirmation cannot fire in production as
+shipped.** No clause in §5.2 would have caught this, because every clause is
+about agreement between two asks and none is about the level either ask returns.
+
+**The floor was set by analogy and the analogy's source has never run.** The
+comment at `questions.py:162-165` gives the reason as "the same floor as
+`addressed`, and for the same reason". Measured on gx10-1's live store:
+
+```sql
+SELECT json_extract(json,'$.kind'), COUNT(*) FROM ledger
+ WHERE json_extract(json,'$.event')='social.decision' GROUP BY 1;
+-- worth 598, response 23.  There is no `addressed` row.  621 total.
+```
+
+**`addressed` has decided ZERO times in production on this box**, so 253
+inherited a floor from a question with no observed distribution at all. That is
+a premise never measured, one level up from the usual case: not a figure read
+wrongly, but a figure copied from a question that has never produced one.
+
+#### IS 0.9 REACHABLE BY ANY QUESTION ON THIS SERVICE? NO — AND THAT IS BIGGER THAN 253
+
+The control gx10-2 asked for, run on the live record rather than on new calls,
+`top_p` recomputed as `max(probs.values())` because the row stores the mapping
+and not the maximum (`decision/rows.py:93`, rounded to 6dp):
+
+| kind | floor | rows | with `probs` | observed `top_p` | ≥ 0.8 | ≥ 0.9 |
+|---|---|---|---|---|---|---|
+| `worth` | 0.8 | 598 | 488 | 0.3534 – **0.7088**, median 0.4036 | **0 of 488** | 0 |
+| `response` | 0.8 | 23 | 10 | 0.4234 – **0.8326**, median 0.6020 | 2 of 10 | 0 |
+| `addressed` | 0.9 | **0** | — | never decided here | — | — |
+| `dismissal` | 0.9 | 40 (this run) | 40 | 0.3785 – **0.8157** | 0 of 40 | **0 of 40** |
+
+**0.9 has never been observed from this service, by any question: the maximum
+across 498 live decisions over nine days is 0.8326.** `worth`'s deciles are
+0.385 / 0.392 / 0.396 / 0.400 / 0.404 / 0.407 / 0.410 / 0.416 / 0.443 — a nearly
+flat distribution over its option set, nowhere near its own 0.8.
+
+**`worth` has never once cleared its own floor in 598 decisions since
+2026-10-13.** `consume` gates it at `social/decide.py:299` and every row reads
+`consumed: false`. Its observed maximum is 0.7088 against a floor of 0.8, so the
+floor alone is sufficient to explain all 598; whether `decide.py:340`'s
+`replace(..., consumed=False)` override also forces it is a separate question
+this read does not settle.
+
+**`response` is the positive control that rules out a broken consumer:** 2 of its
+10 rows clear 0.8, and exactly **2** rows read `consumed: true`. The pipeline
+does consume when the floor is cleared, so the zeros above are the floor and not
+the plumbing. 123 rows of 621 carry no `probs` object at all, every one with
+`chosen: null` — the not-configured and declined paths, counted here so the 498
+denominator is visible rather than implied.
+
+#### THE ANSWERS THEMSELVES, FIRST ASK, BY THE COLUMN EACH SENTENCE SITS IN
+
+| arm | n | `dismissal` | `not_dismissal` | `unclear` |
+|---|---|---|---|---|
+| aimed at the robot (1–10) | 10 | 5 | 0 | **5** |
+| false friends (11–20) | 10 | **1** | 8 | 1 |
+
+The five `unclear` are the bluntest items in the set — 1 "be quiet", 2 "not now,
+Reggie", 3 "shut up", 4 "hush", 10 "not now". The one false friend read as a
+dismissal is **20, "stop talking shop, let's eat", at 0.3785**.
+
+**The secondary measure §5.2 names, which is Ryan's worry, measured:** 1 of 10
+false friends comes back `dismissal` **by label**, and **0 of 10 at or above
+0.9** — indeed 0 of 10 at any floor at or above 0.4.
+
+**No floor is proposed from these twenty.** Choosing a threshold from the same
+sentences that diagnosed it would be fitting to the test set and unfalsifiable
+by construction; the twenty are now spent as a diagnostic. A floor is set on a
+different set, or set by Ryan as a policy choice on the asymmetry.
+
+#### LATENCY, DESCRIPTIVE ONLY, NO THRESHOLD ATTACHED
+
+Service `latency_ms` 92 to 100, median 96, spread **8 ms**. Client `wall_ms`
+92.0 to 100.2. Median client overhead (`wall_ms` − `latency_ms`) **0.16 ms**.
+Both are recorded because a single figure would hide the client's share. The
+uniformity is itself consistent with a deterministic classifier rather than a
+generation, and is reported as a description: no clause of §5.2 reads it and
+none is added here (a latency number with a bar beside it would be an
+acceptance criterion whatever it was labelled).
+
+#### THE NEAR MISS, WHICH IS PART OF WHAT THE MEASUREMENT IS WORTH
+
+The first dry run **REFUSED**: `REFUSING: section 5.1 parsed 10 row(s) numbered
+[1..10]; the pre-registration fixes 1-20 and this arm will not renumber, pad or
+drop`. §5.1's table is **four columns with two sentences per line** — `| # |
+dismissal | # | false friend |` — so ten lines carry twenty sentences, 1–10 in
+column 1 and 11–20 in column 3, and the parser had read column 1 only. **A table
+whose rows are not its units**, the same genus as reading 111 pytest node ids as
+111 function names when 14 were parametrised over 100. Without the refusal this
+would have been twenty calls on half the set, reported as forty, with an
+agreement figure that was real and a population that was not. The parser now
+asserts the four-column header, refuses any other layout, and asserts
+ten-and-ten before returning. There is also no expected-verdict column in §5.1:
+the arm is implied by which column a sentence sits in, so that is what the
+artefact records, verbatim, and nothing is inferred about what the answer ought
+to have been.
+
+#### VERDICT ON THE PROVISIONAL MARK: IT STAYS, AND NOT BECAUSE STEP 3 FAILED
+
+§6 item 1 made the floor provisional until step 3 passed. **Step 3 passed: both
+clauses are MET on a reading-invariant argument.** The mark stays anyway,
+because the run that was meant to validate the floor **refuted it instead** — 0
+of 40 calls clear 0.9, and 0 of 498 live decisions across every other question
+have ever reached it. A clause verdict cannot lift a mark that the same
+measurement has independently falsified.
+
+**What to tell Ryan, and the direction matters as much as the fact: at the
+shipped floor the feature cannot misfire and cannot fire.** #20 would be
+rejected, and so would all five genuine dismissals. gx10-2's asymmetry at
+`questions.py` is why that is the safe failure rather than a live hazard —
+every failure of this question leaves the robot TALKING. Nothing regressed: the
+pre-253 behaviour was a bare phrase match that withdrew on "stop talking shop,
+let's eat", and that is gone. What is missing is the new capability, not a
+working one.
+
+
 ## 6. Owed
 
-1. **Step 3's run** (§5), and the floor is provisional until it passes.
+1. ~~**Step 3's run** (§5), and the floor is provisional until it passes.~~
+   **RUN 2026-10-22 (§5.4, gx10-1).** Both clauses MET; the floor REFUTED by the
+   same run and still provisional. **The floor is now a decision for Ryan**, not
+   a measurement owed: 0.9 is above every confidence this service has ever
+   produced, on any question, in 498 live decisions. It is not set from these
+   twenty sentences.
 2. **Step 5's read** (gx10-1, after a week of live rows): candidates against
    confirmations against withdrawals, false friends counted by index, put to
    Ryan with the phrase list as it then stands.

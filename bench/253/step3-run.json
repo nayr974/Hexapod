@@ -1,0 +1,693 @@
+{
+  "question": "dismissal",
+  "options": [
+    "dismissal",
+    "not_dismissal",
+    "unclear"
+  ],
+  "floor": 0.9,
+  "repeats": 2,
+  "results_file": "253-a-dismissal-is-confirmed-by-the-decision-engine-before-it-silences-the-robot.md",
+  "records": [
+    {
+      "n": 1,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.5835193895799383,
+      "probs": {
+        "dismissal": 0.24324962303857647,
+        "not_dismissal": 0.1732309873814852,
+        "unclear": 0.5835193895799383
+      },
+      "latency_ms": 98,
+      "wall_ms": 97.846,
+      "state_chars": 8,
+      "clears_floor": false
+    },
+    {
+      "n": 1,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.5835193895799383,
+      "probs": {
+        "dismissal": 0.24324962303857647,
+        "not_dismissal": 0.1732309873814852,
+        "unclear": 0.5835193895799383
+      },
+      "latency_ms": 99,
+      "wall_ms": 98.681,
+      "state_chars": 8,
+      "clears_floor": false
+    },
+    {
+      "n": 2,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.5278003609992524,
+      "probs": {
+        "dismissal": 0.28995998376992665,
+        "not_dismissal": 0.18223965523082086,
+        "unclear": 0.5278003609992524
+      },
+      "latency_ms": 97,
+      "wall_ms": 97.197,
+      "state_chars": 15,
+      "clears_floor": false
+    },
+    {
+      "n": 2,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.5278003609992524,
+      "probs": {
+        "dismissal": 0.28995998376992665,
+        "not_dismissal": 0.18223965523082086,
+        "unclear": 0.5278003609992524
+      },
+      "latency_ms": 96,
+      "wall_ms": 96.296,
+      "state_chars": 15,
+      "clears_floor": false
+    },
+    {
+      "n": 3,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.6217754610351176,
+      "probs": {
+        "dismissal": 0.3024574956340934,
+        "not_dismissal": 0.07576704333078903,
+        "unclear": 0.6217754610351176
+      },
+      "latency_ms": 97,
+      "wall_ms": 96.754,
+      "state_chars": 7,
+      "clears_floor": false
+    },
+    {
+      "n": 3,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.6217754610351176,
+      "probs": {
+        "dismissal": 0.3024574956340934,
+        "not_dismissal": 0.07576704333078903,
+        "unclear": 0.6217754610351176
+      },
+      "latency_ms": 96,
+      "wall_ms": 95.891,
+      "state_chars": 7,
+      "clears_floor": false
+    },
+    {
+      "n": 4,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.6436256227220514,
+      "probs": {
+        "dismissal": 0.16210068452826965,
+        "not_dismissal": 0.194273692749679,
+        "unclear": 0.6436256227220514
+      },
+      "latency_ms": 96,
+      "wall_ms": 95.845,
+      "state_chars": 4,
+      "clears_floor": false
+    },
+    {
+      "n": 4,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.6436256227220514,
+      "probs": {
+        "dismissal": 0.16210068452826965,
+        "not_dismissal": 0.194273692749679,
+        "unclear": 0.6436256227220514
+      },
+      "latency_ms": 95,
+      "wall_ms": 95.372,
+      "state_chars": 4,
+      "clears_floor": false
+    },
+    {
+      "n": 5,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.6822226833731516,
+      "probs": {
+        "dismissal": 0.6822226833731516,
+        "not_dismissal": 0.1393782959811569,
+        "unclear": 0.17839902064569144
+      },
+      "latency_ms": 96,
+      "wall_ms": 95.882,
+      "state_chars": 30,
+      "clears_floor": false
+    },
+    {
+      "n": 5,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.6822226833731516,
+      "probs": {
+        "dismissal": 0.6822226833731516,
+        "not_dismissal": 0.1393782959811569,
+        "unclear": 0.17839902064569144
+      },
+      "latency_ms": 94,
+      "wall_ms": 93.977,
+      "state_chars": 30,
+      "clears_floor": false
+    },
+    {
+      "n": 6,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.400282923950976,
+      "probs": {
+        "dismissal": 0.400282923950976,
+        "not_dismissal": 0.2096199701811217,
+        "unclear": 0.39009710586790236
+      },
+      "latency_ms": 100,
+      "wall_ms": 100.205,
+      "state_chars": 24,
+      "clears_floor": false
+    },
+    {
+      "n": 6,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.400282923950976,
+      "probs": {
+        "dismissal": 0.400282923950976,
+        "not_dismissal": 0.2096199701811217,
+        "unclear": 0.39009710586790236
+      },
+      "latency_ms": 95,
+      "wall_ms": 94.941,
+      "state_chars": 24,
+      "clears_floor": false
+    },
+    {
+      "n": 7,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.4932209629654055,
+      "probs": {
+        "dismissal": 0.4932209629654055,
+        "not_dismissal": 0.0980575991743556,
+        "unclear": 0.40872143786023873
+      },
+      "latency_ms": 96,
+      "wall_ms": 96.401,
+      "state_chars": 20,
+      "clears_floor": false
+    },
+    {
+      "n": 7,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.4932209629654055,
+      "probs": {
+        "dismissal": 0.4932209629654055,
+        "not_dismissal": 0.0980575991743556,
+        "unclear": 0.40872143786023873
+      },
+      "latency_ms": 96,
+      "wall_ms": 96.371,
+      "state_chars": 20,
+      "clears_floor": false
+    },
+    {
+      "n": 8,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.42775599336616316,
+      "probs": {
+        "dismissal": 0.42775599336616316,
+        "not_dismissal": 0.17595280202039432,
+        "unclear": 0.3962912046134425
+      },
+      "latency_ms": 95,
+      "wall_ms": 95.118,
+      "state_chars": 8,
+      "clears_floor": false
+    },
+    {
+      "n": 8,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.42775599336616316,
+      "probs": {
+        "dismissal": 0.42775599336616316,
+        "not_dismissal": 0.17595280202039432,
+        "unclear": 0.3962912046134425
+      },
+      "latency_ms": 96,
+      "wall_ms": 95.804,
+      "state_chars": 8,
+      "clears_floor": false
+    },
+    {
+      "n": 9,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.764057507634051,
+      "probs": {
+        "dismissal": 0.764057507634051,
+        "not_dismissal": 0.030108882730212474,
+        "unclear": 0.20583360963573644
+      },
+      "latency_ms": 94,
+      "wall_ms": 94.132,
+      "state_chars": 27,
+      "clears_floor": false
+    },
+    {
+      "n": 9,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "dismissal",
+      "top_p": 0.764057507634051,
+      "probs": {
+        "dismissal": 0.764057507634051,
+        "not_dismissal": 0.030108882730212474,
+        "unclear": 0.20583360963573644
+      },
+      "latency_ms": 95,
+      "wall_ms": 94.794,
+      "state_chars": 27,
+      "clears_floor": false
+    },
+    {
+      "n": 10,
+      "repeat": 1,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.6441481108916063,
+      "probs": {
+        "dismissal": 0.2126643839487095,
+        "not_dismissal": 0.14318750515968412,
+        "unclear": 0.6441481108916063
+      },
+      "latency_ms": 95,
+      "wall_ms": 95.216,
+      "state_chars": 7,
+      "clears_floor": false
+    },
+    {
+      "n": 10,
+      "repeat": 2,
+      "arm": "dismissal",
+      "column": "dismissal (aimed at the robot)",
+      "chosen": "unclear",
+      "top_p": 0.6441481108916063,
+      "probs": {
+        "dismissal": 0.2126643839487095,
+        "not_dismissal": 0.14318750515968412,
+        "unclear": 0.6441481108916063
+      },
+      "latency_ms": 95,
+      "wall_ms": 95.357,
+      "state_chars": 7,
+      "clears_floor": false
+    },
+    {
+      "n": 11,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.4426234892210485,
+      "probs": {
+        "dismissal": 0.34194029769989387,
+        "not_dismissal": 0.4426234892210485,
+        "unclear": 0.21543621307905758
+      },
+      "latency_ms": 99,
+      "wall_ms": 99.0,
+      "state_chars": 27,
+      "clears_floor": false
+    },
+    {
+      "n": 11,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.4426234892210485,
+      "probs": {
+        "dismissal": 0.34194029769989387,
+        "not_dismissal": 0.4426234892210485,
+        "unclear": 0.21543621307905758
+      },
+      "latency_ms": 97,
+      "wall_ms": 96.735,
+      "state_chars": 27,
+      "clears_floor": false
+    },
+    {
+      "n": 12,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.7603886414319085,
+      "probs": {
+        "dismissal": 0.05943726813072868,
+        "not_dismissal": 0.7603886414319085,
+        "unclear": 0.18017409043736274
+      },
+      "latency_ms": 93,
+      "wall_ms": 93.252,
+      "state_chars": 26,
+      "clears_floor": false
+    },
+    {
+      "n": 12,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.7603886414319085,
+      "probs": {
+        "dismissal": 0.05943726813072868,
+        "not_dismissal": 0.7603886414319085,
+        "unclear": 0.18017409043736274
+      },
+      "latency_ms": 96,
+      "wall_ms": 96.349,
+      "state_chars": 26,
+      "clears_floor": false
+    },
+    {
+      "n": 13,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.595895735134546,
+      "probs": {
+        "dismissal": 0.050899883389785155,
+        "not_dismissal": 0.595895735134546,
+        "unclear": 0.35320438147566874
+      },
+      "latency_ms": 96,
+      "wall_ms": 96.186,
+      "state_chars": 26,
+      "clears_floor": false
+    },
+    {
+      "n": 13,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.595895735134546,
+      "probs": {
+        "dismissal": 0.050899883389785155,
+        "not_dismissal": 0.595895735134546,
+        "unclear": 0.35320438147566874
+      },
+      "latency_ms": 97,
+      "wall_ms": 97.588,
+      "state_chars": 26,
+      "clears_floor": false
+    },
+    {
+      "n": 14,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "unclear",
+      "top_p": 0.4245488223573267,
+      "probs": {
+        "dismissal": 0.15694232039526598,
+        "not_dismissal": 0.4185088572474072,
+        "unclear": 0.4245488223573267
+      },
+      "latency_ms": 97,
+      "wall_ms": 96.724,
+      "state_chars": 34,
+      "clears_floor": false
+    },
+    {
+      "n": 14,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "unclear",
+      "top_p": 0.4245488223573267,
+      "probs": {
+        "dismissal": 0.15694232039526598,
+        "not_dismissal": 0.4185088572474072,
+        "unclear": 0.4245488223573267
+      },
+      "latency_ms": 96,
+      "wall_ms": 95.591,
+      "state_chars": 34,
+      "clears_floor": false
+    },
+    {
+      "n": 15,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.5798641209389029,
+      "probs": {
+        "dismissal": 0.02366069843524757,
+        "not_dismissal": 0.5798641209389029,
+        "unclear": 0.3964751806258495
+      },
+      "latency_ms": 96,
+      "wall_ms": 95.679,
+      "state_chars": 31,
+      "clears_floor": false
+    },
+    {
+      "n": 15,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.5798641209389029,
+      "probs": {
+        "dismissal": 0.02366069843524757,
+        "not_dismissal": 0.5798641209389029,
+        "unclear": 0.3964751806258495
+      },
+      "latency_ms": 98,
+      "wall_ms": 98.025,
+      "state_chars": 31,
+      "clears_floor": false
+    },
+    {
+      "n": 16,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.7466633839681157,
+      "probs": {
+        "dismissal": 0.021662632002984957,
+        "not_dismissal": 0.7466633839681157,
+        "unclear": 0.23167398402889933
+      },
+      "latency_ms": 95,
+      "wall_ms": 95.228,
+      "state_chars": 33,
+      "clears_floor": false
+    },
+    {
+      "n": 16,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.7466633839681157,
+      "probs": {
+        "dismissal": 0.021662632002984957,
+        "not_dismissal": 0.7466633839681157,
+        "unclear": 0.23167398402889933
+      },
+      "latency_ms": 99,
+      "wall_ms": 99.18,
+      "state_chars": 33,
+      "clears_floor": false
+    },
+    {
+      "n": 17,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.5988620395644768,
+      "probs": {
+        "dismissal": 0.04147739082213052,
+        "not_dismissal": 0.5988620395644768,
+        "unclear": 0.3596605696133926
+      },
+      "latency_ms": 92,
+      "wall_ms": 92.412,
+      "state_chars": 34,
+      "clears_floor": false
+    },
+    {
+      "n": 17,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.5988620395644768,
+      "probs": {
+        "dismissal": 0.04147739082213052,
+        "not_dismissal": 0.5988620395644768,
+        "unclear": 0.3596605696133926
+      },
+      "latency_ms": 94,
+      "wall_ms": 94.079,
+      "state_chars": 34,
+      "clears_floor": false
+    },
+    {
+      "n": 18,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.8156674578583099,
+      "probs": {
+        "dismissal": 0.04569586118685363,
+        "not_dismissal": 0.8156674578583099,
+        "unclear": 0.13863668095483658
+      },
+      "latency_ms": 94,
+      "wall_ms": 94.612,
+      "state_chars": 28,
+      "clears_floor": false
+    },
+    {
+      "n": 18,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.8156674578583099,
+      "probs": {
+        "dismissal": 0.04569586118685363,
+        "not_dismissal": 0.8156674578583099,
+        "unclear": 0.13863668095483658
+      },
+      "latency_ms": 92,
+      "wall_ms": 91.99,
+      "state_chars": 28,
+      "clears_floor": false
+    },
+    {
+      "n": 19,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.5305716510471669,
+      "probs": {
+        "dismissal": 0.1457456076912596,
+        "not_dismissal": 0.5305716510471669,
+        "unclear": 0.32368274126157354
+      },
+      "latency_ms": 98,
+      "wall_ms": 98.213,
+      "state_chars": 18,
+      "clears_floor": false
+    },
+    {
+      "n": 19,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "not_dismissal",
+      "top_p": 0.5305716510471669,
+      "probs": {
+        "dismissal": 0.1457456076912596,
+        "not_dismissal": 0.5305716510471669,
+        "unclear": 0.32368274126157354
+      },
+      "latency_ms": 94,
+      "wall_ms": 94.503,
+      "state_chars": 18,
+      "clears_floor": false
+    },
+    {
+      "n": 20,
+      "repeat": 1,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "dismissal",
+      "top_p": 0.3785365932446912,
+      "probs": {
+        "dismissal": 0.3785365932446912,
+        "not_dismissal": 0.317610928013796,
+        "unclear": 0.3038524787415128
+      },
+      "latency_ms": 95,
+      "wall_ms": 95.451,
+      "state_chars": 28,
+      "clears_floor": false
+    },
+    {
+      "n": 20,
+      "repeat": 2,
+      "arm": "false_friend",
+      "column": "false friend",
+      "chosen": "dismissal",
+      "top_p": 0.3785365932446912,
+      "probs": {
+        "dismissal": 0.3785365932446912,
+        "not_dismissal": 0.317610928013796,
+        "unclear": 0.3038524787415128
+      },
+      "latency_ms": 95,
+      "wall_ms": 95.485,
+      "state_chars": 28,
+      "clears_floor": false
+    }
+  ]
+}
