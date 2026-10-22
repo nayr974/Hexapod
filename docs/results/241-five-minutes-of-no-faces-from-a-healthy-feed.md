@@ -791,19 +791,33 @@ from -- a worktree artefact, not a tree fault. 17 deselected = 11 `live` + 6
 
 ## 8. The receipt, and what the window cost
 
-Section 8 by a publishing agent (`pub241`), 2026-10-22, from a third tmpfs
-worktree `/dev/shm/hexapod-241-pub` checked out at the same
-`HEAD bedc210b302de97d122bfd29b10f5c40e0ba3eaf` /
-`TREE 836bd8d61338489a7692beed68b31368b1da572b` the receipt certified. Every
-figure below was **measured on gx10-1 today**, and each carries where it was
-read: *receipt* for `/home/ryan/bench-archive/241/gates241/gates/receipt.txt`,
-*journal* for the `gates241` unit's journal, *cost file* for
-`/home/ryan/bench-archive/241/gates241/window_cost.txt`, *store* for a
-read-only `sqlite3 'file:...hexapod.db?mode=ro'` query. Nothing here was
-re-run: this section reconciles four records against each other and reports
-where they disagree.
+**Two receipts, and only the second certifies anything.** Section 8 by a
+publishing agent (`pub241`, amended by `amend241`), 2026-10-22, from a third
+tmpfs worktree `/dev/shm/hexapod-241-pub`. The work was receipted twice.
+**gates241** (10:04Z -> 11:24Z) was green, and is **void**: gx10-2 landed task
+242 on `origin/main` while it ran, and the clean rebase that followed moved the
+code subtrees off the tree it certified. **gates241b** (11:51Z -> 13:10Z) ran
+on `HEAD 96a796bfecba319426e36aa1c8bc6f5fe2e75fa5` /
+`TREE a9fe35d4a33eb7a408b5a9adce73fad1e8f39f1b`, which is the tree this file is
+committed on top of and the tree that will land. Both are reported. A receipt
+overtaken by events is part of this record, and its figures are not retracted
+by being superseded -- they are figures about a tree nobody will push.
 
-### 8.1 The receipt
+Every figure below was **measured on gx10-1 today**, and each carries where it
+was read: *receipt* for `gates/receipt.txt` under
+`/home/ryan/bench-archive/241/gates241/` or `.../gates241b/`, *journal* for the
+`gates241` / `gates241b` units' journals, *cost file* for the matching
+`window_cost.txt`, *store* for a read-only
+`sqlite3 'file:...hexapod.db?mode=ro'` query, *measured here* for a git or
+module read taken in this worktree while writing the section. A figure that
+came from the orchestrating session and could not be reconciled against a file
+here is marked *relayed*. No gate was re-run for this section.
+
+### 8.1 The first receipt, gates241 -- green, and then void
+
+The tree it certified was `HEAD bedc210b302de97d122bfd29b10f5c40e0ba3eaf` /
+`TREE 836bd8d61338489a7692beed68b31368b1da572b`, and everything in this
+subsection is a true report about that tree.
 
 **Launched 10:04:42.537Z** (journal) as a transient `--user` unit `gates241`,
 `--collect`, running `tools/window_receipt.sh` from the build worktree
@@ -923,7 +937,177 @@ stopped (`tools/window_receipt.sh:302`). This receipt proceeded because the
 outage was declared **and taken** -- `four_gates.sh` verified the container
 stopped before it would run -- not because a hold was overridden.
 
-### 8.2 The cost of the window, measured
+**And then it was void.** Nothing above is withdrawn; what changed is the world
+around it. While this receipt ran, gx10-2 landed task 242 and `origin/main`
+moved from `432e0b72` to `49d9b2e0` -- two commits, `b8b10f89` and `49d9b2e0`
+(measured here from the worktree's own refs). `tools/push_gate.sh --prepare`
+read that and refused on its own premises. The incoming span is **12 paths, 10
+of them code** (measured here, `git diff --name-only 432e0b72 49d9b2e0`; the
+two non-code paths are `docs/architecture/personality.md` and 242's own results
+file), and `tools/union_check.py` returned **verdict 3**, whose gloss the gate
+prints beside the number:
+
+```
+incoming verdict 3 (0 docs-only, 3 CODE ARRIVED -> receipt AFTER this rebase,
+  4 a read dependency, 2 population)
+```
+
+(`tools/push_gate.sh:647`).
+
+**The route refuses twice over, and both refusals are structural.** Reading
+`do_push_docs_union` in order (`tools/push_gate.sh:684-710`): it takes the
+union verdict on the incoming span first and exits **5** on anything non-zero
+(`REFUSING: the incoming span is not docs-only; retake the receipt`, line 701),
+which is where `--push-docs-union 836bd8d6` would have stopped at that moment.
+Past that it rebases, and only then asserts the code subtrees against the
+receipted tree -- and the rebase is exactly what makes that assertion fail,
+because it rewrote the code subtrees off `836bd8d6`, so the next check exits
+**6** (`REFUSING: <n> code subtree(s) moved since the receipt`, line 128) by
+construction. There is no ordering of those two steps in which this receipt
+survives.
+
+**The gate refused on its own premises, not on anyone's judgement.** No
+operator decided the receipt was no longer good enough. The route's own
+precondition -- every code subtree unchanged since the receipt -- stopped being
+true while the receipt was running, and the tool that checks it said so. The
+two properties are independent: gates241 is a **correct** receipt and a
+**void** one, and neither reading corrects the other.
+
+The rebase that followed was onto 242's two commits and onto four later
+docs-only commits from the planning session (`bdbc2884`, `6c9a1d07`,
+`c41faa03`, `22fdf664`; measured here, `git diff --name-only 49d9b2e0
+22fdf664` is 13 paths, all `CLAUDE.md` or under `docs/`). It was textually
+clean. A clean rebase is not a reason to trust the old receipt -- it is the
+mechanism that voided it.
+
+### 8.2 The receipt that certifies this tree: gates241b
+
+**Launched 11:51:40.481Z** (journal) as a transient `--user` unit `gates241b`,
+`--collect`, running `tools/window_receipt.sh` from the tree under receipt:
+
+```
+/dev/shm/hexapod-241-pub /home/ryan/bench-archive/241/gates241b 90
+  --window-minutes 70 --engine-outage tier-a
+```
+
+This time the tree under receipt and the tree the script is tracked in are the
+same directory, and the wrapper's own path check says so:
+`######## paths (235): this script's tree /dev/shm/hexapod-241-pub`, then
+`worktree under receipt /dev/shm/hexapod-241-pub -- the same tree this script
+is tracked in` (journal, 11:51:40.491Z and .492Z). A receipt run from a
+different checkout of the same commit is a different pairing, so the check is
+printed rather than assumed.
+
+**Mode.** `######## MODE FULL  (classifier rc=1, tool
+/dev/shm/hexapod-241-pub/tools/receipt_mode.py)` (journal, 11:51:42.251Z);
+`mode: FULL` in the receipt's first line, on the same four `perception/`
+reasons as gates241. The span is **8 paths** over `origin/main..HEAD`
+(receipt) -- one more than gates241's 7, and the extra path is this results
+file.
+
+**Tree identity, printed twice.** `HEAD 96a796bfecba319426e36aa1c8bc6f5fe2e75fa5`,
+`TREE a9fe35d4a33eb7a408b5a9adce73fad1e8f39f1b`, `dirty-lines-before 0`,
+`dirty-lines-after 0` (receipt; the journal prints the same HEAD and tree at
+11:51:42.293Z).
+
+**The import site.**
+`import-site: 4 of 4 resolved inside /dev/shm/hexapod-241-pub, 4 expected`,
+with `IMPORT-SITE interpreter /home/ryan/Repos/Hexapod/.venv/bin/python`
+(receipt). The worktree's tests ran against the worktree's code, in the live
+venv.
+
+**Five gates, every one exit 0** (receipt):
+
+```
+RECEIPT end 2026-10-22T13:01:38Z sum-of-exits 0 over 5 gates:
+  lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
+
+| gate | window (receipt) |
+|---|---|
+| lint | 11:51:46Z -> 11:51:50Z |
+| test | 11:51:50Z -> 12:02:35Z |
+| test-overlay | 12:02:36Z -> 12:03:03Z |
+| test-orders | 12:03:03Z -> 12:32:54Z |
+| test-clock | 12:32:54Z -> 13:01:38Z |
+
+**The counts, as passed+skipped with the skip set named.** The `test` gate's
+suite arm: `9766 passed, 16 skipped, 17 deselected, 1 xfailed, 281 warnings in
+570.62s`; its replay arm, a second pytest invocation on the same gate:
+`5 passed, 2 skipped, 9793 deselected, 2 warnings in 72.38s`. `test-overlay`:
+`34 passed in 26.76s`. `test-orders` ran the suite three more times in three
+different module orders at **9766 passed** each (571.14s, 571.71s, 569.02s)
+plus the replay arm again (73.00s). `test-clock` reported `OK: the 5 known
+artefacts and nothing else` at +30, +180 and +400 days, and `no literal in
+tests/ is inside a window the clock is`. All receipt.
+
+The skip set is the same three declared files, and the scan grew by one:
+
+```
+module-skips 1 of 3 declared file(s) stop collection here:
+  34 test(s) uncollected, 17 collected, of 353 test_*.py scanned
+```
+
+**353**, where gates241 read **352** -- 242 added one test file,
+`tests/rules/test_social_one_focus.py` (measured here,
+`git diff --name-only 432e0b72 49d9b2e0`). The 34 cv2 tests are again
+UNCOLLECTED by `make test` and are again exactly the 34 `test-overlay` passed.
+
+**The comparison that matters: 9733 -> 9766, a difference of +33.** gates241
+ran 9733 on `836bd8d6`; gates241b ran **9766** on `a9fe35d4`. The only code to
+arrive between those two trees is 242's two commits -- the four later commits
+on `origin/main` are docs-only, measured here -- so the **+33 is the tests 242
+added**. One tree now certifies both tasks' suites. That is what the collision
+gave back, and it is the whole of what it gave back.
+
+**The midgate census is again why the bracket zeros are readings and not
+arithmetic.** `MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 4s`
+(receipt), having matched its own two processes by name:
+`uv run pytest` (pid 529678) and
+`.venv/bin/python .venv/bin/pytest -q` (pid 529681). Every bracket and
+mid-gate `census` line in the receipt reads `foreign=0`.
+
+**NVRM, with its denominator.** `nvrm-in-window 0`, and on the same check
+`nvrm-zero-check: 2 kernel lines in-window; 1430 since boot by the SAME --since
+mechanism` (receipt). Two in-window kernel lines against 1430 since boot is
+what makes the in-window zero a reading rather than a `--since` form that
+matches nothing. `gpu 3 %, 11.71 W`.
+
+**The guard.** `GUARD ARMED, fires Thu 2026-10-22 13:21:42 UTC regardless of
+what happens to this script` (journal, 11:51:42.319Z), and
+`guard disarmed (clean finish)` at 13:10:36.370Z.
+
+**Tier A.** Stopped at 11:51:42, confirmed by state and not by the stop
+command's exit: `stop at 2026-10-22T11:51:42; state exited TierA=000 (expect
+000)` (journal, 11:51:43.982Z). Brought back by `docker start qwen38-flash` at
+13:01:38.919Z, with the container's own `startedAt`
+`2026-10-22T13:01:38.944413979Z`. The return was verified in two stages inside
+one check (`tools/window_receipt.sh:362-377`): the poll on
+`http://127.0.0.1:18300/v1/models` reached **200** after ~540 s, and only then
+was the container log's last `Application startup complete` read -- stamped
+`2026-10-22T13:10:31.157735801Z` -- and compared against the start:
+`serve line is NEWER than this start -- up` (journal, 13:10:36.357Z and
+.361Z). The 200 comes first and the serve-line comparison after it; a 200 alone
+would not distinguish this start's engine from a stale one.
+`######## TIER A OUTAGE END (start_engine rc=0)` at 13:10:36.362Z, and
+`######## DONE (mode=FULL four_gates=0 engine=0)` at 13:10:36.548Z. The unit
+`Consumed 36min 22.781s CPU time, 4.9G memory peak` (journal).
+
+**The grid, and the wrapper's gloss on the exit that matters.** Verdict
+`PROCEEDING (grid exit 95, outage tier-a)` (receipt), as before, with the
+outage declared and taken. `four_gates.sh exited 0`, and the wrapper prints
+what that number excludes rather than leaving a bare 0 to be read:
+
+```
+four_gates.sh exited 0  (0 green, 1 a red gate, 97 a census VOID; the per-gate
+  record is the sum-of-exits line)
+```
+
+(journal, 13:01:38.917Z). A reader who did not know 97 was a possible exit
+would not know what this 0 ruled out, and the per-gate record is the
+sum-of-exits line above, not this one.
+
+### 8.3 The cost of the first window, measured
 
 The receipt printed three `KILLED --` lines. Those are the grid's **prediction**
 from declared cron spans, not a measurement. What the window actually ate,
@@ -989,13 +1173,71 @@ passes eaten at gate `gates:not-voice`. Both zeros carry a positive control of
 the same query shape: **148** all-time ERROR runs at that gate, over **16059**
 `runs` rows all time. So they are readings, not dead queries.
 
-### 8.3 Nine tests that are a function of the engine, not of the tree
+### 8.4 The second window's cost, and why it was cheaper
+
+**The cost line** (cost file, window
+`[2026-10-22T11:51:42, 2026-10-22T13:10:31]`): **0** of his turns (`role='user'`
+and `source IN ('voice','web')`; the bare `role='user'` count in the same
+window is also 0, and the file marks it as *not* his count), and **0** faculty
+passes eaten at gate `gates:not-voice`. The controls are the same shape and the
+same figures as the first window's: **148** all-time ERROR runs at that gate,
+over **16059** `runs` rows all time. So both zeros are readings and not dead
+queries.
+
+**One `KILLED` line this time, and it is the false one.** The grid printed
+exactly **one** `KILLED --` line, `nightly_window`, asserting a model call can
+be in flight to 11:55:00Z (receipt grid lines) -- the same claim section 8.3
+refuses from the completion row. Re-read here at 13:15Z: the job ran
+08:45:00.000Z -> 08:46:08.088Z, `last_status=success` (store), finishing **3 h
+5 min before this window opened**. Nothing is new about that refusal. What is
+new is that it is now the window's entire predicted cost.
+
+**And no model job fired inside the window.** Measured here (store,
+read-only, 13:15Z) over the grid's five cron jobs: the two that fired inside
+`[11:51:42, 13:10:31]` are `mind_taste` (13:00:00.037Z, two scheduler ledger
+rows) and `mind_music_scrobble` (`jobs.last_start` 13:10:00.102Z), which are
+the grid's two `[no model]` rows. `boundary_0400` fired 11:00:00.002Z,
+**51 minutes before** this window opened -- it is the first window's casualty,
+not this one's. `briefing_fetch` is due **13:17:00Z** (receipt:
+`next model fire briefing_fetch at 2026-10-22T13:17:00Z`, model call in flight
+to 13:25:00Z, outside the window), which is after the engine was back at
+13:10:31Z; its `last_start` is still 10:17:00.105Z, the fire the first window
+ate. The control for those zeros: the same scheduler-source query returns
+**54** ledger rows inside the window against **652** for the day, so it reaches
+rows.
+
+**So gates241b cost one claim refused and zero real kills**, against gates241's
+two real fires and one claim refused.
+
+**The conclusion, and its bound.** The second window was cheaper **because of
+when it fell relative to the cron grid**, and for no other reason.
+10:04Z -> 11:24Z straddles `briefing_fetch`'s 10:17Z fire and
+`boundary_0400`'s 11:00Z; 11:51Z -> 13:10Z falls in the gap between 11:00Z and
+13:17Z. Nothing the operator did differently bought that, no part of the retake
+was better planned than the first run, and the grid was published in the
+receipt both times. A void receipt followed by a cheap retake is not a trade
+anyone chose, and reading the second window as a saving would be reading luck
+as method.
+
+**What this pair happens to demonstrate about the cost measure itself.** The
+window's end stamp is not when the gates finished. `four_gates.sh` exited at
+13:01:38Z; the window closes at **13:10:31Z**, the serve line, and the wrapper
+labels the choice: `end is the serve line (fresh, newer than this start) --
+the robot-facing end` (journal, 13:10:36.403Z). The **8 min 53 s** between
+those two stamps is the engine loading, and it is inside the cost because it is
+inside the robot's silence. The window's cost is measured to the moment the
+robot could answer again, not to the moment the gates were done -- and on this
+pair that difference is more than a tenth of the whole outage.
+
+### 8.5 Nine tests that are a function of the engine, not of the tree
 
 Earlier today, with Tier A up, `make test` on this box showed **nine** failures
 in `tests/test_four_gates.py` (section 7.7 records them, with a pristine
-`origin/main` control that failed the same nine). Inside this receipt, with
+`origin/main` control that failed the same nine). Inside **gates241**, with
 Tier A stopped, that file contributed **105 passes** to the 9733 and **zero**
-failures. That 105 is derived rather than read off the receipt, which prints
+failures. (Every figure in this subsection is about gates241's tree
+`836bd8d6`; section 8.6 carries the one figure that 242 moved.) That 105 is
+derived rather than read off the receipt, which prints
 `-q` totals and no per-file counts: the standalone run below collects 105 from
 this one file, and section 7.7's whole-tree `9,724 passed ... 9 failed` plus
 exactly these nine failures is the receipt's 9733.
@@ -1054,7 +1296,44 @@ remains owed is a different thing: nothing isolates these nine tests from the
 live container, so the suite's verdict on that one file is a function of
 whether the robot's engine happens to be serving.
 
-### 8.4 What is still owed on 241
+### 8.6 What the collision cost, and what it proved
+
+**What it cost.** The retake cost one further Tier A outage of **78 min 49 s**
+(11:51:42Z -> 13:10:31Z, the robot-facing bounds above). This morning's
+briefing was already lost to the first outage -- 78 items reached the
+summariser and produced 0 stories at 10:20:05.625Z (section 8.3) -- so the
+second window did not lose it again, and nothing recovered it either. The
+briefing is lost once, by the first receipt, and the collision's price is those
+78 min 49 s.
+
+**What it proved.** The two collisions 242 created were both **checked**, not
+assumed. A clean textual merge was the reason to check and not a reason to
+relax: the merge is a statement about lines, and both of these are statements
+about values.
+
+*The `row_keys` mirror holds.* `MIRRORED` is derived from perception's module
+by `vars(pk)` at `tests/rules/test_row_keys.py:499`, and parametrizes the
+per-name assertions at `:524-533` -- `hasattr(bk, name)` at `:532`, value
+equality at `:533`. Re-derived here against both modules in this worktree, it
+is **353** names, every one present in `brain.row_keys` and every one equal,
+with all **34** `FACES_*` names present and equal. 242 added **13** names
+(`BODY_GAZE_ASIDES_EVENT`, ten `GAZE_ASIDES_*`, `GAZE_ASIDES_FIELDS` /
+`GAZE_ASIDES_WRITES` among them, and `KEY_RUNG_PREFIXES`; measured here from
+its diff), so the intersection with 241's 34 is **zero** -- and 242 touched no
+file under `perception/` at all, so the parametrization's source was not in its
+diff. In `brain/src/brain/row_keys.py`, the one file both tasks edit, 242's
+hunks are at `:186`, `:299`, `:763` and `:2945` against 241's `:574`, `:1336`
+and `:1555`: disjoint.
+
+*Brief 251's nine engine-coupled tests stand unchanged.* With the engine up,
+`tests/test_four_gates.py` reads `9 failed, 97 passed`, and the nine failures
+are the same nine names section 8.5 lists (*relayed* from the orchestrating
+session; not re-run for this section). The one figure that moved is the passes,
+96 -> 97, which is consistent with 242 adding 166 lines to that file (measured
+here). So the nine are still a function of the box and not of the tree, and 242
+did not change which nine.
+
+### 8.7 What is still owed on 241
 
 **Step 5 is owed.** The next zero-face stretch with Ryan in the room, read
 after the two instruments are live, has not been taken -- and the instruments
