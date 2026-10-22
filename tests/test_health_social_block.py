@@ -153,8 +153,16 @@ def test_health_carries_a_social_key_and_names_the_disabled_case():
     """
     health = _brain().health()
     assert "social" in health, "the block task 139's comment already promised"
-    assert health["social"] == {
-        "enabled": False, "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable"}
+    assert health["social"]["enabled"] is False
+    assert health["social"]["reason"] == "BRAIN_SOCIAL_MOMENT=0 or unavailable"
+    #: TASK 228: `addressing` IS PUBLISHED ON THE DISABLED BLOCK TOO, which is
+    #: the point of it sitting outside the early return: the moment task is
+    #: behind `BRAIN_SOCIAL_MOMENT` and the addressing gate is not, so "is the
+    #: robot listening to me" is answerable on a box where the moment is off.
+    assert set(health["social"]) == {"enabled", "reason", "addressing"}
+    assert health["social"]["addressing"]["mode"] is None, (
+        "no gate stack before start(), and the block says so rather than lying"
+    )
 
 
 def test_the_disabled_block_is_reached_before_start_and_never_raises():
@@ -201,6 +209,9 @@ def test_the_enabled_block_names_its_whole_key_set(store):
     brain = _brain()
     brain.social_moment_task = _task(store, now=now)
     assert set(brain.health()["social"]) == {
+        #: TASK 228: the addressing state, published whatever the moment is
+        #: doing (see the disabled-block arm above).
+        "addressing",
         "enabled", "notified", "skipped", "ticks", "answered", "scored",
         "focus_raised", "migrated", "migration_rows", "migrations_empty",
         "migrations_stale",

@@ -2285,6 +2285,12 @@ class Brain:
             clock=clock,
             swallowed=self._record_swallow,
         )
+        #: TASK 228: the dismissal's 15 minutes, wired LATE-BOUND for
+        #: `_gaze_decision`'s reason -- `self.social_moment` is built later
+        #: and may be None for the whole process (`BRAIN_SOCIAL_MOMENT=0`), so
+        #: the callable reads it at the call and the gate owns no reference to
+        #: an object that might never exist.
+        self.gates.bind(withdraw=self._social_withdraw)
         # TASK 70 PART A.3, why the gate stack and the `rest` family are built
         # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool
         # like any other, so registering it after the alignment left the boot
@@ -5850,13 +5856,62 @@ class Brain:
         barriers, where an exception would turn a warm-up into a start failure.
         """
         task = self.social_moment_task
+        #: TASK 228: THE ADDRESSING STATE IS PUBLISHED WHATEVER THE MOMENT IS
+        #: DOING, and that is the point of putting it outside the early return
+        #: below. The moment task is behind `BRAIN_SOCIAL_MOMENT`; the
+        #: addressing gate is not, it ships enforcing, and "is the robot
+        #: listening to me" must be answerable on a box where the moment is
+        #: off. A key that appears only under one knob is the conditional-key
+        #: fault, where a reader cannot tell "no target" from "not published".
+        addressing = self._addressing_health()
         if task is None:
             return {"enabled": False,
-                    "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable"}
+                    "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable",
+                    "addressing": addressing}
         try:
-            return {"enabled": True, **task.describe()}
+            return {"enabled": True, "addressing": addressing, **task.describe()}
         except Exception as exc:
-            return {"enabled": True, "error": repr(exc)}
+            return {"enabled": True, "addressing": addressing, "error": repr(exc)}
+
+    def _addressing_health(self) -> dict[str, Any]:
+        """`/health.social.addressing`: the state, its person and what it missed.
+
+        Brief 228 step 1 asks for the state on `/health.social` and as a
+        console badge. `window_left_s` is `None` when the robot has not spoken
+        -- NOT 0.0, which means the 20 s reply window ran out -- because a
+        blank that collapses "nothing is being waited for" into "the wait is
+        over" is the fault 242 took out of the openness row's `why`.
+
+        Never raises: this runs under both of `deploy/brain.service`'s
+        `ExecStartPre` barriers, where an exception turns a warm-up into a
+        start failure.
+        """
+        if self.gates is None:
+            return {"mode": None, "reason": "no gate stack on this process"}
+        try:
+            state = self.gates.addressing
+            return {
+                "mode": self.gates.config.addressing_mode,
+                "window_left_s": state.window_left(time.time()),
+                **state.as_row(),
+            }
+        except Exception as exc:  # noqa: BLE001
+            return {"mode": None, "error": repr(exc)}
+
+    def _social_withdraw(self, who: str, for_s: float) -> bool:
+        """Withdraw one person's bids for `for_s` seconds. Task 228.
+
+        The gate calls this on a hard dismissal; `Moment.withdraw` is the
+        owner of the window and this is its first production caller. Returns
+        whether the withdrawal was taken, so a caller (and a test) can tell
+        "no moment on this process" from "done" -- a bare None would collapse
+        the two.
+        """
+        moment = self.social_moment
+        if moment is None:
+            return False
+        moment.withdraw(who, for_s=float(for_s))
+        return True
 
     def health(self) -> dict[str, Any]:
         """200 either way; `status` is `warming` until the warm turn is done.
@@ -6052,6 +6107,11 @@ class Brain:
                 "presence": self.gates.config.presence_mode if self.gates else None,
                 "rest": self.gates.config.rest_mode if self.gates else None,
                 "floor": self.gates.config.floor_mode if self.gates else None,
+                #: TASK 228: the fourth gate, beside its three siblings, so a
+                #: reader of this block sees the whole stack and not the three
+                #: that existed when it was written. It is the only one whose
+                #: default is `enforce`.
+                "addressing": self.gates.config.addressing_mode if self.gates else None,
                 "wake_names": list(self.gates.config.wake_names) if self.gates else [],
                 "silence_hold": bool(self.config.silence),
                 #: TASK 171. `asleep` is the ONE predicate every producer reads

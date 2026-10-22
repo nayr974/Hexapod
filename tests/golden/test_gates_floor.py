@@ -153,6 +153,12 @@ def make_engine(store, clock, wall, *, gateway=None, **knobs):
     knobs.setdefault("wake_names", NAMES)
     knobs.setdefault("wake_aliases", ())
     knobs.setdefault("floor_classifier", False)  # RRRobot's "no set_cortex" default
+    #: TASK 228: THIS HARNESS IS ABOUT ANOTHER GATE, so it pins the
+    #: addressing gate OFF rather than inheriting the live default, which is
+    #: `enforce`. 195's lesson in one line: an arm that drives a
+    #: mode-selected feature pins its mode, or its coverage is a property of
+    #: whatever the tree currently defaults to.
+    knobs.setdefault("addressing_mode", MODE_OFF)
     gateway = gateway or ScriptedGateway()
     stack = GateStack(
         config=dataclasses.replace(GateConfig(), **knobs),

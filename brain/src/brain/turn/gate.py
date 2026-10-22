@@ -44,6 +44,21 @@ class GateDecision:
     which: str = "admit-all"
     reason: str = ""
     frames: tuple[dict[str, Any], ...] = ()
+    #: TASK 228: does this DROP store the utterance as `turns.source =
+    #: 'overheard'`? Only the addressing gate sets it and only on an enforced
+    #: drop (`gates._apply`).
+    #:
+    #: **IT IS NEW BEHAVIOUR AND NOT A RE-POINTING.** `RunEngine.overheard`
+    #: has existed since task 45 with ONE caller -- the body websocket's
+    #: `chat.overheard` (`body/server.py:594-607`) -- whose only senders are
+    #: `bench/08`, and a gate drop has always written a `turn_dropped` ledger
+    #: row and NO `turns` row at all (`engine.py:775-787`). So `overheard` is a
+    #: row the robot has never written in anger: 0 rows in the census week,
+    #: and the 16 all-time are the bench's (results 228's census part).
+    #: A reader comparing step 6's count against "the week before" is
+    #: comparing against a structural zero, which is why the brief's
+    #: comparison is the gates' own would-drop counts instead.
+    overhear: bool = False
 
     @classmethod
     def admitted(cls, which: str = "admit-all") -> GateDecision:

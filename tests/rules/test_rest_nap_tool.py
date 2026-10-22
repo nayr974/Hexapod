@@ -44,7 +44,9 @@ def clock():
 def awake_stack(store, clock, **knobs) -> GateStack:
     knobs.setdefault("rest_mode", MODE_ENFORCE)
     stack = GateStack(
-        config=GateConfig(presence_mode=MODE_OFF, floor_mode=MODE_OFF, **knobs),
+        config=GateConfig(presence_mode=MODE_OFF, floor_mode=MODE_OFF,
+                          #: TASK 228: pinned off -- this file is the nap tool's.
+                          addressing_mode=MODE_OFF, **knobs),
         store=store,
         clock=clock,
     )

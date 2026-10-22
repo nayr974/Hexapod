@@ -104,6 +104,7 @@ from ..row_keys import (
     ROOM_CAMERA_OK,
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
+    SWALLOWED_SITE_GATE_ADDRESSING,
     SWALLOWED_SITE_GATE_FLOOR,
     SWALLOWED_SITE_GATE_PRESENCE,
     SWALLOWED_SITE_GATE_REST,
@@ -414,6 +415,22 @@ class GateConfig:
     floor_max_tokens: int = FLOOR_CLASSIFY_MAX_TOKENS
     floor_n_present_fresh_s: float = FLOOR_N_PRESENT_FRESH_S
 
+    #: **TASK 228: THE ADDRESSING STATE, AND IT IS THE ONE GATE THAT SHIPS IN
+    #: `enforce`.** The other three default to `shadow` because enforcing them
+    #: changes how the robot treats its user and WHEN that starts is his to
+    #: throw. This one is the opposite case: Ryan asked for the behaviour
+    #: (RYAN-DECISIONS 94, on the design: "Agree with your design"), and a
+    #: shadow addressing gate is indistinguishable from today -- the robot
+    #: answers the room -- so shipping it in shadow would land the whole of 228
+    #: as a no-op wearing a feature's name.
+    #:
+    #: THE WAY BACK IS ONE WORD: `BRAIN_GATE_ADDRESSING=shadow` in
+    #: `~/.config/hexapod/brain.env`, which records every transition and admits
+    #: everything, and `=off` skips the gate entirely. Named here because the
+    #: unit runs `uv run brain` from the working tree, so this default is what
+    #: the next restart publishes.
+    addressing_mode: str = MODE_ENFORCE
+
     head_hold_max_chars: int = HEAD_HOLD_MAX_CHARS
 
     @property
@@ -463,6 +480,7 @@ class GateConfig:
             floor_n_present_fresh_s=_float(
                 get("BRAIN_FLOOR_N_PRESENT_FRESH_S"), FLOOR_N_PRESENT_FRESH_S
             ),
+            addressing_mode=_mode(get("BRAIN_GATE_ADDRESSING"), MODE_ENFORCE),
             head_hold_max_chars=_int(get("BRAIN_HEAD_HOLD_MAX_CHARS"), HEAD_HOLD_MAX_CHARS),
         )
 
@@ -669,8 +687,14 @@ def read_room(store: Any) -> dict[str, Any] | None:
          (RRRobot `engine.py:469-479`: one stale sample "must never deafen a
          live conversation"). Window: `config.presence_fresh_s`, 60 s.
       3. `turn/gates.py:GateStack._floor` -> `n_present_from` -- stale => 1, the
-         solo bypass. Deliberate (`engine.py:532-533`). Window:
-         `config.floor_n_present_fresh_s`, 90 s.
+         solo bypass. Deliberate, and the reason is in `n_present_from`'s own
+         docstring rather than in the `engine.py:532-533` this line used to
+         cite (TASK 228: those are a signature's defaults; see that docstring).
+         Window: `config.floor_n_present_fresh_s`, 90 s. **SINCE TASK 228 THIS
+         1 DECIDES NOTHING FOR A `voice` TURN**: the addressing gate runs after
+         the floor gate and reads the roster's own freshness WORD, so an
+         unreadable roster admits as "cannot tell" with its cause on the row
+         instead of arriving as a count of one person nobody can see.
       4. `turn/gates.py:GateStack._floor` -> `gaze_on_robot` -- stale => False.
          Its own `FLOOR_GAZE_WINDOW_S` is 4 s, far inside `ROOM_MAX_AGE_S`, so
          a row this function would call stale can never present a gaze it would
@@ -744,9 +768,24 @@ def presence_decision(
 def n_present_from(room: Mapping[str, Any] | None, now: float, *, fresh_s: float) -> int:
     """Rules 3, "`n_present` source": people + unknowns, or 1 if blind.
 
-    1 is the solo bypass, and `engine.py:532-533` says why that is the right
-    fallback: "fail-open means SOLO means respond -- the floor gate must never
-    mute a one-on-one chat over a dead perception file".
+    1 IS THE SOLO BYPASS, and the reason it is the right fallback is the
+    ported rule it carries: "fail-open means SOLO means respond -- the floor
+    gate must never mute a one-on-one chat over a dead perception file".
+
+    **CITATION RE-POINTED, TASK 228:** the sentence quoted is RRRobot's
+    `_floor_gate`, not a line in this tree's `engine.py` -- that file's
+    532-533 are a function signature's defaults, and the citation was
+    re-emitted from memory in three code comments and twice in brief 228
+    before anyone opened it (brief 228's 12:07Z amendment (d)).
+    those three comments now name, because it sits beside the `return 1`.
+
+    **WHAT TASK 228 CHANGED, AND WHAT IT DID NOT.** The arithmetic here is
+    untouched and still feeds `floor_score`. What moved is the AUTHORITY: for a
+    `voice` turn the addressing gate decides (`GateStack._addressing`), and it
+    reads `room_age(...).why` -- `fresh`, `stale`, `no-row`, `no-ts` -- so the
+    fail-open is kept and its cause is on the row. The census is why: this
+    bypass cleared 488 of 502 gated utterances in the week to 2026-10-22,
+    because `n_present <= 1` is the ordinary state of this robot's room.
 
     **ON A STALE ROW: 1.** Deliberate, unchanged by task 219 step 4(b), and NOT
     the room's real count: a reader who needs to tell this 1 from a genuine
@@ -1710,6 +1749,48 @@ class Ruling:
     frames: tuple[Frame, ...] = ()
     detail: dict[str, Any] = dataclasses.field(default_factory=dict)
     on_drop: Callable[[], None] | None = None
+    #: TASK 228: does an ENFORCED drop of this ruling store the utterance as
+    #: `turns.source='overheard'`? Only the addressing gate sets it, and only
+    #: an enforced drop can carry it: in shadow the turn becomes a real
+    #: exchange, so filing it as overheard as well would be two rows claiming
+    #: two different things about one utterance -- the same reason `on_drop`
+    #: exists above rather than firing at the ruling.
+    overhear: bool = False
+
+
+def _addressing_stamp(epoch: float) -> str:
+    """The social layer's own ISO stamp, imported and not re-typed.
+
+    `social/moment.py:886`'s `_iso` is the one that writes every other
+    `social.*` row's `ts`, and a second formatter here would be two spellings
+    of one stamp -- which is how this repo got a `T` against a space in a
+    SQLite bound and read 63 rows in a window that held none.
+    """
+    from ..social.moment import _iso
+
+    return _iso(epoch)
+
+
+def _addressing_mod() -> Any:
+    """`brain.social.addressing`, imported AT THE CALL and not at the top.
+
+    `social` already reaches `turn` -- `social/moment.py:1506` takes
+    `read_room` from this very file -- so a module-level import here would
+    close the cycle at import time. A function-local import is this tree's own
+    idiom for the pair (`moment.py` does it in the other direction, and
+    `social/decide.py` does it for `mind.route`), and it keeps the state
+    machine a module `turn.gates` can consult while owing it nothing.
+    """
+    from ..social import addressing
+
+    return addressing
+
+
+def _social_rows() -> Any:
+    """`brain.social.rows`, the addressing row's declared vocabulary."""
+    from ..social import rows
+
+    return rows
 
 
 class GateStack:
@@ -1774,18 +1855,52 @@ class GateStack:
             self.config, self.clock, localtime=localtime, wall_clock=self.wall_clock
         )
         self.floor = FloorTracker()
+        #: TASK 228: THE ADDRESSING STATE, AND A RESTART NEVER RESUMES A
+        #: CONVERSATION. Built CLOSED here and NOT read back from the store,
+        #: which is the whole of brief 228's "restored at boot as CLOSED": a
+        #: persisted OPEN would outlive the process that earned it and answer
+        #: the first thing said in an empty room hours later, which is the
+        #: stale-status family (a `state` row answers "what is it now", and a
+        #: restarted brain's now holds no conversation).
+        #: `since` is 0.0 and not a clock read, because `LoopClock.now()` is
+        #: the running loop's and there is no loop in `__init__` (it raised
+        #: here, which is how this was found rather than at the first turn).
+        #: A 0.0 `since` on a CLOSED state reads as "this process has never
+        #: been in any other state", which is exactly true and tells itself
+        #: apart from a real stamp.
+        self.addressing = _addressing_mod().closed()
         #: Last time a fresh snapshot showed anyone, for the presence grace
         #: (`engine.py:469-479`).
         self._presence_last_seen = 0.0
         #: Set by `RunEngine` through `bind`: is this session mid-reply?
         #: `engine.py:700-705`: "mid-reply = margin only (#29)".
         self.robot_busy: Callable[[str], bool] | None = None
+        #: TASK 228: set by `Brain` through `bind` -- withdraw this person's
+        #: bids for `for_s` seconds. The owner of the window is
+        #: `Moment.withdraw`, which had NO production caller at all before
+        #: this landing, so the `withdrawn` openness (one of design 3.3's five
+        #: states) was unreachable in production. None on a stack built
+        #: without a brain, and the dismissal still closes the conversation:
+        #: the withdrawal is what a dismissal BUYS, not what it means.
+        self.withdraw: Callable[[str, float], Any] | None = None
         self.rest.load(self.store)
 
-    def bind(self, *, robot_busy: Callable[[str], bool] | None = None) -> None:
-        """Wire the engine's own state in. Called once, by `RunEngine`."""
+    def bind(
+        self,
+        *,
+        robot_busy: Callable[[str], bool] | None = None,
+        withdraw: Callable[[str, float], Any] | None = None,
+    ) -> None:
+        """Wire the engine's and the brain's own state in.
+
+        Called by `RunEngine` for `robot_busy` and by `Brain` for `withdraw`,
+        each passing only its own, which is why both arguments are optional
+        and neither call can unset the other's.
+        """
         if robot_busy is not None:
             self.robot_busy = robot_busy
+        if withdraw is not None:
+            self.withdraw = withdraw
 
     # -- the decision -----------------------------------------------------
 
@@ -1794,8 +1909,17 @@ class GateStack:
         trace: list[str] = []
         frames_out: list[Frame] = []
         seen: list[RoomSeen] = []
+        #: TASK 228, FROM THE CENSUS (brief 228's 08:45Z amendment, point 6):
+        #: `Ruling.detail` -- the floor gate's A, theta, margin, n_present,
+        #: n_speakers, E, gaze and classifier -- was BUILT AND NEVER
+        #: PERSISTED, so the eight days of shadow rows carry a verdict with
+        #: none of the numbers behind it and step 6 has no before-distribution
+        #: to compare against. Threaded like `trace` and `seen` rather than
+        #: stashed on `self`, because `decide` is a coroutine and a field would
+        #: be one turn's numbers on another turn's row.
+        details: dict[str, Any] = {}
         try:
-            decision = await self._decide(turn, trace, frames_out, seen)
+            decision = await self._decide(turn, trace, frames_out, seen, details)
         except Exception:
             # Rules 3, "Gate failure mode": every gate fails OPEN on any
             # exception. This is the backstop; each gate has its own too.
@@ -1814,7 +1938,7 @@ class GateStack:
         # `turn_admitted` row by `engine._persist_user_turn`.
         with contextlib.suppress(Exception):
             turn.room_seen = seen[0] if seen else None
-        self._record(turn, decision, trace, ms)
+        self._record(turn, decision, trace, ms, details)
         if not decision.admit:
             # Task 30 Part B: the drop's own row. AFTER `_record`, so a
             # failure here cannot cost the turn the `kind='gate'` row it has
@@ -1829,6 +1953,7 @@ class GateStack:
         trace: list[str],
         frames_out: list[Frame],
         seen: list[RoomSeen],
+        details: dict[str, Any] | None = None,
     ) -> GateDecision:
         now = self.clock.now()
         wall = self.wall_clock()
@@ -1893,6 +2018,8 @@ class GateStack:
             return stands
 
         ruling = await self._floor(turn, room, now, wall)
+        if details is not None and ruling.detail:
+            details["floor"] = dict(ruling.detail)
         stands = self._apply(ruling, self.config.floor_mode, trace)
         if stands is not None:
             frames_out.extend(ruling.frames)
@@ -1900,6 +2027,11 @@ class GateStack:
             if frame is not None:
                 frames_out.append(frame)
             self.rest.save(self.store, writer=self.writer)
+            return stands
+
+        ruling = self._addressing(turn, room, now, wall, details)
+        stands = self._apply(ruling, self.config.addressing_mode, trace)
+        if stands is not None:
             return stands
 
         return self._early_wake(turn, trace, frames_out, name=wake_on_name)
@@ -1996,7 +2128,9 @@ class GateStack:
         if ruling.on_drop is not None:
             with contextlib.suppress(Exception):
                 ruling.on_drop()
-        return GateDecision.dropped(ruling.verdict, ruling.reason)
+        return GateDecision(
+            False, ruling.verdict, ruling.reason, overhear=ruling.overhear
+        )
 
     # -- gate 1: voice presence -------------------------------------------
 
@@ -2374,8 +2508,172 @@ class GateStack:
 
     # -- the record -------------------------------------------------------
 
+    # -- gate 4: addressing (task 228) ------------------------------------
+
+    def _addressing(
+        self,
+        turn: Turn,
+        room: Mapping[str, Any] | None,
+        now: float,
+        wall: float,
+        details: dict[str, Any] | None = None,
+    ) -> Ruling:
+        """Is this utterance the robot's to answer? Design 3.2, brief 228.
+
+        THE GATE READS; THE STATE MACHINE DECIDES. Everything this method does
+        is fetch facts (the wake list, the roster's freshness word, whether the
+        turn is a continuation) and write what came back (the transition row,
+        the state row). The decision itself is `social/addressing.py`, which is
+        pure -- so every transition in step 5's table is driven from a
+        writer-built row and none of them needs this gate, a store or a clock.
+
+        **OPENER 1 IS THE LIVE WAKE LIST PLUS `robot`**, and the token lands on
+        the row. The census sized that before it shipped: `\brobot\b` is in 48
+        of 492 of his turns against the name's 11, a 5.4x widening of what
+        opens a conversation (results 228's census part). A boolean `name_hit`
+        would have made the two unreadable apart for ever after.
+
+        FAIL-OPEN, LIKE EVERY GATE IN THIS FILE, and here it matters more than
+        anywhere: an exception admits the turn and says so in the verdict,
+        because the failure mode this gate can have is a robot that stops
+        answering the man in the room.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return Ruling(False, "addressing:off")
+        try:
+            mod = _addressing_mod()
+            rows_mod = _social_rows()
+            names = (*self.config.all_names, rows_mod.ADDRESSING_ROBOT_TOKEN)
+            #: THE ROSTER'S OWN WORD, from the one place the age is computed,
+            #: with the FLOOR gate's window so the two gates cannot disagree
+            #: about what "fresh" meant on the same turn.
+            word = room_age(
+                room, wall, max_age_s=self.config.floor_n_present_fresh_s
+            ).why
+            before = self.addressing
+            step = mod.step_voice(
+                before,
+                text=turn.text or "",
+                speaker=turn.speaker,
+                names=names,
+                now=now,
+                roster=word,
+                #: A CONTINUATION IS NEVER RE-ASKED. The floor gate tested the
+                #: same field and its clause fired 0 times against 80 merges,
+                #: because `_merge_locked` sets it AFTER the gate runs. That
+                #: hole is closed here by the STATE and not by this flag: the
+                #: merged fragment of a named utterance arrives while the
+                #: state is already OPEN, so it is admitted for the right
+                #: reason. The flag stays as the cheap short-circuit it is.
+                in_flight=bool(turn.supersedes_run_id),
+            )
+            self.addressing = step.state
+            detail = {
+                "from": before.state,
+                "to": step.state.state,
+                "why": step.why,
+                "who": step.state.who,
+                "token": step.state.token,
+                "roster": word,
+                "overheard": step.state.overheard,
+                "window_left_s": step.state.window_left(now),
+            }
+            if details is not None:
+                details["addressing"] = dict(detail)
+            if step.transition is not None:
+                self._addressing_row(step.transition)
+                if step.transition.reason == rows_mod.ADDRESSING_BY_DISMISSAL:
+                    self._addressing_withdraw(step.transition.who)
+            self._addressing_save()
+            if step.admit:
+                return Ruling(False, f"addressing:{step.why}", detail=detail)
+            return Ruling(
+                True,
+                f"addressing:{step.why}",
+                reason="not addressed to the robot; stored as overheard",
+                detail=detail,
+                overhear=step.overhear,
+            )
+        except Exception as exc:
+            log.debug("addressing gate errored (fail-open)", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return Ruling(False, "addressing:fail-open")
+
+    def _addressing_withdraw(self, who: str | None) -> None:
+        """RYAN-DECISIONS 94: a hard dismissal withdraws its bids for 15 min.
+
+        **THE FIRST PRODUCTION CALLER OF `Moment.withdraw`.** It is per person
+        and takes an explicit window, which is why the told-silent damper
+        cannot be the owner: that one is a GLOBAL scalar with a half-life and
+        "no person and no act in it" in its own words (`decide.py:622`), so it
+        can dim the robot everywhere and cannot withdraw it from one person.
+
+        Swallowed and never raised: a dismissal must close the conversation
+        whether or not the social layer is up, and on a box with
+        `BRAIN_SOCIAL_MOMENT=0` there is no moment to withdraw from.
+        """
+        if self.withdraw is None or not who:
+            return
+        try:
+            self.withdraw(who, _addressing_mod().WITHDRAW_S)
+        except Exception:
+            log.debug("the dismissal's withdrawal did not take", exc_info=True)
+
+    def _addressing_row(self, transition: Any) -> None:
+        """One `ledger` row per TRANSITION, and none per turn.
+
+        `source='social'` with an `event`, like every other row this layer
+        writes (`rows.SOURCE`, `OPENNESS_ROW`). The row carries the utterance's
+        LENGTH and never its text (CLAUDE.md's privacy rule), which is why
+        `Transition.chars` is an int and there is no text field to forget.
+        """
+        if self.store is None:
+            return
+        rows_mod = _social_rows()
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": rows_mod.SOURCE,
+                    "json": {
+                        "event": rows_mod.ADDRESSING_EVENT,
+                        "ts": _addressing_stamp(self.wall_clock()),
+                        **transition.as_row(),
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.debug("social.addressing transition row failed", exc_info=True)
+
+    def _addressing_save(self) -> None:
+        """Sole writer of `state.social.addressing`. Never raises.
+
+        Written on every gated voice turn rather than only on a transition,
+        because the overheard COUNT moves without a transition and the console
+        badge reads it from here.
+        """
+        if self.store is None:
+            return
+        rows_mod = _social_rows()
+        try:
+            self.store.set(
+                "state",
+                rows_mod.ADDRESSING_KEY,
+                {"json": self.addressing.as_row()},
+                writer=self.writer,
+            )
+        except Exception:
+            log.debug("state.social.addressing write failed", exc_info=True)
+
     def _record(
-        self, turn: Turn, decision: GateDecision, trace: list[str], ms: float
+        self,
+        turn: Turn,
+        decision: GateDecision,
+        trace: list[str],
+        ms: float,
+        details: Mapping[str, Any] | None = None,
     ) -> None:
         """One `ledger` row per gated turn (`source='gateway'`).
 
@@ -2404,7 +2702,14 @@ class GateStack:
                             "presence": self.config.presence_mode,
                             "rest": self.config.rest_mode,
                             "floor": self.config.floor_mode,
+                            "addressing": self.config.addressing_mode,
                         },
+                        #: Always present, `{}` when no gate computed one, so
+                        #: a reader can tell "this gate did not run" from "the
+                        #: key was never written" (the conditional-key fault:
+                        #: `gaze_policy.py:307-322` dropped `who` when it was
+                        #: None and two causes read as one blank).
+                        "detail": dict(details or {}),
                         "rest": {"w": round(self.rest.w, 3), "resting": self.rest.resting},
                         "ms": round(ms, 1),
                     },

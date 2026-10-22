@@ -241,8 +241,23 @@ class RoomSeen:
     """`n_present` and its freshness, **as the gate read them**.
 
     `n_present` is `gates.n_present_from`'s answer, which is 1 when the room
-    is unreadable -- the solo bypass, "fail-open means SOLO means respond"
-    (`engine.py:532-533`). A 1 that came from that fallback and a 1 that came
+    is unreadable -- the solo bypass, "fail-open means SOLO means respond".
+
+    **CITATION RE-POINTED, TASK 228:** the sentence quoted is RRRobot's
+    `_floor_gate`, not a line in this tree's `engine.py` -- that file's
+    532-533 are a function signature's defaults, and the citation was
+    re-emitted from memory in three code comments and twice in brief 228
+    before anyone opened it (brief 228's 12:07Z amendment (d)).
+    `gates.n_present_from`'s own docstring, which carries the rule and lives
+    beside the `return 1`.
+
+    **AND THE BYPASS NO LONGER DECIDES A VOICE TURN.** Task 228's addressing
+    gate runs after the floor gate and is the authority for `voice`, so a 1
+    from this fallback reaches a state machine that treats an unreadable
+    roster as "cannot tell" and admits with the roster's own word on the row.
+    The reading below is unchanged and is now telemetry rather than a verdict.
+
+    A 1 that came from that fallback and a 1 that came
     from a fresh snapshot of one person are the same integer and not the same
     fact, so `fresh` says which, and `age_s` says by how much the snapshot
     missed the window when it did.

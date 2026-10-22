@@ -251,6 +251,11 @@ def test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE():
         "history.reseal", "history.reseed_row",
         "voice_admission.onset", "voice_admission.engine", "gateway.ambient_hold",
         "history.boundary", "turn.gate.presence", "turn.gate.rest", "turn.gate.floor",
+        #: TASK 228: the addressing gate's fail-open, and the only one of the
+        #: four whose gate ships in ENFORCE -- so an exception there is a
+        #: robot that admits a turn it was asked to judge, which reads exactly
+        #: like a robot that judged it and said yes.
+        "turn.gate.addressing",
         #: 211 step 2c: the mind's and the nightly's attach in `_lifespan`,
         #: which were `contextlib.suppress` and left no row at all.
         "mind.attach", "nightly.attach",

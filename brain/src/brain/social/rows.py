@@ -409,6 +409,124 @@ OPENNESS_WHYS: frozenset[str] = frozenset({
 })
 
 
+# ------------------------------------------------- task 228: the addressing state
+#: WHO THE ROBOT IS TALKING TO, AND WHETHER IT IS TALKING AT ALL (design 3.2,
+#: brief 228 step 1). The state machine is `social/addressing.py`; this block is
+#: its vocabulary, declared where every other `social.*` row is declared.
+#:
+#: **DEVIATION, RECORDED: brief 228 says "declared in `row_keys`" and this is
+#: `social/rows.py`.** Every `social.*` row in the brain is declared here
+#: (`OPENNESS_ROW`, `MOMENT_FOCUS_KEYS`, `GAZE_POLICY_KEYS`), and
+#: `brain/row_keys.py` carries the perception mirror plus the body and health
+#: surfaces. Splitting one layer's rows across two modules is the two-spellings
+#: fault with no misspelling in it, so the layer's own module wins and the
+#: brief's intent -- a DECLARED row, not a dict typed at the writer -- is met.
+
+#: The state key and the ledger event share one literal deliberately: the row
+#: and the state are two readings of one thing, and a reader who finds
+#: `state.social.addressing` should find `social.addressing` rows beside it.
+ADDRESSING_KEY = "social.addressing"
+ADDRESSING_EVENT = ADDRESSING_KEY
+
+ADDRESSING_CLOSED = "closed"
+ADDRESSING_OPENING = "opening"
+ADDRESSING_OPEN = "open"
+#: Declared strongest-last so a reader sees the progression; the set is what
+#: `from_row` validates against, so a value nobody declared reads as CLOSED
+#: rather than travelling into the gate as a live state.
+ADDRESSING_STATES: tuple[str, ...] = (
+    ADDRESSING_CLOSED, ADDRESSING_OPENING, ADDRESSING_OPEN,
+)
+
+#: THE OPENERS. `name` is brief 228's opener 1 (the live wake list plus
+#: `robot`), `arrival` opener 2, `wake` opener 3 (a touch or a console action),
+#: `addressed` opener 4 (the no-name opener, ON by his word, built in step 3 and
+#: declared here so step 1's row vocabulary is complete rather than growing
+#: under a reader). `reply` and `remark` are not openers in the brief's sense:
+#: they are the two ways an OPENING resolves, kept distinct so "he answered the
+#: greeting" and "the robot opened its own conversation" are one query each.
+ADDRESSING_BY_NAME = "name"
+ADDRESSING_BY_ARRIVAL = "arrival"
+ADDRESSING_BY_WAKE = "wake"
+ADDRESSING_BY_ADDRESSED = "addressed"
+ADDRESSING_BY_REPLY = "reply"
+ADDRESSING_BY_REMARK = "remark"
+
+#: THE CLOSES. `decay` is the engaged band ending (`F` under
+#: `FOCUS_FOLLOW_F`), `dismissal` a `TOLD_SILENT_RE` hit, `departure` the
+#: person gone, `mute` Ryan's hand, `silence` a reply window that ran out.
+#: Five words because step 6's publish read is "closes by reason", and a
+#: sixth cause arriving as a blank would be unreadable (the openness row's
+#: own `why` fault, task 242).
+ADDRESSING_BY_DECAY = "decay"
+ADDRESSING_BY_DISMISSAL = "dismissal"
+ADDRESSING_BY_DEPARTURE = "departure"
+ADDRESSING_BY_MUTE = "mute"
+ADDRESSING_BY_SILENCE = "silence"
+
+ADDRESSING_REASONS: frozenset[str] = frozenset({
+    ADDRESSING_BY_NAME, ADDRESSING_BY_ARRIVAL, ADDRESSING_BY_WAKE,
+    ADDRESSING_BY_ADDRESSED, ADDRESSING_BY_REPLY, ADDRESSING_BY_REMARK,
+    ADDRESSING_BY_DECAY, ADDRESSING_BY_DISMISSAL, ADDRESSING_BY_DEPARTURE,
+    ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE,
+})
+
+#: THE VERDICT WORDS, which are NOT reasons: a reason is why the state changed
+#: and a `why` is why one utterance was admitted or overheard. They are
+#: separate vocabularies because the common case -- an utterance admitted
+#: inside an open conversation -- changes no state and writes no row, and
+#: reading that as a transition reason would invent an event per turn.
+ADDRESSING_WHY_IN_FLIGHT = "in_flight"
+ADDRESSING_WHY_OPEN = "open"
+ADDRESSING_WHY_CLOSED = "closed"
+ADDRESSING_WHY_OVERHEARD = "overheard"
+#: Prefixed with the roster's own word at the writer (`cannot_tell:no-row`), so
+#: the three blind causes stay distinguishable. A bare `cannot_tell` would be
+#: the collapsed-blank fault this landing exists to remove.
+ADDRESSING_WHY_CANNOT_TELL = "cannot_tell"
+ADDRESSING_WHYS: frozenset[str] = frozenset({
+    ADDRESSING_WHY_IN_FLIGHT, ADDRESSING_WHY_OPEN, ADDRESSING_WHY_CLOSED,
+    ADDRESSING_WHY_OVERHEARD, ADDRESSING_WHY_CANNOT_TELL,
+})
+
+#: THE STATE ROW'S FIELDS (`state.social.addressing`).
+ADDRESSING_STATE = "state"
+ADDRESSING_WHO = "who"
+ADDRESSING_SINCE = "since"
+ADDRESSING_OPENED_BY = "opened_by"
+ADDRESSING_TOKEN = "token"
+ADDRESSING_OVERHEARD = "overheard"
+ADDRESSING_SPOKE_AT = "spoke_at"
+ADDRESSING_STATE_KEYS: frozenset[str] = frozenset({
+    ADDRESSING_STATE, ADDRESSING_WHO, ADDRESSING_SINCE, ADDRESSING_OPENED_BY,
+    ADDRESSING_TOKEN, ADDRESSING_OVERHEARD, ADDRESSING_SPOKE_AT,
+})
+
+#: THE TRANSITION ROW'S FIELDS (`social.addressing` in the ledger). `chars` is
+#: the utterance's LENGTH and the row carries no text, ever (CLAUDE.md: a
+#: service row records what it handled, not what was said). An EQUALITY set,
+#: like `GAZE_ASIDES_WRITES`: a writer that starts writing a sixth field fails
+#: the contract test rather than publishing an undeclared key.
+ADDRESSING_FROM = "from"
+ADDRESSING_TO = "to"
+ADDRESSING_REASON = "reason"
+ADDRESSING_CHARS = "chars"
+ADDRESSING_ROSTER = "roster"
+ADDRESSING_ROW_KEYS: frozenset[str] = frozenset({
+    ADDRESSING_FROM, ADDRESSING_TO, ADDRESSING_REASON, ADDRESSING_WHO,
+    ADDRESSING_TOKEN, ADDRESSING_CHARS, ADDRESSING_ROSTER,
+    ADDRESSING_OVERHEARD,
+})
+
+#: `robot`, added to the wake list by opener 1 and declared here rather than
+#: typed at the gate. THE CENSUS SIZED IT BEFORE IT LANDED: `\brobot\b` is in
+#: 48 of 492 of his turns (9.8 percent) against the name's 11 (2.2 percent), so
+#: opener 1 is a 5.4x widening of what opens a conversation -- a sizing figure
+#: and not a false-open count, since all 492 were answered under the bypass
+#: this landing removes (results 228's census part).
+ADDRESSING_ROBOT_TOKEN = "robot"
+
+
 #: TASK 242: the rungs by name, derived from the one declaration so the brain
 #: holds no further spelling of rules 5's ladder. `ID_RUNG_PREFIX` is what
 #: `focus_keys` arm 2a and `best_focus`'s preference are written against.
@@ -967,6 +1085,45 @@ ACT_COOLDOWN_S = 30.0
 
 
 __all__ = [
+    "ADDRESSING_BY_ADDRESSED",
+    "ADDRESSING_BY_ARRIVAL",
+    "ADDRESSING_BY_DECAY",
+    "ADDRESSING_BY_DEPARTURE",
+    "ADDRESSING_BY_DISMISSAL",
+    "ADDRESSING_BY_MUTE",
+    "ADDRESSING_BY_NAME",
+    "ADDRESSING_BY_REMARK",
+    "ADDRESSING_BY_REPLY",
+    "ADDRESSING_BY_SILENCE",
+    "ADDRESSING_BY_WAKE",
+    "ADDRESSING_CHARS",
+    "ADDRESSING_CLOSED",
+    "ADDRESSING_EVENT",
+    "ADDRESSING_FROM",
+    "ADDRESSING_KEY",
+    "ADDRESSING_OPEN",
+    "ADDRESSING_OPENED_BY",
+    "ADDRESSING_OPENING",
+    "ADDRESSING_OVERHEARD",
+    "ADDRESSING_REASON",
+    "ADDRESSING_REASONS",
+    "ADDRESSING_ROBOT_TOKEN",
+    "ADDRESSING_ROSTER",
+    "ADDRESSING_ROW_KEYS",
+    "ADDRESSING_SINCE",
+    "ADDRESSING_SPOKE_AT",
+    "ADDRESSING_STATE",
+    "ADDRESSING_STATES",
+    "ADDRESSING_STATE_KEYS",
+    "ADDRESSING_TO",
+    "ADDRESSING_TOKEN",
+    "ADDRESSING_WHO",
+    "ADDRESSING_WHYS",
+    "ADDRESSING_WHY_CANNOT_TELL",
+    "ADDRESSING_WHY_CLOSED",
+    "ADDRESSING_WHY_IN_FLIGHT",
+    "ADDRESSING_WHY_OPEN",
+    "ADDRESSING_WHY_OVERHEARD",
     "ACT",
     "RUNG3_FORBIDDEN_TAG",
     "SFX_FACE_LOCK",

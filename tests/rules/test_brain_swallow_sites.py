@@ -42,7 +42,9 @@ def boom(*_a: Any, **_k: Any) -> Any:
 
 def stack_for(gate: str, rec: Recorder, store: Any = None) -> GateStack:
     knobs = {f"{g}_mode": (MODE_ENFORCE if g == gate else MODE_OFF)
-             for g in ("presence", "rest", "floor")}
+             #: TASK 228: `addressing` JOINS THE FOUR, which is what pins it off
+             #: for the other three gates' arms and gives the new gate its own.
+             for g in ("presence", "rest", "floor", "addressing")}
     return GateStack(config=dataclasses.replace(GateConfig(), **knobs), store=store,
                      clock=ManualClock(1_000.0), wall_clock=time.time, swallowed=rec)
 
@@ -88,6 +90,24 @@ def test_the_floor_gate_fails_open_and_says_which_exception(store, monkeypatch):
     decision = asyncio.run(stack.decide(Turn(text="hello")))
     assert decision.admit and "floor:fail-open" in decision.which
     assert rec == [(bk.SWALLOWED_SITE_GATE_FLOOR, "RuntimeError")]
+
+
+def test_the_addressing_gate_fails_open_and_says_which_exception(store, monkeypatch):
+    """TASK 228, AND THIS GATE'S FAIL-OPEN MATTERS MORE THAN ITS THREE
+    SIBLINGS': it is the only one that ships in ENFORCE, so the failure mode
+    it can have is a robot that stops answering the man in the room. The
+    exception admits the turn, says `addressing:fail-open` in the verdict, and
+    counts under its own declared site -- "an admitted turn" and "an admitted
+    turn because the state machine raised" are the same outcome and different
+    facts.
+    """
+    rec = Recorder()
+    stack = stack_for("addressing", rec, store)
+    monkeypatch.setattr(gates_mod, "_addressing_mod", boom)
+    decision = asyncio.run(stack.decide(Turn(text="hello", speaker="id:Ryan")))
+    assert decision.admit and "addressing:fail-open" in decision.which
+    assert decision.overhear is False, "a fail-open stores nothing as overheard"
+    assert rec == [(bk.SWALLOWED_SITE_GATE_ADDRESSING, "RuntimeError")]
 
 
 def test_a_gate_stack_built_without_a_recorder_still_fails_open(store, monkeypatch):

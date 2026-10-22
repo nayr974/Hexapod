@@ -1,14 +1,16 @@
 # 228: the robot listens when addressed, and overhears otherwise
 
-Box: gx10-1 (this file so far: step 0's census only; steps 1 to 3 are gx10-2's).
+Boxes: gx10-1 (section 1, step 0's census) and gx10-2 (sections 2 onward,
+steps 0's tree half and 1, and step 5's tests).
 Brief: `docs/tasks/228-the-robot-listens-when-addressed-and-overhears-otherwise.md`.
 Serves `docs/architecture/personality.md` section 2.5 (hearing), section 3.2
 (openness) and section 3.3 (answering).
 
-**Audit row moved by this push: NONE, deliberately.** A census measures the
-system as it stands and changes nothing the robot does; sections 2.5, 3.2 and
-3.3 keep their rows byte-identical to `origin/main`'s. The rows 228 will move
-are named in section 1 and move when steps 1 to 5 land.
+**Audit rows moved by the step 1 push: 2.5, 3.2 and 3.3**, each annotated IN
+THE TREE, NOT YET LIVE, because gx10-1 holds the robot and publishes. The
+census push before it moved NONE, deliberately: a census measures the system as
+it stands and changes nothing the robot does (that sentence is section 1's and
+is kept below as written).
 
 **THREE CORRECTIONS THIS CENSUS MAKES TO THE BRIEF, read at the writer and the
 running process rather than from the defaults** (detail in 1.4):
@@ -565,3 +567,354 @@ discover in step 6 that the before-column is empty:
    flight" is driven against a brain-side merge, not only a
    `supersedes_run_id` continuation, because the live record's one would-drop of
    the week is exactly that case.
+
+
+---
+
+## 2. Step 0, gx10-2's half: the tree, read against the brief
+
+Every premise in the brief's "What exists" re-read against this tree at
+`cf29be92`. Four did not reproduce, and two of the four changed what step 1
+had to build.
+
+### 2.1 The premises that reproduce as written
+
+`gates.py:251`, `:672`, `:747` (the solo bypass's three comment sites),
+`FloorScore.solo` at `:1261`, `GateConfig.all_names` at `:420-427`,
+`engine.py:775-787` (a gate DROP writes a `turn_dropped` ledger row and stores
+no `turns` row), `engine.py:1480`'s `overheard` writer, the ADDRESSED floor
+0.9 and RESPONSE 0.8, and `ADDRESSED_SUPPRESSING = {room, other_person, self}`
+omitting `robot` -- the one-way rule built as data so a near-certain "talking
+to the robot" cannot change anything by construction.
+
+### 2.2 The four that did not reproduce
+
+1. **`engine.py:532-533`, the bypass's cited reason, is a function signature's
+   defaults.** It is cited from THREE code sites (`why.py:245`,
+   `gates.py:672`, `:747`) and twice in the brief, and every one was
+   re-emitted from memory. The sentence quoted ("fail-open means SOLO means
+   respond") is RRRobot's `_floor_gate`. **All three code sites are
+   re-pointed in this landing** at the pinned thing -- `n_present_from`'s own
+   docstring, which carries the rule and sits beside the `return 1` -- rather
+   than at a fourth line number (167's lesson: the repair for a stale citation
+   is a NAME, never another number).
+2. **"The live name list with no env override" is false.** `gates.py:439`
+   reads `BRAIN_WAKE_NAMES`. `DEFAULT_WAKE_NAMES = ("Reggie", "Reachy")` does
+   reproduce, and the live VALUE is gx10-1's to read from the child's environ.
+   The fixtures therefore carry Reggie, the name that IS live and that the
+   brief's prose never mentioned.
+3. **Four of the brief's five dismissal phrases do not match.** Driven against
+   the real `TOLD_SILENT_RE`, only `not now` of "not now / I'm busy / quiet /
+   stop / later" is a dismissal; the live list is seven phrases. This is in
+   the brief's own 12:07Z amendment because it was found before the build.
+   **`I'm busy`, `quiet`, `stop` and `later` are NOT added** (section 3.5).
+4. **The 15-minute withdrawal had no owner that could own it.**
+   `Moment.withdraw(who, *, for_s)` (`moment.py:1445`) is per person with an
+   explicit window and had NO production caller: followed across `brain/src`
+   and `mind/src`, the only other `_withdraw` hits are the tool registry's and
+   the only caller is `tests/rules/test_social_moment.py`. So design 3.3's
+   `withdrawn` openness was **unreachable in production on either box**, which
+   is recorded as an untested rule rather than as a built one. The told-silent
+   damper cannot be the owner: it is a GLOBAL scalar with a half-life and "no
+   person and no act in it" in its own words (`decide.py:622`).
+
+### 2.3 The step-0 finding that changed step 1's shape: the console has no social surface
+
+`/health.social` exists (`app.py:6176` -> `social_health`). The CONSOLE does
+not: the whole console tree carries zero `social` references apart from one
+comment at `api.py:2429`, `overview_views.STATE_KEYS` is `room_now`, `mute`,
+`rest`, `body_pose` and nine `mind.*` keys, and `LEDGER_SOURCE` is
+`"perception"` alone. So the brief's "published on `/health.social` and as a
+console badge" was half-built, and -- the part that matters -- **that read is a
+key WHITELIST**, so `state.social.addressing` would have been invisible to the
+whole page while the badge published `null` with a reason that was false. The
+same fault family this repo has recorded twice from the other side. Step 1 adds
+the key and the badge together, and its arm asserts the ROUTE's answer rather
+than the store (section 4.3).
+
+---
+
+## 3. Step 1: the addressing state, in the floor gate's place
+
+### 3.1 The module, and why it owns no clock and no store
+
+`brain/src/brain/social/addressing.py` (new, 641 lines). The state, its
+transitions and their reasons, as a pure function of facts the caller reads:
+no IO, no clock, no model call. The gate fetches (the wake list, the roster's
+freshness word, whether the turn is a continuation) and writes what came back;
+the decisions are here.
+
+That split is the reason step 5's table is 55 arms that need no engine: a suite
+which can only reach a transition through `RunEngine.submit` tests the engine
+on every arm and the transition on none of them.
+
+| thing | where |
+|---|---|
+| the states, reasons, verdict words, row fields | `social/rows.py` (section 3.2) |
+| the state machine | `social/addressing.py` |
+| the gate | `GateStack._addressing`, after `_floor`, mode `addressing_mode` |
+| the transition row | `source='social'`, `event='social.addressing'` |
+| the state row | `state.social.addressing`, sole writer `_addressing_save` |
+| the badge | `/health.social.addressing` and `quiet.*` on the console overview |
+
+**The gate runs AFTER the floor gate, not instead of it, and that is
+deliberate.** The floor gate keeps running in shadow and keeps writing its
+verdict and (now) its numbers, so step 2's agreement rate between the decision
+engine and the state has both sides on every turn. A `Ruling(drop=False)` falls
+through, so the floor gate can only ever drop a turn EARLIER than the state --
+it can no longer admit one the state would overhear, which is what "the solo
+bypass removed" means in practice (section 3.4).
+
+### 3.2 The vocabulary, and one deviation recorded
+
+Declared in `social/rows.py` and not `brain/row_keys.py`, which is a
+**deviation from the brief's "declared in `row_keys`"**. Every `social.*` row
+in the brain is declared in `social/rows.py` (`OPENNESS_ROW`,
+`MOMENT_FOCUS_KEYS`, `GAZE_POLICY_KEYS`); `brain/row_keys.py` carries the
+perception mirror plus the body and health surfaces. Splitting one layer's rows
+across two modules is the two-spellings fault with no misspelling in it, so the
+layer's own module wins and the brief's intent -- a DECLARED row rather than a
+dict typed at the writer -- is met. The one thing that did go in
+`brain/row_keys.py` is `SWALLOWED_SITE_GATE_ADDRESSING`, beside its three
+siblings, because that is where the swallow sites live and they are asserted
+EQUAL by `test_swallowed_exception.py`.
+
+Three states (`closed`, `opening`, `open`), eleven reasons (six openers:
+`name`, `arrival`, `wake`, `addressed`, `reply`, `remark`; five closes:
+`decay`, `dismissal`, `departure`, `mute`, `silence`), five verdict words
+(`in_flight`, `open`, `closed`, `overheard`, `cannot_tell`). Reasons and
+verdict words are SEPARATE vocabularies: a reason is why the state changed, a
+`why` is why one utterance was admitted, and the common case -- an utterance
+admitted inside an open conversation -- changes no state and writes no row.
+Reading that as a transition reason would invent an event per turn.
+
+`addressed` is opener 4's and is **declared and unreachable** until step 3
+wires it; `test_OPENER_4_IS_DECLARED_AND_UNREACHABLE_UNTIL_STEP_3_WIRES_IT`
+drives every entry point and asserts the eleventh reason is not produced, so
+the vocabulary cannot grow in silence and step 3's landing is the thing that
+makes that arm red.
+
+### 3.3 Opener 1 carries its token, because `robot` is ordinary English
+
+The live wake list plus `robot`, matched by the gate's own word-boundary
+pattern (imported, not re-typed: `preachy`, `reachyness`, `robotic` and
+`robotics` must not hit, and each is an arm). The matched TOKEN is on the state
+and on the row, because the census put `\brobot\b` in 48 of 492 of his turns
+against the name's 11 -- a 5.4x widening of what opens a conversation, and a
+boolean `name_hit` would have made the two unreadable apart for ever after.
+
+### 3.4 The solo bypass: what "removed" means, and what was kept
+
+The arithmetic in `floor_score` and `n_present_from` is **untouched**. What
+moved is the AUTHORITY: for a `voice` turn the state decides, and it never
+reads `n_present` at all. It reads the roster's own four-state word from
+`room_age` -- `fresh`, `stale`, `no-row`, `no-ts` -- and:
+
+* `fresh` -> the state decides (and in a closed conversation, overhears);
+* `stale` / `no-row` / `no-ts` -> **admit**, with `cannot_tell:<word>` as the
+  verdict and the word on the gate row.
+
+So `engine.py`'s reason for the bypass is kept in full ("the floor gate must
+never mute a one-on-one chat over a dead perception file") and what is taken
+away is the invisible 1 it rode on. A fail-open whose cause is on the row is a
+different act from one that happens because a default was 1. **And a blind
+reading opens nothing**: it admits the utterance without opening a
+conversation, or one unreadable tick would admit everything after it.
+
+Deleting `FloorScore.solo` outright was considered and rejected: it is the
+ported record of RRRobot's gradient, it still produces `floor:solo` when the
+floor gate alone is enforced, and removing it would delete a port's record
+while changing nothing the robot does. The brief's "removed" is implemented as
+"cannot decide", with the three stale comments re-pointed and the behaviour
+proved by the reverse-apply pair in section 4.2.
+
+### 3.5 The dismissal, and the widening that was NOT taken
+
+The live seven phrases, driven through the real `TOLD_SILENT_RE` rather than a
+list typed into a test -- which is what found the brief's error. A hit closes
+the conversation, ADMITS the utterance (it is his turn and belongs in his
+transcript; what it buys is the withdrawal, not a deletion) and calls
+`Moment.withdraw(who, for_s=900)` through the gate's new `withdraw` binding --
+**the first production caller that method has ever had**, wired late-bound
+from `Brain` so a box with `BRAIN_SOCIAL_MOMENT=0` has no reference to an
+object that never exists.
+
+`I'm busy`, `quiet`, `stop` and `later` are **not** added, and
+`test_THE_FOUR_PHRASES_THE_BRIEF_INVENTED_ARE_NOT_DISMISSALS` is what keeps
+that a decision rather than a drift: each hit now buys fifteen minutes of
+withdrawn bids, so admitting bare `stop` would make "stop the music" a
+dismissal -- a change to how his own sentences silence the robot, which is
+RYAN-DECISIONS 98 and his to make.
+
+### 3.6 The merge the floor gate could not see
+
+The brief's point 5a asks that the in-flight exemption cover a brain-side
+MERGE and not only a `supersedes_run_id` continuation, because the week's one
+would-be floor drop was the continuation fragment of an utterance he had
+addressed BY NAME 1.8 s earlier, and `_merge_locked` sets that field AFTER the
+gate runs (`floor:continuation` 0 against 80 merges).
+
+**The state fixes it by construction and no exemption is needed**: the fragment
+arrives while the state is already OPEN, so it is admitted for the right
+reason. `test_THE_FRAGMENT_OF_A_NAMED_UTTERANCE_IS_ADMITTED_BY_THE_STATE`
+drives exactly that sequence with its real 1.814 s gap. The
+`supersedes_run_id` short-circuit is kept as the cheap thing it is, and it
+admits WITHOUT touching the state, so a continuation cannot open a
+conversation either.
+
+### 3.7 What a restart does, and what the row carries
+
+A restart lands on CLOSED, always: the gate builds `closed()` in `__init__` and
+does **not** read the row back. A persisted OPEN would outlive the process that
+earned it and answer the first thing said in an empty room hours later -- the
+stale-status family, where a `state` row answers "what is it now" and a
+restarted brain's now holds no conversation. `from_row` exists for a reader
+that asks for the row's own state (the console, a test) and is total over a
+malformed row, because it is read inside a gate that must fail open.
+
+`since` is 0.0 at boot and not a clock read: `LoopClock.now()` is the running
+loop's and there is no loop in `__init__`. It raised there, which is how this
+was found rather than at the first turn; 0.0 on a CLOSED state reads as "this
+process has never been in any other state", which is exactly true.
+
+The transition row carries `from`, `to`, `reason`, `who`, `token`, `chars`
+(a LENGTH; there is no text field to forget), the roster word and the overheard
+count. The count rides the transition that CLEARS it, or "how many did it miss
+before this opened" exists nowhere -- the state's own field is already 0 by the
+time anybody reads the row.
+
+### 3.8 The gate row now carries the numbers it always built
+
+From the census's own ask (step 6 had no before-distribution): `Ruling.detail`
+was built and never persisted, so eight days of shadow rows carry a verdict
+with none of the floor's numbers behind it. The details are threaded through
+`_decide` like `trace` and `seen` -- not stashed on `self`, because `decide` is
+a coroutine and a field would put one turn's numbers on another turn's row --
+and `_record` writes `detail` ALWAYS, `{}` when no gate computed one, so a
+reader can tell "this gate did not run" from "the key was never written".
+`modes` gains `addressing`.
+
+### 3.9 The one gate that ships in `enforce`
+
+`addressing_mode` defaults to `MODE_ENFORCE` (`BRAIN_GATE_ADDRESSING`). The
+other three default to `shadow` because enforcing them changes how the robot
+treats its user and when that starts is Ryan's to throw; this one is the
+opposite case -- he asked for the behaviour (RYAN-DECISIONS 94) and a shadow
+addressing gate is indistinguishable from today, so shipping it in shadow would
+land the whole of 228 as a no-op wearing a feature's name. The way back is one
+word in `brain.env`, named in the config's own comment, and
+`test_THE_LIVE_DEFAULT_IS_ENFORCE_AND_THE_WAY_BACK_IS_ONE_WORD` pins the
+default, the two knob values and the typo case (an unreadable value is the
+default, not an error).
+
+---
+
+## 4. Step 5: the tests, and the three things they caught
+
+`tests/rules/test_social_addressing.py`, 72 arms (55 pure, 17 wired), plus
+`test_the_addressing_gate_fails_open_and_says_which_exception` in
+`tests/rules/test_brain_swallow_sites.py`.
+
+### 4.1 Eleven harnesses now pin the mode, which is 195's lesson applied
+
+Adding an enforcing gate to the live default stack turned **50 arms red across
+13 files** on the first run -- every one an arm about another gate, or about the
+record, driving an unnamed `voice` turn that is now overheard. Each harness
+that is about another gate pins `addressing_mode=MODE_OFF` with the reason in
+its own comment: an arm that drives a mode-selected feature pins its mode, or
+its coverage is a property of whatever the tree currently defaults to.
+
+`tests/rules/test_turn_integration.py` is the exception and keeps a bare
+`GateConfig()`, because it is the suite's only reading of the LIVE
+configuration: its trace assertion is now four gates, its `modes` assertion
+carries `addressing: enforce` (so a default flipped by accident reds that line
+and nothing else), and it opens its conversation through `step_wake` -- the
+production path a touch takes -- rather than by assigning the state, which is
+171's boundary-fixture lesson.
+
+### 4.2 The reverse-apply pair: the live behaviour his ask is about
+
+The arm the landing rests on. One fixture, one knob apart:
+
+| arm | gate | his words | outcome |
+|---|---|---|---|
+| `test_THE_PRE_228_GATE_ANSWERS_AN_UTTERANCE_NOBODY_ADDRESSED_TO_IT` | `addressing=off`, `floor=enforce` | "did you see the game last night" in a one-person room | **answered**: `RUN_NOW`, one model call, stored as an ordinary `voice` turn |
+| `test_THE_SAME_UTTERANCE_IS_OVERHEARD_ONCE_THE_GATE_ENFORCES` | `addressing=enforce` | the same sentence | **overheard**: `DROPPED`, zero model calls, one `turns.source='overheard'` row |
+
+The first arm is the robot as it runs today, and without it the suite would
+show only that a regression is caught, never that the fault was ever there.
+
+### 4.3 The arm that asserts the route's answer and not the store
+
+`test_THE_BADGE_REACHES_THE_CONSOLE_ROUTES_OWN_ANSWER` drives three turns
+through the engine and then calls `overview_views.overview(store)`, asserting
+`quiet.addressing`, `quiet.addressed_by` and `quiet.overheard_since_open` and
+that none of the three is in `absent`. Written that way because of section
+2.3: an arm that asserted the store would have passed with the badge
+publishing `null` and a reason that was false. Its sibling asserts the
+before-first-turn state, where all three go null **with one cause named on all
+three**, since no row means no state, no person and no count -- and a 0 count
+there would be a reading nobody wrote.
+
+### 4.4 The mutation audit: four mutants, four named arms
+
+Run against the state machine with the file snapshotted and restored
+byte-identical (sha256 equal before and after, baseline green after the
+restore, `.pyc` dropped and the mtime pushed forward on every write so no
+mutant ran the previous compile):
+
+| mutant | arms red | the arm written for it |
+|---|---|---|
+| the overheard drop admits instead | 10 | `test_A_CLOSED_CONVERSATION_OVERHEARS_THE_ROOM_AND_ANSWERS_NOTHING` |
+| a fresh roster counts as cannot-tell | 13 | `test_A_FRESH_ROSTER_IS_NOT_A_BLIND_ONE` |
+| the token is dropped from the state | 8 | `test_OPENER_1_..._PUTS_ITS_TOKEN_ON_THE_ROW` (6 cases) |
+| the engaged edge becomes exclusive | **1** | `test_A_LEVEL_AT_THE_EDGE_IS_STILL_ENGAGED_AND_AN_ABSENT_ONE_CLOSES_NOTHING` |
+
+The last one is the one worth recording: a single arm catches it, and it is the
+arm written for exactly that reason -- the edge is `>=` at `band()`, and
+`FOCUS_LOOK_FULL` is a credit of exactly `FOCUS_FOLLOW_F`, so an exclusive
+comparison here would close the conversation one look had just opened.
+
+### 4.5 My own faults, in the order they were caught
+
+1. **The boot clock read raised.** `closed(self.clock.now())` in `__init__`:
+   `LoopClock.now()` needs a running loop and there is none at construction.
+   Caught by the first import of the stack, not by a test.
+2. **Four `turns.source` expectations were wrong**, written as `None` where a
+   voice turn stores `'voice'`. My expectations, caught by the arms.
+3. **A module-level `pytestmark = pytest.mark.asyncio` written mid-file**
+   applies to the whole FILE, so all 55 pure arms were marked as coroutines
+   and pytest warned 55 times. The mark is now on the ten async arms
+   individually, and the file says why.
+4. **Three new `absent` reasons were missing on the no-row path**, which the
+   console contract's own "every null carries its reason" arm caught.
+
+---
+
+## 5. Owed, and what step 6 can read
+
+* **Steps 2, 3 and 4 are not built.** Step 2 (the engine's two one-sided
+  consumers), step 3 (opener 4, the no-name opener, ON) and step 4 (the reply
+  window at the two sites the robot speaks first) follow this landing.
+  `addressed` is declared and unreachable until step 3; `spoke_at` and
+  `REPLY_WINDOW_S` are in place and have no production caller until step 4,
+  recorded here as untested rules rather than built ones.
+* **Nothing here is live.** The three audit rows say IN THE TREE, NOT YET LIVE;
+  gx10-1 holds the robot, publishes, and reads the first day (step 6).
+* **The publish read has its instruments now**: transitions by reason with
+  their tokens, the overheard count on the open that clears it, the roster word
+  on every blind admission, the floor's numbers on the gate row, and the four
+  modes beside them.
+* **This box's receipt skip set, named**, since a suite count travels as passed
+  plus skipped with the skip set named: 14 skips, 10 in
+  `tests/rules/test_sev_speech_onset.py`, 1 in `tests/rules/test_perception_faces.py:618`
+  and 1 at `tests/rules/test_perception_sev.py:81` (all cv2 overlay), 1 at
+  `tests/deploy/test_d9d10_records.py:936` and 1 at
+  `tests/rules/test_align_head_candidate.py:64`. That last one reports
+  `tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box`; gx10-1's
+  same line reads 2 resolved and 3 skipped, so **the declared set's
+  intersection across the two boxes is ONE repo** -- the serving checkpoint,
+  which neither box will sweep -- and four of five are checked on exactly one
+  box. No single receipt on either box has ever certified that assertion for
+  the declared set, which is a standing property of the pair and a candidate
+  behind 251, not a finding of this landing.

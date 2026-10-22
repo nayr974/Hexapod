@@ -40,6 +40,14 @@ log = logging.getLogger(__name__)
 #: nothing; adding a query does.
 STATE_KEYS = (
     "room_now", "mute", "rest", "body_pose",
+    #: TASK 228: THE ADDRESSING STATE, AND THIS LINE IS WHY IT IS READABLE AT
+    #: ALL. This read is a key WHITELIST, so a row the brain writes is
+    #: invisible to the whole console until its key is named here -- the fault
+    #: this repo has recorded twice from the other side (a reader's whitelist
+    #: dropping the field that answers the question). The state machine
+    #: persists `social.addressing` on every gated voice turn; without this
+    #: line the badge below would publish `null` with a reason that was false.
+    "social.addressing",
     "mind.mood", "mind.drives", "mind.route", "mind.intent",
     "mind.preoccupation", "mind.rhythm_now", "mind.becoming",
     "mind.episodic", "mind.people", "mind.rest_beats",
@@ -487,16 +495,54 @@ def overview(store: Any, *, now: float | None = None) -> dict[str, Any]:
     #: whether he is resting, which is what the row is about.
     beats = state.get("mind.rest_beats") or {}
     resting = beats.get("resting")
+    #: TASK 228: IS THE ROBOT BEING SPOKEN TO, AND WHAT DID IT MISS. The
+    #: badge brief 228 step 1 asks for: the state, its person, and the
+    #: overheard count since the last open. `addressing` is `null` only when
+    #: the row has no writer yet (a brain that has not gated a voice turn
+    #: since it started), which is a different silence from `closed` and gets
+    #: its own `absent` reason below rather than reading as a state.
+    addressing_row = state.get("social.addressing") or {}
     quiet = {
         "engagement": None,
         "resting": bool(resting) if isinstance(resting, bool) else None,
         "resting_at": beats.get("at") if isinstance(beats.get("at"), str) else None,
         "muted": act["muted"],
+        "addressing": (addressing_row.get("state")
+                       if isinstance(addressing_row.get("state"), str) else None),
+        "addressed_by": (addressing_row.get("who")
+                         if isinstance(addressing_row.get("who"), str) else None),
+        #: `_num` and not `or`, because 0 overheard is the commonest reading
+        #: there is and `0 or None` is None -- the fault B.5 found in
+        #: `world.n_present`, which published "no writer tells me" over an
+        #: empty room.
+        "overheard_since_open": _num(addressing_row.get("overheard")),
     }
     absent["quiet.engagement"] = (
-        "no writer: engagement is a live float inside the floor gate "
-        "(turn/gates.py:943) and is never written to a state row"
+        "no writer: engagement is a live float inside the floor gate's "
+        "`FloorTracker.engagement` and is never written to a state row"
     )
+    if quiet["addressing"] is None:
+        #: ONE CAUSE, NAMED ON ALL THREE FIELDS, because the page's rule is
+        #: that every null carries its reason and these three go null
+        #: together: no row means no state, no person and no count, and a 0
+        #: count here would be a reading nobody wrote.
+        no_row = (
+            "state social.addressing has no row yet: this brain has not gated "
+            "a voice turn since it started, which is not the same as `closed`"
+        )
+        for field in ("addressing", "addressed_by", "overheard_since_open"):
+            absent[f"quiet.{field}"] = no_row
+    else:
+        if quiet["addressed_by"] is None:
+            absent["quiet.addressed_by"] = (
+                "the conversation is closed, so there is no person it is with"
+                if quiet["addressing"] == "closed"
+                else "the state carries no person, which an open conversation should"
+            )
+        if quiet["overheard_since_open"] is None:
+            absent["quiet.overheard_since_open"] = (
+                "the row carries no readable `overheard` count"
+            )
     if quiet["resting"] is None:
         absent["quiet.resting"] = "state mind.rest_beats has no row yet"
     if quiet["resting_at"] is None:

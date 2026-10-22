@@ -104,6 +104,12 @@ def make_engine(store, clock, wall, **knobs):
     """RRRobot's `_engine(tmp_path)`: engine + provider, with the gates wired."""
     knobs.setdefault("rest_mode", MODE_OFF)
     knobs.setdefault("floor_mode", MODE_OFF)
+    #: TASK 228: THIS HARNESS IS ABOUT ANOTHER GATE, so it pins the
+    #: addressing gate OFF rather than inheriting the live default, which is
+    #: `enforce`. 195's lesson in one line: an arm that drives a
+    #: mode-selected feature pins its mode, or its coverage is a property of
+    #: whatever the tree currently defaults to.
+    knobs.setdefault("addressing_mode", MODE_OFF)
     stack = GateStack(
         config=dataclasses.replace(GateConfig(), **knobs),
         store=store,

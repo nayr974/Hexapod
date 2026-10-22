@@ -540,6 +540,7 @@ __all__ = [
     "SWALLOWED_SITE_WARM_OUTER",
     "SWALLOWED_SITE_HISTORY_RESEAL",
     "SWALLOWED_SITE_HISTORY_ROW",
+    "SWALLOWED_SITE_GATE_ADDRESSING",
     "SWALLOWED_SITES",
     "SWALLOWED_EXC_TYPE",
     "SWALLOWED_EXC_SHA8",
@@ -3699,6 +3700,12 @@ SWALLOWED_SITE_HISTORY_BOUNDARY = "history.boundary"
 SWALLOWED_SITE_GATE_PRESENCE = "turn.gate.presence"
 SWALLOWED_SITE_GATE_REST = "turn.gate.rest"
 SWALLOWED_SITE_GATE_FLOOR = "turn.gate.floor"
+#: TASK 228: the addressing gate's own fail-open site. Declared beside its
+#: three siblings so a swallowed exception in the one gate that ships in
+#: ENFORCE is countable by name -- an admitted turn and an admitted turn
+#: that admitted because the state machine RAISED are the same outcome and
+#: different facts.
+SWALLOWED_SITE_GATE_ADDRESSING = "turn.gate.addressing"
 
 #: Every slug declared, so a reader can assert it knows all of them.
 #: 211 step 2c: the two attaches in `_lifespan`. A mind or a nightly whose
@@ -3742,6 +3749,7 @@ SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_ADMISSION_ONSET, SWALLOWED_SITE_ADMISSION_ENGINE,
     SWALLOWED_SITE_AMBIENT_HOLD, SWALLOWED_SITE_HISTORY_BOUNDARY,
     SWALLOWED_SITE_GATE_PRESENCE, SWALLOWED_SITE_GATE_REST, SWALLOWED_SITE_GATE_FLOOR,
+    SWALLOWED_SITE_GATE_ADDRESSING,
 })
 
 #: `json.exc_type`: the exception CLASS NAME, `type(exc).__name__`, and

@@ -784,6 +784,16 @@ class RunEngine:
             # all -- silent since it was written.
             self._turn_dropped(turn, reason=str(decision.which or "gate"),
                                phase_idle=True)
+            if decision.overhear:
+                #: TASK 228: THE DROP STORES THE UTTERANCE AS `overheard`.
+                #: The gate decided it was not addressed to the robot, and
+                #: "not mine to answer" is not "it did not happen" -- the
+                #: room's talk is what the overheard ring and the context
+                #: block are for. `overheard()` is the writer that has always
+                #: existed for this row (task 45): no run, no ack, no reply
+                #: frame, and it swallows its own exceptions, so a failed
+                #: overheard row cannot cost the drop its ledger row above.
+                self.overheard(turn)
         for frame in decision.frames:
             self._emit_raw(turn.session_id, frame)
         if not decision.admit:

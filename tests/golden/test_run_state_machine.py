@@ -275,7 +275,10 @@ async def test_an_arrival_wakes_the_body_before_the_greeting_speaks(store, clock
     to open its eyes reaches the socket ahead of the first spoken clause.
     """
     gates = GateStack(
-        config=GateConfig(presence_mode=MODE_OFF, rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF),
+        config=GateConfig(presence_mode=MODE_OFF, rest_mode=MODE_ENFORCE,
+                          floor_mode=MODE_OFF,
+                          #: TASK 228: pinned off -- this arm is about the frame order.
+                          addressing_mode=MODE_OFF),
         store=store,
         clock=clock,
     )

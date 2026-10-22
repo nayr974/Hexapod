@@ -44,9 +44,16 @@ from brain.gateway import (
     store_ledger_sink,
 )
 from brain.gateway.embed import HashEmbedder
+from brain.social import addressing
 from brain.store import Store
 from brain.turn import Admission, RunEngine, RunState, Turn
-from brain.turn.gates import MODE_SHADOW, GateConfig, GateStack, SilenceHold
+from brain.turn.gates import (
+    MODE_ENFORCE,
+    MODE_SHADOW,
+    GateConfig,
+    GateStack,
+    SilenceHold,
+)
 
 pytestmark = pytest.mark.asyncio
 
@@ -155,6 +162,18 @@ def wired(tmp_path):
         gateway = WiredGateway(store)
         assembler = ContextAssembler(REPO / "prompts", live=LiveBlockSource(store))
         gates = GateStack(config=GateConfig(), store=store, gateway=gateway)
+        #: TASK 228: THIS FILE DRIVES THE LIVE CONFIGURATION, which is the
+        #: reason it keeps a bare `GateConfig()` while every other gate
+        #: harness now pins `addressing_mode`. From this landing the live
+        #: stack ENFORCES addressing, so an utterance the robot was not
+        #: addressed in is overheard and never answered -- and these arms are
+        #: about a turn that IS answered. The conversation is opened the way a
+        #: touch opens it (opener 3), through the state machine's own entry
+        #: point, because a fixture reaches a state by the production path and
+        #: never by assigning it (171's boundary-fixture lesson).
+        gates.addressing = addressing.step_wake(
+            gates.addressing, who="ryan", now=0.0
+        ).state
         sink = Sink()
         engine = RunEngine(
             store=store,
@@ -174,7 +193,10 @@ async def say(engine, text: str, **kwargs) -> str | None:
         Turn(text=text, speaker="ryan", trigger="voice", via="voice", **kwargs)
     )
     await engine.settle()
-    assert admission is Admission.RUN_NOW, "a shadow-mode gate never drops a turn"
+    assert admission is Admission.RUN_NOW, (
+        "the three shadow gates never drop a turn, and the addressing gate, "
+        "which does, is OPEN with this speaker from the fixture's own wake"
+    )
     return run_id
 
 
@@ -188,7 +210,9 @@ async def test_a_wired_turn_records_the_gates_the_embeddings_and_the_recall(wire
     rows = [r for r in store.query("runs", order="id asc") if r["run_id"] == run_id]
     assert rows[-1]["state"] == RunState.FINAL.stored
     trace = rows[-1]["gate"].split()
-    assert [part.split(":")[0] for part in trace] == ["presence", "rest", "floor"], trace
+    assert [part.split(":")[0] for part in trace] == [
+        "presence", "rest", "floor", "addressing",
+    ], trace
 
     # -- the gates: one ledger row per gated voice turn, admitted ones too
     gate_rows = ledger_rows(store, "gate")
@@ -196,8 +220,18 @@ async def test_a_wired_turn_records_the_gates_the_embeddings_and_the_recall(wire
     assert gate_rows[0]["admit"] is True
     assert gate_rows[0]["trace"] == trace
     assert gate_rows[0]["modes"] == {
-        "presence": MODE_SHADOW, "rest": MODE_SHADOW, "floor": MODE_SHADOW
-    }, "the wired default is shadow: the gate decides, the turn runs"
+        "presence": MODE_SHADOW,
+        "rest": MODE_SHADOW,
+        "floor": MODE_SHADOW,
+        #: TASK 228: THE ONE GATE THAT SHIPS ENFORCING, pinned here because
+        #: this arm is the suite's only reading of the LIVE stack's modes --
+        #: so a default flipped by accident reds this line and nothing else.
+        "addressing": MODE_ENFORCE,
+    }, "three gates decide and admit; the fourth decides and enforces"
+    #: TASK 228, from the census: the floor gate's numbers are PERSISTED now
+    #: (A, theta, margin, n_present, ...), which eight days of shadow rows
+    #: carried a verdict without. `{}` would mean no gate computed one.
+    assert set(gate_rows[0]["detail"]) == {"floor", "addressing"}, gate_rows[0]["detail"]
 
     # -- rule 6: one embeddings row per turns row, user AND assistant, and
     # every one of them points at a row that exists.
@@ -294,12 +328,19 @@ async def test_recall_off_is_the_slice_1_path(tmp_path):
     with Store.open(tmp_path / "hexapod.db") as store:
         write_fixture_rows(store)
         gateway = WiredGateway(store)
+        gates = GateStack(config=GateConfig(), store=store, gateway=gateway)
+        #: TASK 228: opened by the production path, for the `wired` fixture's
+        #: own reason -- this arm is about the recall knob and the live stack
+        #: enforces addressing.
+        gates.addressing = addressing.step_wake(
+            gates.addressing, who="ryan", now=0.0
+        ).state
         engine = RunEngine(
             store=store,
             gateway=gateway,
             assembler=ContextAssembler(REPO / "prompts", live=LiveBlockSource(store)),
             broadcast=Sink(),
-            gate=GateStack(config=GateConfig(), store=store, gateway=gateway),
+            gate=gates,
         )
         await say(engine, FIRST)
 
