@@ -6,7 +6,8 @@ Box: **gx10-1** (build and publish). Worker: the `build251` session,
 Originally gx10-2's item, reassigned to gx10-1 by the planning session because
 it blocked every LIGHT receipt on this box.
 
-Span: **two paths**, `tests/test_four_gates.py` and `tools/four_gates.sh`.
+Span: **three paths** — this results file, `tests/test_four_gates.py` and
+`tools/four_gates.sh`; `gates251` read `span: 3 path(s)` (§8).
 Classifier: **FULL** — *"`tools/four_gates.sh` is shared test infrastructure,
 which reaches tests this span does not name."*
 
@@ -437,32 +438,185 @@ takes.
 
 ---
 
-## 8. The receipt: OWED
+## 8. The receipt: TAKEN, and green
 
-`gates251` has not been taken. Span FULL by the classifier's own reason, two
-paths.
+`gates251` has been taken. **From the record** —
+`~/bench-archive/251/gates251/gates/receipt.txt` (82 lines) and
+`journalctl --user -u gates251` — it was launched 15:14:57Z as the transient
+`--user` unit `gates251.service`:
 
-**The engine-down figure comes from gates251's own test gate**, and the
-brief's request for a separate hand-run is withdrawn. The planning session's
-decision, with its two reasons recorded as its own:
+```
+window_receipt.sh /dev/shm/hexapod-251-build /home/ryan/bench-archive/251/gates251 90 --window-minutes 70 --engine-outage tier-a
+```
 
-1. **A hand-run inside a receipt's window is a foreign pytest to that
-   receipt's census**, and the census is what makes the receipt's bracket
+and it closed on `receipt.txt:82`:
+
+```
+RECEIPT end 2026-10-22T16:25:29Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+```
+
+over `HEAD faf56e565b2c42a21c3b6ee8df8dacdc654c6b89` and
+`TREE 227986a360bf09b76d69fabe87023ab767c5cf46`, with `dirty-lines-before 0`
+and `dirty-lines-after 0`, and `import-site: 4 of 4 resolved inside
+/dev/shm/hexapod-251-build, 4 expected` — so the gates read **this** tree's
+code and not the live checkout's. Mode **FULL** over **`span: 3 path(s)`**
+(`receipt.txt:1-3`), for the classifier reason the header quotes.
+
+**The receipt's own verdict line is a proof of §3.3(a)'s change and not merely
+a record of it** (`receipt.txt:20`, from the record):
+
+```
+grid: verdict PROCEEDING (grid exit 95, outage tier-a; tier-a verified stopped (qwen38-flash, finished 2026-10-22T15:15:02.106938628Z)) -- THE WINDOW KILLS: briefing_fetch fires at 2026-10-22T16:17:00Z (model call to 2026-10-22T16:25:00Z); recovers at its next fire 2026-10-22T19:17:00Z
+```
+
+Pre-251 this branch printed `outage tier-a` and stopped — the argv token,
+which is the whole subject of §7. It now carries the verification beside the
+declaration, on the one path a FULL receipt with a declared outage actually
+takes.
+
+**And the stamp it names is `FinishedAt`, on the stopped arm, which is exactly
+what §3.3(b) departed from the brief's amendment in order to get.** The
+amendment asked for `StartedAt`; `finished 2026-10-22T15:15:02.106938628Z` is
+this instance's own stop, logged 2 s after the caller's
+`stop at 2026-10-22T15:15:00`, where `StartedAt` would have named when a
+container that is now down last came up. The departure and its reason are
+recorded in the `#:` block at `tools/four_gates.sh:746-760` — the amendment
+paragraph at `:755-760` — and **this live line is what vindicates it.**
+
+**The engine-down figures, from the record.** The test gate ran
+`2026-10-22T15:15:09Z -> 2026-10-22T15:26:00Z`, exit 0 (`receipt.txt:37`),
+with the container verified stopped for its whole span:
+
+```
+9844 passed, 16 skipped, 17 deselected, 1 xfailed, 281 warnings in 576.04s (0:09:36)
+5 passed, 2 skipped, 9871 deselected, 2 warnings in 72.86s (0:01:12)
+```
+
+— the second being `make test`'s replay pass. `test-orders` then ran the same
+suite in three shuffled orders, also inside the outage, each
+`9844 passed, 16 skipped, 17 deselected, 1 xfailed`, exit 0. The ten bracket
+zeros are readings and not arithmetic, because the census saw this receipt's
+own pytest (`receipt.txt:42`): `MIDGATE PASS test: own-cgroup=2 on attempt 2
+of 20 after 3s`.
+
+**THE HONEST LIMIT: the test gate runs `pytest -q`, which prints no test
+names, so the artefact carries the engine-down result at SUITE granularity
+only.** Zero failed and zero errors across 9,844 passing arms with
+`qwen38-flash` verified stopped is a strong reading and it is not a per-file
+one. The per-file figure is a derivation, and these are its three parts:
+
+* **From the record, at file granularity:** `test-orders` prints an unshuffled
+  baseline collection listing, and `tests/test_four_gates.py` appears in it
+  **111 times** (`test-orders.log:9221-9331`, printed 15:26:27Z, inside the
+  outage, under that gate's own `-m "not replay and not live"`). Those 111
+  are **node ids, not function names**: 100 distinct functions, 14 of them
+  parametrized. The distinction is worth the clause because the engine-up
+  run below reads `110 passed, 1 skipped` — 111 — so the two figures are
+  the same denominator counted the same way. So 111 of this file's arms were
+  collected and run with the engine down, and none of them is among the 17
+  deselected.
+* **From the record, at suite granularity:** `anchored-FAILED 0` and
+  `anchored-ERROR 0` after each of the five gates, and exit 0 from all four
+  engine-down suite passes. **No arm in this file failed or errored with the
+  container stopped.**
+* **Not in the record:** which 16 arms took the suite's 16 runtime skips. So
+  this file's pass/skip *split* with the engine down is not recorded, and
+  `111 passed` must not be written as if the receipt had said it.
+
+**Measured here** (a sub-agent of this session, 16:37Z, engine **up**,
+`/v1/models` 200 on `127.0.0.1:18300`, same tree, same four import sites):
+`110 passed, 1 skipped in 52.80s`, exit 0. `-rs` names the one skip —
+`tests/test_four_gates.py:521`,
+`test_DRIVEN_NEGATIVE_the_open_ended_arm_skips_on_a_kernel_silent_box`:
+
+```
+SKIPPED [1] tests/test_four_gates.py:521: kernel silent since the last NVRM line at 2026-10-22T16:34:00Z (0 kernel lines in the window): this box has logged nothing since, so the open-ended window cannot hold the OTHER lines that tell a quiet window from a broken bound. The closed arm above carries the reading; this is a box fact, not a tree fact.
+```
+
+It is the file's only skip, its predicate is a fact about the box's journal,
+and §4's `111 passed` at 15:02:25Z is the same 111 arms with that predicate
+the other way.
+
+**The skip's cause is this receipt's own engine restore**, which is why the
+split cannot be read off the tree: `docker start qwen38-flash` at 16:25:29Z
+put NVRM lines in the kernel journal at 16:33:38Z, 16:33:48Z and 16:34:00Z,
+and nothing has been logged since, so the arm's open-ended window holds no
+other lines. **Reconstructed here, and labelled a reconstruction rather than a
+reading:** the kernel journal is append-only, so the lines that arm could see
+at 15:26:00Z are exactly those stamped before it — the last NVRM line was then
+08:16:35Z with **26** kernel lines after it, so `kernel-lines == 0` was false
+and the arm ran its assertion instead of skipping. That makes the engine-down
+split 111 passed / 0 skipped. It is a re-derivation of the predicate, not the
+arm's recorded outcome, and **the receipt cannot confirm it.**
+
+**The brief's request for a separate hand-run was withdrawn, and the receipt
+vindicated both of the recorded reasons.** They were the planning session's
+decision, with the reasons its own:
+
+1. **A hand-run inside a receipt's window would have been a foreign pytest to
+   that receipt's census**, and the census is what makes the receipt's bracket
    zeros readings rather than arithmetic. The measurement would have voided
-   the receipt it was taken inside — exit 97, a census VOID.
-2. **It is unnecessary.** A FULL receipt stops Tier A and then runs the whole
-   suite, so the receipt's own `test.log` **is** the engine-down run, with
-   better provenance than a hand-run because it sits inside a tracked artefact
-   that cannot pollute itself.
+   the receipt it was taken inside — exit 97, a census VOID. The receipt shows
+   the mechanism live: `own-cgroup=2` is the tracked matcher seeing this
+   receipt's own two processes, and a hand-run's two would have arrived in the
+   `foreign` column.
+2. **It was unnecessary**, and it was. A FULL receipt stops Tier A and then
+   runs the whole suite four times over, so `test.log` and `test-orders.log`
+   **are** the engine-down runs, with better provenance than a hand-run
+   because they sit inside a tracked artefact that cannot pollute itself. What
+   a hand-run would additionally have bought is the one thing the artefact
+   lacks — the per-file split above — and that is now a promoted candidate
+   rather than a figure anyone estimated.
 
-The figure is **OWED** until that receipt exists and is not estimated here.
+**Promoted, from an already-filed candidate to a request on the next receipt:
+run the test gate with `-rs`, and have the gate print a per-file figure for
+the span's own test files.** The reason is this section. A FULL receipt taken
+*for* `tests/test_four_gates.py` could not answer, at that file's own
+granularity, whether every arm in it cleared with the engine down: `pytest -q`
+discarded the names, and only `test-orders`' collection listing happened to
+save the denominator. The suite total was never the question this receipt was
+taken for.
+
+**What the window cost, from the record** (`window_cost.txt`): `0 of HIS
+turns, 4 faculty pass(es) eaten at gate gates:not-voice (reachy 4)`, over the
+robot-facing window `[2026-10-22T15:15:00, 2026-10-22T16:34:26]`. Both figures
+are readings and not dead queries, because the file prints its controls: 153
+all-time ERROR runs at that gate over 16,099 `runs` rows.
+
+**The window ran 79 min 26 s, and 546 s of it was the serve wait after the
+gates had already finished.** The gates ended at 16:25:29Z;
+`docker start qwen38-flash` ran at 16:25:29.371Z and the probe read
+`TierA 200 after ~546s`, taking the robot-facing end from the serve line at
+`2026-10-22T16:34:26.458177413Z` — newer than `this start
+2026-10-22T16:25:29.398780119Z`, which is how it knows it is reading this
+instance and not the last one (`TIER A OUTAGE END (start_engine rc=0)`, `guard
+disarmed (clean finish)`). The guard was armed at 15:15:00Z to fire
+`Thu 2026-10-22 16:45:00 UTC`, so the restore landed with **10 min 34 s of
+margin**. The serve wait is ~11.5% of the window and it sits entirely after
+the last gate, so the margin is thinner than the 70-minute ceiling makes it
+look.
+
+**Lint, and §6.5's trap one more time.** The receipt's lint gate read
+`record-check: clean` over a denominator of `76 brief(s) and 63 results
+file(s) numbered 176+, 48 audit row(s), 35 mind/social knob(s), 45
+section(s)` in `personality.md` (`gates/lint.log`, exit 0) — but it read
+this file at `faf56e56`, which is **this section in its OWED form**. The
+denominator does not move for an amendment to an already-tracked file, so a
+clean run before and a clean run after look identical and neither one is
+evidence about the other. This amendment is covered by its own `record_check`
+run, reported with the brief, and not by the receipt's.
 
 ---
 
 ## 9. What stays open
 
-1. **The engine-down figure**, from `gates251`'s test gate (§8), and the
-   receipt itself.
+1. **CLOSED by `gates251`** (§8): the receipt was taken,
+   `sum-of-exits 0 over 5 gates`, and the engine-down figure is in it.
+   What replaces it is narrower and **promoted from a candidate to a
+   request**: the test gate should run `-rs` and print a per-file figure
+   for the span's own test files, because this receipt could not answer,
+   at `tests/test_four_gates.py`'s granularity, the one question it was
+   taken for (§8, the honest limit).
 2. **A candidate for planning, not a defect:**
    `test_A_LIGHT_RECEIPT_REFUSES_A_DECLARED_ENGINE_OUTAGE` (`:2411`, argv at
    `:2425`) asserts `"REFUSING: --engine-outage tier-a was declared"`, which
@@ -480,3 +634,18 @@ The figure is **OWED** until that receipt exists and is not estimated here.
    planning can decide.
 3. **`_stub_box`**, the honest name for the helper that now plants `make`, the
    mode tool and `docker` (§3.1). 41 call sites; its own task.
+4. **An unexplained `+1` in the suite's own arithmetic, recorded rather than
+   resolved.** `test-orders.log:9887` reads
+   `9860/9877 tests collected (17 deselected)`, so 9,860 arms were selected;
+   the test gate's summary for the same selection reads
+   `9844 passed, 16 skipped, 17 deselected, 1 xfailed`, whose outcomes sum to
+   **9,861**. One more outcome than there were selected arms, on four
+   independent passes (the gate's and `test-orders`' three shuffles) that all
+   agree on both numbers. Nothing in 251 depends on it and no explanation is
+   offered here — the likely candidates are how pytest attributes an `xfail`
+   inside a parametrized case, or an arm generated during the run — but it is
+   written down with its file and line because an off-by-one that reproduces
+   four times is not noise, and because a figure nobody has chased should be
+   visible rather than silently absent. It was surfaced by a sub-agent of this
+   session as arithmetic it had **not** checked, and that labelling is the
+   reason it survived into this list.
