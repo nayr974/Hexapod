@@ -63,9 +63,12 @@ means this file is behind and the handoff wins.
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 255 step 2 DONE (7c9171aa; one floor of four: dismissal 0.47, the other
-   three flat). NOW the 228 step 6 re-read after the publish of ee33fd7d;
-   then the count of the 40 live dismissal rows against the candidate floor
-   (for 255 step 3); then `--hold-from`'s OWNS field (251's amendment).
+   three flat). The publish of ee33fd7d waits for gates256's verdict (a brain
+   restart re-dials gx10-2's services, which that window owns; one restart
+   then carries 1b, 3a and 3b/3c). Then the 228 step 6 re-read; then
+   `--hold-from`'s OWNS field (251's amendment). The dismissal count is the
+   first week's read, not a pre-ship gate (there are no live dismissal rows
+   yet).
 3. 228 step 6's re-read after step 1b is live (results 228's 6.7 part).
 4. The publishes as they land: 228 step 1b and 256 step 3a (ee33fd7d, on
    origin), then 256 step 3b/3c, 254, 257.
@@ -113,8 +116,11 @@ behind it. gx10-1 is `bridge:session_01PMYJxsQ2drCKYRjkU1Rofn`; gx10-2 is
 `bridge:session_01SEVpwNTsJNyVBhnjDs8WZ4`; the planning session is
 `bridge:session_01GtbFi1YAUkEwi5Sfh9GDhA`. A listing row that is offline may be
 a DEAD earlier session of a live box, and a send to it reports success and
-reaches nobody; a send that reports success is not a send that was read. An
-announcement that must land also goes into the take ref on origin (brief 240).
+reaches nobody; a send that reports success is not a send that was read. The
+remedy, a take ref on origin for the window, is brief 240's and UNBUILT (as of
+23:5xZ): until it lands the announcement is the only carrier and a box that has
+not heard one has nothing to check. (The earlier sentence here named the ref as
+if it existed; both boxes checked an unwritten ref all evening.)
 
 ## Standing orders in one place
 
