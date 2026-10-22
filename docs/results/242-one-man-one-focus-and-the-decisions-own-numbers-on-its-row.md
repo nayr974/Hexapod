@@ -369,6 +369,110 @@ The arms the brief asks for, and the ones the reading added:
 
 ---
 
+## 4.3 gates242 went RED, and the red was 234's arm, not 242's code
+
+`sum-of-exits 2 over 2 gates: lint 0 test 2`. **One failure in 9,701**, and
+nothing of 242's or the robot's:
+
+```
+tests/test_four_gates.py::test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING
+REFUSING: --engine-outage tier-a was declared, and this span classifies LIGHT.
+```
+
+The arm drives the real `four_gates.sh` with a stub docker reporting a RUNNING
+container and asserts exit 2 plus `IS RUNNING` on stdout. It got exit 2 **for
+the wrong reason** — the script refused because 242's own span is LIGHT — so
+`returncode == 2` passed and only the string assertion caught that the arm had
+never reached the branch it is about.
+
+**THE MECHANISM IS 195's, AND THE ARM IS MINE FROM 234.** 193 made the gate
+list a function of the working tree's own diff; 195 found eleven arms here
+inheriting whatever this repo's current span classified as and built the
+`FOUR_GATES_MODE_TOOL` seam, whose helper's docstring states the rule in bold:
+*every arm that drives the script needs one*. 234's `_run_gates` helper, which
+I wrote on 2026-10-19 **in the same task whose results file quotes 195's
+lesson**, builds its env as `{**os.environ, "PATH": ...}` and pins no mode. Its
+three arms have inherited the live classification ever since.
+
+**They passed for three days because 234's span touched `four_gates.sh` and so
+classified FULL — the classifier classifying a change to itself.** That is
+`_mode_tool`'s own phrase ("deterministic by accident") about a different arm
+two hundred lines up. **242 is the first LIGHT span since 234 landed**, so this
+is the first run that could have exposed it, and the receipt is what did.
+
+The generalisation is worth more than the repair: **any arm driving a
+diff-selected tool is deterministic only while the span under test happens to
+select the branch the arm wants, and the landing that introduces such a tool is
+structurally the span most likely to select the expensive branch.** The tool
+and its tests live in one span, so the tool's own landing cannot exercise the
+other branch.
+
+### 4.3.1 The repair, and the guard 195's lesson asked for and never left
+
+1. `_run_gates` takes `mode="FULL"` and pins `FOUR_GATES_MODE_TOOL`. FULL
+   because it is the mode those three arms were written under and the only one
+   in which `--engine-outage` means anything —
+   `test_A_LIGHT_RECEIPT_REFUSES_A_DECLARED_ENGINE_OUTAGE` already owns the
+   LIGHT case **and pins its own mode, which is why it was green throughout.**
+2. `test_EVERY_ARM_THAT_DRIVES_THE_REAL_SCRIPT_PINS_ITS_MODE`: an AST walk
+   requiring every site that takes a RECEIPT to pin the mode. Driven RED
+   against the unfixed helper first (1 of 5 sites), then green.
+
+**THE GUARD'S FIRST TWO VERSIONS WERE WORSE THAN THE DEFECT, which is the part
+worth keeping.** Version 1 reported **six** faults and four were its own:
+
+* it judged every `subprocess.run` of the script, including `bash -n` and the
+  two `--nvrm-*` readings, which never reach the classifier at all. Fixed by
+  discriminating on the ROUTE from the call's own argv — the script has exactly
+  three routes in its usage header — rather than on a list of arm names a
+  reader would maintain.
+* it missed that `env=_stub_make(tmp_path)` names the key inside the helper,
+  so two correctly pinned arms read as faults. Fixed by resolving the env ONE
+  HOP into the helper it calls.
+* and `sh(*args)` splats its argv, so its definition carries no route; its
+  route is its CALLERS', every one of which passes `--nvrm-*`. Fixed by a
+  second hop outward.
+
+**And its denominator assertion was wrong and caught itself.** I asserted the
+walk must find ≥ 8 receipt sites, from a grep of `_mode_tool(` occurrences —
+which counts the helper's own definition and two env dicts, not call sites. The
+real figure is 5 (four pinned by hand plus `_run_gates`). A checker's verdict
+is worth nothing until its count agrees with what is known to be there, and
+here the count disagreed and said so. The arm now asserts three denominators:
+receipt sites found, at least one site exempted (so the route predicate
+discriminates), and at least four reading as PINNED (so the pin detector is not
+the broken thing).
+
+A guard reporting four false positives beside one real one teaches the next
+reader to weaken it, which is how a pin for a band edge came to be falsified by
+an unrelated loop.
+
+### 4.3.2 One finding NOT repaired here, and why
+
+Re-running the gates file by hand went red on a different arm,
+`test_THE_MID_GATE_CENSUS_PASSES_WITH_A_REAL_PYTEST_ALIVE_DURING_THE_GATE`,
+with `assert "pytest" in ln` against
+`MIDGATE-OWN pid=… argv[0..2]=uv run --no-sync`.
+
+**That was my own invocation form and not a defect**: I was running
+`uv run --no-sync python -m pytest` and the gate runs `$(UV) run pytest`
+(`Makefile:69`), so `pytest` sat past the row's three-token display window.
+Checked at the matcher rather than inferred: `box_census.sh`'s `-m` scan runs
+from `start` to end-of-argv, so it **does** match that form — the census is not
+blind, only its printed evidence line is. 106 of 106 pass under the gate's own
+invocation.
+
+But the receipt's own evidence row can therefore print a matched process
+without showing the token that matched it, for exactly the wrapper forms the
+matcher was extended to catch — evidence that omits the reason it is evidence.
+**Not repaired in 242**: it is `tools/four_gates.sh`, which is shared test
+infrastructure, so touching it would reclassify this span FULL for an unrelated
+improvement. Raised to the planning session as a brief candidate instead.
+
+And the lesson for this box: **run the suite the way the gate runs it.** A
+local invocation that differs from the gate's produces reds the gate will not
+have and hides none that it will.
+
 ## 5. Step 4 is gx10-1's, and what to read
 
 Over his next exchange: `who` on the pose rows reading `id:Ryan` for the whole

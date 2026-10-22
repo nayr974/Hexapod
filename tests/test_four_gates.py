@@ -3139,8 +3139,25 @@ def test_A_TREE_WITH_NO_PACKAGES_SAYS_NOT_APPLICABLE_AND_RUNS(tmp_path):
 # ------------------------------------------- 234: the outage is verified
 
 
-def _run_gates(tmp_path, stubdir, args):
+def _run_gates(tmp_path, stubdir, args, *, mode="FULL"):
     """Drive the REAL script with stub `docker` AND `make` first on PATH.
+
+    **`mode` DEFAULTS TO FULL AND IS PINNED, WHICH IS 195's SEAM AND THIS
+    HELPER DID NOT HAVE IT.** Task 234 wrote the env here as
+    `{**os.environ, "PATH": ...}`, so the three arms below inherited whatever
+    THIS repo's current span classified as -- and they passed for three days
+    because 234's own span touched `four_gates.sh` and so was FULL, the
+    classifier classifying a change to itself. 242's LIGHT span then refused
+    `--engine-outage` for being LIGHT, with `returncode == 2` still passing on
+    the wrong refusal, and only the `IS RUNNING` string assertion caught that
+    the arm had never reached its own branch.
+
+    FULL because it is the mode these arms were WRITTEN under and the only one
+    in which `--engine-outage` means anything: `test_A_LIGHT_RECEIPT_REFUSES_A_
+    DECLARED_ENGINE_OUTAGE` already owns the LIGHT case, and it pins its own
+    mode, which is why it was green through all of this.
+    `test_EVERY_ARM_THAT_DRIVES_THE_REAL_SCRIPT_PINS_ITS_MODE` is the arm that
+    makes the next helper unable to skip this.
 
     **`make` IS STUBBED BECAUSE THE FIRST CUT OF THIS HELPER WAS NOT, AND IT
     LAUNCHED THE WHOLE SUITE FROM INSIDE THE SUITE.** The outage check refuses
@@ -3164,7 +3181,8 @@ def _run_gates(tmp_path, stubdir, args):
     (stubdir / "make").write_text(
         f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> {calls}\nexit 0\n")
     (stubdir / "make").chmod(0o755)
-    env = {**os.environ, "PATH": f"{stubdir}:{os.environ['PATH']}"}
+    env = {**os.environ, "PATH": f"{stubdir}:{os.environ['PATH']}",
+           "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, mode)}
     out = subprocess.run(["bash", str(SCRIPT), *args, str(tmp_path / "out")],
                          capture_output=True, text=True, env=env, cwd=str(REPO))
     out.make_calls = calls.read_text().splitlines() if calls.exists() else []
@@ -3177,6 +3195,150 @@ def _run_gates(tmp_path, stubdir, args):
     out.receipt = receipt.read_text() if receipt.exists() else ""
     return out
 
+
+
+def test_EVERY_ARM_THAT_DRIVES_THE_REAL_SCRIPT_PINS_ITS_MODE() -> None:
+    """THE ASSERTION 195's LESSON ASKED FOR AND 195 DID NOT LEAVE BEHIND.
+
+    193 made the gate list a function of the working tree's own diff, and 195
+    found ELEVEN arms here inheriting whatever this repo's current span
+    classified as -- a test's coverage become a property of the filesystem.
+    The repair was the `FOUR_GATES_MODE_TOOL` seam, and `_mode_tool`'s
+    docstring states the rule in bold: *every arm that drives the script needs
+    one*. **Nothing enforced it.** Task 234's `_run_gates` helper -- written by
+    the box that had just written up 195's reading -- built its env as
+    `{**os.environ, "PATH": ...}` with no mode tool, so its three arms
+    inherited the live classification.
+
+    They passed for three days, because 234's span touched `four_gates.sh` and
+    so classified FULL: **the classifier classifying a change to itself**,
+    which generalises past this file -- any arm driving a diff-selected tool is
+    deterministic only while the span under test happens to select the branch
+    the arm wants, and the landing that introduces such a tool is structurally
+    the span most likely to select the expensive branch. The first LIGHT span
+    after 234 (242) turned
+    `test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING` red --
+    `returncode == 2` still PASSED, on the LIGHT refusal, and only the string
+    assertion caught that the arm had never reached its own branch.
+
+    **THE ROUTE IS THE DISCRIMINATOR, NOT A LIST OF ARM NAMES.** The script has
+    exactly three routes (its own usage header): `[grid flags] <output-dir>`
+    takes a receipt and classifies; `--nvrm-window` and `--nvrm-self-test`
+    print a reading and never reach the classifier, and `bash -n` does not
+    execute. So a non-classifying site is excluded by what its CALL passes,
+    and the exclusions are printed rather than left silent.
+
+    **TWO HOPS, BOTH NAMED, BOTH FOUND BY BEING WRONG WITHOUT THEM.** The
+    first version of this arm reported six faults and four were its own:
+
+      * `env=_stub_make(tmp_path)` names the key inside `_stub_make`, not at
+        the call, so the ENV is resolved one hop into the helper it calls --
+        without that, two correctly pinned arms read as faults.
+      * `sh(*args)` splats its argv, so its own definition carries no route;
+        its ROUTE is resolved one hop out to its callers, every one of which
+        passes `--nvrm-window` or `--nvrm-self-test`. Without that, a helper
+        that can never take a receipt read as a fault.
+
+    A guard that reports four false positives beside one real one teaches the
+    next reader to weaken it, which is how the pin for a band edge came to be
+    falsified by an unrelated loop.
+    """
+    import ast
+
+    src = pathlib.Path(__file__).read_text()
+    tree = ast.parse(src)
+    KEY = "FOUR_GATES_MODE_TOOL"
+    funcs = {n.name: n for n in ast.walk(tree)
+             if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+
+    def names_key(node: ast.AST) -> bool:
+        return any(isinstance(n, ast.Constant) and n.value == KEY
+                   for n in ast.walk(node))
+
+    def literals(node: ast.AST) -> list[str]:
+        return [n.value for n in ast.walk(node)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+
+    def runs_the_script(call: ast.Call) -> bool:
+        fn = call.func
+        name = fn.attr if isinstance(fn, ast.Attribute) else getattr(fn, "id", "")
+        if name not in {"run", "Popen", "check_output", "check_call"}:
+            return False
+        return any(isinstance(n, ast.Name) and n.id == "SCRIPT"
+                   for n in ast.walk(call))
+
+    def calls_to(name: str) -> list[ast.Call]:
+        return [c for c in ast.walk(tree) if isinstance(c, ast.Call)
+                and (getattr(c.func, "id", None) == name)]
+
+    def route_tokens(call: ast.Call, fn: ast.FunctionDef) -> list[str]:
+        """What route this site takes. HOP 2 for a `*args` passthrough."""
+        here = literals(call.args[0]) if call.args else []
+        flags = [a for a in here if a.startswith("-")]
+        if flags:
+            return flags
+        #: No flag at the call: either a bare receipt (which classifies) or a
+        #: passthrough whose caller decides. A splat says which.
+        splat = any(isinstance(n, ast.Starred) for n in ast.walk(call.args[0])) \
+            if call.args else False
+        if not splat:
+            return []
+        out: list[str] = []
+        for outer in calls_to(fn.name):
+            out += [a for a in literals(outer) if a.startswith("-")]
+        return out
+
+    def pins(call: ast.Call, fn: ast.FunctionDef) -> bool:
+        """HOP 1: the env may be built by a helper this call invokes."""
+        if names_key(fn):
+            return True
+        for kw in call.keywords:
+            if kw.arg != "env":
+                continue
+            if names_key(kw.value):
+                return True
+            for node in ast.walk(kw.value):
+                if isinstance(node, ast.Call):
+                    callee = (getattr(node.func, "id", None)
+                              or getattr(node.func, "attr", None) or "")
+                    target = funcs.get(callee)
+                    if target is not None and names_key(target):
+                        return True
+        return False
+
+    receipts: list[tuple[str, int]] = []
+    exempt: list[tuple[str, int, str]] = []
+    unpinned: list[tuple[str, int]] = []
+    for fn in funcs.values():
+        for call in (c for c in ast.walk(fn) if isinstance(c, ast.Call)):
+            if not runs_the_script(call):
+                continue
+            tokens = route_tokens(call, fn)
+            if "-n" in tokens or any(t.startswith("--nvrm") for t in tokens):
+                exempt.append((fn.name, call.lineno, " ".join(sorted(set(tokens)))))
+                continue
+            receipts.append((fn.name, call.lineno))
+            if not pins(call, fn):
+                unpinned.append((fn.name, call.lineno))
+
+    #: THE DENOMINATORS FIRST, BOTH OF THEM, and the first version of this arm
+    #: got the number WRONG -- it asserted eight from a grep of `_mode_tool(`
+    #: occurrences, which counts a helper's own definition and two env dicts
+    #: rather than call sites, and the assertion caught it. The honest figure
+    #: is the sites themselves: five pinned by hand plus `_run_gates`.
+    assert len(receipts) >= 5, (
+        f"the walk found only {len(receipts)} site(s) on the RECEIPT route; it "
+        f"is blind, not clean. exempt={exempt}")
+    assert exempt, (
+        "no site was exempted, so the route predicate matched everything and "
+        "is not discriminating")
+    assert len(receipts) - len(unpinned) >= 4, (
+        f"only {len(receipts) - len(unpinned)} site(s) read as PINNED, so the "
+        f"pin detector is the thing that is broken: receipts={receipts}")
+    assert not unpinned, (
+        f"{len(unpinned)} of {len(receipts)} site(s) that take a receipt do "
+        f"not pin {KEY}, so their gate list is a property of this repo's "
+        f"current diff rather than of the test: {unpinned}")
 
 
 def _gates_src() -> str:
