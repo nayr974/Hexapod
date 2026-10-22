@@ -25,19 +25,17 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 19:2xZ)
+## Receipts and holds (2026-10-22 20:3xZ)
 
-- gates253b FULL on gx10-2 (stops no engine), tree df589943, re-armed 19:11Z
-  at a 7200 s ceiling after gates253 died on its 3600 s ceiling with every
-  finished gate green; due about 20:23Z; every push held to 20:38Z or its done.
-  228, 244, 251 and 243 are live. The planning
+- None announced at 20:3xZ (253 on origin 9e6d8c91). 228, 244, 251 and 243
+  are live; 253 awaits gx10-1's publish. The FULL ceiling is 7200 s. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
   its tree and due time, and takes a ref on origin for its window (240); the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 19:5xZ)
+## Queues (2026-10-22 20:3xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228's first-day read (step 6) and 243's live arm at the next FULL window.
@@ -53,9 +51,8 @@ gx10-2 (builds brain, mind, social, perception and tools code):
 1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
-3. 244 DONE (9a119fab; publish gx10-1's). 253 (a dismissal is confirmed by the decision engine and withdraws for 30
-   minutes, not 15; Ryan's answers to 98),
-   then 254 (the robot can search its own memory on purpose; Ryan's ask), then
+3. 244 DONE (9a119fab; publish gx10-1's). 253 DONE (9e6d8c91; publish
+   gx10-1's; its results amendment after gx10-1's step 3 run). Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
    252 (a boot probe that fails retries instead of latching), then 250 (a job
    that loses its output does not record success).
 4. 247 (`make precheck` before any receipt is armed), then 246 (the receipt
