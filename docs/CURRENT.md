@@ -19,26 +19,25 @@ means this file is behind and the handoff wins.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live; its publish read
-  owed); a brain that boots against a dead engine serves an unaligned prefix
+  owed); gx10-1 could pass no LIGHT receipt while the engine served (251,
+  fixed on origin); a brain that boots against a dead engine serves an unaligned prefix
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
-## Receipts and holds (2026-10-22 16:4xZ)
+## Receipts and holds (2026-10-22 17:0xZ)
 
-- gates251 GREEN (16:25Z; engine back 16:34:26Z); gx10-1 pushes 251 and
-  announces; pushes held until that push lands. The planning
+- None announced at 17:0xZ (251 on origin 9e8cc669). gx10-1 next receipts 243
+  LIGHT (engine up); gx10-2's 244 window follows. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to the OTHER box per run with its
   tree and due time; the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 16:5xZ)
+## Queues (2026-10-22 17:0xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 251 (reassigned 14:5xZ: the nine receipt arms that read the live container
-   red every LIGHT receipt on this box), then 243 (built at b67ac27e, awaiting
-   its receipt on top of 251).
+1. 251 DONE (9e8cc669). 243 (built; rebased onto 251 and receipted LIGHT).
 3. The owed reads: 242's publish read; a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
