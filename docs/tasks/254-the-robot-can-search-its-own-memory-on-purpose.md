@@ -20,4 +20,4 @@ The memory tool family (`brain/tools/memory.py`) is three WRITES: `remember_fact
 
 ## Acceptance
 
-Results 254; receipt LIGHT by the classifier (brain), announced to all three sessions. The 7.2 and 9 rows annotated; the planning session's prose at the landing.
+Results 254; receipt by the classifier, mode as it falls, the reason line quoted in results, announced to all three sessions. The 7.2 and 9 rows annotated; the planning session's prose at the landing.

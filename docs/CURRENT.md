@@ -31,10 +31,14 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 21:5xZ)
+## Receipts and holds (2026-10-22 22:1xZ)
 
-- None announced at 21:5xZ (253 on origin 9e6d8c91, its results 806 lines at
-  origin; gx10-1 reports it published and no take refs on origin). 228, 244,
+- gates255 LIGHT on gx10-2, tree d78da476, armed 22:10Z, expected close about
+  22:25Z (hard stop 23:10Z); every push held to its done or 23:25Z (gx10-1 holds to the
+  hard stop plus 15). The mode
+  is the classifier's: a brief names none (ruled 22:1xZ).
+- 253 on origin 9e6d8c91, its results 806 lines at origin; gx10-1 reports it
+  published. 228, 244,
   251 and 243 are live in tree `dfce33ae`; whether 253 is in the live brain
   is read from gx10-1's restart step line, not yet in results 253. The FULL ceiling is 7200 s. The planning
   session reads origin's `refs/push-take/*` before every push.
@@ -43,7 +47,7 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 22:1xZ)
+## Queues (2026-10-22 22:2xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228 step 6 DONE (97a65664; 4 h 18 m, not a day; 2 of 9 transition reasons

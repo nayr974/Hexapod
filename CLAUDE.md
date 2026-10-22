@@ -947,11 +947,14 @@ appended to that file and the rule line here is added or amended.
   `Makefile`, `tools/four_gates.sh`; prefixes in `tools/receipt_mode.py`),
   then FULL (five gates, engine stop; its watcher ceiling 7200 s, since the
   suite outgrew 3600 on 2026-10-22 and killed a green receipt inside
-  test-clock). ANY TASK THAT ADDS A ROW-KEY CONSTANT
-  IS FULL whatever else it touches: `brain/row_keys.py` and
-  `perception/row_keys.py` are held equal by a test, so the mirror puts a
-  `perception/` path in the span (253, 2026-10-22). Orders and clock gates run
-  nightly on gx10-2 against origin. (incidents: 193, 2026-10-15)
+  test-clock). THE MODE IS THE CLASSIFIER'S, NEVER THE BRIEF'S: a brief's
+  acceptance says "receipt by the classifier, mode as it falls, the reason
+  line quoted in results" and names no mode (253's brief said LIGHT and the
+  perception mirror made it FULL; 255's said FULL for a row key and the
+  classifier read LIGHT, since swallow-site slugs are deliberately not
+  mirrored; the 2026-10-22 rule "any row key is FULL" was wrong and is
+  withdrawn). Orders and clock gates run nightly on gx10-2 against origin.
+  (incidents: 193, 2026-10-15; 255, 2026-10-22)
 - A test driving a diff-selected feature declares its mode (`_mode_tool`,
   default FULL). (incidents: 195, 2026-10-16)
 - Nothing is committed in the live tree, records included: it receives
