@@ -108,6 +108,72 @@ subject, and is it the one being asked about?* Here the field's subject is
 must a four-way head be before we spend its answer". Different quantities,
 identical at the call site.
 
+### 1.4 CORRECTION to §1.3: the arity MECHANISM is not supported, and the fault is not where §1.3 put it
+
+Written 2026-10-23 against gx10-1's step 2 run (160 calls, 160 answered, no
+service failure). §1.3 is left standing above and corrected here rather than
+edited away, because what it got wrong is more useful than what it got right.
+
+**§1.3's two claims come apart, and only one survives.**
+
+**THE PROVENANCE CLAIM SURVIVES UNCHANGED, and it is the one 255 exists for.**
+0.9's source is results 157's labelled arm, median margin 0.9953, measured on
+a BINARY question (`expect_intent_non_empty`, 12 positive / 28 negative), and
+it governs three- and four-option ones. A number that travelled between two
+different quantities is a subject mismatch whether or not arity bounds
+anything. Nothing in the run touches this.
+
+**THE MECHANISM CLAIM IS NO LONGER SUPPORTED.** §1.3 said "the achievable
+ceiling falls as the option count rises" and offered it as what explains all
+three live maxima together. The first-ask maxima say otherwise:
+
+| question | arity | first-ask max |
+|---|---|---|
+| `response` | 3 | **0.9536** |
+| `addressed` | **4** | 0.9189 |
+| `worth` | 3 | 0.8430 |
+| `dismissal` | 3 | **0.8229** |
+
+The four-option question is SECOND, not last, and it sits INSIDE the
+three-option range -- 0.0347 below the three-option maximum and 0.0960 above
+the three-option minimum. The spread within arity 3 alone is **0.1307**,
+larger than any difference between the arities. If arity were ordering these,
+`addressed` would be last; it is not, and the between-arity comparison has no
+room left to do any work.
+
+Recorded as NOT SUPPORTED rather than refuted. Twenty constructed items per
+question is not a calibration curve, and "this does not show what I said it
+showed" is the honest form; "the opposite is true" would be a second claim
+outrunning the same twenty items.
+
+**AND THE EXPLANATION THAT REPLACES IT MAKES THE PROBLEM WORSE, WHICH IS WHY
+IT IS HERE AND NOT IN A FOOTNOTE.** The rival reading -- gx10-1's, and both
+of us think it is probably right -- is that the gap between this run and the
+live maxima is item difficulty and conversational mess, not option count:
+these are deliberately clean constructed items and the live traffic was
+whatever Ryan actually said.
+
+If that is so, then **a floor set from this held-out set is a figure measured
+on one population and applied to another** -- which is 253's fault in a new
+costume, and precisely the fault 255 was opened to repair. A floor read off
+twenty clean items would be unreachable in production for a reason nobody
+wrote down, exactly as 0.9 has been unreachable for nine days.
+
+**So this is a constraint on step 3's METHOD and not a caveat on its
+result.** A floor chosen from the held-out distribution does not ship on that
+basis alone: it needs a live-distribution check, or an explicit statement of
+the gap between the two populations, before anything consumes it. Otherwise
+255 closes by installing the same defect it documented, one population to the
+right.
+
+**§1.3's own error has a name in the family.** It took a real figure -- the
+live maxima clustering under 0.84 -- and attached it to the wrong cause,
+then presented the cause as explaining all three at once. The coherence was
+the thing that made it convincing, and coherence is not evidence about a
+mechanism. Instance seventeen is not claimed: this is §1.3's mechanism being
+unsupported by later data rather than a reading whose subject was never the
+question, and the two are worth keeping apart.
+
 ---
 
 ## 2. Step 1: `addressed` asked in SHADOW

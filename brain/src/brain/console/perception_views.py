@@ -1647,7 +1647,7 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
                    object_limit: int = OBJECT_BEARING_ROW_CAP,
                    max_age_s: float | None = OBJECT_MAX_AGE_S,
                    persons: bool | None = None) -> dict[str, Any]:
-    """One egocentric bearing for `[LOOK:<ref>]`, in RRRobot's shape.
+    r"""One egocentric bearing for `[LOOK:<ref>]`, in RRRobot's shape.
 
     `room_model.resolve_object_bearing` (`room_model.py:1411-1452`) plus the two
     fields `debug_http._send_object_bearing` (`debug_http.py:446-462`) adds on

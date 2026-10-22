@@ -258,8 +258,26 @@ SEARCH_TYPES = ("track", "album", "artist", "playlist")
 #: results sit one level inside the one you want. The titles are the CORE's
 #: words, read from Roon's browse API and not from us, so a mismatch is
 #: reported with what the core did offer rather than swallowed as "no matches".
+#:
+#: **256 STEP 3b: THESE FOUR TITLES ARE STILL UNOBSERVED AND ARE LEFT ALONE.**
+#: Results 256's reading found no successful search page anywhere in the
+#: record -- 6 of 6 post-221 calls never reached a category list at all -- so
+#: the core has never once told us what it calls these headings. They are
+#: neither confirmed nor refuted, and changing them now would be guessing in
+#: the direction of whichever guess felt better. What 3b fixes instead is the
+#: REPORTING: until now "we asked for a heading the core does not have" and
+#: "the core said there were no matches" were one refusal, so Ryan heard that
+#: searching was broken when at least half the time his library simply had
+#: nothing.
 SEARCH_CATEGORY = {"track": "Tracks", "album": "Albums",
                    "artist": "Artists", "playlist": "Playlists"}
+#: **THE ONE CORE TITLE THE RECORD DOES CONTAIN**, unlike the four above:
+#: `No Results` came back in 3 of 6 post-221 calls at ~101 ms, which is the
+#: core answering promptly that it found nothing. Matched case-insensitively
+#: like every other heading, and it is a HEADING the core offers rather than
+#: an error it raises -- which is exactly why it was invisible before: it
+#: arrived as "a category list without a `Tracks` heading in it".
+SEARCH_NO_RESULTS_TITLE = "no results"
 SEARCH_HIERARCHY = "search"
 #: The hierarchies a key may name. A key is `<hierarchy>:<item_key>` because an
 #: `item_key` is scoped to the hierarchy that issued it, and a bare key would
@@ -628,7 +646,12 @@ class RoonAdapter:
                 "multi_session_key": str(zid),
                 "search_input": query, "pop_all": True, "count": BROWSE_PAGE}
         api.browse_browse(opts)
-        categories = self._load(api, zid, count=BROWSE_PAGE)
+        #: 256 step 3b: the PAGE and not just its items, so a core that did
+        #: not answer is distinguishable from one that answered emptily.
+        categories, answered = self._load_page(
+            api, {"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
+                  "multi_session_key": str(zid), "offset": 0,
+                  "count": BROWSE_PAGE})
         want = SEARCH_CATEGORY[kind]
         chosen = self._category(categories, want)
         #: **AN ABSENT CATEGORY NAMES WHAT THE CORE DID OFFER, rather than
@@ -640,8 +663,21 @@ class RoonAdapter:
         #: which is the convincing-zero fault, and it would be unfalsifiable
         #: afterwards.
         if chosen is None:
-            offered = ", ".join(sorted(self._titles(categories))) or "(nothing)"
-            raise LookupError(
+            titles = self._titles(categories)
+            offered = ", ".join(sorted(titles)) or "(nothing)"
+            #: **256 STEP 3b: THREE ANSWERS WHERE THERE WAS ONE, AND THE
+            #: ORDER IS THE EVIDENCE.** All three used to raise a bare
+            #: `LookupError` and report `reason: library`.
+            if not answered:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the search for {kind!r}; "
+                    f"roonapi returns None after its poll expires")
+            if any(t.strip().lower() == SEARCH_NO_RESULTS_TITLE for t in titles):
+                #: NOT A FAULT, and the message says so in words the robot can
+                #: relay: he asked for something his library does not have.
+                raise NoResultsError(
+                    f"the core found nothing matching that {kind}")
+            raise HeadingMissingError(
                 f"the core's search offered no {want!r} heading; it offered: {offered}")
         api.browse_browse({"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
                            "multi_session_key": str(zid), "item_key": chosen})
@@ -713,9 +749,30 @@ class RoonAdapter:
 
         Behind its own argument, never reached by a search, because the whole
         pre-221 defect was a `[kind, query]` pair posing as a path.
+
+        **256 STEP 3c: A TIMED-OUT CORE ARRIVES HERE AS A `TypeError` FROM
+        INSIDE THE LIBRARY.** `roonapi/roonapi.py:597` does
+        `self.browse_browse(opts)["list"]["count"]` and `browse_browse`
+        returns `None` when its `_request` poll expires, so the subscript
+        raises `TypeError: 'NoneType' object is not subscriptable`. All six
+        `roon_play` calls in the record carry it -- both post-221 and all
+        four before.
+
+        Reported as `library` it reads like our bug; it is the core not
+        answering, which is `timeout` and the same condition 3b names on the
+        search path. **The catch is as narrow as it can be made**: only
+        `TypeError`, only around this one library call, and the original is
+        chained so a genuine type error in our own arguments is still
+        readable in the traceback rather than relabelled out of existence.
         """
         api = self.connect()
-        return bool(api.play_media(self._require_zone(api, zone), list(path)))
+        zid = self._require_zone(api, zone)
+        try:
+            return bool(api.play_media(zid, list(path)))
+        except TypeError as exc:
+            raise BrowseTimeoutError(
+                "the core did not answer the browse this play needed; "
+                "roonapi subscripts its own timed-out request") from exc
 
     def transport(self, zone: str, action: str) -> bool:
         api = self.connect()
@@ -744,8 +801,8 @@ class RoonAdapter:
             raise LookupError(f"no zone named {zone!r}")
         return zid
 
-    @staticmethod
-    def _load(api: Any, zid: Any, *, hierarchy: str = SEARCH_HIERARCHY,
+    @classmethod
+    def _load(cls, api: Any, zid: Any, *, hierarchy: str = SEARCH_HIERARCHY,
               count: int = BROWSE_PAGE, item_key: Any = None,
               session: Any = None) -> list[dict[str, Any]]:
         opts: dict[str, Any] = {"hierarchy": hierarchy, "zone_or_output_id": zid,
@@ -754,7 +811,30 @@ class RoonAdapter:
                                 "offset": 0, "count": int(count)}
         if item_key is not None:
             opts["item_key"] = item_key
-        return list(((api.browse_load(opts) or {}).get("items")) or [])
+        return cls._load_page(api, opts)[0]
+
+    @staticmethod
+    def _load_page(api: Any, opts: Mapping[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+        """The items, AND whether the core answered at all. 256 step 3b.
+
+        **`_load` COLLAPSED THOSE TWO AND THAT IS WHY A TIMEOUT WAS
+        UNREADABLE.** It was
+        `list(((api.browse_load(opts) or {}).get("items")) or [])`, so a
+        `None` from a timed-out `roonapi` `_request` and a genuine empty page
+        both became `[]`. Every caller downstream then had one value standing
+        for "the core said nothing" and "the core said nothing was there",
+        which is this repository's recurring fault in its smallest form: an
+        absence read as a value.
+
+        `answered` is whether `browse_load` returned a MAPPING. It does not
+        ask whether the mapping had items -- an answered empty page is a real
+        and different reading, and conflating it back in here would undo the
+        split one line below where it was made.
+        """
+        page = api.browse_load(dict(opts))
+        if not isinstance(page, Mapping):
+            return [], False
+        return list(page.get("items") or []), True
 
     @staticmethod
     def _titles(items: Sequence[Mapping[str, Any]]) -> list[str]:
@@ -850,6 +930,35 @@ def adapter_now_playing(adapter: Any, zone_key: str) -> Any:
     return source
 
 
+class NoResultsError(LookupError):
+    """The core answered and has nothing. 256 step 3b. **NOT A FAULT.**
+
+    Its own class so the tool can give it its own slug and a census can count
+    "his library does not contain it" apart from "the search is broken". The
+    two were one refusal until now, and that is why he was told searching was
+    not working when at least half the time it was working correctly.
+    """
+
+
+class BrowseTimeoutError(LookupError):
+    """The core did not answer at all. 256 step 3b.
+
+    `roonapi` 0.1.6's `_request` polls 50 x 0.05 s = 2.5 s and then returns
+    `None`; a search makes two, which is the ~5,030 ms the record shows. The
+    library then subscripts that `None` in places, which is step 3c.
+    """
+
+
+class HeadingMissingError(LookupError):
+    """The core answered with headings and none was the one asked for.
+
+    256 step 3b. **THE ONLY ONE OF THE THREE THAT IS EVIDENCE ABOUT
+    `SEARCH_CATEGORY`.** Its message carries what the core DID offer, which
+    is what a later reader needs to correct the four titles -- and which no
+    call in the record has ever produced, because none got this far.
+    """
+
+
 class StaleKeyError(LookupError):
     """A play key from a search this zone has since replaced (221 step 1).
 
@@ -873,17 +982,44 @@ REASON_OVER_CAP = "over_cap"
 REASON_BAD_ACTION = "bad_action"
 REASON_CORE_REFUSED = "core_refused"
 REASON_LIBRARY = "library"
+#: **256 STEP 3b: THREE SLUGS OUT OF ONE.** Every search failure in the record
+#: reported `library`, which is the slug for "something in the Roon layer went
+#: wrong". Three different things were wearing it, they want three different
+#: responses from the robot, and one of them is not a failure at all:
+#:
+#:   `no_results`      the core answered, promptly, that it has nothing.
+#:                     NOT AN ERROR. The robot should say it found nothing,
+#:                     and a census counting these as faults is counting
+#:                     Ryan's library as a defect.
+#:   `timeout`         the core did not answer. `roonapi` 0.1.6's `_request`
+#:                     polls 50 x 0.05 s and returns None, and `search` makes
+#:                     two, which is the ~5,030 ms in 3 of 6 calls.
+#:   `heading_missing` the core answered with headings and none was the one
+#:                     asked for. THIS is the `SEARCH_CATEGORY` question, and
+#:                     it is the only one of the three that would mean the
+#:                     four titles above are wrong.
+REASON_NO_RESULTS = "no_results"
+REASON_TIMEOUT = "timeout"
+REASON_HEADING_MISSING = "heading_missing"
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
     REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
     REASON_CORE_REFUSED, REASON_LIBRARY,
+    REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
 })
 
 
 def _refusal(exc: BaseException) -> dict[str, Any]:
     """Every executor's error shape. `{"ok": false, "error": ...}`, never a raise."""
     return {"ok": False,
+            #: ORDER IS BY SPECIFICITY and every one of these is a
+            #: `LookupError`, so `isinstance` against the base would swallow
+            #: all four. 256 step 3b.
             "reason": (REASON_STALE_KEY if isinstance(exc, StaleKeyError)
+                       else REASON_NO_RESULTS if isinstance(exc, NoResultsError)
+                       else REASON_TIMEOUT if isinstance(exc, BrowseTimeoutError)
+                       else REASON_HEADING_MISSING
+                       if isinstance(exc, HeadingMissingError)
                        else REASON_LIBRARY),
             "error": sanitize_error(f"{type(exc).__name__}: {exc}")}
 

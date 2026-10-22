@@ -318,3 +318,139 @@ def test_EVERY_REFUSAL_THE_TOOLS_RAISE_CARRIES_A_DECLARED_SLUG():
     body = roon._refusal(roon.StaleKeyError("x"))
     assert body["reason"] == roon.REASON_STALE_KEY and body["ok"] is False
     assert roon._refusal(ValueError("x"))["reason"] == roon.REASON_LIBRARY
+
+
+# ==========================================================================
+# 256 step 3b and 3c: three refusals out of one, and a library that
+# subscripts its own timeout
+# ==========================================================================
+#
+# Results 256's reading: in 6 of 6 post-221 `roon_search` calls the adapter
+# never reached a category list. Three of them came back in ~101 ms with the
+# core's own `No Results` heading; three took ~5,030 ms, which is two
+# expirations of `roonapi` 0.1.6's `_request` poll (50 x 0.05 s). All six
+# reported `reason: library`, so Ryan was told searching was not working at a
+# moment when at least half the time it was working correctly and his library
+# simply had nothing.
+
+
+def test_THE_CORE_SAYING_NO_RESULTS_IS_NOT_A_FAULT():
+    """`No Results` is a HEADING the core offers, not an error it raises,
+    which is exactly why it was invisible: it arrived as "a category list
+    with no `Tracks` heading in it" and was reported as a library fault."""
+    api = GeneratedRoonApi(loads=[_items({"title": "No Results",
+                                          "item_key": "cat-none"})])
+
+    with pytest.raises(roon.NoResultsError):
+        adapter(api).search("Kitchen", "a thing he does not own", "track", 5)
+
+
+def test_A_CORE_THAT_DOES_NOT_ANSWER_IS_A_TIMEOUT_AND_NOT_AN_EMPTY_LIBRARY():
+    """**THE DISTINCTION `_load` USED TO DESTROY.**
+
+    `browse_load` returning None is `roonapi`'s timed-out `_request`; the old
+    `_load` was `(api.browse_load(opts) or {}).get("items") or []`, so None
+    and a genuine empty page both became `[]` and one value stood for "the
+    core said nothing" and "the core said nothing was there".
+    """
+    api = GeneratedRoonApi(loads=[None])
+
+    with pytest.raises(roon.BrowseTimeoutError):
+        adapter(api).search("Kitchen", "anything", "track", 5)
+
+
+def test_AN_ANSWERED_EMPTY_PAGE_IS_NOT_A_TIMEOUT():
+    """The complement, and the reason `answered` asks whether the core
+    REPLIED rather than whether the reply had items. An answered empty page
+    is a real and different reading; folding it back into the timeout would
+    undo the split one line after making it."""
+    api = GeneratedRoonApi(loads=[_items()])
+
+    with pytest.raises(roon.HeadingMissingError):
+        adapter(api).search("Kitchen", "anything", "track", 5)
+
+
+def test_A_MISSING_HEADING_STILL_NAMES_WHAT_THE_CORE_DID_OFFER():
+    """The only one of the three that is evidence about `SEARCH_CATEGORY`,
+    and no call in the record has ever produced it -- none got this far."""
+    api = GeneratedRoonApi(loads=[_items({"title": "Songs", "item_key": "c1"},
+                                         {"title": "Records", "item_key": "c2"})])
+
+    with pytest.raises(roon.HeadingMissingError) as caught:
+        adapter(api).search("Kitchen", "anything", "track", 5)
+
+    assert "Records, Songs" in str(caught.value), "what the core offered, sorted"
+    assert "'Tracks'" in str(caught.value), "and what was asked for"
+
+
+def test_THE_FOUR_CATEGORY_TITLES_ARE_STILL_UNOBSERVED_AND_UNCHANGED():
+    """**3b DOES NOT GUESS.** There is no successful search page anywhere in
+    the record, so the core has never told us what it calls these headings.
+    `SEARCH_CATEGORY` is neither confirmed nor refuted and is left exactly as
+    221 wrote it; what 3b fixes is the reporting, not the titles."""
+    assert roon.SEARCH_CATEGORY == {"track": "Tracks", "album": "Albums",
+                                    "artist": "Artists", "playlist": "Playlists"}
+
+
+@pytest.mark.parametrize(("exc", "slug"), [
+    (roon.NoResultsError("x"), roon.REASON_NO_RESULTS),
+    (roon.BrowseTimeoutError("x"), roon.REASON_TIMEOUT),
+    (roon.HeadingMissingError("x"), roon.REASON_HEADING_MISSING),
+    (roon.StaleKeyError("x"), roon.REASON_STALE_KEY),
+    (LookupError("x"), roon.REASON_LIBRARY),
+])
+def test_EACH_REFUSAL_GETS_ITS_OWN_SLUG_AND_THE_ORDER_IS_BY_SPECIFICITY(exc, slug):
+    """All four new classes are `LookupError`s, so a dispatch written against
+    the base would swallow every one of them back into `library` -- the
+    single reason this step exists to split. The bare `LookupError` arm is
+    the one that proves the fallthrough still works."""
+    assert roon._refusal(exc)["reason"] == slug
+    assert slug in roon.REFUSAL_REASONS
+
+
+def test_ROON_PLAY_TURNS_THE_LIBRARYS_OWN_TYPEERROR_INTO_A_TIMEOUT():
+    """256 step 3c. `roonapi/roonapi.py:597` is
+    `self.browse_browse(opts)["list"]["count"]`, and `browse_browse` returns
+    None when its poll expires -- so a core that did not answer reaches us as
+    `TypeError: 'NoneType' object is not subscriptable`. All six `roon_play`
+    calls in the record carry it. Reported as `library` it reads like our
+    bug; it is the core not answering."""
+    class TimingOut(GeneratedRoonApi):
+        def play_media(self, zone_or_output_id, path, action=None,
+                       report_error=True):
+            raise TypeError("'NoneType' object is not subscriptable")
+
+    with pytest.raises(roon.BrowseTimeoutError) as caught:
+        adapter(TimingOut()).play_path("Kitchen", ["Library", "Artists"])
+
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_TIMEOUT
+    #: **THE ORIGINAL IS CHAINED, NOT DISCARDED.** The catch is narrow -- one
+    #: library call, `TypeError` only -- but a genuine type error in our own
+    #: arguments must stay readable in the traceback rather than be
+    #: relabelled out of existence.
+    assert isinstance(caught.value.__cause__, TypeError)
+
+
+def test_NO_FILE_IN_BRAIN_SRC_CARRIES_AN_INVALID_ESCAPE_IN_A_DOCSTRING():
+    """256 step 3b's passengers, and they rode along because a pin's AST scan
+    surfaced them: `console/perception_views.py` and `context/blocks.py` each
+    held a `[LOOK:(\\w+)]` in a NON-RAW docstring. Harmless today, a
+    SyntaxWarning on 3.12, a SyntaxError on a later one.
+
+    Fixed by making those docstrings RAW rather than by escaping the
+    backslash: escaping changes the text a reader sees, and the text is a
+    regex somebody is meant to be able to copy.
+    """
+    import ast
+    import pathlib
+    import warnings
+
+    offenders = []
+    for path in sorted(pathlib.Path(roon.__file__).resolve().parents[2].rglob("*.py")):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", SyntaxWarning)
+            ast.parse(path.read_text(), filename=str(path))
+        offenders += [f"{path.name}: {w.message}" for w in caught
+                      if issubclass(w.category, SyntaxWarning)]
+
+    assert offenders == [], offenders

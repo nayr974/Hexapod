@@ -315,3 +315,124 @@ floor, §3's literal-string scan, and that scan's `AnnAssign` omission.
   written; it recovers nothing. §2's 882 pre-221 rows remain the only tool
   data in the store, and step 3b's reason slugs will be the first thing the
   repaired instrument records.
+
+---
+
+## 8. Steps 3b and 3c: three refusals out of one, and the collapse that made it necessary
+
+Box: **gx10-2**, on the planning session's rewrite of step 3 (`460c84ce`),
+after step 3a landed in the 228 step 1b span.
+
+### 8.1 The fix is not where the brief looked, and §3's reading is why
+
+The brief's original step 3 named `SEARCH_CATEGORY`'s headings as the likely
+site. gx10-1's §3 reading took that off the table before a line was written:
+in 6 of 6 post-221 `roon_search` calls the adapter never reached a category
+list at all, so **there is no successful search page anywhere in the record**
+and the core has never once said what it calls those headings.
+
+`SEARCH_CATEGORY` is therefore left exactly as task 221 wrote it, and pinned
+unchanged with the reason IN the pin. Changing four titles nothing has ever
+observed would be guessing in the direction of whichever guess felt better,
+and it would have destroyed the only evidence that could later correct them.
+
+What is fixed is the REPORTING. All six calls reported `reason: library` --
+"something in the Roon layer went wrong" -- and three different things were
+wearing it, one of which is not a failure at all. That is why Ryan heard that
+searching was not working at a moment when at least half the time it was
+working correctly and his library simply had nothing.
+
+### 8.2 THE COLLAPSE IN `_load`, which is the actual defect
+
+No amount of work at the reporting layer could have fixed this, and that is
+the finding.
+
+`_load` ended in `list(((api.browse_load(opts) or {}).get("items")) or [])`.
+A `None` from a timed-out `roonapi` `_request` and a genuine empty page both
+became `[]`. So by the time any caller saw the result, "the core said
+nothing" and "the core said nothing was there" were **one value**, and the
+discriminator the brief asks for could not be written at all from above.
+
+gx10-1's §3 named `(nothing)` as the symptom and identified the expression;
+what it could not see from its side is that the same line made the timeout
+UNREADABLE downstream rather than merely mislabelled.
+
+`_load_page` now returns the items **and** whether the core answered.
+`answered` asks whether `browse_load` returned a MAPPING -- deliberately not
+whether the mapping had items, because an answered empty page is a real and
+different third reading, and folding it back in would undo the split one line
+after making it. `_load` keeps its signature and delegates, so no other
+caller moved.
+
+This is the repository's recurring fault in its smallest possible form: an
+absence read as a value, in one `or []`.
+
+### 8.3 The three slugs, and why the dispatch order is the whole step
+
+* **`no_results`** -- the core answered, promptly, that it has nothing.
+  **NOT A FAULT.** `No Results` is a HEADING the core offers, not an error it
+  raises, which is exactly why it was invisible: it arrived as "a category
+  list with no `Tracks` heading in it". 3 of 6 calls, ~101 ms. It is the one
+  core title the record does contain, which is why it can be matched by name
+  where `SEARCH_CATEGORY`'s four cannot.
+* **`timeout`** -- the core did not answer. `roonapi` 0.1.6's `_request`
+  polls 50 x 0.05 s and returns `None`; a search makes two, which is the
+  ~5,030 ms in the other 3 of 6.
+* **`heading_missing`** -- the core answered with headings and none was the
+  one asked for. **This is the only one of the three that is evidence about
+  `SEARCH_CATEGORY`**, its message carries what the core DID offer, and no
+  call in the record has ever produced it because none got that far.
+
+All four new exception classes subclass `LookupError`, so `_refusal`
+dispatches **by specificity**: a dispatch written against the base would
+swallow every one of them straight back into `library`, which is the single
+condition this step exists to split. The bare-`LookupError` fallthrough has
+its own arm so the default is still proved.
+
+All thirteen slugs match `row_keys.TOOL_CALL_REASON_RE`, so the census
+repaired in §7 can group by them. That pairing is the point of doing 3a and
+3b in the same evening: a reason vocabulary nothing records is as blind as
+the single slug it replaced.
+
+### 8.4 Step 3c: the library subscripts its own timeout
+
+`roonapi/roonapi.py:597` is `self.browse_browse(opts)["list"]["count"]`, and
+`browse_browse` returns `None` when its poll expires, so a core that did not
+answer reaches us as `TypeError: 'NoneType' object is not subscriptable`. All
+six `roon_play` calls in the record carry it -- both post-221 and all four
+before.
+
+Reported as `library` it reads like our bug. It is the core not answering,
+which is the same condition 3b names on the search path and gets the same
+slug.
+
+**The catch is as narrow as it can be made**: `TypeError` only, around the
+one library call, and the original is CHAINED. A genuine type error in our
+own arguments must stay readable in the traceback rather than be relabelled
+out of existence -- a broad catch here would convert our own future bugs into
+"the core was slow", which is the failure this whole file keeps paying for.
+
+### 8.5 The two passengers, and why raw rather than escaped
+
+`console/perception_views.py` and `context/blocks.py` each held a
+`[LOOK:(\w+)]` in a NON-RAW docstring: harmless at runtime, a `SyntaxWarning`
+on Python 3.12, a `SyntaxError` on a later one. Found by the AST scan in 228
+step 1b's producer pin, which compiles files the interpreter would otherwise
+serve from cache.
+
+Both docstrings are now RAW. Escaping the backslash was the other option and
+is wrong here: it changes the text a reader sees, and the text is a regex
+somebody is meant to be able to copy. A pin asserts `brain/src` carries no
+escape-sequence warning at all, so the next one reds rather than waiting for
+a Python upgrade to turn it into a failure.
+
+### 8.6 Owed from this step
+
+* **The titles are still unobserved.** `heading_missing` is now the signal
+  that would correct them, and nothing has ever emitted it. The first live
+  search that reaches a category list is the measurement.
+* **`no_results` is still `ok: false`.** The tool body reports the reason, so
+  a census can exclude it from fault counts, but the row's `TOOL_CALL_OK`
+  reads False for a search that worked perfectly. Changing that changes the
+  tool contract and the census shape, so it is named here rather than done.
+* **§7.2's counter for the swallowed instrument** remains owed.

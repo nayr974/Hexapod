@@ -796,7 +796,7 @@ def _roster_admits(e: Mapping[str, Any], *, now: float, present_s: float) -> boo
 #: before they reach here.
 def _collapse_objects(ordered: Sequence[Mapping[str, Any]]
                       ) -> list[tuple[Mapping[str, Any], int]]:
-    """`(row, sightings)` pairs: one entry per row, people and objects alike,
+    r"""`(row, sightings)` pairs: one entry per row, people and objects alike,
     with the FIRST instance of each class ahead of any class's second.
 
     ``ordered`` must already be in `_entity_sort_key` order (people first, then
