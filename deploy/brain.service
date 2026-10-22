@@ -61,7 +61,8 @@
 #      stt-nemo-speech.service added to After=. The STT unit did not exist when
 #      this draft was written; the chain is now five deep.
 #   2. TimeoutStartSec 660 -> 1260, because systemd charges BOTH barriers to
-#      the same clock.
+#      the same clock. (243 made it THREE barriers and 1860; the number and
+#      its arithmetic live with the directive, at TimeoutStartSec below.)
 #   3. EnvironmentFile moved OUT of the repository to
 #      /home/ryan/.config/hexapod/brain.env. THE DRAFT'S CLAIM WAS WRONG:
 #      `.gitignore` holds `.env` and `.env.*`, neither of which matches
@@ -130,6 +131,82 @@
 # two curls. If the gateway is ever split out, drop the TTS barrier here and
 # leave the STT one, not the other way round: the brain's own turn needs a
 # recogniser, not a voice.
+#
+# AND WHY THERE IS A THIRD BARRIER, ON TIER A (243, 2026-10-22). The brain's
+# every turn is answered by Tier A, and until 243 nothing on this unit waited
+# for it: step 0 counted ZERO ExecStartPre entries naming the waiter's tier-a
+# target on the LOADED unit (four entries, two mkdirs and the two speech
+# barriers), and the loaded, live-tree and origin/main copies of this file were
+# byte-identical, so nothing was owed from a past edit either. Do not re-check
+# that with a bare `grep -c` over this file: the prose above and below names
+# the target too, so the count is of a POOL and not of the Exec lines -- count
+# `^ExecStartPre=` matches and print them. After= orders tier-a-vllm.service first, and
+# the TTS and STT barriers do wait on engines that are themselves gated on
+# Tier A's /health -- but that is the ENGINE UNITS' chain, not this one. Under
+# the remote arm the speech engines are on gx10-2 (THE BARRIERS FOLLOW THE ENV
+# FILE below) and a remote TTS answering says nothing whatever about this box's
+# Tier A. The brain then came up and dropped its first turns into an engine
+# that was still loading.
+#
+# ORDER: TIER A FIRST, then tts, then stt -- the same chain order the two
+# speech barriers above are already kept in. This is NOT arbitrary and it is
+# NOT about wall time: the engines come ready roughly together, so whichever
+# barrier runs first absorbs the wait and the later ones clear on their first
+# probe (this morning's boot cleared the TTS barrier on probe 257). It is about
+# WHICH ENGINE THE REFUSAL NAMES. Tier A is the root of the chain, so when the
+# chain is down the first barrier to refuse is the one naming the cause rather
+# than a symptom.
+#
+# WHY THE ENV ROUTE AND NOT THE ENGINE'S OWN ARGV. The barrier resolves Tier A
+# exactly the way the brain itself does, through BRAIN_TIER_A_URL
+# (deploy/wait-engine.sh:135-136, :145-150), so it barriers on WHAT THE BRAIN
+# WILL ACTUALLY DIAL. That is the invariant this is for: a turn is answered,
+# never dropped into an engine that is not there. Reading the container's argv
+# would be right about what the engine is SERVING, and the two answers differ
+# only when brain.env is stale -- in which case the brain is misconfigured
+# whichever address the barrier probes. The argv route would also cost a
+# container name, an argv parser handling `--port=X` and 0.0.0.0/::, and a
+# third exit status for unresolvable-vs-down, in a script that today has no
+# notion of either. "Never a literal" still holds: the script's
+# http://127.0.0.1:8000 fallback is reached only when the key is unset, and no
+# address is named on the ExecStartPre line.
+#
+# /health AND NOT A COMPLETION, and this is recorded as a DEPARTURE from 243's
+# step 1, which asked for "a real completion with room to answer, not the route
+# alone". Measured in 243 step 0 on this box: this engine's /health returns 200
+# only once the model is loaded and serving -- the `Application startup
+# complete` line and the first /health 200 are the SAME readiness, over n=3
+# cold loads (536.27 s, 542.84 s, 532.21 s; warm and cold are
+# indistinguishable) -- so it is not "the route alone" in the way /v1/models
+# would be. WHAT WAS TRADED AWAY: a completion would additionally catch a model
+# that is loaded, serving /health, and unable to GENERATE. It would need a POST
+# with a body, the served id `qwen3.8-flash-next`,
+# chat_template_kwargs.enable_thinking False, and a max_tokens large enough not
+# to read as broken on a thinking model -- none of which fits a three-knob curl
+# script. If that failure is ever actually seen, this is the line to change.
+#
+# THE BOUND IS 600 PROBES, NOT 600 SECONDS, and the three barriers DO NOT have
+# the same wall bound despite carrying the same number
+# (deploy/wait-engine.sh:61-63, :158-168). Tier A is loopback, where a refused
+# connection costs 5.4 ms a probe, so 600 probes is ~603 s there. The speech
+# barriers reach a LAN host under the remote arm, where a DROPPED packet costs
+# the full `-m 2`, so the same 600 probes can be ~1806 s. The refusal line's
+# `$((i * interval))` (:170) prints "600 s" either way, which is a reading to
+# distrust. Kept at 600 for all three anyway: it is the shape task 09 Part B
+# tested, and TimeoutStartSec below is the real ceiling.
+#
+# WHAT THIS BARRIER DOES NOT COVER. The stable-prefix alignment latch:
+# `_align()` is called ONCE, at brain/src/brain/app.py:2395, and its failure
+# path (:4405-4412) leaves `self.aligned` None until a tool-family change, the
+# nightly rebuild, or a restart. This barrier removes the BOOT RACE and not the
+# latch -- a Tier A that dies after the barrier clears still latches the brain
+# unaligned. That is a separate and larger fault, filed separately by 243; do
+# not read this barrier as covering it, and app.py is untouched here.
+#
+# AND `curl -sf` READS ANY NON-2XX AS DOWN, so a Tier A /health behind a key
+# would answer 401 and this barrier would wait out its 600 probes on an engine
+# that is fine. The TTS and STT barriers already carry exactly that exposure;
+# nothing in this chain is keyed today and nothing is changed for it here.
 #
 # THE BARRIERS FOLLOW THE ENV FILE (task 19 Part A.1). Until then both named a
 # literal loopback address, `http://127.0.0.1:8013/health` and
@@ -271,7 +348,22 @@ ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
 # the file lives.
 ExecStartPre=/bin/mkdir -p %h/.local/share/hexapod
 
-# READINESS BARRIER 1, the TTS engine: :8013 on this box, or whatever
+# READINESS BARRIER 1, THE TIER A ENGINE: whatever BRAIN_TIER_A_URL in the
+# EnvironmentFile below names, with /health derived from it, and the script's
+# own loopback fallback (:8000) reached only when that key is unset. Added in
+# 243 (2026-10-22): the brain's every turn is answered here and nothing on this
+# unit waited for it. FIRST of the three, in chain order, so a down chain is
+# refused by the barrier that names its ROOT and not a symptom. /health and not
+# a completion, because on this engine the 200 and the serve line are the same
+# readiness (n=3, 243 step 0) -- a completion would also catch a model that
+# cannot generate, and that is what was traded away. 600 probes is ~603 s HERE,
+# because Tier A is loopback; that is not the wall bound the two LAN barriers
+# below have. This removes the boot race ONLY, NOT the stable-prefix alignment
+# latch (app.py:2395, :4405-4412), which a Tier A dying after this barrier
+# clears still hits. All of it, at length, in START ORDER AND THE BARRIER above.
+ExecStartPre=/home/ryan/Repos/Hexapod/deploy/wait-engine.sh tier-a
+
+# READINESS BARRIER 2, the TTS engine: :8013 on this box, or whatever
 # BRAIN_VOICE_TTS_URL in the EnvironmentFile below names (task 19 Part A.1 --
 # see THE BARRIERS FOLLOW THE ENV FILE above). The loop and its timings live in
 # the script, in the shape of the Tier B barrier in tts-qwen3-vc.service; it
@@ -279,7 +371,7 @@ ExecStartPre=/bin/mkdir -p %h/.local/share/hexapod
 # up on. See START ORDER above for why the barrier is here.
 ExecStartPre=/home/ryan/Repos/Hexapod/deploy/wait-engine.sh tts
 
-# READINESS BARRIER 2, the STT engine: :18801 on this box, or whatever
+# READINESS BARRIER 3, the STT engine: :18801 on this box, or whatever
 # BRAIN_VOICE_STT_URL names (added in task 09 Part B; env-driven since task 19
 # Part A.1). NeMo-Speech.cpp's `serve` answers GET /health with
 # {"status":"ok",...} and GET /ready with the device and the loaded
@@ -405,13 +497,34 @@ SuccessExitStatus=143
 
 # The engines take minutes; this process takes under a second once the barriers
 # clear. systemd charges the WHOLE ExecStartPre chain to this clock and there
-# are now TWO 600 s barriers on it, so 600 + 600 + 60 (startup; **1 s**
-# measured in task 09 Part B from `systemctl --user start` to /health 200
-# against a warm chain -- the store opens, the prefix alignment costs four
-# /tokenize calls in 101 ms, and the socket is up 111 ms after the first log
-# line) = 1260.
-# Lower this only together with the two 600s in the barriers.
-TimeoutStartSec=1260
+# are now THREE 600 s barriers on it -- Tier A, TTS, STT, the first added in
+# 243 -- so 600 + 600 + 600 + 60 (startup; **1 s** measured in task 09 Part B
+# from `systemctl --user start` to /health 200 against a warm chain -- the store
+# opens, the prefix alignment costs four /tokenize calls in 101 ms, and the
+# socket is up 111 ms after the first log line) = 1860.
+#
+# THE 600 s PER BARRIER IS A NOMINAL CONVENTION, NOT A WORST CASE (243,
+# 2026-10-22). Each barrier's bound is 600 PROBES, not 600 s, and a probe
+# against an UNREACHABLE host costs the full `-m 2` where a loopback refusal
+# costs 5.4 ms -- so three barriers against three unreachable hosts would be
+# ~5400 s and would still be running when this clock fires. This unit has never
+# been sized for that and is deliberately not being sized for it now: 1860 is
+# three NOMINAL barriers plus 60 s of slack, and a chain that far gone should
+# refuse to start rather than wait an hour and a half. What 1860 is sized for
+# is the measured cold load: container start -> `Application startup complete`
+# 536.27 / 542.84 / 532.21 s over n=3 on this box (243 step 0, max 542.84), to
+# which a `docker stop -t 30` inside the window adds up to 30 s.
+#
+# THIS CLOCK, NOT StartLimitBurst, IS WHAT ENDS A BAD START. With attempts
+# costing 603-1860 s and StartLimitIntervalSec=10s, the limiter can never
+# accumulate 5 attempts, so Restart=on-failure retries indefinitely; on
+# 2026-10-08 the unit failed twice with Result=timeout at a 21 min 06 s period
+# (this clock + RestartSec) and was ended by an operator, not by systemd.
+#
+# Lower this only together with the three 600s in the barriers, and RAISE IT
+# WITH THEIR COUNT: one more barrier is one more 600 here. A test pins the two
+# together (tests/deploy/test_unit_barriers.py).
+TimeoutStartSec=1860
 
 Restart=on-failure
 RestartSec=5s

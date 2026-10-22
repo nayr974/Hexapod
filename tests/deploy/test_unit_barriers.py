@@ -190,7 +190,7 @@ def fake_bin(tmp_path: Path) -> Path:
 
 
 def test_the_brain_barriers_call_the_env_driven_waiter():
-    """Both readiness barriers are `wait-engine.sh <engine>`, tts then stt.
+    """All three readiness barriers are `wait-engine.sh <engine>`, in chain order.
 
     Task 20 on gx10-2 loosened this to skip the prefix (its checkout is
     lower-case `repos`); task 19 replaced that with the comparison below,
@@ -199,11 +199,22 @@ def test_the_brain_barriers_call_the_env_driven_waiter():
     checkout), NOT this test run's `REPO_ROOT`: a checkout at another path
     installs rewritten copies (see the units-install test below), and the file
     in git keeps saying what it says.
+
+    WAS TWO, tts then stt, UNTIL 243 (2026-10-22), which put the Tier A
+    barrier in front of them: the brain's every turn is answered by Tier A and
+    nothing on this unit waited for it. This test is what went red first when
+    that barrier was added -- it asserted `len(barriers) == 2` -- and that is
+    the right behaviour for a pin on a list of barriers. The ORDER assertion
+    and the TimeoutStartSec arithmetic that has to move with the count are
+    pinned again, together, in `test_the_three_barriers_are_in_chain_order_…`
+    below; this test keeps the absolute-prefix half, which that one does not.
     """
     barriers = [c for c in exec_start_pre(BRAIN_UNIT.read_text()) if "wait-engine.sh" in c]
-    assert len(barriers) == 2, "the brain unit should have exactly two engine barriers"
-    assert barriers[0].split() == [f"{UNIT_REPO_PATH}/deploy/wait-engine.sh", "tts"]
-    assert barriers[1].split() == [f"{UNIT_REPO_PATH}/deploy/wait-engine.sh", "stt"]
+    assert len(barriers) == 3, "the brain unit should have exactly three engine barriers"
+    waiter = f"{UNIT_REPO_PATH}/deploy/wait-engine.sh"
+    assert barriers[0].split() == [waiter, "tier-a"]
+    assert barriers[1].split() == [waiter, "tts"]
+    assert barriers[2].split() == [waiter, "stt"]
 
 
 def test_the_units_carry_one_absolute_repo_path_and_the_makefile_knows_it():
@@ -718,3 +729,266 @@ def test_the_stop_measurement_script_ships_and_is_executable():
     text = script.read_text()
     assert "systemctl --user stop" in text
     assert "--yes" in text, "a script that starts a unit asks first"
+
+
+# ---------------------------------------- 243: the Tier A barrier and its clock
+#
+# Brief 243. `deploy/brain.service` had no readiness barrier on Tier A: step 0
+# counted two `wait-engine.sh` ExecStartPre entries on the LOADED unit, tts and
+# stt, and the loaded, live-tree and `origin/main` copies were byte-identical.
+# `After=tier-a-vllm.service` orders the engine first but does not wait for it
+# to ANSWER, and under the remote speech arm the TTS and STT barriers clear
+# against gx10-2 while this box's Tier A is still loading its model (n=3 cold
+# loads, 532-543 s). The brain came up and dropped its first turns into an
+# engine that was not there.
+#
+# Two things are pinned below, and they are the two a future edit can break
+# independently:
+#
+#   * THE THREE BARRIERS, IN CHAIN ORDER, AND THE CLOCK THAT PAYS FOR THEM.
+#     systemd charges the whole ExecStartPre chain to one `TimeoutStartSec`, so
+#     the count and the timeout have to move together; 243 raised it 1260 ->
+#     1860. The pin derives the expected timeout FROM THE BARRIERS IT COUNTS,
+#     so removing a barrier or adding a fourth without touching the directive
+#     fails. Modelled on item 149's `RuntimeDirectory` pin
+#     (`tests/rules/test_body_gaze_relay.py`,
+#     `test_the_default_path_is_out_of_the_brains_own_runtime_directory`): the
+#     TRACKED unit is read and asserted on rather than described, because "the
+#     unit declares it" is the premise the whole item rests on.
+#   * TIER A'S URL RESOLUTION, through fixture env files in a `tmp_path`.
+#     THIS REPLACES THE ARM BRIEF 243 ASKED FOR, which was resolution driven
+#     against a fake `docker inspect`. 243's decision 1 made that the wrong
+#     test: the barrier resolves Tier A through `BRAIN_TIER_A_URL`, the key the
+#     BRAIN itself dials, not through the container's argv, so that it barriers
+#     on what the brain will actually reach. There is no `docker` call in the
+#     path under test and a fake one would pin a mechanism that is deliberately
+#     absent. The real resolution order is three-deep and first-hit-wins, and
+#     each of its three levels plus a malformed value is driven here.
+#
+# The nominal 600 is READ from the script, never retyped: it is the barrier's
+# own `tries=`, and if that default ever moves, this arithmetic has to follow.
+# Note that it is 600 PROBES and not 600 s -- ~603 s against loopback Tier A,
+# up to ~1806 s against an unreachable LAN host -- so 1860 is a nominal
+# convention and not a worst case. The unit says so at `TimeoutStartSec`.
+
+TIMEOUT_SLACK_S = 60
+
+
+def _waiter_default_tries() -> int:
+    """`tries=600` out of `deploy/wait-engine.sh`, by name.
+
+    READ, NEVER RETYPED, like `SPEECH_HOST_DEFAULT` above. The per-barrier
+    nominal is one number in one place; a copy here is a second thing to go
+    stale, and the whole point of the pin below is that the unit's arithmetic
+    cannot drift from the barrier's.
+    """
+    found = re.findall(r"^tries=(\d+)$", WAIT_ENGINE.read_text(), re.MULTILINE)
+    assert len(found) == 1, f"one `tries=` default in wait-engine.sh, found {found}"
+    return int(found[0])
+
+
+def test_the_three_barriers_are_in_chain_order_and_the_timeout_pays_for_them():
+    """Tier A, then tts, then stt -- and `TimeoutStartSec` = 3 x 600 + 60.
+
+    ORDER IS CHAIN ORDER, which is what the unit's own START ORDER comment
+    already keeps the two speech barriers in. It is not about wall time: the
+    engines come ready roughly together, so whichever barrier runs first
+    absorbs the wait and the rest clear on their first probe. It is about which
+    engine a refusal NAMES -- Tier A is the root of the chain, so a down chain
+    is refused by the barrier naming the cause and not a symptom.
+
+    THE ARITHMETIC IS DERIVED FROM THE BARRIERS THIS TEST COUNTS, not written
+    out, so the failure mode the pin exists for is covered: a future edit that
+    drops a barrier, or adds a fourth, without moving the directive fails here.
+    """
+    text = BRAIN_UNIT.read_text()
+    barriers = [c for c in exec_start_pre(text) if "wait-engine.sh" in c]
+    engines = [c.split()[1] for c in barriers]
+    assert engines == ["tier-a", "tts", "stt"], engines
+
+    # Every barrier names an engine the script actually knows; a typo'd target
+    # falls off `wait-engine.sh`'s `case` and exits 2 at start, not at verify.
+    for engine in engines:
+        assert engine in ENGINES, f"{engine} is not one of {ENGINES}"
+
+    nominal = _waiter_default_tries()
+    assert nominal == 600, nominal  # the tested shape; see the section note
+    timeouts = _directive(text, "TimeoutStartSec")
+    assert timeouts == [str(len(barriers) * nominal + TIMEOUT_SLACK_S)], (
+        f"{len(barriers)} barriers x {nominal} + {TIMEOUT_SLACK_S} slack, "
+        f"but the unit says TimeoutStartSec={timeouts}"
+    )
+
+    # AND THE DERIVATION IS WRITTEN DOWN BESIDE THE NUMBER. 243 moved 1260 ->
+    # 1860; the arithmetic in the comment is what the next reader lowers or
+    # raises it from, so a bare number is a regression even when it is right.
+    assert "600 + 600 + 600 + 60" in text
+    assert "NOMINAL CONVENTION, NOT A WORST CASE" in text
+
+
+def test_the_unit_names_no_tier_a_address_either():
+    """The addresses live in brain.env; 243's barrier must not re-pin one.
+
+    `test_no_barrier_names_an_engine_address_in_the_unit` above covers the two
+    speech ports by value. Tier A's live port is not written here on purpose --
+    a fixture port is a thing to go stale (see FIXTURE_HOST) -- so this asserts
+    the shape instead: no barrier line carries a scheme or a colon-port at all.
+    """
+    for command in exec_start_pre(BRAIN_UNIT.read_text()):
+        if "wait-engine.sh" not in command:
+            continue
+        assert "://" not in command, f"an address is hard-coded in: {command}"
+        assert not re.search(r":\d{2,5}\b", command), f"a port is in: {command}"
+
+
+# -------------------------------------------- 243: Tier A's URL resolution
+#
+# Driven with `--print-url`, which probes nothing, against env files written
+# into a `tmp_path`. The real `~/.config/hexapod/brain.env` is never read: it
+# is mode 600 and holds BRAIN_TOKEN, and `run_script` above hands the script a
+# bare environment with `BRAIN_ENV_FILE` pointed at the fixture.
+
+
+def _tier_a_url(tmp_path: Path, env_text: str | None, **env: str):
+    """`wait-engine.sh tier-a --print-url` over one fixture env file."""
+    env_file = tmp_path / "brain.env"
+    if env_text is None:
+        env_file = tmp_path / "no-such-file.env"
+    else:
+        env_file.write_text(env_text)
+        env_file.chmod(0o600)
+    return run_script(
+        WAIT_ENGINE, "tier-a", "--print-url", env_file=env_file, home=tmp_path, **env
+    )
+
+
+def test_tier_a_takes_the_explicit_health_knob_first(tmp_path: Path):
+    """Level 1 of three: `BRAIN_TIER_A_HEALTH_URL` wins outright.
+
+    It wins even against a service URL that is set and would derive a
+    DIFFERENT url -- that is what "first hit wins" has to mean, and the knob
+    exists for the engine that ever serves health somewhere other than its
+    service address. Nothing needs it today.
+    """
+    got = _tier_a_url(
+        tmp_path,
+        f"BRAIN_TIER_A_HEALTH_URL=http://{FIXTURE_HOST}:9100/healthz\n"
+        f"BRAIN_TIER_A_URL=http://{FIXTURE_HOST}:9999\n",
+    )
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == f"http://{FIXTURE_HOST}:9100/healthz"
+
+
+@pytest.mark.parametrize(
+    ("service_url", "health_url"),
+    [
+        # A BARE AUTHORITY on a non-default port: the common shape.
+        (f"http://{FIXTURE_HOST}:18300", f"http://{FIXTURE_HOST}:18300/health"),
+        # WITH A PATH, so `derive_health` is actually exercised rather than
+        # having /health appended to something that happens to end at the
+        # authority. The live arm's URL has a path on it.
+        (f"http://{FIXTURE_HOST}:18300/v1", f"http://{FIXTURE_HOST}:18300/health"),
+        (f"http://{FIXTURE_HOST}:18300/v1/", f"http://{FIXTURE_HOST}:18300/health"),
+        # A query and a fragment are dropped with the path.
+        (f"http://{FIXTURE_HOST}:18300/v1?k=1", f"http://{FIXTURE_HOST}:18300/health"),
+        (f"http://{FIXTURE_HOST}:18300/v1#f", f"http://{FIXTURE_HOST}:18300/health"),
+        # https survives; the scheme is carried, not assumed.
+        (f"https://{FIXTURE_HOST}:18300/v1", f"https://{FIXTURE_HOST}:18300/health"),
+    ],
+)
+def test_tier_a_derives_health_from_the_service_url(
+    tmp_path: Path, service_url: str, health_url: str
+):
+    """Level 2 of three: only `BRAIN_TIER_A_URL` is set, /health is derived.
+
+    This is the level the barrier runs at in production, and it is the reason
+    243 chose the env route over the container's argv: the barrier waits on
+    the address the BRAIN will dial, which is the invariant that matters for
+    "a turn is answered, never dropped into an engine that is not there".
+
+    The port here is the shape the live arm uses, on an RFC 5737 host that is
+    not a box, so this can neither be read as a claim about where Tier A runs
+    nor go stale with an address.
+    """
+    got = _tier_a_url(tmp_path, f"BRAIN_TIER_A_URL={service_url}\n")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == health_url
+
+
+def test_tier_a_falls_back_to_the_scripts_own_literal_when_neither_key_is_set(
+    tmp_path: Path,
+):
+    """Level 3 of three, both ways: an env file without the keys, and no file.
+
+    The literal `http://127.0.0.1:8000` is the SCRIPT's fallback and not the
+    brain's default -- 147 B.2 deleted `app.py`'s `DEFAULT_TIER_A_URL` and
+    `config_from` now refuses to start without the key
+    (`deploy/wait-engine.sh:121-133`). It is kept because a barrier must have
+    something to probe, and one on the wrong port fails CLOSED.
+
+    Brief 243's "never a literal" is satisfied by this being the only way to
+    reach one: the unit's ExecStartPre names no address at all.
+    """
+    present = _tier_a_url(tmp_path, "BRAIN_PORT=18792\nBRAIN_TOKEN=not-a-real-token\n")
+    assert present.returncode == 0, present.stderr
+    assert present.stdout.strip() == "http://127.0.0.1:8000/health"
+
+    absent = _tier_a_url(tmp_path, None)
+    assert absent.returncode == 0, absent.stderr
+    assert absent.stdout.strip() == "http://127.0.0.1:8000/health"
+
+
+def test_a_tier_a_url_with_no_scheme_is_refused_and_prints_no_url(tmp_path: Path):
+    """A malformed value: exit 2, and NOTHING on stdout.
+
+    The empty-stdout half is the one that matters. `url="$(derive_health …)"
+    || exit 2` leaves `url` empty on the failure path, and a barrier that went
+    on to print or probe an empty URL would be a refusal wearing a
+    measurement's clothes.
+    """
+    got = _tier_a_url(tmp_path, f"BRAIN_TIER_A_URL={FIXTURE_HOST}:18300\n")
+    assert got.returncode == 2, got.stdout
+    assert "no scheme" in got.stderr
+    assert got.stdout.strip() == ""
+
+
+def test_an_empty_tier_a_assignment_falls_back_rather_than_probing_nothing(
+    tmp_path: Path,
+):
+    """`BRAIN_TIER_A_URL=` with no value is the DEFAULT argument, concretely.
+
+    The unit's "WHY A SCRIPT AND NOT `${VAR}` IN THIS LINE" comment turns on
+    this: systemd has no `${VAR:-default}` and treats an unset variable as an
+    empty string, so `${BRAIN_TIER_A_URL}` on the ExecStartPre line would hand
+    curl an EMPTY url -- a barrier that fails on a box that is fine. The script
+    reaches its fallback instead.
+    """
+    got = _tier_a_url(tmp_path, "BRAIN_TIER_A_URL=\n")
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == "http://127.0.0.1:8000/health"
+
+
+def test_the_environment_beats_the_env_file_for_tier_a_too(tmp_path: Path):
+    """Under systemd both are the same thing; a hand probe can override."""
+    got = _tier_a_url(
+        tmp_path,
+        f"BRAIN_TIER_A_URL=http://{FIXTURE_HOST}:18300\n",
+        BRAIN_TIER_A_URL=f"http://{FIXTURE_HOST}:19300",
+    )
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == f"http://{FIXTURE_HOST}:19300/health"
+
+
+def test_the_last_tier_a_assignment_in_the_file_wins(tmp_path: Path):
+    """systemd's EnvironmentFile= shape: last assignment wins, no shell.
+
+    Pinned because the barrier reads the file ITSELF rather than relying on
+    systemd having exported it, so the two have to agree on this.
+    """
+    got = _tier_a_url(
+        tmp_path,
+        f"BRAIN_TIER_A_URL=http://{FIXTURE_HOST}:18300\n"
+        f"BRAIN_TIER_A_URL=http://{FIXTURE_HOST}:19300\n",
+    )
+    assert got.returncode == 0, got.stderr
+    assert got.stdout.strip() == f"http://{FIXTURE_HOST}:19300/health"
