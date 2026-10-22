@@ -21,11 +21,10 @@ means this file is behind and the handoff wins.
   landed on origin, publish owed); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
-## Receipts and holds (2026-10-22 11:5xZ)
+## Receipts and holds (2026-10-22 12:0xZ)
 
-- gates241 VOID (242 landed under it); gx10-1 re-runs FULL on df503927 and
-  announces its tree and due time to gx10-2 before the stop; pushes held for
-  that window once announced.
+- gates241b FULL on gx10-1, tree a9fe35d4 (origin's tip), Tier A down from
+  about 11:55Z, due 13:25Z; every push held until its done or 13:40Z.
 - The hold protocol: a receipt is announced to the OTHER box per run with its
   tree and due time; the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
