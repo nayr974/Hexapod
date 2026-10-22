@@ -31,12 +31,12 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 22:1xZ)
+## Receipts and holds (2026-10-22 22:3xZ)
 
-- gates255 LIGHT on gx10-2, tree d78da476, armed 22:10Z, expected close about
-  22:25Z (hard stop 23:10Z); every push held to its done or 23:25Z (gx10-1 holds to the
-  hard stop plus 15). The mode
-  is the classifier's: a brief names none (ruled 22:1xZ).
+- None announced at 22:3xZ. gates255 (gx10-2, LIGHT) closed green 22:19:58Z;
+  255 step 1 on origin 468c6fd3. gx10-1 arms 243's FULL window (7200 s) next.
+  The mode is the classifier's: neither a brief nor a pre-arming announcement
+  names one (ruled 22:1xZ, 22:3xZ).
 - 253 on origin 9e6d8c91, its results 806 lines at origin; gx10-1 reports it
   published. 228, 244,
   251 and 243 are live in tree `dfce33ae`; whether 253 is in the live brain
@@ -47,7 +47,7 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 22:2xZ)
+## Queues (2026-10-22 22:3xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228 step 6 DONE (97a65664; 4 h 18 m, not a day; 2 of 9 transition reasons
@@ -60,15 +60,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    stranger stands in front of the robot.
 4. 248's first live run when it lands.
 
-gx10-2 (builds brain, mind, social, perception and tools code; 255 step 1 BUILT
-at 22:0xZ, suite running, receipt FULL (one row key); no audit row moves at
-step 1; owes gx10-1 nothing until step 2):
+gx10-2 (builds brain, mind, social, perception and tools code; 255 step 1 DONE
+468c6fd3, gates255 LIGHT; on 228 step 1b at 22:3xZ):
 1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 DONE (9a119fab; publish gx10-1's). 253 DONE (9e6d8c91; inert at its floor; publish gx10-1's). NEXT: 255
    (every decision floor from the service's own distribution; `addressed`
-   asked), FIRST. Then 228 STEP 1b (the three transition producers wired
+   asked) STEP 1 DONE (468c6fd3); steps 2, 3, 4 and 6 wait on gx10-1's
+   held-out run. NOW 228 STEP 1b (the three transition producers wired
    from their events, the three publish faults of results 228 section 6.5;
    ruled 22:1xZ). Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
    252 (a boot probe that fails retries instead of latching), then 250 (a job

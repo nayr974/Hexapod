@@ -953,8 +953,10 @@ appended to that file and the rule line here is added or amended.
   perception mirror made it FULL; 255's said FULL for a row key and the
   classifier read LIGHT, since swallow-site slugs are deliberately not
   mirrored; the 2026-10-22 rule "any row key is FULL" was wrong and is
-  withdrawn). Orders and clock gates run nightly on gx10-2 against origin.
-  (incidents: 193, 2026-10-15; 255, 2026-10-22)
+  withdrawn), and a worker's announcement names no mode before arming (the
+  planning session copied a pre-arming "FULL" into the handoff, 6164e5d5).
+  Orders and clock gates run nightly on gx10-2 against origin. (incidents:
+  193, 2026-10-15; 255, 2026-10-22)
 - A test driving a diff-selected feature declares its mode (`_mode_tool`,
   default FULL). (incidents: 195, 2026-10-16)
 - Nothing is committed in the live tree, records included: it receives
