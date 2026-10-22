@@ -37,7 +37,9 @@ phantom tap and one console click clears it.**
 **Ryan, 2026-10-15 22:37Z, verbatim:** "can we switch to this version of the qwen3.8-flash-next model? It's a quantized aware NVFP4 distillation directly done by nvidia: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local" and "If yes, I could plug the direct LAN connection in for download".
 **Answer:** yes, in stages (brief 194, gx10-1): the card promises near-BF16 quality (GPQA 91.5 against 92.2) and MTP speculative decoding, but it needs a provided container (`eugr/spark-vllm-b12x`, pinned by digest) because upstream vLLM does not read its scale factors, so this is an engine swap under the migration checklist: download detached, the image's provenance read, a stand-in in an announced outage under a watchdog with the memory transient recorded, an interleaved bench against the live engine, then the cutover through the live-plan tooling only on a green bench and your coherence read. The cable: plug it in now; gx10-1 says when the download is armed and reads its log on a schedule. Closed as a yes; your coherence read in stage 4 is the one thing still yours.
 
-### 98. Which words make the robot go quiet for fifteen minutes? (2026-10-22, asked by gx10-2 while building 228)
+
+## Answered
+### 98. Which words make the robot go quiet for fifteen minutes? (2026-10-22; ANSWERED 2026-10-22 17:03Z)
 
 **What.** 228 makes a hard dismissal ('be quiet', 'not now') withdraw the robot's attention from you for 15 minutes: no bids, no openers, until you speak to it again. The brief listed five phrases ('not now', 'I'm busy', 'quiet', 'stop', 'later') as if they already existed; the live list (`TOLD_SILENT_RE`) is seven: 'be quiet', 'not now', 'shut up', 'hush', 'quiet down', 'leave me alone', 'stop talking'. Only 'not now' is on both lists. Bare 'stop' or 'quiet' would also catch 'stop the music' and 'quiet please'; 'I'm busy' and 'later' are not recognised at all today.
 
@@ -47,8 +49,10 @@ phantom tap and one console click clears it.**
 
 **Ready.** 228 lands on the live seven either way; the list is one constant and a test, changed in a day.
 
+**Ryan's answer (verbatim):** "add "I'm busy", but I'm worried these words / phrases will get caught out of turn. Can we use the decision engine to decide if the given sentance is telling the robot to silence?"
 
-## Answered
+**Action:** "I'm busy" joins the list; the phrase list becomes the CANDIDATE trigger and the decision engine (D1, the ADDRESSED machinery of 158) confirms that the sentence tells the robot to be quiet before the 15-minute withdrawal is taken; an unconfirmed candidate withdraws nothing and writes a row. Brief 253.
+
 ### 80. Let gx10-1 run the engine's qualification tool for the cutover (2026-10-16; CLOSED 2026-10-19 20:49Z)
 **Ryan, 2026-10-19 18:41Z, verbatim:** "80. Give me the command". The command given: in gx10-1's own Claude Code session, `/permissions`, the Allow list, add the rule `Bash(python deploy/model-performance-d9d10/live_plan.py:*)` (and `Bash(uv run python deploy/model-performance-d9d10/live_plan.py:*)` if gx10-1 runs it under uv); the entry closes when gx10-1 reports the tool runs. Nothing waits on it (the swap is not recommended today). **Ryan, 2026-10-19 18:48Z, verbatim: "done"** (the rule added in gx10-1's session); gx10-1 runs `capture` once and reports.
 **What:** the permanent swap to the new engine (194 stage 5) goes through `deploy/model-performance-d9d10/live_plan.py` (`capture`, `create-stopped`, `check-stopped`), the tool that proved the 2026-10-02 cutover token by token. gx10-1 reports it cannot run it at all today (refused by its permission settings). The stand-in (stage 3) does not need it; the cutover does. **Cost of not granting:** the cutover is done by hand, which is what the tool exists to prevent (a missing bind or a wrong flag starts an engine that serves and answers while running the wrong code). **Recommendation:** when 196 has landed the tool's second spec, allow `python deploy/model-performance-d9d10/live_plan.py` in gx10-1's session for that stage. **Ready:** brief 196 (gx10-2) builds the spec from the stand-in's reading; nothing waits on this until stage 4 is green. **Ryan, 2026-10-16 06:36Z, verbatim:** "80: let me know when." Stays open; the planning session tells him when stage 4 is green and the cutover is ready.

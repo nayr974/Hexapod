@@ -34,7 +34,7 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 17:0xZ)
+## Queues (2026-10-22 17:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 251 DONE (9e8cc669). 243 (built; rebased onto 251 and receipted LIGHT).
@@ -49,16 +49,17 @@ gx10-2 (builds brain, mind, social, perception and tools code):
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 (the console reads the live gate modes, not the knobs mirror), then
-   252 (a boot probe that fails retries instead of latching), then 250 (a job
-   that loses its output does not record success).
+   253 (a dismissal is confirmed by the decision engine; Ryan's answer to 98),
+   then 252 (a boot probe that fails retries instead of latching), then 250 (a
+   job that loses its output does not record success).
 4. 247 (`make precheck` before any receipt is armed), then 246 (the receipt
    checks its shared infrastructure against origin), then 245 (the job grid
    closes a span at its completion row). 251 moved to gx10-1.
 5. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen legs), then 199, results 205's open section, 239, 240.
 
-## Open on Ryan (2026-10-22 12:2xZ)
+## Open on Ryan (2026-10-22 17:1xZ)
 
-Decision 98 (which phrases silence the robot for 15 minutes; 228 builds on the live seven meanwhile); the coherence read at 194 stage 4 (no hurry); a read of 4.1; his first ask for
+The coherence read at 194 stage 4 (no hurry); a read of 4.1; his first ask for
 music (221 and 222's live read); his word on the stare after 226 and 227's
 joint day; the cone's table after its day of yaw-ratio data; the mute after
 228's first week. Details and his answers: `docs/RYAN-DECISIONS.md`.
