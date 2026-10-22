@@ -28,29 +28,31 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 20:3xZ)
+## Receipts and holds (2026-10-22 21:5xZ)
 
-- None announced at 20:3xZ (253 on origin 9e6d8c91). 228, 244, 251 and 243
-  are live; 253 awaits gx10-1's publish. The FULL ceiling is 7200 s. The planning
+- None announced at 21:5xZ (253 on origin 9e6d8c91, its results 806 lines at
+  origin; gx10-1 reports it published and no take refs on origin). 228, 244,
+  251 and 243 are live in tree `dfce33ae`; whether 253 is in the live brain
+  is read from gx10-1's restart step line, not yet in results 253. The FULL ceiling is 7200 s. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
   its tree and due time, and takes a ref on origin for its window (240); the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 21:0xZ)
+## Queues (2026-10-22 21:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228's first-day read (step 6) and 243's live arm at the next FULL window.
-3. The owed reads: 253 step 3 (the twenty-sentence reproducibility arm, the
-   service on gx10-2, after gates253b lands and the box is clear; the floor is
-   PROVISIONAL until it passes); a stranger's losing vote and a bank
+3. The owed reads (253 step 3 DONE, 76ce26a1): a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
    stranger stands in front of the robot.
 4. 248's first live run when it lands.
 
-gx10-2 (builds brain, mind, social, perception and tools code):
+gx10-2 (builds brain, mind, social, perception and tools code; at 21:48Z on
+255 step 1, `addressed` in shadow on the voice path; owes gx10-1 nothing until
+step 2):
 1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
