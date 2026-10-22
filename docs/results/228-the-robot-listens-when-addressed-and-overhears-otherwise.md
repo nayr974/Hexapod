@@ -899,8 +899,10 @@ comparison here would close the conversation one look had just opened.
   `addressed` is declared and unreachable until step 3; `spoke_at` and
   `REPLY_WINDOW_S` are in place and have no production caller until step 4,
   recorded here as untested rules rather than built ones.
-* **Nothing here is live.** The three audit rows say IN THE TREE, NOT YET LIVE;
-  gx10-1 holds the robot, publishes, and reads the first day (step 6).
+* **RETENSED 2026-10-22 22:0xZ: step 1 IS live.** It was published and
+  restarted into at 17:34:02Z and the first read is section 6; the three audit
+  rows' IN THE TREE, NOT YET LIVE was true when written. Section 6 is 4 h 18 m,
+  not a day.
 * **The publish read has its instruments now**: transitions by reason with
   their tokens, the overheard count on the open that clears it, the roster word
   on every blind admission, the floor's numbers on the gate row, and the four
@@ -918,3 +920,269 @@ comparison here would close the conversation one look had just opened.
   box. No single receipt on either box has ever certified that assertion for
   the declared set, which is a standing property of the pair and a candidate
   behind 251, not a finding of this landing.
+
+---
+
+## 6. Step 6, the first read: 2 of 9 reasons can fire, and the half that can is green
+
+**Measured on gx10-1, 2026-10-22 21:49-22:05Z**, over the window
+`[2026-10-22T17:34:02Z, 21:58Z)` -- the brain's own
+`ActiveEnterTimestamp` under `systemctl --user` (system scope reports both
+units `inactive` with `MainPID=0`; the user scope is the live one) to the last
+gate row read. **4 h 18 m. There is no first DAY yet** and nothing below is
+called one.
+
+**VERDICT: the landing did not make the robot deaf -- the addressing gate
+admitted 24 of 24 gated voice turns in `enforce` and refused 0 of 24 -- but
+only 2 of the brief's 9 transition reasons have a production caller at all, so
+7 of 9 are ABSENT BY MISSING PRODUCER and not by a zero, and the one measured
+exposure of a missing producer is a 2 h 45 m 48 s hard mute that the addressing
+state held OPEN straight through, because the mute close has no caller.**
+
+### 6.1 The producer census, taken BEFORE any data was read
+
+The state can move through exactly two code paths:
+`turn/gates.py:1871` (`closed()` at boot) and `:2570` (the result of
+`step_voice`). `grep -rn '\.addressing\s*=' brain/src perception/src body/src
+mind/src` returns those two lines and nothing else, and `step_voice` has one
+caller, `gates.py:2554`, inside `_addressing`, which runs **only on a
+`trigger='voice'` turn**. So every reason the brief names is reachable only
+from a voice turn, and the four other entry points the module exports are
+unreachable:
+
+| step 6 asks for | producer | verdict |
+|---|---|---|
+| opens by **name** (opener 1) | `social/addressing.py:322-332` <- `gates.py:2554` | **LIVE** |
+| closes by **dismissal** | `addressing.py:334-343` <- `step_voice` | **LIVE** (regex only; the live seven) |
+| `overheard` while CLOSED | `addressing.py:389-395` <- `step_voice` | **LIVE**, fired 0 times |
+| opens by **arrival** (opener 2) | `step_arrival` `addressing.py:398` | **ABSENT** -- callers: tests only |
+| opens by **touch/console** (opener 3) | `step_wake` `addressing.py:413` | **ABSENT** -- callers: tests only |
+| opens by **opener 4** | `ADDRESSING_BY_ADDRESSED` `social/rows.py:451` | **ABSENT** -- declared, never produced (step 3 unbuilt, as 5 records) |
+| closes by **decay** | `step_tick` `addressing.py:490` | **ABSENT** -- no caller |
+| closes by **departure** | `step_tick` `addressing.py:478` | **ABSENT** -- no caller |
+| closes by **mute** | `step_tick` `addressing.py:476` | **ABSENT** -- no caller |
+| closes by **silence** | `step_tick:482` and `step_voice`'s past-window arm `addressing.py:364` | **ABSENT, doubly** -- the second needs OPENING, which only the callerless entry points reach |
+| opens by **reply** / **remark** | `addressing.py:355` / `:446` | **ABSENT** -- reachable only from OPENING |
+| the **reply window** | `REPLY_WINDOW_S` / `spoke_at` | **ABSENT** (as 5 records) |
+
+Section 5 recorded one of these seven -- the reply window's, step 4's -- and
+section 3 reads as if openers 2 and 3 and the three `step_tick` closes were
+wired ("opener 2 takes its person from the wake; opener 3 is the touch"). That
+is **true of the module and not of the wiring**. The practical consequence in
+the live system: **once OPEN, the state returns to CLOSED only on one of the
+seven `TOLD_SILENT_RE` phrases or a brain restart.** The failure is in the safe
+direction -- OPEN admits -- but it inverts the brief's 2.5: overheard speech is
+unanswered only until the first name, after which the robot answers the room
+indefinitely.
+
+**Who should rule what this is:** openers 2 and 3 and the decay, departure and
+mute closes are built, tested and unreachable, and no step owns their wiring.
+Step 2 covers the engine's consumers, step 3 opener 4, step 4 the reply window;
+none of them calls `step_arrival`, `step_wake` or `step_tick`. That is either
+step 1 unfinished or a new slice, and it is the planning session's call.
+
+### 6.2 The rows, with the denominator in every sentence
+
+Keys taken from the writer, not guessed: `source='social'`
+(`social/rows.py:19`), `$.event='social.addressing'` (`:428-429`), written at
+`gates.py:2623-2648`, fields from `Transition.as_row` (`addressing.py:186-196`).
+
+**2 transition rows in the window, and 2 in the whole store, all time:**
+
+| `$.ts` | from -> to | reason | token | chars | roster |
+|---|---|---|---|---|---|
+| 2026-10-22T17:39:33.862Z | closed -> open | `name` | `robot` | 10 | fresh |
+| 2026-10-22T17:54:26.135Z | open -> open | `name` | `robot` | 24 | fresh |
+
+* **Opens by reason: `name` 2 of 2.** arrival 0, touch 0, opener 4 0 -- all
+  ABSENT per 6.1, not zero.
+* **Closes by reason: 0 of 2 transitions.** Dismissal is LIVE and fired 0
+  times: no `TOLD_SILENT_RE` phrase in the window's 24 turns. The other four
+  closes are ABSENT.
+* **Gate rows: 24 in the window** (`source='gateway'`, `$.kind='gate'`,
+  `gates.py:2651-2712`). `modes.addressing='enforce'` on **24 of 24**;
+  `admit=1` on **24 of 24**; `$.detail.addressing.why` is `open` on 22 and
+  `name` on 2. No `overheard`, no `cannot_tell`, no `in_flight`, no fail-open.
+* **`$.detail.addressing` is present on 24 of 24 gate rows** beside
+  `$.detail.floor` on 24 of 24, so 1.5's instrument requirement is live.
+* **Voice turns stored as `overheard` while CLOSED: 0, out of 0 exposures.**
+  The state was CLOSED for the window's first 5 m 31 s and **no voice turn
+  arrived in that span** -- the window's first gate row IS the one that carried
+  `robot`. `turns.source='overheard'` is 0 rows in the window; all time it is
+  16, dated 2026-09-13/14/15, `bench/08`'s, exactly as 1.1 states.
+* **Opener 1's token is on the row** (1.5 item 3): `robot` on 2 of 2, so the
+  5.4x widening is attributable. Both live opens were `robot` and neither was a
+  name.
+
+**This is not an absence of people.** In the same window the subject moved:
+**132 `person.enter` and 89 `person.leave`** rows (perception ledger), 5
+mute-state changes, and 24 voice turns spread across all 5 clock hours. Opener
+2 had 132 chances and fired 0; the departure close had 89 and fired 0. A
+producer absence with a moving control is a measurement; a quiet night is not.
+
+**The comparison 1.5 and the brief's amendment (6) rule** -- against the gates'
+own would-drop counts, never against an `overheard` left-hand side that is a
+structural zero: floor **1 of 502**, presence **52 of 507**, addressing's
+enforced drops in this window **0 of 24**.
+
+**1.2's presence figure is re-confirmed, and the reading that doubted it was
+the narrower one.** This read's first pass censused the `presence:shadow:`
+prefix and reported 51 of 507 against 1.2's 52, and flagged it rather than
+asserting the record wrong -- correctly, because re-running 1.2's own query on
+the same bound gives `presence:present` 408, `presence:shadow:empty-room`
+**52**, `presence:recent-presence-grace` 33, `presence:camera-dark` 12,
+`presence:daemon-stale` 2, which sum to exactly 507. **52 of 507 stands** and
+the brief's amendment (4) needs no change.
+
+### 6.3 The safety question, answered
+
+**No, the landing did not make the robot deaf to him.** 0 of 24 voice turns
+were refused or stored as `overheard`; 22 of 24 were admitted on `why='open'`
+-- answered *without* a name, which is the feature working -- and 2 of 24 on
+`why='name'`. One distinct speaker label on 24 of 24.
+
+**And the denominator is small, which is said here and not buried:** 24 voice
+turns over 4 h 18 m against the baseline week's 507 gate rows (about 72 a day).
+It covers one speaker, one room, and a state that was OPEN for all but 5 m 31 s
+of it. **Not one CLOSED-state utterance occurred**, so
+`addressing.py:389-395` -- the arm that could make him deaf -- **has never
+executed in production: 0 exposures of 24.** A green over 0 exposures of the
+dangerous path is a green about the admitting path only.
+
+### 6.4 The OPEN state: what closes it, and why nothing has
+
+`since` decodes to **17:54:26.135Z** (6.5a), so the state has been OPEN
+**4 h 04 m** continuously, first opened 17:39:33.862Z.
+
+**The decay was meant to close it and has no caller** -- and, read at its own
+condition before judging, *it would not have fired anyway*:
+`addressing.py:484-490` closes on `state.open and best_f is not None and
+follow_f is not None and best_f < follow_f`, and live
+`/health.social.moment.best_f` is **0.7899** (`best_who=id:Ryan`,
+`openness="engaged"`) against `FOCUS_FOLLOW_F` **0.6** (`social/rows.py:569`).
+0.79 >= 0.6, so the decay's absence is **un-exposed**.
+
+**The mute close's absence is exposed, and measured.** The mute was engaged
+**18:48:58.096Z -> 21:34:46.727Z, 2 h 45 m 48 s**, and the addressing state was
+`open` throughout. Writers, both derived at source: `source='console'` with
+`$.action in ('mute','unmute')` (the console API's request-aware ledger,
+`mute.py:229-231`) gives 2 rows; `$.event='body.gesture'` (`row_keys.py:3025`,
+writer `gesture.py:434`, `source='gateway'` per `telemetry.py:138`) gives 3
+fires. Merged: `17:39:30.795Z console:unmute`, `18:09:11.376Z head_tap
+muted=1`, `18:09:15.582Z head_tap muted=0`, `18:48:58.096Z console:mute`,
+`21:34:46.727Z head_tap muted=0`; `state.mute` is `false` with
+`updated_at=21:34:46.727Z`, consistent.
+
+**Neither mute instrument is a census on its own, and this is a one-line
+cause:** `app.py:2647` builds `MuteSwitch.for_hub` with **no `ledger=`**, so a
+gesture-driven change writes no `mute`/`unmute` row (only the `body.gesture`
+row, which carries `muted`), while the console row misses gesture changes.
+Merged they are complete; either alone undercounts, and the console row alone
+would have reported 2 changes where there were 5.
+
+**Step 6's mute item is Ryan's word and stays his** (RYAN-DECISIONS 94). The
+sizing figure to hand him: **5 mute-state changes in 4 h 18 m** (3 head taps, 2
+console) against 12 head taps and 87 console mute/unmute rows in the baseline
+week. **He has not stopped touching it.**
+
+### 6.5 Three publish-surface faults, each verified at source
+
+All three are on fields this landing added to `/health`, none touches the
+decision path, and all three are the same family as 7.6's subject mismatch --
+a correct field under a name that answers the adjacent question.
+
+**(a) `since` is a boot-relative `CLOCK_MONOTONIC` stamp published under a name
+that reads as an age, with no declared unit and no consumer.**
+`addressing.py:127` writes it from `now`, which is `gates.py:1958
+self.clock.now()` -> `clock.py:36-40 LoopClock.now =
+asyncio.get_running_loop().time()`, i.e. monotonic; `app.py:5895` publishes it
+raw via `**state.as_row()`. Decoded against this box's boot
+(`/proc/uptime`, boot `2026-10-22T08:16:26.689Z`): `34679.447670213` ->
+**17:54:26.137Z**, which is the second transition row's own `$.ts` to 2 ms --
+an independent confirmation, not arithmetic alone. **Read as an age it says the
+conversation opened at 12:23:28Z, 5 h 10 m before the process started.** That
+is the shape that passes a glance. `since` has no reader: `grep` finds the
+writer (`:127`), `from_row` (`:622`) and one test
+(`test_social_addressing.py:562`); the console badge
+(`console/overview_views.py:504-519`) reads `state`, `who` and `overheard` and
+not `since`. It needs the wall epoch, or an `open_for_s` derived at publish
+time, or a declared unit in the key's name.
+
+**(b) `/health.social.addressing.window_left_s` is computed across two clocks
+and will publish `0.0` -- "the window ran out" -- for a window with the full
+20.0 s left.** `app.py:5895` calls `state.window_left(time.time())` (wall
+epoch); `window_left` (`addressing.py:149-151`) computes `self.spoke_at +
+REPLY_WINDOW_S - now` with `spoke_at` monotonic; `max(0.0, ...)` floors the
+~-1.79e9 result at 0.0. The gate's own detail at `gates.py:2579` passes the
+monotonic `now` and is correct, so **one field name means two different things
+on two surfaces.** Demonstrated against the real module:
+`window_left(monotonic) = 20.0`, `window_left(time.time()) = 0.0`. And
+`addressing.py:142-148`'s docstring is explicit that "0.0 means the window ran
+out ... None means the robot has not spoken" and names that collapse as "the
+fault 242 took out of the openness row's `why`" -- **the surface reintroduces
+the exact collapse the module documents avoiding.** Latent, 0 exposures:
+`spoke_at` is null, the state has never been OPENING (0 of 24 gate rows, 0 of 2
+transitions), and nothing can set it until step 4 lands a `step_robot_spoke`
+caller. **The pin is a green-first arm:**
+`tests/rules/test_social_addressing.py:1086` asserts `block["window_left_s"] is
+None`, which is the one branch the clock mix cannot reach, and `:1087` asserts
+the key set; no arm drives the surface with `spoke_at` set.
+
+**(c) The published `wake_names` is about a narrower subject than the matcher,
+which is why `token=robot` appears beside a `wake_names` without `robot` in
+it.** `robot` is not matched by a separate path: the matcher is one list, built
+at **`gates.py:2546`** as `names = (*self.config.all_names,
+rows_mod.ADDRESSING_ROBOT_TOKEN)` and handed to `name_token`
+(`addressing.py:239-245`, which imports `turn.gates.name_pattern` rather than
+re-typing the regex). `all_names` (`gates.py:437-447`) is `wake_names` union
+`wake_aliases`, lowercased and deduped. What `/health.gates.wake_names`
+publishes (`app.py:6116`) is `list(self.gates.config.wake_names)` -- **the
+canonical names alone** -- so the published field understates the live matcher
+by the seeded ASR aliases (`SEEDED_WAKE_ALIASES`, `gates.py:167-171`, from
+`turn.fixups.MISHEARD_AS_REACHY`) **and** by `robot`. Live env sets neither
+`BRAIN_WAKE_NAMES` nor `BRAIN_WAKE_ALIASES`, so both are at their defaults.
+3.3 did add `robot` to opener 1 as the brief asks; what it did not do is widen
+the field that publishes *what opens a conversation*. **Both live opens matched
+`robot`, so the field a reader would consult to explain them does not contain
+the value that caused them.**
+
+### 6.6 The suite, and what its green does not pin
+
+The 14 test files `d7cd75a9` touched, run read-only from a throwaway cwd
+against the live venv with `PYTHONPATH` over all four src dirs and
+`-p no:cacheprovider -rs`: **550 passed + 0 skipped, exit 0, the skip set
+EMPTY** (`-rs` printed no skip section). Per file:
+`tests/rules/test_social_addressing.py` 72 + 0, `test_gates.py` 161 + 0,
+`tests/test_health_social_block.py` 9 + 0, `test_turn_integration.py` 5 + 0.
+Repo clean and HEAD unmoved after the run. One line in that output is **not** a
+pytest skip and must not be read as one: `tokenizers: 5 declared, 2 resolved, 3
+skipped by name on this box` is the conftest's tokenizer-resolution note, and 0
+tests were skipped for it.
+
+**What the green does and does not pin:** 72 of those arms drive
+`step_arrival`, `step_wake`, `step_robot_spoke` and `step_tick` -- every one a
+function with no production caller. So 550 green prove the module's arithmetic
+right and say **nothing** about whether 7 of 9 reasons can ever run. This is
+the green-first shape at module scope: the tests and the diff both look
+correct, and the hole is in the wiring neither of them mentions.
+
+### 6.7 Owed, after this read
+
+1. **Step 6 cannot be completed as written until steps 2, 3 and 4 land.**
+   Opener 4's false-open count needs step 3; the reply window and the
+   `silence`/`reply`/`remark` closes need step 4; the second-person admission
+   arm needs step 2 -- and in OPEN, `addressing.py:345-346` currently admits
+   *any* speaker with no comparison against `state.who`, which is step 2's job
+   and is **owed, not a defect**. The window could not have exposed it: 1
+   distinct speaker on 24 of 24 turns, **0 exposures of 24**, so a later
+   reading of "enforcing, nothing overheard" will still be true with that hole
+   open.
+2. **The unwired entry points need a ruling** (6.1): step 1 unfinished, or a
+   new slice.
+3. **A real first-day read needs a close path to exist.** At about 72 voice
+   turns a day, 24 h would cover CLOSED-state utterances and decay closes --
+   but only once something can close the state, which today means a dismissal
+   phrase or a restart. **Re-reading before a close path lands would measure
+   the same 2 reasons again.**
+4. **The three publish-surface fixes** (6.5), one line each.
+5. **Ryan's word on the mute** (RYAN-DECISIONS 94), with 6.4's sizing figure.
