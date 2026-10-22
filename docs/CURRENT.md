@@ -72,9 +72,9 @@ decision service):
 1. NOW 228 step 1b (the three transition producers wired from their events,
    `from_row`'s boot hazard, results 228's 6.5 part's three publish faults;
    ruled 22:1xZ).
-2. 256 step 3 (3a the `tool_call` row's `writer=` and a store double with
-   the production signature, FIRST: every tool's census is blind; 3b the
-   search's three reason slugs; 3c `roon_play`'s timeout).
+2. 256 step 3: 3a (the `tool_call` row's `writer=`, the store double with
+   the production signature) rides in 1b's span; then 3b the search's three
+   reason slugs, 3c `roon_play`'s timeout, the two `\w` docstrings.
 3. 254 (the robot can search its own memory on purpose; Ryan's ask).
 4. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
 5. 252 (a boot probe that fails retries instead of latching), 250 (a job that
