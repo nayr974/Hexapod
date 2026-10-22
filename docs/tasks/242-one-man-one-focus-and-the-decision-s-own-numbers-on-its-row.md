@@ -73,3 +73,5 @@ decision's row or it cannot be measured.
 Results 242; receipt by `tools/receipt_mode.py` (brain: LIGHT), announced to
 gx10-1; the 3.1 and 3.2 rows annotated in the same push (the planning
 session's prose at the landing). Order on gx10-2: first in the next session.
+
+DONE 2026-10-22 10:50Z (gx10-2; on origin 49d9b2e0, tree 1316fbe3, base 432e0b72, 12 paths; gates242b LIGHT green, 9,702 plus 14, and gx10-2's nightly ran the same tree through all five gates green, 9,701 plus 15, both 9,716). Step 0 found no resolution joining an unembedded `tr:` track to `id:Ryan` (two keys for one man are two entities; the join is 241's, perception's), so the raise narrows by RUNG with its cost stated (a genuine stranger on a bare key is not raised by his turn and still earns raises from their own looks); `best_focus`'s fault was decay from different raise instants, not a tie, so the fix orders on the BAND; a new `body.gaze_asides` periodic row carries the aside counters. Deviation (results 242's 2.2a part): `KEY_RUNG_PREFIXES` declared in `brain/row_keys.py` only, pinned against `people.key_rung`, because perception owns the ladder. The publish and step 4's read are gx10-1's.

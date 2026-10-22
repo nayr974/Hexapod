@@ -8,6 +8,8 @@ Box: **gx10-2** (`tools/four_gates.sh`, `tools/window_receipt.sh`, `tools/receip
 
 ## Steps
 
+(Amended 2026-10-22 10:50Z with gx10-2's three sibling findings, same files, one landing.)
+
 0. **Re-read the premises** (`SHARED_INFRA` as imported; which tree each receipt entry point resolves its tools from on each box; what the wrapper already asserts about its own path). Record what does not reproduce.
 
 1. **A pre-flight check**: the receipt reads the sha256 of each `SHARED_INFRA` path in the tree it is about to certify against `origin/main` after a fetch, prints each pair, and REFUSES (its own exit code, named) when any differs, naming the path; the one override is explicit and logged, as `--cross-hold` is. The check runs in the receipt's own entry points on both boxes (the wrapper and the script), by a named line, with a test asserting the call (the `box_census.sh` no-caller shape).
@@ -17,3 +19,9 @@ Box: **gx10-2** (`tools/four_gates.sh`, `tools/window_receipt.sh`, `tools/receip
 ## Acceptance
 
 Results 246; receipt FULL by the classifier (a change to `four_gates.sh`), announced to gx10-1.
+
+3. **The receipt names its own tree**: beside HEAD and TREE the receipt prints `REPO <path> (derived from BASH_SOURCE)`, so a reader can tell a worktree's tools from the live tree's.
+
+4. **The census evidence row prints the MATCHED TOKEN and its index**, never a wider slice of argv: the `MIDGATE-OWN` row today prints `argv[0..2]`, so a process the `-m` scan matched on a later token is printed without the token that matched it; the repair is the token and its index beside the three, not a wider window, because whole command lines in a receipt are what the truncation exists to prevent.
+
+5. **gx10-2's nightly timer and a receipt do not collide**: the box's own `hexapod-nightly-receipt.timer` fires 09:30Z daily and the grid enumerates only the brain's cron, so a receipt overlapping that hour is voided by the census (gates242c, exit 97 at 4 min 48 s, the census right); the nightly refuses while a `gates*` unit is active and logs the skip (box-local: gx10-1 has no such timer). Tests for each.
