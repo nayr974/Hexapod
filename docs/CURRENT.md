@@ -20,6 +20,9 @@ means this file is behind and the handoff wins.
 - THE DECISION ENGINE HAS BEEN INERT: no question has ever reached 0.9 and
   `worth` never cleared 0.8 in 598 decisions; `addressed` has never been asked
   (0 rows). Nothing the robot did in nine days came from it. Brief 255.
+- 228's addressing state has no producer but the voice path: once OPEN it
+  closes on a dismissal phrase or a restart only (a 2 h 45 m mute held OPEN
+  through). Step 1b, gx10-2.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live and measured gone in
@@ -40,10 +43,13 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 21:5xZ)
+## Queues (2026-10-22 22:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 228's first-day read (step 6) and 243's live arm at the next FULL window.
+1. 228 step 6 DONE (97a65664; 4 h 18 m, not a day; 2 of 9 transition reasons
+   have a producer). 243's live arm at the next FULL window (7200 s) once
+   gx10-2's 255 receipt is clear; 255 step 2's held-out run; 228 step 6
+   re-read after step 1b is live.
 3. The owed reads (253 step 3 DONE, 76ce26a1): a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
@@ -58,7 +64,9 @@ step 1; owes gx10-1 nothing until step 2):
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 DONE (9a119fab; publish gx10-1's). 253 DONE (9e6d8c91; inert at its floor; publish gx10-1's). NEXT: 255
    (every decision floor from the service's own distribution; `addressed`
-   asked), FIRST. Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
+   asked), FIRST. Then 228 STEP 1b (the three transition producers wired
+   from their events, the three publish faults of results 228 section 6.5;
+   ruled 22:1xZ). Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
    252 (a boot probe that fails retries instead of latching), then 250 (a job
    that loses its output does not record success).
 4. 247 (`make precheck` before any receipt is armed), then 246 (the receipt
