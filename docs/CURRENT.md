@@ -7,18 +7,19 @@ and opens the handoff only for the history of a specific item. Every line below
 carries the date it was last true; a stamp older than the newest handoff entry
 means this file is behind and the handoff wins.
 
-## The robot (2026-10-22 08:3xZ)
+## The robot (2026-10-22 14:0xZ)
 
-- Live tree on gx10-1: `7d603663` (brain, perception). The box power-cycled
-  08:15Z to 08:16Z (clean), everything back by 08:25:54Z; the reboot published
-  nothing unreceipted. Tier A serving (`qwen38-flash`, 0.700). The Pi on, body
+- Live tree on gx10-1: `450228fb` (brain and perception, the gated restart of
+  13:54:05Z carrying 241 and 242). The box power-cycled 08:15Z to 08:16Z
+  (clean) and published nothing unreceipted. Tier A serving (`qwen38-flash`, 0.700). The Pi on, body
   0.8.10, camera ok. Ryan recognised.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
   shadow); `BRAIN_SOCIAL_MOMENT=1`; `BRAIN_GAZE_POLICY` per 149; the decision
   engine on the Tier B key.
 - Known live faults: the face feed can go empty for minutes with the camera
-  healthy (241 landed, instruments live at the next perception restart); the head can follow the wrong key for one man (242,
-  landed on origin, publish owed); the brain serves before Tier A is up after a
+  healthy (241's instruments live; step 5's read with Ryan present owed); the
+  head could follow the wrong key for one man (242 live; its publish read
+  owed); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
 ## Receipts and holds (2026-10-22 14:0xZ)
@@ -30,11 +31,10 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 14:0xZ)
+## Queues (2026-10-22 14:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 241 DONE (a17d4342); its gated perception restart, then step 5's live read.
-2. 243 (a Tier A barrier in the brain's ExecStartPre).
+1. 243 (a Tier A barrier in the brain's ExecStartPre).
 3. The owed reads: 242's publish read; a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
