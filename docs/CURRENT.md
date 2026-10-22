@@ -23,6 +23,8 @@ means this file is behind and the handoff wins.
 - 228's addressing state has no producer but the voice path: once OPEN it
   closes on a dismissal phrase or a restart only (a 2 h 45 m mute held OPEN
   through). Step 1b, gx10-2.
+- The music search fails on Ryan's asks (his report 22:5xZ; zones work).
+  Brief 256: gx10-1 reads, gx10-2 fixes.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live and measured gone in
@@ -48,12 +50,13 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 22:4xZ)
+## Queues (2026-10-22 22:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228 step 6 DONE (97a65664; 4 h 18 m, not a day; 2 of 9 transition reasons
-   have a producer). NOW 255 step 2's held-out run (twenty per question,
-   fixed in results 255 first); then 228 step 6's re-read after step 1b is
+   have a producer). NOW 256 steps 1 and 2 (the music search census and the
+   refusal's error string; Ryan's first ask failed), then 255 step 2's
+   held-out run (twenty per question, fixed in results 255 first); then 228 step 6's re-read after step 1b is
    live. 243's live arm is OWED-UNTIL-CONDITION (Tier A down on this box
    for any reason, the next reboot included; ruled 22:4xZ).
 3. The owed reads (253 step 3 DONE, 76ce26a1): a stranger's losing vote and a bank
@@ -70,7 +73,8 @@ gx10-2 (builds brain, mind, social, perception and tools code; 255 step 1 DONE
 3. 244 DONE (9a119fab; publish gx10-1's). 253 DONE (9e6d8c91; inert at its floor; publish gx10-1's). NEXT: 255
    (every decision floor from the service's own distribution; `addressed`
    asked) STEP 1 DONE (468c6fd3); steps 2, 3, 4 and 6 wait on gx10-1's
-   held-out run. NOW 228 STEP 1b (the three transition producers wired
+   held-out run. NOW 228 STEP 1b, then 256 step 3 (the music search fix,
+   from gx10-1's reading), (the three transition producers wired
    from their events, the three publish faults of results 228 section 6.5;
    ruled 22:1xZ). Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
    252 (a boot probe that fails retries instead of latching), then 250 (a job
@@ -80,12 +84,13 @@ gx10-2 (builds brain, mind, social, perception and tools code; 255 step 1 DONE
    closes a span at its completion row). 251 moved to gx10-1.
 5. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen legs), then 199, results 205's open section, 239, 240.
 
-## Open on Ryan (2026-10-22 21:0xZ)
+## Open on Ryan (2026-10-22 22:5xZ)
 
-Decision 99 (the dismissal's confidence floor; the asymmetry is his, the figure comes from 255's held-out set); the coherence read at 194 stage 4 (no hurry); a read of 4.1; his first ask for
-music (221 and 222's live read); his word on the stare after 226 and 227's
-joint day; the cone's table after its day of yaw-ratio data; the mute after
-228's first week. Details and his answers: `docs/RYAN-DECISIONS.md`.
+No decision is open (99 answered 22:5xZ: "sure, err toward talking is fine").
+Waiting on his time: the coherence read at 194 stage 4 (no hurry); a read of
+4.1; his word on the stare after 226 and 227's joint day; the cone's table
+after its day of yaw-ratio data; the mute after 228's first week. His first
+ask for music was made and FAILED (brief 256). Details and his answers: `docs/RYAN-DECISIONS.md`.
 
 ## The sessions' addresses (2026-10-22 17:0xZ)
 

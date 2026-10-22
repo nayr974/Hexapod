@@ -29,16 +29,9 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
-### 77. Waiting for clean windows between scheduled model calls (2026-10-15, ruled by Ryan unprompted)
-**Ryan, 2026-10-15 18:24Z, verbatim:** "Why are we waiting for clean windows? I've said over and over again times that taking down the robot or making it offline is not a concern? unless this is timing windows between the two boxes?"
-**Taken as:** the windows were the planning session's caution (briefs 180 and 187 protected the news fetch and the nightly pass from a receipt's engine stop), not timing between the boxes, and his standing word covers them. The grid now prints what a window kills and never holds; a receipt or restart starts when ready, the killed job and its recovery named in the step line and counted in the record. The hold between the boxes on code pushes during a receipt stays (it prevents redone work). Closed.
+## Answered
 
-### 78. Switch Tier A to nvidia's QAD NVFP4 checkpoint (2026-10-15, asked and answered in one exchange)
-**Ryan, 2026-10-15 22:37Z, verbatim:** "can we switch to this version of the qwen3.8-flash-next model? It's a quantized aware NVFP4 distillation directly done by nvidia: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local" and "If yes, I could plug the direct LAN connection in for download".
-**Answer:** yes, in stages (brief 194, gx10-1): the card promises near-BF16 quality (GPQA 91.5 against 92.2) and MTP speculative decoding, but it needs a provided container (`eugr/spark-vllm-b12x`, pinned by digest) because upstream vLLM does not read its scale factors, so this is an engine swap under the migration checklist: download detached, the image's provenance read, a stand-in in an announced outage under a watchdog with the memory transient recorded, an interleaved bench against the live engine, then the cutover through the live-plan tooling only on a green bench and your coherence read. The cable: plug it in now; gx10-1 says when the download is armed and reads its log on a schedule. Closed as a yes; your coherence read in stage 4 is the one thing still yours.
-
-
-### 99. The dismissal confirmation's confidence floor: as shipped it can never fire (2026-10-22)
+### 99. The dismissal confirmation's confidence floor: as shipped it can never fire (2026-10-22; ANSWERED 2026-10-22 22:47Z)
 
 **What.** 253 makes the robot confirm with the decision engine that a sentence is telling it to be quiet before it withdraws for 30 minutes, and only a confident answer counts. The floor shipped at 0.9 (copied from the 'who is being addressed' question). Measured on the twenty pre-registered sentences (ten real dismissals, ten false friends like 'stop talking shop, let's eat'), the engine's confidence on this question ranges 0.38 to 0.82, median 0.59, so at 0.9 NOTHING clears: the five dismissals it identified are rejected, and so is the one false friend it mislabelled (0.38). As shipped the feature can neither misfire nor fire; the robot keeps talking, which is the safe direction. The old bare-phrase withdrawal is gone, so nothing is worse than yesterday.
 
@@ -48,8 +41,16 @@ phantom tap and one console click clears it.**
 
 **Recommendation.** Let 255 measure each question on a fresh held-out set and set each floor at the lowest value that rejects every false positive in that set with a margin; for the dismissal that looks like 0.4 to 0.5. Your call is the asymmetry for the dismissal only: a missed dismissal costs you one more remark, a false one costs 30 minutes of silence; the default taken is 'err toward talking'. Nothing is held: inert is safe. The measurements land in `docs/results/255-*.md` (section 1 has the step 0 findings: the floors came from a two-option question's margin and were carried to three- and four-option ones, whose reachable maximum is lower; `addressed` having no consumer was your ruling 61 by design, and the shadow ask in step 1 is the baseline measurement 61 was waiting on).
 
+**Ryan, 2026-10-22 22:47Z, verbatim:** "sure, err toward talking is fine". **Taken as:** 255 step 3 sets the dismissal's floor at the lowest value that rejects every false friend in its held-out set with a margin, and where the margin is in doubt the floor goes UP (a missed dismissal costs one remark; a false one costs 30 minutes of silence). Closed.
 
-## Answered
+### 77. Waiting for clean windows between scheduled model calls (2026-10-15, ruled by Ryan unprompted)
+**Ryan, 2026-10-15 18:24Z, verbatim:** "Why are we waiting for clean windows? I've said over and over again times that taking down the robot or making it offline is not a concern? unless this is timing windows between the two boxes?"
+**Taken as:** the windows were the planning session's caution (briefs 180 and 187 protected the news fetch and the nightly pass from a receipt's engine stop), not timing between the boxes, and his standing word covers them. The grid now prints what a window kills and never holds; a receipt or restart starts when ready, the killed job and its recovery named in the step line and counted in the record. The hold between the boxes on code pushes during a receipt stays (it prevents redone work). Closed.
+
+### 78. Switch Tier A to nvidia's QAD NVFP4 checkpoint (2026-10-15, asked and answered in one exchange)
+**Ryan, 2026-10-15 22:37Z, verbatim:** "can we switch to this version of the qwen3.8-flash-next model? It's a quantized aware NVFP4 distillation directly done by nvidia: https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local" and "If yes, I could plug the direct LAN connection in for download".
+**Answer:** yes, in stages (brief 194, gx10-1): the card promises near-BF16 quality (GPQA 91.5 against 92.2) and MTP speculative decoding, but it needs a provided container (`eugr/spark-vllm-b12x`, pinned by digest) because upstream vLLM does not read its scale factors, so this is an engine swap under the migration checklist: download detached, the image's provenance read, a stand-in in an announced outage under a watchdog with the memory transient recorded, an interleaved bench against the live engine, then the cutover through the live-plan tooling only on a green bench and your coherence read. The cable: plug it in now; gx10-1 says when the download is armed and reads its log on a schedule. Closed as a yes; your coherence read in stage 4 is the one thing still yours.
+
 ### 98. Which words make the robot go quiet for fifteen minutes? (2026-10-22; ANSWERED 2026-10-22 17:03Z)
 
 **What.** 228 makes a hard dismissal ('be quiet', 'not now') withdraw the robot's attention from you for 15 minutes: no bids, no openers, until you speak to it again. The brief listed five phrases ('not now', 'I'm busy', 'quiet', 'stop', 'later') as if they already existed; the live list (`TOLD_SILENT_RE`) is seven: 'be quiet', 'not now', 'shut up', 'hush', 'quiet down', 'leave me alone', 'stop talking'. Only 'not now' is on both lists. Bare 'stop' or 'quiet' would also catch 'stop the music' and 'quiet please'; 'I'm busy' and 'later' are not recognised at all today.
