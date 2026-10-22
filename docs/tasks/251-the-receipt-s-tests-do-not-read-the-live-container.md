@@ -17,3 +17,5 @@ Nine of `tests/test_four_gates.py`'s outage arms read the LIVE `qwen38-flash` co
 ## Acceptance
 
 Results 251; receipt by the classifier (tests only: LIGHT unless the classifier says the file is shared infrastructure), announced to gx10-1.
+
+NOTE 2026-10-22 11:44Z: finding (b) was measured against the PRE-242 file. 242 added 164 lines to `tests/test_four_gates.py` including `test_EVERY_ARM_THAT_DRIVES_THE_REAL_SCRIPT_PINS_ITS_MODE`, so (b) is UNVERIFIED against the current file until gx10-1's read (in progress) says whether it stands, is already fixed, or named a shape that no longer exists; step 0 starts there.

@@ -43,3 +43,5 @@ announcement.
 
 Results 240; receipt by `tools/receipt_mode.py`, announced to gx10-1. No
 personality.md row moves.
+
+AMENDED 2026-10-22 11:44Z (the planning session, on gx10-1's gates241 void): the ANNOUNCE is written where the other box can read it while OFFLINE. `push_gate.sh` already has the mutual exclusion (`assert_no_take` reads live take refs on origin, `take_origin` pushes a marker ref with a TTL and a release trap, a docs push yields to a receipted one with exit 14) and it worked without either box reachable; `announce_push` only PRINTS its line for a message, and on 2026-10-22 gx10-2's announce for 242 had nowhere to go (gx10-1 saw it offline and the reverse), so both boxes were inside the protocol and collided on origin, voiding gates241 (80 minutes of Tier A down). The announcement goes INTO the take ref (tree, due time, the span's paths) so a box offline during the push reads what landed and why on its next fetch, and this brief's refusal reads that ref, not a message.
