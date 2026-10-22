@@ -107,6 +107,22 @@ ADDRESSED = Question(
              ADDRESSED_SELF),
 )
 
+#: **THE LIVE PATH'S OWN VOCABULARY, AND IT IS NOT A FIFTH OPTION.** 255 step 1
+#: asks this question in shadow beside the addressing gate and writes the live
+#: path's answer on the same row. That path is two-valued: it either answers
+#: the person or stores the turn as overheard, and when it overhears it has NO
+#: word for which of `room`, `other_person` or `self` it meant. Spelling that
+#: as one of the engine's four would be exactly the subject mismatch results
+#: 253 section 7.6 names -- a real reading, correctly populated, whose subject
+#: is not the question's. So the live answer is `robot` or this, the row's
+#: `options` carry the engine's four, and the two vocabularies are visibly
+#: different sizes to anyone reading the rows.
+#:
+#: It is deliberately NOT in `ADDRESSED.options` and NOT in
+#: `ADDRESSED_SUPPRESSING`: `consume` can never return it, so no floor and no
+#: gate can ever spend it.
+ADDRESSED_LIVE_NOT_ROBOT = "not_robot"
+
 #: **THE ASYMMETRY, AS DATA AND NOT AS AN `if` AT THE CALL SITE.** `robot` at
 #: any probability changes nothing: it is the live path's own default, so
 #: agreeing with it can never suppress a reply. Only these three can, and only

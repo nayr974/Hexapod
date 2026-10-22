@@ -2302,8 +2302,13 @@ class Brain:
         #: box with none configured binds a callable that returns None rather
         #: than leaving the gate unable to tell "not configured" from "no
         #: answer". The two are different rows.
+        #: TASK 255 step 1: `ask_addressed` is bound the same way and for the
+        #: same reasons. It is the SHADOW ask -- nothing consumes its answer
+        #: -- and binding it costs nothing on a box whose knob is off,
+        #: because `_addressed_shadow` checks the config before it is called.
         self.gates.bind(withdraw=self._social_withdraw,
-                        ask_dismissal=self._ask_dismissal)
+                        ask_dismissal=self._ask_dismissal,
+                        ask_addressed=self._ask_addressed)
         # TASK 70 PART A.3, why the gate stack and the `rest` family are built
         # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool
         # like any other, so registering it after the alignment left the boot
@@ -5951,6 +5956,30 @@ class Brain:
         if engine is None:
             return dclient.REASON_NOT_CONFIGURED
         return engine.decide(text, DISMISSAL)
+
+    def _ask_addressed(self, text: str) -> Any:
+        """TASK 255 step 1: put one sentence to `questions.ADDRESSED`. BLOCKS.
+
+        The twin of `_ask_dismissal` in every respect that matters -- the same
+        one process-wide client (158's rule, read at the ask and not captured),
+        the same `REASON_*` vocabulary for why there is no answer, the same
+        `asyncio.to_thread` at the caller because `decide` blocks by contract
+        (166). Returns a `Decision`, or the STRING naming why there is none.
+
+        **IT DIFFERS IN WHAT THE ANSWER IS FOR, AND THAT IS THE WHOLE POINT.**
+        `_ask_dismissal`'s answer can silence the robot for thirty minutes;
+        this one can do nothing at all. RYAN-DECISIONS 61 -- "we can start
+        without 'is he talking to me' until we do some baseline measurements"
+        -- is what 255 is discharging, not crossing: the ask exists so the
+        measurement can, and the consumer is still not built.
+        """
+        from .decision import client as dclient
+        from .decision.questions import ADDRESSED
+
+        engine = self._decision_client
+        if engine is None:
+            return dclient.REASON_NOT_CONFIGURED
+        return engine.decide(text, ADDRESSED)
 
     def _social_withdraw(self, who: str, for_s: float) -> bool:
         """Withdraw one person's bids for `for_s` seconds. Task 228.

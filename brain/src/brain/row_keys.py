@@ -543,6 +543,7 @@ __all__ = [
     "SWALLOWED_SITE_HISTORY_ROW",
     "SWALLOWED_SITE_GATE_ADDRESSING",
     "SWALLOWED_SITE_GATE_DISMISSAL",
+    "SWALLOWED_SITE_GATE_ADDRESSED",
     "SWALLOWED_SITES",
     "SWALLOWED_EXC_TYPE",
     "SWALLOWED_EXC_SHA8",
@@ -3725,6 +3726,16 @@ SWALLOWED_SITE_GATE_ADDRESSING = "turn.gate.addressing"
 #: at the engine.
 SWALLOWED_SITE_GATE_DISMISSAL = "turn.gate.dismissal"
 
+#: TASK 255 step 1: the `addressed` SHADOW ASK's own site, separate again from
+#: both of the above for the reason 253 gave for separating the second from
+#: the first. This ask consumes nothing, so an exception here costs no
+#: withdrawal and changes no turn -- what it costs is a SAMPLE, and the floors
+#: 255 step 3 sets are read off the samples. A slug shared with the dismissal
+#: would hide an ask that raises on every turn behind a count that looks like
+#: a phrase-rate trickle, and the two failures have different sizes by
+#: construction: this one fires at the turn rate.
+SWALLOWED_SITE_GATE_ADDRESSED = "turn.gate.addressed"
+
 #: Every slug declared, so a reader can assert it knows all of them.
 #: 211 step 2c: the two attaches in `_lifespan`. A mind or a nightly whose
 #: jobs fail to register starts a brain that looks healthy and simply never
@@ -3768,6 +3779,7 @@ SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_AMBIENT_HOLD, SWALLOWED_SITE_HISTORY_BOUNDARY,
     SWALLOWED_SITE_GATE_PRESENCE, SWALLOWED_SITE_GATE_REST, SWALLOWED_SITE_GATE_FLOOR,
     SWALLOWED_SITE_GATE_ADDRESSING, SWALLOWED_SITE_GATE_DISMISSAL,
+    SWALLOWED_SITE_GATE_ADDRESSED,
 })
 
 #: `json.exc_type`: the exception CLASS NAME, `type(exc).__name__`, and

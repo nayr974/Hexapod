@@ -263,6 +263,15 @@ def test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE():
         #: machine raised" and "the decision service could not be asked" the
         #: same number, and only the second is a reason to look at the engine.
         "turn.gate.dismissal",
+        #: 255 step 1: the `addressed` SHADOW ASK's site, a third separation
+        #: of the same family and this one is about SIZE. The dismissal's ask
+        #: fires on a candidate phrase; this one fires on every voice turn,
+        #: so sharing a slug would hide an ask raising at the turn rate
+        #: behind a count that looks like a phrase-rate trickle. It consumes
+        #: nothing, so what a raise here costs is neither a turn nor a
+        #: withdrawal but a SAMPLE -- and 255 step 3's floors are read off
+        #: the samples.
+        "turn.gate.addressed",
         #: 211 step 2c: the mind's and the nightly's attach in `_lifespan`,
         #: which were `contextlib.suppress` and left no row at all.
         "mind.attach", "nightly.attach",

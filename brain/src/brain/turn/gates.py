@@ -101,9 +101,11 @@ from mind.common import REST_CIRCADIAN_CURVE, circadian_mult
 from ..body import frames
 from ..gateway import GatewayError, JsonRequest
 from ..row_keys import (
+    DECISION_SOURCE,
     ROOM_CAMERA_OK,
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
+    SWALLOWED_SITE_GATE_ADDRESSED,
     SWALLOWED_SITE_GATE_ADDRESSING,
     SWALLOWED_SITE_GATE_DISMISSAL,
     SWALLOWED_SITE_GATE_FLOOR,
@@ -439,6 +441,27 @@ class GateConfig:
     #: 158's three, because this caller is the gate and the gate's knobs are
     #: already live-replaceable through the console's appliers (244).
     dismissal_min_p: float = 0.9
+    #: TASK 255 step 1: ask D1 (`addressed`) IN SHADOW on every voice turn,
+    #: writing its row and consuming nothing. OFF by default and read from
+    #: 158's own declared knob name (`social.decide.KNOB_ADDRESSED`) rather
+    #: than a new `BRAIN_GATE_*` spelling, because that name is what gx10-1's
+    #: `brain.env` and the results files already use and a second spelling
+    #: would make the two unreadable as one setting.
+    #:
+    #: **IT IS GATED RATHER THAN UNCONDITIONAL, AND THAT IS A COST DECISION.**
+    #: This question has no candidate to bound it the way `dismissal` has a
+    #: phrase, so an unconditional ask is a model call at the TURN rate --
+    #: the cost 253 deliberately avoided. The knob keeps an off switch that
+    #: needs no deploy, and `shadow` here means the ANSWER is unconsumed, not
+    #: that the gate is in shadow mode: the two are independent.
+    addressed_shadow: bool = False
+    #: The floor the shadow row RECORDS, so step 3 can re-read a night of rows
+    #: against the floor that was in force when they were written. Nothing
+    #: reads it as a threshold yet -- `consumed` is false on every row this
+    #: step writes -- and 255 step 3 is what sets it from the distribution
+    #: instead of from `DEFAULT_MIN_P`'s 0.9, which came off a BINARY question
+    #: (results 253 section 7.1, corrected).
+    addressed_min_p: float = 0.9
 
     head_hold_max_chars: int = HEAD_HOLD_MAX_CHARS
 
@@ -491,6 +514,18 @@ class GateConfig:
             ),
             addressing_mode=_mode(get("BRAIN_GATE_ADDRESSING"), MODE_ENFORCE),
             dismissal_min_p=_float(get("BRAIN_GATE_DISMISSAL_MIN_P"), 0.9),
+            #: 255: both names come from `social.decide`'s declarations and
+            #: the floor's default from `questions.DEFAULT_MIN_P`, so this
+            #: line adds no spelling of its own. `knob_on` is the ALLOWLIST
+            #: form, so a typo leaves the ask OFF -- the safe direction here
+            #: as everywhere, since the ask costs a model call per turn.
+            addressed_shadow=_questions_mod().knob_on(
+                get, _decide_mod().KNOB_ADDRESSED
+            ),
+            addressed_min_p=_float(
+                get(_decide_mod().KNOB_ADDRESSED_MIN_P),
+                _questions_mod().DEFAULT_MIN_P[_questions_mod().ADDRESSED.kind],
+            ),
             head_hold_max_chars=_int(get("BRAIN_HEAD_HOLD_MAX_CHARS"), HEAD_HOLD_MAX_CHARS),
         )
 
@@ -1815,6 +1850,42 @@ def _social_rows() -> Any:
     return rows
 
 
+def _decide_mod() -> Any:
+    """`brain.social.decide`, for D1's TWO DECLARED KNOB NAMES AND NOTHING ELSE.
+
+    255 step 1. The names are declared there because that is where 158 put
+    them so gx10-1's `brain.env` and the results files would have one
+    spelling; reading them rather than retyping them is what keeps that true
+    now that a reader exists. The module imports nothing from `turn`, so this
+    closes no cycle -- it is function-local for the same reason as its three
+    siblings, to keep `brain.social` off the import path of a process that
+    never builds a gate config.
+    """
+    from ..social import decide
+
+    return decide
+
+
+def _decision_rows() -> Any:
+    """`brain.decision.rows`, the `social.decision` row builder (158 step 4)."""
+    from ..decision import rows
+
+    return rows
+
+
+def _decision_client() -> Any:
+    """`brain.decision.client`, for its CLOSED set of fallback reason words.
+
+    255 reuses `REASON_NOT_CONFIGURED` rather than spelling a fourth version
+    of "there is no service here": `FALLBACK_REASONS` is what every count of
+    these rows groups by, and a free string would make this box's rows
+    ungroupable with gx10-1's.
+    """
+    from ..decision import client
+
+    return client
+
+
 class GateStack:
     """The three gates in order, behind the engine's `Gate` protocol.
 
@@ -1912,6 +1983,16 @@ class GateStack:
         #: decision service configured, and the candidate then writes its row
         #: with `fallback: not_bound` and withdraws nothing.
         self.ask_dismissal: Callable[[str], Any] | None = None
+        #: TASK 255 step 1: the same shape as `ask_dismissal` and the same
+        #: client behind it -- put one sentence to D1 (`addressed`) and return
+        #: its `Decision`, or the STRING naming why there is none. BLOCKING by
+        #: contract (166), so `_addressed_shadow` calls it through
+        #: `asyncio.to_thread` and never on the loop. None on a box with no
+        #: decision service, and the turn then writes a row with
+        #: `fallback_reason: not_bound` -- which is still a reading: "the
+        #: question was put and this box cannot answer it" is what makes the
+        #: absence countable rather than silent.
+        self.ask_addressed: Callable[[str], Any] | None = None
         self.rest.load(self.store)
 
     def bind(
@@ -1920,6 +2001,7 @@ class GateStack:
         robot_busy: Callable[[str], bool] | None = None,
         withdraw: Callable[[str, float], Any] | None = None,
         ask_dismissal: Callable[[str], Any] | None = None,
+        ask_addressed: Callable[[str], Any] | None = None,
     ) -> None:
         """Wire the engine's and the brain's own state in.
 
@@ -1933,6 +2015,8 @@ class GateStack:
             self.withdraw = withdraw
         if ask_dismissal is not None:
             self.ask_dismissal = ask_dismissal
+        if ask_addressed is not None:
+            self.ask_addressed = ask_addressed
 
     # -- the decision -----------------------------------------------------
 
@@ -2068,8 +2152,21 @@ class GateStack:
         #: is bounded by the phrase rate and not the turn rate, and a turn with
         #: no candidate in it does not touch a thread.
         confirmed = await self._dismissal_confirmed(turn, wall)
+        #: TASK 255 step 1: D1 ASKED IN SHADOW, AT THE SITE ITS CONSUMER WILL
+        #: OCCUPY. The ask is taken here and the row written below, AFTER the
+        #: live path has answered, so the row carries both answers and the
+        #: night's rows are a labelled population rather than a histogram.
+        #: Putting it anywhere else would measure a different set of turns
+        #: than the one a floor set from it would govern -- which is the fault
+        #: results 253 section 7.1 found IN the floor it is replacing.
+        addressed = await self._addressed_shadow(turn)
         ruling = self._addressing(turn, room, now, wall, details,
                                   dismissal_confirmed=confirmed)
+        #: Before the `_apply`, because `_apply` can return and this row must
+        #: be written on every turn that asked -- including the ones the gate
+        #: suppresses, which are the only turns where the two answers differ.
+        if addressed is not None:
+            self._addressed_row(addressed, turn=turn, wall=wall, ruling=ruling)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
         if stands is not None:
             return stands
@@ -2766,6 +2863,129 @@ class GateStack:
             )
         except Exception:
             log.debug("social.dismissal row failed", exc_info=True)
+
+    async def _addressed_shadow(self, turn: Turn) -> tuple[Any, int] | None:
+        """TASK 255 step 1: put the turn to D1 (`addressed`). CONSUMES NOTHING.
+
+        Returns `(answer, elapsed_ms)` where `answer` is a `Decision`, the
+        STRING naming why there is none, or None for "the client was there and
+        gave no answer" -- the three states `_dismissal_confirmed` already
+        separates, kept apart here for the same reason. Returns None (the
+        bare one, not a tuple) when the question was NOT PUT at all, which is
+        the one case that must write no row: a question nobody asked is not a
+        sample, and a row for it would make the distribution step 3 reads off
+        these rows unreadable (158's rule, `decide.py`'s own words).
+
+        **NOTHING HERE CAN CHANGE A TURN.** There is no `consume`, no floor
+        test and no return value the caller branches on; the row is the whole
+        output. That is what RYAN-DECISIONS 61 gated the question on -- "we
+        can start without 'is he talking to me' until we do some baseline
+        measurements" -- and this step is the measurement, not the arming.
+
+        **NEVER RAISES AND NEVER BLOCKS THE LOOP**, like its sibling: an
+        exception, a timeout or an unreachable service all become a row and
+        the turn goes on exactly as it would have.
+        """
+        if not self.config.addressed_shadow:
+            return None
+        if self.ask_addressed is None:
+            #: ASKED AND UNANSWERABLE IS STILL A READING, so unlike the knob
+            #: being off this one writes its row. gx10-2 has no decision
+            #: service at all, and a reader must be able to tell "this box
+            #: could not answer" from "this box was never asked".
+            return (_decision_client().REASON_NOT_CONFIGURED, 0)
+        started = self.wall_clock()
+        try:
+            answer = await asyncio.to_thread(self.ask_addressed, turn.text or "")
+        except Exception as exc:  # noqa: BLE001 - an opinion is never an outage
+            log.debug("addressed question raised (nothing consumed)", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSED, exc)
+            answer = type(exc).__name__
+        return (answer, int(round((self.wall_clock() - started) * 1000.0)))
+
+    def _addressed_row(self, asked: tuple[Any, int], *, turn: Turn,
+                       wall: float, ruling: Ruling) -> None:
+        """One `social.decision` row per asked turn, `consumed` always false.
+
+        **158's ROW AND NOT A FOURTH ONE.** `kind` is `addressed`, which
+        `row_keys.DECISION_KINDS` has carried since 158, and the builder
+        refuses every text-bearing key by name -- so the probability map step
+        3 needs travels with the option vocabulary it was computed over, and
+        Ryan's sentence travels only as `state_chars`.
+
+        **THE LIVE ANSWER IS TWO-VALUED AND THE ENGINE'S IS FOUR-VALUED.**
+        `ADDRESSED_LIVE_NOT_ROBOT` is the live path's own word, deliberately
+        outside `ADDRESSED.options`; the comment at its declaration says why.
+        It is None whenever the gate did not JUDGE, and there are THREE such
+        cases, not the two that are obvious: mode off, the gate's own
+        fail-open, and -- the one found by writing the test -- the state
+        machine's `cannot_tell`, which admits because the roster row is
+        stale, missing or undated. All three admit the turn, so all three
+        would write `robot` if the field were read off `ruling.drop` alone,
+        and a reader could not tell them from a gate that judged and agreed.
+        That is a reading with no subject, results 253 section 7.6's shape
+        (a), and the whole of 255 exists because one of those got written
+        into a floor. Surfacing the absence is shape (b)'s cure and it is
+        what this does.
+        """
+        if self.store is None:
+            return
+        answer, ms = asked
+        questions = _questions_mod()
+        decision = answer if not isinstance(answer, str) else None
+        #: The state machine ran iff it built a detail -- `off` and
+        #: `fail-open` both return a bare `Ruling`. Then it must also have
+        #: TOLD: `cannot_tell` is its own declared word for admitting because
+        #: the roster was stale, missing or undated, and that admission is
+        #: not the live path saying it was spoken to.
+        #:
+        #: Read off `why` and not off the ROSTER word, which was this field's
+        #: first version and was wrong in the other direction: an OPEN
+        #: conversation never consults the roster, so a continuation on a box
+        #: with no camera carries `roster: no-row` while the live path has
+        #: genuinely answered `robot`. The clause that matters is the one
+        #: that ADMITTED, which is what `why` names.
+        why = str(ruling.detail.get("why") or "")
+        judged = bool(ruling.detail.get("to")) and (
+            why.split(":", 1)[0] != _social_rows().ADDRESSING_WHY_CANNOT_TELL
+        )
+        live = None
+        if judged:
+            live = (questions.ADDRESSED_LIVE_NOT_ROBOT if ruling.drop
+                    else questions.ADDRESSED_ROBOT)
+        try:
+            row = _decision_rows().decision_row(
+                kind=questions.ADDRESSED.kind,
+                options=questions.ADDRESSED.options,
+                probs=None if decision is None else decision.probs,
+                chosen=None if decision is None else decision.chosen,
+                live_answer=live,
+                #: ALWAYS FALSE AND NOT A VARIABLE. Step 1 has no consumer;
+                #: the day one lands this line is what has to change, which
+                #: is the point of writing it as a literal.
+                consumed=False,
+                min_p=self.config.addressed_min_p,
+                ts=float(wall),
+                fallback=decision is None,
+                fallback_reason=(
+                    None if decision is not None
+                    else (answer if isinstance(answer, str) else "no_answer")
+                ),
+                latency_ms=(None if decision is None else ms),
+                state_chars=len(turn.text or ""),
+            )
+        except Exception:  # noqa: BLE001 - a row never costs the turn
+            log.debug("the addressed shadow row could not be built", exc_info=True)
+            return
+        try:
+            self.store.append(
+                "ledger",
+                {"source": DECISION_SOURCE, "json": row},
+                writer=self.writer,
+            )
+        except Exception:
+            log.debug("the addressed shadow row failed", exc_info=True)
 
     def _addressing_withdraw(self, who: str | None) -> None:
         """RYAN-DECISIONS 94, amended under 98: a CONFIRMED hard dismissal

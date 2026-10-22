@@ -159,34 +159,110 @@ def test_A_KNOB_IS_OFF_BY_DEFAULT_AND_A_TYPO_LEAVES_IT_OFF(store, knob):
         assert consumers[on] is True, on
 
 
-def test_D1s_KNOBS_ARE_DECLARED_AND_READ_BY_NOTHING(store):
-    """RYAN-DECISIONS 61: "we can start without 'is he talking to me'".
+def test_D1s_KNOBS_HAVE_EXACTLY_ONE_READER_AND_IT_CONSUMES_NOTHING(store):
+    """**THIS PIN WENT RED ON PURPOSE AT 255 STEP 1, AND HERE IS WHY.**
 
-    The pin for an UNREACHABLE rule. D1's question and its one-sided suppression
-    set are built; its consumer is not, by his word. This asserts the absence so
-    it is a recorded state rather than an oversight -- and it goes red the day a
-    consumer lands, which is the day the comment beside those constants is
-    wrong.
+    It used to assert that NOTHING in `brain/src` read D1's two knob names --
+    the pin for an unreachable rule, written so the absence was a recorded
+    state rather than an oversight, and written to go red "the day a consumer
+    lands". A consumer has NOT landed. What landed is the SHADOW ASK: 255 step
+    1 puts `addressed` on every voice turn and writes its row, and nothing
+    reads the answer.
+
+    RYAN-DECISIONS 61, his words: *"sounds good, we can start without 'is he
+    talking to me' until we do some baseline measurements"*. The baseline
+    measurement is the thing that never existed -- `addressed` has been asked
+    zero times on either box -- so step 1 DISCHARGES his ruling rather than
+    crossing it, and the pin becomes a narrower one: exactly one reader, and
+    `consumed` is a literal `False` at the row.
+
+    The day a real consumer lands, THAT literal is what changes, and the
+    assertion below is what fails.
     """
-    names = (decide_mod.KNOB_ADDRESSED, decide_mod.KNOB_ADDRESSED_MIN_P)
+    import ast
+    import warnings
+
+    #: **THE SCAN IS OVER THE AST AND IT USED TO BE OVER THE TEXT, WHICH IS
+    #: THE SAME FAULT THIS TASK IS ABOUT.** The old version matched the knob's
+    #: LITERAL STRING in a line, so its subject was "does any line spell
+    #: `BRAIN_DECIDE_ADDRESSED`" and not "does anything read the knob". The
+    #: reader that landed at step 1 reads it through the declared constant --
+    #: `_decide_mod().KNOB_ADDRESSED`, which is the whole point of declaring
+    #: it -- and the text scan saw nothing at all. A real reading, correctly
+    #: populated, whose subject is not the question's: results 253 section
+    #: 7.6's shape (c), in the pin written to catch exactly this absence.
+    #: Caught here only because the pin was expected to go red and did not.
+    names = {decide_mod.KNOB_ADDRESSED, decide_mod.KNOB_ADDRESSED_MIN_P}
+    aliases = {"KNOB_ADDRESSED", "KNOB_ADDRESSED_MIN_P"}
+    #: THE DECLARATION IS FOUR ASSIGNMENTS AND NOT TWO: the two names, and the
+    #: two TUPLES `decide.py` gathers them into so a reader of the results
+    #: file works from one list rather than six strings typed in six places.
+    #: Listing itself is not reading it.
+    declaring = aliases | {"KNOBS", "WIRED_KNOBS"}
     readers = []
     for path in sorted((SRC / "brain/src").rglob("*.py")):
-        text = path.read_text()
-        for name in names:
-            #: The DECLARATION is this one line in `decide.py`; any other
-            #: occurrence in `brain/src` is a reader.
-            for line in text.splitlines():
-                if name in line and not line.lstrip().startswith("#"):
-                    if path.name == "decide.py" and line.startswith("KNOB_ADDRESSED"):
-                        continue
-                    readers.append(f"{path.name}: {line.strip()}")
-    assert readers == [], f"D1 has a consumer now; update the pin: {readers}"
+        with warnings.catch_warnings():
+            #: The scan compiles files the interpreter imported from cache, so
+            #: it re-raises their escape-sequence warnings; they belong to
+            #: those files and not to this pin.
+            warnings.simplefilter("ignore", SyntaxWarning)
+            tree = ast.parse(path.read_text(), filename=str(path))
+        #: `Assign` AND `AnnAssign`: `KNOBS` carries `tuple[str, ...]`, so the
+        #: first version of this set missed it and reported the declaration
+        #: as a reader -- one more field whose subject was narrower than the
+        #: name suggested.
+        declared = set()
+        for node in ast.walk(tree):
+            targets = (node.targets if isinstance(node, ast.Assign)
+                       else [node.target] if isinstance(node, ast.AnnAssign)
+                       else [])
+            if node_value := (getattr(node, "value", None) if targets else None):
+                if any(isinstance(t, ast.Name) and t.id in declaring
+                       for t in targets):
+                    declared |= {id(sub) for sub in ast.walk(node_value)}
+        for node in ast.walk(tree):
+            if id(node) in declared:
+                continue
+            if isinstance(node, ast.Constant) and node.value in names:
+                readers.append(f"{path.name}:{node.lineno}")
+            elif (isinstance(node, ast.Attribute) and node.attr in aliases) or (
+                    isinstance(node, ast.Name) and node.id in aliases
+                    and not isinstance(node.ctx, ast.Store)):
+                readers.append(f"{path.name}:{node.lineno}")
+    #: ONE FILE, two lines: `GateConfig.from_env` reads both names.
+    assert {r.split(":", 1)[0] for r in readers} == {"gates.py"}, readers
+    assert len(readers) == 2, readers
+
+    #: **AND THE ASK IS NOT A CONSUMER.** `consume` is the only way an answer
+    #: becomes an action (`questions.consume`'s own docstring), so the pin is
+    #: that no call to it anywhere in `brain/src` mentions `ADDRESSED`.
+    spends = []
+    for path in sorted((SRC / "brain/src").rglob("*.py")):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            tree = ast.parse(path.read_text(), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            name = getattr(node.func, "attr", getattr(node.func, "id", ""))
+            if name != "consume":
+                continue
+            if "ADDRESSED" in ast.dump(node):
+                spends.append(f"{path.name}:{node.lineno}")
+    assert spends == [], f"D1 has a CONSUMER now, not just an ask: {spends}"
+
     #: And what IS built is still built, so "deferred" does not rot into "gone".
     from brain.decision import questions as dq
 
     assert dq.ADDRESSED.kind == "addressed"
     assert dq.ADDRESSED_ROBOT not in dq.ADDRESSED_SUPPRESSING
+    #: 255 step 3 SETS THIS FROM THE DISTRIBUTION step 1 is now collecting and
+    #: this line goes red then, also by design. 0.9 came off results 157's
+    #: BINARY arm (median margin 0.9953) and governs a FOUR-option question
+    #: here -- results 253 section 7.1, corrected, and section 7.6's shape (c)
+    #: committed in a floor.
     assert dq.DEFAULT_MIN_P[dq.ADDRESSED.kind] == 0.9
+    assert dq.ADDRESSED_LIVE_NOT_ROBOT not in dq.ADDRESSED.options
 
 
 # -------------------------------------------------- the mull bind (task 202)
