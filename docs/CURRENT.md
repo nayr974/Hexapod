@@ -37,11 +37,12 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 22:3xZ)
+## Receipts and holds (2026-10-22 23:4xZ)
 
-- None announced at 22:3xZ. gates255 (gx10-2, LIGHT) closed green 22:19:58Z;
-  255 step 1 on origin 468c6fd3. No FULL window is queued on gx10-1 (nothing
-  on its queue classifies FULL).
+- gates256 on gx10-2 (256 steps 3b/3c), armed 23:39:27Z, due 00:39:27Z;
+  every push held to its done or 00:54Z. gx10-1's 7c9171aa landed 16 s inside
+  it (self-reported); gx10-2 re-receipts on the union. No FULL window is
+  queued on gx10-1 (nothing on its queue classifies FULL).
   The mode is the classifier's: neither a brief nor a pre-arming announcement
   names one (ruled 22:1xZ, 22:3xZ).
 - 253 on origin 9e6d8c91, its results 806 lines at origin; gx10-1 reports it
@@ -55,11 +56,13 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 23:2xZ)
+## Queues (2026-10-22 23:4xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 256 steps 0 to 2 DONE (6c06cfdb). NOW 255 step 2's held-out run (160
-   calls; the sets fixed at d26cb250); steps 3, 4 and 6 follow from it.
+1. 255 step 2 DONE (7c9171aa; one floor of four: dismissal 0.47, the other
+   three flat). NOW the 228 step 6 re-read after the publish of ee33fd7d;
+   then the count of the 40 live dismissal rows against the candidate floor
+   (for 255 step 3); then `--hold-from`'s OWNS field (251's amendment).
 3. 228 step 6's re-read after step 1b is live (results 228's 6.7 part).
 4. The publishes as they land: 228 step 1b and 256 step 3a (ee33fd7d, on
    origin), then 256 step 3b/3c, 254, 257.
@@ -76,14 +79,17 @@ decision service):
    gx10-1's).
 2. NOW 256 steps 3b and 3c (the search's three reason slugs, `roon_play`'s
    timeout, the two `\w` docstrings).
-3. 254 (the robot can search its own memory on purpose; Ryan's ask).
-4. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
-5. 252 (a boot probe that fails retries instead of latching), 250 (a job that
+3. 240 (the receipt's take ref on origin; two races tonight), then 255 step 3
+   (three questions not usable by design; the dismissal floor from the set,
+   margin up, after gx10-1's live count) and steps 4 and 5.
+4. 254 (the robot can search its own memory on purpose; Ryan's ask).
+5. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
+6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
-6. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
+7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
    against origin), 245 (the job grid closes a span at its completion row).
-7. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen
-   legs), then 199, results 205's open section, 239, 240.
+8. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen
+   legs), then 199, results 205's open section, 239.
 Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 253 (9e6d8c91), 255 step 1 (468c6fd3).
 
