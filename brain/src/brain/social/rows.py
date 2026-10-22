@@ -527,6 +527,46 @@ ADDRESSING_ROW_KEYS: frozenset[str] = frozenset({
 ADDRESSING_ROBOT_TOKEN = "robot"
 
 
+# ------------------------------------------------- TASK 253, the dismissal row
+
+#: `social.dismissal` in the ledger: ONE ROW PER CANDIDATE, confirmed or not.
+#: Separate from `social.addressing` because the two answer different
+#: questions -- the transition row says what the state did, and this says
+#: what the decision engine was asked and whether its answer acted. Pooling
+#: them would make "the robot withdrew" and "a phrase was heard and refused"
+#: one event with a nullable field, which is the shape task 242 took out of
+#: the openness row.
+DISMISSAL_EVENT = "social.dismissal"
+
+#: The matched phrase as its INDEX into `mind.route.DISMISSAL_CANDIDATE_PHRASES`,
+#: never the phrase and never the sentence. Step 5's read counts false friends
+#: by index, and an index cannot carry a fragment of what Ryan said -- which
+#: matters more on this row than on any other in the layer, because the
+#: utterances it samples are by construction the ones where he is telling the
+#: robot to go away.
+DISMISSAL_PHRASE_INDEX = "phrase_index"
+DISMISSAL_CHARS = "chars"
+DISMISSAL_WHO = "who"
+#: What the engine chose (`dismissal` / `not_dismissal` / `unclear`), or None
+#: when it gave no answer at all. A NULL here and `not_dismissal` are
+#: different facts and the fallback field says which.
+DISMISSAL_VERDICT = "verdict"
+DISMISSAL_P = "p"
+DISMISSAL_MS = "ms"
+DISMISSAL_FALLBACK = "fallback"
+#: Whether the answer ACTED. `verdict == 'dismissal'` with `withdrew` false is
+#: the floor refusing a hedge, and that pair is the whole reason the floor is
+#: readable from the rows rather than only from the env.
+DISMISSAL_WITHDREW = "withdrew"
+DISMISSAL_FOR_S = "for_s"
+
+DISMISSAL_ROW_KEYS: frozenset[str] = frozenset({
+    DISMISSAL_PHRASE_INDEX, DISMISSAL_CHARS, DISMISSAL_WHO, DISMISSAL_VERDICT,
+    DISMISSAL_P, DISMISSAL_MS, DISMISSAL_FALLBACK, DISMISSAL_WITHDREW,
+    DISMISSAL_FOR_S,
+})
+
+
 #: TASK 242: the rungs by name, derived from the one declaration so the brain
 #: holds no further spelling of rules 5's ladder. `ID_RUNG_PREFIX` is what
 #: `focus_keys` arm 2a and `best_focus`'s preference are written against.
@@ -1110,6 +1150,17 @@ __all__ = [
     "ADDRESSING_ROBOT_TOKEN",
     "ADDRESSING_ROSTER",
     "ADDRESSING_ROW_KEYS",
+    "DISMISSAL_EVENT",
+    "DISMISSAL_PHRASE_INDEX",
+    "DISMISSAL_CHARS",
+    "DISMISSAL_WHO",
+    "DISMISSAL_VERDICT",
+    "DISMISSAL_P",
+    "DISMISSAL_MS",
+    "DISMISSAL_FALLBACK",
+    "DISMISSAL_WITHDREW",
+    "DISMISSAL_FOR_S",
+    "DISMISSAL_ROW_KEYS",
     "ADDRESSING_SINCE",
     "ADDRESSING_SPOKE_AT",
     "ADDRESSING_STATE",

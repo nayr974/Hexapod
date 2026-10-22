@@ -1814,6 +1814,10 @@ class Brain:
         self.stt: Any = None
         self.tts: Any = None
         self.aligned: Any = None
+        #: TASK 253: 158's one decision client, set by `_bind_deciders` and
+        #: read by `_ask_dismissal`. None until the deciders are bound and on
+        #: any box with no service configured, which is a row and not an error.
+        self._decision_client: Any = None
         #: The attention block the prefix was padded to, and which of the
         #: four sources named it (`context.align.resolve_block_size`).
         #: Reported on `/health` as `prefix_block`.
@@ -2285,12 +2289,21 @@ class Brain:
             clock=clock,
             swallowed=self._record_swallow,
         )
-        #: TASK 228: the dismissal's 15 minutes, wired LATE-BOUND for
+        #: TASK 228: the dismissal's thirty minutes (fifteen until
+        #: RYAN-DECISIONS 98 amended it), wired LATE-BOUND for
         #: `_gaze_decision`'s reason -- `self.social_moment` is built later
         #: and may be None for the whole process (`BRAIN_SOCIAL_MOMENT=0`), so
         #: the callable reads it at the call and the gate owns no reference to
         #: an object that might never exist.
-        self.gates.bind(withdraw=self._social_withdraw)
+        #:
+        #: TASK 253: `ask_dismissal` is late-bound for a second reason --
+        #: `DecisionClient.from_env` is read at the ASK and not here, so a
+        #: service configured after boot is reachable without a restart, and a
+        #: box with none configured binds a callable that returns None rather
+        #: than leaving the gate unable to tell "not configured" from "no
+        #: answer". The two are different rows.
+        self.gates.bind(withdraw=self._social_withdraw,
+                        ask_dismissal=self._ask_dismissal)
         # TASK 70 PART A.3, why the gate stack and the `rest` family are built
         # ABOVE `_render_prelude`/`_align` and not below them: `rest` is a tool
         # like any other, so registering it after the alignment left the boot
@@ -3081,6 +3094,9 @@ class Brain:
 
         get = self._decision_env
         client = DecisionClient.from_env(get)
+        #: TASK 253: the gate's dismissal question is this client's THIRD
+        #: consumer and holds no client of its own -- see `_ask_dismissal`.
+        self._decision_client = client
         task.bind_deciders(
             worth=WorthDecider(client=client, get=get, store=self.store,
                                moment=self.social_moment),
@@ -5897,6 +5913,44 @@ class Brain:
             }
         except Exception as exc:  # noqa: BLE001
             return {"mode": None, "error": repr(exc)}
+
+    def _ask_dismissal(self, text: str) -> Any:
+        """TASK 253: put one sentence to `questions.DISMISSAL`. BLOCKS.
+
+        **CALLED OFF THE EVENT LOOP** -- `GateStack._dismissal_confirmed`
+        wraps it in `asyncio.to_thread`, because `DecisionClient.decide`
+        blocks by contract (166) and the pin that no production path calls it
+        on the loop is `tests/rules/test_decision_off_the_loop.py`.
+
+        Returns a `Decision`, or the STRING naming why there is none.
+
+        **"NO SERVICE CONFIGURED" AND "THE SERVICE DID NOT ANSWER" ARE NOT THE
+        SAME ROW**, and returning None for both would have made them one.
+        158's rule, in its own words: "a knob ON with no client must be a ROW
+        with `fallback_reason: not_configured` and not a silent pass-through
+        -- 'D3 is armed' and 'D3 is answering' are different readings". This
+        box is the case that proves it: gx10-2 has no `brain.env` at all, so
+        every candidate here takes this branch, and a row reading `no_answer`
+        would say the engine was asked and declined to speak when nothing was
+        ever asked.
+
+        The reason strings are `decision.client`'s own (`REASON_*`), not new
+        words, so a reader greps one vocabulary across both consumers.
+
+        **THE CLIENT IS 158's, NOT A SECOND ONE.** `_bind_deciders` builds one
+        client for the whole process because "giving them one client each
+        would open two connections to one service and make the fallback counts
+        unreadable as a total"; a third consumer does not get to undo that.
+        It is read at the ask and not captured, so a brain whose deciders are
+        bound after the gate still asks.
+        """
+        from .decision import client as dclient
+        from .decision.questions import DISMISSAL
+
+        engine = self._decision_client
+        if engine is None:
+            return dclient.REASON_NOT_CONFIGURED
+        return engine.decide(text, DISMISSAL)
 
     def _social_withdraw(self, who: str, for_s: float) -> bool:
         """Withdraw one person's bids for `for_s` seconds. Task 228.

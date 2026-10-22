@@ -52,7 +52,7 @@ __all__ = [
     "Transition",
     "WITHDRAW_S",
     "closed",
-    "dismissal_in",
+    "dismissal_candidate_in",
     "name_token",
     "step_arrival",
     "step_robot_spoke",
@@ -70,11 +70,18 @@ __all__ = [
 REPLY_WINDOW_S = 20.0
 
 #: RYAN-DECISIONS 94: "yes a hard dismissal should withraw it's bids for 15
-#: minutes". Spelled in seconds because `Moment.withdraw` takes `for_s`, and
-#: this is the value its FIRST production caller passes (`moment.py:1445` has
-#: had no caller outside tests, so the `withdrawn` openness -- one of design
-#: 3.3's five states -- has been unreachable in production until this landing).
-WITHDRAW_S = 900.0
+#: minutes", AMENDED 2026-10-22 under 98 (his words: "let's make it not 15
+#: minutes, let's make it 30 minutes"). Spelled in seconds because
+#: `Moment.withdraw` takes `for_s`, and this is the value its FIRST production
+#: caller passes (`moment.py:1445` had no caller outside tests, so the
+#: `withdrawn` openness -- one of design 3.3's five states -- was unreachable
+#: in production until 228 step 1 landed).
+#:
+#: **TASK 253 DOUBLED WHAT A WRONG ANSWER COSTS, WHICH IS WHY THE CONFIRMATION
+#: LANDS IN THE SAME CHANGE.** Thirty minutes of withdrawn bids on a phrase
+#: nobody aimed at the robot is the failure RYAN-DECISIONS 98 names, and it is
+#: now twice as long as when he first worried about it.
+WITHDRAW_S = 1800.0
 
 #: The roster words this module treats as "cannot tell" rather than as a count.
 #: `turn.gates.room_age` is the one place the age is computed and its `why` is
@@ -245,26 +252,50 @@ def name_token(text: str, names: Sequence[str]) -> str | None:
     return found.group(0).strip().lower() if found else None
 
 
-def dismissal_in(text: str) -> bool:
-    """Does this utterance carry one of the live dismissal phrases?
+def dismissal_candidate_in(text: str) -> int | None:
+    """Which candidate phrase this utterance carries, as its INDEX, or None.
 
-    `mind.route.TOLD_SILENT_RE` IS THE LIST, imported here as
-    `decide._told_silent_re` imports it, and a second importer is not a second
-    spelling -- a copy would be. The live seven are 'be quiet', 'not now',
-    'shut up', 'hush', 'quiet down', 'leave me alone', 'stop talking'.
+    `mind.route.DISMISSAL_CANDIDATE_RE` IS THE LIST, imported here as
+    `decide._told_silent_re` imports its sibling, and a second importer is not
+    a second spelling -- a copy would be. Both regexes are built from
+    `TOLD_SILENT_PHRASES`, so the seven have one declaration; this one adds
+    "I'm busy" (RYAN-DECISIONS 98) and `TOLD_SILENT_RE` does not.
 
-    **ONLY ONE OF THE FIVE PHRASES BRIEF 228'S PROSE NAMED IS AMONG THEM**
-    ('not now'); 'I'm busy', 'quiet', 'stop' and 'later' match nothing, driven
-    against the real regex rather than read off the brief (brief 228's 12:07Z
-    amendment (a)). Widening the list is RYAN-DECISIONS 98 and is deliberately
-    NOT done here: each hit now buys fifteen minutes of withdrawn bids, so
-    adding bare 'stop' would make "stop the music" a dismissal, which is a
-    change to how his own sentences silence the robot and therefore his to
-    make.
+    **A HIT IS A CANDIDATE AND BUYS NOTHING.** Before 253 this function was
+    `dismissal_in` and returned a bool that closed the state and withdrew the
+    person's bids on the spot. Ryan's words under 98: "I'm worried these words
+    / phrases will get caught out of turn. Can we use the decision engine to
+    decide if the given sentance is telling the robot to silence?" So the
+    caller asks `questions.DISMISSAL` and only a confirmed answer acts.
+
+    The INDEX rather than the phrase is returned because the row carries it:
+    counting false friends by index is step 5's read, and an index cannot
+    carry a fragment of what he said the way the matched text would.
+
+    **ONLY ONE OF THE FIVE PHRASES BRIEF 228'S PROSE NAMED WAS AMONG THE
+    SEVEN** ('not now'); 'quiet', 'stop' and 'later' still match nothing, and
+    "I'm busy" matches here and only here, driven against the real regex
+    rather than read off the brief (brief 228's 12:07Z amendment (a)).
     """
-    from mind.route import TOLD_SILENT_RE
+    from mind.route import DISMISSAL_CANDIDATE_PHRASES, DISMISSAL_CANDIDATE_RE
 
-    return bool(TOLD_SILENT_RE.search(text or ""))
+    found = DISMISSAL_CANDIDATE_RE.search(text or "")
+    if found is None:
+        return None
+    #: The matched text against the list's own spellings, lowercased, so an
+    #: index is a fact about the LIST and not about the regex's group order.
+    hit = found.group(0).strip().lower()
+    for i, phrase in enumerate(DISMISSAL_CANDIDATE_PHRASES):
+        if _phrase_matches(phrase, hit):
+            return i
+    return None
+
+
+def _phrase_matches(phrase: str, hit: str) -> bool:
+    """Does this list entry produce this matched text? One entry, one regex."""
+    import re
+
+    return re.fullmatch(phrase, hit, re.IGNORECASE) is not None
 
 
 def _chars(text: str | None) -> int:
@@ -289,6 +320,7 @@ def step_voice(
     now: float,
     roster: str | None = None,
     in_flight: bool = False,
+    dismissal_confirmed: bool = False,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -303,7 +335,8 @@ def step_voice(
        the brain-side fact, so this clause cannot have that hole.
     2. the name (opener 1) -- an absolute open, from any state, carrying its
        token.
-    3. a dismissal -- read before the state's own answer, so "not now" closes
+    3. a CONFIRMED dismissal (253) -- read before the state's own answer, so
+       a confirmed "not now" closes
        an OPEN conversation instead of being answered inside it.
     4. the state -- OPEN and OPENING admit; OPENING also promotes to OPEN,
        because a reply inside the window IS the conversation starting.
@@ -331,7 +364,19 @@ def step_voice(
             roster=word,
         )
 
-    if dismissal_in(text):
+    #: TASK 253: BOTH halves are required, and the second one is not this
+    #: module's to decide. A candidate phrase alone no longer closes the state
+    #: or withdraws anything; the caller puts the sentence to
+    #: `questions.DISMISSAL` and passes back whether the engine confirmed it at
+    #: the floor. `dismissal_confirmed` is DATA here -- the machine stays pure
+    #: and the vocabulary (`dismissal` / `not_dismissal` / `unclear`) stays in
+    #: `decision.questions`, consumed by `consume(allowed=...)` one caller up.
+    #:
+    #: A confirmed answer with no candidate cannot act either: the question is
+    #: only ever asked on a candidate, so the pair is the invariant, and
+    #: requiring both here means a future caller that asks on every turn
+    #: cannot silently widen what silences the robot.
+    if dismissal_confirmed and dismissal_candidate_in(text) is not None:
         return _close(
             state,
             now=now,

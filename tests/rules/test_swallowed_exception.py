@@ -256,6 +256,13 @@ def test_THE_DECLARED_SITES_ARE_THE_ONES_IN_THE_TREE():
         #: robot that admits a turn it was asked to judge, which reads exactly
         #: like a robot that judged it and said yes.
         "turn.gate.addressing",
+        #: TASK 253: the dismissal QUESTION's site, and it is separate from
+        #: the gate's on purpose. The gate failing open admits a turn; this
+        #: failing loses a withdrawal that may have been owed, and the turn
+        #: is answered either way. One slug for both would make "the state
+        #: machine raised" and "the decision service could not be asked" the
+        #: same number, and only the second is a reason to look at the engine.
+        "turn.gate.dismissal",
         #: 211 step 2c: the mind's and the nightly's attach in `_lifespan`,
         #: which were `contextlib.suppress` and left no row at all.
         "mind.attach", "nightly.attach",

@@ -107,7 +107,15 @@ def test_the_addressing_gate_fails_open_and_says_which_exception(store, monkeypa
     decision = asyncio.run(stack.decide(Turn(text="hello", speaker="id:Ryan")))
     assert decision.admit and "addressing:fail-open" in decision.which
     assert decision.overhear is False, "a fail-open stores nothing as overheard"
-    assert rec == [(bk.SWALLOWED_SITE_GATE_ADDRESSING, "RuntimeError")]
+    #: TASK 253: TWO ROWS, AND THE ORDER IS THE PATH. `_addressing_mod` is
+    #: reached first by the dismissal question's candidate read, which fails
+    #: under ITS OWN site and withdraws nothing, and then by the gate, which
+    #: fails open under the gate's. "The state machine raised" and "the
+    #: dismissal question could not tell whether this was a candidate" are
+    #: the same broken import and different facts, and only the second is a
+    #: reason to look at the decision service.
+    assert rec == [(bk.SWALLOWED_SITE_GATE_DISMISSAL, "RuntimeError"),
+                   (bk.SWALLOWED_SITE_GATE_ADDRESSING, "RuntimeError")]
 
 
 def test_a_gate_stack_built_without_a_recorder_still_fails_open(store, monkeypatch):

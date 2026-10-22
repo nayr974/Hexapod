@@ -69,10 +69,17 @@ def opening(
     return addr.step_robot_spoke(step.state, who=who, now=spoke_at).state
 
 
-def say(state, text, *, now=T0 + 1.0, speaker="id:Ryan", roster="fresh", in_flight=False):
+def say(state, text, *, now=T0 + 1.0, speaker="id:Ryan", roster="fresh", in_flight=False,
+        dismissal_confirmed=False):
     return addr.step_voice(
         state, text=text, speaker=speaker, names=NAMES, now=now,
         roster=roster, in_flight=in_flight,
+        #: TASK 253: DEFAULTS FALSE, which is the point -- every arm written
+        #: before 253 keeps driving an unconfirmed sentence, and the seven
+        #: phrase arms had to be changed by hand to keep passing. A default of
+        #: True would have let the whole file go on asserting the pre-253
+        #: behaviour without anybody noticing the gate had been added.
+        dismissal_confirmed=dismissal_confirmed,
     )
 
 
@@ -283,10 +290,14 @@ def test_A_REMARK_FROM_CLOSED_OPENS_A_WINDOW_OF_ITS_OWN():
 @pytest.mark.parametrize("phrase", ["be quiet", "not now", "shut up", "hush",
                                     "quiet down", "leave me alone", "stop talking"])
 def test_EACH_LIVE_DISMISSAL_PHRASE_CLOSES_AN_OPEN_CONVERSATION(phrase):
-    """The live seven, driven through the real `TOLD_SILENT_RE` rather than a
-    list typed here -- which is the fault that found them: brief 228's prose
-    named five phrases as if they existed and only ONE is on both lists."""
-    step = say(opened(), f"{phrase} please")
+    """The live seven, driven through the real `DISMISSAL_CANDIDATE_RE` rather
+    than a list typed here -- which is the fault that found them: brief 228's
+    prose named five phrases as if they existed and only ONE is on both lists.
+
+    TASK 253: each is now driven CONFIRMED, because a phrase alone no longer
+    closes anything. The unconfirmed half of the same seven is the arm below.
+    """
+    step = say(opened(), f"{phrase} please", dismissal_confirmed=True)
 
     assert step.transition.reason == social_rows.ADDRESSING_BY_DISMISSAL
     assert step.state.state == social_rows.ADDRESSING_CLOSED
@@ -295,28 +306,74 @@ def test_EACH_LIVE_DISMISSAL_PHRASE_CLOSES_AN_OPEN_CONVERSATION(phrase):
     assert step.admit is True
 
 
-@pytest.mark.parametrize("phrase", ["I'm busy", "quiet", "stop", "later"])
-def test_THE_FOUR_PHRASES_THE_BRIEF_INVENTED_ARE_NOT_DISMISSALS(phrase):
-    """**Widening the list is RYAN-DECISIONS 98 and is not done here.** Each
-    hit now buys fifteen minutes of withdrawn bids, so admitting bare `stop`
-    would make "stop the music" a dismissal -- a change to how his own
-    sentences silence the robot, and therefore his to make, not the worker's.
-    This arm is what keeps the widening a decision rather than a drift."""
-    assert addr.dismissal_in(phrase) is False, phrase
-    step = say(opened(), phrase)
+@pytest.mark.parametrize("phrase", ["quiet", "stop", "later"])
+def test_THE_PHRASES_THE_BRIEF_INVENTED_ARE_STILL_NOT_EVEN_CANDIDATES(phrase):
+    """Three of brief 228's four invented phrases are on NEITHER list.
+
+    "I'm busy" was the fourth and RYAN-DECISIONS 98 added it -- to the
+    CANDIDATE list only, which is the arm below. Bare `stop` is still absent,
+    so "stop the music" cannot even be asked about, and that is deliberate:
+    the cheapest way to not silence the robot wrongly is to not raise the
+    candidate at all.
+    """
+    assert addr.dismissal_candidate_in(phrase) is None, phrase
+    step = say(opened(), phrase, dismissal_confirmed=True)
     assert step.state.state == social_rows.ADDRESSING_OPEN, "still talking"
+    assert step.transition is None, "a confirmation cannot invent a candidate"
+
+
+@pytest.mark.parametrize("phrase", ["be quiet", "not now", "shut up", "hush",
+                                    "quiet down", "leave me alone",
+                                    "stop talking", "I'm busy"])
+def test_THE_SAME_PHRASE_UNCONFIRMED_CLOSES_NOTHING(phrase):
+    """**THE REVERSE-APPLY, AND IT IS THE WHOLE OF 253 IN ONE ARM.** Every one
+    of these closed the conversation and withdrew the person's bids before
+    this landing, on the regex alone. RYAN-DECISIONS 98, his words: "I'm
+    worried these words / phrases will get caught out of turn. Can we use the
+    decision engine to decide if the given sentance is telling the robot to
+    silence?" Unconfirmed, each is now an ordinary utterance.
+    """
+    assert addr.dismissal_candidate_in(f"{phrase} please") is not None
+    step = say(opened(), f"{phrase} please")
+    assert step.state.state == social_rows.ADDRESSING_OPEN
     assert step.transition is None
 
 
-def test_THE_WITHDRAWAL_IS_FIFTEEN_MINUTES_AND_THE_MOMENT_OWNS_IT():
-    """RYAN-DECISIONS 94: "yes a hard dismissal should withraw it's bids for
-    15 minutes". The owner is `Moment.withdraw(who, for_s=)`, which had no
-    production caller at all before this landing -- so the `withdrawn`
-    openness, one of design 3.3's five states, was unreachable in production
-    and is recorded as such."""
+def test_IM_BUSY_IS_A_CANDIDATE_AND_IS_ON_NEITHER_OF_THE_OTHER_TWO_READERS():
+    """RYAN-DECISIONS 98's phrase, and the three readers it does NOT reach.
+
+    `TOLD_SILENT_RE` has two readers besides this module --
+    `mind_loop.route_effects.capture_told_silent`, which stamps a GLOBAL
+    `told_silent_at` with no person in it, and `social.decide`'s sibling flag,
+    which decides nothing. Neither is behind 253's confirmation, so widening
+    the SHARED regex would have put "I'm busy Thursday, remind me" into the
+    global damper at a site the decision engine never sees -- the very thing
+    98 asks to prevent. Both regexes are built from one tuple, so the seven
+    still have one declaration.
+    """
+    from mind.route import DISMISSAL_CANDIDATE_PHRASES, TOLD_SILENT_PHRASES, TOLD_SILENT_RE
+
+    assert addr.dismissal_candidate_in("I'm busy") is not None
+    assert TOLD_SILENT_RE.search("I'm busy") is None
+    assert set(DISMISSAL_CANDIDATE_PHRASES) - set(TOLD_SILENT_PHRASES) == {"i'?m busy"}
+    #: The seven are a PREFIX of the candidates, so an index read off either
+    #: list means the same phrase.
+    assert DISMISSAL_CANDIDATE_PHRASES[:len(TOLD_SILENT_PHRASES)] == TOLD_SILENT_PHRASES
+
+
+def test_THE_WITHDRAWAL_IS_THIRTY_MINUTES_AND_THE_MOMENT_OWNS_IT():
+    """RYAN-DECISIONS 94 said fifteen; 98 amended it on 2026-10-22, his words:
+    "let's make it not 15 minutes, let's make it 30 minutes". The owner is
+    `Moment.withdraw(who, for_s=)`, which had no production caller at all
+    before 228 step 1 -- so the `withdrawn` openness, one of design 3.3's five
+    states, was unreachable in production until then.
+
+    Doubling it is why the confirmation lands in the same change: a wrong
+    answer now costs him half an hour of a robot that will not answer.
+    """
     from brain.social.moment import Moment
 
-    assert addr.WITHDRAW_S == 900.0
+    assert addr.WITHDRAW_S == 1800.0
     assert hasattr(Moment, "withdraw")
 
 
@@ -502,7 +559,7 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
     produced = set()
     for step in (
         say(closed(), "reggie hi"),
-        say(opened(), "not now"),
+        say(opened(), "not now", dismissal_confirmed=True),
         say(opening(spoke_at=T0), "yes", now=T0 + 1.0),
         say(opening(spoke_at=T0), "late", now=T0 + 99.0),
         addr.step_arrival(closed(), who="id:Ryan", now=T0),
@@ -667,6 +724,28 @@ def make_engine(store, clock, wall, **knobs):
         store=store, gateway=gateway, broadcast=Sink(), clock=clock, gate=stack
     )
     return engine, gateway, stack
+
+
+def confirming(chosen="dismissal", p=0.99):
+    """An asker that answers `chosen` at `p`. TASK 253.
+
+    A FUNCTION AND NOT A DEFAULT ON `make_engine`: the honest default for a
+    box is no asker at all (no decision service configured), and an arm that
+    wants a withdrawal has to say so. The pre-253 arms got their withdrawal
+    from the regex and would have gone on passing against a default that
+    confirmed everything.
+    """
+    from brain.decision.client import Decision
+
+    other = [o for o in ("dismissal", "not_dismissal", "unclear") if o != chosen]
+    rest = (1.0 - p) / len(other)
+    probs = {chosen: p, **{o: rest for o in other}}
+
+    def ask(text):
+        return Decision(kind="dismissal", chosen=chosen, probs=probs,
+                        latency_ms=7, state_chars=len(text))
+
+    return ask
 
 
 def turns_of(store, session_id: str = "reachy"):
@@ -929,11 +1008,11 @@ async def test_THE_LIVE_DEFAULT_IS_ENFORCE_AND_THE_WAY_BACK_IS_ONE_WORD():
 
 
 @pytest.mark.asyncio
-async def test_A_DISMISSAL_WITHDRAWS_THAT_PERSONS_BIDS_FOR_FIFTEEN_MINUTES(
+async def test_A_CONFIRMED_DISMISSAL_WITHDRAWS_THAT_PERSONS_BIDS_FOR_THIRTY_MINUTES(
     store, clock, wall
 ):
-    """RYAN-DECISIONS 94: "yes a hard dismissal should withraw it's bids for 15
-    minutes", wired to its owner.
+    """RYAN-DECISIONS 94 as amended by 98: a CONFIRMED hard dismissal withdraws
+    that person's bids for thirty minutes, wired to its owner.
 
     `Moment.withdraw` is per person with an explicit window and had NO
     production caller before this landing, so design 3.3's `withdrawn` openness
@@ -944,14 +1023,15 @@ async def test_A_DISMISSAL_WITHDRAWS_THAT_PERSONS_BIDS_FOR_FIFTEEN_MINUTES(
     engine, _gateway, stack = make_engine(store, clock, wall)
     write_room(store, wall, n_people=1)
     taken: list[tuple[str, float]] = []
-    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
+    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)),
+               ask_dismissal=confirming())
 
     await engine.submit(Turn(text="reachy hello", trigger="voice", speaker="id:Ryan"))
     await engine.settle()
     await engine.submit(Turn(text="not now", trigger="voice", speaker="id:Ryan"))
     await engine.settle()
 
-    assert taken == [("id:Ryan", 900.0)]
+    assert taken == [("id:Ryan", 1800.0)]
     assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
     assert addressing_rows(store)[-1][social_rows.ADDRESSING_REASON] == (
         social_rows.ADDRESSING_BY_DISMISSAL
@@ -968,6 +1048,7 @@ async def test_A_DISMISSAL_CLOSES_THE_CONVERSATION_WITH_NO_MOMENT_TO_WITHDRAW_FR
     engine, _gateway, stack = make_engine(store, clock, wall)
     write_room(store, wall, n_people=1)
     assert stack.withdraw is None, "precondition: nothing bound"
+    stack.bind(ask_dismissal=confirming())
 
     await engine.submit(Turn(text="reachy hello", trigger="voice", speaker="id:Ryan"))
     await engine.settle()
@@ -987,7 +1068,7 @@ async def test_A_WITHDRAWAL_THAT_RAISES_DOES_NOT_COST_THE_CLOSE(store, clock, wa
     def boom(who, for_s):
         raise RuntimeError("the moment was mid-tick")
 
-    stack.bind(withdraw=boom)
+    stack.bind(withdraw=boom, ask_dismissal=confirming())
     await engine.submit(Turn(text="reachy hello", trigger="voice", speaker="id:Ryan"))
     await engine.settle()
     _run, admission = await engine.submit(

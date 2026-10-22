@@ -142,11 +142,50 @@ CLASS_SYNONYMS = {
 #: Rule 148's port note: "drop from route".
 ACT_REFRACT_S_LEGACY = 600.0
 
+#: Rule 132's phrase list, as a TUPLE so there is one declaration of the seven
+#: and the regexes below are built from it. TASK 253: a second spelling of this
+#: list is the fault `social/decide.py:_told_silent_re` already names -- "a
+#: second copy here would be two spellings of one rule, and the first time
+#: somebody added a phrase to one of them the sibling flag would stop meaning
+#: what its name says". 253 needs a WIDER list for one reader and the same list
+#: for the other two, which a single regex cannot be; deriving both from this
+#: tuple is how the two lists stay one declaration.
+TOLD_SILENT_PHRASES: tuple[str, ...] = (
+    "be quiet", "not now", "shut up", "hush", "quiet down", "leave me alone",
+    "stop talking",
+)
+
+#: TASK 253, RYAN-DECISIONS 98: the phrase Ryan asked for, and the ONLY entry
+#: whose ordinary non-dismissal use is common ("I'm busy Thursday, remind me").
+#: It is NOT in `TOLD_SILENT_RE` -- see `DISMISSAL_CANDIDATE_RE`.
+DISMISSAL_EXTRA_PHRASES: tuple[str, ...] = ("i'?m busy",)
+
+
+def _phrase_re(phrases: tuple[str, ...]) -> re.Pattern[str]:
+    """`\b(a|b|c)\b`, case-insensitive, from one tuple. One spelling."""
+    return re.compile(r"\b(" + "|".join(phrases) + r")\b", re.IGNORECASE)
+
+
 #: Rule 132's capture regex, applied by the loop (Part C) over recent
 #: utterances; the damper it stamps is this module's.
-TOLD_SILENT_RE = re.compile(
-    r"\b(be quiet|not now|shut up|hush|quiet down|leave me alone|stop talking)\b", re.IGNORECASE
+#:
+#: **TASK 253 LEFT THIS LIST ALONE ON PURPOSE.** Its two readers --
+#: `mind_loop/route_effects.capture_told_silent`, which stamps a GLOBAL
+#: `told_silent_at` with no person in it, and `social/decide.py`'s sibling flag,
+#: which decides nothing -- are NOT behind 253's confirmation. Widening this
+#: regex would put "I'm busy Thursday" into the global damper at a site the
+#: decision engine never sees, which is the very thing RYAN-DECISIONS 98 asks
+#: to prevent. Ruled by the planning session 2026-10-22: the damper's own
+#: confirmation is a separate brief if his worry reaches it.
+TOLD_SILENT_RE = _phrase_re(TOLD_SILENT_PHRASES)
+
+#: TASK 253: the CANDIDATE list, read only by `social/addressing.py` and only to
+#: raise a candidate that the decision engine must confirm before
+#: `Moment.withdraw` is called. A hit here buys nothing by itself.
+DISMISSAL_CANDIDATE_PHRASES: tuple[str, ...] = (
+    TOLD_SILENT_PHRASES + DISMISSAL_EXTRA_PHRASES
 )
+DISMISSAL_CANDIDATE_RE = _phrase_re(DISMISSAL_CANDIDATE_PHRASES)
 
 
 # ---------------------------------------------------------------- pressure

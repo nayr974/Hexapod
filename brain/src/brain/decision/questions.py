@@ -12,6 +12,7 @@ order they are armed in:
   1. `worth`      a wrong answer costs ONE REMARK the robot chose not to make.
   2. `response`   a wrong answer costs ONE POSTERIOR UPDATE on an act's outcome.
   3. `addressed`  a wrong answer means RYAN SPEAKS TO THE ROBOT AND IS IGNORED.
+  4. `dismissal`  a wrong answer means THE SAME, FOR THIRTY MINUTES (task 253).
 
 `addressed` is built and its knob ships OFF. RYAN-DECISIONS 61, his words:
 "we can start without 'is he talking to me' until we do some baseline
@@ -115,7 +116,42 @@ ADDRESSED_SUPPRESSING: frozenset[str] = frozenset({
     ADDRESSED_ROOM, ADDRESSED_OTHER_PERSON, ADDRESSED_SELF,
 })
 
-ALL_QUESTIONS: tuple[Question, ...] = (WORTH, RESPONSE, ADDRESSED)
+# ------------------------------------------------------- D4, dismissal (253)
+
+DISMISSAL_YES = "dismissal"
+DISMISSAL_NO = "not_dismissal"
+DISMISSAL_UNCLEAR = "unclear"
+
+DISMISSAL = Question(
+    kind="dismissal",
+    instructions=(
+        "A person in a room with a robot has just spoken, and their words "
+        "contain a phrase that can mean 'be quiet'. Say whether this person "
+        "is telling the robot to be quiet or to leave them alone, whether "
+        "they are not, or whether it cannot be told from the sentence."
+    ),
+    options=(DISMISSAL_YES, DISMISSAL_NO, DISMISSAL_UNCLEAR),
+)
+
+#: **THE ASYMMETRY, AND IT POINTS THE OTHER WAY FROM `addressed`'s.** For
+#: `addressed` the live path already replies, so the engine can only SUPPRESS.
+#: Here the live path after 253 withdraws NOTHING -- a phrase hit is a
+#: candidate and no more -- so the engine can only ENABLE, and `dismissal` at
+#: the floor is the one answer that silences the robot. `not_dismissal` and
+#: `unclear` are outside this set, so a hedge and a denial take the same path
+#: as no answer at all, which is the path that leaves the robot talking.
+DISMISSAL_WITHDRAWING: frozenset[str] = frozenset({DISMISSAL_YES})
+
+#: **WHAT AN UNREACHABLE ENGINE COSTS, SAID HERE RATHER THAN DISCOVERED.**
+#: Because the engine can only enable, a box whose engine is down stops
+#: honouring "be quiet" entirely -- pre-253 the regex alone withdrew. That is a
+#: real loss and it is the direction RYAN-DECISIONS 98 chose: he asked for the
+#: engine to confirm because bare phrases "get caught out of turn", and the
+#: failure that leaves the robot talking is the one he can correct by saying it
+#: again. The row says which happened, so the loss is countable rather than
+#: silent.
+
+ALL_QUESTIONS: tuple[Question, ...] = (WORTH, RESPONSE, ADDRESSED, DISMISSAL)
 
 #: The floors, as the brief sets them. They are DEFAULTS: each is read from the
 #: env at the call site so a floor can be raised without a deploy.
@@ -123,6 +159,11 @@ DEFAULT_MIN_P: Mapping[str, float] = {
     WORTH.kind: 0.8,
     RESPONSE.kind: 0.8,
     ADDRESSED.kind: 0.9,
+    #: 253: the same floor as `addressed`, and for the same reason -- a wrong
+    #: answer here is Ryan speaking to a robot that has withdrawn from him.
+    #: It is the costliest of the four, because `addressed` loses ONE turn and
+    #: this loses THIRTY MINUTES of them.
+    DISMISSAL.kind: 0.9,
 }
 
 

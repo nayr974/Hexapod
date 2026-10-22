@@ -1,0 +1,453 @@
+"""TASK 253: a dismissal is confirmed by the decision engine before it silences.
+
+RYAN-DECISIONS 98, his words: *"add 'I'm busy', but I'm worried these words /
+phrases will get caught out of turn. Can we use the decision engine to decide
+if the given sentance is telling the robot to silence?"* and, on the window,
+*"let's make it not 15 minutes, let's make it 30 minutes"*.
+
+So the phrase list stops being the decision and becomes the CANDIDATE: a
+sentence that matches is put to `questions.DISMISSAL`, and only a confirmed
+answer at or above its floor takes `Moment.withdraw`. Everything else -- a
+hedge, a denial, no answer, a timeout, an unreachable service, no service
+configured at all -- withdraws nothing and writes a row saying which.
+
+**THE ASYMMETRY POINTS THE OPPOSITE WAY FROM `addressed`'s, which is why the
+one-sidedness is asserted here as a set rather than traced through a branch.**
+For `addressed` the live path already replies and the engine can only SUPPRESS.
+Here the live path after 253 withdraws nothing and the engine can only ENABLE,
+so every failure mode leaves the robot talking. That is a real loss -- a box
+with its engine down stops honouring "be quiet" entirely, where the pre-253
+regex honoured it -- and it is the direction 98 chose: a dismissal he has to
+repeat costs him a sentence, a wrong one costs him half an hour.
+
+THE REVERSE-APPLY IS `test_THE_PRE_253_PATH_WITHDREW_ON_THE_PHRASE_ALONE`: the
+same fixture with the confirmation bypassed, withdrawing on a sentence nobody
+aimed at the robot. A fix's test reproduces the defect on the pre-fix code
+(CLAUDE.md, 2026-10-03).
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import brain.row_keys as bk
+import pytest
+from brain.decision import questions as q
+from brain.decision.client import Decision
+from brain.social import addressing as addr
+from brain.social import rows as social_rows
+from brain.store import Store
+from brain.turn import ManualClock, Turn
+from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
+
+T0 = 1_000.0
+WALL = 1_761_000_000.0
+
+
+# --------------------------------------------------------------------------
+# the question itself
+# --------------------------------------------------------------------------
+
+
+def test_THE_DISMISSAL_QUESTION_IS_DECLARED_ONCE_AND_ITS_FLOOR_WITH_IT():
+    """One declaration, in `ALL_QUESTIONS`, with a floor and a declared kind.
+
+    The kind is asserted against `row_keys.DECISION_KINDS` because the row
+    writer and the question would otherwise be two places the vocabulary
+    lives, which is the drift `RESPONSE_TO_VERDICT`'s own note records.
+    """
+    assert q.DISMISSAL in q.ALL_QUESTIONS
+    assert q.DISMISSAL.kind == bk.DECISION_KIND_DISMISSAL
+    assert q.DISMISSAL.kind in bk.DECISION_KINDS
+    assert q.DISMISSAL.options == (q.DISMISSAL_YES, q.DISMISSAL_NO, q.DISMISSAL_UNCLEAR)
+    assert q.DEFAULT_MIN_P[q.DISMISSAL.kind] == 0.9
+
+
+def test_ONLY_ONE_OF_THE_THREE_OPTIONS_CAN_WITHDRAW_AND_IT_IS_A_SET():
+    """D1's asymmetry, expressed as data for 253 and in the other direction.
+
+    `unclear` is the one that matters: a closed vocabulary without it forces
+    the engine to pick a side on a sentence that genuinely does not say, and
+    results 132/138 record that a cannot-tell value clears an agreement rule
+    by arithmetic -- which is why step 3's pre-registered rule has two
+    clauses and why this option exists at all.
+    """
+    assert q.DISMISSAL_WITHDRAWING == frozenset({q.DISMISSAL_YES})
+    assert q.DISMISSAL_NO not in q.DISMISSAL_WITHDRAWING
+    assert q.DISMISSAL_UNCLEAR not in q.DISMISSAL_WITHDRAWING
+    #: Every option is either withdrawing or not; a fourth option arriving
+    #: without a decision about which side it is on fails here.
+    assert set(q.DISMISSAL.options) >= q.DISMISSAL_WITHDRAWING
+
+
+def decision(chosen: str, p: float) -> Decision:
+    other = [o for o in q.DISMISSAL.options if o != chosen]
+    rest = (1.0 - p) / len(other)
+    return Decision(kind=q.DISMISSAL.kind, chosen=chosen,
+                    probs={chosen: p, **{o: rest for o in other}},
+                    latency_ms=7, state_chars=11)
+
+
+@pytest.mark.parametrize(
+    ("chosen", "p", "consumed"),
+    [
+        (q.DISMISSAL_YES, 0.99, True),
+        #: AT the floor, not above it: `clears` is `>=` and a caller who sets
+        #: 0.9 means 0.9 is enough.
+        (q.DISMISSAL_YES, 0.9, True),
+        (q.DISMISSAL_YES, 0.89, False),
+        (q.DISMISSAL_NO, 0.99, False),
+        (q.DISMISSAL_UNCLEAR, 0.99, False),
+    ],
+)
+def test_CONSUME_TAKES_ONLY_A_CONFIRMED_ANSWER_AT_THE_FLOOR(chosen, p, consumed):
+    taken = q.consume(decision(chosen, p), min_p=0.9,
+                      allowed=q.DISMISSAL_WITHDRAWING)
+    assert (taken is not None) is consumed
+    if consumed:
+        assert taken == q.DISMISSAL_YES
+
+
+def test_NO_ANSWER_AT_ALL_IS_NOT_A_DISMISSAL():
+    """The engine down, the service unconfigured and a malformed reply all
+    arrive here as None, and None can never withdraw."""
+    assert q.consume(None, min_p=0.9, allowed=q.DISMISSAL_WITHDRAWING) is None
+
+
+# --------------------------------------------------------------------------
+# the candidate, and the three readers of the phrase list
+# --------------------------------------------------------------------------
+
+
+def test_THE_SEVEN_HAVE_ONE_DECLARATION_AND_THE_SHARED_REGEX_DID_NOT_MOVE():
+    """**THE PREMISE BRIEF 253 DID NOT ACCOUNT FOR, PINNED.**
+
+    The brief names two readers of `TOLD_SILENT_RE`. There are three:
+    `social/addressing.py` (the withdrawal, which 253 gates),
+    `mind_loop/route_effects.capture_told_silent` (a GLOBAL `told_silent_at`
+    with no person in it, consumed by the gate as a damper) and
+    `social/decide.py`'s sibling flag (which decides nothing). Widening the
+    SHARED regex would have put "I'm busy Thursday, remind me" into the
+    global damper at a site the confirmation never sees -- the exact failure
+    98 asks to prevent -- so the candidate list is a second regex from the
+    SAME tuple, and this arm is what proves the shared one did not move.
+    """
+    from mind.route import DISMISSAL_CANDIDATE_PHRASES, TOLD_SILENT_PHRASES, TOLD_SILENT_RE
+
+    assert TOLD_SILENT_RE.pattern == (
+        r"\b(be quiet|not now|shut up|hush|quiet down|leave me alone|stop talking)\b"
+    ), "the pre-253 literal, byte for byte"
+    assert len(TOLD_SILENT_PHRASES) == 7
+    assert DISMISSAL_CANDIDATE_PHRASES[:7] == TOLD_SILENT_PHRASES
+    assert len(DISMISSAL_CANDIDATE_PHRASES) == 8
+
+
+def test_THE_GLOBAL_DAMPER_STILL_DOES_NOT_SEE_RYANS_NEW_PHRASE(store):
+    """**DRIVEN THROUGH `capture_told_silent` ITSELF, not through its import.**
+
+    The import is what brief 253 got wrong, so reading it back would test the
+    same assumption that was wrong. This writes the utterance into the state
+    the function actually reads and asserts the damper is NOT stamped for
+    Ryan's new phrase and IS stamped for one of the seven.
+    """
+    from brain.mind_loop import residents
+    from brain.mind_loop.route_effects import capture_told_silent
+    from mind.common import write_state
+
+    def heard(text: str) -> None:
+        write_state(store, residents.UTTERANCE_STATE,
+                    {"items": [{"ts": WALL, "text": text}]}, writer="test")
+
+    heard("I'm busy Thursday, remind me")
+    assert capture_told_silent(store, WALL) is False, "the new phrase is not the damper's"
+    assert addr.dismissal_candidate_in("I'm busy Thursday, remind me") is not None
+
+    heard("be quiet")
+    assert capture_told_silent(store, WALL) is True, "the seven still stamp it"
+
+
+@pytest.mark.parametrize(
+    ("text", "index"),
+    [
+        ("be quiet", 0),
+        ("not now", 1),
+        ("stop talking", 6),
+        ("I'm busy", 7),
+        ("Im busy", 7),
+    ],
+)
+def test_A_CANDIDATE_IS_ITS_INDEX_IN_THE_LIST_AND_NEVER_ITS_TEXT(text, index):
+    """The row carries the index so step 5 can count false friends by phrase
+    without the row ever holding a fragment of what he said."""
+    assert addr.dismissal_candidate_in(text) == index
+
+
+@pytest.mark.parametrize("text", ["stop the music", "quiet", "later", "", "hello"])
+def test_A_SENTENCE_WITH_NO_PHRASE_IS_NOT_EVEN_ASKED_ABOUT(text):
+    """The cheapest way to not silence the robot wrongly is to not raise the
+    candidate. "stop the music" is the brief's own example and it does not
+    match: bare `stop` is on neither list, so the sentence never reaches the
+    engine at all."""
+    assert addr.dismissal_candidate_in(text) is None
+
+
+# --------------------------------------------------------------------------
+# the wiring, through the real gate
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture
+def store(tmp_path):
+    with Store.open(tmp_path / "hexapod.db") as s:
+        yield s
+
+
+def stack_for(store, *, ask=None, **knobs) -> GateStack:
+    knobs.setdefault("presence_mode", MODE_OFF)
+    knobs.setdefault("rest_mode", MODE_OFF)
+    knobs.setdefault("floor_mode", MODE_OFF)
+    knobs.setdefault("addressing_mode", MODE_ENFORCE)
+    stack = GateStack(config=dataclasses.replace(GateConfig(), **knobs),
+                      store=store, clock=ManualClock(T0), wall_clock=lambda: WALL)
+    stack.addressing = addr.step_wake(addr.closed(T0), who="id:Ryan", now=T0).state
+    if ask is not None:
+        stack.bind(ask_dismissal=ask)
+    return stack
+
+
+def dismissal_rows(store):
+    return [r["json"] for r in store.query("ledger", order="id asc")
+            if r["json"].get("event") == social_rows.DISMISSAL_EVENT]
+
+
+async def drive(stack, text):
+    return await stack.decide(Turn(text=text, trigger="voice", speaker="id:Ryan"))
+
+
+@pytest.mark.asyncio
+async def test_A_CONFIRMED_DISMISSAL_WITHDRAWS_FOR_THIRTY_MINUTES_AND_SAYS_SO(store):
+    taken: list[tuple[str, float]] = []
+    stack = stack_for(store, ask=lambda text: decision(q.DISMISSAL_YES, 0.97))
+    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
+
+    await drive(stack, "not now")
+
+    assert taken == [("id:Ryan", 1800.0)]
+    assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_VERDICT] == q.DISMISSAL_YES
+    assert row[social_rows.DISMISSAL_WITHDREW] is True
+    assert row[social_rows.DISMISSAL_FOR_S] == 1800.0
+    assert row[social_rows.DISMISSAL_PHRASE_INDEX] == 1
+    assert row[social_rows.DISMISSAL_P] == pytest.approx(0.97)
+    assert row[social_rows.DISMISSAL_FALLBACK] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("chosen", [q.DISMISSAL_NO, q.DISMISSAL_UNCLEAR])
+async def test_AN_UNCONFIRMED_CANDIDATE_WITHDRAWS_NOTHING_AND_STILL_WRITES_ITS_ROW(
+    store, chosen
+):
+    """**"I'm busy Thursday, remind me" is the sentence this task exists for.**
+    A candidate, asked, answered `not_dismissal`, and nothing happens -- but
+    the row is written, because step 5's question is how many candidates were
+    false friends and a silent refusal is not countable."""
+    taken: list[tuple[str, float]] = []
+    stack = stack_for(store, ask=lambda text: decision(chosen, 0.99))
+    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
+
+    await drive(stack, "I'm busy Thursday, remind me")
+
+    assert taken == []
+    assert stack.addressing.state == social_rows.ADDRESSING_OPEN, "still talking"
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_VERDICT] == chosen
+    assert row[social_rows.DISMISSAL_WITHDREW] is False
+    assert row[social_rows.DISMISSAL_FOR_S] is None
+    assert row[social_rows.DISMISSAL_PHRASE_INDEX] == 7
+
+
+@pytest.mark.asyncio
+async def test_A_CONFIRMED_ANSWER_UNDER_THE_FLOOR_IS_A_ROW_AND_NOT_A_WITHDRAWAL(store):
+    """`verdict: dismissal` beside `withdrew: false` is the floor refusing a
+    hedge, and that pair is why the floor is readable from the rows rather
+    than only from the env."""
+    taken: list[tuple[str, float]] = []
+    stack = stack_for(store, ask=lambda text: decision(q.DISMISSAL_YES, 0.5))
+    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
+
+    await drive(stack, "be quiet")
+
+    assert taken == []
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_VERDICT] == q.DISMISSAL_YES
+    assert row[social_rows.DISMISSAL_WITHDREW] is False
+
+
+@pytest.mark.asyncio
+async def test_A_LOWER_FLOOR_TAKES_THE_SAME_ANSWER(store):
+    """The floor is the gate config's and is readable without a deploy."""
+    taken: list[tuple[str, float]] = []
+    stack = stack_for(store, ask=lambda text: decision(q.DISMISSAL_YES, 0.5),
+                      dismissal_min_p=0.4)
+    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
+
+    await drive(stack, "be quiet")
+
+    assert taken == [("id:Ryan", 1800.0)]
+
+
+@pytest.mark.asyncio
+async def test_NO_SERVICE_CONFIGURED_IS_A_NAMED_ROW_AND_NOT_A_SILENT_PASS(store):
+    """158's rule, which this path inherits: "a knob ON with no client must be
+    a ROW with `fallback_reason: not_configured` and not a silent
+    pass-through". Here it is `not_bound`, and it must not read as a refusal
+    by the engine -- the engine was never asked."""
+    stack = stack_for(store)
+    assert stack.ask_dismissal is None
+
+    await drive(stack, "be quiet")
+
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_FALLBACK] == "not_bound"
+    assert row[social_rows.DISMISSAL_VERDICT] is None
+    assert row[social_rows.DISMISSAL_WITHDREW] is False
+    assert row[social_rows.DISMISSAL_MS] is None, "no call, so no latency"
+
+
+@pytest.mark.asyncio
+async def test_AN_ASKER_THAT_RAISES_WITHDRAWS_NOTHING_AND_COUNTS_UNDER_ITS_OWN_SITE(
+    store,
+):
+    """The decision service falling over is not the addressing gate failing.
+
+    The turn is still judged and still answered; what is lost is a withdrawal
+    that may have been owed, which is why the slug is `turn.gate.dismissal`
+    and not `turn.gate.addressing`.
+    """
+    swallowed: list[tuple[str, str]] = []
+    def boom(text):
+        raise RuntimeError("the decision service is down")
+
+    stack = stack_for(store, ask=boom)
+    stack._swallowed = lambda site, exc: swallowed.append((site, type(exc).__name__))
+
+    out = await drive(stack, "be quiet")
+
+    assert swallowed == [(bk.SWALLOWED_SITE_GATE_DISMISSAL, "RuntimeError")]
+    assert stack.addressing.state == social_rows.ADDRESSING_OPEN
+    assert out.admit is True, "the turn is still his"
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_FALLBACK] == "RuntimeError"
+    assert row[social_rows.DISMISSAL_WITHDREW] is False
+
+
+@pytest.mark.asyncio
+async def test_NO_DECISION_SERVICE_READS_AS_NOT_CONFIGURED_AND_NOT_AS_NO_ANSWER(store):
+    """**THE LIVE CASE ON THIS BOX, AND THE DEFECT IT CAUGHT.**
+
+    gx10-2 has no `~/.config/hexapod/brain.env` at all, so
+    `DecisionClient.from_env` returns None and EVERY candidate here takes
+    this branch. The first version of the wiring returned None for it, which
+    the row recorded as `no_answer` -- the engine was asked and declined to
+    speak -- when nothing had been asked. 158 already had the rule and the
+    word: "a knob ON with no client must be a ROW with `fallback_reason:
+    not_configured` and not a silent pass-through". Found by looking for the
+    service before writing step 3's pre-registration, not by a test.
+    """
+    from brain.decision import client as dclient
+
+    stack = stack_for(store, ask=lambda text: dclient.REASON_NOT_CONFIGURED)
+
+    await drive(stack, "be quiet")
+
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_FALLBACK] == dclient.REASON_NOT_CONFIGURED
+    assert row[social_rows.DISMISSAL_FALLBACK] != "no_answer"
+    assert row[social_rows.DISMISSAL_VERDICT] is None
+    assert row[social_rows.DISMISSAL_MS] is None, "never asked, so no latency"
+    assert row[social_rows.DISMISSAL_WITHDREW] is False
+
+
+@pytest.mark.asyncio
+async def test_THE_BRAINS_ASKER_SAYS_NOT_CONFIGURED_WITH_NO_CLIENT():
+    """The producing side of the arm above, at `Brain._ask_dismissal`."""
+    from brain.app import Brain
+    from brain.decision import client as dclient
+
+    brain = Brain.__new__(Brain)
+    brain._decision_client = None
+    assert Brain._ask_dismissal(brain, "be quiet") == dclient.REASON_NOT_CONFIGURED
+
+
+@pytest.mark.asyncio
+async def test_AN_ASKER_THAT_ANSWERS_NOTHING_IS_NO_ANSWER_AND_NOT_A_DENIAL(store):
+    """A timeout, an HTTP error and a malformed reply all arrive as None. The
+    row says `no_answer` and NOT `not_dismissal`: "the engine said no" and
+    "the engine did not answer" are different facts about the same silence."""
+    stack = stack_for(store, ask=lambda text: None)
+
+    await drive(stack, "shut up")
+
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_VERDICT] is None
+    assert row[social_rows.DISMISSAL_FALLBACK] == "no_answer"
+    assert row[social_rows.DISMISSAL_MS] is not None, "it was asked, so it took time"
+
+
+@pytest.mark.asyncio
+async def test_A_TURN_WITH_NO_CANDIDATE_NEVER_REACHES_THE_ENGINE(store):
+    """What bounds the cost to the phrase rate rather than the turn rate."""
+    asked: list[str] = []
+    stack = stack_for(store, ask=lambda text: asked.append(text) or None)
+
+    await drive(stack, "what's the weather like")
+
+    assert asked == []
+    assert dismissal_rows(store) == [], "no candidate, no row"
+
+
+@pytest.mark.asyncio
+async def test_THE_ROW_CARRIES_A_LENGTH_AND_NEVER_THE_SENTENCE(store):
+    """CLAUDE.md's privacy rule, and it matters more on this row than on any
+    other in the layer: the sentences it samples are by construction the ones
+    where he is telling the robot to go away."""
+    text = "I'm busy right now, please leave me alone for a while"
+    stack = stack_for(store, ask=lambda t: decision(q.DISMISSAL_YES, 0.99))
+
+    await drive(stack, text)
+
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_CHARS] == len(text)
+    assert set(row) - {"event", "ts"} == social_rows.DISMISSAL_ROW_KEYS
+    blob = repr(row).lower()
+    for word in ("busy", "alone", "please", "while"):
+        assert word not in blob, f"{word!r} reached the row"
+
+
+@pytest.mark.asyncio
+async def test_THE_PRE_253_PATH_WITHDREW_ON_THE_PHRASE_ALONE(store):
+    """**THE REVERSE-APPLY.** The same fixture with the confirmation bypassed
+    -- which is exactly what the pre-253 code did, since `step_voice` closed
+    on `dismissal_in(text)` with no second condition -- withdraws thirty
+    minutes of this person's bids on a sentence nobody aimed at the robot.
+
+    Driven at the state machine rather than through the gate, because the gate
+    is where the confirmation now lives and the defect lived below it.
+    """
+    before = addr.step_wake(addr.closed(T0), who="id:Ryan", now=T0).state
+
+    pre_253 = addr.step_voice(
+        before, text="I'm busy Thursday, remind me", speaker="id:Ryan",
+        names=("Reggie", "Reachy"), now=T0 + 1.0, roster="fresh",
+        dismissal_confirmed=True,
+    )
+    post_253 = addr.step_voice(
+        before, text="I'm busy Thursday, remind me", speaker="id:Ryan",
+        names=("Reggie", "Reachy"), now=T0 + 1.0, roster="fresh",
+    )
+
+    assert pre_253.state.state == social_rows.ADDRESSING_CLOSED
+    assert pre_253.transition.reason == social_rows.ADDRESSING_BY_DISMISSAL
+    assert post_253.state.state == social_rows.ADDRESSING_OPEN
+    assert post_253.transition is None

@@ -105,6 +105,7 @@ from ..row_keys import (
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
     SWALLOWED_SITE_GATE_ADDRESSING,
+    SWALLOWED_SITE_GATE_DISMISSAL,
     SWALLOWED_SITE_GATE_FLOOR,
     SWALLOWED_SITE_GATE_PRESENCE,
     SWALLOWED_SITE_GATE_REST,
@@ -430,6 +431,14 @@ class GateConfig:
     #: unit runs `uv run brain` from the working tree, so this default is what
     #: the next restart publishes.
     addressing_mode: str = MODE_ENFORCE
+    #: TASK 253: the floor the DISMISSAL question's answer must clear before a
+    #: candidate phrase withdraws anybody's bids. Same value as `addressed`'s
+    #: (`DEFAULT_MIN_P`) and for a stronger reason -- a wrong answer here
+    #: silences the robot for thirty minutes rather than for one turn. It
+    #: lives on the gate config, not read from the env at the call site like
+    #: 158's three, because this caller is the gate and the gate's knobs are
+    #: already live-replaceable through the console's appliers (244).
+    dismissal_min_p: float = 0.9
 
     head_hold_max_chars: int = HEAD_HOLD_MAX_CHARS
 
@@ -481,6 +490,7 @@ class GateConfig:
                 get("BRAIN_FLOOR_N_PRESENT_FRESH_S"), FLOOR_N_PRESENT_FRESH_S
             ),
             addressing_mode=_mode(get("BRAIN_GATE_ADDRESSING"), MODE_ENFORCE),
+            dismissal_min_p=_float(get("BRAIN_GATE_DISMISSAL_MIN_P"), 0.9),
             head_hold_max_chars=_int(get("BRAIN_HEAD_HOLD_MAX_CHARS"), HEAD_HOLD_MAX_CHARS),
         )
 
@@ -1786,6 +1796,18 @@ def _addressing_mod() -> Any:
     return addressing
 
 
+def _questions_mod() -> Any:
+    """`brain.decision.questions`, imported function-locally like its siblings.
+
+    253: the gate names the question's vocabulary and its `consume`, and a
+    module-level import would put `brain.decision` on the import path of every
+    turn even with the question never asked.
+    """
+    from ..decision import questions
+
+    return questions
+
+
 def _social_rows() -> Any:
     """`brain.social.rows`, the addressing row's declared vocabulary."""
     from ..social import rows
@@ -1883,6 +1905,13 @@ class GateStack:
         #: without a brain, and the dismissal still closes the conversation:
         #: the withdrawal is what a dismissal BUYS, not what it means.
         self.withdraw: Callable[[str, float], Any] | None = None
+        #: TASK 253: set by `Brain` through `bind` -- put one sentence to the
+        #: decision engine and return its `Decision` or None. BLOCKING by
+        #: contract (166), which is why `_dismissal_confirmed` calls it through
+        #: `asyncio.to_thread` and never on the loop. None on a box with no
+        #: decision service configured, and the candidate then writes its row
+        #: with `fallback: not_bound` and withdraws nothing.
+        self.ask_dismissal: Callable[[str], Any] | None = None
         self.rest.load(self.store)
 
     def bind(
@@ -1890,6 +1919,7 @@ class GateStack:
         *,
         robot_busy: Callable[[str], bool] | None = None,
         withdraw: Callable[[str, float], Any] | None = None,
+        ask_dismissal: Callable[[str], Any] | None = None,
     ) -> None:
         """Wire the engine's and the brain's own state in.
 
@@ -1901,6 +1931,8 @@ class GateStack:
             self.robot_busy = robot_busy
         if withdraw is not None:
             self.withdraw = withdraw
+        if ask_dismissal is not None:
+            self.ask_dismissal = ask_dismissal
 
     # -- the decision -----------------------------------------------------
 
@@ -2029,7 +2061,15 @@ class GateStack:
             self.rest.save(self.store, writer=self.writer)
             return stands
 
-        ruling = self._addressing(turn, room, now, wall, details)
+        #: TASK 253: the ONE `await` the addressing path takes, and it is here
+        #: rather than inside `_addressing` because `_addressing` is sync and
+        #: `DecisionClient.decide` BLOCKS -- "must not be called from the event
+        #: loop" (166). The ask happens only on a candidate phrase, so the cost
+        #: is bounded by the phrase rate and not the turn rate, and a turn with
+        #: no candidate in it does not touch a thread.
+        confirmed = await self._dismissal_confirmed(turn, wall)
+        ruling = self._addressing(turn, room, now, wall, details,
+                                  dismissal_confirmed=confirmed)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
         if stands is not None:
             return stands
@@ -2517,6 +2557,8 @@ class GateStack:
         now: float,
         wall: float,
         details: dict[str, Any] | None = None,
+        *,
+        dismissal_confirmed: bool = False,
     ) -> Ruling:
         """Is this utterance the robot's to answer? Design 3.2, brief 228.
 
@@ -2566,6 +2608,10 @@ class GateStack:
                 #: state is already OPEN, so it is admitted for the right
                 #: reason. The flag stays as the cheap short-circuit it is.
                 in_flight=bool(turn.supersedes_run_id),
+                #: 253: the engine's answer, already taken and consumed by
+                #: `_dismissal_confirmed`. The state machine is handed a bool
+                #: and never a client.
+                dismissal_confirmed=dismissal_confirmed,
             )
             self.addressing = step.state
             detail = {
@@ -2600,8 +2646,130 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return Ruling(False, "addressing:fail-open")
 
+    async def _dismissal_confirmed(self, turn: Turn, wall: float) -> bool:
+        """TASK 253: ask the engine whether this sentence silences the robot.
+
+        **THE ASK IS ON A CANDIDATE ONLY.** No candidate, no thread, no row,
+        no counter -- a turn that carries none of the eight phrases costs
+        exactly one regex, which is what `dismissal_candidate_in` already was
+        before 253. That is what bounds the model call to the phrase rate.
+
+        **NEVER RAISES AND NEVER BLOCKS THE LOOP.** The client's `decide`
+        blocks by design (166: "must not be called from the event loop"), so
+        it goes through `asyncio.to_thread`; an exception, a timeout, an
+        unreachable service or no bound asker all return False, which is the
+        answer that WITHDRAWS NOTHING. The pre-253 behaviour was the opposite
+        -- the regex alone withdrew -- so every failure mode now leaves the
+        robot talking, and RYAN-DECISIONS 98 is why that is the right
+        direction: a dismissal he has to repeat costs him a sentence, and a
+        wrong one costs him thirty minutes of a robot that will not answer.
+
+        The row is written on EVERY candidate, confirmed or not, because the
+        question step 5 asks is how many candidates were false friends.
+        """
+        try:
+            index = _addressing_mod().dismissal_candidate_in(turn.text or "")
+        except Exception as exc:  # noqa: BLE001 - an opinion is never an outage
+            #: **THE CANDIDATE READ HAS ITS OWN GUARD, under THIS site and not
+            #: the gate's.** "Could not tell whether this was a candidate" is
+            #: a failure of the dismissal question, and it costs a withdrawal
+            #: that may have been owed; the addressing gate goes on and admits
+            #: the turn under its own handler. Counting both under one slug
+            #: would make the two indistinguishable, and only one of them is a
+            #: reason to look at the decision service.
+            log.debug("dismissal candidate read raised", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_DISMISSAL, exc)
+            return False
+        if index is None:
+            return False
+        if self.ask_dismissal is None:
+            self._dismissal_row(index=index, turn=turn, wall=wall,
+                                chosen=None, p=None, ms=None,
+                                fallback="not_bound")
+            return False
+        started = self.wall_clock()
+        try:
+            decision = await asyncio.to_thread(self.ask_dismissal, turn.text or "")
+        except Exception as exc:  # noqa: BLE001 - an opinion is never an outage
+            log.debug("dismissal question raised (nothing withdrawn)", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_DISMISSAL, exc)
+            self._dismissal_row(index=index, turn=turn, wall=wall,
+                                chosen=None, p=None, ms=None,
+                                fallback=type(exc).__name__)
+            return False
+        ms = int(round((self.wall_clock() - started) * 1000.0))
+        if isinstance(decision, str):
+            #: THE ASKER NAMING WHY THERE IS NO ANSWER. `not_configured` is
+            #: the live case on a box with no decision service, and it must
+            #: not read as `no_answer`: one says the engine was asked and
+            #: said nothing, the other says it was never asked at all.
+            self._dismissal_row(index=index, turn=turn, wall=wall,
+                                chosen=None, p=None, ms=None,
+                                fallback=decision)
+            return False
+        questions = _questions_mod()
+        chosen = questions.consume(
+            decision,
+            min_p=self.config.dismissal_min_p,
+            allowed=questions.DISMISSAL_WITHDRAWING,
+        )
+        self._dismissal_row(
+            index=index, turn=turn, wall=wall,
+            chosen=None if decision is None else decision.chosen,
+            p=None if decision is None else decision.top_p,
+            ms=ms,
+            fallback=None if decision is not None else "no_answer",
+            consumed=chosen is not None,
+        )
+        return chosen is not None
+
+    def _dismissal_row(self, *, index: int, turn: Turn, wall: float,
+                       chosen: str | None, p: float | None, ms: int | None,
+                       fallback: str | None, consumed: bool = False) -> None:
+        """One `social.dismissal` row per CANDIDATE. 2026-10-13's shape.
+
+        A decision's own numbers on its row: what was asked, what came back,
+        how sure it was, how long it took, and whether it acted. The utterance
+        is a LENGTH and the phrase is an INDEX -- neither can carry a fragment
+        of what he said, which `ADDRESSING_CHARS` already established for the
+        transition row and which matters more here, because the sentences this
+        row samples are by construction the ones where he is telling the robot
+        to go away.
+        """
+        if self.store is None:
+            return
+        rows_mod = _social_rows()
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": rows_mod.SOURCE,
+                    "json": {
+                        "event": rows_mod.DISMISSAL_EVENT,
+                        "ts": _addressing_stamp(wall),
+                        rows_mod.DISMISSAL_PHRASE_INDEX: index,
+                        rows_mod.DISMISSAL_CHARS: len(turn.text or ""),
+                        rows_mod.DISMISSAL_WHO: (turn.speaker or "").strip() or None,
+                        rows_mod.DISMISSAL_VERDICT: chosen,
+                        rows_mod.DISMISSAL_P: p,
+                        rows_mod.DISMISSAL_MS: ms,
+                        rows_mod.DISMISSAL_FALLBACK: fallback,
+                        rows_mod.DISMISSAL_WITHDREW: bool(consumed),
+                        rows_mod.DISMISSAL_FOR_S: (
+                            _addressing_mod().WITHDRAW_S if consumed else None
+                        ),
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.debug("social.dismissal row failed", exc_info=True)
+
     def _addressing_withdraw(self, who: str | None) -> None:
-        """RYAN-DECISIONS 94: a hard dismissal withdraws its bids for 15 min.
+        """RYAN-DECISIONS 94, amended under 98: a CONFIRMED hard dismissal
+        withdraws its bids for THIRTY minutes.
 
         **THE FIRST PRODUCTION CALLER OF `Moment.withdraw`.** It is per person
         and takes an explicit window, which is why the told-silent damper

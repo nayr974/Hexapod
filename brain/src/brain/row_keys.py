@@ -528,6 +528,7 @@ __all__ = [
     "DECISION_KIND_WORTH",
     "DECISION_KIND_RESPONSE",
     "DECISION_KIND_ADDRESSED",
+    "DECISION_KIND_DISMISSAL",
     "DECISION_KINDS",
     "DECISION_WRITES",
     "SWALLOWED_EXCEPTION_EVENT",
@@ -541,6 +542,7 @@ __all__ = [
     "SWALLOWED_SITE_HISTORY_RESEAL",
     "SWALLOWED_SITE_HISTORY_ROW",
     "SWALLOWED_SITE_GATE_ADDRESSING",
+    "SWALLOWED_SITE_GATE_DISMISSAL",
     "SWALLOWED_SITES",
     "SWALLOWED_EXC_TYPE",
     "SWALLOWED_EXC_SHA8",
@@ -3604,8 +3606,15 @@ DECISION_REGEX_HIT = "regex_hit"
 DECISION_KIND_WORTH = "worth"
 DECISION_KIND_RESPONSE = "response"
 DECISION_KIND_ADDRESSED = "addressed"
+#: TASK 253, RYAN-DECISIONS 98: the fourth, and the costliest wrong answer of
+#: the four. A wrong `addressed` means Ryan speaks to the robot and is ignored
+#: for ONE TURN; a wrong `dismissal` means the same for THIRTY MINUTES. It is
+#: the only one of the four whose answer can take an action the person has to
+#: wait out rather than repeat.
+DECISION_KIND_DISMISSAL = "dismissal"
 DECISION_KINDS: tuple[str, ...] = (
     DECISION_KIND_WORTH, DECISION_KIND_RESPONSE, DECISION_KIND_ADDRESSED,
+    DECISION_KIND_DISMISSAL,
 )
 
 #: Every key a `social.decision` row carries. Asserted EQUAL to
@@ -3707,6 +3716,15 @@ SWALLOWED_SITE_GATE_FLOOR = "turn.gate.floor"
 #: different facts.
 SWALLOWED_SITE_GATE_ADDRESSING = "turn.gate.addressing"
 
+#: TASK 253: the dismissal QUESTION's own site, separate from the gate's.
+#: An exception while asking the engine whether a sentence silences the robot
+#: is not a failure of the addressing gate -- the gate goes on and admits the
+#: turn; what is lost is a withdrawal that may have been owed. Counting them
+#: under one slug would make "the state machine raised" and "the decision
+#: service raised" the same number, and only the second is a reason to look
+#: at the engine.
+SWALLOWED_SITE_GATE_DISMISSAL = "turn.gate.dismissal"
+
 #: Every slug declared, so a reader can assert it knows all of them.
 #: 211 step 2c: the two attaches in `_lifespan`. A mind or a nightly whose
 #: jobs fail to register starts a brain that looks healthy and simply never
@@ -3749,7 +3767,7 @@ SWALLOWED_SITES: frozenset[str] = frozenset({
     SWALLOWED_SITE_ADMISSION_ONSET, SWALLOWED_SITE_ADMISSION_ENGINE,
     SWALLOWED_SITE_AMBIENT_HOLD, SWALLOWED_SITE_HISTORY_BOUNDARY,
     SWALLOWED_SITE_GATE_PRESENCE, SWALLOWED_SITE_GATE_REST, SWALLOWED_SITE_GATE_FLOOR,
-    SWALLOWED_SITE_GATE_ADDRESSING,
+    SWALLOWED_SITE_GATE_ADDRESSING, SWALLOWED_SITE_GATE_DISMISSAL,
 })
 
 #: `json.exc_type`: the exception CLASS NAME, `type(exc).__name__`, and

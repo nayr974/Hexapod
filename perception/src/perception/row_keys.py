@@ -2654,8 +2654,15 @@ DECISION_REGEX_HIT = "regex_hit"
 DECISION_KIND_WORTH = "worth"
 DECISION_KIND_RESPONSE = "response"
 DECISION_KIND_ADDRESSED = "addressed"
+#: TASK 253, RYAN-DECISIONS 98: the fourth, and the costliest wrong answer of
+#: the four. A wrong `addressed` means Ryan speaks to the robot and is ignored
+#: for ONE TURN; a wrong `dismissal` means the same for THIRTY MINUTES. It is
+#: the only one of the four whose answer can take an action the person has to
+#: wait out rather than repeat.
+DECISION_KIND_DISMISSAL = "dismissal"
 DECISION_KINDS: tuple[str, ...] = (
     DECISION_KIND_WORTH, DECISION_KIND_RESPONSE, DECISION_KIND_ADDRESSED,
+    DECISION_KIND_DISMISSAL,
 )
 
 #: Every key a `social.decision` row carries. Asserted EQUAL to
