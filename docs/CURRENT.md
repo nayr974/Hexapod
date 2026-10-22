@@ -34,7 +34,8 @@ means this file is behind and the handoff wins.
 ## Receipts and holds (2026-10-22 22:3xZ)
 
 - None announced at 22:3xZ. gates255 (gx10-2, LIGHT) closed green 22:19:58Z;
-  255 step 1 on origin 468c6fd3. gx10-1 arms 243's FULL window (7200 s) next.
+  255 step 1 on origin 468c6fd3. No FULL window is queued on gx10-1 (nothing
+  on its queue classifies FULL).
   The mode is the classifier's: neither a brief nor a pre-arming announcement
   names one (ruled 22:1xZ, 22:3xZ).
 - 253 on origin 9e6d8c91, its results 806 lines at origin; gx10-1 reports it
@@ -47,13 +48,14 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 22:3xZ)
+## Queues (2026-10-22 22:4xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228 step 6 DONE (97a65664; 4 h 18 m, not a day; 2 of 9 transition reasons
-   have a producer). 243's live arm at the next FULL window (7200 s) once
-   gx10-2's 255 receipt is clear; 255 step 2's held-out run; 228 step 6
-   re-read after step 1b is live.
+   have a producer). NOW 255 step 2's held-out run (twenty per question,
+   fixed in results 255 first); then 228 step 6's re-read after step 1b is
+   live. 243's live arm is OWED-UNTIL-CONDITION (Tier A down on this box
+   for any reason, the next reboot included; ruled 22:4xZ).
 3. The owed reads (253 step 3 DONE, 76ce26a1): a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
