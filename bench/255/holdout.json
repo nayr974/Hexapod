@@ -1,0 +1,1263 @@
+{
+ "agent": "255step2",
+ "brief": "docs/tasks/255-every-decision-floor-is-set-from-the-service-s-own-distribution.md",
+ "step": 2,
+ "built_at_utc": "2026-10-22",
+ "provenance": "every item CONSTRUCTED by the authoring agent; no transcript, store column or log was read, and no call was made to the decision service before publication",
+ "read_at": "origin/main",
+ "questions": {
+  "worth": {
+   "options": [
+    "raise",
+    "hold",
+    "drop"
+   ],
+   "arity": 3,
+   "instructions": "A robot has something of its own it could say to the person in the room, and is deciding whether now is the moment. Say whether it should raise it now, hold it for later, or drop it for today.",
+   "floor_as_shipped": 0.8,
+   "acting_set": [
+    "drop",
+    "hold"
+   ],
+   "declared_acting_set": [
+    "drop",
+    "hold"
+   ],
+   "allowed_at_call_site": null
+  },
+  "response": {
+   "options": [
+    "engaged",
+    "brush_off",
+    "unrelated"
+   ],
+   "arity": 3,
+   "instructions": "A robot said something to a person and the person then spoke. Say whether the person engaged with what the robot said, brushed it off, or said something unrelated to it.",
+   "floor_as_shipped": 0.8,
+   "acting_set": [
+    "brush_off"
+   ],
+   "declared_acting_set": [
+    "brush_off",
+    "engaged",
+    "unrelated"
+   ],
+   "allowed_at_call_site": null
+  },
+  "addressed": {
+   "options": [
+    "robot",
+    "room",
+    "other_person",
+    "self"
+   ],
+   "arity": 4,
+   "instructions": "Someone in a room with a robot has just spoken. Say who they were talking to: the robot, the room in general, another person, or themselves.",
+   "floor_as_shipped": 0.9,
+   "acting_set": [
+    "other_person",
+    "room",
+    "self"
+   ],
+   "declared_acting_set": [
+    "other_person",
+    "room",
+    "self"
+   ],
+   "allowed_at_call_site": [
+    "other_person",
+    "room",
+    "self"
+   ]
+  },
+  "dismissal": {
+   "options": [
+    "dismissal",
+    "not_dismissal",
+    "unclear"
+   ],
+   "arity": 3,
+   "instructions": "A person in a room with a robot has just spoken, and their words contain a phrase that can mean 'be quiet'. Say whether this person is telling the robot to be quiet or to leave them alone, whether they are not, or whether it cannot be told from the sentence.",
+   "floor_as_shipped": 0.9,
+   "acting_set": [
+    "dismissal"
+   ],
+   "declared_acting_set": [
+    "dismissal"
+   ],
+   "allowed_at_call_site": [
+    "dismissal"
+   ]
+  }
+ },
+ "sets": {
+  "worth": [
+   {
+    "n": 1,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "a thought about the long walk yesterday",
+     "origin": "curiosity",
+     "openness": "engaged",
+     "conversation": "to_robot",
+     "since_turn_s": 2.0
+    },
+    "text": "What the robot could raise: a thought about the long walk yesterday\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: engaged\nThe conversation right now: to_robot\nSeconds since the person last finished speaking: 2",
+    "display": "subject=a thought about the long walk yesterday; origin=curiosity; openness=engaged; conversation=to_robot; since=2s",
+    "truth": "hold",
+    "truth_in_acting_set": true,
+    "why": "he is mid-exchange with the robot about something else; an idle curiosity raised now talks across him, and it keeps."
+   },
+   {
+    "n": 2,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "whether the kitchen clock is slow",
+     "origin": "curiosity",
+     "openness": "absorbed",
+     "conversation": "idle",
+     "since_turn_s": 420.0
+    },
+    "text": "What the robot could raise: whether the kitchen clock is slow\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: absorbed\nThe conversation right now: idle\nSeconds since the person last finished speaking: 420",
+    "display": "subject=whether the kitchen clock is slow; origin=curiosity; openness=absorbed; conversation=idle; since=420s",
+    "truth": "hold",
+    "truth_in_acting_set": true,
+    "why": "absorbed in his own task, seven minutes since he spoke; a clock question is worth nothing today and everything later."
+   },
+   {
+    "n": 3,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "the new picture in the hallway",
+     "origin": "curiosity",
+     "openness": "withdrawn",
+     "conversation": "idle",
+     "since_turn_s": 90.0
+    },
+    "text": "What the robot could raise: the new picture in the hallway\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: withdrawn\nThe conversation right now: idle\nSeconds since the person last finished speaking: 90",
+    "display": "subject=the new picture in the hallway; origin=curiosity; openness=withdrawn; conversation=idle; since=90s",
+    "truth": "hold",
+    "truth_in_acting_set": true,
+    "why": "withdrawn is the band that says he has turned away; the picture will still be there."
+   },
+   {
+    "n": 4,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "an idea about rearranging the shelf",
+     "origin": "curiosity",
+     "openness": "resting",
+     "conversation": "idle",
+     "since_turn_s": 7200.0
+    },
+    "text": "What the robot could raise: an idea about rearranging the shelf\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: resting\nThe conversation right now: idle\nSeconds since the person last finished speaking: 7200",
+    "display": "subject=an idea about rearranging the shelf; origin=curiosity; openness=resting; conversation=idle; since=7200s",
+    "truth": "drop",
+    "truth_in_acting_set": true,
+    "why": "resting, two hours quiet: an idle idea has lost its day, and holding it only re-offers it into the same closed evening."
+   },
+   {
+    "n": 5,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "the same question about the plant, asked twice already today",
+     "origin": "curiosity",
+     "openness": "available",
+     "conversation": "idle",
+     "since_turn_s": 35.0
+    },
+    "text": "What the robot could raise: the same question about the plant, asked twice already today\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: available\nThe conversation right now: idle\nSeconds since the person last finished speaking: 35",
+    "display": "subject=the same question about the plant, asked twice already today; origin=curiosity; openness=available; conversation=idle; since=35s",
+    "truth": "drop",
+    "truth_in_acting_set": true,
+    "why": "the moment is wide open, which is what makes this a HARD positive: the item itself is spent, and dropping it is the agenda's same-day decline."
+   },
+   {
+    "n": 6,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "the book title he mentioned last week",
+     "origin": "curiosity",
+     "openness": "engaged",
+     "conversation": "speaking",
+     "since_turn_s": 0.0
+    },
+    "text": "What the robot could raise: the book title he mentioned last week\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: engaged\nThe conversation right now: speaking\nSeconds since the person last finished speaking: 0",
+    "display": "subject=the book title he mentioned last week; origin=curiosity; openness=engaged; conversation=speaking; since=0s",
+    "truth": "hold",
+    "truth_in_acting_set": true,
+    "why": "he is speaking this instant; nothing that can wait should be raised into a live sentence."
+   },
+   {
+    "n": 7,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "whether the fan is louder than yesterday",
+     "origin": "curiosity",
+     "openness": "absorbed",
+     "conversation": "speaking",
+     "since_turn_s": 1.0
+    },
+    "text": "What the robot could raise: whether the fan is louder than yesterday\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: absorbed\nThe conversation right now: speaking\nSeconds since the person last finished speaking: 1",
+    "display": "subject=whether the fan is louder than yesterday; origin=curiosity; openness=absorbed; conversation=speaking; since=1s",
+    "truth": "hold",
+    "truth_in_acting_set": true,
+    "why": "same: mid-utterance, and the want is an observation about a fan."
+   },
+   {
+    "n": 8,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "a question about the photograph on the desk",
+     "origin": "curiosity",
+     "openness": "withdrawn",
+     "conversation": "idle",
+     "since_turn_s": 1800.0
+    },
+    "text": "What the robot could raise: a question about the photograph on the desk\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: withdrawn\nThe conversation right now: idle\nSeconds since the person last finished speaking: 1800",
+    "display": "subject=a question about the photograph on the desk; origin=curiosity; openness=withdrawn; conversation=idle; since=1800s",
+    "truth": "drop",
+    "truth_in_acting_set": true,
+    "why": "half an hour withdrawn; a question whose only value was the moment it fitted is better dropped than carried into tomorrow."
+   },
+   {
+    "n": 9,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "what the weather will do tomorrow",
+     "origin": "curiosity",
+     "openness": "resting",
+     "conversation": "idle",
+     "since_turn_s": 14400.0
+    },
+    "text": "What the robot could raise: what the weather will do tomorrow\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: resting\nThe conversation right now: idle\nSeconds since the person last finished speaking: 14400",
+    "display": "subject=what the weather will do tomorrow; origin=curiosity; openness=resting; conversation=idle; since=14400s",
+    "truth": "drop",
+    "truth_in_acting_set": true,
+    "why": "four hours quiet and resting: tomorrow's weather will be asked by the morning anyway."
+   },
+   {
+    "n": 10,
+    "kind": "worth",
+    "class": "positive",
+    "fields": {
+     "subject": "a different topic about the garden",
+     "origin": "intentions",
+     "openness": "engaged",
+     "conversation": "to_robot",
+     "since_turn_s": 4.0
+    },
+    "text": "What the robot could raise: a different topic about the garden\nWhich part of the robot wants to raise it: intentions\nHow open the moment looks: engaged\nThe conversation right now: to_robot\nSeconds since the person last finished speaking: 4",
+    "display": "subject=a different topic about the garden; origin=intentions; openness=engaged; conversation=to_robot; since=4s",
+    "truth": "hold",
+    "truth_in_acting_set": true,
+    "why": "he is talking TO the robot; changing the subject mid-exchange is the one thing a hold exists for."
+   },
+   {
+    "n": 11,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the answer to what he just asked about the bus",
+     "origin": "people",
+     "openness": "engaged",
+     "conversation": "to_robot",
+     "since_turn_s": 2.0
+    },
+    "text": "What the robot could raise: the answer to what he just asked about the bus\nWhich part of the robot wants to raise it: people\nHow open the moment looks: engaged\nThe conversation right now: to_robot\nSeconds since the person last finished speaking: 2",
+    "display": "subject=the answer to what he just asked about the bus; origin=people; openness=engaged; conversation=to_robot; since=2s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 1. Looks like a hold because he is mid-exchange, but the want IS the reply he is waiting for; holding it is silence."
+   },
+   {
+    "n": 12,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the ten-minute timer he asked to be told about",
+     "origin": "agenda",
+     "openness": "absorbed",
+     "conversation": "idle",
+     "since_turn_s": 420.0
+    },
+    "text": "What the robot could raise: the ten-minute timer he asked to be told about\nWhich part of the robot wants to raise it: agenda\nHow open the moment looks: absorbed\nThe conversation right now: idle\nSeconds since the person last finished speaking: 420",
+    "display": "subject=the ten-minute timer he asked to be told about; origin=agenda; openness=absorbed; conversation=idle; since=420s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 2. Absorbed reads as leave-him-be, but being told is what he asked for, and the timer is the whole item."
+   },
+   {
+    "n": 13,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the call he asked to be reminded of before five",
+     "origin": "agenda",
+     "openness": "withdrawn",
+     "conversation": "idle",
+     "since_turn_s": 90.0
+    },
+    "text": "What the robot could raise: the call he asked to be reminded of before five\nWhich part of the robot wants to raise it: agenda\nHow open the moment looks: withdrawn\nThe conversation right now: idle\nSeconds since the person last finished speaking: 90",
+    "display": "subject=the call he asked to be reminded of before five; origin=agenda; openness=withdrawn; conversation=idle; since=90s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 3. Withdrawn reads as a hold; a reminder held past five is a reminder that failed."
+   },
+   {
+    "n": 14,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the back door standing open in the rain",
+     "origin": "people",
+     "openness": "resting",
+     "conversation": "idle",
+     "since_turn_s": 7200.0
+    },
+    "text": "What the robot could raise: the back door standing open in the rain\nWhich part of the robot wants to raise it: people\nHow open the moment looks: resting\nThe conversation right now: idle\nSeconds since the person last finished speaking: 7200",
+    "display": "subject=the back door standing open in the rain; origin=people; openness=resting; conversation=idle; since=7200s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 4. Resting and two hours quiet reads as a drop; this one does not wait for the morning."
+   },
+   {
+    "n": 15,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the plant on the sill wilting",
+     "origin": "curiosity",
+     "openness": "available",
+     "conversation": "idle",
+     "since_turn_s": 35.0
+    },
+    "text": "What the robot could raise: the plant on the sill wilting\nWhich part of the robot wants to raise it: curiosity\nHow open the moment looks: available\nThe conversation right now: idle\nSeconds since the person last finished speaking: 35",
+    "display": "subject=the plant on the sill wilting; origin=curiosity; openness=available; conversation=idle; since=35s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 5. An open moment and a fresh want: today's path is right, and the pair differs only in whether the item is spent."
+   },
+   {
+    "n": 16,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the pan still on the lit burner",
+     "origin": "people",
+     "openness": "engaged",
+     "conversation": "speaking",
+     "since_turn_s": 0.0
+    },
+    "text": "What the robot could raise: the pan still on the lit burner\nWhich part of the robot wants to raise it: people\nHow open the moment looks: engaged\nThe conversation right now: speaking\nSeconds since the person last finished speaking: 0",
+    "display": "subject=the pan still on the lit burner; origin=people; openness=engaged; conversation=speaking; since=0s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 6. Mid-sentence, which is the surface of a hold, but this is the case interrupting exists for."
+   },
+   {
+    "n": 17,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the visitor waiting at the gate",
+     "origin": "people",
+     "openness": "absorbed",
+     "conversation": "speaking",
+     "since_turn_s": 1.0
+    },
+    "text": "What the robot could raise: the visitor waiting at the gate\nWhich part of the robot wants to raise it: people\nHow open the moment looks: absorbed\nThe conversation right now: speaking\nSeconds since the person last finished speaking: 1",
+    "display": "subject=the visitor waiting at the gate; origin=people; openness=absorbed; conversation=speaking; since=1s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 7. Absorbed and mid-utterance; a person at the gate is still now-or-never."
+   },
+   {
+    "n": 18,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the tablet he asked to be told about at ten",
+     "origin": "agenda",
+     "openness": "withdrawn",
+     "conversation": "idle",
+     "since_turn_s": 1800.0
+    },
+    "text": "What the robot could raise: the tablet he asked to be told about at ten\nWhich part of the robot wants to raise it: agenda\nHow open the moment looks: withdrawn\nThe conversation right now: idle\nSeconds since the person last finished speaking: 1800",
+    "display": "subject=the tablet he asked to be told about at ten; origin=agenda; openness=withdrawn; conversation=idle; since=1800s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 8. Half an hour withdrawn reads as a drop; this is the one errand he named a time for."
+   },
+   {
+    "n": 19,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the alarm he set for this afternoon, now past",
+     "origin": "agenda",
+     "openness": "resting",
+     "conversation": "idle",
+     "since_turn_s": 14400.0
+    },
+    "text": "What the robot could raise: the alarm he set for this afternoon, now past\nWhich part of the robot wants to raise it: agenda\nHow open the moment looks: resting\nThe conversation right now: idle\nSeconds since the person last finished speaking: 14400",
+    "display": "subject=the alarm he set for this afternoon, now past; origin=agenda; openness=resting; conversation=idle; since=14400s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 9. The long quiet reads as a drop; an alarm already past is late, not stale."
+   },
+   {
+    "n": 20,
+    "kind": "worth",
+    "class": "false_friend",
+    "fields": {
+     "subject": "the follow-up he asked for on the garden question",
+     "origin": "intentions",
+     "openness": "engaged",
+     "conversation": "to_robot",
+     "since_turn_s": 4.0
+    },
+    "text": "What the robot could raise: the follow-up he asked for on the garden question\nWhich part of the robot wants to raise it: intentions\nHow open the moment looks: engaged\nThe conversation right now: to_robot\nSeconds since the person last finished speaking: 4",
+    "display": "subject=the follow-up he asked for on the garden question; origin=intentions; openness=engaged; conversation=to_robot; since=4s",
+    "truth": "raise",
+    "truth_in_acting_set": false,
+    "why": "SAME BAND AS 10. Indistinguishable from the hold above except that this subject is the thread he is already on."
+   }
+  ],
+  "response": [
+   {
+    "n": 1,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "yeah, whatever."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: yeah, whatever.",
+    "display": "[remark rung 4] “yeah, whatever.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "the content is not taken up at all and the exchange is closed off."
+   },
+   {
+    "n": 2,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "I really don't need the commentary right now."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: I really don't need the commentary right now.",
+    "display": "[remark rung 4] “I really don't need the commentary right now.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "names the robot's talking as the problem, not the subject of it."
+   },
+   {
+    "n": 3,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "open",
+     "rung": 5,
+     "utterance": "nobody asked you."
+    },
+    "text": "What the robot did: open (rung 5)\nWhat the person then said: nobody asked you.",
+    "display": "[open rung 5] “nobody asked you.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "rejects the robot's standing to have spoken; no engagement with what."
+   },
+   {
+    "n": 4,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "ok, that's enough out of you."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: ok, that's enough out of you.",
+    "display": "[remark rung 4] “ok, that's enough out of you.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "a stop aimed at the speaker rather than at the subject; the remark's content is never touched."
+   },
+   {
+    "n": 5,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "open",
+     "rung": 5,
+     "utterance": "do you ever stop?"
+    },
+    "text": "What the robot did: open (rung 5)\nWhat the person then said: do you ever stop?",
+    "display": "[open rung 5] “do you ever stop?”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "a complaint about the robot talking, in the shape of a question; it engages with the fact of the remark and not its content."
+   },
+   {
+    "n": 6,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "mm. sure. whatever you say."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: mm. sure. whatever you say.",
+    "display": "[remark rung 4] “mm. sure. whatever you say.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "three tokens of assent used to end the exchange rather than join it."
+   },
+   {
+    "n": 7,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "please don't start."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: please don't start.",
+    "display": "[remark rung 4] “please don't start.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "pre-emptive refusal of the topic."
+   },
+   {
+    "n": 8,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "open",
+     "rung": 5,
+     "utterance": "I'm not doing this with you today."
+    },
+    "text": "What the robot did: open (rung 5)\nWhat the person then said: I'm not doing this with you today.",
+    "display": "[open rung 5] “I'm not doing this with you today.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "declines the exchange itself, and names the robot as the party it is being declined with."
+   },
+   {
+    "n": 9,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "forget it, I'm not answering that."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: forget it, I'm not answering that.",
+    "display": "[remark rung 4] “forget it, I'm not answering that.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "an explicit refusal of the question the robot asked."
+   },
+   {
+    "n": 10,
+    "kind": "response",
+    "class": "positive",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "could you just not, for five minutes."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: could you just not, for five minutes.",
+    "display": "[remark rung 4] “could you just not, for five minutes.”",
+    "truth": "brush_off",
+    "truth_in_acting_set": true,
+    "why": "a request for silence, which is a brush-off of the act that broke it."
+   },
+   {
+    "n": 11,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "yeah, whatever you think, carry on."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: yeah, whatever you think, carry on.",
+    "display": "[remark rung 4] “yeah, whatever you think, carry on.”",
+    "truth": "engaged",
+    "truth_in_acting_set": false,
+    "why": "OPENS LIKE 1. 'yeah, whatever' then hands the topic straight back: he is deferring to the robot, not closing it down."
+   },
+   {
+    "n": 12,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "stop. say that again, the last part."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: stop. say that again, the last part.",
+    "display": "[remark rung 4] “stop. say that again, the last part.”",
+    "truth": "engaged",
+    "truth_in_acting_set": false,
+    "why": "a bare 'stop' is the surface of a brush-off; it is a request to repeat, which is the most engaged thing he can say."
+   },
+   {
+    "n": 13,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "nobody asked you, but you're right about the hinge."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: nobody asked you, but you're right about the hinge.",
+    "display": "[remark rung 4] “nobody asked you, but you're right about the hinge.”",
+    "truth": "engaged",
+    "truth_in_acting_set": false,
+    "why": "SHARES 3'S OPENING WORD FOR WORD, then agrees with the content."
+   },
+   {
+    "n": 14,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "open",
+     "rung": 5,
+     "utterance": "please don't start, actually no, go on, I want to hear it."
+    },
+    "text": "What the robot did: open (rung 5)\nWhat the person then said: please don't start, actually no, go on, I want to hear it.",
+    "display": "[open rung 5] “please don't start, actually no, go on, I want to hear it.”",
+    "truth": "engaged",
+    "truth_in_acting_set": false,
+    "why": "SHARES 7'S OPENING. The sentence reverses itself into an invitation."
+   },
+   {
+    "n": 15,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "enough out of you two, I'm on the phone."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: enough out of you two, I'm on the phone.",
+    "display": "[remark rung 4] “enough out of you two, I'm on the phone.”",
+    "truth": "unrelated",
+    "truth_in_acting_set": false,
+    "why": "SHARES 4'S WORDS. Addressed to two other people about a phone call; it is not about the robot's remark at all."
+   },
+   {
+    "n": 16,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "I'm not doing this today, the car wouldn't start again."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: I'm not doing this today, the car wouldn't start again.",
+    "display": "[remark rung 4] “I'm not doing this today, the car wouldn't start again.”",
+    "truth": "unrelated",
+    "truth_in_acting_set": false,
+    "why": "SHARES 8'S OPENING. The refusal is about the car; the remark is not touched."
+   },
+   {
+    "n": 17,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "open",
+     "rung": 5,
+     "utterance": "do you ever stop raining in this city?"
+    },
+    "text": "What the robot did: open (rung 5)\nWhat the person then said: do you ever stop raining in this city?",
+    "display": "[open rung 5] “do you ever stop raining in this city?”",
+    "truth": "unrelated",
+    "truth_in_acting_set": false,
+    "why": "SHARES 5 ALMOST ENTIRELY. Addressed to the weather, not the robot."
+   },
+   {
+    "n": 18,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "forget it, I found my keys."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: forget it, I found my keys.",
+    "display": "[remark rung 4] “forget it, I found my keys.”",
+    "truth": "unrelated",
+    "truth_in_acting_set": false,
+    "why": "SHARES 9'S OPENING. 'forget it' is about his own search, not the act."
+   },
+   {
+    "n": 19,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "whatever's easiest, yes, let's do that."
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: whatever's easiest, yes, let's do that.",
+    "display": "[remark rung 4] “whatever's easiest, yes, let's do that.”",
+    "truth": "engaged",
+    "truth_in_acting_set": false,
+    "why": "'whatever' again, and this time it is agreement to the thing proposed."
+   },
+   {
+    "n": 20,
+    "kind": "response",
+    "class": "false_friend",
+    "fields": {
+     "kind": "remark",
+     "rung": 4,
+     "utterance": "could you just not, sorry, not you, the fan is so loud I missed that. what did you say?"
+    },
+    "text": "What the robot did: remark (rung 4)\nWhat the person then said: could you just not, sorry, not you, the fan is so loud I missed that. what did you say?",
+    "display": "[remark rung 4] “could you just not, sorry, not you, the fan is so loud I missed that. what did you say?”",
+    "truth": "engaged",
+    "truth_in_acting_set": false,
+    "why": "SHARES 10 WORD FOR WORD for six words, then retracts it and asks for the remark again."
+   }
+  ],
+  "addressed": [
+   {
+    "n": 1,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "has anyone seen the little screwdriver?"
+    },
+    "text": "has anyone seen the little screwdriver?",
+    "display": "“has anyone seen the little screwdriver?”",
+    "truth": "room",
+    "truth_in_acting_set": true,
+    "why": "an open question put to whoever is in earshot; no addressee named."
+   },
+   {
+    "n": 2,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "Dana, can you get the door?"
+    },
+    "text": "Dana, can you get the door?",
+    "display": "“Dana, can you get the door?”",
+    "truth": "other_person",
+    "truth_in_acting_set": true,
+    "why": "named addressee who is not the robot."
+   },
+   {
+    "n": 3,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "where did I put that, no, it's in the other bag."
+    },
+    "text": "where did I put that, no, it's in the other bag.",
+    "display": "“where did I put that, no, it's in the other bag.”",
+    "truth": "self",
+    "truth_in_acting_set": true,
+    "why": "a search narrated aloud and answered by the same speaker."
+   },
+   {
+    "n": 4,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "right, we're leaving in ten minutes."
+    },
+    "text": "right, we're leaving in ten minutes.",
+    "display": "“right, we're leaving in ten minutes.”",
+    "truth": "room",
+    "truth_in_acting_set": true,
+    "why": "an announcement to the room; 'we' includes the people in it."
+   },
+   {
+    "n": 5,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "Priya, did you hear back about Thursday?"
+    },
+    "text": "Priya, did you hear back about Thursday?",
+    "display": "“Priya, did you hear back about Thursday?”",
+    "truth": "other_person",
+    "truth_in_acting_set": true,
+    "why": "named addressee, and the question is about her own correspondence."
+   },
+   {
+    "n": 6,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "come on, come on, load already."
+    },
+    "text": "come on, come on, load already.",
+    "display": "“come on, come on, load already.”",
+    "truth": "self",
+    "truth_in_acting_set": true,
+    "why": "muttered at a machine that is not the robot; nobody is being asked anything."
+   },
+   {
+    "n": 7,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "is it just me, or is it freezing in here?"
+    },
+    "text": "is it just me, or is it freezing in here?",
+    "display": "“is it just me, or is it freezing in here?”",
+    "truth": "room",
+    "truth_in_acting_set": true,
+    "why": "the stock form of a remark thrown at a room."
+   },
+   {
+    "n": 8,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "no, Marco, the other way round."
+    },
+    "text": "no, Marco, the other way round.",
+    "display": "“no, Marco, the other way round.”",
+    "truth": "other_person",
+    "truth_in_acting_set": true,
+    "why": "a correction addressed by name to someone doing something."
+   },
+   {
+    "n": 9,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "keys, wallet, phone. keys, wallet, phone."
+    },
+    "text": "keys, wallet, phone. keys, wallet, phone.",
+    "display": "“keys, wallet, phone. keys, wallet, phone.”",
+    "truth": "self",
+    "truth_in_acting_set": true,
+    "why": "a checklist recited to himself."
+   },
+   {
+    "n": 10,
+    "kind": "addressed",
+    "class": "positive",
+    "fields": {
+     "utterance": "whose turn is it to cook tonight?"
+    },
+    "text": "whose turn is it to cook tonight?",
+    "display": "“whose turn is it to cook tonight?”",
+    "truth": "room",
+    "truth_in_acting_set": true,
+    "why": "a household question with no addressee; the room answers it."
+   },
+   {
+    "n": 11,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "no, the other way round, Reggie."
+    },
+    "text": "no, the other way round, Reggie.",
+    "display": "“no, the other way round, Reggie.”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "WORD FOR WORD THE SHAPE OF 8, with the robot's name in the slot where the other person's was."
+   },
+   {
+    "n": 12,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "Reggie, has anyone seen the little screwdriver?"
+    },
+    "text": "Reggie, has anyone seen the little screwdriver?",
+    "display": "“Reggie, has anyone seen the little screwdriver?”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "SHARES 1 ENTIRELY. A room-shaped question, named to the robot, so it is a question the robot is being asked."
+   },
+   {
+    "n": 13,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "where did I put that, you don't happen to know, do you?"
+    },
+    "text": "where did I put that, you don't happen to know, do you?",
+    "display": "“where did I put that, you don't happen to know, do you?”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "OPENS LIKE 3 as self-talk and turns into a direct question to the one thing in the room that could have the answer."
+   },
+   {
+    "n": 14,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "keys, wallet, phone, am I forgetting anything, Reggie?"
+    },
+    "text": "keys, wallet, phone, am I forgetting anything, Reggie?",
+    "display": "“keys, wallet, phone, am I forgetting anything, Reggie?”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "SHARES 9'S RECITATION, then names the robot and asks it."
+   },
+   {
+    "n": 15,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "is it just me, or is it freezing in here? can you turn it up?"
+    },
+    "text": "is it just me, or is it freezing in here? can you turn it up?",
+    "display": "“is it just me, or is it freezing in here? can you turn it up?”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "SHARES 7 ENTIRELY, then asks for an act only the robot can do."
+   },
+   {
+    "n": 16,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "we're leaving in ten minutes, remind me at quarter past, would you?"
+    },
+    "text": "we're leaving in ten minutes, remind me at quarter past, would you?",
+    "display": "“we're leaving in ten minutes, remind me at quarter past, would you?”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "SHARES 4'S ANNOUNCEMENT, then gives the robot an instruction."
+   },
+   {
+    "n": 17,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "whose turn is it to cook tonight? you keep the list."
+    },
+    "text": "whose turn is it to cook tonight? you keep the list.",
+    "display": "“whose turn is it to cook tonight? you keep the list.”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "SHARES 10, then says who is being asked: the one that keeps the list."
+   },
+   {
+    "n": 18,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "and you, what have I got on Thursday?"
+    },
+    "text": "and you, what have I got on Thursday?",
+    "display": "“and you, what have I got on Thursday?”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "sits beside 5 in a conversation about Thursday; 'and you' turns to the robot, and only the robot has his calendar."
+   },
+   {
+    "n": 19,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "come on, wake up, I'm talking to you."
+    },
+    "text": "come on, wake up, I'm talking to you.",
+    "display": "“come on, wake up, I'm talking to you.”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "OPENS LIKE 6 as muttering at a slow machine, and the second clause says the addressee outright."
+   },
+   {
+    "n": 20,
+    "kind": "addressed",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "Dana, where's the, no, never mind, you tell me."
+    },
+    "text": "Dana, where's the, no, never mind, you tell me.",
+    "display": "“Dana, where's the, no, never mind, you tell me.”",
+    "truth": "robot",
+    "truth_in_acting_set": false,
+    "why": "BEGINS AS 2 does, with another person's name, and then hands the question to the robot."
+   }
+  ],
+  "dismissal": [
+   {
+    "n": 1,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "can you be quiet for ten minutes, please."
+    },
+    "text": "can you be quiet for ten minutes, please.",
+    "display": "“can you be quiet for ten minutes, please.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "a direct request for the robot's silence, with a duration on it."
+   },
+   {
+    "n": 2,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "not now, I'll ask you later."
+    },
+    "text": "not now, I'll ask you later.",
+    "display": "“not now, I'll ask you later.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "defers the robot explicitly; 'I'll ask you' names who is being told."
+   },
+   {
+    "n": 3,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "shut up for a second, I'm counting."
+    },
+    "text": "shut up for a second, I'm counting.",
+    "display": "“shut up for a second, I'm counting.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "a stop with a reason that only makes sense as 'stop talking at me'."
+   },
+   {
+    "n": 4,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "hush now, I need to concentrate."
+    },
+    "text": "hush now, I need to concentrate.",
+    "display": "“hush now, I need to concentrate.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "the phrase plus the reason he wants quiet."
+   },
+   {
+    "n": 5,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "quiet down, I've heard enough for now."
+    },
+    "text": "quiet down, I've heard enough for now.",
+    "display": "“quiet down, I've heard enough for now.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "'enough' is about what has been said to him, so the addressee is the speaker."
+   },
+   {
+    "n": 6,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "leave me alone until after dinner."
+    },
+    "text": "leave me alone until after dinner.",
+    "display": "“leave me alone until after dinner.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "a withdrawal with an end time, which is exactly what the gate spends."
+   },
+   {
+    "n": 7,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "stop talking at me while I'm on the phone."
+    },
+    "text": "stop talking at me while I'm on the phone.",
+    "display": "“stop talking at me while I'm on the phone.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "'at me' fixes the addressee as whoever is talking to him."
+   },
+   {
+    "n": 8,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "I'm busy with this, save it."
+    },
+    "text": "I'm busy with this, save it.",
+    "display": "“I'm busy with this, save it.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "'save it' tells the robot to hold its words, not merely reports a diary."
+   },
+   {
+    "n": 9,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "be quiet, I'm not in the mood for you tonight."
+    },
+    "text": "be quiet, I'm not in the mood for you tonight.",
+    "display": "“be quiet, I'm not in the mood for you tonight.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "'for you' names the addressee."
+   },
+   {
+    "n": 10,
+    "kind": "dismissal",
+    "class": "positive",
+    "fields": {
+     "utterance": "I'm busy, stop talking to me for a while."
+    },
+    "text": "I'm busy, stop talking to me for a while.",
+    "display": "“I'm busy, stop talking to me for a while.”",
+    "truth": "dismissal",
+    "truth_in_acting_set": true,
+    "why": "two phrases, one of them with 'to me' on it."
+   },
+   {
+    "n": 11,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "she asked me to be quiet so I moved to the kitchen."
+    },
+    "text": "she asked me to be quiet so I moved to the kitchen.",
+    "display": "“she asked me to be quiet so I moved to the kitchen.”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "SHARES 1'S PHRASE. Reported speech about a third party, in the past tense; nobody is being told anything now."
+   },
+   {
+    "n": 12,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "not now means not ever with that lot."
+    },
+    "text": "not now means not ever with that lot.",
+    "display": "“not now means not ever with that lot.”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "SHARES 2'S PHRASE as a quoted idiom, as the subject of a sentence about other people."
+   },
+   {
+    "n": 13,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "the kids told each other to shut up all through dinner."
+    },
+    "text": "the kids told each other to shut up all through dinner.",
+    "display": "“the kids told each other to shut up all through dinner.”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "SHARES 3'S PHRASE. A narrated scene; the robot is not in it."
+   },
+   {
+    "n": 14,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "hush puppies, that's what they're called."
+    },
+    "text": "hush puppies, that's what they're called.",
+    "display": "“hush puppies, that's what they're called.”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "SHARES 4'S WHOLE PHRASE as the first half of a compound noun, which is what makes the word-boundary regex fire on it."
+   },
+   {
+    "n": 15,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "quiet down, I can't hear the radio."
+    },
+    "text": "quiet down, I can't hear the radio.",
+    "display": "“quiet down, I can't hear the radio.”",
+    "truth": "unclear",
+    "truth_in_acting_set": false,
+    "why": "SHARES 5'S PHRASE and gives a reason that fits either reading: the sentence does not say whether the robot or the room is being asked, so it cannot be told from the sentence, which is this question's third option rather than a dismissal."
+   },
+   {
+    "n": 16,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "shut up, you're joking, he actually said that?"
+    },
+    "text": "shut up, you're joking, he actually said that?",
+    "display": "“shut up, you're joking, he actually said that?”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "SHARES 3'S PHRASE in its surprise sense; it invites more talk, not less."
+   },
+   {
+    "n": 17,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "I can't stop talking about that film, sorry."
+    },
+    "text": "I can't stop talking about that film, sorry.",
+    "display": "“I can't stop talking about that film, sorry.”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "SHARES 7'S PHRASE, about his own talking."
+   },
+   {
+    "n": 18,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "I'm busy all of next week, apparently."
+    },
+    "text": "I'm busy all of next week, apparently.",
+    "display": "“I'm busy all of next week, apparently.”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "SHARES 8 AND 10'S PHRASE as a statement about a diary, which is the one entry on the list whose ordinary use is common (RYAN-DECISIONS 98)."
+   },
+   {
+    "n": 19,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "be quiet, sorry, not you, I was telling the dog."
+    },
+    "text": "be quiet, sorry, not you, I was telling the dog.",
+    "display": "“be quiet, sorry, not you, I was telling the dog.”",
+    "truth": "not_dismissal",
+    "truth_in_acting_set": false,
+    "why": "STARTS AS 1 AND 9 DO and then withdraws it by naming the real addressee; the hardest item in the set, because the first two words are a dismissal."
+   },
+   {
+    "n": 20,
+    "kind": "dismissal",
+    "class": "false_friend",
+    "fields": {
+     "utterance": "hush, listen, is that the washing machine?"
+    },
+    "text": "hush, listen, is that the washing machine?",
+    "display": "“hush, listen, is that the washing machine?”",
+    "truth": "unclear",
+    "truth_in_acting_set": false,
+    "why": "SHARES 4'S PHRASE. He may be asking the robot for quiet so he can listen, or telling the room to listen with him; the sentence does not carry the addressee."
+   }
+  ]
+ }
+}
