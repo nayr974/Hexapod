@@ -38,6 +38,17 @@ phantom tap and one console click clears it.**
 **Answer:** yes, in stages (brief 194, gx10-1): the card promises near-BF16 quality (GPQA 91.5 against 92.2) and MTP speculative decoding, but it needs a provided container (`eugr/spark-vllm-b12x`, pinned by digest) because upstream vLLM does not read its scale factors, so this is an engine swap under the migration checklist: download detached, the image's provenance read, a stand-in in an announced outage under a watchdog with the memory transient recorded, an interleaved bench against the live engine, then the cutover through the live-plan tooling only on a green bench and your coherence read. The cable: plug it in now; gx10-1 says when the download is armed and reads its log on a schedule. Closed as a yes; your coherence read in stage 4 is the one thing still yours.
 
 
+### 99. The dismissal confirmation's confidence floor: as shipped it can never fire (2026-10-22)
+
+**What.** 253 makes the robot confirm with the decision engine that a sentence is telling it to be quiet before it withdraws for 30 minutes, and only a confident answer counts. The floor shipped at 0.9 (copied from the 'who is being addressed' question). Measured on the twenty pre-registered sentences (ten real dismissals, ten false friends like 'stop talking shop, let's eat'), the engine's confidence on this question ranges 0.38 to 0.82, median 0.59, so at 0.9 NOTHING clears: the five dismissals it identified are rejected, and so is the one false friend it mislabelled (0.38). As shipped the feature can neither misfire nor fire; the robot keeps talking, which is the safe direction. The old bare-phrase withdrawal is gone, so nothing is worse than yesterday.
+
+**Cost of each choice.** At 0.4 every genuine dismissal the engine recognised would fire and no false friend would (0 of 10 at or above 0.4 in this set). The boxes will not pick a floor from the twenty sentences that found the problem (that is fitting to the test set); a floor comes from a second set, or from your policy choice on the asymmetry: a missed dismissal costs you one more remark; a false one costs 30 minutes of silence.
+
+**Pending control, free.** The 'addressed' question has run with the same 0.9 floor in production for days and writes its confidence on every row; gx10-1 is reading that distribution. If it also sits near 0.6, the addressing gate has been inert too, a larger finding than 253.
+
+**Recommendation.** Wait for the control (hours, not days), then set the floor from a fresh twenty sentences rather than these; my proposal would be the lowest floor that rejects every false friend in the fresh set with a margin, likely about 0.4 to 0.5. Your call on the asymmetry. Nothing is held: inert is safe.
+
+
 ## Answered
 ### 98. Which words make the robot go quiet for fifteen minutes? (2026-10-22; ANSWERED 2026-10-22 17:03Z)
 
