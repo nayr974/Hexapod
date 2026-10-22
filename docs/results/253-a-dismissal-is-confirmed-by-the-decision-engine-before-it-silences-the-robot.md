@@ -553,14 +553,39 @@ lives on gx10-1. So "not configured", "absent", "unreachable" and "down" are
 four distinct states and the 253 case is none of them — the engine is up and
 reachable and nothing in this process was told where it is.
 
-Second, and worse: §5.4's control shows `addressed` has decided **zero times,
-ever** on gx10-1 (598 `worth`, 23 `response`, 0 `addressed`, 621 rows). My
-comment at `questions.py:162-165` sets the dismissal floor to "the same as
-`addressed`, and for the same reason". That analogy had **no measured source at
-either end**. I reasoned from the COST of a wrong answer to a threshold, by
-analogy with a question that has never produced a probability on this box. The
-admission I made at §5.4's arrival — that I inferred a floor without asking what
-the service produces — understates it: there was nothing to infer FROM.
+Second: §5.4's control shows `addressed` has decided **zero times, ever** on
+gx10-1 (598 `worth`, 23 `response`, 0 `addressed`, 621 rows), so my comment at
+`questions.py:162-165` sets the dismissal floor by analogy with a question that
+has never produced a probability on this box.
+
+**CORRECTED 2026-10-22, same day, during 255's step 0 — the paragraph above
+first said the analogy had "no measured source at either end", and that is
+false.** It had one. `questions.py:16-25` names it: results 157's labelled arm,
+"the model's median margin on its CORRECT answers was 0.9953". 0.9 came from
+that figure. But **157 measured a BINARY question** — `expect_intent_non_empty`,
+true against false, 12 positive and 28 negative — and the floors govern
+three- and four-option ones:
+
+| question | options | floor | live max (§5.4) |
+|---|---|---|---|
+| 157's `noul` arm | **2** | — | median margin **0.9953** |
+| `worth` | 3 | 0.8 | 0.7088 |
+| `response` | 3 | 0.8 | 0.8326 |
+| `dismissal` | 3 | 0.9 | 0.8157 |
+| `addressed` | **4** | 0.9 | never asked |
+
+A two-option head puts its mass in two places and a confident answer lands near
+0.99; a four-option head reaching 0.9 requires the other three to share 0.1.
+**The achievable ceiling falls as the option count rises, so a margin measured
+on a binary question is not the same quantity as a `top_p` on a four-option
+one.** That is §7.6's family — subject mismatch — in the floor itself, and it
+explains every figure in the table rather than only the dismissal's.
+
+So the defect is not that nobody measured. It is that the measurement's subject
+(a two-option margin) was not the floors' subject (a three- or four-option
+`top_p`), and the number travelled between them unchanged. I made the overstated
+version of this claim in the section that names the family, which is the third
+time today the family has been committed by someone describing it.
 
 ### 7.2 A span is the transitive closure of the contracts a change touches
 
