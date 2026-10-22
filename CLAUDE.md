@@ -1241,8 +1241,13 @@ appended to that file and the rule line here is added or amended.
   a TEST asserting the difference, never an assumed no-op. (incidents: task
   136 D2, 2026-10-02)
 - Every stub of a writer's type builds from the real class; harness code
-  lives under tests/, bench/ keeps tables and receipts. (incidents: task
-  112 C.13, 2026-09-27)
+  lives under tests/, bench/ keeps tables and receipts. A STORE DOUBLE'S
+  `append` CARRIES THE PRODUCTION SIGNATURE (`*, writer: str`) or the test
+  asserts it equal by `inspect.signature`: a two-positional double let 19
+  arms pass while the `tool_call` row was never written once in production
+  (0 all-time against 1.6 M gateway rows), the `TypeError` swallowed by the
+  instrument's own fail-open `except`. (incidents: task 112 C.13,
+  2026-09-27; 256, 2026-10-22)
 - Commit and push at will (Ryan, 2026-09-06: his global no-commit rule is
   for professional work and this is a hobby project). Scope: review edits,
   briefs, contracts, rules and plan changes to `main`, one commit per change;

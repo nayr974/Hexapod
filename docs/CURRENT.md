@@ -23,8 +23,11 @@ means this file is behind and the handoff wins.
 - 228's addressing state has no producer but the voice path: once OPEN it
   closes on a dismissal phrase or a restart only (a 2 h 45 m mute held OPEN
   through). Step 1b, gx10-2.
-- The music search fails on Ryan's asks (his report 22:5xZ; zones work).
-  Brief 256: gx10-1 reads, gx10-2 fixes.
+- THE `tool_call` ROW HAS NEVER BEEN WRITTEN (0 all-time; `writer=` missing,
+  the error swallowed): every tool's census is blind until 256 step 3a.
+- The music search reports 'library' for 'nothing matched' and for two poll
+  timeouts alike (his report 22:5xZ; zones read a cache and cannot time out).
+  256 step 3b and 3c, gx10-2.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live and measured gone in
@@ -50,13 +53,11 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 23:0xZ)
+## Queues (2026-10-22 23:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. NOW 256 steps 1 and 2 (the music search census and the refusal's error
-   string; Ryan's first ask failed).
-2. 255 step 2's held-out run (twenty per question, fixed in results 255
-   first); steps 3, 4 and 6 follow from it.
+1. 256 steps 0 to 2 DONE (6c06cfdb). NOW 255 step 2's held-out run (160
+   calls; the sets fixed at d26cb250); steps 3, 4 and 6 follow from it.
 3. 228 step 6's re-read after step 1b is live (results 228's 6.7 part).
 4. The publishes as they land: 228 step 1b, 256 step 3, 254, 257.
 5. 243's live arm, OWED-UNTIL-CONDITION (Tier A down on this box for any
@@ -71,7 +72,9 @@ decision service):
 1. NOW 228 step 1b (the three transition producers wired from their events,
    `from_row`'s boot hazard, results 228's 6.5 part's three publish faults;
    ruled 22:1xZ).
-2. 256 step 3 (the music search fix, from gx10-1's reading).
+2. 256 step 3 (3a the `tool_call` row's `writer=` and a store double with
+   the production signature, FIRST: every tool's census is blind; 3b the
+   search's three reason slugs; 3c `roon_play`'s timeout).
 3. 254 (the robot can search its own memory on purpose; Ryan's ask).
 4. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
 5. 252 (a boot probe that fails retries instead of latching), 250 (a job that
