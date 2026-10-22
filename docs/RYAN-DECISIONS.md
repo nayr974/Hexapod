@@ -44,9 +44,9 @@ phantom tap and one console click clears it.**
 
 **Cost of each choice.** At 0.4 every genuine dismissal the engine recognised would fire and no false friend would (0 of 10 at or above 0.4 in this set). The boxes will not pick a floor from the twenty sentences that found the problem (that is fitting to the test set); a floor comes from a second set, or from your policy choice on the asymmetry: a missed dismissal costs you one more remark; a false one costs 30 minutes of silence.
 
-**Pending control, free.** The 'addressed' question has run with the same 0.9 floor in production for days and writes its confidence on every row; gx10-1 is reading that distribution. If it also sits near 0.6, the addressing gate has been inert too, a larger finding than 253.
+**The control, read (gx10-1, 20:4xZ), and it is worse than feared.** There is NO 'addressed' distribution: that question has decided zero times in production, ever (`social.decision` rows: worth 598, response 23, addressed 0). And NO question on this service has ever reached 0.9: 498 live decisions over nine days, maximum 0.83. 'worth' (floor 0.8) has never once cleared its floor in 598 decisions (max 0.71, median 0.40), so the decision engine has changed nothing the robot did for nine days; 'response' is the one question whose floor is reachable (2 of 10 clear 0.8, and the consumer works on exactly those two). So the floors are the fault across the whole engine, not 253's. Brief 255 sets every floor from the service's measured distribution on a held-out set; your part is the asymmetry only.
 
-**Recommendation.** Wait for the control (hours, not days), then set the floor from a fresh twenty sentences rather than these; my proposal would be the lowest floor that rejects every false friend in the fresh set with a margin, likely about 0.4 to 0.5. Your call on the asymmetry. Nothing is held: inert is safe.
+**Recommendation.** Let 255 measure each question on a fresh held-out set and set each floor at the lowest value that rejects every false positive in that set with a margin; for the dismissal that looks like 0.4 to 0.5. Your call is the asymmetry for the dismissal only: a missed dismissal costs you one more remark, a false one costs 30 minutes of silence; the default taken is 'err toward talking'. Nothing is held: inert is safe.
 
 
 ## Answered

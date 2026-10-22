@@ -17,6 +17,9 @@ means this file is behind and the handoff wins.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
   shadow); `BRAIN_SOCIAL_MOMENT=1`; `BRAIN_GAZE_POLICY` per 149; the decision
   engine on the Tier B key.
+- THE DECISION ENGINE HAS BEEN INERT: no question has ever reached 0.9 and
+  `worth` never cleared 0.8 in 598 decisions; `addressed` has never been asked
+  (0 rows). Nothing the robot did in nine days came from it. Brief 255.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live and measured gone in
@@ -35,7 +38,7 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 20:3xZ)
+## Queues (2026-10-22 21:0xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228's first-day read (step 6) and 243's live arm at the next FULL window.
@@ -51,8 +54,9 @@ gx10-2 (builds brain, mind, social, perception and tools code):
 1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
-3. 244 DONE (9a119fab; publish gx10-1's). 253 DONE (9e6d8c91; publish
-   gx10-1's; its results amendment after gx10-1's step 3 run). Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
+3. 244 DONE (9a119fab; publish gx10-1's). 253 DONE (9e6d8c91; inert at its floor; publish gx10-1's). NEXT: 255
+   (every decision floor from the service's own distribution; `addressed`
+   asked), FIRST. Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
    252 (a boot probe that fails retries instead of latching), then 250 (a job
    that loses its output does not record success).
 4. 247 (`make precheck` before any receipt is armed), then 246 (the receipt
@@ -60,9 +64,9 @@ gx10-2 (builds brain, mind, social, perception and tools code):
    closes a span at its completion row). 251 moved to gx10-1.
 5. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen legs), then 199, results 205's open section, 239, 240.
 
-## Open on Ryan (2026-10-22 20:5xZ)
+## Open on Ryan (2026-10-22 21:0xZ)
 
-Decision 99 (the dismissal confirmation's confidence floor: at 0.9 it never fires; waits on gx10-1's control read of the `addressed` distribution); the coherence read at 194 stage 4 (no hurry); a read of 4.1; his first ask for
+Decision 99 (the dismissal's confidence floor; the asymmetry is his, the figure comes from 255's held-out set); the coherence read at 194 stage 4 (no hurry); a read of 4.1; his first ask for
 music (221 and 222's live read); his word on the stare after 226 and 227's
 joint day; the cone's table after its day of yaw-ratio data; the mute after
 228's first week. Details and his answers: `docs/RYAN-DECISIONS.md`.
