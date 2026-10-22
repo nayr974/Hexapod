@@ -19,3 +19,5 @@ The `knobs` table reads `gate.rest|shadow`, `gate.presence|shadow`, `gate.floor|
 ## Acceptance
 
 Results 244; receipt by `tools/receipt_mode.py` (brain and console: LIGHT), announced to gx10-1. The 11 row annotated.
+
+DONE 2026-10-22 17:20Z (gx10-2; on origin 9a119fab, tree 7a6f334f, 17:14:06Z; gates244 LIGHT green, 9,857 plus 14; the 11 audit row moves to live with the landing; the console reads the gate modes and the floor bar from the live configuration, not the `knobs` mirror; publish gx10-1's).

@@ -890,8 +890,12 @@ appended to that file and the rule line here is added or amended.
 - A publish step line states the span `<previous restart's tree>..<this
   one>` with its code-path count and names what went live from `git diff
   --name-only`, never from a sentence. (incidents: 185, 2026-10-15)
-- THE RECEIPT HOLD: a box starting a receipt messages the OTHER box "receipt
-  running on tree X, due T", per RUN; the other holds EVERY push that moves
+- THE RECEIPT HOLD: a box starting a receipt messages BOTH OTHER SESSIONS by
+  bridge id, the planning session included, "receipt running on tree X, due
+  T", per RUN (ruled 2026-10-22 after the planning session crossed three
+  windows it was never told of; "the other box" dates from two boxes), and
+  takes a ref on origin for the LIFE of the window (brief 240) so every push
+  chain's take-ref read holds untold; the other holds EVERY push that moves
   origin (docs included) until "receipt done" or T plus 15 minutes, and asks
   before a code push. `tools/push_gate.sh` enforces it (`--cross-hold
   "<reason>"` the override); on a collision gx10-2, which stops no engine,
@@ -1225,10 +1229,11 @@ appended to that file and the rule line here is added or amended.
   never force-push; never rewrite `bench/NN/` or the worker's results; touch
   `deploy/` only when a brief or a review says so. These pushes take no
   gate, so every commit touching `personality.md` or a 176+ brief or results
-  file runs `python tools/record_check.py` after `git add` AND the commit (it
-  lints the tracked tree; run before the commit it skips the very file being
-  committed; its printed denominator is read), and they are held
-  by hand during an announced receipt. (incidents: 179, 2026-10-14; 209)
+  file runs `python tools/record_check.py` AFTER the commit (it lints the
+  tracked tree, so a results file being CREATED is invisible to a pre-`git
+  add` run; for an amendment the denominator cannot move and proves nothing),
+  and they are held during an announced receipt by the take-ref read in the
+  push chain. (incidents: 179, 2026-10-14; 209; 2026-10-22)
 
 ## Repo layout (grows with the plan)
 

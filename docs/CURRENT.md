@@ -16,25 +16,26 @@ means this file is behind and the handoff wins.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
   shadow); `BRAIN_SOCIAL_MOMENT=1`; `BRAIN_GAZE_POLICY` per 149; the decision
   engine on the Tier B key.
+- Landed, awaiting gx10-1's publish: 228 step 1, 251, 244.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live; its publish read
   owed); gx10-1 could pass no LIGHT receipt while the engine served (251,
   fixed on origin); a brain that boots against a dead engine serves an unaligned prefix
   until restarted (252); the brain serves before Tier A is up after a
-  boot (243); the console's knobs table misreports the gate modes (244).
+  boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 17:0xZ)
+## Receipts and holds (2026-10-22 17:3xZ)
 
-- None announced at 17:0xZ (251 on origin 9e8cc669). gx10-1 next receipts 243
-  LIGHT (engine up); gx10-2's 244 window follows. The planning
+- gates243b LIGHT on gx10-1 (engine up), tree 8e246a33, due about 17:30Z;
+  every push held to 17:45Z or its done. The planning
   session reads origin's `refs/push-take/*` before every push.
-- The hold protocol: a receipt is announced to the OTHER box per run with its
-  tree and due time; the other box holds EVERY push (docs included) until done
+- The hold protocol: a receipt is announced to BOTH other sessions per run with
+  its tree and due time, and takes a ref on origin for its window (240); the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 17:1xZ)
+## Queues (2026-10-22 17:3xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 251 DONE (9e8cc669). 243 (built; rebased onto 251 and receipted LIGHT).
@@ -48,8 +49,7 @@ gx10-2 (builds brain, mind, social, perception and tools code):
 1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
-3. 244 (the console reads the live gate modes, not the knobs mirror), then
-   253 (a dismissal is confirmed by the decision engine and withdraws for 30
+3. 244 DONE (9a119fab; publish gx10-1's). 253 (a dismissal is confirmed by the decision engine and withdraws for 30
    minutes, not 15; Ryan's answers to 98),
    then 252 (a boot probe that fails retries instead of latching), then 250 (a
    job that loses its output does not record success).
