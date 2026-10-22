@@ -224,3 +224,94 @@ to compare against.
    search fault and was not in the brief.
 4. **Step 4's read**, his next ask for music, against §2's pre-fix census.
    Nobody plays music in his house to prove the tool.
+
+---
+
+## 7. Step 3a: the census was never written, and its pin could not say so
+
+Box: **gx10-2**, in the 228 step 1b span on the planning session's ruling
+(`228cd137`). gx10-1 found it while reading §2's census for this brief;
+confirmed at source here before anything was changed.
+
+### 7.1 One missing keyword, eleven blind tools
+
+`brain/src/brain/tools/registry.py` built the `tool_call` row correctly and
+called `store.append("ledger", {...})` **with no `writer=`**.
+`brain/src/brain/store/store.py` declares
+`def append(self, table: str, value: dict, *, writer: str) -> int` --
+keyword-only and required. So the call raised `TypeError` on every tool call
+ever made, the registry's own `except Exception` swallowed it, and `tool_call`
+rows read **0 of 0, every source, all time, across eleven tools**.
+
+Brief 256 step 1 was written against that instrument, which is how it was
+found at all: a census that returns nothing is indistinguishable from a robot
+whose tools are never called, and only a reader who expected rows went looking
+for why there were none.
+
+The fix is the keyword. The writer is `brain.tools.registry`, the module that
+decided, which is how every other call site in the tree spells it.
+
+### 7.2 THE ABSENCE WAS LOGGED, AT WARNING, 30 TIMES OUT OF 30
+
+This is the finding, not the missing keyword.
+
+`test_tool_call_row.py`'s own docstring states why the row exists: it is the
+cure for CLAUDE.md's fail-open family, "a degradation whose only symptom is an
+absence", and it names the cure that family always gets -- "the path writes a
+row or a counter a census can read". The instrument built to replace a log line
+was itself backed by nothing but a log line: `the tool_call row for <tool> was
+not written`, thirty times out of thirty, for as long as it has existed, read
+by nobody.
+
+A swallowing handler is the right policy here and does not change -- an
+instrument must never cost the turn. What this shows is that the policy needs
+the same treatment the policy was invented for: the swallow needs a count a
+census can read, not a warning in a log. That is recorded as owed rather than
+built, because a counter surface is its own slice and this one is two lines.
+
+### 7.3 The pin could not have caught it, and that is the repeat
+
+`tests/rules/test_tool_call_row.py`'s store double declared
+`def append(self, table, row)` -- two positional parameters, against a
+production store whose third is keyword-only and required. The registry's
+writer-less call is well-formed against that double and a `TypeError` against
+the store, so **nineteen arms passed throughout, including the
+`TOOL_CALL_WRITES` key-set assertion**, all of them evidence about a store that
+does not exist.
+
+That is results 221's own "the stub one level too high", repeated one level
+down, inside the test file task 221 added in order to cure it.
+
+Two changes, and the pair is the point:
+
+1. **The double now carries the production signature**, which makes it the
+   reverse-apply: restore the two-positional version and the arms fail exactly
+   as production failed. Verified by doing it -- with the pre-fix registry
+   code, **18 of 21 arms fail**, and `registry.py` was restored
+   byte-identical (`e7311a8e`) afterwards.
+2. **A pin asserts the double is callable as the real store is**, so it cannot
+   drift again. A double corrected by hand once is a double that rots twice.
+
+### 7.4 The pin's own first version was too wide, and it is the evening's fourth
+
+The signature pin first compared `inspect.signature(...).parameters` outright.
+That compares ANNOTATIONS as well, and it went red on nothing worse than the
+double omitting `: dict` -- which would have taught the next reader to paste
+type hints into a stub to keep a test quiet, and would have made a real
+divergence indistinguishable from a cosmetic one.
+
+What makes a double evidence is that it can be CALLED exactly as the real
+thing. So the comparison is each parameter's name, kind and whether it is
+required, and the annotations are deliberately out of it. A pin whose subject
+is wider than its name is the same family as one whose subject is narrower;
+this is the fourth instance recorded in one evening, after results 255 §1.3's
+floor, §3's literal-string scan, and that scan's `AnnAssign` omission.
+
+### 7.5 Owed from this step
+
+* **A counter for the swallowed instrument** (§7.2). The handler is right; its
+  silence is not.
+* **The census itself is still empty.** This fix makes rows start being
+  written; it recovers nothing. §2's 882 pre-221 rows remain the only tool
+  data in the store, and step 3b's reason slugs will be the first thing the
+  repaired instrument records.

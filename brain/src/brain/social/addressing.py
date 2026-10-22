@@ -653,6 +653,23 @@ def from_row(row: Mapping[str, Any] | None, *, now: float = 0.0) -> Addressing:
     separate so "restore" cannot accidentally become "resume" (step 1's rule),
     and total over a malformed row, which reads as CLOSED rather than raising
     inside a gate.
+
+    **228 STEP 1b: THE PERSISTED CLOCK STAMPS ARE DISCARDED, AND THAT IS NOT
+    A LOSS.** `since` and `spoke_at` are CLOCK_MONOTONIC, the row survives a
+    reboot, and the row carries no boot id -- so a stamp read back after a
+    restart belongs to a clock that no longer exists. `since` would decode
+    through the console's non-negative age helper as a plausible age rather
+    than an error; `spoke_at` is worse, because `window_left` subtracts it
+    from a live `now` and `max(0.0, ...)` turns the nonsense into an exact
+    0.0, which this layer spells "the reply window ran out".
+
+    gx10-1 found the `since` half and sent it; the `spoke_at` half is its
+    complement and is named here because a fix that guards one stamp and
+    leaves its twin is results 253 section 7.8's fourth shape -- a correct
+    narrowing whose complement went unwritten. Both are taken from `now`.
+
+    This costs nothing today: the function has NO caller in any src dir, and
+    its own first line says why. The guard is here for the day it gets one.
     """
     if not isinstance(row, Mapping):
         return closed(now)
@@ -662,11 +679,15 @@ def from_row(row: Mapping[str, Any] | None, *, now: float = 0.0) -> Addressing:
     who = row.get(rows.ADDRESSING_WHO)
     token = row.get(rows.ADDRESSING_TOKEN)
     opened_by = row.get(rows.ADDRESSING_OPENED_BY)
-    spoke = row.get(rows.ADDRESSING_SPOKE_AT)
-    try:
-        since = float(row.get(rows.ADDRESSING_SINCE) or 0.0)
-    except (TypeError, ValueError):
-        since = 0.0
+    #: The twin of `since`, and it reaches arithmetic that `since` does not:
+    #: `window_left` subtracts it from a live `now`. A restored OPENING keeps
+    #: its state and loses its window, which is the direction that leaves the
+    #: robot answering.
+    spoke = None
+    #: NOT `row.get(ADDRESSING_SINCE)`: see the docstring. A monotonic stamp
+    #: from a previous boot is not an older reading of this clock, it is a
+    #: reading of a different one.
+    since = now
     try:
         overheard = int(row.get(rows.ADDRESSING_OVERHEARD) or 0)
     except (TypeError, ValueError):

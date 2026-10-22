@@ -616,7 +616,13 @@ def test_A_MALFORMED_STATE_ROW_READS_AS_CLOSED_AND_NEVER_RAISES(row):
 
     assert state.state in social_rows.ADDRESSING_STATES
     if row and row.get("state") == "open":
-        assert state.since == 0.0, "an unparseable stamp is 0.0, not a raise"
+        #: 228 STEP 1b: the stamp is no longer PARSED at all, so there is no
+        #: unparseable case left to have an answer for. `from_row` takes
+        #: `now` for `since` and None for `spoke_at`, because a monotonic
+        #: stamp in a persisted row belongs to a clock that no longer exists
+        #: -- the row survives a reboot and carries no boot id.
+        assert state.since == 1000.0, "the caller's now, never the row's stamp"
+        assert state.spoke_at is None, "and its twin, which reaches arithmetic"
     else:
         assert state.state == social_rows.ADDRESSING_CLOSED
 
@@ -1165,7 +1171,24 @@ def test_THE_HEALTH_BLOCK_CARRIES_THE_STATE_AND_ITS_MODE():
     assert block["mode"] == MODE_ENFORCE
     assert block[social_rows.ADDRESSING_STATE] == social_rows.ADDRESSING_CLOSED
     assert block["window_left_s"] is None
-    assert set(block) == social_rows.ADDRESSING_STATE_KEYS | {"mode", "window_left_s"}
+
+    #: **228 STEP 1b: `since` IS GONE FROM THIS SURFACE AND `open_for_s`
+    #: REPLACES IT.** The stamp is CLOCK_MONOTONIC and reached the page under
+    #: a name that reads as an age: decoded against gx10-1's boot it claimed
+    #: a conversation opened five hours before the process started. The state
+    #: row keeps it, because monotonic is right for a state machine comparing
+    #: its own stamps; the human surface gets a derived age or nothing.
+    assert social_rows.ADDRESSING_SINCE not in block
+    assert set(block) == (
+        (social_rows.ADDRESSING_STATE_KEYS - {social_rows.ADDRESSING_SINCE})
+        | {"mode", "window_left_s", "open_for_s", "clock_read"}
+    )
+
+    #: OFF THE LOOP `LoopClock.now()` raises, and the block must still be a
+    #: block. `clock_read` says which, so None in the two derived fields is
+    #: never read as "no window and no stamp".
+    assert block["clock_read"] is False
+    assert block["open_for_s"] is None
 
     brain.gates = None
     assert Brain._addressing_health(brain)["mode"] is None

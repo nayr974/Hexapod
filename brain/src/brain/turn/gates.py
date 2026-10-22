@@ -2097,6 +2097,17 @@ class GateStack:
                 stands = self._apply(asleep, self.config.rest_mode, trace)
                 if stands is not None:
                     return stands
+            #: 228 STEP 1b, OPENER 3: the console, and ONLY the console.
+            #: `web` is a person reaching for the robot by
+            #: `states.WAKE_TRIGGERS`' own declaration, so it opens the
+            #: addressing state before the voice-only return below swallows
+            #: it. Without this, Ryan typing to the robot and then speaking
+            #: was two strangers: the console turn is admitted (it is not
+            #: judged by this gate at all) and his next spoken sentence met
+            #: a CLOSED state. `note_wake`'s docstring records why the touch
+            #: half of opener 3 is unreachable rather than unwired.
+            if turn.trigger == "web":
+                self.note_wake(turn.speaker)
             # `engine.py:777`: the three gates are voice-only. `web` still
             # takes the early wake below.
             trace.append("gates:not-voice")
@@ -2710,7 +2721,7 @@ class GateStack:
                 #: and never a client.
                 dismissal_confirmed=dismissal_confirmed,
             )
-            self.addressing = step.state
+            self._addressing_apply(step)
             detail = {
                 "from": before.state,
                 "to": step.state.state,
@@ -2723,11 +2734,6 @@ class GateStack:
             }
             if details is not None:
                 details["addressing"] = dict(detail)
-            if step.transition is not None:
-                self._addressing_row(step.transition)
-                if step.transition.reason == rows_mod.ADDRESSING_BY_DISMISSAL:
-                    self._addressing_withdraw(step.transition.who)
-            self._addressing_save()
             if step.admit:
                 return Ruling(False, f"addressing:{step.why}", detail=detail)
             return Ruling(
@@ -2863,6 +2869,161 @@ class GateStack:
             )
         except Exception:
             log.debug("social.dismissal row failed", exc_info=True)
+
+    def _addressing_apply(self, step: Any) -> None:
+        """Take a `Step`: store the state, write its row, honour a withdrawal.
+
+        **228 STEP 1b EXTRACTED THIS, AND THE EXTRACTION IS THE POINT.** It
+        was the tail of `_addressing` and the only producer was the voice
+        path. Step 1b adds three more, and four copies of "set the state,
+        write the transition, save" is four places for the withdrawal to be
+        forgotten -- which is how `step_arrival` and `step_tick` came to be
+        written, tested and never called at all.
+
+        Total: a transition that cannot be written must not cost the caller
+        its state change, because the state is what the next turn reads.
+        """
+        self.addressing = step.state
+        if step.transition is not None:
+            self._addressing_row(step.transition)
+            if step.transition.reason == _social_rows().ADDRESSING_BY_DISMISSAL:
+                self._addressing_withdraw(step.transition.who)
+        self._addressing_save()
+
+    def note_arrival(self, who: str | None) -> str | None:
+        """OPENER 2: somebody arrived and the robot is greeting them.
+
+        228 step 1b. `step_arrival` shipped with no production caller, so in
+        gx10-1's measured window 132 `person.enter` rows gave this its chance
+        and it fired 0 times. The caller is the mind loop, at the point it
+        submits perception's arrival wake as a turn -- named in results 228
+        -- because that is where the WAKE is, and the wake is the only thing
+        that carries the person: the arrival turn itself reaches the engine
+        with `via=None` and a NULL `turns.source` (brief 163), so a state
+        machine taking its `who` from the turn would open with nobody.
+
+        Returns the transition's `why`, or None when the gate is off, so the
+        caller can record what its event did without reaching into the state.
+        Never raises: an arrival that cannot be noted must still be greeted.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            step = _addressing_mod().step_arrival(
+                self.addressing, who=who, now=self.clock.now())
+            self._addressing_apply(step)
+            return str(step.why)
+        except Exception as exc:  # noqa: BLE001 - fail-open, like every gate here
+            log.debug("addressing: the arrival was not noted", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
+    def note_robot_spoke(self, who: str | None) -> str | None:
+        """The robot finished saying something of its own -- the window's base.
+
+        228 step 1b. This is the producer step 4's reply window CONSUMES, and
+        it had no caller either: from CLOSED a remark is the robot opening a
+        conversation (OPENING, `spoke_at` stamped), and inside an OPEN one it
+        re-stamps the base and changes no state, which is the brief's own
+        line. Without it `spoke_at` was only ever set by the voice path, so
+        the 20 s window existed for replies the robot made to being spoken
+        to and not for the remarks it started.
+
+        **THE STAMP IS THIS CLOCK'S.** `spoke_at` is compared against
+        `window_left`'s `now`, and the two must come from one clock -- the
+        fault 1b takes off the health surface, which must not be reintroduced
+        at a producer.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            step = _addressing_mod().step_robot_spoke(
+                self.addressing, who=who, now=self.clock.now())
+            self._addressing_apply(step)
+            return str(step.why)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the robot's utterance was not noted",
+                      exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
+    def note_tick(self, *, present: bool = True, muted: bool = False,
+                  best_f: float | None = None,
+                  follow_f: float | None = None) -> str | None:
+        """THE CLOSES NOTHING SAYS OUT LOUD: mute, departure, silence, decay.
+
+        228 step 1b, and this is the one whose absence was MEASURED rather
+        than inferred: gx10-1 held an OPEN state through a 2 h 45 m 48 s hard
+        mute, and 89 `person.leave` rows in the same window closed nothing,
+        because `step_tick` had no caller. Once OPEN the state returned to
+        CLOSED on a dismissal phrase or a restart and on nothing else.
+
+        The caller is the social moment's tick, which is where `present`,
+        `muted` and the gaze figure already are. `best_f` and `follow_f` are
+        PASSED IN and not imported, so this module holds no second spelling
+        of rules 5's ladder -- `step_tick`'s own docstring sets that rule and
+        this honours it rather than re-deriving them here.
+
+        A tick on a CLOSED state is a no-op with no row, which is what makes
+        it safe at the tick rate.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            step = _addressing_mod().step_tick(
+                self.addressing, now=self.clock.now(), best_f=best_f,
+                follow_f=follow_f, present=present, muted=muted)
+            self._addressing_apply(step)
+            return str(step.why)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the tick did not close anything", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
+    def note_wake(self, who: str | None, *, speaks_first: bool = False) -> str | None:
+        """OPENER 3: a console action. The touch half does not exist.
+
+        228 step 1b asked whether `step_wake` has a producer outside the
+        voice path. It has exactly ONE of its two, and the answer is written
+        here rather than left as a wiring that looks complete:
+
+        * **THE CONSOLE IS REACHABLE AND IS WIRED.** A console action arrives
+          as the `web` trigger, which `states.WAKE_TRIGGERS` already declares
+          to be "a person is reaching for the robot" alongside his voice and
+          a person appearing in the room. It reaches `_decide`, which returns
+          at the voice-only guard, so the addressing state never saw it: Ryan
+          typing to the robot and then speaking was two strangers.
+
+        * **THE TOUCH IS UNREACHABLE AND NOT BY OVERSIGHT.** A `touch` frame
+          is telemetry (`body/telemetry.py`, contract 3.6): it becomes a row
+          and never a `Turn`, so there is no trigger, no gate call and no
+          occasion on which this could fire. It is recorded here instead of
+          wired because an empty branch written for it would be a producer
+          that reads as present and fires zero times -- which is the exact
+          shape of the four this step is repairing.
+
+        `speaks_first` is the brief's fork and stays a parameter: a console
+        action that makes the robot talk is the robot going first, which is a
+        reply window rather than an open. Nothing passes True today; the
+        console's own acts are not yet distinguished, and that is the touch
+        finding's smaller sibling rather than a second hole.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            step = _addressing_mod().step_wake(
+                self.addressing, who=who, now=self.clock.now(),
+                speaks_first=speaks_first)
+            self._addressing_apply(step)
+            return str(step.why)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the wake was not noted", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
 
     async def _addressed_shadow(self, turn: Turn) -> tuple[Any, int] | None:
         """TASK 255 step 1: put the turn to D1 (`addressed`). CONSUMES NOTHING.

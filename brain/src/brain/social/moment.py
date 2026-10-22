@@ -2055,6 +2055,19 @@ class MomentTask:
         #: `BRAIN_MIND_INNER_LIFE` off, since `perform` then records
         #: `no_muller` rather than guessing at a faculty.
         self._muller: Any = None
+        #: 228 STEP 1b: the addressing state machine's TICK and REMARK
+        #: producers, injected by `Brain._bind_social_addressing` and None on
+        #: a task built without a brain. Two callables and not a gate-stack
+        #: reference, for `_bind_social_mull`'s stated reason -- the gate is
+        #: built before this task and a captured object cannot be rebound --
+        #: and because this module must owe `turn.gates` nothing.
+        #:
+        #: WITHOUT THEM `step_tick` AND `step_robot_spoke` HAVE NO PRODUCTION
+        #: CALLER AT ALL, which is the hole gx10-1 measured: an OPEN state
+        #: held through a 2 h 45 m 48 s hard mute, and 89 `person.leave` rows
+        #: that closed nothing.
+        self._note_addressing_tick: Any = None
+        self._note_robot_spoke: Any = None
         #: TASK 212: `BRAIN_REST_CIRCADIAN`, as a CALLABLE for the same reason
         #: `self._speech` is one -- read at the moment of use, never captured
         #: at boot. It is consulted on ONE path only: `_mull_candidates`'
@@ -2311,6 +2324,16 @@ class MomentTask:
             interruptible=scene.get(rows.SCENE_INTERRUPTIBLE, rows.UNKNOWN),
             robot_speaking=bool(conversation.get("speaking")))
         self.ticks += 1
+        #: 228 STEP 1b: THE ADDRESSING TIMEOUTS, DRIVEN FROM HERE AND FROM
+        #: NOWHERE ELSE. Immediately after `Moment.tick`, because `_best_f`
+        #: is the figure that tick just computed and a second `best_focus`
+        #: call would be a second reading of one question inside one tick.
+        #: Before the answers and the initiations below, so an act decided
+        #: this tick sees a state that has already closed if it was going to
+        #: -- a remark made into a conversation the mute ended is the shape
+        #: this wiring exists to stop.
+        self._tick_addressing(present=[w for w in present if isinstance(w, str)],
+                              scene=scene)
         speaking = bool(conversation.get("speaking"))
         #: TASK 156 (b): IS A CONVERSATION IN PROGRESS. Read from the scene's
         #: own `state` (`scene.conversation_block`), never re-derived from
@@ -2988,6 +3011,22 @@ class MomentTask:
         from . import perform as perform_mod
 
         self.performed += 1
+        #: 228 STEP 1b: THE ROBOT'S OWN UTTERANCE OPENS THE REPLY WINDOW.
+        #: `step_robot_spoke` had no production caller, so `spoke_at` was
+        #: stamped only by the voice path -- the 20 s window existed for
+        #: replies the robot made to being spoken to and not for the remarks
+        #: it started, which are exactly the ones step 4 means to wait after.
+        #:
+        #: **BEFORE THE AWAIT AND NOT AFTER**, which is deliberate and is the
+        #: opposite of what "where the reply finishes" first suggests.
+        #: `perform` is what speaks; awaiting it and stamping afterwards puts
+        #: the window's base at the END of the robot's sentence on a path
+        #: whose own `now` is taken at the start, and a turn arriving mid-act
+        #: would be judged against a base that did not exist yet. The state
+        #: machine's contract is that the stamp is the occasion, and a
+        #: `perform` that declines to speak costs one re-stamp of a window
+        #: nobody is waiting on -- the cheap direction.
+        self._note_spoke(decision)
         return await perform_mod.perform(
             decision, store=self._store, engine=self._engine,
             answerer=self._answerer, speech_enabled=self._speech_enabled(),
@@ -3013,6 +3052,75 @@ class MomentTask:
             #: newer answer to prefer.
             in_conversation=self._in_conversation,
             now=self._moment._wall())
+
+    def _note_spoke(self, decision: Mapping[str, Any]) -> None:
+        """Tell the addressing state machine the robot is about to speak.
+
+        The person is the decision's `target`, which is the roster key the
+        act is aimed at; None for an act aimed at the room, which
+        `step_robot_spoke` takes -- an OPENING with no `who` is the robot
+        talking to nobody in particular and the window is still the window.
+
+        Never raises: a missed stamp costs a reply window, never an act.
+        """
+        if self._note_robot_spoke is None:
+            return
+        try:
+            who = decision.get("target")
+            self._note_robot_spoke(str(who) if isinstance(who, str) and who else None)
+        except Exception:  # noqa: BLE001 - one failed stamp is not a dead task
+            log.warning("moment: the robot's utterance was not noted", exc_info=True)
+
+    def bind_addressing(self, *, tick: Any = None, robot_spoke: Any = None) -> None:
+        """228 step 1b: wire the two addressing producers this task drives.
+
+        A METHOD SO A TEST CAN DRIVE IT, which is task 143 item 1's whole
+        story and the reason `_bind_social_speech` and `_bind_social_mull`
+        are methods: a bind buried in the lifespan is asserted by nobody,
+        and an unwired producer reads exactly like a state machine that had
+        nothing to close.
+        """
+        if tick is not None:
+            self._note_addressing_tick = tick
+        if robot_spoke is not None:
+            self._note_robot_spoke = robot_spoke
+
+    def _tick_addressing(self, *, present: list[str], scene: Mapping[str, Any]) -> None:
+        """Hand this tick's room to the addressing state machine. 228 step 1b.
+
+        **THE TIMEOUTS HAVE NO OTHER PRODUCER.** `step_tick` is where the
+        mute close, the departure close, the silence window and the decay
+        close live, and until this call it was reached by tests alone.
+
+        `best_f` is the moment's OWN figure, taken from the tick that just
+        ran (`Moment.tick` stashes `_best_f` at the read `best_focus` made),
+        and `follow_f` is `rows.FOCUS_FOLLOW_F` passed IN -- `step_tick`'s
+        docstring requires both to be arguments so that `addressing.py`
+        holds no fourth spelling of rules 5's ladder, and passing them from
+        here is what honours it.
+
+        **AN UNREADABLE MUTE IS NOT A MUTE.** `scene["muted"]` is three-state
+        -- True, False, or None when the row could not be read -- and None
+        becomes False here, which means "do not close". That is the
+        direction every failure in this layer takes (RYAN-DECISIONS 98's
+        reasoning: the failure that leaves the robot listening is the one he
+        can correct by saying something), and it is written down because a
+        bare `bool(...)` over a three-state field is otherwise an absence
+        silently read as a value.
+
+        Never raises: a close that does not happen must not cost the tick.
+        """
+        if self._note_addressing_tick is None:
+            return
+        try:
+            self._note_addressing_tick(
+                present=bool(present),
+                muted=bool(scene.get("muted")),
+                best_f=getattr(self._moment, "_best_f", None),
+                follow_f=rows.FOCUS_FOLLOW_F,
+            )
+        except Exception:  # noqa: BLE001 - the task outlives one bad tick
+            log.warning("moment: the addressing tick failed", exc_info=True)
 
     def _speech_enabled(self) -> bool:
         """`BRAIN_SOCIAL_SPEECH`, read LIVE through the callable the app gives it.

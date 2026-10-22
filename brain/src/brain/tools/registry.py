@@ -212,7 +212,24 @@ def _record_tool_call(ctx: ToolContext, tool: Tool, res: ToolResult) -> None:
                 rk.TOOL_CALL_RUN_ID: str(getattr(ctx, "run_id", "") or ""),
                 "session_id": str(getattr(ctx, "session_id", "") or ""),
             },
-        })
+        },
+        #: **256 STEP 3a: THIS KEYWORD WAS MISSING AND EVERY ROW WAS LOST.**
+        #: `Store.append` declares `*, writer: str` -- keyword-only and
+        #: required -- so this call raised `TypeError` on every tool call
+        #: ever made, the handler below swallowed it, and `tool_call` rows
+        #: read 0 of 0 for every source for all time across eleven tools.
+        #: Brief 256 step 1 was written against this instrument.
+        #:
+        #: **IT WAS LOGGED, AT WARNING, 30 TIMES OUT OF 30, AND THAT IS THE
+        #: FINDING.** This row exists to cure CLAUDE.md's fail-open family --
+        #: "a degradation whose only symptom is an absence" -- and the cure
+        #: this file's own docstring states for that family is "the path
+        #: writes a row or a counter a census can read". The instrument was
+        #: itself fail-open with nothing behind it but a log line, which is
+        #: the very thing it was built to replace. The handler stays (an
+        #: instrument must never cost the turn); what changes is that the
+        #: call it guards now works.
+        writer="brain.tools.registry")
     except Exception:  # noqa: BLE001 - an instrument never costs the turn
         log.warning("the tool_call row for %s was not written", tool.name,
                     exc_info=True)

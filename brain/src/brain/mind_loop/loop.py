@@ -454,6 +454,21 @@ class MindLoop:
         #: shape for the same reason, and a loop that could reach the gates
         #: could reach the rest scalar's policy as well as its mechanism.
         arrival_wake: Any = None,
+        #: 228 STEP 1b: OPENER 2, and a SECOND callable beside `arrival_wake`
+        #: rather than a second job for it. They fire at different moments on
+        #: purpose: `arrival_wake` fires on the WAKE EXISTING, because the
+        #: rest scalar should stir the moment perception sees somebody;
+        #: this one fires on the GREETING BEING SUBMITTED, because opener 2
+        #: is "somebody arrived AND THE ROBOT GREETS THEM" and a wake the
+        #: name-ask refuses is consumed without a word being said. One
+        #: callable doing both would open a conversation the robot never
+        #: started -- a state that could then only be closed by a dismissal
+        #: phrase or a restart, which is the hole step 1b exists to fill.
+        #:
+        #: A callable and not the gate stack, for `arrival_wake`'s stated
+        #: reason: the mind loop does not hold the stack and should not
+        #: learn to.
+        addressing_arrival: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -462,6 +477,7 @@ class MindLoop:
         self.clock = clock or time.time
         self.asleep = asleep
         self.arrival_wake = arrival_wake
+        self.addressing_arrival = addressing_arrival
         #: Set by `attach` (brief 173 step 2): what this process actually
         #: registered and what it withheld, so "the inner voice retired" is a
         #: `/health` key and not a `jobs.updated_at` comparison against the
@@ -1155,6 +1171,22 @@ class MindLoop:
             turn = presence.turn_for(wake, session_id=self.config.session_id)
             run_id, admission = await self.engine.submit(turn)
             verdict = getattr(admission, "value", str(admission))
+            #: 228 STEP 1b, OPENER 2. **ONLY ON A RUN**, and only for an
+            #: arrival: `run_id is None` means the engine did not admit the
+            #: greeting, so nothing was said and there is no conversation to
+            #: open. The subject comes from the WAKE's kind through
+            #: `arrival_subject`, the one declaration of what an arrival is,
+            #: and never from `turn` -- the greeting reaches the engine with
+            #: `via=None` and a NULL `turns.source` (brief 163), so a state
+            #: machine taking its person from the turn would open with
+            #: nobody.
+            subject = presence.arrival_subject(wake.kind)
+            if run_id is not None and subject and self.addressing_arrival is not None:
+                try:
+                    self.addressing_arrival(subject)
+                except Exception:  # noqa: BLE001 - a greeting outlives its bookkeeping
+                    log.warning("presence: the arrival did not open addressing",
+                                exc_info=True)
             await asyncio.to_thread(
                 presence.record, self.store, wake, now=now, spoke=run_id is not None,
                 why="submitted" if run_id is not None else "not admitted",

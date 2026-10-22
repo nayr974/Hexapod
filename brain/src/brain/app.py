@@ -3071,6 +3071,50 @@ class Brain:
         """
         task.bind_mull(lambda: getattr(self.mind, "inner_life", None))
 
+    def _bind_social_addressing(self, task: Any) -> None:
+        """228 step 1b: give the social task the two addressing producers.
+
+        **IT IS A METHOD SO THAT A TEST CAN DRIVE IT**, for the reason
+        `_bind_social_speech` and `_bind_social_mull` are methods: a bind
+        buried in `_lifespan` is asserted by nobody. That matters more here
+        than anywhere, because the thing being fixed IS an unbound producer
+        -- `step_tick` and `step_robot_spoke` shipped with brief 228, were
+        covered by a green suite that called them directly, and had no
+        production caller for nine days.
+
+        The callables resolve `self.gates` AT THE CALL and do not capture
+        it, so a task bound before the gate stack exists still works and a
+        process with no gate stack is a no-op rather than an exception.
+        """
+        if task is None:
+            return
+        task.bind_addressing(tick=self._addressing_tick,
+                             robot_spoke=self._addressing_robot_spoke)
+
+    def _addressing_tick(self, **kw: Any) -> str | None:
+        """One social tick's room, to the addressing state machine's timeouts."""
+        if self.gates is None:
+            return None
+        return self.gates.note_tick(**kw)
+
+    def _addressing_robot_spoke(self, who: str | None) -> str | None:
+        """The robot is about to say something of its own. Opens the window."""
+        if self.gates is None:
+            return None
+        return self.gates.note_robot_spoke(who)
+
+    def _addressing_arrival(self, who: str | None) -> str | None:
+        """Opener 2: perception saw somebody arrive and the robot is greeting.
+
+        Called by the mind loop from the ARRIVAL WAKE, not from the turn the
+        wake becomes: the greeting reaches the engine with `via=None` and a
+        NULL `turns.source` (brief 163), so the turn cannot say who it is
+        about and only the wake's `arrival:<name>` kind carries the person.
+        """
+        if self.gates is None:
+            return None
+        return self.gates.note_arrival(who)
+
     def _bind_social_deciders(self, task: Any) -> None:
         """TASK 158 D3 and D2: the decision engine's two consumers. A SEAM, tested.
 
@@ -3366,6 +3410,8 @@ class Brain:
             #: are seams with their own tests, and both are what makes an
             #: otherwise-built consumer reachable at all.
             self._bind_social_deciders(self.social_moment_task)
+            #: 228 step 1b: the addressing timeouts and the remark's window.
+            self._bind_social_addressing(self.social_moment_task)
             #: TASK 202: rung 6's performer, bound here for the two reasons
             #: above and one of its own -- the faculty does not exist yet. The
             #: mind's jobs are registered during the scheduler build, which is
@@ -4172,6 +4218,8 @@ class Brain:
                 #: pinned by a test over this construction rather than left to
                 #: a reader of the constructor.
                 arrival_wake=self._arrival_rest_wake,
+                #: 228 step 1b: opener 2, on the greeting and not on the wake.
+                addressing_arrival=self._addressing_arrival,
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and
@@ -5903,18 +5951,85 @@ class Brain:
         blank that collapses "nothing is being waited for" into "the wait is
         over" is the fault 242 took out of the openness row's `why`.
 
+        **228 STEP 1b, TWO FAULTS ON THIS ONE SURFACE, BOTH FOUND BY gx10-1
+        AND BOTH ABOUT A CLOCK.** Results 228's 6.5 part.
+
+        1. `window_left_s` WAS COMPUTED ACROSS TWO CLOCKS. This passed
+           `time.time()`; `Addressing.window_left` does
+           `spoke_at + REPLY_WINDOW_S - now` and `spoke_at` is the gate's
+           CLOCK_MONOTONIC stamp. The difference is about -1.79e9, which
+           `max(0.0, ...)` floors to 0.0 -- so this surface published "the
+           reply window ran out" with up to 20 s left on it, and published it
+           as the very value whose 0.0-vs-None distinction the docstring
+           above is at pains to preserve. The gate's own caller passes the
+           monotonic `now` and was always right, so ONE field name meant two
+           things on two surfaces. It takes the gate's clock now.
+
+           It had 0 live exposures, and that is not luck: its only pin
+           asserts `window_left_s is None`, which is the one branch the mix
+           cannot reach, so the arm that would have failed was never written.
+           `tests/rules/test_social_addressing.py` now drives the non-None
+           branch.
+
+        2. `since` IS NOT PUBLISHED RAW ANY MORE. It is `LoopClock.now()`,
+           CLOCK_MONOTONIC, and it reached this page under a name that reads
+           as an age with no unit and no consumer. Decoded against gx10-1's
+           boot it was 34679.4 -- which read as an age claims the
+           conversation opened five hours before the process started. The
+           state row keeps it, because monotonic is correct FOR A STATE
+           MACHINE comparing two of its own stamps; what changes is the human
+           surface, which gets `open_for_s`, derived against the same clock
+           the stamp came from.
+
         Never raises: this runs under both of `deploy/brain.service`'s
         `ExecStartPre` barriers, where an exception turns a warm-up into a
         start failure.
         """
+        from .social import rows as social_rows
+
         if self.gates is None:
             return {"mode": None, "reason": "no gate stack on this process"}
         try:
             state = self.gates.addressing
+            #: THE GATE'S OWN CLOCK, which is the one `since` and `spoke_at`
+            #: were stamped on. Reading it through `self.gates` rather than
+            #: importing a clock keeps one source: a second clock here is
+            #: precisely what this fix removes.
+            #:
+            #: **IT IS READ IN ITS OWN `try` AND THAT IS NOT BELT-AND-BRACES.**
+            #: `LoopClock.now()` is `asyncio.get_running_loop().time()` and
+            #: RAISES off the loop. `/health` is served from the loop so this
+            #: is fine in production, but the first version of this fix put
+            #: the read above everything and turned every off-loop caller's
+            #: whole addressing block into `{"mode": None, "error": ...}` --
+            #: trading a wrong number for no block at all, and doing it for a
+            #: reason that has nothing to do with addressing.
+            try:
+                now = self.gates.clock.now()
+            except Exception:  # noqa: BLE001
+                now = None
+            row = state.as_row()
+            since = row.pop(social_rows.ADDRESSING_SINCE, None)
             return {
                 "mode": self.gates.config.addressing_mode,
-                "window_left_s": state.window_left(time.time()),
-                **state.as_row(),
+                #: **THREE STATES AND NOT TWO, UNCONDITIONALLY PUBLISHED.**
+                #: False says the two derived fields below are None because
+                #: the clock could not be read, not because there is no
+                #: window and no stamp. Collapsing that into None would be
+                #: the 0.0-vs-None fault this surface exists to avoid, one
+                #: level up; a key that appeared only on failure would be the
+                #: conditional-key fault named at `_health_social`.
+                "clock_read": now is not None,
+                "window_left_s": (None if now is None
+                                  else state.window_left(now)),
+                #: Seconds this state has been held. None when there is no
+                #: stamp -- an absence, not a zero, for the same reason
+                #: `window_left_s` distinguishes them.
+                "open_for_s": (
+                    None if now is None or not isinstance(since, (int, float))
+                    else max(0.0, round(now - float(since), 3))
+                ),
+                **row,
             }
         except Exception as exc:  # noqa: BLE001
             return {"mode": None, "error": repr(exc)}
@@ -6004,6 +6119,7 @@ class Brain:
         waiter on this box are a bare `curl -sf .../health`: a 503 here would
         turn a warm-up into a start failure. Readiness is a field.
         """
+        from .social import rows as social_rows
         # Before `start()` there is no engine, so report the config the process
         # was built with; `Config()` with no env at all is the `off` default.
         pacing: PacingConfig = self.pacing or self.config.pacing or PacingConfig()
@@ -6196,6 +6312,28 @@ class Brain:
                 #: default is `enforce`.
                 "addressing": self.gates.config.addressing_mode if self.gates else None,
                 "wake_names": list(self.gates.config.wake_names) if self.gates else [],
+                #: 228 STEP 1b, results 228's 6.5 part (c): THE FIELD THAT IS
+                #: ABOUT THE QUESTION, beside the one that is not.
+                #: `wake_names` is correct about its own subject -- the
+                #: canonical wake names -- and a reader consulting it to
+                #: explain why a conversation OPENED gets a wrong answer,
+                #: because the addressing gate matches
+                #: `(*config.all_names, ADDRESSING_ROBOT_TOKEN)`: the seeded
+                #: ASR aliases and `robot` as well. Both live opens on gx10-1
+                #: matched `robot`, so the field a reader consults did not
+                #: contain the value that caused them.
+                #:
+                #: Widening `wake_names` was the obvious repair and is the
+                #: wrong one: it would make a correct field wrong about its
+                #: own subject so that it could answer a question it was
+                #: never asked -- results 253 section 7.6's shape worn as a
+                #: cure. A second field, whose subject IS "what opens a
+                #: conversation", is the cure.
+                "addressing_openers": (
+                    [*self.gates.config.all_names,
+                     social_rows.ADDRESSING_ROBOT_TOKEN]
+                    if self.gates else []
+                ),
                 "silence_hold": bool(self.config.silence),
                 #: TASK 171. `asleep` is the ONE predicate every producer reads
                 #: (`RestScalar.asleep`: enabled and resting or any depth), and

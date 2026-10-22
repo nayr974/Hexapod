@@ -27,12 +27,39 @@ from brain import row_keys as rk
 
 
 class Store:
+    """**A DOUBLE CARRYING THE PRODUCTION SIGNATURE, AND IT DID NOT.**
+
+    256 step 3a. This was `def append(self, table, row)` -- two positional
+    parameters -- against a `brain.store.Store.append` whose third is
+    `*, writer: str`, keyword-only and REQUIRED. The registry's call passed
+    no `writer=`, so in production it raised `TypeError` on every tool call
+    ever made and the registry's own handler swallowed it; `tool_call` rows
+    read 0 of 0, every source, all time, across eleven tools.
+
+    Every arm below passed throughout, including the `TOOL_CALL_WRITES`
+    key-set assertion, because they ran against a store the production store
+    is not. That is results 221's own "the stub one level too high", repeated
+    one level down inside the test file 221 added to cure it -- and this file
+    is the one that says the cure for an absence is "a row or a counter a
+    census can read".
+
+    **THIS CLASS IS NOW THE REVERSE-APPLY.** Restore the old two-positional
+    signature and the arms below fail exactly as production failed, with no
+    row written. The signature is additionally pinned equal to the real
+    store's below, so the double cannot drift away again -- the drift WAS the
+    defect, and a double corrected by hand once is a double that rots twice.
+    """
+
     def __init__(self) -> None:
         self.rows: list[dict] = []
+        self.writers: list[str] = []
 
-    def append(self, table, row):
+    def append(self, table, value, *, writer: str):
         assert table == "ledger"
-        self.rows.append(row)
+        assert writer, "the production signature requires a writer"
+        self.writers.append(writer)
+        self.rows.append(value)
+        return len(self.rows)
 
     def tool_calls(self):
         return [r["json"] for r in self.rows
@@ -274,3 +301,61 @@ async def test_THE_ROON_TOOLS_REFUSALS_ARRIVE_AS_DECLARED_SLUGS_END_TO_END():
         await run(reg, "roon_play", store=store)
     assert [r[rk.TOOL_CALL_REASON] for r in store.tool_calls()] == sorted(
         roon.REFUSAL_REASONS)
+
+
+# --------------------------------------------------------------------------
+# 256 step 3a: the double must BE the production signature
+# --------------------------------------------------------------------------
+
+
+def test_THE_DOUBLE_HAS_THE_REAL_STORES_APPEND_SIGNATURE():
+    """**THE PIN THAT WOULD HAVE CAUGHT IT, AND IT IS ONE LINE OF MEANING.**
+
+    A test double is only evidence about production if it can fail the way
+    production fails. This one could not: its `append` took two positional
+    arguments where the real one takes two and then a required keyword-only
+    `writer`, so the registry's writer-less call was well-formed against the
+    double and a `TypeError` against the store. Nineteen green arms, an
+    instrument dead since it shipped.
+
+    Compared as the CALLING CONVENTION -- each parameter's name, kind and
+    whether it is required -- and deliberately NOT as `inspect.signature`
+    equality, which also compares annotations. The first version of this pin
+    did compare whole signatures and went red on nothing worse than the
+    double omitting `: dict`, which would have taught the next reader to
+    copy type hints into a stub to keep a test quiet. What makes a double
+    evidence is that it can be CALLED exactly as the real thing; the
+    annotations are not that question, and a pin whose subject is wider than
+    its name is the fault this whole evening has been about.
+    """
+    import inspect
+
+    from brain.store.store import Store as RealStore
+
+    def convention(fn):
+        return [(p.name, p.kind, p.default is inspect.Parameter.empty)
+                for p in inspect.signature(fn).parameters.values()]
+
+    assert convention(Store.append) == convention(RealStore.append), (
+        "the double's append must be callable exactly as the production "
+        "store's, or every arm in this file is evidence about a store that "
+        "does not exist")
+
+
+@pytest.mark.asyncio
+async def test_THE_ROW_CARRIES_A_WRITER_AND_THE_CALL_SURVIVES_IT():
+    """The fix itself: the call names its writer and the row lands.
+
+    On the pre-fix code this fails at the `append` above -- no `writer=`
+    against a keyword-only required parameter -- and the registry's handler
+    turns that into the absence the whole file exists to prevent.
+    """
+    store = Store()
+    reg = ToolRegistry([tool()])
+
+    await run(reg, "roon_search", '{"query": "x"}',
+              store=store, run_id="r1", session_id="reachy")
+
+    assert store.writers == ["brain.tools.registry"], \
+        "the writer is the module that decided, as every other call site spells it"
+    assert len(store.tool_calls()) == 1

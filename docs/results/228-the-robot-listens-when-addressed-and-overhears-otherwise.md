@@ -1186,3 +1186,202 @@ correct, and the hole is in the wiring neither of them mentions.
    the same 2 reasons again.**
 4. **The three publish-surface fixes** (6.5), one line each.
 5. **Ryan's word on the mute** (RYAN-DECISIONS 94), with 6.4's sizing figure.
+
+---
+
+## 7. Step 1b: the four producers wired, and the two that were not what they looked like
+
+Box: **gx10-2**, on the planning session's ruling of 2026-10-22 22:07Z, built
+on gx10-1's step 6 read (§6). Ordered after 255 step 1's receipt and before
+254.
+
+### 7.1 What was actually missing: callers, not functions
+
+§6.1's census is confirmed here and it is the whole of the diagnosis. The five
+transition functions were written, tested and correct. Four of them had no
+production caller, so the state machine had one entrance and one exit:
+`step_voice` from the gate, and a dismissal phrase or a restart out.
+
+**THE SUITE THAT SHIPPED IT WAS GREEN ON ALL FIVE.** It drove the functions
+directly. That is why every test added here drives the CALLER with the EVENT
+-- a wake row through `MindLoop.tick_presence`, a scene through the moment
+task's tick, a `web` turn through `GateStack.decide` -- and asserts the state
+afterwards. A test in this slice that called `step_arrival` would be the
+defect reproduced in the test suite, which is the shape §6.6 names.
+
+The pin is `test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON`:
+an AST scan over `brain/src` asserting every `step_*` is called from outside
+its own module. A sixth arriving unwired reds there rather than shipping.
+
+### 7.2 The one refactor, and why it is load-bearing
+
+The tail of `_addressing` -- set the state, write the transition row, honour a
+withdrawal, save -- is now `GateStack._addressing_apply(step)`. It was inline
+with one producer; step 1b adds four, and four copies of that tail are four
+places for the withdrawal to be forgotten. Extracting it is what let the three
+new producers be three short methods with nothing to get wrong.
+
+### 7.3 Opener 2 fires on the GREETING, not on the wake
+
+`step_arrival` is called from `MindLoop.tick_presence`, at the point the
+arrival wake is submitted and **only when `run_id is not None`**.
+
+This is a second callable beside the existing `arrival_wake`, not a second job
+for it, and the two fire at different moments on purpose. `arrival_wake` fires
+on the wake EXISTING, because the rest scalar should stir the moment
+perception sees somebody. Opener 2 is "somebody arrived **and the robot greets
+them**", and a wake the name-ask refuses is consumed without a word being
+said. One callable doing both would open a conversation the robot never
+started -- and before this slice that state could only be closed by a
+dismissal phrase or a restart, so the bug would have been strictly worse than
+the hole it was fixing.
+
+The person comes from the wake's `arrival:<name>` kind through
+`presence.arrival_subject`, never from the turn: the greeting reaches the
+engine with `via=None` and a NULL `turns.source` (brief 163), so a state
+machine taking its `who` from the turn would open with nobody. That is
+`step_arrival`'s own docstring, now true of a caller as well.
+
+### 7.4 The timeouts run on the social tick, and an unreadable mute is not a mute
+
+`step_tick` is called from `MomentTask.tick`, immediately after `Moment.tick`
+and before the answers and initiations. Immediately after, because `_best_f`
+is the figure that tick just computed and a second `best_focus` call would be
+two readings of one question inside one tick. Before the acts, because a
+remark decided this tick must not be made into a conversation the mute already
+ended.
+
+`best_f` and `follow_f` are passed IN, which `step_tick`'s docstring requires
+so `addressing.py` holds no fourth spelling of rules 5's ladder.
+
+**`scene["muted"]` IS THREE-STATE AND BECOMES TWO HERE.** True, False, or None
+when the row could not be read; None becomes False, meaning "do not close".
+That is the direction every failure in this layer takes and it is written at
+the line, because a bare `bool()` over a three-state field is an absence
+silently read as a value -- the shape this project keeps paying for. The arm
+is tested.
+
+This is the fix for the measured fault: §6.4's 2 h 45 m 48 s OPEN state through
+a hard mute, and the 89 `person.leave` rows that closed nothing.
+
+### 7.5 The remark's window is stamped BEFORE the act, which is not the obvious side
+
+`step_robot_spoke` is called from `MomentTask._perform`, before the `await`.
+
+"Where the robot's reply finishes" suggests stamping after. It is wrong here:
+`perform` is what speaks, so awaiting it puts the window's base at the END of
+the robot's sentence, on a path whose own `now` was taken at the start -- and a
+turn arriving mid-act would be judged against a base that did not yet exist.
+The state machine's contract is that the stamp is the occasion. A `perform`
+that declines to speak costs one re-stamp of a window nobody is waiting on,
+which is the cheap direction.
+
+Before this, `spoke_at` was stamped only by the voice path, so the 20 s reply
+window existed for replies the robot made to being spoken to and **not for the
+remarks it started** -- which are exactly the ones step 4 means to wait after.
+
+### 7.6 Opener 3 is half reachable, and the other half is recorded rather than wired
+
+The brief asked whether `step_wake` has a producer outside the voice path.
+It has exactly one of its two.
+
+**The console IS reachable and is wired.** A console action arrives as the
+`web` trigger, which `states.WAKE_TRIGGERS` already declares to be "a person
+is reaching for the robot" alongside his voice and a person appearing in the
+room. It reached `GateStack._decide` and returned at the voice-only guard, so
+the addressing state never saw it: Ryan typing to the robot and then speaking
+were two strangers. `note_wake` is called from that branch, for `web` only --
+the complement is tested, because `proactive` takes the same branch and must
+never open.
+
+**The touch is UNREACHABLE and that is not an oversight.** A `touch` frame is
+telemetry (`body/telemetry.py`, contract 3.6): it becomes a row and never a
+`Turn`, so there is no trigger, no gate call, and no occasion on which
+`step_wake` could fire from it. It is recorded here and at `note_wake` rather
+than wired, because an empty branch written for it would be a producer that
+reads as present and fires zero times -- which is the exact shape of the four
+this step repairs.
+
+`speaks_first` stays a parameter and nothing passes True: the console's own
+acts are not yet distinguished from the person's. That is the touch finding's
+smaller sibling and is named rather than left.
+
+### 7.7 §6.5's three publish faults, with one cure changed and one fault found in the fix
+
+All three confirmed at source on this box before anything was changed. Every
+one of gx10-1's three line numbers had already drifted -- this box's tree had
+moved by ~30 lines that evening -- so each was located by content. The
+citation rule earning its keep three times in one evening.
+
+1. **`window_left_s` across two clocks: FIXED, and it is the real bug of the
+   three.** The health surface passed `time.time()`; `window_left` does
+   `spoke_at + REPLY_WINDOW_S - now` with `spoke_at` monotonic. The difference
+   is about -1.79e9, which `max(0.0, ...)` floors to exactly 0.0 -- so the
+   surface published "the reply window ran out" with up to 20 s left, as the
+   very value whose 0.0-vs-None distinction its own docstring exists to
+   protect. It takes the gate's clock now, and the pin that drives the
+   non-None branch is new: the old one asserted `is None`, the one branch the
+   mix could not reach, so the arm that would have failed was never written.
+
+2. **`since` is no longer published raw.** It is CLOCK_MONOTONIC and reached
+   the page under a name that reads as an age. The state row keeps it, because
+   monotonic is correct for a state machine comparing its own stamps; the human
+   surface gets `open_for_s`, derived against the same clock the stamp came
+   from.
+
+3. **`wake_names`: the cure is a NEW FIELD, not a widening.** gx10-1's reading
+   is right -- the published list omits the seeded ASR aliases and `robot`,
+   and both live opens matched `robot`, so the field a reader consults to
+   explain an open did not contain the value that caused them. Widening it was
+   the obvious repair and is the wrong one: `wake_names` is correct about its
+   own subject, and widening would make a correct field wrong so it could
+   answer a question it was never asked -- results 253 §7.6's shape worn as a
+   cure. `/health.gates.addressing_openers` publishes the matcher's actual
+   list instead. gx10-1 agreed and confirmed its §6.5(c) proposes no widening,
+   so nothing in the record needed retracting.
+
+**AND THE FIRST VERSION OF FIX 1 WAS WORSE THAN THE BUG.** It read
+`self.gates.clock.now()` at the top of the block. `LoopClock.now()` is
+`asyncio.get_running_loop().time()` and RAISES off the loop; `/health` is
+served from the loop, so production was fine, but every off-loop caller's
+whole addressing block became `{"mode": None, "error": ...}` -- trading a
+wrong number for no block at all, for a reason having nothing to do with
+addressing. Caught by the existing health test going red. The clock read has
+its own `try` now, and `clock_read` is published unconditionally as a third
+state, so None in the two derived fields is never read as "no window and no
+stamp". A key that appeared only on failure would have been the
+conditional-key fault named at `_health_social`.
+
+### 7.8 The persisted stamps, and the complement gx10-1 did not send
+
+gx10-1's `from_row` hazard is confirmed: the function has no caller in any src
+dir (the other `from_row` hits in a grep are five different functions), the
+row survives a reboot, and it carries no boot id, so a persisted `since` is a
+monotonic stamp from a clock that no longer exists.
+
+**Its twin is `spoke_at`, and it is worse.** `since` would decode through the
+console's non-negative age helper as a plausible age. `spoke_at` reaches
+arithmetic: `window_left` subtracts it from a live `now` and `max(0.0, ...)`
+turns the nonsense into an exact 0.0 -- "the reply window ran out". Guarding
+one stamp and leaving the other would be results 253 §7.8's fourth shape, a
+correct narrowing whose complement went unwritten, so both are taken from the
+caller's `now`. Tested across a simulated reboot: a row written under one
+monotonic base, read under another.
+
+### 7.9 Two defects found by the pin's own scan, reported and not fixed here
+
+Compiling every file under `brain/src` to find the callers re-raised two
+`SyntaxWarning`s that an import from cache does not show:
+`console/perception_views.py:1680` and `context/blocks.py:808` each carry a
+`\w` in a NON-RAW docstring. Harmless at runtime today, warned on by Python
+3.12, and a `SyntaxError` in a later one. They are outside this slice and are
+reported rather than fixed, so the slice stays readable; the pin suppresses
+the warning with the reason at the line rather than silencing it blind.
+
+### 7.10 What step 1b does NOT do
+
+* **Nothing is live.** gx10-1 holds the robot; this lands in the tree.
+* **`speaks_first` has no caller**, §7.6.
+* **The decay close now has a producer but no measured firing.** §6.4's
+  reasons can all fire; whether they DO is gx10-1's step 6 re-read, which
+  §6.7 owes.
