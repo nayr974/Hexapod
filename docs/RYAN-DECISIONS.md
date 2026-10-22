@@ -51,7 +51,7 @@ phantom tap and one console click clears it.**
 
 **Ryan's answer (verbatim):** "add "I'm busy", but I'm worried these words / phrases will get caught out of turn. Can we use the decision engine to decide if the given sentance is telling the robot to silence?"
 
-**Action:** "I'm busy" joins the list; the phrase list becomes the CANDIDATE trigger and the decision engine (D1, the ADDRESSED machinery of 158) confirms that the sentence tells the robot to be quiet before the 15-minute withdrawal is taken; an unconfirmed candidate withdraws nothing and writes a row. Brief 253.
+**Action:** "I'm busy" joins the list; the phrase list becomes the CANDIDATE trigger and the decision engine (D1, the ADDRESSED machinery of 158) confirms that the sentence tells the robot to be quiet before the 15-minute withdrawal is taken; an unconfirmed candidate withdraws nothing and writes a row. Brief 253. **Ryan, 2026-10-22 17:15Z (verbatim):** "let's make it not 15 minutes, let's make it 30 minutes": the withdrawal is 30 minutes (1,800 s), landed by 253.
 
 ### 80. Let gx10-1 run the engine's qualification tool for the cutover (2026-10-16; CLOSED 2026-10-19 20:49Z)
 **Ryan, 2026-10-19 18:41Z, verbatim:** "80. Give me the command". The command given: in gx10-1's own Claude Code session, `/permissions`, the Allow list, add the rule `Bash(python deploy/model-performance-d9d10/live_plan.py:*)` (and `Bash(uv run python deploy/model-performance-d9d10/live_plan.py:*)` if gx10-1 runs it under uv); the entry closes when gx10-1 reports the tool runs. Nothing waits on it (the swap is not recommended today). **Ryan, 2026-10-19 18:48Z, verbatim: "done"** (the rule added in gx10-1's session); gx10-1 runs `capture` once and reports.

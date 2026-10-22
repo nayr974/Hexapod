@@ -49,7 +49,8 @@ gx10-2 (builds brain, mind, social, perception and tools code):
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 (the console reads the live gate modes, not the knobs mirror), then
-   253 (a dismissal is confirmed by the decision engine; Ryan's answer to 98),
+   253 (a dismissal is confirmed by the decision engine and withdraws for 30
+   minutes, not 15; Ryan's answers to 98),
    then 252 (a boot probe that fails retries instead of latching), then 250 (a
    job that loses its output does not record success).
 4. 247 (`make precheck` before any receipt is armed), then 246 (the receipt

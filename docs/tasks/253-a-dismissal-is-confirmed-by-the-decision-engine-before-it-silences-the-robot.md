@@ -4,6 +4,8 @@ Box: **gx10-2** (`brain/decision/questions.py`, `brain/social/addressing.py`, `m
 
 ## What Ryan ruled
 
+RULED 2026-10-22 17:15Z (Ryan, verbatim: "let's make it not 15 minutes, let's make it 30 minutes"): the withdrawal is THIRTY minutes, `Moment.withdraw(who, for_s=1800)`; 228 step 1's 900 s is changed to 1,800 s in this landing, as one constant with its test, and every '15 minutes' below reads 30.
+
 A phrase match alone no longer buys 15 minutes of silence. The phrase list (`TOLD_SILENT_RE`, the live seven plus "I'm busy") is the CANDIDATE trigger: a sentence that matches is put to the decision engine with the question "is this person telling the robot to be quiet or leave them alone?", and only a confirmed answer at or above its floor takes `Moment.withdraw(who, for_s=900)`. An unconfirmed or `unclear` candidate withdraws nothing and writes a row saying so, so "stop the music" and "I'm busy tomorrow, remind me" stop costing a quarter of an hour. The model is asked only on a candidate, so the cost is bounded by the phrase rate, not the turn rate.
 
 ## Steps
