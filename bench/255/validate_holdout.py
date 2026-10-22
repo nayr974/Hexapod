@@ -137,21 +137,30 @@ def main() -> int:
     calls = consume_call_sites()
     for where, kws in sorted(calls.items()):
         print(f"       consume at {where}  kwargs: {kws or '[]'}")
-    worth_site = [w for w in calls if w.endswith("social/decide.py:299")]
-    resp_site = [w for w in calls if w.endswith("social/decide.py:727")]
-    dis_site = [w for w in calls if w.endswith("turn/gates.py:2810")]
-    check(len(worth_site) == 1 and not any(k.startswith("allowed=")
-                                           for k in calls[worth_site[0]]),
-          "worth: 1 of 1 call site is social/decide.py:299 and passes NO "
-          "allowed= (the allowed set rejects nothing for this question)")
-    check(len(resp_site) == 1 and not any(k.startswith("allowed=")
-                                          for k in calls[resp_site[0]]),
-          "response: 1 of 1 call site is social/decide.py:727 and passes NO "
-          "allowed=")
+    #: **A CALL SITE IS LOCATED BY ITS FILE AND BY WHAT IT PASSES, NEVER BY
+    #: ITS LINE.** The first version of this block pinned
+    #: `turn/gates.py:2810`, and task 228 step 1b added six lines above that
+    #: call the same evening: the checker REFUSED a set nothing was wrong
+    #: with, because its subject was a line number another box had moved.
+    #: That is the stale-citation family inside the instrument built to stop
+    #: it, and the repair is to assert the thing the measurement actually
+    #: depends on -- which file consumes, and with which allowed set. The
+    #: line is still PRINTED above, as evidence, and never asserted.
+    def sites_in(suffix: str) -> list[str]:
+        return [w for w in calls if w.rsplit(":", 1)[0].endswith(suffix)]
+
+    worth_site = sites_in("social/decide.py")
+    dis_site = sites_in("turn/gates.py")
+    no_allowed = [w for w in worth_site
+                  if not any(k.startswith("allowed=") for k in calls[w])]
+    check(len(worth_site) == 2 and len(no_allowed) == 2,
+          f"worth and response: {len(no_allowed)} of {len(worth_site)} "
+          "consume call sites in social/decide.py pass NO allowed= (so the "
+          "allowed set rejects nothing for either question)")
     check(len(dis_site) == 1 and any(k == "allowed=questions.DISMISSAL_WITHDRAWING"
                                      for k in calls[dis_site[0]]),
-          "dismissal: 1 of 1 call site is turn/gates.py:2810 and passes "
-          "allowed=questions.DISMISSAL_WITHDRAWING")
+          f"dismissal: 1 of 1 call site in turn/gates.py ({dis_site[0] if dis_site else 'ABSENT'}) "
+          "passes allowed=questions.DISMISSAL_WITHDRAWING")
     mentions_addressed = sorted(w for w, kws in calls.items()
                                 if any("ADDRESSED" in k for k in kws))
     check(mentions_addressed == [],

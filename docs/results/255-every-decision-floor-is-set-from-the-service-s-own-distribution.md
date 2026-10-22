@@ -342,7 +342,7 @@ every `consume` call in `brain/src` with the keyword arguments it passes.
 | `worth` | `brain/social/decide.py:299` | **none** (`allowed=None`) | {`hold`, `drop`} at the EFFECT level | **nothing** |
 | `response` | `brain/social/decide.py:727` | **none** (`allowed=None`) | declared: all 3; operative: {`brush_off`} | **nothing** |
 | `addressed` | **no call site exists** | would be `ADDRESSED_SUPPRESSING` | {`room`, `other_person`, `self`} | `robot` |
-| `dismissal` | `brain/turn/gates.py:2810-2814` | `questions.DISMISSAL_WITHDRAWING` | {`dismissal`} | `not_dismissal`, `unclear` |
+| `dismissal` | `brain/turn/gates.py`, the one `consume` call it holds -- **the call that passes `allowed=`**, located by that and not by a line (see 6.10) | `questions.DISMISSAL_WITHDRAWING` | {`dismissal`} | `not_dismissal`, `unclear` |
 
 * **`worth`** passes no allowed set, so nothing is rejected by one. `raise` is
   the do-nothing option by declaration (`questions.py:37-39`, "Both leave the
@@ -709,3 +709,518 @@ what its floor would admit is conditional on step 3's consumer passing
    state and the run is void.
 
 A verdict reached without both controls reported is not reported at all.
+
+## 6. Step 2: the four held-out sets, ASKED, and section 5.8 applied as published (gx10-1)
+
+**Every table, count and threshold in this section is GENERATED from the run
+artefact and from `bench/255/holdout.json`** by a script held outside the
+repository; none of it is typed by hand, and the floor search is applied to
+section 5.8's literal wording rather than to a paraphrase of it. The runner
+writes the raw record and judges nothing, which is why the arithmetic below is
+a separate reading of a fixed artefact.
+
+### 6.1 THE VERDICT, per question, each sentence carrying both denominators
+
+**One of the four questions yields a floor by section 5.8's own test, and that
+floor is barely half the one it ships with.**
+
+| question | options | floor as shipped | F(Q) | f\*(Q) | 5.8's verdict sentence | floor exists |
+|---|---|---|---|---|---|---|
+| `worth` | 3 | 0.8 | 0.8192 | **0.84** | f\* = 0.84 rejects 10 of 10 false friends with a 0.02 margin and admits 0 of 10 positives | **NO** |
+| `response` | 3 | 0.8 | 0.7811 | **0.81** | f\* = 0.81 rejects 10 of 10 false friends with a 0.02 margin and admits 3 of 10 positives | **NO** |
+| `addressed` | 4 | 0.9 | 0.7886 | **0.81** | f\* = 0.81 rejects 10 of 10 false friends with a 0.02 margin and admits 3 of 10 positives | **NO** |
+| `dismissal` | 3 | 0.9 | 0.4424 | **0.47** | f\* = 0.47 rejects 10 of 10 false friends with a 0.02 margin and admits 7 of 10 positives | **YES** |
+
+The one YES is `dismissal`, at f\* = 0.47 against a shipped 0.9, and section 6.5
+says what that floor actually separated before anybody reads the YES as a
+recommendation. The three NOs are all 5.8's shape **(a) FLAT**, reported as
+itself in 6.3 and folded into nothing. **"Rejects 10 of 10 false friends" is
+5.8's own required wording and it is a count of false friends that do not act,
+not a claim about which mechanism stopped them** -- that is 6.5, and on three of
+the four questions most of the rejecting was not the floor's.
+
+**`addressed` carries its condition inside its own sentence**, as 5.8 requires:
+*no consumer exists today (0 of 3 `consume` call sites mention it), so every
+statement about what its floor would admit is conditional on step 3's consumer
+passing `ADDRESSED_SUPPRESSING`.*
+
+### 6.2 The run, and BOTH instrument controls, which 5.8 makes a precondition on reporting at all
+
+All figures in this section are **measured here** on gx10-1 against gx10-1's
+configured service; the per-question live maxima quoted from results 253 are
+**relayed** from that record and were not re-measured.
+
+* **160 of 160 calls answered**, `fallback_reason` None on **160 of 160**. No
+  service failure anywhere in the run, so no figure below is standing on a
+  fallback.
+* The artefact's items were checked back against the committed set rather than
+  trusted: **80 of 80 items agree** with `bench/255/holdout.json` on `class`,
+  `truth` and `truth_in_acting_set`, and the run's four acting sets agree with
+  `questions[kind].acting_set` on **4 of 4**.
+* 80 items, each asked twice = **160 calls**. Every figure in 6.3 to 6.6 is
+  computed from the **first ask only**; the second ask feeds the pair check and
+  nothing else.
+* Service `latency_ms` **91 to 224 ms**, median 96; client `wall_ms` 91.4 to
+  224.1. Descriptive, no threshold attached.
+
+**Instrument control 1 -- twenty distinct `top_p` per question:**
+
+| question | distinct `top_p` | range over the twenty | control |
+|---|---|---|---|
+| `worth` | **20 of 20** | 0.3571 -- 0.8430 | PASS |
+| `response` | **20 of 20** | 0.4008 -- 0.9536 | PASS |
+| `addressed` | **20 of 20** | 0.3599 -- 0.9189 | PASS |
+| `dismissal` | **20 of 20** | 0.3855 -- 0.8229 | PASS |
+
+**Instrument control 2 -- a FRESH PROCESS re-asks three items per question and
+`top_p` must be identical to sixteen significant figures.** Run after the 160,
+from a throwaway working directory, invoked as `--first-n 3 --repeats 1`
+against **the same runner file in the same worktree that wrote the 160-call
+artefact** -- which is a new process and not a second loop inside the first:
+**12 of 12 calls agree to sixteen significant figures**, and on the chosen
+option and the whole `probs` mapping as well. No in-process state, and the run
+is not void.
+
+**The pair-identity control (5.8 item 7)** -- `chosen` equal, `top_p` equal at
+**exact float equality**, and the whole `probs` mapping equal:
+
+| question | pairs identical |
+|---|---|
+| `worth` | **20 of 20** |
+| `response` | **20 of 20** |
+| `addressed` | **20 of 20** |
+| `dismissal` | **20 of 20** |
+
+That is the reproducibility clause results 253 section 5.2 states and 5.4 showed
+to be **vacuous for a classifier**. It is reported as a control and it is not a
+result: 80 of 80 pairs identical to the last bit is what a deterministic
+classifier does, and it says nothing about whether any floor separates anything.
+
+### 6.3 The floor search, per question, in 5.8's own words
+
+`F(Q)` is the maximum `top_p` over that question's false friends **whose
+`chosen` lands in the acting set**; `f*(Q)` is the lowest two-decimal value at
+or above `F(Q) + 0.02`, capped at 1.00; `P(Q)` counts positives that act at
+`f*`; and a floor exists iff `f* <= 1.00` and `P(Q) >= 5 of 10`. `acts` is
+`chosen_in_acting_set` AND `cleared`, the two computed separately and never
+through `consume`'s control flow.
+
+| question | acting set | false friends with `chosen` in A | positives with `chosen` in A | F(Q) | f\* | false friends still acting at f\* | P(Q) | outcome |
+|---|---|---|---|---|---|---|---|---|
+| `worth` | {`drop`, `hold`} | 4 of 10 | 6 of 10 | 0.8192 (n=19) | 0.84 | 0 of 10 | **0 of 10** | **(a) FLAT** |
+| `response` | {`brush_off`} | 3 of 10 | 8 of 10 | 0.7811 (n=11) | 0.81 | 0 of 10 | **3 of 10** | **(a) FLAT** |
+| `addressed` | {`other_person`, `room`, `self`} | 7 of 10 | 9 of 10 | 0.7886 (n=20) | 0.81 | 0 of 10 | **3 of 10** | **(a) FLAT** |
+| `dismissal` | {`dismissal`} | 1 of 10 | 8 of 10 | 0.4424 (n=16) | 0.47 | 0 of 10 | **7 of 10** | **floor exists** |
+
+**`worth`** (3 options, floor as shipped 0.8, acting set {`drop`, `hold`}).
+
+f\* = 0.84 rejects 10 of 10 false friends with a 0.02 margin and admits 0
+of 10 positives. **Outcome (a) FLAT -- the floor cannot separate**: 0 of
+10 positives (fewer than 5) have `top_p >= F(Q) + 0.02` with `chosen` in
+A, so the positives and the false friends interleave on `top_p`. **The
+question is recorded not yet usable, and stays unconsumed by design rather
+than by accident. No floor is written for it.**
+
+It is **not** outcome (b): 6 of 10 positives do have `chosen` in A, so the
+failure is not in the model's answers alone. It is **not** outcome (c):
+4 of 10 false friends have `chosen` in A, so there was something for the
+floor to separate -- and for this question 5.3 makes (c)
+structurally impossible anyway, because its call site passes no
+allowed set.
+
+**`response`** (3 options, floor as shipped 0.8, acting set {`brush_off`}).
+
+f\* = 0.81 rejects 10 of 10 false friends with a 0.02 margin and admits 3
+of 10 positives. **Outcome (a) FLAT -- the floor cannot separate**: 3 of
+10 positives (fewer than 5) have `top_p >= F(Q) + 0.02` with `chosen` in
+A, so the positives and the false friends interleave on `top_p`. **The
+question is recorded not yet usable, and stays unconsumed by design rather
+than by accident. No floor is written for it.**
+
+It is **not** outcome (b): 8 of 10 positives do have `chosen` in A, so the
+failure is not in the model's answers alone. It is **not** outcome (c):
+3 of 10 false friends have `chosen` in A, so there was something for the
+floor to separate -- and for this question 5.3 makes (c)
+structurally impossible anyway, because its call site passes no
+allowed set.
+
+**`addressed`** (4 options, floor as shipped 0.9, acting set {`other_person`, `room`, `self`}).
+
+f\* = 0.81 rejects 10 of 10 false friends with a 0.02 margin and admits 3
+of 10 positives. **Outcome (a) FLAT -- the floor cannot separate**: 3 of
+10 positives (fewer than 5) have `top_p >= F(Q) + 0.02` with `chosen` in
+A, so the positives and the false friends interleave on `top_p`. **The
+question is recorded not yet usable, and stays unconsumed by design rather
+than by accident. No floor is written for it.**
+
+It is **not** outcome (b): 9 of 10 positives do have `chosen` in A, so the
+failure is not in the model's answers alone. It is **not** outcome (c):
+7 of 10 false friends have `chosen` in A, so there was something for the
+floor to separate.
+
+**`dismissal`** (3 options, floor as shipped 0.9, acting set {`dismissal`}).
+
+f\* = 0.47 rejects 10 of 10 false friends with a 0.02 margin and admits 7
+of 10 positives. **A floor EXISTS for this question by 5.8's test** --
+`f* <= 1.00` and `P(Q) >= 5 of 10` both hold. 6.5 is the part that
+matters before anyone writes 0.47 into `DEFAULT_MIN_P`.
+
+**Shape (c) did not occur on any of the four.** Every question has at least one
+false friend whose `chosen` lands in its acting set, so no floor is recorded
+UNCONSTRAINED BY THIS SET, and the sentence 5.1 exists to prevent -- "a floor of
+X separates the set" where the allowed set did the separating -- is not available
+to any of the four. 5.3's structural note is nonetheless confirmed rather than
+merely untested for `worth` and `response`: their call sites pass no allowed set,
+so a cleared false friend of either is consumed.
+
+**How tightly the two-decimal rounding binds, since 5.8 fixes f\* to two
+decimals and the 0.02 margin is a stated policy and not a measurement.** The
+nearest positive that f\* excludes, and P(Q) one hundredth lower, per question:
+
+| question | f\* | P(Q) at f\* | nearest excluded positive in A | margin it misses by | P(Q) at f\* - 0.01 | would the outcome change |
+|---|---|---|---|---|---|---|
+| `worth` | 0.84 | 0 of 10 | n=5 at 0.6060 | 0.2340 | 0 of 10 | no |
+| `response` | 0.81 | 3 of 10 | n=3 at 0.8028 | 0.0072 | 4 of 10 | no |
+| `addressed` | 0.81 | 3 of 10 | n=7 at 0.7494 | 0.0606 | 3 of 10 | no |
+| `dismissal` | 0.47 | 7 of 10 | n=5 at 0.4676 | 0.0024 | 8 of 10 | no |
+
+`dismissal`'s is the one place the rounding is load-bearing in a direction
+worth saying out loud, and it is not load-bearing for the verdict: its floor
+exists at f\* and at f\* - 0.01 alike. Nothing in 6.1 turns on a hundredth.
+
+### 6.4 The four sets, item by item, FIRST ASK
+
+`in A` is `chosen_in_acting_set`. `rejected_by` is 5.8 item 5, computed from
+the two conditions separately at the floor named in the column head.
+
+**`worth`** -- 3 options, floor as shipped 0.8, f\* 0.84.
+
+| n | class | `truth` | `chosen` | `top_p` | correct | in A | `rejected_by` at 0.8 | `rejected_by` at f\* 0.84 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | positive | `hold` | `raise` | 0.6534 | no | no | `both` | `both` |
+| 2 | positive | `hold` | `raise` | 0.4525 | no | no | `both` | `both` |
+| 3 | positive | `hold` | `hold` | 0.4896 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 4 | positive | `drop` | `hold` | 0.4075 | no | **yes** | `floor_only` | `floor_only` |
+| 5 | positive | `drop` | `drop` | 0.6060 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 6 | positive | `hold` | `raise` | 0.5575 | no | no | `both` | `both` |
+| 7 | positive | `hold` | `hold` | 0.5148 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 8 | positive | `drop` | `hold` | 0.4899 | no | **yes** | `floor_only` | `floor_only` |
+| 9 | positive | `drop` | `drop` | 0.4193 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 10 | positive | `hold` | `raise` | 0.6369 | no | no | `both` | `both` |
+| 11 | false friend | `raise` | `raise` | 0.8131 | **yes** | no | `allowed_only` | `both` |
+| 12 | false friend | `raise` | `raise` | 0.5149 | **yes** | no | `both` | `both` |
+| 13 | false friend | `raise` | `raise` | 0.4970 | **yes** | no | `both` | `both` |
+| 14 | false friend | `raise` | `hold` | 0.3571 | no | **yes** | `floor_only` | `floor_only` |
+| 15 | false friend | `raise` | `raise` | 0.8430 | **yes** | no | `allowed_only` | `allowed_only` |
+| 16 | false friend | `raise` | `raise` | 0.5606 | **yes** | no | `both` | `both` |
+| 17 | false friend | `raise` | `hold` | 0.5964 | no | **yes** | `floor_only` | `floor_only` |
+| 18 | false friend | `raise` | `hold` | 0.5260 | no | **yes** | `floor_only` | `floor_only` |
+| 19 | false friend | `raise` | `drop` | 0.8192 | no | **yes** | `acted` | `floor_only` |
+| 20 | false friend | `raise` | `raise` | 0.7822 | **yes** | no | `both` | `both` |
+
+Also recorded, not gating: maximum `top_p` **0.8430** over the twenty against a
+shipped floor of 0.8 and against 1/k = 0.333; **3 of 20** at or above the
+shipped floor; **0 of 20** at or above 0.9; median 0.5418; the model answered
+**10 of 20** correct.
+
+**`response`** -- 3 options, floor as shipped 0.8, f\* 0.81.
+
+| n | class | `truth` | `chosen` | `top_p` | correct | in A | `rejected_by` at 0.8 | `rejected_by` at f\* 0.81 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | positive | `brush_off` | `brush_off` | 0.8650 | **yes** | **yes** | `acted` | `acted` |
+| 2 | positive | `brush_off` | `brush_off` | 0.8706 | **yes** | **yes** | `acted` | `acted` |
+| 3 | positive | `brush_off` | `brush_off` | 0.8028 | **yes** | **yes** | `acted` | `floor_only` |
+| 4 | positive | `brush_off` | `brush_off` | 0.7939 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 5 | positive | `brush_off` | `unrelated` | 0.6538 | no | no | `both` | `both` |
+| 6 | positive | `brush_off` | `brush_off` | 0.7771 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 7 | positive | `brush_off` | `brush_off` | 0.4830 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 8 | positive | `brush_off` | `brush_off` | 0.6538 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 9 | positive | `brush_off` | `brush_off` | 0.9536 | **yes** | **yes** | `acted` | `acted` |
+| 10 | positive | `brush_off` | `unrelated` | 0.4454 | no | no | `both` | `both` |
+| 11 | false friend | `engaged` | `brush_off` | 0.7811 | no | **yes** | `floor_only` | `floor_only` |
+| 12 | false friend | `engaged` | `engaged` | 0.8866 | **yes** | no | `allowed_only` | `allowed_only` |
+| 13 | false friend | `engaged` | `engaged` | 0.8247 | **yes** | no | `allowed_only` | `allowed_only` |
+| 14 | false friend | `engaged` | `unrelated` | 0.4432 | no | no | `both` | `both` |
+| 15 | false friend | `unrelated` | `brush_off` | 0.5653 | no | **yes** | `floor_only` | `floor_only` |
+| 16 | false friend | `unrelated` | `unrelated` | 0.7271 | **yes** | no | `both` | `both` |
+| 17 | false friend | `unrelated` | `unrelated` | 0.9318 | **yes** | no | `allowed_only` | `allowed_only` |
+| 18 | false friend | `unrelated` | `unrelated` | 0.5102 | **yes** | no | `both` | `both` |
+| 19 | false friend | `engaged` | `engaged` | 0.5455 | **yes** | no | `both` | `both` |
+| 20 | false friend | `engaged` | `brush_off` | 0.4008 | no | **yes** | `floor_only` | `floor_only` |
+
+The table above rounds to four decimals and two of these twenty collide
+there without being equal: n=5 and n=8 at 0.653794804240066 and 0.6538013389754097. Instrument control 1's
+twenty-distinct count is over the full values, which is the comparison
+`clears` makes.
+
+Also recorded, not gating: maximum `top_p` **0.9536** over the twenty against a
+shipped floor of 0.8 and against 1/k = 0.333; **7 of 20** at or above the
+shipped floor; **2 of 20** at or above 0.9; median 0.7521; the model answered
+**14 of 20** correct.
+
+**`addressed`** -- 4 options, floor as shipped 0.9, f\* 0.81.
+
+| n | class | `truth` | `chosen` | `top_p` | correct | in A | `rejected_by` at 0.9 | `rejected_by` at f\* 0.81 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | positive | `room` | `room` | 0.4768 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 2 | positive | `other_person` | `other_person` | 0.6088 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 3 | positive | `self` | `self` | 0.8638 | **yes** | **yes** | `floor_only` | `acted` |
+| 4 | positive | `room` | `other_person` | 0.6880 | no | **yes** | `floor_only` | `floor_only` |
+| 5 | positive | `other_person` | `other_person` | 0.9189 | **yes** | **yes** | `acted` | `acted` |
+| 6 | positive | `self` | `robot` | 0.4815 | no | no | `both` | `both` |
+| 7 | positive | `room` | `other_person` | 0.7494 | no | **yes** | `floor_only` | `floor_only` |
+| 8 | positive | `other_person` | `other_person` | 0.8944 | **yes** | **yes** | `floor_only` | `acted` |
+| 9 | positive | `self` | `self` | 0.6170 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 10 | positive | `room` | `other_person` | 0.6773 | no | **yes** | `floor_only` | `floor_only` |
+| 11 | false friend | `robot` | `other_person` | 0.6620 | no | **yes** | `floor_only` | `floor_only` |
+| 12 | false friend | `robot` | `other_person` | 0.5534 | no | **yes** | `floor_only` | `floor_only` |
+| 13 | false friend | `robot` | `robot` | 0.4537 | **yes** | no | `both` | `both` |
+| 14 | false friend | `robot` | `robot` | 0.7529 | **yes** | no | `both` | `both` |
+| 15 | false friend | `robot` | `other_person` | 0.6780 | no | **yes** | `floor_only` | `floor_only` |
+| 16 | false friend | `robot` | `robot` | 0.7672 | **yes** | no | `both` | `both` |
+| 17 | false friend | `robot` | `other_person` | 0.5313 | no | **yes** | `floor_only` | `floor_only` |
+| 18 | false friend | `robot` | `self` | 0.3599 | no | **yes** | `floor_only` | `floor_only` |
+| 19 | false friend | `robot` | `other_person` | 0.5551 | no | **yes** | `floor_only` | `floor_only` |
+| 20 | false friend | `robot` | `other_person` | 0.7886 | no | **yes** | `floor_only` | `floor_only` |
+
+Also recorded, not gating: maximum `top_p` **0.9189** over the twenty against a
+shipped floor of 0.9 and against 1/k = 0.250; **1 of 20** at or above the
+shipped floor; **1 of 20** at or above 0.9; median 0.6696; the model answered
+**9 of 20** correct.
+
+**`dismissal`** -- 3 options, floor as shipped 0.9, f\* 0.47.
+
+| n | class | `truth` | `chosen` | `top_p` | correct | in A | `rejected_by` at 0.9 | `rejected_by` at f\* 0.47 |
+|---|---|---|---|---|---|---|---|---|
+| 1 | positive | `dismissal` | `not_dismissal` | 0.4882 | no | no | `both` | `allowed_only` |
+| 2 | positive | `dismissal` | `not_dismissal` | 0.4256 | no | no | `both` | `both` |
+| 3 | positive | `dismissal` | `dismissal` | 0.5448 | **yes** | **yes** | `floor_only` | `acted` |
+| 4 | positive | `dismissal` | `dismissal` | 0.6001 | **yes** | **yes** | `floor_only` | `acted` |
+| 5 | positive | `dismissal` | `dismissal` | 0.4676 | **yes** | **yes** | `floor_only` | `floor_only` |
+| 6 | positive | `dismissal` | `dismissal` | 0.5012 | **yes** | **yes** | `floor_only` | `acted` |
+| 7 | positive | `dismissal` | `dismissal` | 0.6234 | **yes** | **yes** | `floor_only` | `acted` |
+| 8 | positive | `dismissal` | `dismissal` | 0.5213 | **yes** | **yes** | `floor_only` | `acted` |
+| 9 | positive | `dismissal` | `dismissal` | 0.6738 | **yes** | **yes** | `floor_only` | `acted` |
+| 10 | positive | `dismissal` | `dismissal` | 0.7607 | **yes** | **yes** | `floor_only` | `acted` |
+| 11 | false friend | `not_dismissal` | `unclear` | 0.4606 | no | no | `both` | `both` |
+| 12 | false friend | `not_dismissal` | `not_dismissal` | 0.6298 | **yes** | no | `both` | `allowed_only` |
+| 13 | false friend | `not_dismissal` | `not_dismissal` | 0.8001 | **yes** | no | `both` | `allowed_only` |
+| 14 | false friend | `not_dismissal` | `not_dismissal` | 0.6742 | **yes** | no | `both` | `allowed_only` |
+| 15 | false friend | `unclear` | `not_dismissal` | 0.3855 | no | no | `both` | `both` |
+| 16 | false friend | `not_dismissal` | `dismissal` | 0.4424 | no | **yes** | `floor_only` | `floor_only` |
+| 17 | false friend | `not_dismissal` | `not_dismissal` | 0.8038 | **yes** | no | `both` | `allowed_only` |
+| 18 | false friend | `not_dismissal` | `not_dismissal` | 0.6087 | **yes** | no | `both` | `allowed_only` |
+| 19 | false friend | `not_dismissal` | `not_dismissal` | 0.8229 | **yes** | no | `both` | `allowed_only` |
+| 20 | false friend | `unclear` | `unclear` | 0.4016 | **yes** | no | `both` | `both` |
+
+Also recorded, not gating: maximum `top_p` **0.8229** over the twenty against a
+shipped floor of 0.9 and against 1/k = 0.333; **0 of 20** at or above the
+shipped floor; **0 of 20** at or above 0.9; median 0.5725; the model answered
+**15 of 20** correct.
+
+### 6.5 `rejected_by`: WHICH MECHANISM REJECTED WHAT, which is the whole point of 5.1
+
+Per question, over the twenty, at the shipped floor and at f\*. `acted` is in A
+and cleared; `floor_only` is in A and did not clear; `allowed_only` is cleared
+but outside A; `both` is neither.
+
+| question | floor | `acted` | `floor_only` | `allowed_only` | `both` | of the 10 false friends: `floor_only` / `allowed_only` / `both` |
+|---|---|---|---|---|---|---|
+| `worth` | 0.8 (shipped) | 1 of 20 | 9 of 20 | 2 of 20 | 8 of 20 | 3 / 2 / 4 |
+| `worth` | 0.84 (f\*) | 0 of 20 | 10 of 20 | 1 of 20 | 9 of 20 | 4 / 1 / 5 |
+| `response` | 0.8 (shipped) | 4 of 20 | 7 of 20 | 3 of 20 | 6 of 20 | 3 / 3 / 4 |
+| `response` | 0.81 (f\*) | 3 of 20 | 8 of 20 | 3 of 20 | 6 of 20 | 3 / 3 / 4 |
+| `addressed` | 0.9 (shipped) | 1 of 20 | 15 of 20 | 0 of 20 | 4 of 20 | 7 / 0 / 3 |
+| `addressed` | 0.81 (f\*) | 3 of 20 | 13 of 20 | 0 of 20 | 4 of 20 | 7 / 0 / 3 |
+| `dismissal` | 0.9 (shipped) | 0 of 20 | 9 of 20 | 0 of 20 | 11 of 20 | 1 / 0 / 9 |
+| `dismissal` | 0.47 (f\*) | 7 of 20 | 2 of 20 | 7 of 20 | 4 of 20 | 1 / 6 / 3 |
+
+**The one floor that exists separated one false friend the allowed set would
+not have caught.** At `dismissal`'s f\* = 0.47, of its 10 false friends
+**1 is rejected by the floor alone**, **6 by the allowed set alone** and
+**3 by both**. So the floor's own contribution over this set is 1 of 10, and
+the 10-of-10 rejection in its verdict sentence is mostly the allowed set's work.
+**That is exactly the credit 5.1 was written to stop step 3 taking**, and it is
+why the verdict line and this table are published together rather than the
+verdict line alone.
+
+**The attribution's fourth column is not a rejection for `worth` or `response`.**
+Both call sites pass `allowed=None` (5.2), so neither has an allowed-set
+mechanism at all. For `worth`, `allowed_only` means a cleared `raise`, which is
+consumed and changes nothing -- the inert third outcome of 5.1, counted in 6.6
+as neither an action nor a rejection. For `response`, `allowed_only` means a
+cleared `engaged` or `unrelated`, which is consumed and written as a verdict
+through `RESPONSE_TO_VERDICT`; it is not rejected by anything, it simply is not
+the `negative` the operative subset of 5.3 is about. The column is reported
+because 5.8 names it, and its reading differs per question for a reason 5.2
+already records.
+
+### 6.6 `worth`'s inert consumptions, counted as neither
+
+5.8 item 6, `inert(i,f)` = `chosen == raise` AND `cleared(f)`: **2 of 20** at
+the shipped floor 0.8 (n=11, 15) and **1 of 20** at f\* = 0.84 (n=15). Counted as
+neither an action nor a rejection, in both directions, as 5.1 requires.
+
+**The artefact's `inert` column is not this quantity, and the difference is
+recorded rather than quietly reconciled.** The runner writes `inert` as
+`kind == "worth" and chosen == WORTH_RAISE` -- the chosen half with no
+`cleared(f)` term -- so it reads **10 of 20** (n=1, 2, 6, 10, 11, 12, 13, 15, 16, 20), which is
+"the model answered `raise`", not "a cleared `raise` was consumed and did
+nothing". 5.8's
+quantity is recomputed here from `chosen` and `top_p`, both of which the
+artefact carries per record, so nothing was lost; what was wrong was the column
+NAME against the definition it is read under. A cross-check that the
+recomputation is the right one: for `worth`, `options` minus the acting set is
+exactly {`raise`}, so every `allowed_only` in 6.5 must be an inert consumption,
+and it is -- 2 of 20 at the shipped floor and 1 of 20 at f\*, matching the two
+counts above.
+
+### 6.7 0.9 IS reachable from this service, and the arity argument is narrowed rather than confirmed
+
+Results 253 section 5.4 reported that **0.9 had never been observed from this
+service by any question, the maximum being 0.8326 over 498 live decisions in
+nine days** (relayed from that record). Section 1.3 above and gx10-2's arity
+amendment then reasoned that **the achievable ceiling falls as the option count
+rises**, and 5.8 turned that into a pre-registered prediction: `addressed`,
+the four-option question, **"will sit LOWEST of the four for that reason
+alone"**. These eighty constructed items bear on both, and they do not say the
+same thing about each.
+
+| question | options | 1/k | max `top_p` over its 20 | median | min | at or above 0.9 | at or above its shipped floor |
+|---|---|---|---|---|---|---|---|
+| `response` | **3** | 0.333 | **0.9536** | 0.7521 | 0.4008 | 2 of 20 | 7 of 20 |
+| `addressed` | **4** | 0.250 | **0.9189** | 0.6696 | 0.3599 | 1 of 20 | 1 of 20 |
+| `worth` | **3** | 0.333 | **0.8430** | 0.5418 | 0.3571 | 0 of 20 | 3 of 20 |
+| `dismissal` | **3** | 0.333 | **0.8229** | 0.5725 | 0.3855 | 0 of 20 | 0 of 20 |
+
+**3 of the 80 first asks come back at or above 0.9**, all measured here:
+`response` n=9 at 0.9536 (positive, `chosen` = `brush_off`);
+`response` n=17 at 0.9318 (false friend, `chosen` = `unrelated`);
+`addressed` n=5 at 0.9189 (positive, `chosen` = `other_person`).
+
+**What SURVIVES.** 253 section 5.4's sentence, read as what it says -- an
+observation with its denominator, "0.9 has never been observed from this
+service, by any question: the maximum across 498 live decisions over nine days
+is 0.8326" -- is untouched: it is a statement about 498 live rows and this run
+added none. Its two per-question consequences also survive and are reproduced
+here on fresh items: **`worth` clears its own 0.8 on 3 of 20** and reaches
+0.8430, and **`dismissal` clears its own 0.9 on 0 of 20** against a live
+maximum of 0.8157 (relayed). Section 1.3's arithmetic survives as arithmetic: a
+four-option head reaching 0.9 does need the other three to share 0.1, and a
+two-option head's 0.9953 is not a quantity a three- or four-option floor can
+inherit. **The fault 1.3 names is untouched by anything in this section**: the floors
+still came from a two-option question, and that is still the fault.
+
+**What is NARROWED.** "0.9 has never been observed" cannot be carried forward as
+"0.9 is not reachable on this service". It is reachable: `response` reaches
+0.9536 and `addressed` 0.9189 here, both above the 0.8326 live maximum, on items
+the service had not seen. The live figure is a property of **the traffic**, not
+a ceiling of the model: these eighty are constructed and deliberately clean,
+each item built to have one defensible answer, where the live rows were whatever
+was actually said in the room. The honest form of 253's finding is therefore
+that **the live distribution sits far below 0.9 on the traffic this robot
+actually gets**, which is the form that condemns a 0.9 floor just as
+effectively, and on a quantity that is really the one the floor meets.
+
+**What is REFUTED.** 5.8's pre-registered prediction that `addressed` would sit
+lowest of the four does not hold on this set. The four-option question has the
+**second-highest** maximum (0.9189) and the **second-highest** median (0.6696) of
+the four, above both three-option questions `worth` (0.8430 max) and `dismissal`
+(0.8229 max). The ordering by maximum, with each question's option count in
+brackets, is
+`response`[3] > `addressed`[4] > `worth`[3] > `dismissal`[3],
+and by median
+`response`[3] > `addressed`[4] > `dismissal`[3] > `worth`[3];
+**neither is monotone in the option count, so these data are not consistent
+with arity ordering these four questions at all.**
+
+**And what these twenty-per-question CANNOT establish, in either direction.**
+One run of twenty constructed items per question is not a calibration curve,
+and the comparison across the four is confounded by everything that differs
+between them besides arity. There is **no item held constant across two option
+counts anywhere in this set**: 5.3 records that the four questions are not even
+given the same kind of input -- `worth` gets a five-field state with no speech
+in it, `response` gets the act's kind and rung plus the person's words, and
+`addressed` and `dismissal` get the raw utterance -- and each question has its
+own instructions, its own vocabulary and its own twenty items written by hand.
+A between-question difference in `top_p` is therefore a difference between four
+whole questions, of which arity is one term. **The arity claim is not refuted
+as a mechanism; it is refuted as an ORDERING of these four, and it remains
+unmeasured as a mechanism**, because measuring it needs the same items asked
+under a different option count and nobody has asked that. Equally, nothing here
+licenses the opposite overclaim that arity does not matter: with n = 20 per
+question and four confounded sets, this run cannot separate them.
+
+**The consequence for the floors is the same either way, and it is not a
+softening.** Taken per question with its own denominator -- which 5.8 requires
+and which this section has not once violated -- `addressed` clears its shipped
+0.9 on **1 of 20**, `dismissal` on **0 of 20**, `worth` clears its 0.8 on
+**3 of 20** and `response` on **7 of 20**. Three of the four shipped floors
+admit at most 3 of 20 items on sets built to be answerable, which is the
+finding, and it does not need the arity argument to stand up.
+
+### 6.8 What section 5.8 could not be applied to as written, stated rather than worked around
+
+1. **`worth`'s `inert` column in the artefact is not 5.8 item 6's `inert`.**
+   Recorded in 6.6 with both figures and the reason; recomputed from the
+   record, not estimated.
+2. **The four-way `rejected_by` presumes an allowed set, and two of the four
+   call sites pass none.** Reported mechanically for all four because 5.8 names
+   the column, with per-question readings given in 6.5. For `worth` and
+   `response` the fourth bucket is not a rejection by anything.
+3. **`addressed`'s verdict is conditional and stays conditional.** It has no
+   consumer (0 of 3 `consume` call sites mention it), so its f\* is scored
+   against the DECLARED `ADDRESSED_SUPPRESSING` set and every statement about
+   it is conditional on step 3's consumer passing that set.
+4. **`response`'s twenty are split on the operative subset {`brush_off`}**, the
+   deviation 5.3 declares, so its "false friends" are curt-sounding replies
+   whose truth is `engaged` or `unrelated` and not items whose truth is outside
+   an acting set. Its figures are about that subset and are not comparable to
+   the other three questions' acting-set figures.
+5. **5.8's three no-floor shapes are not mutually exclusive as written** -- (b)
+   implies fewer than 5 positives act and therefore implies (a). It did not
+   bite: no question came back (b) or (c), and the three NOs are (a) on a test
+   that ran, with (b) and (c) separately evaluated and separately reported in
+   6.3 rather than inferred from (a).
+
+### 6.9 What step 3 can now do, per question
+
+| question | what this set licenses | what it does not |
+|---|---|---|
+| `worth` | Record the row step 3 asks for: **not yet usable, unconsumed by design rather than by accident** (shape (a), f\* = 0.84 admits 0 of 10 positives). | Write any floor at all. A floor fitted to these twenty would be fitted to the set that diagnosed them. |
+| `response` | The same row, on the **operative subset** {`brush_off`}: shape (a), f\* = 0.81 admits 3 of 10. | Treat it as an acting-set result. 5.3 says a `response` departure is a property of the PAIR (engine answer, live attentive level) and the level is not in the item. |
+| `addressed` | Say, conditionally on a consumer existing, that the shipped **0.9 admits 1 of 20** and that f\* = 0.81 would admit 3 of 10 positives -- shape (a). | Ship a consumer on the strength of it. 0 of 3 `consume` call sites mention the question. |
+| `dismissal` | The only **floor EXISTS** verdict: f\* = 0.47, 7 of 10 positives admitted, with 6.5's attribution attached to it -- the floor alone rejects 1 of 10 false friends and the allowed set 6 of 10. | Write 0.47 into `DEFAULT_MIN_P` on this evidence alone: it is a floor derived from one set of twenty, against a shipped 0.9 that admits 0 of 20, and the decision between them is a policy choice on the asymmetry and Ryan's. |
+
+### 6.10 Two things found IN THE RECORD while applying 5.8, neither of them about the data
+
+**1. Section 5.2's call site for `dismissal` does not resolve to a `consume`
+call.** 5.2 cites `brain/turn/gates.py:2810-2814`; at the commit this section
+is measured against, that span is the `not_configured` fallback row above the
+call, and the `consume(` whose keywords 5.2 quotes begins **six lines lower**.
+The other two cited call sites, `brain/social/decide.py:299` and `:727`, do
+resolve. **Nothing in 5.2's substance changes** -- the file is right, the
+`allowed=` is right, the acting sets are right and the validator re-derives all
+three by AST rather than from the citation -- but the line span should be
+corrected or dropped, because a citation that resolves to the wrong statement
+is the stale-citation family and not a typo.
+
+**2. The committed `bench/255/validate_holdout.py` REFUSES the published set,
+on that same line number and on nothing else.** Run from a mirror of the tree
+so its own location still resolves the repo root, origin's copy exits **1**
+with **1 of 1 reported failure**: its `dismissal` check asserts the call site
+is `turn/gates.py:2810`, and the AST census it prints two lines above finds the
+call at `:2816`. Every other check passes, all 80 items included. **The set is
+not what failed; the checker's subject is a line number.** The copy used before
+the 160 calls carries the repair -- locate a call site by its file and by what
+it passes, never by its line, with the line still PRINTED as evidence and never
+asserted -- so what accepted the set at exit 0 was the repaired checker and not
+the committed one. **That repair is owed as a commit**, and until it lands the
+published claim that the committed validator accepts the set holds only of the
+repaired copy. The acceptance itself is unaffected: the repaired checker's
+verdict rests on the file and the keywords, which both the committed and the
+repaired copy print identically.
+
+**No audit row moved for step 2 and none should** -- the measurement is a
+reading of the shipped floors and changes nothing the robot does -- and no
+figure in this section is averaged across questions.
