@@ -527,3 +527,255 @@ working one.
    my own name for the next span of mine that is already FULL and already
    touches `brain/`, with the count REMOVED rather than corrected — the count
    is the part that rots.
+6. **The Tier A stop and the two-owner outage** (§7.9) are gx10-1's, in 251's
+   amendment; `four_gates.sh`'s outage block is its file and nothing here was
+   edited.
+7. **A floor for `dismissal`** is Ryan's (decision 99), not a measurement owed,
+   and is NOT set from §5.1's twenty — they are spent as a diagnostic and
+   fitting a threshold to them would be unfalsifiable by construction.
+
+
+## 7. AMENDMENT 2026-10-22, AFTER THE PUSH: what this landing cost to measure
+
+Docs-only, written on origin `76ce26a1`. Everything below was found while 253
+was being built, received or pushed, and none of it is about the dismissal
+gate. It is here because a results file is the record and three of these cost
+more than the feature did.
+
+### 7.1 The floor had no measured source, and `addressed` has never decided
+
+§2.5 found that `not_configured` collapsed four readings into one word. The
+finding is sharper than I left it, in two steps.
+
+First, locality: `decision-d3-flash.service` and its `llama-server` run **on
+gx10-2**, at 192.168.88.3:8020, verified here; the config that names the engine
+lives on gx10-1. So "not configured", "absent", "unreachable" and "down" are
+four distinct states and the 253 case is none of them — the engine is up and
+reachable and nothing in this process was told where it is.
+
+Second, and worse: §5.4's control shows `addressed` has decided **zero times,
+ever** on gx10-1 (598 `worth`, 23 `response`, 0 `addressed`, 621 rows). My
+comment at `questions.py:162-165` sets the dismissal floor to "the same as
+`addressed`, and for the same reason". That analogy had **no measured source at
+either end**. I reasoned from the COST of a wrong answer to a threshold, by
+analogy with a question that has never produced a probability on this box. The
+admission I made at §5.4's arrival — that I inferred a floor without asking what
+the service produces — understates it: there was nothing to infer FROM.
+
+### 7.2 A span is the transitive closure of the contracts a change touches
+
+gx10-1's generalisation, and 253 is its worked example. The span is not the set
+of files you meant to edit. Four of the fourteen paths here are contract
+mirrors nobody set out to touch — both `row_keys.py` files, the swallow-site
+registry, the question registry — and `perception/src/perception/row_keys.py`
+is what made the receipt FULL (§4a). The classifier read the span correctly;
+the author's model of it was wrong.
+
+### 7.3 Two instruments cannot share a box
+
+Step 3's run and a receipt measure each other if they overlap: its latencies
+would be timing my suite, and my receipt's `gpu N %, N W` line would be reading
+its arm. Each is the other's noise. This is why step 3 started on "253 is on
+origin and the box is clear" and not a moment earlier, and why the hold is
+about LOAD and not only about origin.
+
+### 7.4 The ceiling is below a FULL receipt on both boxes
+
+The first attempt, gates253, was **VOID**: armed 18:08:34Z with `--ceiling
+3600`, killed by the manager at 19:08:34Z inside `test-clock` at the +400 day
+offset, `ARM_WATCHER LOST MEASUREMENT result=timeout exit=killed status=TERM`.
+No verdict line. Archive kept at `~/bench-archive/253/gates253-VOID-timeout-19:08:34Z`.
+
+Measured, gx10-2: lint 5 s, test 579 s, test-overlay 26 s, test-orders 1738 s
+(three invocations), test-clock ~1870 s (three whole suites) = **~4300 s**.
+gx10-1's gates251, FULL: 5 / 651 / 27 / 1803 / 1739 = **4225 s**, 625 s over.
+Within 2% with the split falling differently, so 3600 is below FULL on BOTH
+boxes — the suite grew into the ceiling, and gates251 cleared only because it
+happened to be armed higher. Re-armed at 7200 and green. Recommended standing
+figure **7200, not 5400**: the margin has to absorb a slow `test-orders` and a
+slow `test-clock` in the same run, and neither box has measured that tail.
+
+### 7.5 WITHDRAWN: "a unit exit of 0 is not a verdict"
+
+Recorded because the retraction is the useful part. After gates253's kill the
+unit reported `Result=success ExecMainStatus=0`, and I filed it as a new defect
+in `arm_watcher`. It is not one. `LoadState` is the discriminator and prints in
+the same breath:
+
+| unit | Result | ExecMainStatus | LoadState |
+|---|---|---|---|
+| `no-such-unit-ever-12345` | success | 0 | **not-found** |
+| `gates253` (KILLED at ceiling) | success | 0 | **not-found** |
+| `gates253b` (running) | success | 0 | **loaded** |
+
+`Result=success` on a reaped `--collect` unit is the struct DEFAULT, not a
+reading. CLAUDE.md task 112 C.8 has forbidden that read since 2026-09-27, and
+planning's 153 A says the same. `arm_watcher.sh:161-164` was correct throughout
+and against two regimes, not one: it requires `[ "$result" = success ] && [
+"$code" = exited ]`, and its comment at `:147-159` records the 2026-10-16
+gates193 case where even the LIVE `$SERVICE_RESULT=success` lied about an
+operator stop. My proposed repair would have added a second verdict surface to
+a tool whose existing one already worked. No brief owed. Found by gx10-1
+running the discriminator rather than relaying the objection; reproduced here
+before it was accepted.
+
+### 7.6 THE FAMILY: subject mismatch
+
+The generator, which is the part worth keeping. **A correct reading whose
+SUBJECT has drifted from the question being asked.** Three families look
+identical at a call site and need opposite cures:
+
+| | reading | subject | cure |
+|---|---|---|---|
+| (a) vacuous clause | real | **absent** | the denominator IN the verdict line |
+| (b) default-for-reading | **none** | — | surface the absence |
+| (c) subject mismatch | real | **present and correct, but not the question's** | the field that IS about the question |
+
+Two separating questions, not one. **Could this field have been populated at
+all?** sorts (b) from the rest. **What is this field's actual subject, and is
+it the one being asked about?** sorts (c) from (a) — gx10-1's wording, taken
+over my "does the word mean what a reader thinks", which is answered in the
+reader's head and so cannot be checked. (c)'s name is deliberately SCOPE-FREE:
+gx10-1 had this family named at TOOL scope in a note dated 2026-10-17 and it
+failed to fire on five field-scoped instances of the same thing, which is a
+defect in the name, not a hazard of naming.
+
+Instances, gx10-1's unless marked: `etimes` is AGE, so a liveness floor meant
+to exclude short-lived processes excluded YOUNG ones; a rate over an
+edge-driven writer measures CHURN, not presence, and reads healthy at the
+moment its subject freezes; `moving_ticks` is a 47 Hz CLOCK, not motion; a day
+peak read against a night threshold; 26 rows self-describing as "ambient" while
+a ledger join said 18 of 18 were SOCIAL; gates193's live `$SERVICE_RESULT`;
+`receipt_mode.py:150-156`'s old `sys.exit(<str>)`, whose exit code's subject
+became *did the tool fail* while the question was *which mode*; and mine, a
+`--push-docs-union /home/ryan/repos/Hexapod` on 2026-10-22, where the argument
+is a TREE ID and `git rev-parse <path>:brain` printed the unresolved spec
+against twelve subtrees. **The tally stopped at eleven deliberately.** It had
+done its work — the family is the largest of the three — and past that a count
+invites inflation. What is load-bearing is the generator, not the total.
+
+**(c) is caught machine-side or not at all.** The premise is weaker than the
+one I first argued and is kept because it is true: (c) is visible at the
+FIELD'S DEFINITION, just never where it is read. The conclusion survives on the
+catch rate rather than on invisibility — gx10-1's note records eight in one
+night across two boxes with **not one caught by care**; every one was caught by
+a peer, a gate, a tracked tool, or a neighbour line printed for another reason.
+Someone will eventually test the premise and not the conclusion.
+
+**The cure is already house style, twice, in adjacent CLAUDE.md bullets that
+neither generalises.** **incident 220/215**'s scope-word rule and **incident
+210**'s "a tool takes the place it acts on as an argument, prints what it
+resolved beside what it was handed, and refuses when they differ" — the same
+shape as `arm_watcher`'s `success AND exited`. Print the second field; refuse
+on mismatch.
+
+Cited by INCIDENT and not by line, per §7.7's rule, and here is why that rule
+earns its keep: this paragraph first carried `:971-975` and `:976-980` against
+blob `61c446ed`, and `CLAUDE.md` moved twice in the hour between writing and
+pushing — `f99392f1`, then `177185e3`, where the same two bullets sit at `:976`
+and `:981`. **The citation in the section about stale citations went stale
+before the section was pushed.** The incident numbers did not move.
+
+### 7.7 Both of us committed (c) while arguing about (c)
+
+An hour went on a citation neither session could settle, and the mechanism is
+the finding. Three blobs of `CLAUDE.md` existed simultaneously: gx10-1's live
+tree `eba8ff0a` (7 commits behind), mine `61c446ed`, origin's `f99392f1`.
+Neither of us read origin. Three readers, each correct about their own copy,
+none about the rule.
+
+- gx10-1 read a RECORD from its LIVE TREE, which is a deployment pointer. Its
+  own standing note says read code from the live tree and records from origin.
+- I reported "byte-identical to origin" off `git rev-parse origin/main:CLAUDE.md`
+  while frozen under a receipt and un-fetched. **`origin/main` is a
+  remote-tracking ref whose subject is what my last fetch saw**, not what origin
+  holds. Right in form, truthful about its own subject, answering a question I
+  had not asked — and worse than a line number, because a ref named `origin`
+  reads as though it had been to the remote.
+
+The only field both of us got right was the INCIDENT NUMBER, because it is a
+property of the rule and not of a checkout. **Adopted both ways: a cross-box
+`file:line` travels with `git hash-object <file>` or with the incident id, and
+a line number alone is never the citation.** Two sessions each reading their
+own tree is not corroboration.
+
+A third instance sits in the tree already, found by dismissing it. I grepped
+`window_receipt.sh` for `origin/main|merge-base|git fetch`, got one hit, and
+classified it by its SYNTAX — a comment, therefore not a re-read — instead of
+reading it. `:284-289` is the same fault in citation form, dated 2026-10-19:
+three citations that still resolved, two of which had slid onto `span_paths`'
+merge-base code, "which is about a different question entirely... A citation
+right when written and moved by another commit is caught only by a re-read at
+merge time." And `receipt_mode.py:143-148`'s docstring records three more: the
+same session read its own unpushed work as "CODE ARRIVED" three times, because
+`HEAD`'s subject is the local tip while the question is what arrived from
+elsewhere. **Three times this evening the cure was already in the tree, once
+inside the line that had just been waved past.** When an instance is named,
+check whether its repair is already written down.
+
+### 7.8 A FOURTH SHAPE: a narrowing whose complement went unwritten
+
+Not subject mismatch, and found in `window_receipt.sh`. `:314` records that the
+wrapper passed `--engine-outage` UNCONDITIONALLY until the LIGHT strip landed.
+`:325`'s guard `[ "$MODE" = LIGHT ]` is CORRECT. The FULL arm that belonged in
+the same commit was never written, so the hole sits exactly where the behaviour
+used to be. What makes it its own family is that **both places you would look
+are clean**: the diff shows only a guard being added, and the tests assert the
+narrowed case works. Neither a denominator nor an absence signal nor a second
+field helps.
+
+- Tell: a conditional whose complement has no arm.
+- Cure: when a fix narrows a behaviour to one branch, the other branch is named
+  in the same diff, or the commit says why not.
+- Datable only because the file documents its own removal at `:314`.
+
+### 7.9 The Tier A stop on gx10-2 is structurally vacuous
+
+Found in gates253b's own log while it ran. `window_receipt.sh:412-423` runs on
+every FULL receipt: `docker stop -t 30 qwen38-flash >/dev/null 2>&1`, then logs
+`state $(docker inspect ... '{{.State.Status}}') TierA=$(curl ...) (expect 000)`.
+gx10-2 has no such container, so the stop is a silent no-op, `docker inspect`
+errors to stderr and prints NOTHING to stdout, and the line reads, verbatim:
+
+    stop at 2026-10-22T19:11:11; state  TierA=000 (expect 000)
+
+Two spaces where the status should be, and `expect 000` satisfied. **That check
+cannot fail on this box**: 000-because-stopped and 000-because-never-there are
+the same reading. Family (a); 246's repair applies exactly — the resolved
+container state, or `UNRESOLVED`, inside the clause that says `expect 000`. On
+gx10-1 the same clause is a real reading, so it is one clause with two evidential
+values depending on the box.
+
+And a second half, which is why the grid said `declared outage: none` on a
+receipt that had just stopped an engine. **`GRID_ARGS=("$@")` at `:150` is never
+appended to, anywhere in the file** — nine mentions, all reads or filters, and
+`:336` only reassigns the narrowed copy from the LIGHT strip. So the array is
+initialised from argv and can only SHRINK: the declaration cannot reach
+`four_gates.sh` except by the operator typing it, while the wrapper performs the
+stop itself. **One event, two owners.** The wrapper owns the stop, the gates
+report the outage, and nothing joins them. Route it through its owner: the
+branch that performs the stop is the branch that declares it, and then they
+cannot disagree.
+
+Both halves are gx10-1's to take — `four_gates.sh`'s outage block is 251's, and
+nothing here was edited.
+
+### 7.10 A reading that exists only in an unsampled surface cannot be recovered
+
+From 242's step 4, generalised. The focus map's size is published only to
+`/health` and to an overwritten `state` row — no ledger row, no sampler — so no
+sample from inside Ryan's exchange exists **or can ever be constructed**. Same
+seam as the `state` row's `updated_at` rule, where a duration question has to go
+to append-only event rows because the state row holds only the last write.
+
+Why this makes a sampler a brief rather than a note: the reading is not merely
+missing today, it is unrecoverable for **every window that has already passed**.
+That is a different cost and a different urgency from an instrument that is
+simply absent, and no amount of later care recovers it.
+
+### 7.11 Measured in passing: 56 seconds of announcement latency
+
+Planning's `92b966ea` touched `CLAUDE.md` at 18:09:30Z, 56 seconds after
+gates253 was armed at 18:08:34Z — before any announcement could have been read.
+Not a crossing, and not filed as one. It is the first measurement anyone has of
+the gap brief 240's take-ref-for-the-life-of-the-window repair exists to close.
