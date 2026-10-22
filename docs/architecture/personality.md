@@ -660,6 +660,14 @@ load; which entries a viewer has opened is that viewer's own convenience and
 is never shared state. Nothing of a pass streams: the robot's private
 thinking does not type itself into his conversation.
 
+**The soul is his to read and edit here, and nobody else's** (257; Ryan,
+2026-10-22: "I'd like to see and be able to edit the soul.md file through the
+console"). The console shows the SOUL.md the running brain loaded and lets
+him save a new one, written outside the tree where the model has no path to
+it (7.1 holds: the identity files are his and a hand's, and the console is
+his hand); an edit is inert until the next restart and the page says so
+rather than letting him infer it.
+
 ---
 
 ## 12. The body plan

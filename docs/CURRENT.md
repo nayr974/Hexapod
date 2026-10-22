@@ -50,39 +50,38 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 22:5xZ)
+## Queues (2026-10-22 23:0xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 228 step 6 DONE (97a65664; 4 h 18 m, not a day; 2 of 9 transition reasons
-   have a producer). NOW 256 steps 1 and 2 (the music search census and the
-   refusal's error string; Ryan's first ask failed), then 255 step 2's
-   held-out run (twenty per question, fixed in results 255 first); then 228 step 6's re-read after step 1b is
-   live. 243's live arm is OWED-UNTIL-CONDITION (Tier A down on this box
-   for any reason, the next reboot included; ruled 22:4xZ).
-3. The owed reads (253 step 3 DONE, 76ce26a1): a stranger's losing vote and a bank
-   below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
-   word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
-   stranger stands in front of the robot.
-4. 248's first live run when it lands.
+1. NOW 256 steps 1 and 2 (the music search census and the refusal's error
+   string; Ryan's first ask failed).
+2. 255 step 2's held-out run (twenty per question, fixed in results 255
+   first); steps 3, 4 and 6 follow from it.
+3. 228 step 6's re-read after step 1b is live (results 228's 6.7 part).
+4. The publishes as they land: 228 step 1b, 256 step 3, 254, 257.
+5. 243's live arm, OWED-UNTIL-CONDITION (Tier A down on this box for any
+   reason, the next reboot included; ruled 22:4xZ).
+6. The owed reads: a stranger's losing vote and a bank below `K_PROTOTYPES`
+   for 237; 230 step 5; 226/227's joint day for Ryan's word on the stare;
+   233's first ANNOUNCE observation; 224 unmeasured until a stranger stands
+   in front of the robot; 248's first live run when it lands.
 
-gx10-2 (builds brain, mind, social, perception and tools code; 255 step 1 DONE
-468c6fd3, gates255 LIGHT; on 228 step 1b at 22:3xZ):
-1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
-   251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
-   tail carries the corrections; opener 4 ON; it lands measured or not at all).
-3. 244 DONE (9a119fab; publish gx10-1's). 253 DONE (9e6d8c91; inert at its floor; publish gx10-1's). NEXT: 255
-   (every decision floor from the service's own distribution; `addressed`
-   asked) STEP 1 DONE (468c6fd3); steps 2, 3, 4 and 6 wait on gx10-1's
-   held-out run. NOW 228 STEP 1b, then 256 step 3 (the music search fix,
-   from gx10-1's reading), (the three transition producers wired
-   from their events, the three publish faults of results 228 section 6.5;
-   ruled 22:1xZ). Then 254 (the robot can search its own memory on purpose; Ryan's ask), then
-   252 (a boot probe that fails retries instead of latching), then 250 (a job
-   that loses its output does not record success).
-4. 247 (`make precheck` before any receipt is armed), then 246 (the receipt
-   checks its shared infrastructure against origin), then 245 (the job grid
-   closes a span at its completion row). 251 moved to gx10-1.
-5. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen legs), then 199, results 205's open section, 239, 240.
+gx10-2 (builds brain, mind, social, perception and tools code; no store, no
+decision service):
+1. NOW 228 step 1b (the three transition producers wired from their events,
+   `from_row`'s boot hazard, results 228's 6.5 part's three publish faults;
+   ruled 22:1xZ).
+2. 256 step 3 (the music search fix, from gx10-1's reading).
+3. 254 (the robot can search its own memory on purpose; Ryan's ask).
+4. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
+5. 252 (a boot probe that fails retries instead of latching), 250 (a job that
+   loses its output does not record success).
+6. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
+   against origin), 245 (the job grid closes a span at its completion row).
+7. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen
+   legs), then 199, results 205's open section, 239, 240.
+Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
+253 (9e6d8c91), 255 step 1 (468c6fd3).
 
 ## Open on Ryan (2026-10-22 22:5xZ)
 
