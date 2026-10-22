@@ -429,7 +429,33 @@ from .becoming import UNREACHABLE_PREFIX  # noqa: E402
 #: Three also covers the observed failure mode with room. Both recorded errors
 #: were single bad minutes -- `@2026-09-28` at the scheduled grid into an
 #: ordinary bad minute of Tier A, `@2026-10-17` at a boot catch-up 4.6 min into
-#: a weight load -- and either would have been caught by the NEXT night.
+#: a weight load.
+#:
+#: **THE CLAUSE THAT USED TO END THAT SENTENCE -- "and either would have been
+#: caught by the NEXT night" -- IS A COUNTERFACTUAL THE RECORD CANNOT SUPPORT
+#: FOR EITHER LEG** (gx10-1's reading against the live table, 2026-10-22).
+#: `@2026-09-28` was never retried by any night and is still frozen at `error`;
+#: `@2026-10-17` was caught on the THIRD night (`2026-10-20T08:47:34.676Z`),
+#: with no attempt made on the first two, so whether the next night would have
+#: served it was never tested. It reads as a statement about what happened and
+#: is a guess about what would have.
+#:
+#: **AND THIS CONSTANT IS TWO QUANTITIES IN DIFFERENT UNITS, which is the
+#: reason that clause mattered.** Everything argued above is about DAYS -- the
+#: corpus not expiring, `N` dates owed costing `N` times the legs -- and the
+#: same name is also the ATTEMPT CEILING in `retryable` and
+#: `abandon_exhausted`. **No sentence anywhere argues that three is the right
+#: number of ATTEMPTS**, and the one that looked like evidence for it is the
+#: untested counterfactual above. So the ceiling is UNMEASURED: it inherited a
+#: value justified for a different quantity.
+#:
+#: A named task splits it into `RETRY_MAX_ATTEMPTS`, `RETRY_LOOKBACK_DAYS` and
+#: a DERIVED `ABANDON_LOOKBACK_DAYS = RETRY_LOOKBACK_DAYS + 1` -- derived and
+#: not a third independent constant, because two independent day bounds make
+#: "abandon narrower than retry" reachable by editing one of them, and that
+#: state is a leg that spent its last offer and is never retired: the frozen
+#: row this whole mechanism exists to remove. Until then, a reader moving this
+#: number is moving three things, two of them silently.
 RETRY_MAX_DAYS = 3
 
 
@@ -635,9 +661,24 @@ def attempts_of(row: Mapping[str, Any] | None) -> int:
     kind of thing, so the count needs no migration and rides where
     `/health.nightly` already renders it.
 
-    Absent reads as 0, so every stamp written before 232 counts as one prior
-    attempt once it is rewritten, which is the direction that under-retries
-    rather than over-retries an old date.
+    **ABSENT READS AS 0, AND THE DIRECTION IS OVER-OFFERING, NOT
+    UNDER-RETRYING.** This paragraph said the opposite of its own code until
+    2026-10-22, in both halves, and gx10-1 found it by sizing the bound FROM
+    this sentence while answering results 232 section 6.2: a reader deciding
+    the attempt ceiling reads here first.
+
+    What actually happens: a stamp written before 232 carries no `attempts`
+    key, so this returns 0, and `after_guards`' rewrite at `:589` is
+    `attempts_of(prior) + 1` = **1**. The pre-232 failure is therefore NOT
+    counted, and the leg gets `RETRY_MAX_DAYS` post-232 offers rather than one
+    fewer -- it over-offers by one. Behaviour is unaffected and arguably right
+    (over-offering an owed date is the harmless direction), which is exactly
+    why nothing else caught it.
+
+    **AND `ABSENT` IS NOT `0` TO A READER, only to this function.** A repair or
+    a census that prints `attempts: 0` for such a leg is printing this
+    function's DEFAULT and not a reading, so anything that reasons about the
+    count prints the key's PRESENCE beside its value.
     """
     if not isinstance(row, Mapping):
         return 0
@@ -654,7 +695,23 @@ def retryable(store: StoreLike, faculty: str, day: date, *,
     True when the leg has a stamp that is NOT success and has been attempted
     fewer than `max_days` times. False for a leg that never ran at all on that
     date -- a date with no stamp is not a retry, it is a night that did not
-    happen, and offering every such date would re-run the whole history.
+    happen.
+
+    **WHAT THIS DOCSTRING USED TO ARGUE, AND WHY IT WAS WRONG.** It ended
+    "and offering every such date would re-run the whole history", and on
+    2026-10-22 I quoted that to gx10-1 as the reason `RETRY_MAX_DAYS`' lookback
+    must stay narrow. It cannot be that reason: **the `if not row` on the line
+    below already refuses every unstamped date**, so a wider lookback can only
+    reach dates that HAVE a stamp, and gx10-1 measured what those are -- two
+    rows (`nightly:becoming@2026-09-28`, `nightly:people@2026-09-12`) against
+    869 `nightly:%` legs, every other one `success`. Not the history; two rows.
+
+    So the sentence described a hazard this function was already closed
+    against, and it was read later as evidence FOR a bound. The bound does stay
+    -- widening a nightly constant permanently to repair two frozen September
+    rows is the wrong instrument, and `RETRY_MAX_DAYS` is also an ATTEMPT count
+    (see its own note), so the lookback cannot move without moving the ceiling
+    -- but it stays for those reasons and not for this one.
     """
     row = stamp_row(store, faculty, day, cadence=cadence)
     if not row or row.get("last_status") == STATUS[DONE]:

@@ -465,9 +465,37 @@ invocation.
 But the receipt's own evidence row can therefore print a matched process
 without showing the token that matched it, for exactly the wrapper forms the
 matcher was extended to catch — evidence that omits the reason it is evidence.
+
+**CONFIRMED AT THE CODE BY gx10-1** (2026-10-22, who would not take it on a
+reading because it is their own receipt's precondition): `four_gates.sh:349`
+and `:372` both print `argv[0..2]`, under a comment at `:369` reading
+"argv[0..2] AND NO MORE" — so the truncation is a decision, not an oversight.
+gx10-1's framing of the consequence is better than mine and is the candidate's
+first line: **the printed evidence line is narrowest exactly where the matcher
+is widest.** The window can show why a row matched for the three forms that
+match inside three tokens (`pytest …`, `python pytest …`, `uv run pytest`) and
+**structurally cannot** for the `-m` forms the matcher was extended to catch,
+because there the matching token is at argv[3] or beyond. A reader checking
+"does this row really name a pytest?" against the printed tokens concludes it
+does not. The row is right and its evidence is unreadable.
+
+They also settled why the header misleads: its "the `-m` scan is ANCHORED ON
+argv[0]" fixes where the scan BEGINS — the real defence against awk's flat
+field splitting — and says nothing about how far it reads.
+
+**THE REPAIR IS NOT "WIDEN IT", and the candidate says so**, because that is
+what a later reader tries first: printing whole command lines into a receipt is
+what the truncation exists to prevent. The shape is to print the **matched
+token and its index** beside the window.
+
 **Not repaired in 242**: it is `tools/four_gates.sh`, which is shared test
 infrastructure, so touching it would reclassify this span FULL for an unrelated
 improvement. Raised to the planning session as a brief candidate instead.
+
+**And the operational half is adopted on both boxes now**, which is worth more
+than the repair would have been: **if a census row shows three tokens with no
+`pytest` among them, believe the ROW and disbelieve the WINDOW.** That is the
+opposite of the instinct, and it is the instinct that cost me a reading here.
 
 And the lesson for this box: **run the suite the way the gate runs it.** A
 local invocation that differs from the gate's produces reds the gate will not
