@@ -7,42 +7,37 @@ and opens the handoff only for the history of a specific item. Every line below
 carries the date it was last true; a stamp older than the newest handoff entry
 means this file is behind and the handoff wins.
 
-## The robot (2026-10-22 14:0xZ)
+## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `450228fb` (brain and perception, the gated restart of
-  13:54:05Z carrying 241 and 242). The box power-cycled 08:15Z to 08:16Z
+- Live tree on gx10-1: `dfce33ae` (brain and perception, the gated restart of
+  about 18:0xZ carrying 228 step 1, 244, 251 and 243; the brain now waits for
+  Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
   (clean) and published nothing unreceipted. Tier A serving (`qwen38-flash`, 0.700). The Pi on, body
   0.8.10, camera ok. Ryan recognised.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
   shadow); `BRAIN_SOCIAL_MOMENT=1`; `BRAIN_GAZE_POLICY` per 149; the decision
   engine on the Tier B key.
-- Landed, awaiting gx10-1's publish: 228 step 1, 251, 244, 243.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live; its publish read
   owed); a brain that boots against a dead engine serves an unaligned prefix
-  until restarted (252); the brain served before its engine after a boot (243,
-  on origin); the brain serves before Tier A is up after a
+  until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
 ## Receipts and holds (2026-10-22 18:1xZ)
 
 - gates253 FULL on gx10-2 (stops no engine), tree df589943, due about 18:30Z;
-  every push held to 18:45Z or its done. gx10-1 is publishing 228, 244, 251
-  and 243 by the ordered restart. The planning
+  every push held to 18:45Z or its done. 228, 244, 251 and 243 are live. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
   its tree and due time, and takes a ref on origin for its window (240); the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 18:1xZ)
+## Queues (2026-10-22 18:2xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 251 and 243 DONE (9e8cc669, dfce33ae). The publish: `make units-install`,
-   the five `ExecStartPre` entries read back from `systemctl --user show`
-   (counted as `^ExecStartPre=` lines, never by the script's name), the
-   ordered restart (brain, store socket answering, perception).
+1. 228's first-day read (step 6) and 243's live arm at the next FULL window.
 3. The owed reads: 253 step 3 (the twenty-sentence reproducibility arm against
    this box's decision service, after 253 is published; the floor is
    PROVISIONAL until it passes); 242's publish read; a stranger's losing vote and a bank
