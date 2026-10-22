@@ -21,16 +21,16 @@ means this file is behind and the handoff wins.
   landed on origin, publish owed); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
-## Receipts and holds (2026-10-22 10:1xZ)
+## Receipts and holds (2026-10-22 11:3xZ)
 
-- gates241 FULL on gx10-1, tree 836bd8d6, Tier A down from 10:04:44Z, due
-  11:25Z; every push by anyone is held until its done or 11:40Z.
+- gates241 GREEN (gx10-1, tree 836bd8d6, 11:24Z); gx10-1 announces before its
+  push moves origin; pushes held until that push lands.
 - The hold protocol: a receipt is announced to the OTHER box per run with its
   tree and due time; the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 11:0xZ)
+## Queues (2026-10-22 11:3xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 241 (the receipt running), then its publish and step 5's live read.
@@ -45,10 +45,12 @@ gx10-2 (builds brain, mind, social, perception and tools code):
 1. 242 DONE (49d9b2e0; publish and step 4's read gx10-1's); a4325f75 held for gates242d after gates241.
 2. 228 (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
-3. 244 (the console reads the live gate modes, not the knobs mirror).
-4. 247 (`make precheck` before any receipt is armed), then 245 (the job grid
-   closes a span at its completion row), then 246 (the receipt checks its
-   shared infrastructure against origin).
+3. 244 (the console reads the live gate modes, not the knobs mirror), then
+   250 (a job that loses its output does not record success).
+4. 247 (`make precheck` before any receipt is armed), then 246 and 251 (the
+   receipt checks its shared infrastructure against origin; its tests never
+   read the live container), then 245 (the job grid closes a span at its
+   completion row).
 5. 248 (`tools/census.py`), 249 (the nightly retry's constants and two frozen legs), then 199, results 205's open section, 239, 240.
 
 ## Open on Ryan (2026-10-22)
