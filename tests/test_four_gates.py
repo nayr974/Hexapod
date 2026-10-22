@@ -3660,6 +3660,22 @@ def test_EVERY_OUTAGE_SITE_IN_THIS_FILE_PLANTS_ITS_OWN_CONTAINER() -> None:
     their line numbers, because a census whose filter is wrong reads clean.
     """
     import ast
+    import inspect
+
+    #: **THE SEAM'S OWN DEFAULT, FIRST, because the AST walk below cannot see
+    #: it.** Eleven of these sites name no container state at all -- they
+    #: inherit `_stub_make`'s default -- so flipping that default to `None`
+    #: takes the planted container out of all of them at once while every call
+    #: site still reads as planting. Measured: with the default set to `None`
+    #: the file goes 9 failed / 102 passed, which is the pre-251 figure
+    #: restored, and this arm passed through it. A pin for a value a census
+    #: cannot reach.
+    sig = inspect.signature(_stub_make)
+    assert sig.parameters["docker"].default == DOCKER_STOPPED, (
+        f"`_stub_make`'s `docker` default is "
+        f"{sig.parameters['docker'].default!r} and not {DOCKER_STOPPED!r}, so "
+        f"every outage arm that does not name a state plants nothing and reads "
+        f"this box's live container")
 
     src_text = pathlib.Path(__file__).read_text()
     tree = ast.parse(src_text)
