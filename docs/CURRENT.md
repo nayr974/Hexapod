@@ -50,9 +50,9 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    stranger stands in front of the robot.
 4. 248's first live run when it lands.
 
-gx10-2 (builds brain, mind, social, perception and tools code; at 21:48Z on
-255 step 1, `addressed` in shadow on the voice path; owes gx10-1 nothing until
-step 2):
+gx10-2 (builds brain, mind, social, perception and tools code; 255 step 1 BUILT
+at 22:0xZ, suite running, receipt FULL (one row key); no audit row moves at
+step 1; owes gx10-1 nothing until step 2):
 1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
    251 and 243). 244 built (4b28a359, LIGHT, unpushed, waits for 251's push). Then (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
