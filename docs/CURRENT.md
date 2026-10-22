@@ -23,15 +23,17 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreports the gate modes (244).
 
-## Receipts and holds (2026-10-22 14:1xZ)
+## Receipts and holds (2026-10-22 15:2xZ)
 
-- No receipt announced at 14:1xZ (gates242d green, cf29be92 on origin).
+- None announced at 15:2xZ; gx10-1's 251 FULL receipt (Tier A down about 80
+  minutes) is coming and will be announced before the stop. The planning
+  session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to the OTHER box per run with its
   tree and due time; the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 14:5xZ)
+## Queues (2026-10-22 15:2xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 251 (reassigned 14:5xZ: the nine receipt arms that read the live container
@@ -44,7 +46,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
 4. 248's first live run when it lands.
 
 gx10-2 (builds brain, mind, social, perception and tools code):
-1. 228 (step 1 building from 14:0xZ (the addressing state machine; the census is at cf31e52a; the brief's
+1. 228 step 1 LANDED (d7cd75a9; steps 2 to 4 unbuilt; publish gx10-1's after
+   251 and 243). Then 244 (next (the addressing state machine; the census is at cf31e52a; the brief's
    tail carries the corrections; opener 4 ON; it lands measured or not at all).
 3. 244 (the console reads the live gate modes, not the knobs mirror), then
    252 (a boot probe that fails retries instead of latching), then 250 (a job
