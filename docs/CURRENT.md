@@ -16,29 +16,32 @@ means this file is behind and the handoff wins.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
   shadow); `BRAIN_SOCIAL_MOMENT=1`; `BRAIN_GAZE_POLICY` per 149; the decision
   engine on the Tier B key.
-- Landed, awaiting gx10-1's publish: 228 step 1, 251, 244.
+- Landed, awaiting gx10-1's publish: 228 step 1, 251, 244, 243.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live; its publish read
-  owed); gx10-1 could pass no LIGHT receipt while the engine served (251,
-  fixed on origin); a brain that boots against a dead engine serves an unaligned prefix
-  until restarted (252); the brain serves before Tier A is up after a
+  owed); a brain that boots against a dead engine serves an unaligned prefix
+  until restarted (252); the brain served before its engine after a boot (243,
+  on origin); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 17:3xZ)
+## Receipts and holds (2026-10-22 17:4xZ)
 
-- gates243b LIGHT on gx10-1 (engine up), tree 8e246a33, due about 17:30Z;
-  every push held to 17:45Z or its done. The planning
+- None announced at 17:4xZ (243 on origin dfce33ae). gx10-1 is publishing
+  228, 244, 251 and 243 by the ordered restart. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
   its tree and due time, and takes a ref on origin for its window (240); the other box holds EVERY push (docs included) until done
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 17:3xZ)
+## Queues (2026-10-22 17:4xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 251 DONE (9e8cc669). 243 (built; rebased onto 251 and receipted LIGHT).
+1. 251 and 243 DONE (9e8cc669, dfce33ae). The publish: `make units-install`,
+   the five `ExecStartPre` entries read back from `systemctl --user show`
+   (counted as `^ExecStartPre=` lines, never by the script's name), the
+   ordered restart (brain, store socket answering, perception).
 3. The owed reads: 242's publish read; a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
