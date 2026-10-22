@@ -19,8 +19,9 @@ means this file is behind and the handoff wins.
   engine on the Tier B key.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
-  head could follow the wrong key for one man (242 live; its publish read
-  owed); a brain that boots against a dead engine serves an unaligned prefix
+  head could follow the wrong key for one man (242 live and measured gone in
+  shape, 0 wrong-key pose rows since the publish; the focus map's size has no
+  row yet); a brain that boots against a dead engine serves an unaligned prefix
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
@@ -36,13 +37,13 @@ means this file is behind and the handoff wins.
   or due plus 15 minutes; a code push asks the other box first. The planning
   session's pushes are held by its own hand under the same rule.
 
-## Queues (2026-10-22 18:2xZ)
+## Queues (2026-10-22 19:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 228's first-day read (step 6) and 243's live arm at the next FULL window.
-3. The owed reads: 253 step 3 (the twenty-sentence reproducibility arm against
-   this box's decision service, after 253 is published; the floor is
-   PROVISIONAL until it passes); 242's publish read; a stranger's losing vote and a bank
+3. The owed reads: 253 step 3 (the twenty-sentence reproducibility arm, the
+   service on gx10-2, after gates253b lands and the box is clear; the floor is
+   PROVISIONAL until it passes); a stranger's losing vote and a bank
    below `K_PROTOTYPES` for 237; 230 step 5; 226/227's joint day for Ryan's
    word on the stare; 233's first ANNOUNCE observation; 224 unmeasured until a
    stranger stands in front of the robot.
