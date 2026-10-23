@@ -151,12 +151,11 @@ decision service):
    gated restart. The `gate_now()` lift to `tests/conftest.py` DONE (62388f1b;
    gates251g FULL, 5 gates at 0; gates251f's VOID was a mutual collision with
    the nightly, results 251's 12.10 part). 255 steps 4 and 5 DONE (490a19b5).
-   NOW 260 (Ryan, 15:2xZ, decision 103: the reply window 30 s from the END of
-   the robot's speech on both paths, gaze decay closes only past it; tests fail
-   on the pre-fix code first). Then 240's DONE+900, then the FULL spanning
-   09:30Z that is the only real verification of gx10-1's timer-collision
-   detector. 260 AMENDED on results 259: departure closes only after 30 s of
-   continuous absence, decay sees a dropped track's 0.0 as absence.
+   260 DONE (a937bb79; gates260 LIGHT, 10,134 passed): the 30 s window from
+   speech end, decay and departure wait for it, departure needs 30 s of
+   absence, a confirmed dismissal beats the name; publish gx10-1's. NOW 240's
+   DONE+900, then the FULL spanning 09:30Z that is the only real verification
+   of gx10-1's timer-collision detector; then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
