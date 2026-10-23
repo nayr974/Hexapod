@@ -235,3 +235,68 @@ def test_the_path_lineno_lines_tb_line_adds_are_not_test_ids():
     assert "CALENDAR FINDING" not in joined, \
         "a traceback line was read as a failing test id"
     assert f"{len(SHIFT.ARTEFACTS)} artefact(s) no longer fail" in joined
+
+
+def test_THE_SHELL_TOOLS_CLOCK_HAS_EXACTLY_ONE_OWNER():
+    """**THE LIFT, PINNED, or the twin comes back a third time.**
+
+    `gate_now` was written twice -- `tests/test_push_gate.py` 2026-10-18 after
+    five arms went red at every offset, `tests/test_arm_watcher.py` 2026-10-23
+    after the same crossing turned the 240 take-ref arm red at -29.998 days --
+    with identical bodies and two docstrings. The second exists because the
+    first was not reachable from the file that needed it, which is an argument
+    a third file can make just as well.
+
+    So the owner is a fixture in `tests/conftest.py` and this counts the
+    definitions. **AST, not a grep**: the string `def gate_now` appears in
+    prose in this repo's docstrings (including the one above), and a test that
+    a comment can turn red is a test nobody keeps.
+
+    `gate_iso` is caught the same way and for the same reason: it carries the
+    epoch-arithmetic rule ("never `date -d`, which parses `+15` as a
+    TIMEZONE") and a second copy is a second chance to get that wrong.
+
+    **THE NAME `iso` IS DELIBERATELY NOT IN THIS SET, and the reason is the
+    first run of this pin**, which named ten offenders: `test_mind_people.py`,
+    `test_social_moment.py` and eight more all define a module-level `iso`.
+    Every one of them is a FORMATTER over a timestamp its caller passes in,
+    with no clock read in it -- a real function with a real subject, and not
+    this one. The gate's version reads the shell's clock and adds a delta, so
+    it is `gate_iso` and the ten are left alone. Pinning by the bare name
+    would have been the subject-mismatch family (results 253 §7.6, shape (c)):
+    the right reading of the right name about the wrong question, and
+    "fixing" the ten by routing them here would have put a bash clock under
+    assertions about SQLite stamps.
+
+    **THE REMEDY IS NAMED IN THE FAILURE**, because a refusal that does not say
+    what to do instead is how the next person reaches for a local copy.
+    """
+    import ast
+
+    tests_dir = pathlib.Path(__file__).resolve().parents[0]
+    owned = {"gate_now", "gate_iso"}
+    offenders = []
+    for path in sorted(tests_dir.rglob("test_*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in tree.body:  # MODULE LEVEL only: a local is not a second owner
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) \
+                    and node.name in owned:
+                offenders.append(f"{path.relative_to(tests_dir.parent)}:"
+                                 f"{node.lineno} defines {node.name}")
+
+    assert not offenders, (
+        "the shell tools' clock has more than one owner again: "
+        f"{offenders}. Take the `gate_now` (or `gate_iso`) FIXTURE from "
+        "tests/conftest.py as a test argument instead of defining a local "
+        "one -- `--import-mode=importlib` means conftest cannot be imported, "
+        "and a fixture parameter is how one owner reaches two files here.")
+
+    #: AND THE OWNER EXISTS, so this cannot pass by everything being deleted.
+    #: Read off the conftest by PATH, the way `test_four_gates.py` does, since
+    #: `import conftest` is `ModuleNotFoundError` under this import mode.
+    conf = ast.parse((tests_dir / "conftest.py").read_text(encoding="utf-8"))
+    defined = {n.name for n in conf.body
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    assert owned <= defined, (
+        f"tests/conftest.py no longer defines {sorted(owned - defined)}; "
+        "the pin above would then be green over a clock nobody reads")

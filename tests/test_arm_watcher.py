@@ -66,30 +66,6 @@ exec {real} "$@"
 """
 
 
-def gate_now() -> int:
-    """**THE SUBJECT'S OWN CLOCK**, read with `date -u +%s` as the ARM reads it.
-
-    `tools/pytest_clock_shift` moves PYTHON's clock; `arm_watcher.sh` builds the
-    take ref's expiry in a shell -- `$(( $(date -u +%s) + CEILING ))` -- which the
-    plugin cannot move. So at +30 days `int(time.time())` is a month ahead of the
-    stamp the arm just wrote, the remaining life reads as about -2.6 M seconds, and
-    `test_THE_ARM_TAKES_A_WINDOW_REF_BEFORE_THE_UNIT_STARTS` reads an expiry in the
-    past for a ceiling it was handed one second ago.
-
-    `tools/arm_watcher.sh` is CORRECT and unchanged: in production both sides read
-    one wall clock. What was wrong was this arm's belief about WHOSE clock its
-    reference was in -- the two-clock-domains fault, fixed by building the
-    reference in the clock domain its subject reads and **never by an ARTEFACTS
-    entry**, which would hide the next real regression inside an expected failure
-    (CLAUDE.md; `gate_now()` in `tests/test_push_gate.py`, this function's twin,
-    written 2026-10-18 after the same crossing turned five push-gate arms red at
-    every offset).
-    """
-    out = subprocess.run(["date", "-u", "+%s"], capture_output=True, text=True,
-                         check=True)
-    return int(out.stdout.strip())
-
-
 @pytest.fixture(autouse=True)
 def _this_suite_cannot_move_a_remote_at_all(tmp_path, monkeypatch):
     """**THE CAPABILITY IS REMOVED, NOT THE ONE CALLER DIVERTED.**
@@ -604,7 +580,7 @@ def test_THE_TRACKED_WRAPPER_IS_WHAT_THE_REFUSAL_POINTS_AT(box):
 # could not mean. These arms drive the writer.
 
 
-def test_THE_ARM_TAKES_A_WINDOW_REF_BEFORE_THE_UNIT_STARTS(box):
+def test_THE_ARM_TAKES_A_WINDOW_REF_BEFORE_THE_UNIT_STARTS(box, gate_now):
     """**BEFORE, NOT AFTER.** A window open while origin is unheld is the
     whole defect; the opposite failure, a ref with no window behind it,
     expires by its own name and costs a wait."""

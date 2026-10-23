@@ -119,48 +119,6 @@ def gate_as(work: pathlib.Path, box: str, *args: str) -> subprocess.CompletedPro
         cwd=work, env={**env, "PUSH_GATE_REPO": str(work), "PYTHONPATH": ""})
 
 
-def gate_now() -> int:
-    """**THE SUBJECT'S OWN CLOCK**, read with `date -u +%s` as the gate reads it.
-
-    **FOUND BY `make test-clock` ON 2026-10-18, FIVE ARMS RED AT EVERY OFFSET.**
-    `tools/pytest_clock_shift` moves PYTHON's clock; `push_gate.sh` compares with
-    bash's `date -u +%s`, which it cannot move. So a stamp built from
-    `datetime.now()` at +30 days is a month in the FUTURE by the gate's clock: an
-    "expired" hold is live, the gate refuses, and
-    `test_AN_EXPIRED_HOLD_DOES_NOT_REFUSE_ANY_ROUTE` reads the refusal it was
-    written to prove absent.
-
-    This is CLAUDE.md's SQLite case in a shell: *"a `.sql` MIGRATION THAT READS
-    `now` IS IN SQLITE'S CLOCK DOMAIN, which the clock shift cannot move ...
-    fixed by building the fixture in the clock domain its subject reads
-    (`_sqlite_now(conn)`), **never by an ARTEFACTS entry**, which would hide the
-    next real regression inside an expected failure."* `gate_now()` is that
-    function's bash twin, and the five arms are fixtures, not artefacts.
-
-    The gate's behaviour is CORRECT and unchanged: in production both sides read
-    the same wall clock. What was wrong was the arms' belief about whose clock
-    they were building a stamp in -- the two-clock-domains fault, and the second
-    time in two days that this suite measured the operator's environment instead
-    of its subject (the other was the real hold record, §7.3 of results 209).
-    """
-    out = subprocess.run(["date", "-u", "+%s"], capture_output=True, text=True,
-                         check=True)
-    return int(out.stdout.strip())
-
-
-def iso(delta_s: int) -> str:
-    """A stamp `delta_s` from the GATE's now, in the form an announcement carries.
-
-    EPOCH ARITHMETIC, never `date -d "<stamp> +15 minutes"`, which parses `+15` as a
-    TIMEZONE -- the fault that produced a window ending before its own start and a
-    clean zero over 178 lines (CLAUDE.md, 2026-10-03).
-    """
-    import datetime as dt
-
-    return dt.datetime.fromtimestamp(gate_now() + delta_s, dt.UTC).strftime(
-        "%Y-%m-%dT%H:%M:%SZ")
-
-
 @pytest.fixture()
 def work(tmp_path):
     """A bare 'origin' and a clone wired like the real repo, with a lint target."""
@@ -1207,13 +1165,13 @@ def hold_file(work: pathlib.Path, box: str = "boxA") -> pathlib.Path:
 # ---------------------------------------------------------------- the record
 
 
-def test_THE_HOLD_RECORD_IS_WRITTEN_AND_READ_BACK_BY_THE_SAME_TOOL(work):
+def test_THE_HOLD_RECORD_IS_WRITTEN_AND_READ_BACK_BY_THE_SAME_TOOL(work, gate_iso):
     """One command when the message arrives, and one when it is done. That hand step
     REPLACES the hand step of remembering; it does not add to it."""
     assert "NO HOLD" in gate(work, "--hold-show").stdout
     assert gate(work, "--hold-show").returncode == 0
 
-    got = gate(work, "--hold-from", f"abc123 FULL {iso(60)}")
+    got = gate(work, "--hold-from", f"abc123 FULL {gate_iso(60)}")
     assert got.returncode == 0, got.stdout
     assert "HOLD RECORDED" in got.stdout and "abc123" in got.stdout
     assert hold_file(work).is_file()
@@ -1227,12 +1185,12 @@ def test_THE_HOLD_RECORD_IS_WRITTEN_AND_READ_BACK_BY_THE_SAME_TOOL(work):
     assert "NO HOLD" in gate(work, "--hold-show").stdout
 
 
-def test_THE_RECORD_LIVES_OUTSIDE_THE_WORKTREE_AND_SAYS_WHERE(work):
+def test_THE_RECORD_LIVES_OUTSIDE_THE_WORKTREE_AND_SAYS_WHERE(work, gate_iso):
     """A live writer's file in the tree gets `git add`ed mid-write and then blocks the
     next checkout (task 130 s4.3). The default is under `~/.local/state/hexapod/`; the
     override is what keeps this suite off the real one, and the path is PRINTED so a
     reader of a transcript can tell which record a refusal read."""
-    got = gate(work, "--hold-from", f"abc123 LIGHT {iso(60)}")
+    got = gate(work, "--hold-from", f"abc123 LIGHT {gate_iso(60)}")
     assert str(work.parent / "hold" / "push-hold") in got.stdout
     assert git(work, "status", "--porcelain") == "", (
         "the hold record landed inside the worktree")
@@ -1272,11 +1230,11 @@ def test_A_MALFORMED_ANNOUNCEMENT_IS_REFUSED_rather_than_recorded(work, spec, wh
     assert not hold_file(work).exists(), "a malformed announcement was recorded anyway"
 
 
-def test_AN_EXPIRED_HOLD_REFUSES_NOTHING_and_says_how_long_ago(work):
+def test_AN_EXPIRED_HOLD_REFUSES_NOTHING_and_says_how_long_ago(work, gate_iso):
     """"until done or T plus 15 minutes, whichever first" -- the grace is the rule's
     own number. A hold that never expired would need a hand to clear it, and the hand
     is the thing this tool exists to remove."""
-    gate(work, "--hold-from", f"abc123 FULL {iso(-1000)}")
+    gate(work, "--hold-from", f"abc123 FULL {gate_iso(-1000)}")
     shown = gate(work, "--hold-show")
     assert shown.returncode == 0, shown.stdout
     assert "EXPIRED" in shown.stdout and "refuses nothing" in shown.stdout
@@ -1320,7 +1278,7 @@ def owns_lines(out: str) -> list[str]:
 SERVES = "gx10-2: the decision service, STT, TTS"
 
 
-def test_THE_HOLD_CARRIES_WHAT_THE_OTHER_BOX_SERVES_and_not_only_its_span(work):
+def test_THE_HOLD_CARRIES_WHAT_THE_OTHER_BOX_SERVES_and_not_only_its_span(work, gate_iso):
     """**THE FOURTH FIELD, driven end to end: recorded, shown, and refused with.**
 
     RED BEFORE THE FIX FOR THE FAULT'S OWN REASON, which is sharper than "the
@@ -1330,7 +1288,7 @@ def test_THE_HOLD_CARRIES_WHAT_THE_OTHER_BOX_SERVES_and_not_only_its_span(work):
     as a stamp"** -- an announcement carrying what the box serves was not
     ignored, it was REFUSED.
     """
-    got = gate(work, "--hold-from", f"abc123 FULL {iso(60)} {SERVES}")
+    got = gate(work, "--hold-from", f"abc123 FULL {gate_iso(60)} {SERVES}")
     assert got.returncode == 0, got.stdout
     assert hold_file(work).is_file(), got.stdout
     assert SERVES in got.stdout, got.stdout
@@ -1344,7 +1302,7 @@ def test_THE_HOLD_CARRIES_WHAT_THE_OTHER_BOX_SERVES_and_not_only_its_span(work):
     assert "abc123" in shown.stdout and "LIVE" in shown.stdout, shown.stdout
 
 
-def test_A_HOLD_WITH_NO_OWNS_LIST_IS_VISIBLY_ABSENT_AND_NOT_EMPTY(work):
+def test_A_HOLD_WITH_NO_OWNS_LIST_IS_VISIBLY_ABSENT_AND_NOT_EMPTY(work, gate_iso):
     """**AN ABSENT LIST IS NOT "OWNS NOTHING", and the two must not print alike.**
 
     A `getattr` default cannot report ABSENT (CLAUDE.md): an empty field after
@@ -1356,7 +1314,7 @@ def test_A_HOLD_WITH_NO_OWNS_LIST_IS_VISIBLY_ABSENT_AND_NOT_EMPTY(work):
     refused. A protocol that refused the old spelling would turn a missing
     courtesy into a box that cannot record the hold it was just told about.
     """
-    got = gate(work, "--hold-from", f"abc123 FULL {iso(60)}")
+    got = gate(work, "--hold-from", f"abc123 FULL {gate_iso(60)}")
     assert got.returncode == 0, got.stdout
     assert hold_file(work).is_file(), "the three-field form stopped recording"
 
@@ -1371,7 +1329,7 @@ def test_A_HOLD_WITH_NO_OWNS_LIST_IS_VISIBLY_ABSENT_AND_NOT_EMPTY(work):
     assert 'NOT "owns nothing"' in rendered, rendered
 
 
-def test_A_PRE_251_RECORD_STILL_READS_AND_ITS_OWNS_IS_ABSENT_NOT_EMPTY(work):
+def test_A_PRE_251_RECORD_STILL_READS_AND_ITS_OWNS_IS_ABSENT_NOT_EMPTY(work, gate_now):
     """**The record on disk the day this lands has four fields, not five.**
 
     `bench/209/reverse_apply.py:195` writes exactly this shape, and so does every
@@ -1396,7 +1354,7 @@ def test_A_PRE_251_RECORD_STILL_READS_AND_ITS_OWNS_IS_ABSENT_NOT_EMPTY(work):
     ("--push-docs", []),
 ])
 def test_THE_REFUSAL_NAMES_WHAT_THEY_SERVE_so_a_reader_need_not_find_a_human(
-    work, route, args
+    work, route, args, gate_iso
 ):
     """**The refusal is the line a reader quotes, so the denominator belongs IN it.**
 
@@ -1406,7 +1364,7 @@ def test_THE_REFUSAL_NAMES_WHAT_THEY_SERVE_so_a_reader_need_not_find_a_human(
     its denominator (CLAUDE.md).
     """
     commit_docs(work, "two")
-    gate(work, "--hold-from", f"deadbeef FULL {iso(60)} {SERVES}")
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(60)} {SERVES}")
     got = gate(work, route, *args)
     assert got.returncode == 14, got.stdout
     assert SERVES in got.stdout, got.stdout
@@ -1415,11 +1373,11 @@ def test_THE_REFUSAL_NAMES_WHAT_THEY_SERVE_so_a_reader_need_not_find_a_human(
     assert "not only pushes" in got.stdout, got.stdout
 
 
-def test_THE_REFUSAL_SAYS_NOT_DECLARED_WHEN_THE_ANNOUNCEMENT_DID_NOT_SAY(work):
+def test_THE_REFUSAL_SAYS_NOT_DECLARED_WHEN_THE_ANNOUNCEMENT_DID_NOT_SAY(work, gate_iso):
     """The complement of the arm above, written because a narrowing whose
     complement goes unwritten leaves a hole where the behaviour used to sit."""
     commit_docs(work, "two")
-    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(60)}")
     got = gate(work, "--push", "0" * 40)
     assert got.returncode == 14, got.stdout
     lines = owns_lines(got.stdout)
@@ -1460,7 +1418,7 @@ def test_A_BOX_THE_TABLE_DOES_NOT_KNOW_ANNOUNCES_NOT_DECLARED(work):
         "an unknown box announced another box's services", lines[0])
 
 
-def test_THE_OWNS_RENDERING_HAS_ONE_WRITER_AND_NOT_TWO(work):
+def test_THE_OWNS_RENDERING_HAS_ONE_WRITER_AND_NOT_TWO(work, gate_iso):
     """**A name two components both spell will be spelled two ways** (CLAUDE.md).
 
     `--hold-show` and the route refusal must render the SAME stored field the
@@ -1469,7 +1427,7 @@ def test_THE_OWNS_RENDERING_HAS_ONE_WRITER_AND_NOT_TWO(work):
     text and not by both containing a word.
     """
     commit_docs(work, "two")
-    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(60)}")
     shown = owns_lines(gate(work, "--hold-show").stdout)
     refused = owns_lines(gate(work, "--push", "0" * 40).stdout)
     assert len(shown) == 1 and len(refused) == 1, (shown, refused)
@@ -1480,7 +1438,7 @@ def test_THE_OWNS_RENDERING_HAS_ONE_WRITER_AND_NOT_TWO(work):
 
 
 @pytest.mark.parametrize("route", ["--push", "--push-docs-union", "--push-docs"])
-def test_EVERY_ROUTE_THAT_MOVES_ORIGIN_REFUSES_A_LIVE_HOLD(work, route):
+def test_EVERY_ROUTE_THAT_MOVES_ORIGIN_REFUSES_A_LIVE_HOLD(work, route, gate_iso):
     """**THE REFUSAL IS AN EXIT CODE THE CHAIN TESTS**, which is this repo's oldest
     unlearned lesson in its newest place: a gate printed GATE SHUT and the restart ran
     three seconds later because the chain tested another command's exit, and again on
@@ -1491,7 +1449,7 @@ def test_EVERY_ROUTE_THAT_MOVES_ORIGIN_REFUSES_A_LIVE_HOLD(work, route):
     happened to fail.
     """
     tree = commit_docs(work, "two")
-    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(60)}")
     args = [route] if route == "--push-docs" else [route, "0" * 40]
     got = gate(work, *args)
     assert got.returncode == 14, got.stdout
@@ -1503,25 +1461,25 @@ def test_EVERY_ROUTE_THAT_MOVES_ORIGIN_REFUSES_A_LIVE_HOLD(work, route):
 
 
 @pytest.mark.parametrize("route", ["--push", "--push-docs-union", "--push-docs"])
-def test_AN_EXPIRED_HOLD_DOES_NOT_REFUSE_ANY_ROUTE(work, route):
+def test_AN_EXPIRED_HOLD_DOES_NOT_REFUSE_ANY_ROUTE(work, route, gate_iso):
     """The discriminating pair for the clause: the same arm with the stamp moved.
     Without it the refusal above could be a gate that refuses everything, which is the
     seen-to-fail rule from the other side."""
     commit_docs(work, "two")
-    gate(work, "--hold-from", f"deadbeef FULL {iso(-1000)}")
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(-1000)}")
     args = [route] if route == "--push-docs" else [route, "0" * 40]
     got = gate(work, *args)
     assert got.returncode != 7, got.stdout
     assert "not refusing" in got.stdout
 
 
-def test_A_CROSSING_IS_ALLOWED_WITH_A_REASON_AND_IS_COUNTED(work):
+def test_A_CROSSING_IS_ALLOWED_WITH_A_REASON_AND_IS_COUNTED(work, gate_iso):
     """For the case the ruling names: the other box said "done" by voice and the
     record was not cleared. The reason is MANDATORY and is appended to a log, because
     a crossing recorded only in a transcript is a crossing nobody can count -- and
     this repo's rule is that a self-reported crossing is recorded as a crossing."""
     commit_docs(work, "two")
-    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(60)}")
     got = gate(work, "--cross-hold", "they said done at 22:04Z", "--push-docs")
     assert got.returncode == 0, got.stdout
     assert "CROSSING A HOLD DELIBERATELY" in got.stdout
@@ -1606,7 +1564,7 @@ def test_A_RECEIPTED_PUSH_TAKES_ORIGIN_AND_RELEASES_IT(work):
     assert take_refs(work) == [], take_refs(work)
 
 
-def test_A_DOCS_PUSH_YIELDS_TO_ANOTHER_BOXS_LIVE_TAKE(work):
+def test_A_DOCS_PUSH_YIELDS_TO_ANOTHER_BOXS_LIVE_TAKE(work, gate_now):
     """The case the take exists for, driven as two boxes against one origin."""
 
     ref = f"refs/push-take/boxB-{gate_now() + 600}"
@@ -1619,7 +1577,7 @@ def test_A_DOCS_PUSH_YIELDS_TO_ANOTHER_BOXS_LIVE_TAKE(work):
     assert git(work, "rev-parse", "origin/main") != git(work, "rev-parse", "HEAD")
 
 
-def test_AN_EXPIRED_TAKE_IS_SWEPT_AND_REFUSES_NOTHING(work):
+def test_AN_EXPIRED_TAKE_IS_SWEPT_AND_REFUSES_NOTHING(work, gate_now):
     """**THE EXPIRY IS IN THE REF NAME**, so a reader tells a live take from a dead one
     with no object fetch and a session that dies mid-push cannot hold origin for the
     night. The sweep is done by whoever next notices, which is why it needs no daemon.
@@ -1634,7 +1592,7 @@ def test_AN_EXPIRED_TAKE_IS_SWEPT_AND_REFUSES_NOTHING(work):
     assert take_refs(work) == [], "the dead take was not swept"
 
 
-def test_A_BOX_IS_NOT_BLOCKED_BY_ITS_OWN_TAKE(work):
+def test_A_BOX_IS_NOT_BLOCKED_BY_ITS_OWN_TAKE(work, gate_now):
     """A lock that locks out its own holder is a lock that gets crossed by habit."""
 
     ref = f"refs/push-take/boxA-{gate_now() + 600}"
@@ -1644,7 +1602,7 @@ def test_A_BOX_IS_NOT_BLOCKED_BY_ITS_OWN_TAKE(work):
     assert got.returncode == 0, got.stdout
 
 
-def test_THE_TAKE_IS_CROSSABLE_WITH_THE_SAME_ONE_OVERRIDE(work):
+def test_THE_TAKE_IS_CROSSABLE_WITH_THE_SAME_ONE_OVERRIDE(work, gate_now):
     """One override for one family of refusal: two flags for "I know, do it anyway" is
     how one of them gets used without reading."""
 
@@ -1657,19 +1615,19 @@ def test_THE_TAKE_IS_CROSSABLE_WITH_THE_SAME_ONE_OVERRIDE(work):
     assert "CROSSING A TAKE DELIBERATELY" in got.stdout
 
 
-def test_THE_OTHER_BOX_CAN_DRIVE_THE_SAME_GATE_WITH_ITS_OWN_RECORD(work):
+def test_THE_OTHER_BOX_CAN_DRIVE_THE_SAME_GATE_WITH_ITS_OWN_RECORD(work, gate_iso):
     """`PUSH_BOX` and `PUSH_HOLD_DIR` are per box by construction: a hold record is
     what THIS box was told, and two boxes reading one file would be the shared
     append-only log fault. Without this the contended path could not be driven at all,
     and a lock nobody has seen work is a claim."""
-    gate(work, "--hold-from", f"aaa FULL {iso(600)}")
+    gate(work, "--hold-from", f"aaa FULL {gate_iso(600)}")
     assert gate(work, "--hold-show").returncode == 14
     assert gate_as(work, "boxB", "--hold-show").returncode == 0, (
         "boxB read boxA's hold record")
 
 
 def test_AN_ARM_THAT_INHERITS_A_HOLD_RECORD_ANSWERS_7_WHERE_IT_WANTED_13(
-    work, tmp_path, monkeypatch
+    work, tmp_path, monkeypatch, gate_now
 ):
     """**THE CONTAMINATION PATH, DRIVEN, so the autouse isolation above is a fix that
     has been SEEN to be needed rather than a precaution.**
@@ -1746,16 +1704,16 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
     assert src.count("exit 14") >= 2, "the hold and the take both refuse at 14"
 
 
-def test_THE_FIXTURES_CLOCK_IS_THE_GATES_CLOCK_AND_NOT_PYTHONS():
+def test_THE_FIXTURES_CLOCK_IS_THE_GATES_CLOCK_AND_NOT_PYTHONS(gate_now, gate_iso):
     """**THIS ARM CAN ONLY FAIL UNDER `make test-clock`, WHICH IS THE POINT.**
 
-    At +0 the two clocks agree, so a revert of `iso()` to `datetime.now()` is
+    At +0 the two clocks agree, so a revert of `gate_iso()` to `datetime.now()` is
     invisible here and red at +30. That is exactly the shape of the fault it
     pins: five arms passed every ordinary run of this suite for a day and were
     red at every offset, because the gate compares with bash's `date -u +%s`
     and the shift moves Python's clock only.
 
-    So the assertion is the RELATION, not a value: `iso(d)` parses back to
+    So the assertion is the RELATION, not a value: `gate_iso(d)` parses back to
     `gate_now() + d`. Under the shift that holds only while `iso` reads the
     gate's clock; the moment it reads Python's, the two are a month apart.
     """
@@ -1763,7 +1721,7 @@ def test_THE_FIXTURES_CLOCK_IS_THE_GATES_CLOCK_AND_NOT_PYTHONS():
 
     base = gate_now()
     for delta in (0, 60, -3600):
-        parsed = dt.datetime.strptime(iso(delta), "%Y-%m-%dT%H:%M:%SZ").replace(
+        parsed = dt.datetime.strptime(gate_iso(delta), "%Y-%m-%dT%H:%M:%SZ").replace(
             tzinfo=dt.UTC)
         #: 2 s of slack for the second boundary between the two `date` calls,
         #: and no more: a wider window would admit the whole 30-day offset.
@@ -1875,7 +1833,7 @@ def window_ref(work: pathlib.Path, box: str, expiry: int) -> str:
     return ref
 
 
-def test_THE_WINDOW_TAKE_IS_NAMED_SO_THE_EXISTING_PARSER_CAN_READ_IT(work):
+def test_THE_WINDOW_TAKE_IS_NAMED_SO_THE_EXISTING_PARSER_CAN_READ_IT(work, gate_now):
     """**THE NAME IS THE MECHANISM AND A WRONG TAIL MAKES IT INVISIBLE.**
 
     `takes_live` parses the TRAILING dash-segment as the expiry and
@@ -1901,7 +1859,7 @@ def test_THE_WINDOW_TAKE_IS_NAMED_SO_THE_EXISTING_PARSER_CAN_READ_IT(work):
     assert f"LIVE {ref}" in listed, listed
 
 
-def test_ANOTHER_BOXS_OPEN_WINDOW_REFUSES_A_PUSH_AND_NAMES_THE_TREE(work):
+def test_ANOTHER_BOXS_OPEN_WINDOW_REFUSES_A_PUSH_AND_NAMES_THE_TREE(work, gate_now):
     """The refusal that did not fire on 2026-10-22, driven.
 
     Brief 240 step 1 asks for the ref, its TREE and its expiry. The tree was
@@ -1923,7 +1881,7 @@ def test_ANOTHER_BOXS_OPEN_WINDOW_REFUSES_A_PUSH_AND_NAMES_THE_TREE(work):
     assert git(work, "rev-parse", "origin/main") != git(work, "rev-parse", "HEAD")
 
 
-def test_MY_OWN_WINDOW_REFUSES_MY_PUSH_AND_MY_OWN_PUSH_TAKE_DOES_NOT(work):
+def test_MY_OWN_WINDOW_REFUSES_MY_PUSH_AND_MY_OWN_PUSH_TAKE_DOES_NOT(work, gate_now):
     """**BRIEF 240 STEP 2, AND THE TWO ARE TOLD APART BY NAME ALONE.**
 
     The original step 2 ("a push from a box whose own take is open refuses")
@@ -1952,7 +1910,7 @@ def test_MY_OWN_WINDOW_REFUSES_MY_PUSH_AND_MY_OWN_PUSH_TAKE_DOES_NOT(work):
     assert got.returncode == 0, got.stdout
 
 
-def test_RELEASE_WINDOW_REMOVES_IT_AND_REFUSES_A_REF_THAT_IS_NOT_ONE(work):
+def test_RELEASE_WINDOW_REMOVES_IT_AND_REFUSES_A_REF_THAT_IS_NOT_ONE(work, gate_now):
     """The release half, and its guard.
 
     `--release-window` takes a WINDOW ref and nothing else: pointed at a
@@ -1973,7 +1931,7 @@ def test_RELEASE_WINDOW_REMOVES_IT_AND_REFUSES_A_REF_THAT_IS_NOT_ONE(work):
         "a push take must survive a window release aimed at it"
 
 
-def test_AN_EXPIRED_WINDOW_IS_SWEPT_LIKE_ANY_OTHER_TAKE(work):
+def test_AN_EXPIRED_WINDOW_IS_SWEPT_LIKE_ANY_OTHER_TAKE(work, gate_now):
     """The window take inherits the sweep because it shares the namespace,
     which is the reason for sharing it: the reader stays one implementation.
 
@@ -1990,7 +1948,7 @@ def test_AN_EXPIRED_WINDOW_IS_SWEPT_LIKE_ANY_OTHER_TAKE(work):
     assert take_refs(work) == [], "the dead window was not swept"
 
 
-def test_THE_REFUSAL_RESOLVES_A_TREE_IT_HAS_NEVER_FETCHED(work, tmp_path):
+def test_THE_REFUSAL_RESOLVES_A_TREE_IT_HAS_NEVER_FETCHED(work, tmp_path, gate_now):
     """**THE BRANCH WHOSE PRECONDITION WAS THE COMPLEMENT OF ITS CALLER'S.**
 
     Step 1's tree field first read `git rev-parse "$sha^{tree}"` against the

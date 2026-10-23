@@ -897,3 +897,93 @@ def rest_scalar_at(depth: float = 0.0, *, mode: str | None = None):
     scalar = RestScalar(config, ManualClock())
     rest_sink_to(scalar, depth)
     return scalar
+
+
+# --------------------------------------------------------------------------
+# THE SHELL TOOLS' OWN CLOCK (task 258 follow-up; the lift gx10-1 asked for)
+# --------------------------------------------------------------------------
+
+
+def _gate_now() -> int:
+    """`date -u +%s`, the clock the shell tools under `tools/` actually read."""
+    import subprocess
+
+    out = subprocess.run(["date", "-u", "+%s"], capture_output=True, text=True,
+                         check=True)
+    return int(out.stdout.strip())
+
+
+@pytest.fixture(scope="session")
+def gate_now():
+    """**THE SUBJECT'S OWN CLOCK**, for a fixture whose subject is a shell tool.
+
+    **ONE OWNER, AND IT IS HERE BECAUSE IT WAS TWO.** This function was written
+    twice -- `tests/test_push_gate.py` on 2026-10-18 after `make test-clock`
+    turned five push-gate arms red at every offset, and `tests/
+    test_arm_watcher.py` on 2026-10-23 after the SAME crossing turned the
+    240 take-ref arm red at exactly -29.998 days. Identical bodies, two
+    docstrings, and the second was written because the first was not
+    reachable from the file that needed it. A third shell tool would have
+    written a third.
+
+    **WHAT IT IS FOR.** `tools/pytest_clock_shift` moves PYTHON's clock.
+    `push_gate.sh` compares with bash's `date -u +%s` and `arm_watcher.sh`
+    builds a take ref's expiry as `$(( $(date -u +%s) + CEILING ))`; the
+    plugin cannot move either. So a stamp built from `datetime.now()` at +30
+    days is a month in the FUTURE by the tool's clock -- an "expired" hold
+    reads live, a one-second-old expiry reads 2.6 M seconds in the past, and
+    an arm written to prove a refusal ABSENT reads the refusal it was written
+    to disprove.
+
+    Both tools are CORRECT and unchanged: in production the two sides read one
+    wall clock. What was wrong was the arms' belief about whose clock they were
+    building a stamp in -- the two-clock-domains fault.
+
+    This is CLAUDE.md's SQLite case in a shell: *"a `.sql` MIGRATION THAT READS
+    `now` IS IN SQLITE'S CLOCK DOMAIN, which the clock shift cannot move ...
+    fixed by building the fixture in the clock domain its subject reads
+    (`_sqlite_now(conn)`), **never by an ARTEFACTS entry**, which would hide the
+    next real regression inside an expected failure."* These are fixtures, not
+    artefacts.
+
+    **A FIXTURE AND NOT AN IMPORT, and that is forced rather than chosen.**
+    `addopts` carries `--import-mode=importlib` and `tests/` is not a package,
+    so `tests/conftest.py` is not on `sys.path` as a plain module and `import
+    conftest` is `ModuleNotFoundError` -- measured, not assumed, and
+    `test_four_gates.py:2956` says the same. A fixture is how one owner reaches
+    two test files here. It returns the CALLABLE rather than a value, so a test
+    that reads the clock twice gets two readings; session scope is the
+    function, never a cached number.
+    """
+    return _gate_now
+
+
+@pytest.fixture(scope="session")
+def gate_iso(gate_now):
+    """A stamp `delta_s` from the TOOL's now, in the form an announcement carries.
+
+    EPOCH ARITHMETIC, never `date -d "<stamp> +15 minutes"`, which parses `+15`
+    as a TIMEZONE -- the fault that produced a window ending before its own
+    start and a clean zero over 178 lines (CLAUDE.md, 2026-10-03).
+
+    It takes `gate_now` rather than calling `_gate_now` directly, so the two
+    cannot drift to different clocks: whatever the clock fixture is, this is
+    in its domain by construction.
+
+    **`gate_iso` AND NOT `iso`, and the name is the finding.** Ten test files
+    already define a module-level `iso` -- `test_mind_people.py:34`,
+    `test_social_moment.py:28` and eight more -- and every one of them is a
+    different thing: a FORMATTER over a timestamp the caller passes in, with
+    no clock in it at all. This reads the shell's clock and adds a delta. The
+    one-owner pin in `test_clock_shift.py` named all ten as offenders on its
+    first run, which is the subject-mismatch family exactly: a real reading of
+    a real name, about a different subject. Routing those ten here would have
+    been a defect, not a lift. The name now says whose clock it is.
+    """
+    def _iso(delta_s: int) -> str:
+        import datetime as dt
+
+        return dt.datetime.fromtimestamp(gate_now() + delta_s, dt.UTC).strftime(
+            "%Y-%m-%dT%H:%M:%SZ")
+
+    return _iso

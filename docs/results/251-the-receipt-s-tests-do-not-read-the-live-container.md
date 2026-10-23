@@ -1107,3 +1107,78 @@ whose pattern could match its own process has no subject.
 **No row of `docs/architecture/personality.md` moved for any of section 11**,
 and none should: every finding here is about the receipt machinery and the test
 harness, neither of which the architecture of record describes.
+
+---
+
+## 12. The lift: the shell tools' clock gets one owner (gx10-2)
+
+gx10-2's section of this task, by CLAUDE.md's rule that a box owning half a
+task appends it here. gx10-1 landed the one-hunk fix (§11); this is the half
+planning queued behind it — *"lift `gate_now()` to `tests/conftest.py`
+(SHARED_INFRA, so FULL)"*, `docs/CURRENT.md`.
+
+### 12.1 What was wrong with two copies, as a fact rather than a principle
+
+`gate_now()` existed twice with **identical bodies and two docstrings**:
+`tests/test_push_gate.py` (2026-10-18, after `make test-clock` turned five
+push-gate arms red at every offset) and `tests/test_arm_watcher.py`
+(2026-10-23, after the same crossing turned the 240 take-ref arm red at
+−29.998 days).
+
+The second was not written because somebody forgot the first. It was written
+because **the first was not reachable from the file that needed it**, and
+that is an argument a third file can make just as well. §11's own finding —
+a new test file "never called" the seam the old one was written for — is the
+cost, measured: the function existed, was correct, was documented, and a
+second author re-derived it from the red.
+
+### 12.2 A fixture, and that is forced rather than chosen
+
+`addopts` carries `--import-mode=importlib` and `tests/` has no
+`__init__.py`, so `tests/conftest.py` is **not importable as a plain module**.
+Measured rather than assumed — a throwaway test doing `import conftest` under
+this suite's own configuration returns `ModuleNotFoundError: No module named
+'conftest'`, which is also what `test_four_gates.py:2956` says in prose.
+
+So `from conftest import gate_now` is not available, and a fixture is how one
+owner reaches two test files here. Two session-scoped fixtures, each returning
+the **callable** rather than a value, so a test that reads the clock twice
+gets two readings and session scope never caches a number. Call sites are
+unchanged; 26 test signatures gained a parameter.
+
+### 12.3 THE PIN NAMED TEN INNOCENT FUNCTIONS ON ITS FIRST RUN
+
+The lift is only a move unless something stops the twin returning, so
+`test_clock_shift.py` gained an AST census of module-level definitions. Its
+first run named **ten offenders**, and none of them was one:
+`test_mind_people.py:34`, `test_social_moment.py:28` and eight more each
+define a module-level `iso`.
+
+Every one of those is a **formatter over a timestamp the caller passes in**,
+with no clock read in it at all. The gate's version reads the shell's clock
+and adds a delta. Same name, same shape, different subject — **the
+subject-mismatch family, shape (c)** (results 253 §7.6): a real reading of a
+real name, about a question it was not asked. Had the pin been "fixed" by
+routing those ten to the new owner, a bash clock would now sit under
+assertions about SQLite stamps.
+
+The fix was to the NAME, not the exception list: the fixture is `gate_iso`,
+which says whose clock it is, and the pin covers `gate_now` and `gate_iso`
+only. An exception list naming ten files would have been the same mistake
+written down.
+
+### 12.4 The pin was seen to fail
+
+A twin reintroduced into `tests/test_arm_watcher.py` turns the census red
+with its file, line and name, and the failure message names the remedy
+(take the fixture as an argument) — because a refusal that does not say what
+to do instead is how the next person reaches for a local copy. Restored, the
+file is byte-identical and the census is green. It also asserts the owner
+still EXISTS in `conftest.py`, so it cannot pass by everything being deleted.
+
+### 12.5 The measurement
+
+`tests/test_push_gate.py`, `tests/test_arm_watcher.py` and
+`tests/test_clock_shift.py` under `pytest_clock_shift` at **0, +30, +180 and
++400 days: 135 passed, 0 skipped, at every offset.** The whole-suite FULL
+receipt is this section's own, below.
