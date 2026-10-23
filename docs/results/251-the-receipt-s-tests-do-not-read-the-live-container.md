@@ -672,3 +672,136 @@ run, reported with the brief, and not by the receipt's.
    dropped; and the correction above came from a peer box applying a check
    this session had not thought to make, to figures this session had
    published.
+
+---
+
+## 10. The amendment: the hold carries what the window OWNS, and two halves this brief already owed
+
+Built and receipted on gx10-1, landed `fd4ec1b3` with tree `f407958b` at
+2026-10-23T01:44:16Z, on the receipted tree
+`56adb96c4e589a3ddf846c69795b01c7f400249c` (`gates251b`, LIGHT by the
+classifier, 4 paths, `sum-of-exits 0 over 2 gates: lint 0 test 0`,
+dirty-lines 0 both ends). Verified at origin **by content**, which is the only
+check that survives a rebasing route: all four paths hash identical to the
+receipted worktree.
+
+### 10.1 Why the OWNS field exists, and the incident that produced it
+
+The hold record carried a tree, a mode and a due time — **what a window
+MEASURES, never what it OWNS.** On 2026-10-22 the other box answered "a
+docs-only push of yours is unaffected" having checked its SPAN when the
+question was its BOX, and a gated restart here would have re-dialled its STT,
+TTS and decision service inside its receipt with nothing in the protocol to
+refuse it. The restart did not happen because it was reasoned out, which is not
+a mechanism.
+
+`--hold-from` now takes an optional fourth field. **Optional**, because
+refusing the three-field form would turn a missing courtesy into a box that
+cannot record the hold it was just told about. **And absence is a sentinel, not
+an empty string**: an undeclared list renders as *"NOT DECLARED -- the
+announcement named no served resources. That is NOT 'owns nothing': ask the
+other box before restarting or dialling anything on it."* Every pre-251 record
+on disk reads the same way. One renderer, `owns_render`, with five call sites
+and all five driven.
+
+**A finding from the arms rather than from the code: the pre-251 gate did not
+IGNORE an OWNS list, it REFUSED one.** `read -r tree mode due` gives the last
+variable the remainder, so a four-field announcement came back
+`REFUSING: the due time does not parse as a stamp: 2026-10-23T00:47:44Z gx10-2:
+the decision service, STT, TTS`, exit 2. Had either box tried to pass the list
+by hand before this landed, **the hold would not have recorded at all, and the
+refusal names the due time** — so the reader would have gone to look at a
+timestamp. A field appended to a `read` without widening it is silent in the
+one way that sends you to the wrong place.
+
+### 10.2 A `000` because stopped is not a `000` because absent — and there are THREE states
+
+The stop line read `state $(docker inspect ...) TierA=... (expect 000)`. On a
+box without the container the capture is empty and it published
+`state  TierA=000 (expect 000)`: a receipt that stopped the robot's engine and
+a receipt that stopped nothing printed the same sentence, and the only tell was
+a collapsed space. Three readings are now captured before a word is printed —
+the stop's exit, the inspect's exit, and the status text — because `$(...)`
+inside the log line threw away every exit code it produced.
+
+**And the first cut of the repair had the same fault one level down.** Its
+branch was `inspect rc != 0 OR status empty` → `NO SUCH CONTAINER`, which fires
+when **docker itself is missing**. gx10-2 measured its own box rather than
+agreeing with the wording: `command -v docker` RESOLVES there and only the
+CONTAINER is absent, and a line saying "no such container" where docker is gone
+is the kind of false a later reader ACTS on by installing something. So
+`command -v docker` is the discriminator, read on its own line, and the three
+states are distinct in the line a reader quotes. The existing
+`four_gates.sh` message, *"(no docker, or no such container: …)"*, conflates
+exactly these two; this branch does not inherit it.
+
+### 10.3 The wrapper declares the outage it performs
+
+`GRID_ARGS=("$@")` was initialised from the operator's argv and **never
+appended to** — ten mentions, zero appends, measured (the brief's "nine"
+counted an earlier revision) — so `--engine-outage` reached `four_gates.sh`
+only when a human typed it, while under FULL the wrapper performs the stop
+itself. A receipt that had just stopped an engine printed `declared outage:
+none`. The declaration is now appended inside the stop's own branch, with the
+ceiling beside it because `four_gates.sh:634` refuses an outage with no
+`--window-minutes` at exit 2 **before gate 1**, and the stop happens before the
+gates run: a declaration added alone would turn "FULL with no grid flags" into
+an engine stopped for a run that publishes nothing. LIGHT's strip is unchanged.
+
+**A behaviour change on gx10-2, ruled rather than assumed:** a FULL receipt
+there now declares an outage for a container that does not exist. gx10-2
+verified at its own source that this cannot void its receipts —
+`four_gates.sh`'s `exit 2` fires only on `Running=true` with an outage
+declared, and an absent container takes the inspect-failure branch and
+continues. The planning session ruled the clause NOT APPLICABLE and excluded
+from the verdict's denominator, with the header to read "none on this box: no
+engine here"; that text lives in `four_gates.sh`, which is `SHARED_INFRA`, so
+it is **not in this span** — including it would have forced FULL and held a
+ready LIGHT landing behind a seventy-minute window.
+
+### 10.4 Every change has an arm that was driven RED first
+
+Baseline 94 passed. `tests/test_push_gate.py` 72 → **83**,
+`tests/test_window_receipt.py` 22 → **30**, both 0 skipped; the receipt's own
+gates 0 and 0. The stub gained a third container state, and the no-docker arm
+is driven by **deleting the stub from `PATH`** — the fixture replaces `PATH`
+with the stub directory alone, so removing the file is the only way to reach
+the branch's real discriminator rather than a flag the stub itself reads.
+Mutation `if [ "$_have_docker" = no ]` → `if false`: **1 failed, 29 passed**,
+that arm and no other, the file byte-identical after revert.
+
+**Two arms are green before the fix and are NAMED as such rather than counted
+as coverage** — the not-doubled guard and the LIGHT complement — and one
+pre-existing arm is named as covering only the unfixed branch
+(`test_FULL_CALLS_FOUR_GATES_WITH_THE_ENGINE_OUTAGE_AND_THE_OUTPUT_DIR_LAST`
+drives only the case where the operator typed the flag). That is the detector
+the rules now carry beside *a fix published as pinned is a gap with a false
+receipt over it*: count the call sites of the surface under test, then read
+which branch each one drives.
+
+### 10.5 What the landing measured about the protocol itself
+
+* **The OWNS field printed on its first real use**, in the announcement of the
+  push that then refused: `owns gx10-1: Tier A, the store, the Pi link`.
+* **Both take kinds coexisted in one invocation.** `--push` took and released
+  its own 900 s ref in the same run in which it refused on the other box's
+  window, neither touching the other — the shared-namespace decision justified
+  by measurement rather than by reasoning about globs.
+* **A RACE BETWEEN THE WINDOW'S RELEASE AND THE PUSH IT PROTECTS**, found by
+  losing a push to it. The window released at 01:31:31Z; `--push` ran at
+  01:32:03Z and got `REFUSING: origin/main is not an ancestor of HEAD`, three
+  docs commits having landed in the 32 s gap, legitimately, because nothing
+  held them. **The window protects the MEASUREMENT and the push take protects
+  the PUSH, and neither lock's subject is the interval between them.** The cost
+  here was nil — the incoming span was docs-only and `--push-docs-union` is
+  exactly that route, twelve code subtrees verified `same` — but **the exposure
+  is the case that did not happen**: code in the incoming span voids the
+  receipt and the window with it, and which it is depends on what the other box
+  happens to push. Two cures were proposed from this box and both fail: holding
+  past `DONE` makes a RED receipt hold origin to its ceiling, and acquiring the
+  push take first cannot be done from a process that does not exist yet. The
+  shape that survives, and it is the planning session's to rule: **the window
+  becomes the push take at `DONE` when the receipt is green, re-stamped to the
+  push take's own TTL rather than left with the receipt's remaining ceiling, and
+  released by the push**; a red receipt releases immediately, because it is
+  going nowhere. Not built here: it is a protocol change and 240's shape.
