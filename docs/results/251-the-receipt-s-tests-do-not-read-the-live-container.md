@@ -1182,3 +1182,113 @@ still EXISTS in `conftest.py`, so it cannot pass by everything being deleted.
 `tests/test_clock_shift.py` under `pytest_clock_shift` at **0, +30, +180 and
 +400 days: 135 passed, 0 skipped, at every offset.** The whole-suite FULL
 receipt is this section's own, below.
+
+### 12.6 gates251f is VOID, not red, and the collision was with this box's own timer
+
+`RECEIPT end 2026-10-23T09:40:49Z sum-of-exits 2 over 5 gates: lint 0 test 0
+test-overlay 0 test-orders 0 test-clock 2`.
+
+**The verdict word is VOID.** The census after `test-clock` read **foreign=3**
+and named them:
+
+```
+CENSUS-PROC pid=3611364 etimes=584 cgroup=.../hexapod-nightly-receipt.service
+            argv[0..2]=/home/ryan/.local/bin/uv run pytest
+CENSUS-PROC pid=3611367 etimes=584 ...  .venv/bin/pytest -q
+CENSUS-PROC pid=3672599 etimes=1   ...  python -m pytest
+```
+
+`hexapod-nightly-receipt.timer` is `OnCalendar=*-*-* 09:30:00 UTC`. It started
+at **09:30:58Z**, inside this receipt's `test-clock` gate
+(09:10:51Z → 09:40:49Z). CLAUDE.md: *"a receipt whose tree another process
+runs against is VOID, not red."*
+
+### 12.7 THE FAILURE NAMED A CALENDAR FINDING AND WAS A CONCURRENCY COLLISION
+
+The one failure, at +400 days only:
+
+```
+tests/test_four_gates.py::test_THE_MID_GATE_CENSUS_PASSES_WITH_A_REAL_PYTEST_ALIVE_DURING_THE_GATE
+1 CALENDAR FINDING(S): a literal the clock has walked past
+```
+
+**That test's subject is a census with exactly one foreign pytest alive, and
+three were.** It is the one test in the suite guaranteed to fail when another
+pytest runs beside it — so the failure is the collision, observed a second
+way, and 0 and +30 days both read `OK: the 5 known artefacts and nothing
+else`.
+
+The label is the finding worth keeping. `tools/pytest_clock_shift.py --check`
+classifies **every non-artefact failure** as a CALENDAR FINDING, which is a
+real statement about a literal the clock walked past. Here it printed that
+sentence over a failure with no literal and no clock in it. A verdict line
+that can only say one kind of thing says that kind of thing about everything,
+and 251 §11 is the sibling case — a red whose cause was the arm's clock
+domain and not its subject.
+
+### 12.8 THE GAP: THE NIGHTLY TAKES NO REF AND NOTHING ON THIS BOX LOOKS FOR IT
+
+240's window take-ref is a **cross-box** mechanism: it holds *origin* so the
+other box does not push into a receipt. The nightly is **same-box**, pushes
+nothing, and takes no ref — and `arm_watcher.sh` and `window_receipt.sh` do
+not look for it. So the protocol that stops gx10-1 colliding with gx10-2 does
+not stop gx10-2 colliding with its own timer.
+
+The arithmetic is not a near miss. The nightly fires at 09:30:00Z; a FULL is
+about seventy minutes. **Any FULL armed on gx10-2 between roughly 08:20Z and
+09:30Z runs into it**, and this one was armed at 08:30:32Z. Nothing warned,
+and the only reason it is visible at all is that `box_census.sh` runs before
+and after every gate — the instrument doing exactly its job, which is also how
+§12.3's pin and 252's three-way branch earned their place.
+
+What this does NOT need is a rule telling the operator to check the clock
+first: CLAUDE.md already says a repair that removes the chance to forget
+outranks a rule that records we must not (189, 192). The cheap mechanism is
+`arm_watcher.sh` refusing — or at minimum warning — when the ceiling it is
+handed spans the nightly timer's next fire, read from `systemctl --user
+list-timers` rather than from a literal. **Not built here**: it is
+`tools/arm_watcher.sh`, which is SHARED_INFRA and gx10-1's current subject,
+and landing it inside a receipt that is being re-run for a collision is how
+two changes become one unexplained red. Filed in §12.9.
+
+### 12.9 Owed from this section
+
+1. `arm_watcher.sh` refuses or warns when `--ceiling` spans the next fire of
+   `hexapod-nightly-receipt.timer` (§12.8), read from the timer and never a
+   literal hour.
+2. `pytest_clock_shift.py --check` distinguishes a calendar finding from a
+   failure with no clock in it — at minimum, a failure whose test name the
+   census can explain should not borrow the calendar's word (§12.7).
+
+### 12.10 THE COLLISION WAS MUTUAL: THE NIGHTLY'S OWN 2026-10-23 RED IS ALSO VOID
+
+Read after the nightly finished (10:41:37Z; `ActiveState=failed`,
+`Result=exit-code`, `ExecMainStatus=1`), from its own journal:
+
+```
+  test FAILED tests/test_four_gates.py::test_THE_MID_GATE_CENSUS_PASSES_WITH_A_REAL_PYTEST_ALIVE_DURING_THE_GATE
+NIGHTLY RED 2026-10-23 tree 6abf62e3 sum-of-exits 2 over 5 gates: lint 0 test 2 test-overlay 0 test-orders 0 test-clock 0
+```
+
+**The same test, on the other side of the same collision.** gates251f failed
+it in `test-clock` with three foreign pytests in
+`hexapod-nightly-receipt.service`; the nightly failed it in `test` with my
+gates251f pytests alive in its census. Each run was the other's foreign
+process. That is the strongest available confirmation that §12.6's verdict is
+a collision and not a defect: a one-sided reading could be a flaky census, but
+two independent runs each naming the other cannot be.
+
+It also means **the nightly's RED for 2026-10-23 against origin/main
+(tree `6abf62e3`) is VOID, not a failure of origin/main**, and the record
+would otherwise have stood as a red night. No other gate failed on either
+side: lint, test-overlay, test-orders and test-clock were all 0 for the
+nightly, and lint, test, test-overlay and test-orders were all 0 for
+gates251f. Nothing is wrong with the tree on either run.
+
+One consequence for §12.9 item 1: the refusal cannot be framed as protecting
+the operator's receipt alone. The nightly is the unattended run — nobody is
+watching it at 09:30Z — so the collision it loses is the one most likely to
+be believed. Whatever `arm_watcher.sh` grows should be understood as
+protecting *both* runs, and the cheapest correct form is still the one in
+§12.8: refuse the arm, because the arm is the attended side and the only side
+that can choose a different hour.
