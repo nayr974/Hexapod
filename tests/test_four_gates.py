@@ -940,7 +940,16 @@ def _no_docker_env(tmp_path, *, mode="FULL"):
     a finding about the script.
     """
     env = _stub_make(tmp_path, mode=mode, docker=None)
-    farm = tmp_path / "nodocker"
+    #: **THE FARM'S NAME IS NOT AN OUT-DIR NAME, and it used to be.** It was
+    #: `tmp_path / "nodocker"`, which is exactly the `name=` the one arm that
+    #: calls this helper passes to its receipt -- so the symlink farm and the
+    #: receipt's output directory were ONE PATH, and `four_gates.sh` wrote its
+    #: gate logs in among 2,030 symlinks to `/usr/bin` for as long as both
+    #: existed. Nothing read it, so nothing said so; the occupied-output-dir
+    #: guard refused it on its first run and that is how it was found. A shared
+    #: scratch path is not a private instrument (CLAUDE.md), and the cure is the
+    #: same one: a name no caller would pass as an output directory.
+    farm = tmp_path / "path-farm-no-docker"
     farm.mkdir(exist_ok=True)
     parts, replaced = [], []
     for part in env["PATH"].split(os.pathsep):
@@ -4290,3 +4299,293 @@ def test_THE_OUTAGE_CHECK_HAS_THREE_OUTCOMES_AND_ONLY_ONE_REFUSES():
     #: from the argv token.
     assert "outage clauses:" in block, block[-800:]
     assert "EXCLUDED from that denominator" in block, block[-800:]
+
+
+# ===========================================================================
+# THE OUTPUT DIRECTORY IS REFUSED WHEN IT ALREADY HOLDS ARTEFACTS
+#
+# `docs/results/251-the-receipt-s-tests-do-not-read-the-live-container.md`
+# section 13.9(a): `gates251h` was armed with `OUT=/home/ryan/bench-archive/251`
+# where every prior run of that task passed a PER-RUN SUBDIRECTORY, and
+# `tools/window_receipt.sh:567` appends `"$OUT/gates"` unconditionally -- so the
+# run wrote `/home/ryan/bench-archive/251/gates/` and overwrote `gates251c`'s
+# `test.log`, `lint.log`, `midgate-census.txt` and `receipt.txt` IN PLACE. The
+# genuine casualty was gates251c's FULL `test.log`: no re-run reproduces it and
+# a FULL costs about seventy minutes of Tier A outage.
+#
+# **THE CONVENTION LIVED IN THE INVOCATION AND IN NOTHING ELSE** -- carried by
+# every caller remembering it, which is a fact with no owner. These arms are the
+# owner's pins, and they are three STATES and not one check: absent (create),
+# existing-and-empty (proceed -- a caller that pre-made the directory destroyed
+# nothing), existing-with-entries (REFUSE). Each is driven, because a guard with
+# one arm is a guard whose complement went unwritten.
+#
+# EVERY ARM BELOW USES `tmp_path`. Nothing here may touch
+# `~/bench-archive/`, which holds the only copies of past receipts' evidence --
+# the very thing this guard exists to protect.
+# ===========================================================================
+
+#: The refusal's own code. 93, censused free over `tools/four_gates.sh` and
+#: `tools/window_receipt.sh`: 0 green, 1 a red gate, 2 usage/precondition
+#: (sixteen sites), 90/91/92 the wrapper's, 95 the grid hold, 96 reserved by
+#: name at `window_receipt.sh:572`, 97 a census VOID.
+OCCUPIED_RC = 93
+
+
+def _listing(d: pathlib.Path):
+    """An "unchanged directory" assertion is a LISTING comparison (CLAUDE.md),
+    and here it carries each entry's bytes too: a guard that truncated a file in
+    place without creating one would leave the listing identical."""
+    return sorted((p.name, p.stat().st_size, p.read_bytes()) for p in d.iterdir())
+
+
+def _listed_entries(stdout: str):
+    """The names the refusal LISTED, and nothing the refusal merely mentioned.
+
+    The entry lines are the only four-space-indented single tokens in the
+    refusal: its prose is indented two, and the bound's "... and N more" line
+    carries spaces. Reading them this way is what makes "the refusal names what
+    it would have destroyed" an assertion about the listing rather than about
+    the paragraph underneath it.
+    """
+    return sorted(ln[4:] for ln in stdout.splitlines()
+                  if re.fullmatch(r" {4}\S+", ln))
+
+
+def test_AN_OUTPUT_DIR_HOLDING_A_PREVIOUS_RUN_IS_REFUSED_WITH_ITS_COUNT(tmp_path):
+    """**THE INCIDENT, DRIVEN.** Two of the four files `gates251h` overwrote,
+    sitting in the target, and the run refuses before anything is written.
+
+    The refusal must NAME what it would have destroyed WITH A COUNT: a bare
+    "directory not empty" cannot be told from one stray dotfile by the operator
+    reading it at 2 a.m., and that operator is the one who deletes a FULL
+    `test.log` to get past it. A verdict carries its denominator (CLAUDE.md).
+    """
+    out = tmp_path / "held"
+    out.mkdir()
+    (out / "test.log").write_text("gates251c's FULL test.log, 70 minutes" + NL)
+    (out / "receipt.txt").write_text("sum-of-exits 0 over 5 gates" + NL)
+    before = _listing(out)
+
+    got, _ = _receipt(tmp_path, name=out.name)
+
+    assert got.returncode == OCCUPIED_RC, (got.returncode, got.stdout, got.stderr)
+    assert "REFUSING" in got.stdout, got.stdout
+    #: THE COUNT, in the refusal's own sentence and not beside it.
+    assert "ALREADY HOLDS 2 entries" in got.stdout, got.stdout
+    #: AND THE NAMES, so the operator can see it is a real prior run -- READ OFF
+    #: THE LISTING LINES AND NOT `in got.stdout`. The first cut of this arm
+    #: asserted the two names as substrings, and the mutation that DROPS THE
+    #: LISTING left it green: the refusal's own prose names `test.log` and
+    #: `receipt.txt` as files it would write, so the assertion was satisfied by a
+    #: pool wider than its subject (CLAUDE.md: print what the pattern matched).
+    #: Found by the census, not by care.
+    assert _listed_entries(got.stdout) == ["receipt.txt", "test.log"], got.stdout
+    #: AND WHAT TO DO INSTEAD, which is the whole repair: the convention goes
+    #: from the operator's memory into the tool's refusal.
+    assert "PER-RUN SUBDIRECTORY" in got.stdout, got.stdout
+    #: **NOTHING WAS WRITTEN AND NO GATE RAN.** The listing is unchanged, byte
+    #: for byte, and no new name appeared -- not `receipt.txt`, not a
+    #: `.midgate-state`, not a gate log.
+    assert _listing(out) == before, (_listing(out), before)
+    assert "GATE " not in got.stdout, got.stdout
+    #: AND THE REFUSAL PRECEDES THE CLASSIFIER, so it costs nothing to reach:
+    #: `mode:` is printed by the receipt body, which is below `mkdir -p`.
+    assert "mode:" not in got.stdout, got.stdout
+
+
+def test_AN_ABSENT_OUTPUT_DIR_IS_CREATED_AND_THE_LINE_SAYS_WHICH_STATE(tmp_path):
+    """**STATE 1, and the line that distinguishes it from state 2.**
+
+    This is also the arm that reds a guard moved BELOW `mkdir -p`: with the
+    directory created first, an absent target reads as an existing empty one and
+    the script says "EXISTED and is EMPTY" about a directory it had just made.
+    The three states must be told apart in the OUTPUT, not inferred from the
+    absence of a refusal.
+    """
+    got, out = _receipt(tmp_path, name="fresh")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "DID NOT EXIST -- creating it" in got.stdout, got.stdout
+    assert "EXISTED" not in got.stdout, got.stdout
+    assert out.is_dir() and (out / "receipt.txt").is_file(), sorted(tmp_path.iterdir())
+
+
+def test_AN_EXISTING_EMPTY_OUTPUT_DIR_IS_NOT_A_HAZARD_AND_PROCEEDS(tmp_path):
+    """**STATE 2: the narrowing's other arm.**
+
+    A caller that pre-made the directory -- or a `mkdir -p` of a parent that
+    created it on the way -- has destroyed nothing, so an EMPTY directory is not
+    the hazard and refusing it would break every such caller for no safety. This
+    is the arm a guard that tests `-d` instead of testing CONTENT reds.
+    """
+    out = tmp_path / "premade"
+    out.mkdir()
+    got, out = _receipt(tmp_path, name=out.name)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "REFUSING" not in got.stdout, got.stdout
+    assert "EXISTED and is EMPTY (0 entries)" in got.stdout, got.stdout
+    assert (out / "receipt.txt").is_file(), sorted(out.iterdir())
+
+
+def test_ONE_DOTFILE_IS_A_PREVIOUS_RUN_AND_IS_COUNTED_AS_ONE(tmp_path):
+    """**A DIRECTORY HOLDING EXACTLY ONE DOTFILE.** `.midgate-state` is written
+    by `midgate_start` (`:539`) -- this script's own hand -- so a directory
+    holding only it IS a previous run of this script and not noise to skip.
+
+    This reds a guard enumerating `"$DIR"/*` alone, which is `ls` without `-A`
+    and reads a previous run's directory as empty: the exact shape of a
+    denominator that can never be non-zero.
+    """
+    out = tmp_path / "dotonly"
+    out.mkdir()
+    (out / ".midgate-state").write_text("ended" + NL)
+    before = _listing(out)
+
+    got, _ = _receipt(tmp_path, name=out.name)
+
+    assert got.returncode == OCCUPIED_RC, (got.returncode, got.stdout, got.stderr)
+    #: SINGULAR, because a count printed as "1 entries" is a count nobody reads.
+    assert "ALREADY HOLDS 1 entry" in got.stdout, got.stdout
+    #: OFF THE LISTING, for the reason the arm above gives: the refusal's prose
+    #: names `.midgate-state` too, so a substring test here measured the prose.
+    assert _listed_entries(got.stdout) == [".midgate-state"], got.stdout
+    assert _listing(out) == before, (_listing(out), before)
+
+
+def test_AN_OUTPUT_PATH_THAT_IS_A_FILE_IS_ITS_OWN_REFUSAL(tmp_path):
+    """**A `$DIR` THAT IS A FILE AND NOT A DIRECTORY**, named separately because
+    it is a different fix: the path destroys nothing by being named, but
+    `mkdir -p` cannot pass it and this script does not run under `set -e`, so
+    every gate below would write nowhere and report what it could not read.
+
+    `mkdir` must not have been reached: its own error on stderr is the tell, and
+    this is the second arm that reds a guard placed below `mkdir -p`.
+    """
+    out = tmp_path / "notadir"
+    out.write_text("a file where a directory was meant" + NL)
+    before = out.read_bytes()
+
+    got, _ = _receipt(tmp_path, name=out.name)
+
+    assert got.returncode == OCCUPIED_RC, (got.returncode, got.stdout, got.stderr)
+    assert "EXISTS AND IS NOT A DIRECTORY" in got.stdout, got.stdout
+    assert "mkdir" not in got.stderr, got.stderr
+    assert out.is_file() and out.read_bytes() == before, out.read_bytes()
+
+
+def test_THE_REFUSAL_LISTING_IS_BOUNDED_AND_PRINTS_ITS_DENOMINATOR(tmp_path):
+    """A target holding more entries than a human reads still prints a refusal a
+    human reads: the names are bounded and the bound SAYS what it left out.
+
+    A truncated listing with no denominator is the pool-counted-as-population
+    fault (CLAUDE.md: print what the pattern matched, with its denominator), so
+    the bound carries both numbers.
+    """
+    out = tmp_path / "many"
+    out.mkdir()
+    for i in range(25):
+        (out / f"gate{i:02d}.log").write_text(str(i) + NL)
+    before = _listing(out)
+
+    got, _ = _receipt(tmp_path, name=out.name)
+
+    assert got.returncode == OCCUPIED_RC, (got.returncode, got.stdout, got.stderr)
+    assert "ALREADY HOLDS 25 entries" in got.stdout, got.stdout
+    assert "and 5 more (20 of 25 shown)" in got.stdout, got.stdout
+    #: THE BOUND IS A BOUND: exactly twenty names, counted, not "about twenty".
+    shown = [ln.strip() for ln in got.stdout.splitlines()
+             if re.fullmatch(r"\s{4}gate\d\d\.log", ln)]
+    assert len(shown) == 20, (len(shown), got.stdout)
+    assert _listing(out) == before, (_listing(out), before)
+
+
+def test_THE_OCCUPIED_REFUSAL_HAS_ITS_OWN_EXIT_CODE_AND_NOT_A_TAKEN_ONE(tmp_path):
+    """**A COLLISION HERE MAKES A REFUSAL READ AS SOMETHING ELSE TO EVERY
+    CALLER.** `window_receipt.sh:572` reads `four_gates.sh`'s exit by number and
+    branches on 97; `tools/job_grid.py`'s header records the same reasoning for
+    picking 95 over 97 ("two different conditions sharing one code would make a
+    grid refusal indistinguishable from a void in exactly the place a reader goes
+    looking").
+
+    Driven as a DISCRIMINATION and not as a constant: the usage refusal and the
+    occupied refusal are taken in the same arm and their codes compared, so a
+    guard that reused `exit 2` reds here however the message reads.
+    """
+    out = tmp_path / "codes"
+    out.mkdir()
+    (out / "receipt.txt").write_text("prior" + NL)
+    occupied, _ = _receipt(tmp_path, name=out.name)
+
+    script, root = _sandbox(tmp_path)
+    usage = subprocess.run(["bash", str(script)], capture_output=True, text=True,
+                           cwd=root, env=_stub_make(tmp_path))
+
+    assert usage.returncode == 2, usage.stdout + usage.stderr
+    assert occupied.returncode == OCCUPIED_RC, occupied.stdout + occupied.stderr
+    assert occupied.returncode != usage.returncode, (
+        "the occupied refusal shares the usage code: a caller that retries with "
+        "the same argv cannot tell 'you typed it wrong' from 'the target holds "
+        "evidence'")
+    #: AND NOT ANY OF THE OTHER CODES THIS FAMILY ALREADY SPENDS.
+    assert occupied.returncode not in (0, 1, 2, 90, 91, 92, 95, 96, 97), (
+        occupied.returncode)
+    #: ONE SITE, so the code means one thing in this file.
+    src = _gates_src()
+    assert len(re.findall(r"(?m)^\s*exit 93\b", src)) == 2, (
+        "exit 93 is the occupied/not-a-directory refusal and belongs to those "
+        "two branches only: " + str(re.findall(r"(?m)^\s*exit 93\b", src)))
+
+
+def test_THERE_IS_NO_FORCE_FLAG_ON_THE_OCCUPIED_REFUSAL(tmp_path):
+    """**NO `--force` AND NO OVERRIDE FLAG, for the reason there is no `--mode`
+    flag: a flag a caller passes is a flag a caller gets wrong at 2 a.m., and a
+    wrapper that learns to pass it passes it forever.**
+
+    Driven rather than described: `--force` is rejected by the flag parser as an
+    unknown flag, and the refusal still fires when it is spelled as a value the
+    parser does accept. The escape is renaming or removing the directory by
+    hand, which is a deliberate act with its own trace in the filesystem.
+    """
+    out = tmp_path / "noforce"
+    out.mkdir()
+    (out / "test.log").write_text("prior" + NL)
+
+    #: An unknown flag is the parser's `exit 2`, which is the honest answer:
+    #: there is nothing to accept.
+    forced, _ = _receipt(tmp_path, "--force", name=out.name)
+    assert forced.returncode == 2, (forced.returncode, forced.stdout)
+    assert "unknown flag: --force" in forced.stdout, forced.stdout
+
+    #: AND NO ACCEPTED FLAG REACHES IT EITHER: the grid flags are orthogonal and
+    #: the refusal is still 93 with one of them in the argv.
+    still, _ = _receipt(tmp_path, "--window-minutes", "70", name=out.name)
+    assert still.returncode == OCCUPIED_RC, (still.returncode, still.stdout)
+
+    #: THE SOURCE CARRIES NO OVERRIDE AT ALL, so a reader looking for one finds
+    #: the reason instead of a half-built seam.
+    src = _gates_src()
+    assert "--force-dir" not in src and "FOUR_GATES_FORCE" not in src, (
+        "an override flag was added to the occupied refusal")
+    assert "no --force and no override flag" in src, (
+        "the refusal must SAY it has no override, or an operator goes looking "
+        "for one and renames nothing")
+
+
+def test_THE_OCCUPIED_GUARD_SITS_ABOVE_mkdir_IN_THE_SOURCE(tmp_path):
+    """The structural half of the two behavioural arms above, because WHERE the
+    guard sits is the property that makes "nothing is written" true for inputs
+    no arm here passes -- a target on a read-only mount, a target whose parent
+    does not exist.
+
+    Read as ORDER and not as presence: a guard below `mkdir -p` would satisfy
+    every `in src` assertion ever written about it.
+    """
+    src = _gates_src()
+    guard = src.index("ALREADY HOLDS")
+    mk = src.index('mkdir -p "$DIR"\n#: ----')
+    assert guard < mk, (guard, mk,
+                        "the occupied guard is below `mkdir -p`: the refusal "
+                        "path now creates the directory it refuses to write in")
+    #: AND BELOW THE USAGE CHECK, so an empty argv is still the usage refusal
+    #: and not a reading of `-d ""`.
+    assert src.index("usage: $0 [grid flags]") < guard

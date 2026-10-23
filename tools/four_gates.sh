@@ -652,6 +652,111 @@ fi
 #: where the honest answer is the usage refusal the next line already prints.
 DIR="${1:-}"
 test -n "$DIR" || { echo "usage: $0 [grid flags] <output-dir>  (see --help in the header)"; exit 2; }
+#: ---------------------- AN OUTPUT DIRECTORY THAT ALREADY HOLDS ARTEFACTS IS REFUSED
+#: **THE ONLY COPY OF A PREVIOUS RUN'S EVIDENCE LIVES IN THIS DIRECTORY, and until
+#: now this script wrote over it without looking.**
+#: `docs/results/251-the-receipt-s-tests-do-not-read-the-live-container.md` section
+#: 13.9(a): `gates251h` was armed with `OUT=/home/ryan/bench-archive/251`, where
+#: every prior run of that task had passed a PER-RUN SUBDIRECTORY (`gates251c`,
+#: `gates251d`, `gates251e`), and `tools/window_receipt.sh:567` appends `"$OUT/gates"`
+#: unconditionally -- no mode branch, no check on the target. So the run wrote into
+#: `/home/ryan/bench-archive/251/gates/` and OVERWROTE `gates251c`'s `test.log`,
+#: `lint.log`, `midgate-census.txt` and `receipt.txt` IN PLACE. `receipt.txt` was
+#: redundant (its content is reproduced inside `gates251c.log`); the genuine casualty
+#: was gates251c's FULL `test.log`, which NO RE-RUN REPRODUCES -- a FULL costs about
+#: seventy minutes of Tier A outage, and that log carried a window nobody can re-take.
+#:
+#: **THE PER-RUN-SUBDIRECTORY CONVENTION LIVED IN THE INVOCATION AND IN NOTHING
+#: ELSE** -- a fact with no owner, carried entirely by every caller remembering it,
+#: and the destruction was silent because the only thing that knew the convention was
+#: the operator typing it. This is the owner. It is the repo's own rule that a repair
+#: removing the chance to forget outranks a rule recording that we must not.
+#:
+#: **EMPTY IS NOT A HAZARD, and the three states are told apart in the output on
+#: purpose.** A caller that pre-made the directory -- or a `mkdir -p` of a parent that
+#: created it on the way -- has destroyed nothing, so an existing EMPTY directory
+#: proceeds. ABSENT prints "created", EMPTY prints "existed, empty", OCCUPIED refuses:
+#: a reader of the log can say which of the three happened without inferring it from
+#: the absence of a refusal.
+#:
+#: **THE REFUSAL NAMES WHAT IT WOULD HAVE DESTROYED, WITH THE COUNT** (CLAUDE.md: a
+#: verdict carries its denominator). A bare "directory not empty" cannot be told from
+#: one stray dotfile by the operator reading it at 2 a.m., and the operator who cannot
+#: tell is the one who deletes a FULL `test.log` to get past it. Dotfiles ARE counted
+#: and are not noise: `.midgate-state` (written at `:539`) is this script's own hand,
+#: so a directory holding only it IS a previous run of this script.
+#:
+#: **NO `--force` AND NO OVERRIDE FLAG, for the same reason there is no `--mode` flag
+#: (the block immediately below): a flag a caller passes is a flag a caller gets wrong
+#: at 2 a.m., and a wrapper that learns to pass it passes it forever.** An operator
+#: who means to proceed renames or removes the old directory with their own hand --
+#: a deliberate act, outside this script, that leaves its own trace in the filesystem
+#: where an argv word leaves none.
+#:
+#: **EXIT 93, CENSUSED FREE.** Over this file and `tools/window_receipt.sh`: 0 green,
+#: 1 a red gate, 2 every usage and precondition refusal (sixteen sites here), 90/91/92
+#: the wrapper's own refusals, 95 the grid hold, 96 RESERVED BY NAME at
+#: `tools/window_receipt.sh:572` for the older receipt templates' stale-pin refusal, 97 a
+#: census VOID. NOT 2: a usage refusal says "the command was typed wrong" and this
+#: says "the command is right and the TARGET holds evidence" -- a caller that cannot
+#: tell those apart is precisely the caller that retries with the same argv.
+#:
+#: **IT RUNS BEFORE `mkdir -p`, SO THE REFUSAL PATH CREATES NOTHING.** Nothing above
+#: this line writes into `$DIR`: `$DIR` is first named on the line above, the only
+#: other `$DIR` references are the midgate assignments inside `midgate_start` (`:537`,
+#: not called until the gate loop) and the gate loop's own writes, and the two
+#: subcommands in the argument `case` exit before `$DIR` exists at all.
+if [ -d "$DIR" ]; then
+  #: **ENUMERATED WITH THREE GLOBS AND NOT `ls -A`**: a count read through a pipe is
+  #: the pipe's to lose, and this count gates a refusal (CLAUDE.md: never pipe a
+  #: command whose exit gates an action). `"$DIR"/*` takes the ordinary names,
+  #: `"$DIR"/.[!.]*` the dotfiles, `"$DIR"/..?*` the names beginning `..` -- the two
+  #: forms `.` and `..` themselves are the only ones no pattern here can match. An
+  #: unmatched glob stays literal, so each candidate is tested for existence; `-L` is
+  #: there beside `-e` because a BROKEN SYMLINK is an entry and `-e` reads false on it.
+  HELD=()
+  for _h in "$DIR"/* "$DIR"/.[!.]* "$DIR"/..?*; do
+    { [ -e "$_h" ] || [ -L "$_h" ]; } && HELD+=("${_h##*/}")
+  done
+  if [ "${#HELD[@]}" -gt 0 ]; then
+    echo "REFUSING: the output directory $DIR ALREADY HOLDS ${#HELD[@]} entr$([ "${#HELD[@]}" -eq 1 ] && echo y || echo ies)."
+    echo "  Nothing has been written, no directory created and no gate run."
+    #: BOUNDED AT TWENTY WITH THE DENOMINATOR SAID OUT LOUD, so a directory holding
+    #: thousands of entries still prints a refusal a human reads rather than a flood.
+    _n=0
+    for _h in "${HELD[@]}"; do
+      _n=$((_n + 1))
+      [ "$_n" -le 20 ] && echo "    $_h"
+    done
+    [ "${#HELD[@]}" -gt 20 ] && echo "    ... and $(( ${#HELD[@]} - 20 )) more (20 of ${#HELD[@]} shown)"
+    echo "  This run would write lint.log, test.log, test-orders.log, test-clock.log,"
+    echo "  test-overlay.log, midgate-census.txt, .midgate-state and receipt.txt into"
+    echo "  that directory and OVERWRITE every one of those names it already holds."
+    echo "  results 251 section 13.9(a) is how gates251c's FULL test.log was lost:"
+    echo "  seventy minutes of Tier A outage that no re-run reproduces."
+    echo "  DO THIS INSTEAD: pass a PER-RUN SUBDIRECTORY, e.g. $DIR/gates<NNN><letter>."
+    echo "  There is deliberately no --force and no override flag. If you mean to"
+    echo "  proceed, rename or remove that directory yourself -- a deliberate act with"
+    echo "  its own trace, which a flag in an argv does not have."
+    exit 93
+  fi
+  echo "output dir: $DIR EXISTED and is EMPTY (0 entries) -- proceeding into it"
+elif [ -e "$DIR" ] || [ -L "$DIR" ]; then
+  #: THE THIRD STATE OF THE SUBJECT, and it is not the same refusal: a path that
+  #: exists and is not a directory destroys nothing by being named, but `mkdir -p`
+  #: fails on it and -- this script not running under `set -e` -- every gate below
+  #: would then write nowhere and report what it could not read. Named separately so
+  #: the operator fixes the right thing. `-L` catches a dangling symlink, which `-e`
+  #: reads false on and which `mkdir -p` refuses just the same.
+  echo "REFUSING: the output directory $DIR EXISTS AND IS NOT A DIRECTORY."
+  echo "  $(ls -ld -- "$DIR" 2>&1)"
+  echo "  Nothing has been written and no gate run. mkdir -p cannot pass this, and"
+  echo "  this script does not run under set -e, so the gates would write nowhere and"
+  echo "  report what they could not read. Pass a directory path, or move that aside."
+  exit 93
+else
+  echo "output dir: $DIR DID NOT EXIST -- creating it"
+fi
 mkdir -p "$DIR"
 #: ------------------------------------------------------- THE MODE (task 193)
 #: **COMPUTED FROM THE DIFF, PRINTED FIRST, AND NEVER AN ARGUMENT.** RYAN-DECISIONS
