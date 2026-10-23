@@ -78,16 +78,17 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 14:1xZ)
+## Queues (2026-10-23 19:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 259 DONE and PUBLISHED b2d4f6a2 (his three turns: two `departure` closes
    from a detection gap, one `silence`; results 259). The
-   `four_gates.sh` FULL DONE (gates252a, 5 gates at 0, pushed 08:27Z). NOW the
-   `arm_watcher.sh` timer-collision detector (gx10-2's gates251f was VOIDED by
-   a same-box nightly timer that takes no take ref; LIGHT; its only real
-   verification is gx10-2's FULL spanning 09:30Z, so it stays 'arms pinned,
-   unexercised' until then; gates251g landed 62388f1b). Then 254 step 4
+   `four_gates.sh` FULL DONE (gates252a, 5 gates at 0, pushed 08:27Z). The
+   `arm_watcher.sh` timer-collision detector LANDED 13:03Z (8dfb0ecc, tree
+   9b9c8d5d; six unheld declarations armed; LIVE at b2d4f6a2); its refusal path
+   has no real instance until a FULL on gx10-2 spans 09:30Z, behind 260. NOW
+   gx10-2's union-test output into results 251 part 13 (docs-only). Then 254
+   step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
