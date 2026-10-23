@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 104. Should an OPEN conversation also close after 30 s of no reply (asked 2026-10-23 15:29Z)
+
+**What.** 103 makes the reply window 30 s after the robot finishes and holds gaze decay until then. Today an OPEN conversation never closes by silence at all: once you have said the name it stays open until your gaze drops, you leave, the mute, or a dismissal. **Choice:** (a) keep that, so a long pause with you still looking at it keeps it listening; (b) close 30 s after its last speech with no reply, so it stops answering unaddressed speech sooner. Nothing is held on this; 260 ships (a).
+
 **Autonomy started 2026-10-02 05:3xZ on your word** ("autonomy is the next
 effort, start that next"): the brain box arms phase A one setting per restart
 with its measure (task 130: watching the room with glances at you, mood pushed
@@ -38,6 +42,12 @@ phantom tap and one console click clears it.**
 **Cost.** One extra call to the decision service per voice turn while it is on (253 bounded the dismissal question to the phrase rate for exactly this cost). **Recommendation.** Run it; the next brain restart picks it up, and it discharges your ruling 61 ("start without 'is he talking to me' until we do some baseline measurements") by taking the baseline. It has an end date: once 255 step 3 has its distribution the knob is revisited. **Ready:** gx10-1 reads the knob from the running process at the restart; 255 step 3 sets the fourth floor from the rows.
 
 ## Answered
+
+### 103. The reply window and when gaze decay may close a conversation (asked and ANSWERED 2026-10-23 15:29Z, his own session)
+
+**What.** Three of his turns went overheard right after a conversation (brief 259). The addressing state closes an OPEN conversation on gaze decay at any moment, and the reply window is 20 s (decision 94) based at the START of the robot's speech.
+
+**His words:** "I think this is too agressive let's up this to 30 seconds after the robot has last finished speaking (important that it's after the robot finishes speaking, not when it starts speaking), and gaze dropping should only matter after this duration" Brief 260 (gx10-2): window 30 s, base the END of the robot's speech on both paths, decay closes only past that window. Left for him (104, below in Open): whether silence should also close an OPEN conversation 30 s after speech end with no reply; today it does not.
 
 ### 102. One line to undo 101: the robot is in shadow now, and the gate should be back in enforce (2026-10-23 02:3xZ; ANSWERED BY HIS HAND 02:25:17Z, recorded 2026-10-23 03:49Z)
 

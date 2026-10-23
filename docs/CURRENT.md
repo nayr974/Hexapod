@@ -148,8 +148,11 @@ decision service):
    gated restart. The `gate_now()` lift to `tests/conftest.py` DONE (62388f1b;
    gates251g FULL, 5 gates at 0; gates251f's VOID was a mutual collision with
    the nightly, results 251's 12.10 part). 255 steps 4 and 5 DONE (490a19b5).
-   NOW 240's DONE+900, then the FULL spanning 09:30Z that is the only real
-   verification of gx10-1's timer-collision detector.
+   NOW 260 (Ryan, 15:2xZ, decision 103: the reply window 30 s from the END of
+   the robot's speech on both paths, gaze decay closes only past it; tests fail
+   on the pre-fix code first). Then 240's DONE+900, then the FULL spanning
+   09:30Z that is the only real verification of gx10-1's timer-collision
+   detector.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
@@ -159,9 +162,11 @@ decision service):
 Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 253 (9e6d8c91), 255 step 1 (468c6fd3).
 
-## Open on Ryan (2026-10-23 03:5xZ)
+## Open on Ryan (2026-10-23 15:2xZ)
 
-Decision 102 answered by his hand 02:25:17Z (enforce verified).
+Decision 103 answered 15:2xZ (30 s window from speech end; brief 260). Decision
+104 open: should an OPEN conversation also close 30 s after speech with no
+reply (260 ships without it).
 Decision 100: one line appended to brain.env so the 'addressed' question starts
 measuring (gx10-1 cannot write the file; until then 255 step 3 sets three floors
 of four). 99 answered 22:5xZ.

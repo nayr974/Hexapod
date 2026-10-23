@@ -1,0 +1,63 @@
+# 260: the reply window is 30 seconds after the robot FINISHES speaking, and gaze decay waits for it
+
+**Serves `docs/architecture/personality.md` section 3** (3.2 openness, 3.3
+answering); the planning session moves rows 3.2 and 3.3 and writes the prose.
+Box: gx10-2 (social code, worktree). Results:
+`docs/results/260-the-reply-window-is-thirty-seconds-after-the-robot-finishes.md`.
+Receipt by the classifier, mode as it falls, the reason line quoted in results.
+Publish is gx10-1's at its next gated restart.
+
+Ryan, 2026-10-23 15:2xZ (RYAN-DECISIONS 103, his words): "I think this is too
+agressive let's up this to 30 seconds after the robot has last finished
+speaking (important that it's after the robot finishes speaking, not when it
+starts speaking), and gaze dropping should only matter after this duration".
+Context: brief 259 (three of his turns went overheard right after a
+conversation; the state machine is `brain/src/brain/social/addressing.py`).
+
+## What the planning session read (tree 929d42cc; verify each line)
+
+- `addressing.REPLY_WINDOW_S = 20.0` (decision 94). `window_left` returns None
+  unless the state is OPENING, so an OPEN conversation never closes by
+  `silence`; it closes by `decay` (`step_tick`: `best_f < follow_f`), `departure`,
+  `mute` or a confirmed `dismissal`, with no regard to when the robot last spoke.
+- `spoke_at` has ONE production writer: `moment.py` `_note_spoke(decision)`
+  called BEFORE `await perform(...)`, so the base is the START of the robot's
+  speech (its own comment says so and argues for it). The reply path (the robot
+  answering his turn) appears to stamp nothing; `gates.py:2986` says the voice
+  path set it. Census every writer by AST before changing one.
+- `_open` sets `spoke_at=None`; a restored row drops `spoke_at` (`from_row`).
+
+## Steps
+
+1. `REPLY_WINDOW_S` 30.0, the constant's comment quoting 103 above 94.
+2. THE BASE IS THE END OF SPEECH. Re-stamp `spoke_at` when the robot's speech
+   finishes, on both paths: the robot-initiated act (where `perform` returns
+   or the speech outcome records played audio; brief 228 step 4 named
+   `speech_outcome` as the mark) and the reply to his turn (the turn engine's
+   TTS completion). The start-of-speech stamp may stay as a provisional base
+   so a turn arriving mid-sentence is not judged against nothing, but the end
+   re-stamps it. Name the end-of-speech site you chose and why, and what a
+   `perform` that declines to speak does to the stamp (it should not move it).
+3. GAZE DECAY WAITS FOR THE WINDOW. In `step_tick`, `decay` closes only when
+   `spoke_at` is not None and `now - spoke_at >= REPLY_WINDOW_S`. With
+   `spoke_at` None in OPEN (he spoke, the robot has not finished answering),
+   decay closes nothing. `departure`, `mute` and `dismissal` are unchanged.
+   Say in results whether `silence` should also close an OPEN conversation
+   30 s after speech end with no reply; do not add it, Ryan rules that (104).
+4. Tests that FAIL ON THE PRE-FIX CODE: (a) OPEN, robot finished 10 s ago,
+   `best_f < follow_f`: no close today's code closes; (b) same at 31 s: `decay`;
+   (c) OPENING, robot started at t, finished at t+10, his turn at t+35: a
+   `reply` (25 s after the end) where today's base makes it overheard; (d)
+   OPEN with `spoke_at` None and low gaze: no close. Fixtures use the gate's
+   clock, never `time.time()`. Every stub of the store carries the production
+   `append` signature.
+5. `tools/restart_ordered.py` and `/health.social.addressing` need nothing new
+   unless `spoke_at`'s meaning on the health surface is documented as "start";
+   if it is, fix the word.
+6. Results: the AST census of `spoke_at` writers before and after, the chosen
+   end-of-speech sites, the four tests' pre-fix failures quoted, the receipt
+   reason line.
+
+Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
+turn to the robot's live session; rows carry lengths, never text; receipt
+hold announced one line; report once at DONE in the fixed shape.
