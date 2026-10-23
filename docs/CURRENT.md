@@ -81,7 +81,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 10:5xZ)
+## Queues (2026-10-23 11:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 7c39eba1 (10:45Z; all four of Ryan's asks live). The
@@ -89,7 +89,7 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    `arm_watcher.sh` timer-collision detector (gx10-2's gates251f was VOIDED by
    a same-box nightly timer that takes no take ref; LIGHT; its only real
    verification is gx10-2's FULL spanning 09:30Z, so it stays 'arms pinned,
-   unexercised' until then), after gx10-2's gates251g lands. Then 254 step 4
+   unexercised' until then; gates251g landed 62388f1b). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
@@ -144,8 +144,10 @@ decision service):
    came back as conversation.
 5. 257 DONE (b5d9306e) and 258 DONE (989130b8; the curiosity writers
    erased fields they did not own, fixed). Both publish at gx10-1's next
-   gated restart. NOW the `gate_now()` lift to `tests/conftest.py` (FULL by
-   classification); then 255 steps 4 and 5 and 240's DONE+900.
+   gated restart. The `gate_now()` lift to `tests/conftest.py` DONE (62388f1b;
+   gates251g FULL, 5 gates at 0; gates251f's VOID was a mutual collision with
+   the nightly, results 251's 12.10 part). NOW 255 steps 4 and 5, then 240's
+   DONE+900.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
