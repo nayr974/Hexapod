@@ -2640,3 +2640,294 @@ that worked here is the one used throughout §16: **name the tree beside the
 number**, so a reader who finds a mismatch knows to re-derive instead of
 assuming a typo. §14.4's numbers are left in place rather than edited, which
 is this file's habit, and this subsection is the pointer.
+
+## 17. The output-directory guard refuses an occupied `<OUT>/gates`, and the guard's own file is why a 105-line fix cost 82 minutes (gx10-1)
+
+Landed on origin as `8335b114` (tree `482f092c`; parent `bcdb8538`, tree
+`88bbc129`), `tools/four_gates.sh` **+105/−0** and `tests/test_four_gates.py`
+**+300/−1** (`git show --numstat`, measured here). **Every line number below is
+cited against tree `482f092c`**, re-derived in a fresh worktree of it rather
+than carried from the build — §16.6 is why: §14.4's citations into
+`tools/push_gate.sh` went stale by ~55 lines inside one afternoon, moved by
+§15's own commit.
+
+### 17.1 The defect, and why the guard's own file forced the expensive mode
+
+At the **previous** origin/main (tree `88bbc129`) the whole of
+`tools/four_gates.sh`'s output-directory handling was three lines:
+`DIR="${1:-}"` at `tools/four_gates.sh:653`, a non-empty test at
+`tools/four_gates.sh:654` refusing an EMPTY argument with exit 2, and
+`mkdir -p "$DIR"` at `tools/four_gates.sh:655`. **Only emptiness was refused.**
+A directory that already held a previous run's entries was accepted in silence,
+and the new run's `lint.log`, `test.log`, `test-orders.log`, `test-clock.log`,
+`test-overlay.log`, `midgate-census.txt`, `.midgate-state` and `receipt.txt`
+landed on top of, or beside, the old ones. That is §13.9(a) as it happened:
+`gates251h` was armed with `OUT=/home/ryan/bench-archive/251` where every prior
+run of the task had passed a per-run subdirectory, and
+`tools/window_receipt.sh:567` appends `"$OUT/gates"` unconditionally.
+
+The operational half is not the overwrite, it is the reader afterwards. A
+directory written by two runs cannot say which run wrote which file, so the
+evidence is not merely reduced but **unattributable** — and nothing in it says
+so. *Relayed phrasing, gx10-2:* **"an output nobody reads cannot report its own
+absurdity."**
+
+**The guard's own file is a member of the set that forces FULL.**
+`tools/receipt_mode.py`'s `SHARED_INFRA` tuple (`tools/receipt_mode.py:81-87`)
+holds `tools/four_gates.sh`, matched as a prefix, so the classifier exited rc=1
+with `FULL: tools/four_gates.sh is shared test infrastructure
+(tools/four_gates.sh), which reaches tests this span does not name` over a span
+of 2 paths — and a 105-line guard in that file bought a full Tier A outage and
+five gates (*measured here*, `/home/ryan/bench-archive/251/fgguard251.log`,
+8,958 bytes). The classification is correct and is not argued with. It is
+recorded because the cost of repairing `tools/four_gates.sh` is a property of
+`tools/receipt_mode.py:86`, not of the repair.
+
+### 17.2 The receipt as measured
+
+Unit `fgguard251`, armed 22:08:43Z under a 7,200 s `RuntimeMaxSec` ceiling (the
+manager's, not the script's), `MODE FULL (classifier rc=1, tool
+/home/ryan/fgguard/wt/tools/receipt_mode.py)`, archive
+`/home/ryan/bench-archive/251/gates251j/`. Every figure here is *measured here*
+off that log and that archive. Five gates, every exit 0, `sum-of-exits 0 over 5
+gates` (`gates251j/gates/receipt.txt:82`; the receipt is 8,509 bytes against
+the GREEN-path floor of 800):
+
+| gate | start → end | s |
+|---|---|---|
+| `lint` | 22:08:51Z → 22:08:56Z | 5 |
+| `test` | 22:08:56Z → 22:20:15Z | 679 |
+| `test-overlay` | 22:20:16Z → 22:20:43Z | 27 |
+| `test-orders` | 22:20:43Z → 22:52:09Z | 1,886 |
+| `test-clock` | 22:52:09Z → 23:22:32Z | 1,823 |
+| | **gate time** | **4,420** |
+
+`dirty-lines-before 0`, `dirty-lines-after 0`. Three clock sources all fresh at
+the end — `test-clock.30.log` 23:02:15, `test-clock.180.log` 23:12:22,
+`test-clock.400.log` 23:22:31, against 07:57:32 / 08:07:29 / 08:17:28 before.
+
+**The process census ran before, during and after each gate and read
+`foreign=0` at every one of its twelve samples.** The only non-zero reading in
+the file is one DURING `test` — `matched=2 own-cgroup=2`, both matches this
+receipt's own children, which is what a correctly-attributed census looks like
+rather than a hit. `ps-lines` moved 474 → 478, `unreadable=0` throughout.
+**What that licenses and nothing more:** no tree outside this receipt's cgroup
+matched the census's pattern while the gates ran, and no row was skipped for
+permissions. It does not license "nothing else was running on this box", and
+says nothing about gx10-2.
+
+**THE OUTAGE IS 4,931 s (82m11s), 22:08:48Z → 23:30:59Z, and the end is the
+serve line.** Four instants, each named with the instrument that gives it,
+because three fall inside 8.5 minutes and only one is the figure:
+
+1. **Stopped 22:08:48Z** — `docker stop rc=0`, `docker inspect rc=0`,
+   `TierA=000 (expect 000)`. Tier A is the `qwen38-flash` DOCKER CONTAINER
+   (`tools/four_gates.sh:903`:
+   `case "$_c" in tier-a|tiera) _name="qwen38-flash" ;; esac`), not a systemd
+   unit, which is why `systemctl --user is-active hexapod-tier-a.service` reads
+   `inactive` here — the wrong instrument, recorded elsewhere, not
+   re-litigated.
+2. **`docker start` returned 23:22:32.528Z** — `docker inspect`'s
+   `State.StartedAt`, the same second `test-clock` exited: the caller starts
+   the engine the moment the last gate returns. **This is not the end of the
+   outage**, and `tools/window_receipt.sh:375-380` records that error in
+   exactly this direction — *"taking the `docker start` as the end reported 15
+   minutes on 2026-10-15 where the robot-facing figure was 26.7"* — which is
+   why `tools/window_receipt.sh:657-659` sets `COST_END="$SERVE_LINE_TS"`.
+3. **Served 23:30:59.741Z** — the engine's own `Application startup complete`
+   line, read at `tools/window_receipt.sh:372` and freshness-tested at `:374`.
+   **This is the end**, and what `window_cost.py` is bounded on.
+4. **`######## TIER A OUTAGE END (start_engine rc=0)` 23:31:05.926Z** — logged
+   by `tools/window_receipt.sh:592`, its only occurrence in `tools/`
+   (`grep -rn 'TIER A OUTAGE END' tools/` → one hit). It is when
+   `start_engine` RETURNED, one 6-second poll after the serve line it waited
+   for, so the log stamp trails the real end by ~7 s. It is not
+   `tools/four_gates.sh`'s line: that script stops and starts nothing and says
+   so in its own refusal text at `tools/four_gates.sh:949` — *"This script
+   contains no docker line and never stops anything -- the stop is the
+   caller's."*
+
+*The pre-arm estimate relayed to gx10-2 was 4,225 s, from an earlier FULL on
+this box; it was low by 706 s (16.7%) against the 4,931 s measured.* The
+receipt's own `TierA 200 after ~516s` is `$((i*6))` at
+`tools/window_receipt.sh:373` — a poll count times the 6-second interval — not
+a clock; the log stamps give 513.4 s.
+
+**The window's composition, as an observation and not a defect: ~507 s of this
+82-minute outage was the engine loading weights with all five gates already
+green.** The window decomposes as 3 s of setup, 4,420 s of gates and 507.2 s of
+warm-up, 10.3% of the total (*measured here, 2026-10-23*, `State.StartedAt`
+23:22:32.528Z → serve line 23:30:59.741Z). Those seconds are outage the robot
+actually suffered, not an artefact of where the figure is cut; whether the
+harness could overlap them with the gates belongs to brief 243's barrier-clock
+work and not to this span.
+
+**The window cost: `window_cost.py` exited 0, and HIS turns in the window are
+0.** The query is printed in the artefact (`gates251j/window_cost.txt`, 2,657
+bytes): `source IN ('voice','web')` over
+`[2026-10-23T22:08:48, 2026-10-23T23:30:59]` → **0**. The bare `role='user'`
+count in the same window is **also 0**, and the artefact labels it itself,
+`<- NOT his count`. **That label is load-bearing in this repo**, which carries
+a retraction for reading `role='user'` as Ryan and escalating on it; the two
+counts agreeing here is a property of a window with nothing in it, not a
+licence to read one for the other. No ERROR run and no faculty pass eaten,
+against all-time controls of 153 and 16,473 rows, so the zeros are readings.
+**The 82-minute outage cost him nothing measurable — a fact about this window
+only.**
+
+### 17.3 The guard as built: three states, two exits, three globs
+
+All in `tools/four_gates.sh`, tree `482f092c`. The guard's header comment opens
+at `tools/four_gates.sh:655`, the branch at `tools/four_gates.sh:709`
+(`if [ -d "$DIR" ]`), and **`mkdir -p "$DIR"` has MOVED to
+`tools/four_gates.sh:760`** — below the whole guard, which is what makes the
+refusal path create nothing.
+
+* **OCCUPIED** → refusal at `tools/four_gates.sh:722`
+  (`REFUSING: the output directory $DIR ALREADY HOLDS ${#HELD[@]} entr…`, with
+  singular/plural inside the sentence), listing bounded at 20 with its
+  denominator said out loud at `tools/four_gates.sh:731`, **`exit 93`** at
+  `tools/four_gates.sh:741`.
+* **EXISTS AND IS NOT A DIRECTORY** → `tools/four_gates.sh:751`, **second
+  `exit 93`** at `tools/four_gates.sh:756`. Its own branch because `mkdir -p`
+  fails on it and `tools/four_gates.sh` has no `set -e`, so the operator must
+  be sent to fix a different thing.
+* **EMPTY** → `tools/four_gates.sh:743`. **ABSENT** →
+  `tools/four_gates.sh:758`. Both proceed and both name which happened, so no
+  reader infers a state from the absence of a refusal.
+
+**Entries are enumerated with three globs and never `ls -A | wc -l`:**
+`"$DIR"/*`, `"$DIR"/.[!.]*` and `"$DIR"/..?*` at
+`tools/four_gates.sh:718-720`, each candidate tested
+`{ [ -e "$_h" ] || [ -L "$_h" ]; }` because an unmatched glob stays literal.
+Three concrete defeats of the `ls` census: a **dotfile** is invisible without
+`-A`, and `.midgate-state` is this script's own hand, so a directory holding
+only it IS a previous run; a **broken symlink** is an entry `-e` reads false
+on, which is what `-L` sits beside it for; a **name with whitespace** is
+miscounted by any word-split read. The fourth reason is standing — never pipe a
+command whose exit gates an action — and the first, **a census publishes its
+command, not a description of its population**, is satisfied by
+`tools/four_gates.sh:718-720` being that command, in the file.
+
+**The exit code is 93 and an arm pins that there are TWO of them.**
+`tests/test_four_gates.py:4534-4535` asserts
+`len(re.findall(r"(?m)^\s*exit 93\b", src)) == 2`, so an edit collapsing the
+occupied and not-a-directory cases cannot pass quietly;
+`tests/test_four_gates.py:4530` additionally pins 93 out of
+`(0, 1, 2, 90, 91, 92, 95, 96, 97)`, every code this family already spends. 93
+is deliberately **not** 2: a usage refusal says the command was typed wrong,
+this says the command is right and the target holds evidence, and a caller that
+cannot tell those apart retries with the same argv.
+
+Nine new arms. The file's top-level `^def test` count goes **104 → 113**
+(`grep -c '^def test'`, measured here on both trees); the collected figure
+**115 → 124 passed** is the build's, *relayed*, the difference being five
+`parametrize` decorators in the file.
+
+### 17.4 THE NEAR MISS: TWO ARMS WERE MATCHING THE ERROR MESSAGE, NOT THE LISTING
+
+Arms 1 and 4 —
+`test_AN_OUTPUT_DIR_HOLDING_A_PREVIOUS_RUN_IS_REFUSED_WITH_ITS_COUNT` and
+`test_ONE_DOTFILE_IS_A_PREVIOUS_RUN_AND_IS_COUNTED_AS_ONE` — originally
+asserted the held entry names as `in got.stdout` substrings. **Mutation M4,
+which deletes the listing loop entirely, left both arms GREEN.** The reason is
+the refusal's own prose: `tools/four_gates.sh:732-733` names `test.log`,
+`receipt.txt` and `.midgate-state` as files this run WOULD write. So the
+assertion's pool was the whole refusal while its subject was four indented
+lines, and a guard that printed its paragraph and listed nothing would have
+shipped with two green arms over it. Found by the mutation census, **not by
+care** — the arms read correct, and the comment at
+`tests/test_four_gates.py:4376-4382` says so in the file.
+
+The repair is a reader, not a tighter string: `_listed_entries()` at
+`tests/test_four_gates.py:4342-4352` returns only lines matching `r" {4}\S+"`
+— four-space-indented single tokens — because the refusal's prose is indented
+two and the bound's `... and N more` line carries spaces. Both arms now assert
+an exact sorted list (`tests/test_four_gates.py:4383` and `:4451`) instead of a
+membership. This is this file's *print what the pattern matched* family: the
+pattern was wider than its subject, the verdict was true, and the sentence it
+licensed was not.
+
+### 17.5 Two further faults of the same build, both on the instrument
+
+**(a) A `-k` subset was BELIEVED to have run the arms, and 8 of 9 ran.** The
+agent selected the new arms by `-k` expression and read the pass line as
+coverage of the set it had written; one arm's name did not match the expression
+and was silently absent from the selection, which a `-k` run reports as a
+smaller number and never as a miss. A selector's output carries no denominator
+for the set you meant.
+
+**(b) The required full-file run then found two real regressions the subset had
+not seen.** First, a bare-basename citation — `window_receipt.sh:572`,
+corrected to `tools/window_receipt.sh:572` — which matters because this file
+already records `push_gate.sh:832` and `four_gates.sh:832` as two different
+lines sharing a number (§15's opening), and a basename is not an address.
+Second, a **`nodocker` fixture collision**: the no-docker PATH farm was built
+at `tmp_path / "nodocker"`, which is exactly the `name=` the one arm calling
+that helper passes to its receipt — so the symlink farm and the receipt's
+output directory were ONE PATH, and `tools/four_gates.sh` had been writing gate
+logs in among ~2,030 symlinks to `/usr/bin` for as long as both existed.
+Nothing read it, so nothing said so. **The guard refused it on its own first
+run, and that is how it was found**; the farm is now `path-farm-no-docker`
+(`tests/test_four_gates.py:952`, incident at `:943-951`). A shared scratch path
+is not a private instrument, and the cure was a name no caller would pass as an
+output directory.
+
+### 17.6 What this section does not verify
+
+**pytest NOT RUN.** No pytest, no `make test`, no `make lint`, no
+`tools/four_gates.sh` was run for this section: **this span is docs-only, one
+`.md` file, and touches no code path.** The tests covering the subject were run
+by the receipt this section reports — unit `fgguard251`,
+`/home/ryan/bench-archive/251/fgguard251.log`, archive
+`/home/ryan/bench-archive/251/gates251j/`, MODE FULL, five gates,
+`sum-of-exits 0 over 5 gates` — so no reader should infer from this line that
+nothing was tested. The standing reason not to add a pytest here is §14.7's: a
+pytest process in a worktree enters a concurrent receipt's `box_census.sh`
+population as a foreign process and can VOID the other box's gate.
+
+**NO LIVE RECEIPT HAS EXERCISED THE REFUSAL.** Every run so far hands
+`tools/four_gates.sh` a fresh per-run subdirectory, which is exactly the path
+the guard permits. `gates251j`'s own `four_gates.stdout` (112 bytes, measured
+here) is the EMPTY branch at `tools/four_gates.sh:743` and reads, in full:
+`output dir: /home/ryan/bench-archive/251/gates251j/gates EXISTED and is EMPTY
+(0 entries) -- proceeding into it`. The refusal has nine arms and one non-arm
+instance — §17.5(b)'s fixture collision, inside a pytest run — and no receipt.
+Same state as §14.6's and §15.5's subjects, in a third file, and not to be
+confused with either.
+
+**`mkdir -p "$DIR"` at `tools/four_gates.sh:760` is still unchecked, and
+`tools/four_gates.sh` has no `set -e`.** A `mkdir` that fails for a reason the
+guard does not cover — a read-only mount, a quota, a parent removed between the
+`[ -d ]` test and the `mkdir` — lets every gate below run, write nowhere and
+report what it could not read. The not-a-directory branch covers the one case
+we have seen; the general case is open. **DECLINED and left for Ryan's
+ruling**, one line if he wants it, and deliberately not taken here because
+adding `|| exit` to a line in `SHARED_INFRA` costs another 82-minute FULL.
+
+**The nine arms prove nine things true, not that the guard is pinned.** The
+mutations, and which found an arm: deleting the occupied branch (found),
+deleting the not-a-directory branch (found), `exit 93` → `exit 2` (found,
+`tests/test_four_gates.py:4525-4531`), **deleting the listing loop (NOT found
+until `_listed_entries()` was written — §17.4)**, collapsing the two refusals
+to one exit (found, `:4534-4535`), dropping the 20-entry bound (found), adding
+a `--force` escape (found), moving `mkdir -p` above the guard (found). Unarmed
+by construction: the `-L` branch on a **broken symlink** specifically — argued
+at `tools/four_gates.sh:715-716`, exercised by no arm that creates one — and
+the **whitespace name**, which no arm constructs either. Those two are the
+globs' whole justification and neither has a test.
+
+**One citation in this section's own drafting came from the live tree and was
+wrong.** The no-docker sentence was first cited at `four_gates.sh:844`, read
+from `/home/ryan/Repos/Hexapod` at `5c4a3562` — a checkout that does not carry
+the guard §17 is about. It is `tools/four_gates.sh:949` on origin; gx10-2
+caught it and the corrected citation is theirs. **For a file the commit under
+report has just changed, origin is the only authority and the live tree is a
+deployment pointer.** One smaller note: that sentence says the script "contains
+no docker line", which is true of stopping and starting and not of the file —
+`docker inspect` runs at `tools/four_gates.sh:932` to READ state. It is right
+about the only thing it claims.
+
+**No row of `docs/architecture/personality.md` moves for section 17.** The
+subject is the gate harness's output directory; nothing the robot does or says
+is touched.
