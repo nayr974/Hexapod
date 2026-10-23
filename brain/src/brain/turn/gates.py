@@ -434,13 +434,28 @@ class GateConfig:
     #: the next restart publishes.
     addressing_mode: str = MODE_ENFORCE
     #: TASK 253: the floor the DISMISSAL question's answer must clear before a
-    #: candidate phrase withdraws anybody's bids. Same value as `addressed`'s
-    #: (`DEFAULT_MIN_P`) and for a stronger reason -- a wrong answer here
-    #: silences the robot for thirty minutes rather than for one turn. It
-    #: lives on the gate config, not read from the env at the call site like
-    #: 158's three, because this caller is the gate and the gate's knobs are
-    #: already live-replaceable through the console's appliers (244).
-    dismissal_min_p: float = 0.9
+    #: candidate phrase withdraws anybody's bids. It lives on the gate config,
+    #: not read from the env at the call site like 158's three, because this
+    #: caller is the gate and the gate's knobs are already live-replaceable
+    #: through the console's appliers (244).
+    #:
+    #: **255 STEP 3: THE VALUE COMES FROM `questions.DEFAULT_MIN_P`, AND IT
+    #: WAS A SECOND SPELLING UNTIL NOW.** This field held a literal 0.9 and
+    #: `from_env` held another, while `DEFAULT_MIN_P[DISMISSAL.kind]` --
+    #: the declaration, the thing results files cite and step 3 set from a
+    #: measured distribution -- **had no reader anywhere in `brain/src`**.
+    #: So the floor a reader looks up and the floor the gate applies were
+    #: two numbers that happened to agree, and step 3 set the one nothing
+    #: consulted. Caught by grepping for the readers after changing it,
+    #: which is the only reason it is not shipping as a declared-and-dead
+    #: figure -- the exact fault 255 exists to repair, committed inside the
+    #: repair.
+    #:
+    #: `default_factory` because the import is function-local by this file's
+    #: own rule, so the value cannot be named in a class body.
+    dismissal_min_p: float = dataclasses.field(
+        default_factory=lambda: _questions_mod().DEFAULT_MIN_P[
+            _questions_mod().DISMISSAL.kind])
     #: TASK 255 step 1: ask D1 (`addressed`) IN SHADOW on every voice turn,
     #: writing its row and consuming nothing. OFF by default and read from
     #: 158's own declared knob name (`social.decide.KNOB_ADDRESSED`) rather
@@ -533,7 +548,12 @@ class GateConfig:
                 get("BRAIN_FLOOR_N_PRESENT_FRESH_S"), FLOOR_N_PRESENT_FRESH_S
             ),
             addressing_mode=_mode(get("BRAIN_GATE_ADDRESSING"), MODE_ENFORCE),
-            dismissal_min_p=_float(get("BRAIN_GATE_DISMISSAL_MIN_P"), 0.9),
+            #: 255 step 3: the declared floor, not a second literal. Both
+            #: sites read the one owner now; the field above says why.
+            dismissal_min_p=_float(
+                get("BRAIN_GATE_DISMISSAL_MIN_P"),
+                _questions_mod().DEFAULT_MIN_P[_questions_mod().DISMISSAL.kind],
+            ),
             #: 255: both names come from `social.decide`'s declarations and
             #: the floor's default from `questions.DEFAULT_MIN_P`, so this
             #: line adds no spelling of its own. `knob_on` is the ALLOWLIST

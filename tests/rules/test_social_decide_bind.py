@@ -256,12 +256,16 @@ def test_D1s_KNOBS_HAVE_EXACTLY_ONE_READER_AND_IT_CONSUMES_NOTHING(store):
 
     assert dq.ADDRESSED.kind == "addressed"
     assert dq.ADDRESSED_ROBOT not in dq.ADDRESSED_SUPPRESSING
-    #: 255 step 3 SETS THIS FROM THE DISTRIBUTION step 1 is now collecting and
-    #: this line goes red then, also by design. 0.9 came off results 157's
-    #: BINARY arm (median margin 0.9953) and governs a FOUR-option question
-    #: here -- results 253 section 7.1, corrected, and section 7.6's shape (c)
-    #: committed in a floor.
+    #: **THIS LINE WAS WRITTEN TO GO RED AT STEP 3 AND IT HAS NOT**, which is
+    #: the finding rather than the assertion. 0.9 still stands for
+    #: `addressed` because step 3 could not set it from a distribution: the
+    #: shadow knob is unset on both boxes, so the question step 1 wired has
+    #: been asked by nobody. The number is unchanged and its STATUS is not --
+    #: `NOT_USABLE` now records why, which is a different fact from the
+    #: other two questions' flatness.
     assert dq.DEFAULT_MIN_P[dq.ADDRESSED.kind] == 0.9
+    assert dq.ADDRESSED.kind in dq.NOT_USABLE
+    assert "never asked" in dq.NOT_USABLE[dq.ADDRESSED.kind]
     assert dq.ADDRESSED_LIVE_NOT_ROBOT not in dq.ADDRESSED.options
 
 

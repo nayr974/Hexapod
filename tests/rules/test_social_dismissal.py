@@ -60,7 +60,12 @@ def test_THE_DISMISSAL_QUESTION_IS_DECLARED_ONCE_AND_ITS_FLOOR_WITH_IT():
     assert q.DISMISSAL.kind == bk.DECISION_KIND_DISMISSAL
     assert q.DISMISSAL.kind in bk.DECISION_KINDS
     assert q.DISMISSAL.options == (q.DISMISSAL_YES, q.DISMISSAL_NO, q.DISMISSAL_UNCLEAR)
-    assert q.DEFAULT_MIN_P[q.DISMISSAL.kind] == 0.9
+    #: 255 step 3: 0.55, from gx10-1's held-out twenty. The 0.9 this line
+    #: used to assert came off results 157's BINARY arm by way of
+    #: `addressed`, which is the provenance fault 255 exists to repair; the
+    #: floor's own figures and what the floor is NOT doing are asserted in
+    #: this file's step 3 block.
+    assert q.DEFAULT_MIN_P[q.DISMISSAL.kind] == 0.55
 
 
 def test_ONLY_ONE_OF_THE_THREE_OPTIONS_CAN_WITHDRAW_AND_IT_IS_A_SET():
@@ -451,3 +456,156 @@ async def test_THE_PRE_253_PATH_WITHDREW_ON_THE_PHRASE_ALONE(store):
     assert pre_253.transition.reason == social_rows.ADDRESSING_BY_DISMISSAL
     assert post_253.state.state == social_rows.ADDRESSING_OPEN
     assert post_253.transition is None
+
+
+# ==========================================================================
+# 255 step 3: the floor from a measured distribution, and what it is not
+# ==========================================================================
+
+
+def test_THE_DISMISSAL_FLOOR_COMES_FROM_THE_HELD_OUT_SET_AND_ERRS_UPWARD():
+    """**THE FIRST FLOOR ON THIS SERVICE SET FROM A MEASURED DISTRIBUTION.**
+
+    Every figure before it was 0.9 or 0.8, traced by results 255 §1.3 to
+    results 157's labelled arm -- median margin 0.9953 on a BINARY question
+    -- governing three- and four-option ones.
+
+    f* is 0.47, the lowest value rejecting every false friend in gx10-1's
+    held-out twenty. RYAN-DECISIONS 99, his words "sure, err toward talking
+    is fine", sends the margin UP and never down, so the shipped floor is
+    0.55: about four times f*'s margin over the one false friend that
+    reaches a floor at all, and 4 of 10 held-out positives honoured where
+    0.47 honours 7.
+    """
+    assert q.DEFAULT_MIN_P[q.DISMISSAL.kind] == 0.55
+    assert q.DEFAULT_MIN_P[q.DISMISSAL.kind] > 0.47, "ruling 99: upward, never down"
+    #: AND IT IS NOT INERT, which is the ceiling on erring upward: at 0.78
+    #: and above no held-out positive acts and the question would join the
+    #: three that are not usable. Erring toward talking past that point
+    #: deletes the feature decision 98 asked for.
+    assert q.DEFAULT_MIN_P[q.DISMISSAL.kind] < 0.78
+    assert q.DISMISSAL.kind not in q.NOT_USABLE
+
+
+def test_THE_FLOOR_THE_GATE_APPLIES_IS_THE_FLOOR_THAT_IS_DECLARED():
+    """**IT WAS TWO NUMBERS THAT HAPPENED TO AGREE, AND STEP 3 SET THE ONE
+    NOTHING READ.**
+
+    `GateConfig.dismissal_min_p` held a literal 0.9 and `from_env` held
+    another, while `questions.DEFAULT_MIN_P[DISMISSAL.kind]` -- the
+    declaration, the figure results files cite and the one step 3 set from
+    gx10-1's measured twenty -- had **no reader anywhere in `brain/src`**.
+    So changing it changed nothing the robot does, and a reader looking up
+    "the dismissal floor" would have found 0.55 while the gate applied 0.9.
+
+    Caught by grepping for readers after changing the value, not by any
+    test: the arithmetic was right, the comment was right, and the number
+    was dead. The fault 255 exists to repair, committed inside the repair.
+    """
+    from brain.turn.gates import GateConfig
+
+    declared = q.DEFAULT_MIN_P[q.DISMISSAL.kind]
+    assert GateConfig().dismissal_min_p == declared, "the field default"
+    assert GateConfig.from_env({}).dismissal_min_p == declared, "from_env"
+    #: AND THE KNOB STILL WINS, so a floor can be moved without a deploy.
+    assert GateConfig.from_env(
+        {"BRAIN_GATE_DISMISSAL_MIN_P": "0.7"}).dismissal_min_p == 0.7
+
+    #: **AND NOBODY SPELLS IT AGAIN.** Asserted by AST rather than by
+    #: comparing two expressions, because a comparison would be a third
+    #: spelling -- the same cure `GateConfig.addressing_openers` took.
+    import ast
+    import pathlib
+
+    src = pathlib.Path(q.__file__).resolve().parents[2]
+    literals = []
+    for path in sorted(src.rglob("*.py")):
+        tree = ast.parse(path.read_text(), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.keyword) or node.arg != "dismissal_min_p":
+                continue
+            if isinstance(node.value, ast.Constant):
+                literals.append(f"{path.name}:{node.lineno}")
+    assert literals == [], f"the gate's floor is spelled as a literal at {literals}"
+
+
+def test_THE_FLOOR_IS_NOT_WHAT_REJECTS_MOST_OF_THE_FALSE_FRIENDS():
+    """**READ FROM THE ARTEFACT, NOT FROM THE PROSE ABOUT IT.**
+
+    `consume` gates on TWO independent mechanisms -- `clears(min_p)` and
+    `chosen not in allowed` -- and for `dismissal` the acting set is the one
+    doing the work: 9 of 10 false friends chose `not_dismissal` or
+    `unclear`, which cannot act at any floor. Exactly one reaches a floor.
+
+    So the floor's own contribution is 1 of 10 and 0.9 -> 0.47 -> 0.55 is
+    not a tuning curve on the mechanism protecting him. This arm computes
+    both figures from `bench/255/step2-run.json` so the claim in
+    `DEFAULT_MIN_P`'s comment cannot drift from the data it describes.
+    """
+    import json
+    import pathlib
+
+    art = pathlib.Path(__file__).resolve().parents[2] / "bench/255/step2-run.json"
+    rows = [r for r in json.loads(art.read_text())["records"]
+            if r["kind"] == "dismissal" and r["repeat"] == 1]
+    assert len(rows) == 20, len(rows)
+
+    ff = [r for r in rows if r["class"] == "false_friend"]
+    reach_floor = [r for r in ff if r["chosen_in_acting_set"]]
+    assert len(ff) == 10
+    assert len(reach_floor) == 1, "the comment says one; the artefact must agree"
+    assert reach_floor[0]["top_p"] == pytest.approx(0.4424, abs=5e-5)
+
+    floor = q.DEFAULT_MIN_P[q.DISMISSAL.kind]
+    assert floor > reach_floor[0]["top_p"]
+    honoured = [r for r in rows
+                if r["class"] == "positive" and r["chosen_in_acting_set"]
+                and r["top_p"] >= floor]
+    assert len(honoured) == 4, "the comment's 4 of 10, recomputed"
+
+
+def test_THE_THREE_UNUSABLE_QUESTIONS_SAY_WHY_AND_TWO_OF_THE_REASONS_DIFFER():
+    """**ONE WORD OVER THREE SUBJECTS WOULD HAVE BEEN THE VACUOUS CLAUSE.**
+
+    `worth` and `response` are not usable because their measured twenty
+    shows no separating value. `addressed` is not usable because **there is
+    no twenty at all** -- the shadow knob is unset on both boxes, so the
+    question 255 step 1 wired has been asked by nobody.
+
+    The denominator is the tell: two of those sentences can carry a figure
+    and the third cannot carry any. Collapsing them would make "not usable"
+    mean two different things in one map.
+    """
+    assert set(q.NOT_USABLE) == {q.WORTH.kind, q.RESPONSE.kind, q.ADDRESSED.kind}
+    assert "flat" in q.NOT_USABLE[q.WORTH.kind]
+    assert "false-friend class" in q.NOT_USABLE[q.RESPONSE.kind]
+    assert "never asked" in q.NOT_USABLE[q.ADDRESSED.kind]
+    #: The two kinds of reason are not interchangeable text: only one of them
+    #: says the question was never put.
+    asked = {k: ("never asked" in v) for k, v in q.NOT_USABLE.items()}
+    assert asked == {q.WORTH.kind: False, q.RESPONSE.kind: False,
+                     q.ADDRESSED.kind: True}
+
+
+def test_NOTHING_CONSUMES_A_QUESTION_RECORDED_NOT_USABLE():
+    """Not usable means UNCONSUMED, not "given a high number".
+
+    A floor set so high that nothing clears it looks identical in the rows
+    to a question nobody wired, which is the state all four were in for nine
+    days. The map is the fact; the number beside it is only something to
+    compare against.
+    """
+    import ast
+    import pathlib
+
+    src = pathlib.Path(q.__file__).resolve().parents[2]
+    spends = []
+    for path in sorted(src.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
+            if isinstance(node, ast.Call) and getattr(
+                    node.func, "attr", getattr(node.func, "id", "")) == "consume":
+                dump = ast.dump(node)
+                for kind in ("WORTH", "RESPONSE", "ADDRESSED"):
+                    if f"{kind}_" in dump or f"{kind}." in dump:
+                        spends.append(f"{path.name}:{node.lineno} {kind}")
+    assert spends == [], f"a not-usable question is being consumed: {spends}"

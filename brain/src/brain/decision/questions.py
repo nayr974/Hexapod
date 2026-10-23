@@ -169,17 +169,85 @@ DISMISSAL_WITHDRAWING: frozenset[str] = frozenset({DISMISSAL_YES})
 
 ALL_QUESTIONS: tuple[Question, ...] = (WORTH, RESPONSE, ADDRESSED, DISMISSAL)
 
-#: The floors, as the brief sets them. They are DEFAULTS: each is read from the
-#: env at the call site so a floor can be raised without a deploy.
+#: **255 STEP 3: THREE OF THE FOUR ARE NOT USABLE AND SAY SO, AND THE FOURTH'S
+#: FLOOR COMES FROM A MEASURED DISTRIBUTION FOR THE FIRST TIME.**
+#:
+#: Every figure below 253 was 0.9 or 0.8, and results 255 §1.3/§1.4 traced
+#: those to results 157's labelled arm -- median margin 0.9953 on a BINARY
+#: question -- applied to three- and four-option ones. A number measured on
+#: one quantity governing another. gx10-1's step 2 run (160 calls, 160
+#: answered, `bench/255/step2-run.json`) is the first distribution any of
+#: these floors has been set against.
+#:
+#: **NOT USABLE IS A FIRST-CLASS STATE, NOT A FLOOR SET HIGH.** A question
+#: whose held-out set shows no separating value is recorded here rather than
+#: given a number that would read as a choice. Step 4's inert-floor line
+#: reads this map.
+NOT_USABLE: Mapping[str, str] = {
+    #: 0 of 10 positives act at its f* of 0.84, and its distribution is
+    #: nearly flat over three options (live range 0.3571-0.8430 over 598
+    #: decisions, median 0.4036). There is no value that admits a positive
+    #: and rejects a false friend, so there is no floor to choose.
+    WORTH.kind: "flat: no value separates positives from false friends",
+    #: 3 of 10 at f* 0.81, and its false-friend class could not be built as
+    #: the brief defines one: `response`'s acting set is ALL THREE options,
+    #: so departure is a property of the pair (engine answer, live attentive
+    #: level) and not of an item. gx10-1 split its twenty on the operative
+    #: subset {`brush_off`} instead and recorded both sets.
+    RESPONSE.kind: "no false-friend class exists for a three-option acting set",
+    #: **A DIFFERENT REASON FROM THE OTHER TWO, AND THE DENOMINATOR IS THE
+    #: TELL.** Those two have a measured twenty and no separating floor;
+    #: this has NO TWENTY AT ALL. `BRAIN_DECIDE_ADDRESSED` is unset on both
+    #: boxes -- gx10-1 refused to write `brain.env` on a peer's ruling and
+    #: handed Ryan the one-line append (decision 100) -- so the shadow ask
+    #: 255 step 1 built has been asked by nobody and the distribution does
+    #: not exist. Collapsing this into "not usable" alongside the other two
+    #: would be one word over two subjects: one sentence can carry a figure
+    #: and the other can carry none.
+    ADDRESSED.kind: "never asked: the shadow knob is unset, so there is no distribution",
+}
+
+#: The floors. DEFAULTS: each is read from the env at the call site so a floor
+#: can be raised without a deploy. A kind in `NOT_USABLE` keeps a number only
+#: so a caller has something to compare against; it is not a chosen value and
+#: nothing consumes those three.
 DEFAULT_MIN_P: Mapping[str, float] = {
     WORTH.kind: 0.8,
     RESPONSE.kind: 0.8,
     ADDRESSED.kind: 0.9,
-    #: 253: the same floor as `addressed`, and for the same reason -- a wrong
-    #: answer here is Ryan speaking to a robot that has withdrawn from him.
-    #: It is the costliest of the four, because `addressed` loses ONE turn and
-    #: this loses THIRTY MINUTES of them.
-    DISMISSAL.kind: 0.9,
+    #: **0.55, FROM gx10-1's HELD-OUT TWENTY, AND THE FLOOR IS NOT WHAT IS
+    #: PROTECTING HIM.** Read `bench/255/step2-run.json`, kind `dismissal`,
+    #: twenty items, both repeats identical to sixteen figures (20 of 20, a
+    #: deterministic classifier -- 253 found the same).
+    #:
+    #: Of its ten false friends, NINE are rejected by the acting set alone
+    #: (`DISMISSAL_WITHDRAWING`: the engine chose `not_dismissal` or
+    #: `unclear`, which cannot act whatever the floor). **Exactly one reaches
+    #: the floor at all**, at top_p 0.4424. So the floor's own contribution
+    #: to the separation is 1 of 10 and the acting set's is 9 of 10, and
+    #: 0.9 -> 0.47 -> 0.55 must not be read as a tuning curve on the
+    #: mechanism doing the work. It is not. The allowed set is.
+    #:
+    #: f* -- the lowest value rejecting every false friend -- is 0.47, a
+    #: margin of 0.0276 over that single point. RYAN-DECISIONS 99, his
+    #: words: "sure, err toward talking is fine", so the margin goes UP and
+    #: never down. 0.55 gives 0.1076, about four times f*'s, and honours 4
+    #: of 10 held-out positives where 0.47 honours 7.
+    #:
+    #: **THE MARGIN'S DENOMINATOR IS ONE.** It is a gap to a single
+    #: observation, not a separation between two populations, and no
+    #: arithmetic on twenty items can make it more than that. That is the
+    #: reason to err upward rather than a caveat on having done so.
+    #:
+    #: **AND THERE IS A CEILING ON RULING 99 HERE:** at 0.78 and above, 0 of
+    #: 10 positives act and the question joins the three in `NOT_USABLE`.
+    #: Erring toward talking past that point does not make the robot
+    #: politer, it deletes the feature Ryan asked for in decision 98.
+    #:
+    #: Revisited on the first week of live rows (step 6). There are none
+    #: today: `social.dismissal` is 0 all-time, and the "40" of the earlier
+    #: ruling were 253's step 3 RUN calls, which write no row.
+    DISMISSAL.kind: 0.55,
 }
 
 

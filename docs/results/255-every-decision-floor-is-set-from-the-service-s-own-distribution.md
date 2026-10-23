@@ -1290,3 +1290,114 @@ repaired copy print identically.
 **No audit row moved for step 2 and none should** -- the measurement is a
 reading of the shipped floors and changes nothing the robot does -- and no
 figure in this section is averaged across questions.
+
+---
+
+## 7. Step 3: one floor of four, set from a measured distribution, and it is not the thing protecting him
+
+Box: **gx10-2**, on gx10-1's step 2 run (`bench/255/step2-run.json`, 160
+calls, 160 answered) and the planning session's rulings of 2026-10-22 23:1xZ,
+23:47Z and 2026-10-23 00:05Z.
+
+### 7.1 The floor, and the margin's denominator is one
+
+`DISMISSAL` ships at **0.55**, the first floor on this service ever set
+against a measured distribution. Every figure before it was 0.9 or 0.8,
+traced in §1.3 to results 157's labelled arm — median margin 0.9953 on a
+**binary** question — governing three- and four-option ones.
+
+Read from the artefact, `kind: dismissal`, twenty items, **both repeats
+identical to sixteen figures (20 of 20)**, which is the deterministic
+classifier 253 also found:
+
+| | figure |
+|---|---|
+| false friends whose answer could reach a floor at all | **1 of 10** |
+| …rejected by the acting set alone, at any floor | **9 of 10** |
+| the one acting false friend's `top_p` | 0.4424 |
+| f\*, the lowest value rejecting it | 0.47 (margin 0.0276) |
+| **shipped** | **0.55** (margin 0.1076, ~4× f\*'s) |
+| held-out positives honoured at 0.47 / 0.55 | 7 of 10 / **4 of 10** |
+| the floor becomes inert at | **0.78** (0 of 10) |
+
+RYAN-DECISIONS 99, his words — *"sure, err toward talking is fine"* — sends
+the margin up and never down, so 0.55 rather than 0.47.
+
+**THE MARGIN'S DENOMINATOR IS ONE.** It is a gap to a single observation, not
+a separation between two populations, and no arithmetic over twenty items
+makes it more than that. That is the reason to err upward rather than a
+caveat on having done so.
+
+**AND RULING 99 HAS A CEILING HERE.** At 0.78 and above no held-out positive
+acts and `dismissal` joins the three in `NOT_USABLE`. Erring toward talking
+past that point does not make the robot politer; it deletes the feature
+decision 98 asked for.
+
+### 7.2 THE FLOOR IS NOT WHAT IS PROTECTING HIM
+
+`consume` gates on two independent mechanisms — `clears(min_p)` and
+`chosen not in allowed` — and for `dismissal` the acting set does almost all
+of the work: nine of ten false friends answered `not_dismissal` or
+`unclear`, which cannot act at any floor whatever. **The floor's own
+contribution is 1 of 10.**
+
+So 0.9 → 0.47 → 0.55 must not be read as a tuning curve on the mechanism
+that protects him. It is not. `DISMISSAL_WITHDRAWING` is. The comment at
+`DEFAULT_MIN_P` says so, and a test recomputes both figures from the
+artefact so the claim cannot drift from the data it describes.
+
+### 7.3 Three questions are NOT USABLE, and two of the reasons are different facts
+
+`NOT_USABLE` is a first-class map, not a floor set high — a floor nothing
+clears is indistinguishable in the rows from a question nobody wired, which
+is the state all four were in for nine days.
+
+* **`worth`** — flat: no value separates positives from false friends
+  (0 of 10 act at its f\* of 0.84).
+* **`response`** — no false-friend class exists for a three-option acting
+  set; departure is a property of the pair, not of an item. gx10-1 split its
+  twenty on the operative subset `{brush_off}` and recorded both sets.
+* **`addressed`** — **never asked.** Not flat: *absent*. The shadow knob is
+  unset, so the question step 1 wired has been put by nobody.
+
+**The denominator is the tell.** Two of those sentences can carry a figure
+and the third cannot carry any. One word over three subjects would have been
+the vacuous clause, and a test asserts the three reasons are not
+interchangeable text.
+
+### 7.4 THE FLOOR WAS DECLARED AND DEAD, AND STEP 3 SET THE NUMBER NOTHING READ
+
+The worst thing in this step, caught after the value was changed and before
+it shipped.
+
+`GateConfig.dismissal_min_p` held a literal `0.9`, `from_env` held another,
+and **`questions.DEFAULT_MIN_P[DISMISSAL.kind]` — the declaration, the figure
+this results file cites, the one step 3 set from a measured distribution —
+had no reader anywhere in `brain/src`.** The floor a reader looks up and the
+floor the gate applies were two numbers that happened to agree. Setting the
+declared one changed nothing the robot does.
+
+It was found by grepping for the readers after changing the value, not by any
+test: the arithmetic was right, the comment was right, and the number was
+dead. **That is 255's own subject committed inside 255's repair** — a figure
+whose subject is "what the floor is documented to be" standing in for "what
+the gate applies".
+
+Both gate sites now read the declaration (`default_factory`, because this
+file's import of `questions` is function-local by its own rule), and an AST
+pin asserts no caller passes `dismissal_min_p=` a literal. Routed through the
+owner rather than pinned equal, for the reason
+`GateConfig.addressing_openers` was: a test comparing two expressions is a
+third spelling.
+
+### 7.5 What step 3 does not do
+
+* **It installs one floor of four.** Three questions are recorded unusable
+  and stay unconsumed; step 4's inert-floor line reads `NOT_USABLE`.
+* **It ships no live-distribution check**, because there is none to take:
+  `social.dismissal` is 0 all-time and the "40" of an earlier ruling were
+  253's step 3 RUN calls, which write no row. The first week's rows are the
+  second population and the floor is revisited on them (step 6).
+* **`addressed`'s floor is untouched at 0.9** and remains unmeasured. It
+  becomes measurable the moment the shadow knob is set; until then its entry
+  in `NOT_USABLE` is the whole of what can be said.
