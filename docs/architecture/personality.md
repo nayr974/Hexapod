@@ -366,7 +366,14 @@ see concluded there had been none).
 resolved by search with a citation, a briefing item followed, a question Ryan
 asked that it could not answer at the time. Resolution carries provenance
 (heard, seen, searched) and an answer without a source is refused. A real
-resolution discharges restlessness exactly as a conversation would.
+resolution discharges restlessness exactly as a conversation would. **And it
+takes its time**: between conversations nobody is waiting, so the inner life
+gets the tool budget a voice turn cannot have and spends it on detail, searching
+its own memory and the web to flesh out what it is curious about and writing
+what it finds onto the curiosity with its source, not only opening questions or
+closing them (258; Ryan, 2026-10-23: "when fast response time is less critical,
+it can take the time to flesh out and refine its curiosities or thoughts with
+detail"). A pass still yields to his voice.
 
 **4.3 The reflective faculties.** On their own refractories, on the same
 harness: **loom** (realisations about patterns in the lived record), **reverie**

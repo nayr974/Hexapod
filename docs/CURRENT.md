@@ -93,6 +93,8 @@ decision service):
    as the protection) and steps 4 and 5.
 4. 254 (the robot can search its own memory on purpose; Ryan's ask).
 5. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
+   Then 258 (the inner life takes its time: a research budget and DETAIL
+   lines on curiosities from memory and web search; Ryan's ask 01:5xZ).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
