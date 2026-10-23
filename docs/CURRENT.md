@@ -161,11 +161,13 @@ decision service):
    the nightly, results 251's 12.10 part). 255 steps 4 and 5 DONE (490a19b5).
    260 DONE (a937bb79; gates260 LIGHT, 10,134 passed): the 30 s window from
    speech end, decay and departure wait for it, departure needs 30 s of
-   absence, a confirmed dismissal beats the name; LIVE 3180c8d4. NOW 262 (Ryan,
-   21:0xZ: the console shows him the lists, not only counts; every count card
-   on the think tab and elsewhere gets its items behind his token). Then 240's
-   DONE+900, then the FULL spanning 09:30Z that is the only real verification
-   of gx10-1's timer-collision detector; then 106 on Ryan's word.
+   absence, a confirmed dismissal beats the name; LIVE 3180c8d4. 240 (b) DONE
+   (9eda894c; a green receipt keeps its window 15 min past done) and 262 DONE
+   (2e5fe1e0; `GET /api/mind/curiosities/items`, lists under every count card,
+   26 arms), one LIGHT receipt gates262 on tree 18bac6d7, 10,169 passed; both
+   await gx10-1's next gated restart. NOW the FULL spanning 09:30Z (the only
+   real verification of gx10-1's timer-collision detector), then 240 (c) (the
+   held-past-done wording, `--takes` prints the kind), then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
@@ -175,7 +177,9 @@ decision service):
 Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 253 (9e6d8c91), 255 step 1 (468c6fd3).
 
-## Open on Ryan (2026-10-23 21:4xZ)
+## Open on Ryan (2026-10-23 23:5xZ)
+
+The 262 prompt in gx10-2's session is cleared (262 DONE 2e5fe1e0).
 
 Decision 107 answered 21:xxZ: no privacy rule anywhere; counts and lengths
 stay the default in records to save tokens; secrets rules stand.
