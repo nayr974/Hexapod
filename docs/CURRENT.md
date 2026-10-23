@@ -63,20 +63,21 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 01:4xZ)
+## Queues (2026-10-23 01:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
    11 reasons have a producer; 0 exposures since the restart, deliberately
-   unread). 251's OWNS field BUILT (held for gates240; the FULL-without-engine
-   ruling taken: proceed, outage clause not applicable); then 240's
+   unread). 251's amendment DONE (fd4ec1b3). NOW the FULL window: the
+   `four_gates.sh` header change plus 243's live arm; then 240's
    publish when it lands (picking up `BRAIN_DECIDE_ADDRESSED=1` if Ryan has
    appended it, decision 100); the dismissal first-week count once rows
    exist; Ryan's next music ask and next turns are the reads for 256 and 228.
 4. The publishes as they land: 228 step 1b and 256 step 3a (ee33fd7d, on
    origin), then 256 step 3b/3c, 254, 257.
-5. 243's live arm, OWED-UNTIL-CONDITION (Tier A down on this box for any
-   reason, the next reboot included; ruled 22:4xZ).
+5. 243's live arm RIDES the next FULL window (ruled in 01:5xZ): the
+   `four_gates.sh` header change (SHARED_INFRA, FULL on its own), Tier A
+   STOPPED about seventy minutes, 7200 s ceiling.
 6. The owed reads: a stranger's losing vote and a bank below `K_PROTOTYPES`
    for 237; 230 step 5; 226/227's joint day for Ryan's word on the stare;
    233's first ANNOUNCE observation; 224 unmeasured until a stranger stands
