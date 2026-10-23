@@ -137,7 +137,9 @@ decision service):
    usable, each for its own reason; LIVE 7c39eba1). 255 STEPS 4 AND 5 DONE
    (490a19b5; gates255c LIGHT, 10,106 passed; an inert floor announces itself;
    `questions.py`'s mislabelled held-out range corrected, results 255's 8.5
-   part; publish gx10-1's).
+   part). 255 CLOSED (8708864f: the NOT_USABLE reason no longer asserts the
+   knob's state in a constant the health page copied, 8.15 part). Publish
+   gx10-1's.
 4. 254 DONE (584e9dbf; gates254 LIGHT, 10,007 passed; publish rides gx10-1's
    FULL window). Four brief premises corrected in the results: moments are
    ledger rows; the conversation leg cannot see a previous conversation; a 24
