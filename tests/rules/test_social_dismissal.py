@@ -579,12 +579,34 @@ def test_THE_THREE_UNUSABLE_QUESTIONS_SAY_WHY_AND_TWO_OF_THE_REASONS_DIFFER():
     assert set(q.NOT_USABLE) == {q.WORTH.kind, q.RESPONSE.kind, q.ADDRESSED.kind}
     assert "flat" in q.NOT_USABLE[q.WORTH.kind]
     assert "false-friend class" in q.NOT_USABLE[q.RESPONSE.kind]
-    assert "never asked" in q.NOT_USABLE[q.ADDRESSED.kind]
-    #: The two kinds of reason are not interchangeable text: only one of them
-    #: says the question was never put.
-    asked = {k: ("never asked" in v) for k, v in q.NOT_USABLE.items()}
-    assert asked == {q.WORTH.kind: False, q.RESPONSE.kind: False,
-                     q.ADDRESSED.kind: True}
+    #: **THE HANDLE CHANGED AND THE DISTINCTION DID NOT (255 §8.15).** This
+    #: asserted `"never asked" in` the addressed reason, which pinned the
+    #: words "the shadow knob is unset, so there is no distribution" -- a
+    #: claim about the ENVIRONMENT in a constant that
+    #: `/health.social.decision` copies verbatim and never reconciles against
+    #: the counters beside it. The hour Ryan runs decision 100 that reason
+    #: would have gone on saying the knob is unset while `asked` climbed.
+    #:
+    #: So the reason now names the DURABLE half, which is also the half that
+    #: made it a different kind of reason in the first place: this question is
+    #: unconsumed because nothing spends it (ruling 61), where the other two
+    #: are unconsumable because their held-out sets show no separating floor.
+    #: The live half -- whether it is being asked at all -- belongs to `asked`
+    #: and `max_top_p`, which are read.
+    assert "no consumer" in q.NOT_USABLE[q.ADDRESSED.kind]
+    assert "ruling 61" in q.NOT_USABLE[q.ADDRESSED.kind]
+    #: The two kinds of reason are still not interchangeable text: only one of
+    #: them says nothing spends the answer, and only the other two speak about
+    #: a measured set.
+    spends = {k: ("no consumer" in v) for k, v in q.NOT_USABLE.items()}
+    assert spends == {q.WORTH.kind: False, q.RESPONSE.kind: False,
+                      q.ADDRESSED.kind: True}
+    #: And NO reason asserts the state of a knob -- the rule that produced the
+    #: change, pinned over the whole map in
+    #: tests/rules/test_decision_inert.py as well.
+    for reason in q.NOT_USABLE.values():
+        assert "unset" not in reason.lower()
+        assert "never asked" not in reason.lower()
 
 
 def test_NOTHING_CONSUMES_A_QUESTION_RECORDED_NOT_USABLE():

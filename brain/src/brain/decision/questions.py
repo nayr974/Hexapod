@@ -212,7 +212,23 @@ NOT_USABLE: Mapping[str, str] = {
     #: not exist. Collapsing this into "not usable" alongside the other two
     #: would be one word over two subjects: one sentence can carry a figure
     #: and the other can carry none.
-    ADDRESSED.kind: "never asked: the shadow knob is unset, so there is no distribution",
+    #: **CORRECTED 2026-10-23 (gx10-1's step line for the 14:5xZ publish).**
+    #: This read "never asked: the shadow knob is unset, so there is no
+    #: distribution", which is a claim about the ENVIRONMENT in a constant
+    #: string. `/health.social.decision` copies it verbatim and never
+    #: reconciles it against the counters, so the hour Ryan runs decision 100
+    #: the page would have gone on saying the knob is unset while `asked`
+    #: climbed on every voice turn. A static assertion about live state, on a
+    #: health surface, inside the module built to catch exactly that.
+    #:
+    #: The reason now states what is PERMANENTLY true of this question in
+    #: this tree -- it has no consumer -- and the live half ("is it being
+    #: asked") is left to `asked` and `max_top_p`, which are read. The
+    #: denominator point above still holds and is still the tell: the other
+    #: two have a measured twenty and no separating floor, this one has no
+    #: twenty at all.
+    ADDRESSED.kind: "no consumer by ruling 61: the shadow ask accumulates a "
+                    "distribution and nothing spends it",
 }
 
 #: The floors. DEFAULTS: each is read from the env at the call site so a floor

@@ -265,7 +265,12 @@ def test_D1s_KNOBS_HAVE_EXACTLY_ONE_READER_AND_IT_CONSUMES_NOTHING(store):
     #: other two questions' flatness.
     assert dq.DEFAULT_MIN_P[dq.ADDRESSED.kind] == 0.9
     assert dq.ADDRESSED.kind in dq.NOT_USABLE
-    assert "never asked" in dq.NOT_USABLE[dq.ADDRESSED.kind]
+    #: Was `"never asked" in ...`, which pinned a constant string's claim
+    #: about the shadow knob's state; see 255 §8.15 and the longer note in
+    #: tests/rules/test_social_dismissal.py. The reason now names what is
+    #: permanently true in this tree -- nothing spends this answer -- and the
+    #: live half belongs to `/health.social.decision`'s `asked`.
+    assert "no consumer" in dq.NOT_USABLE[dq.ADDRESSED.kind]
     assert dq.ADDRESSED_LIVE_NOT_ROBOT not in dq.ADDRESSED.options
 
 

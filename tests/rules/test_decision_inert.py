@@ -292,3 +292,83 @@ def test_A_RESET_RETURNS_TO_THE_ENVIRONMENTS_VALUE_NOT_THE_CONSTANT(monkeypatch)
     w.inert_after = 99
     w.reset()
     assert w.inert_after == 5
+
+
+# ------------------- A REASON MAY NOT CLAIM WHAT THE COUNTERS CONTRADICT
+
+def test_NO_NOT_USABLE_REASON_ASSERTS_THE_STATE_OF_A_KNOB(_watch):
+    """**`by_design` IS A CONSTANT AND THE PAGE COPIES IT VERBATIM.**
+
+    `describe()` takes the reason straight from `questions.NOT_USABLE` and
+    never reconciles it against the counters beside it, so a reason that
+    asserts a live fact becomes a lie the moment that fact changes, on a
+    surface a reader trusts. `addressed`'s first version said "the shadow knob
+    is unset, so there is no distribution"; the hour `BRAIN_DECIDE_ADDRESSED`
+    goes on, `asked` climbs on every voice turn and the page would have gone
+    on saying it was unset.
+
+    Caught by gx10-1 reading the live page after the publish, against a step
+    line of mine that had the discriminator backwards.
+    """
+    for kind, reason in q.NOT_USABLE.items():
+        low = reason.lower()
+        for claim in ("knob is unset", "knob is set", "is unset", "never asked"):
+            assert claim not in low, (
+                f"{kind}'s reason asserts live state: {reason!r}. The reason "
+                "is a constant the page copies verbatim; put the live half in "
+                "the counters, which are read")
+
+
+def test_THE_DISCRIMINATOR_FOR_IS_IT_BEING_ASKED_IS_THE_COUNTER(_watch):
+    """And `state` is not it, which is what my step line got wrong.
+
+    `state()` tests `NOT_USABLE` membership BEFORE `asked == 0`, so a question
+    in that map reads `not_usable` whatever its counters say and can NEVER
+    read `never_asked`. I wrote that function and then told the other box that
+    anything but `never_asked` on `addressed` meant the knob was on -- a
+    discriminator that is not merely backwards but unreachable.
+
+    **`asked` IS THE FIELD THAT MOVES, AND IT IS NOT A DURABLE ANSWER IN
+    EITHER DIRECTION.** `KindWatch`'s own docstring says it: process-local,
+    like every `/health` number, so a brain restart zeroes it. The first
+    version of this docstring named two readings of `asked == 0` and gx10-1
+    found a third from the live page:
+
+    1. the knob is off;
+    2. the knob is on and no voice turn has arrived yet;
+    3. **the knob is on, turns were asked, and the brain has restarted
+       since.**
+
+    (3) is not hypothetical -- it is guaranteed by every publish, and it was
+    the true state of the page gx10-1 read 40 minutes after a restart. And the
+    positive direction is process-scoped too: `asked > 0` says the question was
+    asked IN THIS PROCESS, so it survives the knob being turned off until the
+    next restart. Both directions are claims about one process.
+
+    **The durable answer is `BRAIN_DECIDE_ADDRESSED` read from the RUNNING
+    CHILD's environ** -- which is CLAUDE.md's standing rule for any knob (a
+    knob's state is read from the running child, never a brief or a default),
+    and which this page cannot provide and should not pretend to. That is why
+    the reason string no longer tries: see
+    `test_NO_NOT_USABLE_REASON_ASSERTS_THE_STATE_OF_A_KNOB`.
+    """
+    assert _watch.state(q.ADDRESSED.kind) == m.STATE_NOT_USABLE
+    assert _watch.describe()["questions"][q.ADDRESSED.kind]["asked"] == 0
+
+    _watch.observe(q.ADDRESSED.kind, top_p=0.61, cleared=False, floor=0.9)
+
+    entry = _watch.describe()["questions"][q.ADDRESSED.kind]
+    assert entry["state"] == m.STATE_NOT_USABLE, "still not consumable"
+    assert entry["asked"] == 1, "and this is the field that moved"
+    assert entry["max_top_p"] == 0.61
+
+    #: BRANCH (3), DRIVEN AND NOT ONLY DESCRIBED. `reset()` is what a restart
+    #: does to a process-local counter, so the page after a publish is
+    #: byte-identical to the page before the knob was ever set -- which is
+    #: exactly why `asked == 0` answers nothing on its own.
+    _watch.reset()
+    after_restart = _watch.describe()["questions"][q.ADDRESSED.kind]
+    assert after_restart["asked"] == 0
+    assert after_restart["max_top_p"] is None
+    assert after_restart["state"] == m.STATE_NOT_USABLE
+    assert after_restart == _watch.describe()["questions"][q.ADDRESSED.kind]

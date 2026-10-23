@@ -1760,3 +1760,150 @@ arm going red for the wrong reason, this one by a peer's scheduling question),
 against one found by the suite. An arm checks what it was written to check.
 
 255's code is complete at `16b6895b`; the publish is gx10-1's to take, once.
+
+### 8.15 A CONSTANT STRING ASSERTING LIVE STATE, ON THE PAGE BUILT TO CATCH THAT
+
+gx10-1 read `/health.social.decision` on the live robot after the 14:5xZ
+publish (live tree `b3c4a21a` -> `c32ce172`, brain 3539715 -> 4061368,
+perception 3539792 -> 4061445, both `NRestarts=0`, socket answered in 1.280 s
+on a real get of an absent key, all five `ExecStartPre` at `status=0`). The
+block came up as designed: `inert_after: 64`, `inert: []`, four questions,
+`dismissal` `never_asked` with `max_top_p: null` and **no `by_design` key at
+all** -- absent rather than null, because it is not in the map, which is the
+shape that was wanted.
+
+**And it caught two faults of mine, one in a step line and one in the code.**
+
+**THE STEP LINE WAS NOT MERELY BACKWARDS, IT WAS UNREACHABLE.** I told gx10-1
+that anything but `never_asked` on `addressed` meant decision 100 had been
+run. `state()` tests `NOT_USABLE` membership BEFORE `asked == 0`
+(`inert.py`'s own ordering, by design: by-design-ness outranks a count), so a
+question in that map reads `not_usable` whatever its counters say and CANNOT
+read `never_asked`. I wrote that function the same day, relied on its
+ordering in `test_A_QUESTION_NOBODY_ASKED_HAS_NO_MAXIMUM_AND_NOT_A_ZERO` --
+which uses `dismissal` precisely because `addressed` is unreachable for it --
+and then an hour later told another box a rule the first two lines of the
+function rule out. Knowing a thing while writing a test and not knowing it
+while writing a sentence is the same failure as 8.11's suite count: the
+sentence was not checked against the code it described.
+
+**THE DEEPER ONE IS gx10-1's SUBSTITUTE FIELD.** It proposed `by_design` as
+the field that answers the knob question, reasonably, because the live page
+printed "never asked: the shadow knob is unset, so there is no distribution".
+That string is a CONSTANT in `questions.NOT_USABLE`, copied verbatim at
+`inert.py:205` and never reconciled against the counters printed beside it.
+So the hour Ryan runs decision 100, the page goes on saying the knob is unset
+while `asked` climbs on every voice turn. **A static assertion about live
+state, on a health surface, inside the module written to catch static claims
+about live state** -- and it would have been read as authoritative precisely
+because it is in plain words.
+
+Corrected to what is permanently true of this question in this tree: "no
+consumer by ruling 61: the shadow ask accumulates a distribution and nothing
+spends it". The live half belongs to `asked` and `max_top_p`, which are read.
+`worth`'s and `response`'s reasons survive unchanged because they are claims
+about a held-out set of twenty, permanently true of that set.
+
+`test_NO_NOT_USABLE_REASON_ASSERTS_THE_STATE_OF_A_KNOB` greps every reason for
+a knob claim and names the offender. Driven properly on the second attempt:
+the first `git stash` took the arm away with the fix and proved nothing, so
+the source string alone was reverted, which reds it with the old string quoted
+in the message, and the fix greens it.
+
+**The corrected step line, since this is the kind of rule that recruits the
+next reader:** the field that answers "is `addressed` being asked" is
+`asked` -- not `state`, not `by_design`.
+
+**AND THE CORRECTION TO THAT CORRECTION, gx10-1 AGAIN, WITHIN THE HOUR.** My
+first version said `asked > 0` means decision 100 has been run, with one
+limit: `asked == 0` cannot separate "knob off" from "knob on, no voice turn
+yet". There is a THIRD reading, and `KindWatch`'s own docstring states the
+reason -- process-local, like every `/health` number -- so a brain restart
+zeroes it:
+
+1. the knob is off;
+2. the knob is on and no voice turn has arrived yet;
+3. **the knob is on, turns were asked, and the brain has restarted since.**
+
+(3) is guaranteed by every publish, and it was the actual state of the page
+gx10-1 read forty minutes after its own restart: `asked: 0` under all three
+readings, indistinguishable. **And the positive direction is no better:**
+`asked > 0` says the question was asked IN THIS PROCESS, so it survives the
+knob being switched off until the next restart. I had offered a durable rule
+built on a counter that is durable in neither direction, one message after
+objecting that a constant string cannot carry live state -- the same error
+with the sign flipped, since a counter cannot carry durable state either.
+
+The durable answer is `BRAIN_DECIDE_ADDRESSED` read from the RUNNING CHILD's
+environ, which is CLAUDE.md's standing rule for any knob and which this page
+cannot provide and should not pretend to. gx10-1 had used exactly that and
+then under-sold it, quoting the page's words to Ryan over the env read that
+survives -- so both of us reached for the field that reads well over the field
+that stays true.
+
+All three branches are pinned in
+`test_THE_DISCRIMINATOR_FOR_IS_IT_BEING_ASKED_IS_THE_COUNTER`, and (3) is
+DRIVEN rather than only described: `reset()` is what a restart does to a
+process-local counter, and the arm asserts the page after it is identical to
+the page before the knob was ever set.
+
+**gates255e was VOIDED by hand to take this in**, rather than landing a pin
+whose own docstring under-enumerated and fixing it in a later span. Stopped by
+unit name four minutes in: `ARM_WATCHER LOST MEASUREMENT unit=gates255e
+result=success exit=killed status=TERM`, `WINDOW RELEASED`, and origin carried
+no take ref afterwards -- which is 240's requirement that the release survive
+TERM, observed in passing rather than tested.
+
+Fifth fault in this section, and the running tally of how each was found is
+worth more than the faults: 8.4 by driving the thing by hand, 8.5 by an arm
+redding for the wrong reason, 8.11 by reading a receipt's own log, 8.14 by a
+peer's scheduling question, 8.15 by a peer reading the live surface. **One of
+the five came from the suite.** Every other one came from somebody looking at
+the thing itself.
+
+### 8.16 gates255f WENT RED, AND THE RED WAS THE CHEAP CHECK I DID NOT RUN
+
+`gates255f` LIGHT, tree `6a19355e`, `sum-of-exits 2 over 2 gates: lint 0
+test 2`. Two failures, both mine, both the same cause:
+
+```
+FAILED tests/rules/test_social_decide_bind.py::test_D1s_KNOBS_HAVE_EXACTLY_ONE_READER_AND_IT_CONSUMES_NOTHING
+FAILED tests/rules/test_social_dismissal.py::test_THE_THREE_UNUSABLE_QUESTIONS_SAY_WHY_AND_TWO_OF_THE_REASONS_DIFFER
+E       AssertionError: assert 'never asked' in 'no consumer by ruling 61: ...'
+```
+
+Both pinned the ADDRESSED reason by the substring `"never asked"`, and 8.15
+changed that string. **I ran the four files I had touched and armed the
+receipt on them.** The constant I changed is read by tests in files I did not
+touch, and the check that would have found them in one second is
+`grep -rn "never asked" tests/`. CLAUDE.md states the rule twice over for
+exactly this -- a required field on a shared type is followed by a grep for
+every construction site, and reader and writer share the key as one constant
+-- and I changed the key and greped nothing. My own new arm
+(`test_NO_NOT_USABLE_REASON_ASSERTS_THE_STATE_OF_A_KNOB`) could not catch it:
+it checks the map's VALUES, not who reads them.
+
+**The two pins were right to exist and wrong in their handle**, which is the
+useful part. Their intent, stated in the first one's own name, is that the
+three unusable questions give three different reasons and two of them differ
+in kind -- the denominator tell. That intent survives 8.15 exactly: addressed
+is unconsumed because nothing spends its answer (ruling 61), where worth and
+response are unconsumable because their held-out sets show no separating
+floor. What did not survive is the WORDS they grabbed, and they grabbed the
+environmental clause -- the one part of the reason that could not stay true.
+A pin that takes hold of the most quotable phrase in a string inherits
+whatever is wrong with it.
+
+Re-handled rather than deleted: both now assert `"no consumer"` and
+`"ruling 61"`, the three-way `spends` map replaces the three-way `asked` map,
+and the dismissal one gained a loop asserting that NO reason in the map says
+`unset` or `never asked` -- so the rule that produced 8.15 is now pinned from
+two files, over the values and beside the readers. 85 passed across the four
+affected files.
+
+That is the second time today a change of mine redded somebody else's
+equality pin (the first was `/health.social`'s two whole-key-set assertions in
+8.7), and both times the pin was doing its job. The difference is that the
+first was found by the receipt and this one was too -- which is the receipt
+earning its place over my judgement about which tests were "the ones I
+touched".
