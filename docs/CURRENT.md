@@ -78,7 +78,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 04:5xZ)
+## Queues (2026-10-23 05:2xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -88,16 +88,25 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    publish when it lands (picking up `BRAIN_DECIDE_ADDRESSED=1` if Ryan has
    appended it, decision 100); the dismissal first-week count once rows
    exist; Ryan's next music ask and next turns are the reads for 256 and 228.
-4. NOW: the 228 step 6 read (three populations kept apart: A enforce
-   00:04:48Z to 02:16:44Z, 21 gate rows, 11 refused; B shadow, 0 gate rows;
-   C enforce since 02:25:28Z, 0 gate rows so far), then the FULL window,
-   ARMED 03:50:50Z (gates251c, FULL, 7200 s ceiling; 243's first half already
-   observed: the brain blocked in ExecStartPre with Tier A exited, where
-   before 243 it served into a dead engine for 4.8 minutes): the `four_gates.sh` header change (built, 360 and
-   10,001 passed, three lints at 0) plus 243's live arm, Tier A STOPPED about
-   seventy minutes, 7200 s ceiling. Its one gated restart publishes 7913e58e
-   (255 step 3), 584e9dbf (254) and everything between; 257 as it lands.
-5. (folded into 4.)
+4. 228 step 6 read DONE (a3a1d1b4). THE FULL WINDOW gates251c CLOSED 05:10:10Z
+   RED: four gates 0, test-clock exit 2 with six failures identical under all
+   three day shifts (three console thumbnail views, the frame snapshot's
+   mtime, part D's keyframe, and `test_arm_watcher`'s take-ref expiry baked
+   as a real epoch against a patched clock); none names `four_gates.sh`, so
+   likely PRE-EXISTING on origin/main (an agent is measuring it there); if so
+   it is red for both boxes, since test-clock runs only in FULL. The header
+   change is NOT pushed until the red is explained. 243's live arm: BOTH
+   HALVES OBSERVED from systemd's record (ExecStartPre blocked 408 s, the
+   brain's main process started at 05:10:08 after the engine's serve line;
+   TTS and STT barriers cleared on probe 1 after a 79-minute absence). Which
+   tree is live after the 05:10:08Z restart is gx10-1's step line, owed.
+   Open: the barrier cycled at 600 s once and 1202 s twice from one script
+   (not probe timeouts: loopback refuses in 4 ms); `wait-engine.sh:170`
+   reports i*interval, not elapsed. Observed, cleared by the restart: roonapi
+   reconnect flapping every 3.3 s, 383 cycles 03:31Z to 03:52Z, brain.log.1
+   rotated at 186 MB; 0 flaps in the first 7 minutes after.
+5. NEXT: the test-clock verdict at origin/main, then the `four_gates.sh`
+   push or a repair brief; the 251 and 228 results amendments.
 6. The owed reads: a stranger's losing vote and a bank below `K_PROTOTYPES`
    for 237; 230 step 5; 226/227's joint day for Ryan's word on the stare;
    233's first ANNOUNCE observation; 224 unmeasured until a stranger stands
