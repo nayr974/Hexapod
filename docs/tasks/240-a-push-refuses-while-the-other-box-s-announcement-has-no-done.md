@@ -69,3 +69,7 @@ DEFECT FOUND 2026-10-23 05:29Z (gx10-1, gates251c, the first test-clock run hold
 ## AMENDMENT 2026-10-23 23:51Z (the planning session): PART (c), gx10-2
 
 From results 240's 8.7 part and gx10-1's request. (1) The `WINDOW HELD PAST DONE` line says what the re-stamp DID: when the ceiling already holds past done plus 900 s, the line reads that the hold was left at the ceiling (no shortening is announced as a lengthening); the behaviour is unchanged. (2) `tools/push_gate.sh --takes` prints the KIND beside each ref (WINDOW or DONE+900) read from the ref's own payload, never inferred from its age. Tests: the line driven on both branches (ceiling past and ceiling short of done plus 900), the `--takes` listing against one ref of each kind, failing on the pre-fix code first. Results 240's 8.8 part. Receipt by the classifier, mode as it falls, the reason line quoted in results.
+
+## AMENDMENT 2026-10-23 23:57Z (the planning session): (c) ITEM (1) IS (B)
+
+gx10-2's reading was right that item (1) held two specs. The ruling is (B): the hold's expiry is max(ceiling, done plus 900 s); a ceiling that outlasts done plus 900 is left standing and the line says so, naming both expiries and which one stands; a hold already held is never given up. This is a behaviour change, recorded as such in results 240's 8.8 part, with the test driving both branches on the pre-fix code first. The planning session's words "the behaviour is unchanged" are withdrawn.

@@ -171,9 +171,15 @@ decision service):
    26 arms), one LIGHT receipt gates262 on tree 18bac6d7, 10,169 passed; both
    LIVE 8cf79de9 (23:48:17Z). For a brief when worth it: `resolved_at` is a
    string on 40 live rows and a float on 1 (`mind.inner_life`); the undated-row
-   ordering has no live instance. NOW the FULL spanning 09:30Z (the only
-   real verification of gx10-1's timer-collision detector), then 240 (c) (the
-   held-past-done wording, `--takes` prints the kind), then 106 on Ryan's word.
+   ordering has no live instance. DEFECT (results 262 sections 7 and 8): the
+   `mind_domain` route still publishes a `privacy` string saying it never
+   carries the text, beside items that do; 262 amended. NOW one span: the 262
+   fix and 240 (c) (hold expiry is max(ceiling, done+900), ruled (B); `--takes`
+   prints the kind). The detector demonstration: an arm at a 7200 s ceiling
+   between 07:30Z and 09:30Z over whatever span is in hand (the detector reads
+   the ceiling, not the mode; results 251's 12.14 part named the mode that
+   carries it), the refusal and the nightly it names recorded, then a re-arm
+   clear of 09:30Z for the real receipt. Then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure

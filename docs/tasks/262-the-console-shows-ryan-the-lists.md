@@ -57,3 +57,7 @@ gx10-2; results and messages carry counts and field NAMES by default (tokens;
 decision 107: no privacy rule); receipt hold announced one line; report once at DONE in the fixed shape.
 
 AMENDMENT 2026-10-23 21:44Z: Ryan, verbatim: "there is no privacy concern in general, this is my personal hobby project for me myself and I" (decision 107). The ruling section above stands and its reason is simpler: there is no privacy rule anywhere in this system. Counts and lengths remain the default in results and messages to save tokens.
+
+## AMENDMENT 2026-10-23 23:57Z (the planning session): THE WIRE CLAIM THAT CONTRADICTS ITS PAYLOAD
+
+Results 262 sections 7 and 8 (f95ac1dc): `mind_domain` serves `"privacy": "lengths, stamps and labels only; this route never carries the text, which is his"` (`domain_views.py:265`, tree 8cf79de9; verify) beside items that now carry the text. gx10-2: replace the field's value with what the route does (the items carry the text as stored; decision 107), re-tense the docstring at `:206` and `tests/contract/test_console_domains.py:3`, and pin it with a test asserting that every published `privacy` string on a route whose items carry text says so (the three remaining strings at `:280`, `:505`, `:876` checked by the same test). Results 262's section 9. Fold into one span with 240 (c); receipt by the classifier, mode as it falls. Publish is gx10-1's next gated restart.
