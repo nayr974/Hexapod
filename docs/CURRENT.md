@@ -88,8 +88,9 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    9b9c8d5d; six unheld declarations armed; LIVE at b2d4f6a2); its refusal path
    has no real instance until a FULL on gx10-2 spans 09:30Z, behind 260.
    Results 251 part 15 DONE (af114bc5, docs-only, live tree fast-forwarded, no
-   restart). NOW 261 (Ryan, 20:0xZ: 'Be quiet' did not act; the dismissal and
-   addressing rows for the 20:04Z exchange, a read). Then 254 step 4
+   restart). 261 DONE (30af0675: the engine hedged on both of Ryan's dismissals
+   and only an outright 'dismissal' verdict acts at any floor; nothing closed;
+   decision 106 to Ryan). NOW 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
@@ -168,7 +169,10 @@ Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 ## Open on Ryan (2026-10-23 20:0xZ)
 
 Decision 103 answered 15:2xZ (30 s window from speech end; brief 260). Decision
-105 open: should a confirmed 'be quiet' still get its one-word reply. Decision
+106 open: nothing silences the robot unless the engine says 'dismissal'
+outright, and it hedged on 'Be quiet' (results 261; recommendation (c): a
+phrase in his own conversation acts without the engine). 105 open: should a
+confirmed 'be quiet' still get its one-word reply. Decision
 104 open: should an OPEN conversation also close 30 s after speech with no
 reply (260 ships without it).
 Decision 100: one line appended to brain.env so the 'addressed' question starts

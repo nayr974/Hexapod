@@ -11,7 +11,11 @@ each section.
 
 ## Open
 
-### 105. Should the robot answer the sentence that tells it to be quiet (asked 2026-10-23 20:07Z)
+### 106. Nothing silences the robot unless the engine says 'dismissal' outright, and it hedged on 'Be quiet' (asked 2026-10-23 20:35Z; results 261)
+
+**What.** Your 20:04Z exchange: the engine was asked on both "Not now, Reachy" and "Be quiet" and answered within 200 ms, but neither answer was a confident `dismissal`; both were hedges, and a hedge or a denial is the same as no answer (253's design, your 98: "I'm worried these words / phrases will get caught out of turn"). So nothing closed, nothing withdrew, and the robot kept answering until perception lost your track 70 s later. Moving the 0.55 floor changes nothing here. **Choice:** (a) a candidate phrase plus a hedge acts as a dismissal (only a `not_dismissal` verdict saves the robot from going quiet), the direction that silences it more often and risks a wrong 30 minutes; (b) keep 'only an outright yes acts' and improve the question put to the engine (more examples, the room's state, the last robot sentence) and measure it on a held-out set first; (c) a phrase said with the name or inside an open conversation acts without the engine, the engine judging only overheard or ambiguous cases. The planning session's recommendation is (c): in your own conversation, 'be quiet' means be quiet. **Cost of waiting:** the robot keeps answering after you tell it to stop. **Ready:** gx10-2 on your word.
+
+### 105. Should the robot answer the sentence that tells it to be quiet (asked 2026-10-23 20:07Z; made smaller by 106: today that reply is the last thing you hear before 30 minutes of silence)
 
 **What.** Today a confirmed "be quiet" closes the conversation and withdraws the robot's own remarks for 30 minutes, but the robot still replies to that one sentence ("Okay."), by 228's design: the dismissal is your turn and belongs in your transcript. **Choice:** (a) keep the one-word acknowledgement; (b) silence at once, no reply, maybe a nod from the body. Nothing is held on this; 260 and 261 leave it as (a).
 
