@@ -81,7 +81,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 11:5xZ)
+## Queues (2026-10-23 14:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 7c39eba1 (10:45Z; all four of Ryan's asks live). The
@@ -134,9 +134,10 @@ decision service):
 2. 256 steps 3b and 3c DONE (81d5d42b; publish gx10-1's).
 3. 240 DONE (34701017; results amendment on origin). 255 STEP 3 DONE
    (7913e58e: dismissal 0.55 from the distribution; the other three not
-   usable, each for its own reason; publish gx10-1's). NOW 254, then 257,
-   258; 255 steps 4 and 5 and the green-keeps-the-ref change (240) at the
-   start of the next sitting.
+   usable, each for its own reason; LIVE 7c39eba1). 255 STEPS 4 AND 5 DONE
+   (490a19b5; gates255c LIGHT, 10,106 passed; an inert floor announces itself;
+   `questions.py`'s mislabelled held-out range corrected, results 255's 8.5
+   part; publish gx10-1's).
 4. 254 DONE (584e9dbf; gates254 LIGHT, 10,007 passed; publish rides gx10-1's
    FULL window). Four brief premises corrected in the results: moments are
    ledger rows; the conversation leg cannot see a previous conversation; a 24
@@ -146,8 +147,9 @@ decision service):
    erased fields they did not own, fixed). Both publish at gx10-1's next
    gated restart. The `gate_now()` lift to `tests/conftest.py` DONE (62388f1b;
    gates251g FULL, 5 gates at 0; gates251f's VOID was a mutual collision with
-   the nightly, results 251's 12.10 part). NOW 255 steps 4 and 5, then 240's
-   DONE+900.
+   the nightly, results 251's 12.10 part). 255 steps 4 and 5 DONE (490a19b5).
+   NOW 240's DONE+900, then the FULL spanning 09:30Z that is the only real
+   verification of gx10-1's timer-collision detector.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
