@@ -1401,3 +1401,207 @@ third spelling.
 * **`addressed`'s floor is untouched at 0.9** and remains unmeasured. It
   becomes measurable the moment the shadow knob is set; until then its entry
   in `NOT_USABLE` is the whole of what can be said.
+
+## 8. Steps 4 and 5: an inert floor announces itself (gx10-2)
+
+`gates255c` LIGHT, tree `63e11d45`, `sum-of-exits 0 over 2 gates: lint 0
+test 0`, `foreign=0` at every census, `dirty-lines` 0 both ends, mode agreed
+by wrapper and header. Classifier's reason line, quoted as the brief asks:
+**"LIGHT: no perception path, no replay-marked test, no shared test
+infrastructure, and nothing collected only by test-overlay"**, span 10 paths.
+Suite 10,079 passed, 14 skipped, 17 deselected, 1 xfailed.
+
+### 8.1 The quantity, and why no ordinary counter was ever going to catch it
+
+The fault step 4 exists for is in section 1 of this file: `worth` carried a
+floor of 0.8 from 2026-10-13 to 2026-10-22 and cleared it **0 times in 598
+decisions**, so the decision engine changed nothing the robot did for nine
+days. Nothing on any surface said so, and that is not an oversight anybody
+made -- it is the shape of the fault. Every counter in `decide.py` counts
+things that HAPPEN: `asked`, `consumed`, `held`, `dropped`, `rows`. A floor
+set above its question's distribution produces no event at all. The evidence
+is an absence, and an absence has no row.
+
+So the published quantity is not "how many decisions" but **"how many
+decisions since this floor last cleared"**, beside the floor in force and the
+highest `top_p` the question has actually produced. Those three in one place
+let a reader separate the two readings that look identical from outside: a
+floor above the distribution, and a quiet hour.
+
+### 8.2 ONE FEEDER, BECAUSE THREE CALL SITES CAN EACH FORGET ONE
+
+`questions.consume` is fed and nothing else is. It is already documented as
+"the one place an answer becomes an ACTION, or does not", and it holds the
+kind, the `top_p` and the floor in one frame, so the count cannot be
+half-kept by a caller that forgot. That is 189/192 applied: a repair that
+removes the chance to forget outranks a rule that records we must not. The
+price is a module-level singleton fed from a pure function, paid explicitly in
+`inert.py`'s own comment and in the swap-and-restore fixture that every arm
+touching it uses.
+
+**AND THERE IS A SECOND FEEDER, WHICH IS A DEFECT AVOIDED RATHER THAN AN
+INCONSISTENCY.** `addressed` never reaches `consume`: it has no consumer by
+ruling 61, and step 1 built the shadow ask with `consumed=False` as a
+literal. Fed from `consume` alone, `addressed` would publish as `never_asked`
+for as long as the shadow knob is on -- a question asked on every voice turn
+reading as one nobody has asked, which is the absent-versus-zero fault one
+level up from the one this module fixes. So its figures come from the shadow
+row site instead, with `cleared=False` a literal for the same reason the
+row's `consumed` is. Two sources, both named in source, rather than one that
+pretends to be universal. Driven end to end through the real gate in
+`test_THE_SHADOW_ASK_FEEDS_THE_INERT_WATCH_FROM_A_REAL_VOICE_TURN`.
+
+### 8.3 FIVE STATES, AND TWO OF THE DISTINCTIONS ARE THE WHOLE POINT
+
+| state | meaning | on the alarm list | writes a row |
+|---|---|---|---|
+| `never_asked` | `asked == 0`; `max_top_p` is **None** | no | no |
+| `asking` | asked, under the threshold, not yet cleared | no | no |
+| `inert` | threshold passed, never cleared | **yes** | **yes** |
+| `live` | cleared at least once | no | no |
+| `not_usable` | unconsumed BY DESIGN (`questions.NOT_USABLE`) | no | no |
+
+`inert` against `not_usable` is ruling (i) of step 3's ruling made legible.
+The three questions recorded NOT USABLE are published with their figures and
+their stated reason, and never reach the alarm list: an alarm that is always
+on is not read, and theirs is declared in source already. `never_asked`
+against `asking` is the absent-versus-zero rule this repo keeps relearning --
+a question nobody asked has NO maximum, and a 0.0 there would read as a
+service answering with no confidence rather than one never consulted.
+
+### 8.4 A FAULT FOUND BY DRIVING THE THING BY HAND BEFORE ANY TEST EXISTED
+
+The first version published the page correctly and queued the row wrongly.
+Driven once at the interpreter, `worth` read `state: not_usable` on
+`/health.social.decision` -- right -- while `drain_newly_inert()` returned
+`['worth']`, so a `social.floor_inert` row would have been written for a
+question whose silence `questions.py` already declares with its reason.
+
+That is not cosmetic. It decides what a count on the event MEANS. With
+by-design questions queuing rows, `select count(*) ... where event =
+'social.floor_inert'` answers "some question is quiet"; without them it
+answers "a floor is quiet and nobody knows", which is the only reading worth
+having. The crossing test now carries `kind not in NOT_USABLE` and
+`test_A_BY_DESIGN_QUESTION_NEVER_QUEUES_A_ROW_NOR_JOINS_THE_ALARM` holds it,
+with its docstring naming where the fault came from.
+
+### 8.5 A TEST GOING RED CORRECTED A MISLABEL IN SOURCE
+
+`test_A_FLAT_DISTRIBUTION_READS_NOT_USABLE_AND_CARRIES_ITS_REASON` was first
+written with `worth`'s range taken from `questions.py:188`, which read "live
+range 0.3571-0.8430 over 598 decisions". The arm went **red** on
+`cleared == 0`, because **0.8430 clears a floor of 0.8**.
+
+The figures are real and the subject was wrong. `0.3571-0.8430` is the
+HELD-OUT TWENTY's range -- this file's line 836, items 14 and 15 at line
+979/980. The live population's is `0.3534-0.7088` (line 741). The comment had
+the held-out range wearing the live population's denominator, and the
+direction of the error is the dangerous one: a reader taking 0.8430 as live
+would conclude `worth` DID clear its floor, which makes section 1's "never
+cleared its floor in 598 decisions" false and the whole premise of briefs 255
+and 253 with it.
+
+THE FAMILY, shape (c), results 253 §7.6: a real reading with the correct
+figures over the wrong subject. Third instance recorded today. `questions.py`
+now names both populations and says why the distinction is load-bearing, and
+the arm keeps the LIVE figures so it is a check on the premise rather than on
+a number someone typed.
+
+### 8.6 THE THRESHOLD IS ONE NUMBER, AND THAT IS A RECORDED DEVIATION
+
+Brief 255 step 4 says "N from its rate, about a day's worth". Taken per
+question, from the rates this file measured over 2026-10-13 to 2026-10-22:
+`worth` 598 decisions, about 66 a day; `response` 23, about 2.6 a day. **A
+per-question N would therefore declare `response` inert after THREE
+decisions** -- and `response` is the one question known to clear, 2 of 10 on
+its held-out set and the positive control for the whole fault. Three unlucky
+decisions would raise an alarm about the question that works.
+
+`INERT_AFTER = 64` is one threshold from the busiest question's day. Faster
+questions are judged after about a day, slower ones after longer, and the
+failure mode is a LATE alarm rather than a false one, which is the right way
+round for an instrument whose whole purpose is to be believed. The reasoning
+is in `inert.py`'s docstring with both rates, not only here.
+
+`BRAIN_DECIDE_INERT_AFTER` moves it without a deploy. **And it has a
+reader**: the first version declared the knob and never read it, which is the
+`tierb_kv_usage` fault -- declared for a month and never written -- inside a
+module written to catch floors nobody checks. `env_inert_after` is the reader,
+allowlist form, bounded at 1, warning on an unparseable or out-of-range value
+and keeping the measured default rather than installing a number nobody chose.
+`reset()` returns to the ENVIRONMENT's value and not the module constant, so a
+fixture cannot silently disagree with the running process.
+
+### 8.7 The surface, and 228's fault pinned for this block
+
+`/health.social.decision` sits OUTSIDE `social_health`'s early return, beside
+`addressing` and for the same reason: the floors are enforced by the turn gate
+and the deciders, not by the moment task, so "has this floor ever cleared"
+must be answerable on a box where `BRAIN_SOCIAL_MOMENT=0`. A key that appears
+only under one knob leaves a reader unable to tell "no answer" from "not
+published".
+
+Pinned by AST over `App.social_health`'s own source rather than by building an
+`App`, because the property is about the method's SHAPE -- a key on some
+branches and not others -- and a constructed rig would test the rig's wiring.
+**Mutation-checked**: dropping `"decision"` from the no-task branch alone
+reds it with its own message, and it passes restored. Both whole-key-set
+assertions in `tests/test_health_social_block.py` gained the key, which is
+the equality test earning its keep -- it is what caught 95 B.5's
+`speech_end_key` and it caught this addition in the same way.
+
+Every number is process-local and a restart zeroes it, like the rest of that
+block; the durable count is the `social.floor_inert` rows.
+
+### 8.8 The owed correction taken on the way past
+
+`app.py` said "both of `deploy/brain.service`'s `ExecStartPre` barriers" in
+**three** docstrings. Measured: the unit has **five** `ExecStartPre=` lines --
+two `mkdir`, then `wait-engine.sh tier-a`, `tts`, `stt` -- of which three are
+waiter barriers. "both" was true when it was written and 243 made it false.
+
+Taken here because step 4 edits `social_health`, one of the three, so the
+correction cost nothing; the condition recorded against my name was a span
+already touching `brain/`, and the cost reason behind that condition is
+discharged by editing the same function. **The count is REMOVED rather than
+corrected**, per 189's rule: a number in prose that nothing verifies will fall
+out of date the next time a barrier is added, and the sentence does not need
+it. gx10-1 counted three independently from its own box at 10:45:41-10:45:43Z
+and all three exited 0.
+
+### 8.9 My own fault: a tree id in an announcement that I did not read
+
+gates255c was announced to gx10-1 as `tree 4c1f8bd9`. **No such tree exists in
+this repo.** The real one is `63e11d45880c76d4d6d41c0470908029e85c65f2`, which
+the receipt's own header also carries. Corrected in one line within two
+minutes.
+
+It is the fault I had flagged in a peer's figures twice in the same hour, and
+it is worse in this field than in prose: the announcement's tree id is what
+the other box checks a push against, so a wrong one makes a correct refusal
+look like a collision and a real collision look like a typo. CLAUDE.md states
+it twice over -- a figure not read this hour is a guess, and a query result is
+read in the same call as the sentence quoting it.
+
+**The cure is §12.11's shape, one field over.** Of that announcement's four
+mechanical fields -- box, tree, mode, ceiling -- three are derivable on the
+arming box, `arm_watcher.sh` already prints the tree in its first log line and
+`push_gate.sh:282` already owns the OWNS string. The announcement is the last
+link in the chain still assembled by hand from values sitting two inches away.
+The repair is for the arm to EMIT the line ready to send. Filed with results
+251 §12.9; not built here, because `arm_watcher.sh` is gx10-1's and it landed
+a change there this hour.
+
+### 8.10 What is owed from this section
+
+1. Step 6 is gx10-1's: a week of `social.decision` rows per question, cleared
+   against total, against section 1's before-figures, plus the first
+   `social.floor_inert` rows if any question crosses. The threshold's figure
+   is set from that read, not from this one.
+2. `dismissal` is the only question that can reach `inert` by accident today
+   (the other three are NOT USABLE), and `social.dismissal` is 0 all-time, so
+   **the inert path has no live exercise yet**. Recorded as untested in
+   production, per the rule for a rule that cannot be exercised: the arms
+   drive the crossing at N and N-1 and the row's once-per-spell shape, and
+   none of that is a measurement of the robot.
+3. The announcement-emitting repair in 8.9, filed with 251 §12.9.
