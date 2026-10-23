@@ -1,0 +1,446 @@
+# 260: the reply window is 30 s after the robot FINISHES speaking, and gaze decay waits for it
+
+Box: **gx10-2** (social code). Brief:
+`docs/tasks/260-the-reply-window-is-thirty-seconds-after-the-robot-finishes.md`,
+amended twice by the planning session -- 2026-10-23 15:52Z on results 259
+(departure hysteresis) and 20:07Z on Ryan's 20:04Z transcript, brief 261
+(step 7, a name inside a dismissal). Serves
+`docs/architecture/personality.md` **3.2** (openness) and **3.3** (answering);
+the planning session moves rows 3.2 and 3.3 and writes the prose.
+
+Ryan, 2026-10-23 15:2xZ (RYAN-DECISIONS 103, his words): *"I think this is too
+agressive let's up this to 30 seconds after the robot has last finished
+speaking (important that it's after the robot finishes speaking, not when it
+starts speaking), and gaze dropping should only matter after this duration"*.
+
+Nothing here touched the live brain store, no turn went to the robot's live
+session, and no unit was installed or restarted. The publish is gx10-1's at
+its next gated restart.
+
+---
+
+## 0. The answer, first
+
+**The code already declared what Ryan asked for and did the opposite.**
+`addressing.py:65-67` said the window "is measured from the END OF THE
+ROBOT'S SPEECH" and `Addressing.spoke_at`'s own comment said it "is when the
+robot's own speech ENDED". The only stamp was taken **before** `perform`
+spoke. So 260 is not a new design: it brings the behaviour to an intent that
+had been written down and false since brief 228 landed.
+
+Four changes, in the order they matter:
+
+1. `REPLY_WINDOW_S` 20.0 → **30.0**, with 103 quoted above 94.
+2. A **new transition, `step_speech_ended`**, driven from the falling edge of
+   the one speaking predicate. The start-of-speech stamp survives as the
+   provisional base; the end re-stamps it.
+3. `decay` and `departure` both refuse to close **inside the window after
+   speech end**, and `departure` additionally needs `REPLY_WINDOW_S` of
+   **continuous** absence (the amendment).
+4. `best_f` 0.0 **with no key behind it is now None** at the producer, which
+   is what makes `step_tick`'s already-written "an absent reading is not a
+   low one" reachable.
+5. **A confirmed dismissal now outranks the name** in `step_voice`
+   (amendment 2). Ryan said *"Not now, Reachy."* and the robot answered.
+
+---
+
+## 1. Step 0: the AST census of `spoke_at` writers, before and after
+
+The brief says "Census every writer by AST before changing one". Script:
+`scratch`, run over `brain/src`, `body`, `console`, `base`; it counts three
+kinds of write — the dataclass field default, a `spoke_at=` keyword on any
+call (which is how both `Addressing(...)` and `dataclasses.replace(...)`
+write it), and an attribute assignment `x.spoke_at = ...`.
+
+**BEFORE (tree `fabf2d0d`, this change's parent):**
+
+```
+brain/src/brain/social/addressing.py:146  field default      spoke_at: float | None = None
+brain/src/brain/social/addressing.py:505  keyword spoke_at=  spoke_at=now
+brain/src/brain/social/addressing.py:509  keyword spoke_at=  spoke_at=now
+brain/src/brain/social/addressing.py:572  keyword spoke_at=  spoke_at=None
+brain/src/brain/social/addressing.py:609  keyword spoke_at=  spoke_at=spoke_at
+brain/src/brain/social/addressing.py:721  keyword spoke_at=  spoke_at=spoke_at
+-- 6 write site(s) in 1 file(s)
+```
+
+**AFTER (the working tree):**
+
+```
+brain/src/brain/social/addressing.py:166  field default      spoke_at: float | None = None
+brain/src/brain/social/addressing.py:569  keyword spoke_at=  spoke_at=now
+brain/src/brain/social/addressing.py:573  keyword spoke_at=  spoke_at=now
+brain/src/brain/social/addressing.py:617  keyword spoke_at=  spoke_at=now
+brain/src/brain/social/addressing.py:714  keyword spoke_at=  spoke_at=None
+brain/src/brain/social/addressing.py:751  keyword spoke_at=  spoke_at=spoke_at
+brain/src/brain/social/addressing.py:873  keyword spoke_at=  spoke_at=spoke_at
+-- 7 write site(s) in 1 file(s)
+```
+
+**One site added, `:617`, and it is `step_speech_ended`'s.** No writer left
+`addressing.py` and no writer was removed.
+
+### 1.1 Three things the census corrects, two of them mine
+
+**(a) The brief's "`spoke_at` has ONE production writer: `moment.py`
+`_note_spoke(decision)`" names the TRIGGER, not the writer.** Every write is
+in `addressing.py`. `_note_spoke` is one of the events that reaches one.
+
+**(b) The brief's "`gates.py:2986` says the voice path set it" is FALSE, and
+the brief's own instruction to verify each line is what caught it.**
+`step_robot_spoke` has exactly one production caller —
+`gates.py:note_robot_spoke`, reached from `moment.py:_note_spoke` — and the
+voice path reaches `_opening` with its `spoke_at: float | None = None`
+default taken (two call sites). **The reply path stamped nothing at all.**
+The sentence at `gates.py:2986` is a comment describing the pre-228 world;
+reading it as a statement about the tree would have sent step 2 to the wrong
+file.
+
+**(c) I first reported EIGHT write sites and the figure was wrong.** It was a
+count of `spoke_at` MENTIONS in write-ish positions, and it included
+`from_row`'s two local bindings (`spoke = None` and `spoke_at = ... float(spoke)`
+at HEAD `:705` and `:718`-`:720`). Those are plain-name assignments that feed
+`:721`'s keyword; they are not writes to a state. The AST census above counts
+state writes and says 6. The correction is here rather than quietly fixed,
+because an over-count of writers is the shape of error that makes a "both
+paths" change look like two sites when it is one.
+
+---
+
+## 2. Step 2: the end-of-speech site, named
+
+### 2.1 Both of the brief's "both paths" are ONE site
+
+The brief asks for the re-stamp "on both paths: the robot-initiated act ...
+and the reply to his turn (the turn engine's TTS completion)".
+
+**They converge before either reaches the speech pipeline.** `remark_turn`
+builds a `Turn` with `session_id="reachy"` and submits it through the same
+engine, so the robot's self-initiated remark and its reply to Ryan are the
+same kind of object by the time there is audio. Both therefore end at the one
+falling edge of `VoiceSession._speech_pending()`, published by
+`speaking_state.SpeakingWriter.note(False, ...)`. **Step 2 is one site, and a
+second site would have been a second thing to keep in step.**
+
+### 2.2 The mark the brief names is the one that cannot answer
+
+The brief says "brief 228 step 4 named `speech_outcome` as the mark".
+`brain/speaking_state.py`'s module docstring exists because that column
+cannot answer this question: on the live driven path the first PCM chunk
+arrives **0.41 to 0.59 s AFTER** the run's terminal, so
+`driven.RunObserver.on_frame` writes `speech_outcome = 'silent'` on a reply
+that has not made a sound yet (task 75 Part B, eight calls, every one). Eight
+gist calls started inside a reply with 0.7 to 9.7 s of audio still to produce.
+**The stamp hooks the speaking state, not that column.**
+
+### 2.3 Why the hook hangs off `SpeakingWriter.note`, not the session's call sites
+
+`gateway_voice/session.py` calls `_note_speaking` at three edges — the clause
+enqueued, the reply drained, the reply cancelled — and `aclose` makes a
+fourth. Hooking any of them would have been a list to maintain. `note` is
+below all four and **already deduplicates**: "IT WRITES ONLY ON A CHANGE".
+So one hook there is
+
+* **one fire per reply**, whichever edge ended it;
+* **correct for a barge-in**, which ends the sentence as surely as running
+  out of clauses does, and at the instant Ryan interrupted;
+* **covered for a fifth edge** somebody adds later, without anybody
+  remembering to wire it. *A repair that removes the chance to forget
+  outranks a rule that records we must not* (189, 192).
+
+The callback is injected (`bind_speech_ended`), so `speaking_state` imports
+nothing from `social/`; `Brain._bind_speech_end_stamp` wires it in
+`Brain.start` beside `SPEAKING_WRITER.bind(self.store)`, and it resolves
+`self.gates` at the call rather than capturing it.
+
+### 2.4 What a `perform` that declines to speak does to the stamp: nothing, by construction
+
+The brief asks for this explicitly. The answer is not a guard.
+
+`_finish_turn` calls `_note_speaking(False, SPEAKING_REASON_DRAINED)`
+**unconditionally** — including on a reply that produced no audio. **So a
+hook placed at `_finish_turn` would have fired on a decline and moved the
+base**, which is exactly what the brief forbids. The change test inside
+`note` is what makes the decline a non-event: `_busy` was never True, the
+call is counted as `skipped_unchanged`, and the hook is not reached. The
+provisional base stands.
+
+`tests/.../test_A_PERFORM_THAT_DECLINES_TO_SPEAK_DOES_NOT_MOVE_THE_STAMP`
+asserts `skipped_unchanged == 1` alongside the stamp, so a future `note` that
+stopped deduping could not leave the arm passing on a different mechanism.
+
+### 2.5 Why `step_speech_ended` and not a second `step_robot_spoke` call
+
+`step_robot_spoke` re-stamps only in OPEN; outside it, it routes to
+`_opening`, which builds a **fresh** `Addressing` — new `since`, cleared
+`token`, `overheard` zeroed, and (since 260) `absent_since` dropped.
+Re-stamping an OPENING through it would restart the episode clock and wipe
+the absence hysteresis of the conversation the re-stamp was meant to extend.
+
+**And OPENING is the state that matters**: `window_left` returns None unless
+`state.opening`, so the remark path — which leaves the state OPENING — is the
+whole of the 15.3 s and 41.8 s faults results 259 measured.
+
+From CLOSED the new step is a **no-op**. Opening a conversation off the end of
+the robot's own audio is a different decision from the one 103 makes, and
+this step does not quietly take it. One consequence, stated plainly: **the
+voice reply path still gains no base from CLOSED**, because it never had one;
+it gains one inside a conversation something else opened. That is the
+pre-existing behaviour, not a regression, and it is the ruling 104 question in
+section 5.
+
+---
+
+## 3. Step 3 and the amendment: the two closes that now wait
+
+`decay` gains `and state.spoke_at is not None and not state.inside_window(now)`.
+`departure` gains the absence clock: the first absent tick writes
+`absent_since`, any present tick clears it, and only `REPLY_WINDOW_S` of
+continuous absence closes — and never inside the window either. `mute` and
+`dismissal` stay **immediate**: 103 is about the room's readings being noisy,
+and a mute is a person pressing a button.
+
+`absent_since` is on `as_row()` and in `ADDRESSING_STATE_KEYS`. **`from_row`
+sets it to None**, with `since` and `spoke_at`'s reason: a monotonic stamp
+from a previous boot is a reading of a different clock, not an older reading
+of this one.
+
+The absence branch is written **before** the window test and advances the
+clock on a tick it then refuses to close on — otherwise a gap straddling the
+window would restart its own timer for ever.
+
+### 3.1 `best_f` 0.0 on a dropped track: the site, named
+
+The amendment asks for "the site that turns 0.0-on-no-track into None, or
+record why not". **It is `Moment.best_f_reading()`, new, read by
+`_tick_addressing`.**
+
+`Moment._best_f` is a bare `float` seeded 0.0 and **three different things
+leave it there**: the ticks before the first one, a `load` (the moment row
+carries no focus level, so a reload resets it), and `best_focus` returning its
+documented `(None, 0.0)` — a roster in which no key held a level at all, which
+is what a re-keyed track looks like the instant the old key is pruned and the
+new one has nothing stored yet.
+
+**The discriminator is `_best_who`, not the number.** `best_focus` takes a key
+only on `f > 0.0`, so a named `_best_who` is exactly the case where some
+present key holds a level. `best_f_reading` returns None when it is None.
+
+It is a **named method and not a `getattr` default**, for the reason
+`Moment.gaze_decision`'s own docstring gives: a getattr default over a
+duck-typed object can never report ABSENT. The producer's old read was
+`getattr(self._moment, "_best_f", None)`, whose default is **unreachable**
+against the real `Moment` — and making it a method turned three tests red at
+once, because the suite's `_Moment` double had been answering a question
+production could not be asked. **The trap reached a test double before it
+reached anything else.**
+
+---
+
+## 4. Step 4: the five arms, and what they do on the pre-fix tree
+
+Reproduced with `fabf2d0d` checked out into a detached `git worktree` and
+`PYTHONPATH` pointed at **its** `brain/src`. **The first attempt was
+worthless and is recorded here because the failure mode is silent**: the venv
+has `brain` installed editable against the working tree, so without that
+`PYTHONPATH` the worktree run imported the *fixed* module and four of the five
+arms passed vacuously. `addr.__file__` was printed to confirm the second run
+resolved to the worktree. The worktree was removed before the receipt was
+armed — a second pytest against the tree would void it.
+
+```
+F.FFF                                                            [100%]
+4 failed, 1 passed in 0.37s
+```
+
+**(a) `test_260a_GAZE_DROPPING_INSIDE_THE_WINDOW_CLOSES_NOTHING`**
+
+```
+AssertionError: inside the window, decay closes nothing
+assert Transition(frm='open', to='closed', reason='decay', who='id:Ryan',
+                  token=None, chars=0, roster=None, overheard=0) is None
+```
+
+**(b) `test_260b_GAZE_DROPPING_PAST_THE_WINDOW_IS_STILL_A_DECAY`** — **passes
+before and after, and is here for that reason**: the window delays the decay,
+it does not remove it, and (a) on its own would be satisfied by deleting the
+decay close altogether.
+
+**(c) `test_260c_HIS_TURN_25_S_AFTER_A_TEN_SECOND_SENTENCE_IS_A_REPLY`** — the
+robot starts at T0, finishes at T0+10, Ryan answers at T0+35, which is 25 s
+after the sound stopped. Pre-fix the base was the start and the window was
+20 s, so it had expired at T0+20:
+
+```
+AssertionError: assert 'silence' == 'reply'
+  - reply
+  + silence
+```
+
+This is the exact shape of the three turns brief 259 found.
+
+**(d) `test_260d_AN_OPEN_CONVERSATION_THE_ROBOT_HAS_NOT_SPOKEN_IN_DECAYS_NOTHING`**
+
+```
+AssertionError: assert Transition(frm='open', to='closed', reason='decay',
+                                  who='id:Ryan', ...) is None
+```
+
+**(e) `test_260e_A_DETECTION_GAP_IS_NOT_A_DEPARTURE_AND_A_REAL_ABSENCE_IS`**
+
+```
+AssertionError: one absent tick is a detection gap
+assert Transition(frm='open', to='closed', reason='departure',
+                  who='id:Ryan', ...) is None
+```
+
+Each arm quotes its own failure in its docstring. Fixtures take the gate's
+clock; no arm calls `time.time()`; the producer arms drive the **event** (a
+`note` on the speaking writer, a decision through `_note_spoke`, a scene
+through the moment task) and never call a `step_*` function, which is this
+file's own rule — a test that called the step would be the 228 bug reproduced
+in the suite.
+
+### 4.1 The pin that would have caught 228, extended
+
+`test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON`
+now requires six `step_*` functions and a production caller for each.
+`step_speech_ended`'s is `gates.note_speech_ended`. A seventh arriving unwired
+fails this rather than shipping green.
+
+`test_THE_END_OF_SPEECH_HOOK_HAS_A_PRODUCTION_BIND_AND_IS_NOT_A_NO_OP` asserts
+both halves: that `bind_speech_ended` changes `describe()["ended_bound"]`, and
+by AST that `Brain.start` calls `_bind_speech_end_stamp`. A method a test
+drives and production never calls is the same hole.
+
+---
+
+## 5. Step 3's question for Ryan: should `silence` close an OPEN conversation too?
+
+**Not added; 104 is Ryan's.** What the tree does today, for the ruling:
+
+An OPEN conversation **has no window at all** — `window_left` returns None
+unless the state is OPENING — so `silence` never closes one. After 260 an OPEN
+conversation with a `spoke_at` closes by `decay` once the window has passed
+and his gaze is under the follow edge, by `departure` after 30 s of continuous
+absence, by `mute`, or by a confirmed `dismissal`. **If he is sitting there
+looking at the robot and says nothing, it stays open indefinitely.**
+
+The case for adding it: symmetry with OPENING, and an open conversation is a
+claim on the robot's attention. The case against, and the reason it is not in
+this change: the failure that leaves the robot listening is the one he can
+correct by saying something (RYAN-DECISIONS 98's reasoning), and 103 moved in
+exactly that direction twice in one sentence.
+
+---
+
+## 6. Step 7 (amendment 2): a name inside a dismissal is not an opener
+
+**The sentence is Ryan's, said at 20:04Z on 2026-10-23: "Not now, Reachy."**
+Driven against the real matchers here, it hits both clauses --
+`dismissal_candidate_in` returns **1** and `name_token` returns **"reachy"**.
+Clause 2 was the name and clause 3 the confirmed dismissal, so it opened by
+`name` and the dismissal was never reached.
+
+**This is not a corner.** Addressing somebody by name while telling them to
+stop is ordinary English; the sentence that carries both is the normal way to
+say it, not a rare one. The clause that ends a conversation now outranks the
+clause that starts one.
+
+**Only a CONFIRMED one wins.** An unconfirmed candidate still falls through
+to the name, unchanged. 253 put the engine between a candidate phrase and a
+close for Ryan's own reason under 98 -- *"I'm worried these words / phrases
+will get caught out of turn"* -- and a name in the same sentence is evidence
+**for** the conversation, not against it.
+
+**`_close` gained a `token`.** The amendment asks for it and the reason is
+legible: without it a dismissal that named the robot is indistinguishable on
+the surface from one that named nobody, and that difference is the whole
+subject of the amendment. It is None on every clock-driven close, which
+judges no utterance.
+
+### 6.1 Test (f), and a trap found beside it
+
+```
+3 failed, 1 passed in 0.36s
+```
+
+**(f) `test_260f_A_CONFIRMED_DISMISSAL_OUTRANKS_THE_NAME_IN_THE_SAME_SENTENCE`**,
+parametrised over CLOSED and OPEN because the name opens "from any state" and
+the fault therefore did not need a conversation to be running. Both
+parametrisations fail on `fabf2d0d`:
+
+```
+AssertionError: assert 'name' == 'dismissal'
+  - dismissal
+  + name
+```
+
+`test_AN_UNCONFIRMED_CANDIDATE_STILL_FALLS_THROUGH_TO_THE_NAME` passes before
+and after. It is the no-regression half and says so.
+
+**The trap: `dismissal_candidate_in` returns an INDEX, and the first phrase's
+index is 0.** The clause tests `is not None` and must keep doing so --
+`if dismissal_candidate_in(text)` would silently exempt exactly one phrase
+from the entire mechanism, and it would be the first one in the list. Absent
+is not zero, here as everywhere in this layer.
+`test_THE_FIRST_DISMISSAL_PHRASE_IS_INDEX_ZERO_AND_ZERO_IS_NOT_ABSENT` pins
+it. Stated plainly: that arm's pre-fix failure is the **ordering** fault
+above, not the falsiness one, so it is a guard going forward rather than
+evidence of a bug that was live.
+
+### 6.2 The question for Ryan: should a dismissal be ANSWERED at all?
+
+**Not changed; 105 is Ryan's, and `_close(admit=True)` stands.** 228's design
+is that the dismissal is his turn and belongs in his transcript, so the robot
+replies to it ("Okay.") and what the close buys is the **withdrawal**, not a
+deletion. Test (f) asserts `admit is True` so the ruling has something
+concrete to change.
+
+What is worth putting in front of him with it: after this change the robot
+answers *"Not now, Reachy."* with one word and then goes quiet for 30 minutes,
+where before it answered and **stayed open**. So (a) is a smaller thing than
+it was when 228 chose it -- the acknowledgement is now the last thing he hears
+rather than the first of several.
+
+---
+
+## 7. Step 5: the health surface
+
+`/health.social.addressing`'s `spoke_at` was **not** documented as "start", so
+there was no word to fix. Two things were done anyway and both are
+corrections, not polish:
+
+1. The docstring said "the 20 s reply window". **The figure is not restated
+   any more** — a second spelling of a number Ryan moves is how the page came
+   to carry a stale one.
+2. **`absent_since` was being published RAW**, because it joined `as_row()`
+   and the block spreads `**row`. That is fault 2 from this same docstring
+   repeating itself: a CLOCK_MONOTONIC stamp on a human surface reads as an
+   age that predates the process. It is popped like `since`, and
+   **`absent_for_s`** is derived against the gate's own clock through
+   `Addressing.absent_for`.
+
+`test_ABSENT_FOR_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE` drives the
+**non-None** branch and asserts the number. That is deliberate: `window_left_s`'s
+two-clock fault shipped with a pin asserting only `None` — the one branch the
+fault cannot reach — so the fixed line was executed by nothing while a comment
+said otherwise. The new field gets its arm on the way in.
+
+`tools/restart_ordered.py` holds no `addressing` or `spoke_at` reference and
+needed nothing.
+
+---
+
+## 8. What is NOT in this change
+
+* **`silence` on an OPEN conversation** — section 5, Ryan's 104.
+* **Whether a dismissal is answered at all** — section 6.2, Ryan's 105.
+* **An end-of-speech stamp that OPENS from CLOSED** — section 2.5.
+* **Anything about how the robot decides *what* to say.** `addressing.py`
+  owns one question and this change did not widen it.
+* **Any live verification.** This is a code change on gx10-2 with no robot;
+  the behaviour reaches Ryan at gx10-1's next gated restart, and the figures
+  in sections 2.2 and 3.1 are gx10-1's measurements quoted from tasks 75 and
+  results 259, not re-taken here.

@@ -50,14 +50,24 @@ def closed() -> addr.Addressing:
     return addr.closed(T0)
 
 
-def opened(who: str = "id:Ryan", *, now: float = T0) -> addr.Addressing:
+def opened(who: str = "id:Ryan", *, now: float = T0,
+           spoke_at: float | None = None) -> addr.Addressing:
     """OPEN, reached BY THE PRODUCTION PATH (opener 3's touch), never assigned.
+
+    `spoke_at` goes on through `step_robot_spoke` for the same reason the
+    state does -- 260 makes `decay` and `departure` depend on it, and an arm
+    that assigned the stamp would be testing the assignment. None is an OPEN
+    conversation the robot has not spoken in, which after 260 is a state
+    where neither of those two closes anything.
 
     171's lesson: a fixture that assigns the state it wants sits wherever the
     assignment puts it, and the first predicate change moves every arm built
     that way. `step_wake` is the entry point a touch takes.
     """
-    return addr.step_wake(addr.closed(now), who=who, now=now).state
+    state = addr.step_wake(addr.closed(now), who=who, now=now).state
+    if spoke_at is None:
+        return state
+    return addr.step_robot_spoke(state, who=who, now=spoke_at).state
 
 
 def opening(
@@ -243,7 +253,9 @@ def test_PAST_THE_WINDOW_THE_OPENING_CLOSES_ON_SILENCE_AND_THE_LINE_IS_OVERHEARD
     and the late utterance is then judged against CLOSED. Two facts, so two
     steps, which is why the window's end does not quietly answer a sentence
     that was not for the robot."""
-    step = say(opening(spoke_at=T0), "...and then he left", now=T0 + 21.0)
+    #: 260 / DECISION 103: 21 s is INSIDE the 30 s window now, so the turn
+    #: that used to be overheard here is a reply. 31 s is past it.
+    step = say(opening(spoke_at=T0), "...and then he left", now=T0 + 31.0)
 
     assert step.transition.reason == social_rows.ADDRESSING_BY_SILENCE
     assert step.state.state == social_rows.ADDRESSING_CLOSED
@@ -257,7 +269,11 @@ def test_THE_WINDOW_IS_NONE_AND_NOT_ZERO_WHEN_THE_ROBOT_HAS_NOT_SPOKEN():
     close itself on a window that never started."""
     assert opening().window_left(T0 + 10_000.0) is None
     assert opened().window_left(T0) is None, "an OPEN conversation has no window"
-    assert opening(spoke_at=T0).window_left(T0 + 25.0) == 0.0
+    #: 260 / DECISION 103: the window is 30 s, so 25 s in it has 5 s left
+    #: where it used to have run out. The `None`-is-not-`0.0` contract this
+    #: arm exists for is untouched -- only the figure moved.
+    assert opening(spoke_at=T0).window_left(T0 + 25.0) == 5.0
+    assert opening(spoke_at=T0).window_left(T0 + 31.0) == 0.0
 
     quiet = addr.step_tick(opening(), now=T0 + 10_000.0, present=True)
     assert quiet.state.state == social_rows.ADDRESSING_OPENING
@@ -386,7 +402,10 @@ def test_THE_ENGAGED_BAND_ENDING_CLOSES_THE_CONVERSATION():
     """`decay`: F under `FOCUS_FOLLOW_F`, the moment's own figure and its own
     edge, both PASSED IN so this module holds no fourth spelling of rules 5's
     ladder (242's reason for `ID_RUNG_PREFIX`)."""
-    step = addr.step_tick(opened(), now=T0 + 60.0,
+    #: 260 / DECISION 103 ("gaze dropping should only matter after this
+    #: duration"): decay needs the robot's speech to have been over for the
+    #: whole window, so the stamp is 60 s back and `now` is 31 s past it.
+    step = addr.step_tick(opened(spoke_at=T0), now=T0 + 31.0,
                           best_f=social_rows.FOCUS_FOLLOW_F - 0.01,
                           follow_f=social_rows.FOCUS_FOLLOW_F)
 
@@ -417,11 +436,23 @@ def test_THE_MUTE_AND_THE_DEPARTURE_EACH_CLOSE_UNDER_THEIR_OWN_NAME():
     muted = addr.step_tick(opened(), now=T0 + 1.0, muted=True)
     assert muted.transition.reason == social_rows.ADDRESSING_BY_MUTE
 
-    gone = addr.step_tick(opened(), now=T0 + 1.0, present=False)
+    #: **260'S AMENDMENT: ONE ABSENT TICK IS A DETECTION GAP, NOT A
+    #: DEPARTURE.** Two of Ryan's three overheard turns on 2026-10-23 followed
+    #: a departure taken 7 ms after a `person.leave` for a track that re-keyed
+    #: 13.5 s later (results 259 §3.2). So the first absent tick only starts
+    #: the clock, and the close needs `REPLY_WINDOW_S` of continuous absence.
+    starting = addr.step_tick(opened(), now=T0 + 1.0, present=False)
+    assert starting.transition is None, "one absent tick closes nothing"
+    assert starting.state.absent_since == T0 + 1.0
+
+    gone = addr.step_tick(starting.state, now=T0 + 32.0, present=False)
     assert gone.transition.reason == social_rows.ADDRESSING_BY_DEPARTURE
 
     #: THE ORDER IS THE PRECEDENCE: his hand outranks the room's reading.
-    both = addr.step_tick(opened(), now=T0 + 1.0, present=False, muted=True)
+    #: And the mute still outranks a departure that IS due -- Ryan's hand is
+    #: not noisy, so 260 left it immediate and before the absence clock.
+    both = addr.step_tick(starting.state, now=T0 + 32.0, present=False,
+                          muted=True)
     assert both.transition.reason == social_rows.ADDRESSING_BY_MUTE
 
 
@@ -432,6 +463,291 @@ def test_A_TICK_ON_A_CLOSED_STATE_IS_A_NO_OP_WITH_NO_ROW():
 
     assert step.transition is None
     assert step.state.state == social_rows.ADDRESSING_CLOSED
+
+
+# --------------------------------------------------------------------------
+# 260: THE WINDOW RUNS FROM THE END OF THE ROBOT'S SPEECH
+#
+# RYAN-DECISIONS 103, his words: "I think this is too agressive let's up this
+# to 30 seconds after the robot has last finished speaking (important that
+# it's after the robot finishes speaking, not when it starts speaking), and
+# gaze dropping should only matter after this duration".
+#
+# The five arms the brief asks for, (a) to (e). Four of them FAIL ON THE
+# PRE-FIX CODE and the failure each one takes is quoted VERBATIM in its
+# docstring, because an arm that passes both ways pins nothing. The tree they
+# were run against is fabf2d0d, this change's parent -- NOT the 929d42cc the
+# brief names, which is what the planning session read.
+#
+# (b) is the exception and says so: it passes before and after, and exists so
+# that (a) cannot be satisfied by deleting the decay close altogether.
+# Reproduced with the parent checked out into a detached worktree and
+# PYTHONPATH pointed at ITS `brain/src`; without that the editable install
+# resolves `brain` to the working tree and all five arms pass vacuously.
+# That near-miss is in the results file.)
+# --------------------------------------------------------------------------
+
+
+def test_260a_GAZE_DROPPING_INSIDE_THE_WINDOW_CLOSES_NOTHING():
+    """(a) OPEN, the robot finished speaking 10 s ago, his gaze is under the
+    follow edge: **nothing closes.** He is being given 30 s to answer and
+    looking away during them is not a refusal -- it is what a person does
+    while thinking.
+
+    PRE-FIX, on fabf2d0d: `decay` had no regard for when the robot last
+    spoke, so this closed the conversation on the tick --
+
+        AssertionError: inside the window, decay closes nothing
+        assert Transition(frm='open', to='closed', reason='decay',
+                          who='id:Ryan', ...) is None
+    """
+    step = addr.step_tick(opened(spoke_at=T0), now=T0 + 10.0,
+                          best_f=social_rows.FOCUS_FOLLOW_F - 0.01,
+                          follow_f=social_rows.FOCUS_FOLLOW_F)
+
+    assert step.transition is None, "inside the window, decay closes nothing"
+    assert step.state.state == social_rows.ADDRESSING_OPEN
+
+
+def test_260b_GAZE_DROPPING_PAST_THE_WINDOW_IS_STILL_A_DECAY():
+    """(b) The same room 31 s after the robot finished: `decay` closes it.
+
+    **THE ONE ARM OF THE FIVE THAT PASSES ON THE PRE-FIX TREE TOO**, and it
+    is here for exactly that reason: the window DELAYS the decay, it does not
+    remove it -- 103 says gaze dropping "should only matter after this
+    duration", not that it stops mattering -- and (a) on its own would be
+    satisfied by deleting the decay close altogether.
+    """
+    step = addr.step_tick(opened(spoke_at=T0), now=T0 + 31.0,
+                          best_f=social_rows.FOCUS_FOLLOW_F - 0.01,
+                          follow_f=social_rows.FOCUS_FOLLOW_F)
+
+    assert step.transition.reason == social_rows.ADDRESSING_BY_DECAY
+    assert step.state.state == social_rows.ADDRESSING_CLOSED
+
+
+def test_260c_HIS_TURN_25_S_AFTER_A_TEN_SECOND_SENTENCE_IS_A_REPLY():
+    """(c) The brief's own scenario, and the one results 259 measured. The
+    robot STARTS at T0, FINISHES at T0+10, and he answers at T0+35 -- 25 s
+    after the sound in the room stopped, which is inside any reading of
+    "30 seconds after the robot has last finished speaking".
+
+    PRE-FIX, TWICE OVER: the base was the start (T0) and the window was 20 s,
+    so T0+35 was 15 s past a window that had expired at T0+20. The turn
+    closed the OPENING by `silence` and was OVERHEARD -- exactly the shape of
+    the three turns brief 259 found. On fabf2d0d, with the re-stamp line
+    dropped because `step_speech_ended` does not exist there --
+
+        AssertionError: assert 'silence' == 'reply'
+
+    The end stamp goes on through `step_speech_ended`, never by assignment:
+    the arm is about the production path putting it there.
+    """
+    started = opening(spoke_at=T0)
+    assert started.spoke_at == T0, "the occasion is the provisional base"
+
+    finished = addr.step_speech_ended(started, now=T0 + 10.0).state
+    assert finished.spoke_at == T0 + 10.0, "and the end of speech re-stamps it"
+    assert finished.state == social_rows.ADDRESSING_OPENING
+
+    step = say(finished, "sorry, say that again", now=T0 + 35.0)
+
+    assert step.transition.reason == social_rows.ADDRESSING_BY_REPLY
+    assert step.state.state == social_rows.ADDRESSING_OPEN
+    assert step.admit is True and step.overhear is False
+
+
+def test_260d_AN_OPEN_CONVERSATION_THE_ROBOT_HAS_NOT_SPOKEN_IN_DECAYS_NOTHING():
+    """(d) OPEN with `spoke_at` None -- he spoke and the robot has not
+    finished answering yet -- and a gaze under the edge. **Nothing closes.**
+
+    `spoke_at` None is an ABSENT base, not a base of zero, and the direction
+    an absence falls is the direction this whole layer falls: the failure
+    that leaves the robot listening is the one he can correct by saying
+    something (RYAN-DECISIONS 98's reasoning).
+
+    PRE-FIX, on fabf2d0d: `decay` read `best_f` alone, so the stamp being
+    absent changed nothing --
+
+        AssertionError: assert Transition(frm='open', to='closed',
+                                          reason='decay', ...) is None
+    """
+    state = opened()
+    assert state.spoke_at is None
+
+    step = addr.step_tick(state, now=T0 + 10_000.0,
+                          best_f=social_rows.FOCUS_FOLLOW_F - 0.01,
+                          follow_f=social_rows.FOCUS_FOLLOW_F)
+
+    assert step.transition is None
+    assert step.state.state == social_rows.ADDRESSING_OPEN
+
+
+def test_260e_A_DETECTION_GAP_IS_NOT_A_DEPARTURE_AND_A_REAL_ABSENCE_IS():
+    """(e) The amendment's arm. One absent tick followed by a present one
+    closes nothing and leaves NO clock behind; 31 s of continuous absence is
+    a departure.
+
+    THE MEASURED FAULT: two of Ryan's three overheard turns on 2026-10-23
+    followed a `departure` taken 7 ms after a `person.leave` for a track that
+    re-keyed 13.5 s later -- nine leaves and twelve re-key enters for one
+    track in fifteen minutes (results 259 Section 3.2). He never left.
+
+    PRE-FIX, on fabf2d0d: `step_tick` closed on `not present` with no
+    hysteresis at all, so the first line of this arm is where it goes --
+
+        AssertionError: one absent tick is a detection gap
+        assert Transition(frm='open', to='closed', reason='departure',
+                          who='id:Ryan', ...) is None
+    """
+    #: Past the window on purpose: the hysteresis has to be the thing doing
+    #: the work here, not the window gate that also guards this branch.
+    gap = addr.step_tick(opened(spoke_at=T0), now=T0 + 100.0, present=False)
+    assert gap.transition is None, "one absent tick is a detection gap"
+    assert gap.state.absent_since == T0 + 100.0
+
+    back = addr.step_tick(gap.state, now=T0 + 113.5, present=True,
+                          best_f=social_rows.FOCUS_FOLLOW_F,
+                          follow_f=social_rows.FOCUS_FOLLOW_F)
+    assert back.transition is None
+    assert back.state.absent_since is None, (
+        "a present tick CLEARS the clock; nine leaves in fifteen minutes "
+        "must not accumulate into a departure from a room he never left")
+
+    #: And a real absence still closes: the clock restarts at the next gap
+    #: and runs the full window.
+    again = addr.step_tick(back.state, now=T0 + 200.0, present=False)
+    assert again.state.absent_since == T0 + 200.0
+    gone = addr.step_tick(again.state, now=T0 + 231.0, present=False)
+    assert gone.transition.reason == social_rows.ADDRESSING_BY_DEPARTURE
+
+
+# --------------------------------------------------------------------------
+# 260 AMENDMENT 2 (step 7): a name inside a dismissal is not an opener
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("state_fn", [closed, opened])
+def test_260f_A_CONFIRMED_DISMISSAL_OUTRANKS_THE_NAME_IN_THE_SAME_SENTENCE(
+    state_fn
+):
+    """(f) **THE SENTENCE RYAN ACTUALLY SAID.** At 20:04Z on 2026-10-23 he
+    said "Not now, Reachy." and the robot answered.
+
+    `step_voice`'s clause 2 was the name and clause 3 the confirmed
+    dismissal, so an utterance carrying both opened by `name` and the
+    dismissal clause was never reached. Addressing somebody by name while
+    telling them to stop is ordinary English: the sentence that holds both is
+    the NORMAL way to say it.
+
+    From CLOSED and from OPEN alike, because the name opens "from any state"
+    and so the fault did not need a conversation to be running.
+
+    PRE-FIX, on fabf2d0d, both parametrisations --
+
+        AssertionError: assert 'name' == 'dismissal'
+          - dismissal
+          + name
+    """
+    step = say(state_fn(), "Not now, Reachy.", dismissal_confirmed=True)
+
+    assert step.transition.reason == social_rows.ADDRESSING_BY_DISMISSAL
+    assert step.state.state == social_rows.ADDRESSING_CLOSED
+    #: THE ROW KEEPS THE TOKEN IT SAW. The amendment asks for this by name:
+    #: without it a dismissal that named the robot is indistinguishable on
+    #: the surface from one that named nobody, and that difference is the
+    #: whole subject of the amendment.
+    assert step.transition.token == "reachy"
+    #: `admit` STAYS True -- 228's design, and whether the robot should
+    #: answer the sentence that tells it to be quiet is RYAN-DECISIONS 105,
+    #: asked 2026-10-23 and OPEN. This arm pins today's answer so the ruling
+    #: has something to change.
+    assert step.admit is True and step.overhear is False
+
+
+def test_AN_UNCONFIRMED_CANDIDATE_STILL_FALLS_THROUGH_TO_THE_NAME():
+    """The amendment's other half, and the reason 253 put an engine between a
+    candidate phrase and a close: "I'm busy" is a thing people say in the
+    middle of a conversation they are having, and a name in the same sentence
+    is evidence FOR the conversation, not against it."""
+    step = say(closed(), "Not now, Reachy.", dismissal_confirmed=False)
+
+    assert step.transition.reason == social_rows.ADDRESSING_BY_NAME
+    assert step.state.state == social_rows.ADDRESSING_OPEN
+    assert step.transition.token == "reachy"
+
+
+def test_THE_FIRST_DISMISSAL_PHRASE_IS_INDEX_ZERO_AND_ZERO_IS_NOT_ABSENT():
+    """`dismissal_candidate_in` returns an INDEX, and the first phrase's is
+    0 -- which is falsy. The clause tests `is not None` and must keep doing
+    so: `if dismissal_candidate_in(text)` would silently exempt exactly one
+    phrase from the whole mechanism, and it would be the first one in the
+    list. Absent is not zero, here as everywhere in this layer.
+    """
+    from mind.route import DISMISSAL_CANDIDATE_PHRASES
+
+    phrase = DISMISSAL_CANDIDATE_PHRASES[0]
+    assert addr.dismissal_candidate_in(phrase) == 0
+
+    step = say(opened(), f"{phrase}, Reachy", dismissal_confirmed=True)
+    assert step.transition.reason == social_rows.ADDRESSING_BY_DISMISSAL
+
+
+# --------------------------------------------------------------------------
+# 260 step 2: the end-of-speech re-stamp itself
+# --------------------------------------------------------------------------
+
+
+def test_THE_END_OF_SPEECH_RE_STAMPS_AN_OPENING_WITHOUT_REOPENING_IT():
+    """Why `step_speech_ended` exists rather than a second call to
+    `step_robot_spoke`: outside OPEN that one routes to `_opening`, which
+    builds a FRESH `Addressing`. Re-stamping an OPENING through it would
+    restart `since`, clear `token`, zero `overheard` and drop the absence
+    clock of the very conversation the re-stamp was meant to extend.
+
+    OPENING is also the state that matters: `window_left` returns None
+    unless `state.opening`.
+    """
+    started = addr.step_arrival(addr.closed(T0), who="id:Ryan", now=T0).state
+    started = addr.step_robot_spoke(started, who="id:Ryan", now=T0).state
+    started = dataclasses.replace(started, overheard=4, token="Reggie",
+                                  absent_since=T0 + 2.0)
+
+    step = addr.step_speech_ended(started, now=T0 + 10.0)
+
+    assert step.state.spoke_at == T0 + 10.0
+    assert step.transition is None, "it is not a transition and writes no row"
+    assert step.state.state == social_rows.ADDRESSING_OPENING
+    assert step.state.since == T0, "the episode clock does not restart"
+    assert step.state.token == "Reggie"
+    assert step.state.overheard == 4
+    assert step.state.absent_since == T0 + 2.0, (
+        "the absence clock is about the room and this edge is about the robot")
+
+
+def test_THE_END_OF_SPEECH_OPENS_NOTHING_FROM_CLOSED():
+    """Nothing is waiting for a reply, so there is no base to move. Opening a
+    conversation off the end of the robot's own audio is a different decision
+    from the one 103 makes, and this step does not quietly take it."""
+    step = addr.step_speech_ended(closed(), now=T0 + 10.0)
+
+    assert step.state == closed(), "byte for byte the state it was handed"
+    assert step.transition is None
+    assert step.why == social_rows.ADDRESSING_WHY_CLOSED
+
+
+def test_THE_END_OF_SPEECH_MOVES_THE_BASE_FORWARD_IN_AN_OPEN_CONVERSATION():
+    """OPEN has no `window_left`, so the stamp's whole job there is the two
+    260 gates -- `decay` and `departure` both refuse to close inside the
+    window after it. A 41.8 s sentence is the measured case: with the base at
+    the start it expired 21.8 s before the robot fell quiet."""
+    state = opened(spoke_at=T0)
+    long_sentence_over = addr.step_speech_ended(state, now=T0 + 41.8).state
+
+    assert long_sentence_over.spoke_at == T0 + 41.8
+    assert long_sentence_over.inside_window(T0 + 50.0) is True, (
+        "21.8 s after the pre-260 window expired, he is still inside this one")
+    assert long_sentence_over.inside_window(T0 + 72.0) is False
 
 
 # --------------------------------------------------------------------------
@@ -567,8 +883,16 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
         addr.step_wake(closed(), who="id:Ryan", now=T0, speaks_first=True),
         addr.step_robot_spoke(closed(), who="id:Ryan", now=T0),
         addr.step_tick(opened(), now=T0, muted=True),
-        addr.step_tick(opened(), now=T0, present=False),
-        addr.step_tick(opened(), now=T0, best_f=0.0, follow_f=social_rows.FOCUS_FOLLOW_F),
+        #: 260: each of these two now needs the condition decision 103 added
+        #: -- `REPLY_WINDOW_S` of continuous absence for a departure, and
+        #: speech that ended a whole window ago for a decay. THIS arm's
+        #: subject is that every reason a transition can carry is declared,
+        #: so it needs a state that actually produces each reason rather
+        #: than the cheapest call that used to.
+        addr.step_tick(dataclasses.replace(opened(), absent_since=T0 - 31.0),
+                       now=T0, present=False),
+        addr.step_tick(opened(spoke_at=T0 - 31.0), now=T0, best_f=0.0,
+                       follow_f=social_rows.FOCUS_FOLLOW_F),
     ):
         assert step.transition is not None
         produced.add(step.transition.reason)
@@ -1179,9 +1503,15 @@ def test_THE_HEALTH_BLOCK_CARRIES_THE_STATE_AND_ITS_MODE():
     #: row keeps it, because monotonic is right for a state machine comparing
     #: its own stamps; the human surface gets a derived age or nothing.
     assert social_rows.ADDRESSING_SINCE not in block
+    #: 260: `absent_since` LEAVES BY THE SAME DOOR AND FOR THE SAME REASON.
+    #: It is a second CLOCK_MONOTONIC stamp and it reached this page the
+    #: moment the field joined `as_row()`; `absent_for_s` is the derived
+    #: duration, None when the room reads present.
+    assert social_rows.ADDRESSING_ABSENT_SINCE not in block
     assert set(block) == (
-        (social_rows.ADDRESSING_STATE_KEYS - {social_rows.ADDRESSING_SINCE})
-        | {"mode", "window_left_s", "open_for_s", "clock_read"}
+        (social_rows.ADDRESSING_STATE_KEYS
+         - {social_rows.ADDRESSING_SINCE, social_rows.ADDRESSING_ABSENT_SINCE})
+        | {"mode", "window_left_s", "open_for_s", "absent_for_s", "clock_read"}
     )
 
     #: OFF THE LOOP `LoopClock.now()` raises, and the block must still be a
@@ -1192,6 +1522,37 @@ def test_THE_HEALTH_BLOCK_CARRIES_THE_STATE_AND_ITS_MODE():
 
     brain.gates = None
     assert Brain._addressing_health(brain)["mode"] is None
+
+
+def test_ABSENT_FOR_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE():
+    """**THE ARM `window_left_s` DID NOT HAVE**, written here first.
+
+    That field's two-clock fault shipped with a pin that asserted only
+    `None`, which is the one branch the fault cannot reach -- so the fixed
+    line was never executed by anything and a comment claiming otherwise
+    stood for two days (`_addressing_health`'s own docstring, point 1).
+    `absent_for_s` is new on this surface in 260, so its non-None branch is
+    driven on the way in rather than after somebody finds it wrong.
+    """
+    from brain.app import Brain
+
+    clock = ManualClock(T0)
+    brain = Brain.__new__(Brain)
+    brain.gates = GateStack(config=GateConfig(), clock=clock)
+    brain.gates.addressing = addr.step_tick(
+        opened(spoke_at=T0), now=T0 + 100.0, present=False).state
+
+    clock.advance(113.5)
+    block = Brain._addressing_health(brain)
+
+    assert block["clock_read"] is True
+    assert block["absent_for_s"] == pytest.approx(13.5)
+    assert social_rows.ADDRESSING_ABSENT_SINCE not in block
+
+    #: AND None WHEN THE ROOM READS PRESENT -- not 0.0, which would be "the
+    #: wait just started" and is a different fact.
+    brain.gates.addressing = opened(spoke_at=T0)
+    assert Brain._addressing_health(brain)["absent_for_s"] is None
 
 
 def test_OPEN_FOR_S_ON_A_BOOT_STATE_IS_NONE_AND_NOT_THE_BOXS_UPTIME():
@@ -1266,7 +1627,11 @@ def test_WINDOW_LEFT_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE():
 
     assert block["clock_read"] is True
     assert block[social_rows.ADDRESSING_STATE] == social_rows.ADDRESSING_OPENING
-    assert block["window_left_s"] == pytest.approx(12.5), \
+    #: 260 / DECISION 103: the window is 30 s, so 7.5 s after the stamp it
+    #: has 22.5 s left where it had 12.5. This arm's subject is the CLOCK --
+    #: `time.time()` here floors it to 0.0 -- which is unchanged; only the
+    #: figure moved with the constant.
+    assert block["window_left_s"] == pytest.approx(22.5), \
         "the gate's monotonic clock; `time.time()` here floors to 0.0"
     assert block["window_left_s"] > 0.0, "and it is not the floored sentinel"
 

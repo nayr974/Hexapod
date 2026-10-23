@@ -63,9 +63,13 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
     """**THE PIN FOR THE WHOLE OF STEP 1b**, and the one that would have gone
     red on the day brief 228 landed.
 
-    Each of the five `step_*` functions is either called from `brain/src`
-    outside its own module, or is named here with why it cannot be. A sixth
+    Each of the six `step_*` functions is either called from `brain/src`
+    outside its own module, or is named here with why it cannot be. A seventh
     arriving unwired fails this rather than shipping green.
+
+    260 step 2 added `step_speech_ended`, whose production caller is
+    `turn/gates.py`'s `note_speech_ended` -- reached from the falling edge of
+    `speaking_state.SpeakingWriter.note`, bound by `Brain._bind_speech_end_stamp`.
     """
     import ast
     import pathlib
@@ -74,7 +78,8 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
     src = pathlib.Path(addr.__file__).resolve().parents[3]
     steps = {n for n in dir(addr) if n.startswith("step_")}
     assert steps == {"step_voice", "step_arrival", "step_wake",
-                     "step_robot_spoke", "step_tick"}, sorted(steps)
+                     "step_robot_spoke", "step_speech_ended",
+                     "step_tick"}, sorted(steps)
 
     called: set[str] = set()
     for path in sorted(src.rglob("*.py")):
@@ -176,10 +181,31 @@ async def test_THE_GATE_OFF_MEANS_NO_PRODUCER_FIRES(store):
 
 
 class _Moment:
-    """Only what `_tick_addressing` reads off the moment: the stashed figure."""
+    """Only what `_tick_addressing` reads off the moment: the stashed figure.
 
-    def __init__(self, best_f=None):
+    **260 MADE THE READ A METHOD AND THAT IS WHY THIS STUB GREW A SECOND
+    FIELD.** It used to be reached as `getattr(moment, "_best_f", None)`,
+    whose default is unreachable against the real `Moment` (the attribute is
+    always set) and which therefore answered for this stub a question
+    production can never be asked. That is the exact trap
+    `Moment.gaze_decision`'s docstring names -- a getattr default over a
+    duck-typed object cannot report ABSENT -- and it reached a test double
+    before it reached anything else.
+    """
+
+    def __init__(self, best_f=None, best_who="id:Ryan"):
         self._best_f = best_f
+        #: `best_focus` RETURNS THE PAIR TOGETHER, and it takes a key only on
+        #: `f > 0.0`. So a figure with no key behind it is the absent reading
+        #: and not a low one, and a stub that held one would be a room that
+        #: cannot occur.
+        self._best_who = None if best_f is None else best_who
+
+    def best_f_reading(self):
+        """What `Moment.best_f_reading` does, over the same discriminator."""
+        if self._best_who is None:
+            return None
+        return self._best_f
 
 
 def moment_task(stack, *, best_f=None):
@@ -231,6 +257,26 @@ async def test_AN_EMPTY_ROOM_CLOSES_IT_AND_AN_UNREADABLE_MUTE_DOES_NOT(store):
     assert stack.addressing.state == social_rows.ADDRESSING_OPEN, \
         "an unreadable mute closed nothing"
 
+    #: **260'S AMENDMENT, AND THIS IS THE PRODUCER SIDE OF IT.** One empty
+    #: roster tick used to close a live conversation, and on 2026-10-23 two
+    #: of Ryan's three overheard turns followed exactly that: a departure
+    #: taken 7 ms after a `person.leave` for a track that re-keyed 13.5 s
+    #: later, with nine leaves and twelve re-key enters for one track in
+    #: fifteen minutes (results 259 §3.2). He never left the room.
+    task._tick_addressing(present=[], scene={"muted": None})
+    assert stack.addressing.state == social_rows.ADDRESSING_OPEN, \
+        "one empty tick is a detection gap, not a departure"
+    assert stack.addressing.absent_since is not None, "but the clock started"
+
+    #: A PRESENT TICK CLEARS IT, so a gap cannot accumulate across the
+    #: re-keys into a departure from a room he is sitting in.
+    task._tick_addressing(present=["id:Ryan"], scene={"muted": None})
+    assert stack.addressing.absent_since is None
+    assert stack.addressing.state == social_rows.ADDRESSING_OPEN
+
+    #: And CONTINUOUS absence past the window is a real departure.
+    task._tick_addressing(present=[], scene={"muted": None})
+    stack.clock.advance(addr.REPLY_WINDOW_S + 1.0)
     task._tick_addressing(present=[], scene={"muted": None})
     assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
     assert transitions(store)[-1]["reason"] == social_rows.ADDRESSING_BY_DEPARTURE
@@ -250,6 +296,17 @@ async def test_THE_DECAY_CLOSE_USES_THE_MOMENTS_OWN_FIGURE(store):
     assert stack.addressing.state == social_rows.ADDRESSING_OPEN, \
         "no reading closes nothing"
 
+    #: **260 / DECISION 103: "gaze dropping should only matter after this
+    #: duration".** A low reading inside the robot's own reply window closes
+    #: nothing, so this needs the robot to have finished speaking a whole
+    #: window ago -- stamped through the production producer, not assigned.
+    stack.note_robot_spoke("id:Ryan")
+    moment_task(stack, best_f=0.1)._tick_addressing(
+        present=["id:Ryan"], scene={"muted": False})
+    assert stack.addressing.state == social_rows.ADDRESSING_OPEN, \
+        "a low reading inside the window closes nothing"
+
+    stack.clock.advance(addr.REPLY_WINDOW_S + 1.0)
     moment_task(stack, best_f=0.1)._tick_addressing(
         present=["id:Ryan"], scene={"muted": False})
     assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
@@ -331,6 +388,185 @@ def test_A_PRODUCER_THAT_RAISES_DOES_NOT_COST_THE_TICK(store):
 
     task._tick_addressing(present=[], scene={"muted": True})
     task._note_spoke({"target": "id:Ryan"})
+
+
+# --------------------------------------------------------------------------
+# 260 STEP 2: the END of the robot's speech, driven from the falling edge
+#
+# RYAN-DECISIONS 103: "important that it's after the robot finishes speaking,
+# not when it starts speaking". Every arm here drives the EVENT -- a `note`
+# on the speaking writer -- and never calls `step_speech_ended`, for this
+# file's own reason: a test that called the step would be the 228 bug
+# reproduced in the suite.
+# --------------------------------------------------------------------------
+
+
+def brain_with(stack, writer):
+    """A `Brain` shell bound exactly as `_lifespan` binds the two of them."""
+    from brain.app import Brain
+
+    brain = Brain.__new__(Brain)
+    brain.gates = stack
+    brain._bind_speech_end_stamp(writer)
+    return brain
+
+
+def speaking_writer(store):
+    from brain.speaking_state import SpeakingWriter
+
+    writer = SpeakingWriter()
+    writer.bind(store)
+    return writer
+
+
+def test_THE_FALLING_EDGE_OF_THE_ROBOTS_OWN_SPEECH_RE_STAMPS_THE_BASE(store):
+    """**THE WHOLE OF 260 STEP 2, DRIVEN FROM THE EDGE.**
+
+    The robot starts a remark at T0 (the occasion, through `_note_spoke`),
+    speaks for 15.3 s -- the shorter of the two sentences results 259
+    measured -- and falls quiet. The base must be the END.
+
+    Before this the stamp stayed at T0 and a 15.3 s utterance left 4.68 s of
+    the window by the time the robot stopped talking.
+    """
+    stack = stack_for(store)
+    writer = speaking_writer(store)
+    brain_with(stack, writer)
+
+    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4})
+    assert stack.addressing.spoke_at == T0, "the occasion is the provisional base"
+
+    writer.note(True, "enqueue", session_id="reachy")
+    assert stack.addressing.spoke_at == T0, "the rising edge moves nothing"
+
+    stack.clock.advance(15.3)
+    writer.note(False, "drained", session_id="reachy")
+
+    assert stack.addressing.spoke_at == T0 + 15.3
+    assert stack.addressing.window_left(T0 + 15.3) == addr.REPLY_WINDOW_S
+    assert writer.describe()["ended_fired"] == 1
+
+
+def test_A_PERFORM_THAT_DECLINES_TO_SPEAK_DOES_NOT_MOVE_THE_STAMP(store):
+    """The brief asks for this in those words, and it is true BY
+    CONSTRUCTION rather than by a guard somebody has to remember:
+    `SpeakingWriter.note` writes only on a CHANGE, so `_finish_turn`'s
+    unconditional `note(False, DRAINED)` over a reply that made no sound is
+    not an edge and the hook is never reached.
+
+    `skipped_unchanged` is asserted so that a future `note` that stopped
+    deduping could not leave this arm quietly passing on a different
+    mechanism.
+    """
+    stack = stack_for(store)
+    writer = speaking_writer(store)
+    brain_with(stack, writer)
+
+    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4})
+    stack.clock.advance(60.0)
+
+    writer.note(False, "drained", session_id="reachy")
+
+    assert stack.addressing.spoke_at == T0, "the provisional base stands"
+    assert writer.describe()["ended_fired"] == 0
+    assert writer.describe()["skipped_unchanged"] == 1
+
+
+def test_A_BARGE_IN_ENDS_THE_SENTENCE_AS_SURELY_AS_RUNNING_OUT_OF_CLAUSES(store):
+    """`_cancel_tts` notes the same falling edge as `_finish_turn` and the
+    reason word is the only difference. The robot's mouth stopped; the window
+    runs from there."""
+    stack = stack_for(store)
+    writer = speaking_writer(store)
+    brain_with(stack, writer)
+
+    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4})
+    writer.note(True, "enqueue", session_id="reachy")
+    stack.clock.advance(2.0)
+    writer.note(False, "cancelled", session_id="reachy")
+
+    assert stack.addressing.spoke_at == T0 + 2.0
+
+
+def test_THE_END_OF_SPEECH_HOOK_OPENS_NOTHING_THAT_WAS_CLOSED(store):
+    """A falling edge against a CLOSED state is a no-op, so the robot's audio
+    stopping cannot open a conversation by itself. The reply path, which
+    stamps nothing on the way in, therefore gains a base only inside a
+    conversation something else opened -- which is the scope 103 has."""
+    stack = stack_for(store)
+    writer = speaking_writer(store)
+    brain_with(stack, writer)
+    assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
+
+    writer.note(True, "enqueue", session_id="reachy")
+    stack.clock.advance(5.0)
+    writer.note(False, "drained", session_id="reachy")
+
+    assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
+    assert transitions(store) == [], "and it writes no row"
+
+
+def test_THE_END_OF_SPEECH_HOOK_HAS_A_PRODUCTION_BIND_AND_IS_NOT_A_NO_OP(store):
+    """**THE PIN THAT WOULD HAVE GONE RED ON THE DAY 228 LANDED.** This
+    file's whole subject is a producer that shipped green and unreachable,
+    so the new one is asserted to be WIRED and not merely callable: an
+    unbound writer reports it, and `Brain._bind_speech_end_stamp` is the
+    thing that changes the answer.
+    """
+    stack = stack_for(store)
+    writer = speaking_writer(store)
+    assert writer.describe()["ended_bound"] is False
+
+    brain_with(stack, writer)
+    assert writer.describe()["ended_bound"] is True
+
+    #: AND IT IS BOUND IN `Brain.start`, beside `SPEAKING_WRITER.bind` and
+    #: for the same reason -- it is the same object's wiring -- asserted by
+    #: AST, because a method a test drives and production never calls is the
+    #: same hole this file exists for. By NAME and not by line.
+    import ast
+    import inspect
+    import textwrap
+
+    from brain.app import Brain
+
+    tree = ast.parse(textwrap.dedent(inspect.getsource(Brain.start)))
+    called = {getattr(n.func, "attr", getattr(n.func, "id", ""))
+              for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    assert "_bind_speech_end_stamp" in called
+
+
+def test_A_BRAIN_WITH_NO_GATE_STACK_TAKES_THE_EDGE_AND_DOES_NOTHING(store):
+    """The callable resolves `self.gates` AT THE CALL, so a process that
+    never built a gate stack is a no-op and not an exception -- the contract
+    `_addressing_tick` keeps, and the reason a reply must never break on the
+    bookkeeping that records it."""
+    from brain.app import Brain
+
+    brain = Brain.__new__(Brain)
+    brain.gates = None
+    writer = speaking_writer(store)
+    brain._bind_speech_end_stamp(writer)
+
+    writer.note(True, "enqueue")
+    writer.note(False, "drained")
+
+    assert writer.describe()["ended_errors"] == 0
+
+
+def test_A_HOOK_THAT_RAISES_NEVER_REACHES_THE_GATEWAY(store):
+    """A reply is not worth breaking to record that it ended. The failure is
+    COUNTED rather than swallowed silently, so `/health` can tell a hook that
+    is wired and failing from a robot that has not spoken."""
+    writer = speaking_writer(store)
+    writer.bind_speech_ended(lambda reason: (_ for _ in ()).throw(
+        RuntimeError("the gate stack went away")))
+
+    writer.note(True, "enqueue")
+    writer.note(False, "drained")
+
+    assert writer.describe()["ended_errors"] == 1
+    assert writer.describe()["busy"] is False, "and the edge still landed"
 
 
 # --------------------------------------------------------------------------

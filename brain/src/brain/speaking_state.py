@@ -6,7 +6,16 @@
                                           store.set("state", "voice.speaking")
     _finish_turn    -> note(False)      <-- SpeechProbe.busy(), one keyed read
     _cancel_tts     -> note(False)          on the gist's 60 s slot
-    aclose          -> note(False)
+    aclose          -> note(False)      --> bind_speech_ended's hook, on the
+                                            FALLING edge only (260 step 2)
+
+260 STEP 2 ADDED THE SECOND READER, and it reads the EDGE rather than the
+value. `state.social.addressing`'s reply window is measured from the end of
+the robot's speech (RYAN-DECISIONS 103) and nothing in the brain knew when
+that was: the only stamp was taken before `perform` ran. The falling edge
+here is that instant, it is already deduped by the change test below, and it
+is the one place both the robot's self-initiated remark and its reply to Ryan
+pass through. See `bind_speech_ended`.
 
 WHAT THIS IS FOR, IN ONE PARAGRAPH. `perception.gist` sends one 306-token
 Tier B request a minute to gx10-2, the box the speech engine is on, and for
@@ -122,15 +131,47 @@ class SpeakingWriter:
         self.write_errors = 0
         self.skipped_unchanged = 0
         self.last: dict[str, Any] | None = None
+        self._ended: Any = None
+        self.ended_fired = 0
+        self.ended_errors = 0
 
     def bind(self, store: Any) -> None:
         """`brain.app` hands the store over at start-up, as it does `RECORDER`."""
         with self._lock:
             self._store = store
 
+    def bind_speech_ended(self, callback: Any) -> None:
+        """260 STEP 2: who to tell when the robot's audio STOPS.
+
+        **THE FALLING EDGE IS ALREADY HERE AND IT IS ALREADY DEDUPED**, which
+        is the whole reason the hook hangs off this class and not off the
+        three call sites in `gateway_voice/session.py`. `note` writes only on
+        a CHANGE, so this fires once per reply whichever edge ended it --
+        drained, cancelled by a barge-in, or the socket closing -- and a
+        fourth edge added to the session later is covered without anybody
+        remembering to wire it. It also fires on NO reply at all: a `perform`
+        that declines to speak never turns `_busy` True, so there is no
+        change for `_finish_turn`'s unconditional `note(False, DRAINED)` to
+        make, and the addressing window's provisional base stays put.
+
+        A METHOD SO A TEST CAN DRIVE IT, which is `Brain._bind_social_speech`'s
+        reason: a bind buried in the lifespan is asserted by nobody, and an
+        unwired producer reads exactly like a state machine with nothing to
+        say -- the fault brief 228 step 1b existed to undo.
+        """
+        with self._lock:
+            self._ended = callback
+
     def note(self, busy: bool, reason: str, *, session_id: str | None = None,
              run_id: str | None = None) -> None:
         """One edge of one reply. Called from the voice session; never raises."""
+        #: 260 step 2. Set only where `_busy` actually moves to False, so the
+        #: `finally` below cannot fire on the unchanged path, on an unbound
+        #: store, or on a rising edge. It is read after the lock is dropped:
+        #: the hook calls into the addressing state machine, which writes a
+        #: store row of its own, and this lock is held by every clause of
+        #: every reply.
+        ended = False
         try:
             busy = bool(busy)
             with self._lock:
@@ -141,6 +182,7 @@ class SpeakingWriter:
                     self.skipped_unchanged += 1
                     return
                 self._busy = busy
+                ended = not busy
                 self._seq += 1
                 now = float(self._now())
                 row = {
@@ -165,6 +207,35 @@ class SpeakingWriter:
             with self._lock:
                 self.write_errors += 1
             log.exception("voice: publishing %s failed", SPEAKING_STATE_KEY)
+        finally:
+            #: IN A `finally`, so a publish that raised still tells the hook.
+            #: The robot's mouth stopped whether or not the row recording it
+            #: reached the store, and the reply window's base is a fact about
+            #: the audio, not about the write.
+            if ended:
+                self._note_ended(str(reason or ""))
+
+    def _note_ended(self, reason: str) -> None:
+        """Tell the end-of-speech hook, and never raise into the gateway.
+
+        The same bargain the rest of this module makes: a reply is not worth
+        breaking to record that it ended. The failure is counted so
+        `/health` can say the hook is wired and silent rather than leaving
+        that indistinguishable from a robot that has not spoken.
+        """
+        with self._lock:
+            callback = self._ended
+        if callback is None:
+            return
+        try:
+            callback(reason)
+        except Exception:  # noqa: BLE001 - the hook never breaks a reply
+            with self._lock:
+                self.ended_errors += 1
+            log.exception("voice: the end-of-speech hook failed")
+        else:
+            with self._lock:
+                self.ended_fired += 1
 
     def describe(self) -> dict[str, Any]:
         with self._lock:
@@ -177,6 +248,12 @@ class SpeakingWriter:
                 "writes": self.writes,
                 "write_errors": self.write_errors,
                 "skipped_unchanged": self.skipped_unchanged,
+                #: 260 step 2: wired, and how often it has fired. `bound`
+                #: above says the same thing for the store, and for the same
+                #: reason -- an unwired producer is the fault, not a quiet one.
+                "ended_bound": self._ended is not None,
+                "ended_fired": self.ended_fired,
+                "ended_errors": self.ended_errors,
                 "last": self.last,
             }
 

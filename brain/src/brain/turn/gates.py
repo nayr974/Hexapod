@@ -3006,6 +3006,46 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
 
+    def note_speech_ended(self, reason: str | None = None) -> str | None:
+        """260 STEP 2: the robot's audio stopped -- the window's REAL base.
+
+        The producer for `step_speech_ended`, wired to the falling edge of
+        `speaking_state.SpeakingWriter.note` (`app._bind_speech_end_stamp`).
+        `note_robot_spoke` above is the OCCASION and stays where it is; this
+        is the end of the sentence that occasion started, and until 260 the
+        20 s window was measured from the wrong end of it.
+
+        **ONE EDGE, BOTH PATHS.** The robot's self-initiated remark and its
+        reply to Ryan both reach the speech pipeline as a `Turn` through the
+        same engine (`remark_turn` builds one with `session_id="reachy"`), so
+        both end at `VoiceSession._note_speaking(False, ...)` and there is no
+        second site here to drift from the first. `reason` is the gateway's
+        word for the edge -- drained, cancelled, or the socket closing -- and
+        all three are the robot's audio stopping; it is taken for the log and
+        not branched on, because a barge-in ends the sentence as surely as
+        running out of clauses does.
+
+        **THE STAMP IS THIS CLOCK'S**, for the reason `note_robot_spoke`
+        gives: `spoke_at` is compared against `window_left`'s `now`.
+
+        Returns the step's `why`, or None when the gate is off. Never raises:
+        a base that cannot be re-stamped leaves the provisional one standing,
+        which is the pre-260 behaviour and not a new failure.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            step = _addressing_mod().step_speech_ended(
+                self.addressing, now=self.clock.now())
+            self._addressing_apply(step)
+            return str(step.why)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the end of the robot's speech (%s) was "
+                      "not noted", reason, exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
     def note_tick(self, *, present: bool = True, muted: bool = False,
                   best_f: float | None = None,
                   follow_f: float | None = None) -> str | None:

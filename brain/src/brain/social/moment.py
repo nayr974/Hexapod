@@ -1859,6 +1859,37 @@ class Moment:
         self._last_row = payload
         return True
 
+    def best_f_reading(self) -> float | None:
+        """`best_f` WHEN IT IS A READING ABOUT A PERSON, and None when it is not.
+
+        **260: ABSENT IS NOT ZERO, AND `_best_f` CANNOT TELL THEM APART.** It
+        is a bare `float` seeded 0.0, and three different things leave it
+        there: the ticks before the first one, a `load` (which resets it
+        because the moment row carries no focus level), and `best_focus`
+        returning its documented `(None, 0.0)` -- a roster in which NO key
+        held a level at all, which is what a re-keyed track looks like from
+        here the instant the old key is pruned and the new one has nothing
+        stored yet (results 259 Section 3.2: nine leaves and twelve re-key
+        enters for one track in fifteen minutes).
+
+        `addressing.step_tick`'s decay arm already draws the distinction --
+        "`best_f is None` closes nothing: an absent reading is not a low
+        one" -- and its one producer was handing it a 0.0 for all three,
+        so the contract was written and violated at the same time. A 0.0
+        that no key stands behind is not a measurement of anybody's gaze,
+        and closing a live conversation on it is the fault RYAN-DECISIONS
+        103 is about reached by the other arm.
+
+        **THE DISCRIMINATOR IS `_best_who`, NOT THE NUMBER.** `best_focus`
+        takes a key only on `f > 0.0`, so a named `_best_who` is exactly the
+        case where some present key holds a level, and `_best_who is None`
+        is exactly the case where none does. A named method and not a
+        `getattr` default, for the reason `gaze_decision` below is one.
+        """
+        if self._best_who is None:
+            return None
+        return self._best_f
+
     def gaze_decision(self) -> dict[str, Any]:
         """The decider's own inputs, for the row a gaze change writes. Task 242.
 
@@ -3093,8 +3124,11 @@ class MomentTask:
         close live, and until this call it was reached by tests alone.
 
         `best_f` is the moment's OWN figure, taken from the tick that just
-        ran (`Moment.tick` stashes `_best_f` at the read `best_focus` made),
-        and `follow_f` is `rows.FOCUS_FOLLOW_F` passed IN -- `step_tick`'s
+        ran (`Moment.tick` stashes `_best_f` at the read `best_focus` made)
+        and read through `best_f_reading`, which is None when no present key
+        held a level -- 260's "absent is not zero", and the reason the decay
+        arm's own "an absent reading is not a low one" was unreachable until
+        now. `follow_f` is `rows.FOCUS_FOLLOW_F` passed IN -- `step_tick`'s
         docstring requires both to be arguments so that `addressing.py`
         holds no fourth spelling of rules 5's ladder, and passing them from
         here is what honours it.
@@ -3116,7 +3150,7 @@ class MomentTask:
             self._note_addressing_tick(
                 present=bool(present),
                 muted=bool(scene.get("muted")),
-                best_f=getattr(self._moment, "_best_f", None),
+                best_f=self._moment.best_f_reading(),
                 follow_f=rows.FOCUS_FOLLOW_F,
             )
         except Exception:  # noqa: BLE001 - the task outlives one bad tick

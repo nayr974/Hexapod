@@ -56,18 +56,34 @@ __all__ = [
     "name_token",
     "step_arrival",
     "step_robot_spoke",
+    "step_speech_ended",
     "step_tick",
     "step_voice",
     "step_wake",
 ]
 
 
-#: RYAN-DECISIONS 94, in his words: "a 20 second reply window instead of 12".
+#: **RYAN-DECISIONS 103, 2026-10-23, in his words: "I think this is too
+#: agressive let's up this to 30 seconds after the robot has last finished
+#: speaking (important that it's after the robot finishes speaking, not when
+#: it starts speaking), and gaze dropping should only matter after this
+#: duration".** Supersedes 94 ("a 20 second reply window instead of 12"),
+#: which is kept here because the figure's history is the reason the base
+#: matters: three of his turns went overheard on 2026-10-23 (brief 259), two
+#: from a detection-gap `departure` and the window measured from the wrong
+#: end of the robot's own sentence.
+#:
 #: The window is measured from the END OF THE ROBOT'S SPEECH and not from the
 #: turn's terminal state, because the thing he is replying to is the sound in
-#: the room (brief 228 step 4 names `speech_outcome` as the mark; step 1 only
-#: stamps `spoke_at`, so the window has a base before it has a consumer).
-REPLY_WINDOW_S = 20.0
+#: the room. **THAT SENTENCE WAS TRUE OF THE INTENT AND FALSE OF THE CODE
+#: UNTIL 260**: the only stamp was taken BEFORE `perform` (`moment.py`, whose
+#: own docstring said "about to speak"), so a 15.3 s utterance left 4.68 s of
+#: the 20 s window by the time the robot fell quiet and a 41.8 s one expired
+#: the window 21.8 s before the sentence ended (gx10-1's measurement, results
+#: 259). The start-of-speech stamp survives as a PROVISIONAL base -- a turn
+#: arriving mid-sentence must not be judged against nothing -- and the end of
+#: speech re-stamps it.
+REPLY_WINDOW_S = 30.0
 
 #: RYAN-DECISIONS 94: "yes a hard dismissal should withraw it's bids for 15
 #: minutes", AMENDED 2026-10-22 under 98 (his words: "let's make it not 15
@@ -104,9 +120,13 @@ class Addressing:
     nothing here holds an utterance's text, by the privacy rule that a row
     records the LENGTH of what it handled (CLAUDE.md).
 
-    `spoke_at` is when the robot's own speech ENDED, the base of the 20 s reply
-    window; None means it has not spoken in this episode, which is why an
-    OPENING with no `spoke_at` cannot time out (there is no window to be past).
+    `spoke_at` is when the robot's own speech ENDED -- the base of the
+    `REPLY_WINDOW_S` reply window, 30 s since RYAN-DECISIONS 103. **TRUE OF
+    THE CODE SINCE 260 AND NOT BEFORE IT**: `step_robot_spoke` stamps the
+    occasion, before `perform` speaks, and `step_speech_ended` re-stamps it
+    at the falling edge of the speaking predicate. None means the robot has
+    not spoken in this episode, which is why an OPENING with no `spoke_at`
+    cannot time out (there is no window to be past).
     """
 
     state: str = rows.ADDRESSING_CLOSED
@@ -144,6 +164,16 @@ class Addressing:
     #: survives into the conversation that follows.
     overheard: int = 0
     spoke_at: float | None = None
+    #: **260: WHEN THE ROOM FIRST READ EMPTY, NOT WHETHER IT DID.** A single
+    #: absent tick used to close a live conversation: `_tick_addressing`
+    #: passes `present=bool(present)` with no hysteresis, and on 2026-10-23
+    #: two of Ryan's three overheard turns followed a `departure` taken 7 ms
+    #: after a `person.leave` for a track that re-keyed 13.5 s later -- nine
+    #: leaves and twelve re-key enters for one track in fifteen minutes
+    #: (results 259 §3.2). He never left. None means the room is present as
+    #: far as this state knows; a float is the first absent tick's stamp and
+    #: a present tick clears it.
+    absent_since: float | None = None
 
     def as_row(self) -> dict[str, Any]:
         """The `state` row's payload. Keys are `row_keys`', never typed here."""
@@ -155,6 +185,7 @@ class Addressing:
             rows.ADDRESSING_TOKEN: self.token,
             rows.ADDRESSING_OVERHEARD: self.overheard,
             rows.ADDRESSING_SPOKE_AT: self.spoke_at,
+            rows.ADDRESSING_ABSENT_SINCE: self.absent_since,
         }
 
     @property
@@ -175,6 +206,33 @@ class Addressing:
         if not self.opening or self.spoke_at is None:
             return None
         return max(0.0, self.spoke_at + REPLY_WINDOW_S - now)
+
+    def inside_window(self, now: float) -> bool:
+        """Is the robot's reply window still running, in ANY state?
+
+        **NOT `window_left`, and the difference is why this exists.** That one
+        answers only for OPENING, because `silence` is an OPENING close; this
+        one is decision 103's "gaze dropping should only matter after this
+        duration", which is about an OPEN conversation too. Keeping them
+        separate rather than widening `window_left` leaves the `None`-is-not-
+        `0.0` contract on the health surface exactly as 228 step 1b left it.
+
+        False when nothing has been stamped: no speech in this episode is no
+        window, and a close that wants one is free to happen.
+        """
+        if self.spoke_at is None:
+            return False
+        return (now - self.spoke_at) < REPLY_WINDOW_S
+
+    def absent_for(self, now: float) -> float | None:
+        """Seconds the room has read empty, or None if it reads present.
+
+        None rather than 0.0, for `window_left`'s reason: nothing is being
+        waited for, which is a different fact from "the wait just started".
+        """
+        if self.absent_since is None:
+            return None
+        return max(0.0, now - self.absent_since)
 
 
 def closed(now: float | None = None) -> Addressing:
@@ -352,15 +410,32 @@ def step_voice(
        fired 0 times against 80 merges and the week's single would-be drop was
        a merge the gate could not see (brief 228's point 5a). The caller passes
        the brain-side fact, so this clause cannot have that hole.
-    2. the name (opener 1) -- an absolute open, from any state, carrying its
+    2. a CONFIRMED dismissal (253) -- read before the state's own answer, so
+       a confirmed "not now" closes an OPEN conversation instead of being
+       answered inside it. **AND BEFORE THE NAME SINCE 260 AMENDMENT 2**,
+       which is Ryan's own phrasing and not a corner: see below.
+    3. the name (opener 1) -- an absolute open, from any state, carrying its
        token.
-    3. a CONFIRMED dismissal (253) -- read before the state's own answer, so
-       a confirmed "not now" closes
-       an OPEN conversation instead of being answered inside it.
     4. the state -- OPEN and OPENING admit; OPENING also promotes to OPEN,
        because a reply inside the window IS the conversation starting.
     5. the roster's word -- the fail-open, admitted and named.
     6. CLOSED with nothing above it -- overheard, and not answered.
+
+    **260 AMENDMENT 2, AND IT IS A MEASURED FAULT AND NOT A CORNER.** Ryan
+    said **"Not now, Reachy."** at 20:04Z on 2026-10-23 and the robot
+    answered. Clauses 2 and 3 were the other way round, so an utterance
+    carrying BOTH a name and a confirmed dismissal opened by `name` and the
+    dismissal clause was never reached -- and addressing somebody by name
+    while telling them to stop is ordinary English, so the sentence that
+    carries both is the NORMAL way to say it, not a rare one. The clause that
+    ends the conversation now outranks the clause that starts one.
+
+    **ONLY A CONFIRMED ONE WINS.** An unconfirmed candidate still falls
+    through to the name, exactly as before: 253 put the engine between a
+    candidate phrase and a close precisely because "I'm busy" is a thing
+    people say in the middle of a conversation they are having, and a name in
+    the same sentence is evidence for the conversation, not against it. The
+    pair -- candidate AND confirmation -- is still the invariant.
     """
     word = _roster_word(roster)
     chars = _chars(text)
@@ -369,18 +444,6 @@ def step_voice(
     if in_flight:
         return dataclasses.replace(
             Step(state=state), admit=True, why=rows.ADDRESSING_WHY_IN_FLIGHT
-        )
-
-    token = name_token(text, names)
-    if token is not None:
-        return _open(
-            state,
-            who=who or state.who,
-            now=now,
-            reason=rows.ADDRESSING_BY_NAME,
-            token=token,
-            chars=chars,
-            roster=word,
         )
 
     #: TASK 253: BOTH halves are required, and the second one is not this
@@ -395,6 +458,18 @@ def step_voice(
     #: only ever asked on a candidate, so the pair is the invariant, and
     #: requiring both here means a future caller that asks on every turn
     #: cannot silently widen what silences the robot.
+    #: **260 AMENDMENT 2: AND IT IS READ BEFORE THE NAME.** `token` is taken
+    #: first so the row can carry the name this utterance DID hold -- "Not
+    #: now, Reachy." is a dismissal that named the robot, and a row that said
+    #: `token: null` would lose the only evidence that the two clauses had
+    #: ever been in contention.
+    #:
+    #: `admit` STAYS True. 228's design is that the dismissal is his turn and
+    #: belongs in his transcript, so the robot answers it ("Okay.") and what
+    #: the close buys is the withdrawal, not a deletion. **Whether it should
+    #: answer at all is RYAN-DECISIONS 105, asked 2026-10-23 20:07Z and
+    #: open**; this change does not pre-empt it.
+    token = name_token(text, names)
     if dismissal_confirmed and dismissal_candidate_in(text) is not None:
         return _close(
             state,
@@ -404,6 +479,18 @@ def step_voice(
             roster=word,
             who=who or state.who,
             admit=True,
+            token=token,
+        )
+
+    if token is not None:
+        return _open(
+            state,
+            who=who or state.who,
+            now=now,
+            reason=rows.ADDRESSING_BY_NAME,
+            token=token,
+            chars=chars,
+            roster=word,
         )
 
     if state.open:
@@ -492,7 +579,13 @@ def step_wake(
 
 
 def step_robot_spoke(state: Addressing, *, who: str | None, now: float) -> Step:
-    """The robot finished saying something unprompted -- the window's base.
+    """The robot is saying something unprompted -- the window's PROVISIONAL base.
+
+    **THE OCCASION, NOT THE BASE, SINCE 260.** This fires before `perform`
+    speaks (`moment.py:_note_spoke`, whose comment argues the ordering), so
+    a turn arriving mid-sentence is judged against something rather than
+    against nothing; `step_speech_ended` re-stamps it when the audio stops,
+    which is the end RYAN-DECISIONS 103 names.
 
     From CLOSED this is an OPENING (a remark or a question is the robot opening
     a conversation, brief 228 step 4's second site). Inside an OPEN
@@ -508,6 +601,51 @@ def step_robot_spoke(state: Addressing, *, who: str | None, now: float) -> Step:
         )
     return _opening(
         state, who=who, now=now, reason=rows.ADDRESSING_BY_REMARK, spoke_at=now
+    )
+
+
+def step_speech_ended(state: Addressing, *, now: float) -> Step:
+    """260 STEP 2: THE ROBOT'S AUDIO STOPPED. Re-stamp the window's base.
+
+    **RYAN-DECISIONS 103: "after the robot finishes speaking, not when it
+    starts speaking".** `step_robot_spoke` is the OCCASION -- the robot is
+    about to say something -- and `REPLY_WINDOW_S`'s comment above explains
+    why that stamp has to stand as a provisional base. This is the base
+    itself, taken at the falling edge of the one speaking predicate
+    (`speaking_state.SpeakingWriter.note`), and it is the figure
+    `window_left` is finally measuring from.
+
+    **IT TRANSITIONS NOTHING AND IT OPENS NOTHING.** `step_robot_spoke`
+    cannot be reused for this: outside OPEN it routes to `_opening`, which
+    builds a FRESH `Addressing` -- a new `since`, a cleared `token`, an
+    `overheard` of 0 and (since 260) a dropped `absent_since`. Re-stamping
+    an OPENING through it would restart the episode clock and wipe the
+    absence hysteresis of the conversation it was meant to extend. OPENING
+    is also the state that MATTERS here: `window_left` returns None unless
+    `state.opening`, so the remark path -- which leaves the state OPENING --
+    is the whole of the 15.3 s and 41.8 s faults results 259 measured.
+
+    **CLOSED IS A NO-OP AND NOT AN OPEN.** Nothing is waiting for a reply,
+    so there is no base to move; opening a conversation off the end of the
+    robot's own audio is a different decision from the one 103 makes, and
+    this step does not quietly take it. The voice reply path, which stamps
+    nothing at all today, therefore gains a base only inside a conversation
+    something else already opened.
+
+    A `perform` that declines to speak never reaches this: `note` writes
+    only on a CHANGE, so a reply with no audio has no falling edge to take.
+    That is the brief's "it should not move it", true by construction rather
+    than by a guard somebody has to remember.
+    """
+    if state.state == rows.ADDRESSING_CLOSED:
+        return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_CLOSED)
+    #: `absent_since` IS NOT TOUCHED. The absence clock is about the room and
+    #: this edge is about the robot; a conversation 20 s into a departure
+    #: countdown is still 20 s into it after the robot stops talking.
+    return Step(
+        state=dataclasses.replace(state, spoke_at=now),
+        admit=True,
+        why=state.state,
     )
 
 
@@ -536,20 +674,53 @@ def step_tick(
     if state.state == rows.ADDRESSING_CLOSED:
         return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_CLOSED)
 
+    #: RYAN'S HAND, AND IT STAYS IMMEDIATE. 103 is about the room's readings
+    #: being noisy; a mute is a person pressing a button and there is nothing
+    #: noisy about it.
     if muted:
         return _close(state, now=now, reason=rows.ADDRESSING_BY_MUTE)
+
+    #: **260: THE ABSENCE CLOCK, AND IT TICKS WHETHER OR NOT IT CLOSES.** The
+    #: first absent tick starts it, any present tick clears it, and only
+    #: `REPLY_WINDOW_S` of CONTINUOUS absence is a departure. This is the only
+    #: branch that changes `state` without closing, which is also why it is
+    #: written before the window test: the clock has to advance on a tick
+    #: that the window then refuses to close on, or a gap that straddles the
+    #: window would restart its own timer for ever.
     if not present:
-        return _close(state, now=now, reason=rows.ADDRESSING_BY_DEPARTURE)
+        started = now if state.absent_since is None else state.absent_since
+        waiting = dataclasses.replace(state, absent_since=started)
+        if (now - started) >= REPLY_WINDOW_S and not waiting.inside_window(now):
+            return _close(waiting, now=now,
+                          reason=rows.ADDRESSING_BY_DEPARTURE)
+        #: Absent, but not for long enough -- or inside the window, where
+        #: decision 103 says nothing closes. The state travels so the next
+        #: tick can tell a 1 s gap from a 31 s one.
+        return Step(state=waiting, admit=True, why=waiting.state)
+    if state.absent_since is not None:
+        #: PRESENT AGAIN: the clock is cleared rather than left to expire,
+        #: because nine leaves and twelve re-key enters in fifteen minutes
+        #: (results 259 §3.2) would otherwise accumulate into a departure
+        #: from a room he never left.
+        state = dataclasses.replace(state, absent_since=None)
 
     left = state.window_left(now)
     if left is not None and left <= 0.0:
         return _close(state, now=now, reason=rows.ADDRESSING_BY_SILENCE)
 
+    #: **260 / DECISION 103: "gaze dropping should only matter after this
+    #: duration".** Decay closes only once the robot's own speech has been
+    #: over for the whole window. With `spoke_at` None -- he spoke and the
+    #: robot has not finished answering -- `inside_window` is False but the
+    #: window never ran, so the explicit `spoke_at is not None` is what keeps
+    #: decay from closing a conversation the robot has not yet answered.
     if (
         state.open
         and best_f is not None
         and follow_f is not None
         and best_f < follow_f
+        and state.spoke_at is not None
+        and not state.inside_window(now)
     ):
         return _close(state, now=now, reason=rows.ADDRESSING_BY_DECAY)
 
@@ -638,6 +809,7 @@ def _close(
     roster: str | None = None,
     who: str | None = None,
     admit: bool = True,
+    token: str | None = None,
 ) -> Step:
     """A close KEEPS the overheard count on the row and resets it on the state.
 
@@ -645,6 +817,13 @@ def _close(
     his turn and belongs in his transcript; what it buys is the withdrawal, not
     a deletion) and irrelevant to the clock-driven closes, which judge no
     utterance.
+
+    `token` is 260 AMENDMENT 2's: "Not now, Reachy." carries a wake name AND a
+    dismissal, and the row has to be able to say so. Without it the one
+    utterance in the census that holds both would be indistinguishable on the
+    surface from a dismissal that named nobody -- and that difference is the
+    whole subject of the amendment. None on every clock-driven close, which
+    judges no utterance and therefore saw no name.
     """
     shut = closed(now)
     return Step(
@@ -654,6 +833,7 @@ def _close(
             to=rows.ADDRESSING_CLOSED,
             reason=reason,
             who=who if who is not None else state.who,
+            token=token,
             chars=chars,
             roster=roster,
             overheard=state.overheard,
@@ -718,8 +898,19 @@ def from_row(row: Mapping[str, Any] | None, *, now: float = 0.0) -> Addressing:
         spoke_at = None if spoke is None else float(spoke)
     except (TypeError, ValueError):
         spoke_at = None
+    #: **260: AND THE ABSENCE CLOCK IS DROPPED FOR `spoke_at`'S REASON,
+    #: STATED ONCE MORE BECAUSE IT IS THE OPPOSITE OF WHAT IT LOOKS LIKE.**
+    #: `absent_since` is CLOCK_MONOTONIC, so a stamp from a previous boot is
+    #: not an older reading of this clock but a reading of a different one,
+    #: and `now - that` is a number with no meaning. A restored state reads
+    #: PRESENT, so the first absent tick after a restart starts a fresh
+    #: 30 s clock instead of inheriting one that might fire immediately --
+    #: which is the detection-gap close this brief exists to stop, wearing a
+    #: restart as a disguise.
+    absent_since = None
     return Addressing(
         state=state,
+        absent_since=absent_since,
         who=str(who) if isinstance(who, str) and who else None,
         since=since,
         opened_by=str(opened_by) if isinstance(opened_by, str) and opened_by else None,

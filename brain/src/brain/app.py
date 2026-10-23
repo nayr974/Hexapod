@@ -2147,6 +2147,10 @@ class Brain:
         from .speaking_state import WRITER as SPEAKING_WRITER
 
         SPEAKING_WRITER.bind(self.store)
+        #: 260 STEP 2: and the same writer's FALLING edge re-stamps the
+        #: addressing window's base. Bound here beside the store because it
+        #: is the same object's wiring, in a method so a test can drive it.
+        self._bind_speech_end_stamp(SPEAKING_WRITER)
         if self.store.current_session_id() is None:
             # First boot: open the day so `state.session_id` exists and the
             # 04:00 boundary has a previous session to name.
@@ -3102,6 +3106,29 @@ class Brain:
         if self.gates is None:
             return None
         return self.gates.note_robot_spoke(who)
+
+    def _bind_speech_end_stamp(self, writer: Any) -> None:
+        """260 step 2: give the speaking writer the end-of-speech producer.
+
+        **IT IS A METHOD SO THAT A TEST CAN DRIVE IT**, for the reason
+        `_bind_social_addressing` is one, and that reason is this change's
+        own history: `step_tick` and `step_robot_spoke` shipped green and
+        unreachable for nine days because the bind lived in `_lifespan`,
+        where nothing asserts it.
+
+        The callable resolves `self.gates` AT THE CALL and does not capture
+        it, so a process with no gate stack is a no-op rather than an
+        exception -- the same contract `_addressing_tick` keeps.
+        """
+        if writer is None:
+            return
+        writer.bind_speech_ended(self._addressing_speech_ended)
+
+    def _addressing_speech_ended(self, reason: str) -> str | None:
+        """The robot's audio stopped. Re-stamps the window's base (260)."""
+        if self.gates is None:
+            return None
+        return self.gates.note_speech_ended(reason)
 
     def _addressing_arrival(self, who: str | None) -> str | None:
         """Opener 2: perception saw somebody arrive and the robot is greeting.
@@ -5984,9 +6011,19 @@ class Brain:
 
         Brief 228 step 1 asks for the state on `/health.social` and as a
         console badge. `window_left_s` is `None` when the robot has not spoken
-        -- NOT 0.0, which means the 20 s reply window ran out -- because a
-        blank that collapses "nothing is being waited for" into "the wait is
-        over" is the fault 242 took out of the openness row's `why`.
+        -- NOT 0.0, which means the reply window ran out -- because a blank
+        that collapses "nothing is being waited for" into "the wait is over"
+        is the fault 242 took out of the openness row's `why`.
+
+        **260: `spoke_at` ON THIS PAGE IS THE END OF THE ROBOT'S SPEECH**, as
+        `Addressing.spoke_at` has always claimed and as the code only does
+        since 260 (RYAN-DECISIONS 103, "after the robot finishes speaking,
+        not when it starts speaking"). The window it bases is
+        `REPLY_WINDOW_S`, 30 s since 103 and 20 s before it, and the figure
+        is not restated here -- a second spelling of a number Ryan moves is
+        how this page came to say "20 s" about a 30 s window in the first
+        place. Brief 260 step 5 asked for this word to be checked and it
+        needed no correction, only the figure behind it.
 
         **228 STEP 1b, TWO FAULTS ON THIS ONE SURFACE, BOTH FOUND BY gx10-1
         AND BOTH ABOUT A CLOCK.** Results 228's 6.5 part.
@@ -6058,6 +6095,14 @@ class Brain:
                 now = None
             row = state.as_row()
             since = row.pop(social_rows.ADDRESSING_SINCE, None)
+            #: **260: AND `absent_since` GOES THE SAME WAY, FOR FAULT 2'S
+            #: REASON.** It is another CLOCK_MONOTONIC stamp, it arrived on
+            #: this page through `as_row()` the moment the field was added,
+            #: and raw it would read as an age that predates the process --
+            #: which is exactly what `since` did here until 228 step 1b. The
+            #: state row keeps the stamp; the human surface gets the derived
+            #: duration or nothing.
+            row.pop(social_rows.ADDRESSING_ABSENT_SINCE, None)
             return {
                 "mode": self.gates.config.addressing_mode,
                 #: **THREE STATES AND NOT TWO, UNCONDITIONALLY PUBLISHED.**
@@ -6076,6 +6121,15 @@ class Brain:
                 "open_for_s": (
                     None if now is None or not isinstance(since, (int, float))
                     else max(0.0, round(now - float(since), 3))
+                ),
+                #: 260: how long the room has READ empty, which after the
+                #: amendment is a countdown to `departure` and not a close.
+                #: None means the room reads present -- an absence of waiting
+                #: and not a wait of zero, the distinction this whole block
+                #: is written around. `absent_for` is the state's own method
+                #: so the arithmetic has one home.
+                "absent_for_s": (
+                    None if now is None else state.absent_for(now)
                 ),
                 **row,
             }

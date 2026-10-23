@@ -497,9 +497,15 @@ ADDRESSING_OPENED_BY = "opened_by"
 ADDRESSING_TOKEN = "token"
 ADDRESSING_OVERHEARD = "overheard"
 ADDRESSING_SPOKE_AT = "spoke_at"
+#: **260: THE FIRST ABSENT TICK'S STAMP, so a detection gap is not a
+#: departure.** On the row because the alternative is a conversation that
+#: survives a restart and then closes on the first empty tick after it, which
+#: is the fault 260 fixes wearing a restart for a disguise.
+ADDRESSING_ABSENT_SINCE = "absent_since"
 ADDRESSING_STATE_KEYS: frozenset[str] = frozenset({
     ADDRESSING_STATE, ADDRESSING_WHO, ADDRESSING_SINCE, ADDRESSING_OPENED_BY,
     ADDRESSING_TOKEN, ADDRESSING_OVERHEARD, ADDRESSING_SPOKE_AT,
+    ADDRESSING_ABSENT_SINCE,
 })
 
 #: THE TRANSITION ROW'S FIELDS (`social.addressing` in the ledger). `chars` is
@@ -1163,6 +1169,7 @@ __all__ = [
     "DISMISSAL_ROW_KEYS",
     "ADDRESSING_SINCE",
     "ADDRESSING_SPOKE_AT",
+    "ADDRESSING_ABSENT_SINCE",
     "ADDRESSING_STATE",
     "ADDRESSING_STATES",
     "ADDRESSING_STATE_KEYS",
