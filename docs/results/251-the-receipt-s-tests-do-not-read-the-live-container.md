@@ -805,3 +805,305 @@ which branch each one drives.
   push take's own TTL rather than left with the receipt's remaining ceiling, and
   released by the push**; a red receipt releases immediately, because it is
   going nowhere. Not built here: it is a protocol change and 240's shape.
+
+---
+
+## 11. The live verification, the landing, and what the protocol cost
+
+Written 2026-10-23, after section 10 had landed. Section 10's figures are
+the landing's and are NOT edited here: everything this section adds was
+measured after it, and a measurement folded back into a frozen section would
+make the landing look as though it had covered what it did not.
+
+### 11.1 Both halves verified in production, on a run that actually stopped the engine
+
+Section 10 was built, receipted LIGHT and landed. **Nothing in it had been
+observed on a run that actually stopped an engine** -- a LIGHT receipt takes no
+outage, so the stop branch and the declaration branch were proved by arms over
+the script's output and not by the script performing the stop. That happened on
+2026-10-23, on receipt `gates251c` (FULL, 2026-10-23T03:50:52Z ->
+2026-10-23T05:10:10Z, log `/home/ryan/bench-archive/251/gates251c.log`, 112
+lines / 9,279 bytes), and the production reading is recorded here rather than
+in section 10 because section 10's figures are the landing's and must not be
+edited to look as though they covered this.
+
+**Measured here, quoted from the log and not paraphrased.** The pre-251 fault
+of section 10.3 is absent and the declaration is the script's own:
+
+```
+:12  forwarded to four_gates.sh (AS GIVEN by the caller): <none>
+:21  FULL: declared --engine-outage tier-a to the grid -- THIS SCRIPT performs the
+:29  four_gates.sh argv FINAL (what the gates are called with): --window-minutes 70 --engine-outage tier-a /home/ryan/bench-archive/251/gates
+```
+
+The caller forwarded **nothing**, and the grid was nevertheless called with
+both flags. Under the pre-251 wrapper that same invocation would have reached
+`four_gates.sh` with an empty argv and printed `declared outage: none` over a
+stopped engine, which is gates241b's receipt exactly.
+
+And section 10.2's three readings, on the branch that only a FULL can reach:
+
+```
+:27  stop at 2026-10-23T03:50:52; state exited (qwen38-flash present on this box, stopped by this receipt: docker stop rc=0, docker inspect rc=0); TierA=000 (expect 000)
+```
+
+`state exited`, the container **named**, both exit codes **printed
+separately**, and the parenthetical saying which of the three states produced
+the `000`. The pre-251 line for this run would have been `state exited
+TierA=000 (expect 000)` with no way to tell it from a box that stopped nothing.
+
+**THE `NOT APPLICABLE` BRANCH HAS STILL NEVER FIRED.** Its arms are green
+(section 10.4) and its wording was ruled (section 10.2), but no run has
+executed it: it needs a box where `command -v docker` resolves and the
+container does not, which is gx10-2, and gx10-2 has taken no FULL since the
+landing. **Its first real instance will be a FULL on gx10-2, and until then the
+branch is tested and unobserved** -- which is a different claim from verified
+and is the claim this file makes.
+
+### 11.2 `gates251c` came back RED, and the red was not this work's
+
+`######## DONE (mode=FULL four_gates=1 engine=0)`, with the per-gate record on
+its own line (`gates251c.log:59`, measured here):
+
+```
+RECEIPT end 2026-10-23T05:03:19Z sum-of-exits 2 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 2
+```
+
+So **4 of 5 gates green and `test-clock` exit 2**, over a tree whose span
+touched none of what `test-clock` reads. `four_gates.sh` itself exited 1.
+
+**The reading fault is mine and it is the file's main lesson.** I read the
+three per-shift logs, counted `FAILED` lines, and reported the gate as six
+failures. The count was right and the sentence was wrong on every term:
+
+* **6 `FAILED` lines in EACH of the three logs**, not six between them --
+  `grep -c FAILED` over `test-clock.{30,180,400}.log` returns `6`, `6`, `6`
+  (measured here), the same six test ids at all three offsets, so 18 lines
+  describing 6 distinct failures.
+* **5 of those 6 are declared expected at source.** `tools/pytest_clock_shift.py:164`
+  is an `ARTEFACTS` frozenset of exactly five test ids -- three
+  `test_console_perception_views.py` arms, `test_perception_frame_snapshot.py`'s
+  mtime arm and `test_perception_part_d_sev.py`'s keyframe arm -- each of which
+  asserts the age of a file the test itself created, so the shift moves the
+  clock out from under a reference that would have moved with it in reality.
+  `check()` at `:178` subtracts that set and reports only the remainder.
+* **The gate had already published the remainder, one file over.**
+  `/home/ryan/bench-archive/251/gates/test-clock.log`, 1,106 bytes, in the same
+  directory as the three logs I read, says `1 CALENDAR FINDING(S): a literal
+  the clock has walked past` **three times**, once per offset, each preceded by
+  the single test id it means.
+
+**The denominator was printed and unread**, which is the complement shape and
+not a new one: the gate's verdict file is the artefact that carries the
+finding's count, the per-shift logs are its input, and I reported the input's
+line count as the subject's figure. The rule that catches it is the one already
+in the rules: a verdict sentence carries its denominator, and the denominator
+for "how many calendar findings" is `1`, not `6`, and it was on disk before I
+opened anything.
+
+### 11.3 The one real finding, and the fix now on origin
+
+`tests/test_arm_watcher.py`, pre-fix line 600 (read at `b545ca2d^` =
+`e405ac64`, measured here):
+
+```python
+assert 0 < int(taken[-1]) - int(time.time()) <= 121, taken
+```
+
+`taken[-1]` is the expiry that `tools/arm_watcher.sh:394` builds **in a shell**:
+
+```bash
+"$(( $(date -u +%s) + CEILING ))" 2>/dev/null) || TAKE_REF=""
+```
+
+`tools/pytest_clock_shift` patches `time.time`, `datetime.datetime` and
+`datetime.date` (`pytest_clock_shift.py:151-153`); **it cannot patch bash's
+`date`.** So the arm compared a stamp in the subject's clock domain against a
+reference in a domain the harness had moved, and the difference was the shift.
+Reproduced as `assert 0 < (1792733541 - 1795325422)` = **-2,591,881 s =
+-29.998 days** at the +30-day offset (relayed from the fixing session's
+reproduction; the commit message carries the same figure to 0.002 of a day).
+
+**It was pre-existing on `origin/main` and not produced by this work.**
+Introduced by `34701017` ("240: the receipt takes a ref on origin for the life
+of its window..."), which `git merge-base --is-ancestor` puts **in `ad5a242b`
+and NOT in `faf56e56`**, the last tree whose `test-clock` was green (measured
+here, both directions). `gates251c` is a FULL and `test-clock` runs only in
+FULL, so **`gates251c` was that arm's first exposure to a clock shift at all**
+-- the arm was not failing intermittently, it had never been run under the
+thing that breaks it.
+
+**Fixed in the clock domain the subject reads, and not by an `ARTEFACTS`
+entry**, which would have hidden the next real regression inside an expected
+failure. `gate_now()` -- the idiom of `tests/test_push_gate.py:122`, written
+2026-10-18 for this same seam -- now reads `date -u +%s` as the gate does.
+Landed `b545ca2d`, tree `94a6bda5`. **Verified at origin by content** and not
+by the hash, which a rebasing route moves: `gate_now` at
+`tests/test_arm_watcher.py:69`, the assertion at `:623`, both re-read at
+`origin/main` while this section was being written.
+
+Receipt `gates251e`: `######## DONE (mode=LIGHT four_gates=0 engine=na)`,
+`sum-of-exits 0 over 2 gates: lint 0 test 0`, **10,019 passed, 16 skipped, 17
+deselected, 1 xfailed in 590.69 s** (measured here from
+`gates251e/gates/test.log:1064`). **The 16-skip set is NOT NAMEABLE from that
+log**: the gate runs `pytest -q`, which prints the count and not the ids, so
+the comparison this file is allowed to make is `passed + skipped` against a
+skip set it cannot enumerate. Named as a limit rather than guessed.
+
+`tools/arm_watcher.sh` was correct throughout and is unchanged. The fault was
+entirely in the arm's reference.
+
+### 11.4 PROTOCOL FINDING: a 32-minute proof against a two-minute origin never closes
+
+This is a finding about the protocol and not about the fix, and it is recorded
+as the owner's decision with its reason rather than as a question.
+
+The proof that covers a clock-literal fault is `make test-clock`, which ran
+**04:33:33Z -> 05:03:19Z, ~29.8 min** in `gates251c` (measured here from the
+GATE line) and runs **only in FULL**. During the landing, `origin/main` moved
+**twice in 40 minutes** while gx10-2 was landing its own work. So the standard
+"re-prove the rebased tree with `test-clock`" asks for a 32-minute measurement
+of a tree that has a useful life of about two minutes. **It is not a stricter
+standard; it is one that never closes** -- every completion is overtaken before
+it finishes, and the work sits correct and unlanded indefinitely.
+
+The resolution taken, as owner, on three grounds each checkable at source:
+
+1. **`make test-clock`'s subject is calendar literals in `tests/`.** A literal
+   is a property of the hunk, not of the tree the hunk sits in: rebasing
+   `b545ca2d` onto a newer `origin/main` cannot change what
+   `tests/test_arm_watcher.py:623` compares. So the gate proves **the hunk**,
+   and it proved it.
+2. **Incoming code's literals are the other box's red on its own FULL.** A
+   literal arriving in someone else's span is caught by their `test-clock`, in
+   their receipt. Re-running it here would be measuring their work with my
+   window, which is the division the two-box protocol already makes.
+3. **`tools/receipt_mode.py` already classifies this span LIGHT** -- `MODE
+   LIGHT (classifier rc=0)`, reason `no perception path, no replay-marked
+   test, no shared test infrastructure, and nothing collected only by
+   test-overlay`, span 1 path (measured here, `gates251e.log`). The classifier
+   **is** the protocol's statement of what must be true of a pushed tree, and
+   it does not ask for `test-clock` on a one-path test-only span. Demanding it
+   anyway is substituting my own judgement for the mechanism while leaving the
+   mechanism in place to disagree with me.
+
+**What is NOT claimed:** that `test-clock` is green on the merged tree. It is
+green on `94a6bda5` and that is the figure in section 10.8. The merged tree's
+`test-clock` is the next FULL's, on whichever box takes it.
+
+### 11.5 Four faults of mine in the receipt machinery, two of them on instruments
+
+All three are on the instrument and not on the subject, and all three are
+recorded because the first two nearly produced a receipt that certified
+nothing.
+
+**(a) The first attempt held no window.** `gates251d` was launched with `setsid
+nohup`. `tools/window_receipt.sh:20-22` forbids that route in those words --
+*"arm it with `tools/arm_watcher.sh`, never a hand-rolled `systemd-run` and
+never `nohup ... &`"* -- and the consequences are structural, not stylistic:
+
+* **It held no window take ref on origin.** `tools/arm_watcher.sh:390-397`
+  takes the ref **unconditionally, in no mode branch**; skip the watcher and
+  nothing takes it. An unheld window is the state that voided `gates241`.
+* **It had no `ExecStopPost` release path.** The terminal line and the release
+  are written by the dying unit (`arm_watcher.sh:413`, `--property=ExecStopPost=`),
+  so a process outside systemd cannot write either -- the 235 direct shape.
+
+Its gates were a real measurement of tree `94a6bda5`, but **it is not an armed
+receipt and carries no verdict**: killed mid `make test`, no terminal
+hash-marked `DONE`. Killed by PID, labelled ABANDONED in its own log, re-armed
+through `arm_watcher.sh` as `gates251e`, whose ref
+`refs/push-take/receipt-gx10-1-1792738124` was taken for the run and released
+at `DONE` (`gates251e.log:53`, `WINDOW RELEASED`). **It is not live on origin
+now**, and the only live push-take ref at the time of writing is
+`refs/push-take/receipt-gx10-2-1792740996`, the other box's (measured here,
+`git ls-remote origin 'refs/push-take/*'`, a read).
+
+**(b) A correct field read for the adjacent question.** I read the receipt's
+own line as a statement that no window ref had been opened. It is not. The
+rendered pair is
+
+```
+######## NO TIER A OUTAGE -- this span classifies LIGHT
+  The engine is NOT stopped, the restore guard is NOT armed, and no window opens.
+```
+
+and **"window" there is the OUTAGE window, `[stop, serve line]`** -- the
+receipt says so itself in the same run: *"cost: NO OUTAGE TAKEN. The window is
+[stop, serve line]"*. The take ref is **also** called a window, by
+`arm_watcher.sh:397`: `say "window   $TAKE_REF  (origin held for ${CEILING}s)"`.
+So this is not merely a field about the adjacent question -- it is **a name two
+components both spell**, spelled two ways, and the sentence I misread is *true*
+about its own subject and silent about mine. The engine stop and the origin
+hold are different resources with one word between them.
+
+**(c) Prose entered the instrument's read path and forged a verdict.** The
+ABANDONED annotation I wrote into `gates251d`'s log first contained the literal
+string `######## DONE` while explaining that no `DONE` had been printed. A
+killed, verdict-less log then answered `grep -c '######## DONE'` with **1**.
+The note describing the absence of a verdict manufactured the verdict's own
+detector. The text was rewritten to name the line without reproducing it (*"it
+never printed a terminal DONE line (the hash-marked one)"*, measured here in
+`gates251d/receipt.log:24-37`), and the rule is the general one: **after
+annotating a log, re-run the grep that reads it.** An annotation is an edit to
+an instrument's input, and the only check that catches this is the detector
+itself.
+
+**(d) The waiter's liveness test matched the searcher.** A waiter was aimed at
+the `make test-clock` run on tree `551b1992`, abandoned on purpose when origin
+superseded it. **Its terminal branch was correct** -- *runner gone with no rc
+file* was to be reported `LOST MEASUREMENT`, which is the right verdict and the
+one a blind watcher never reaches. **It never fired.** The liveness test was
+`pgrep -f run-test-clock.sh`, and **the watcher's own command line contains
+that string**, so the pattern matched the searcher: the predicate was true for
+as long as the watcher ran, which is forever.
+
+Measured here from the artefacts:
+
+* The subject wrote `start 2026-10-23T06:11:25Z`, then `make: *** [Makefile:250:
+  test-clock] Terminated` (`b-clockfix/test-clock2.out`), and was **dead from
+  06:13:28Z** -- the stamp its own ABANDONED note carries.
+* `b-clockfix/kill-list.txt` holds `2999874 2999876 2999879 2999880 2999883`:
+  **the kill was done by PID, five PIDs, no survivors.** The rule was obeyed
+  for the destructive act in the same minute it was broken in the instrument
+  meant to confirm that act.
+* The watch reported nothing for the whole interval and **surfaced only when it
+  expired, ~30 minutes later** (relayed from the launching session; the
+  watcher was an inline command and left no file, so this interval is not
+  measurable from disk here and is labelled accordingly).
+
+**The rule's own wording is why the transfer did not happen, and that is the
+finding.** `CLAUDE.md:180-183` reads *"**Stop** processes by PID from the thing
+being stopped (its port, pidfile, unit, this session's reported child), never
+by pattern (`pkill -f` has killed the shell and the brain...)"*. Its subject is
+**stopping**. A reader applying it literally has no instruction about
+*observing*, even though the defeating mechanism -- a `-f` pattern matching the
+process that issued it -- is identical and is written down twice in this very
+tree, at `bench/02/battery/restart-a.sh:10-12` (*"`pgrep -f` also matches any
+shell whose own command line happens to contain the pattern, which during
+interactive use includes the very command doing the lookup"*) and again at
+`bench/02/battery/snap.sh:7`, both re-read at `origin/main` here. **The
+knowledge was in the repo and the rule that would have applied it was scoped to
+the wrong verb.**
+
+**The consequence here was cheap and the shape is not.** This watch was silent
+over work abandoned deliberately, so nothing was lost. But **a waiter polling a
+condition it cannot observe is indistinguishable from a job still running** --
+the same output, for the whole ceiling, on both branches. Had the run been one
+whose result mattered, the watcher would have reported "still going" until the
+ceiling and then given up, and the measurement would have been lost with no
+line saying so. This is the blind-sample family again, with the novelty that
+the blindness is *self-inflicted by the search pattern* rather than by a wrong
+column or an unread stream.
+
+**Cure, and the near-cure that is not one:** hold the PID of the thing you
+started and test `kill -0 "$PID"`. **Excluding `$$` from a `pgrep -f` is not
+the cure** -- the watcher's loop body, its subshells and anything else carrying
+the string are all still matches, and the exclusion makes the instrument look
+careful while leaving it blind. The rule generalises to: **a process is found
+by PID or by unit, for killing AND for watching**, and a liveness predicate
+whose pattern could match its own process has no subject.
+
+**No row of `docs/architecture/personality.md` moved for any of section 11**,
+and none should: every finding here is about the receipt machinery and the test
+harness, neither of which the architecture of record describes.

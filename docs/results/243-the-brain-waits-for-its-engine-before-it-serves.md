@@ -698,3 +698,232 @@ line and not before -- is step 3's too. Its results go in this section.
   probed and the figure cannot be read as a claim about any box.
 * `systemctl --user` was used only with `show`, `cat`, `status` and
   `list-units`. No write verb, no `daemon-reload`, no `make units-install`.
+
+## 8. The live arm, both halves: the barrier observed under a real outage
+
+This is the arm section 6 owed -- an engine stop and a brain restart inside a
+receipt window, read as the brain's main process starting **after** the
+engine's serve line. It is numbered 8 rather than folded into section 6 so
+that section 6's statement of what was owed stays readable as what it was.
+
+**THE OCCASION ARRIVED BY ACCIDENT, AND THAT IS THE FIRST FINDING.** This arm
+needs a FULL receipt, because only a FULL stops Tier A. It got one on the back
+of `gates251c`, whose span had nothing to do with 243. Measured here from
+`/home/ryan/bench-archive/251/gates251c.log:8-11`:
+
+```
+######## MODE FULL  (classifier rc=1, tool .../tools/receipt_mode.py)
+    mode: FULL
+    reason: FULL: tools/four_gates.sh is shared test infrastructure (tools/four_gates.sh), which reaches tests this span does not name
+    span: 2 path(s) (origin/main..HEAD)
+```
+
+`tools/four_gates.sh` is in `tools/receipt_mode.py`'s `SHARED_INFRA` tuple
+(`:81-86`, re-read at `origin/main`), so a two-path change to the gate wrapper
+forced a seventy-minute engine outage that 243 could ride. **Had that change
+not happened, this arm would still be unobserved.** The general statement is
+the one worth keeping: **a fix whose verification needs an expensive occasion
+can sit correct and unverified for days**, and its record will read as proven
+by tests the whole time. 243's barrier had been in the tree and live since its
+publish with no run that had ever exercised it against a real absence.
+
+### 8.1 First half: the restart blocks in `ExecStartPre`
+
+With Tier A `exited`, `systemctl --user --no-block restart brain.service` left
+the unit (relayed from the observing session's `systemctl --user show`):
+
+```
+MainPID=0  ActiveState=activating  SubState=start-pre
+```
+
+**`start-pre` is the whole claim of the first half.** The unit is not failed,
+not timed out and not serving: it is held in `ExecStartPre`, which is what a
+barrier is supposed to look like from outside. A brain that started anyway
+would read `ActiveState=active` here with an unaligned prefix behind it, which
+is the pre-243 behaviour and section 2.3's measured fault.
+
+### 8.2 Second half: the main process starts after the serve line
+
+Read from systemd's own per-exec record rather than from a log grep, because
+`brain.log` cannot say when `ExecStartPre` returned (relayed, `systemctl --user
+show brain.service`):
+
+```
+ExecStartPre=/home/ryan/Repos/Hexapod/deploy/wait-engine.sh tier-a
+  ran 2026-10-23T05:03:20Z -> 2026-10-23T05:10:08Z  status=0   (408 s)
+ExecMainStartTimestamp = 2026-10-23T05:10:08
+```
+
+And the engine's own last serve line, measured here from
+`gates251c.log:32`:
+
+```
+TierA 200 after ~414s; last serve line 2026-10-23T05:10:08.038143159Z; this start 2026-10-23T05:00:53.32049468Z
+```
+
+**So: serve line 05:10:08.038, `ExecStartPre` returns 05:10:08 status=0,
+`ExecMainStartTimestamp` 05:10:08.** The brain's main process starts after the
+engine serves, and **the barrier is what makes it so** -- the ordering is not
+luck, because the 408 s the barrier spent is exactly the interval in which an
+unbarriered brain would have started and latched unaligned.
+
+Two further readings:
+
+* **The `tts` and `stt` barriers each cleared at 05:10:08 on probe 1.** They
+  run after tier-a (`deploy/brain.service:364`, `:372`, `:382`, tier-a first,
+  measured here at `origin/main`), and both speech services had been up
+  throughout; the tier-a barrier absorbed the entire wait. Their probe-1 clear
+  is the evidence that the barrier chain costs nothing once its subject is up.
+* **The engine's cold load was 554.7 s**, not 408 s: started
+  05:00:53.320 and serving 05:10:08.038 (computed here from the two stamps on
+  `gates251c.log:32`). The barrier only began waiting at 05:03:20, so it
+  observed 408 s of a 555 s load. **The 408 s is the barrier's wait, not the
+  engine's load time**, and the two are not interchangeable.
+* **The engine was started by the GUARD, not by the receipt's own
+  `start_engine`.** The guard was armed at 03:50:52 to fire at 05:00:52
+  (`gates251c.log:25`); the container's `StartedAt` is 05:00:53.320, and the
+  receipt's own `docker start qwen38-flash` ran at **05:03:19.527**
+  (`gates251c.log:31`) against an already-running container. **The guard
+  ceiling fired inside the serve wait** -- the receipt did not lose anything by
+  it here, but the record should not be read as "the receipt restored the
+  engine at 05:03:19".
+
+### 8.3 A PRE-REGISTERED PREDICTION, REFUTED
+
+Written down before the stamps were read: **`TimeoutStartSec` would fire
+first.** It is 1860 s (`deploy/brain.service:527`, measured here;
+`TimeoutStartUSec=31min`, relayed from `show`). **It never fired.**
+
+The barrier cycles, relayed stamps with the arithmetic computed here:
+
+| cycle | from | to | seconds |
+|---|---|---|---|
+| 1 | 03:52:39 | 04:02:25 | **586** |
+| 2 | 04:02:40 | 04:22:42 | **1202** |
+| 3 | 04:22:57 | 04:42:59 | **1202** |
+| final (cleared) | 05:03:20 | 05:10:08 | 408 |
+
+with 15 s between cycles both times, and `NRestarts=7` (relayed). **3 barrier
+cycles are measured here out of 7 restarts counted** -- the denominator is
+stated because the other four have no stamps in this record and must not be
+assumed to look like these.
+
+**Why the prediction was wrong, and this part IS explained:** the barrier gives
+up on its own bound before the unit's timeout can be reached.
+`deploy/wait-engine.sh:157-171` loops `while i < tries`, and on exhaustion
+prints its refusal and `exit 1`; `tries=600`, `interval=1`
+(`wait-engine.sh:61-62`, measured here). A failing `ExecStartPre` fails the
+start, and `Restart=on-failure` (`brain.service:529`) restarts it. So the unit
+never spends 1860 s in a single start attempt -- the longest measured attempt
+is 1202 s. **`TimeoutStartSec` is not the binding constraint; `tries ×
+interval` is.** The prediction was wrong because it named the outer bound when
+an inner one terminates first.
+
+**600 s VS 1202 S FROM ONE UNCHANGED SCRIPT IS UNEXPLAINED, and is recorded as
+an open question rather than a cause.** Cycle 1 is 586 s and cycles 2 and 3 are
+1202 s each, from the same `tries=600 interval=1` with no edit between them.
+
+**The obvious cause was measured and refuted.** The tier-a URL is loopback, and
+**a closed loopback port refuses in 4 ms** (measured), so `curl -m 2` returns
+on connection refusal and does not spend its timeout. `-m 2` probe timeouts are
+therefore not the mechanism.
+
+**And the arithmetic does not fit either, which is the sharper refutation.**
+The seductive fit is "600 probes × ~2 s = 1202 s", but that omits `interval`:
+one iteration is `probe + sleep 1`, so if every probe burned its full `-m 2`
+the cycle would be 600 × 3 s = **1800 s**, not 1202. To land on 1202 s each
+iteration must cost 2.003 s, i.e. a **~1.0 s** probe, which is neither the 4 ms
+refusal nor the 2 s ceiling. **An arithmetic fit is not a cause, and this one
+is not even a fit** -- it only looked like one because the term that was
+dropped is the one with a known value.
+
+**A DISCREPANCY IN THE FIGURES THIS SECTION WAS GIVEN, stated rather than
+smoothed:** cycle 1 is **586 s**, and 586 s is **below the floor the stated
+mechanism allows**. 600 iterations of `probe + sleep 1` cannot take less than
+600 s, and with a 4 ms refusal the floor is ~602 s. So cycle 1 was not a
+600-probe exhaustion, and either its stamps bound something other than one
+barrier run or `tries` was not 600 for it. **It is called ≈600 s in the
+handover and it does not compute**; whichever of the two it is, it needs
+re-deriving before anyone reasons from the 586 s.
+
+### 8.4 `wait-engine.sh:170` reports the sum of its sleeps as elapsed time
+
+```bash
+echo "wait-engine: $engine did not answer $url in $((i * interval)) s ($i probes, -m ${probe_timeout}); refusing to start ..." >&2
+```
+
+`$((i * interval))` is **the sum of the sleeps**, and it equals wall time only
+when probes are instant -- i.e. **never in the case the refusal exists for**,
+since a probe that is instant is a port that answers or refuses at once. On the
+1202 s cycles this line would have said **"600 s"**. Found by this read, at
+`origin/main`, and not fixed here: it is a code change and this section is a
+measurement.
+
+### 8.5 Reconnect from the dialling side, and my own grep fault beside it
+
+The reading gx10-2 asked for: after a brain absence of **77.5 min**
+(03:52:39 -> 05:10:08, computed here; the handover said 79 minutes, and the
+stamps it supplied give 77.5 -- the difference is which end is the restart
+command and which is the serve line), **the brain's `tts` and `stt` each
+answered on probe 1**, and `brain.log` holds **0 timestamped
+reconnect/websocket lines after 05:10**. Nothing had to be re-dialled by hand
+and nothing flapped on the way back up.
+
+**The fault that nearly buried that, and it is mine.** An unanchored
+`reconnect|websocket` grep over `brain.log` returned **766 of 768 matching
+lines**, which read as a reconnect storm. Normalising the matched text showed
+**every one was `roonapi`** -- a music integration, not a speech service and
+not the brain's own dialling. Counted properly: **383 connect/lose cycles
+between 03:31:12 and 03:52:15**, which is 1,263 s, **one every 3.30 s**. They
+were **cleared by the restart**: 8 roon lines after 05:10, core reachable, 0
+flaps in the following 7 min. **A grep wider than its subject counted a pool
+and called it a population**, and the population it reported was 766 lines
+about something else.
+
+**`brain.log.1` rotated at 186 MB**, against 1-26 MB on other days, which is
+consistent with the roon flapping running far longer than this window.
+**This is a dated observation with no live subject, not a present defect:**
+the flapping stopped at the restart and nothing here measures it since, so it
+must not be carried forward as an open fault. It is recorded so that whoever
+sees a 186 MB rotation knows what it was.
+
+**And a bracketing fault worth its own paragraph.** To restrict `brain.log` to
+after the restart I used
+
+```
+awk '$1" "$2 >= "2026-10-23 05:10"'
+```
+
+which **admits every untimestamped line**, because uvicorn's lines begin
+`INFO:` and `"INFO:"` sorts above `"2026-..."` in a string compare. **A string
+compare used as a time filter fails OPEN on exactly the lines whose time cannot
+be established** -- the ones a time filter exists to exclude. The failure
+direction is the dangerous one: it inflates an "after the restart" count with
+lines that may predate it, and it does so silently, because the admitted lines
+look like ordinary matches. Any count in this section taken after 05:10 was
+re-derived with a timestamp-anchored pattern.
+
+### 8.6 What section 6 still owes, and what this closes
+
+* **Closed by this section:** the live arm -- the brain's main process starting
+  after the engine's serve line, under a real outage, read from systemd's
+  per-exec record.
+* **Confirmed at source, not by the loaded unit:** `deploy/brain.service` at
+  `origin/main` has **five** `ExecStartPre` entries, **three** naming
+  `wait-engine.sh`, **tier-a first** (`:364`, then tts `:372`, then stt
+  `:382`), and `TimeoutStartSec=1860` (measured here, `grep -c '^ExecStartPre='`
+  = 5, matches printed). Section 6 asked for this read back from `systemctl
+  --user show`; the barrier demonstrably ran in 8.2, so the install has
+  happened, but **this section did not run `systemctl` and the figures above
+  are the FILE's, not the loaded unit's.**
+* **Still open:** the **latch** of section 5 is untouched, as section 5 says.
+  The barrier removes the boot race only; a Tier A that dies *after* the
+  barrier clears still latches the brain unaligned, and this run is an instance
+  of exactly the event that does it.
+* **Still open:** the **586 s vs 1202 s** question of section 8.3, and the
+  figure-level discrepancy in the 586 s itself.
+
+**No row of `docs/architecture/personality.md` moved for section 8**, and none
+should: this is a measurement of a barrier the record already carries, and
+section 8.4's finding is a reporting bug in a deploy script the architecture of
+record does not describe.

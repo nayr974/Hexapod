@@ -1839,3 +1839,131 @@ number is a question, not a verdict.
    until the next gated restart.
 4. **`addressed` has no distribution** and cannot have one until
    `BRAIN_DECIDE_ADDRESSED` is set; that is RYAN-DECISIONS 100 and his.
+
+---
+
+## 10. The 77-minute brain absence: the listening path's reconnect, read from the dialling side
+
+An unplanned exposure, recorded here because 228's subject is the path a voice
+turn travels and this is the first time that path lost its brain for over an
+hour. **The barrier half of this observation belongs to 243 and is written up
+there (results 243 section 8); this section records only what bears on 228**
+and does not repeat the systemd analysis.
+
+**The occasion arrived by accident.** `gates251c` took a FULL receipt on
+2026-10-23 because `tools/four_gates.sh` is in `tools/receipt_mode.py`'s
+`SHARED_INFRA` tuple (`:81-86`, read at `origin/main`), and only a FULL stops
+Tier A. Nothing about that span concerned 228. **The exposure this section
+reports was therefore unpurchased**, and a reading that needs an expensive
+occasion will keep waiting for someone else's accident.
+
+### 10.1 The reading gx10-2 asked for: the speech services answered on probe 1
+
+With Tier A stopped and the brain held in its start barrier, the brain was
+**absent for 77.5 minutes** -- 03:52:39 to 05:10:08 (computed here from the
+stamps the observing session supplied; the handover said 79 minutes, and the
+1.5-minute difference is which end is taken as the restart command and which as
+the engine's serve line, so the figure is given as computed and the discrepancy
+is named rather than averaged).
+
+On the way back up, **the brain's `tts` and `stt` barriers each cleared on
+probe 1** (relayed, `systemctl --user show brain.service` per-exec records;
+`deploy/brain.service:372` and `:382`, read here at `origin/main`), and
+**`brain.log` holds 0 timestamped reconnect or websocket lines after 05:10**.
+
+**What that refutes:** the worry that a long brain absence leaves the speech
+services needing to be re-dialled, or flapping as they come back. It does not.
+Both answered immediately, from the dialling side, after 77.5 minutes with no
+peer. **What it does NOT establish** is anything about a *short* absence, a
+*partial* one, or an absence in which the services themselves restarted --
+this is one exposure, of one shape, and the denominator is 1.
+
+### 10.2 The grep fault that nearly reported a reconnect storm
+
+**Mine, and it would have published the opposite conclusion.** An unanchored
+`reconnect|websocket` grep over `brain.log` returned **766 of 768 matching
+lines**. Read as written, that is a service reconnecting hundreds of times
+around a brain outage -- precisely the regression 10.1 exists to rule out.
+
+**Normalising the matched text showed every one of them was `roonapi`** -- a
+music integration, not a speech service, not the brain's own dialling, and
+nothing 228 gates. Counted properly once the subject was known: **383
+connect/lose cycles between 03:31:12 and 03:52:15**, an interval of 1,263 s,
+**one every 3.30 s** (computed here). They were **cleared by the restart**: 8
+roon lines after 05:10, core reachable, **0 flaps in the following 7 minutes**.
+
+**A grep wider than its subject counted a pool and called it a population.**
+The pattern was right for the words and wrong for the question: `reconnect` and
+`websocket` are vocabulary shared by every client in the process, and the
+population I needed was "the speech services' reconnects", which no text
+pattern selects. The cure that worked was the dull one -- **print what the
+pattern matched** and normalise it before counting -- and it is the cure
+because the fault is invisible in the count alone: 766 is a plausible figure
+for the wrong subject and for the right one.
+
+**A dated observation with no live subject, and NOT a present defect.**
+`brain.log.1` rotated at **186 MB**, against 1-26 MB on other days, which is
+consistent with the roon flapping having run far longer than this window. The
+flapping stopped at the restart and nothing here measures it since, **so this
+must not be carried forward as an open fault** -- it is recorded so that
+whoever next sees a 186 MB rotation knows what it was, and a reader who wants
+it as a present claim has to go and measure it.
+
+### 10.3 A string compare used as a time filter fails OPEN
+
+To restrict `brain.log` to after the restart I bracketed with
+
+```
+awk '$1" "$2 >= "2026-10-23 05:10"'
+```
+
+which **admits every untimestamped line**, because uvicorn's lines begin
+`INFO:` and `"INFO:"` sorts above `"2026-..."` under a string compare. **The
+failure direction is the dangerous one:** a time filter exists to exclude lines
+outside the interval, and this one admits exactly the lines whose time cannot
+be established, silently, looking like ordinary matches. It inflates any
+"after the restart" count with material that may predate it -- including, here,
+the roon lines of 10.2, which is how a cleared flap could have been reported as
+continuing. Every count in this section taken after 05:10 was re-derived with a
+timestamp-anchored pattern.
+
+### 10.4 Section 9.6 item 3, partly discharged -- and why a restart is not the proof
+
+Section 9.6 item 3 said the three publish-surface fixes of section 8.3 were on
+origin and **not yet live on the robot**, with `open_for_s` still publishing the
+box's uptime until the next gated restart. **A brain restart completed at
+2026-10-23T05:10:08Z**, so that precondition has occurred.
+
+**But a restart is not by itself evidence that an origin fix is live, and this
+box is the case that shows why.** The units run from the live checkout
+(`deploy/brain.service:364` names `/home/ryan/Repos/Hexapod/deploy/...`), and
+that checkout is **34 commits behind `origin/main`** (measured here, `git
+rev-list --count HEAD..origin/main` = 34, and live `HEAD` **is** an ancestor of
+`origin/main`). A restart publishes whatever the live checkout holds, which in
+general is not what origin holds.
+
+So the claim was settled **by content, on the path in question**, which is the
+only check that survives this: `brain/src/brain/app.py`'s
+`_addressing_health` publish block -- `clock_read`, `window_left_s` taking the
+gate's clock, and `open_for_s` derived from the same `now` with `None` for an
+absent stamp -- is **byte-identical between the live checkout and
+`origin/main`** (measured here, the two files differ overall, md5 `1a46b1da...`
+live against `a24ba77d...` at origin, while the **11-line publish block is
+equal, sha256 `bdfc6dab...` on both sides**). So **the fixed code is running.**
+
+**What is still owed, and it is a smaller thing than it was:** the published
+*values* were not read. This section establishes that the fixed lines are in the
+running tree, not that the surface now reports a correct `open_for_s` -- that
+needs a read of the live health surface, and no such read was taken here. The
+honest state of item 3 is **code live, surface unread**.
+
+**The rule this hands forward:** when a record says "not live until the next
+restart", the restart is the *precondition* and the proof is a **content
+comparison of the specific path** between the running checkout and origin. On a
+box whose checkout trails origin by 34 commits, "there was a restart" and "the
+fix is live" are different claims, and only the second one is about the code.
+
+**No audit row of `docs/architecture/personality.md` moved for section 10**,
+and none should: 10.1 is an exposure reading, 10.2 and 10.3 are faults in my
+own instruments, and 10.4 narrows an owed item that the record already carries
+in its 2.5 / 3.2 / 3.3 rows without changing what any of them claims.
