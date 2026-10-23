@@ -1282,6 +1282,200 @@ def test_AN_EXPIRED_HOLD_REFUSES_NOTHING_and_says_how_long_ago(work):
     assert "EXPIRED" in shown.stdout and "refuses nothing" in shown.stdout
 
 
+# -------------------------------------------------- 251: what the window OWNS
+#
+# **THE GAP THESE ARMS CLOSE IS AN INCIDENT AND NOT A TIDINESS.** During gates228b
+# (2026-10-22 23:1xZ) gx10-2 told gx10-1 that its 160 calls to the decision service
+# were "independent of the receipt": it had checked whether the run touched its
+# SPAN and answered that correctly, while the question was whether it touched its
+# BOX, where the decision service runs. The hold's vocabulary was tree, mode and
+# due -- nothing in it named what else cannot run on the machine, so nothing made
+# the span check visibly the wrong check. The mirror was live at the same hour: a
+# brain restart on gx10-1 re-dials gx10-2's STT, TTS and decision service.
+#
+# Every arm below DRIVES THE ENTRY POINT, as the rest of this file does.
+
+
+def owns_lines(out: str) -> list[str]:
+    """Every OWNS line in the gate's output, as the text AFTER the label.
+
+    Anchored on the stripped line's START and never on the substring "owns":
+    the rendered absence sentence contains the words `owns nothing` inside it,
+    so a substring reader would count the sentence as a second line and a
+    pattern wider than its subject counts a pool and calls it a population
+    (CLAUDE.md). The label differs by speaker on purpose -- `--hold-show` says
+    `owns`, the record and the refusal say `they own`, because one is about
+    this box and the others about the box that announced.
+    """
+    got = []
+    for raw in out.splitlines():
+        s = raw.strip()
+        for label in ("they own ", "owns "):
+            if s.startswith(label):
+                got.append(s[len(label):].strip())
+                break
+    return got
+
+
+SERVES = "gx10-2: the decision service, STT, TTS"
+
+
+def test_THE_HOLD_CARRIES_WHAT_THE_OTHER_BOX_SERVES_and_not_only_its_span(work):
+    """**THE FOURTH FIELD, driven end to end: recorded, shown, and refused with.**
+
+    RED BEFORE THE FIX FOR THE FAULT'S OWN REASON, which is sharper than "the
+    field is missing": `read -r tree mode due` gives the LAST variable the rest
+    of the line, so the owns list landed inside `$due`, `epoch_of` returned
+    empty and the pre-251 gate answered **exit 2, "the due time does not parse
+    as a stamp"** -- an announcement carrying what the box serves was not
+    ignored, it was REFUSED.
+    """
+    got = gate(work, "--hold-from", f"abc123 FULL {iso(60)} {SERVES}")
+    assert got.returncode == 0, got.stdout
+    assert hold_file(work).is_file(), got.stdout
+    assert SERVES in got.stdout, got.stdout
+
+    shown = gate(work, "--hold-show")
+    assert shown.returncode == 14, shown.stdout
+    assert owns_lines(shown.stdout) == [SERVES], shown.stdout
+
+    #: and the three fields it already had are UNHARMED by the fourth: the due
+    #: time still parses, which is the whole of the pre-fix red.
+    assert "abc123" in shown.stdout and "LIVE" in shown.stdout, shown.stdout
+
+
+def test_A_HOLD_WITH_NO_OWNS_LIST_IS_VISIBLY_ABSENT_AND_NOT_EMPTY(work):
+    """**AN ABSENT LIST IS NOT "OWNS NOTHING", and the two must not print alike.**
+
+    A `getattr` default cannot report ABSENT (CLAUDE.md): an empty field after
+    an `owns` label reads as a box that serves nothing, which is a CLAIM, while
+    what happened is that nobody said. Only one of those two is safe to act on,
+    so the record spells the difference rather than leaving it to the reader.
+
+    This also pins the compatibility half: the three-field form is RECORDED, not
+    refused. A protocol that refused the old spelling would turn a missing
+    courtesy into a box that cannot record the hold it was just told about.
+    """
+    got = gate(work, "--hold-from", f"abc123 FULL {iso(60)}")
+    assert got.returncode == 0, got.stdout
+    assert hold_file(work).is_file(), "the three-field form stopped recording"
+
+    shown = gate(work, "--hold-show")
+    lines = owns_lines(shown.stdout)
+    assert len(lines) == 1, (lines, shown.stdout)
+    rendered = lines[0]
+    assert rendered != "", "the owns field printed EMPTY, which reads as 'owns nothing'"
+    assert "NOT DECLARED" in rendered, rendered
+    #: The sentence must disclaim the other reading IN the line a reader quotes,
+    #: because that line travels alone into a message.
+    assert 'NOT "owns nothing"' in rendered, rendered
+
+
+def test_A_PRE_251_RECORD_STILL_READS_AND_ITS_OWNS_IS_ABSENT_NOT_EMPTY(work):
+    """**The record on disk the day this lands has four fields, not five.**
+
+    `bench/209/reverse_apply.py:195` writes exactly this shape, and so does every
+    record written by this tool before today. A reader that took the missing
+    fifth field for an empty one would print "owns " and nothing -- the same
+    wrong claim as above, arriving by way of the file instead of the argv.
+    """
+    d = hold_file(work).parent
+    d.mkdir(parents=True, exist_ok=True)
+    hold_file(work).write_text(
+        f"deadbeef FULL {gate_now() + 600} 2026-10-18T00:07:12Z" + NL)
+    shown = gate(work, "--hold-show")
+    assert shown.returncode == 14, shown.stdout
+    assert "deadbeef" in shown.stdout, shown.stdout
+    lines = owns_lines(shown.stdout)
+    assert lines and "NOT DECLARED" in lines[0], (lines, shown.stdout)
+
+
+@pytest.mark.parametrize("route,args", [
+    ("--push", ["0" * 40]),
+    ("--push-docs-union", ["0" * 40]),
+    ("--push-docs", []),
+])
+def test_THE_REFUSAL_NAMES_WHAT_THEY_SERVE_so_a_reader_need_not_find_a_human(
+    work, route, args
+):
+    """**The refusal is the line a reader quotes, so the denominator belongs IN it.**
+
+    `--hold-show` carrying the list and the refusal not carrying it would be the
+    answer living one command away from the question: the reader who is about to
+    restart the brain meets the REFUSAL, not the show. A verdict sentence carries
+    its denominator (CLAUDE.md).
+    """
+    commit_docs(work, "two")
+    gate(work, "--hold-from", f"deadbeef FULL {iso(60)} {SERVES}")
+    got = gate(work, route, *args)
+    assert got.returncode == 14, got.stdout
+    assert SERVES in got.stdout, got.stdout
+    #: and the refusal says the list is held by THIS record, so "it is only a
+    #: push that is held" is not a reading the text leaves open.
+    assert "not only pushes" in got.stdout, got.stdout
+
+
+def test_THE_REFUSAL_SAYS_NOT_DECLARED_WHEN_THE_ANNOUNCEMENT_DID_NOT_SAY(work):
+    """The complement of the arm above, written because a narrowing whose
+    complement goes unwritten leaves a hole where the behaviour used to sit."""
+    commit_docs(work, "two")
+    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    got = gate(work, "--push", "0" * 40)
+    assert got.returncode == 14, got.stdout
+    lines = owns_lines(got.stdout)
+    assert len(lines) == 1 and "NOT DECLARED" in lines[0], (lines, got.stdout)
+
+
+@pytest.mark.parametrize("box,want", [
+    ("gx10-1", "gx10-1: Tier A, the store, the Pi link"),
+    ("gx10-2", "gx10-2: the decision service, STT, TTS"),
+])
+def test_THE_ANNOUNCEMENT_NAMES_WHAT_THIS_BOX_SERVES(work, box, want):
+    """**BOTH ROWS ARE DRIVEN.** A table only one row of which has ever executed
+    is a table nobody has seen work -- the same reason `$PUSH_BOX` exists at all.
+
+    The announcement is the line the operator copies into the message, and the
+    other box pastes it back as `--hold-from`'s fourth field; if the OWNS list
+    were only in the RECORD, every hold would carry NOT DECLARED forever and the
+    field would be a fix with no producer.
+    """
+    commit_docs(work, "two")
+    got = gate_as(work, box, "--push", "0" * 40)
+    assert got.returncode == 4, got.stdout
+    assert owns_lines(got.stdout) == [want], got.stdout
+
+
+def test_A_BOX_THE_TABLE_DOES_NOT_KNOW_ANNOUNCES_NOT_DECLARED(work):
+    """A third box, or a renamed one, must not announce the wrong box's services.
+
+    The absent branch is what the rest of this file's `boxA` fixture already
+    runs under, so this arm is also the statement of what every OTHER arm's
+    announcement line says -- named rather than left implicit.
+    """
+    commit_docs(work, "two")
+    got = gate(work, "--push", "0" * 40)
+    lines = owns_lines(got.stdout)
+    assert len(lines) == 1 and "NOT DECLARED" in lines[0], (lines, got.stdout)
+    assert "gx10-" not in lines[0], (
+        "an unknown box announced another box's services", lines[0])
+
+
+def test_THE_OWNS_RENDERING_HAS_ONE_WRITER_AND_NOT_TWO(work):
+    """**A name two components both spell will be spelled two ways** (CLAUDE.md).
+
+    `--hold-show` and the route refusal must render the SAME stored field the
+    same way, or a reader comparing a transcript against a record sees two
+    absences and asks which one is real. Asserted by equality of the rendered
+    text and not by both containing a word.
+    """
+    commit_docs(work, "two")
+    gate(work, "--hold-from", f"deadbeef FULL {iso(60)}")
+    shown = owns_lines(gate(work, "--hold-show").stdout)
+    refused = owns_lines(gate(work, "--push", "0" * 40).stdout)
+    assert len(shown) == 1 and len(refused) == 1, (shown, refused)
+    assert shown[0] == refused[0], (shown[0], refused[0])
+
+
 # ---------------------------------------------- the refusal, on all three routes
 
 

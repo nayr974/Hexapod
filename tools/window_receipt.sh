@@ -338,7 +338,12 @@ if [ "$MODE" = LIGHT ] && [ ${#GRID_ARGS[@]} -gt 0 ]; then
     log "  lint and one test, so there is no replay arm and no reason to stop an engine."
   fi
 fi
-log "  forwarded to four_gates.sh: ${GRID_ARGS[*]:-<none>}"
+#: **AS GIVEN, AND THE LABEL SAYS SO.** This line is printed BEFORE the FULL
+#: branch below can add this wrapper's own declaration, so it is a reading of a
+#: value that still changes -- a published field frozen at boot beside a live
+#: sibling (CLAUDE.md). The line the gates are actually called with is printed
+#: immediately above the call, where nothing can come between the two.
+log "  forwarded to four_gates.sh (AS GIVEN by the caller): ${GRID_ARGS[*]:-<none>}"
 
 arm_guard() {
   systemctl --user reset-failed "$GUARD.service" 2>/dev/null
@@ -410,6 +415,64 @@ for o in 30 180 400; do log "  clock SOURCE before: test-clock.$o.log $(stat -c 
 #: the fault that guard was written to prevent. LIGHT touches the guard in
 #: neither direction.
 if [ "$MODE" = FULL ]; then
+  #: ============== 251 AMENDMENT ITEM 3: THE BRANCH THAT STOPS IT DECLARES IT
+  #:
+  #: **`GRID_ARGS` WAS INITIALISED FROM THE OPERATOR'S ARGV AT `:150` AND NEVER
+  #: APPENDED TO** -- ten mentions in the pre-251 file, zero appends (measured
+  #: here against origin/main 91e1b664; the brief said nine, which was a count of
+  #: an earlier revision); the LIGHT block
+  #: above only reassigns a NARROWED copy. So `--engine-outage` reached
+  #: `four_gates.sh` ONLY WHEN A HUMAN TYPED IT, while under FULL it is THIS
+  #: SCRIPT that performs the stop, forty lines below. gates241b's receipt
+  #: printed `declared outage: none` on a run that had just stopped an engine,
+  #: and the grid made no claim about the jobs its own window would kill.
+  #:
+  #: The operator saying it twice -- once by starting a FULL run, once by typing
+  #: the flag -- is not a mechanism. A rule two sessions can recite and still
+  #: break wants a tool (the 2026-10-15 ruling, the same one that produced
+  #: `push_gate.sh`'s hold). So the declaration is ROUTED THROUGH ITS OWNER: the
+  #: wrapper knows it stopped the engine, therefore the wrapper says so.
+  #:
+  #: **IT IS IN THE STOP'S OWN `if`** and not in a second `[ "$MODE" = FULL ]`
+  #: of its own, for the reason the arm/stop comment below gives: a condition
+  #: that could drift apart from the stop is how a future FULL run loses the
+  #: half that was bound to it.
+  #:
+  #: **AND THE CEILING TRAVELS WITH IT.** `four_gates.sh:634` refuses an outage
+  #: with no `--window-minutes` and exits 2 BEFORE gate 1, while the stop
+  #: happens below and the gates are called after -- so a declaration added
+  #: alone would turn "FULL with no grid flags" into an engine stopped for a run
+  #: that publishes nothing, which is the outage-for-zero-gates shape 193 step 6
+  #: removed from the LIGHT path. The ceiling is not invented here: `$GUARD_MIN`
+  #: is the caller's own third positional, the one the restore timer is armed
+  #: at, and `four_gates.sh:6` calls `--window-minutes` "the caller's own
+  #: ceiling". One quantity, one writer.
+  #:
+  #: NEITHER IS ADDED TWICE: `four_gates.sh:606` APPENDS to a comma list, so a
+  #: second declaration would publish `outage tier-a,tier-a` in the header. The
+  #: `=` forms count as present on purpose -- they are not a spelling this
+  #: wrapper accepts either, and the gates' own "unknown flag" refusal is the
+  #: right speaker for them (the same reasoning as the LIGHT filter above).
+  _has_outage=0; _has_window=0
+  for _a in "${GRID_ARGS[@]}"; do
+    case "$_a" in
+      --engine-outage|--engine-outage=*)   _has_outage=1 ;;
+      --window-minutes|--window-minutes=*) _has_window=1 ;;
+    esac
+  done
+  if [ "$_has_window" = 0 ]; then
+    GRID_ARGS+=(--window-minutes "$GUARD_MIN")
+    log "  FULL: added --window-minutes $GUARD_MIN to the forwarded arguments -- the"
+    log "  gates refuse a declared outage with no ceiling (four_gates.sh:634), and this"
+    log "  is the guard ceiling this run arms its restore timer at."
+  fi
+  if [ "$_has_outage" = 0 ]; then
+    GRID_ARGS+=(--engine-outage tier-a)
+    log "  FULL: declared --engine-outage tier-a to the grid -- THIS SCRIPT performs the"
+    log "  stop below, so this script declares it; the operator typing it was never the"
+    log "  mechanism, and a receipt that reads 'declared outage: none' over a stopped"
+    log "  engine is what that cost (gates241b)."
+  fi
   arm_guard || exit 70
   log "######## TIER A OUTAGE START"
   #: CAPTURED BEFORE THE STOP AND IN UTC EXPLICITLY. `turns.ts`/`runs.ts` are
@@ -419,8 +482,50 @@ if [ "$MODE" = FULL ]; then
   #: Z: `window_cost.py` bounds a TEXT column, where `Z` sorts above `.` and a
   #: `Z` bound drops every row in its own boundary second.
   STOP_TS=$(date -u +%FT%T)
-  docker stop -t 30 qwen38-flash >/dev/null 2>&1
-  log "  stop at $STOP_TS; state $(docker inspect qwen38-flash --format '{{.State.Status}}') TierA=$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:18300/v1/models) (expect 000)"
+  docker stop -t 30 qwen38-flash >/dev/null 2>&1; _stop_rc=$?
+  #: ====== 251 AMENDMENT ITEM 2: A 000 BECAUSE STOPPED IS NOT A 000 BECAUSE ABSENT
+  #:
+  #: **THIS LINE USED TO SAY THE SAME WORDS OVER TWO OPPOSITE EVENTS.** It read
+  #: `state $(docker inspect ...) TierA=... (expect 000)`, and on a box where
+  #: `qwen38-flash` DOES NOT EXIST -- gx10-2 today -- `docker inspect` writes
+  #: "No such object" to stderr and exits 1, so the capture came back EMPTY and
+  #: the line published `state  TierA=000 (expect 000)`. A receipt that stopped
+  #: the robot's engine and a receipt that stopped nothing at all printed the
+  #: same sentence, and the only tell was a collapsed space -- the one
+  #: difference that does not survive being read by a human or pasted into a
+  #: message.
+  #:
+  #: This is the clause-whose-subject-is-absent family, and its cure is that
+  #: **the denominator goes IN the verdict line, not beside it**: the reader
+  #: quotes ONE line, so that line has to carry what it is a verdict about.
+  #: `nvrm over 0 kernel lines` and `a declared outage on a box where the
+  #: container does not resolve` are the same shape (CLAUDE.md).
+  #:
+  #: THREE READINGS ARE CAPTURED BEFORE A WORD IS PRINTED -- the stop's exit,
+  #: the inspect's exit, and the status text -- because `$(...)` inside the log
+  #: line threw away every exit code it produced. An empty capture is treated as
+  #: absent alongside a non-zero exit: a `getattr` default cannot report ABSENT,
+  #: and neither can an unchecked command substitution.
+  _st=""; _st_rc=0
+  _st=$(docker inspect qwen38-flash --format '{{.State.Status}}' 2>/dev/null) || _st_rc=$?
+  _tier=$(curl -s -o /dev/null -w '%{http_code}' --max-time 4 http://127.0.0.1:18300/v1/models)
+  #: **AND THE ABSENT BRANCH ITSELF HAD TWO SUBJECTS**, which gx10-2 caught by
+  #: measuring its own box rather than agreeing: `command -v docker` RESOLVES
+  #: there and only the CONTAINER is missing, so a line reading "no such
+  #: container" where docker is gone -- or the reverse -- is the same
+  #: conflation one level down, and it is the kind a later reader ACTS on by
+  #: installing something. The existing `four_gates.sh` message
+  #: "(no docker, or no such container: ...)" conflates exactly these two, and
+  #: this branch is not allowed to inherit that. `command -v docker` is the
+  #: discriminator and it is read on its own line, never through a pipe.
+  _have_docker=yes; command -v docker >/dev/null 2>&1 || _have_docker=no
+  if [ "$_have_docker" = no ]; then
+    log "  stop at $STOP_TS; state NO DOCKER ON THIS BOX (command -v docker found nothing; docker stop rc=$_stop_rc); TierA=$_tier -- 000 HERE MEANS NO ENGINE HERE: nothing was stopped and this receipt took NO outage"
+  elif [ "$_st_rc" -ne 0 ] || [ -z "$_st" ]; then
+    log "  stop at $STOP_TS; state NO SUCH CONTAINER qwen38-flash on this box (docker IS present; docker stop rc=$_stop_rc, docker inspect rc=$_st_rc, status empty); TierA=$_tier -- 000 HERE MEANS ABSENT: nothing was stopped and this receipt took NO outage"
+  else
+    log "  stop at $STOP_TS; state $_st (qwen38-flash present on this box, stopped by this receipt: docker stop rc=$_stop_rc, docker inspect rc=0); TierA=$_tier (expect 000)"
+  fi
 else
   log "######## NO TIER A OUTAGE -- this span classifies $MODE"
   log "  The engine is NOT stopped, the restore guard is NOT armed, and no window opens."
@@ -453,6 +558,12 @@ export PYTHONPATH
 #: not take -- prose that sets a later reader's published claim.
 if [ "$MODE" = FULL ]; then log "######## four gates, engine down"
 else log "######## four gates, ENGINE UP (no outage taken -- $MODE receipt)"; fi
+#: **THE INSTRUMENT SITS DOWNSTREAM OF ITS SUBJECT** (CLAUDE.md): the "AS
+#: GIVEN" line far above is printed before the FULL branch can append this
+#: wrapper's own declaration, so it is not a record of what the gates were
+#: called with. This one is, and it is printed on the statement immediately
+#: before the call so nothing can come between the reading and its subject.
+log "  four_gates.sh argv FINAL (what the gates are called with): ${GRID_ARGS[*]:-<none>} $OUT/gates"
 bash tools/four_gates.sh "${GRID_ARGS[@]}" "$OUT/gates" > "$OUT/four_gates.stdout" 2>&1
 FRC=$?
 #: CAPTURED ON ITS OWN STATEMENT. It used to be read as `$?` INSIDE the `log`

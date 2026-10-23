@@ -55,6 +55,19 @@ _REC = r'''{ printf '%s' "PROGNAME"; printf ' %s' "$@"; printf '\n'; } >> "$WR_C
 
 DOCKER_STUB = r'''#!/usr/bin/env bash
 ''' + _REC.replace("PROGNAME", "docker") + r'''
+#: `WR_NO_CONTAINER` IS THE THIRD STATE, AND IT IS NOT "STOPPED".
+#: Until 251's amendment this stub had two states, running and exited, so no
+#: arm in this file could reach the case a receipt actually meets on gx10-2 --
+#: `qwen38-flash` DOES NOT EXIST THERE. Real `docker` writes its "No such
+#: object" to STDERR and exits 1, printing NOTHING on stdout, which is exactly
+#: why the fault is a 000 that reads like a stop: the empty capture and the
+#: non-zero exit are the only two tells, and the subject threw both away.
+if [ -n "${WR_NO_CONTAINER:-}" ]; then
+  case "${1:-}" in
+    inspect) echo "Error: No such object: qwen38-flash" >&2; exit 1 ;;
+    stop|start|logs) echo "Error: No such container: qwen38-flash" >&2; exit 1 ;;
+  esac
+fi
 case "${1:-}" in
   inspect)
     case "$*" in
@@ -93,6 +106,10 @@ exit 0
 
 CURL_STUB = r'''#!/usr/bin/env bash
 ''' + _REC.replace("PROGNAME", "curl") + r'''
+#: A box with no container has no engine to answer either, so the ABSENT state
+#: gives 000 as well -- which is the whole of the fault: the two cases are the
+#: SAME 000 and the subject printed the same words over both.
+if [ -n "${WR_NO_CONTAINER:-}" ]; then printf '000'; exit 0; fi
 if [ -f "$WR_STATE/stopped" ]; then printf '000'; else printf '200'; fi
 '''
 
@@ -232,6 +249,12 @@ def box(tmp_path: Path):
     #: that does not exist returns 0, and a refusal arm asserting "no docker
     #: stop" would pass on a run that never started.
     call.calls = lambda: (calls.read_text().splitlines() if calls.exists() else [])  # type: ignore[attr-defined]
+    #: 251 AMENDMENT: the stub DIRECTORY, so an arm can take `docker` OFF
+    #: `PATH` entirely. `PATH` is replaced with exactly this directory, so
+    #: deleting the stub is the only way to drive "this box has no docker"
+    #: -- a `WR_NO_DOCKER` env read by the stub would leave `command -v`
+    #: still finding it, which is the branch's actual discriminator.
+    call.bindir = bindir  # type: ignore[attr-defined]
     return call
 
 
@@ -439,6 +462,230 @@ def test_FULL_CALLS_FOUR_GATES_WITH_THE_ENGINE_OUTAGE_AND_THE_OUTPUT_DIR_LAST(bo
         "an outage with no --window-minutes is refused by the gates (exit 2, "
         f"before gate 1, with the engine already down): {argv}")
     assert argv[-1] == str(box.out / "gates"), argv
+
+
+def stop_line(out: str) -> str:
+    """The one line a reader quotes about the stop, found by its own words.
+
+    A closed count with its denominator: if the subject ever prints two of
+    these the arm says so rather than silently reading the first.
+    """
+    hits = [ln for ln in out.splitlines() if " stop at " in ln and "TierA=" in ln]
+    assert len(hits) == 1, (
+        f"expected exactly one stop/state line, got {len(hits)}:\n" + out)
+    return hits[0]
+
+
+def test_A_000_BECAUSE_STOPPED_AND_A_000_BECAUSE_ABSENT_DO_NOT_READ_ALIKE(box):
+    """**THE CLAUSE WHOSE SUBJECT IS ABSENT, in the line a receipt is read by.**
+
+    `window_receipt.sh` stops `qwen38-flash` unconditionally under FULL and then
+    logs `state $(docker inspect ...) TierA=... (expect 000)`. On a box where the
+    container DOES NOT EXIST -- gx10-2 today -- `docker inspect` writes to stderr
+    and exits 1, so the capture is empty and the line reads
+    `state  TierA=000 (expect 000)`: the verdict words are IDENTICAL and the only
+    tell is a collapsed space a reader does not see. A receipt that took no
+    outage at all and a receipt that stopped the engine publish the same
+    sentence.
+
+    **THE LOAD-BEARING ASSERTIONS ARE THE TWO NAMING ONES, not the inequality.**
+    The two lines already DIFFER before the fix (one carries `exited`), so an arm
+    asserting only `absent != stopped` is green under the unfixed subject -- a
+    green-first arm, indistinguishable from one that cannot fail. What is absent
+    before the fix is a word the ABSENT line says about itself, and that is what
+    is asserted first.
+    """
+    _, stopped_out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                         WR_MODE="FULL", WR_MODE_RC="1")
+    _, absent_out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                        WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1")
+    stopped, absent = stop_line(stopped_out), stop_line(absent_out)
+
+    #: (1) THE ABSENT LINE SAYS SO, IN ITSELF.
+    assert "NO SUCH CONTAINER" in absent, (
+        "a receipt on a box without qwen38-flash still prints a line a reader "
+        f"quotes as an outage taken:\n  {absent}")
+    assert "qwen38-flash" in absent, absent
+    #: and it does NOT keep the verdict phrase that means "the engine this
+    #: receipt stopped answered 000": the denominator belongs IN the verdict.
+    assert "(expect 000)" not in absent, (
+        "the ABSENT case still carries the STOPPED case's verdict phrase, so a "
+        f"reader quoting it reads an outage that never happened:\n  {absent}")
+
+    #: (2) THE STOPPED LINE STILL SAYS WHAT IT ALWAYS SAID, positively: a fix
+    #: that made both cases unreadable would satisfy (1) alone.
+    assert "exited" in stopped, stopped
+    assert "expect 000" in stopped, stopped
+    assert "NO SUCH CONTAINER" not in stopped, stopped
+
+    #: (3) and only now, the inequality -- recorded as the weakest of the three.
+    assert " ".join(absent.split()) != " ".join(stopped.split()), (absent, stopped)
+
+
+def test_NO_DOCKER_AND_NO_CONTAINER_ARE_TWO_READINGS_AND_NOT_ONE(box):
+    """**THE ABSENT BRANCH ITSELF HAD TWO SUBJECTS**, which is the same fault
+    one level down from the one this item fixes.
+
+    gx10-2 measured its own box rather than agreeing with the wording: `command
+    -v docker` RESOLVES there and only the CONTAINER is missing. A line saying
+    "no such container" where docker is gone -- or the reverse -- is a
+    conflation a later reader ACTS on, by installing something that is already
+    installed or by hunting a container on a box with no daemon. The existing
+    `four_gates.sh` message, "(no docker, or no such container: ...)", conflates
+    exactly these two and this branch is not allowed to inherit it.
+
+    Driven by REMOVING the stub from `PATH`, because `PATH` is replaced with
+    the stub directory alone: that is the only way to reach the branch's real
+    discriminator rather than a flag the stub itself reads.
+    """
+    (box.bindir / "docker").unlink()
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    line = stop_line(out)
+    assert "NO DOCKER ON THIS BOX" in line, line
+    assert "NO SUCH CONTAINER" not in line, (
+        "a box with no docker must not be reported as a box whose CONTAINER is "
+        "missing: that is the conflation this arm exists for\n" + line)
+    assert "(expect 000)" not in line, (
+        "the satisfied-clause wording must not appear where nothing was "
+        "stopped\n" + line)
+    assert "NO ENGINE HERE" in line, line
+
+
+def test_THE_TELL_IS_NOT_A_COLLAPSED_SPACE(box):
+    """**The fault's exact mechanism, pinned so a revert cannot pass quietly.**
+
+    Strip every run of whitespace out of both lines -- which is what a reader
+    pasting into a message, a terminal re-wrapping, or `_flat()` all do -- and
+    the ABSENT line must STILL name its own case. Before the fix the empty
+    `state` field was the entire difference in the absent direction, and it is
+    the one difference that does not survive being read by a human.
+    """
+    _, absent_out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                        WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1")
+    flat = _flat(stop_line(absent_out))
+    assert "NO SUCH CONTAINER" in flat, flat
+    #: and the line states the consequence, not only the condition: what the
+    #: 000 means here is that nothing was stopped, which is the denominator.
+    assert "nothing was stopped" in flat.lower(), flat
+
+
+# ------------------------- 251: the wrapper declares the outage it performs
+
+
+def gates_argv(box) -> list[str]:
+    gates = [ln for ln in box.calls() if ln.startswith("four_gates.sh ")]
+    assert len(gates) == 1, (
+        f"expected exactly one gates call, got {len(gates)}:\n"
+        + "\n".join(box.calls()))
+    return gates[0].split()[1:]
+
+
+def test_FULL_DECLARES_THE_OUTAGE_IT_PERFORMS_WITH_THE_OPERATOR_TYPING_NOTHING(box):
+    """**THE BRANCH THAT PERFORMS THE STOP IS THE BRANCH THAT DECLARES IT.**
+
+    `GRID_ARGS=("$@")` is initialised from the operator's argv at `:150` and
+    NEVER APPENDED TO -- nine mentions, zero appends; the LIGHT block at `:336`
+    only reassigns a NARROWED copy. So `--engine-outage` reached
+    `four_gates.sh` only when a human typed it, while under FULL this wrapper
+    itself performs the stop at `:412-423`. gates241b's receipt therefore
+    printed `declared outage: none` on a run that had just stopped an engine,
+    and the grid made no claim about what the window would kill.
+
+    The operator saying it twice is not a mechanism; a rule two sessions can
+    recite and still break wants a tool (the 2026-10-15 ruling). Routed through
+    its owner: the wrapper knows it stopped the engine, so the wrapper says so.
+
+    RED BEFORE THE FIX for the fault's own reason -- the gates are called with
+    no `--engine-outage` at all on a run whose engine this script stopped.
+    """
+    rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    #: the stop REALLY HAPPENED on this run -- otherwise the arm would be about
+    #: a declaration with no subject.
+    assert [ln for ln in box.calls() if ln.startswith("docker stop")], (
+        "nothing was stopped, so this arm proves nothing about a declaration")
+    argv = gates_argv(box)
+    assert "--engine-outage" in argv, (
+        "the wrapper stopped the engine and told the grid nothing about it: "
+        f"{argv}")
+    assert argv[argv.index("--engine-outage") + 1] == "tier-a", argv
+
+
+def test_FULL_WITH_NO_GRID_FLAGS_AT_ALL_STILL_DECLARES_AND_NAMES_ITS_CEILING(box):
+    """**The declaration cannot arrive without the ceiling it is checked against.**
+
+    `four_gates.sh:634` REFUSES an `--engine-outage` with no `--window-minutes`
+    and exits 2 BEFORE gate 1 -- and this wrapper stops the engine at `:422`,
+    before it calls the gates at `:456`. So a declaration added on its own would
+    turn "FULL with no grid flags" from a receipt whose grid says NOT CONSULTED
+    into an engine stopped for a run that publishes nothing: an outage paid for
+    zero gates, which is the exact shape 193 step 6 removed from the LIGHT path.
+
+    The wrapper already holds the ceiling -- it is `$3`, the guard it arms the
+    restore timer at, and `four_gates.sh:6` calls `--window-minutes` "the
+    caller's own ceiling". Same quantity, one writer.
+    """
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")   # guard ceiling $3 = 70, no flags
+    assert rc == 0, out
+    argv = gates_argv(box)
+    assert "--engine-outage" in argv and argv[argv.index("--engine-outage") + 1] == "tier-a", argv
+    assert "--window-minutes" in argv and argv[argv.index("--window-minutes") + 1] == "70", (
+        "the outage was declared with no ceiling; the gates refuse that at exit "
+        f"2 with the engine already down: {argv}")
+    assert argv[-1] == str(box.out / "gates"), argv
+
+
+def test_THE_DECLARATION_IS_NOT_DOUBLED_WHEN_THE_OPERATOR_TYPED_IT(box):
+    """A REGRESSION GUARD FOR THE NEW CODE, green before the fix and named as
+    such: before it there was nothing to double. `four_gates.sh:606` APPENDS to
+    a comma list, so a second `--engine-outage tier-a` would publish
+    `outage tier-a,tier-a` in the receipt header -- a figure too tidy to be
+    wrong-looking and wrong anyway."""
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    argv = gates_argv(box)
+    assert argv.count("--engine-outage") == 1, argv
+    assert argv.count("--window-minutes") == 1, argv
+
+
+def test_LIGHT_DOES_NOT_DECLARE_AN_OUTAGE_IT_NEVER_TAKES(box):
+    """**THE COMPLEMENT, written because a narrowing whose complement goes
+    unwritten leaves a hole where the behaviour used to sit** (CLAUDE.md).
+
+    This is also green before the fix, and that is the point: the fix adds a
+    branch, and the arm that matters for the OTHER branch is the one nobody
+    writes. `four_gates.sh:700` refuses `--engine-outage` under LIGHT at exit 2,
+    so a declaration leaking onto this path is a LIGHT receipt that publishes
+    nothing -- and the wrapper stops nothing here, so it has nothing to declare.
+    """
+    rc, out = box("--window-minutes", "70", WR_MODE="LIGHT", WR_MODE_RC="0")
+    assert rc == 0, out
+    argv = gates_argv(box)
+    assert "--engine-outage" not in argv, argv
+    assert [ln for ln in box.calls() if ln.startswith("docker stop")] == [], (
+        "LIGHT stopped something")
+
+
+def test_THE_FORWARDED_LINE_IS_THE_ARGV_THE_GATES_ACTUALLY_GOT(box):
+    """**An instrument downstream of its subject, or it is not an instrument.**
+
+    The wrapper logs what it forwards. Once a branch can APPEND to `GRID_ARGS`,
+    a line printed before that branch is a reading of a value that later
+    changes -- the published-field-frozen-at-boot shape. So the FINAL line is
+    printed immediately above the call it describes, and this arm reads it
+    against what the stub recorded rather than against what the source says.
+    """
+    rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    final = [ln for ln in out.splitlines() if "FINAL" in ln and "four_gates.sh" in ln]
+    assert len(final) == 1, (
+        f"expected exactly one FINAL argv line, got {len(final)}:\n" + out)
+    argv = gates_argv(box)
+    for word in argv:
+        assert word in final[0], (word, final[0])
+    assert "--engine-outage tier-a" in final[0], final[0]
 
 
 def test_A_CLEAN_FINISH_STARTS_THE_ENGINE_AND_ONLY_THEN_DISARMS(box):

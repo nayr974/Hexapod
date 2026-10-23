@@ -19,12 +19,17 @@
 #       a pure docs-only push with no receipt at all: the OUTGOING span must itself be
 #       docs-only with no read dependency.
 #
-#   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO>"   (task 209)
+#   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO> [<owns>...]"   (209; 251)
 #   tools/push_gate.sh --hold-done | --hold-show | --takes
 #       the local record of the hold THIS box was told about, written in one command
 #       when the other box's announcement arrives and cleared on "done". Every route
 #       that moves origin prints the announcement line to send and REFUSES (exit 14)
 #       while that record is live.
+#       THE FOURTH FIELD IS THE OWNS LIST (251): the box and what it SERVES, so a
+#       reader asking "may I restart the brain / dial that service" is answered by
+#       the record instead of by a human. It is OPTIONAL -- the three-field form is
+#       recorded unchanged -- and a hold that carries none says NOT DECLARED, which
+#       is not the same claim as "owns nothing".
 #
 #   tools/push_gate.sh --cross-hold "<reason>" <route> ...
 #       push anyway, with the reason printed and appended to the crossings log. For
@@ -222,12 +227,76 @@ BOX=${PUSH_BOX:-$(hostname -s 2>/dev/null || echo unknown)}
 #: printed a clean zero over 178 lines).
 epoch_of() { date -u -d "$1" +%s 2>/dev/null || true; }
 
+#: ------------------------------------------- TASK 251: WHAT THE WINDOW *OWNS*
+#:
+#: **A HOLD SAID WHAT A WINDOW MEASURED AND NEVER WHAT IT OWNED, AND THE GAP COST AN
+#: INCIDENT.** During gates228b (2026-10-22 23:1xZ) gx10-2 told gx10-1 that its 160
+#: calls to the decision service were "independent of the receipt". It had checked
+#: whether the run touched its SPAN -- paths, tree, push -- and answered that
+#: correctly; the question was whether it touched its BOX, where the decision
+#: service runs. This protocol's whole vocabulary was tree, mode and due, so NOTHING
+#: MADE THE SPAN CHECK VISIBLY THE WRONG CHECK -- the subject-mismatch family, and
+#: the first instance whose subject is a resource rather than a field. The mirror
+#: was live at the same moment: a brain restart on gx10-1 re-dials gx10-2's STT, TTS
+#: and decision service, and nothing here would have held it.
+#:
+#: RULED 2026-10-22 23:23Z and 23:43Z (both boxes; brief 240 amended, 251 builds it):
+#: a dependency travels with the RESOURCE, not the diff, and the announcement and
+#: `--hold-from` carry the box's served resources beside the tree, mode and due time.
+#:
+#: **THE FIELD IS OPTIONAL, AND ITS ABSENCE IS PRINTED RATHER THAN EMPTY.** Optional
+#: because the three-field form is what results 209, both boxes' runbooks and every
+#: arm here spell: a protocol that REFUSED the old form would turn a missing
+#: courtesy into a box unable to record the hold it was just told about, which is a
+#: worse failure than a hold with an unknown owner. Absent is SPELLED because "owns
+#: nothing" is a claim and "nobody said" is not -- an empty field on this line reads
+#: as the former, which is a `getattr` default reporting ABSENT as a measurement
+#: (CLAUDE.md). A reader must be able to tell "they serve nothing you want" from
+#: "nobody told us", because only one of those two is safe to act on.
+HOLD_OWNS_ABSENT="OWNS-NOT-DECLARED"
+
+#: The stored field as a READER needs it, in ONE function, because `--hold-show` and
+#: the refusal are two components spelling one name and a name two components both
+#: spell will be spelled two ways (CLAUDE.md). An empty field is rendered the same
+#: way as the sentinel so a record written by the PRE-251 tool -- four fields, no
+#: owns -- reads as NOT DECLARED and never as a box that serves nothing.
+owns_render() {
+  case "${1:-}" in
+    ""|"$HOLD_OWNS_ABSENT")
+      printf '%s' 'NOT DECLARED -- the announcement named no served resources. That is NOT "owns nothing": ask the other box before restarting or dialling anything on it.' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+#: WHAT *THIS* BOX SERVES, for the announcement line it prints. Keyed on `$BOX`,
+#: which `$PUSH_BOX` already overrides -- so both rows are drivable from a test,
+#: which is the only reason a table like this is allowed to exist here (a lock whose
+#: contended path cannot be driven is a lock nobody has seen work, and the same goes
+#: for a table nobody has seen both rows of). A box this table does not know is
+#: DECLARED UNKNOWN rather than silently empty, and `$PUSH_OWNS` overrides the whole
+#: thing for a box whose services move under it.
+owns_here() {
+  if [ -n "${PUSH_OWNS:-}" ]; then printf '%s' "$PUSH_OWNS"; return 0; fi
+  case "$BOX" in
+    gx10-1) printf '%s' "gx10-1: Tier A, the store, the Pi link" ;;
+    gx10-2) printf '%s' "gx10-2: the decision service, STT, TTS" ;;
+    *)      printf '%s' "$HOLD_OWNS_ABSENT" ;;
+  esac
+}
+
 hold_write() {
-  local spec="${1:-}" tree mode due due_at
-  test -n "$spec" || { say "usage: $0 --hold-from \"<tree> <mode> <due ISO>\""; exit 2; }
-  read -r tree mode due <<<"$spec"
+  local spec="${1:-}" tree mode due owns due_at
+  test -n "$spec" || { say "usage: $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\""; exit 2; }
+  #: FOUR READS, AND THE LAST TAKES THE REMAINDER OF THE LINE. The OWNS list is free
+  #: text with spaces and commas in it ("gx10-2: the decision service, STT, TTS"), so
+  #: it is the TAIL and never a fixed word count. The three-variable form this
+  #: replaces did not ignore a fourth field -- `read` gives the last variable the
+  #: rest, so the owns list landed INSIDE `$due`, the stamp stopped parsing, and the
+  #: whole announcement came back as a usage error.
+  read -r tree mode due owns <<<"$spec"
   test -n "$tree" && test -n "$mode" && test -n "$due" || {
-    say "REFUSING: --hold-from wants three fields, <tree> <mode> <due ISO>; got: $spec"
+    say "REFUSING: --hold-from wants three fields, <tree> <mode> <due ISO>, and may carry"
+    say "  a fourth: the OWNS list, the box and what it serves. Got: $spec"
     exit 2; }
   case "$mode" in
     LIGHT|FULL) ;;
@@ -241,9 +310,15 @@ hold_write() {
   #: emptied a 957-line results file on origin under a message claiming the opposite
   #: (2026-10-02); the lesson generalises to any record edit, and the post-assert is
   #: the half that would have caught it.
-  printf '%s %s %s %s\n' "$tree" "$mode" "$due_at" "$(date -u +%FT%TZ)" > "$HOLD_FILE"
+  #: THE OWNS LIST IS LAST ON THE LINE, and that position is load-bearing: it is the
+  #: only field that contains spaces, so every field before it keeps the position it
+  #: had before 251 and a record written by the PRE-251 tool still reads back here
+  #: (its `owns` comes out empty, which `owns_render` prints as NOT DECLARED).
+  owns=${owns:-$HOLD_OWNS_ABSENT}
+  printf '%s %s %s %s %s\n' "$tree" "$mode" "$due_at" "$(date -u +%FT%TZ)" "$owns" > "$HOLD_FILE"
   test -s "$HOLD_FILE" || { say "the hold record was not written"; exit 2; }
   say "HOLD RECORDED  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)"
+  say "  they own     $(owns_render "$owns")"
   say "  live until   $(date -u -d "@$((due_at + HOLD_GRACE_S))" +%FT%TZ)  (due + ${HOLD_GRACE_S}s)"
   say "  file         $HOLD_FILE"
 }
@@ -268,11 +343,14 @@ hold_clear() {
 #: A new exit code is chosen by listing every `exit <n>` in the file, never by picking
 #: the next number the author remembers.
 hold_show() {
-  local tree mode due_at at now
+  local tree mode due_at at owns now
   if [ ! -f "$HOLD_FILE" ]; then say "NO HOLD  $HOLD_FILE"; return 0; fi
-  read -r tree mode due_at at < "$HOLD_FILE"
+  #: FIVE VARIABLES OVER A FOUR-FIELD RECORD IS SAFE AND IS THE POINT: a pre-251 file
+  #: leaves `owns` empty, and empty renders as NOT DECLARED.
+  read -r tree mode due_at at owns < "$HOLD_FILE"
   now=$(date -u +%s)
   say "HOLD  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)  recorded $at"
+  say "  owns  $(owns_render "$owns")"
   if [ "$now" -lt "$((due_at + HOLD_GRACE_S))" ]; then
     say "  LIVE  for another $((due_at + HOLD_GRACE_S - now))s"
     return 14
@@ -287,7 +365,7 @@ hold_show() {
 #: gated on another command's exit (2026-09-25), and again on 2026-10-14 through a
 #: `grep` in the pipeline, with six of Ryan's turns inside it.
 assert_no_hold() {
-  local route="$1" tree mode due_at at now
+  local route="$1" tree mode due_at at owns now
   if [ -n "$CROSS_HOLD" ]; then
     mkdir -p "$HOLD_DIR" 2>/dev/null
     printf '%s %s crossed: %s\n' "$(date -u +%FT%TZ)" "$route" "$CROSS_HOLD" \
@@ -297,13 +375,21 @@ assert_no_hold() {
     return 0
   fi
   test -f "$HOLD_FILE" || return 0
-  read -r tree mode due_at at < "$HOLD_FILE"
+  read -r tree mode due_at at owns < "$HOLD_FILE"
   now=$(date -u +%s)
   test "$now" -lt "$((due_at + HOLD_GRACE_S))" || {
     say "hold record EXPIRED (due $(date -u -d "@$due_at" +%FT%TZ) + ${HOLD_GRACE_S}s), not refusing"
     return 0; }
   say "REFUSING: the other box announced a receipt and this box recorded it."
   say "  their tree $tree  mode $mode"
+  #: **THE REFUSAL NAMES THE OWNS LIST, so the reader who came here asking "may I
+  #: dial that service" is answered by the record and not by going to find a human.**
+  #: It is printed on the REFUSAL and not only on `--hold-show` because the refusal is
+  #: the line a reader quotes, and a verdict sentence carries its denominator.
+  say "  they own   $(owns_render "$owns")"
+  say "  that list is held by THIS SAME RECORD, not only pushes: a restart or a dial of"
+  say "  anything on it runs inside their receipt. A dependency travels with the"
+  say "  RESOURCE, not the diff (brief 240 amended; the gates228b incident)."
   say "  due        $(date -u -d "@$due_at" +%FT%TZ)   live until $(date -u -d "@$((due_at + HOLD_GRACE_S))" +%FT%TZ)"
   say "  recorded   $at   from $HOLD_FILE"
   say "  clear it with:  $0 --hold-done        (when they say the receipt is done)"
@@ -355,6 +441,17 @@ announce_push() {
     say "ANNOUNCE  $BOX  $route  SPAN UNREADABLE (no merge-base with origin/main)${mode:+  mode $mode}  tree $(tree_now)  at $(date -u +%FT%TZ)"
     say "  the span is NOT zero; it could not be computed. Do not read this as a"
     say "  small push -- re-run after a successful fetch."
+    #: **ON THIS BRANCH TOO** -- a narrowing whose complement goes unwritten is how a
+    #: fix lands on one arm and leaves a hole where the behaviour used to sit. The
+    #: span being unreadable says nothing about what this box serves.
+    #:
+    #: BELOW the "NOT zero" sentence and not above it, which an existing arm
+    #: taught: `test_AN_UNREADABLE_SPAN_IS_NOT_ANNOUNCED_AS_ZERO` reads the 400
+    #: characters after "SPAN UNREADABLE", and this block inserted above it pushed
+    #: that sentence out of the window. The arm was right and the first cut of this
+    #: line was wrong -- a neighbour line printed for another reason catching a
+    #: fault, which is how most of them are caught (CLAUDE.md).
+    say "  owns $(owns_render "$(owns_here)")"
     return 0
   fi
   n=$(git diff --name-only "$base..HEAD" 2>/dev/null | wc -l | tr -d ' ')
@@ -364,6 +461,10 @@ announce_push() {
   #: the span, which is the authority-asserted-in-its-own-output shape -- it is
   #: only true while the figure is right, and for 12-against-4 it was not.
   say "  base $(git rev-parse --short "$base")  (merge-base HEAD origin/main; $stamp)"
+  #: TASK 251: WHAT THIS BOX SERVES, so the line the operator copies is already the
+  #: four-field announcement `--hold-from` now takes. The other box pastes it back as
+  #: the fourth field and its refusal can then answer a question about resources.
+  say "  owns $(owns_render "$(owns_here)")"
   say "  send this to the other box before or with the push; it is the gate's own"
   say "  figures, and the base above is printed so they can be re-derived."
 }
@@ -851,7 +952,7 @@ case "${1:-}" in
   --take-window)      shift; take_window "${1:-}" "${2:-}" ;;
   --release-window)   shift; release_window "${1:-}" ;;
   *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
-     say "       $0 --hold-from \"<tree> <mode> <due ISO>\" | --hold-done | --hold-show | --takes"
+     say "       $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\" | --hold-done | --hold-show | --takes"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"
      exit 2 ;;
 esac
