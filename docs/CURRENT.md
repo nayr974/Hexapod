@@ -68,8 +68,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
    11 reasons have a producer; 0 exposures since the restart, deliberately
    unread). NOW `--hold-from`'s OWNS field (251's amendment); then 240's
-   publish when it lands, setting `BRAIN_DECIDE_ADDRESSED` ON in brain.env
-   at that restart (ruled 00:4xZ); the dismissal first-week count once rows
+   publish when it lands (picking up `BRAIN_DECIDE_ADDRESSED=1` if Ryan has
+   appended it, decision 100); the dismissal first-week count once rows
    exist; Ryan's next music ask and next turns are the reads for 256 and 228.
 4. The publishes as they land: 228 step 1b and 256 step 3a (ee33fd7d, on
    origin), then 256 step 3b/3c, 254, 257.
@@ -102,7 +102,9 @@ Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 
 ## Open on Ryan (2026-10-22 22:5xZ)
 
-No decision is open (99 answered 22:5xZ: "sure, err toward talking is fine").
+Decision 100: one line appended to brain.env so the 'addressed' question starts
+measuring (gx10-1 cannot write the file; until then 255 step 3 sets three floors
+of four). 99 answered 22:5xZ.
 Waiting on his time: the coherence read at 194 stage 4 (no hurry); a read of
 4.1; his word on the stare after 226 and 227's joint day; the cone's table
 after its day of yaw-ratio data; the mute after 228's first week. His first

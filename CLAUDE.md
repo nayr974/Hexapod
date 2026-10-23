@@ -1065,8 +1065,10 @@ appended to that file and the rule line here is added or amended.
   does. A pre-check runs EVERY gate the receipt runs. AN UNPINNED FIX IS A
   GAP; A FIX PUBLISHED AS PINNED IS A GAP WITH A FALSE RECEIPT OVER IT: a
   results sentence "pinned" names the test and the arm that drives the fixed
-  branch (`window_left_s`, 228 step 1b: 0 of 2 call sites drove it).
-  (incidents: 142 Part 3, 2026-10-09; 228, 2026-10-23)
+  branch (`window_left_s`, 228 step 1b: 0 of 2 call sites drove it); the
+  detector is to COUNT the call sites of the surface under test and read
+  which branch each drives. (incidents: 142 Part 3, 2026-10-09; 228,
+  2026-10-23)
 - A citation to our own results is as checkable as one to source; a test
   double is a second speller (`GazeRelay.snapshot()` has no yaw key).
   (incidents: 149, 2026-10-09)

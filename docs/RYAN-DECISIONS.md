@@ -29,6 +29,14 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
+### 100. One line in brain.env so the robot starts measuring 'is he talking to me' (2026-10-23)
+
+**What.** 255 step 1 put the 'addressed' question on every voice turn in shadow (nothing acts on the answer), so a distribution exists before any floor is chosen. It has been live since 2026-10-23 00:04:47Z but behind a knob that is off, and gx10-1 cannot write your `brain.env` (the file is refused on its box). The line, no secret in it:
+
+    echo 'BRAIN_DECIDE_ADDRESSED=1' >> ~/.config/hexapod/brain.env
+
+**Cost.** One extra call to the decision service per voice turn while it is on (253 bounded the dismissal question to the phrase rate for exactly this cost). **Recommendation.** Run it; the next brain restart picks it up, and it discharges your ruling 61 ("start without 'is he talking to me' until we do some baseline measurements") by taking the baseline. It has an end date: once 255 step 3 has its distribution the knob is revisited. **Ready:** gx10-1 reads the knob from the running process at the restart; 255 step 3 sets the fourth floor from the rows.
+
 ## Answered
 
 ### 99. The dismissal confirmation's confidence floor: as shipped it can never fire (2026-10-22; ANSWERED 2026-10-22 22:47Z)
