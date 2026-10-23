@@ -1684,3 +1684,158 @@ calls one tool**, and at about 0.7 `tool_calls` rows per voice turn on
    `dismissal` row is now stale because 253 made the reason two-halved. Both are
    corrected here rather than in place, so the earlier reading stays readable as
    what was true when it was written.
+
+---
+
+## 9. Step 6, the read: the gate refused 11 of 21 and RYAN SAYS IT WAS RIGHT
+
+**This section replaces nothing in section 8 and corrects one thing in it: the
+quantities section 8 deferred for want of exposure now have some, and the first
+reading I took of them was wrong in a way that reached the robot.**
+
+### 9.1 The window is THREE populations and they are not pooled
+
+The gate ran in `enforce`, then in `shadow` for 8 m 44 s, then in `enforce`
+again, across four brain children. Pooling them would mix a gate that refuses
+with a gate that cannot.
+
+| segment | mode | gate rows | admit=1 | admit=0 | transitions | `overheard` turns |
+|---|---|---|---|---|---|---|
+| A `00:04:48–02:16:44` | enforce | **21** | 10 | **11** | 45 | 11 |
+| B `02:16:44–02:25:28` | shadow | **0** | 0 | 0 | 4 | 0 |
+| C `02:25:28–03:4xZ` | enforce | **0** | 0 | 0 | 32 | 0 |
+
+**Every gate row is in A.** No voice turn arrived during the shadow interval,
+so it measured nothing and cost nothing; the two restarts that bracket it
+neither lost data nor produced any. The mode is read from the child's own
+environ and the code default from the tree, separately, because after a knob
+was set by hand the health surface alone can no longer tell a code change from
+a config line.
+
+### 9.2 The eleven refusals, and HIS WORD ON THEM
+
+In segment A the addressing gate refused **11 of 21** gated voice turns, every
+refusal `why=overheard`, on **one distinct speaker label**. In time order: one
+open by `name` at 00:26:09 followed by eight admitted turns to 00:31:07; eight
+refusals between 00:53:59 and 00:54:28 — **within 29 seconds**; three more at
+01:28:40, 01:29:15 and 01:29:41; and one admit by `reply` at 01:32:06.
+
+**Ryan, asked, verbatim: *"most or all of those utturances were overheard"*,
+and *"I was not in the room, the robot did not see a person in view, and none
+of those recent turns were from me"*.**
+
+**So the gate was correct on all eleven, and this is a POSITIVE RESULT FOR
+228**: in its first exposure the addressing gate declined eleven utterances
+that were not addressed to the robot and admitted ten that were, with the one
+`name` open carrying a nine-turn conversation and the one `reply` open catching
+an answer inside the 20 s window. That is the behaviour the brief specifies,
+measured on live speech rather than on a fixture.
+
+**The boundary of his own conversation**, by his word *"my last real turn was
+'What else was in the news today?'"* — located by stamp and length and never by
+text: **`00:31:07.772`, 32 characters, admitted**, the last of the nine-turn
+run that the `name` open began. **A length alone does not identify it**: the
+refused turn at `00:54:28.792` is also 32 characters. Stamp plus length plus
+`admit` identifies it; length does not, and a later reader matching on the
+figure alone would pick the wrong row.
+
+### 9.3 The presence reading, printed with its query, because `person.enter` IS NOT PRESENCE
+
+The query, over the ten minutes containing the eight-refusal cluster
+(`[00:50:00Z, 01:00:00Z)`), counting by `$.event`:
+
+    person.enter      5
+    person.leave      2
+    face.seen         0
+    presence.absent   0
+
+**And the five are not arrivals.** Across segment A, **71 of 86 `person.enter`
+rows carry `retired_from`** — they are TRACK RE-KEYS written when the tracker
+loses and re-acquires a track, not people walking into the room. This is the
+edge-driven-writer family the repo already records: **the count measures churn,
+not presence; the dwell is the reading and the count per second is not.**
+`face.seen` is 0 over the same ten minutes, which is the figure consistent with
+his word that the robot saw no person in view.
+
+**The consequence for anyone reading this file later: THE STORE HAS NO FIELD
+THAT ANSWERS "WAS HE IN THE ROOM."** `person.enter` answers "did a track
+begin", `turns.role='user'` answers "was this not the assistant", and a speaker
+label answers "which cluster did the diariser assign". None of them is
+presence, and none is identity. The only instrument that could answer was Ryan.
+
+### 9.4 THE FAULT OF THIS READ, which reached the robot
+
+**I read the eleven refusals as the robot ignoring him, escalated it as a live
+regression, and it was wrong.** The planning session ruled the gate to shadow
+on my report; Ryan set `BRAIN_GATE_ADDRESSING=shadow` by hand at 02:16:33Z; I
+restarted into it; he then corrected the premise and the ruling was withdrawn;
+he removed the line at 02:25:17Z and I restarted back into `enforce`. **Three
+restarts, a few seconds of downtime each, a decision raised and withdrawn, and
+the robot is exactly where it started.** Nothing was published and gx10-2's
+built fix was reverted unpushed.
+
+Three readings, each a field read for a subject it does not have:
+
+1. **`turns.role='user'` is not Ryan.** Its subject is the turn's ROLE —
+   anything that is not the assistant. I read identity off it.
+2. **"One distinct speaker label" is not one person in the room.** Its subject
+   is the diariser's label set.
+3. **A presence claim with no presence instrument.** My first correction of
+   myself said I had held `person.enter` and failed to consult it. **That
+   correction was also wrong**: consulting it would have returned 5 and I would
+   have concluded someone WAS there — a different wrong answer, from a writer
+   whose rows are 83 % re-keys. The honest statement is 9.3's.
+
+**And the worst of it was the timing argument.** I wrote *"eight utterances in
+twenty-nine seconds is a person repeating himself because nothing is
+answering"*, and then *"no text was read; the timing says it."* The timing did
+not say it. Declining to read his words was right; **inferring their content
+from their rhythm and calling that restraint is how a privacy rule becomes a
+licence.**
+
+**The cheapest check was asking him, and it is one message.** It is also what
+settled it, in nine words, after an escalation, a ruling, a live config change
+and three restarts. **When a reading implies the product is harming the user,
+ask the user before publishing it.**
+
+**What survives:** the arithmetic — multiply a precondition's measured rate in
+the live population by the thing it gates, and state the product before the
+publish — predicted the NUMBER correctly. Section 1.3's census (the name in
+2.2 % of his turns, `robot` in 9.8 %, either 12.0 %) against a gate that admits
+only when OPEN does imply most speech is refused. **The number was right and it
+was not evidence of harm, because the refused speech was not his.** A large
+number is a question, not a verdict.
+
+### 9.5 The rest of step 6, now that the producers have fired
+
+* **45 transitions in segment A across seven reasons** — `remark` 22,
+  `silence` 11, `departure` 6, `arrival` 2, `reply` 1, `name` 1, `decay` 1 — so
+  section 8.2's "wired" is now "running", and the `step_tick` bind that 8.2
+  could prove only at source is proved by its rows. 32 more in segment C.
+* **OPEN's measured life:** opened by `name` 00:26:09, closed by `decay`
+  00:36:32 — **623 s**; opened by `reply` 01:32:06, closed by `departure`
+  01:33:00 — **54 s**. One name buys about ten minutes of ordinary
+  conversation, and the close reasons observed are `decay` and `departure`.
+* **Opener 4 is still ABSENT** — step 3 unbuilt, no producer — and its
+  false-open count still has no subject and must not be read as a zero.
+* **`turns.source='overheard'` = 11**, against a structural zero for every week
+  since 2026-09-15. The row the brief asked for exists and carries traffic.
+* **256 step 3a is VERIFIED LIVE and not by a test:** `tool_call` ledger rows
+  = **2** since the publish, over 2 `tool_loop` rows with `calls>0`, where the
+  all-time figure had been 0 of 0 and the "row was not written" warning is 0
+  since the restart. The exposure came from his own turns, and section 8.6 said
+  it would be reported verified only when a tool had actually run.
+
+### 9.6 Owed after this read
+
+1. **Opener 4 (step 3)** remains the one unbuilt producer, and it is the one
+   whose absence the 12.0 % census makes interesting rather than alarming:
+   with it, speech addressed to the robot without its name could open the
+   state. Whether that is wanted is a product question and Ryan's.
+2. **A second day's exposure**, because this one is 21 gated turns in a quiet
+   house. The baseline week ran about 72 voice turns a day.
+3. **The three publish-surface fixes of section 8.3** are on origin and **not
+   yet live on the robot** — `open_for_s` still publishes the box's uptime here
+   until the next gated restart.
+4. **`addressed` has no distribution** and cannot have one until
+   `BRAIN_DECIDE_ADDRESSED` is set; that is RYAN-DECISIONS 100 and his.
