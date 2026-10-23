@@ -1292,3 +1292,203 @@ be believed. Whatever `arm_watcher.sh` grows should be understood as
 protecting *both* runs, and the cheapest correct form is still the one in
 §12.8: refuse the arm, because the arm is the attended side and the only side
 that can choose a different hour.
+### 12.11 THE OWNS FIELD IS THE RESOURCE, NOT THE DIFF (my fault, caught by planning)
+
+gates251g was announced with `OWNS tests/conftest.py tests/test_push_gate.py
+tests/test_arm_watcher.py tests/test_clock_shift.py docs/results/251` — the
+files in the span. That is not the field. CLAUDE.md states it in the receipt
+hold rule, in the words the field was created with: "receipt running on tree
+X, due T, OWNS <what the box serves>" (gx10-2: decision service, STT, TTS;
+gx10-1: Tier A, store, Pi link), and immediately after: "A DEPENDENCY TRAVELS
+WITH THE RESOURCE, NOT THE DIFF: a run on the other box that dials an OWNED
+service waits as a push would."
+
+So the field exists for exactly the reader I denied: gx10-1 decides from it
+whether a run of its own must wait, and a run that dials gx10-2's STT cannot
+learn that from a list of test files. A file list is also strictly worse than
+an absent field, because §10.1's sentinel ("NOT DECLARED ... ask the other
+box") makes absence loud, while a well-formed wrong answer is silent.
+
+Caught by the planning session at 10:4xZ, one line, no reply asked. Corrected
+to gx10-1 in one line; the window, tree and due were unchanged, so the
+correction carries no new hold.
+
+Worth naming because it is §12.3's shape again from the other side: there the
+pin named ten functions whose name matched and whose subject did not; here the
+announcement named five paths that were true of the span and not the field.
+Both are a correct reading of the wrong subject — THE FAMILY (c), results 253
+§7.6. The standing cure is the one that applies to a field with a fixed
+vocabulary: on this box the OWNS list has exactly one correct value, so it
+belongs in the tool rather than being retyped per announcement.
+
+**And half of it is already built, which makes the fault sharper rather than
+softer.** `tools/push_gate.sh:282` carries a per-box case returning exactly
+`gx10-2: the decision service, STT, TTS`, and the gate PRINTED that line
+during this span's own push (`owns gx10-2: the decision service, STT, TTS`).
+So the string has an owner; `arm_watcher.sh` simply does not ask it, and the
+announcement is typed by hand at the one moment the value is needed. That is
+§12.1's defect exactly — two copies of one fact, one of them a human's memory
+— one tool over from where this span went to fix it. The repair is to call
+the existing function rather than to write a second case statement. Filed with
+§12.9's items; not built here, same reason.
+
+### 12.12 WHAT A FULL ON THIS BOX ACTUALLY TAKES: NOTHING
+
+gx10-1 put the right question before publishing its live tree: do STT and TTS
+serve throughout gates251g? It blocks on its side because `brain.service` has
+three `ExecStartPre` barriers (`wait-engine.sh tier-a`, then tts, then stt),
+the last two dialling this box, `ignore_errors=no`, 600 tries at 1 s — so a
+publish landing inside an outage of mine is a brain that flaps on my barrier
+rather than starts. It had watched exactly that for 78 minutes this morning on
+the tier-a barrier.
+
+Answered from measurement, at 2026-10-23T10:44:54Z:
+
+* The only stop in the entire chain is `docker stop -t 30 qwen38-flash`
+  (`window_receipt.sh:485`). There is no such container and no docker here, so
+  it takes the branch that logs "NO SUCH CONTAINER ... nothing was stopped and
+  this receipt took NO outage". A grep for `systemctl --user stop|start|
+  restart` and `docker stop|start|kill|rm` across `window_receipt.sh`,
+  `four_gates.sh` and `arm_watcher.sh` returns nothing else but the restore
+  guard's own timer. No speech or decision unit is named anywhere in the chain.
+* Serving mid-window: `stt-nemo-speech` :18801 `/health` 200,
+  `stt-second-pass` :18804 200, `tts-qwen3-vc` :8013 200, `decision-d3-flash`
+  :8020 200.
+* `ActiveEnterTimestamp` on all four: 2026-10-22 01:18:45–01:21:02 PDT,
+  unbroken for about 33 hours. **That span contains gates251f — a complete
+  five-gate FULL, 08:30→09:40Z — and the nightly's own five gates.** So the
+  claim is not an argument from the code alone: no FULL on this box has ever
+  interrupted these four, and two of them ran today.
+
+This is the useful half of §12.11's fault. gx10-1 could not read any of it
+from the OWNS field I sent, and it did the right thing with a malformed one:
+it refused to infer a release from an omission, named what it would do under
+each answer, and asked. A field that is sometimes wrong is only survivable
+because its reader treats absence as a question.
+
+One more thing confirmed from gx10-1's side: it counts THREE `ExecStartPre`
+barriers on `brain.service`. `app.py:5885` still says "both", written when
+there were two; 243 added the third. That correction is owed against my name
+and stays owed — it is taken in a span already FULL and touching `brain/`,
+with the count REMOVED rather than corrected, since a number in prose that
+nothing verifies will fall out of date again the next time a barrier is added.
+
+### 12.13 THE DETECTOR'S FIRST DESIGN IS WRONG THREE TIMES IN FOUR
+
+gx10-1 generalised §12.9 item 1 correctly and for a reason I had not seen:
+**gx10-1 has no nightly receipt timer at all** (`list-unit-files | grep -iE
+'nightly|receipt'` empty; its only hexapod timer is `hexapod-logrotate.timer`
+at 03:31 UTC). So the hazard is single-box while `arm_watcher.sh` is shared,
+and the box that owns the tool is the one that cannot reproduce the
+collision — a detector written against the known unit name would be
+green-by-construction there and exercised only here. Its conclusion: read the
+LOCAL MANAGER, enumerate timers whose next elapse falls inside the proposed
+ceiling, refuse and name what was found.
+
+Right about the manager, not yet safe as stated. Enumerated here against
+gates251g's own ceiling (armed 10:42:49Z, +7200 s = 12:42:49Z):
+
+| timer | next elapse | inside? | real hazard? |
+|---|---|---|---|
+| `hexapod-tier-a-restore.timer` | 12:12:51Z | YES | NO — it is this receipt's OWN guard |
+| `hexapod-contention.timer` | 00:05Z, Persistent=yes | no | no (`python3` on a repo script, no pytest) |
+| `launchpadlib-cache-clean.timer` | 01:23 PDT | no | no (`find -delete` in a cache dir) |
+| `hexapod-nightly-receipt.timer` | 09:30Z, Persistent=yes | no (today) | **YES** |
+
+One true positive in four, and the false one is the worst kind: **the restore
+guard that `window_receipt.sh` arms at guard-min 90 is itself a timer inside
+the ceiling**, so a plain enumeration refuses the arm because of the timer the
+arm creates. It is also a MONOTONIC transient, so `NextElapseUSecRealtime` is
+empty on it — a realtime-only enumeration misses it, and a both-clocks
+enumeration self-refuses. Both clocks must be read AND the own guard excluded
+by name; neither half alone is correct.
+
+The general point is the one CLAUDE.md already makes about prose qualifiers:
+a refusal that is wrong three times in four is overridden by habit, and then
+the override is the default and the check is decoration. The census defines
+the hazard exactly (pytest matched at argv[0..2] in a foreign cgroup) and arm
+time cannot see a future argv, so the proposal sent back is: fail CLOSED on
+any timer inside the ceiling, exclude the receipt's own guard by name, and
+carry a SHORT harmless-list that the refusal message PRINTS IN FULL — the
+default stays safe, every exemption is deliberate and visible where it is
+used, and nothing pretends to classify a unit's future behaviour from its
+ExecStart.
+
+Two details for whoever builds it: `hexapod-nightly-receipt.timer` and
+`hexapod-contention.timer` are both `Persistent=yes`, so a missed one fires at
+the next manager start and "next elapse" UNDERSTATES the hazard after any
+downtime; and on a box with no such timer the arm should still print what it
+enumerated and found none, so that a green there is a read rather than a
+silence.
+
+Ownership settled: gx10-1 builds it inside a FULL it is taking anyway; this
+box owns the live confirmation, arming a FULL whose ceiling deliberately spans
+09:30Z and recording that it refuses and names the nightly. A detector never
+seen to fire is §12.3's lesson wearing a different hat.
+
+### 12.14 TWO PREMISES OF MINE CORRECTED BY gx10-1, AND THE ONE THAT CHANGES THE VERIFICATION
+
+**My error, twice over in one sentence.** I wrote "you own it and you have a
+FULL going" when gx10-1 had said it would take the work "when a FULL is going
+anyway" — a conditional converted into a fact about another box, which is the
+one thing a worker is never allowed to do about a box it cannot read.
+gates252a finished 08:26:27Z and nothing has been armed there since.
+
+**And the span is LIGHT, not FULL.** `tools/receipt_mode.py:81-87` lists
+SHARED_INFRA as `tests/conftest.py`, `tools/pytest_clock_shift`,
+`pyproject.toml`, `Makefile`, `tools/four_gates.sh`. `tools/arm_watcher.sh` is
+not in it and `tests/test_arm_watcher.py` is neither replay- nor
+overlay-marked. gx10-1 declined to hand-declare FULL and let the classifier
+answer — the right move, and the rule's own words: the mode is a function of
+the SPAN, never the brief's. Its asymmetry argument is worth keeping: of the
+three receipt tools only `four_gates.sh` is SHARED_INFRA, because it is the
+one that RUNS tests and so reaches arms a span does not name.
+
+**The consequence, which is gx10-1's finding and the reason this subsection
+exists: LIGHT DOES NOT EXERCISE ARMING AT ALL.** `make test`'s arms drive
+`arm_watcher.sh` through the `ARM_WATCHER_PUSH_GATE` stub and `GIT_SHADOW`, so
+a green LIGHT receipt over the timer detector proves its arithmetic and
+nothing whatever about its behaviour in a real arm. The live confirmation owed
+by this box is therefore not a nice-to-have on top of a green: **it is the
+only verification that will exist.** Agreed with gx10-1 that the detector
+stays "arms pinned, UNEXERCISED" in the record until a FULL armed here with a
+ceiling spanning 09:30Z refuses and names the nightly — and that it is not
+upgraded by a green receipt in the meantime. That is the pinned-fix rule
+applied to a detector rather than a fix: an unexercised detector published as
+verified is a gap with a false receipt over it.
+
+Sequencing settled on gx10-1's reason, which is better than origin's hold:
+`tests/test_arm_watcher.py` is being rewritten here for the `gate_iso` lift,
+so arms written now would pin `gate_now` at call sites this span is moving.
+It builds on the DONE, not on the clock.
+
+### 12.15 THE CONTENTION TIMER VOUCHED, AND WHAT A VOUCH SHOULD CARRY
+
+gx10-1 asked whether `hexapod-contention.timer` is mine to vouch for, saying
+it would rather the exemption cite me than cite its reading of my box's
+ExecStart. Correct instinct, and the answer is a reading rather than a word.
+`bench/86/gx10-2/daily_contention.py` at 584f8d21, 247 lines:
+
+* stdlib imports only (`argparse, datetime, pathlib, re, statistics, sys,
+  collections`); no `subprocess`, no `os.system`, no `sqlite3`, no `git`, no
+  pytest, no network.
+* reads exactly two paths, both outside the repo: `~/.local/state/hexapod/
+  1hz/<date>.tsv` and `~/.local/state/hexapod/log/tts-qwen3-vc.log` (task-72
+  timing lines, lengths only).
+* writes exactly one file: the single `write_text` call, to
+  `<out-dir>/<date>.txt`, the unit's out-dir being
+  `~/.local/state/hexapod/contention`. `git status --porcelain bench/` clean;
+  outputs all in the state dir.
+* runs under `/usr/bin/python3`, not the venv, so it cannot disturb the four
+  `.pth` sha256s.
+* start and exit in the SAME SECOND on its last run (17:05:58 PDT), status 0.
+
+No census hazard, no dirty-tree hazard, no venv hazard, sub-second. Exempt.
+
+The general point sent back with it: **a harmless-list entry that names only a
+unit ages badly.** The exemption is for this ExecStart and this script as read
+on 2026-10-23, so the entry carries its reason and its date — "stdlib only;
+reads two files under ~/.local/state/hexapod; writes one .txt outside the
+repo; system python; sub-second — read 2026-10-23, gx10-2" — and the next
+reader re-checks cheaply instead of inheriting a word. This is the repo's own
+rule about a `file:line` not read this hour, applied to an exemption.
