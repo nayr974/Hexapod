@@ -340,13 +340,49 @@ exactly that direction twice in one sentence.
 **The sentence is Ryan's, said at 20:04Z on 2026-10-23: "Not now, Reachy."**
 Driven against the real matchers here, it hits both clauses --
 `dismissal_candidate_in` returns **1** and `name_token` returns **"reachy"**.
-Clause 2 was the name and clause 3 the confirmed dismissal, so it opened by
-`name` and the dismissal was never reached.
+Clause 2 was the name and clause 3 the confirmed dismissal, so an utterance
+carrying both opens by `name` and the dismissal clause is never reached.
 
-**This is not a corner.** Addressing somebody by name while telling them to
-stop is ordinary English; the sentence that carries both is the normal way to
-say it, not a rare one. The clause that ends a conversation now outranks the
-clause that starts one.
+### 6.0 CORRECTION: the reorder is right, and it is NOT why the robot answered
+
+**This section first said the clause order is what let the robot answer him.
+That is false, and gx10-1 measured it** (results 261 section 2g, 20:24Z, the
+live store). It is recorded here rather than quietly amended because the
+brief's own amendment makes the same inference -- "his natural phrasing is
+exactly this case" -- and a reader who takes either at face value will
+believe a fault was repaired that was never the one that fired.
+
+The confirmed-dismissal clause in `step_voice` needs
+**`dismissal_confirmed`** (`addressing.py:398` at `8f22b324`, `:473` in this
+tree -- see 6.1 on why these are written with a tree beside them), and on
+2026-10-23 it was
+**False on both candidates**. The engine WAS asked and it answered `unclear`
+both times: p=**0.4668** for "Not now, Reachy" and p=**0.5125** for "Be
+quiet", against a 0.55 floor. `social.dismissal` is **2 rows all-time** and
+both are in that window. So `step_voice` reached the name clause in either
+order, and the reorder would have changed nothing that evening.
+
+**And the floor is not the operative refusal either**, which matters because
+moving it is the obvious next suggestion and it would buy nothing:
+`DISMISSAL_WITHDRAWING = frozenset({DISMISSAL_YES})`
+(`decision/questions.py:159`, read here), and `consume` tests the floor and
+then the acting set -- so `unclear` cannot be consumed **at any floor**. The
+module says so itself at `:156-158`: a hedge and a denial "take the same path
+as no answer at all, which is the path that leaves the robot talking."
+
+**What amendment 2 actually is, then: a LATENT fault, fixed before it fired.**
+It bites the first time the engine confirms a dismissal in a sentence that
+also names the robot -- which is the ordinary way to say it, so the first
+time is a matter of when, not whether. That is a good reason to land it and a
+bad reason to call it the repair of the observed symptom. **Why the robot
+answered "Not now, Reachy." is brief 261's subject and not this one's.**
+
+**Latent is not hypothetical, and that is the case for landing it.**
+Addressing somebody by name while telling them to stop is ordinary English;
+the sentence that carries both is the normal way to say it, not a rare one.
+Ryan has now used that shape twice in one evening, and the only thing
+standing between it and the fault is an engine that happened to hedge. The
+clause that ends a conversation now outranks the clause that starts one.
 
 **Only a CONFIRMED one wins.** An unconfirmed candidate still falls through
 to the name, unchanged. 253 put the engine between a candidate phrase and a
@@ -385,10 +421,59 @@ index is 0.** The clause tests `is not None` and must keep doing so --
 `if dismissal_candidate_in(text)` would silently exempt exactly one phrase
 from the entire mechanism, and it would be the first one in the list. Absent
 is not zero, here as everywhere in this layer.
-`test_THE_FIRST_DISMISSAL_PHRASE_IS_INDEX_ZERO_AND_ZERO_IS_NOT_ABSENT` pins
-it. Stated plainly: that arm's pre-fix failure is the **ordering** fault
-above, not the falsiness one, so it is a guard going forward rather than
-evidence of a bug that was live.
+`test_THE_FIRST_DISMISSAL_PHRASE_IS_INDEX_ZERO_AND_ZERO_IS_NOT_ABSENT`
+names it. **It is NOT the first arm to catch it, and I claimed it was.**
+gx10-1 corrected that and the mutations were re-read here by line number
+before it was written down. Four arms already red on the rewrite:
+
+* `if dismissal_confirmed and dismissal_candidate_in(text):` at the
+  `step_voice` clause reds
+  `test_EACH_LIVE_DISMISSAL_PHRASE_CLOSES_AN_OPEN_CONVERSATION`, whose
+  parametrise list LEADS with `"be quiet"` -- index 0 -- and which drives
+  the real caller and asserts the close.
+* `if not index: return False` at `gates.py`'s candidate read reds three
+  arms in `test_social_dismissal.py`
+  (`..._UNDER_THE_FLOOR_...`, `..._A_LOWER_FLOOR_...`,
+  `..._NO_SERVICE_CONFIGURED_...`), each of which drives `"be quiet"`
+  through the real gate and then subscripts `dismissal_rows(store)[-1]`;
+  the mutation returns before `_dismissal_row` is written, so the list is
+  empty and the subscript raises.
+
+**BY NAME AND NOT BY LINE, AND THAT IS ITS OWN INSTANCE.** gx10-1 and I
+cited the same arm 16 lines apart and neither of us was wrong: at
+`8f22b324` its parametrise is `:290` and its drive `:300`, and in THIS
+tree 260's own additions sit above it and push them to `:306` and `:316`.
+The three `test_social_dismissal.py` arms agreed between us exactly --
+`:276`, `:293`, `:306` at both trees -- because 260 touches the addressing
+tests and not the dismissal ones, which is the tell. **A line citation can
+be true in an unlanded tree and stale in the record the moment that tree
+lands.** Results 261 section 2g carries the `8f22b324` numbers and says so;
+the numbers above are this tree's, `7b742897`, and the names are what both
+documents actually share.
+
+**What the new arm adds is a diagnosis, not a pin.** Those four red as "the
+dismissal stopped working"; this one reds as "index 0 was treated as
+absent", which is the sentence a reader needs at 2 a.m. That is worth
+landing and it is a smaller claim than the one this section first made.
+
+My earlier correction to gx10-1 -- that `test_social_dismissal.py:187`'s
+`== index` tests the FUNCTION's return and so no caller rewrite can red it --
+stands and they accepted it. It was also beside the point: the arms that
+cover the callers are the four above, and I had not looked for them before
+asserting none existed.
+
+Stated plainly: that arm's pre-fix failure is the **ordering** fault above,
+not the falsiness one, so it is a guard going forward rather than evidence of
+a bug that was live. **Audited on both boxes and there are zero instances**:
+every call site here tests `is None` / `is not None` (`addressing.py:473`,
+`gates.py:2839`), and gx10-1 censused ten occurrences across `brain/`,
+`perception/`, `mind/`, `body/` and `tests/` with the same result.
+
+**The positive control is better than either census**, and it is gx10-1's:
+"Be quiet." IS phrase index 0, so the exchange that prompted brief 261 is
+this hazard's exact subject -- and the row says the question was asked
+(`phrase_index=0`, `ms=97`, `p=0.5125`). A census of call sites can miss a
+caller; a row that exists cannot be produced by a path that was skipped.
 
 ### 6.2 The question for Ryan: should a dismissal be ANSWERED at all?
 
