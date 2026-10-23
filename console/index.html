@@ -2898,6 +2898,23 @@ const DOMAINS = [
         },
         view: "route"
       }],
+      //: TASK 257. Ryan: "I'd like to see and be able to edit the soul.md
+      //: file through the console". The glance is the SOURCE and whether an
+      //: edit is pending -- never the text, which is his and belongs on the
+      //: page he opened on purpose.
+      ["Soul", {
+        route: "/api/soul",
+        load: () => api("/api/soul"),
+        glance: r => {
+          const src = (r && r.source) === "override" ? "your copy" : "the tracked copy";
+          return el("div", null,
+            glRows([["running", src],
+                    ["bytes", r && r.bytes],
+                    ["pending edit", r && r.restart_required ? "yes \u2014 restart to apply" : "no"]]),
+            el("div", { class: "dim2" }, "read once at boot"));
+        },
+        view: "soul"
+      }],
       //: What the robot was TOLD on its last turn. RRRobot's "live brief". The
       //: summary is sizes and an age; the turn's own words stay on the child
       //: page, where the Prompt view has always shown them.
@@ -4048,6 +4065,94 @@ VIEWS.push({ id: "faults", mode: "home", nav: false, label: "Faults", render(roo
 // Overview, the Transcript, the Prompt and the Ledgers: the readings a
 // person debugging the robot wants on one wall, and nothing the organism has.
 // ============================================================================
+
+//: TASK 257. Ryan: "I'd like to see and be able to edit the soul.md file
+//: through the console". The page shows WHAT THE RUNNING BRAIN LOADED, which
+//: copy it came from, and whether an edit is pending a restart -- the three
+//: can disagree and the point of the panel is that the disagreement is
+//: visible rather than inferred. Reached from the Think group's own section.
+//: It does NOT restart the brain: that stays the gated route on gx10-1,
+//: which is the knobs convention.
+VIEWS.push({ id: "soul", mode: "home", nav: false, label: "Soul", render(root) {
+  const aboutCard = card("SOUL.md"), editCard = card("Edit \u2014 Ryan's copy");
+  root.appendChild(aboutCard);
+  root.appendChild(editCard);
+
+  const note = el("p", { class: "note" });
+  const out = el("span", { class: "mono dim" });
+  const box = el("textarea", { rows: "24", style: "width:100%;font-family:ui-monospace,monospace" });
+
+  const draw = r => {
+    //: THE SOURCE BADGE ANSWERS "is the robot running my edit". `override`
+    //: is his copy under the state directory; `tree` is the tracked
+    //: snapshot. Never inferred from whether a file exists.
+    const src = r.source === "override"
+      ? badge("running: your copy", "ok") : badge("running: the tracked copy", "");
+    const pending = r.restart_required
+      ? badge("edited \u2014 restart to apply", "warn")
+      : badge("no pending edit", "ok");
+    fill(aboutCard,
+      el("div", { class: "row" }, src, pending),
+      glRows([["running sha", (r.sha256 || "").slice(0, 12)],
+              ["running bytes", r.bytes],
+              ["your copy on disk", r.override.exists
+                 ? (r.override.sha256 || "").slice(0, 12) + " \u00b7 " + r.override.bytes + " bytes"
+                 : null, "none yet \u2014 the tracked copy is in use"],
+              ["tracked copy", (r.tree.sha256 || "").slice(0, 12) + " \u00b7 " + r.tree.bytes + " bytes"],
+              ["size bound", r.max_bytes + " bytes"]]),
+      el("p", { class: "note" },
+        "Read once at boot, so a save takes effect at the next brain restart. "
+        + "The tracked copy is never written: your edits live outside the "
+        + "worktree, which is why a save cannot break a publish."));
+    box.value = r.text || "";
+  };
+
+  const load = async () => {
+    let r;
+    try { r = await api("/api/soul"); } catch (e) { return fail(root, e); }
+    draw(r);
+  };
+
+  const revert = el("button", { onclick: async () => {
+    //: THE WAY BACK IS A PUT OF THE TRACKED TEXT, not a delete: no route
+    //: removes the override, so reverting leaves the same audit trail as
+    //: any other edit and every previous copy is still on disk.
+    out.textContent = "\u2026"; out.className = "mono dim";
+    try {
+      const t = await api("/api/soul?source=tree");
+      box.value = t.text || "";
+      out.textContent = "the tracked copy is in the editor \u2014 Save to use it";
+      out.className = "mono";
+    } catch (e) { out.textContent = String(e); out.className = "mono bad"; }
+  } }, "Load the tracked copy");
+
+  const save = el("button", { class: "p", onclick: async ev => {
+    const b = ev.target; b.disabled = true;
+    out.textContent = "\u2026"; out.className = "mono dim";
+    try {
+      const res = await fetch("/api/soul", {
+        method: "PUT",
+        headers: { "Authorization": "Bearer " + tok(), "Content-Type": "application/json" },
+        body: JSON.stringify({ text: box.value })
+      });
+      const r = await res.json().catch(() => ({}));
+      if (res.status === 401) { dropTok(); showGate("The token was refused (401)."); return; }
+      if (res.status === 200 || res.status === 202) {
+        out.textContent = res.status + " " + (r.note || "ok");
+        out.className = "mono " + (res.status === 202 ? "warn" : "ok");
+        setTimeout(load, 300);
+      } else {
+        const e = r.error || {};
+        out.textContent = res.status + " " + (e.message || "") + " " + j(e.detail || {});
+        out.className = "mono bad";
+      }
+    } catch (e) { out.textContent = String(e); out.className = "mono bad"; }
+    finally { b.disabled = false; }
+  } }, "Save");
+
+  fill(editCard, box, el("div", { class: "row" }, save, revert, out), note);
+  load();
+} });
 
 VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
   const top = card("Brain"), units = card("Units"), integ = card("Integrations");

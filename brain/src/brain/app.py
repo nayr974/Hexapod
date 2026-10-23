@@ -6083,6 +6083,27 @@ class Brain:
             return dclient.REASON_NOT_CONFIGURED
         return engine.decide(text, DISMISSAL)
 
+    def _bootstrap_health(self) -> list[dict[str, Any]]:
+        """`/health.bootstrap_files`: name, source, sha and bytes, per file.
+
+        Never raises: this runs under both of `deploy/brain.service`'s
+        `ExecStartPre` barriers, where an exception turns a warm-up into a
+        start failure. A brain with no assembler reports an empty list,
+        which is the honest reading for a process that has built no prefix.
+        """
+        out: list[dict[str, Any]] = []
+        try:
+            for f in getattr(self.assembler, "files", ()) or ():
+                out.append({
+                    "name": getattr(f, "name", ""),
+                    "source": getattr(f, "source", "tree"),
+                    "sha256": getattr(f, "sha256", ""),
+                    "bytes": getattr(f, "bytes", 0),
+                })
+        except Exception:  # noqa: BLE001
+            log.debug("bootstrap health read failed", exc_info=True)
+        return out
+
     def _ask_addressed(self, text: str) -> Any:
         """TASK 255 step 1: put one sentence to `questions.ADDRESSED`. BLOCKS.
 
@@ -6171,6 +6192,16 @@ class Brain:
             # `env` | `metrics` | `log` | `default` said so. `default` means
             # the engine could not be asked and the boundary is a guess.
             "prefix_block": self.block_size.as_dict() if self.block_size else None,
+            #: TASK 257: the identity files this brain actually LOADED, each
+            #: with which copy it came from and the sha of the text that
+            #: reached the prefix. The override is Ryan's, under the state
+            #: directory; the tree copy is the snapshot of record.
+            #:
+            #: **THE SHA IS OF WHAT WAS LOADED, NOT OF THE FILE ON DISK.**
+            #: An edit is inert until a gated restart, so a sha read from
+            #: disk here would report the pending text as if it were running
+            #: -- which is the one question this key exists to answer.
+            "bootstrap_files": self._bootstrap_health(),
             "store_socket": str(self.store_server.path) if self.store_server else None,
             # TASK 39 PART F.1/F.3. `store_socket` above is a path and says
             # only that the socket was bound. THIS is the reading: `refused`

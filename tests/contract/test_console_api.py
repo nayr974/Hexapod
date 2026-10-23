@@ -107,6 +107,11 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/mind/inner_life"),
     # Write paths
     ("PUT", "/api/knobs/{name}"),
+    # Task 257: SOUL.md, read as the running brain loaded it and written to
+    # an override OUTSIDE the worktree -- the live tree takes commits by
+    # `git pull` alone, so a write into `prompts/` would dirty it.
+    ("GET", "/api/soul"),
+    ("PUT", "/api/soul"),
     ("POST", "/api/robot/{action}"),
     ("POST", "/api/voice/clone"),
     ("PUT", "/api/voice/settings"),

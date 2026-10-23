@@ -64,6 +64,7 @@ from . import (
 )
 from . import knobs as knobmod
 from . import prompt_views as promptmod
+from . import soul as soulmod
 from . import voice as voicemod
 from .errors import ConsoleError
 from .events import HEARTBEAT_S, EventBus, parse_last_event_id, sse_stream
@@ -1550,6 +1551,68 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         }
         # Contract: "`restart_required` knobs return 202 and a note".
         return JSONResponse(payload, status_code=202 if restart_required else 200)
+
+    #: ======================================================= TASK 257, SOUL.md
+    #: Ryan: "I'd like to see and be able to edit the soul.md file through
+    #: the console". Two routes, behind the same bearer token as everything
+    #: else, writing OUTSIDE the worktree -- the live tree takes commits by
+    #: `git pull` alone, so a write into `prompts/` would dirty it.
+
+    def _soul_roots() -> tuple[Any, Any]:
+        """The assembler's prompts root, and its loaded files.
+
+        Read from the ASSEMBLER rather than from a config, because the
+        question the page asks is "what is this brain running", and the
+        assembler is the thing that ran it. A brain with no assembler
+        answers from the tree alone, which is the honest answer for a
+        process that has not built a prefix.
+        """
+        assembler = getattr(getattr(api, "brain", None), "assembler", None)
+        return (getattr(assembler, "prompts_root", "prompts"),
+                getattr(assembler, "files", ()) or ())
+
+    @router.get("/soul", summary="SOUL.md as the running brain loaded it")
+    async def soul_get(request: Request, source: str = "") -> dict[str, Any]:
+        api.authorize(request)
+        root, loaded = _soul_roots()
+        if source == "tree":
+            #: THE WAY BACK, and it is a READ rather than a delete: no route
+            #: removes an override, so reverting is a PUT of this text and
+            #: leaves the same audit trail as any other edit.
+            return {"name": soulmod.NAME, "source": "tree",
+                    "text": soulmod.tree_text(root)}
+        if source:
+            raise ConsoleError(422, "source may only be 'tree'", {"source": source})
+        return soulmod.describe(loaded, root)
+
+    @router.put("/soul", summary="write Ryan's SOUL.md override (restart required)")
+    async def soul_put(request: Request) -> Any:
+        api.authorize(request)
+        body = await _json_body(request)
+        if not isinstance(body.get("text"), str):
+            raise ConsoleError(422, 'the body must be {"text": "..."}', {})
+        try:
+            result = soulmod.write_override(body["text"])
+        except soulmod.SoulWriteError as exc:
+            raise ConsoleError(exc.status, exc.message, exc.detail) from None
+
+        api.ledger(request, soulmod.EVENT, {
+            #: THE BYTES, THE SHA8 AND WHETHER A COPY WAS KEPT. **Never the
+            #: text**: this file is Ryan's account of what the robot is, and
+            #: a ledger row is read by the console, by a results file and by
+            #: the other box.
+            "bytes": result["bytes"], "sha8": result["sha256"][:8],
+            "written": result["written"], "kept": bool(result["kept"]),
+        })
+        root, loaded = _soul_roots()
+        payload = {**result, "name": soulmod.NAME,
+                   **{k: v for k, v in soulmod.describe(loaded, root).items()
+                      if k in ("source", "restart_required", "override", "tree")}}
+        #: 202 AND THE KNOBS' OWN NOTE when something was written: the
+        #: bootstrap is read once at boot, so this is the same "stored, takes
+        #: effect on the next restart" the knobs contract already names. A
+        #: no-op is 200, because nothing is pending.
+        return JSONResponse(payload, status_code=202 if result["written"] else 200)
 
     @router.post("/robot/{action}", summary="a body-protocol frame or a systemd action")
     async def robot(action: str, request: Request) -> Any:

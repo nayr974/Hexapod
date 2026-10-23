@@ -95,6 +95,9 @@ CONTRACT_PATHS = {
     "/api/health",
     "/api/knobs",
     "/api/knobs/{}",
+    # Task 257: SOUL.md, read as the running brain loaded it and written to
+    # an override OUTSIDE the worktree.
+    "/api/soul",
     "/api/robot/{}",
     "/api/voice/clone",
     "/api/voice/settings",
@@ -135,6 +138,13 @@ VIEW_IDS = (
     # a person is the World person page, not a view of its own.
     "affect", "route", "nights", "speech",
     "room", "faults",
+    # Task 257: the SOUL.md page, reached from the Think group's own section
+    # (`nav: false`, like the mind's history pages). Ryan asked to see and
+    # edit the file through the console; the group's glance shows which copy
+    # is running and whether an edit is pending, and his words are on the
+    # page he opened on purpose. Last of the `nav: false` pages, before the
+    # live group begins.
+    "soul",
     # The debugging wall. Task 98's Prompt view sits beside Live, where a
     # person looking at what the robot just did looks for what it was told.
     "overview", "live", "prompt", "ledgers",

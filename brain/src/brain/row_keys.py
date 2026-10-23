@@ -2391,6 +2391,14 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     #: fails `test_the_writer_writes_exactly_what_is_declared` -- which
     #: is what caught task 95 B.5's `speech_end_key`.
     "history_seal_deferrals",
+    #: TASK 257: WHICH COPY OF EACH IDENTITY FILE THIS BRAIN IS RUNNING.
+    #: `prompts/<NAME>.md` from the tree, or Ryan's override under the state
+    #: directory, with the sha of what was LOADED. Declared because a reader
+    #: asking "is the robot running his edit" must be able to answer it from
+    #: the surface rather than by comparing files, and because an edit is
+    #: inert until a gated restart -- so the running sha is the only thing
+    #: that says whether the restart has happened.
+    "bootstrap_files",
     "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
     # Task 46 item 3: the periodic warm's loop -- `ticks`, `warms`, `held` by
     # reason, and the last row's measured `uncached`. NOT in `HEALTH_READS`:
