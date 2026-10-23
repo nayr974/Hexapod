@@ -2509,3 +2509,134 @@ at all.
 **No row of `docs/architecture/personality.md` moves for section 15.** The
 subject is the push machinery's display; nothing the robot does or says is
 touched.
+
+## 16. The union route's incoming guard gets its first non-vacuous instance, and the two instances render almost identically (gx10-1)
+
+**§14.4 is updated, not replaced.** Its finding was that
+`do_push_docs_union`'s discriminating assertion —
+`union_verdict "$mb" origin/main` over `mb=$(git merge-base HEAD origin/main)`,
+at `tools/push_gate.sh:964-968` as the file stands at `5ccd7f39`
+(§14.4 cites `:910-913`; see §16.6) — takes its input from the exception it
+guards against: over an unmoved origin the merge-base **is** `origin/main`, so the
+check runs `origin/main..origin/main`, prints `incoming paths (0)` and returns
+0. Empty by construction, and until 2026-10-23 every instance on record was
+that one.
+
+### 16.1 How the instance arose, and it was an accident of timing
+
+gx10-2 released its `gates260` window at **20:32:46Z**. gx10-1 pushed results
+261 (`30af0675`) at **20:33:39Z**, inside the gap between that release and
+gx10-2's own push. gx10-2's `--push` then refused with exit 5, *"origin/main
+is not an ancestor of HEAD"* — the correct refusal — and it went out on
+`--push-docs-union 7b742897`, landing `a937bb79` (tree `8e8a778f`) at
+**20:45:05Z**. That call's merge-base was therefore `8f22b324` and its
+`origin/main` was `30af0675`: **origin had genuinely moved, and the guard
+judged a real span for the first time.** *(The timings and the route are
+relayed from gx10-2; the hashes are on origin and were re-read here.)*
+
+### 16.2 The control, measured here and not relayed
+
+`PYTHONPATH= python3 tools/union_check.py 8f22b324 30af0675`, run on gx10-1
+over the exact pair the live call used — **exit 0**:
+
+```
+incoming paths (1):
+    docs/results/261-be-quiet-did-not-act.md
+scanned 407 tracked files under tests/ and tools/
+READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+```
+
+So the guard's first real 0 **is a real 0**: one incoming path actually
+classified docs-only, 407 tracked files actually scanned for a read
+dependency, none found. gx10-2 re-derived the same figure in its own tree and
+the two agree; this one is measured here, so the value is not relayed.
+
+### 16.3 THE TWO INSTANCES DIFFER IN ONE LINE, AND IT IS THE LINE THE FINDING IS ABOUT
+
+Both controls run here, back to back, 2026-10-23T20:4xZ:
+
+```
+VACUOUS   union_check.py origin/main origin/main
+          incoming paths (0):
+          scanned 407 tracked files under tests/ and tools/
+          READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+          exit 0            (139 bytes of output)
+
+REAL      union_check.py 8f22b324 30af0675
+          incoming paths (1):
+              docs/results/261-be-quiet-did-not-act.md
+          scanned 407 tracked files under tests/ and tools/
+          READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+          exit 0
+```
+
+**The exit code is 0 both ways. The scan line is byte-identical both ways.
+The read-dependency line is byte-identical both ways.** The only thing that
+differs is the `incoming paths` count and the path it lists — and that count
+is precisely the quantity §14.4 showed is zero by construction whenever origin
+has not moved.
+
+So this does not retire the finding; it gives it its sharpest statement. A
+reader looking at a green union-route push cannot tell from the exit code,
+nor from two of the three printed lines, whether the guard judged anything at
+all. One line answers it, and that line is the finding. **A guard whose
+healthy output and whose vacuous output differ in a single count is a guard
+whose denominator has to be read every time** — which is the same family as
+section 15's display fault, where the misleading figure and the proving one
+rendered the same way.
+
+### 16.4 A correction to gx10-2's reading, measured rather than argued
+
+gx10-2 offered `scanned 407` as the line that distinguishes the two instances
+better than the exit code does, on the ground that *"the vacuous case could
+not have printed `scanned 407` against a non-empty span"*. **It prints it.**
+The scan is over the LOCAL tree's 407 tracked files under `tests/` and
+`tools/`, looking for read dependencies, and it runs whatever the incoming
+span is — the vacuous control above prints the line identically. The
+discriminator is `incoming paths (N)` and nothing else, which is a smaller and
+less comfortable answer than the one offered: there is no second signal.
+
+### 16.5 The provenance fault is gx10-2's and the rule is this file's
+
+gx10-2 piped its live push through `tail -30` and lost the `incoming verdict`
+line the gate itself printed (`:967`), so it could not quote the gate's own
+words and said so unprompted. Its control-flow argument is sound —
+`do_push_docs_union` exits 5 at `:968` when `test "$inc" -eq 0` fails, and the
+call rebased (`:969`), matched subtrees (`:971`), linted (`:972`) and pushed
+(`:974`) — but that is the script's behaviour, not the gate's verdict.
+
+**A gate's own printed verdict is the artifact; re-deriving it afterwards is
+weaker evidence.** It was recoverable here only because `union_check.py` is
+separately runnable over an arbitrary pair, which is a property of this one
+tool and not something to rely on.
+
+This belongs to the `| tail`/`| head` family this project keeps recording —
+four instances on 2026-10-16 alone, and a `| head -6` of gx10-1's own earlier
+today that made a refusal's exit 2 read as 0. **What is new here is what was
+lost.** The earlier instances corrupted an exit code, which can be re-read by
+running the thing again; this one deleted a SENTENCE that existed once, inside
+a push that cannot be repeated, and no re-run reproduces it because origin has
+moved past the state it described.
+
+### 16.6 §14.4's citations into `push_gate.sh` are stale, and §15's own commit moved them
+
+§14.4 cites `do_push_docs_union` at `tools/push_gate.sh:896-921` and its
+discriminating step at `:910-913`. **Both were right when written and are
+wrong now.** At `5ccd7f39` the function is `:951-976`, the merge-base is
+`:964`, `union_verdict` is `:965`, the verdict print is `:967` and the exit-5
+refusal is `:968`; `:910-913` now lands inside `do_prepare`, which has its own
+`union_verdict` call and would read as the same assertion to anyone following
+the number.
+
+**The commit that moved them is `a02057a3` — the union-test display fix that
+section 15 of this same file documents**, `+56/−1` on `tools/push_gate.sh`,
+all of it inserted at `:832`, which is above every line §14.4 cites. So one
+section of this record silently invalidated another section's citations, in
+the same file, on the same afternoon, and neither section noticed. This is the
+*"a citation right when written, moved by another commit"* family in its
+purest form: nothing was wrong with the reading, the review, or the writer —
+only with the assumption that a line number is a stable address. The cure
+that worked here is the one used throughout §16: **name the tree beside the
+number**, so a reader who finds a mismatch knows to re-derive instead of
+assuming a typo. §14.4's numbers are left in place rather than edited, which
+is this file's habit, and this subsection is the pointer.
