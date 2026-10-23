@@ -858,8 +858,54 @@ if [ "$MODE" = end ]; then
   #: `--take-ref` would swallow the next flag instead. Three plain arguments
   #: became five and the lesson from the quoted-fragment version still holds:
   #: nothing here may depend on quoting surviving two parsers.
+  #: **240 ITEM (b): A GREEN RECEIPT KEEPS ITS WINDOW; A RED OR VOID ONE
+  #: LETS IT GO AT ONCE, because a red receipt is going nowhere and must not
+  #: hold the other box for 900 s it has no use for.**
+  #:
+  #: **THE BRIEF SAID THIS FILE ALREADY HELD THE DISCRIMINATOR AND IT DOES
+  #: NOT.** Its words: "`arm_watcher.sh` already holds the discriminator
+  #: (`result=success` and `code=exited`) in the function that releases."
+  #: That pair tells a run that reached its own end from one that was
+  #: killed -- which is the paragraph above, and it is a different question.
+  #: `window_receipt.sh` exits 0 whether its gates were green or red, so BOTH
+  #: of these produced the identical terminal line on this box:
+  #:
+  #:   gates255f  sum-of-exits 2 over 2 gates  ->  DONE result=success exit=exited status=0
+  #:   gates255g  sum-of-exits 0 over 2 gates  ->  DONE result=success exit=exited status=0
+  #:
+  #: Re-stamping on that pair would hold origin for 900 s after every RED
+  #: receipt, which is the exact thing the ruling forbids. Measured, not
+  #: reasoned: both logs are in `~/bench-archive/255/`.
+  #:
+  #: **THE REAL DISCRIMINATOR IS THE RECEIPT'S OWN LAST LINE**, which
+  #: `window_receipt.sh:711` writes as
+  #: `######## DONE (mode=<m> four_gates=<N> engine=<N>)` -- 0 green, 1 a red
+  #: gate, 97 a census VOID. That file already argues it is the instrument,
+  #: in its own words: "only a shell that reached the end can print it". So
+  #: it is read here rather than a fourth thing being invented, and its
+  #: ABSENCE is not green: a receipt killed before it printed has no verdict,
+  #: and no verdict releases.
+  #:
+  #: Read from the LAST such line, for `--status`'s reason one block down: a
+  #: unit name can be reused and this log appended to.
+  green=no
+  if [ "$verdict" = DONE ]; then
+    case "$(grep -o 'four_gates=[0-9]*' "$LOG" 2>/dev/null | tail -1)" in
+      four_gates=0) green=yes ;;
+    esac
+  fi
   if [ -n "$TAKE_REF" ] && [ "$TAKE_REF" != none ]; then
-    "$PUSH_GATE" --release-window "$TAKE_REF" >> "$LOG" 2>&1 || true
+    if [ "$green" = yes ]; then
+      #: THE WINDOW BECOMES THE PUSH TAKE (gx10-1's words, adopted): held by
+      #: the receipt instead of by the pushing process, and released by the
+      #: push. The expiry is recomputed HERE because only this process knows
+      #: when the done happened -- the arm's ceiling is the wrong clock and
+      #: the ref's old name carries it.
+      "$PUSH_GATE" --restamp-window "$TAKE_REF" \
+        "$(( $(date -u +%s) + 900 ))" >> "$LOG" 2>&1 || true
+    else
+      "$PUSH_GATE" --release-window "$TAKE_REF" >> "$LOG" 2>&1 || true
+    fi
   fi
   exit 0
 fi

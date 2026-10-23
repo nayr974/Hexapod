@@ -2148,6 +2148,145 @@ def test_MY_OWN_WINDOW_REFUSES_MY_PUSH_AND_MY_OWN_PUSH_TAKE_DOES_NOT(work, gate_
     assert got.returncode == 0, got.stdout
 
 
+# ---- 240 (b): a GREEN receipt's window becomes the push take at its done ---
+#
+# gates260 released its window at 20:32:46Z and pushed at 20:34:09Z; gx10-1's
+# 261 landed at 20:33:39Z inside that gap and the push refused. Docs-only, so
+# the union route paid; a CODE commit there voids the receipt.
+
+
+def done_window_ref(work: pathlib.Path, box: str, expiry: int) -> str:
+    ref = f"refs/push-take/receipt-done-{box}-{expiry}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    return ref
+
+
+def test_240b_RESTAMP_CREATES_THE_NEW_REF_BEFORE_DELETING_THE_OLD(work, gate_now):
+    """**ORIGIN IS HELD TWICE IN THE MIDDLE AND NEVER ZERO TIMES**, which is
+    the whole mechanism: a delete-then-create would reintroduce the very gap
+    this item closes, with a smaller number on it and nobody watching.
+
+    Driven against the real bare remote, so the refs are really there.
+    """
+    expiry = gate_now() + 3600
+    old = window_ref(work, "boxA", expiry)
+    done_at = gate_now() + 900
+
+    got = gate(work, "--restamp-window", old, str(done_at))
+
+    assert got.returncode == 0, got.stdout
+    assert "WINDOW HELD PAST DONE" in got.stdout
+    assert take_refs(work) == [f"refs/push-take/receipt-done-boxA-{done_at}"], \
+        "the old ref survived, or the new one was never made"
+    #: THE SHA TRAVELS: the new ref holds what the old one held, so the
+    #: refusal on the other box still names the tree being protected.
+    assert git(work, "rev-parse", "HEAD").strip() in \
+        git(work, "ls-remote", "origin", "refs/push-take/*")
+
+
+def test_240b_A_RESTAMP_OF_A_REF_THAT_IS_NOT_AT_ORIGIN_LEAVES_EVERYTHING(work, gate_now):
+    """**EVERY FAILURE LEAVES THE OLD WINDOW STANDING.** An un-re-stamped
+    window expires at its ceiling, which holds origin too long -- the safe
+    direction. The opposite failure, releasing the old and failing to create
+    the new, IS the gap."""
+    expiry = gate_now() + 3600
+    got = gate(work, "--restamp-window",
+               f"refs/push-take/receipt-boxA-{expiry}", str(gate_now() + 900))
+
+    assert got.returncode == 15, got.stdout
+    assert "is not at origin" in got.stdout
+    assert take_refs(work) == []
+
+
+def test_240b_MY_OWN_DONE_WINDOW_LETS_MY_RECEIPTED_PUSH_THROUGH_AND_RELEASES_IT(
+        work, gate_now):
+    """The point of the whole item: after a green done the window is held FOR
+    this push, so this push crosses it -- and the crossing is not a skip. The
+    ref is released only after `verify_at_origin`, so the hold ends when the
+    push it protects has actually landed.
+    """
+    expiry = gate_now() + 900
+    done_window_ref(work, "boxA", expiry)
+    #: `commit_code` returns the TREE, which is what `--push` is given.
+    tree = commit_code(work, "code under the receipt").strip()
+    head = git(work, "rev-parse", "HEAD").strip()
+
+    got = gate(work, "--push", tree)
+
+    assert got.returncode == 0, got.stdout
+    assert "crossing my own green receipt's window" in got.stdout
+    assert "WINDOW RELEASED" in got.stdout
+    assert take_refs(work) == [], "the hold outlived the push it was held for"
+    assert head in git(work, "ls-remote", "origin", "refs/heads/main")
+
+
+def test_240b_MY_OWN_DONE_WINDOW_STILL_REFUSES_MY_DOCS_PUSH(work, gate_now):
+    """**A DOCS PUSH OF MINE IS NOT THE RECEIPTED PUSH AND IS REFUSED.**
+
+    That is the point rather than an oversight: a docs commit of mine landing
+    in this window moves origin under my own receipted tree exactly as the
+    other box's would -- and gates260's gap was closed by a docs push from
+    gx10-1 doing precisely that.
+    """
+    expiry = gate_now() + 900
+    ref = done_window_ref(work, "boxA", expiry)
+    commit_docs(work, "a note I happened to write while holding origin")
+
+    got = gate(work, "--push-docs")
+
+    assert got.returncode == 14, got.stdout
+    assert "YOUR OWN GREEN RECEIPT" in got.stdout, got.stdout
+    assert ref in got.stdout
+    assert take_refs(work) == [ref], "the refusal must not drop the hold"
+
+
+def test_240b_THE_OTHER_BOXS_DONE_WINDOW_REFUSES_EVERY_ROUTE(work, gate_now):
+    """A green receipt on the other box holds origin for ITS push, and this
+    box waits -- the same wait as a running window, named differently so the
+    operator knows it clears in seconds rather than at a ceiling."""
+    expiry = gate_now() + 900
+    ref = done_window_ref(work, "boxB", expiry)
+    commit_docs(work, "mine")
+
+    got = gate(work, "--push-docs")
+
+    assert got.returncode == 14, got.stdout
+    assert "came back GREEN" in got.stdout, got.stdout
+    assert take_refs(work) == [ref]
+
+
+def test_240b_THE_DONE_FORM_IS_NOT_MISREAD_AS_A_RUNNING_WINDOW(work, gate_now):
+    """**THE GLOB ORDER, PINNED.** `receipt-done-boxB-...` also matches
+    `receipt-*`, so a case arm testing the running form first would label
+    every post-done hold "a measurement still in flight" and tell the
+    operator to wait for a ceiling that is not coming.
+    """
+    expiry = gate_now() + 900
+    done_window_ref(work, "boxB", expiry)
+    commit_docs(work, "mine")
+
+    out = gate(work, "--push-docs").stdout
+
+    assert "came back GREEN" in out, out
+    assert "RECEIPT WINDOW is open" not in out, out
+
+
+def test_240b_A_DONE_WINDOW_IS_RELEASABLE_AND_SWEEPABLE_LIKE_ANY_OTHER(
+        work, gate_now):
+    """It shares the namespace, so it inherits the reader, the sweep and the
+    release -- which is the reason for sharing it."""
+    expiry = gate_now() + 900
+    ref = done_window_ref(work, "boxA", expiry)
+    assert gate(work, "--release-window", ref).returncode == 0
+    assert take_refs(work) == []
+
+    #: AND THE SWEEP, through the same expired-ref branch every take uses.
+    dead = done_window_ref(work, "boxB", gate_now() - 10)
+    commit_docs(work, "mine")
+    assert gate(work, "--push-docs").returncode == 0
+    assert dead not in take_refs(work)
+
+
 def test_RELEASE_WINDOW_REMOVES_IT_AND_REFUSES_A_REF_THAT_IS_NOT_ONE(work, gate_now):
     """The release half, and its guard.
 

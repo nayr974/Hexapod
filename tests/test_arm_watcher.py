@@ -751,6 +751,132 @@ def test_THE_END_PATH_RELEASES_NOTHING_WHEN_NOTHING_WAS_TAKEN(box):
     assert "DONE" in log.read_text()
 
 
+# ====== 240 ITEM (b): A GREEN RECEIPT KEEPS ITS WINDOW PAST ITS DONE ======
+#
+# THE GAP, MEASURED ON THIS BOX. gates260 released its window at 20:32:46Z and
+# its push ran at 20:34:09Z; gx10-1's 261 landed at 20:33:39Z, inside those 83
+# seconds, and the push refused with "origin/main is not an ancestor of HEAD".
+# That one was docs-only so the union route paid for it. A CODE commit in the
+# same gap voids the receipt outright.
+#
+# So a GREEN receipt re-stamps its window to done+900 and holds origin for its
+# own push; a RED or VOID one releases at once, because it is going nowhere and
+# must not hold the other box for 900 s it has no use for.
+
+
+def _ended(box, *, log_body, result="success", code="exited",
+           ref="refs/push-take/receipt-testbox-123"):
+    log = box.archive / "999" / "u999.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(log_body)
+    rc, _ = box("--end", "--unit", "u999", "--log", str(log), "--take-ref", ref,
+                SERVICE_RESULT=result, EXIT_CODE=code)
+    return rc, log
+
+
+GREEN_LOG = "######## DONE (mode=LIGHT four_gates=0 engine=0)\n"
+RED_LOG = "######## DONE (mode=LIGHT four_gates=1 engine=0)\n"
+VOID_LOG = "######## DONE (mode=FULL four_gates=97 engine=0)\n"
+
+
+def test_240b_A_GREEN_RECEIPT_RESTAMPS_ITS_WINDOW_INSTEAD_OF_RELEASING(box):
+    """The window becomes the push take at done, held by the receipt instead
+    of by the pushing process.
+
+    **THE ONE ARM OF THE SIX THAT FAILS ON THE PRE-FIX TREE**, measured by
+    restoring `HEAD:tools/arm_watcher.sh` and running all six:
+
+        assert '--restamp-window' in '--release-window\\nrefs/push-take/...'
+
+    The other five pass before and after, and say so: pre-fix this path
+    released unconditionally, which is coincidentally the right answer for a
+    red, a void and an absent verdict and the wrong one only here.
+    """
+    rc, log = _ended(box, log_body=GREEN_LOG)
+
+    assert rc == 0
+    argv = box.gate_argv()
+    assert "--restamp-window" in argv, argv
+    assert "--release-window" not in argv, argv
+    assert "refs/push-take/receipt-testbox-123" in argv
+    assert "DONE" in log.read_text()
+
+
+@pytest.mark.parametrize("body,what", [(RED_LOG, "red"), (VOID_LOG, "void")])
+def test_240b_A_RED_OR_VOID_RECEIPT_RELEASES_AT_ONCE(box, body, what):
+    """It is going nowhere, so it must not hold the other box for 900 s.
+
+    Passes before and after: pre-fix this path released unconditionally. It
+    is a no-regression pin, not a demonstration of the change.
+    """
+    rc, _log = _ended(box, log_body=body)
+
+    assert rc == 0
+    argv = box.gate_argv()
+    assert "--release-window" in argv, (what, argv)
+    assert "--restamp-window" not in argv, (what, argv)
+
+
+def test_240b_THE_BRIEFS_OWN_DISCRIMINATOR_WOULD_HAVE_HELD_ORIGIN_AFTER_A_RED(box):
+    """**THE PREMISE THIS ITEM WAS WRITTEN ON IS FALSE, AND THIS ARM IS THE
+    MEASUREMENT.**
+
+    The brief says: "`arm_watcher.sh` already holds the discriminator
+    (`result=success` and `code=exited`) in the function that releases."
+    That pair tells a run that reached its own end from one that was KILLED,
+    which is a different question. `window_receipt.sh` exits 0 whether its
+    gates were green or red, so on this box both of these produced the
+    identical terminal line:
+
+        gates255f  sum-of-exits 2 over 2 gates  ->  result=success exit=exited
+        gates255g  sum-of-exits 0 over 2 gates  ->  result=success exit=exited
+
+    Here is a RED receipt wearing exactly that pair. Re-stamping on it would
+    hold origin for 900 s after every red receipt -- the opposite of the
+    ruling -- so the arm pins that it does not.
+
+    It passes on the pre-fix tree too, which does not weaken it: pre-fix
+    nothing re-stamped at all. Its subject is the IMPLEMENTATION THE BRIEF
+    ASKED FOR, which does not exist in either tree, and it is here so that
+    writing it later goes red instead of green.
+    """
+    rc, _log = _ended(box, log_body=RED_LOG, result="success", code="exited")
+
+    assert rc == 0
+    assert "--restamp-window" not in box.gate_argv()
+
+
+def test_240b_A_RECEIPT_THAT_PRINTED_NO_VERDICT_IS_NOT_GREEN(box):
+    """**ABSENT IS NOT GREEN.** A receipt killed before it reached its own
+    last line has no verdict, and no verdict releases. The alternative --
+    treating a missing line as a pass -- would hold origin hardest in exactly
+    the case where nothing is known about the tree.
+
+    Passes before and after, for the reason the red and void arms do.
+    """
+    rc, _log = _ended(box, log_body="######## paths (235): nothing else\n",
+                      result="timeout", code="killed")
+
+    assert rc == 0
+    assert "--release-window" in box.gate_argv()
+    assert "--restamp-window" not in box.gate_argv()
+
+
+def test_240b_THE_LAST_VERDICT_WINS_WHEN_A_UNIT_NAME_IS_REUSED(box):
+    """A unit name can be reused and this log appended to, which is why
+    `--status` reads the LAST terminal line. The verdict read is the same
+    read and must agree: an old green above a fresh red is a red.
+
+    Passes before and after, for the reason the red and void arms do; it
+    guards the `tail -1` specifically, which a future edit could drop.
+    """
+    rc, _log = _ended(box, log_body=GREEN_LOG + "some later run\n" + RED_LOG)
+
+    assert rc == 0
+    assert "--release-window" in box.gate_argv()
+    assert "--restamp-window" not in box.gate_argv()
+
+
 # ========== THIS BOX'S OWN TIMER GRID (2026-10-23, the double void) =========
 #
 # The cross-box window take above holds ORIGIN against the OTHER box. It is a

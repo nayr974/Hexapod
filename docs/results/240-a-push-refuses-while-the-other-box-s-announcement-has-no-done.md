@@ -233,3 +233,139 @@ only the first is what another box can act on.
   and is deliberately untouched.
 * **A take that cannot reach origin still arms**, with the fact said out loud
   and exit 15 from `--take-window` so the caller can say it rather than guess.
+
+---
+
+## 8. ITEM (b): a GREEN receipt keeps its window past its done
+
+The gap was ruled 2026-10-23 01:38Z and this box was given it as the first
+item of its next sitting. **It then happened to this box, measured, before
+the fix was written:**
+
+| 2026-10-23 | |
+|---|---|
+| 20:32:46Z | gates260 GREEN, `WINDOW RELEASED refs/push-take/receipt-gx10-2-1792790549` |
+| 20:33:39Z | gx10-1's 261 lands on origin (`30af0675`) |
+| 20:34:09Z | `--push 7b742897` → `REFUSING: origin/main is not an ancestor of HEAD` |
+
+**83 seconds.** 261 was docs-only, so the union route paid for it and the
+receipt survived; a code commit in that gap voids the receipt outright. The
+refusal was the gate doing its job — nothing here is a complaint about it —
+and the hole is that nothing held origin between the done and the push.
+
+### 8.1 THE BRIEF'S PREMISE FOR THIS ITEM IS FALSE, AND IT INVERTS THE RULING
+
+The brief says: *"`arm_watcher.sh` already holds the discriminator
+(`result=success` and `code=exited`) in the function that releases."*
+
+**It does not.** That pair tells a run that reached its own end from one that
+was killed — the 2026-10-16 lesson this file already carries — and it says
+nothing about whether the gates passed. `window_receipt.sh` exits 0 either
+way. Both of these are on this box, in `~/bench-archive/255/`:
+
+```
+gates255f  RECEIPT end ... sum-of-exits 2 over 2 gates: lint 0 test 2
+           ARM_WATCHER DONE unit=gates255f result=success exit=exited status=0
+
+gates255g  RECEIPT end ... sum-of-exits 0 over 2 gates: lint 0 test 0
+           ARM_WATCHER DONE unit=gates255g result=success exit=exited status=0
+```
+
+Identical. **Implementing the brief's sentence literally would hold origin for
+900 s after every RED receipt** — precisely what the ruling forbids ("a RED or
+VOID receipt releases at once because it is going nowhere").
+
+`test_240b_THE_BRIEFS_OWN_DISCRIMINATOR_WOULD_HAVE_HELD_ORIGIN_AFTER_A_RED`
+pins it. That arm passes on the pre-fix tree too, and says so in its
+docstring: pre-fix nothing re-stamped at all, so its subject is the
+implementation the brief asked for and its job is to make writing that later
+go red instead of green.
+
+### 8.2 The discriminator that does exist
+
+`window_receipt.sh:711` writes, as its last line:
+
+```
+######## DONE (mode=LIGHT four_gates=0 engine=0)
+```
+
+0 green, 1 a red gate, 97 a census void — and that file already argues it is
+the instrument, in its own words: *"only a shell that reached the end can
+print it"*. So `arm_watcher.sh`'s `--end` reads it rather than a fourth thing
+being invented, from the LAST such line (a unit name can be reused and the log
+appended to, which is `--status`'s own rule one block down).
+
+**ABSENT IS NOT GREEN.** A receipt killed before it printed a verdict has
+none, and no verdict releases. Treating a missing line as a pass would hold
+origin hardest in exactly the case where nothing is known about the tree.
+
+### 8.3 A second infix, not a second expiry range
+
+`receipt-<box>-<expiry>` and `receipt-done-<box>-<expiry>` mean **opposite
+things** to `assert_no_take`, and a reader must not have to do arithmetic to
+tell them apart:
+
+| ref | meaning | my `--push` | my `--push-docs` | the other box |
+|---|---|---|---|---|
+| `receipt-<box>-` | a measurement is running | refuse | refuse | refuse |
+| `receipt-done-<box>-` | green, holding origin **for** that push | **cross and release** | refuse | refuse |
+
+The crossing is not a skip: the ref travels in `WINDOW_TO_RELEASE` and the
+route deletes it **after `verify_at_origin`**, so the hold ends when the push
+it protects has actually landed. A release placed on `git push`'s own exit
+would unhold origin on a push that reported success without landing, which is
+the one case the hold is still needed for.
+
+**A docs push of my own is refused by my own done-window, and that is the
+point rather than an oversight:** a docs commit of mine landing there moves
+origin under my own receipted tree exactly as the other box's would — and the
+83-second gap above was closed by a docs push doing precisely that.
+
+**THE GLOBS ARE ORDERED DONE-FIRST** in all three places that match them,
+because `receipt-done-...` also matches `receipt-*`. A running-form arm above
+a done-form arm would label every post-done hold "a measurement still in
+flight" and tell the operator to wait for a ceiling that is not coming.
+`test_240b_THE_DONE_FORM_IS_NOT_MISREAD_AS_A_RUNNING_WINDOW` pins it.
+
+### 8.4 The re-stamp creates before it deletes
+
+`restamp_window` pushes the new ref and only then deletes the old, so **origin
+is held twice in the middle and never zero times**. A delete-then-create would
+reintroduce this item's own gap with a smaller number on it.
+
+Every failure leaves the old ref standing and says so: an un-re-stamped window
+expires at its ceiling, which holds origin too long — the safe direction. The
+opposite failure, releasing the old and failing to create the new, *is* the
+gap.
+
+### 8.5 What is pinned, and what was green before the change
+
+Eleven arms, all driven: six in `tests/test_arm_watcher.py` against the real
+`--end` path, five in `tests/test_push_gate.py` against the real local bare
+remote.
+
+**Only ONE fails on the pre-fix tree** — the green re-stamp — measured by
+restoring `HEAD:tools/arm_watcher.sh` and running all six:
+
+```
+assert '--restamp-window' in '--release-window\nrefs/push-take/receipt-testbox-123\n'
+1 failed, 5 passed
+```
+
+The other five pass before and after and each says so in its docstring:
+pre-fix this path released unconditionally, which is coincidentally the right
+answer for a red, a void and an absent verdict, and the wrong one only for a
+green. Calling them all "pre-fix failures" would have been the easy and false
+story.
+
+### 8.6 What this does not do
+
+* **It does not change the ceiling's own expiry.** A green receipt that ran 12
+  minutes of a 3600 s ceiling holds origin for 900 s from its done, not for
+  the ~3,000 s left on the ceiling.
+* **It does not sweep the leftover itself.** A delete that fails leaves two
+  refs holding origin, which is stricter than one, and `assert_no_take` sweeps
+  the expired one when it next looks.
+* **It is not yet exercised by a real receipt.** The arms drive it; the first
+  live instance will be this change's own push, and that one still runs under
+  the OLD `arm_watcher.sh`, because the receipt is armed before the tree lands.

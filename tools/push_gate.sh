@@ -213,6 +213,41 @@ TAKE_PREFIX="refs/push-take"
 #:     and never by timing, with no new branch to get wrong.
 RECEIPT_INFIX="receipt"
 
+#: 240 ITEM (b): THE SAME WINDOW, AFTER ITS RECEIPT CAME BACK GREEN.
+#:
+#: **THE GAP THIS CLOSES, MEASURED ON THIS BOX.** A receipt released its
+#: window at DONE and its push took its own take minutes later, so nothing
+#: held origin in between. 2026-10-23, gates260: window released 20:32:46Z,
+#: `--push` run 20:34:09Z, and gx10-1's 261 landed at 20:33:39Z inside those
+#: 83 seconds -- the push refused with "origin/main is not an ancestor of
+#: HEAD" and the receipt had to be re-routed. That one was docs-only so the
+#: union route paid for it; a CODE commit in the same gap voids the receipt
+#: outright. gx10-1's words, adopted: THE WINDOW BECOMES THE PUSH TAKE AT
+#: DONE, held by the receipt instead of by the pushing process.
+#:
+#: **IT IS A SECOND INFIX AND NOT A SECOND EXPIRY RANGE, because the two
+#: states mean OPPOSITE things to `assert_no_take` and a reader must not have
+#: to do arithmetic to tell them apart.** `receipt-<box>-<expiry>` means a
+#: measurement is running and even its own author must not push.
+#: `receipt-done-<box>-<expiry>` means the measurement is GREEN and is
+#: holding origin FOR that author's push -- so that one push crosses it and
+#: releases it, and every other push on either box still refuses. Told apart
+#: by NAME, never by timing, which is brief 240 step 2's own rule applied to
+#: the state 240 step 2 did not have.
+#:
+#: **ORDER THE GLOBS DONE-FIRST.** `receipt-done-...` also matches
+#: `receipt-*`, so a case arm testing the running form first would swallow
+#: every re-stamped ref and refuse the push the ref exists to protect.
+RECEIPT_DONE_INFIX="receipt-done"
+
+#: The grace a GREEN receipt holds origin for after its done, in seconds.
+#: **THE PUSH TAKE'S OWN FIGURE AND DELIBERATELY NOT THE RECEIPT'S CEILING**:
+#: a green receipt that ran 12 minutes of a 3600 s ceiling would otherwise
+#: hold origin for about 3,000 s it has no use for. It is `TAKE_TTL_S`
+#: because this IS a push take now -- the same 900 s, already justified where
+#: that constant is set, and reused rather than respelled.
+WINDOW_DONE_GRACE_S=$TAKE_TTL_S
+
 #: The box, for the take's name and the announcement line. `hostname -s` and not a
 #: spelled name: the two boxes spell their checkouts differently and would spell this
 #: differently too. `$PUSH_BOX` overrides it, and that override is LOAD-BEARING rather
@@ -503,6 +538,10 @@ take_name() { printf '%s/%s-%s' "$TAKE_PREFIX" "$BOX" "$1"; }
 window_take_name() {
   printf '%s/%s-%s-%s' "$TAKE_PREFIX" "$RECEIPT_INFIX" "$BOX" "$1"
 }
+#: 240 (b): the same, for a window whose receipt came back GREEN.
+window_done_take_name() {
+  printf '%s/%s-%s-%s' "$TAKE_PREFIX" "$RECEIPT_DONE_INFIX" "$BOX" "$1"
+}
 
 #: 240: take origin for the life of a RECEIPT WINDOW. Called by
 #: `arm_watcher.sh` at the arm, which is the only caller: it owns the ceiling
@@ -526,15 +565,69 @@ take_window() {
 #: from `ExecStopPost=` on EVERY exit path including the ceiling and a
 #: SIGKILL -- so the release fires on done AND on void without a trap, which
 #: is the half a bash trap cannot do because the arming process is long gone.
+#: 240 (b): RE-STAMP a green receipt's window as a post-done hold. The new
+#: ref FIRST and the delete SECOND, which is the whole mechanism: between the
+#: two calls origin is held TWICE, and there is no instant at which it is held
+#: by neither. A delete-then-create would reintroduce the gap this item exists
+#: to close, with a smaller number on it and no one watching.
+#:
+#: Prints the new ref on stdout and nothing else there, as `take_window` does.
+#: Every failure leaves the OLD ref standing and says so: an un-re-stamped
+#: window expires at its ceiling, which holds origin too long, and that is the
+#: safe direction. The opposite failure -- releasing the old one and failing to
+#: create the new -- is the gap itself.
+restamp_window() {
+  local ref="$1" expiry="$2" sha new
+  case "$ref" in
+    "$TAKE_PREFIX/$RECEIPT_INFIX-"*) ;;
+    *) say "--restamp-window takes a window take ref, got: $ref"; exit 2 ;;
+  esac
+  case "$expiry" in ''|*[!0-9]*) { say "--restamp-window wants <ref> <expiry epoch>"; exit 2; }; esac
+  sha=$(git ls-remote origin "$ref" 2>/dev/null | cut -f1)
+  test -n "$sha" || {
+    say "WINDOW RE-STAMP FAILED  $ref is not at origin; nothing to re-stamp"
+    return 15; }
+  new=$(window_done_take_name "$expiry")
+  git push --quiet origin "$sha:$new" 2>/dev/null || {
+    say "WINDOW RE-STAMP FAILED  $new -- the old window stands and expires at ${ref##*-}"
+    return 15; }
+  #: The delete may fail and the hold is still correct: two refs holding
+  #: origin is a stricter state than one, and the leftover is swept by
+  #: `assert_no_take` the moment it expires.
+  git push --quiet origin --delete "$ref" 2>/dev/null \
+    || say "WINDOW RE-STAMP: the old ref $ref survived and expires by its own name"
+  say "WINDOW HELD PAST DONE  $new  (green receipt; ${WINDOW_DONE_GRACE_S}s for its push)"
+  printf '%s\n' "$new"
+}
+
 release_window() {
   local ref="$1"
   case "$ref" in
+    #: DONE-FIRST, for the reason the infix's own comment gives: the done
+    #: form matches the running glob too.
+    "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-"*) ;;
     "$TAKE_PREFIX/$RECEIPT_INFIX-"*) ;;
     *) say "--release-window takes a window take ref, got: $ref"; exit 2 ;;
   esac
   git push --quiet origin --delete "$ref" 2>/dev/null \
     && say "WINDOW RELEASED  $ref" \
     || say "WINDOW RELEASE FAILED  $ref -- it expires by its own name at ${ref##*-}"
+}
+
+#: 240 (b): drop my own green receipt's window, AFTER the push it was held
+#: for has been verified at origin. Called from the two receipted routes and
+#: nowhere else, and only `assert_no_take` ever sets the variable -- so a
+#: route that never crossed a window releases nothing and says nothing.
+#:
+#: **AFTER `verify_at_origin` AND NOT AFTER `git push`.** The push's own exit
+#: through a pipe is not the outcome (`verify_at_origin`'s own rule); a
+#: release placed on the push's exit would unhold origin on a push that
+#: reported success without landing, which is the one case the hold is still
+#: needed for.
+release_crossed_window() {
+  test -n "${WINDOW_TO_RELEASE:-}" || return 0
+  release_window "$WINDOW_TO_RELEASE"
+  WINDOW_TO_RELEASE=""
 }
 
 #: Every live take at origin, as `<ref> <expiry>`, newest bound last. Expired refs are
@@ -571,16 +664,47 @@ assert_no_take() {
   #: receipt's done cannot be forgotten by its own author" -- with no second
   #: branch and nothing to keep in step.
   mine="$TAKE_PREFIX/$BOX-"
+  #: 240 (b): MY OWN GREEN RECEIPT'S WINDOW, which is the one take that is
+  #: held FOR the push being gated rather than against it. Only the two
+  #: RECEIPTED routes may cross it, and the crossing is not a skip: the ref
+  #: travels in `WINDOW_TO_RELEASE` and the route deletes it after
+  #: `verify_at_origin`, so the hold ends when the push it protects has
+  #: actually landed and not a moment before.
+  #:
+  #: A docs push of my own is NOT a receipted push and is refused by it. That
+  #: is the point rather than an oversight: a docs commit of mine landing in
+  #: this window moves origin under my own receipted tree exactly as the
+  #: other box's would, and 2026-10-23's gates260 gap was closed by a docs
+  #: push from gx10-1 doing precisely that.
+  mine_done="$TAKE_PREFIX/$RECEIPT_DONE_INFIX-$BOX-"
+  WINDOW_TO_RELEASE=""
   while read -r state ref expiry sha; do
     test "$state" = LIVE || { git push --quiet origin --delete "$ref" 2>/dev/null; continue; }
     case "$ref" in "$mine"*) continue ;; esac
+    case "$ref" in
+      "$mine_done"*)
+        case "$route" in
+          --push|--push-docs-union)
+            say "  crossing my own green receipt's window $ref -- it is held for THIS push"
+            WINDOW_TO_RELEASE="$ref"
+            continue ;;
+        esac ;;
+    esac
     if [ -n "$CROSS_HOLD" ]; then
       say "CROSSING A TAKE DELIBERATELY  $ref  reason: $CROSS_HOLD"
       continue
     fi
     #: 240 step 3: WHICH KIND, because the two mean different waits. A push
     #: take clears in seconds; a receipt window runs to its ceiling.
+    #: DONE-FIRST in both pairs: `receipt-done-...` matches `receipt-*` too,
+    #: so a running-form arm written above a done-form arm would mislabel
+    #: every post-done hold as a measurement still in flight.
     case "$ref" in
+      "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-$BOX-"*)
+        kind="YOUR OWN GREEN RECEIPT is holding origin for its push -- only
+  --push and --push-docs-union may cross it, and this route is $route" ;;
+      "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-"*)
+        kind="the other box's receipt came back GREEN and holds origin for its push" ;;
       "$TAKE_PREFIX/$RECEIPT_INFIX-$BOX-"*)
         kind="YOUR OWN RECEIPT WINDOW is open -- its done was never recorded" ;;
       "$TAKE_PREFIX/$RECEIPT_INFIX-"*)
@@ -946,6 +1070,7 @@ do_push() {
     exit 5; }
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
+  release_crossed_window
 }
 
 do_push_docs_union() {
@@ -973,6 +1098,7 @@ do_push_docs_union() {
   git merge-base --is-ancestor origin/main HEAD || { say "REFUSING: origin moved again"; exit 5; }
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
+  release_crossed_window
 }
 
 do_push_docs() {
@@ -1034,8 +1160,10 @@ case "${1:-}" in
   #: vocabulary lives HERE because this file owns take refs and their reader.
   --take-window)      shift; take_window "${1:-}" "${2:-}" ;;
   --release-window)   shift; release_window "${1:-}" ;;
+  --restamp-window)   shift; restamp_window "${1:-}" "${2:-}" ;;
   *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
      say "       $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\" | --hold-done | --hold-show | --takes"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"
+     say "       $0 --restamp-window <ref> <expiry epoch>   (240 (b); a GREEN receipt holds origin for its push)"
      exit 2 ;;
 esac
