@@ -300,9 +300,11 @@ appended there and the rule line here added or amended. Compacted
 - A renderer is rendered against the EMPTY store too (a placeholder is a
   `<tr>`); a field picker is checked against the ROUTE'S ANSWER through the
   client. (incidents: task 112 C.1, C.3)
-- `state` row KEYS carry Ryan's content (`curiosity.<slug>`): a census counts
-  by prefix and never lists; a grouping function ASSERTS it reduced its
-  input. (incidents: 2026-09-26; 190; 223)
+- `state` row KEYS carry Ryan's content (`curiosity.<slug>`): a census in a
+  RECORD, log, test or message counts by prefix and never lists; a grouping
+  function ASSERTS it reduced its input. HIS OWN CONSOLE, behind his token,
+  lists everything (Ryan, 2026-10-23: "why can't I see the curiosities in the
+  UI?"; brief 262). (incidents: 2026-09-26; 190; 223; 262)
 - A key WHITELIST drops the field that answers the question: a redaction
   helper DUMPS unknown keys by name and type; a discard counter is not a
   playback counter; the console's chat panel renders from the LIVE STREAM.

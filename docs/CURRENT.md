@@ -157,7 +157,9 @@ decision service):
    the nightly, results 251's 12.10 part). 255 steps 4 and 5 DONE (490a19b5).
    260 DONE (a937bb79; gates260 LIGHT, 10,134 passed): the 30 s window from
    speech end, decay and departure wait for it, departure needs 30 s of
-   absence, a confirmed dismissal beats the name; publish gx10-1's. NOW 240's
+   absence, a confirmed dismissal beats the name; LIVE 3180c8d4. NOW 262 (Ryan,
+   21:0xZ: the console shows him the lists, not only counts; every count card
+   on the think tab and elsewhere gets its items behind his token). Then 240's
    DONE+900, then the FULL spanning 09:30Z that is the only real verification
    of gx10-1's timer-collision detector; then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that

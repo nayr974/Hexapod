@@ -5076,3 +5076,7 @@ gx10-1 (results 259) found the CLAUDE.md line "its key list with `type()` beside
 ## 2026-10-23 20:02Z: results 251 part 15, a census described instead of commanded
 
 gx10-1 measured that `push_gate.sh`'s comment "the 62 archived gates/test.log files under ~/bench-archive/" was right in every figure and wrong twice as a sentence: 12 of the files sat directly in a run directory, not under `gates/`, and the glob was depth-bounded at 4 or 5, so three files at depths 3 and 6 were never read. Neither error reached the conclusion. The rule: a census publishes its command. Same part: `--push` runs neither union lint nor union test, so a fix at `push_gate.sh:832` is exercised only by `--push-docs-union`; an earlier claim otherwise is retracted in 15.3.
+
+## 2026-10-23 21:31Z: 262, the count-only console hid his data from him
+
+Ryan, verbatim: "why can't I see the curiosities in the UI?" and "in fact all of these sub tabs don't show the actual lists". The think tab's cards (Curiosities, Reverie, Domains, Rhythm) drew tiles and bucket counts from routes that return no key, applying the record rule (a `curiosity.<slug>` key is his words) to his own console on his own box behind `CONSOLE_TOKEN`, a page that already renders his live chat. The rule is scoped: records, logs, tests and messages count and never list; the console lists. Brief 262 adds item routes and lists to every count card.

@@ -1,0 +1,57 @@
+# 262: the console shows Ryan the lists, not only the counts
+
+**Serves `docs/architecture/personality.md` section 11** (the console's
+per-faculty views; also 4.2 research on its own and 4.1 mulling, whose items
+it lists); the planning session moves rows 11 and 4.2. Box: gx10-2 (console and
+brain console API, worktree). Results: `docs/results/262-the-console-shows-ryan-the-lists.md`.
+Receipt by the classifier, mode as it falls, the reason line quoted in
+results. Publish is gx10-1's at its next gated restart.
+
+Ryan, 2026-10-23 21:0xZ, his words: "why can't I see the curiosities in the
+UI? http://gx10-1.local:18792/console/#/think/curiosities" and "in fact all of
+these sub tabs don't show the actual lists".
+
+## The ruling (the planning session)
+
+The count-only shape was ours, not his. The rule "a `curiosity.<slug>` key
+carries his content, so a census counts by prefix and never lists" protects
+RECORDS: results files, logs, ledger reads quoted across boxes and peer
+messages. It was applied to the console too (`domain_views.mind_curiosities`'s
+docstring: "a listing of them is a transcript in another form"), and the
+console is his own page, on his own box, behind his `CONSOLE_TOKEN`, already
+rendering his live chat. Hiding his data from him served nobody. From this
+brief on: THE CONSOLE SHOWS HIM EVERYTHING THE ROBOT HOLDS ABOUT HIM, LISTED;
+the record rule stands unchanged for everything that leaves the console
+(results, logs, messages, tests' fixtures: counts, lengths, kinds).
+
+## Steps
+
+1. Census the think tab's cards (`console/index.html` from about line 2934:
+   Domains, Rhythm, Curiosities, Reverie, and every other card in the console
+   whose body is tiles and a bucket table with no items) and list in results
+   which show items and which show only counts, with the route each reads.
+2. `GET /api/mind/curiosities/items` (and the equivalent per card that needs
+   one): the actual rows, newest first, bounded (`limit` default 50, max 500,
+   `offset`), each item carrying the slug, the question or subject text as
+   stored, DETAIL lines (258), status/owner fields, the faculty prefix, created
+   and last-touched ages, and the writer. Read the row's fields from the
+   WRITER (`residents._write`, `note_curiosity` in 258, the reverie and loom
+   arms) and dump unknown keys by name and type rather than whitelisting.
+   Behind the console's bearer token like every other route; 400 on a bad
+   limit or offset.
+3. The page: each count card gets the list beneath its tiles, newest first,
+   with the text wrapped, the ages, and a "more" control that pages by
+   `offset`; a card with no items says so as a row (`<tr>`), rendered against
+   the EMPTY store too. Keep the tiles and bucket table.
+4. Tests: the route against a store seeded by calling the writers; the empty
+   store; the limit cap; the token refusal (401 before anything is read). A
+   test fixture never contains his words; seeded text is synthetic.
+5. Nothing new is logged: the route writes no row, no log line carries an
+   item's text; assert by a log capture in the test.
+6. Results: the census from step 1 with each card's before and after, the
+   item schema as returned, the receipt reason line.
+
+Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
+turn to the robot's live session; the brain's live store is not read from
+gx10-2; results and messages carry counts and field NAMES, never an item's
+text; receipt hold announced one line; report once at DONE in the fixed shape.
