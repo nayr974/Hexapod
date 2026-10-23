@@ -41,11 +41,12 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-23 00:0xZ)
+## Receipts and holds (2026-10-23 00:5xZ)
 
-- None announced at 00:0xZ. gates256 (gx10-2, LIGHT) closed green 23:49:16Z;
-  256 3b/3c on origin 81d5d42b. gx10-1 publishes 228 step 1b, 256 3a and 3b/3c
-  in one restart next. No FULL window is queued on gx10-1.
+- gates240 running on gx10-2 (00:5xZ), its take ref on origin holding every
+  push by mechanism (gx10-1's probe refused at exit 14). gx10-1's 251
+  amendment follows it, rebased, receipt by the classifier. No FULL window is
+  queued on gx10-1.
   The mode is the classifier's: neither a brief nor a pre-arming announcement
   names one (ruled 22:1xZ, 22:3xZ).
 - 253 on origin 9e6d8c91, its results 806 lines at origin; gx10-1 reports it
@@ -62,12 +63,13 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 00:4xZ)
+## Queues (2026-10-23 00:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
    11 reasons have a producer; 0 exposures since the restart, deliberately
-   unread). NOW `--hold-from`'s OWNS field (251's amendment); then 240's
+   unread). 251's OWNS field BUILT (held for gates240; the FULL-without-engine
+   ruling taken: proceed, outage clause not applicable); then 240's
    publish when it lands (picking up `BRAIN_DECIDE_ADDRESSED=1` if Ryan has
    appended it, decision 100); the dismissal first-week count once rows
    exist; Ryan's next music ask and next turns are the reads for 256 and 228.
