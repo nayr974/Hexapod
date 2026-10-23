@@ -1713,3 +1713,50 @@ is exactly the run the old `tail -5` rendered as five rows of progress dots.
 zero-match log now announces itself instead of reading as silence, and the
 verdict path (`:833`, the `:834-840` red branch, `:842`'s anchored count) is
 byte-identical.
+
+### 8.14 THE INSTRUMENT HAD ONE OF ITS INPUTS CONDITIONAL ON A LEDGER WRITE
+
+`gates255d` LIGHT, tree `1fe24a14`, `sum-of-exits 0 over 2 gates: lint 0
+test 0`, **10,112 passed**, `foreign=0`, dirty 0 both ends; on origin
+`16b6895b`, the pushed tree identical to the receipted one. Count reconciled
+per file against 8.11's 10,106: one new arm here and five in gx10-1's
+`tests/test_push_gate.py` (`a02057a3`, no parametrize), 10,106 + 6 = 10,112.
+
+**Found by being asked a question, not by a test.** gx10-1 proposed holding
+its live-tree publish so one gated restart could carry both its `tools/`
+change and this span's six brain files, and asked when 255 would be complete.
+Re-reading my own edit to answer whether it was safe to put in front of the
+robot, I found the `addressed` feeder observing the watch AFTER the row's
+append, with an early `return` on a failed append.
+
+The `return` was harmless -- nothing followed it in the method but my own
+call. **The ORDER was not.** It made a process-local counter conditional on a
+store write, so a locked or full store would have silently UNDERCOUNTED asks.
+And an undercount of asks is the exact reading that keeps a floor looking
+un-judged: `asked` low enough never to cross the threshold, so the question
+sits in `asking` forever and never raises the line. I had built an instrument
+whose whole purpose is to surface an invisible absence, and given it an input
+that a store hiccup could quietly suppress -- the same fault one layer down
+from the one being fixed.
+
+The observation now happens BEFORE the row is built. The fact being counted
+is that the question was asked and answered, which is true whatever the ledger
+then does with the row; the ledger's own failure already has its own
+swallowed-site counter.
+
+`test_THE_ASK_IS_COUNTED_EVEN_WHEN_THE_LEDGER_WRITE_FAILS` drives it with
+`store.append` replaced by a raiser. **Reproduced on the pre-fix arrangement
+before the arm was trusted**: restoring the old order reds it with "the ask
+was counted although the ledger write failed", and the fix greens it. The turn
+still admits, so a failed row never costs the turn either way.
+
+Two things worth keeping from how this was found. The first is that the
+question that produced it was about DEPLOYMENT, not correctness -- "is this
+safe to publish" made me read code that "do the tests pass" had already waved
+through, and the tests did pass, because none of them had a failing store. The
+second is that this is the third fault in this section found by driving or
+re-reading rather than by an arm (8.4 by hand at the interpreter, 8.5 by an
+arm going red for the wrong reason, this one by a peer's scheduling question),
+against one found by the suite. An arm checks what it was written to check.
+
+255's code is complete at `16b6895b`; the publish is gx10-1's to take, once.
