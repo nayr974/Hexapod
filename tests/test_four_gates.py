@@ -842,6 +842,16 @@ def _receipt(tmp_path, *args, env=None, census=None, name="out"):
 
 DOCKER_STOPPED = "stopped"
 DOCKER_RUNNING = "running"
+#: **THE THIRD STATE, AND THE ONE NEITHER OF THE OTHER TWO CAN PRODUCE**: `docker`
+#: RESOLVES on this box and the CONTAINER does not exist. That is gx10-2's permanent
+#: state, and until this constant existed the suite could only plant "no docker at
+#: all" (`_no_docker_env`) or "a container that answers" -- so the branch gx10-2
+#: actually takes every night had no fixture, and the one message covering it was
+#: asserted only through the absent-PATH arm, which reaches it for the OTHER reason.
+#: Measured against the real binary on gx10-1 (2026-10-23): `docker inspect` on a
+#: name that does not exist writes `error: no such object: <name>` to STDERR, writes
+#: a bare newline to stdout (so `$(...)` captures the empty string), and exits 1.
+DOCKER_NO_CONTAINER = "no-container"
 
 #: PINNED STAMPS, and DIFFERENT from each other on purpose: the refusal's
 #: evidence line names `StartedAt` and labels `FinishedAt` as the previous stop,
@@ -882,17 +892,32 @@ def _stub_docker(tmp_path, state: str = DOCKER_STOPPED) -> pathlib.Path:
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
     running = "true" if state == DOCKER_RUNNING else "false"
-    assert state in (DOCKER_STOPPED, DOCKER_RUNNING), state
+    assert state in (DOCKER_STOPPED, DOCKER_RUNNING, DOCKER_NO_CONTAINER), state
     calls = _docker_calls(tmp_path)
-    (stub / "docker").write_text(NL.join([
+    body = [
         "#!/usr/bin/env bash",
         #: THE RECORD FIRST, so an invocation that then fails is still recorded:
         #: an instrument that logs only its successes reports the attempt and
-        #: not the result, which is this repo's most-repeated fault.
+        #: not the result, which is this repo's most-repeated fault. It matters
+        #: most for `DOCKER_NO_CONTAINER`, whose whole subject is a FAILING
+        #: call: a stub that recorded after the failure would make the
+        #: absent-container state indistinguishable from an absent docker at
+        #: the sentinel, which is the very conflation these arms are about.
         f'printf "%s\\n" "$*" >> {calls}',
-        f"printf '%s %s %s\\n' {running} {PLANTED_STARTED_AT} {PLANTED_FINISHED_AT}",
-        "exit 0",
-    ]) + NL)
+    ]
+    if state == DOCKER_NO_CONTAINER:
+        #: THE REAL BINARY'S SHAPE, measured and not imagined (see
+        #: `DOCKER_NO_CONTAINER`): a bare newline on stdout, the error on
+        #: stderr, exit 1. Both halves matter -- the script discards stderr and
+        #: reads the exit code AND the captured text, so a stub that exited 1
+        #: while printing a believable state line would exercise a path the
+        #: real `docker` cannot produce.
+        body += ['printf "error: no such object: ${*: -1}\\n" >&2',
+                 "printf '\\n'", "exit 1"]
+    else:
+        body += [f"printf '%s %s %s\\n' {running} "
+                 f"{PLANTED_STARTED_AT} {PLANTED_FINISHED_AT}", "exit 0"]
+    (stub / "docker").write_text(NL.join(body) + NL)
     (stub / "docker").chmod(0o755)
     return stub
 
@@ -3826,11 +3851,41 @@ def test_A_BOX_WITH_NO_DOCKER_SAYS_UNREADABLE_ON_THE_PROCEEDING_LINE(tmp_path):
     assert got.returncode == 0, got.stdout + got.stderr
     line = _verdict(got.receipt)
     assert "grid: verdict PROCEEDING" in line, line
-    assert "tier-a UNREADABLE (no docker, or no such container: qwen38-flash)" in line, line
+    #: **AND IT NAMES ONLY THE STATE IT MEASURED** (task 252). The message used
+    #: to read `UNREADABLE (no docker, or no such container: qwen38-flash)` --
+    #: ONE sentence over TWO opposite boxes. gx10-2 measured the difference on
+    #: its own box: `command -v docker` RESOLVES there and only the CONTAINER is
+    #: absent, so a reader told "no docker" on that box acts on it by installing
+    #: something that is already installed. This arm now pins the half it
+    #: actually drives, and the container-absent half has its own arm below.
+    assert "tier-a UNREADABLE (no docker on this box" in line, line
+    assert "qwen38-flash" in line, line
+    assert "no such container" not in line, (
+        "this box HAS no docker, so the line must not also offer a claim about "
+        "a container nothing on it could have read", line)
+    #: **THE CLAUSE, NOT THE WHOLE LINE.** The first cut of this assertion read
+    #: `"NOT APPLICABLE" not in line` and went red against the correct fix: the
+    #: tally's no-exclusion branch legitimately prints `none NOT APPLICABLE`,
+    #: which is the denominator saying nothing was excluded. A verdict sentence
+    #: wider than its subject (CLAUDE.md) -- in an assertion this time. What has
+    #: to be true is that the `tier-a` CLAUSE is not labelled inapplicable:
+    #: nothing was measured here, which is a different state from a box that
+    #: answered and has no engine.
+    assert "tier-a NOT APPLICABLE" not in line, (
+        "an absent DOCKER is unreadable, not inapplicable", line)
+    assert "none on this box: no engine here" not in line, (
+        "this box did not answer, so it cannot report that it has no engine", line)
     #: NOT SILENCE, AND NOT THE DEFAULT EITHER: an unreadable docker IS a
     #: reading, and it must not print as "declared, never looked at".
     assert "NOT VERIFIED" not in line, line
     assert "verified stopped" not in line, line
+    #: AND THE UNREADABLE CLAUSE STAYS IN THE DENOMINATOR. Only an INAPPLICABLE
+    #: clause comes out of it: here the subject exists as far as this box can
+    #: tell and the reading failed, which is an unverified clause and must count
+    #: as one. `0 of 1` and `0 of 0` are the two readings this whole change is
+    #: about keeping apart.
+    assert "outage clauses: 0 of 1 verified" in line, line
+    assert "EXCLUDED" not in line, line
     #: AND NO STUB WAS REACHED, which is what makes this arm about an absent
     #: docker rather than about a stub that answered unreadably.
     assert not _docker_calls(tmp_path).exists(), _docker_calls(tmp_path).read_text()
@@ -3876,6 +3931,187 @@ def test_A_PLANTED_RUNNING_CONTAINER_REFUSES_AND_CITES_STARTEDAT(tmp_path):
     #: spent what it refused to spend.
     assert "GATE " not in got.stdout, got.stdout
     assert "GATE " not in got.receipt, got.receipt
+
+
+# --------------------------------- 252: the container is ABSENT, not UNREADABLE
+#
+# **A FULL RECEIPT ON A BOX WITH NO `qwen38-flash` PROCEEDS, AND ITS OUTAGE CLAUSE
+# IS NOT APPLICABLE.** FULL on gx10-2 is for the five gates, not for the outage;
+# refusing would cost that box every FULL it takes. But a clause whose SUBJECT IS
+# ABSENT must not be counted as satisfied and must not be counted in the
+# denominator either -- `nvrm over 0 kernel lines` and `a declared outage on a box
+# where the container does not resolve` are the same shape (CLAUDE.md), and the
+# cure is the same: the denominator goes IN the verdict line, because a reader
+# quotes ONE line.
+#
+# The two states the old message spelled identically are `no docker` and `no such
+# container`, and `tools/window_receipt.sh:521-528` already tells them apart with
+# `command -v docker` read on its own line. These arms hold the two tools to ONE
+# vocabulary: three states, three spellings, the same discriminator.
+
+
+def _verdict_for_docker_state(tmp_path, state, name):
+    """One FULL receipt in its OWN directory, driven to its one verdict line.
+
+    `state` is a `DOCKER_*` constant, or `None` for a `PATH` with no `docker`
+    on it at all.
+
+    **A DIRECTORY PER STATE, and that is not tidiness.** `_stub_make`,
+    `_stub_docker`, `_no_docker_env`, `_docker_calls` and `_plant_census_repo`
+    all build under the `tmp_path` they are handed: three states driven in one
+    directory would have the third `docker` stub overwriting the first, the
+    shared `docker-calls` sentinel accumulating all three runs, and a
+    three-line comparison that is really one stub read three times -- a shared
+    scratch path is not a private instrument (CLAUDE.md).
+    """
+    box = tmp_path / name
+    box.mkdir()
+    env = _no_docker_env(box) if state is None else _stub_make(box, docker=state)
+    env = {**env, "CENSUS_CALLS": str(box / "census-calls")}
+    got, _out = _outage_receipt(
+        box, env, "--window-minutes", "70", "--engine-outage", "tier-a",
+        "--grid-at", CLASH_AT, name="receipt")
+    #: THE RECEIPT PROCEEDS IN ALL THREE STATES. Asserted here, once, because
+    #: it is the one thing the ruling says must NOT change: only the reading
+    #: does.
+    assert got.returncode == 0, (name, state, got.stdout + got.stderr)
+    return _verdict(got.receipt), got
+
+
+def test_A_PRESENT_DOCKER_WITH_NO_SUCH_CONTAINER_IS_NOT_APPLICABLE_NOT_UNREADABLE(tmp_path):
+    """**THE LIVE DEFECT, and gx10-2's state every night.**
+
+    `four_gates.sh` maps `tier-a` to the literal container `qwen38-flash`,
+    which does not exist on gx10-2. `docker inspect` there exits 1 with
+    `error: no such object` and the inspect-failure branch wrote
+    `UNREADABLE (no docker, or no such container: qwen38-flash)` -- a sentence
+    whose first half is FALSE on that box (`command -v docker` resolves) and
+    whose second half describes a state that is not unreadable at all: docker
+    answered, and the answer was that there is no engine here.
+
+    This arm drives the state the suite could not previously plant: a `docker`
+    that RESOLVES and a container that does not exist.
+    """
+    line, got = _verdict_for_docker_state(tmp_path, DOCKER_NO_CONTAINER, "nocontainer")
+    assert "grid: verdict PROCEEDING" in line, line
+    assert "tier-a NOT APPLICABLE" in line, line
+    #: THE RULING'S OWN WORDS FOR THE HEADER, verbatim, rather than a synonym:
+    #: two tools spelling one state two ways is the fault one level up.
+    assert "none on this box: no engine here" in line, line
+    #: AND NOT THE THREE READINGS IT IS NOT.
+    assert "UNREADABLE" not in line, (
+        "docker ANSWERED: the state was read, and what it read was an absence",
+        line)
+    assert "no docker on this box" not in line, (
+        "`command -v docker` resolved -- a reader acts on this line by "
+        "installing something already installed", line)
+    assert "verified stopped" not in line, (
+        "nothing was stopped, because there was nothing here to stop", line)
+    assert "NOT VERIFIED" not in line, line
+    #: **AND THE STUB WAS REACHED**, which is the half that makes this arm
+    #: about an absent CONTAINER rather than an absent docker: the no-docker
+    #: arm asserts the sentinel does NOT exist, and these two arms are only
+    #: telling two states apart if their evidence differs too.
+    calls = _docker_calls(tmp_path / "nocontainer")
+    assert calls.exists(), (
+        "the stub `docker` was never invoked, so this arm is driving an absent "
+        f"docker and not an absent container{NL}{got.stdout}{got.stderr}")
+    recorded = calls.read_text()
+    assert "inspect" in recorded, recorded
+    assert "qwen38-flash" in recorded, recorded
+    #: AND THE GATES STILL RAN: a FULL receipt on a box with no engine is still
+    #: a FULL receipt. This is the behaviour the ruling forbids changing.
+    assert "sum-of-exits 0" in got.receipt, got.receipt
+
+
+def test_THE_NOT_APPLICABLE_CLAUSE_IS_EXCLUDED_FROM_THE_VERDICT_LINES_DENOMINATOR(tmp_path):
+    """**THE VACUOUS-CLAUSE RULE, in the line a reader quotes.**
+
+    A clause whose subject is absent must not be counted as satisfied -- and
+    counting it as FAILED is the mirror error, since nothing failed. It comes
+    out of the denominator, and the line says it did: `0 of 0 verified` with
+    the exclusion named is the only reading that cannot be quoted as either
+    "the outage was verified" or "the outage could not be verified".
+
+    The three figures this arm holds apart are `1 of 1`, `0 of 1` and `0 of 0`;
+    the negatives are asserted because an arm that only checks the right string
+    is present cannot tell it from a line that carries two.
+    """
+    line, _got = _verdict_for_docker_state(tmp_path, DOCKER_NO_CONTAINER, "denom")
+    assert "outage clauses: 0 of 0 verified" in line, line
+    assert "1 of 1 declared is NOT APPLICABLE" in line, line
+    assert "EXCLUDED from that denominator" in line, line
+    assert "0 of 1 verified" not in line, (
+        "an inapplicable clause is being counted as an unverified one", line)
+    assert "1 of 1 verified" not in line, (
+        "an inapplicable clause is being counted as a satisfied one", line)
+
+
+def test_AN_APPLICABLE_CLAUSE_IS_COUNTED_IN_THE_DENOMINATOR_IT_BELONGS_IN(tmp_path):
+    """The complement, written because a narrowing whose complement goes
+    unwritten leaves a hole where the behaviour used to sit (CLAUDE.md).
+
+    An exclusion rule is only right if it excludes nothing else: a container
+    that IS here and IS stopped is a verified clause and must read `1 of 1`.
+    This arm is GREEN BEFORE THE FIX for the `verified stopped` half and RED
+    for the tally, which did not exist; it is counted as coverage for the
+    tally only.
+    """
+    line, _got = _verdict_for_docker_state(tmp_path, DOCKER_STOPPED, "applicable")
+    assert "tier-a verified stopped (qwen38-flash," in line, line
+    assert "outage clauses: 1 of 1 verified" in line, line
+    assert "none NOT APPLICABLE" in line, line
+    assert "EXCLUDED" not in line, line
+
+
+def test_THE_THREE_DOCKER_STATES_PRINT_VERDICT_LINES_THAT_DIFFER_BY_THEIR_WORDS(tmp_path):
+    """**THE WHOLE POINT, asserted as a matrix and not as an inequality.**
+
+    Three `assert a != b` would pass under the UNFIXED script: the no-docker
+    and no-container lines are byte-identical there, but either compared
+    against the stopped line already differs, so two of the three pairs read
+    clean and the arm would look like coverage. The property is that each state
+    OWNS a phrase and the other two do not carry it -- a closed matrix over a
+    named population, with the holders printed on a red.
+
+    The width of the difference is asserted too, because one owned phrase is
+    still one token's worth of distinction: a reader skimming two lines has to
+    be able to see that they are about different boxes.
+    """
+    lines = {
+        "no-docker": _verdict_for_docker_state(tmp_path, None, "w1")[0],
+        "no-container": _verdict_for_docker_state(
+            tmp_path, DOCKER_NO_CONTAINER, "w2")[0],
+        "stopped": _verdict_for_docker_state(tmp_path, DOCKER_STOPPED, "w3")[0],
+    }
+    OWNED = {
+        "no-docker": "no docker on this box",
+        "no-container": "none on this box: no engine here",
+        "stopped": "verified stopped",
+    }
+    #: THE DENOMINATOR OF THE MATRIX ITSELF, so a typo that makes a phrase
+    #: unfindable everywhere cannot read as "each phrase has one holder".
+    assert set(OWNED) == set(lines), (sorted(OWNED), sorted(lines))
+    for state, phrase in OWNED.items():
+        holders = sorted(k for k, v in lines.items() if phrase in v)
+        assert holders == [state], (
+            f"{phrase!r} is carried by {holders} and should be carried by "
+            f"[{state!r}] alone", lines)
+    #: AND THE THREE CARRY THREE DIFFERENT TALLIES, which is the denominator
+    #: half of the same matrix.
+    TALLY = {"no-docker": "0 of 1 verified",
+             "no-container": "0 of 0 verified",
+             "stopped": "1 of 1 verified"}
+    for state, tally in TALLY.items():
+        holders = sorted(k for k, v in lines.items() if tally in v)
+        assert holders == [state], (tally, holders, lines)
+    #: NOT ONE TOKEN WIDE. Measured on the WORDS, so a difference that exists
+    #: only inside a stamp or a path does not count as a reader-visible one.
+    words = {k: set(re.findall(r"[A-Za-z][A-Za-z-]*", v)) for k, v in lines.items()}
+    for a, b in (("no-docker", "no-container"), ("no-docker", "stopped"),
+                 ("no-container", "stopped")):
+        diff = words[a] ^ words[b]
+        assert len(diff) >= 3, (a, b, sorted(diff), lines)
 
 
 def test_THE_HEADERS_REASON_FOLLOWS_THE_RECORD_AND_NOT_THE_RETRACTED_CLAIM():
@@ -4028,3 +4264,29 @@ def test_THE_OUTAGE_CHECK_HAS_THREE_OUTCOMES_AND_ONLY_ONE_REFUSES():
     assert "UNREADABLE" in block, "an unreadable docker must say so, not pass silently"
     #: ONE refusal only: a receipt must not be refused because a box has no docker.
     assert block.count("exit 2") == 1, block.count("exit 2")
+    #: ------------------------------------------------- 252: THE FOURTH STATE
+    #: The three OUTCOMES in this arm's name are still three -- refuse,
+    #: proceed-verified, proceed-unverified -- and the last one turned out to
+    #: have TWO subjects. The name is kept because two published records cite
+    #: it (`:3569` here and results 251), and a rename would move a citation
+    #: that is right where it is written. What is added is the split.
+    assert "NOT APPLICABLE" in block, (
+        "an ABSENT container is not an unreadable one: docker answered")
+    assert "command -v docker" in block, (
+        "the discriminator between `no docker` and `no such container` is "
+        "`command -v docker`, which is what tools/window_receipt.sh uses; a "
+        "branch that guesses would be the same conflation one level down")
+    #: **AND THE ABSENT-CONTAINER BRANCH STILL `continue`s BEFORE THE REFUSAL.**
+    #: `exit 2` is about a declared outage over a RUNNING container and is not
+    #: this change's subject; an absent container must reach neither the
+    #: `Running` read nor the refusal. Asserted by ORDER in the source, because
+    #: the behavioural arms cannot drive a state the script never reaches.
+    na = block.index("NOT APPLICABLE")
+    case = block.index('case "$_running"')
+    assert na < case, (na, case)
+    assert "continue" in block[na:case], block[na:case]
+    #: AND THE TALLY IS IN THE SAME BLOCK, so the denominator is computed from
+    #: the clauses this loop actually classified and not recomputed elsewhere
+    #: from the argv token.
+    assert "outage clauses:" in block, block[-800:]
+    assert "EXCLUDED from that denominator" in block, block[-800:]

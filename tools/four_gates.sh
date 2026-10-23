@@ -735,9 +735,62 @@ fi
 #: unreadable state is NOT a verified one and the grid line says so, which is
 #: the honest middle -- the same posture `tools/window_receipt.sh` takes for an
 #: unresolved venv (left unset and SAID to be unset).
+#: ============================================================ TASK 252
+#:
+#: **A CLAUSE WHOSE SUBJECT IS ABSENT IS NOT A CLAUSE THAT PASSED -- AND NOT ONE
+#: THAT FAILED EITHER.**
+#:
+#: `tier-a` maps to the literal container `qwen38-flash`, which DOES NOT EXIST
+#: on gx10-2. Until today the inspect-failure branch wrote one sentence --
+#: `UNREADABLE (no docker, or no such container: <name>)` -- over two opposite
+#: boxes, and gx10-2 measured the difference on its own: `command -v docker`
+#: RESOLVES there and only the CONTAINER is missing. A reader told "no docker"
+#: on that box ACTS ON IT by installing something already installed. That is
+#: the same conflation `tools/window_receipt.sh:512-528` fixed one level down,
+#: naming this very message as the one it must not inherit; the vocabulary here
+#: is now that file's, to the word, because a name two components both spell
+#: will be spelled two ways (CLAUDE.md).
+#:
+#: THREE STATES, ONE DISCRIMINATOR, READ ON ITS OWN LINE:
+#:   no docker here      -> UNREADABLE. Nothing was measured. Stays in the
+#:                          denominator as an UNVERIFIED clause, because as far
+#:                          as this box can tell the subject exists.
+#:   docker, no container-> NOT APPLICABLE. Docker ANSWERED, and the answer was
+#:                          an absence: there is no engine on this box, so there
+#:                          is no outage for the clause to be about.
+#:   docker, container   -> the `Running` read below, unchanged.
+#:
+#: **AND A FULL RECEIPT STILL PROCEEDS.** FULL on gx10-2 is for the five gates,
+#: not for the outage; refusing a FULL because the box has no engine would cost
+#: that box every FULL it takes. Only the READING changes. `exit 2` is untouched
+#: and is about a declared outage over a RUNNING container -- a declaration with
+#: no stop -- which an absent container cannot reach: the inspect fails and this
+#: loop `continue`s before `$_running` is ever read.
+#:
+#: **THE DENOMINATOR GOES IN THE VERDICT LINE**, because a reader quotes ONE
+#: line (CLAUDE.md, and `tools/window_receipt.sh:498-502` says it for the same event). An
+#: inapplicable clause comes OUT of the `M` in `N of M verified` and the line
+#: says that it did: `0 of 0 verified` with the exclusion named cannot be quoted
+#: as either "the outage was verified" or "the outage could not be verified",
+#: which is exactly what `0 of 1` and `1 of 1` would each be read as.
+#:
+#: STATED LIMIT: a docker whose DAEMON is unreachable also exits non-zero here
+#: and reads as NOT APPLICABLE. `tools/window_receipt.sh` has the same boundary and
+#: the two tools are kept identical on purpose rather than one of them growing a
+#: fourth state alone; the branch prints `docker inspect rc=` so the evidence for
+#: that reading is in the line a reader quotes.
+#:
+#: THE DISCRIMINATOR IS READ ONCE, BEFORE THE LOOP, AND NEVER THROUGH A PIPE: a
+#: command whose exit gates a branch must not be piped (CLAUDE.md).
+_have_docker=yes
+command -v docker >/dev/null 2>&1 || _have_docker=no
 OUTAGE_SEEN=""
+OUTAGE_DECLARED=0
+OUTAGE_VERIFIED=0
+OUTAGE_NA=0
 if [ -n "$OUTAGES" ]; then
   for _c in $(printf '%s' "$OUTAGES" | tr ',' ' '); do
+    OUTAGE_DECLARED=$(( OUTAGE_DECLARED + 1 ))
     #: The container name the robot's engine runs under is the ONE the caller
     #: named; this script does not guess it (CLAUDE.md: the live engine's model
     #: is `Cmd[0]`, and a stays-list built from a flag search came back empty).
@@ -758,10 +811,25 @@ if [ -n "$OUTAGES" ]; then
     #: is exactly the right stamp and `StartedAt` would name when a container
     #: that is now down last came up. So all three fields are carried and each
     #: branch names its own.
-    if ! _state=$(docker inspect \
-                    -f '{{.State.Running}} {{.State.StartedAt}} {{.State.FinishedAt}}' \
-                    "$_name" 2>/dev/null); then
-      OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c UNREADABLE (no docker, or no such container: $_name)"
+    #: NO DOCKER AT ALL: nothing was measured, and the line must not also offer
+    #: a claim about a container that nothing on this box could have read.
+    if [ "$_have_docker" = no ]; then
+      OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c UNREADABLE (no docker on this box: command -v docker found nothing, so $_name was never read here)"
+      continue
+    fi
+    #: THE EXIT CODE AND THE TEXT, BOTH CAPTURED BEFORE A WORD IS PRINTED, the
+    #: way `tools/window_receipt.sh` does it: an empty capture is ABSENT alongside a
+    #: non-zero exit, because a default cannot report ABSENT (CLAUDE.md), and a
+    #: real `docker inspect` over a missing name writes a bare newline to stdout
+    #: and exits 1 -- so the exit code is the reading and the empty string is
+    #: the corroboration, not the other way round.
+    _st_rc=0
+    _state=$(docker inspect \
+               -f '{{.State.Running}} {{.State.StartedAt}} {{.State.FinishedAt}}' \
+               "$_name" 2>/dev/null) || _st_rc=$?
+    if [ "$_st_rc" -ne 0 ] || [ -z "$_state" ]; then
+      OUTAGE_NA=$(( OUTAGE_NA + 1 ))
+      OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c NOT APPLICABLE (none on this box: no engine here -- docker IS present and there is no container $_name; docker inspect rc=$_st_rc, no state text)"
       continue
     fi
     #: THE FIELDS BY NAME, not by `${_state#* }`, which takes "everything after
@@ -782,9 +850,25 @@ if [ -n "$OUTAGES" ]; then
         echo "  is what four FULL receipts did on 2026-10-19."
         exit 2 ;;
       *)
+        OUTAGE_VERIFIED=$(( OUTAGE_VERIFIED + 1 ))
         OUTAGE_SEEN="${OUTAGE_SEEN:+$OUTAGE_SEEN; }$_c verified stopped ($_name, finished ${_finished})" ;;
     esac
   done
+  #: THE TALLY, APPENDED TO `$OUTAGE_SEEN` AND NOT PRINTED SEPARATELY, so all
+  #: four sites that print the reading (`NOT CONSULTED`, `CLEAR`, and both
+  #: `PROCEEDING` branches) carry the denominator without any of them being
+  #: able to print the clauses and omit the count.
+  #:
+  #: `$OUTAGE_M` IS THE APPLICABLE POPULATION: declared minus inapplicable. A
+  #: clause whose subject is absent is not in the population the verdict is
+  #: over, and when every declared clause is inapplicable this reads `0 of 0`,
+  #: which is the honest figure and is deliberately NOT collapsed into silence.
+  OUTAGE_M=$(( OUTAGE_DECLARED - OUTAGE_NA ))
+  if [ "$OUTAGE_NA" -gt 0 ]; then
+    OUTAGE_SEEN="$OUTAGE_SEEN; outage clauses: $OUTAGE_VERIFIED of $OUTAGE_M verified -- $OUTAGE_NA of $OUTAGE_DECLARED declared is NOT APPLICABLE (none on this box: no engine here) and is EXCLUDED from that denominator"
+  else
+    OUTAGE_SEEN="$OUTAGE_SEEN; outage clauses: $OUTAGE_VERIFIED of $OUTAGE_M verified ($OUTAGE_DECLARED declared, none NOT APPLICABLE)"
+  fi
 fi
 
 {
