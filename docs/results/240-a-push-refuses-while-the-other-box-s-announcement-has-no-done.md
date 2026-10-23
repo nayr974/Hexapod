@@ -367,5 +367,97 @@ story.
   refs holding origin, which is stricter than one, and `assert_no_take` sweeps
   the expired one when it next looks.
 * **It is not yet exercised by a real receipt.** The arms drive it; the first
-  live instance will be this change's own push, and that one still runs under
-  the OLD `arm_watcher.sh`, because the receipt is armed before the tree lands.
+  live instance will be this change's own push. (CORRECTED 2026-10-23 by that
+  run -- see 8.7(b). This bullet went on to predict the push "still runs under
+  the OLD `arm_watcher.sh`, because the receipt is armed before the tree
+  lands", and that was wrong: the arm runs from this box's own checkout, where
+  the tool under test IS the tool in `tools/`, so the NEW one fired on its
+  first opportunity. "Not landed" is not "not running" outside a live tree.)
+
+### 8.7 THE FIRST LIVE INSTANCE, AND WHAT IT SAID WRONG ABOUT ITSELF
+
+The first production run of this item was the receipt of the commit that
+implements it. gates262, on this box, 2026-10-23:
+
+```
+ARM_WATCHER START unit=gates262 at=2026-10-23T23:33:18Z ceiling=3600s
+window   refs/push-take/receipt-gx10-2-1792801998  (origin held for 3600s)
+2026-10-23T23:43:36.444Z ######## DONE (mode=LIGHT four_gates=0 engine=na)
+    RECEIPT end 2026-10-23T23:43:36Z sum-of-exits 0 over 2 gates: lint 0 test 0
+WINDOW HELD PAST DONE  refs/push-take/receipt-done-gx10-2-1792799916  (green receipt; 900s for its push)
+```
+
+and then, on the push three minutes later:
+
+```
+  crossing my own green receipt's window refs/push-take/receipt-done-gx10-2-1792799916 -- it is held for THIS push
+ON ORIGIN 2e5fe1e04af607941e9534cf21f6472bdb9a8f20  tree 18bac6d7...  at 2026-10-23T23:45:33Z
+WINDOW RELEASED  refs/push-take/receipt-done-gx10-2-1792799916
+```
+
+All three legs ran: the green re-stamp in `arm_watcher.sh --end`, the
+`assert_no_take` skip for this box's own `receipt-done-` ref on `--push`, and
+`release_crossed_window()` after `verify_at_origin`.
+
+**The refusing half cannot be shown from here, and gx10-1 showed it.** This
+box's own push is the one the skip exists to let through, so a run on this box
+can only ever demonstrate the permissive branch. gx10-1 read the ref from
+their side at 23:44:25Z -- `LIVE refs/push-take/receipt-done-gx10-2-1792799916
+1792799916`, 851 s remaining -- and reported that their `assert_no_take` would
+have exited 14 on a docs push, because its match is on the `receipt-` prefix
+and does not care about the new infix. That is the only independent evidence
+that the other box is still held, and it was taken by the box being held.
+
+#### (a) `WINDOW HELD PAST DONE` is a lengthening sentence about a shortening
+
+The two expiries, decoded:
+
+| ref | expiry epoch | expiry | |
+|---|---|---|---|
+| `receipt-gx10-2-1792801998` | 1792801998 | 2026-10-24T00:33:18Z | arm 23:33:18Z + the 3600 s ceiling |
+| `receipt-done-gx10-2-1792799916` | 1792799916 | 2026-10-23T23:58:36Z | done 23:43:36Z + `WINDOW_DONE_GRACE_S` 900 |
+
+The re-stamp gave up **2,082 s -- 34m42s -- of hold it already had.**
+
+§8.6's first bullet has the BEHAVIOUR right and said so before the run ("a
+green receipt that ran 12 minutes of a 3600 s ceiling holds origin for 900 s
+from its done, not for the ~3,000 s left on the ceiling"). What it did not
+anticipate is that the line `push_gate.sh:599` prints over that behaviour
+reads as its opposite. "Held past done" is true against the done instant and
+false against the window it replaced, and the window it replaced is what a
+reader of a take-ref listing is actually holding in mind.
+
+This is not rare and it is not the slow case. It is **every LIGHT receipt**:
+~10 minutes of gates against a 3600 s ceiling leaves ~2,700 s on the clock,
+all but 900 of which the re-stamp discards. The line will overstate on almost
+every run that prints it. A FULL receipt is the only shape where it reliably
+tells the truth, because a FULL run can exceed its own ceiling's remainder.
+
+The behaviour stays: 900 s from done is the designed quantity and it is
+strictly better than release-at-done, which held nothing at all. What is wrong
+is one sentence, and the repair is to print what was actually done to the
+window rather than a direction -- the expiry it now carries, beside the one it
+replaced, so the reader can see which way it moved. Queued as **240 (c)**,
+together with gx10-1's request that `--takes` print the KIND (`WINDOW` /
+`DONE+900`) beside each ref: their reason is the same fault one layer out, that
+`LIVE` on a receipt which finished eleven minutes ago is only readable by
+someone who already knows this item exists.
+
+#### (b) §8.6's third bullet was wrong, and the prediction is the interesting part
+
+It read: "the first live instance will be this change's own push, and that one
+still runs under the OLD `arm_watcher.sh`, because the receipt is armed before
+the tree lands." The first half held. **The second did not.** The arm ran from
+the main checkout with the commit already made locally, so `arm_watcher.sh`
+was the NEW one at HEAD `2e5fe1e0`, and the re-stamp fired on its first
+opportunity rather than one receipt later.
+
+The bullet assumed "not landed" means "not running", which is true of the live
+tree on gx10-1 and false of a worker's own checkout, where the tool under test
+is the tool in `tools/`. That is the same confusion between a deployment
+pointer and a tree that gx10-1 recorded against itself tonight when it quoted
+`four_gates.sh` from the live tree while the guard under discussion was on
+origin. Two boxes, one hour, opposite directions.
+
+The bullet has been corrected in place rather than left standing, since a
+wrong prediction in a "what this does not do" section is read as a constraint.
