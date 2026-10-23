@@ -25,3 +25,5 @@ Ryan's point is the TIME: the inner life is the one place latency does not matte
 ## Acceptance
 
 Results 258; receipt by the classifier, mode as it falls, the reason line quoted in results, announced to all three sessions. The 4.1 and 4.2 rows annotated; the planning session's prose at the landing.
+
+DONE 2026-10-23 07:00Z (gx10-2; on origin 989130b8; gates258b LIGHT, tree 5e858462, 10,059 passed; gates258 red first on one unrelated contract test, results 258's 5a part). Both `note_curiosity` writers erased every field they did not own, so a DETAIL line would have been lost at the next mention of the same question; reverse-applied, KeyError on both (3.1 part). gx10-1's counts: 1 pass in 251 hit the 120 s ceiling, average 23 s, so the budget raise moves almost nothing and the frame and DETAIL lines are the live levers (1.3 part). Publish gx10-1's; the week's read against 189's baseline follows the publish.

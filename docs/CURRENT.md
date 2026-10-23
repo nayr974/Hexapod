@@ -78,7 +78,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 06:5xZ)
+## Queues (2026-10-23 07:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -138,8 +138,10 @@ decision service):
    ledger rows; the conversation leg cannot see a previous conversation; a 24
    char `min_chars` refused most deliberate searches; the family's own rows
    came back as conversation.
-5. 257 DONE (b5d9306e; gates257 LIGHT; publish gx10-1's). NOW 258 (the inner life takes its time: a research budget and DETAIL
-   lines on curiosities from memory and web search; Ryan's ask 01:5xZ).
+5. 257 DONE (b5d9306e) and 258 DONE (989130b8; the curiosity writers
+   erased fields they did not own, fixed). Both publish at gx10-1's next
+   gated restart. NOW the `gate_now()` lift to `tests/conftest.py` (FULL by
+   classification); then 255 steps 4 and 5 and 240's DONE+900.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
