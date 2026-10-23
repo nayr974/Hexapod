@@ -1492,3 +1492,406 @@ reads two files under ~/.local/state/hexapod; writes one .txt outside the
 repo; system python; sub-second — read 2026-10-23, gx10-2" — and the next
 reader re-checks cheaply instead of inheriting a word. This is the repo's own
 rule about a `file:line` not read this hour, applied to an exemption.
+
+---
+
+## 13. The timer-collision detector lands, and two faults of ours (gx10-1)
+
+The other half of §12.9 item 1, built here because §12.13 settled ownership
+that way: the hazard is single-box and the tool is shared, so the box that
+owns `tools/arm_watcher.sh` is the box that cannot reproduce the collision.
+Everything below was measured on gx10-1 on 2026-10-23 unless labelled. One
+label is added to the three declared at the head of this file: *measured by
+the review session* = by the second agent of §13.5 on this box, reading
+`7594e238` through `git show` alone and never the author's worktree.
+
+### 13.1 What landed
+
+Two commits over base `81b89b2b`: `7594e238` (the detector, committed
+12:18:39Z) and `8dfb0ecc` (the review fixes, 13:03:18Z), tree
+`9b9c8d5d`. Pushed at 13:19:32Z — that stamp is from the push's own output
+and is **not re-derivable from disk here**, since nothing on this box records
+a push's wall time; the two commit stamps are `git log --format=%cI`,
+measured here.
+
+Span two paths. `git diff --numstat 81b89b2b 8dfb0ecc`, measured here:
+
+| path | insertions | deletions | lines before | after |
+|---|---|---|---|---|
+| `tools/arm_watcher.sh` | 663 | 5 | 445 | 1103 |
+| `tests/test_arm_watcher.py` | 937 | 0 | 665 | 1602 |
+
+**Correction to the brief that armed this work:** it stated
+`+668/−5` for `arm_watcher.sh`. 668 is `--stat`'s *combined* changed-line
+count (663 + 5); the insertion figure is **663**. The net, 1103 − 445 = 658,
+is the arithmetic that distinguishes them.
+
+55 test functions (`grep -c '^def test' tests/test_arm_watcher.py`), 60
+collected. **The 60 is derived from the source, not read off a pytest run**:
+two `parametrize` decorators, at `tests/test_arm_watcher.py:330` (five
+ceilings) and `:1535` (two modes), add 4 and 1 over their own base functions.
+No pytest was run to confirm it, deliberately — a pytest tree in this
+worktree would enter any concurrent receipt's `box_census.sh` population as a
+foreign process, and the collection count is not worth voiding another box's
+gate for.
+
+**What it does.** Before arming, `arm_watcher.sh` enumerates this box's
+timers on **both** managers and refuses with `TIMER_RC=9`
+(`tools/arm_watcher.sh:117`) if any in-scope timer will elapse inside the
+proposed ceiling. It closes the box half of the 2026-10-23 double void of
+§12.6 and §12.10, where `gates251f` and gx10-2's
+`hexapod-nightly-receipt.timer` ran concurrently and both VOIDed, each
+carrying the other's pytest processes in its census. That hazard is one the
+cross-box take ref **structurally cannot see**: a hold is a tree, a mode and
+a due time, with no field for what else cannot run on that box.
+
+### 13.2 The scope predicate is a union of three signals, and "any timer" was measured unusable
+
+`tools/arm_watcher.sh:564-577`. A timer is in scope if **any** of three hold:
+
+1. its `FragmentPath` is not under a vendor directory — the `case` glob is
+   `/usr/lib/systemd/*`, `/lib/systemd/*`, `/etc/xdg/systemd/*`,
+   `/usr/share/*` (`:566`);
+2. the enumerated id, the reported `Id` or the triggered `Unit=` contains
+   `hexapod`, **case-folded** (`:574-576`, `${f_id,,}${f_unit,,}${id,,}`);
+3. the fragment path is unreadable or empty — fail-closed.
+
+**"Any timer" is not a near-miss alternative, it is a 100% refusal.**
+Measured here at 13:24:48Z: **18 system + 4 user = 22 timers**, with
+`sysstat-collect.timer` at `OnCalendar=*:00/10` (every ten minutes) and
+`anacron.timer` at `OnCalendar=*-*-* 07..23:30` (hourly within a 17-hour
+band). Against the 5100 s ceiling `window_receipt.sh:24` and `:104`
+recommend for a FULL, `sysstat-collect` alone refuses every one. A check
+overridden by habit on every run is the override becoming the default, which
+is §12.13's own argument against a refusal wrong three times in four.
+
+**The justification for a predicate narrower than "any" is that the census
+population is closed.** `tools/box_census.sh:22-33` and `:123-147` match
+`pytest` at argv[0] or argv[1], `uv run pytest`, a python whose option list
+reaches `-m pytest` (including the glued `-mpytest`), and a
+`perception-tick`/`uv …` carrying `--replay`. Nothing else enters a census.
+Recorded honestly: that file names its own residual blind spot at `:82-83`,
+`coverage run -m pytest` and any other runner that is neither a python nor a
+`uv` at argv[0], so "closed" is closed over this repo's own invocations and
+not over every possible one.
+
+**And the true dataflow is not readable from any systemd field, which is why
+provenance and not `ExecStart` is the discriminator.**
+`night-read-212.service:5` is `ExecStart=/home/ryan/bench-archive/212/
+arm_night_read.sh` (measured here): the work is in a script body, so an
+`ExecStart` text test reads the wrapper and learns nothing about whether a
+pytest is downstream of it. Provenance is the readable signal. The `hexapod`
+name clause is carried **beside** it rather than instead of it because
+gx10-2's nightly timer's fragment path is **unmeasured from here** — gx10-1
+has no such unit — and provenance alone would have been a guess about another
+machine's filesystem layout.
+
+### 13.3 Two measurement traps the implementation turned on
+
+**(a) `systemctl show` against the wrong manager answers confidently.** Asked
+for a user timer on the system manager, `show` echoes the name back as `Id=`,
+with `NextElapseUSecRealtime=` empty, `NextElapseUSecMonotonic=infinity` and
+`Persistent=no`. The **only** field that says the unit is not there is
+`LoadState=not-found` (`arm_watcher.sh:498-538`, which asserts `LoadState`
+before any other field is believed). A reader that skips it gets a confident
+*"never elapses"* for every timer it asked the wrong manager about — a
+getattr-default-cannot-report-ABSENT in systemd's own vocabulary, with the
+wrong answer arriving as a well-formed value.
+
+**(b) `NextElapseUSecMonotonic` is not microseconds despite its name.** It is
+a systemd `format_timespan` display string. Measured here at 13:24:48Z over
+all 18 system timers: `systemd-tmpfiles-clean.timer` reads
+`2d 15min 597.252ms`, `ua-timer.timer` reads `1d 8h 9min 16.060245s`, **13
+read `0`**, 3 read a span and 2 read `infinity` — 13 + 3 + 2 = 18, and the
+same split the implementation's comment recorded at 12:44:53Z, re-derived 40
+minutes later at a different uptime. **`0` does not mean "elapses now"**; it
+is what a purely realtime timer reads as, and treating it as an imminent
+elapse refuses every receipt on the box.
+
+**Our brief asserted the microsecond reading and was wrong.** The agent
+corrected it from `man systemd.time` plus `systemd-analyze timespan` on
+systemd 255.4-1ubuntu8.17 (`systemctl --version`, measured here). The error
+survived the brief because **the two readings agree on exactly the timers
+whose value is `0`** — the commonest case on this box, 13 of 18 — so a spot
+check of a typical timer cannot tell them apart. Confirmed here:
+`systemd-analyze timespan '2d 15min 597.252ms'` prints `μs:
+173700597252`, so the field is 173700.597 s of span and not 173700597252 µs
+of anything.
+
+The monotonic domain was then verified **arithmetically rather than
+asserted**, and it re-derives at a second uptime: 173700 s of span minus
+`/proc/uptime` field 1 of 104902 s is 68798 s from 13:24:48Z, which is
+2026-10-24 08:31:26Z against a `list-timers` NEXT of
+`Sat 2026-10-24 08:31:27 UTC` — one second, the truncation the parser does on
+purpose (`arm_watcher.sh:296-299`). The same check holds on the user manager
+for `launchpadlib-cache-clean.timer`.
+
+### 13.4 The receipt: `gates251h`, LIGHT and green, and the three things it does not say
+
+`gates251h`, armed 13:06:10Z with `ceiling=3600s`, finished 13:17:33Z,
+window ref `refs/push-take/receipt-gx10-1-1792764370` released at the
+terminal line. Read here from `/home/ryan/bench-archive/251/gates251h.log`
+and `.../gates/receipt.txt`:
+
+* **Mode LIGHT**, classifier rc=0, `span: 2 path(s) (origin/main..HEAD)`.
+  `tools/arm_watcher.sh` is **not** in the `SHARED_INFRA` tuple at
+  `tools/receipt_mode.py:81-86`, which is `tests/conftest.py`,
+  `tools/pytest_clock_shift`, `pyproject.toml`, `Makefile`,
+  `tools/four_gates.sh`. **Correction, measured here:** both the brief and
+  §12.14 cite `:81-87`; the statement is `:81-86` and the five entries are
+  `:82-86`.
+* `RECEIPT end 2026-10-23T13:17:33Z sum-of-exits 0 over 2 gates: lint 0 test 0`.
+* `10089 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in
+  597.10s`, plus the replay gate's own `5 passed, 2 skipped, 10116
+  deselected in 72.20s`.
+* `dirty-lines-before 0`, `dirty-lines-after 0`. Pre-state
+  `running TierA=200`, and the cost line reads *"Tier A served throughout"*.
+* **`foreign=0` at all SIX censuses, not five.** The brief said five. The
+  receipt carries `before lint`, `after lint`, `before test`, **two** `during
+  test` and `after test`. The second mid-gate reading is
+  `foreign=0 matched=2 own-cgroup=2`, which is `MIDGATE PASS` — our own
+  pytest seen by the tracked matcher, so the bracket zeros are readings and
+  not arithmetic. A miscount of the denominator in the direction of fewer
+  censuses is the one direction that makes a green look thinner than it is,
+  but it is still the wrong number and the receipt is the authority.
+
+**The 16 skip reasons are NOT captured, and the gate cannot capture them.**
+`make test` is `$(UV) run pytest -q -m "not replay and not live"` with no
+`-rs`; `tools/four_gates.sh:1196-1208` records that the `SKIPPED [1]
+<file>:NN` form *"is NOT THERE"* and that `grep -c '^SKIPPED' test.log` is 0
+on every receipt this box has taken. So the only comparison available is the
+count: `gates251e`'s known-good run reads `10019 passed, 16 skipped`
+(measured here from its own `gates251e/gates/receipt.txt:33`), and **16 = 16**. That is
+strictly weaker than naming the set — two different skips of equal count are
+indistinguishable to it — and it is recorded as the weaker claim rather than
+dressed as the stronger one.
+
+**The detector is arms-pinned and UNEXERCISED, and the green receipt is not
+evidence about it.** §12.14 established the mechanism: LIGHT drives
+`arm_watcher.sh` only through the `ARM_WATCHER_PUSH_GATE` stub and
+`GIT_SHADOW`, so a green LIGHT proves the detector's arithmetic and nothing
+whatever about its behaviour in a real arm. gx10-1 has no nightly receipt
+timer, so **the only real verification that will exist is a FULL on gx10-2
+whose ceiling deliberately spans 09:30Z, which refuses and names the
+nightly.** Said here in the record rather than left for the receipt to imply,
+because a detector published as verified under a green that could not have
+failed is a gap with a false receipt over it.
+
+### 13.5 The adversarial review, and the one wrong verdict the shipped code could print
+
+A second agent reviewed `7594e238` read entirely through `git show`, never
+the author's worktree. Verdict: SAFE WITH LISTED FIXES. The findings that
+mattered, each measured by the review session:
+
+**The false CLEAR.** `--timer-grid --ceiling 99999999999999999999` made the
+comparison `[ "$soonest" -le "$ceiling" ]` fail with `integer expression
+expected`; `test` returned **2**; the `if` body was therefore skipped; and
+the script printed `timers CLEAR … inside the 99999999999999999999s ceiling`
+over a timer elapsing in 60 s, and **exited 0**. Arm mode escaped only by
+accident — its own `-gt 0` check errored the same way and died with the
+*wrong* message.
+
+**The repair is an ordering fact worth generalising: the ceiling's length
+clause must run BEFORE any arithmetic comparison, because `-gt` is the thing
+that breaks on an unparseable operand, so a length test placed below it
+guards nothing.** Now one shared `_timer_assert_ceiling()`
+(`arm_watcher.sh:358-371`), bounded to 18 digits, called from both entry
+points (`:758`, `:902`), with the length clause above the `-gt 0` and its own
+comment saying why — *"LENGTH FIRST. Below `-gt`, because `-gt` is what
+breaks"* — and an arm pinning the order rather than the outcome.
+
+**Four refusal branches redded nothing when deleted.** The review mutated
+each; the author's arms were absent, not weak. They were: the `systemctl
+show` failure refusal; the overdue/negative-elapse refusal; `-le` changed to
+`-lt … -gt 0`; and an empty `FragmentPath` matching the vendor arm. **The
+overdue one is the sharpest.** The code's own comment declared the one-sided
+`<=` deliberate *because* an overdue timer is more hazardous than a future
+one — and **nothing held the declaration**. Prose asserting an invariant with
+no arm under it is the family this file already carries at §12.11 and at
+§11.5(c): an annotation that reads like a check.
+
+**Two assertions green by construction.** `assert "Persistent=yes" in out`
+and `assert "UNDERSTATES THE HAZARD" in out` both matched **fixed prose in
+the refusal's own die text**, which is printed on every collision regardless
+of any timer's `Persistent` value. Setting the fixture to `Persistent="no"`
+still passed both. Cured by asserting the **hit line** by regex, so the arm
+reds if `$f_pers` is never read — the test now has a way to fail that depends
+on the field it claims to be about.
+
+**A docstring claiming a failure mode its arm could not detect.** It said the
+exemption is *"BY EXACT UNIT ID, never by prefix"*. Replacing the exact
+compare with a prefix `case` **still passed**, because no fixture had an id
+that was a superstring of a harmless-list entry. Prose prescribing the
+report, one layer below the report.
+
+Smaller, all fixed in `8dfb0ecc`:
+
+* `2>&1` merged `systemctl`'s stderr into the parsed stream, so a *"unit file
+  changed on disk"* warning naming a unit became a **phantom timer** in the
+  enumeration.
+* the **post-awk** count was reported as the enumerated count, so rows the
+  parse could not key read as `0 timer(s) enumerated` under a CLEAR verdict —
+  the empty-instrument shape, and closed here on the status half only, which
+  is why `_timer_grid_check` now prints what it enumerated even when it found
+  nothing and puts the denominator **in** the verdict line
+  (`arm_watcher.sh:376-380`).
+* the bare-integer µs fallback overflowed a 23-digit input to ≈6,350 years —
+  positive, therefore CLEAR — while the comment promised *"anything else is a
+  refusal"*. **Removed entirely rather than documented**, since a fallback
+  whose only reachable input is a value the field never emits is a branch
+  with no subject.
+* the exemption keyed on the self-reported `Id`, which is the one field
+  §13.3(a) proves untrustworthy. It now keys on the **enumerated** id
+  (`_timer_harmless_reason`, `arm_watcher.sh:214-223`), on the stated ground
+  that an exemption is the single decision here that makes a hazard
+  *disappear*, so it may only name a unit that was actually listed.
+
+### 13.6 The mutation count is the headline, because "47 passed" was true of both states
+
+**Before the second pass: five of the review's mutations redded nothing.
+Afterwards: thirteen mutations each red their named arm.** Both figures are
+measured by the review session. The suite's own summary was green on both
+sides of that change, which is the whole point — a count of passing arms is a
+count of things asserted true, never a measure of what the change is pinned
+against, and the only reading that separates the two states is driving each
+arm red on purpose.
+
+### 13.7 Three hazards carried in this file, not fixed
+
+1. **One not-found or masked timer anywhere in either manager refuses every
+   arm on the box**, including a vendor unit the scope rule would otherwise
+   exclude — because a not-found unit reports `FragmentPath=` and a masked one
+   `/dev/null`, and both are in scope however the three clauses are ordered.
+   Reordering cannot narrow it. The only cures are fixing the unit or a code
+   change and a push; there is no operator flag, deliberately. **Present
+   exposure measured 0**: all 22 timers read `LoadState=loaded`
+   (`systemctl show -p LoadState` over both managers' full `list-timers
+   --all`, 13:24:48Z).
+2. **The vendor list is much narrower than the search path, and the
+   denominator is worth having.** Measured here against `systemd-analyze
+   unit-paths` and `systemd-analyze --user unit-paths`: the four globs match
+   **1 of 12** system-scope search directories and **5 of 20** user-scope
+   ones — **6 of 32 total**, so 26 of the directories systemd will load a
+   unit from land IN scope. Named misses include
+   `/usr/local/lib/systemd/{system,user}`, `/etc/xdg/xdg-ubuntu/systemd/user`,
+   `/var/lib/snapd/desktop/systemd/user`, `/usr/local/share/systemd/user`,
+   `/etc/systemd/{system,user}` and `/home/ryan/.local/share/systemd/user`.
+   The brief named four of these; the measured set is larger and the fraction
+   is the useful form. Every one of them is the **fail-closed** direction, so
+   this is a usability exposure and not a blindness: a snap-installed
+   short-cadence user timer would refuse every FULL, and the fix then is to
+   extend the list, never to loosen the predicate.
+3. **`timers CLEAR` is not "the box is free".** The already-active refusal
+   tests `is-active` for this unit name only, and `box_census.sh` is not run
+   at arm time, so a second receipt hand-armed under a different unit name
+   stays undetected. The detector closes the **timer** half of the double
+   void and only that half.
+
+### 13.8 `hexapod-logrotate.timer` stays in scope, and the ruling is ours
+
+The agent recommended a third harmless-list entry for it, on the ground that
+`/usr/sbin/logrotate` cannot put a line in a box census and so cannot VOID a
+receipt. **Declined, on evidence the agent did not have.**
+`~/.config/logrotate/hexapod.conf` uses **`copytruncate`**, and its own
+header explains why: `deploy/brain.service:539-540` and
+`deploy/perception.service:256-257` use `StandardOutput=append:` and
+`StandardError=append:`, so systemd opens each log once at unit start and
+holds the fd for the life of the process, and `append:` has **no reopen
+signal to send**. A `create` rotation would therefore leave the brain
+appending to a renamed inode; `copytruncate` instead copies the bytes aside
+and **truncates `brain.log` and `perception.log` in place**. A receipt whose
+span crosses the 03:31Z rotation loses the earlier half of any log evidence
+it reads.
+
+Citations measured here, and one of ours corrected: the repo copy
+`deploy/logrotate-hexapod.conf:131` carries the `copytruncate` directive and
+is **byte-identical to the live `~/.config/logrotate/hexapod.conf`** (`diff`
+exit 0, 13:2xZ), so the repo path is the citable one. **Our own brief cited
+`brain.service:426-427`; the directives are at `:539-540`.**
+`perception.service:256-257` is right.
+
+**The general form, which is why this is a section and not a comment:
+voiding a census is not the only way to spoil a receipt.** "It cannot enter
+the population that voids" is a strictly narrower claim than "it cannot hurt
+the run", and the agent's argument was *correct and insufficient*. The
+exemption list's own job is to make hazards disappear, so the burden on an
+entry is the wider claim.
+
+Cost accepted and measured: the next elapse is
+`Sat 2026-10-24 03:33:15 UTC` (`systemctl --user list-timers`, 13:24:48Z),
+so a 5100 s arm refuses for roughly the 85 minutes before it. Acceptable
+because nothing on this box arms by hand at 02:00Z.
+
+### 13.9 Two faults of ours
+
+**(a) A held record overwritten, by a convention that lived in nothing.**
+`gates251h` was armed with `/home/ryan/bench-archive/251` as the output dir,
+where every prior run of this task passed a **per-run subdirectory**
+(`gates251e`, `gates251d`). `tools/window_receipt.sh:567` runs
+`bash tools/four_gates.sh "${GRID_ARGS[@]}" "$OUT/gates"` — unconditionally,
+with no mode branch and no check on the target — so the run wrote into
+`/home/ryan/bench-archive/251/gates/` and **overwrote `gates251c`'s
+`test.log`, `lint.log`, `midgate-census.txt` and `receipt.txt` in place**.
+
+Measured here from mtimes in that directory at 13:2xZ: `lint.log`,
+`midgate-census.txt`, `test.log` and `receipt.txt` all carry 13:06–13:17Z
+stamps, which is `gates251h`. What survived, because **LIGHT never runs those
+gates**: the four `test-clock.*` logs at 05:03:19Z — including the 1,106 B
+`test-clock.log` that carried the morning's one real finding — and
+`test-orders.log` (04:33:32Z) and `test-overlay.log` (04:02:36Z).
+`receipt.txt`'s content is fully reproduced inside `gates251c.log` (per-gate
+lines, every census, the sum-of-exits), so that loss is redundant. **The
+genuine casualty is `gates251c`'s FULL `test.log`.**
+
+**The transferable finding is that the per-run-subdirectory convention lived
+in the invocation and in nothing else.** `four_gates.sh` writes `<OUT>/gates`
+unconditionally and refuses no non-empty target, so the convention was
+carried entirely by every prior caller remembering it — a fact with no owner,
+which is §12.1's defect in a different file. The cure belongs in
+`four_gates.sh`: refuse an `<OUT>/gates` that already holds a `receipt.txt`.
+It is **queued and not done**, because `tools/four_gates.sh` **is** in
+`SHARED_INFRA` (`receipt_mode.py:86`) and so costs a FULL receipt, which is
+the honest reason and not an excuse.
+
+This is the same family as acting past a check already printed: the
+invocation named a directory whose existing contents the wrapper had every
+means to read and no instruction to look at, and the destruction was silent
+because the only thing that knew the convention was the operator typing it.
+
+**(b) The OWNS field, and a correction of our own correction.** The
+`gates251h` announcement named OWNS as two **file paths** — the diff — where
+the rule, which we had ourselves argued to gx10-2 two hours earlier and which
+§12.11 records in gx10-2's own words, is that OWNS names the **resource**.
+gx10-2 said so.
+
+We then replied that gx10-2's suggested content was wrong for a LIGHT
+receipt, since `window_receipt.sh` stops nothing in LIGHT and `:597` states
+it in those terms — *"the guard is neither disarmed nor touched"*.
+**That rebuttal was aimed at the wrong target.** `tools/push_gate.sh`'s own
+`announce_push()` prints `owns $(owns_render "$(owns_here)")` at `:454` and
+`:467`, and `owns_here()` at `:278-286` returns the per-box constant
+`gx10-1: Tier A, the store, the Pi link` at `:281`. The line is printed on
+**every** push by **every** route. gx10-2 was quoting the tool verbatim, as
+it had said it was.
+
+So the surviving finding is about the tool and not about the peer: **the OWNS
+text is box-scoped and mode-blind.** `announce_push` already takes `$mode`
+and prints it in the same sentence (`:458`), and `owns_here` is not keyed on
+it, so a LIGHT receipt that takes no outage announces ownership of Tier A in
+the same words a FULL does. Recorded as a defect in `push_gate.sh`'s announce
+text, alongside §12.11's complementary one — there the constant exists and
+`arm_watcher.sh` does not ask for it; here it is asked for and is wrong for
+half the modes.
+
+And the reasoning error is recorded separately from the defect, because it is
+the more transferable half: **we disputed a peer's content when the peer was
+quoting a shared tool.** That is a referent error, not a disagreement — say
+which file, not which idea. The correct first move was to grep for the
+writer of the string before arguing about its value, which is one command and
+would have turned a dispute into a bug report.
+
+**No row of `docs/architecture/personality.md` moves for any of section 13,
+and none was moved.** Every finding here is in `tools/` and `tests/` — the
+arming and announcement machinery — and nothing the robot does or says is
+touched, so no row of the architecture of record makes a claim this span
+could make true or false.
