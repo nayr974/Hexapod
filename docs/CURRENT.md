@@ -41,12 +41,13 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-23 00:5xZ)
+## Receipts and holds (2026-10-23 01:4xZ)
 
-- gates240 running on gx10-2 (00:5xZ), its take ref on origin holding every
-  push by mechanism (gx10-1's probe refused at exit 14). gx10-1's 251
-  amendment follows it, rebased, receipt by the classifier. No FULL window is
-  queued on gx10-1.
+- 240 is LIVE on origin (34701017): a receipt takes a ref on origin for its
+  window, released by the unit; it held in both directions tonight. The
+  planning session's chain reads the same refs. gx10-1's 251 amendment
+  re-pushes on the union. Open gap: the ref is released at DONE and the push
+  comes later (ruled: a green receipt keeps it 15 min; gx10-2 builds).
   The mode is the classifier's: neither a brief nor a pre-arming announcement
   names one (ruled 22:1xZ, 22:3xZ).
 - 253 on origin 9e6d8c91, its results 806 lines at origin; gx10-1 reports it
@@ -55,15 +56,14 @@ means this file is behind and the handoff wins.
   is read from gx10-1's restart step line, not yet in results 253. The FULL ceiling is 7200 s. The planning
   session reads origin's `refs/push-take/*` before every push.
 - The hold protocol: a receipt is announced to BOTH other sessions per run with
-  its tree, due time and the BOX's served resources; the ANNOUNCEMENT IS THE
-  ONLY LIVE CARRIER. The window take ref on origin is brief 240's and UNBUILT
-  (corrected 23:5xZ: `push_gate.sh` takes a ref around its own push only, TTL
-  900 s; a zero under `refs/push-take/*` is absent, not none). The other box
+  its tree, due time and the BOX's served resources, AND takes a ref on origin
+  for its window (240, LIVE since 34701017, 01:12Z): every push chain's
+  take-ref read holds by mechanism; the announcement is the courtesy. The other box
   holds EVERY push (docs included) until done or due plus 15 minutes; a code
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 00:5xZ)
+## Queues (2026-10-23 01:4xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -87,8 +87,8 @@ decision service):
 1. 228 step 1b and 256 step 3a DONE (ee33fd7d; gates228b LIGHT; publish
    gx10-1's).
 2. 256 steps 3b and 3c DONE (81d5d42b; publish gx10-1's).
-3. NOW 240 (the receipt's take ref on origin, from the brief at origin;
-   release surviving SIGTERM), then 255 step 3 (three questions not usable by
+3. 240 DONE (34701017). NOW its step 1 tree fix and results 240's amendment,
+   then the green-keeps-the-ref change (ruled 01:4xZ), then 255 step 3 (three questions not usable by
    design; the dismissal floor from the set, margin up, the allowed set named
    as the protection) and steps 4 and 5.
 4. 254 (the robot can search its own memory on purpose; Ryan's ask).

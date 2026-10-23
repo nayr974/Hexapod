@@ -904,10 +904,9 @@ appended to that file and the rule line here is added or amended.
   bridge id, the planning session included, "receipt running on tree X, due
   T", per RUN (ruled 2026-10-22 after the planning session crossed three
   windows it was never told of; "the other box" dates from two boxes), and
-  WILL take a ref on origin for the LIFE of the window (brief 240, UNBUILT as
-  of 2026-10-22 23:5xZ: `push_gate.sh` takes a ref only around its own push,
-  TTL 900 s, and a zero under `refs/push-take/*` is ABSENT, not none, until
-  240 lands; the announcement is the only live carrier); the other holds EVERY push that moves
+  takes a ref on origin for the LIFE of the window (brief 240, LIVE since
+  34701017, 2026-10-23 01:12Z; a green receipt keeps it 15 min past DONE for
+  its push once that step lands); the other holds EVERY push that moves
   origin (docs included) until "receipt done" or T plus 15 minutes, and asks
   before a code push. `tools/push_gate.sh` enforces it (`--cross-hold
   "<reason>"` the override); on a collision gx10-2, which stops no engine,
@@ -1270,9 +1269,8 @@ appended to that file and the rule line here is added or amended.
   file runs `python tools/record_check.py` AFTER the commit (it lints the
   tracked tree, so a results file being CREATED is invisible to a pre-`git
   add` run; for an amendment the denominator cannot move and proves nothing),
-  and they are held during an announced receipt by the ANNOUNCEMENT, by hand,
-  until 240's window take ref exists; the push chain's take-ref read catches
-  only another box's push in flight. (incidents: 179, 2026-10-14; 209;
+  and they are held during a receipt by the take-ref read in the push chain
+  (240, live 2026-10-23 01:12Z). (incidents: 179, 2026-10-14; 209;
   2026-10-22)
 
 ## Repo layout (grows with the plan)
