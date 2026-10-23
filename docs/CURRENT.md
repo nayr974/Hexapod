@@ -9,9 +9,11 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `3180c8d4` (ordered restart 2026-10-23 20:49:47Z, brain
-  child 286247, store socket answering after 1.342 s, then perception 286325;
-  five barriers status 0; 0 behind origin; carries 260 (the 30 s reply window
+- Live tree on gx10-1: `8cf79de9` (brain-only restart 2026-10-23 23:48:17Z,
+  child 777947, span 3220c626..ae57c39e, 20 files, code only under the console
+  API and page; carries 262 (the console lists every count card's items; live
+  read 351 items, all text resolved) and 240 (b); the ordered restart before it
+  was 3180c8d4 at 20:49:47Z, perception child 286325 unchanged) carrying 260 (the 30 s reply window
   from speech end, departure after 30 s of absence, decay waiting for the
   window, a confirmed dismissal over the name), 255 steps 4 and 5 and its
   close, 251's `gate_now()` lift, over 7c39eba1; the brain waits for Tier A
@@ -94,11 +96,13 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    restart). PUBLISHED 260 at 3180c8d4 (20:49:47Z; addressing closed and nobody
    addressed at the restart). 261 DONE (30af0675: the engine hedged on both of Ryan's dismissals
    and only an outright 'dismissal' verdict acts at any floor; nothing closed;
-   decision 106 to Ryan). PUBLISHED docs-only 5c4a3562 (no restart). NOW the
-   `four_gates.sh` non-empty `<OUT>/gates` guard (SHARED_INFRA, FULL by the
-   classifier; Ryan's standing word covers the outage, nothing waits) and 243's
-   amendment (the barrier's 600 s and 1202 s cycles; `wait-engine.sh` reports
-   elapsed, probes get ceilings). Then 254 step 4
+   decision 106 to Ryan). PUBLISHED docs-only 5c4a3562 (no restart). Results
+   251 section 17 DONE (8335b114: `four_gates.sh` refuses an occupied output
+   directory, exit 93; FULL on 482f092c, five gates 0, outage 4,931 s). PUBLISHED
+   8cf79de9 (23:48:17Z, brain only: 262 and 240 (b) live). NOW 243's amendment
+   (the barrier's 600 s and 1202 s cycles; `wait-engine.sh` reports elapsed,
+   probes get ceilings; tonight's window saw the engine exist ~507 s before it
+   served). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
@@ -165,7 +169,9 @@ decision service):
    (9eda894c; a green receipt keeps its window 15 min past done) and 262 DONE
    (2e5fe1e0; `GET /api/mind/curiosities/items`, lists under every count card,
    26 arms), one LIGHT receipt gates262 on tree 18bac6d7, 10,169 passed; both
-   await gx10-1's next gated restart. NOW the FULL spanning 09:30Z (the only
+   LIVE 8cf79de9 (23:48:17Z). For a brief when worth it: `resolved_at` is a
+   string on 40 live rows and a float on 1 (`mind.inner_life`); the undated-row
+   ordering has no live instance. NOW the FULL spanning 09:30Z (the only
    real verification of gx10-1's timer-collision detector), then 240 (c) (the
    held-past-done wording, `--takes` prints the kind), then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
