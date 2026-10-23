@@ -1635,11 +1635,17 @@ and `.../gates/receipt.txt`:
 
 * **Mode LIGHT**, classifier rc=0, `span: 2 path(s) (origin/main..HEAD)`.
   `tools/arm_watcher.sh` is **not** in the `SHARED_INFRA` tuple at
-  `tools/receipt_mode.py:81-86`, which is `tests/conftest.py`,
+  `tools/receipt_mode.py:81-87`, which is `tests/conftest.py`,
   `tools/pytest_clock_shift`, `pyproject.toml`, `Makefile`,
-  `tools/four_gates.sh`. **Correction, measured here:** both the brief and
-  §12.14 cite `:81-87`; the statement is `:81-86` and the five entries are
-  `:82-86`.
+  `tools/four_gates.sh`. **RETRACTED HERE, and the retraction is left visible
+  rather than edited away.** This bullet first carried a *"correction,
+  measured here"* that the statement was `:81-86` and that the brief and
+  §12.14, which both cite `:81-87`, were therefore wrong by one. Re-measured
+  on `origin/main` (§14, `9f4c3d44`): `:81` is `SHARED_INFRA = (`, `:82-86`
+  are the five entries and `:87` is the closing `)`, so the statement is
+  **`:81-87`** — which is what the brief and §12.14 said. The citation was
+  already right, there was no off-by-one, and **the correction was the only
+  error**. §14.7 records the shape.
 * `RECEIPT end 2026-10-23T13:17:33Z sum-of-exits 0 over 2 gates: lint 0 test 0`.
 * `10089 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in
   597.10s`, plus the replay gate's own `5 passed, 2 skipped, 10116
@@ -1895,3 +1901,379 @@ and none was moved.** Every finding here is in `tools/` and `tests/` — the
 arming and announcement machinery — and nothing the robot does or says is
 touched, so no row of the architecture of record makes a claim this span
 could make true or false.
+
+---
+
+## 14. The three-state outage lands, a content discriminator that was not one, and the detector in force (gx10-1)
+
+Four items owed from the 2026-10-23 morning's work on `tools/four_gates.sh`,
+plus the deployment of §13's timer-collision detector. Everything below was
+measured here on gx10-1 on 2026-10-23, against `origin/main` at
+`9f4c3d44186e9d515d172b8ac62ebbdca6ae0d8d`, unless labelled otherwise.
+
+**One label is added to those declared at the head of this file and the one
+§13 added:** *orchestrator-reported* = an event the orchestrating session
+carries from its own exchange with its agents, which leaves no artefact on
+disk and is therefore **not re-derivable here**. It is used twice, in §14.4,
+and both times the mechanical half of the claim was re-derived and only the
+conversational half carries the label.
+
+The orchestrating session supplied figures for all six items and each was
+re-derived here before being written down. **Six did not hold**; every one is
+corrected in place below, with the measurement that replaces it and not as a
+footnote, because a figure relayed into a record is the record's figure.
+
+### 14.1 The `OUTAGE_NA` three-state change, and its receipt is §14.3's guard-90 run
+
+`tools/four_gates.sh` gained a three-state outage verdict — docker absent,
+docker answering with no such container, and a container present and stopped —
+landing as **`7c39eba1`**, tree **`6abf62e3`**. Both are confirmed twice:
+`git log -1 --format=%H/%T`, measured here, and the receipt's own header line
+(`/home/ryan/bench-archive/252/gates252a.log`, `tree
+6abf62e3fbb3b09164b874d24900a1441ea5eced HEAD
+7c39eba1da11eedf0564ef5750aa54ff92be4db1 dirty 0`).
+
+Span two paths. `git diff --numstat 7c39eba1^ 7c39eba1`, measured here:
+
+| path | insertions | deletions | lines before | after |
+|---|---|---|---|---|
+| `tools/four_gates.sh` | 88 | 4 | 1363 | 1447 |
+| `tests/test_four_gates.py` | 269 | 7 | — | — |
+
+**Correction, measured here: the change was briefed as `92` lines on
+`four_gates.sh`.** 92 is `--stat`'s *combined* changed-line count, 88 + 4; the
+insertion figure is **88** and the net is 1447 − 1363 = **84**. This is
+§13.1's correction a second time, on a different file, three hours earlier in
+the same day's work — so the `--stat`-combined trap survived being written
+down once and is recorded here as a repeat rather than a novelty.
+
+**Correction, measured here: the push stamp and the commit stamp are
+different clocks and only one of them is on disk.** The change was briefed as
+pushed *"at 08:27:20Z"*. That figure is from the push's own output and is
+**not re-derivable here**, exactly as §13.1 records for its own push stamp.
+What is measurable is `git log -1 --format='%cI %aI'`: committed
+**2026-10-23T07:02:45Z**, authored **2026-10-23T03:50:23Z**. The three-hour
+gap is the commit being rebuilt between `gates251c` (§11.2, which redded) and
+`gates252a`, and 08:27:20Z is consistent with the receipt's terminal line at
+08:26:27Z — 53 s later — but it is the push's claim and not this box's
+reading.
+
+Verified by receipt **`gates252a`**, a **green FULL**: `RECEIPT end
+2026-10-23T08:17:29Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0
+test-orders 0 test-clock 0`, `four_gates.sh exited 0`, window released at
+`refs/push-take/receipt-gx10-1-1792746279`. Read here from
+`/home/ryan/bench-archive/252/gates252a.log` (9,270 bytes).
+
+**The receipt is named for the then-current task number and brief 252 is
+unrelated.** Brief
+`docs/tasks/252-a-one-shot-boot-probe-that-fails-latches-for-the-life-of-the-process.md`
+is *"a one-shot boot probe that fails latches for the life of the process"* —
+`brain/src/brain/app.py`'s `_align()` latch, **gx10-2's item**, declared so at
+its own first line (re-read at `origin/main` here). It has nothing to do with
+`four_gates.sh`. Said here because a receipt name is the only handle a later
+reader has, and `gates252a` otherwise implies a brief whose subject it never
+touched.
+
+**And `gates252a` is the same receipt as §14.3's guard-90 run** — one run,
+reported in two places for two different reasons, which is noted so that a
+reader counting receipts does not count it twice. Its `ARM_WATCHER ARGV` line
+carries the positional `90`.
+
+### 14.2 The content discriminator, and the one briefed in its place had two pre-existing matches
+
+To confirm a push landed on a rebasing route you must check file **content**:
+your commit hash and your tree both change, so neither answers the question.
+That part of the brief is right and this file already argues it at §11.3.
+
+**The discriminator briefed for this push was the string `NOT APPLICABLE`,
+and it was unusable.** Measured here against the **pre-push** blob
+`7c39eba1^:tools/four_gates.sh`:
+
+```
+1030:  #: **NOT APPLICABLE IS A STATE WITH A NAME, not a silence**, and the condition is
+1046:    echo "import-site NOT APPLICABLE: $isp_dirs of 4 src dirs under $REPO --" \
+```
+
+**2 pre-existing matches, both in the import-site clause and neither anything
+to do with an engine outage.** A `grep 'NOT APPLICABLE'` run to confirm this
+push would have returned a **true positive about the wrong subject** and
+certified a push that had not landed. The post-push blob reads **7**, so the
+two survivors are still there and still indistinguishable from the five the
+push was about.
+
+The discriminator actually used is **`OUTAGE_NA`**, and it is a clean one.
+Measured here:
+
+| | `7c39eba1^` | `7c39eba1` |
+|---|---|---|
+| `grep -c 'OUTAGE_NA'` | **0** (grep rc 1) | **5** |
+| `git cat-file -s` | **85,815** B | **91,060** B |
+
+The pre-push count is **0 with `grep` exiting 1**, which is the whole point:
+the zero is a reading and the exit code says the pattern was absent rather
+than unexamined.
+
+**The general form. A content discriminator must be shown to have zero
+pre-existing matches before it is used as one — censused against the
+*pre-push* blob, not chosen by eye from the new code.** Picking a string out
+of a diff's added lines selects for *being in the new code* and says nothing
+about whether it is also in the old; `NOT APPLICABLE` was in both, and the
+only command that could tell was the one run against the parent. This is the
+family §11.5(d) and §11.2 carry from the other end — a grep wider than its
+subject counts a pool and reports it as a population — with the novelty that
+here the over-wide grep fails toward **confirmation**: it would have said
+*landed* about a tree that had not moved, which is the one direction a
+verification must never fail in.
+
+**And a second correction, measured here, on the citations themselves.**
+`:1030` and `:1046` are right **against `7c39eba1^`** and wrong against
+`origin/main` today: the push inserted 84 lines above them, so the same two
+lines now read at **`:1114`** and **`:1130`**. The brief named the numbers
+without naming the blob. A `file:line` for a pre-push census is only a
+citation if it says *which* blob it was taken at — the stale-citation shape of
+a reference that was right when written and moved by the very commit it was
+written about.
+
+### 14.3 The guard fired against a gate, not a serve wait, and the no-op is invisible in the restore call's exit
+
+`tools/window_receipt.sh` arms `hexapod-tier-a-restore` as a dead-man timer
+**before** stopping Tier A (`:351`, `systemd-run --user
+--on-active="${GUARD_MIN}min" --unit="$GUARD" --timer-property=AccuracySec=1s
+/usr/bin/docker start qwen38-flash`), disarms it only on a clean finish
+(`disarm_guard` defined at `:358`, *"guard disarmed (clean finish)"*, called
+from `:593`), and at that same `:593` leaves it armed on purpose when the
+engine is not confirmed up. All three re-read at `origin/main` here.
+
+**At guard-min 70, on `gates251c` (§11.1's run), the guard fired and the
+receipt's own restore became a no-op.** Measured here:
+
+| event | stamp | source |
+|---|---|---|
+| guard armed | 2026-10-23T03:50:52.790Z, to fire `Fri 2026-10-23 05:00:52 UTC` | `gates251c.log` |
+| guard unit started | 2026-10-23T05:00:53.288639Z | `journalctl --user -u hexapod-tier-a-restore -o short-precise` |
+| container `StartedAt` | 2026-10-23T05:00:53.32049468Z | `gates251c.log`, `this start` |
+| `four_gates.sh` exited 1 | 2026-10-23T05:03:19.526Z | `gates251c.log` |
+| receipt's own `docker start` | 2026-10-23T05:03:19.527Z | `gates251c.log` |
+
+So the receipt's restore ran **146.207 s after the engine was already up**,
+returned 0, and the wrapper logged its hash-marked `TIER A OUTAGE END
+(start_engine rc=0)` line over a container it had not started.
+
+**Correction, measured here: it did not fire "inside the serve wait".** The
+receipt's own gate line is `GATE test-clock exit 2 2026-10-23T04:33:33Z ->
+2026-10-23T05:03:19Z`, and the guard fired at 05:00:53 — **27 min 20 s into
+the `test-clock` gate and 2 min 26 s before `four_gates.sh` exited**. The
+serve wait had not begun. This matters because mid-gates is the strictly worse
+case and it is the one `window_receipt.sh:101-103` *predicted* in as many
+words — *"on a slower receipt it would fire mid-gates and restart the engine
+under the replay arm the stop exists for"* — so this run is a **pre-registered
+prediction confirmed**, which is the cheapest instrument there is, and
+recording it as a serve-wait fire would have thrown that away.
+
+**Correction, measured here: the 90-default justification is not this
+morning's and is not ours.** The brief says `window_receipt.sh:103` *"now
+carries"* it. `git blame -L 96,105 origin/main` puts the whole block at
+**`a8ab69db8`, Ryan Rondeau, 2026-10-19 18:59:40Z** — four days earlier — and
+the default itself is declared at **`:105`** (`GUARD_MIN="${3:-90}"`), with
+the reasoning at `:96-104`. Its *"46 s after the script's own `docker start`"*
+describes the **2026-10-19 16:25:52Z** fire, not this one, so it is not in
+conflict with the table above; the two runs simply came out in opposite
+orders, which is itself the argument for the fix.
+
+**What the mid-gates restart did NOT cause.** `test-clock` exit 2 on that run
+is **not** the guard's. The surviving verdict file
+`/home/ryan/bench-archive/251/gates/test-clock.log` (1,106 B, 05:03:19.375Z,
+read here) names `1 CALENDAR FINDING(S): a literal the clock has walked past`
+at each of the three offsets, over
+`tests/test_arm_watcher.py::test_THE_ARM_TAKES_A_WINDOW_REF_BEFORE_THE_UNIT_STARTS`
+— the pre-existing clock-domain arm §11.3 diagnoses and fixes. So the engine's
+return mid-gate was harmless **on this run**, by luck again and not by design,
+and saying so is the point: an effect's absence here is not evidence that the
+hazard is not one.
+
+**At guard-min 90, on `gates252a`, the guard never fired and the restore was
+real.** Armed 07:04:43.621Z to fire `Fri 2026-10-23 08:34:43 UTC`; gates ended
+08:17:29.992Z; the receipt's `docker start` ran at **08:17:29.993Z** and the
+container's own `StartedAt` is **08:17:30.0189117Z** — **25.9 ms** later, so
+that call is the cause. `TierA 200 after ~540s`, window end on the serve line
+at 08:26:23.
+
+**What is invisible, stated at the right scope.** The brief says *"both runs
+exited 0"*. **That is not true at receipt scope** and the correction matters:
+`gates251c` read `sum-of-exits 2 over 5 gates` with `four_gates.sh exited 1`,
+while its wrapper still reported `ARM_WATCHER DONE ... result=success
+exit=exited status=0`. What returned **0 in both runs is the restore call** —
+`start_engine rc=0`, identical text in both logs — and that is the finding,
+exactly: **an action against an already-satisfied state returns success and
+reads as the cause.** `gates251c`'s log, read alone, says the receipt restored
+the engine at 05:03:19.527Z. It did not; a timer it had armed 72 minutes
+earlier did, and nothing in the receipt's own output distinguishes the two.
+Assert the state before the action so a no-op is visible.
+
+**Correction, measured here: the discriminator is not "the guard's journal is
+empty".** A bare `journalctl --user -u hexapod-tier-a-restore --no-pager`
+returns **12 lines** here, reaching back to **2026-10-12 21:28:15** and
+carrying four earlier fires (2026-10-12 21:28:15, 2026-10-16 00:34:24,
+2026-10-16 02:02:26, 2026-10-19 16:25:52) besides today's. `-- No entries --`
+is obtainable **only** with a bound inside the run's own window; unbounded, it
+reads as *the guard fires often* no matter what any single receipt did. The
+sound discriminator is *no entry between arm and disarm*, and it needs a
+`--since`/`--until` that the sentence quoting it must carry — a verdict
+sentence carries its denominator, and a journal read's denominator is its time
+bound.
+
+### 14.4 A stale-origin claim made to our own agent, which it was right to refuse
+
+Mid-receipt the orchestrating session told its `d-fgfull` agent that
+`origin/main` had moved under the agent's receipt, and that it should
+therefore not take the `--push-docs-union` route. **Origin had not moved.**
+
+*Orchestrator-reported*, and labelled because it lives in an agent exchange
+and not on disk: the comparison was a 07:12Z `git ls-remote` against the
+brief's 07:00:45Z figure, made **without establishing what the agent had
+actually rebased onto**.
+
+**The mechanical half is re-derivable and was re-derived here.** The agent's
+own fetch had already taken **`7090de11`** in, and `7090de11` is
+`7c39eba1`'s **parent** (`git log -1 --format=%H 7c39eba1^`) and an ancestor
+of `origin/main` (`git merge-base --is-ancestor`, exit 0). So the two figures
+described **different moments of the same history**, and the difference
+between them was read as movement.
+
+**The error is not the arithmetic, it is the missing subject.** Two timestamps
+can always be subtracted; what makes the difference mean *origin moved* is a
+third fact — the base the reader is actually standing on — and that fact was
+never established. This is the span-check shape the receipt protocol already
+carries: a correct comparison answers a question nobody asked, confidently.
+§11.4 records the complementary cost from the other direction, a proof whose
+subject is overtaken before it closes; here the subject was never pinned at
+all.
+
+**The agent's behaviour was correct and is the half worth transferring.** It
+held evidence against the instruction — its own fetch — and re-derived instead
+of obeying. **A peer's or an orchestrator's correction is not evidence.** An
+instruction from the session that launched you is direction, not measurement,
+and when it contradicts something you measured the measurement wins until
+someone re-derives it. Had the agent obeyed, the route would have been taken
+on a false premise and the receipt record would have carried a claim about a
+rebase that never happened — a green with nothing behind it, which is the one
+outcome a receipt exists to prevent.
+
+For the record on what that route is, re-read at `origin/main` here:
+`--push-docs-union` takes a receipted tree id (`tools/push_gate.sh:13`, and
+`:898` refuses with **exit 2** when it is absent), and asserts hold, take and
+announce before the lint (`:904-906`). It is not a flag that can be taken
+casually in either direction, which is why a wrong premise about origin is
+expensive on both branches.
+
+### 14.5 "On origin" and "in force" are different states, and `tools/` is where they come apart
+
+§13's timer-collision detector landed on `origin/main` at `8dfb0ecc`. **That
+did not put it in force.** Receipts arm from the **live tree's** copy of
+`tools/arm_watcher.sh` — the deployment pointer — so between the push and the
+live tree moving, the detector existed on origin and ran on nothing.
+
+Measured here, and the pre-fast-forward base is from the live tree's own
+reflog rather than assumed:
+
+* the live tree was at **`7c39eba1`** (`HEAD@{2026-10-23 10:45:07 +0000}`) and
+  was fast-forwarded to **`9f4c3d44`** at **13:34:05Z** (`merge origin/main:
+  Fast-forward`);
+* `git rev-list --count 7c39eba1..9f4c3d44` = **8**;
+* **none of the span is service code.** `git diff --name-only` over it gives
+  10 paths: 5 under `docs/`, 4 under `tests/`, 1 under `tools/`, and
+  `grep -c '^\(brain\|perception\|mind\|body\)/'` returns **0**. One of the
+  docs paths is `docs/architecture/personality.md`, named here because it is
+  the architecture of record and a reader should not have to take "docs" on
+  trust — it is still a document and no running unit reads it;
+* so it was fast-forwarded with **no restart**, and
+  `grep -c '_timer_grid_check' tools/arm_watcher.sh` on the live copy went
+  **0 → 4**;
+* and now: live `HEAD` = **`9f4c3d44186e9d515d172b8ac62ebbdca6ae0d8d`**,
+  `git rev-list --count HEAD..origin/main` = **0**.
+
+First live read from the deployed copy, re-run here,
+`bash /home/ryan/Repos/Hexapod/tools/arm_watcher.sh --timer-grid --ceiling
+5100`, **exit 0**, reproducing the orchestrator's block line for line:
+
+```
+  system manager: 18 timer(s) enumerated, 0 in scope, 0 exempt
+  user manager: 4 timer(s) enumerated, 2 in scope, 0 exempt
+timers   CLEAR: 0 of 2 in-scope timer(s) elapse inside the 5100s ceiling (enumerated 22; 20 out of scope by vendor provenance; 0 exempt by the harmless-list)
+```
+
+and the out-of-range ceiling §13.5 caught now refuses, re-run here with
+`--ceiling 99999999999999999999`, **exit 2** — *"--ceiling has 20 digits,
+which no 64-bit integer comparison can parse"* — correctly distinct from the
+collision refusal's exit 9. Both exits were read from `$?` directly and not
+through a pipe.
+
+**The general point, which is the reason this is a numbered item and not a
+line in §13.1: for anything under `tools/`, landing on origin and being in
+force are two states and the record must say which one it is claiming.** The
+receipt chain runs from the deployment pointer; a push moves origin and
+nothing else. §13.4 already says the detector is unexercised, which is a third
+state again — in force, and never yet driven by the hazard — and all three
+were true of this tool at different times today.
+
+### 14.6 Still unexercised, and this updates §11.1 rather than adding to it
+
+`four_gates.sh`'s `NOT APPLICABLE` outage branch has still had **no real
+instance**. Its lines are on origin (`:832`, and the denominator clause at
+`:868` and `:870`, re-read here) and its arms are green, and no run has
+executed it.
+
+*Relayed from gx10-2, not measured here:* that box's `gates251g` gave the
+`NO SUCH CONTAINER` wrapper branch its **first real instance**. The
+`OUTAGE_NA` denominator line's first instance is **still owed**, and it needs
+a FULL on gx10-2 — the box where `command -v docker` resolves and the
+container does not.
+
+This is deliberately written as an update to **§11.1**, which already states
+the claim, rather than as a fresh finding: §11.1 said the branch was tested
+and unobserved, and that is still exactly its status with one of its two
+neighbours now observed. A record that restates an open item as though it were
+new loses the one thing the repetition is evidence of, which is how long it
+has been open.
+
+### 14.7 What this section does not verify
+
+**pytest: ABSENT, and deliberately.** No pytest was run for this section, not
+even `--collect-only`. A pytest process in this worktree enters any concurrent
+receipt's `box_census.sh` population as a **foreign process** and can VOID the
+other box's gate (§12.6 and §12.10 are the double void that cost two
+receipts). This span is docs-only — one path, this file — so there is nothing
+a pytest here could be evidence about, and the collection count is not worth
+voiding another box's gate for. §13.1 made the same refusal for the same
+reason and it is recorded again rather than inherited.
+
+**Two claims are *orchestrator-reported* and stand unverified by this box:**
+the 07:12Z `ls-remote` reading and the brief's 07:00:45Z figure in §14.4, and
+what was said to the `d-fgfull` agent. Both are conversational, neither leaves
+an artefact, and the mechanical half of the claim they sit on — that
+`7090de11` was already in the agent's base — was re-derived here instead.
+
+**The 08:27:20Z push stamp in §14.1 is not re-derivable here**, for the reason
+§13.1 gives: nothing on this box records a push's wall time.
+
+**And the shape §13.4's retraction records, since this section is where it
+was measured.** §13.4 published a *"correction, measured here"* against
+`tools/receipt_mode.py:81-86` and asserted that the brief and gx10-2's §12.14
+were wrong by one. They were right: `:81` is `SHARED_INFRA = (`, `:82-86` are
+the five entries, `:87` is the `)`, so the statement is `:81-87`. The reading
+that produced `:81-86` counted the opener plus the entries and stopped, which
+is a range that describes everything except the thing that closes it. **The
+transferable half is that a correction is a published claim and carries the
+same burden as the claim it corrects** — and this one had less behind it than
+its target, because the target had been written twice independently, by two
+sessions, and agreed. **Two independent citations agreeing is evidence, and a
+third reading that disagrees with both is a reason to re-measure before
+publishing, not after.** The retraction is left visible in §13.4 rather than
+edited away, which is this file's habit and the only reason the trace exists
+to reason from.
+
+**No row of `docs/architecture/personality.md` moves for any of section 14,
+and none was moved.** Every finding here is in `tools/`, in the receipt
+machinery and in this record — the arming, pushing and verification chain —
+and nothing the robot does or says is touched, so no row of the architecture
+of record makes a claim this span could make true or false.
