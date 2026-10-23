@@ -1144,7 +1144,9 @@ appended to that file and the rule line here is added or amended.
   repeating himself" was a television with nobody in the room, and the gate
   was right); a worker's alarm about his experience gets its cheapest
   cross-check, asking him when he is awake, BEFORE the planning session rules
-  a mode flip. (incidents: 228, 2026-10-23)
+  a mode flip (Ryan, 2026-10-23 02:4xZ: "next time confirm unwanted behavior with me first before assuming": a report that the robot is
+  misbehaving toward him is CONFIRMED WITH HIM before any ruling, config change
+  or restart acts on it). (incidents: 228, 2026-10-23)
 - A new unit is driven once before its timer is trusted: `Result=success` is
   a default on a unit that never ran (`ExecMainStartTimestamp` moves). A
   transcript-bearing log is `chmod 600` BEFORE its first rotation. A
