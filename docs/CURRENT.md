@@ -33,6 +33,11 @@ means this file is behind and the handoff wins.
 - The music search reports 'library' for 'nothing matched' and for two poll
   timeouts alike (his report 22:5xZ; zones read a cache and cannot time out).
   256 step 3b and 3c, gx10-2.
+- THE ADDRESSING GATE IS IGNORING RYAN (since 00:04Z; 11 of 21 utterances
+  refused as overheard; the design admits only after a name, an arrival or a
+  reply, and 12% of his turns carry a name). RULED back to SHADOW: gx10-2 is
+  flipping the code default, Ryan's one-line append (decision 101) is the fast
+  path, gx10-1 restarts on whichever lands first. The FULL window waits for it.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live and measured gone in
@@ -63,7 +68,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 01:5xZ)
+## Queues (2026-10-23 02:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -75,7 +80,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    exist; Ryan's next music ask and next turns are the reads for 256 and 228.
 4. The publishes as they land: 228 step 1b and 256 step 3a (ee33fd7d, on
    origin), then 256 step 3b/3c, 254, 257.
-5. 243's live arm RIDES the next FULL window (ruled in 01:5xZ): the
+5. 243's live arm RIDES the next FULL window (ruled in 01:5xZ; STOPPED by
+   gx10-1 until the gate is in shadow on the robot): the
    `four_gates.sh` header change (SHARED_INFRA, FULL on its own), Tier A
    STOPPED about seventy minutes, 7200 s ceiling.
 6. The owed reads: a stranger's losing vote and a bank below `K_PROTOTYPES`
@@ -107,6 +113,8 @@ Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 
 ## Open on Ryan (2026-10-22 22:5xZ)
 
+Decision 101: one line appended to brain.env so the addressing gate stops
+refusing his speech (the fast path; gx10-2's code default change is the other).
 Decision 100: one line appended to brain.env so the 'addressed' question starts
 measuring (gx10-1 cannot write the file; until then 255 step 3 sets three floors
 of four). 99 answered 22:5xZ.

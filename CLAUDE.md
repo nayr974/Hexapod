@@ -1138,6 +1138,12 @@ appended to that file and the rule line here is added or amended.
 - A gate on a turn's fields reads the turn AFTER the merge; a merged-turn
   guard is tested with the real merge window; a bound on speech is "the
   bound plus at most one sentence". (incidents: 2026-10-10)
+- A GATE GOES TO ENFORCE ONLY WITH THE SHARE OF HIS TURNS ITS OPENERS ADMIT,
+  read from the record's census before the publish and printed in the step
+  line: 228's openers admitted the 12% of his turns that name the robot and
+  the gate refused eight utterances in 29 s while he repeated himself. A mode
+  flip whose refusals fall on him is a RYAN-DECISIONS entry. (incidents:
+  228, 2026-10-23)
 - A new unit is driven once before its timer is trusted: `Result=success` is
   a default on a unit that never ran (`ExecMainStartTimestamp` moves). A
   transcript-bearing log is `chmod 600` BEFORE its first rotation. A

@@ -29,6 +29,14 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
+### 101. The robot is ignoring you: one line puts the addressing gate back in shadow (2026-10-23 02:1xZ)
+
+**What.** Since 00:04Z the addressing gate (228) has been refusing your speech unless you named the robot, someone arrived, or it had just spoken: 11 of your 21 utterances since then were dropped as overheard, eight of them in 29 seconds at 00:54Z. It is the design as shipped, not a bug: results 228's own census says your turns carry a name in 12%, and the opener that would admit the rest (gaze plus the engine's 'addressed' verdict, step 3) is unbuilt. Ruled: the gate goes to SHADOW (it logs, refuses nothing) until step 3 lands. gx10-2 is changing the code default; your line is the faster path and needs no secret:
+
+    echo 'BRAIN_GATE_ADDRESSING=shadow' >> ~/.config/hexapod/brain.env
+
+gx10-1 restarts the brain as soon as either arrives and reads the knob back from the running process. **Ready:** both routes; nothing else waits on you here.
+
 ### 100. One line in brain.env so the robot starts measuring 'is he talking to me' (2026-10-23)
 
 **What.** 255 step 1 put the 'addressed' question on every voice turn in shadow (nothing acts on the answer), so a distribution exists before any floor is chosen. It has been live since 2026-10-23 00:04:47Z but behind a knob that is off, and gx10-1 cannot write your `brain.env` (the file is refused on its box). The line, no secret in it:
