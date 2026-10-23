@@ -396,3 +396,44 @@ async def test_A_TURN_THAT_IS_NOT_VOICE_IS_NEVER_ASKED(store):
 
     assert asked == []
     assert addressed_rows(store) == []
+
+
+@pytest.mark.asyncio
+async def test_THE_SHADOW_ASK_FEEDS_THE_INERT_WATCH_FROM_A_REAL_VOICE_TURN(store):
+    """255 step 4's second source, driven through the gate rather than stubbed.
+
+    **`addressed` NEVER REACHES `questions.consume`**, because step 1 built no
+    consumer (ruling 61). `consume` is where every other question feeds the
+    inert-floor watch, so without this site `addressed` would publish as
+    `never_asked` for as long as the shadow knob is on -- a question being
+    asked on every voice turn, reading as one nobody has asked. That is the
+    absent-versus-zero fault one level up, and the only cure is a second
+    feeder at the one place this question does reach.
+
+    The watch singleton is swapped and restored here, as its own file's
+    fixture does.
+    """
+    from brain.decision import inert as inert_mod
+
+    before = inert_mod.WATCH
+    inert_mod.WATCH = inert_mod.FloorWatch()
+    try:
+        stack = stack_for(store, ask=lambda t: decision(q.ADDRESSED_ROOM, 0.61))
+
+        await drive(stack, "did you see the game last night")
+        await drive(stack, "I think it finished late")
+
+        entry = inert_mod.WATCH.describe()["questions"][q.ADDRESSED.kind]
+        assert entry["asked"] == 2, "one observation per voice turn"
+        assert entry["max_top_p"] == 0.61
+        assert entry["floor"] == 0.9
+        #: NEVER cleared, and `cleared=False` is a literal at the call site
+        #: for the same reason the row's `consumed` is: there is nothing to
+        #: clear into until a consumer exists.
+        assert entry["cleared"] == 0
+        #: And it stays OFF the alarm list, because its silence is declared
+        #: in `questions.NOT_USABLE` with its own reason.
+        assert inert_mod.WATCH.describe()["inert"] == []
+        assert entry["state"] == inert_mod.STATE_NOT_USABLE
+    finally:
+        inert_mod.WATCH = before

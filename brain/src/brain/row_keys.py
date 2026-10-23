@@ -522,6 +522,8 @@ __all__ = [
     "DECISION_EVENT",
     "DECISION_EVENT_KEY",
     "DECISION_SOURCE",
+    "FLOOR_INERT_EVENT",
+    "FLOOR_INERT_ROW_KEYS",
     "DECISION_CONSUMED",
     "DECISION_KIND",
     "DECISION_REGEX_HIT",
@@ -3589,6 +3591,24 @@ DECISION_EVENT = "social.decision"
 #: the decision row's writer and its reader cannot drift apart the way two
 #: string literals can.
 DECISION_EVENT_KEY = "event"
+
+#: **255 STEP 4: `json.event` FOR THE ROW A FLOOR WRITES ABOUT ITSELF.** One
+#: row per crossing into inert, not one per decision -- so a count on this
+#: event is a count of SPELLS, and a second row for the same question means
+#: the floor cleared in between and went quiet again. Read it back with
+#: `select count(*) from ledger where
+#: json_extract(json,'$.event')='social.floor_inert'`. It lands on
+#: `DECISION_SOURCE` like every other row this layer writes.
+FLOOR_INERT_EVENT = "social.floor_inert"
+
+#: Every key the inert row carries, for the same reason `DECISION_ROW_KEYS`
+#: exists: the writer is `decision.inert.FloorWatch.row` plus the two the
+#: writer adds, and a reader that greps a literal is the fault this file is
+#: for.
+FLOOR_INERT_ROW_KEYS: frozenset[str] = frozenset({
+    DECISION_EVENT_KEY, "ts", "kind", "floor", "max_top_p", "asked",
+    "since_cleared", "inert_after",
+})
 
 #: The ledger `source` the row lands on -- the social layer's own, so one query
 #: over `source='social'` still finds every row this layer writes.

@@ -63,6 +63,7 @@ from typing import Any
 from .. import row_keys as rk
 from ..decision import client as dclient
 from ..decision import rows as drows
+from ..decision.inert import inert_rows
 from ..decision.questions import (
     DEFAULT_MIN_P,
     RESPONSE,
@@ -414,7 +415,19 @@ class WorthDecider:
             log.warning("decide: the decision row failed", exc_info=True)
             return row
         self.rows += 1
+        self._inert_rows(at=float(at))
         return row
+
+    def _inert_rows(self, *, at: float) -> None:
+        """255 step 4: one row per floor that has just gone quiet for good.
+
+        Here rather than inside the watch because the watch has no store and
+        must not grow one. Directly after the decision row, on the branch that
+        wrote one, so a spell's row and the decision that completed it land
+        together.
+        """
+        inert_rows(self._store, writer=WRITER, event=rk.FLOOR_INERT_EVENT,
+                   source=rk.DECISION_SOURCE, at=at)
 
     # ---- the state ---------------------------------------------------
 
@@ -759,6 +772,9 @@ class ResponseDecider:
             log.warning("decide: the response row failed", exc_info=True)
             return
         self.rows += 1
+        #: 255 step 4, the same reason as `WorthDecider._inert_rows`.
+        inert_rows(self._store, writer=WRITER, event=rk.FLOOR_INERT_EVENT,
+                   source=rk.DECISION_SOURCE, at=float(at))
 
     def _note(self, reason: str) -> None:
         self.fallbacks[reason] = self.fallbacks.get(reason, 0) + 1

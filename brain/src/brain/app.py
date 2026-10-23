@@ -5921,7 +5921,7 @@ class Brain:
         survives the restart this block does not; an arming read taken here is a
         claim about THIS process. `error` is a `describe()` that raised, kept as
         a field rather than a log line for the reason the whole block exists --
-        `health()` runs under both of `deploy/brain.service`'s `ExecStartPre`
+        `health()` runs under `deploy/brain.service`'s `ExecStartPre`
         barriers, where an exception would turn a warm-up into a start failure.
         """
         task = self.social_moment_task
@@ -5933,14 +5933,51 @@ class Brain:
         #: off. A key that appears only under one knob is the conditional-key
         #: fault, where a reader cannot tell "no target" from "not published".
         addressing = self._addressing_health()
+        #: TASK 255 STEP 4, AND OUTSIDE THE EARLY RETURN FOR TASK 228's
+        #: REASON ONE LINE UP. The floors are enforced by the turn gate and
+        #: by the deciders, not by the moment task, so "has this floor ever
+        #: cleared" must be answerable on a box where the moment is off. A key
+        #: that appears only under one knob cannot tell "no answer" from "not
+        #: published".
+        decision = self._decision_health()
         if task is None:
             return {"enabled": False,
                     "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable",
-                    "addressing": addressing}
+                    "addressing": addressing, "decision": decision}
         try:
-            return {"enabled": True, "addressing": addressing, **task.describe()}
+            return {"enabled": True, "addressing": addressing,
+                    "decision": decision, **task.describe()}
         except Exception as exc:
-            return {"enabled": True, "addressing": addressing, "error": repr(exc)}
+            return {"enabled": True, "addressing": addressing,
+                    "decision": decision, "error": repr(exc)}
+
+    def _decision_health(self) -> dict[str, Any]:
+        """`/health.social.decision`: every floor, and whether it has cleared.
+
+        255 step 4. `worth` carried 0.8 for nine days and cleared it 0 times
+        in 598 decisions, and nothing on any surface said so -- the engine
+        changed nothing the robot did and the only evidence was an absence.
+        This block is the reader that makes that absence countable: per
+        question the floor in force, the highest `top_p` it has actually seen
+        and how many decisions have passed since it last cleared.
+
+        `inert` carries the questions that are quiet BY ACCIDENT only. The
+        three in `questions.NOT_USABLE` are published with their figures and
+        their stated reason, and are never in that list: an alarm that is
+        always on is not read, and theirs is declared in source already.
+
+        Every number is process-local and a restart zeroes it, like the rest
+        of this block. The durable count is the `social.floor_inert` rows.
+
+        Never raises: this runs under `deploy/brain.service`'s `ExecStartPre`
+        barriers, where an exception turns a warm-up into a start failure.
+        """
+        try:
+            from .decision.inert import WATCH
+
+            return WATCH.describe()
+        except Exception as exc:  # noqa: BLE001 - /health never fails a start
+            return {"error": repr(exc)}
 
     def _addressing_health(self) -> dict[str, Any]:
         """`/health.social.addressing`: the state, its person and what it missed.
@@ -5992,7 +6029,7 @@ class Brain:
            surface, which gets `open_for_s`, derived against the same clock
            the stamp came from.
 
-        Never raises: this runs under both of `deploy/brain.service`'s
+        Never raises: this runs under `deploy/brain.service`'s
         `ExecStartPre` barriers, where an exception turns a warm-up into a
         start failure.
         """
@@ -6086,7 +6123,7 @@ class Brain:
     def _bootstrap_health(self) -> list[dict[str, Any]]:
         """`/health.bootstrap_files`: name, source, sha and bytes, per file.
 
-        Never raises: this runs under both of `deploy/brain.service`'s
+        Never raises: this runs under `deploy/brain.service`'s
         `ExecStartPre` barriers, where an exception turns a warm-up into a
         start failure. A brain with no assembler reports an empty list,
         which is the honest reading for a process that has built no prefix.

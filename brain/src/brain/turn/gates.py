@@ -102,6 +102,7 @@ from ..body import frames
 from ..gateway import GatewayError, JsonRequest
 from ..row_keys import (
     DECISION_SOURCE,
+    FLOOR_INERT_EVENT,
     ROOM_CAMERA_OK,
     ROOM_STATE_KEY,
     ROOM_UNKNOWNS,
@@ -1871,6 +1872,18 @@ def _addressing_mod() -> Any:
     return addressing
 
 
+def _inert_mod() -> Any:
+    """`brain.decision.inert`, function-locally for `_questions_mod`'s reason.
+
+    255 step 4. Two members are read from here: `WATCH`, for the one question
+    that never reaches `consume`, and `inert_rows`, for the store side the
+    watch deliberately does not have.
+    """
+    from ..decision import inert
+
+    return inert
+
+
 def _questions_mod() -> Any:
     """`brain.decision.questions`, imported function-locally like its siblings.
 
@@ -2865,6 +2878,11 @@ class GateStack:
             fallback=None if decision is not None else "no_answer",
             consumed=chosen is not None,
         )
+        #: 255 step 4: `consume` above fed the watch; this is the store-side
+        #: half, and the gate is the only holder of a store on this path.
+        _inert_mod().inert_rows(
+            self.store, writer=self.writer,
+            event=FLOOR_INERT_EVENT, source=DECISION_SOURCE, at=float(wall))
         return chosen is not None
 
     def _dismissal_row(self, *, index: int, turn: Turn, wall: float,
@@ -3186,6 +3204,19 @@ class GateStack:
             )
         except Exception:
             log.debug("the addressed shadow row failed", exc_info=True)
+            return
+        #: **255 STEP 4, THE SECOND SOURCE AND THE ONLY ONE FOR THIS
+        #: QUESTION.** `addressed` never reaches `questions.consume` -- it has
+        #: no consumer by ruling 61 -- so the watch would publish it as
+        #: `never_asked` forever once the shadow knob goes on, which is the
+        #: absent-versus-zero fault one level up. `cleared=False` is a
+        #: literal and not `chosen is not None` for the same reason the row's
+        #: `consumed` is: there is nothing to clear into.
+        if decision is not None:
+            _inert_mod().WATCH.observe(
+                questions.ADDRESSED.kind,
+                top_p=decision.top_p, cleared=False,
+                floor=self.config.addressed_min_p)
 
     def _addressing_withdraw(self, who: str | None) -> None:
         """RYAN-DECISIONS 94, amended under 98: a CONFIRMED hard dismissal

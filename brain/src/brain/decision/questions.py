@@ -185,9 +185,17 @@ ALL_QUESTIONS: tuple[Question, ...] = (WORTH, RESPONSE, ADDRESSED, DISMISSAL)
 #: reads this map.
 NOT_USABLE: Mapping[str, str] = {
     #: 0 of 10 positives act at its f* of 0.84, and its distribution is
-    #: nearly flat over three options (live range 0.3571-0.8430 over 598
-    #: decisions, median 0.4036). There is no value that admits a positive
-    #: and rejects a false friend, so there is no floor to choose.
+    #: nearly flat over three options. **TWO POPULATIONS, AND THE FIRST
+    #: VERSION OF THIS COMMENT FUSED THEM.** It read "live range 0.3571-0.8430
+    #: over 598 decisions", which is the HELD-OUT TWENTY's range (results 255
+    #: line 836, items 14 and 15) wearing the live population's denominator.
+    #: The live range is 0.3534-0.7088, median 0.4036 (results 255 line 741),
+    #: and the distinction is load-bearing in the direction that hides the
+    #: fault: 0.8430 against a floor of 0.8 reads as a question that DID
+    #: clear, which would make "never cleared in 598 decisions" false. Caught
+    #: by `tests/rules/test_decision_inert.py` going red on the fused figure.
+    #: There is no value that admits a positive and rejects a false friend,
+    #: so there is no floor to choose.
     WORTH.kind: "flat: no value separates positives from false friends",
     #: 3 of 10 at f* 0.81, and its false-friend class could not be built as
     #: the brief defines one: `response`'s acting set is ALL THREE options,
@@ -266,7 +274,20 @@ def consume(decision: Decision | None, *, min_p: float,
     """
     if decision is None:
         return None
-    if not decision.clears(min_p):
+    cleared = decision.clears(min_p)
+    #: **255 STEP 4 FEEDS FROM HERE AND NOWHERE ELSE.** This is the only place
+    #: all three consumable questions meet, and it has the kind, the `top_p`
+    #: and the floor in one frame -- so "how many decisions since this floor
+    #: cleared" cannot be half-counted by a caller that forgot. Imported
+    #: lazily because `decision.inert` reads `NOT_USABLE` and
+    #: `DEFAULT_MIN_P` from this module.
+    #:
+    #: `addressed` never reaches this function (it has no consumer, ruling
+    #: 61), so its figures are fed from its shadow row instead: two sources,
+    #: both named, rather than one that pretends to be universal.
+    from .inert import observe_consume
+    observe_consume(decision, min_p=min_p, cleared=cleared)
+    if not cleared:
         return None
     if allowed is not None and decision.chosen not in allowed:
         return None

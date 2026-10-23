@@ -159,7 +159,15 @@ def test_health_carries_a_social_key_and_names_the_disabled_case():
     #: the point of it sitting outside the early return: the moment task is
     #: behind `BRAIN_SOCIAL_MOMENT` and the addressing gate is not, so "is the
     #: robot listening to me" is answerable on a box where the moment is off.
-    assert set(health["social"]) == {"enabled", "reason", "addressing"}
+    #: TASK 255 STEP 4: and so is `decision`, for the same reason read one
+    #: layer down. The floors are enforced by the turn gate and the deciders,
+    #: not by the moment task, so "has this floor ever cleared" must be
+    #: answerable on a box where the moment is off. `worth` carried an
+    #: uncleared floor for nine days with nothing saying so; a block that
+    #: appeared only when the moment was up would leave that unanswerable on
+    #: exactly the boxes where it mattered.
+    assert set(health["social"]) == {"enabled", "reason", "addressing",
+                                     "decision"}
     assert health["social"]["addressing"]["mode"] is None, (
         "no gate stack before start(), and the block says so rather than lying"
     )
@@ -212,6 +220,9 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         #: TASK 228: the addressing state, published whatever the moment is
         #: doing (see the disabled-block arm above).
         "addressing",
+        #: TASK 255 STEP 4: every floor, whether it has ever cleared, and the
+        #: highest `top_p` it has seen. Also outside the early return.
+        "decision",
         "enabled", "notified", "skipped", "ticks", "answered", "scored",
         "focus_raised", "migrated", "migration_rows", "migrations_empty",
         "migrations_stale",
