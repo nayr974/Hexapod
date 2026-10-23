@@ -78,7 +78,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 05:2xZ)
+## Queues (2026-10-23 05:4xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -89,13 +89,21 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    appended it, decision 100); the dismissal first-week count once rows
    exist; Ryan's next music ask and next turns are the reads for 256 and 228.
 4. 228 step 6 read DONE (a3a1d1b4). THE FULL WINDOW gates251c CLOSED 05:10:10Z
-   RED: four gates 0, test-clock exit 2 with six failures identical under all
-   three day shifts (three console thumbnail views, the frame snapshot's
-   mtime, part D's keyframe, and `test_arm_watcher`'s take-ref expiry baked
-   as a real epoch against a patched clock); none names `four_gates.sh`, so
-   likely PRE-EXISTING on origin/main (an agent is measuring it there); if so
-   it is red for both boxes, since test-clock runs only in FULL. The header
-   change is NOT pushed until the red is explained. 243's live arm: BOTH
+   RED: four gates 0, test-clock exit 2 with ONE finding (gx10-1's first
+   report of six was its own miscount: five are the declared ARTEFACTS and the
+   gate's own verdict file said `1 CALENDAR FINDING(S)` one file over).
+   The finding: `tests/test_arm_watcher.py`'s take-ref test reads the real
+   clock through bash's `date -u +%s` inside `arm_watcher.sh` and asserts it
+   against Python's shifted clock, the seam `tests/test_push_gate.py`'s
+   `gate_now()` was written for on 2026-10-18 and this new file never called.
+   MEASURED pre-existing: arrived with 240 (34701017), passes at shift 0 and
+   fails at every shift at origin/main; gates251c was its first clock shift.
+   gx10-1 IS LANDING the one-hunk fix (gx10-2 offline; the red blocks both
+   boxes' next FULL), proven by `make test-clock` in its worktree at 0, 30,
+   180 and 400 days (LIGHT does not run test-clock, so the LIGHT receipt is
+   protocol only). An ARTEFACTS entry is refused. QUEUED for gx10-2: lift
+   `gate_now()` to `tests/conftest.py` (SHARED_INFRA, so FULL). The header
+   change then needs a FULL, expected green. 243's live arm: BOTH
    HALVES OBSERVED from systemd's record (ExecStartPre blocked 408 s, the
    brain's main process started at 05:10:08 after the engine's serve line;
    TTS and STT barriers cleared on probe 1 after a 79-minute absence). Which
@@ -105,8 +113,11 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    reports i*interval, not elapsed. Observed, cleared by the restart: roonapi
    reconnect flapping every 3.3 s, 383 cycles 03:31Z to 03:52Z, brain.log.1
    rotated at 186 MB; 0 flaps in the first 7 minutes after.
-5. NEXT: the test-clock verdict at origin/main, then the `four_gates.sh`
-   push or a repair brief; the 251 and 228 results amendments.
+5. NEXT: the arm-watcher clock fix landed and announced, then the
+   `four_gates.sh` FULL; the 251 and 228 results amendments. Noted, not
+   blocking: `perception/sev.py`'s keyframe prune compares an injected clock
+   against the file's wall mtime, so under skew it would unlink the keyframe it
+   just wrote; every caller passes the wall clock today.
 6. The owed reads: a stranger's losing vote and a bank below `K_PROTOTYPES`
    for 237; 230 step 5; 226/227's joint day for Ryan's word on the stare;
    233's first ANNOUNCE observation; 224 unmeasured until a stranger stands
