@@ -172,6 +172,56 @@ guard nobody has seen work is not known to work.
 `tests/test_push_gate.py` was never exposed: it builds a bare `origin.git`
 under `tmp_path`, so its origin is a temp repo.
 
+## 6b. Measured from the other box, including the half this box cannot show
+
+gx10-1 ran the refusal against the live window at 00:5xZ, from a throwaway
+worktree at `origin/main` with **zero commits of its own**, so origin could
+not have moved even if the refusal had failed:
+
+    REFUSING: the other box has TAKEN origin for a receipted push.
+      take     refs/push-take/receipt-gx10-2-1792720292
+      expires  2026-10-23T01:51:32Z  (in 3517s)
+    PUSH_GATE_EXIT=14
+
+**Its own hold record was EMPTY at the time** — `--hold-show` → `NO HOLD`,
+exit 0. So nothing it had been told was holding anything; the ref alone did
+it. That is the 23:39:43Z crossing closed, and closed by a mechanism rather
+than by either session being more careful.
+
+### THE PROPERTY THAT WAS NOT ASKED FOR, AND IT IS THE ONE THAT MATTERS
+
+The prediction sent with the announcement was that the refusal would print
+"the other box's RECEIPT WINDOW is open" and the tree. **It printed neither**
+— the old wording, no tree — because gx10-1's reader was at `origin/main` =
+`91e1b664`, where `grep -c 'RECEIPT WINDOW'` is 0 and the refusal block has
+no tree field.
+
+So what was measured is not step 1's output. It is better: **a 240-written
+window ref is refused by the UNCHANGED, PRE-240 reader on the other box.**
+"`assert_no_take`'s existing glob picks it up with no change to the reader"
+was reasoning when this file first said it; it is now a measurement taken
+from the other side, against a copy of the code that predates the feature.
+
+**That is the property that decides whether a HALF-DEPLOYED PAIR is safe, and
+a half-deployed pair is the normal state during any landing** — the minutes
+between one box pushing and the other pulling are exactly the minutes a hold
+matters most. A ref only the new reader honoured would hold nothing against
+the box that has not pulled yet. Neither the brief nor this file named that
+property until gx10-1 measured it by accident, while testing something else.
+
+The expiry-in-the-name was verified from the same side: `1792720292` decodes
+to 2026-10-23T01:51:32Z, and the reader computed 3517 s remaining against its
+OWN clock with no object fetch — which is the property that lets a crashed
+taker be swept by whoever reads next, with nobody awake.
+
+### The release, read from the remote and not from the process
+
+`WINDOW RELEASED refs/push-take/receipt-gx10-2-1792720292` in the log, and
+`git ls-remote origin 'refs/push-take/*'` reads **0** afterwards from both
+boxes. The assertion is "no ref remains", not "the release path ran": the
+first is a reading of the remote, the second a claim about a process, and
+only the first is what another box can act on.
+
 ## 7. What this does not do
 
 * **It does not carry the OWNS list.** The ref answers exactly one question,
