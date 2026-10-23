@@ -9,10 +9,13 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `81d5d42b` (brain 00:04:47Z and perception 00:04:48Z on
-  2026-10-23, the store socket answering after 1.2 s; carrying 253, 255 step 1
-  (knob OFF), 228 step 1b, 256 steps 3a to 3c, over dfce33ae's 228 step 1,
-  244, 251 and 243; the brain waits for Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
+- Live tree on gx10-1: `7c39eba1` (ordered restart 10:45Z, the store socket
+  answering after 1.286 s, then perception; 0 behind origin; 38 commits over
+  81d5d42b, fast-forward: 255 step 3 (dismissal 0.55), 254 (`recall_memory`,
+  the memory family registered with 4 tools), 257 (SOUL.md from the console),
+  258 (the inner life's research budget and DETAIL lines), 240, 243, the
+  arm-watcher clock fix and the `four_gates.sh` header; the brain waits for
+  Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
   (clean) and published nothing unreceipted. Tier A serving (`qwen38-flash`, 0.700). The Pi on, body
   0.8.10, camera ok. Ryan recognised.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
@@ -78,16 +81,18 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 07:5xZ)
+## Queues (2026-10-23 10:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
-   11 reasons have a producer; 0 exposures since the restart, deliberately
-   unread). 251's amendment DONE (fd4ec1b3). NOW the FULL window: the
-   `four_gates.sh` header change plus 243's live arm; then 240's
-   publish when it lands (picking up `BRAIN_DECIDE_ADDRESSED=1` if Ryan has
-   appended it, decision 100); the dismissal first-week count once rows
-   exist; Ryan's next music ask and next turns are the reads for 256 and 228.
+1. PUBLISHED 7c39eba1 (10:45Z; all four of Ryan's asks live). The
+   `four_gates.sh` FULL DONE (gates252a, 5 gates at 0, pushed 08:27Z). NOW the
+   `arm_watcher.sh` timer-collision detector (gx10-2's gates251f was VOIDED by
+   a same-box nightly timer that takes no take ref; LIGHT; its only real
+   verification is gx10-2's FULL spanning 09:30Z, so it stays 'arms pinned,
+   unexercised' until then), after gx10-2's gates251g lands. Then 254 step 4
+   (a week from 10:45Z), the dismissal first-week count, 240's publish picking
+   up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
+   music ask and next turns are the reads for 256 and 228.
 4. 228 step 6 read DONE (a3a1d1b4). THE FULL WINDOW gates251c CLOSED 05:10:10Z
    RED: four gates 0, test-clock exit 2 with ONE finding (gx10-1's first
    report of six was its own miscount: five are the declared ARTEFACTS and the
@@ -113,9 +118,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    reports i*interval, not elapsed. Observed, cleared by the restart: roonapi
    reconnect flapping every 3.3 s, 383 cycles 03:31Z to 03:52Z, brain.log.1
    rotated at 186 MB; 0 flaps in the first 7 minutes after.
-5. NEXT: the arm-watcher clock fix landed and announced, then the
-   `four_gates.sh` FULL; the 251 and 228 results amendments. Noted, not
-   blocking: `perception/sev.py`'s keyframe prune compares an injected clock
+5. DONE: the arm-watcher clock fix, the `four_gates.sh` FULL, the 251, 228
+   and 243 results amendments (1fa4d012). Noted, not blocking: `perception/sev.py`'s keyframe prune compares an injected clock
    against the file's wall mtime, so under skew it would unlink the keyframe it
    just wrote; every caller passes the wall clock today.
 6. The owed reads: a stranger's losing vote and a bank below `K_PROTOTYPES`
