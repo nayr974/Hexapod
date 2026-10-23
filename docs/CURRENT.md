@@ -37,12 +37,11 @@ means this file is behind and the handoff wins.
   until restarted (252); the brain serves before Tier A is up after a
   boot (243); the console's knobs table misreported the gate modes (244, on origin).
 
-## Receipts and holds (2026-10-22 23:4xZ)
+## Receipts and holds (2026-10-23 00:0xZ)
 
-- gates256 on gx10-2 (256 steps 3b/3c), armed 23:39:27Z, due 00:39:27Z;
-  every push held to its done or 00:54Z. gx10-1's 7c9171aa landed 16 s inside
-  it (self-reported); gx10-2 re-receipts on the union. No FULL window is
-  queued on gx10-1 (nothing on its queue classifies FULL).
+- None announced at 00:0xZ. gates256 (gx10-2, LIGHT) closed green 23:49:16Z;
+  256 3b/3c on origin 81d5d42b. gx10-1 publishes 228 step 1b, 256 3a and 3b/3c
+  in one restart next. No FULL window is queued on gx10-1.
   The mode is the classifier's: neither a brief nor a pre-arming announcement
   names one (ruled 22:1xZ, 22:3xZ).
 - 253 on origin 9e6d8c91, its results 806 lines at origin; gx10-1 reports it
@@ -59,7 +58,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-22 23:4xZ)
+## Queues (2026-10-23 00:0xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. 255 step 2 DONE (7c9171aa; one floor of four: dismissal 0.47, the other
@@ -83,11 +82,11 @@ gx10-2 (builds brain, mind, social, perception and tools code; no store, no
 decision service):
 1. 228 step 1b and 256 step 3a DONE (ee33fd7d; gates228b LIGHT; publish
    gx10-1's).
-2. NOW 256 steps 3b and 3c (the search's three reason slugs, `roon_play`'s
-   timeout, the two `\w` docstrings).
-3. 240 (the receipt's take ref on origin; two races tonight), then 255 step 3
-   (three questions not usable by design; the dismissal floor from the set,
-   margin up, after gx10-1's live count) and steps 4 and 5.
+2. 256 steps 3b and 3c DONE (81d5d42b; publish gx10-1's).
+3. NOW 240 (the receipt's take ref on origin, from the brief at origin;
+   release surviving SIGTERM), then 255 step 3 (three questions not usable by
+   design; the dismissal floor from the set, margin up, the allowed set named
+   as the protection) and steps 4 and 5.
 4. 254 (the robot can search its own memory on purpose; Ryan's ask).
 5. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
