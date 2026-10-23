@@ -218,6 +218,25 @@ POLL_S = 60
 #: rather than a budget the model is asked to manage.
 MAX_TOOL_CALLS = 4
 
+#: **THE RESEARCH BUDGET, AND IT IS RYAN'S POINT ABOUT TIME** (task 258, his
+#: words: "when fast response time is less critical, it can take the time to
+#: flesh out and refine its curiosities or thoughts with detail"). The ceiling
+#: above is sized against an engine that serves his voice. When nothing is
+#: waiting on that engine -- `research_budget` below, read from the room and
+#: not from the trigger -- the same pass gets this one instead.
+#:
+#: TEN, NOT EIGHT: the voice figure is `max_tool_iterations` halved, and the
+#: reason for halving it was the voice. Without it there is no reason to sit
+#: under the engine's own cap, and a pass that wants to search, read two
+#: results, search again and check its memory needs more than the cap's eight
+#: to do it twice. The engine still enforces `max_tool_iterations` per RUN, so
+#: this is a ceiling the frame STATES and not a promise it can exceed.
+#:
+#: **THE FIGURE IS PROVISIONAL UNTIL THE READ** (258 step 0 and step 4): the
+#: brief proposes it and gx10-1's store holds what a pass costs today. It is
+#: written here so the measurement has something to move.
+MAX_TOOL_CALLS_RESEARCH = 10
+
 #: An idea's shelf life: six hours. An idea for conversation that has not been
 #: raised by this evening is not an idea about today any more.
 IDEA_SHELF_LIFE_S = 6 * 3600.0
@@ -225,6 +244,14 @@ IDEA_SHELF_LIFE_S = 6 * 3600.0
 #: The pass's own deadline. `deliver.WAKE_TIMEOUT_S` is the proposer's and is
 #: shorter; a pass with four tool calls in it needs room for them.
 PASS_TIMEOUT_S = 120.0
+
+#: The research pass's deadline. Five minutes against two, for ten tool calls
+#: against four -- the per-call room is the same and the pass is not asked to
+#: hurry. A pass that overruns it is not killed mid-thought: `await_terminal`
+#: returns a NON-terminal state, which `DISCHARGING_STATES` already declines
+#: to count as a pass having happened, so an overrun costs the need nothing
+#: and shows up as a timeout in the row rather than as an evening of thinking.
+PASS_TIMEOUT_RESEARCH_S = 300.0
 
 #: **THE TERMINALS THAT COUNT AS A PASS HAVING HAPPENED** (202 step 3). The
 #: discharge moves the engagement anchor the restless ramp reads, so it must
@@ -267,50 +294,104 @@ def _moments() -> str:
     return ", ".join(MOMENTS)
 
 
-FRAME = (
-    "You are the robot's inner life: the thinking it does between "
-    "conversations, for itself. Nobody is waiting and nobody will hear this. "
-    "You cannot speak and you cannot move -- what you want to say becomes an "
-    "idea for later, and your foreground self decides if and when.\n"
-    "USE YOUR TOOLS before you conclude anything: search your memory, look if "
-    "it is about what you are seeing, and search or fetch the web if it is "
-    "something you could find out. Never say you looked something up unless "
-    "you did it this turn. At most "
-    f"{MAX_TOOL_CALLS} tool calls.\n"
-    "Then write any of these lines, one per line, and nothing else that "
-    "matters:\n"
-    "  FEEL <tag> <0-1>          how this leaves you feeling\n"
-    "  NOTE <text>               a moment worth keeping\n"
-    "  REFLECT <text>            a private reflection\n"
-    "  REMEMBER <text>           a fact to keep\n"
-    "  WONDER <question>         something you want to find out\n"
-    "  IDEA <subject> | <moment> something to raise later, and when it fits\n"
-    f"      the moments are: {_moments()}\n"
-    "  RESOLVE <curiosity> | <source>   a question you answered, WITH where\n"
-    "A RESOLVE without a source is discarded: say where you found it or do "
-    "not claim it. If there is nothing worth writing, write nothing.\n"
-    #: TASK 186, AND IT IS A WORDING FIX WITH A MEASUREMENT BEHIND IT. The
-    #: first six live passes produced feelings, notes and reflections and
-    #: ZERO ideas -- the half of Ryan's decision 71 named last ("coming up
-    #: with ideas for future conversation"). The frame listed IDEA among
-    #: seven options and the trigger's own line said only "think about what
-    #: was said", so nothing ever asked for one. This asks, in his words,
-    #: without telling it to invent one.
-    "Of these, the IDEA line is the one that reaches the person: it is how "
-    "something you thought about becomes something you might raise later. "
-    "If anything here is worth returning to in conversation, write it as an "
-    "IDEA. If nothing is, do not.\n"
-    #: TASK 214, AND IT IS THE CONTRADICTION THE PASS ITSELF NOTICED. The frame
-    #: says the robot cannot speak or move, and the shared prompt head (decision
-    #: 70: the pass carries his prefix) plus the pass's own past replies carry
-    #: the SPEAKING persona's tag grammar -- so the model found its instructions
-    #: and its history disagreeing and spent the pass on that. `malformed_effects`
-    #: already counts stray lines; this says which lines are stray. One line, no
-    #: other wording change.
-    "The lines above are the whole of your output: the speaking self's tags "
-    "([EMOTION:...], [LOOK:...]) belong to a turn somebody hears and never to "
-    "a pass."
-)
+def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False) -> str:
+    """The pass's frame, built around the budget it actually has.
+
+    **ONE BUILDER, NOT TWO TEXTS** (task 258). The budget became two numbers
+    and the frame STATES the budget, so the alternative was a second copy of
+    forty lines of prompt differing in one integer and one paragraph -- the
+    two-spellings fault, on the one surface where a divergence is invisible
+    until the model acts on the stale half.
+
+    `research` switches the one paragraph that changes with the budget. The
+    number is interpolated from the argument in both cases, so a frame that
+    said four while the pass had ten could not be written.
+    """
+    if research:
+        #: **RYAN'S INTENT, IN HIS ORDER** (task 258, verbatim: "we should also
+        #: nudge the model to use memory search / web search during it's inner
+        #: life when fast response time is less critical, it can take the time
+        #: to flesh out and refine its curiosities or thoughts with detail").
+        #: Memory first because it is the cheap one and the one that was never
+        #: offered as a TOOL until 254 -- "search your memory" meant the
+        #: automatic recall block, so the model could not choose to search
+        #: again with a different question.
+        tools_para = (
+            "NOBODY IS WAITING, SO TAKE THE TIME. This is the one kind of "
+            "thinking that is not in a hurry: there is no turn pending and "
+            "nothing you do here delays anyone. Use it to make what you are "
+            "curious about more detailed than it was.\n"
+            "Search your memory (recall_memory) for what you already know "
+            "about a question; search and fetch the web for what you do not; "
+            "look if it is about what you are seeing. Never say you looked "
+            "something up unless you did it this turn. At most "
+            f"{max_tool_calls} tool calls.\n"
+        )
+    else:
+        tools_para = (
+            "USE YOUR TOOLS before you conclude anything: search your memory, "
+            "look if it is about what you are seeing, and search or fetch the "
+            "web if it is something you could find out. Never say you looked "
+            "something up unless you did it this turn. At most "
+            f"{max_tool_calls} tool calls.\n"
+        )
+    return (
+        "You are the robot's inner life: the thinking it does between "
+        "conversations, for itself. Nobody is waiting and nobody will hear "
+        "this. You cannot speak and you cannot move -- what you want to say "
+        "becomes an idea for later, and your foreground self decides if and "
+        "when.\n"
+        + tools_para +
+        "Then write any of these lines, one per line, and nothing else that "
+        "matters:\n"
+        "  FEEL <tag> <0-1>          how this leaves you feeling\n"
+        "  NOTE <text>               a moment worth keeping\n"
+        "  REFLECT <text>            a private reflection\n"
+        "  REMEMBER <text>           a fact to keep\n"
+        "  WONDER <question>         something you want to find out\n"
+        "  IDEA <subject> | <moment> something to raise later, and when it fits\n"
+        f"      the moments are: {_moments()}\n"
+        "  RESOLVE <curiosity> | <source>   a question you answered, WITH where\n"
+        "  DETAIL <curiosity> | <what you found> | <source>   something "
+        "LEARNED about an open question, which keeps it open\n"
+        #: TASK 258. The grammar had one line for a curiosity and it CLOSED
+        #: it, and the measurement is that the model used it zero times in 74
+        #: passes (results 189 Part II). A pass that read three articles and
+        #: understands the question better than it did has, until now, no way
+        #: to say so: RESOLVE would be a lie and WONDER would open a second
+        #: question. This is the line for what actually happens.
+        "RESOLVE closes a question; DETAIL adds to one and leaves it open. "
+        "Prefer DETAIL unless the question is genuinely answered.\n"
+        "A RESOLVE or a DETAIL without a source is discarded: say where you "
+        "found it or do not claim it. If there is nothing worth writing, "
+        "write nothing.\n"
+        #: TASK 186, AND IT IS A WORDING FIX WITH A MEASUREMENT BEHIND IT. The
+        #: first six live passes produced feelings, notes and reflections and
+        #: ZERO ideas -- the half of Ryan's decision 71 named last ("coming up
+        #: with ideas for future conversation"). The frame listed IDEA among
+        #: seven options and the trigger's own line said only "think about what
+        #: was said", so nothing ever asked for one. This asks, in his words,
+        #: without telling it to invent one.
+        "Of these, the IDEA line is the one that reaches the person: it is how "
+        "something you thought about becomes something you might raise later. "
+        "If anything here is worth returning to in conversation, write it as an "
+        "IDEA. If nothing is, do not.\n"
+        #: TASK 214, AND IT IS THE CONTRADICTION THE PASS ITSELF NOTICED. The frame
+        #: says the robot cannot speak or move, and the shared prompt head (decision
+        #: 70: the pass carries his prefix) plus the pass's own past replies carry
+        #: the SPEAKING persona's tag grammar -- so the model found its instructions
+        #: and its history disagreeing and spent the pass on that. `malformed_effects`
+        #: already counts stray lines; this says which lines are stray. One line, no
+        #: other wording change.
+        "The lines above are the whole of your output: the speaking self's tags "
+        "([EMOTION:...], [LOOK:...]) belong to a turn somebody hears and never to "
+        "a pass."
+    )
+
+
+#: The voice-adjacent frame, DERIVED from the builder above and not a second
+#: copy of it. Named because it is the default every caller had before 258.
+FRAME = frame()
 
 
 # --------------------------------------------------------------- the readings
@@ -486,6 +567,49 @@ def quiet_trigger(restless: float) -> Trigger:
     """The quiet pass's trigger, built in one place (202)."""
     return Trigger(TRIGGER_QUIET, f"restless {restless:.2f} and quiet",
                    QUIET_OBSERVATION, {})
+
+
+def research_budget(r: Readings) -> bool:
+    """Is this a pass nothing is waiting on? Task 258 step 1.
+
+    A pure function of the readings, so both arms drive with no store and no
+    clock -- `choose_trigger`'s shape, for its reason.
+
+    **THE ROOM DECIDES, NOT THE TRIGGER KIND.** The obvious reading of "when
+    nobody is in conversation" is "not the ENDED trigger", and it is wrong in
+    the direction that matters: the pass that follows a conversation is
+    exactly the one with something to be curious about, and by the time it
+    runs the conversation is over by construction. What makes a budget unsafe
+    is a turn the engine is serving or about to serve, which is three fields
+    on the scene row and has nothing to do with why the pass was triggered.
+
+    **A `None` READING IS NOT QUIET.** Each `scene_*` field is `None` when the
+    scene row did not carry it, which is "cannot tell" and not "zero"; the
+    permissive readings elsewhere in this file (`since_his_turn_s`,
+    `_his_turn_in_the_conversation`) fail toward TAKING a pass, because the
+    cost of their being wrong is one model call. The cost here is different:
+    the research budget spends up to ten calls and five minutes of an engine
+    that may be about to serve his voice, so it requires positive evidence of
+    quiet and falls back to the voice-adjacent budget without it. Fail-closed
+    on the expensive option, fail-open on the pass itself.
+
+    `HIS_TURN_FADE_S` is `moment`'s own constant and is IMPORTED rather than
+    restated: it already means "his turn is recent enough to matter" there,
+    and a second 120 in this file would be the two-spellings fault on a number
+    two faculties must agree about.
+    """
+    from ..social.moment import HIS_TURN_FADE_S
+
+    if r.scene_runs_in_flight is None or r.scene_runs_in_flight > 0:
+        return False
+    if r.scene_speaking is None or r.scene_speaking:
+        return False
+    if r.scene_onset_busy is None or r.scene_onset_busy:
+        return False
+    #: `None` here is "he has never spoken on this store", which IS quiet --
+    #: the one `None` in this function that is evidence rather than an absence
+    #: of it, and the reason this clause is written the other way round.
+    return r.since_his_turn_s is None or r.since_his_turn_s >= HIS_TURN_FADE_S
 
 
 def take_readings(store: Any, now: float, *, scene_key: str = "social.scene") -> Readings:
@@ -869,6 +993,10 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             if not _resolve_curiosity(store, effect, now=now):
                 drop("resolve_no_such_curiosity")
                 continue
+        elif kind == "DETAIL":
+            if not _detail_curiosity(store, effect, now=now):
+                drop("detail_no_such_curiosity")
+                continue
         elif kind == "GOAL":
             route_effects.mark_moment(
                 store, f"goal {effect.get('id')} done", now=now,
@@ -918,6 +1046,66 @@ def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> boo
     append_ledger(
         store, LEDGER_SOURCE,
         {"event": "inner_life.resolved", "key": key, "source": source[:500]},
+        writer=WRITER,
+    )
+    return True
+
+
+def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool:
+    """Add one sourced detail to an open curiosity. TASK 258 step 2.
+
+    `_resolve_curiosity`'s sibling and deliberately its shape -- same key
+    resolution, same read-modify-write of the row, same ledger row -- with
+    one difference that is the whole point: **it does not touch `status`.**
+    The curiosity stays open and keeps accumulating.
+
+    **IT REFUSES A RESOLVED CURIOSITY.** A detail on a closed question is
+    either the model having lost track of what it already answered or a
+    resolution being quietly undone, and neither is something to write
+    silently. It comes back as the same `detail_no_such_curiosity` drop the
+    missing-row case does, because to the pass's row they are one finding:
+    the model named a curiosity it could not add to.
+    """
+    from ..tools.memory import DETAILS_KEPT, curiosity_key
+
+    text = str(effect.get("text") or "").strip()
+    source = str(effect.get("source") or "").strip()
+    if not text or not source:
+        return False
+    raw_key = str(effect.get("key") or "").strip()
+    key = raw_key if raw_key.startswith("curiosity.") else curiosity_key(raw_key)
+    row = _state(store, key)
+    if not row:
+        log.info("inner_life: DETAIL names %s, which is not an open curiosity", key)
+        return False
+    if str(row.get("status") or "") != "open":
+        log.info("inner_life: DETAIL names %s, which is %s and not open",
+                 key, row.get("status"))
+        return False
+    payload = dict(row)
+    #: NEWEST KEPT, and the slice is on the END so the bound drops the
+    #: OLDEST. `DETAILS_KEPT` lives in `tools/memory.py` with the row's other
+    #: grammar, because the bound is a fact about the row and not about this
+    #: faculty -- a second writer must not be able to choose a different one.
+    details = list(payload.get("details") or [])
+    details.append({"text": text[:1000], "source": source[:500], "ts": now})
+    payload["details"] = details[-DETAILS_KEPT:]
+    try:
+        store.set("state", key, {"json": payload}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a refused write is not a lost pass
+        log.warning("inner_life: curiosity %s could not take a detail", key,
+                    exc_info=True)
+        return False
+    append_ledger(
+        store, LEDGER_SOURCE,
+        #: THE LENGTH OF THE TEXT, NEVER THE TEXT (CLAUDE.md, task 72). The
+        #: detail is the model's words about a question that may be his, and
+        #: the row it already lives on is the one place it belongs. The
+        #: SOURCE travels whole: it is a URL or a tool name, which is the
+        #: thing a reader of this ledger needs and the thing an audit of
+        #: "did it really look it up" is about.
+        {"event": "inner_life.detailed", "key": key, "source": source[:500],
+         "chars": len(text), "kept": len(payload["details"])},
         writer=WRITER,
     )
     return True
@@ -987,10 +1175,12 @@ class InnerLife:
         return {"armed": sorted(k for k, v in (cursor.get("armed") or {}).items() if v),
                 "changed": changed, "armed_row": noted}
 
-    async def _pass(self, trigger: Trigger, *, now: float) -> dict[str, Any]:
+    async def _pass(self, trigger: Trigger, *, now: float,
+                    research: bool = False) -> dict[str, Any]:
         import asyncio
 
-        turn = self.turn(trigger)
+        max_calls, timeout_s = self._budget(research)
+        turn = self.turn(trigger, research=research, max_tool_calls=max_calls)
         started = time.monotonic()
         run_id, admission = await self.mind.engine.submit(turn)
         if run_id is None:
@@ -1007,7 +1197,7 @@ class InnerLife:
             return {"trigger": trigger.kind, "admission": str(value),
                     "discharged": False}
         outcome = await deliver.await_terminal(
-            self.store, run_id, timeout_s=PASS_TIMEOUT_S
+            self.store, run_id, timeout_s=timeout_s
         )
         _reasoning, effects, _proposal, _tag = deliver.parse_output(
             outcome.text, effect_re=deliver.INNER_LIFE_RE
@@ -1029,11 +1219,18 @@ class InnerLife:
         #: fields.
         discharged = (str(outcome.state) in DISCHARGING_STATES
                       and self._discharge(now))
+        #: **THE BUDGET IS ON THE ROW** (258 step 4 reads it). Without it the
+        #: week's read cannot tell a pass that had ten calls from one that had
+        #: four, so "tool calls per pass went up" would be unattributable to
+        #: the thing that changed. The CEILING, not the usage: what the pass
+        #: was allowed is the fact this file decided.
         self._row(trigger, now=now, run_id=run_id, state=outcome.state,
                   counts=counts, ms=ms, malformed=malformed,
-                  discharged=discharged)
+                  discharged=discharged, research=research,
+                  max_tool_calls=max_calls, timeout_s=timeout_s)
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
-                "effects": counts, "ms": ms, "discharged": discharged}
+                "effects": counts, "ms": ms, "discharged": discharged,
+                "research": research, "max_tool_calls": max_calls}
 
     def _discharge(self, now: float) -> bool:
         """The stimulation need, met. Never costs a pass.
@@ -1120,7 +1317,8 @@ class InnerLife:
             log.info("inner_life: ended pass declined, %s", DECLINE_NO_TURN_OF_HIS)
             return {"trigger": trigger.kind, "declined": DECLINE_NO_TURN_OF_HIS,
                     "discharged": False}
-        return await self._pass(trigger, now=at)
+        return await self._pass(trigger, now=at,
+                                research=research_budget(readings))
 
     def _his_turn_in_the_conversation(self, now: float) -> bool:
         """Does the exchange a pass would be handed hold a turn OF HIS?
@@ -1149,7 +1347,33 @@ class InnerLife:
             return True
         return any(deliver.is_his_turn(row) for _at, row in span)
 
-    def turn(self, trigger: Trigger) -> Any:
+    def _budget(self, research: bool) -> tuple[int, float]:
+        """`(tool calls, seconds)` for this pass, config first. Task 258.
+
+        **THE KNOBS ARE READ HERE OR THEY ARE NOT READ AT ALL.** A field
+        declared on `MindConfig` and never consulted is the shape CLAUDE.md
+        names twice -- "a knob declared and read is not consulted: its
+        liveness is the constructor it gates" -- and brief 255's whole
+        finding was a number with no reader. This is that reader, and the
+        pass's own row prints what it resolved.
+
+        `getattr` with the module constant behind it, which is this file's
+        existing idiom for `mind.config` (`proposer_session`, one screen
+        down): the faculty is constructed with doubles in tests and a double
+        that predates these two fields must still get the real default rather
+        than a zero.
+        """
+        if not research:
+            return MAX_TOOL_CALLS, PASS_TIMEOUT_S
+        cfg = getattr(self.mind, "config", None)
+        calls = int(getattr(cfg, "inner_life_research_calls", 0)
+                    or MAX_TOOL_CALLS_RESEARCH)
+        seconds = float(getattr(cfg, "inner_life_research_timeout_s", 0.0)
+                        or PASS_TIMEOUT_RESEARCH_S)
+        return calls, seconds
+
+    def turn(self, trigger: Trigger, *, research: bool = False,
+             max_tool_calls: int | None = None) -> Any:
         """The pass's turn: the robot's own session, the full tool list.
 
         `read_only=True` is what 177 turned into a WALL at execution: the pass
@@ -1184,15 +1408,28 @@ class InnerLife:
             #:
             #: ONLY THIS TRIGGER. A quiet or briefing pass is not about what was
             #: said and gets `FRAME` alone.
-            system_context=self._frame_for(trigger),
+            system_context=self._frame_for(
+                trigger, research=research, max_tool_calls=max_tool_calls),
             read_only=True,
             wire_priority=AMBIENT_PRIORITY,
         )
 
-    def _frame_for(self, trigger: Trigger) -> str:
-        """`FRAME`, plus the conversation when the trigger is about one."""
+    def _frame_for(self, trigger: Trigger, *, research: bool = False,
+                   max_tool_calls: int | None = None) -> str:
+        """The frame for this budget, plus the conversation when the trigger
+        is about one.
+
+        **THE BUDGET REACHES THE MODEL THROUGH THE FRAME AND NOWHERE ELSE**,
+        so it is built here from the same boolean that chose the timeout
+        rather than read from a constant: a frame that stated four while
+        `_pass` waited five minutes for ten calls would be a knob the model
+        could not see, which is the inert-floor shape of brief 255.
+        """
+        if max_tool_calls is None:
+            max_tool_calls = self._budget(research)[0]
+        text = frame(max_tool_calls, research=research)
         if trigger.kind != TRIGGER_ENDED:
-            return FRAME
+            return text
         try:
             from zoneinfo import ZoneInfo
 
@@ -1203,8 +1440,8 @@ class InnerLife:
         except Exception:  # noqa: BLE001 - a missing block never costs the pass
             log.warning("inner life: the conversation block was not built",
                         exc_info=True)
-            return FRAME
-        return f"{FRAME}\n\n{block}" if block else FRAME
+            return text
+        return f"{text}\n\n{block}" if block else text
 
     def _ended_at(self, now: float) -> float | None:
         """When the conversation ended, from the scene row. None if unreadable.
@@ -1361,6 +1598,10 @@ __all__ = [
     "QUIET_OBSERVATION",
     "JOB",
     "MAX_TOOL_CALLS",
+    "MAX_TOOL_CALLS_RESEARCH",
+    "PASS_TIMEOUT_RESEARCH_S",
+    "research_budget",
+    "frame",
     "MOMENT_SOURCES",
     "SOURCE",
     "STATE",

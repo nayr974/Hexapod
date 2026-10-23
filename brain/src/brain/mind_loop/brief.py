@@ -402,7 +402,22 @@ def _hooks_line(inp: BriefInputs) -> list[str]:
         "watch": "(I could watch over time)",
     }.get(str(top.get("resolve_via") or ""), "")
     line = f"HOOKS: an open question I've been chewing on — {question}"
-    return [f"{line} {suffix}".rstrip()]
+    out = [f"{line} {suffix}".rstrip()]
+    #: **TASK 258: WHAT IT HAS LEARNED COMES BACK WITH THE QUESTION.** The
+    #: inner life's research budget writes `DETAIL` rows onto the curiosity,
+    #: and a detail nothing reads back is a write-only field: the next pass
+    #: would search the same question again and the conversation would never
+    #: show that the robot had looked. ONE line, the newest detail, bounded
+    #: like the question above -- this brief is read on every turn and the
+    #: row holds up to `DETAILS_KEPT` of them.
+    details = top.get("details")
+    if isinstance(details, list) and details:
+        newest = details[-1]
+        if isinstance(newest, dict):
+            found = truncate(newest.get("text"), HOOKS_CHARS)
+            if found:
+                out.append(f"  what I've found so far: {found}")
+    return out
 
 
 def _on_my_mind_line(inp: BriefInputs) -> list[str]:

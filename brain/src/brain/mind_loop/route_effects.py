@@ -358,7 +358,7 @@ def note_curiosity(
     and `ephemeral: true` so the curiosity engine (task 15) can tell a question
     the robot was asked from one it bubbled up on its own.
     """
-    from ..tools.memory import curiosity_key
+    from ..tools.memory import CURIOSITY_CARRIED, curiosity_key
 
     key = curiosity_key(question)
     payload = {
@@ -379,6 +379,18 @@ def note_curiosity(
     existing = _raw_state(store, key) or {}
     payload["first_seen"] = existing.get("first_seen") or payload["last_seen"]
     payload["times"] = int(as_float(existing.get("times"))) + 1
+    #: **TASK 258: THE FIELDS THIS WRITER DOES NOT OWN SURVIVE IT.** The
+    #: payload above is built fresh every call, so until now a re-ask of a
+    #: question dropped everything another writer had put on the row. That
+    #: was invisible while `first_seen` and `times` were the only such
+    #: fields -- both carried here by hand -- and becomes data loss the
+    #: moment `details` exists: four tool calls of research, erased by the
+    #: next mention of the same question, with the pass's own row still
+    #: counting the DETAIL it wrote. The set is `tools/memory.py`'s, imported
+    #: by both writers, so a third one is not left to rediscover this.
+    for _name in CURIOSITY_CARRIED:
+        if _name not in payload and _name in existing:
+            payload[_name] = existing[_name]
     try:
         store.set("state", key, {"json": payload}, writer=WRITER)
     except Exception:  # noqa: BLE001 - a refused write is not a lost tick

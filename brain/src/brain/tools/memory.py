@@ -150,6 +150,40 @@ def curiosity_key(question: str) -> str:
     return f"curiosity.{slug(question)}"
 
 
+#: **WHAT SURVIVES A REWRITE OF A `curiosity.<slug>` ROW, AS ONE OWNED SET**
+#: (task 258). Three writers rewrite these rows -- this module's
+#: `note_curiosity`, `route_effects.note_curiosity`, and
+#: `inner_life._resolve_curiosity` -- and the first two build a FRESH payload
+#: and carry `first_seen` and `times` across by hand. Every other field on the
+#: row is therefore dropped the next time the same question is noted, which
+#: was invisible while the only such fields were written by the same two
+#: writers.
+#:
+#: `details` is not: it is written by a THIRD path, accumulates, and is the
+#: whole output of 258's research budget. A re-ask of a question the inner
+#: life had spent four tool calls on would have silently emptied it, and
+#: nothing would have said so -- the pass's own row counts the DETAIL it
+#: wrote, not the ones still on the row.
+#:
+#: So the set is DATA, imported by every writer, rather than a carry-over
+#: line each writer has to think to write.
+#:
+#: **IT HOLDS ONLY THE FIELDS COPIED VERBATIM.** `first_seen` and `times` are
+#: NOT in it and that is not an oversight: they are COMPUTED from the old row
+#: (`first_seen or last_seen`; `times + 1`), so a tuple that listed them
+#: beside `details` would read as "these four are copied" and be wrong about
+#: half of itself. A reader checking whether a field survives looks in one
+#: place either way -- `_upsert_state` -- and finds the two computed fields
+#: above the loop and this set inside it.
+CURIOSITY_CARRIED = ("details",)
+
+#: Newest kept. A curiosity the robot keeps learning about is a curiosity
+#: worth a bound: the row is read back into a prompt (`brief._hooks_line`),
+#: so an unbounded list is an unbounded prompt, and the research budget is
+#: ten tool calls an hour against a row that lives for days.
+DETAILS_KEPT = 6
+
+
 def _since_ok(stamp: Any, since: str | None) -> bool:
     """`since` is a DATE and the stamps are ISO; a prefix compare is the test.
 
@@ -354,8 +388,15 @@ def _append_ledger(store: Any, source: str, payload: Mapping[str, Any]) -> int:
     return int(store.append("ledger", {"source": source, "json": dict(payload)}, writer=WRITER))
 
 
-def _upsert_state(store: Any, key: str, payload: dict[str, Any]) -> dict[str, Any]:
-    """Write `state[key]`, preserving `first_seen` and counting restatements."""
+def _upsert_state(store: Any, key: str, payload: dict[str, Any],
+                  *, carry: Sequence[str] = ()) -> dict[str, Any]:
+    """Write `state[key]`, preserving `first_seen` and counting restatements.
+
+    `carry` names fields copied VERBATIM off the existing row when the new
+    payload does not set them -- `CURIOSITY_CARRIED` at the curiosity call
+    sites (task 258). A field absent from the old row is not written, so a
+    carry list is never a source of null keys.
+    """
     existing: Mapping[str, Any] = {}
     try:
         row = store.get("state", key)
@@ -366,6 +407,9 @@ def _upsert_state(store: Any, key: str, payload: dict[str, Any]) -> dict[str, An
         existing = row["json"]
     payload["first_seen"] = existing.get("first_seen") or payload["last_seen"]
     payload["times"] = int(existing.get("times") or 0) + 1
+    for name in carry:
+        if name not in payload and name in existing:
+            payload[name] = existing[name]
     store.set("state", key, {"json": payload}, writer=WRITER)
     return payload
 
@@ -669,7 +713,8 @@ def build(config: ToolsConfig) -> list[Tool]:
         entry.update({"key": key, **{k: v for k, v in payload.items() if k != "last_seen"}})
 
         def write() -> dict[str, Any]:
-            stored = _upsert_state(ctx.store, key, dict(payload))
+            stored = _upsert_state(ctx.store, key, dict(payload),
+                                   carry=CURIOSITY_CARRIED)
             _append_ledger(ctx.store, source, entry)
             return stored
 

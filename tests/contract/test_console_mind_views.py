@@ -670,10 +670,26 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: -- `_inner_life_rows_sql` filters `$.event = LEDGER_EVENT` AND
     #: `$.run_id IN (...)`, and it has neither -- but it is enumerated rather
     #: than excluded, because an exception list is how the next shape gets in.
+    #: **THREE MORE KEYWORDS ON THE PASS, FROM 258** (gx10-2, 2026-10-23), and
+    #: this census is what caught them: the suite was green on every file 258
+    #: touched and the red came from here, in a file 258 never opened. The
+    #: pass's budget stopped being a constant -- a quiet room buys
+    #: `MAX_TOOL_CALLS_RESEARCH` calls and `PASS_TIMEOUT_RESEARCH_S` seconds
+    #: -- so the row carries what it ran with (`research`, `max_tool_calls`,
+    #: `timeout_s`), because step 4 reads it for a week and "tool calls per
+    #: pass went up" is unattributable without the ceiling beside it.
+    #:
+    #: **WHAT `_is_pass` DOES WITH IT: nothing new, and that is the
+    #: assertion.** The predicate is positive on `run_id` and the three
+    #: additions are a ceiling, a deadline and a boolean -- none of them a
+    #: run, none of them able to turn a non-pass into a pass. The two arms
+    #: below drive it: the shape with the new keys IS a pass, and a decline
+    #: carrying the same three (which `_row`'s `**extra` would happily write)
+    #: is still NOT one.
     shapes = {
         "an admission refusal": {"now", "admission", "discharged"},
         "a pass": {"now", "run_id", "state", "counts", "ms", "malformed",
-                   "discharged"},
+                   "discharged", "research", "max_tool_calls", "timeout_s"},
         "a decline: the ended trigger over a conversation of the robot's own":
             {"now", "declined", "discharged"},
         "an arming, which is not a `_row` row at all": {"now"},
@@ -733,6 +749,22 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
 
     assert mind_views._is_pass(
         {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True
+    #: **258's THREE KEYWORDS, BOTH DIRECTIONS.** A research pass is still a
+    #: pass -- the budget fields are a ceiling, a deadline and a boolean, and
+    #: none of them is a run ...
+    assert mind_views._is_pass(
+        {"run_id": "r", "state": "FINAL", "effects": {"DETAIL": 1},
+         "research": True, "max_tool_calls": _iv_mod.MAX_TOOL_CALLS_RESEARCH,
+         "timeout_s": _iv_mod.PASS_TIMEOUT_RESEARCH_S}) is True
+    #: ... and carrying them does not MAKE one. `_row`'s `**extra` would
+    #: write these onto any shape, so the predicate is driven with a decline
+    #: wearing them: positive on `run_id` means the budget cannot promote a
+    #: non-pass into his chat.
+    assert mind_views._is_pass(
+        {"trigger": "conversation_ended", "effects": {},
+         "declined": _iv_mod.DECLINE_NO_TURN_OF_HIS, "discharged": False,
+         "research": True, "max_tool_calls": _iv_mod.MAX_TOOL_CALLS_RESEARCH,
+         "timeout_s": _iv_mod.PASS_TIMEOUT_RESEARCH_S}) is False
     assert mind_views._is_pass({"capped": "passes"}) is False
     assert mind_views._is_pass({"capped": "cleared", "ticks": 50}) is False
     assert mind_views._is_pass({"admission": "a synthesised refusal"}) is False

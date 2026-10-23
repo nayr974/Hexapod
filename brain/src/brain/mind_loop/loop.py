@@ -197,6 +197,49 @@ PENDING_STATE = "mind.pending_wake"
 LOOP_STATE = "mind.loop"
 
 
+def _bounded_number(get: Any, name: str, default: float, floor: float,
+                    cast: Any) -> float:
+    """A numeric knob that refuses a value it cannot use. TASK 258.
+
+    Unset is the default. Unreadable is the default WITH A WARNING, because
+    `int("ten")` raising at boot would take the brain down over a knob whose
+    whole purpose is optional, and `int(... or 0)` -- the idiom one screen
+    down -- would silently make the research budget ZERO TOOL CALLS, which
+    looks exactly like a model that chose not to search.
+
+    Below `floor` is also the default with a warning: the research budget
+    exists to be LARGER than the voice-adjacent one, and a value under it is
+    a typo or a misunderstanding rather than a configuration.
+    """
+    raw = get(name)
+    if raw is None or str(raw).strip() == "":
+        return default
+    try:
+        value = cast(str(raw).strip())
+    except (TypeError, ValueError):
+        log.warning("mind: %s=%r is not a number; using %s", name, raw, default)
+        return default
+    if value < floor:
+        log.warning("mind: %s=%s is below the voice-adjacent figure %s; "
+                    "using %s", name, value, floor, default)
+        return default
+    return value
+
+
+def _research_calls(get: Any) -> int:
+    from .inner_life import MAX_TOOL_CALLS, MAX_TOOL_CALLS_RESEARCH
+
+    return int(_bounded_number(get, "BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS",
+                               MAX_TOOL_CALLS_RESEARCH, MAX_TOOL_CALLS, int))
+
+
+def _research_timeout_s(get: Any) -> float:
+    from .inner_life import PASS_TIMEOUT_RESEARCH_S, PASS_TIMEOUT_S
+
+    return float(_bounded_number(get, "BRAIN_MIND_INNER_LIFE_RESEARCH_TIMEOUT_S",
+                                 PASS_TIMEOUT_RESEARCH_S, PASS_TIMEOUT_S, float))
+
+
 @dataclass
 class MindConfig:
     """`BRAIN_MIND_*`. Every field has a working default."""
@@ -290,6 +333,20 @@ class MindConfig:
     #: field were renamed, which is the reader-with-no-writer fault wearing a
     #: knob's clothes.
     inner_life: bool = False
+    #: **THE RESEARCH BUDGET'S TWO KNOBS** (task 258 step 1, Ryan's ask that
+    #: the inner life take its time when nothing is waiting). Both default to
+    #: `inner_life`'s own constants, so an unset env is the module's figure
+    #: and not a second default disagreeing with it.
+    #:
+    #: NUMBERS, NOT FLAGS. The brief asked for "the allowlist form", which is
+    #: a rule about a BOOLEAN's polarity (`_on` against `_flag`: a typo must
+    #: not turn a knob on) and has no meaning for an integer -- corrected in
+    #: results 258 §1. The equivalent property for a number is that a value
+    #: which cannot be read, or which is lower than the voice-adjacent figure
+    #: it is supposed to exceed, falls back to the default and SAYS SO rather
+    #: than silently becoming zero and disabling every tool call in the pass.
+    inner_life_research_calls: int = 0
+    inner_life_research_timeout_s: float = 0.0
     #: `BRAIN_REST_CIRCADIAN`, TASK 212 (Ryan's decision 86, 2026-10-17 00:52Z,
     #: verbatim "I think we should slow them at night"). The ONE night curve --
     #: `mind.common.REST_CIRCADIAN_CURVE`, which the rest scalar's circadian
@@ -348,6 +405,8 @@ class MindConfig:
             presence_wakes=flag("BRAIN_MIND_PRESENCE_WAKES", cls.presence_wakes),
             presence_confirm=flag("BRAIN_PRESENCE_CONFIRM", cls.presence_confirm),
             inner_life=flag("BRAIN_MIND_INNER_LIFE", cls.inner_life),
+            inner_life_research_calls=_research_calls(get),
+            inner_life_research_timeout_s=_research_timeout_s(get),
             rest_circadian=flag("BRAIN_REST_CIRCADIAN", cls.rest_circadian),
         )
 

@@ -282,7 +282,7 @@ SELF_EFFECT_KINDS = ("GOAL", "NOTE", "REFLECT", "REMEMBER")
 #: resolved. They are NOT in the proposer's set above, because the proposer's
 #: grammar is the old robot's and is quoted verbatim in `IV_PROPOSER_FRAME`;
 #: widening it there would change a prompt nothing is testing today.
-INNER_LIFE_KINDS = (*SELF_EFFECT_KINDS, "FEEL", "WONDER", "IDEA", "RESOLVE")
+INNER_LIFE_KINDS = (*SELF_EFFECT_KINDS, "FEEL", "WONDER", "IDEA", "RESOLVE", "DETAIL")
 
 
 def effect_re(kinds: tuple[str, ...]) -> re.Pattern[str]:
@@ -385,6 +385,32 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
             return None
         return {"kind": "RESOLVE", "key": key.strip()[:200],
                 "source": source.strip()[:500]}
+    if kind == "DETAIL":
+        #: `DETAIL <curiosity id> | <text> | <source>`. **TASK 258.** It ADDS
+        #: to an open curiosity instead of closing it, which is the shape
+        #: RESOLVE could not express: the 4.2 audit row measured `RESOLVE` 0
+        #: of 74 passes, and a faculty whose only grammar for a curiosity is
+        #: "it is answered" writes nothing on every pass that learned
+        #: something short of an answer.
+        #:
+        #: **REFUSED WITHOUT A SOURCE, by RESOLVE's rule and for its reason**
+        #: (brief 181 step 3): an unsourced detail is the model marking its
+        #: own homework, and it is worse here than on RESOLVE because a
+        #: detail is KEPT and read back to the next pass, so an invented one
+        #: becomes a premise rather than a closed question.
+        #:
+        #: THREE FIELDS AND THE TEXT IS THE MIDDLE ONE, so a text containing
+        #: a pipe does not steal the source: `partition` from the left for the
+        #: key, then `rpartition` from the RIGHT for the source, which leaves
+        #: every remaining pipe inside the text where it was written.
+        key, sep, rest_after = rest.partition("|")
+        if not sep or not key.strip():
+            return None
+        text, sep2, source = rest_after.rpartition("|")
+        if not sep2 or not text.strip() or not source.strip():
+            return None
+        return {"kind": "DETAIL", "key": key.strip()[:200],
+                "text": text.strip()[:1000], "source": source.strip()[:500]}
     return {"kind": kind, "text": rest[:1000]}
 
 

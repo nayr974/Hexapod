@@ -749,6 +749,7 @@ so.
 | `BRAIN_MIND_APPRAISER_TIER`, `BRAIN_MIND_APPRAISER_PRIORITY`, `BRAIN_MIND_APPRAISER_TIMEOUT_S` | the model call of the superseded appraiser (the old S1); kept for the way back | 4.1 |
 | `BRAIN_MIND_PROPOSER_SESSION` | the hidden session the inner life's turn runs on | 4.1 |
 | `BRAIN_MIND_INNER_LIFE` | the inner life: the mulling pass, its THREE triggers (four until 189 disabled `scene_change` under RYAN-DECISIONS 75, 2026-10-15), its effects and its research | 4.1, 4.2 |
+| `BRAIN_MIND_INNER_LIFE_RESEARCH_CALLS`, `BRAIN_MIND_INNER_LIFE_RESEARCH_TIMEOUT_S` | the research budget a pass gets when the room is quiet (258): tool calls (10, against the voice-adjacent 4) and seconds (300, against 120). Numbers, not flags: an unreadable value, or one below the voice-adjacent figure, logs and falls back to the default rather than becoming zero | 4.2 |
 | `BRAIN_MIND_LOOM`, `BRAIN_MIND_REVERIE`, `BRAIN_MIND_REPLAY`, `BRAIN_MIND_PREOCCUPATION`, `BRAIN_MIND_PREOCCUPATION_RECHECK`, `BRAIN_MIND_BELIEF` | the five reflective faculties, and preoccupation's re-check pass | 4.3 |
 | `BRAIN_MIND_WRITEBACK`, `BRAIN_MIND_LOOM_WRITEBACK`, `BRAIN_MIND_REVERIE_WRITEBACK` | a VOICED realisation folds back as a moment; unvoiced ones never do | 4.3, 8 |
 | `BRAIN_MIND_PREDICT`, `BRAIN_MIND_PREDICT_CONSUME`, `BRAIN_MIND_PREDICT_LIKELY_NEXT`, `BRAIN_MIND_PREDICT_OFFERS`, `BRAIN_MIND_PREDICT_PRIORITY`, `BRAIN_MIND_PREDICT_TIER` | the prediction faculty, whether its surprise is consumed, whether it offers agenda items, and its model call | 2.4 |
