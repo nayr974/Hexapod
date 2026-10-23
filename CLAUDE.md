@@ -75,13 +75,18 @@ appended to that file and the rule line here is added or amended.
   receipt start or done, a hold), a choice that is Ryan's, or a stop (a red,
   a crossing, a blocked step). The planning session acknowledges nothing and
   records outcomes and rulings in the handoff. (incidents: 2026-10-02/03)
-- A DONE REPORT HAS A FIXED SHAPE (Ryan, 2026-10-22, to cut token use): one
-  line of verdict (DONE or RED, the task, the hash on origin, the receipt
-  line with its mode, tree and counts), then at most two findings in one
-  sentence each with the results section that holds them, then the next
-  queue item. Everything else, including every correction of the worker's
-  own instruments, goes in the results file and is read there. A check-in
-  answer is one line.
+- A DONE REPORT HAS A FIXED SHAPE (Ryan, 2026-10-22, to cut token use; Ryan,
+  2026-10-23 05:5xZ: "still looking to reduce token usage... we've used 25%
+  of my weekly usage already today"): ONE message per task, at DONE, under
+  120 words: one line of verdict (DONE or RED, the task, the hash on origin,
+  the receipt line with its mode, tree and counts), at most two findings in
+  one sentence each with the results section that holds them, the next queue
+  item. Everything else, every self-correction, observation and non-blocking
+  note included, goes in the results file and is read there; a stop or a
+  Ryan-only choice is the one mid-task message, one line. A receipt
+  announcement is one line. No exploratory agent unless the brief names one.
+  The planning session records once per landing or ruling, in under 80
+  words, and checks in every three hours with one line.
 - Nothing from the current RRRobot launch scripts is inherited without a
   re-test on this box (`VLLM_USE_DEEP_GEMM=0`, the MTP config patch, ONNX
   Runtime pinned to CPU, the Fish KV pin, sequential engine start).
