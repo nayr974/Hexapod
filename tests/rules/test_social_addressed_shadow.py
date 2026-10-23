@@ -437,3 +437,43 @@ async def test_THE_SHADOW_ASK_FEEDS_THE_INERT_WATCH_FROM_A_REAL_VOICE_TURN(store
         assert entry["state"] == inert_mod.STATE_NOT_USABLE
     finally:
         inert_mod.WATCH = before
+
+
+@pytest.mark.asyncio
+async def test_THE_ASK_IS_COUNTED_EVEN_WHEN_THE_LEDGER_WRITE_FAILS(store):
+    """255 step 4: a process-local counter must not depend on a store write.
+
+    **THIS ARM REDS THE FIRST VERSION OF THE FIX.** That one observed AFTER
+    the row's append and returned early when the append raised, so a store
+    hiccup silently undercounted asks -- and an undercount of asks is exactly
+    what keeps a floor looking un-judged, which is the fault the inert watch
+    exists to surface. Building an instrument against invisible absences and
+    then making one of its inputs conditional on a ledger write is the same
+    mistake one layer down.
+
+    The fact being counted is that the question was asked and answered. That
+    is true whatever the ledger then does with the row.
+    """
+    from brain.decision import inert as inert_mod
+
+    before = inert_mod.WATCH
+    inert_mod.WATCH = inert_mod.FloorWatch()
+    try:
+        stack = stack_for(store, ask=lambda t: decision(q.ADDRESSED_ROOM, 0.61))
+
+        #: The append raises for every row from here on, the way a locked or
+        #: full store would.
+        def boom(*a, **k):
+            raise RuntimeError("the ledger is unavailable")
+
+        store.append = boom
+
+        out = await drive(stack, "did you see the game last night")
+
+        assert out.admit is True, "a failed row never costs the turn"
+        entry = inert_mod.WATCH.describe()["questions"][q.ADDRESSED.kind]
+        assert entry["asked"] == 1, (
+            "the ask was counted although the ledger write failed")
+        assert entry["max_top_p"] == 0.61
+    finally:
+        inert_mod.WATCH = before

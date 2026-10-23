@@ -3172,6 +3172,27 @@ class GateStack:
         if judged:
             live = (questions.ADDRESSED_LIVE_NOT_ROBOT if ruling.drop
                     else questions.ADDRESSED_ROBOT)
+        #: **255 STEP 4, THE SECOND SOURCE AND THE ONLY ONE FOR THIS
+        #: QUESTION.** `addressed` never reaches `questions.consume` -- it has
+        #: no consumer by ruling 61 -- so the watch would publish it as
+        #: `never_asked` forever once the shadow knob goes on, which is the
+        #: absent-versus-zero fault one level up. `cleared=False` is a literal
+        #: and not `chosen is not None` for the same reason the row's
+        #: `consumed` is: there is nothing to clear into.
+        #:
+        #: **BEFORE THE ROW, AND THAT IS THE SECOND VERSION.** The first put
+        #: it after the append and returned early when the append raised,
+        #: which tied a process-local counter to a store write. A store
+        #: hiccup would then have UNDERCOUNTED asks -- and an undercount of
+        #: asks is precisely what keeps a floor looking un-judged, the fault
+        #: this whole module exists to surface. The fact being counted is that
+        #: the question was asked and answered, which is true here whatever
+        #: the ledger then does.
+        if decision is not None:
+            _inert_mod().WATCH.observe(
+                questions.ADDRESSED.kind,
+                top_p=decision.top_p, cleared=False,
+                floor=self.config.addressed_min_p)
         try:
             row = _decision_rows().decision_row(
                 kind=questions.ADDRESSED.kind,
@@ -3204,19 +3225,6 @@ class GateStack:
             )
         except Exception:
             log.debug("the addressed shadow row failed", exc_info=True)
-            return
-        #: **255 STEP 4, THE SECOND SOURCE AND THE ONLY ONE FOR THIS
-        #: QUESTION.** `addressed` never reaches `questions.consume` -- it has
-        #: no consumer by ruling 61 -- so the watch would publish it as
-        #: `never_asked` forever once the shadow knob goes on, which is the
-        #: absent-versus-zero fault one level up. `cleared=False` is a
-        #: literal and not `chosen is not None` for the same reason the row's
-        #: `consumed` is: there is nothing to clear into.
-        if decision is not None:
-            _inert_mod().WATCH.observe(
-                questions.ADDRESSED.kind,
-                top_p=decision.top_p, cleared=False,
-                floor=self.config.addressed_min_p)
 
     def _addressing_withdraw(self, who: str | None) -> None:
         """RYAN-DECISIONS 94, amended under 98: a CONFIRMED hard dismissal
