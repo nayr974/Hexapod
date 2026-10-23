@@ -29,3 +29,5 @@ The console is Ryan's hand, which 7.1 and 184 allow: the file stays his, the MOD
 ## Acceptance
 
 Results 257; receipt by the classifier, mode as it falls, the reason line quoted in results, announced to all three sessions. The 7.1 and 11 rows annotated; the planning session's prose at the landing.
+
+DONE 2026-10-23 06:10Z (gx10-2; on origin b5d9306e; gates257 LIGHT, tree 358b4b2d, 10,021 passed). The GET answers with three texts that can disagree and `restart_required` compares the override against what is RUNNING, not the tree (results 257's 4 part); a slice with start past end returned '' silently and duplicated about 1,000 lines of `console/index.html` with nothing raised (7.1 part). Publish gx10-1's, at its next gated restart.
