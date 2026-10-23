@@ -36,7 +36,11 @@ means this file is behind and the handoff wins.
 - The addressing gate's first live result is POSITIVE: the 11 utterances it
   refused since 00:04Z were speech from no person present (Ryan: "I was not in
   the room, the robot did not see a person in view, and none of those recent
-  turns were from me"). The 02:1xZ shadow ruling is WITHDRAWN; ENFORCE stays.
+  turns were from me"). The 02:1xZ shadow ruling is WITHDRAWN. BUT THE LIVE
+  ROBOT IS IN SHADOW: Ryan ran 101's line at 02:16:33Z and gx10-1 restarted
+  into it (child 2396882) before the correction arrived; the undo is his one
+  line (decision 102), then gx10-1's ordered restart. His last real turn was
+  "What else was in the news today?" (his word, for the step 6 read's label).
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live and measured gone in
@@ -112,6 +116,8 @@ Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 
 ## Open on Ryan (2026-10-22 22:5xZ)
 
+Decision 102: one line to remove the shadow knob from brain.env (the robot is in
+shadow since 02:16:44Z; gx10-1 restarts when it is gone).
 Decision 100: one line appended to brain.env so the 'addressed' question starts
 measuring (gx10-1 cannot write the file; until then 255 step 3 sets three floors
 of four). 99 answered 22:5xZ.

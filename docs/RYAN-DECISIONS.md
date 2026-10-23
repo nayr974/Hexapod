@@ -37,6 +37,14 @@ phantom tap and one console click clears it.**
 
 **Cost.** One extra call to the decision service per voice turn while it is on (253 bounded the dismissal question to the phrase rate for exactly this cost). **Recommendation.** Run it; the next brain restart picks it up, and it discharges your ruling 61 ("start without 'is he talking to me' until we do some baseline measurements") by taking the baseline. It has an end date: once 255 step 3 has its distribution the knob is revisited. **Ready:** gx10-1 reads the knob from the running process at the restart; 255 step 3 sets the fourth floor from the rows.
 
+### 102. One line to undo 101: the robot is in shadow now, and the gate should be back in enforce (2026-10-23 02:3xZ)
+
+**What.** You ran 101's line at 02:16:33Z and gx10-1 restarted into it before your correction arrived, so the live robot's addressing gate is in SHADOW (it answers everything it hears, overheard speech included). The ruling is enforce. gx10-1 cannot write the file, so the undo is yours, no secret in it:
+
+    sed -i '/^BRAIN_GATE_ADDRESSING=shadow$/d' ~/.config/hexapod/brain.env
+
+gx10-1 restarts the brain as soon as the line is gone and reads the knob back unset from the running process. **Cost of waiting:** while in shadow the robot may answer the television. **Ready:** gx10-1, on your word that it is done or on its own read of the file's mtime.
+
 ## Answered
 
 ### 101. The robot is ignoring you: one line puts the addressing gate back in shadow (2026-10-23 02:1xZ; ANSWERED 2026-10-23 02:20Z, WITHDRAWN)
