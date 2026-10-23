@@ -1385,3 +1385,271 @@ the warning with the reason at the line rather than silencing it blind.
 * **The decay close now has a producer but no measured firing.** §6.4's
   reasons can all fire; whether they DO is gx10-1's step 6 re-read, which
   §6.7 owes.
+
+---
+
+## 8. Step 6, the re-read after 1b went live: 10 of 11 reasons, and four faults on the new surface
+
+**Measured on gx10-1, 2026-10-23 00:04-00:25Z**, against the live tree at
+`81d5d42b`, which this box published and restarted into at **00:04:47Z** (brain)
+and **00:04:48Z** (perception). Brain child pid 1429476 → **1896864**, which is
+what "live" names.
+
+**VERDICT: the producer census is 10 of 11 declared reasons LIVE with a named
+production caller, up from 2 of 9 in section 6, and the one that is ABSENT is
+opener 4, whose step is unbuilt. All four of 1b's producers verified at the
+line. Opener 3's touch half is recorded unreachable rather than wired. And the
+three publish-surface fixes section 6.5 asked for landed as three: two correct,
+and one that CARRIED ITS FAULT FORWARD IN A MORE BELIEVABLE FORM — plus a
+fourth fault, a fix published as pinned whose pin never executes the fixed
+line.**
+
+**THE TRANSITION-ROW HALF IS NOT READ HERE AND THAT IS DELIBERATE.** Since
+00:04:47Z there have been **0 turns, 0 `tool_loop` rows, 0 `person.enter` and 0
+`person.leave`**, so every quantity step 6 asks for has **0 exposures**. Reading
+them now would reproduce section 6.3's own fault — a green over zero exposures
+of the path that matters. Section 8.5 states what exposure each one needs
+instead, so the next read is armed to a CONDITION and not to a time.
+
+### 8.1 The publish, as a step line
+
+`make units-install` was a **no-op by the span**: 0 `deploy/*.service` files
+changed between `dfce33ae` and `81d5d42b`, so it is named and not run. The
+ordered restart used `tools/restart_ordered.py`: brain restart exited 0, **the
+store socket ANSWERED after 1.248 s (2 probes)**, then perception — so the
+2026-10-17 `RuntimeDirectory` race did not happen, and its own instrument says
+so: **1,027 of the 1,053 ledger rows in the child's first minute are
+`source='perception'`**. 0 swallow rows. Knobs read from child 1896864's own
+environ, never from a default: `BRAIN_GATE_REST=enforce`,
+`BRAIN_SOCIAL_MOMENT=1`, and `BRAIN_GATE_DISMISSAL_MIN_P`,
+`BRAIN_DECIDE_ADDRESSED`, `BRAIN_GATE_ADDRESSING`, `BRAIN_GATE_FLOOR`,
+`BRAIN_WAKE_NAMES`, `BRAIN_WAKE_ALIASES` all **unset**, so the code defaults
+apply and `addressing` runs in `enforce` because that is its declared default.
+
+**The first minute's log levels, counted and attributed rather than reported:**
+78 ERROR and 307 WARNING of 1,044 lines. **383 of those 385 are Roon's own
+loggers** — ERROR `websocket` 76, `roonapisocket` 1, `roonapi` 1; WARNING
+`roonapi` 228, `roonapisocket` 76, `brain.body.gaze_relay` 2,
+`brain.mind_loop` 1. Counted by logger name only, no message text. **That is
+live evidence for results 256 section 5's open sub-question (b)** — whether the
+5.0 s search shape is a socket or keepalive problem continuous with task 222's
+churn. A transport logging 152 lines a minute at boot is the same client that
+times out twice at 2.5 s, and 256 3b's new `timeout` slug now gives that
+hypothesis a countable signal it did not have.
+
+### 8.2 The producer census, re-run by the record's own two-grep method
+
+`grep -rnE '\.addressing\s*=' ` over all four src dirs returns **exactly two
+lines**: `gates.py:1964` (`closed()` at boot) and `gates.py:2886`
+(`self.addressing = step.state`). All five mutators are in
+`brain/social/addressing.py`, and **no producer is inert by mode** — the four
+`note_*` wrappers return early on `MODE_OFF` and the live mode is `enforce`.
+
+| reason | production caller, `tests/` excluded | verdict |
+|---|---|---|
+| `name` | `gates.py:2704` `step_voice`, voice turns only | **LIVE** |
+| `dismissal` | same site, gated on `dismissal_confirmed` ← `gates.py:2165` → `:2752` | **LIVE, and NARROWER than section 6.1 records** |
+| `arrival` | `mind_loop/loop.py:1184-1186` in `tick_presence`, guarded `run_id is not None` | **LIVE** |
+| `wake` (console) | `gates.py:2110`, `turn.trigger == "web"`, above the voice-only return at `:2114` | **LIVE** |
+| `wake` (touch) | none; `speaks_first=True` has no caller in src | **ABSENT BY NO OCCASION, recorded not wired** |
+| `addressed` (opener 4) | none: a declaration, a set membership and an `__all__`, nothing else | **ABSENT — declared, never produced** |
+| `reply` | `gates.py:2704`, from OPENING, which `step_arrival` and `step_robot_spoke` now produce | **LIVE-conditional** |
+| `remark` | `social/moment.py:3029`, one statement BEFORE the `perform` await at `:3030` | **LIVE** |
+| `decay` | `social/moment.py:2335` in `MomentTask.tick`, 12 lines after `Moment.tick` | **LIVE**, caller firing |
+| `departure` | same | **LIVE**, caller firing |
+| `mute` | same | **LIVE**, caller firing |
+| `silence` | the tick arm, and `step_voice`'s past-window arm from OPENING | **LIVE, both halves** |
+
+**10 of 11 declared reasons** (`ADDRESSING_REASONS`, `social/rows.py:466-472`)
+**have a production caller; 1 is ABSENT.** On section 6.1's own nine-row cut it
+is 8 of 9 LIVE. **And the tick caller is firing: `social.ticks = 327` since the
+restart, about 2.2 s apart** — so `decay`, `departure` and `mute` are not
+merely wired, their caller is running.
+
+**Two candidates for section 6.1's wired-but-cannot-fire shape were checked and
+both clear.** `MomentTask.tick`'s `best_f=getattr(self._moment, "_best_f", None)`
+default is dead code — `Moment.__init__` sets `_best_f` to 0.0 and `Moment.tick`
+rewrites it with no return between, so the read is always this tick's figure —
+and `_bind_social_addressing` sits three lines above the `create_task` that
+produced the 327 ticks.
+
+**The one blind spot, found in this read and not in the record:** no live
+surface distinguishes *`step_tick` firing 327 times as a CLOSED no-op* from *the
+producer being unbound and returning at its `is None` guard*. Both read
+identically — state CLOSED, 0 transition rows — because **`social.ticks` counts
+the CALLER, not the producer.** The bind is proven at source and by one test,
+and 8.5 names the cheapest live discriminator.
+
+### 8.3 Section 6.5's three fixes: two correct, one carried the fault forward
+
+**(a) `addressing_openers` is correct and EQUALS the matcher.** Published
+`[*config.all_names, ADDRESSING_ROBOT_TOKEN]`, matcher
+`(*self.config.all_names, rows_mod.ADDRESSING_ROBOT_TOKEN)`, derived
+independently from child 1896864's own environ: **n=9 both sides, equal element
+for element including order**, with `wake_names` (n=2) a proper subset still
+correct about its own narrower subject. The field a reader consults to explain
+an open now contains the value that causes one.
+
+**(b) `clock_read` is correct, and its source check passes.** `app.py:6022` is
+`"clock_read": now is not None` — a plain key in the returned literal, always
+present, always a bool, **not added on failure**, so it is not the
+conditional-key fault. The `false` path really does null both derived fields,
+each beginning `None if now is None` in the same literal, and the clock read is
+in its own `try` so an off-loop raise yields a full block rather than an error
+block. Live value `true`, as gx10-2 predicted before the publish.
+
+**(c) `open_for_s` REPLACED `since` AND PUBLISHES THE BOX'S UPTIME.** Live, 41 s
+after the child started, on `state: "closed"`: **`open_for_s: 56941.433`** —
+15.8 hours. Two reads 34 s apart gave 56941.433 → 56975.373, **+33.94 s against
+`/proc/uptime`'s own reading of 56975.360 — equal to 13 ms**, and indifferent to
+the state. A later single-shell reading had `open_for_s = 57473.421` against
+`/proc/uptime` 57473.42, **equal to 1 ms**.
+
+The chain: `gates.py:1964` calls `closed()` bare, `addressing.py:161`'s
+`def closed(now: float = 0.0)` supplies the stamp, and `app.py:6028-6031`
+computes `max(0.0, round(now - float(since), 3))` over `LoopClock.now()`. So
+`now - 0.0` is seconds since boot. **And the guard immediately above it reads
+"None when there is no stamp -- an absence, not a zero" while
+`not isinstance(since, (int, float))` lets `0.0` through as a real number**, so
+the absence branch its own comment promises cannot fire for a freshly booted
+state. The guard is right and its precondition is defeated by a default one
+file over.
+
+**This is the fault it replaced, made more believable.** `since:
+34679.447670213` was a raw number a reader would question; `open_for_s:
+56941.433` is a plausible duration. **A cure that makes the wrong answer easier
+to believe is worse than none** — and the fault is bounded to the window
+between a restart and the first transition, which is exactly the quiet-box case,
+where nobody is talking and the number is least likely to be checked.
+
+**The remedy, and the first one proposed here was wrong.** This box first
+proposed changing `closed()`'s default; gx10-2 refused it with the better
+argument, and this box withdrew. `gates.py:1958-1963`'s documented reason is
+that **`LoopClock.now()` cannot be read in `__init__`** — defaulting to `None`
+reads no clock, so that reason is preserved in full; what the comment ALSO
+claims, that a 0.0 `since` "tells itself apart from a real stamp", **is refuted
+by the measurement above.** A sentinel a reader cannot distinguish is not a
+sentinel. The settled fix is `since: float | None`, `closed(now: float | None =
+None)`, the bare `closed()` untouched, and `from_row` discarding to `None`
+rather than to `now` (a fresh stamp would claim the state was entered when it
+was read back — a different false answer, and one this measurement would not
+have caught).
+
+**And a census settles it against a house pattern rather than an opinion.** The
+addressing `since` has exactly **one** reader in src (`app.py:6012`), plus its
+writer and `from_row`. Meanwhile **three sibling modules already model "a
+monotonic stamp that may not exist yet" as `float | None` and guard at the
+type**: `body/gaze_relay.py:716` and `:1035`, and `scheduler/hold.py:109`, each
+publishing its derived duration as `None if ... is None else round(...)`.
+`addressing.py`'s 0.0 is the deviation, and none of the three needed a clause at
+any reader.
+
+### 8.4 THE FOURTH FAULT: a fix published as pinned, whose pin never executes the fixed line
+
+Section 6.5(b) recorded that `window_left_s` mixed `time.time()` on the health
+surface with the gate's monotonic clock, and that its only arm asserted the
+`None` branch — the one the mix cannot reach. **The fix is correct at source**:
+`app.py:6023-6024` passes the gate's monotonic `now`, read in its own `try`.
+**The pin is not.** `_addressing_health` has **exactly 2 call sites in all of
+`tests/`**, both inside one test at `test_social_addressing.py:1160`, and that
+test runs **off the loop**: it asserts `clock_read is False`, `window_left_s is
+None` and `open_for_s is None`. That is the `now is None` arm, **in which
+`state.window_left` is never called at all.** So **0 of 2 surface call sites
+drive the non-None branch**, and the non-None arms that do exist drive the
+MODULE function, not the surface.
+
+**Two published sentences were therefore false** — section 7.7's "the pin that
+drives the non-None branch is new" and `app.py:5968-5971`'s "`test_social_addressing.py`
+now drives the non-None branch" — and the arm ended up one step FURTHER from the
+bug than when 6.5(b) found it, because the only surface pin exercises the path
+where the fixed line does not execute. `clock_read`'s live `true` side is
+unpinned for the same reason; only `false` is asserted.
+
+**gx10-2's own sentence for this is the one to keep: an unpinned fix is a gap; a
+fix published as PINNED is a gap with a false receipt over it.** It names what
+the publishing does rather than what the test fails to do. Its repair asserts a
+real number at the surface where the pre-fix line reads 0.0, so the arm fails
+for the fault's own reason rather than in its vicinity.
+
+**Same family, smaller: `addressing_openers` had 0 pins in all of `tests/`** and
+was two spellings of one expression in two files. Routed through one owner
+rather than pinned twice, with an AST arm asserting the expression is
+constructed exactly once — and that arm found the property's own return on its
+first run, which is the control that it sees what it claims to.
+
+### 8.5 The deferred half: what exposure each quantity needs
+
+Baseline measured here: voice turns a day, 10-16 to 10-22, were **67, 69, 51,
+193, 44, 26, 64 — mean 73.4, median 64**, confirming the brief's ~72. `web`
+turns: **2 in seven days.** Social tick period **~2.2 s**.
+
+* **opens by `name`** — one voice turn carrying one of the nine openers; the
+  first such turn exposes it.
+* **`overheard` while CLOSED** — the state is CLOSED now, so the **first
+  unnamed voice turn** exposes it. This is the arm that could make the robot
+  deaf and it has **still never executed in production**.
+* **opens by `arrival`** — one `person.enter` whose wake returns a `run_id`
+  and a non-empty subject. Read the complement too: a greeting the engine
+  refused must open nothing.
+* **opens by `wake` (console)** — one `web`-trigger turn. **Waiting will not
+  produce this**: 2 in seven days.
+* **opener 4 and its false opens** — **NOT ARMABLE, no producer exists.** The
+  quantity has no subject and must not be read as a zero.
+* **closes by `mute`** — an open state plus one tick with the mute on; fires
+  within ~2.2 s. This is the repair for section 6.4's 2 h 45 m 48 s fault.
+* **closes by `departure`** — an open state and one tick with an empty roster.
+* **closes by `decay`** — an open state, a non-empty roster, and `best_f` below
+  `FOCUS_FOLLOW_F` on one tick.
+* **closes by `silence`** — an OPENING whose 20 s window ran out; needs
+  `step_robot_spoke` or `step_arrival` first (`social.performed = 0` since the
+  restart, so 0 occasions).
+* **closes by `dismissal`** — one of the seven phrases AND a confirmed answer at
+  the floor. Two halves now, and the second is the decision service.
+* **`reply`** — an OPENING, then a voice turn inside 20 s.
+
+**The single cheapest action arms three unknowns at once: one `web` console
+turn.** It exposes opener 3, it proves the `step_tick` bind is live rather than
+silently unbound (8.2's blind spot), and it leaves the state OPEN so the next
+tick with an empty roster or the mute on writes a close row — all inside about
+2.2 s. This read did not take it, being read-only.
+
+### 8.6 The suite, and the `tool_call` row with its denominator
+
+**159 passed + 0 skipped, the skip set EMPTY**, across six named files:
+`tests/rules/test_social_addressing_producers.py` 17,
+`test_social_addressing.py` 80, `tests/test_health_social_block.py` 9,
+`test_turn_integration.py` 5, `test_social_dismissal.py` 33,
+`test_social_addressed_shadow.py` 15. Read-only from a throwaway cwd with
+`PYTHONDONTWRITEBYTECODE=1` and `-p no:cacheprovider`, so nothing was written
+under the repo; `git status` 0 lines and HEAD unmoved afterwards. The
+`tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box` line is the
+conftest's note and not a pytest skip.
+
+**Results 256 step 3a's fix is LIVE AND UNEXERCISED, which is neither a pass
+nor a failure.** `the tool_call row for ... was not written` is **0 lines**
+since the restart against **34 matches in the file, all 34 pre-restart**, and
+the log carries 1,549 header lines after the restart, so the instrument is live
+rather than blind. But `tool_call` ledger rows are **0 since the restart and 0
+all time**, over **0 `tool_loop` rows and 0 turns** — **0 exposures.** Keep the
+distinction visible: the separate `tool_calls` TABLE holds **886 rows all time,
+46 on 2026-10-22, the last at 23:20:22Z**, so the tool path is exercised and
+separately instrumented; what read 0 of 0 for all time was the LEDGER row.
+**The smallest exposure that settles it is one voice turn on which the model
+calls one tool**, and at about 0.7 `tool_calls` rows per voice turn on
+2026-10-22 the first voice turn after the restart will probably do it.
+
+### 8.7 Owed after this read
+
+1. **The transition-row half, armed to 8.5's conditions** rather than to a
+   clock. A re-read before any of them occurs would measure the same producers
+   again.
+2. **Opener 4 stays ABSENT until step 3 lands.** Its false-open count has no
+   subject and must not be reported as zero.
+3. **The four surface fixes are gx10-2's and in flight, not live on this box**,
+   and this section states none of them as landed — which is the discipline
+   section 8.4 exists to enforce.
+4. **Section 6.1's three citations drifted again** under 1b (1871→1964,
+   2570→2886, 2554→2704), the fourth drift in a day, and section 6.1's
+   `dismissal` row is now stale because 253 made the reason two-halved. Both are
+   corrected here rather than in place, so the earlier reading stays readable as
+   what was true when it was written.
