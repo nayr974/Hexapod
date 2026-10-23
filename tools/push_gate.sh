@@ -829,7 +829,62 @@ for m in (brain, perception, mind, body):
     local log="$REPO/.union-test.log"
     PYTHONPATH="$src" UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test >"$log" 2>&1
     rc=$?
-    tail -5 "$log" | sed 's/^/  UNION-TEST /'
+    #: **THE DISPLAY ENUMERATES THE CLASS; IT DOES NOT PICK A LINE BY POSITION.**
+    #: Found by the gx10-2 session, 2026-10-23, against results 251: `make test`
+    #: runs TWO pytest invocations -- the suite, then the replay gate ALONE
+    #: (`Makefile`'s `test` target) -- and the second DESELECTS nearly everything.
+    #: `tail -5` therefore always showed the replay pass. The two lines of one
+    #: real run sit side by side in results 251 section 8 and are reconciled in
+    #: its section 9 item 4; on gx10-2's own push the displayed line was
+    #: `7 skipped, 10131 deselected in 2.20s` while `10106 passed in 599.13s`
+    #: was about 400 lines UP THE SAME LOG. (Results 251 section 12.9 is named
+    #: in the brief for this change; read 2026-10-23, its two owed items are
+    #: `arm_watcher.sh`'s ceiling and `pytest_clock_shift --check`, so the
+    #: citation for the two invocations is sections 8 and 9 and not 12.9.)
+    #:
+    #: **THE DEFECT WAS NOT UGLINESS: the number shown was the one that proved
+    #: LEAST, and `7 skipped, 10131 deselected in 2.20s` is INDISTINGUISHABLE
+    #: BY EYE FROM A UNION TEST THAT RAN NOTHING.** A failure mode and the
+    #: healthy state rendering identically is this repo's own fault family.
+    #:
+    #: NOT "the other" tail, and not `head`/`sed -n`: picking a summary by
+    #: POSITION is the same fault with a new offset, and the log's shape changes
+    #: whenever the `Makefile`'s `test` target does. EVERY summary line is
+    #: printed WITH ITS LINE NUMBER, preceded by the MATCH COUNT, so no reader
+    #: has to know how many invocations `make test` makes and the display
+    #: CARRIES ITS OWN DENOMINATOR.
+    #:
+    #: THE PATTERN WAS BUILT FROM REAL LOGS, not from memory: the 62 archived
+    #: `gates/test.log` files under `~/bench-archive/` (2026-10-08..2026-10-23),
+    #: censused 2026-10-23. 113 summary lines in all; 53 logs carry two, 7 carry
+    #: one (a red first invocation never reaches the replay gate) and **2 carry
+    #: NONE** -- both ending `make: *** [Makefile:69: test] Terminated`, which is
+    #: precisely the run `tail -5` rendered as progress dots. `pyproject.toml`'s
+    #: `addopts` carries no `-q`; the `Makefile` passes it, so pytest prints the
+    #: summary BARE and not `===== ... =====` decorated. The optional `=+` prefix
+    #: covers a run made without `-q`, and the `no tests ran` form is matched
+    #: explicitly because it has no leading count. A loose census of every line
+    #: holding `N passed|failed|skipped|deselected|xfailed|error(s)` over the
+    #: same 62 files returned the same 113 lines, so the pattern is neither
+    #: narrower nor wider than its subject on the population it was built from.
+    local sumpat='^(=+[[:space:]]+)?([0-9]+ [a-z]+(, [0-9]+ [a-z]+)*|no tests ran) in [0-9]+\.[0-9]+s'
+    local nsum
+    nsum=$(grep -cE "$sumpat" "$log" || true)
+    say "union test summary lines: $nsum  (every pytest summary in $log, with its line number)"
+    if [ "$nsum" -eq 0 ]; then
+      #: **AN EMPTY INSTRUMENT MUST NOT RENDER AS A CLEAN PASS.** Printing
+      #: nothing here is the `e3b0c442` shape: a display with no subject reading
+      #: as a quiet success. Two of the 62 archived logs are exactly this case.
+      say "  UNION-TEST NO SUMMARY LINE FOUND -- 0 matched. The run did not finish"
+      say "  UNION-TEST (both archived instances end in \`make ... Terminated\`), or"
+      say "  UNION-TEST pytest's summary shape has changed. Read the whole log at"
+      say "  UNION-TEST $log. The verdict below is the exit code and the anchored"
+      say "  UNION-TEST FAILED count, never this display."
+      say "  UNION-TEST the log's last 5 lines, for the terminated case:"
+      tail -5 "$log" | sed 's/^/  UNION-TEST /'
+    else
+      grep -nE "$sumpat" "$log" | sed 's/^/  UNION-TEST /'
+    fi
     say "union test exit $rc  (full output kept at $log)"
     test "$rc" -eq 0 || {
       say "UNION TEST RED -- the anchored failures:"

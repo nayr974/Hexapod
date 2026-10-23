@@ -871,7 +871,7 @@ MODE_LIGHT_STUB = (
 )
 
 
-def union_probe_repo(w: pathlib.Path) -> None:
+def union_probe_repo(w: pathlib.Path, *, test_recipe: str | None = None) -> None:
     """Land what the probe's branch needs, ON ORIGIN.
 
     On origin for `lint_target`'s reason: a file left only in the outgoing span
@@ -883,10 +883,17 @@ def union_probe_repo(w: pathlib.Path) -> None:
     venv below holds a FILE and `assert_clean` would see `?? .venv/`. (The
     existing `.venv` arms get away with a bare `mkdir()` -- git does not track an
     empty directory -- which is why none of them needed one.)
+
+    `test_recipe` is what the DISPLAY arms need and nothing else does: the gate
+    reads `make test`'s OUTPUT, so the only way to hand it a chosen log is to
+    choose what the recipe prints. Default `None` keeps the recipe every arm
+    above this line was written against, byte for byte.
     """
     (w / "tools" / "receipt_mode.py").write_text(MODE_LIGHT_STUB)
     (w / "Makefile").write_text("lint:" + NL + "\t@true" + NL
-                                + "test:" + NL + "\t@true" + NL)
+                                + "test:" + NL
+                                + (test_recipe if test_recipe is not None
+                                   else "\t@true" + NL))
     (w / ".gitignore").write_text(".venv/" + NL + ".union-test.log" + NL)
     git(w, "add", "-A")
     git(w, "commit", "-q", "-m", "the probe branch's prerequisites")
@@ -1141,6 +1148,237 @@ def test_THE_GATE_RUNS_THE_PROBE_UNDER_GNU_GREP_NOT_THE_AGENTS_SHELL(work):
         "the gate's grep is not the system one; re-read the arms above", out.stdout)
     ver = subprocess.run(["/usr/bin/grep", "--version"], capture_output=True, text=True)
     assert "GNU grep" in ver.stdout.splitlines()[0], ver.stdout
+
+
+# -------------------------- THE UNION TEST'S DISPLAY, DRIVEN (2026-10-23)
+#
+# **THE DEFECT, found by the gx10-2 session 2026-10-23.** `make test` runs TWO
+# pytest invocations -- the suite, then the replay gate ALONE -- and the second
+# DESELECTS nearly everything. The display was `tail -5`, so it always showed
+# the replay pass: gx10-2's push printed `7 skipped, 10131 deselected in 2.20s`
+# while `10106 passed in 599.13s` sat about 400 lines up the same log. The two
+# lines of one real run are quoted side by side in results 251 section 8 and
+# reconciled in its section 9 item 4.
+#
+# **WHAT WAS WRONG WAS ONLY THE DISPLAY, AND IN A SPECIFIC WAY**: the number
+# shown was the one that proved least, and `7 skipped, 10131 deselected in
+# 2.20s` is indistinguishable by eye from a union test that ran NOTHING. A
+# failure mode and the healthy state rendering identically is this repo's own
+# fault family, which is why this is four arms and not a cosmetic edit.
+#
+# THE VERDICT WAS NEVER THE TAIL'S and is not touched: it is `$rc` and the
+# anchored `^FAILED ` count. So every arm below asserts the DISPLAY and the
+# VERDICT as two separate claims, and the last arm's whole job is that the
+# second did not move.
+#
+# The log content is chosen by the arm through the `test` recipe, because the
+# gate reads `make test`'s output and that is the only part of this path a test
+# can control -- the same reasoning as the probe stub above. The summary lines
+# are COPIED FROM REAL LOGS (`~/bench-archive/251/gates/test.log:1197,1212`
+# and gx10-2's reported push line), never invented, for `PRE_DENOMINATOR`'s
+# reason: a fixture whose shape nobody has seen tests a defect nobody had.
+
+BIG_SUMMARY = ("10089 passed, 16 skipped, 17 deselected, 1 xfailed, "
+               "253 warnings in 597.10s (0:09:57)")
+REPLAY_SUMMARY = "5 passed, 2 skipped, 10116 deselected, 2 warnings in 72.20s (0:01:12)"
+GX10_2_TAIL = "7 skipped, 10131 deselected in 2.20s"
+
+#: Enough filler to put the first summary OUT OF REACH of `tail -5`, which is
+#: the whole mechanism of the defect. Real tail shape: pytest's warnings block
+#: and this repo's tokenizer line.
+_FILLER = [
+    "=============================== warnings summary ===============================",
+    "  StarletteDeprecationWarning: using httpx with starlette.testclient",
+    "    from starlette.testclient import TestClient as TestClient",
+    "",
+    "  DeprecationWarning: the anyio.abc.BlockingPortal alias is deprecated",
+    "    _PortalFactoryType = Callable[[], AbstractContextManager]",
+    "",
+    "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html",
+    "tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box",
+]
+
+
+def log_recipe(lines: list[str], *, rc: int = 0) -> str:
+    """A `make test` recipe that prints `lines` and exits `rc`.
+
+    One `echo` per line, single-quoted: make hands a recipe line to the shell
+    whole, so a `$` would be expanded by make first and a quote would break the
+    command. Asserted rather than trusted, because a fixture that silently
+    mangles its own input is the fault the arms are here to catch.
+    """
+    joined = "".join(lines)
+    assert "'" not in joined and "$" not in joined, joined
+    body = "".join("\t@echo '" + ln + "'" + NL for ln in lines)
+    if rc:
+        body += "\t@exit " + str(rc) + NL
+    return body
+
+
+def drive_display(work: pathlib.Path, lines: list[str], *, rc: int = 0
+                  ) -> subprocess.CompletedProcess:
+    """A healthy LIGHT union push whose `make test` log is exactly `lines`."""
+    union_probe_repo(work, test_recipe=log_recipe(lines, rc=rc))
+    probe_printing(work, four_inside(work))
+    return drive_probe(work)
+
+
+def union_test_display(stdout: str) -> list[str]:
+    """Only the `UNION-TEST` lines, which is what a reader of a push sees.
+
+    The prefix is kept from the old display on purpose: existing readers and
+    any grep of push output still work, and this helper is the arms' proof
+    that it is still there.
+    """
+    return [ln for ln in stdout.splitlines() if "UNION-TEST " in ln]
+
+
+def test_BOTH_PYTEST_SUMMARIES_ARE_SHOWN_WITH_THEIR_LINE_NUMBERS(work):
+    """**THE REGRESSION ARM FOR THE ACTUAL BUG.**
+
+    FAILS if the display shows only one of the two invocations' summaries, if
+    it shows them without their line numbers, or if it does not print how many
+    it matched. Specifically it fails against `tail -5`, which cannot reach
+    `BIG_SUMMARY` through nine filler lines -- that is the fixture's only
+    reason for the filler, and it is what makes this arm a measurement of the
+    fix rather than of the fixture.
+    """
+    got = drive_display(work, [BIG_SUMMARY, *_FILLER, REPLAY_SUMMARY])
+
+    #: THE VERDICT, asserted first and from the exit code, never from the text.
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "union mode LIGHT" in got.stdout, (
+        "the display branch was not even reached", got.stdout)
+
+    #: THE DISPLAY, as its own claim.
+    shown = union_test_display(got.stdout)
+    assert "union test summary lines: 2" in got.stdout, (
+        "the display does not carry its own denominator", got.stdout)
+    big = [ln for ln in shown if BIG_SUMMARY in ln]
+    small = [ln for ln in shown if REPLAY_SUMMARY in ln]
+    assert len(big) == 1, ("the big-population summary is not shown -- this is "
+                           "the 2026-10-23 defect", shown)
+    assert len(small) == 1, ("the replay invocation's summary is not shown", shown)
+    #: WITH LINE NUMBERS, so a reader can go to the log and see which
+    #: invocation each belongs to. `grep -n` prefixes `<n>:`.
+    assert ":" + BIG_SUMMARY in big[0], ("no line number on the summary", big[0])
+    assert ":" + REPLAY_SUMMARY in small[0], small[0]
+    #: and the two are at DIFFERENT line numbers, which is the whole point:
+    #: one invocation ran ~10,000 tests and another deselected them.
+    assert big[0].split(":")[0] != small[0].split(":")[0], shown
+
+
+def test_A_DESELECT_EVERYTHING_LOG_IS_SHOWN_AND_NOT_CALLED_A_PASS(work):
+    """A log whose ONLY summary is the deselect-everything line.
+
+    FAILS if that line is dropped from the display, or if the display count
+    claims more summaries than the log holds. This is the shape gx10-2 saw and
+    could not tell from a union test that ran nothing: the display's job here is
+    to say `1`, so that `1` and `2` are different readings to a reader who
+    knows `make test` runs two invocations -- and the count is the only thing
+    that makes that distinction available at all.
+    """
+    got = drive_display(work, [*_FILLER, GX10_2_TAIL])
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    shown = union_test_display(got.stdout)
+    assert "union test summary lines: 1" in got.stdout, got.stdout
+    assert any(GX10_2_TAIL in ln for ln in shown), shown
+    #: AND IT DOES NOT MANUFACTURE A PASS FIGURE. The only "passed" in the
+    #: display must come from the log; this log has none.
+    assert not any("passed" in ln for ln in shown), (
+        "the display invented a pass count the log does not hold", shown)
+    assert "NO SUMMARY LINE FOUND" not in got.stdout, got.stdout
+
+
+def test_ZERO_MATCHABLE_SUMMARIES_IS_SAID_LOUDLY_WITH_ITS_COUNT(work):
+    """**AN EMPTY INSTRUMENT MUST NOT RENDER AS A CLEAN PASS.**
+
+    FAILS if the display prints nothing, or prints only the log's tail with no
+    statement that it matched zero, or omits the count. Two of the 62 archived
+    `gates/test.log` files are this case (`make ... Terminated`); both had a
+    non-zero exit, so the verdict caught them -- which is exactly why the arm
+    drives `rc=0` instead: with a green exit the DISPLAY is the only thing that
+    can say the log holds no summary, and a silent display would read as a
+    clean pass.
+    """
+    got = drive_display(work, ["....", "collecting ...", "no verdict here"])
+
+    #: THE VERDICT IS UNCHANGED AND GREEN -- the display is loud about its own
+    #: emptiness without claiming anything about pass or fail.
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "union test 0  anchored-FAILED 0" in got.stdout, got.stdout
+
+    assert "union test summary lines: 0" in got.stdout, (
+        "the display did not print its match count", got.stdout)
+    shown = union_test_display(got.stdout)
+    assert any("NO SUMMARY LINE FOUND" in ln for ln in shown), (
+        "a zero-match display rendered silently", shown)
+    assert any("0 matched" in ln for ln in shown), shown
+
+
+def test_THE_DISPLAY_CHANGE_DID_NOT_MOVE_THE_VERDICT(work, tmp_path):
+    """**THE PIN: the verdict is `$rc` and the anchored count, not the text.**
+
+    FAILS if a red `make test` stops exiting 12, if it stops printing its
+    anchored `FAILED`/`ERROR` lines, or if a green one stops printing
+    `union test 0  anchored-FAILED 0`. Driven twice against two fixtures
+    because a verdict arm with only one side cannot tell a working gate from
+    one that always says the same thing.
+
+    Both halves assert the RETURN CODE and the anchored lines, never the
+    `UNION-TEST` display: the displayed text is not the basis of any pass/fail
+    claim in this file, which is the rule the old `tail -5` was within and the
+    reason the verdict survived the defect.
+    """
+    #: RED: a summary AND two anchored failure lines, the shape a real red log
+    #: has. `make` adds its own `Error 1` line to the log on the non-zero exit.
+    red = drive_display(work, [
+        "FAILED tests/test_four_gates.py::test_THE_VERDICT_LINE_NAMES_THE_JOB",
+        "FAILED tests/test_push_gate.py::test_A_RED_UNION_TEST_KEEPS_ITS_OUTPUT",
+        "2 failed, 9771 passed, 16 skipped, 17 deselected, 1 xfailed in 561.23s",
+    ], rc=1)
+    assert red.returncode == 12, red.stdout + red.stderr
+    assert "UNION TEST RED -- the anchored failures:" in red.stdout, red.stdout
+    assert "FAILED tests/test_four_gates.py::test_THE_VERDICT_LINE_NAMES_THE_JOB" \
+        in red.stdout, red.stdout
+    assert "FAILED tests/test_push_gate.py::test_A_RED_UNION_TEST_KEEPS_ITS_OUTPUT" \
+        in red.stdout, red.stdout
+    assert "and 2 in total" in red.stdout, red.stdout
+    assert "ON ORIGIN" not in red.stdout, "a red union test pushed anyway"
+
+    #: GREEN, on its own fixture: a second `work` would need a second fixture,
+    #: so the control is a fresh clone under this arm's own tmp_path.
+    second = work.parent / "green"
+    subprocess.run(["git", "clone", "-q", str(work.parent / "origin.git"),
+                    str(second)], check=True, capture_output=True)
+    git(second, "config", "user.email", "t@example.invalid")
+    git(second, "config", "user.name", "t")
+    git(second, "config", "commit.gpgsign", "false")
+    green = drive_display(second, [BIG_SUMMARY, *_FILLER, REPLAY_SUMMARY])
+    assert green.returncode == 0, green.stdout + green.stderr
+    assert "union test 0  anchored-FAILED 0" in green.stdout, green.stdout
+    assert "UNION TEST RED" not in green.stdout, green.stdout
+    assert "ON ORIGIN" in green.stdout, green.stdout
+
+
+def test_THE_SUMMARY_PATTERN_HAS_ONE_OWNER_IN_THE_SCRIPT():
+    """The count and the listing must read the SAME pattern.
+
+    FAILS if the pattern is spelled twice -- two copies of one predicate is how
+    `pcm_sec` happened, and here it would let the printed count disagree with
+    the printed lines, which is a denominator that lies. Asserted on the source
+    because the behavioural arms above cannot see two patterns that agree.
+    """
+    text = SCRIPT.read_text()
+    assert text.count("local sumpat=") == 1, "the pattern has no single owner"
+    code = [ln for ln in text.splitlines()
+            if ln.strip() and not ln.lstrip().startswith("#")]
+    users = [ln for ln in code if "$sumpat" in ln]
+    assert len(users) == 2, ("the count and the listing are not the pattern's "
+                             "only two readers", users)
+    assert any("grep -cE" in ln for ln in users), users
+    assert any("grep -nE" in ln for ln in users), users
 
 
 # ------------------------------------------- TASK 209: the hold, the announcement
