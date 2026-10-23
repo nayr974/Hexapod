@@ -1919,9 +1919,15 @@ and both times the mechanical half of the claim was re-derived and only the
 conversational half carries the label.
 
 The orchestrating session supplied figures for all six items and each was
-re-derived here before being written down. **Six did not hold**; every one is
-corrected in place below, with the measurement that replaces it and not as a
-footnote, because a figure relayed into a record is the record's figure.
+re-derived here before being written down. **Seven did not hold**; every one
+is corrected in place below, with the measurement that replaces it and not as
+a footnote, because a figure relayed into a record is the record's figure.
+The seventh is §14.4's, and its provenance differs from the other six: the
+brief inverted the *direction* of the `--push-docs-union` claim, the
+orchestrating session caught that itself after the first version of this
+section had been published, and §14.4 was amended against the route's own
+text. It is counted here rather than quietly fixed, because a corrected
+denominator that does not move is the one shape this file keeps catching.
 
 ### 14.1 The `OUTAGE_NA` three-state change, and its receipt is §14.3's guard-90 run
 
@@ -2122,11 +2128,10 @@ sound discriminator is *no entry between arm and disarm*, and it needs a
 sentence carries its denominator, and a journal read's denominator is its time
 bound.
 
-### 14.4 A stale-origin claim made to our own agent, which it was right to refuse
+### 14.4 A stale-origin claim our own agent was right to refuse, and the route that would have passed every assertion
 
 Mid-receipt the orchestrating session told its `d-fgfull` agent that
-`origin/main` had moved under the agent's receipt, and that it should
-therefore not take the `--push-docs-union` route. **Origin had not moved.**
+`origin/main` had moved under the agent's receipt. **Origin had not moved.**
 
 *Orchestrator-reported*, and labelled because it lives in an agent exchange
 and not on disk: the comparison was a 07:12Z `git ls-remote` against the
@@ -2149,22 +2154,84 @@ carries: a correct comparison answers a question nobody asked, confidently.
 subject is overtaken before it closes; here the subject was never pinned at
 all.
 
-**The agent's behaviour was correct and is the half worth transferring.** It
-held evidence against the instruction — its own fetch — and re-derived instead
-of obeying. **A peer's or an orchestrator's correction is not evidence.** An
-instruction from the session that launched you is direction, not measurement,
-and when it contradicts something you measured the measurement wins until
-someone re-derives it. Had the agent obeyed, the route would have been taken
-on a false premise and the receipt record would have carried a claim about a
-rebase that never happened — a green with nothing behind it, which is the one
-outcome a receipt exists to prevent.
+**The agent's behaviour was correct and is one of the halves worth
+transferring.** It held evidence against the instruction — its own fetch —
+and re-derived instead of obeying. **A peer's or an orchestrator's correction
+is not evidence.** An instruction from the session that launched you is
+direction, not measurement, and when it contradicts something you measured,
+the measurement wins until someone re-derives it.
 
-For the record on what that route is, re-read at `origin/main` here:
-`--push-docs-union` takes a receipted tree id (`tools/push_gate.sh:13`, and
-`:898` refuses with **exit 2** when it is absent), and asserts hold, take and
-announce before the lint (`:904-906`). It is not a flag that can be taken
-casually in either direction, which is why a wrong premise about origin is
-expensive on both branches.
+**And the diagnosis pointed AT a route, which is what makes the
+counterfactual the sharp half.** `--push-docs-union` is documented at
+`tools/push_gate.sh:13-16` as *"the DOCS-ONLY UNION route, the one case where
+a receipt survives a rebase"*, under two preconditions: the incoming span must
+be docs-only with no read dependency, and **every code subtree must be
+byte-identical to the receipted tree**. It is therefore the route a session
+reaches for **precisely when origin HAS moved**. So *"origin moved under your
+receipt"* is not a warning away from it — it is the argument for it, and had
+the agent accepted the claim it would have taken that route.
+
+**Every assertion on that route would then have PASSED.** Walked here against
+`do_push_docs_union` (`tools/push_gate.sh:896-921`), with the two
+discriminating steps measured rather than argued:
+
+| step | what it asserts | over an UNMOVED origin |
+|---|---|---|
+| `:910-913` | incoming span docs-only, no read dependency, else exit 5 | **measured here: `incoming paths (0)`, exit 0** |
+| `:914` | `git pull --rebase --quiet origin main` | a no-op; there is nothing to replay |
+| `:916` | all 12 `CODE_SUBTREES` byte-identical to the receipted tree, else exit 6 | **measured here: 12 of 12 same, 0 differ** |
+| `:918` | `origin/main` is an ancestor of `HEAD`, else exit 5 | trivially true |
+| `:919-920` | push, then `verify_at_origin` | `ON ORIGIN` |
+
+The incoming figure is the one worth reading twice. With origin unmoved,
+`git merge-base HEAD origin/main` **is** `origin/main` — verified here, the
+two hashes are the same string — so `union_verdict` at `:910` runs over an
+**empty** incoming span, and `PYTHONPATH= python3 tools/union_check.py` over
+exactly that range prints `incoming paths (0)` and returns **0**, measured
+here. The code-subtree figure has the same shape and its denominator is
+printed: 12 of 12 `CODE_SUBTREES` are identical across this section's own
+docs-only span `9f4c3d44..56069c4e` (measured here), because a docs-only
+commit moves no code subtree whether or not anything was rebased onto it.
+
+**So the exit code can be stated, and it is not a guess about a failure mode:
+the route would have exited 0.** That is its documented success path over an
+unmoved origin. The push would have landed, `verify_at_origin` would have
+printed `ON ORIGIN`, and the record would afterwards assert **that a receipt
+survived a rebase that never happened.**
+
+**The third transferable half, and the one worth the space: a route whose
+preconditions are ALL satisfied can still record a false fact, when the fact
+it records is that a condition was MET rather than that it OBTAINED.** This
+route checks that a rebase would be *survivable*. It has no step — and can
+have none — that checks a rebase *occurred*. Nothing here is unarmed and
+nothing is vacuous: `:913` and `:916` are real refusals with distinct exit
+codes that red on real inputs, and `assert_code_subtrees_match` prints a
+verdict per subtree either way. They pass because the world was fine, and the
+sentence the record keeps afterwards is about a hazard that was never there.
+
+**It is NOT the green-that-means-nothing family, and is recorded apart from it
+on purpose:** there the arms cannot fail, and here they can and simply did
+not. The discriminator between the two is whether a red input exists, and for
+both of these steps it does.
+
+**It IS §14.3's finding, in the push protocol instead of the engine.** There,
+a `docker start` against an already-running container returns 0 and reads as
+the cause of a restart it did not perform; here, a survive-a-rebase route over
+an unmoved origin returns 0 and reads as having survived one. Same shape, same
+cure, different subject: **an action against an already-satisfied state
+returns success and reads as the cause**, so assert the state before the
+action. In this case the state is *did origin move*, which is one
+`git rev-parse` against one `ls-remote` — and it is exactly the fact that was
+never established at the top of this subsection. The orchestrator's error and
+the route's blind spot are therefore the **same missing measurement**, taken
+once at the start and never taken at all.
+
+For the record on the rest of that route, re-read at `origin/main` here: it
+takes a receipted tree id (`:13`, and `:898` refuses with **exit 2** when it
+is absent) and asserts hold, take and announce before the lint (`:904-906`),
+with the take deliberately ahead of the union lint (`:900-903`). It is not a
+flag that can be taken casually in either direction, which is why a wrong
+premise about origin is expensive on both branches.
 
 ### 14.5 "On origin" and "in force" are different states, and `tools/` is where they come apart
 
