@@ -31,8 +31,42 @@ exit 0
 """
 #: `systemctl is-active` answers "inactive" unless an arm says otherwise, so the
 #: already-running refusal can be driven without a real unit.
+#:
+#: **AND IT SERVES THE TIMER GRID (2026-10-23).** The timer-collision detector
+#: reads this box's real timer set, which is not a fixture anybody controls:
+#: `sysstat-collect.timer` fires every ten minutes here, so an arm driven
+#: against the real manager would pass or fail on the wall clock. So
+#: `list-units` and `show` are served from files under
+#: `$ARM_WATCHER_FAKE_TIMERS_DIR`, per manager, and the DEFAULT IS AN EMPTY
+#: DIRECTORY -- which is what every pre-existing arm in this file gets: both
+#: managers enumerate zero timers and the detector clears.
+#:
+#: `show` EXITS 1 WHEN THERE IS NO FIXTURE, deliberately. A stub that invented
+#: an empty answer would hand the detector the exact reading the wrong manager
+#: hands it in production (every field answered, `LoadState` the only tell) and
+#: an arm written to prove the refusal would then prove the stub.
 SYSTEMCTL_STUB = """#!/usr/bin/env bash
 printf '%s\\n' "$@" >> "$ARM_WATCHER_SYSTEMCTL_LOG"
+mgr=system
+args=()
+for a in "$@"; do
+  if [ "$a" = --user ]; then mgr=user; else args+=("$a"); fi
+done
+dir=${ARM_WATCHER_FAKE_TIMERS_DIR:-}
+case "${args[0]:-}" in
+  list-units)
+    if [ -n "$dir" ] && [ -f "$dir/$mgr.units" ]; then cat "$dir/$mgr.units"; fi
+    exit "${ARM_WATCHER_FAKE_LIST_RC:-0}"
+    ;;
+  show)
+    unit=${args[$(( ${#args[@]} - 1 ))]}
+    if [ -n "$dir" ] && [ -f "$dir/$mgr.show.$unit" ]; then
+      cat "$dir/$mgr.show.$unit"; exit 0
+    fi
+    printf 'no fixture for %s on the %s manager\\n' "$unit" "$mgr" >&2
+    exit 1
+    ;;
+esac
 printf '%s\\n' "${ARM_WATCHER_FAKE_STATE:-inactive}"
 test "${ARM_WATCHER_FAKE_STATE:-inactive}" = active
 """
@@ -163,6 +197,10 @@ def box(tmp_path: Path):
     ctl_stub.chmod(0o755)
     stub_log = tmp_path / "systemd-run.argv"
     ctl_log = tmp_path / "systemctl.argv"
+    #: EMPTY BY DEFAULT: both managers enumerate zero timers, which is the
+    #: state every arm written before the timer grid existed expects.
+    timers = tmp_path / "timers"
+    timers.mkdir()
 
     def call(*args: str, state: str = "inactive", **env_extra: str):
         env = {
@@ -172,6 +210,7 @@ def box(tmp_path: Path):
             "ARM_WATCHER_SYSTEMCTL": str(ctl_stub),
             "ARM_WATCHER_STUB_LOG": str(stub_log),
             "ARM_WATCHER_SYSTEMCTL_LOG": str(ctl_log),
+            "ARM_WATCHER_FAKE_TIMERS_DIR": str(timers),
             "ARM_WATCHER_FAKE_STATE": state,
             #: the first-line wait is the slow part and every arm here stubs the
             #: thing that would write it, so it is cut to keep the suite quick.
@@ -181,6 +220,35 @@ def box(tmp_path: Path):
         p = subprocess.run([str(TOOL), *args], capture_output=True, text=True, env=env)
         return p.returncode, p.stdout + p.stderr
 
+    def add_timer(unit: str, manager: str = "system", **fields: str) -> None:
+        """Put one timer on a fake manager: a `list-units` row AND a `show` fixture.
+
+        The DEFAULTS ARE THE QUIET CASE and they are the measured quiet case:
+        `LoadState=loaded`, an EMPTY `NextElapseUSecRealtime` and
+        `NextElapseUSecMonotonic=0`, which is what `logrotate.timer` and
+        `hexapod-logrotate.timer` actually read on gx10-1 (2026-10-23T12:00Z).
+        A default `FragmentPath` under `/usr/lib/systemd/` makes the timer
+        VENDOR-provenance and therefore out of scope, so an arm that wants a
+        timer in scope has to say so -- which is how the scope rule itself
+        gets driven rather than assumed.
+        """
+        kind = "user" if manager == "user" else "system"
+        row = {
+            "Id": unit,
+            "LoadState": "loaded",
+            "Unit": unit.replace(".timer", ".service"),
+            "FragmentPath": f"/usr/lib/systemd/{kind}/{unit}",
+            "Persistent": "no",
+            "NextElapseUSecRealtime": "",
+            "NextElapseUSecMonotonic": "0",
+        }
+        row.update(fields)
+        with (timers / f"{manager}.units").open("a") as fh:
+            fh.write(f"{unit} loaded active waiting {unit}\n")
+        (timers / f"{manager}.show.{unit}").write_text(
+            "".join(f"{k}={v}\n" for k, v in row.items()))
+
+    call.add_timer = add_timer  # type: ignore[attr-defined]
     call.archive = archive  # type: ignore[attr-defined]
     call.argv = lambda: stub_log.read_text() if stub_log.exists() else ""  # type: ignore[attr-defined]
     pg_log = Path(os.environ["ARM_WATCHER_PUSH_GATE_LOG"])
@@ -663,3 +731,452 @@ def test_THE_END_PATH_RELEASES_NOTHING_WHEN_NOTHING_WAS_TAKEN(box):
     assert rc == 0
     assert "--release-window" not in box.gate_argv()
     assert "DONE" in log.read_text()
+
+
+# ========== THIS BOX'S OWN TIMER GRID (2026-10-23, the double void) =========
+#
+# The cross-box window take above holds ORIGIN against the OTHER box. It is a
+# tree, a mode and a due time, with NO FIELD for what else cannot run on THIS
+# box. So on 2026-10-23 `gates251f` and the system timer
+# `hexapod-nightly-receipt.timer` (`OnCalendar=09:30:00 UTC`, `Persistent=yes`,
+# starting its own receipt) ran concurrently on gx10-2 and BOTH VOIDed -- each
+# had the other's pytest processes in its `box_census.sh` census.
+#
+# These arms drive the detector that refuses that arm. EVERY ONE OF THEM USES
+# THE FAKE MANAGER, because the real timer set is not a fixture: gx10-1 has
+# `sysstat-collect.timer` at a ten-minute cadence, so an arm against the real
+# manager would pass or fail on the wall clock.
+
+
+def _systemd_stamp(epoch: int) -> str:
+    """systemd's own `NextElapseUSecRealtime` spelling: `Sat 2026-10-24 00:00:00 UTC`.
+
+    **THE REALISTIC FORM AND NOT AN ISO STAMP, on purpose.** Despite the field
+    name this value is a human date string, which is the thing the detector has
+    to parse, and a fixture that handed it `2026-10-24T03:33:15Z` would drive a
+    `date -d` the production field never reaches -- the same shape as the `\\b`
+    right edge that could not match inside `2026-10-17T05:00Z` and read "the
+    fix is absent" until a realistic fixture drove the branch.
+
+    A FORMATTER over an epoch the caller passes in: it reads no clock, so it is
+    not a second owner of the shell tools' clock (`gate_now` is, in
+    `tests/conftest.py`). The weekday is derived from the same epoch, because
+    GNU `date -d` rejects a day name that disagrees with the date.
+    """
+    import datetime as dt
+
+    return dt.datetime.fromtimestamp(epoch, dt.UTC).strftime("%a %Y-%m-%d %H:%M:%S UTC")
+
+
+def _systemd_span(total_s: int) -> str:
+    """systemd's `format_timespan` spelling: `2d 15min 597.252ms`, `1d 8h 9min 16s`.
+
+    Measured forms, gx10-1 2026-10-23T12:00Z: `systemd-tmpfiles-clean.timer`
+    reads `2d 15min 597.252ms` and `ua-timer.timer` reads `1d 8h 9min
+    16.060245s`. **`NextElapseUSecMonotonic` IS NOT MICROSECONDS** -- `systemctl
+    show` runs every `USec` property through systemd's pretty-printer -- so a
+    fixture that handed the detector an integer would test a fallback the box
+    never emits.
+
+    A formatter over a number the caller passes in; no clock in it.
+    """
+    parts = []
+    for unit, size in (("d", 86400), ("h", 3600), ("min", 60)):
+        if total_s >= size:
+            parts.append(f"{total_s // size}{unit}")
+            total_s %= size
+    parts.append(f"{total_s}.000000s")
+    return " ".join(parts)
+
+
+def _uptime_s() -> int:
+    """The clock `NextElapseUSecMonotonic` is relative to, read where the detector
+    reads it: `/proc/uptime` field 1.
+
+    A KERNEL FILE, so `tools/pytest_clock_shift` cannot move it and a monotonic
+    fixture needs no `gate_now` -- unlike the realtime one, which is in bash's
+    `date` domain and does.
+    """
+    with open("/proc/uptime", encoding="utf-8") as fh:
+        return int(float(fh.read().split()[0]))
+
+
+def _refused_nothing(box, unit: str, task: str = "99") -> None:
+    """**THE EFFECT OF A REFUSAL, which is what an arm has to assert.**
+
+    A guard green because it asserted the raise and not the state is the shape
+    that has bitten this repo repeatedly, and brief 240 put a REMOTE on the
+    far side of this particular arm: a detector that refused after taking the
+    window would leave a live `refs/push-take/*` on origin refusing the other
+    box for the length of its ceiling, and the exit code would look identical.
+
+    So: no unit was started, NO TAKE REF WAS REQUESTED, and the log was not
+    truncated.
+    """
+    assert box.argv() == "", f"nothing may be armed by a refused launch: {box.argv()}"
+    assert "--take-window" not in box.gate_argv(), (
+        "a refused arm must not have moved origin's refs: " + box.gate_argv())
+    assert not (box.archive / task / f"{unit}.log").exists(), (
+        "the refusal must fire BEFORE the log is truncated")
+
+
+def test_A_COLLIDING_REALTIME_TIMER_ON_THE_SYSTEM_MANAGER_REFUSES(box, gate_now):
+    """The incident's own shape: the nightly receipt's timer, 300 s away.
+
+    FAILS IF the detector reads only the monotonic field; if it clears a timer
+    whose realtime elapse is inside the ceiling; if it does not read the SYSTEM
+    manager at all (this timer is only on that one, which is the point --
+    `arm_watcher.sh` runs as `--user` and the colliding timer does not); or if
+    it refuses after arming or after taking the window.
+
+    `gate_now` and not `datetime.now()`: the stamp is parsed by `date -d` in
+    bash, which `tools/pytest_clock_shift` cannot move, so a stamp built in
+    Python's shifted clock would be a month in the future by the subject's
+    clock and this arm would read the CLEAR it exists to disprove.
+    """
+    box.add_timer("hexapod-nightly-receipt.timer", manager="system",
+                  FragmentPath="/etc/systemd/system/hexapod-nightly-receipt.timer",
+                  Persistent="yes",
+                  NextElapseUSecRealtime=_systemd_stamp(gate_now() + 300))
+
+    rc, out = box("--task", "99", "--unit", "t1", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 9, out
+    assert "hexapod-nightly-receipt.timer" in out, out
+    assert "by realtime" in out, out
+    #: THE `Persistent=yes` CAVEAT, printed: after downtime a persistent timer
+    #: fires at manager start, which no next-elapse field predicts, so the
+    #: figure above it UNDERSTATES the hazard and the refusal says so.
+    assert "Persistent=yes" in out, out
+    assert "UNDERSTATES THE HAZARD" in out, out
+    _refused_nothing(box, "t1")
+
+
+def test_A_COLLIDING_MONOTONIC_TIMER_ON_THE_USER_MANAGER_REFUSES(box):
+    """**A REALTIME-ONLY READ MISSES THIS ENTIRELY**, which is why both fields
+    are read: the receipt's own restore guard is monotonic.
+
+    FAILS IF the detector reads only `NextElapseUSecRealtime` (empty here, so
+    the timer would read "no next elapse"); if it cannot parse systemd's span
+    format; if it compares the span against the wall clock instead of
+    `/proc/uptime`; or if it does not enumerate the USER manager.
+    """
+    box.add_timer("hexapod-nightly-receipt.timer", manager="user",
+                  FragmentPath="/home/ryan/.config/systemd/user/hexapod-nightly-receipt.timer",
+                  Persistent="no",
+                  NextElapseUSecRealtime="",
+                  NextElapseUSecMonotonic=_systemd_span(_uptime_s() + 300))
+
+    rc, out = box("--task", "99", "--unit", "t2", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 9, out
+    assert "hexapod-nightly-receipt.timer (user)" in out, out
+    assert "by monotonic" in out, out
+    _refused_nothing(box, "t2")
+
+
+def test_MONOTONIC_ZERO_ON_A_REALTIME_TIMER_IS_NOT_A_COLLISION(box, gate_now):
+    """**THE FALSE-POSITIVE ARM. It reds the moment the `0` special case goes.**
+
+    Measured on gx10-1 2026-10-23T12:00Z: `logrotate.timer` and
+    `hexapod-logrotate.timer` are purely realtime-based and both read
+    `NextElapseUSecMonotonic=0`, as do 14 of the 18 system timers. `0` does NOT
+    mean "elapses now". A naive `monotonic < ceiling` test fires on every one
+    of them, and the detector then refuses every receipt on the box -- which is
+    worse than useless, because a refusal that refuses everything is a refusal
+    somebody switches off at 2 a.m.
+
+    FAILS IF `0` is treated as a monotonic elapse: `0 - uptime` is a large
+    NEGATIVE remaining, which is inside any ceiling, so the arm gets rc 9 and
+    the real figure (15 h away by realtime) is never reached.
+
+    The realtime value is the measured one, 2026-10-24T03:33:15Z, expressed as
+    a delta from the TOOL's clock so the arm does not expire.
+    """
+    box.add_timer("hexapod-logrotate.timer", manager="user",
+                  FragmentPath="/home/ryan/.config/systemd/user/hexapod-logrotate.timer",
+                  Persistent="yes",
+                  NextElapseUSecRealtime=_systemd_stamp(gate_now() + 55509),
+                  NextElapseUSecMonotonic="0")
+
+    rc, out = box("--task", "99", "--unit", "t3", "--ceiling", "600",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 0, out
+    assert "timers   CLEAR: 0 of 1 in-scope" in out, out
+    assert "/bin/echo" in box.argv() or "echo" in box.argv(), box.argv()
+
+
+def test_LOAD_STATE_NOT_FOUND_REFUSES_INSTEAD_OF_READING_AS_NEVER_ELAPSES(box):
+    """**THE SINGLE MOST IMPORTANT CORRECTNESS POINT, and this is its arm.**
+
+    Measured 2026-10-23T11:56Z: `systemctl show -p NextElapseUSecRealtime -p
+    NextElapseUSecMonotonic -p Persistent hexapod-logrotate.timer` with NO
+    `--user` -- the wrong manager for that unit -- returns an EMPTY realtime
+    elapse, `infinity` monotonic, `Persistent=no` and `Id=hexapod-logrotate.timer`.
+    Every field answers, confidently, with "never elapses", including the `Id`
+    a reader would check to be sure it got the right unit. The only tell is
+    `LoadState=not-found`.
+
+    FAILS IF the detector skips `LoadState`: the fixture below is exactly that
+    reading, so a reader without the assertion CLEARS it and the arm gets rc 0.
+    A clause whose subject is absent, reading as an all-clear.
+    """
+    box.add_timer("hexapod-logrotate.timer", manager="system",
+                  LoadState="not-found",
+                  FragmentPath="",
+                  Persistent="no",
+                  NextElapseUSecRealtime="",
+                  NextElapseUSecMonotonic="infinity")
+
+    rc, out = box("--task", "99", "--unit", "t4", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 9, out
+    assert "LoadState='not-found'" in out, out
+    assert "hexapod-logrotate.timer" in out, out
+    _refused_nothing(box, "t4")
+
+
+def test_THE_RECEIPTS_OWN_GUARD_IS_EXEMPT_AND_THE_WHOLE_LIST_IS_PRINTED(box):
+    """`hexapod-tier-a-restore.timer` is armed BY THE RECEIPT; refusing on it
+    would make every FULL unarmable, so excluding it is why a FULL can arm at
+    all. Excluded BY EXACT UNIT ID, never by prefix -- `hexapod-tier-a-*` would
+    also exempt a future unit nobody has measured.
+
+    AND THE WHOLE HARMLESS-LIST IS PRINTED AT THE MOMENT IT EXEMPTS ANYTHING,
+    both entries with their dated reasons: an exemption read in isolation looks
+    like a one-off, and the entry beside it is the one nobody re-derives.
+
+    FAILS IF the exclusion is dropped (rc 9 on a monotonic elapse 60 s away);
+    if it is matched by prefix or pattern rather than exact id; or if the
+    exemption is silent, or prints only the entry that fired.
+    """
+    box.add_timer("hexapod-tier-a-restore.timer", manager="user",
+                  FragmentPath="/home/ryan/.config/systemd/user/hexapod-tier-a-restore.timer",
+                  Persistent="no",
+                  NextElapseUSecRealtime="",
+                  NextElapseUSecMonotonic=_systemd_span(_uptime_s() + 60))
+
+    rc, out = box("--task", "99", "--unit", "t5", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 0, out
+    assert "EXEMPTED  hexapod-tier-a-restore.timer" in out, out
+    #: both entries, in full, with their reasons
+    assert "the receipt's own Tier A restore guard" in out, out
+    assert "hexapod-contention.timer" in out, out
+    assert "stdlib only" in out, out
+    assert "timers   CLEAR: 0 of 0 in-scope" in out, out
+    assert box.argv() != "", "an exempted timer must not block the arm"
+
+
+def test_A_BOX_WITH_NO_TIMERS_PRINTS_WHAT_IT_ENUMERATED_AND_ARMS(box):
+    """**A GREEN HAS TO BE A READ AND NOT A SILENCE**, so the count is printed
+    per manager and the denominator is IN the verdict sentence.
+
+    `timers CLEAR` over an enumeration that returned zero because it asked a
+    manager that is not running is the same sentence as a real reading of a
+    quiet box. The counts are the only difference, which is why they are not
+    beside the verdict but inside it.
+
+    FAILS IF the detector clears silently, or prints a verdict with no
+    denominator, or omits either manager.
+    """
+    rc, out = box("--task", "99", "--unit", "t6", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 0, out
+    assert "system manager: 0 timer(s) enumerated" in out, out
+    assert "user manager: 0 timer(s) enumerated" in out, out
+    assert "timers   CLEAR: 0 of 0 in-scope timer(s) elapse inside the 5100s ceiling" in out, out
+    assert "enumerated 0" in out, out
+
+
+def test_AN_ENUMERATION_THAT_CANNOT_RUN_IS_A_REFUSAL_not_an_empty_list(box):
+    """**THE EMPTY INSTRUMENT THAT EXITS 0.** A census that could not run reads
+    exactly like a quiet box in a count, so the enumeration's own exit code is
+    checked and a non-zero is a refusal.
+
+    FAILS IF the detector takes `list-units`'s output without its status: the
+    stub prints nothing and exits 1 here, which a status-blind reader turns
+    into "0 timers, clear".
+    """
+    rc, out = box("--task", "99", "--unit", "t7", "--ceiling", "5100",
+                  "--", "/bin/echo", "x", ARM_WATCHER_FAKE_LIST_RC="1")
+
+    assert rc == 9, out
+    assert "could not enumerate" in out, out
+    assert "exit 1" in out, out
+    _refused_nothing(box, "t7")
+
+
+def test_A_VENDOR_TIMER_INSIDE_THE_CEILING_IS_OUT_OF_SCOPE_AND_COUNTED(box, gate_now):
+    """**THE SCOPING DECISION'S OWN ARM.** `sysstat-collect.timer` fires every
+    TEN MINUTES on gx10-1 and `anacron.timer` hourly; a FULL receipt's ceiling
+    is 5100 s. "Any timer" therefore refuses 100% of FULL receipts here.
+
+    The predicate is narrower, and it is narrowed on a reading rather than a
+    hunch: `tools/box_census.sh` matches a `pytest` at argv[0] or argv[1], `uv
+    run pytest`, a python reaching `-m pytest`, and a `perception-tick`/`uv`
+    carrying `--replay`, and NOTHING ELSE ENTERS THE CENSUS -- so a distro
+    timer cannot put a line in one and cannot void a receipt. The readable
+    discriminator is PROVENANCE: all 18 system timers and 2 of the 4 user
+    timers here have vendor fragment paths; the two Hexapod ones are under
+    `~/.config/systemd/user`.
+
+    FAILS IF the predicate ever becomes "any timer" (rc 9), or if the
+    out-of-scope population stops being counted -- an exclusion with no
+    denominator beside it is the clause whose subject is absent.
+    """
+    box.add_timer("sysstat-collect.timer", manager="system",
+                  NextElapseUSecRealtime=_systemd_stamp(gate_now() + 41))
+    box.add_timer("anacron.timer", manager="system", Persistent="yes",
+                  NextElapseUSecRealtime=_systemd_stamp(gate_now() + 2050))
+
+    rc, out = box("--task", "99", "--unit", "t8", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 0, out
+    assert "system manager: 2 timer(s) enumerated, 0 in scope" in out, out
+    assert "2 out of scope by vendor provenance" in out, out
+
+
+def test_A_HEXAPOD_TIMER_UNDER_A_VENDOR_PATH_IS_STILL_IN_SCOPE_BY_NAME(box, gate_now):
+    """The scope rule is a UNION of three signals, which is wider than any one.
+
+    gx10-2's `hexapod-nightly-receipt.timer` is a system unit and this session
+    could not read where its fragment lives, so provenance alone would be a
+    guess about another box. The name clause reaches it wherever it is.
+
+    FAILS IF the scope test is provenance only: the fixture below has a vendor
+    fragment path, so it would be filtered out and the arm would get rc 0.
+    """
+    box.add_timer("hexapod-nightly-receipt.timer", manager="system",
+                  FragmentPath="/usr/lib/systemd/system/hexapod-nightly-receipt.timer",
+                  Persistent="yes",
+                  NextElapseUSecRealtime=_systemd_stamp(gate_now() + 900))
+
+    rc, out = box("--task", "99", "--unit", "t9", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+
+    assert rc == 9, out
+    _refused_nothing(box, "t9")
+
+
+def test_AN_UNPARSEABLE_NEXT_ELAPSE_IS_A_REFUSAL(box):
+    """An unmeasured trigger is a refusal, not a pass -- in BOTH fields.
+
+    FAILS IF a `date -d` that cannot place the realtime string, or a monotonic
+    value in neither systemd's span form nor a bare integer, is swallowed into
+    "no next elapse". `getattr`-default's shape in a shell: a wrong answer that
+    is a VALID VALUE and parses.
+    """
+    box.add_timer("hexapod-a.timer", manager="user",
+                  FragmentPath="/home/ryan/.config/systemd/user/hexapod-a.timer",
+                  NextElapseUSecRealtime="whenever it feels like it")
+    rc, out = box("--task", "99", "--unit", "ta", "--ceiling", "60",
+                  "--", "/bin/echo", "x")
+    assert rc == 9, out
+    assert "could not parse NextElapseUSecRealtime" in out, out
+    _refused_nothing(box, "ta")
+
+
+def test_AN_UNPARSEABLE_MONOTONIC_ELAPSE_IS_A_REFUSAL(box):
+    """The monotonic half of the arm above; same reason, different field."""
+    box.add_timer("hexapod-b.timer", manager="user",
+                  FragmentPath="/home/ryan/.config/systemd/user/hexapod-b.timer",
+                  NextElapseUSecRealtime="",
+                  NextElapseUSecMonotonic="soon-ish")
+    rc, out = box("--task", "99", "--unit", "tb", "--ceiling", "60",
+                  "--", "/bin/echo", "x")
+    assert rc == 9, out
+    assert "could not parse NextElapseUSecMonotonic" in out, out
+    _refused_nothing(box, "tb")
+
+
+def test_A_LOADED_TIMER_WITH_NO_NEXT_ELAPSE_AT_ALL_IS_NOT_A_COLLISION(box):
+    """`night-read-212.timer` is in exactly this state on gx10-1: loaded, empty
+    realtime, `infinity` monotonic. A genuine "no next elapse".
+
+    FAILS IF empty/`infinity` is treated as a reading rather than an absence --
+    which would refuse every arm on this box, since one of its two in-scope
+    timers is this one.
+    """
+    box.add_timer("night-read-212.timer", manager="user",
+                  FragmentPath="/home/ryan/.config/systemd/user/night-read-212.timer",
+                  NextElapseUSecRealtime="",
+                  NextElapseUSecMonotonic="infinity")
+    rc, out = box("--task", "99", "--unit", "tc", "--ceiling", "5100",
+                  "--", "/bin/echo", "x")
+    assert rc == 0, out
+    assert "timers   CLEAR: 0 of 1 in-scope" in out, out
+
+
+def test_THE_GRID_READ_MODE_ARMS_NOTHING_AND_NEEDS_NO_UNIT(box, gate_now):
+    """`--timer-grid --ceiling N` is a READ, so the detector can be run and
+    disputed without arming anything.
+
+    An instrument harder to run than the thing it guards is an instrument
+    nobody re-derives -- `box_census.sh` lived outside the repo for exactly
+    that reason. FAILS IF the read mode arms a unit, takes a window ref, or
+    requires a `--unit`/`--task` it has no use for.
+    """
+    box.add_timer("hexapod-nightly-receipt.timer", manager="system",
+                  FragmentPath="/etc/systemd/system/hexapod-nightly-receipt.timer",
+                  Persistent="yes",
+                  NextElapseUSecRealtime=_systemd_stamp(gate_now() + 300))
+
+    rc, out = box("--timer-grid", "--ceiling", "5100")
+    assert rc == 9, out
+    assert "hexapod-nightly-receipt.timer" in out, out
+    assert box.argv() == "", box.argv()
+    assert "--take-window" not in box.gate_argv(), box.gate_argv()
+
+    rc, out = box("--timer-grid", "--ceiling", "60")
+    assert rc == 0, out
+    assert "timers   CLEAR: 0 of 1 in-scope" in out, out
+    assert box.argv() == "", box.argv()
+
+
+def test_THE_TIMER_REFUSAL_CODE_IS_DISTINCT_FROM_EVERY_OTHER_ONE(box):
+    """9, and it is distinct because a caller has to tell "this box is busy"
+    from "your argv is wrong" without parsing prose.
+
+    2 is usage, 5 the log path, 6 a live unit, 7 `systemd-run`'s refusal, 8 the
+    undeclared engine outage, and `--status` owns 0, 1, 3 and 4. FAILS IF a
+    later edit reuses one of those for the timer grid.
+    """
+    import re
+
+    tool = TOOL.read_text()
+    assert "TIMER_RC=9" in tool, "the timer refusal code moved"
+
+    #: EVERY explicit exit code a `die` caller in this file passes, read from
+    #: the file rather than listed from memory: a list in a docstring is prose
+    #: and drifts, and the claim here is that the timer code collides with none
+    #: of them. `die` takes the code as its SECOND argument, so the pattern is
+    #: the closing quote of the message followed by a bare integer.
+    #: THE RIGHT EDGE HAS TO ALLOW `;;`, and that is a correction this arm made
+    #: to itself on its first run: `$` alone found {6, 7, 8} and missed the two
+    #: code-5 refusals, which are written `die "...: $LOG" 5 ;;` inside a
+    #: `case`. A census that fails toward a SMALLER population reads as "the
+    #: codes are free" -- `print what the pattern matched` before quoting any
+    #: count, so the population is in the failure message below.
+    passed = sorted(int(m) for m in
+                    re.findall(r'"\s+(\d+)\s*(?:;;)?\s*$', tool, re.M))
+    assert passed, "no `die <msg> <code>` call found at all -- the census is blind"
+    assert set(passed).issuperset({5, 6, 7, 8}), (
+        f"the pre-existing coded refusals moved; this census found {passed}, "
+        "which is fewer than the five the file had when this arm was written "
+        "(2 appears as `die <msg>` with no code and is not in this population)")
+    assert 9 not in passed, (
+        f"a literal `die ... 9` has appeared beside the timer grid's own code, "
+        f"so 9 no longer means one thing: {passed}")
+    #: and the timer refusals really do pass it, rather than a literal that
+    #: this arm would then be reading past.
+    assert re.search(r'"\$TIMER_RC"', tool), (
+        "the timer refusals no longer pass $TIMER_RC, so the constant above is "
+        "a decoration and the codes it is compared against are the wrong ones")

@@ -10,6 +10,10 @@
 #   tools/arm_watcher.sh --status --unit <name> [--task <N>] [--log <path>]
 #       Read the outcome: RUNNING, DONE, LOST MEASUREMENT, or NO LOG.
 #
+#   tools/arm_watcher.sh --timer-grid --ceiling <seconds>
+#       READ-ONLY: this box's timer grid against that ceiling. Prints what it
+#       enumerated per manager and exits 9 if an in-scope timer would collide.
+#
 # **WHY THIS FILE EXISTS.** Both boxes know the rules it enforces and both broke them
 # at the moment of typing, three times each in one week (task 192's brief):
 #
@@ -84,6 +88,445 @@ FIRST_LINE_WAIT_S=${ARM_WATCHER_FIRST_LINE_WAIT_S:-20}
 say() { printf '%s\n' "$*"; }
 die() { printf '%s\n' "$*" >&2; exit "${2:-2}"; }
 
+# =============== THE BOX THE RECEIPT RUNS ON HAS A TIMER GRID (2026-10-23) ====
+#: **THE CROSS-BOX WINDOW HOLD CANNOT SEE THE BOX THE RECEIPT RUNS ON.** Brief
+#: 240's take ref (below) holds ORIGIN against the OTHER box. It is a tree, a
+#: mode and a due time, and it has NO FIELD for what else cannot run on THIS
+#: box -- CLAUDE.md's "a dependency travels with the resource, not the diff".
+#: So until this block, nothing on either box looked at the local manager at
+#: all, and a span check answered a BOX question confidently and wrongly.
+#:
+#: Measured 2026-10-23 on gx10-2: `gates251f` and the system timer
+#: `hexapod-nightly-receipt.timer` (`OnCalendar=09:30:00 UTC`,
+#: `Persistent=yes`), which starts its OWN receipt, ran concurrently and BOTH
+#: VOIDed -- each had the other's pytest processes in its `box_census.sh`
+#: census. Two receipts, two voids, one collision that one `systemctl
+#: list-timers` would have predicted.
+#:
+#: So, BEFORE the take and BEFORE the log is truncated: enumerate this box's
+#: timers and refuse if an in-scope one will elapse inside the ceiling. The
+#: order matters twice -- an arm that refuses must not leave a take ref behind
+#: on origin, and an operator who is refused must still have last night's log.
+#:
+#: **EXIT 9.** The `die` callers in this file already own 2 (usage and every
+#: argv refusal), 5 (the log path), 6 (a live unit), 7 (`systemd-run` refused)
+#: and 8 (the undeclared engine outage), and `--status` owns 0, 1, 3 and 4. 9 is
+#: the first code no reader of this file already means something else by, so a
+#: caller can tell "this box is busy" from "your argv is wrong" without
+#: parsing prose.
+TIMER_RC=9
+
+#: ---------------------------------------------- WHICH TIMERS ARE IN SCOPE
+#: **"ANY TIMER" WOULD REFUSE EVERY RECEIPT ON THIS BOX, so it is not the
+#: predicate.** Measured on gx10-1 at 2026-10-23T12:00Z: 18 system timers and
+#: 4 user timers, and two of the system ones are `sysstat-collect.timer` at a
+#: TEN-MINUTE cadence and `anacron.timer` hourly. A FULL receipt's ceiling is
+#: 5100 s. "Any timer" therefore refuses 100% of FULL receipts here, and a
+#: refusal that refuses everything is a refusal somebody switches off at 2 a.m.
+#:
+#: **WHAT ACTUALLY VOIDS A RECEIPT IS A CLOSED POPULATION, and it is
+#: `tools/box_census.sh`'s.** Read 2026-10-23: that file matches a `pytest` at
+#: argv[0] or argv[1], `uv run pytest`, a python whose option list reaches `-m`
+#: with `pytest` after it, and a `perception-tick`/`uv` carrying `--replay`.
+#: NOTHING ELSE ENTERS THE CENSUS. `sysstat-collect`, `anacron`, `apt-daily`,
+#: `logrotate`, `man-db`, `fwupd-refresh`, `motd-news` and the other twelve run
+#: none of those forms, so they cannot put a line in a census and cannot void a
+#: receipt. The exclusion is a reading of the voiding instrument, not a guess
+#: about what looks harmless.
+#:
+#: **THE DISCRIMINATOR IS PROVENANCE, AND THAT IS A CHOICE FORCED BY THE
+#: DATAFLOW NOT BEING READABLE.** The honest question is "does the unit this
+#: timer triggers end up running pytest", and no systemd field answers it:
+#: measured here, `night-read-212.service`'s `ExecStart` is
+#: `/home/ryan/bench-archive/212/arm_night_read.sh`, so the work is in a SCRIPT
+#: BODY and an `ExecStart` text test would read the wrapper and learn nothing
+#: -- a filter that looks like dataflow and is not. What IS readable is who
+#: installed the unit. Measured, all 22 on gx10-1:
+#:
+#:   18/18 system timers        FragmentPath=/usr/lib/systemd/system/...  vendor
+#:   launchpadlib-cache-clean   /usr/lib/systemd/user/...                 vendor
+#:   snap.firmware-updater...   /etc/xdg/systemd/user/...                 vendor
+#:   hexapod-logrotate.timer    /home/ryan/.config/systemd/user/...       LOCAL
+#:   night-read-212.timer       /home/ryan/.config/systemd/user/...       LOCAL
+#:
+#: A timer is IN SCOPE if its fragment is NOT under a vendor directory, OR its
+#: own id or its triggered `Unit=` contains `hexapod`, OR its fragment could
+#: not be read at all. A union of three signals is wider than any one of them;
+#: the name clause catches gx10-2's `hexapod-nightly-receipt.timer` wherever
+#: its fragment lives (a hand-installed system unit is under
+#: `/etc/systemd/system`, which is not a vendor path, so both clauses reach
+#: it); and the unreadable clause is the fail-closed half.
+#:
+#: **FAIL CLOSED APPLIES WITHIN THE CLASS AND THE CLASS IS A MEASUREMENT.** A
+#: vendor timer is excluded on the census population above; an IN-SCOPE timer
+#: whose next elapse cannot be measured is a REFUSAL. An unmeasured trigger is
+#: never a pass.
+#:
+#: THIS IS A DECISION RECORDED WHERE IT WAS MADE: the brief that asked for this
+#: detector left the predicate open between a longer harmless-list and a
+#: narrower class, and the census population is what supports the narrow class.
+#: The cost is named rather than hidden: a VENDOR timer that one day starts
+#: running pytest, or a receipt launched by a timer installed under
+#: `/usr/lib/systemd`, would be invisible here.
+
+#: ------------------------------------------------------- THE HARMLESS-LIST
+#: Two entries, each with a dated measured reason, and the WHOLE list is
+#: printed at the moment it exempts anything -- an exemption nobody reads is
+#: how a detector quietly stops detecting. Nothing is added to this by pattern:
+#: the match is an EXACT unit id, never a prefix, because `hexapod-tier-a-*`
+#: would also exempt a future unit nobody has measured.
+#:
+#: `hexapod-contention.timer` is NOT LOADED on gx10-1 (read 2026-10-23: the
+#: user manager has four timers and it is not one of them). The entry is
+#: carried for gx10-2 regardless, because a harmless-list that is edited per
+#: box is two lists, and the one not in front of you is the stale one.
+TIMER_HARMLESS=(
+"hexapod-tier-a-restore.timer|the receipt's own Tier A restore guard; armed by this run; excluding it is why a FULL can arm at all -- 2026-10-23, gx10-1"
+"hexapod-contention.timer|stdlib only; reads two files under ~/.local/state/hexapod; writes one .txt outside the repo; system python; sub-second -- read 2026-10-23, gx10-2"
+)
+
+_timer_harmless_reason() {
+  local want=$1 entry
+  for entry in "${TIMER_HARMLESS[@]}"; do
+    if [ "${entry%%|*}" = "$want" ]; then
+      printf '%s' "${entry#*|}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+#: --------------------------------------------- THE TWO NEXT-ELAPSE FIELDS
+#: **BOTH ARE READ, AND NEITHER IS MICROSECONDS.** Measured on gx10-1 at
+#: 2026-10-23T12:00Z with `systemctl show -p NextElapseUSecRealtime -p
+#: NextElapseUSecMonotonic -p Persistent <timer>`:
+#:
+#:   NextElapseUSecRealtime=Sat 2026-10-24 00:00:00 UTC     (logrotate.timer)
+#:
+#: a HUMAN DATE STRING despite the field name, so it is parsed with `date -d`
+#: and a parse failure is a refusal.
+#:
+#:   NextElapseUSecMonotonic=2d 15min 597.252ms   (systemd-tmpfiles-clean)
+#:   NextElapseUSecMonotonic=1d 8h 9min 16.060245s           (ua-timer)
+#:
+#: **a systemd TIME SPAN STRING, not microseconds either.** `systemctl show`
+#: runs every `USec` property through systemd's own pretty-printer. This is a
+#: CORRECTION to the brief that specified this field as a µs integer; it was
+#: specified from the one timer whose value is `0`, where the two readings
+#: agree. So the span is parsed token by token and truncated DOWN to whole
+#: seconds, which is the fail-closed direction: a shorter remaining time makes
+#: a collision easier to see, never harder. A bare integer is still accepted as
+#: microseconds -- the brief's reading, carried as a documented fallback and
+#: NOT measured here, because no timer on this box emits one. Anything else is
+#: a refusal.
+#:
+#: **`0` DOES NOT MEAN "ELAPSES NOW".** Measured: `logrotate.timer` and
+#: `hexapod-logrotate.timer` are purely realtime-based and both read
+#: `NextElapseUSecMonotonic=0`, as do 14 of the 18 system timers. A naive
+#: `monotonic < ceiling` test fires on every one of them and the detector then
+#: refuses every receipt on the box -- the label-not-the-arithmetic fault, in
+#: the direction that destroys the instrument's usefulness rather than its
+#: truth. `0` and `infinity` both mean NO MONOTONIC ELAPSE.
+#:
+#: An EMPTY realtime field AND `0`/`infinity` monotonic, with
+#: `LoadState=loaded`, is a genuine "no next elapse" and is NOT a collision:
+#: `night-read-212.timer` is in exactly that state here.
+#:
+#: Monotonic is read because the receipt's own restore guard
+#: (`hexapod-tier-a-restore.timer`) is monotonic and a realtime-only read
+#: misses it entirely.
+#:
+#: **THE CLOCK `NextElapseUSecMonotonic` IS RELATIVE TO** is CLOCK_MONOTONIC,
+#: seconds since boot, and it is read from `/proc/uptime` field 1. Strictly
+#: `/proc/uptime` is CLOCK_BOOTTIME and the field is CLOCK_MONOTONIC; the two
+#: differ only by time spent suspended, which is zero on a box that does not
+#: suspend, and the difference makes this reading CONSERVATIVE rather than
+#: blind -- a larger "now" means less remaining, which is a collision seen
+#: sooner.
+_timer_monotonic_now_s() {
+  local up rest
+  read -r up rest < /proc/uptime || return 1
+  case "${up%%.*}" in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+  printf '%s' "${up%%.*}"
+}
+
+#: systemd's span format -> whole seconds, truncated DOWN. Returns 1 on
+#: anything it cannot parse, and every caller turns that into a refusal.
+#: Sub-second tokens are dropped by the truncation on purpose: a ceiling is
+#: whole seconds and 597 ms of a two-day span is not a reading anyone needs.
+_timer_span_s() {
+  local v=$1 tok num unit int us_per total_us=0
+  local -a toks=()
+  case "$v" in
+    ''|infinity) return 1 ;;
+    *[!0-9]*) ;;
+    *) printf '%s' $(( v / 1000000 )); return 0 ;;
+  esac
+  read -r -a toks <<<"$v"
+  [ "${#toks[@]}" -gt 0 ] || return 1
+  for tok in "${toks[@]}"; do
+    num=${tok%%[!0-9.]*}
+    unit=${tok#"$num"}
+    int=${num%%.*}
+    case "$int" in
+      ''|*[!0-9]*) int=0 ;;
+    esac
+    case "$unit" in
+      y|year|years)              us_per=31557600000000 ;;
+      month|months)              us_per=2629800000000 ;;
+      w|week|weeks)              us_per=604800000000 ;;
+      d|day|days)                us_per=86400000000 ;;
+      h|hour|hours)              us_per=3600000000 ;;
+      min|minute|minutes)        us_per=60000000 ;;
+      s|sec|secs|second|seconds) us_per=1000000 ;;
+      ms|msec|msecs)             us_per=1000 ;;
+      us|usec|usecs)             us_per=1 ;;
+      *) return 1 ;;
+    esac
+    total_us=$(( total_us + int * us_per ))
+  done
+  printf '%s' $(( total_us / 1000000 ))
+}
+
+#: ------------------------------------------------------------- THE CHECK
+#: Refuses with $TIMER_RC, or prints what it enumerated and returns 0.
+#:
+#: **IT PRINTS WHAT IT ENUMERATED EVEN WHEN IT FOUND NOTHING, and the
+#: denominator is IN the verdict line.** A clause whose subject is absent reads
+#: as an all-clear: `timers CLEAR` over an enumeration that returned zero units
+#: because it asked a manager that is not running is the same sentence as a
+#: real reading of a quiet box. The counts are the difference.
+_timer_grid_check() {
+  local ceiling=$1
+  local now_real now_mono
+  now_real=$(date -u +%s) || now_real=""
+  case "$now_real" in
+    ''|*[!0-9]*) die "REFUSING: cannot read the wall clock, so no timer's next
+  elapse can be placed. An unmeasured trigger is a refusal, not a pass." "$TIMER_RC" ;;
+  esac
+  now_mono=$(_timer_monotonic_now_s) || now_mono=""
+  case "$now_mono" in
+    ''|*[!0-9]*) die "REFUSING: cannot read /proc/uptime, which is the clock
+  NextElapseUSecMonotonic is relative to. A monotonic timer's elapse is then
+  unmeasurable, and an unmeasured trigger is a refusal, not a pass." "$TIMER_RC" ;;
+  esac
+
+  local total=0 scoped=0 exempt=0 hits=0
+  local counts="" hit_lines="" exempt_lines=""
+  local mgr listing rc ids_text id show rc2 line k v
+  local f_id f_load f_unit f_frag f_pers f_real f_mono
+  local m_total m_scoped m_exempt in_scope reason when due mdue ms soonest src
+  local -a sc=() ids=()
+
+  for mgr in system user; do
+    sc=()
+    [ "$mgr" = user ] && sc=(--user)
+    m_total=0 m_scoped=0 m_exempt=0
+
+    #: THE ENUMERATION IS ITSELF THE MEASUREMENT. A census that cannot run
+    #: reads the same, in a count, as a census that found nothing (the empty
+    #: instrument that exits 0), so a non-zero exit here is a refusal and not
+    #: an empty list.
+    listing=$("$SYSTEMCTL" "${sc[@]}" list-units --type=timer --all \
+      --no-pager --no-legend 2>&1)
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+      die "REFUSING: could not enumerate the $mgr manager's timers (exit $rc).
+  The enumeration IS the measurement: an empty list from a census that could
+  not run reads exactly like a quiet box, so this is a refusal.
+  systemctl said: $listing" "$TIMER_RC"
+    fi
+
+    #: The unit id is the field ending in `.timer`, not field 1: a not-found
+    #: unit is printed with a leading bullet and field 1 is then the bullet.
+    ids_text=$(printf '%s\n' "$listing" |
+      awk '{for (i = 1; i <= NF; i++) if ($i ~ /\.timer$/) { print $i; break }}')
+    ids=()
+    if [ -n "$ids_text" ]; then
+      mapfile -t ids <<<"$ids_text"
+    fi
+
+    for id in "${ids[@]}"; do
+      m_total=$(( m_total + 1 ))
+      total=$(( total + 1 ))
+      show=$("$SYSTEMCTL" "${sc[@]}" show --no-pager \
+        -p Id -p LoadState -p Unit -p FragmentPath -p Persistent \
+        -p NextElapseUSecRealtime -p NextElapseUSecMonotonic "$id" 2>&1)
+      rc2=$?
+      if [ "$rc2" -ne 0 ]; then
+        die "REFUSING: \`systemctl show\` failed for $id on the $mgr manager
+  (exit $rc2). A timer whose fields cannot be read cannot be cleared.
+  systemctl said: $show" "$TIMER_RC"
+      fi
+      f_id="" f_load="" f_unit="" f_frag="" f_pers="" f_real="" f_mono=""
+      while IFS= read -r line; do
+        k=${line%%=*}
+        v=${line#*=}
+        case "$k" in
+          Id)                      f_id=$v ;;
+          LoadState)               f_load=$v ;;
+          Unit)                    f_unit=$v ;;
+          FragmentPath)            f_frag=$v ;;
+          Persistent)              f_pers=$v ;;
+          NextElapseUSecRealtime)  f_real=$v ;;
+          NextElapseUSecMonotonic) f_mono=$v ;;
+        esac
+      done <<<"$show"
+      [ -n "$f_id" ] || f_id=$id
+
+      #: **`LoadState` IS ASSERTED BEFORE ANY OTHER FIELD IS BELIEVED, AND IT
+      #: IS THE WHOLE CORRECTNESS OF THIS BLOCK.** Measured 2026-10-23T11:56Z
+      #: on gx10-1 -- `systemctl show -p NextElapseUSecRealtime -p
+      #: NextElapseUSecMonotonic -p Persistent hexapod-logrotate.timer`, with
+      #: NO `--user`, i.e. against the wrong manager for that unit:
+      #:
+      #:   NextElapseUSecRealtime=
+      #:   NextElapseUSecMonotonic=infinity
+      #:   Persistent=no
+      #:   Id=hexapod-logrotate.timer
+      #:   LoadState=not-found
+      #:
+      #: EVERY FIELD ANSWERED, confidently, with "never elapses" -- including
+      #: `Id=`, which echoes the name back and is the field a reader would
+      #: check to be sure it got the right unit. The only tell is
+      #: `LoadState=not-found`. A reader that skips it gets a clean "no
+      #: collision" for every timer it asked the wrong manager about: a clause
+      #: whose subject is absent, reading as an all-clear.
+      #:
+      #: Masked counts the same as not-found and refuses too. That is
+      #: deliberate and it has a cost worth naming: masking a timer makes every
+      #: arm on the box refuse until it is unmasked or named in the
+      #: harmless-list. The alternative is excluding a unit on evidence nobody
+      #: read, which is the fault above.
+      if [ "$f_load" != loaded ]; then
+        die "REFUSING: $id on the $mgr manager reads LoadState='$f_load', not
+  'loaded'. Its next-elapse fields answer anyway -- an unloaded unit reports
+  an EMPTY realtime elapse and an 'infinity' monotonic one, which is a
+  confident 'never elapses' about a unit that is not there. Measured
+  2026-10-23 by asking the system manager for a user timer: every field
+  answered and only LoadState said so.
+  A unit that cannot be read cannot be cleared, so this is a refusal rather
+  than a pass. Unmask or fix the unit, or name it in the harmless-list with a
+  dated measured reason.
+  NOTHING HAS BEEN ARMED and no window ref was taken." "$TIMER_RC"
+      fi
+
+      #: Scope (see the provenance block above). The fail-closed clause is
+      #: last: an unreadable fragment path is IN scope, never out of it.
+      in_scope=0
+      case "$f_frag" in
+        /usr/lib/systemd/*|/lib/systemd/*|/etc/xdg/systemd/*|/usr/share/*) ;;
+        *) in_scope=1 ;;
+      esac
+      case "$f_id$f_unit$id" in
+        *hexapod*) in_scope=1 ;;
+      esac
+      [ "$in_scope" = 1 ] || continue
+
+      if reason=$(_timer_harmless_reason "$f_id"); then
+        exempt=$(( exempt + 1 ))
+        m_exempt=$(( m_exempt + 1 ))
+        exempt_lines="$exempt_lines  EXEMPTED  $f_id ($mgr) -- $reason"$'\n'
+        continue
+      fi
+
+      scoped=$(( scoped + 1 ))
+      m_scoped=$(( m_scoped + 1 ))
+
+      due="" mdue=""
+      if [ -n "$f_real" ]; then
+        when=$(date -d "$f_real" +%s 2>/dev/null) || when=""
+        case "$when" in
+          ''|*[!0-9]*)
+            die "REFUSING: could not parse NextElapseUSecRealtime for $f_id on
+  the $mgr manager: '$f_real'. Despite the field's name this is a human date
+  string, and \`date -d\` could not place it -- so this timer's trigger is
+  UNMEASURED, which is a refusal and not a pass." "$TIMER_RC" ;;
+        esac
+        due=$(( when - now_real ))
+      fi
+      case "$f_mono" in
+        ''|0|infinity) ;;
+        *)
+          ms=$(_timer_span_s "$f_mono") || ms=""
+          case "$ms" in
+            ''|*[!0-9]*)
+              die "REFUSING: could not parse NextElapseUSecMonotonic for $f_id
+  on the $mgr manager: '$f_mono'. It is a systemd time span (e.g.
+  '2d 15min 597.252ms') or a bare microsecond integer, and this is neither --
+  so a monotonic trigger is UNMEASURED, which is a refusal and not a pass." \
+                "$TIMER_RC" ;;
+          esac
+          mdue=$(( ms - now_mono )) ;;
+      esac
+
+      soonest="" src=""
+      if [ -n "$due" ]; then
+        soonest=$due
+        src=realtime
+      fi
+      if [ -n "$mdue" ] && { [ -z "$soonest" ] || [ "$mdue" -lt "$soonest" ]; }; then
+        soonest=$mdue
+        src=monotonic
+      fi
+      #: No next elapse at all, on a LOADED unit, is not a collision.
+      [ -n "$soonest" ] || continue
+      #: `<=` and not a two-sided test ON PURPOSE: a next elapse already in the
+      #: past is an OVERDUE timer about to fire, which is more hazardous than
+      #: one due in an hour, not less.
+      if [ "$soonest" -le "$ceiling" ]; then
+        hits=$(( hits + 1 ))
+        hit_lines="$hit_lines  $f_id ($mgr) in ${soonest}s by $src -- Persistent=$f_pers, triggers $f_unit"$'\n'
+        hit_lines="$hit_lines      NextElapseUSecRealtime=$f_real"$'\n'
+        hit_lines="$hit_lines      NextElapseUSecMonotonic=$f_mono"$'\n'
+      fi
+    done
+    counts="$counts  $mgr manager: $m_total timer(s) enumerated, $m_scoped in scope, $m_exempt exempt"$'\n'
+  done
+
+  if [ -n "$exempt_lines" ]; then
+    #: THE WHOLE LIST, at the moment it exempts anything: an exemption read in
+    #: isolation looks like a one-off, and the entry beside it is the one
+    #: nobody will re-derive.
+    say "timers   harmless-list fired; the WHOLE list is:"
+    for reason in "${TIMER_HARMLESS[@]}"; do
+      say "           ${reason%%|*} -- ${reason#*|}"
+    done
+    printf '%s' "$exempt_lines"
+  fi
+
+  if [ "$hits" -gt 0 ]; then
+    die "REFUSING: $hits of $scoped in-scope timer(s) on THIS box elapse inside
+  the ${ceiling}s ceiling (enumerated $total: see the counts below).
+
+$hit_lines
+  **Persistent=yes MEANS NEXT-ELAPSE UNDERSTATES THE HAZARD.** After downtime
+  a persistent timer fires at MANAGER START, which no next-elapse field
+  predicts: the field answers 'when, if the manager keeps running', and a
+  reboot inside the window is a trigger with no field at all. This detector
+  does not try to detect that case. It says so, and the Persistent value of
+  every collider is printed above so the reader can weigh it.
+
+  WHY THIS IS A REFUSAL. 2026-10-23 on gx10-2: gates251f and
+  hexapod-nightly-receipt.timer (OnCalendar=09:30:00 UTC, Persistent=yes,
+  starting its own receipt) ran concurrently and BOTH voided -- each had the
+  other's pytest processes in its box_census.sh census. The cross-box window
+  take cannot see it: a hold is a tree, a mode and a due time, with no field
+  for what else cannot run on this box.
+
+$counts
+  NOTHING HAS BEEN ARMED, no window take ref was taken, and the log has not
+  been touched. Wait for the timer, stop it by name, or shorten the ceiling
+  below its next elapse." "$TIMER_RC"
+  fi
+
+  printf '%s' "$counts"
+  #: THE DENOMINATOR IS IN THE VERDICT SENTENCE, not beside it.
+  say "timers   CLEAR: 0 of $scoped in-scope timer(s) elapse inside the ${ceiling}s ceiling (enumerated $total; $(( total - scoped - exempt )) out of scope by vendor provenance; $exempt exempt by the harmless-list)"
+}
+
 TASK="" UNIT="" CEILING="" LOG="" WORKDIR="" MODE=arm TAKE_REF=""
 CMD=()
 while [ $# -gt 0 ]; do
@@ -94,6 +537,10 @@ while [ $# -gt 0 ]; do
     --log)     LOG="${2-}"; shift 2 || die "--log needs a value" ;;
     --workdir) WORKDIR="${2-}"; shift 2 || die "--workdir needs a value" ;;
     --status)  MODE=status; shift ;;
+    #: A READ-ONLY read of this box's timer grid against a ceiling, so the
+    #: detector below can be run and disputed without arming anything. It
+    #: needs no unit and no task: it writes nothing and starts nothing.
+    --timer-grid) MODE=timer-grid; shift ;;
     --end)     MODE=end; shift ;;
     #: 240: the window take ref to release, passed by the unit's own
     #: `ExecStopPost=` as a plain argument. NOT recomputed here: the expiry
@@ -105,6 +552,21 @@ while [ $# -gt 0 ]; do
     *)         die "unknown argument: $1 (the command goes after --)" ;;
   esac
 done
+
+#: ------------------------------------------------------------ --timer-grid
+#: Handled here, ahead of the unit and log assertions, because it is a READ:
+#: it needs only a ceiling, it writes nothing, and requiring a `--unit` and a
+#: `--task` for it would make the instrument harder to run than the thing it
+#: guards.
+if [ "$MODE" = timer-grid ]; then
+  test -n "$CEILING" || die "--timer-grid needs --ceiling <seconds>: the question
+  is whether a timer elapses inside a ceiling, so there is no answer without one"
+  case "$CEILING" in
+    ''|*[!0-9]*) die "--ceiling must be whole seconds, got: $CEILING" ;;
+  esac
+  _timer_grid_check "$CEILING"
+  exit 0
+fi
 
 test -n "$UNIT" || die "--unit is required"
 case "$UNIT" in
@@ -343,6 +805,14 @@ CMD[0]="$PROG"
 
 "$SYSTEMCTL" --user is-active --quiet "$UNIT" 2>/dev/null &&
   die "REFUSING: $UNIT is already active; stop it by name or pick another unit" 6
+
+#: **THE BOX'S OWN TIMER GRID, BEFORE THE TAKE AND BEFORE THE TRUNCATION.**
+#: The unit being free is not the box being free. See the block beside
+#: `_timer_grid_check` for the 2026-10-23 double void this closes; the
+#: placement is load-bearing twice over -- a refused arm must not leave a
+#: take ref on origin, and it must not have destroyed the previous log to
+#: say no.
+_timer_grid_check "$CEILING"
 
 : > "$LOG" || die "cannot write the log: $LOG"
 STARTED=$(date -u +%FT%TZ)
