@@ -38,11 +38,16 @@ means this file is behind and the handoff wins.
 - The addressing gate's first live result is POSITIVE: the 11 utterances it
   refused since 00:04Z were speech from no person present (Ryan: "I was not in
   the room, the robot did not see a person in view, and none of those recent
-  turns were from me"). The 02:1xZ shadow ruling is WITHDRAWN. BUT THE LIVE
-  ROBOT IS IN SHADOW: Ryan ran 101's line at 02:16:33Z and gx10-1 restarted
-  into it (child 2396882) before the correction arrived; the undo is his one
-  line (decision 102), then gx10-1's ordered restart. His last real turn was
-  "What else was in the news today?" (his word, for the step 6 read's label).
+  turns were from me"). The 02:1xZ shadow ruling is WITHDRAWN and the gate is
+  BACK IN ENFORCE: Ryan ran 102's line at 02:25:17Z, gx10-1 restarted at
+  02:25:28Z (child 2472060; the knob unset in its environ; /health enforce).
+  The shadow interval (02:16:44Z to 02:25:28Z) saw 0 gate rows and 0 overheard
+  turns: it measured nothing and cost nothing. His last real turn was "What
+  else was in the news today?" (his word, the step 6 read's boundary).
+- THE STORE HAS NO FIELD THAT ANSWERS "WAS HE IN THE ROOM" (gx10-1, 03:5xZ):
+  71 of 86 `person.enter` rows in the window carry `retired_from`, so they are
+  track re-keys, not arrivals; consulting it would have said "five arrivals"
+  during the cluster. Presence is his word until an instrument exists.
 - Known live faults: the face feed can go empty for minutes with the camera
   healthy (241's instruments live; step 5's read with Ryan present owed); the
   head could follow the wrong key for one man (242 live and measured gone in
@@ -73,7 +78,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 02:5xZ)
+## Queues (2026-10-23 03:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -83,12 +88,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    publish when it lands (picking up `BRAIN_DECIDE_ADDRESSED=1` if Ryan has
    appended it, decision 100); the dismissal first-week count once rows
    exist; Ryan's next music ask and next turns are the reads for 256 and 228.
-4. The publishes as they land: 228 step 1b and 256 step 3a (ee33fd7d, on
-   origin), then 256 step 3b/3c, 254, 257.
-5. 243's live arm RIDES the next FULL window (ruled in 01:5xZ, again at
-   02:2xZ): the
-   `four_gates.sh` header change (SHARED_INFRA, FULL on its own), Tier A
-   STOPPED about seventy minutes, 7200 s ceiling.
+4. NOW: the 228 step 6 read (three populations kept apart: A enforce
+   00:04:48Z to 02:16:44Z, 21 gate rows, 11 refused; B shadow, 0 gate rows;
+   C enforce since 02:25:28Z, 0 gate rows so far), then the FULL window,
+   RULED 03:5xZ TO ARM NOW UNATTENDED on Ryan's standing word (the job grid
+   prints and never holds): the `four_gates.sh` header change (built, 360 and
+   10,001 passed, three lints at 0) plus 243's live arm, Tier A STOPPED about
+   seventy minutes, 7200 s ceiling. Its one gated restart publishes 7913e58e
+   (255 step 3), 584e9dbf (254) and everything between; 257 as it lands.
+5. (folded into 4.)
 6. The owed reads: a stranger's losing vote and a bank below `K_PROTOTYPES`
    for 237; 230 step 5; 226/227's joint day for Ryan's word on the stare;
    233's first ANNOUNCE observation; 224 unmeasured until a stranger stands
@@ -117,10 +125,9 @@ decision service):
 Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 253 (9e6d8c91), 255 step 1 (468c6fd3).
 
-## Open on Ryan (2026-10-22 22:5xZ)
+## Open on Ryan (2026-10-23 03:5xZ)
 
-Decision 102: one line to remove the shadow knob from brain.env (the robot is in
-shadow since 02:16:44Z; gx10-1 restarts when it is gone).
+Decision 102 answered by his hand 02:25:17Z (enforce verified).
 Decision 100: one line appended to brain.env so the 'addressed' question starts
 measuring (gx10-1 cannot write the file; until then 255 step 3 sets three floors
 of four). 99 answered 22:5xZ.
