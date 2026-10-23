@@ -1988,3 +1988,58 @@ def test_AN_EXPIRED_WINDOW_IS_SWEPT_LIKE_ANY_OTHER_TAKE(work):
     got = gate(work, "--push-docs")
     assert got.returncode == 0, got.stdout
     assert take_refs(work) == [], "the dead window was not swept"
+
+
+def test_THE_REFUSAL_RESOLVES_A_TREE_IT_HAS_NEVER_FETCHED(work, tmp_path):
+    """**THE BRANCH WHOSE PRECONDITION WAS THE COMPLEMENT OF ITS CALLER'S.**
+
+    Step 1's tree field first read `git rev-parse "$sha^{tree}"` against the
+    LOCAL object store. `refs/push-take/*` is not in the default fetch
+    refspec, so the other box's receipted commit is never here -- while this
+    box's own commits always are, and `assert_no_take` SKIPS this box's own
+    refs. **The resolving case and the calling case were disjoint by
+    construction**, so `(unfetched: <sha>)` was not a rare degradation but
+    the normal output of the only caller that prints it. Measured on its
+    first live use against gx10-1's gates251b window, 2026-10-23.
+
+    This drives the real situation and not a simulation of it: a SECOND
+    clone makes a commit, pushes a window take ref pointing at it, and the
+    first clone has no way to have seen that object. Against the pre-fix
+    line this arm reads `(unfetched: …)`; with the fetch it reads the tree.
+    """
+    other = tmp_path / "otherbox"
+    subprocess.run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(other)],
+                   check=True, capture_output=True)
+    git(other, "config", "user.email", "o@example.invalid")
+    git(other, "config", "user.name", "o")
+    git(other, "config", "commit.gpgsign", "false")
+    (other / "docs" / "theirs.md").write_text("theirs" + NL)
+    git(other, "add", "-A")
+    git(other, "commit", "-qm", "the other box's receipted commit")
+    their_sha = git(other, "rev-parse", "HEAD")
+    their_tree = git(other, "rev-parse", "HEAD^{tree}")
+    ref = f"refs/push-take/receipt-boxB-{gate_now() + 900}"
+    git(other, "push", "-q", "origin", f"HEAD:{ref}")
+
+    #: THE CONTROL: this clone genuinely cannot resolve it yet. Without this
+    #: the arm would pass on a fixture that happened to share the object,
+    #: which is how the defect survived being written.
+    assert subprocess.run(["git", "rev-parse", "--quiet", "--verify",
+                           f"{their_sha}^{{tree}}"], cwd=work,
+                          capture_output=True).returncode != 0, \
+        "the fixture already has the object; this arm would prove nothing"
+
+    commit_docs(work, "two")
+    got = gate(work, "--push-docs")
+
+    assert got.returncode == 14, got.stdout
+    assert their_tree in got.stdout, (
+        "the refusal did not resolve the tree it was refusing on", got.stdout)
+    assert "unfetched" not in got.stdout, got.stdout
+
+    #: AND IT LEFT NO REF BEHIND. `FETCH_HEAD` and not a named probe, because
+    #: a refusal is the one path nobody watches and a named ref would
+    #: accumulate there unseen -- the stray-ref fault one level in, on the
+    #: local box instead of origin.
+    local = git(work, "for-each-ref", "--format=%(refname)", "refs/tmp")
+    assert local == "", f"the refusal left refs behind: {local}"

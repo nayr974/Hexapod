@@ -589,10 +589,38 @@ assert_no_take() {
     esac
     say "REFUSING: $kind."
     say "  take     $ref"
-    #: The TREE, which step 1 asked for and which was being discarded. Read
-    #: from the ref's own object, and `(unfetched)` rather than a blank when
-    #: this box has not fetched it -- an absence that says so.
-    tree=$(git rev-parse --quiet --verify "$sha^{tree}" 2>/dev/null || echo "(unfetched: $sha)")
+    #: **THE TREE, AND THE FIRST VERSION OF THIS LINE RESOLVED ONLY WHERE IT
+    #: WAS NOT NEEDED.** Step 1 asks the refusal to name the tree. It read
+    #: `git rev-parse "$sha^{tree}"` against the LOCAL object store --
+    #: which holds the other box's receipted commit only by coincidence,
+    #: because `refs/push-take/*` is not in the default fetch refspec. So
+    #: the resolving case was "the ref is mine" and `assert_no_take` SKIPS
+    #: my own refs: **the success path and the calling path were disjoint by
+    #: construction**, and `(unfetched: <sha>)` was not a rare degradation
+    #: but the normal output of the only caller that prints it. Measured on
+    #: its first live use, 2026-10-23, refusing gx10-1's gates251b window.
+    #:
+    #: A branch whose precondition is the COMPLEMENT of its caller's, which
+    #: is its own shape: ask which caller reaches it, then ask whether that
+    #: caller can ever satisfy it.
+    #:
+    #: So the object is fetched. `FETCH_HEAD` and not a named ref
+    #: (gx10-1): a named probe leaves a ref behind on every refusal, and a
+    #: refusal is the one path nobody watches, so the leftovers pile up
+    #: exactly where they are not noticed.
+    #:
+    #: **BOUNDED, BECAUSE A REFUSAL MUST STAY CHEAP.** `--filter=blob:none`
+    #: takes the commit and its trees and no file contents, which is all
+    #: `^{tree}` needs; between two boxes sharing history it is usually
+    #: nothing at all, and on a box far behind it is bounded rather than a
+    #: whole clone. Every failure -- no network, an old server with no
+    #: filter support, a ref deleted between the listing and now -- falls
+    #: back to the sha, which is still an identity a reader can chase.
+    tree=$(git rev-parse --quiet --verify "$sha^{tree}" 2>/dev/null)
+    if [ -z "$tree" ] && git fetch --quiet --filter=blob:none origin "$ref" 2>/dev/null; then
+      tree=$(git rev-parse --quiet --verify "FETCH_HEAD^{tree}" 2>/dev/null)
+    fi
+    tree=${tree:-"(unfetched: $sha)"}
     say "  tree     $tree"
     say "  expires  $(date -u -d "@$expiry" +%FT%TZ)  (in $((expiry - $(date -u +%s)))s)"
     say "  what it owns is in the announcement and the hold record, not here:"
