@@ -6,8 +6,8 @@
 # so the unit could not follow ~/.config/hexapod/brain.env when the speech
 # engines moved to gx10-2 (bench/17/speech-box.env). This script is what the
 # barriers call instead: it resolves the health URL from the SAME env the brain
-# reads, and keeps the barrier's shape -- `-m 2` per probe, one probe a second,
-# 600 tries, a timeout is a refusal to start.
+# reads, and keeps the barrier's shape -- `--max-time 2` per probe, one probe a
+# second, 600 tries, a timeout is a refusal to start.
 #
 #   deploy/wait-engine.sh tier-a|tier-b|tts|stt   wait, then exit 0
 #   deploy/wait-engine.sh tts --print-url         print the URL, probe nothing
@@ -55,7 +55,26 @@
 # serves health somewhere else than its service URL; nothing needs them today.
 # =================================================================
 
+# THE BOUND IS 600 PROBES, NOT 600 SECONDS, AND BOTH LINES NOW PRINT THE CLOCK.
+# Task 243's amendment (2026-10-23 21:48Z). This script used to report
+# `$((i * interval))` as the time it waited: the sum of its own sleeps, which
+# equals wall time only when every probe is instant -- i.e. never in the case
+# the refusal exists for. The seven refusals of 2026-10-23 03:52-05:03Z each
+# printed "600 s" where systemd's own per-exec stamps give 603.6 s (results
+# 243 section 2.7), and a LAN target that drops packets would make each probe
+# cost its whole `--max-time` and the same line would still say "600 s" against
+# a true ~1806 s. So: `started_epoch` is taken ONCE at entry and every figure
+# this script prints is now `now - started_epoch`, with the probe COUNT beside
+# it rather than multiplied into it. The two are different quantities and the
+# refusal line names both.
+
 set -uo pipefail
+
+# ONE stamp, taken at entry, before any argument is parsed or any file is read:
+# every elapsed figure below is a subtraction from this. Epoch seconds, so the
+# subtraction is arithmetic and never a `date -d` parse (`date -d "$x +1
+# minute"` reads `+1` as a zone, task 112's trap).
+started_epoch="$(date -u +%s)"
 
 engine=""
 tries=600
@@ -97,6 +116,9 @@ env_value () {
     sed -n "s/^[[:space:]]*${key}=//p" "$ENV_FILE" | tail -n 1 \
         | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
 }
+
+# Seconds since entry, from the clock. NOT `i * interval`.
+elapsed_s () { printf '%s' "$(( $(date -u +%s) - started_epoch ))"; }
 
 # scheme://authority[/path...] -> scheme://authority/health, ws -> http.
 derive_health () {
@@ -157,15 +179,20 @@ fi
 i=0
 while [ "$i" -lt "$tries" ]; do
     i=$((i + 1))
-    if curl -sf -m "$probe_timeout" "$url" >/dev/null 2>&1; then
+    # EVERY probe carries its own ceiling. `--max-time` bounds the WHOLE
+    # operation, name resolution included (curl 8.5.0 here reports AsynchDNS),
+    # so no hung endpoint can hold this ExecStartPre open past
+    # tries * (probe_timeout + interval). Spelled long so that deleting it is
+    # a visible edit; tests/deploy/test_unit_barriers.py asserts it is here.
+    if curl -sf --max-time "$probe_timeout" "$url" >/dev/null 2>&1; then
         # One line, so brain.log records WHICH box the barrier cleared against
         # -- the arm the brain came up on is then in the log, not inferred.
-        echo "wait-engine: $engine healthy at $url (probe $i)"
+        echo "wait-engine: $engine healthy at $url (probe $i, $(elapsed_s) s elapsed)"
         exit 0
     fi
     [ "$once" -eq 1 ] && break
     sleep "$interval"
 done
 
-echo "wait-engine: $engine did not answer $url in $((i * interval)) s ($i probes, -m ${probe_timeout}); refusing to start (see START ORDER AND THE BARRIER in deploy/brain.service)" >&2
+echo "wait-engine: $engine did not answer $url in $(elapsed_s) s elapsed ($i probes at ${interval} s, --max-time ${probe_timeout}); refusing to start (see START ORDER AND THE BARRIER in deploy/brain.service)" >&2
 exit 1

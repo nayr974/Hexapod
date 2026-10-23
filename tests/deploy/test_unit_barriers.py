@@ -42,6 +42,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -992,3 +993,268 @@ def test_the_last_tier_a_assignment_in_the_file_wins(tmp_path: Path):
     )
     assert got.returncode == 0, got.stderr
     assert got.stdout.strip() == f"http://{FIXTURE_HOST}:19300/health"
+
+
+# ------------------------------------------- task 243 amendment: the barrier's
+# ------------------------------------------- own clock, and the probe's ceiling
+#
+# WHY THESE ARMS EXIST. `deploy/wait-engine.sh` reported `$((i * interval))` as
+# the time it had waited: the sum of its own sleeps, which equals wall time only
+# when every probe is instant -- i.e. never in the case the refusal exists for.
+# On 2026-10-23 the tier-a barrier refused SEVEN times between 03:52:19Z and
+# 05:03:15Z and printed "600 s" every time, against 603.6 s from systemd's own
+# per-exec stamps (results 243 section 2.7). The error was small there because a
+# closed loopback port refuses in ~6 ms; on the LAN arm, where a dropped SYN
+# makes each probe cost its whole `--max-time`, the same line would print
+# "600 s" against a true ~1806 s.
+#
+# NOTHING HERE CAN START A REAL ENGINE OR A REAL WAIT. Every arm puts a `curl`
+# of its own first on `$PATH`, points the barrier at RFC 5737 TEST-NET-1 through
+# `BRAIN_TIER_A_HEALTH_URL`, hands it a `BRAIN_ENV_FILE` under `tmp_path` so the
+# real `~/.config/hexapod/brain.env` is never opened, and drives the script
+# BARE -- `subprocess.run([script, ...])`, never a shell pipeline whose exit
+# would be the last command's. The stub RECORDS ITS ARGV, and the arms assert on
+# that recording: `--max-time` is pinned by reading what the probe was actually
+# called with, not by grepping the script.
+#
+# WHY NO `gate_now` HERE. `tools/pytest_clock_shift` moves Python's calendar
+# clock and not `time.monotonic` (`tools/pytest_clock_shift.py:89-90`), and
+# these arms compare a DURATION the script computed from bash's `date -u +%s`
+# against a DURATION measured with `time.monotonic`. A constant offset cancels
+# out of both, so there is no two-clock-domain crossing to cure: `gate_now` is
+# for a fixture that builds a STAMP a shell tool will read, which none of these
+# do.
+
+#: `in <N> s elapsed` on the refusal line, and `probe <i>, <N> s elapsed` on the
+#: success line. Anchored on the word `elapsed`, which the pre-fix script does
+#: not print at all: an arm below that silently matched `in 3 s (` would pin
+#: nothing, so the pattern is deliberately one the unfixed script cannot satisfy.
+_REFUSED_ELAPSED = re.compile(r"did not answer \S+ in (\d+) s elapsed")
+_HEALTHY_ELAPSED = re.compile(r"healthy at \S+ \(probe (\d+), (\d+) s elapsed\)")
+
+#: A `curl` that answers from the environment and never opens a socket.
+#: `STUB_SLEEP` is how long the probe BLOCKS, which is what makes the loop
+#: counter and the wall clock diverge; `STUB_SUCCEED_ON` is the probe number it
+#: finally answers on. Written for `/bin/sh`, with every expansion defaulted
+#: because the stub runs with no `set -u` of its own.
+_CURL_STUB = """#!/bin/sh
+printf '%s\\n' "$*" >> "$STUB_ARGV_LOG"
+sleep "${STUB_SLEEP:-0}"
+n=$(wc -l < "$STUB_ARGV_LOG")
+if [ -n "${STUB_SUCCEED_ON:-}" ] && [ "$n" -ge "${STUB_SUCCEED_ON}" ]; then
+    exit 0
+fi
+exit 1
+"""
+
+
+@pytest.fixture
+def probe_stub(tmp_path: Path):
+    """A `curl` first on `$PATH` that records its argv and never dials."""
+    bin_dir = tmp_path / "stub-bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "curl"
+    stub.write_text(_CURL_STUB)
+    stub.chmod(0o755)
+    log = tmp_path / "curl-argv.log"
+    log.write_text("")
+    return bin_dir, log
+
+
+def _run_barrier(
+    tmp_path: Path,
+    probe_stub,
+    *args: str,
+    sleep: str = "0",
+    succeed_on: str = "",
+    timeout: float = 60.0,
+) -> tuple[subprocess.CompletedProcess, float, list[str]]:
+    """Drive `wait-engine.sh tier-a` bare, with the probe stubbed.
+
+    Returns the completed process, the wall seconds the run took measured with
+    `time.monotonic` (NOT a calendar clock), and the stub's recorded argv lines.
+    """
+    bin_dir, log = probe_stub
+    env = {
+        "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+        "HOME": str(tmp_path),
+        # Never the real file: this one holds nothing and is read instead.
+        "BRAIN_ENV_FILE": str(tmp_path / "absent.env"),
+        # Unroutable by construction, and the stub would not dial it anyway.
+        "BRAIN_TIER_A_HEALTH_URL": f"http://{FIXTURE_HOST}:18300/health",
+        "STUB_ARGV_LOG": str(log),
+        "STUB_SLEEP": sleep,
+        "STUB_SUCCEED_ON": succeed_on,
+    }
+    t0 = time.monotonic()
+    got = subprocess.run(
+        [str(WAIT_ENGINE), "tier-a", *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+    )
+    wall = time.monotonic() - t0
+    lines = [ln for ln in log.read_text().splitlines() if ln.strip()]
+    return got, wall, lines
+
+
+def test_the_barrier_in_these_arms_never_reaches_a_real_engine(
+    tmp_path: Path, probe_stub
+):
+    """THE CONTROL, with its denominator: every probe went to the stub.
+
+    An arm that asserted the figures while the barrier quietly talked to the
+    live engine on :18300 would be measuring the box, not the script. The stub
+    records one line per call, so `3 tries -> 3 recorded calls` is the proof
+    that the real `curl` was never the one that ran.
+    """
+    got, _, lines = _run_barrier(tmp_path, probe_stub, "--tries", "3", "--interval", "0")
+    assert got.returncode == 1, got.stderr
+    assert len(lines) == 3, lines
+    assert all(f"http://{FIXTURE_HOST}:18300/health" in ln for ln in lines), lines
+
+
+def test_every_probe_carries_an_explicit_max_time_ceiling(tmp_path: Path, probe_stub):
+    """`--max-time` on EVERY probe, read off what the probe was called with.
+
+    A readiness barrier is a BOUND (CLAUDE.md, task 108): past it the unit fails
+    and `Restart=on-failure` brings it back. A probe with no ceiling of its own
+    can hold an `ExecStartPre` open indefinitely against a hung endpoint, which
+    is not a bound at all. Pinned by the stub's argv rather than by grepping the
+    script, so a ceiling that is present in the source but not passed to the
+    process cannot satisfy it.
+    """
+    got, _, lines = _run_barrier(tmp_path, probe_stub, "--tries", "4", "--interval", "0")
+    assert got.returncode == 1, got.stderr
+    assert len(lines) == 4, lines
+    for ln in lines:
+        assert "--max-time 2" in ln, ln
+
+
+def test_the_ceiling_is_the_probe_timeout_and_not_a_literal(tmp_path: Path, probe_stub):
+    """`--probe-timeout N` reaches the probe as `--max-time N`."""
+    got, _, lines = _run_barrier(
+        tmp_path, probe_stub, "--once", "--probe-timeout", "7"
+    )
+    assert got.returncode == 1, got.stderr
+    assert len(lines) == 1, lines
+    assert "--max-time 7" in lines[0], lines[0]
+    assert "--max-time 2" not in lines[0], lines[0]
+
+
+def test_the_refusal_reports_the_clock_and_not_the_sum_of_its_sleeps(
+    tmp_path: Path, probe_stub
+):
+    """THE ARM THE AMENDMENT ASKS FOR: the counter and the clock DIVERGE.
+
+    The stub blocks 1.5 s, longer than `--interval 1`, so with 3 tries the loop
+    arithmetic `i * interval` is **3** while the wall clock is about
+    `3 * 1.5 + 2 * 1 = 6.5` s. The pre-fix script printed the 3. The assertions
+    are two-sided: the figure must be at least the blocking time (so the counter
+    cannot satisfy it) and no more than the measured wall plus a second (so a
+    raw epoch second, or the stamp itself, cannot satisfy it either).
+    """
+    got, wall, lines = _run_barrier(
+        tmp_path, probe_stub, "--tries", "3", "--interval", "1", sleep="1.5"
+    )
+    assert got.returncode == 1, got.stderr
+    assert len(lines) == 3, lines
+    m = _REFUSED_ELAPSED.search(got.stderr)
+    assert m is not None, got.stderr
+    reported = int(m.group(1))
+    assert reported >= 6, (reported, wall, got.stderr)
+    assert reported <= wall + 1, (reported, wall, got.stderr)
+    # The COUNT is still beside the clock: they are different quantities and
+    # the line names both. `3 probes at 1 s` is not `3 s`.
+    assert "3 probes at 1 s" in got.stderr, got.stderr
+
+
+def test_the_elapsed_figure_is_the_clock_when_the_counter_says_zero(
+    tmp_path: Path, probe_stub
+):
+    """The sharpest mutant: `i * interval` is **0** and the wall is ~2.1 s.
+
+    With `--interval 0` the sum of the sleeps is zero no matter how long the
+    probes took, so the pre-fix line read "in 0 s" -- a barrier reporting that
+    it waited no time at all after waiting. Nothing about the loop counter can
+    produce the figure this asserts.
+    """
+    got, wall, lines = _run_barrier(
+        tmp_path, probe_stub, "--tries", "3", "--interval", "0", sleep="0.7"
+    )
+    assert got.returncode == 1, got.stderr
+    assert len(lines) == 3, lines
+    m = _REFUSED_ELAPSED.search(got.stderr)
+    assert m is not None, got.stderr
+    reported = int(m.group(1))
+    assert reported >= 2, (reported, wall, got.stderr)
+    assert reported <= wall + 1, (reported, wall, got.stderr)
+
+
+def test_the_success_line_reports_the_clock_too(tmp_path: Path, probe_stub):
+    """The cleared barrier says how long it waited, beside the probe number.
+
+    This is the figure the live arm wanted and did not have: on 2026-10-23 the
+    tier-a barrier cleared on probe 407 and `brain.log` recorded the 407 but not
+    the 408.6 s (results 243 section 2.7). The probe number is a count of
+    attempts; the seconds are the brain's absence.
+    """
+    got, wall, lines = _run_barrier(
+        tmp_path, probe_stub, "--tries", "9", "--interval", "0",
+        sleep="0.5", succeed_on="3",
+    )
+    assert got.returncode == 0, got.stderr
+    assert len(lines) == 3, lines
+    m = _HEALTHY_ELAPSED.search(got.stdout)
+    assert m is not None, got.stdout
+    assert int(m.group(1)) == 3, got.stdout
+    reported = int(m.group(2))
+    assert reported >= 1, (reported, wall, got.stdout)
+    assert reported <= wall + 1, (reported, wall, got.stdout)
+
+
+def test_the_timeout_path_still_exits_nonzero_and_names_its_subject(
+    tmp_path: Path, probe_stub
+):
+    """THE CONTRACT THIS CHANGE MUST NOT MOVE, pinned because it is load-bearing.
+
+    `exit 1` past the bound is what makes this a barrier: the start fails and
+    `Restart=on-failure` (`deploy/brain.service`) brings the unit back. A
+    timeout silently converted into `exit 0` would start the brain against a
+    dead engine, which is the whole fault task 243 exists to remove. This arm
+    was GREEN on the unfixed script and pins nothing new; it is here so that the
+    clock change cannot take the contract with it.
+    """
+    got, _, _ = _run_barrier(tmp_path, probe_stub, "--once")
+    assert got.returncode == 1, (got.returncode, got.stdout, got.stderr)
+    assert got.stdout == "", got.stdout
+    assert "did not answer" in got.stderr, got.stderr
+    assert f"http://{FIXTURE_HOST}:18300/health" in got.stderr, got.stderr
+    assert "refusing to start" in got.stderr, got.stderr
+    assert "tier-a" in got.stderr, got.stderr
+
+
+def test_the_help_text_survived_the_header_edit(tmp_path: Path):
+    """`usage ()` prints `sed -n '2,30p'` OF ITS OWN SOURCE.
+
+    The amendment's explanatory paragraph was first written into the header and
+    pushed the Exit-status block out of that range, so `--help` truncated
+    mid-sentence with no test to notice. The paragraph now sits BELOW the
+    banner. This pins the coupling: any future comment inserted above line 30
+    silently rewrites the help text.
+    """
+    got = subprocess.run(
+        [str(WAIT_ENGINE), "--help"],
+        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+             "HOME": str(tmp_path),
+             "BRAIN_ENV_FILE": str(tmp_path / "absent.env")},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert got.returncode == 0, got.stderr
+    assert got.stderr == "", got.stderr
+    assert "Exit status:" in got.stdout, got.stdout
+    assert "the engine answered /health" in got.stdout, got.stdout
+    assert "--print-url" in got.stdout, got.stdout
