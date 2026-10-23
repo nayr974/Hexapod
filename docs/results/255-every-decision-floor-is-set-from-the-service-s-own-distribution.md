@@ -1409,7 +1409,9 @@ test 0`, `foreign=0` at every census, `dirty-lines` 0 both ends, mode agreed
 by wrapper and header. Classifier's reason line, quoted as the brief asks:
 **"LIGHT: no perception path, no replay-marked test, no shared test
 infrastructure, and nothing collected only by test-overlay"**, span 10 paths.
-Suite 10,079 passed, 14 skipped, 17 deselected, 1 xfailed.
+Suite **10,106 passed**, 14 skipped, 17 deselected, 1 xfailed, read from the
+receipt's own `gates/test.log` (see 8.11: the figure first written here was
+10,079 and belonged to a different tree).
 
 ### 8.1 The quantity, and why no ordinary counter was ever going to catch it
 
@@ -1605,3 +1607,51 @@ a change there this hour.
    drive the crossing at N and N-1 and the row's once-per-spell shape, and
    none of that is a measurement of the robot.
 3. The announcement-emitting repair in 8.9, filed with 251 §12.9.
+
+### 8.11 THE SUITE COUNT I FIRST PUBLISHED BELONGED TO ANOTHER TREE
+
+Section 8 first read "10,079 passed", and the commit that landed it says the
+same. **gates255c's own test gate counted 10,106.** The 10,079 was a local
+`make test` I ran BEFORE the final rebase, so it is a true figure about a tree
+that was never receipted and never pushed -- which is the same fault as 8.9's
+tree id wearing a different coat: a number read correctly, attached to the
+wrong subject, and not re-read in the call that quoted it. The commit message
+stays wrong, per the rule that the wrong commit stays and the next one says
+what happened.
+
+**Reconciled per file**, as a suite-count difference must be. The 27 are all
+in `tests/test_arm_watcher.py`, from gx10-1's two detector commits
+(`7594e238`, `8dfb0ecc`, +937 lines) which entered this tree at the rebase:
+26 added `def test_` and one of them is
+`@pytest.mark.parametrize("mode", ["arm", "grid"])`, so it collects as two.
+26 + 1 = 27, and 10,079 + 27 = 10,106. The file collects 60 tests at this
+tree. Nothing of this span's own changed count.
+
+### 8.12 A REPORTING FAULT IN THE UNION PUSH'S OWN OUTPUT (not a gate fault)
+
+`push_gate.sh:832` prints `tail -5 "$log"` of the union test. `make test`
+runs TWO pytest invocations -- the main one and the replay-marked one -- so
+the last five lines are always the SECOND one's summary, which on this box
+deselects everything:
+
+```
+  UNION-TEST 7 skipped, 10131 deselected, 2 warnings in 2.20s
+union test exit 0  (full output kept at .union-test.log)
+```
+
+Read at face value that is a gate that ran nothing and passed. The real
+figure, four hundred lines up the same log, is `10106 passed, 14 skipped, 17
+deselected, 1 xfailed in 599.13s`. **The gate itself is sound** -- its verdict
+comes from `$rc` and from `grep -c '^FAILED '`, never from the tail, and the
+file's own comment at `:841` says exactly why ("a summary parsed from a
+guessed position is how a collection list was once read as a failure list").
+What is wrong is the human-facing line, and it is the same fault one step
+along: a summary read from a guessed POSITION in a multi-invocation log. The
+displayed number is systematically the one that proves least.
+
+Worth fixing because the two readings are not distinguishable by eye on the
+day a union test really does run nothing. The cheap repair is to print the
+LAST line matching `passed|failed|error` rather than the last five, or to
+print each invocation's summary with its selector beside it. `push_gate.sh`
+is shared infrastructure, so this is filed rather than taken here, with
+results 251 §12.9's items.
