@@ -76,8 +76,12 @@ appended there and the rule line here added or amended. Compacted
   Ryan's; record the box's reading before and after.
 - Secrets in gitignored `.env`; never commit a token, key or private URL;
   `git status` before every push.
-- A log or ledger row records the LENGTH of Ryan's text, never the text.
-  (incidents: task 72)
+- NO PRIVACY RULE (Ryan, 2026-10-23, verbatim: "there is no privacy concern in general, this is my personal hobby project for me myself and I"; the repo is
+  private). Logs, ledger rows, the console, results and messages may carry his
+  words and the robot's. Lengths and counts stay the DEFAULT in records and
+  messages to save tokens, a line quoted when the finding needs it; the
+  secrets rules are security, not privacy, and stand. (incidents: task 72;
+  decision 107)
 - A ledger reader selects keys by NAME against the text-bearing list
   (`turn_cut.partial`, `tts_trace.$.clauses`); a length test is not a text
   test; never `SELECT json` on a text-bearing source. (incidents: task 82,
@@ -135,8 +139,8 @@ appended there and the rule line here added or amended. Compacted
   checkpoint together: the vendor's serve line is the BASE, the live argv
   diffed against it for policy divergences (`--host 127.0.0.1`, served name,
   `--scheduling-policy priority`, GMU, MTP off boot 1); never binary-search
-  flags one outage at a time; `--enable-log-requests` is DROPPED (it logs his
-  conversations). (incidents: task 53; task 55; 194 stage 3, 2026-10-16)
+  flags one outage at a time; `--enable-log-requests` is DROPPED (it floods
+  the engine log). (incidents: task 53; task 55; 194 stage 3, 2026-10-16)
 - A bulk download runs detached (`nohup` or a container); "low memory" is
   believed only after `/proc/pressure/memory` and `MemAvailable` in one
   call. No watcher is the thing doing the work; a detached job has a
@@ -175,8 +179,9 @@ appended there and the rule line here added or amended. Compacted
 - A brief's constraints bind every agent it launches and SAYS so; every
   brief that could touch docker, the live engine, the Pi, the other box or
   the NVMe carries the refusals in its text; a self-reported crossing is a
-  crossing. `brain.log` CARRIES TRANSCRIPTS: a grep returns counts or the
-  one field, never raw lines. (incidents: 2026-09-25; task 50 H)
+  crossing. A `brain.log` grep returns counts or the one field by default
+  (tokens, decision 107), raw lines when the finding needs them. (incidents:
+  2026-09-25; task 50 H)
 - Every new input type is validated at the API boundary and refused as 400;
   its first exercise is a malformed payload on a stand-in; `Restart=` is
   read against the exit an engine death produces. (incidents: task 53 C.1)
@@ -300,11 +305,11 @@ appended there and the rule line here added or amended. Compacted
 - A renderer is rendered against the EMPTY store too (a placeholder is a
   `<tr>`); a field picker is checked against the ROUTE'S ANSWER through the
   client. (incidents: task 112 C.1, C.3)
-- `state` row KEYS carry Ryan's content (`curiosity.<slug>`): a census in a
-  RECORD, log, test or message counts by prefix and never lists; a grouping
-  function ASSERTS it reduced its input. HIS OWN CONSOLE, behind his token,
-  lists everything (Ryan, 2026-10-23: "why can't I see the curiosities in the
-  UI?"; brief 262). (incidents: 2026-09-26; 190; 223; 262)
+- `state` row KEYS carry Ryan's content (`curiosity.<slug>`): a census counts
+  by prefix by default (tokens; decision 107 withdrew the privacy reading); a
+  grouping function ASSERTS it reduced its input; the console lists everything
+  (Ryan, 2026-10-23: "why can't I see the curiosities in the UI?"; brief 262).
+  (incidents: 2026-09-26; 190; 223; 262)
 - A key WHITELIST drops the field that answers the question: a redaction
   helper DUMPS unknown keys by name and type; a discard counter is not a
   playback counter; the console's chat panel renders from the LIVE STREAM.

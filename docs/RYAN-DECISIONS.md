@@ -51,6 +51,10 @@ phantom tap and one console click clears it.**
 
 ## Answered
 
+### 107. There is no privacy rule (ANSWERED 2026-10-23 21:44Z, his own session, unasked)
+
+**His words:** "there is no privacy concern in general, this is my personal hobby project for me myself and I" (on brief 262's reasoning). **Effect:** the lengths-never-text, counts-never-lists and transcript-grep rules are withdrawn as privacy rules everywhere (logs, ledger, console, results, messages); lengths and counts stay the default in records and messages to save tokens (his 2026-10-23 token word), a line quoted when a finding needs it. The secrets rules (tokens, keys, env files) are security and stand. The repo is private (unauthenticated GitHub read 404, 2026-10-23 21:44Z).
+
 ### 103. The reply window and when gaze decay may close a conversation (asked and ANSWERED 2026-10-23 15:29Z, his own session)
 
 **What.** Three of his turns went overheard right after a conversation (brief 259). The addressing state closes an OPEN conversation on gaze decay at any moment, and the reply window is 20 s (decision 94) based at the START of the robot's speech.

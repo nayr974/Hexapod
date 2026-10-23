@@ -171,7 +171,10 @@ decision service):
 Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 253 (9e6d8c91), 255 step 1 (468c6fd3).
 
-## Open on Ryan (2026-10-23 20:0xZ)
+## Open on Ryan (2026-10-23 21:4xZ)
+
+Decision 107 answered 21:xxZ: no privacy rule anywhere; counts and lengths
+stay the default in records to save tokens; secrets rules stand.
 
 Decision 103 answered 15:2xZ (30 s window from speech end; brief 260). Decision
 106 open: nothing silences the robot unless the engine says 'dismissal'

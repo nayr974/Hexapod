@@ -45,7 +45,7 @@ the record rule stands unchanged for everything that leaves the console
    the EMPTY store too. Keep the tiles and bucket table.
 4. Tests: the route against a store seeded by calling the writers; the empty
    store; the limit cap; the token refusal (401 before anything is read). A
-   test fixture never contains his words; seeded text is synthetic.
+   test fixture uses synthetic text.
 5. Nothing new is logged: the route writes no row, no log line carries an
    item's text; assert by a log capture in the test.
 6. Results: the census from step 1 with each card's before and after, the
@@ -53,5 +53,7 @@ the record rule stands unchanged for everything that leaves the console
 
 Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
 turn to the robot's live session; the brain's live store is not read from
-gx10-2; results and messages carry counts and field NAMES, never an item's
-text; receipt hold announced one line; report once at DONE in the fixed shape.
+gx10-2; results and messages carry counts and field NAMES by default (tokens;
+decision 107: no privacy rule); receipt hold announced one line; report once at DONE in the fixed shape.
+
+AMENDMENT 2026-10-23 21:44Z: Ryan, verbatim: "there is no privacy concern in general, this is my personal hobby project for me myself and I" (decision 107). The ruling section above stands and its reason is simpler: there is no privacy rule anywhere in this system. Counts and lengths remain the default in results and messages to save tokens.
