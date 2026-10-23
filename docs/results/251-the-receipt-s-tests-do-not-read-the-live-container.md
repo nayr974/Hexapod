@@ -2344,3 +2344,168 @@ and none was moved.** Every finding here is in `tools/`, in the receipt
 machinery and in this record — the arming, pushing and verification chain —
 and nothing the robot does or says is touched, so no row of the architecture
 of record makes a claim this span could make true or false.
+
+## 15. The union test display enumerates every summary, and its first live exercise was on the other box (gx10-1)
+
+This section exists because the record had a hole the source did not. The
+display fix landed on origin at 14:23:33Z as `a02057a3` (tree `52af0788`,
+`tools/push_gate.sh` **+56/−1**, `tests/test_push_gate.py` **+240/−2**, both
+`--numstat`) and §13 and §14 were written the same afternoon without it:
+§14.6's `:832` is **`four_gates.sh`'s** `NOT APPLICABLE` outage branch and
+`:832` here is **`push_gate.sh`'s** union-test display, two different files
+sharing a line number, and the near-conflation while writing this section is
+the reason the file names are spelled out in every sentence below.
+
+### 15.1 The defect was that the healthy state and the broken one rendered the same
+
+**The finding is gx10-2's**, 2026-10-23, made against this file. `make test`
+runs **two** pytest invocations — the suite, then the replay gate alone, both
+from the `Makefile`'s `test` target — and the second deselects nearly
+everything. `tools/push_gate.sh:832`'s display was `tail -5 "$log"`, so it
+always rendered the **second** one. On gx10-2's own pre-fix push the displayed
+line was `7 skipped, 10131 deselected in 2.20s` while `10106 passed in
+599.13s` sat about 400 lines up the same log (*relayed from gx10-2, and
+quoted in `push_gate.sh:839` as shipped; not measured here*).
+
+The defect was not ugliness. `7 skipped, 10131 deselected in 2.20s` is
+**indistinguishable by eye from a union test that ran nothing**, which is this
+repo's own fault family — a failure mode and the healthy state with one
+rendering. The repair is not "the other tail" and not `head`/`sed -n`:
+picking a summary by POSITION is the same fault with a new offset, and the
+log's shape moves whenever the `Makefile`'s `test` target does. Every summary
+line is now printed **with its line number**, preceded by the **match count**,
+so the display carries its own denominator and no reader needs to know how
+many invocations `make test` makes.
+
+### 15.2 The census is exactly reproducible, and its published description is wrong twice
+
+The shipped comment (`tools/push_gate.sh:857-869`) says the pattern was built
+from *"the 62 archived `gates/test.log` files under `~/bench-archive/`
+(2026-10-08..2026-10-23)"*. **The figure is exact and the sentence naming its
+population is wrong in two independent ways**, both recovered here by
+reconstruction rather than by asking.
+
+**Re-measured here, 2026-10-23, with the shipped `sumpat` verbatim:**
+
+| population | logs | lines | 0 | 1 | 2 |
+|---|---|---|---|---|---|
+| **as published** | **62** | **113** | **2** | **7** | **53** |
+| `find ~/bench-archive -name test.log`, path depth 4 or 5, as the tree stood before 13:17:32Z | **62** | **113** | **2** | **7** | **53** |
+| every `test.log` under `~/bench-archive`, now | 67 | 123 | 2 | 7 | 58 |
+| only `*/gates/test.log`, as the sentence describes, now | 53 | 97 | 2 | 5 | 46 |
+
+Row 2 reproduces the published figure in every cell, so the census's real
+population is settled and not guessed: `test.log` files two or three
+directories below `~/bench-archive`, before `gates251h` wrote the 13:17 log.
+The two errors in the sentence are therefore:
+
+1. **It was not restricted to `gates/`.** 12 of the files it read sit directly
+   in a run directory — 219 ×2, 225, 227 ×3, 232, 235 ×3, task147 ×2 — from
+   before the `gates/` subdirectory convention. (`218/test.log` and
+   `task149-20261009/test.log` have that shape too but fell outside the depth
+   bound; they are item 2's.) The `gates/`-only reading yields 53 / 97 today
+   and cannot reach 113 against an archive that only grows.
+2. **It was depth-bounded, and three files fell outside the bound** —
+   `218/test.log` and `task149-20261009/test.log` at depth 3, and
+   `194/stage4-gates/gates194s4/gates/test.log` at depth 6. Each carries two
+   summary lines, so **6 summary lines were never examined** by the census that
+   validated the pattern.
+
+**Neither error reaches the conclusion, which is why it survived.** Both
+zero-match logs and all seven one-summary logs were inside the bound, so the
+hard cases — the ones the pattern was built to handle — were all read. What
+was missed was six lines of the easy case. The pattern is unchanged and the
+arms are unaffected; this is a defect in `push_gate.sh:858`'s prose, carried
+here rather than pushed as a code span of its own.
+
+**THE TRANSFERABLE HALF: A CENSUS PUBLISHES ITS COMMAND, NOT A DESCRIPTION OF
+ITS POPULATION.** "The 62 files under `~/bench-archive/`" reads as a complete
+sweep of a named directory. A glob with a fixed depth is invisible in that
+sentence, and so is a path element that excludes a quarter of the matches — and
+the figure being right is not evidence that the sentence is. This is the
+mildest instance of this file's own "print what the pattern matched" family:
+the denominator was correct, the population was mis-described, and only a
+reconstruction that had to hit every cell of the distribution could tell which
+of the two readings the census had actually made.
+
+The two zero-match logs are `251/gates251d/gates/test.log` and
+`pushgatefix-20261016/gates/test.log`, ending `make: *** [Makefile:69: test]
+Terminated` and `[Makefile:52: test] Terminated` respectively — which is
+precisely the run `tail -5` rendered as progress dots.
+
+### 15.3 The first live exercise, and the route that was the only one that could give it
+
+**`--push` could not exercise this fix, including the `--push` that landed
+it.** A receipted code push runs neither the union lint nor the union test, so
+`a02057a3`'s own push produced no union-test display at all;
+`--push-docs-union` is the only route that calls `union_lint code`, and
+therefore the only one that reaches `:832`. A claim to the contrary was made
+in this session and is retracted here.
+
+*Relayed from gx10-2, not measured here.* Its next `--push-docs-union` (255
+closed, origin `8708864f`, code tree `27877dca`, `gates255g` LIGHT) gave the
+fix its first live exercise, with both invocations enumerated:
+
+```
+  UNION-TEST 1193:10114 passed, 14 skipped, 17 deselected, 1 xfailed ... in 604.28s
+  UNION-TEST 1208:7 skipped, 10139 deselected, 2 warnings in 2.22s
+```
+
+**The ellipsis in the first line is gx10-2's own**, present in the message as
+relayed; the warnings count between `1 xfailed` and `in 604.28s` is therefore
+**not recorded here** and the line is not a complete quote. The second line is
+complete. What the pair shows is the whole point of the change: line 1208 is
+the display `tail -5` used to print alone, and line 1193 — the 604-second
+invocation that actually proves something — is now beside it with the distance
+between them legible as line numbers rather than hidden.
+
+**A live rendering of the output a display fix was written for is stronger
+evidence than its own arms**, which is gx10-2's phrasing and the reason this
+is a section rather than a line: the arms simulate a two-summary log, and this
+is one.
+
+### 15.4 The arms, and the one thing the change was required not to move
+
+Five arms in `tests/test_push_gate.py`, each driving the real script through
+the real `--push-docs-union` route:
+
+* `test_BOTH_PYTEST_SUMMARIES_ARE_SHOWN_WITH_THEIR_LINE_NUMBERS`
+* `test_A_DESELECT_EVERYTHING_LOG_IS_SHOWN_AND_NOT_CALLED_A_PASS`
+* `test_ZERO_MATCHABLE_SUMMARIES_IS_SAID_LOUDLY_WITH_ITS_COUNT`
+* `test_THE_DISPLAY_CHANGE_DID_NOT_MOVE_THE_VERDICT`
+* `test_THE_SUMMARY_PATTERN_HAS_ONE_OWNER_IN_THE_SCRIPT`
+
+The fourth is the load-bearing one. **The verdict path is byte-identical**:
+the exit code echoed at `push_gate.sh:888`, the red branch at `:889-893`
+and the anchored FAILED count at `:897` are untouched (`rc` is captured at
+`:831`, before the display block, and the display is `:832-887`), and the display is downstream
+of all three. A display that could change a verdict would be a worse fault
+than the one being fixed.
+
+The zero-match branch (`:874-884`) prints the count, says
+`NO SUMMARY LINE FOUND -- 0 matched`, names the two archived instances, points
+the reader at the whole log, states that the verdict is the exit code and the
+anchored count and **never this display**, and only then falls back to
+`tail -5` — labelled, for the terminated case. That is the `e3b0c442` shape
+refused explicitly: a display with no subject must not read as a quiet
+success.
+
+### 15.5 What this section does not verify
+
+**pytest: ABSENT, and deliberately**, for the reason §14.7 gives — a pytest
+process in this worktree enters a concurrent receipt's `box_census.sh`
+population as a foreign process and can VOID the other box's gate. This span
+is docs-only, one path, this file.
+
+**The zero-match branch has no live instance.** Both of its archived instances
+predate it; it has arms and no run has executed it. Same state as §14.6's
+subject, in a different file, and not to be confused with it.
+
+**The live exercise is gx10-2's reading, relayed.** This box saw no
+`--push-docs-union` output for the fix: gx10-1's pushes since `a02057a3` have
+all been `--push-docs`, which runs `union_lint docs` and never reaches `:832`
+at all.
+
+**No row of `docs/architecture/personality.md` moves for section 15.** The
+subject is the push machinery's display; nothing the robot does or says is
+touched.
