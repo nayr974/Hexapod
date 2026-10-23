@@ -1591,8 +1591,9 @@ arming box, `arm_watcher.sh` already prints the tree in its first log line and
 `push_gate.sh:282` already owns the OWNS string. The announcement is the last
 link in the chain still assembled by hand from values sitting two inches away.
 The repair is for the arm to EMIT the line ready to send. Filed with results
-251 §12.9; not built here, because `arm_watcher.sh` is gx10-1's and it landed
-a change there this hour.
+8.13's list below -- NOT 251 §12.9, which holds two other items; see 8.13.
+Not built here, because `arm_watcher.sh` is gx10-1's and it landed a change
+there this hour.
 
 ### 8.10 What is owed from this section
 
@@ -1606,7 +1607,8 @@ a change there this hour.
    production, per the rule for a rule that cannot be exercised: the arms
    drive the crossing at N and N-1 and the row's once-per-spell shape, and
    none of that is a measurement of the robot.
-3. The announcement-emitting repair in 8.9, filed with 251 §12.9.
+3. The announcement-emitting repair in 8.9. Owed, and owed HERE: see 8.13
+   for why the three "filed with 251 §12.9" lines in this section were wrong.
 
 ### 8.11 THE SUITE COUNT I FIRST PUBLISHED BELONGED TO ANOTHER TREE
 
@@ -1653,5 +1655,61 @@ Worth fixing because the two readings are not distinguishable by eye on the
 day a union test really does run nothing. The cheap repair is to print the
 LAST line matching `passed|failed|error` rather than the last five, or to
 print each invocation's summary with its selector beside it. `push_gate.sh`
-is shared infrastructure, so this is filed rather than taken here, with
-results 251 §12.9's items.
+is shared infrastructure in the plain sense, so this is filed rather than
+taken here. **Both halves of that sentence were wrong; see 8.13.**
+
+### 8.13 "FILED WITH 251 §12.9" WAS A GESTURE, AND THE REASON I GAVE FOR NOT ACTING WAS WRONG
+
+Two corrections from gx10-1, both against this section, and the second one
+changed a decision rather than a sentence.
+
+**1. Nothing was filed.** Three lines above said a repair was "filed with
+results 251 §12.9's items". §12.9 is "Owed from this section" and holds
+exactly two: the `arm_watcher.sh` ceiling check (§12.8) and
+`pytest_clock_shift.py --check`'s calendar wording (§12.7). Read just now, it
+holds those two and nothing else. **I wrote "filed" and did not file** -- the
+phrase pointed at a list that was never appended to, which is a claim about a
+record the record does not bear, and the same shape as 8.9's tree id and
+8.11's suite count: a true-sounding reference to something not read. Three
+instances in one section, from one habit of writing the citation before doing
+the filing. The owed items for this section are 8.10's list and this one;
+nothing of mine is in 251 §12.9.
+
+gx10-1 also supplied the provenance I should have cited for 8.12's premise,
+and both citations check out at this tree: results 251 **§8 :491-492** carries
+the two invocations' summary lines side by side (`9844 passed ... in 576.04s`
+and `5 passed, 2 skipped, 9871 deselected ... in 72.86s`), and **§9 item 4
+:644-646** reconciles them -- 9878 either way. So `make test`'s two
+invocations were already a documented fact, and 8.12's contribution is only
+that `tail -5` always shows the second one.
+
+**2. `push_gate.sh` IS NOT SHARED INFRASTRUCTURE IN THE SENSE THAT DECIDES
+THE MODE, AND THAT IS THE CORRECTION THAT COST SOMETHING.**
+`tools/receipt_mode.py:81-87`'s tuple is five entries -- `tests/conftest.py`,
+`tools/pytest_clock_shift`, `pyproject.toml`, `Makefile`,
+`tools/four_gates.sh` -- and `tools/push_gate.sh` is not one of them. Read in
+the file at this tree. I used "shared infrastructure" in the plain English
+sense and then let it do the work of the classifier's sense, which is a
+specific tuple, and declined a repair on the strength of it. **The real cost
+was a LIGHT receipt of about twelve minutes, not the seventy-minute FULL my
+sentence implied.** gx10-1 took it in `gates251i` (tree `52af0788`, LIGHT, 2
+paths, exit 0) within the hour.
+
+That is a worse error than the other two today, because the other two were
+figures and this was a REASON: it did not merely misstate the record, it
+talked me out of a cheap repair I had already identified and argued for. The
+rule it breaks is the one about reading a knob's polarity from its parser
+before setting it, generalised -- a word that names a mechanism is read
+against the mechanism, and "shared infrastructure" has a parser in this repo
+(`receipt_mode.py`) whose answer I never asked for. The classifier's whole
+point is that mode is not a judgement; I made it one, in the direction of
+doing less.
+
+And gx10-1's replacement has a measured positive control for the branch 8.12
+only argued for: of 62 archived `gates/test.log` files, **2 carry no summary
+line at all**, both ending `make: *** [Makefile:69: test] Terminated` -- which
+is exactly the run the old `tail -5` rendered as five rows of progress dots.
+113 summary lines over 62 logs, 53 carrying two and 7 carrying one. A
+zero-match log now announces itself instead of reading as silence, and the
+verdict path (`:833`, the `:834-840` red branch, `:842`'s anchored count) is
+byte-identical.
