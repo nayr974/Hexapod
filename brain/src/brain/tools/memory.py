@@ -81,6 +81,7 @@ lock, so run it OFF the event loop". `brain.store.Store` is built for it
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import datetime as _dt
 import hashlib
 import logging
@@ -147,6 +148,137 @@ def fact_key(who: str, kind: str, fact: str) -> str:
 def curiosity_key(question: str) -> str:
     """`curiosity.<slug>`."""
     return f"curiosity.{slug(question)}"
+
+
+def _since_ok(stamp: Any, since: str | None) -> bool:
+    """`since` is a DATE and the stamps are ISO; a prefix compare is the test.
+
+    Lexicographic on `YYYY-MM-DD...` is chronological, which is the one
+    property that makes this safe without parsing. A row with no readable
+    stamp is KEPT when no bound was asked for and DROPPED when one was: an
+    unknown date cannot be shown to satisfy a bound, and silently passing it
+    would make `since` look like it worked.
+    """
+    if since is None:
+        return True
+    text = str(stamp or "")
+    return len(text) >= 10 and text[:10] >= since
+
+
+def _recall_facts(store: Any, query: str, about: str | None,
+                  since: str | None, counts: dict[str, int]) -> list[str]:
+    """`state` rows under the `fact.` grammar, matched on their own words.
+
+    **`curiosity.` IS NOT READ HERE**, and the prefix is spelled rather than
+    inferred from "everything the memory tools write": those keys are built
+    from the robot's questions about Ryan and CLAUDE.md counts them by prefix
+    and never lists them. A tool that walked the keyed table would have
+    returned them.
+    """
+    want = [w for w in slug(query).split("-") if len(w) > 2]
+    prefix = f"fact.{slug(about, limit=24)}." if about else "fact."
+    out: list[str] = []
+    for row in store.query("state", {"key": {"like": f"{prefix}%"}}):
+        payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        text = str(payload.get("fact") or "")
+        when = payload.get("at") or row.get("updated_at")
+        if not text or not _since_ok(when, since):
+            continue
+        hay = f"{row.get('key')} {text}".lower()
+        if want and not any(w in hay for w in want):
+            continue
+        who = str(payload.get("who") or "")
+        out.append(" · ".join(p for p in (str(when or "")[:16], who, text) if p))
+        counts["fact"] += 1
+    return out
+
+
+def _recall_moments(store: Any, source: str, query: str, since: str | None,
+                    counts: dict[str, int]) -> list[str]:
+    """LEDGER rows, because that is where `mark_moment` puts them.
+
+    Step 0's second correction to the brief: moments have no `state` row and
+    no key grammar. They are `event: mark_moment` in the ledger.
+    """
+    want = [w for w in slug(query).split("-") if len(w) > 2]
+    out: list[str] = []
+    for row in store.query("ledger", {"source": source}, order="id desc", limit=500):
+        payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        if payload.get("event") != "mark_moment":
+            continue
+        text = str(payload.get("moment") or "")
+        when = payload.get("at")
+        if not text or not _since_ok(when, since):
+            continue
+        if want and not any(w in text.lower() for w in want):
+            continue
+        out.append(" · ".join(p for p in (str(when or "")[:16], text) if p))
+        counts["moment"] += 1
+    return out
+
+
+def _recall_turns(store: Any, source: str, query: str, session_id: str,
+                  counts: dict[str, int]) -> list[str]:
+    """THIS SESSION's turns, through the automatic leg's own `recall()`.
+
+    The same function, the same scoping, the same exclusions -- so the inner
+    life's text cannot reach a conversation through this side door, which is
+    the whole reason the brief says to reuse it rather than issue a second
+    set of queries. `_line` is the automatic block's renderer, so a
+    remembered thing reads the same whether it arrived on its own or was
+    asked for.
+
+    No embedder is passed: this runs the LEXICAL legs only. An embedder
+    belongs to the gateway and a tool call is not the turn's critical path,
+    so spending a vector call here would make a read the model chooses cost
+    more than the recall it already got for free.
+    """
+    from ..context import recall as recall_mod
+
+    if not session_id:
+        return []
+    #: **`min_chars` IS OVERRIDDEN AND THIS IS THE ONE PARAMETER THAT HAD TO
+    #: BE.** `recall()`'s default floor is 24 CHARACTERS, and its subject is
+    #: "is this UTTERANCE worth a recall" -- it exists so that "yeah" and
+    #: "ok" do not spend a vector leg on the turn's critical path. A
+    #: deliberate search term is almost never 24 characters: "hall light" is
+    #: ten, "his sister" is ten. Left at the default, this leg answers
+    #: `reason: short` and returns nothing for most purposeful searches, and
+    #: the model reads `found: 0` as "nothing was ever said".
+    #:
+    #: Found by driving the leg rather than by reading it: the first version
+    #: of this function passed no `min_chars`, and its test came back with an
+    #: empty string. The floor's subject is not this caller's question, which
+    #: is the whole of why overriding it is right and not a loosening.
+    result = recall_mod.recall(
+        store, query, session_id=session_id,
+        min_chars=RECALL_MIN_QUERY_CHARS)
+    out = []
+    for hit in getattr(result, "hits", ()):
+        #: **THIS FAMILY'S OWN LEDGER ROWS ARE NOT CONVERSATION, AND TWO
+        #: THINGS GO WRONG IF THEY COME BACK.** Found by driving the leg
+        #: against a store whose only row was a `note_curiosity`:
+        #:
+        #: 1. The line renders as `ledger/memory · note_curiosity` -- the
+        #:    event name and nothing else, because the row carries no
+        #:    utterance. A hit with no content is worse than no hit: it
+        #:    spends one of the ten and tells the model nothing.
+        #: 2. **The tool's own row is indexed too**, so every search would
+        #:    match its own past searches and the family would slowly fill
+        #:    its answers with its own bookkeeping.
+        #:
+        #: The facts and moments legs read these rows properly, by their own
+        #: grammar, and render what is IN them. Dropping them here is not
+        #: hiding a memory; it is declining to return the filing card
+        #: instead of the memory.
+        if str(getattr(hit, "source_table", "") or "") == "ledger" \
+                and str(getattr(hit, "source", "") or "") == source:
+            continue
+        out.append(recall_mod._line(hit))
+        counts["conversation"] += 1
+        if len(out) >= RECALL_MAX_LINES:
+            break
+    return out
 
 
 def _now() -> str:
@@ -304,6 +436,73 @@ CURIOSITY_DESCRIPTION = (
     "something you would chase up later, not a rhetorical one. It is kept as "
     "an open question you can come back to."
 )
+
+#: TASK 254, THE FAMILY'S FIRST READ. Ryan's ask, verbatim: "Can we give the
+#: robot the ability to search it's own memories?"
+#:
+#: **THE DESCRIPTION TEACHES WHEN, NOT WHAT** (step 2). A tool whose
+#: description says only what it does is called on every turn or never; the
+#: occasions are the part the model cannot infer, and the automatic recall
+#: block already covers the common case, so this is for when that block did
+#: not carry what the person is referring to.
+RECALL_DESCRIPTION = (
+    "Search your own memory on purpose, when the automatic recall has not "
+    "already given you what you need. Use it when the person refers to "
+    "something from before that you cannot see, when you are asked whether "
+    "you remember something, or when a fact about someone would change what "
+    "you are about to say. Not on every turn: what you need is usually "
+    "already in front of you."
+)
+
+#: **`curiosity` IS NOT A KIND AND ITS ABSENCE IS DELIBERATE.** The other
+#: three memory writers store what Ryan said or what happened; `note_curiosity`
+#: stores the ROBOT's open questions under `curiosity.<slug>`, and that slug is
+#: made from the question's own words -- which are about him. CLAUDE.md's rule
+#: for those rows is that they are counted by prefix and never listed, so a
+#: tool that returned them would be the one surface that reads them out. A
+#: `kind` enum is a closed set and this is the closed set.
+RECALL_KINDS = ("fact", "moment", "conversation", "any")
+
+RECALL_PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "query": {
+            "type": "string",
+            "description": "What to look for, in your own words.",
+        },
+        "about": {
+            "type": "string",
+            "description": "Whose facts to look in, if it is about one person.",
+        },
+        "kind": {
+            "type": "string",
+            "enum": list(RECALL_KINDS),
+            "description": (
+                "Which memory to search: facts you were told, moments you "
+                "marked, this conversation, or all three."
+            ),
+        },
+        "since": {
+            "type": "string",
+            "description": "Only things from this date onward, YYYY-MM-DD.",
+        },
+    },
+    "required": ["query"],
+    "additionalProperties": False,
+}
+
+#: Ten lines, the brief's figure. The block the automatic leg renders is
+#: budgeted in TOKENS (`render_recall_block`); this one is budgeted in LINES
+#: because its caller is a model reading an answer rather than an assembler
+#: filling a slot, and a count is what the description can promise.
+RECALL_MAX_LINES = 10
+
+#: **THREE, AGAINST `recall()`'s OWN 24.** That floor's subject is whether an
+#: UTTERANCE is worth a recall on the critical path; this caller's subject is
+#: a term the model chose to look up, and "tap" is three characters. Not zero:
+#: an empty or one-letter query is a mistake rather than a search, and the
+#: lexical legs would match everything.
+RECALL_MIN_QUERY_CHARS = 3
 
 CURIOSITY_PARAMETERS: Mapping[str, Any] = {
     "type": "object",
@@ -498,7 +697,125 @@ def build(config: ToolsConfig) -> list[Tool]:
     # announce rule is a threshold on a measured cost rather than "every tool
     # gets a line": a robot that says "one moment" before filing a fact the
     # person just told it is narrating its own bookkeeping.
+    async def recall_memory(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        """TASK 254: ask a question of your own memory. A READ, and the only one.
+
+        **THREE LEGS, AND THEY DO NOT HAVE THE SAME REACH. This is the
+        finding step 0 turned up and it is stated here because a caller
+        cannot see it.**
+
+        * `conversation` goes through `context.recall.recall()`, which is
+          **scoped to THIS SESSION by rule** (`docs/rules/brain-core.md` §8;
+          `recall()` REFUSES `session_id=None` since task 185 step 1 and has
+          no escape hatch, because the firewall used to be switched off by an
+          argument being absent). So this leg cannot reach a conversation
+          from last week. The brief's own example -- "when did Ryan last
+          mention the kitchen tap?" -- is answered by the FACT leg if he was
+          recorded saying it, and not by this one.
+        * `fact` reads `state` rows by the `fact.<who>.<kind>.<slug>` grammar.
+          **Cross-session**, because a fact is not something a session said.
+        * `moment` reads LEDGER rows. **The brief says `state` for moments and
+          that is not where they are**: `mark_moment` appends
+          `event: mark_moment` to the ledger and writes no state row and no
+          key. Facts and curiosities are the keyed ones.
+
+        So "search my memory" reaches everything the robot was TOLD and
+        everything it MARKED, and of what was merely said it reaches only
+        this conversation. That is the rule working as written rather than a
+        gap to close here, and it is the honest answer to give a reader who
+        expects otherwise.
+
+        **NOTHING IS WRITTEN BUT THE CALL'S OWN ROW, AND IT KEEPS LENGTHS.**
+        The query is the model's words about Ryan's life; the row carries its
+        LENGTH and the hit count, which is what step 4's read needs and all
+        it needs.
+        """
+        if ctx.store is None:
+            return {"ok": False, "error": "memory unavailable (no store)"}
+        if not _mine(ctx):
+            #: THE SAME GUARD THE THREE WRITERS TAKE (task 77 Part C), and a
+            #: read needs it MORE rather than less: a write from a foreign
+            #: session adds a row somebody can delete, where a read hands
+            #: that session Ryan's facts. "A read is not an act" is the
+            #: brief's rule about the ROBOT-STARTED-TURN forbidden set, which
+            #: is a different question from whose session this is.
+            log.info("recall_memory: refused, session %r is not the robot's",
+                     getattr(ctx, "session_id", None))
+            return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
+        try:
+            _unknown(arguments, RECALL_PARAMETERS["properties"])
+            query = _text(arguments, "query")
+            about = _text(arguments, "about", required=False)
+            kind = _enum(arguments, "kind", RECALL_KINDS, "any")
+            since = _date(arguments, "since")
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+
+        def _read() -> tuple[list[str], dict[str, int]]:
+            lines: list[str] = []
+            counts = {"fact": 0, "moment": 0, "conversation": 0}
+            if kind in ("fact", "any"):
+                lines += _recall_facts(ctx.store, query, about, since, counts)
+            if kind in ("moment", "any"):
+                lines += _recall_moments(ctx.store, source, query, since, counts)
+            if kind in ("conversation", "any"):
+                lines += _recall_turns(
+                    ctx.store, source, query, ctx.session_id, counts)
+            return lines[:RECALL_MAX_LINES], counts
+
+        try:
+            lines, counts = await asyncio.to_thread(_read)
+        except Exception as exc:  # noqa: BLE001 - a read never costs the turn
+            log.warning("recall_memory failed", exc_info=True)
+            return {"ok": False, "error": repr(exc)}
+
+        with contextlib.suppress(Exception):
+            await asyncio.to_thread(
+                _append_ledger, ctx.store, source,
+                {**_base(ctx, "recall_memory"),
+                 #: THE LENGTH AND THE COUNTS. Never `query`, never `about`
+                 #: (a roster key is a person), never a line of the answer.
+                 "query_chars": len(query), "kind": kind,
+                 "since": bool(since), "about": bool(about),
+                 "hits": len(lines), "by_kind": counts, "at": _now()})
+
+        return {"ok": True, "found": len(lines), "memories": lines,
+                #: SAID IN THE ANSWER AND NOT ONLY IN A DOCSTRING, because the
+                #: model is the reader who would otherwise conclude from an
+                #: empty result that nothing was ever said.
+                "scope": ("facts and moments are searched across all time; "
+                          "conversation is this session only")}
+
     return [
+        Tool(
+            name="recall_memory",
+            description=RECALL_DESCRIPTION,
+            parameters=RECALL_PARAMETERS,
+            executor=recall_memory,
+            timeout_s=10.0,
+            #: **NOT ANNOUNCED, AND `expected_s` IS WHAT DECIDES IT.** The
+            #: announce rule reads `expected_s > SLOW_TOOL_S` (1 s), never
+            #: `timeout_s` -- the first is what this costs, the second is
+            #: the budget before it is abandoned, and conflating them would
+            #: have made every tool with a generous budget announce.
+            #:
+            #: This is local SQLite and no model call: a prefix scan of
+            #: `state`, a bounded ledger read, and `recall()`'s LEXICAL legs
+            #: -- the same work the automatic block does on every turn
+            #: inside its own deadline. 0.3 s is the honest figure for the
+            #: cost, not the ceiling.
+            #:
+            #: And the behaviour is right as well as the number: "one
+            #: moment, checking" before looking something up in your own
+            #: memory is the absurdity `enrol_face`'s comment names, in the
+            #: middle of being asked whether you remember.
+            expected_s=0.3,
+            family=FAMILY,
+            #: THE FAMILY'S FIRST `read_only=True`. It changes nothing in the
+            #: world, so a robot-started turn may call it -- the forbidden set
+            #: is about acts.
+            read_only=True,
+        ),
         Tool(
             name="remember_fact",
             description=REMEMBER_DESCRIPTION,

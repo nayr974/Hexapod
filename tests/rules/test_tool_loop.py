@@ -1006,7 +1006,13 @@ async def test_the_four_slow_core_tools_are_the_announced_ones(store, clock):
     # `enrol_face` (task 32 Part B) joins the quiet ones: a file read and one
     # insert, made mid-conversation with the person being named. "One moment,
     # checking" in the middle of "Ryan, is that right?" would be absurd.
-    assert quiet == ["enrol_face", "mark_moment", "note_curiosity", "remember_fact"]
+    #: 254: `recall_memory` joins the quiet ones. The announce rule reads
+    #: `expected_s`, not `timeout_s`, and a memory search is local SQLite
+    #: with no model call -- the same legs the automatic recall block runs
+    #: on every turn. "One moment, checking" in the middle of being asked
+    #: whether you remember something is `enrol_face`'s absurdity again.
+    assert quiet == ["enrol_face", "mark_moment", "note_curiosity",
+                     "recall_memory", "remember_fact"]
     # every announced tool says something, and no two of the four say the
     # same thing back to back on different tools
     lines = [registry.get(name).spoken_placeholder for name in announced]

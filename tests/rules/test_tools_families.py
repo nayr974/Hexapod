@@ -51,6 +51,8 @@ def test_all_five_families_register_and_the_names_come_back():
         "enrol_face",
         "mark_moment",
         "note_curiosity",
+        #: 254: the memory family's fourth and its first READ.
+        "recall_memory",
         "remember_fact",
         "web_fetch",
         "web_search",
@@ -61,7 +63,7 @@ def test_every_tool_renders_a_well_formed_function_definition():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     specs = registry.specs()
-    assert len(specs) == 8
+    assert len(specs) == 9, "254 added recall_memory"
     for spec in specs:
         assert spec["type"] == "function"
         function = spec["function"]
@@ -71,12 +73,20 @@ def test_every_tool_renders_a_well_formed_function_definition():
         assert function["parameters"]["additionalProperties"] is False
 
 
-def test_the_read_only_surface_is_camera_and_web():
-    """`REWRITE-PLAN.md:471-472`, the inner-voice proposer's family."""
+def test_the_read_only_surface_is_camera_web_and_now_memory():
+    """`REWRITE-PLAN.md:471-472`, the inner-voice proposer's family.
+
+    **254 PUT A MEMORY TOOL ON THIS SURFACE AND THAT IS THE POINT OF IT.**
+    The read-only set is what a robot-started turn may call, because the
+    forbidden set is about ACTS. `recall_memory` changes nothing in the
+    world, so the inner voice can look something up before proposing --
+    which is the case Ryan's ask covers that the automatic recall does not,
+    since a proposer's turn has no utterance to retrieve against.
+    """
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     names = [s["function"]["name"] for s in registry.specs(read_only=True)]
-    assert names == ["camera", "web_fetch", "web_search"]
+    assert names == ["camera", "recall_memory", "web_fetch", "web_search"]
 
 
 @pytest.mark.parametrize(
@@ -123,13 +133,17 @@ def test_registering_twice_is_idempotent():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
-    assert len(registry) == 8
+    assert len(registry) == 9, "254 added recall_memory"
 
 
 def test_build_core_families_answers_without_a_registry():
     built = build_core_families(ToolsConfig.from_env({}))
     assert sorted(built) == ["camera", "deep_think", "enrolment", "memory", "web"]
     assert [t.name for t in built["memory"]] == [
+        #: 254: the READ is first in the family's list, which is the order
+        #: the model sees them in. Deliberate: a tool that answers "what do
+        #: I already know" belongs before the three that write.
+        "recall_memory",
         "remember_fact",
         "mark_moment",
         "note_curiosity",

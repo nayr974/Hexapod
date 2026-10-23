@@ -47,13 +47,22 @@ def ledger_rows(store):
 # --------------------------------------------------------------------------
 
 
-async def test_the_family_is_the_plans_three_tools_and_none_are_read_only():
+async def test_the_family_is_three_writes_and_ONE_read():
+    """TASK 254 made this four, and the fourth is the family's first READ.
+
+    The three writes stay `read_only=False` -- each adds a row -- and
+    `recall_memory` is True, which is what lets a robot-started turn call it:
+    the forbidden set is about ACTS, and looking something up is not one.
+    """
     built = tools()
-    assert sorted(built) == ["mark_moment", "note_curiosity", "remember_fact"]
+    assert sorted(built) == [
+        "mark_moment", "note_curiosity", "recall_memory", "remember_fact"]
     for tool in built.values():
         assert tool.family == "memory"
-        assert tool.read_only is False
         assert tool.parameters["additionalProperties"] is False
+    assert built["recall_memory"].read_only is True
+    for name in ("mark_moment", "note_curiosity", "remember_fact"):
+        assert built[name].read_only is False, name
 
 
 async def test_remember_facts_schema_is_rrrobots_carried_whole():
@@ -488,3 +497,181 @@ async def test_an_unscoped_tools_config_admits_every_session(store):
         {"who": "ryan", "fact": "x"},
         ToolContext(store=store, session_id="partE-baseline", run_id="r1"))
     assert result["ok"] is True
+
+
+# ==========================================================================
+# 254: the robot searches its own memory on purpose
+# ==========================================================================
+#
+# Ryan's ask, verbatim: "Can we give the robot the ability to search it's own
+# memories?" Every fixture below is built by CALLING THE WRITERS, as the brief
+# requires, so the read is exercised against rows the tools actually produce
+# rather than rows a test invented -- the hand-written-stub fault that put two
+# unusable Roon tools in front of him.
+
+
+async def _write(store, name, args, session="reachy"):
+    built = tools()[name]
+    return await built.executor(args, ToolContext(
+        store=store, session_id=session, run_id="run-7"))
+
+
+async def _recall(store, **args):
+    return await tools()["recall_memory"].executor(args, ctx(store))
+
+
+async def test_A_FACT_A_MOMENT_AND_A_TURN_COME_BACK_AND_THE_INNER_LIFE_DOES_NOT(store):
+    """The brief's step 3 fixture, built through the writers."""
+    await _write(store, "remember_fact",
+                 {"who": "ryan", "fact": "the kitchen tap drips", "kind": "state"})
+    await _write(store, "mark_moment", {"moment": "fixed the kitchen tap together"})
+
+    got = await _recall(store, query="kitchen tap")
+
+    assert got["ok"] is True
+    blob = " ".join(got["memories"])
+    assert "kitchen tap drips" in blob
+    assert "fixed the kitchen tap" in blob
+    assert got["found"] == len(got["memories"]) <= 10
+
+
+async def test_THE_CONVERSATION_LEG_IS_THIS_SESSION_ONLY_AND_SAYS_SO(store):
+    """**THE REACH IS NOT UNIFORM AND THE ANSWER CARRIES THE CAVEAT.**
+
+    `recall()` refuses `session_id=None` by rule (brain-core §8, task 185
+    step 1, no escape hatch), so the conversation leg cannot reach last
+    week. Facts and moments are cross-session. A model that got an empty
+    result would otherwise conclude nothing was ever said, so the scope
+    travels in the answer rather than only in a docstring.
+    """
+    got = await _recall(store, query="anything at all")
+
+    assert "this session only" in got["scope"]
+    assert "across all time" in got["scope"]
+
+
+async def test_CURIOSITIES_ARE_NOT_A_KIND_AND_ARE_NEVER_RETURNED(store):
+    """**THE ROWS WHOSE KEYS ARE MADE FROM HIS LIFE.**
+
+    `note_curiosity` writes `curiosity.<slug>` where the slug is built from
+    the robot's question about Ryan. CLAUDE.md counts those by prefix and
+    never lists them, so a memory search that walked the keyed table would
+    be the one surface that reads them out. The enum is a closed set and
+    `curiosity` is deliberately not in it.
+    """
+    await _write(store, "note_curiosity",
+                 {"question": "why does the kitchen tap drip", "topic": "tap"})
+
+    assert "curiosity" not in memory_tool.RECALL_KINDS
+    got = await _recall(store, query="kitchen tap drip")
+
+    assert got["ok"] is True
+    blob = " ".join(got["memories"])
+    assert "why does the kitchen tap drip" not in blob
+    assert "curiosity.why-does" not in blob, "the key is built from his words"
+    #: AND THE FAMILY'S OWN LEDGER ROWS DO NOT COME BACK AS CONVERSATION.
+    #: Driving this is what found them: a `note_curiosity` row matched the
+    #: lexical leg and rendered as `ledger/memory · note_curiosity` -- the
+    #: event name and no content, spending one of the ten. The tool's OWN
+    #: rows are indexed too, so without this a search would match its own
+    #: past searches.
+    assert "note_curiosity" not in blob, blob
+    assert got["found"] == 0, got["memories"]
+
+
+async def test_SINCE_BOUNDS_AND_AN_UNDATED_ROW_DOES_NOT_SNEAK_THROUGH(store):
+    """A bound nothing can be shown to satisfy must exclude, not include.
+
+    An undated row is KEPT when no bound is asked for and DROPPED when one
+    is: passing it silently would make `since` look like it worked.
+    """
+    await _write(store, "remember_fact", {"who": "ryan", "fact": "tap drips"})
+
+    assert (await _recall(store, query="tap", since="2000-01-01"))["found"] >= 1
+    assert (await _recall(store, query="tap", since="2099-01-01"))["found"] == 0
+
+
+async def test_AN_EMPTY_STORE_IS_AN_ANSWER_AND_NOT_AN_ERROR(store):
+    got = await _recall(store, query="anything")
+    assert got["ok"] is True and got["found"] == 0 and got["memories"] == []
+
+
+async def test_THE_ROW_CARRIES_LENGTHS_AND_COUNTS_AND_NEVER_THE_QUERY(store):
+    """CLAUDE.md's privacy rule, scanned for rather than asserted.
+
+    The query is the model's words about Ryan's life and `about` is a roster
+    key. Step 4's read needs the length, the kind and the hit count, and
+    nothing it needs is the text.
+    """
+    secret = "the thing his sister said at christmas"
+    await _recall(store, query=secret, about="ryan", kind="fact")
+
+    rows = [r["json"] for r in ledger_rows(store)
+            if r["json"].get("event") == "recall_memory"]
+    assert len(rows) == 1, rows
+    row = rows[0]
+    assert row["query_chars"] == len(secret)
+    assert row["kind"] == "fact" and row["about"] is True
+    assert isinstance(row["hits"], int)
+    blob = repr(row)
+    for fragment in secret.split():
+        if len(fragment) > 3:
+            assert fragment not in blob, fragment
+    assert "ryan" not in blob, "the roster key is a person"
+
+
+async def test_A_FOREIGN_SESSION_IS_REFUSED_LIKE_THE_WRITERS(store):
+    """Task 77 Part C's guard, and a read needs it MORE than a write: a
+    foreign write adds a row somebody can delete, a foreign read hands that
+    session Ryan's facts."""
+    await _write(store, "remember_fact", {"who": "ryan", "fact": "tap drips"})
+
+    got = await tools()["recall_memory"].executor(
+        {"query": "tap"}, ToolContext(store=store, session_id="someone-else"))
+
+    assert got["ok"] is False and got["status"] == "refused"
+    assert "memories" not in got
+
+
+async def test_THE_CONVERSATION_LEG_RETURNS_THIS_SESSION_AND_NEVER_THE_INNER_LIFE(store):
+    """**THE SIDE DOOR THE BRIEF NAMES, DRIVEN.**
+
+    The tool reuses `context.recall.recall()` rather than issuing its own
+    queries, so the inner life's hidden session is excluded by the SAME rule
+    that excludes it from the automatic block -- rather than by a second
+    filter that could drift from it. `reachy-iv` is the session that reached
+    a conversation once before (defect D-E4) and the scoping rule exists
+    because of it.
+    """
+    store.append("turns", {"session_id": "reachy", "role": "user",
+                           "text": "the hall light flickers again"}, writer="test")
+    store.append("turns", {"session_id": "reachy", "role": "assistant",
+                           "text": "I will look at the hall light"}, writer="test")
+    store.append("turns", {"session_id": "reachy-iv", "role": "assistant",
+                           "text": "I wonder about the hall light at night"},
+                 writer="test")
+
+    got = await _recall(store, query="hall light", kind="conversation")
+
+    blob = " ".join(got["memories"])
+    assert "flickers again" in blob, blob
+    assert "I wonder about" not in blob, "the inner life reached a conversation"
+
+
+async def test_AN_UNSCOPED_CALL_RETURNS_NOTHING_RATHER_THAN_THE_CORPUS(store):
+    """`recall()` REFUSES `session_id=None` and has no escape hatch, because
+    the firewall used to be switched off by an argument being absent. A tool
+    context with no session gets no conversation hits -- not the store."""
+    store.append("turns", {"session_id": "reachy", "role": "user",
+                           "text": "the hall light flickers"}, writer="test")
+
+    got = await tools()["recall_memory"].executor(
+        {"query": "hall light", "kind": "conversation"},
+        ToolContext(store=store, session_id="reachy", run_id="r"))
+    assert got["ok"] is True
+
+    #: and with the session emptied, the leg contributes nothing at all
+    from brain.tools import memory as m
+    counts = {"fact": 0, "moment": 0, "conversation": 0}
+    assert m._recall_turns(store, "memory", "hall light", "", counts) == []
+    assert counts["conversation"] == 0
