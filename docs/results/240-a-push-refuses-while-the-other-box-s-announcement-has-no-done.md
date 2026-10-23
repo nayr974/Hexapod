@@ -1,0 +1,185 @@
+# 240: a push refuses while the other box's announcement has no done
+
+Box: **gx10-2** (`tools/push_gate.sh`, `tools/arm_watcher.sh`). Brief:
+`docs/tasks/240-a-push-refuses-while-the-other-box-s-announcement-has-no-done.md`,
+built from the file at origin `0648b816` and not from the thread — which
+matters here more than usual and §5 says why.
+
+**No audit row moves and `docs/architecture/personality.md` is untouched.**
+This task is the push protocol between two boxes: it changes no behaviour the
+robot has, nothing a person in the room could observe, and no section of the
+architecture of record. The nearest thing to a behaviour change is that a
+push now refuses in one more case, which is a property of the toolchain and
+not of the robot.
+
+**The reader was built all along; only the writer was missing.** Three
+receipts ran on 2026-10-22 with no window take ref at any point, both boxes
+read `refs/push-take/*`, got zero, and read that as "no window is open".
+
+---
+
+## 1. Step 0: what did not reproduce
+
+The brief's steps 1–3 were written as if nothing existed. At source:
+
+* **Step 1 was BUILT except one field.** `assert_no_take` reads `takes_live`,
+  refuses another box's LIVE ref with **exit 14** from all three push routes,
+  prints the ref and a human expiry with seconds remaining, sweeps dead refs,
+  and `--cross-hold` overrides it with the reason appended to the crossings
+  log. The one thing outstanding: the brief asks it to print the ref, its
+  **tree** and its expiry, and the tree was being read into `_sha` by
+  `takes_live` and dropped one line before the refusal that needed it.
+
+* **Step 2 CONTRADICTED a deliberate line.** It asks that a box's own open
+  take refuse its push; `assert_no_take` explicitly skips `$TAKE_PREFIX/$BOX-`
+  so that a push's own in-flight 900 s take cannot refuse the push that
+  created it. Restated by planning on this reading: the author's own WINDOW
+  take refuses and its own PUSH take does not, told apart **by name**.
+
+* **Expired refs were already swept**, so gx10-1's suggestion to add a sweep
+  was already satisfied — **and it would not have reached the orphan of
+  2026-10-23**, which was LIVE with 731 s to run. A sweep clears dead refs;
+  only a release that survives the kill clears a live one. That is why the
+  SIGTERM question (§3) is load-bearing and a sweep is not.
+
+* `--takes` prints and does not sweep. Left as is, noted.
+
+## 2. The writer, and why `arm_watcher.sh`
+
+`arm_watcher.sh` owns the ceiling and is the thing that observes a kill.
+`window_receipt.sh` is what an operator types, which is the reason it was the
+intuitive choice and the reason it is wrong: **a receipt that dies on its
+ceiling never reaches its own cleanup**, and that is precisely the case the
+ref exists for (gates253, killed at a 3600 s ceiling at 19:08:34Z).
+
+The take happens **before** `systemd-run`, not after. A window open while
+origin is unheld is the whole defect. The opposite failure — a ref with no
+window behind it — is bounded: it expires by its own name, and it costs a
+wait rather than a voided receipt on the other box.
+
+A take that fails **says so out loud** and the run still proceeds. A receipt
+is worth more than the hold around it, and an operator who is not told reads
+the arm as complete, which is the state three receipts were in.
+
+### 2.1 The vocabulary lives in `push_gate.sh`, the timing in `arm_watcher.sh`
+
+`push_gate.sh` owns take refs and the reader that refuses on them, so it owns
+the prefix, the infix and the name: `--take-window` and `--release-window`
+are two new routes there, and `arm_watcher.sh` shells them. A second spelling
+of `refs/push-take/` in a second file would have been the fault this task is
+about, committed while fixing it.
+
+## 3. THE RELEASE IS IN `ExecStopPost=`, AND A TRAP COULD NOT HAVE DONE IT
+
+The brief's added step asks that the release survive a SIGTERM. It does, and
+not by trapping signals: **systemd runs `ExecStopPost=` on every exit path**
+— the clean finish, the ceiling, a SIGKILL, an operator stop — which is the
+same guarantee clause (4) already rests the terminal line on.
+
+A bash trap in `arm_watcher.sh` would have been useless and it is worth
+saying why, because it is the obvious implementation. **The process that arms
+the unit exits immediately**; the unit runs detached for minutes or hours.
+There is nothing left of the arming process to trap by the time the ceiling
+fires. The signal guarantee has to come from the thing that outlives the run,
+and systemd is that thing.
+
+The evidence for the step came from producing the failure by accident: a
+`--push-docs-union` killed on a self-set 115 s timeout left
+`refs/push-take/gx10-2-1792713903` live on origin with **731 s to run**,
+because `release_origin`'s `EXIT` trap did not survive the signal. A dead
+window holding origin is worse than a missed hold: it blocks a box that has
+done nothing wrong, and nothing clears it but the TTL.
+
+## 4. The name is the mechanism, and the brief's letter would have broken it
+
+**Deviation from the brief, flagged rather than taken quietly.** 240 writes
+the ref as `refs/push-take/receipt-<box>-<id>`. `takes_live` parses the
+**trailing** dash-segment as the expiry and `continue`s past anything
+non-numeric — so a slug id (`receipt-gx10-2-gates240`) would be skipped by
+the refusal **and** by the sweep. That is a hold that holds nothing, reading
+exactly like the absence it replaces: the fault this task exists to remove,
+reintroduced by its own ref name.
+
+So the id IS the expiry: `receipt-<box>-<expiry>`. Pinned by an arm asserting
+the tail parses as an epoch and that `--takes` reports it LIVE. The brief's
+letter wants correcting, not the build.
+
+Two properties fall out of that name with no code:
+
+* **209's convention holds.** Either box tells a live window from a dead one
+  with one `ls-remote`, no object fetch, and nobody awake — which is the
+  property that makes this a mechanism rather than a message.
+* **Step 2 needs no branch at all.** `receipt-$BOX-` does not match the
+  `$BOX-` skip prefix, so the author's own WINDOW take refuses its push while
+  its own PUSH take does not. The behaviour falls out of the naming instead
+  of being maintained in a condition somebody has to keep in step.
+
+## 5. THE BRIEF'S OWN STEP 2 WAS RULED TWO OPPOSITE WAYS BY MESSAGE, INSIDE AN HOUR
+
+This belongs in the record as the strongest argument for the thing being
+built, and it is not an aside.
+
+240 exists because **a rule carried by a message has no mechanism**. Its step
+2 — whether the ref carries the OWNS list — was ruled one way at 23:5xZ, the
+opposite way minutes later, and the only reason the superseded version was
+not implemented is that a third message arrived in time. The brief about
+unverifiable carriers was being specified over an unverifiable carrier.
+
+It also answers what the ref is for beyond pushes: **a ruling can be in
+flight while a worker is mid-build**, and the pushed brief is the only
+artefact both boxes can read with neither session awake — the identical
+property that makes the ref beat the hold record. Hence the rule this task
+adopted: *build from what is on origin, hold from what is on origin.*
+
+For the attribution: gx10-1 first argued identity-only, gx10-2 quoted the
+blob ruling at it with the actionable-refusal reason, gx10-1 conceded **to
+the reason**, and the ruling then landed identity-only. That is a
+better-argued position later reversed, not a right answer pushed aside, and
+it is recorded that way at gx10-1's own request so the next reader does not
+learn to discount a peer's reasoning.
+
+## 6. THE TESTS MOVED THE REAL ORIGIN, AND NO TEST FAILED
+
+The worst thing in this task, and it was mine.
+
+`arm_watcher.sh` now takes a ref through `push_gate.sh`, and
+`tests/test_arm_watcher.py` had no override for that path. The first run
+pushed **nine live `refs/push-take/receipt-gx10-2-*` to the shared origin**,
+each of which would have refused gx10-1 until its ceiling expired. **Nothing
+went red.** They were found by running `git ls-remote origin
+'refs/push-take/*'` after the suite, and deleted by hand.
+
+**The directory could not have been the isolation.** `REPO` in that file is
+the real checkout and the subprocesses run with it as cwd; in a WORKTREE —
+which is how every receipt on both boxes runs — that repo's `origin` IS the
+shared remote. The directory is correct and the remote behind it is shared,
+so the guard has to sit on the push path.
+
+Two guards now, and the pair is the point:
+
+1. `ARM_WATCHER_PUSH_GATE` points at a stub, so the one known caller is
+   diverted. Same shape as the existing `ARM_WATCHER_SYSTEMD_RUN`.
+2. **`git` is PATH-shadowed for the whole suite**: every subcommand execs the
+   real binary, `push` exits 97 with a named message (gx10-1's addition).
+
+The stub proves one path is diverted; the shadow proves **no path remains**.
+A caller nobody has written yet now reds instead of succeeding, so the
+suite's inability to move origin is **asserted rather than arranged** — which
+is "assert the ref is GONE, not that the release path ran" pointed at a
+capability rather than a ref. The shadow has its own control arm, because a
+guard nobody has seen work is not known to work.
+
+`tests/test_push_gate.py` was never exposed: it builds a bare `origin.git`
+under `tmp_path`, so its origin is a temp repo.
+
+## 7. What this does not do
+
+* **It does not carry the OWNS list.** The ref answers exactly one question,
+  "is someone holding origin". What a window owns stays in the announcement
+  and the hold record, which is gx10-1's 251 field.
+* **It does not change the reader's glob or exit code.** `assert_no_take`
+  still refuses with 14 on `refs/push-take/*`; a window ref is picked up by
+  the existing glob with no change to the reader, which was built and tested
+  and is deliberately untouched.
+* **A take that cannot reach origin still arms**, with the fact said out loud
+  and exit 15 from `--take-window` so the caller can say it rather than guess.

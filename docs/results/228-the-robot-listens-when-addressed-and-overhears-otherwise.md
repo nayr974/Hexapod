@@ -1319,9 +1319,26 @@ citation rule earning its keep three times in one evening.
    is about -1.79e9, which `max(0.0, ...)` floors to exactly 0.0 -- so the
    surface published "the reply window ran out" with up to 20 s left, as the
    very value whose 0.0-vs-None distinction its own docstring exists to
-   protect. It takes the gate's clock now, and the pin that drives the
-   non-None branch is new: the old one asserted `is None`, the one branch the
-   mix could not reach, so the arm that would have failed was never written.
+   protect. It takes the gate's clock now.
+
+   **AND THIS SECTION'S FIRST VERSION CLAIMED A PIN THAT DID NOT EXIST --
+   CORRECTED 2026-10-23 ON gx10-1's RE-READ.** It said "the pin that drives
+   the non-None branch is new". It was not. The only test touching
+   `_addressing_health` ran OFF THE LOOP and asserted `window_left_s is
+   None`, which is the `now is None` arm, in which `state.window_left` is
+   never called at all; the non-None `window_left` arms that did exist drove
+   the MODULE FUNCTION and not the surface. So the fix for the two-clock
+   fault shipped with **0 of its surface pins executing the fixed line**,
+   while this section and a comment in `app.py` both said the opposite.
+
+   That is worse than the gap it describes. An unpinned fix is a gap; a fix
+   PUBLISHED AS PINNED is a gap with a false receipt over it, and the arm
+   ended up one step further from the bug than when gx10-1 found it.
+   `test_WINDOW_LEFT_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE` now drives
+   an OPENING state with a real `spoke_at` against a clock that answers and
+   asserts the NUMBER; against the pre-fix code it reads 0.0 rather than
+   12.5. The same read found `clock_read`'s `true` side unpinned (only the
+   `false` side was asserted) and `addressing_openers` unpinned entirely.
 
 2. **`since` is no longer published raw.** It is CLOCK_MONOTONIC and reached
    the page under a name that reads as an age. The state row keeps it, because
@@ -1339,6 +1356,20 @@ citation rule earning its keep three times in one evening.
    cure. `/health.gates.addressing_openers` publishes the matcher's actual
    list instead. gx10-1 agreed and confirmed its §6.5(c) proposes no widening,
    so nothing in the record needed retracting.
+
+   **AND IT SHIPPED AS TWO SPELLINGS, WHICH IS HALF A CURE.** gx10-1's
+   re-read of the live surface: the health block built `[*config.all_names,
+   ADDRESSING_ROBOT_TOKEN]` inline while the gate built the same tuple
+   inline at its matcher -- equal element for element, nine both sides, and
+   nothing anywhere that would go red if they drifted, which is
+   `a-name-two-components-both-spell` with the detector missing. A field
+   published to explain what opens a conversation is worth nothing the
+   moment it stops being the list the gate matches on. Both now read
+   `GateConfig.addressing_openers`, the one owner, and a test asserts by AST
+   that the expression is constructed EXACTLY ONCE in `brain/src` and inside
+   that property. Routing through the owner rather than pinning the two
+   expressions equal, because a pin comparing them would have been a third
+   spelling of the same thing.
 
 **AND THE FIRST VERSION OF FIX 1 WAS WORSE THAN THE BUG.** It read
 `self.gates.clock.now()` at the top of the block. `LoopClock.now()` is

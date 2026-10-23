@@ -190,6 +190,23 @@ HOLD_GRACE_S=900
 #: take from a dead one with no object fetch and a crashed taker needs nobody's hand.
 TAKE_TTL_S=900
 TAKE_PREFIX="refs/push-take"
+#: **THE WINDOW TAKE (brief 240), AND ITS NAME IS THE WHOLE MECHANISM.**
+#: `refs/push-take/receipt-<box>-<expiry>` against a push's
+#: `refs/push-take/<box>-<expiry>`. Two consequences fall straight out of the
+#: name and neither needs a second code path:
+#:
+#:   * `takes_live` parses the TRAILING segment as the expiry, so a window ref
+#:     is live-or-dead readable with no object fetch, exactly like a push ref
+#:     (209's convention). **A name ending in anything non-numeric would be
+#:     `continue`d by that parser and the ref would be INVISIBLE to both the
+#:     refusal and the sweep** -- a hold that holds nothing. The brief writes
+#:     the name as `receipt-<box>-<id>`; the id IS the expiry, for that reason.
+#:   * `assert_no_take` skips `$TAKE_PREFIX/$BOX-` so a push's own in-flight
+#:     take cannot refuse the push that created it. `receipt-` does not match
+#:     that prefix, so **a box's own WINDOW take refuses its own push while
+#:     its own PUSH take does not** -- brief 240 step 2, told apart by name
+#:     and never by timing, with no new branch to get wrong.
+RECEIPT_INFIX="receipt"
 
 #: The box, for the take's name and the announcement line. `hostname -s` and not a
 #: spelled name: the two boxes spell their checkouts differently and would spell this
@@ -381,19 +398,61 @@ announce_push() {
 #: into fewer pushes and holding origin on request). A take that claimed to cover all
 #: three would be a lock with a hole somebody would learn to trust.
 take_name() { printf '%s/%s-%s' "$TAKE_PREFIX" "$BOX" "$1"; }
+#: 240: the WINDOW take's name. One spelling, here, beside its push sibling.
+window_take_name() {
+  printf '%s/%s-%s-%s' "$TAKE_PREFIX" "$RECEIPT_INFIX" "$BOX" "$1"
+}
+
+#: 240: take origin for the life of a RECEIPT WINDOW. Called by
+#: `arm_watcher.sh` at the arm, which is the only caller: it owns the ceiling
+#: and it is what observes a kill. Prints the ref it created on stdout and
+#: NOTHING else there, because its caller captures it.
+take_window() {
+  local sha="$1" expiry="$2" ref
+  case "$expiry" in ''|*[!0-9]*) { say "--take-window wants <sha> <expiry epoch>"; exit 2; }; esac
+  ref=$(window_take_name "$expiry")
+  git push --quiet origin "$sha:$ref" 2>/dev/null || {
+    say "WINDOW TAKE FAILED  $ref -- origin unreachable; the window holds nothing"
+    #: ITS OWN CODE, not a bare 1. `arm_watcher.sh` branches on this to say
+    #: "origin is NOT held for this receipt" out loud rather than arming
+    #: silently, and a shared code would make that branch guess.
+    return 15
+  }
+  printf '%s\n' "$ref"
+}
+
+#: 240: release it. Called from `arm_watcher.sh`'s `--end`, which systemd runs
+#: from `ExecStopPost=` on EVERY exit path including the ceiling and a
+#: SIGKILL -- so the release fires on done AND on void without a trap, which
+#: is the half a bash trap cannot do because the arming process is long gone.
+release_window() {
+  local ref="$1"
+  case "$ref" in
+    "$TAKE_PREFIX/$RECEIPT_INFIX-"*) ;;
+    *) say "--release-window takes a window take ref, got: $ref"; exit 2 ;;
+  esac
+  git push --quiet origin --delete "$ref" 2>/dev/null \
+    && say "WINDOW RELEASED  $ref" \
+    || say "WINDOW RELEASE FAILED  $ref -- it expires by its own name at ${ref##*-}"
+}
 
 #: Every live take at origin, as `<ref> <expiry>`, newest bound last. Expired refs are
 #: reported separately so a caller can sweep them.
 takes_live() {
   local now ref expiry
   now=$(date -u +%s)
-  git ls-remote origin "$TAKE_PREFIX/*" 2>/dev/null | while read -r _sha ref; do
+  #: 240 step 1: THE SHA TRAVELS. It was read into `_sha` and dropped one
+  #: line before the refusal that needed it, so a reader was told a ref and
+  #: an expiry and not WHAT IS HELD. The brief asked for the tree; the sha
+  #: is what the ref carries and the tree is one `rev-parse` from it, done
+  #: only when a refusal actually prints.
+  git ls-remote origin "$TAKE_PREFIX/*" 2>/dev/null | while read -r sha ref; do
     expiry=${ref##*-}
     case "$expiry" in
       ''|*[!0-9]*) continue ;;
     esac
-    if [ "$expiry" -gt "$now" ]; then printf 'LIVE %s %s\n' "$ref" "$expiry"
-    else printf 'DEAD %s %s\n' "$ref" "$expiry"; fi
+    if [ "$expiry" -gt "$now" ]; then printf 'LIVE %s %s %s\n' "$ref" "$expiry" "$sha"
+    else printf 'DEAD %s %s %s\n' "$ref" "$expiry" "$sha"; fi
   done
 }
 
@@ -401,18 +460,42 @@ takes_live() {
 #: same recorded crossing: one override for one family of refusal, because two flags
 #: for "I know, do it anyway" is how one of them gets used without reading.
 assert_no_take() {
-  local route="$1" state ref expiry mine
+  local route="$1" state ref expiry sha mine kind tree
+  #: **MY OWN PUSH TAKE IS SKIPPED AND MY OWN WINDOW TAKE IS NOT**, and the
+  #: name is what tells them apart (brief 240 step 2). The skip below is
+  #: deliberate and predates 240: a push's own in-flight 900 s take must not
+  #: refuse the push that created it. A WINDOW take is
+  #: `$TAKE_PREFIX/receipt-$BOX-...`, which does not match this prefix, so a
+  #: box pushing while its own receipt window is open refuses itself -- "a
+  #: receipt's done cannot be forgotten by its own author" -- with no second
+  #: branch and nothing to keep in step.
   mine="$TAKE_PREFIX/$BOX-"
-  while read -r state ref expiry; do
+  while read -r state ref expiry sha; do
     test "$state" = LIVE || { git push --quiet origin --delete "$ref" 2>/dev/null; continue; }
     case "$ref" in "$mine"*) continue ;; esac
     if [ -n "$CROSS_HOLD" ]; then
       say "CROSSING A TAKE DELIBERATELY  $ref  reason: $CROSS_HOLD"
       continue
     fi
-    say "REFUSING: the other box has TAKEN origin for a receipted push."
+    #: 240 step 3: WHICH KIND, because the two mean different waits. A push
+    #: take clears in seconds; a receipt window runs to its ceiling.
+    case "$ref" in
+      "$TAKE_PREFIX/$RECEIPT_INFIX-$BOX-"*)
+        kind="YOUR OWN RECEIPT WINDOW is open -- its done was never recorded" ;;
+      "$TAKE_PREFIX/$RECEIPT_INFIX-"*)
+        kind="the other box's RECEIPT WINDOW is open" ;;
+      *)  kind="the other box has TAKEN origin for a receipted push" ;;
+    esac
+    say "REFUSING: $kind."
     say "  take     $ref"
+    #: The TREE, which step 1 asked for and which was being discarded. Read
+    #: from the ref's own object, and `(unfetched)` rather than a blank when
+    #: this box has not fetched it -- an absence that says so.
+    tree=$(git rev-parse --quiet --verify "$sha^{tree}" 2>/dev/null || echo "(unfetched: $sha)")
+    say "  tree     $tree"
     say "  expires  $(date -u -d "@$expiry" +%FT%TZ)  (in $((expiry - $(date -u +%s)))s)"
+    say "  what it owns is in the announcement and the hold record, not here:"
+    say "  the ref answers one question, 'is someone holding origin'."
     say "  a docs push yields to a receipted one, because a docs push can be"
     say "  retaken for nothing and a receipted one cannot. Wait, or cross it with"
     say "  $0 --cross-hold \"<reason>\" $route ..."
@@ -762,7 +845,13 @@ case "${1:-}" in
   --hold-done)        hold_clear ;;
   --hold-show)        hold_show ;;
   --takes)            takes_live ;;
+  #: 240: the window take's two routes. `arm_watcher.sh` is the only caller
+  #: of either -- it owns the ceiling and observes the kill -- and the
+  #: vocabulary lives HERE because this file owns take refs and their reader.
+  --take-window)      shift; take_window "${1:-}" "${2:-}" ;;
+  --release-window)   shift; release_window "${1:-}" ;;
   *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
      say "       $0 --hold-from \"<tree> <mode> <due ISO>\" | --hold-done | --hold-show | --takes"
+     say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"
      exit 2 ;;
 esac

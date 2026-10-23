@@ -451,7 +451,13 @@ def test_A_ROW_READ_BACK_AFTER_A_REBOOT_CARRIES_NO_STALE_STAMP():
 
     assert after.state == before.state.state, "the STATE survives; the clock does not"
     assert after.who == "id:Ryan"
-    assert after.since == 12.0, "the caller's now, never the previous boot's"
+    #: **NEITHER THE ROW'S STAMP NOR THE CALLER'S `now`.** The first version
+    #: of this fix took `now`, which is a fresh stamp claiming the state was
+    #: entered at the moment it was read back -- a different false answer,
+    #: and the one that made `open_for_s` publish the box's uptime. A
+    #: restored state has NO stamp, which `since: float | None` now lets it
+    #: say.
+    assert after.since is None
     assert after.spoke_at is None
     assert after.window_left(12.0) is None, \
         "None is 'no window', and 0.0 would have said 'it ran out'"

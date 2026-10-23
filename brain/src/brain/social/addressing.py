@@ -111,7 +111,26 @@ class Addressing:
 
     state: str = rows.ADDRESSING_CLOSED
     who: str | None = None
-    since: float = 0.0
+    #: When this state was entered, on the GATE'S MONOTONIC CLOCK, or None for
+    #: a state nobody has entered yet.
+    #:
+    #: **None AND NOT 0.0, AND THAT DEFAULT WAS A LIVE FAULT.** It was
+    #: `float` with `closed()` defaulting to 0.0, and `gates.py` builds its
+    #: boot state with a bare `closed()`. So every un-entered state carried a
+    #: stamp of zero, and `/health.social.addressing`'s `open_for_s`, which
+    #: is `now - since` on a monotonic clock, published THE BOX'S UPTIME --
+    #: measured live by gx10-1 at 56941.433 s on a `closed` state 41 s after
+    #: the brain started, tracking `/proc/uptime` to 13 ms.
+    #:
+    #: The health surface's own comment said "None when there is no stamp --
+    #: an absence, not a zero", and it was right and unreachable: a default
+    #: one file away supplied the zero its guard tested for. That is
+    #: `a-getattr-default-cannot-report-absent`, inside the fix written to
+    #: cure a stamp fault -- and WORSE THAN WHAT IT REPLACED, because the raw
+    #: monotonic `since` looked like a number to question and 56941.433 looks
+    #: like a plausible duration. A cure that makes a wrong answer more
+    #: believable is a worse cure than none.
+    since: float | None = None
     opened_by: str | None = None
     #: Opener 1's matched TOKEN -- a wake name, or the literal `robot`. On the
     #: row because `robot` is ordinary English in his speech and a name is not:
@@ -158,7 +177,7 @@ class Addressing:
         return max(0.0, self.spoke_at + REPLY_WINDOW_S - now)
 
 
-def closed(now: float = 0.0) -> Addressing:
+def closed(now: float | None = None) -> Addressing:
     """CLOSED, with nobody. **What a restart restores, always.**
 
     Brief 228 step 1: "restored at boot as CLOSED (a restart never resumes a
@@ -684,10 +703,13 @@ def from_row(row: Mapping[str, Any] | None, *, now: float = 0.0) -> Addressing:
     #: its state and loses its window, which is the direction that leaves the
     #: robot answering.
     spoke = None
-    #: NOT `row.get(ADDRESSING_SINCE)`: see the docstring. A monotonic stamp
-    #: from a previous boot is not an older reading of this clock, it is a
-    #: reading of a different one.
-    since = now
+    #: NOT `row.get(ADDRESSING_SINCE)` and NOT `now`: see the docstring. A
+    #: monotonic stamp from a previous boot is not an older reading of this
+    #: clock, it is a reading of a different one -- and `now` would be a
+    #: fresh stamp claiming this state was entered at the moment it was read
+    #: back, which is a different false answer. A restored state has NO
+    #: stamp, which is what `since: float | None` now lets it say.
+    since = None
     try:
         overheard = int(row.get(rows.ADDRESSING_OVERHEARD) or 0)
     except (TypeError, ValueError):

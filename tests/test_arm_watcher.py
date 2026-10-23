@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,116 @@ printf '%s\\n' "$@" >> "$ARM_WATCHER_SYSTEMCTL_LOG"
 printf '%s\\n' "${ARM_WATCHER_FAKE_STATE:-inactive}"
 test "${ARM_WATCHER_FAKE_STATE:-inactive}" = active
 """
+
+
+#: 240: records argv and prints a ref, so the arm's take is drivable without
+#: touching any remote. `--release-window` just records.
+PUSH_GATE_STUB = """#!/usr/bin/env bash
+printf '%s\n' "$@" >> "$ARM_WATCHER_PUSH_GATE_LOG"
+if [ "${1:-}" = --take-window ]; then
+  if [ -n "${ARM_WATCHER_FAKE_TAKE_FAILS:-}" ]; then
+    printf 'WINDOW TAKE FAILED\n'; exit 15
+  fi
+  printf 'refs/push-take/receipt-testbox-%s\n' "${3:-0}"
+fi
+exit 0
+"""
+
+
+#: 240: real `git` for every subcommand EXCEPT `push`, which fails loudly.
+#: `exec` so the real binary replaces this shell and nothing is wrapped twice.
+GIT_SHADOW = """#!/usr/bin/env bash
+for a in "$@"; do
+  if [ "$a" = push ]; then
+    printf '%s\n' "REFUSING: this suite may not move a remote (test_arm_watcher)" >&2
+    exit 97
+  fi
+  case "$a" in -*) ;; *) break ;; esac
+done
+exec {real} "$@"
+"""
+
+
+@pytest.fixture(autouse=True)
+def _this_suite_cannot_move_a_remote_at_all(tmp_path, monkeypatch):
+    """**THE CAPABILITY IS REMOVED, NOT THE ONE CALLER DIVERTED.**
+
+    gx10-1's addition, 2026-10-23, and it is the arm we already agreed on
+    pointed at a capability instead of a ref: the `ARM_WATCHER_PUSH_GATE`
+    stub below proves ONE path is diverted; this proves NO path remains. The
+    nine refs that reached origin were not found by a failing test -- they
+    were found by looking at the remote afterwards -- so a caller nobody has
+    written yet would succeed exactly as that one did.
+
+    **AND THE DIRECTORY CANNOT BE THE ISOLATION.** `REPO` above is the real
+    checkout and these subprocesses run with it as cwd; in a WORKTREE, which
+    is how every receipt on both boxes runs, that repo's `origin` IS the
+    shared remote. The directory is correct and the remote behind it is
+    shared, so the guard has to sit on the push path itself.
+
+    `git` is PATH-shadowed: every subcommand execs the real binary, `push`
+    exits 97 with a named message. A suite that cannot move origin is then
+    an assertion rather than an arrangement.
+    """
+    import shutil
+
+    real = shutil.which("git")
+    assert real, "no git on PATH"
+    bindir = tmp_path / "shadow"
+    bindir.mkdir(exist_ok=True)
+    shadow = bindir / "git"
+    shadow.write_text(GIT_SHADOW.format(real=real))
+    shadow.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+    return shadow
+
+
+def test_THE_SHADOW_ITSELF_REFUSES_A_PUSH_AND_PASSES_EVERYTHING_ELSE():
+    """**THE CONTROL FOR THE FIXTURE ABOVE**, because a guard nobody has seen
+    work is not known to work -- the same reason the AST pin had to catch its
+    own owner on its first run.
+
+    Without this, a shadow with a typo'd branch would silently permit every
+    push and the suite would look isolated for the same reason it looked
+    isolated before: nothing fails.
+    """
+    out = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"],
+                         capture_output=True, text=True, cwd=REPO)
+    assert out.returncode == 0 and out.stdout.strip() == "true", out.stderr
+
+    out = subprocess.run(["git", "push", "origin", "HEAD:refs/push-take/never"],
+                         capture_output=True, text=True, cwd=REPO)
+    assert out.returncode == 97, out.stdout + out.stderr
+    assert "may not move a remote" in out.stderr, out.stderr
+
+
+@pytest.fixture(autouse=True)
+def _no_arm_can_reach_the_real_origin(tmp_path, monkeypatch):
+    """**EVERY ARM IN THIS FILE IS CUT OFF FROM THE REAL `push_gate.sh`.**
+
+    FOUND BY RUNNING THE SUITE AND THEN LOOKING AT ORIGIN, 2026-10-23. Brief
+    240 made `arm_watcher.sh` take a ref on origin at the arm, through
+    `push_gate.sh`; nothing in this file overrode that path, so the first
+    run pushed **nine live `refs/push-take/receipt-gx10-2-*` to the shared
+    remote**, where each would have refused the other box until its ceiling
+    expired. Deleted by hand; this fixture is why it cannot recur.
+
+    It is the sibling of `test_push_gate.py`'s hold-record fixture, in the
+    direction that one does not cover: that guards a file under `$HOME`,
+    this guards a REF ON A SHARED REMOTE, which no amount of `tmp_path`
+    reaches. A test suite that can move origin is not isolated, and the
+    isolation has to be by CONSTRUCTION -- an arm that forgets the override
+    would otherwise be indistinguishable from one that has it, until
+    somebody looks at a remote nobody thinks to look at.
+    """
+    bindir = tmp_path / "pg"
+    bindir.mkdir(exist_ok=True)
+    stub = bindir / "push_gate_stub.sh"
+    stub.write_text(PUSH_GATE_STUB)
+    stub.chmod(0o755)
+    monkeypatch.setenv("ARM_WATCHER_PUSH_GATE", str(stub))
+    monkeypatch.setenv("ARM_WATCHER_PUSH_GATE_LOG", str(tmp_path / "push_gate.argv"))
+    return stub
 
 
 @pytest.fixture
@@ -73,6 +184,8 @@ def box(tmp_path: Path):
 
     call.archive = archive  # type: ignore[attr-defined]
     call.argv = lambda: stub_log.read_text() if stub_log.exists() else ""  # type: ignore[attr-defined]
+    pg_log = Path(os.environ["ARM_WATCHER_PUSH_GATE_LOG"])
+    call.gate_argv = lambda: pg_log.read_text() if pg_log.exists() else ""  # type: ignore[attr-defined]
     return call
 
 
@@ -458,3 +571,96 @@ def test_THE_TRACKED_WRAPPER_IS_WHAT_THE_REFUSAL_POINTS_AT(box):
     assert tracked.returncode == 0, "tools/window_receipt.sh is not tracked"
     assert "tools/window_receipt.sh" in TOOL.read_text(), (
         "the launcher's refusal must name the tracked wrapper by path")
+
+
+# ------------------------------------------- brief 240: the window take ref
+#
+# Three receipts ran on 2026-10-22 with no window take ref at all, because the
+# reader was built and the writer never was. Both boxes read
+# `refs/push-take/*`, got zero, and read it as "no window is open" -- which it
+# could not mean. These arms drive the writer.
+
+
+def test_THE_ARM_TAKES_A_WINDOW_REF_BEFORE_THE_UNIT_STARTS(box):
+    """**BEFORE, NOT AFTER.** A window open while origin is unheld is the
+    whole defect; the opposite failure, a ref with no window behind it,
+    expires by its own name and costs a wait."""
+    rc, out = box("--task", "999", "--unit", "u999", "--ceiling", "120",
+                  "--", "/bin/true")
+
+    assert rc == 0, out
+    gate = box.gate_argv()
+    assert "--take-window" in gate, gate
+    assert "window   refs/push-take/receipt-testbox-" in out, out
+
+    #: THE EXPIRY IS THE CEILING, and it is in the NAME so either box reads
+    #: live-from-dead with one `ls-remote` and nobody awake.
+    taken = [ln for ln in gate.splitlines() if ln.isdigit()]
+    assert taken, gate
+    assert 0 < int(taken[-1]) - int(time.time()) <= 121, taken
+
+
+def test_THE_UNIT_CARRIES_THE_REF_TO_ITS_OWN_ExecStopPost(box):
+    """The release has to know what to delete, and it is passed as a PLAIN
+    ARGUMENT rather than recomputed: this process does not know when the arm
+    happened, and a second derivation of the name is a second place for it
+    to drift from `push_gate.sh`'s."""
+    box("--task", "999", "--unit", "u999", "--ceiling", "120", "--", "/bin/true")
+
+    argv = box.argv()
+    assert "--take-ref refs/push-take/receipt-testbox-" in argv, argv
+    assert "ExecStopPost=" in argv
+
+
+def test_A_TAKE_THAT_FAILS_IS_SAID_OUT_LOUD_AND_THE_RUN_STILL_GOES(box):
+    """A receipt whose window holds nothing is exactly the state that voided
+    gates241, and an operator who is not told reads the arm as complete. The
+    run proceeds -- a receipt is worth more than the hold around it -- but it
+    says so, which is the difference between this and 2026-10-22."""
+    rc, out = box("--task", "999", "--unit", "u999", "--ceiling", "120",
+                  "--", "/bin/true", ARM_WATCHER_FAKE_TAKE_FAILS="1")
+
+    assert rc == 0, out
+    assert "NOT TAKEN" in out and "origin is NOT held" in out, out
+    assert "--take-ref none" in box.argv(), box.argv()
+
+
+def test_THE_END_PATH_RELEASES_AND_SYSTEMD_RUNS_IT_ON_EVERY_EXIT(box):
+    """**THE RELEASE IS IN `ExecStopPost=`, WHICH IS THE ONLY PLACE IT WORKS.**
+
+    A bash trap in the arming process cannot do it: that process exited
+    minutes or hours before the unit does. systemd runs `ExecStopPost=` on
+    every exit path including the ceiling and a SIGKILL, which is the same
+    guarantee the terminal line already rests on -- and the case the ref
+    exists for IS the ceiling kill.
+    """
+    ref = "refs/push-take/receipt-testbox-123"
+    log = box.archive / "999" / "u999.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+
+    rc, _ = box("--end", "--unit", "u999", "--log", str(log), "--take-ref", ref,
+                SERVICE_RESULT="timeout", EXIT_CODE="killed")
+
+    assert rc == 0
+    assert "--release-window" in box.gate_argv()
+    assert ref in box.gate_argv()
+    #: AND THE TERMINAL LINE SURVIVED THE RELEASE. A release that cannot
+    #: reach origin must not cost the only record that the run ended.
+    assert "LOST MEASUREMENT" in log.read_text(), log.read_text()
+
+
+def test_THE_END_PATH_RELEASES_NOTHING_WHEN_NOTHING_WAS_TAKEN(box):
+    """`none` is a literal and not an empty string: an empty argument would
+    be eaten by systemd's own splitting and `--take-ref` would swallow the
+    next flag instead. The quoted-fragment lesson, one parser along."""
+    log = box.archive / "999" / "u999.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+
+    rc, _ = box("--end", "--unit", "u999", "--log", str(log), "--take-ref", "none",
+                SERVICE_RESULT="success", EXIT_CODE="exited")
+
+    assert rc == 0
+    assert "--release-window" not in box.gate_argv()
+    assert "DONE" in log.read_text()

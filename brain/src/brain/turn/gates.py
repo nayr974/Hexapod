@@ -477,6 +477,26 @@ class GateConfig:
             seen.setdefault(name.strip().lower(), None)
         return tuple(k for k in seen if k)
 
+    @property
+    def addressing_openers(self) -> tuple[str, ...]:
+        """WHAT OPENS A CONVERSATION, in ONE place. 228 step 1b, 2026-10-23.
+
+        The addressing gate matches `all_names` plus the `robot` token, and
+        `/health.gates.addressing_openers` publishes it so a reader can
+        explain an open -- `wake_names` cannot, because it omits the seeded
+        ASR aliases and `robot`, and both live opens on gx10-1 matched
+        `robot`.
+
+        **IT IS A PROPERTY BECAUSE IT WAS TWO SPELLINGS.** The gate built the
+        tuple inline and the health block built the list inline, equal
+        element for element and with nothing that would go red if they
+        diverged -- `a-name-two-components-both-spell` with the detector
+        missing (gx10-1, 2026-10-23). Routing both through the owner is the
+        cure; a test asserting two expressions equal would have been a third
+        spelling of the same thing.
+        """
+        return (*self.all_names, _social_rows().ADDRESSING_ROBOT_TOKEN)
+
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> GateConfig:
         get = (os.environ if env is None else env).get
@@ -2692,8 +2712,7 @@ class GateStack:
             return Ruling(False, "addressing:off")
         try:
             mod = _addressing_mod()
-            rows_mod = _social_rows()
-            names = (*self.config.all_names, rows_mod.ADDRESSING_ROBOT_TOKEN)
+            names = self.config.addressing_openers
             #: THE ROSTER'S OWN WORD, from the one place the age is computed,
             #: with the FLOOR gate's window so the two gates cannot disagree
             #: about what "fresh" meant on the same turn.

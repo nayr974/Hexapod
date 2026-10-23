@@ -621,7 +621,7 @@ def test_A_MALFORMED_STATE_ROW_READS_AS_CLOSED_AND_NEVER_RAISES(row):
         #: `now` for `since` and None for `spoke_at`, because a monotonic
         #: stamp in a persisted row belongs to a clock that no longer exists
         #: -- the row survives a reboot and carries no boot id.
-        assert state.since == 1000.0, "the caller's now, never the row's stamp"
+        assert state.since is None, "no stamp at all, not the row's and not now's"
         assert state.spoke_at is None, "and its twin, which reaches arithmetic"
     else:
         assert state.state == social_rows.ADDRESSING_CLOSED
@@ -1192,3 +1192,137 @@ def test_THE_HEALTH_BLOCK_CARRIES_THE_STATE_AND_ITS_MODE():
 
     brain.gates = None
     assert Brain._addressing_health(brain)["mode"] is None
+
+
+def test_OPEN_FOR_S_ON_A_BOOT_STATE_IS_NONE_AND_NOT_THE_BOXS_UPTIME():
+    """**THE LIVE FAULT MY OWN `since` FIX INTRODUCED**, measured by gx10-1 on
+    the running robot 41 s after a restart: `open_for_s: 56941.433` on a
+    `closed` state, tracking `/proc/uptime` to 13 ms.
+
+    The mechanism: `gates.py` builds its boot state with a bare `closed()`,
+    `closed`'s `now` defaulted to 0.0, and `open_for_s` is `now - since` on a
+    MONOTONIC clock -- so `now - 0.0` is seconds since boot. The health
+    surface's guard said "None when there is no stamp" and was unreachable,
+    because a default one file away supplied the zero it tested for:
+    `a-getattr-default-cannot-report-absent`, inside the fix written to cure
+    a stamp fault.
+
+    **AND IT WAS WORSE THAN WHAT IT REPLACED.** The raw monotonic `since` was
+    a number a reader would question; 56941.433 looks like a plausible
+    duration. A cure that makes the wrong answer more believable is worse
+    than no cure, which is why this arm asserts the ABSENCE and not merely
+    that the figure changed.
+
+    Driven with a clock reading a large uptime, which is the live condition
+    -- a clock near zero would pass against the defect.
+    """
+    from brain.app import Brain
+
+    brain = Brain.__new__(Brain)
+    brain.gates = GateStack(config=GateConfig())
+    brain.gates.clock = type("C", (), {"now": staticmethod(lambda: 56_941.433)})()
+
+    block = Brain._addressing_health(brain)
+
+    assert block["clock_read"] is True, "the clock answered, so None is a real reading"
+    assert block[social_rows.ADDRESSING_STATE] == social_rows.ADDRESSING_CLOSED
+    assert block["open_for_s"] is None, "a state nobody entered has no duration"
+
+    #: And the complement, so the field is not simply always None: a state
+    #: that WAS entered reports the seconds since, on the same clock.
+    brain.gates.addressing = addr.step_wake(
+        addr.closed(56_900.0), who="id:Ryan", now=56_900.0).state
+    assert Brain._addressing_health(brain)["open_for_s"] == 41.433
+
+
+def test_WINDOW_LEFT_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE():
+    """**THE ARM §6.5(b) ASKED FOR, AND IT WAS NOT THERE WHEN WE SAID IT WAS.**
+
+    gx10-1's 2026-10-23 read: the only pin on `_addressing_health` ran OFF
+    THE LOOP, asserting `window_left_s is None` -- and that is the
+    `now is None` arm, in which `state.window_left` is never called at all.
+    So the surface fix for the two-clock fault had zero pins that execute
+    the fixed line, and both results 228 §7.7 and this method's own comment
+    claimed otherwise. The arm was one step further from the bug than when
+    the bug was found.
+
+    This drives it: an OPENING state with a real `spoke_at`, a clock that
+    answers, and an assertion on the NUMBER. Against the pre-fix code --
+    `time.time()` where the gate's monotonic clock belongs -- the subtraction
+    is about -1.79e9 and `max(0.0, ...)` floors it to 0.0, so this arm reads
+    0.0 instead of 12.5 and fails. That is the reverse-apply the original
+    fix shipped without.
+    """
+    from brain.app import Brain
+
+    brain = Brain.__new__(Brain)
+    brain.gates = GateStack(config=GateConfig())
+    brain.gates.clock = type("C", (), {"now": staticmethod(lambda: 56_907.5)})()
+    #: Spoke 7.5 s ago on the same clock, so 12.5 s of the 20 s window remain.
+    brain.gates.addressing = addr.step_robot_spoke(
+        addr.closed(56_900.0), who="id:Ryan", now=56_900.0).state
+
+    block = Brain._addressing_health(brain)
+
+    assert block["clock_read"] is True
+    assert block[social_rows.ADDRESSING_STATE] == social_rows.ADDRESSING_OPENING
+    assert block["window_left_s"] == pytest.approx(12.5), \
+        "the gate's monotonic clock; `time.time()` here floors to 0.0"
+    assert block["window_left_s"] > 0.0, "and it is not the floored sentinel"
+
+
+def test_THE_OPENERS_PUBLISHED_ARE_THE_MATCHER_THE_GATE_ACTUALLY_USES():
+    """**TWO SPELLINGS OF ONE EXPRESSION, AND NOTHING RED IF THEY DIVERGE.**
+
+    gx10-1's read: `addressing_openers` had 0 pins anywhere in `tests/`, and
+    it is `[*config.all_names, ADDRESSING_ROBOT_TOKEN]` in `app.py` against
+    `(*self.config.all_names, rows_mod.ADDRESSING_ROBOT_TOKEN)` in
+    `gates.py`. Equal today, element for element, nine both sides -- and
+    that is the point: a field published to explain what opens a
+    conversation is worth nothing the moment it stops being the list the
+    gate matches on, and only a test can notice.
+
+    Asserted against the GATE'S OWN expression rather than against a
+    literal, so the pin cannot drift into being a third spelling.
+    """
+    import ast
+    import pathlib
+
+    cfg = GateConfig()
+    openers = cfg.addressing_openers
+
+    assert social_rows.ADDRESSING_ROBOT_TOKEN in openers, \
+        "`robot` is what both live opens matched, and `wake_names` omits it"
+    assert len(openers) > len(cfg.wake_names), \
+        "it is WIDER than wake_names, which is the whole reason it exists"
+    assert set(cfg.all_names) < set(openers)
+
+    #: **AND NOBODY REBUILDS IT.** The cure for two spellings is one owner,
+    #: so this asserts by AST that no file in `brain/src` constructs the
+    #: matcher inline again -- `ADDRESSING_ROBOT_TOKEN` may be MENTIONED, but
+    #: not alongside an `all_names` star-unpack, which is what both copies
+    #: were. A test comparing two expressions would have been a third
+    #: spelling; this forbids the second.
+    src = pathlib.Path(addr.__file__).resolve().parents[3]
+    built = []
+    for path in sorted(src.rglob("*.py")):
+        tree = ast.parse(path.read_text(), filename=str(path))
+        #: The OWNER is the property itself; every other construction is a
+        #: second spelling. Located by the function it sits in, not by a
+        #: line number -- the citations in this family have drifted three
+        #: times tonight.
+        owners = {id(n) for fn in ast.walk(tree)
+                  if isinstance(fn, ast.FunctionDef)
+                  and fn.name == "addressing_openers"
+                  for n in ast.walk(fn)}
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Tuple, ast.List)):
+                continue
+            dumped = ast.dump(node)
+            if "Starred" in dumped and "all_names" in dumped \
+                    and "ADDRESSING_ROBOT_TOKEN" in dumped:
+                built.append((path.name, node.lineno, id(node) in owners))
+
+    assert [b for b in built if not b[2]] == [], \
+        f"the matcher is spelled outside its owner: {built}"
+    assert len(built) == 1, f"one construction, in the property: {built}"

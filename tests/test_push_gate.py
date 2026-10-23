@@ -1533,6 +1533,11 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         12: "a .venv appeared under the worktree",
         13: "a package did not resolve inside the tree",
         14: "a hold or a take the other box owns (task 209)",
+        #: 240: the WINDOW take could not be written (origin unreachable).
+        #: Its own code because `arm_watcher.sh` branches on it to say the
+        #: window holds nothing, out loud, rather than arming in silence --
+        #: which is the state three receipts were in on 2026-10-22.
+        15: "the window take could not be created",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
@@ -1658,3 +1663,134 @@ def test_AN_UNREADABLE_SPAN_IS_NOT_ANNOUNCED_AS_ZERO(work):
     assert "SPAN UNREADABLE" in text
     i = text.index("SPAN UNREADABLE")
     assert "NOT zero" in text[i:i + 400], "the refusal does not say so"
+
+
+# --------------------------------------------------- brief 240: the WINDOW take
+#
+# Three receipts ran on 2026-10-22 with no window take ref at all. Both boxes
+# read `git ls-remote origin 'refs/push-take/*'`, got zero refs, and read that
+# as "no window is open" -- which it could not mean, because nothing wrote one.
+# The READER (`assert_no_take`) was built and called from all three push routes
+# the whole time; only the writer was missing, so the refusal that would have
+# stopped a crossing at 23:39:43Z had nothing to read.
+
+
+def window_ref(work: pathlib.Path, box: str, expiry: int) -> str:
+    ref = f"refs/push-take/receipt-{box}-{expiry}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    return ref
+
+
+def test_THE_WINDOW_TAKE_IS_NAMED_SO_THE_EXISTING_PARSER_CAN_READ_IT(work):
+    """**THE NAME IS THE MECHANISM AND A WRONG TAIL MAKES IT INVISIBLE.**
+
+    `takes_live` parses the TRAILING dash-segment as the expiry and
+    `continue`s past anything non-numeric. Brief 240 writes the name as
+    `receipt-<box>-<id>`; if that id were a slug -- `receipt-gx10-2-gates240`
+    -- the ref would be skipped by the refusal AND by the sweep, which is a
+    hold that holds nothing and reads exactly like the absence it replaces.
+    So the id IS the expiry, and this asserts the writer produces a name the
+    reader can see.
+    """
+    sha = git(work, "rev-parse", "HEAD")
+    expiry = gate_now() + 900
+    got = gate(work, "--take-window", sha, str(expiry))
+
+    assert got.returncode == 0, got.stdout
+    ref = got.stdout.strip().splitlines()[-1]
+    assert ref == f"refs/push-take/receipt-boxA-{expiry}"
+    assert ref.rsplit("-", 1)[1].isdigit(), "the tail must parse as an epoch"
+    assert ref in take_refs(work)
+
+    #: And the reader sees it as LIVE, which is the property the name buys.
+    listed = gate(work, "--takes").stdout
+    assert f"LIVE {ref}" in listed, listed
+
+
+def test_ANOTHER_BOXS_OPEN_WINDOW_REFUSES_A_PUSH_AND_NAMES_THE_TREE(work):
+    """The refusal that did not fire on 2026-10-22, driven.
+
+    Brief 240 step 1 asks for the ref, its TREE and its expiry. The tree was
+    being read into `_sha` by `takes_live` and dropped one line before the
+    refusal that needed it, so a reader was told what was held but not what
+    is in it.
+    """
+    expiry = gate_now() + 900
+    ref = window_ref(work, "boxB", expiry)
+    tree = git(work, "rev-parse", "HEAD^{tree}")
+    commit_docs(work, "two")
+
+    got = gate(work, "--push-docs")
+
+    assert got.returncode == 14, got.stdout
+    assert "RECEIPT WINDOW is open" in got.stdout, got.stdout
+    assert ref in got.stdout
+    assert tree in got.stdout, "step 1's TREE field"
+    assert git(work, "rev-parse", "origin/main") != git(work, "rev-parse", "HEAD")
+
+
+def test_MY_OWN_WINDOW_REFUSES_MY_PUSH_AND_MY_OWN_PUSH_TAKE_DOES_NOT(work):
+    """**BRIEF 240 STEP 2, AND THE TWO ARE TOLD APART BY NAME ALONE.**
+
+    The original step 2 ("a push from a box whose own take is open refuses")
+    contradicts a deliberate line: `assert_no_take` skips `$BOX-` so a push's
+    own in-flight 900 s take cannot refuse the push that created it. Restated
+    and driven here: the author's own WINDOW take refuses -- "a receipt's done
+    cannot be forgotten by its own author" -- and its own PUSH take still does
+    not, with no second branch, because `receipt-boxA-` does not match the
+    `boxA-` skip prefix.
+    """
+    expiry = gate_now() + 900
+    own_window = window_ref(work, "boxA", expiry)
+    commit_docs(work, "two")
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 14, got.stdout
+    assert "YOUR OWN RECEIPT WINDOW" in got.stdout, got.stdout
+    assert own_window in got.stdout
+
+    #: THE COMPLEMENT, and it is the arm that proves the skip survived: the
+    #: same box's PUSH take, same box, same origin, refuses nothing.
+    git(work, "push", "-q", "origin", "--delete", own_window)
+    git(work, "push", "-q", "origin", f"HEAD:refs/push-take/boxA-{expiry}")
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout
+
+
+def test_RELEASE_WINDOW_REMOVES_IT_AND_REFUSES_A_REF_THAT_IS_NOT_ONE(work):
+    """The release half, and its guard.
+
+    `--release-window` takes a WINDOW ref and nothing else: pointed at a
+    push take it refuses rather than deleting, because the two are different
+    locks sharing a namespace and a release that deletes by shape would take
+    out a live sibling.
+    """
+    expiry = gate_now() + 900
+    ref = window_ref(work, "boxA", expiry)
+
+    assert gate(work, "--release-window", ref).returncode == 0
+    assert take_refs(work) == []
+
+    git(work, "push", "-q", "origin", f"HEAD:refs/push-take/boxA-{expiry}")
+    got = gate(work, "--release-window", f"refs/push-take/boxA-{expiry}")
+    assert got.returncode == 2, got.stdout
+    assert take_refs(work) == [f"refs/push-take/boxA-{expiry}"], \
+        "a push take must survive a window release aimed at it"
+
+
+def test_AN_EXPIRED_WINDOW_IS_SWEPT_LIKE_ANY_OTHER_TAKE(work):
+    """The window take inherits the sweep because it shares the namespace,
+    which is the reason for sharing it: the reader stays one implementation.
+
+    **IT WOULD NOT HAVE REACHED 2026-10-23's ORPHAN**, which was LIVE with
+    731 s to run when its process was killed. A sweep clears dead refs; the
+    release surviving the kill is what clears a live one, and that is why
+    `arm_watcher.sh` releases from `ExecStopPost=` rather than from a trap.
+    """
+    window_ref(work, "boxB", gate_now() - 60)
+    commit_docs(work, "two")
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout
+    assert take_refs(work) == [], "the dead window was not swept"

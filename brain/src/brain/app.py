@@ -5966,10 +5966,21 @@ class Brain:
            things on two surfaces. It takes the gate's clock now.
 
            It had 0 live exposures, and that is not luck: its only pin
-           asserts `window_left_s is None`, which is the one branch the mix
-           cannot reach, so the arm that would have failed was never written.
-           `tests/rules/test_social_addressing.py` now drives the non-None
-           branch.
+           asserted `window_left_s is None`, which is the one branch the mix
+           cannot reach, so the arm that would have failed was never
+           written.
+
+           **AND THE FIRST VERSION OF THIS SENTENCE WAS FALSE.** It said
+           "`test_social_addressing.py` now drives the non-None branch", and
+           it did not: the only surface pin ran OFF THE LOOP, which is the
+           `now is None` arm, in which `state.window_left` is never called
+           at all. So the fix for a two-clock fault shipped with zero pins
+           that execute the fixed line, while a comment and results 228 §7.7
+           both said otherwise -- the arm one step further from the bug than
+           when gx10-1 found it. Corrected 2026-10-23 on its re-read:
+           `test_WINDOW_LEFT_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE`
+           drives an OPENING state with a real `spoke_at` and a clock that
+           answers, and asserts the NUMBER.
 
         2. `since` IS NOT PUBLISHED RAW ANY MORE. It is `LoopClock.now()`,
            CLOCK_MONOTONIC, and it reached this page under a name that reads
@@ -6119,7 +6130,6 @@ class Brain:
         waiter on this box are a bare `curl -sf .../health`: a 503 here would
         turn a warm-up into a start failure. Readiness is a field.
         """
-        from .social import rows as social_rows
         # Before `start()` there is no engine, so report the config the process
         # was built with; `Config()` with no env at all is the `off` default.
         pacing: PacingConfig = self.pacing or self.config.pacing or PacingConfig()
@@ -6329,9 +6339,12 @@ class Brain:
                 #: never asked -- results 253 section 7.6's shape worn as a
                 #: cure. A second field, whose subject IS "what opens a
                 #: conversation", is the cure.
+                #: 2026-10-23: read from `GateConfig.addressing_openers`, the
+                #: one owner, and NOT rebuilt here. This was a second inline
+                #: spelling of the gate's own matcher expression, equal today
+                #: and with nothing to red if it drifted.
                 "addressing_openers": (
-                    [*self.gates.config.all_names,
-                     social_rows.ADDRESSING_ROBOT_TOKEN]
+                    list(self.gates.config.addressing_openers)
                     if self.gates else []
                 ),
                 "silence_hold": bool(self.config.silence),

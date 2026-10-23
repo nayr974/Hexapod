@@ -68,6 +68,15 @@ REPO=${ARM_WATCHER_REPO:-$(cd -- "$HERE/.." && pwd -P)}
 #: path past clause (5).
 ARCHIVE=${ARM_WATCHER_ARCHIVE:-$HOME/bench-archive}
 SYSTEMD_RUN=${ARM_WATCHER_SYSTEMD_RUN:-systemd-run}
+#: 240: the take/release routes' owner, overridable FOR THE TESTS and for the
+#: reason the two stubs above are. **A suite that did not override this pushed
+#: nine live take refs to the real origin on 2026-10-23**, where they would
+#: have refused the other box for the length of their ceilings -- the same
+#: hazard `test_push_gate.py`'s hold-record fixture was built to close, in the
+#: one direction nothing had closed it: not a file under `$HOME`, but a ref on
+#: a shared remote. Found by running the tests and then looking at origin,
+#: which is the only place it is visible.
+PUSH_GATE=${ARM_WATCHER_PUSH_GATE:-$REPO/tools/push_gate.sh}
 SYSTEMCTL=${ARM_WATCHER_SYSTEMCTL:-systemctl}
 #: How long to wait for the unit's first output line before giving up on clause (7).
 FIRST_LINE_WAIT_S=${ARM_WATCHER_FIRST_LINE_WAIT_S:-20}
@@ -75,7 +84,7 @@ FIRST_LINE_WAIT_S=${ARM_WATCHER_FIRST_LINE_WAIT_S:-20}
 say() { printf '%s\n' "$*"; }
 die() { printf '%s\n' "$*" >&2; exit "${2:-2}"; }
 
-TASK="" UNIT="" CEILING="" LOG="" WORKDIR="" MODE=arm
+TASK="" UNIT="" CEILING="" LOG="" WORKDIR="" MODE=arm TAKE_REF=""
 CMD=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -86,6 +95,12 @@ while [ $# -gt 0 ]; do
     --workdir) WORKDIR="${2-}"; shift 2 || die "--workdir needs a value" ;;
     --status)  MODE=status; shift ;;
     --end)     MODE=end; shift ;;
+    #: 240: the window take ref to release, passed by the unit's own
+    #: `ExecStopPost=` as a plain argument. NOT recomputed here: the expiry
+    #: is in the name, this process does not know when the arm happened, and
+    #: a second derivation of the name would be a second place for it to
+    #: drift from `push_gate.sh`'s.
+    --take-ref) TAKE_REF=${2:-}; shift 2 ;;
     --)        shift; CMD=("$@"); break ;;
     *)         die "unknown argument: $1 (the command goes after --)" ;;
   esac
@@ -166,6 +181,32 @@ if [ "$MODE" = end ]; then
   printf 'ARM_WATCHER %s unit=%s result=%s exit=%s status=%s at=%s\n' \
     "$verdict" "$UNIT" "$result" "$code" "${EXIT_STATUS:-none}" \
     "$(date -u +%FT%TZ)" >> "$LOG"
+  #: **BRIEF 240: THE WINDOW TAKE IS RELEASED HERE, AND HERE IS THE ONE
+  #: PLACE IT CAN BE.** systemd runs `ExecStopPost=` on EVERY exit path --
+  #: the clean finish, the ceiling, a SIGKILL, an operator stop -- which is
+  #: the same guarantee clause (4) already rests the terminal line on. So
+  #: the release fires on DONE and on VOID with no bash trap at all, and a
+  #: trap would not have worked anyway: the process that armed the unit
+  #: exited minutes or hours ago, so there is nothing of it left to trap.
+  #:
+  #: That matters because the case the window ref exists for is a receipt
+  #: that dies on its ceiling, and a receipt that dies on its ceiling never
+  #: reaches its own cleanup. Measured the other way on 2026-10-23: a
+  #: `--push-docs-union` killed on a timeout left a take ref live on origin
+  #: with 731 s to run, because its `EXIT` trap did not survive the signal,
+  #: and a dead window holding origin blocks a box that did nothing wrong.
+  #:
+  #: Swallowed and never fatal: a release that cannot reach origin must not
+  #: cost the terminal line above it, which is the only record that the run
+  #: ended at all. The ref expires by its own name regardless.
+  #: `none` is what the arm passes when it could not take one -- a literal,
+  #: because an EMPTY argument would be eaten by systemd's own splitting and
+  #: `--take-ref` would swallow the next flag instead. Three plain arguments
+  #: became five and the lesson from the quoted-fragment version still holds:
+  #: nothing here may depend on quoting surviving two parsers.
+  if [ -n "$TAKE_REF" ] && [ "$TAKE_REF" != none ]; then
+    "$PUSH_GATE" --release-window "$TAKE_REF" >> "$LOG" 2>&1 || true
+  fi
   exit 0
 fi
 
@@ -325,12 +366,51 @@ STARTED=$(date -u +%FT%TZ)
 #: version did instead, which was nothing, silently.
 THIS=$HERE/$(basename -- "${BASH_SOURCE[0]}")
 
+#: ====================================================== BRIEF 240: THE WINDOW TAKE
+#: **TAKEN BEFORE THE UNIT STARTS, NOT AFTER.** A window that is open while
+#: origin is unheld is the whole defect: on 2026-10-22 three receipts ran with
+#: no take ref at all, both boxes read `git ls-remote refs/push-take/*`, got
+#: zero, and read that as "no window is open" -- which it could not mean,
+#: because nothing wrote one. A zero from an instrument with no writer is
+#: ABSENT, not none.
+#:
+#: Taking it first means the only failure left is the opposite one, a ref with
+#: no window behind it, and that is bounded: it expires by its own name, and
+#: if `systemd-run` then refuses, the `die` below leaves a ref that outlives
+#: nothing of consequence for at most the ceiling. Holding origin for a window
+#: that did not start costs a wait; starting a window that holds nothing costs
+#: a voided receipt on the other box, which is what this is for.
+#:
+#: **THE EXPIRY IS THE CEILING, and it is in the NAME** (209's convention), so
+#: either box tells a live window from a dead one with one `ls-remote`, no
+#: object fetch, and nobody awake. The vocabulary -- the prefix, the infix,
+#: the name -- is `push_gate.sh`'s, because that file owns take refs and the
+#: reader that refuses on them; this file owns WHEN, because it owns the
+#: ceiling and it is what observes the kill.
+TAKE_REF=""
+if [ -x "$PUSH_GATE" ]; then
+  TAKE_REF=$("$PUSH_GATE" --take-window \
+    "$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" \
+    "$(( $(date -u +%s) + CEILING ))" 2>/dev/null) || TAKE_REF=""
+fi
+if [ -n "$TAKE_REF" ]; then
+  say "window   $TAKE_REF  (origin held for ${CEILING}s; released at done or void)"
+else
+  #: **SAID OUT LOUD AND NOT SWALLOWED.** A receipt whose window holds
+  #: nothing is exactly the state that voided gates241, and an operator who
+  #: is not told reads the arm as complete. The run still goes: a receipt is
+  #: worth more than the hold around it, and the announcement is the other
+  #: carrier.
+  say "window   NOT TAKEN -- origin is NOT held for this receipt"
+  say "         announce it by message and expect no mechanical refusal"
+fi
+
 "$SYSTEMD_RUN" --user --unit="$UNIT" --collect \
   --property=WorkingDirectory="$WORKDIR" \
   --property=RuntimeMaxSec="$CEILING" \
   --property=StandardOutput="append:$LOG" \
   --property=StandardError="append:$LOG" \
-  --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG" \
+  --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG --take-ref ${TAKE_REF:-none}" \
   -- "${CMD[@]}" >/dev/null 2>&1 ||
   die "systemd-run refused to start $UNIT (see: journalctl --user -u $UNIT)" 7
 
