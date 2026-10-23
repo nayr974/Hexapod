@@ -29,14 +29,6 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
-### 101. The robot is ignoring you: one line puts the addressing gate back in shadow (2026-10-23 02:1xZ)
-
-**What.** Since 00:04Z the addressing gate (228) has been refusing your speech unless you named the robot, someone arrived, or it had just spoken: 11 of your 21 utterances since then were dropped as overheard, eight of them in 29 seconds at 00:54Z. It is the design as shipped, not a bug: results 228's own census says your turns carry a name in 12%, and the opener that would admit the rest (gaze plus the engine's 'addressed' verdict, step 3) is unbuilt. Ruled: the gate goes to SHADOW (it logs, refuses nothing) until step 3 lands. gx10-2 is changing the code default; your line is the faster path and needs no secret:
-
-    echo 'BRAIN_GATE_ADDRESSING=shadow' >> ~/.config/hexapod/brain.env
-
-gx10-1 restarts the brain as soon as either arrives and reads the knob back from the running process. **Ready:** both routes; nothing else waits on you here.
-
 ### 100. One line in brain.env so the robot starts measuring 'is he talking to me' (2026-10-23)
 
 **What.** 255 step 1 put the 'addressed' question on every voice turn in shadow (nothing acts on the answer), so a distribution exists before any floor is chosen. It has been live since 2026-10-23 00:04:47Z but behind a knob that is off, and gx10-1 cannot write your `brain.env` (the file is refused on its box). The line, no secret in it:
@@ -46,6 +38,16 @@ gx10-1 restarts the brain as soon as either arrives and reads the knob back from
 **Cost.** One extra call to the decision service per voice turn while it is on (253 bounded the dismissal question to the phrase rate for exactly this cost). **Recommendation.** Run it; the next brain restart picks it up, and it discharges your ruling 61 ("start without 'is he talking to me' until we do some baseline measurements") by taking the baseline. It has an end date: once 255 step 3 has its distribution the knob is revisited. **Ready:** gx10-1 reads the knob from the running process at the restart; 255 step 3 sets the fourth floor from the rows.
 
 ## Answered
+
+### 101. The robot is ignoring you: one line puts the addressing gate back in shadow (2026-10-23 02:1xZ; ANSWERED 2026-10-23 02:20Z, WITHDRAWN)
+
+**What.** Since 00:04Z the addressing gate (228) has been refusing your speech unless you named the robot, someone arrived, or it had just spoken: 11 of your 21 utterances since then were dropped as overheard, eight of them in 29 seconds at 00:54Z. It is the design as shipped, not a bug: results 228's own census says your turns carry a name in 12%, and the opener that would admit the rest (gaze plus the engine's 'addressed' verdict, step 3) is unbuilt. Ruled: the gate goes to SHADOW (it logs, refuses nothing) until step 3 lands. gx10-2 is changing the code default; your line is the faster path and needs no secret:
+
+    echo 'BRAIN_GATE_ADDRESSING=shadow' >> ~/.config/hexapod/brain.env
+
+gx10-1 restarts the brain as soon as either arrives and reads the knob back from the running process. **Ready:** both routes; nothing else waits on you here.
+
+**Ryan, 2026-10-23 02:20Z, verbatim:** "most or all of those utturances were overheard" and "I was not in the room, the robot did not see a person in view, and none of those recent turns were from me". **Taken as:** the gate was RIGHT. The eleven refused rows were speech from no person present, and the gate refusing them is 228 working. Do not run the line; the gate stays in ENFORCE; gx10-2's default change is stopped. The planning session's fault: it ruled on gx10-1's inference from timing ("a person repeating himself", "he was speaking 37 minutes ago") without the cheapest cross-check, which was asking you. Closed.
 
 ### 99. The dismissal confirmation's confidence floor: as shipped it can never fire (2026-10-22; ANSWERED 2026-10-22 22:47Z)
 
