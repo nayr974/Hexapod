@@ -80,6 +80,8 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/mind/domains"),
     # Task 112 C.6: counts by prefix over `state`, never a key.
     ("GET", "/api/mind/curiosities"),
+    #: 262: the rows the census above cannot carry.
+    ("GET", "/api/mind/curiosities/items"),
     ("GET", "/api/mind/domain/{name}"),
     # Task 112 C.5: the rhythm baseline as a grid.
     ("GET", "/api/mind/rhythm"),

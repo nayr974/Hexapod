@@ -71,6 +71,8 @@ CONTRACT_PATHS = {
     "/api/mind/domain/{}",
     # Task 112 C.6: the curiosity prefix census.
     "/api/mind/curiosities",
+    # 262: and the curiosities themselves, which the census cannot carry.
+    "/api/mind/curiosities/items",
     "/api/mind/rhythm",
     # Task 23's four history views. They are in the contract's table and were
     # NEVER transcribed here, and nobody noticed because every one of them is
@@ -995,20 +997,39 @@ def test_the_curiosities_card_takes_the_no_writer_path_before_the_count(
     assert "scan.capped" in card and "not the population's" in card
 
 
-def test_the_two_c6_cards_carry_no_key_and_say_so(script: str) -> None:
-    """A curiosity's state key is slugified from his own words, so the census is
-    counts by prefix and the cards print that rule where a reader sees it. The
-    only field either card draws from a row is `fields`, which is the WRITER's
-    schema (`last_nightly`), not anybody's words."""
+def test_262_THE_TWO_C6_CARDS_LIST_THE_ITEMS_AND_KEEP_THEIR_COUNTS(
+        script: str) -> None:
+    """**262 REVERSED WHAT THIS ARM ASSERTED.** It was
+    `test_the_two_c6_cards_carry_no_key_and_say_so`, and it pinned the two
+    cards to printing "can never list one" where a reader sees it.
+
+    Ryan, 2026-10-23, asked directly: *"the console may list my curiosities
+    and the other items. This is a personal hobby project for myself and only
+    I have access to the console"*. So both cards now draw the list, and this
+    arm pins the reversal in both directions -- the list is there AND the old
+    sentence is gone, because a card that lists while still telling him it
+    cannot is worse than either.
+
+    The counts STAY. They answer what a list of 170 rows does not (how many
+    of each kind, how stale), and they are what a results file quotes.
+    """
     cards = script.split('["Curiosities", {', 1)[1].split('["Rhythm row"', 1)[0]
     #: Asserted as fragments that sit inside ONE string literal: the notes are
     #: built by `+` concatenation, so a phrase spanning a boundary is absent
     #: from the source and present on the page, which would fail for the wrong
     #: reason.
-    assert "slugified from what" in cards
-    assert "can never " in cards and "list one" in cards
-    assert "not the writer's schema" not in cards
-    assert "writer's schema and not anybody's words" in cards
+    assert "can never " not in cards, "the card still says it cannot list"
+    assert "list one" not in cards
+    assert "is the robot's and his" not in cards, "reverie's version of it"
+
+    #: BOTH cards read the items route, and Reverie filters it to its bucket.
+    assert cards.count('itemsList("/api/mind/curiosities/items"') == 2
+    assert 'it.bucket === "reverie"' in cards
+
+    #: AND THE CENSUS SURVIVES: the tiles and the bucket table are what the
+    #: list cannot answer.
+    assert 'table(["prefix", "what", "n", "newest", "oldest", "today"]' in cards
+    assert "no writer" in cards and "is not zero" in cards
     #: Ages are the row's last write, which is not when the question was asked,
     #: and the card says which so nobody reads "3d ago" as the question's age.
     assert "not when the question" in cards
@@ -1027,6 +1048,9 @@ def test_the_reverie_card_names_the_writer_it_was_told_did_not_exist(
     assert "row.present" in card, "the card cannot tell absent from empty"
     assert "not run yet" in card
     assert "curiosity.reverie-<id>" in card, "the card does not say where the arms live"
+    #: 262: and the field names stay on the card for the reason it now gives
+    #: -- they are the nightly's schema, which a list of arms does not carry.
+    assert "what schema the nightly" in card
 
 
 # ------------------------------------ Task 114: the Organism View as RRRobot built it

@@ -543,6 +543,72 @@ const table = (cols, rows, cell, cls) => {
 const tile = (k, v, cls) => el("div", { class: "tile" },
   el("div", { class: "k" }, k), el("div", { class: "v " + (cls || "") }, v === undefined ? "-" : v));
 const card = (title, ...kids) => el("section", { class: "card" }, el("h2", null, title), ...kids);
+
+//: 262: A LIST OF ITEMS UNDER A COUNT CARD, PAGED BY `offset`.
+//:
+//: Ryan, 2026-10-23: "in fact all of these sub tabs don't show the actual
+//: lists". The count cards had tiles and a bucket table and nothing he could
+//: read; this is the list that goes under them.
+//:
+//: **IT OWNS ITS OWN FETCH and does not ride the card's `load`.** A card's
+//: `body` renders one response, so paging through it would mean the card
+//: re-reading its census every time he asks for more -- and the census is a
+//: 5,000-row prefix scan. The list reads its own bounded route instead.
+//:
+//: **RENDERED AGAINST THE EMPTY STORE**: `table` draws a `<tr>` reading "no
+//: rows" for an empty list (CLAUDE.md's placeholder-is-a-`<tr>` rule), so an
+//: empty faculty says so in the shape of the thing it would have been.
+//:
+//: `filter` picks one faculty out of the shared route: Reverie and
+//: Curiosities read the SAME `/items` and differ only in which bucket they
+//: draw, exactly as they already share the census route.
+function itemsList(route, opts) {
+  opts = opts || {};
+  const limit = opts.limit || 50;
+  const box = el("div", null);
+  const rows = [];
+  let offset = 0, more = false, total = null;
+  const draw = () => {
+    box.textContent = "";
+    box.appendChild(table(["what it says", "slug", "age", "length"], rows, (it, c) => {
+      if (c === "what it says") return el("td", { class: "wrap" },
+        it.text ? it.text : el("span", { class: "dim2" }, "no text on this row"));
+      if (c === "slug") return el("td", { class: "mono dim" },
+        el("code", null, it.slug || it.key || "—"));
+      if (c === "age") return el("td", { class: "dim" },
+        it.row_age_s === null || it.row_age_s === undefined ? "—" : agoS(it.row_age_s));
+      return el("td", { class: "mono" }, it.chars === undefined ? "—" : String(it.chars));
+    }));
+    //: THE COUNT IS THE ROUTE'S `n`, NOT `rows.length`: with a filter on,
+    //: the two differ and the honest number is how many he has, not how
+    //: many this card drew.
+    if (total !== null) {
+      box.appendChild(el("p", { class: "note dim2" },
+        "showing " + rows.length + " of " + total));
+    }
+    if (more) {
+      const btn = el("button", { class: "b" }, "more");
+      btn.onclick = () => { btn.disabled = true; page(); };
+      box.appendChild(btn);
+    }
+  };
+  const page = () => api(route + qs({ limit, offset })).then(d => {
+    total = d.n;
+    for (const it of d.items || []) {
+      if (!opts.filter || opts.filter(it)) rows.push(it);
+    }
+    offset += (d.items || []).length;
+    more = !!d.more;
+    draw();
+  }).catch(e => {
+    box.textContent = "";
+    if (e instanceof Unauthorized) return;
+    box.appendChild(el("div", { class: "err" }, (e.status || "") + " " + (e.message || e)));
+  });
+  draw();
+  page();
+  return box;
+}
 const badge = (text, cls) => el("span", { class: "b " + (cls || "") }, text);
 
 // ---------------------------------------------------------------------- API
@@ -3053,11 +3119,21 @@ const DOMAINS = [
               ? el("p", { class: "note bad" }, "A prefix nothing writes has rows "
                   + "in it. The reason above is wrong and the writer is unknown.")
               : null,
+            //: 262: THE LIST HE ASKED FOR, under the census that used to be
+            //: the whole card. The table above stays: it answers "how many
+            //: of each kind and how stale", which a list of 170 rows does
+            //: not, and the bucket counts are what a results file quotes.
+            el("h3", null, "the curiosities themselves"),
+            itemsList("/api/mind/curiosities/items", { limit: 50 }),
+            //: THE NOTE THAT STOOD HERE DENIED THIS CARD COULD LIST A
+            //: CURIOSITY AT ALL. It can (Ryan, 2026-10-23: "the console may
+            //: list my curiosities and the other items"). The phrase itself
+            //: is not repeated here: the contract arm greps this card for
+            //: it, so quoting it in a comment would fail the reversal's own
+            //: pin for the wrong reason.
             el("p", { class: "note dim2" },
-              "Counts and ages only. A curiosity's key is slugified from what "
-              + "he said, so this card counts them by prefix and can never "
-              + "list one. Ages are the row's last write, not when the question "
-              + "was first asked. ",
+              "Ages are the row's last write, not when the question was first "
+              + "asked. ",
               el("code", null, "no writer"),
               " is not zero: nothing in the mind arms that prefix \u2014 hover "
               + "for the reason."),
@@ -3111,10 +3187,23 @@ const DOMAINS = [
                 : el("span", { class: "dim2" }, "the nightly has not run yet."),
               " Written by ", el("code", null, row.writer || "?"), " at ",
               el("code", null, row.writes || "?"), "."),
+            //: 262: the arms themselves. Same route as Curiosities, filtered
+            //: to this faculty's bucket -- `curiosity.reverie-<id>` rows are
+            //: what reverie writes, and the census above already reads them
+            //: through the same scan.
+            el("h3", null, "the arms it opened"),
+            itemsList("/api/mind/curiosities/items",
+                      { limit: 50, filter: it => it.bucket === "reverie" }),
+            //: THE NOTE THAT STOOD HERE WITHHELD WHAT A REVERIE SAYS and
+            //: offered the field names instead. It carries what they say
+            //: now. The old sentence is not quoted: the contract arm greps
+            //: this card for it, so repeating it in a comment would fail
+            //: the reversal's own pin for the wrong reason.
             el("p", { class: "note dim2" },
-              "What a reverie SAYS is the robot's and his. This card carries "
-              + "how many and how old, and the field names of one row, which "
-              + "are the writer's schema and not anybody's words."));
+              "What a reverie says is above, as the nightly stored it. The "
+              + "tiles and the field names stay because they answer what a "
+              + "list does not: how many arms are open against the cap, and "
+              + "what schema the nightly's own row carries."));
         }
       }],
       ["Rhythm row", withOver(stateRow("mind.rhythm_now"), o => glRows([
@@ -3645,9 +3734,18 @@ function mindDomainPage(name, root, back) {
       tile("updated", d.updated_age_s === null ? "—" : agoS(d.updated_age_s)),
       tile("state key", d.state_key),
       tile("truncated", d.truncated === null ? "no" : String(d.truncated))));
-    slot.appendChild(table(["label", "age", "length"], d.items || [],
+    //: 262: THE WORDS, which this table withheld until Ryan asked for them.
+    //: `text` is the writer's own string; `label` stays beside it because it
+    //: is the robot's enumeration and answers a different question, and
+    //: `length` stays because a count is what a results file quotes.
+    //: A row renders against the EMPTY store too -- `table` draws a
+    //: placeholder `<tr>` for an empty list, which is CLAUDE.md's rule and
+    //: the reason this is a table and not a list of divs.
+    slot.appendChild(table(["label", "what it says", "age", "length"], d.items || [],
       (it, c) => {
         if (c === "label") return el("td", null, it.label || it.key || "—");
+        if (c === "what it says") return el("td", { class: "wrap" },
+          it.text ? it.text : el("span", { class: "dim2" }, "no text on this item"));
         if (c === "age") return el("td", { class: "dim" },
           it.age_s === null || it.age_s === undefined ? "—" : agoS(it.age_s));
         return el("td", { class: "mono" },
@@ -3658,10 +3756,14 @@ function mindDomainPage(name, root, back) {
       slot.appendChild(el("ul", { class: "note absent" },
         notes.map(k => el("li", null, el("code", null, k), " ", d.absent[k]))));
     }
-    slot.appendChild(el("p", { class: "note" },
-      "This route serves counts, ages and labels. ",
-      el("strong", null, "It does not serve the words"),
-      ", and a console that could show them would be a console that had them."));
+    //: 262 REPLACED THE NOTE THAT STOOD HERE, which read: "This route serves
+    //: counts, ages and labels. It does not serve the words, and a console
+    //: that could show them would be a console that had them." It had them.
+    slot.appendChild(el("p", { class: "note dim2" },
+      "The words are the writer's own, as stored. ",
+      el("code", null, "length"),
+      " is kept beside them because a results file or a log line quotes the "
+      + "count by default and not the sentence."));
     slot.appendChild(el("details", { class: "blk" },
       el("summary", null, "raw"), el("pre", null, j(d))));
   }).catch(e => {

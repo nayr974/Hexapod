@@ -1173,6 +1173,42 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.authorize(request)
         return await asyncio.to_thread(domain_views.mind_curiosities, api.store)
 
+    @router.get("/mind/curiosities/items",
+                summary="the curiosities themselves, newest first, bounded")
+    async def mind_curiosity_items(request: Request) -> dict[str, Any]:
+        """**262: the rows, not the counts.** Ryan, 2026-10-23: *"the console
+        may list my curiosities and the other items. This is a personal hobby
+        project for myself and only I have access to the console"*.
+
+        The census route beside this one counts by prefix and returns no key.
+        This one returns the curiosities: the slug, the text as the writer
+        stored it, the bucket, the writer, both ages, and every other payload
+        key by name and type. Newest first by the row's own `updated_at`
+        column; an undated row sorts last, because an unknown age is not a
+        fresh one.
+
+        Behind the console token like every other route, and the token is
+        checked BEFORE the store is touched.
+
+        `limit` (default 50, max 500) and `offset` are refused out of range
+        rather than clamped. **422 and not the brief's 400**, because
+        `_int_param` is the one spelling this API already refuses bounded
+        integers with and its docstring argues the case; a second status for
+        a sibling route would be a second convention.
+        """
+        api.authorize(request)
+        return await asyncio.to_thread(
+            domain_views.curiosity_items, api.store,
+            limit=_int_param(request.query_params.get("limit"),
+                             domain_views.CURIOSITY_ITEMS_DEFAULT, 1,
+                             domain_views.CURIOSITY_ITEMS_MAX),
+            #: NO UPPER BOUND FROM THE CAP: an offset past the end is an empty
+            #: page and not an error, which is what a "more" control walking
+            #: off the end of a list that shrank under it produces.
+            offset=_int_param(request.query_params.get("offset"), 0, 0,
+                              domain_views.CURIOSITY_SCAN),
+        )
+
     @router.get("/perception/objects", summary="located objects and what is known of their bearing")
     async def perception_objects(request: Request) -> dict[str, Any]:
         """The map's objects, with the bearing question answered honestly.

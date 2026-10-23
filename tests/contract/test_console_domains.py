@@ -12,28 +12,44 @@ from brain.console import domain_views
 
 from tests.contract.test_console_api import auth
 
-SECRET = "the thing he actually said and must never appear"
+#: 262 RENAMED THIS AND REVERSED WHAT IT PINS. It was
+#: `SECRET = "the thing he actually said and must never appear"`, and three
+#: arms below asserted it never reached a response. Ryan, 2026-10-23, asked
+#: directly: "the console may list my curiosities and the other items. This
+#: is a personal hobby project for myself and only I have access to the
+#: console". So these routes carry it and the arms assert that they do.
+#:
+#: Synthetic, as a fixture must be: it is not and never was anything he said.
+HIS_WORDS = "the thing he actually said, which the console now shows him"
 
 
-def test_a_mind_domain_carries_lengths_and_never_the_words(seeded):
+def test_262_A_MIND_DOMAIN_CARRIES_THE_WORDS_AND_THEIR_LENGTHS(seeded):
+    """**262 REVERSED THIS ARM**, which was
+    `test_a_mind_domain_carries_lengths_and_never_the_words` and asserted
+    `SECRET not in repr(body)`. The page built on it told Ryan that "a
+    console that could show them would be a console that had them"; it had
+    them, and he asked for them.
+
+    The lengths STAY and are asserted beside the text, because they are what
+    a results file or a log line quotes by default -- a route that stopped
+    carrying them would push a reader toward quoting the sentence.
+    """
     seeded.set("state", "mind.curiosity", {"json": {
         "ts": "2026-09-25T10:00:00Z",
-        "items": [{"text": SECRET, "topic": "weather",
+        "items": [{"text": HIS_WORDS, "topic": "weather",
                    "ts": "2026-09-25T09:00:00Z"},
-                  {"text": "another " + SECRET}]}}, writer="test")
+                  {"text": "another " + HIS_WORDS}]}}, writer="test")
 
     body = domain_views.mind_domain(seeded, "curiosity")
     assert body["n"] == 2
-    blob = repr(body)
-    assert SECRET not in blob, "the text reached the response"
-    assert "actually said" not in blob, "nor any fragment of it"
 
     first = body["items"][0]
-    assert first["chars"] == len(SECRET)
-    assert first["words"] == len(SECRET.split())
-    #: a short single-word label is the robot's vocabulary, not his prose
+    assert first["text"] == HIS_WORDS, "the words did not reach the response"
+    assert first["chars"] == len(HIS_WORDS)
+    assert first["words"] == len(HIS_WORDS.split())
+    #: a short single-word label is the robot's vocabulary, not his prose,
+    #: and it is still promoted to the top level so the page can read it there
     assert first["topic"] == "weather"
-    assert "text" not in first
 
 
 def test_a_sentence_shaped_label_is_not_carried_either(seeded):
@@ -59,15 +75,16 @@ def test_preoccupation_reads_the_writers_concerns_list(seeded):
     from mind.residents import write_state
 
     write_state(seeded, STATE,
-                {"concerns": [{"text": SECRET, "strength": 0.8,
+                {"concerns": [{"text": HIS_WORDS, "strength": 0.8,
                                "born": 1_790_000_000.0}],
                  "ts": "2026-09-25T10:00:00Z"},
                 writer="test-b5")
 
     body = domain_views.mind_domain(seeded, "preoccupation")
     assert body["n"] == 1
-    assert body["items"][0]["chars"] == len(SECRET)
-    assert SECRET not in repr(body), "lengths, never his words"
+    #: 262: the words AND the length, which is the pair this route now carries.
+    assert body["items"][0]["text"] == HIS_WORDS
+    assert body["items"][0]["chars"] == len(HIS_WORDS)
 
 
 def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
@@ -79,7 +96,7 @@ def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
     from mind.residents import write_state
 
     write_state(seeded, STATE,
-                {"conjectures": {"cell-a": {"text": SECRET, "strength": 0.4},
+                {"conjectures": {"cell-a": {"text": HIS_WORDS, "strength": 0.4},
                                  "cell-b": {"text": "another", "strength": 0.2}},
                  "ts": "2026-09-25T10:00:00Z"},
                 writer="test-b5")
@@ -87,7 +104,7 @@ def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
     body = domain_views.mind_domain(seeded, "belief")
     assert body["n"] == 2
     assert "belief.conjectures" not in body["absent"]
-    assert SECRET not in repr(body)
+    assert HIS_WORDS in repr(body), "262: the words reach the response"
     assert "cell-a" not in repr(body), "the keys are ids and stay out"
 
 
@@ -102,10 +119,13 @@ def test_an_empty_domain_says_why_rather_than_showing_zero(seeded):
 
 def test_the_catalogue_counts_without_items(seeded):
     seeded.set("state", "mind.curiosity",
-               {"json": {"items": [{"text": SECRET}]}}, writer="test")
+               {"json": {"items": [{"text": HIS_WORDS}]}}, writer="test")
     cat = domain_views.mind_domains(seeded)
     assert {d["domain"] for d in cat["domains"]} == set(domain_views.DOMAIN_NAMES)
-    assert SECRET not in repr(cat)
+    #: STILL ABSENT HERE, and 262 does not change it: the CATALOGUE is a list
+    #: of domains and their counts, and it carries no items at all. The text
+    #: is one route down, in `mind_domain`, which is where he opens a domain.
+    assert HIS_WORDS not in repr(cat)
     assert all("items" not in d for d in cat["domains"])
 
 

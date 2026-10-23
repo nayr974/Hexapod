@@ -2,13 +2,29 @@
 
 Three things the Organism View needs and the API has no route for.
 
-**THE PRIVACY RULE GOVERNS THE MIND ROUTES ABSOLUTELY.** A preoccupation, a
-curiosity, an opinion, an intention are *his words*. These routes carry
-**lengths, stamps, labels and counts** and never the text — not truncated, not
-a preview, not "the first forty characters". A view that shows how many
-curiosities there are and how old they are is useful; one that shows what they
-say is a transcript, and the console already has a Prompt view whose whole
-design is about not being that.
+**262 REVERSED THE RULE THESE ROUTES WERE BUILT ON, AND THE OLD TEXT IS KEPT
+HERE SO THE REVERSAL IS LEGIBLE.** It read: "A preoccupation, a curiosity, an
+opinion, an intention are *his words*. These routes carry lengths, stamps,
+labels and counts and never the text — not truncated, not a preview, not 'the
+first forty characters'."
+
+Ryan, 2026-10-23, asked directly in the session that made this change: *"the
+console may list my curiosities and the other items. This is a personal hobby
+project for myself and only I have access to the console"*; earlier the same
+day, *"why can't I see the curiosities in the UI?"* and *"in fact all of these
+sub tabs don't show the actual lists"*.
+
+The count-only shape was ours and not his. The rule it came from protects
+RECORDS — results files, logs, ledger reads quoted across boxes, peer
+messages, test fixtures — and it was applied to the console as well, which is
+**his own page, on his own box, behind his `CONSOLE_TOKEN`**, already
+rendering his live chat. Hiding his data from him served nobody.
+
+**SO: THESE ROUTES CARRY THE TEXT, AND EVERYTHING THAT LEAVES THE CONSOLE
+STILL DEFAULTS TO COUNTS.** `chars` and `words` stay on every item beside the
+text, because they are what a results file or a log line quotes by default,
+and a reader who cannot get a length from the route is a reader who quotes the
+sentence instead.
 """
 
 from __future__ import annotations
@@ -116,17 +132,50 @@ def _payload(row: Any) -> dict[str, Any]:
 
 def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None
                 ) -> dict[str, Any]:
-    """What a text-bearing item is allowed to expose. NEVER the text.
+    """One item as the console shows it: **the text, and what it is made of.**
 
-    `chars` and `words` say how much there is; `label` and `kind` are the
-    robot's own enumerations, not his prose; `age_s` says how stale. A reader
-    can see that there are four curiosities, the oldest a day old and the
-    longest 300 characters, and cannot read one.
+    **262.** This docstring read "What a text-bearing item is allowed to
+    expose. NEVER the text", and the page built on it told Ryan in so many
+    words that "a console that could show them would be a console that had
+    them". It had them. The module docstring carries the ruling and his words.
+
+    `chars` and `words` are KEPT beside the text and are not vestigial: they
+    are what a results file, a log line or a message across boxes quotes by
+    default, and a reader who cannot get a length from the route is a reader
+    who quotes the sentence instead.
+
+    **UNKNOWN KEYS ARE DUMPED BY NAME AND TYPE, NOT WHITELISTED.** The five
+    labels below were a whitelist, and a whitelist drops the field that
+    answers the question (CLAUDE.md, task 112 C.1): a reader cannot tell
+    "this item has no status" from "`status` is not on the list". Short
+    scalar labels stay promoted to the top level so the existing page keeps
+    working; everything else lands in `fields` as `{name: type}`, which says
+    a key EXISTS without this function guessing what it means.
     """
     body = value if isinstance(value, Mapping) else {}
-    text = body.get("text") if isinstance(body.get("text"), str) else (
-        value if isinstance(value, str) else "")
+    #: **`text` OR `question`, READ FROM THE WRITERS AND NOT ASSUMED.** 262's
+    #: brief says to read the row's fields from the writer, and doing so
+    #: caught this: `residents.arm_curiosity` writes the sentence under
+    #: **`question`** (`residents.py:474`), while `preoccupation`'s concerns,
+    #: `belief`'s conjectures and `opinions` use `text`. The pre-262 version
+    #: of this function only ever looked at `text` -- which cost nothing when
+    #: the answer was thrown away, and would have shown him an empty column
+    #: for every armed curiosity the moment the text started being returned.
+    #: A field that is only read for its LENGTH can be the wrong field for
+    #: years without anybody seeing it.
+    text = ""
+    for field in ("text", "question"):
+        got = body.get(field)
+        if isinstance(got, str) and got:
+            text = got
+            break
+    if not text and isinstance(value, str):
+        text = value
     out: dict[str, Any] = {
+        #: 262: THE TEXT, whole and untruncated. A preview would be the old
+        #: rule wearing a smaller number, and "the first forty characters" is
+        #: named in the module docstring as the thing it was never about.
+        "text": text,
         "chars": len(text),
         "words": len(text.split()) if text else 0,
         "age_s": _age(body.get("ts") or (extra or {}).get("ts"), now),
@@ -140,6 +189,15 @@ def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None
             out[field] = got
     if isinstance(body.get("id"), str | int):
         out["id"] = body["id"]
+    #: THE DUMP: every payload key this function did not already carry, by
+    #: name and by type name. Not the value -- the question it answers is
+    #: "what ELSE is on this item", and a type answers that without a second
+    #: uncontrolled surface growing here by accident.
+    out["fields"] = {
+        str(k): type(v).__name__
+        for k, v in sorted(body.items())
+        if isinstance(k, str) and k not in out and k not in ("ts", "question")
+    }
     return out
 
 
@@ -546,6 +604,13 @@ CURIOSITY_RENDER_ROWS: tuple[dict[str, Any], ...] = (
 )
 
 
+#: 262: items a single `/items` page may return, and the ceiling a caller may
+#: ask for. The default is small because the page draws them all and he reads
+#: them; the cap is the thing a bad `limit` is refused against.
+CURIOSITY_ITEMS_DEFAULT = 50
+CURIOSITY_ITEMS_MAX = 500
+
+
 def _bucket_of(body: str) -> str:
     """Which bucket a key's body belongs to. `body` is never returned."""
     for spec in CURIOSITY_BUCKETS:
@@ -589,6 +654,108 @@ class _Tally:
                 "oldest_age_s": self.oldest, "last_day": self.last_day,
                 "no_stamp": self.no_stamp,
                 "row_writers": sorted(self.writers)}
+
+
+def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
+                    offset: int = 0, now: float | None = None) -> dict[str, Any]:
+    """262: THE CURIOSITIES THEMSELVES, newest first, bounded.
+
+    The census beside this (`mind_curiosities`) counts by prefix and returns
+    no key, and for a year that was the only thing the console could show
+    him. Ryan, 2026-10-23: *"why can't I see the curiosities in the UI?"* and,
+    asked directly, *"the console may list my curiosities and the other
+    items"*. So this route returns the rows.
+
+    **NEWEST FIRST BY THE ROW'S OWN COLUMN**, `updated_at` falling back to
+    `ts`, which is the same stamp the census ages everything against and is
+    stamped by the store on every write -- so no writer can backdate one and
+    the order cannot be forged from a payload field. A row with NO stamp
+    sorts last rather than first: an unknown age is not a fresh one, which is
+    this layer's rule everywhere else and is the direction that keeps an
+    undated row from taking the top of his list for ever.
+
+    **THE SLUG IS RETURNED AND IT IS THE POINT.** `curiosity.<slug>` is
+    slugified from what he said, which is exactly why the census withheld it
+    and exactly why he wanted it: the slug is the only human-readable handle
+    a curiosity has.
+
+    **FIELDS COME FROM THE WRITER, DUMPED AND NOT WHITELISTED** (`_text_shape`
+    says why). Every payload key the shape does not promote lands in `fields`
+    by name and type, so a writer that grows a column shows up here without
+    this function being edited.
+
+    `limit` and `offset` are the caller's and are RANGE-CHECKED BY THE ROUTE,
+    not here: a view that silently clamps a bad number answers a question
+    nobody asked. The API layer refuses them as 400.
+    """
+    now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
+    absent: dict[str, str] = {}
+    rows: list[dict[str, Any]] = []
+    try:
+        #: THE WHOLE PREFIX, THEN SORTED AND SLICED HERE. `store.query` orders
+        #: by key, and the key's alphabet has nothing to do with time -- so a
+        #: LIMIT pushed into SQL would return the alphabetically-first 50 and
+        #: call them the newest. The scan cap is the census's, and `capped`
+        #: says so on the response for the same reason it does there.
+        rows = list(store.query("state", where={"key": {"like": f"{CURIOSITY_PREFIX}%"}},
+                                order="key", limit=CURIOSITY_SCAN + 1))
+    except Exception:  # noqa: BLE001 - a list shows what it can
+        log.warning("console: the curiosity items could not be read", exc_info=True)
+        absent["items"] = "the state table could not be read"
+
+    capped = len(rows) > CURIOSITY_SCAN
+    if capped:
+        rows = rows[:CURIOSITY_SCAN]
+        absent["scan"] = (
+            f"more than {CURIOSITY_SCAN} rows carry the prefix: this page is "
+            "taken from the scan, not from the population")
+
+    dated: list[tuple[float | None, dict[str, Any]]] = []
+    for row in rows:
+        key = row.get("key")
+        if not isinstance(key, str) or not key.startswith(CURIOSITY_PREFIX):
+            continue
+        slug = key[len(CURIOSITY_PREFIX):]
+        stamp = _epoch(row.get("updated_at") or row.get("ts"))
+        body = _payload(row)
+        item = _text_shape(body, now, row)
+        item.update({
+            "key": key,
+            "slug": slug,
+            "bucket": _bucket_of(slug),
+            "writer": row.get("writer"),
+            #: THE ROW'S AGE, from the column and never from the payload --
+            #: `_text_shape`'s `age_s` reads the payload's own `ts` and the two
+            #: are different questions ("when was this last written" against
+            #: "when did the writer say this happened").
+            "row_age_s": None if stamp is None else round(max(0.0, now - stamp), 1),
+        })
+        dated.append((stamp, item))
+
+    #: UNDATED SORTS LAST: `None` becomes -inf, so a row with no stamp cannot
+    #: take the head of his list. `sort` is stable, so two rows written in the
+    #: same second keep the scan's key order rather than shuffling between two
+    #: reads of the same page.
+    dated.sort(key=lambda pair: -math.inf if pair[0] is None else pair[0],
+               reverse=True)
+    ordered = [item for _stamp, item in dated]
+    total = len(ordered)
+    page = ordered[offset:offset + limit]
+
+    return {
+        "items": page,
+        "n": total,
+        "returned": len(page),
+        "limit": limit,
+        "offset": offset,
+        #: SO THE PAGE KNOWS WHETHER TO DRAW "more" WITHOUT GUESSING FROM
+        #: `len(items) == limit`, which is wrong on the exact boundary.
+        "more": offset + len(page) < total,
+        "scan": {"cap": CURIOSITY_SCAN, "scanned": len(rows), "capped": capped},
+        "absent": absent,
+        "order": "newest first by the state row's `updated_at` column (its "
+                 "last write), falling back to `ts`; an undated row sorts last",
+    }
 
 
 def mind_curiosities(store: Any, *, now: float | None = None) -> dict[str, Any]:
