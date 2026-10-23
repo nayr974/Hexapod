@@ -9,9 +9,10 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `dfce33ae` (brain and perception, the gated restart of
-  about 18:0xZ carrying 228 step 1, 244, 251 and 243; the brain now waits for
-  Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
+- Live tree on gx10-1: `81d5d42b` (brain 00:04:47Z and perception 00:04:48Z on
+  2026-10-23, the store socket answering after 1.2 s; carrying 253, 255 step 1
+  (knob OFF), 228 step 1b, 256 steps 3a to 3c, over dfce33ae's 228 step 1,
+  244, 251 and 243; the brain waits for Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
   (clean) and published nothing unreceipted. Tier A serving (`qwen38-flash`, 0.700). The Pi on, body
   0.8.10, camera ok. Ryan recognised.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
@@ -23,9 +24,12 @@ means this file is behind and the handoff wins.
 - 228's addressing state has no producer but the voice path: once OPEN it
   closes on a dismissal phrase or a restart only (a 2 h 45 m mute held OPEN
   through). Step 1b, gx10-2.
-- THE `tool_call` ROW HAS NEVER BEEN WRITTEN on the live robot (0 all-time;
-  `writer=` missing, the error swallowed): fixed on origin (ee33fd7d), blind
-  until gx10-1 publishes it.
+- The `tool_call` row is written on the live robot since 00:04:47Z (0 rows
+  all-time before: `writer=` missing, the error swallowed since 221).
+- Two faults on 228's new health fields stand until 240's publish:
+  `open_for_s` publishes the box's uptime on a closed state, and
+  `window_left_s`'s fix was published as pinned with no test driving the
+  fixed branch (gx10-2's fixes are in the 240 span).
 - The music search reports 'library' for 'nothing matched' and for two poll
   timeouts alike (his report 22:5xZ; zones read a cache and cannot time out).
   256 step 3b and 3c, gx10-2.
@@ -58,17 +62,15 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 00:0xZ)
+## Queues (2026-10-23 00:4xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. 255 step 2 DONE (7c9171aa; one floor of four: dismissal 0.47, the other
-   three flat). The publish of ee33fd7d waits for gates256's verdict (a brain
-   restart re-dials gx10-2's services, which that window owns; one restart
-   then carries 1b, 3a and 3b/3c). Then the 228 step 6 re-read; then
-   `--hold-from`'s OWNS field (251's amendment). The dismissal count is the
-   first week's read, not a pre-ship gate (there are no live dismissal rows
-   yet).
-3. 228 step 6's re-read after step 1b is live (results 228's 6.7 part).
+1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
+   11 reasons have a producer; 0 exposures since the restart, deliberately
+   unread). NOW `--hold-from`'s OWNS field (251's amendment); then 240's
+   publish when it lands, setting `BRAIN_DECIDE_ADDRESSED` ON in brain.env
+   at that restart (ruled 00:4xZ); the dismissal first-week count once rows
+   exist; Ryan's next music ask and next turns are the reads for 256 and 228.
 4. The publishes as they land: 228 step 1b and 256 step 3a (ee33fd7d, on
    origin), then 256 step 3b/3c, 254, 257.
 5. 243's live arm, OWED-UNTIL-CONDITION (Tier A down on this box for any
