@@ -9,10 +9,13 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `b2d4f6a2` (gated restart 2026-10-23 ~16:xxZ, brain
-  child 4125510, five barriers status 0, 0 behind origin; carries 255 steps 4
-  and 5 and its close, 251's `gate_now()` lift, over 7c39eba1's 255 step 3,
-  254, 257, 258, 240, 243; the brain waits for Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
+- Live tree on gx10-1: `3180c8d4` (ordered restart 2026-10-23 20:49:47Z, brain
+  child 286247, store socket answering after 1.342 s, then perception 286325;
+  five barriers status 0; 0 behind origin; carries 260 (the 30 s reply window
+  from speech end, departure after 30 s of absence, decay waiting for the
+  window, a confirmed dismissal over the name), 255 steps 4 and 5 and its
+  close, 251's `gate_now()` lift, over 7c39eba1; the brain waits for Tier A
+  before it serves). The box power-cycled 08:15Z to 08:16Z
   (clean) and published nothing unreceipted. Tier A serving (`qwen38-flash`, 0.700). The Pi on, body
   0.8.10, camera ok. Ryan recognised.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
@@ -88,7 +91,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    9b9c8d5d; six unheld declarations armed; LIVE at b2d4f6a2); its refusal path
    has no real instance until a FULL on gx10-2 spans 09:30Z, behind 260.
    Results 251 part 15 DONE (af114bc5, docs-only, live tree fast-forwarded, no
-   restart). 261 DONE (30af0675: the engine hedged on both of Ryan's dismissals
+   restart). PUBLISHED 260 at 3180c8d4 (20:49:47Z; addressing closed and nobody
+   addressed at the restart). 261 DONE (30af0675: the engine hedged on both of Ryan's dismissals
    and only an outright 'dismissal' verdict acts at any floor; nothing closed;
    decision 106 to Ryan). NOW 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
