@@ -209,3 +209,120 @@ finding needs it, which is what both his message and 107 ask for.
 * **It does not change the catalogue** (§4.1).
 * **No live verification.** The behaviour reaches him at gx10-1's next gated
   restart; the fixtures here are synthetic and are not anything he said.
+
+## 7. THE LIVE DRIVE (measured on gx10-1, 2026-10-23)
+
+This box has no `hexapod.db` and must never have one, so every fixture here
+was built by calling `residents.arm_curiosity` — correct by the rule, and the
+reason the `question`/`text` fault in 2.1 was found at all. But calling
+TODAY'S writer cannot build YESTERDAY'S rows. gx10-1 drove the route against
+the live store after the publish; raw output at their
+`/home/ryan/bench-archive/251/drive262-items.txt`.
+
+| reading | value |
+|---|---|
+| HTTP | 200 |
+| rows whose `text` resolved non-empty | **351 of 351** |
+| `n` / `returned` / `more` | 351 / 351 / false |
+| `scan` | cap 5000, scanned 351, capped false |
+| `absent` | `{}` |
+| `row_age_s` | non-decreasing down the page; youngest 11 s, oldest 4,020,723 s |
+
+The store spans ~46 days. The `text`-then-`question` reader resolved every
+row in it, and the ordering held on real data rather than on a fixture.
+
+They took the token as one name out of the running child's
+`/proc/<pid>/environ`, kept it in a local, sent it as an `Authorization`
+header through urllib, and never printed it or put it in an argv.
+
+### 7.1 The discriminator I proposed was VACUOUS, and gx10-1 said so
+
+I asked them to set the union of `fields` keys against `{text, question}` and
+treat a third name as a live shape my fixtures never built. **That test cannot
+fail.** `fields` is built by
+
+```python
+if isinstance(k, str) and k not in out and k not in ("ts", "question")
+```
+
+so `question` is excluded by name and `text` by `k not in out` — the union can
+never contain either, and all 28 keys it returned are "third names" by
+construction. I proposed a comparison whose answer was fixed by the code I
+had written, which is the "expectation computed by the code under test"
+fault with the computation one function away.
+
+The discriminator that does exist is the one they used: **rows whose `text`
+came back empty, which is 0 of 351.** The `fields` union is a census and is
+recorded above as one.
+
+### 7.2 `resolved_at` is `str` on 40 rows and `float` on 1
+
+The live find, and it is the shape family this task exists for. The one float
+row is `curiosity.whose-first-calf-is-k47-and-how-many-so-c9163781`, bucket
+`plain`, writer `mind.inner_life`, 91 chars, row age 184,987 s — and it is the
+only row of 351 carrying `resolved_source`. So one writer path stamps an epoch
+float and records a source, and has produced exactly one row in 46 days.
+
+It does not break this route: `fields` reports it by name and type, which is
+what dumping unknown keys instead of whitelisting them is for. It would break
+any consumer doing date arithmetic on `resolved_at` expecting a string. Not
+chased here — it is a writer question, not a console one.
+
+Also censused: `topic` is `NoneType` on 117 and `str` on 95; `run_id` and
+`session_id` are `NoneType` on 42 and `str` on 16.
+
+### 7.3 WHAT THE LIVE DRIVE DOES NOT VERIFY
+
+**`absent` came back empty, so this store has no undated rows and the
+"undated sorts last" path is UNEXERCISED LIVE.** The `-math.inf` fixture is
+still the only evidence for it. Recorded as unverified rather than carried
+along by the 351-of-351 result beside it, because a green over a path that
+could not have run is the gap this file keeps naming.
+
+gx10-1 also recorded a fault of their own on the way: they first read `absent`
+and `order` per ITEM and got 0 of 351, which reads as a finding. Both are
+response-level (`domain_views.py:755-757`). Looking for a field in the wrong
+place returns a clean zero.
+
+## 8. THE REVERSAL MISSED THE ONE CLAIM THAT GOES OVER THE WIRE
+
+Found here while checking 7's citations, and it is a defect in this task as
+landed at `2e5fe1e0`.
+
+`mind_domain` calls `_text_shape` at both of its item sites, so since this
+task its `items[]` CARRY THE TEXT. On every one of those same responses it
+also serves:
+
+```python
+    #: Said on every response, so nobody has to infer it from the shape.
+    "privacy": "lengths, stamps and labels only; this route never carries "
+               "the text, which is his",
+```
+
+`domain_views.py:265`. **A published field stating the opposite of what the
+payload beside it contains**, and the comment above it says the quiet part:
+it is there so nobody has to infer it from the shape. A reader who trusts it
+is told the route behaves the way it did before this task.
+
+Two more of the same miss, neither served: `mind_domain`'s docstring at `:206`
+still reads "One mind domain: how many, how old, how long. Never what they
+say.", and `tests/contract/test_console_domains.py:3` still opens "The privacy
+rule governs the mind routes absolutely" in the file whose four arms this task
+reversed.
+
+**Checked, and these are the only three.** The other three published `privacy`
+strings remain TRUE and are left alone: `:280` `mind_domains` ("counts and
+ages only") is the catalogue and takes no items from the `mind_domain` call it
+makes; `:505` `mind_rhythm` is a 2×24 grid with no `_text_shape`; `:876`
+`mind_curiosities` is the census route, whose sibling — not itself — is the new
+items route.
+
+Section 1's table named `_text_shape`'s two call sites and said Domains feeds
+through it. The route's own self-description was not in that table, and
+reversing a module docstring and two page notes while leaving the response
+saying the old thing is the narrower version of the fault this whole task is
+about: the console told Ryan what it would not show him, and one line of it
+still does.
+
+Not fixed in this push — it is a code change and wants a receipt, and the
+queue is the planning session's. Reported for a brief.
