@@ -78,7 +78,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 03:5xZ)
+## Queues (2026-10-23 04:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -91,8 +91,9 @@ gx10-1 (the brain's box; publishes; runs the store reads):
 4. NOW: the 228 step 6 read (three populations kept apart: A enforce
    00:04:48Z to 02:16:44Z, 21 gate rows, 11 refused; B shadow, 0 gate rows;
    C enforce since 02:25:28Z, 0 gate rows so far), then the FULL window,
-   RULED 03:5xZ TO ARM NOW UNATTENDED on Ryan's standing word (the job grid
-   prints and never holds): the `four_gates.sh` header change (built, 360 and
+   ARMED 03:50:50Z (gates251c, FULL, 7200 s ceiling; 243's first half already
+   observed: the brain blocked in ExecStartPre with Tier A exited, where
+   before 243 it served into a dead engine for 4.8 minutes): the `four_gates.sh` header change (built, 360 and
    10,001 passed, three lints at 0) plus 243's live arm, Tier A STOPPED about
    seventy minutes, 7200 s ceiling. Its one gated restart publishes 7913e58e
    (255 step 3), 584e9dbf (254) and everything between; 257 as it lands.
@@ -112,9 +113,14 @@ decision service):
    usable, each for its own reason; publish gx10-1's). NOW 254, then 257,
    258; 255 steps 4 and 5 and the green-keeps-the-ref change (240) at the
    start of the next sitting.
-4. 254 (the robot can search its own memory on purpose; Ryan's ask).
-5. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
-   Then 258 (the inner life takes its time: a research budget and DETAIL
+4. 254 DONE (584e9dbf; gates254 LIGHT, 10,007 passed; publish rides gx10-1's
+   FULL window). Four brief premises corrected in the results: moments are
+   ledger rows; the conversation leg cannot see a previous conversation; a 24
+   char `min_chars` refused most deliberate searches; the family's own rows
+   came back as conversation.
+5. 257 BUILT AND HELD (a061c2da local; 10,021 passed; the SOUL.md write goes
+   to the state directory, never the worktree): receipt and push once
+   gx10-1's window ref clears (due 05:50:48Z). Then 258 (the inner life takes its time: a research budget and DETAIL
    lines on curiosities from memory and web search; Ryan's ask 01:5xZ).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
