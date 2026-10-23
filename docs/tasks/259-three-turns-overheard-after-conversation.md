@@ -39,3 +39,5 @@ says which.
 Constraints: the live session is his conversation, not a bench; nothing is
 sent to it. Rows carry lengths, never his text. `brain.log` returns counts
 only. `-m "not live"` on any test run. Report once at DONE in the fixed shape.
+
+DONE 2026-10-23 15:52Z (gx10-1; b2d4f6a2, results 259). Two of the three turns followed a `departure` close taken 7 ms after a `person.leave` for his track, which re-keyed 13.5 s later: a detection gap, not a departure (9 leaves and 12 re-key enters for one track in fifteen minutes; `_tick_addressing` passes `present=bool(present)` with no hysteresis). The third followed a `silence` close. `decay` has fired once in 109 rows ever because `best_f` reads 0.0 on a dropped track (results 259's 3.2 and 3.3 parts). Brief corrections: `$.gaze_decision.best_f` does not exist (`best_f` is top-level on `social.gaze_policy`; `follow_f` is on no row; `in_view` and `room_now` are not event names). Fix moved to 260's amendment.

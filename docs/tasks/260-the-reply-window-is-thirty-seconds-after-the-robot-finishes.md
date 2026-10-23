@@ -61,3 +61,9 @@ conversation; the state machine is `brain/src/brain/social/addressing.py`).
 Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
 turn to the robot's live session; rows carry lengths, never text; receipt
 hold announced one line; report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-23 15:52Z (the planning session, on results 259): DEPARTURE IS A DETECTION GAP UNTIL IT PERSISTS
+
+Two of Ryan's three overheard turns followed a `departure` close taken 7 ms after a `person.leave` for a track that re-keyed 13.5 s later; he never left (results 259's 3.2 part: 9 leaves and 12 re-key enters for one track in fifteen minutes; at 08:15:51 Pacific he said the name, reopened, and was dropped again 4.3 s later). `_tick_addressing` passes `present=bool(present)` (`moment.py:1629`, `moment.py:3117`, tree b2d4f6a2) with no hysteresis, so one empty-roster tick closes a live conversation. As written this brief lands green and he still sees it.
+
+Step 3 is therefore extended: `departure` closes only when `present` has been false CONTINUOUSLY for at least `REPLY_WINDOW_S` (a first absent tick starts the clock, a present tick clears it), and, like decay, never inside the window after speech end. The state carries the absence start (`absent_since`, on the row and in `from_row`). `mute` and `dismissal` stay immediate. Test (e): OPEN, present false for one tick then true: no close; present false for 31 s: `departure`. Read results 259's 3.3 part for decay: `best_f` reads 0.0 on a dropped track, so decay is starved by the same gaps; a dropped track's 0.0 is an ABSENCE and not a low reading, and `step_tick`'s `best_f is None closes nothing` rule should see it as None (name the site that turns 0.0-on-no-track into None, or record why not). Correction to this brief's own figures: `best_f` is a top-level key on `social.gaze_policy` rows, `follow_f` is `rows.FOCUS_FOLLOW_F` (0.6) on no row.

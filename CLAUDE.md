@@ -419,8 +419,9 @@ appended there and the rule line here added or amended. Compacted
   is checked with `json_type` in the same query; a transition row is not a
   state; a decline that writes no row is unfindable. (incidents: tasks 39,
   89 B.5, 130; 2026-09-25; 133 C)
-- The FIRST move on an unfamiliar surface is its key list with `type()`
-  beside each; a dotted key (`persons.ledger`) is read with `json_each(...) WHERE
+- The FIRST move on an unfamiliar surface is its key list with each member's
+  type from `json_each(...).type` (`json_type(j.value)` errors "malformed
+  JSON" on every string member; 259, 2026-10-23); a dotted key (`persons.ledger`) is read with `json_each(...) WHERE
   j1.key=...`, never `json_extract`; a
   first counter is filed as ARRIVING; a NULL claim uses `typeof()`.
   (incidents: 2026-09-28; task 112 route 11; task 130 s2; 2026-10-13)

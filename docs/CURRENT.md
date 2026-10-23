@@ -9,13 +9,10 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `7c39eba1` (ordered restart 10:45Z, the store socket
-  answering after 1.286 s, then perception; 0 behind origin; 38 commits over
-  81d5d42b, fast-forward: 255 step 3 (dismissal 0.55), 254 (`recall_memory`,
-  the memory family registered with 4 tools), 257 (SOUL.md from the console),
-  258 (the inner life's research budget and DETAIL lines), 240, 243, the
-  arm-watcher clock fix and the `four_gates.sh` header; the brain waits for
-  Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
+- Live tree on gx10-1: `b2d4f6a2` (gated restart 2026-10-23 ~16:xxZ, brain
+  child 4125510, five barriers status 0, 0 behind origin; carries 255 steps 4
+  and 5 and its close, 251's `gate_now()` lift, over 7c39eba1's 255 step 3,
+  254, 257, 258, 240, 243; the brain waits for Tier A before it serves). The box power-cycled 08:15Z to 08:16Z
   (clean) and published nothing unreceipted. Tier A serving (`qwen38-flash`, 0.700). The Pi on, body
   0.8.10, camera ok. Ryan recognised.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
@@ -84,7 +81,8 @@ means this file is behind and the handoff wins.
 ## Queues (2026-10-23 14:1xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
-1. PUBLISHED 7c39eba1 (10:45Z; all four of Ryan's asks live). The
+1. 259 DONE and PUBLISHED b2d4f6a2 (his three turns: two `departure` closes
+   from a detection gap, one `silence`; results 259). The
    `four_gates.sh` FULL DONE (gates252a, 5 gates at 0, pushed 08:27Z). NOW the
    `arm_watcher.sh` timer-collision detector (gx10-2's gates251f was VOIDED by
    a same-box nightly timer that takes no take ref; LIGHT; its only real
@@ -154,7 +152,8 @@ decision service):
    the robot's speech on both paths, gaze decay closes only past it; tests fail
    on the pre-fix code first). Then 240's DONE+900, then the FULL spanning
    09:30Z that is the only real verification of gx10-1's timer-collision
-   detector.
+   detector. 260 AMENDED on results 259: departure closes only after 30 s of
+   continuous absence, decay sees a dropped track's 0.0 as absence.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
