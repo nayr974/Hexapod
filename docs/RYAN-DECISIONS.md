@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 105. Should the robot answer the sentence that tells it to be quiet (asked 2026-10-23 20:07Z)
+
+**What.** Today a confirmed "be quiet" closes the conversation and withdraws the robot's own remarks for 30 minutes, but the robot still replies to that one sentence ("Okay."), by 228's design: the dismissal is your turn and belongs in your transcript. **Choice:** (a) keep the one-word acknowledgement; (b) silence at once, no reply, maybe a nod from the body. Nothing is held on this; 260 and 261 leave it as (a).
+
 ### 104. Should an OPEN conversation also close after 30 s of no reply (asked 2026-10-23 15:29Z)
 
 **What.** 103 makes the reply window 30 s after the robot finishes and holds gaze decay until then. Today an OPEN conversation never closes by silence at all: once you have said the name it stays open until your gaze drops, you leave, the mute, or a dismissal. **Choice:** (a) keep that, so a long pause with you still looking at it keeps it listening; (b) close 30 s after its last speech with no reply, so it stops answering unaddressed speech sooner. Nothing is held on this; 260 ships (a).
