@@ -40,8 +40,11 @@ appended there and the rule line here added or amended. Compacted
   DISTINCT json_extract(json,'$.event')`) before its count is reported; a
   count travels with its query in the same message; a base rate carries its
   predicate as a query and id list or is not published; a population about
-  Ryan's turns excludes bench sessions by `session_id` first. (incidents:
-  2026-09-25; 2026-09-12; task 73, 2026-09-23)
+  Ryan's turns excludes bench sessions by `session_id` first. A file census
+  publishes its COMMAND, never a description of its population (a glob's
+  depth is invisible in "the N files under X", and a right figure is no
+  evidence the sentence is). (incidents: 2026-09-25; 2026-09-12; task 73,
+  2026-09-23; results 251 part 15, 2026-10-23)
 - A brief that cannot be completed as written: do every part that can be,
   record what was blocked and why, stop. Never substitute a task.
 - Push at the end of each task or when asked; commit policy follows the

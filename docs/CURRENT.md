@@ -86,9 +86,9 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    `four_gates.sh` FULL DONE (gates252a, 5 gates at 0, pushed 08:27Z). The
    `arm_watcher.sh` timer-collision detector LANDED 13:03Z (8dfb0ecc, tree
    9b9c8d5d; six unheld declarations armed; LIVE at b2d4f6a2); its refusal path
-   has no real instance until a FULL on gx10-2 spans 09:30Z, behind 260. NOW
-   gx10-2's union-test output into results 251 part 13 (docs-only). Then 254
-   step 4
+   has no real instance until a FULL on gx10-2 spans 09:30Z, behind 260.
+   Results 251 part 15 DONE (af114bc5, docs-only, live tree fast-forwarded, no
+   restart). NOW 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.

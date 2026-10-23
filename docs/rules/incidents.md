@@ -5072,3 +5072,7 @@ Ryan, 2026-10-23 02:20Z, verbatim: "most or all of those utturances were overhea
 ## 2026-10-23 15:52Z: 259, the key list's type accessor, and a departure that was a detection gap
 
 gx10-1 (results 259) found the CLAUDE.md line "its key list with `type()` beside each" a trap as written: `json_type(j.value)` over a `json_each` row errors "malformed JSON" on every string member, because `j.value` of a text member is the bare text. The working accessor is `json_each(...).type`; the rule line now says so. The same read answered Ryan's question (brief 259): two of his three overheard turns followed a `departure` close taken 7 ms after a `person.leave` for a track that re-keyed 13.5 s later, and `decay` has fired once in 109 rows because a dropped track reads `best_f` 0.0. Brief 260 was amended: a departure must persist 30 s before it closes a conversation.
+
+## 2026-10-23 20:02Z: results 251 part 15, a census described instead of commanded
+
+gx10-1 measured that `push_gate.sh`'s comment "the 62 archived gates/test.log files under ~/bench-archive/" was right in every figure and wrong twice as a sentence: 12 of the files sat directly in a run directory, not under `gates/`, and the glob was depth-bounded at 4 or 5, so three files at depths 3 and 6 were never read. Neither error reached the conclusion. The rule: a census publishes its command. Same part: `--push` runs neither union lint nor union test, so a fix at `push_gate.sh:832` is exercised only by `--push-docs-union`; an earlier claim otherwise is retracted in 15.3.
