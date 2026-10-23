@@ -18,9 +18,11 @@ means this file is behind and the handoff wins.
 - Live knobs that matter: `BRAIN_GATE_REST=enforce` (presence and floor in
   shadow); `BRAIN_SOCIAL_MOMENT=1`; `BRAIN_GAZE_POLICY` per 149; the decision
   engine on the Tier B key.
-- THE DECISION ENGINE HAS BEEN INERT: no question has ever reached 0.9 and
-  `worth` never cleared 0.8 in 598 decisions; `addressed` has never been asked
-  (0 rows). Nothing the robot did in nine days came from it. Brief 255.
+- The decision engine: the dismissal floor is 0.55 from a measured set
+  (255 step 3, on origin, publish pending); `worth`, `response` and
+  `addressed` are recorded not usable and consume nothing, by design now
+  rather than by accident. Before 255 nothing the robot did in nine days came
+  from the engine.
 - 228's addressing state has no producer but the voice path: once OPEN it
   closes on a dismissal phrase or a restart only (a 2 h 45 m mute held OPEN
   through). Step 1b, gx10-2.
@@ -71,7 +73,7 @@ means this file is behind and the handoff wins.
   push asks the other box first. The planning session's pushes are held by
   its own hand under the same rule.
 
-## Queues (2026-10-23 02:2xZ)
+## Queues (2026-10-23 02:5xZ)
 
 gx10-1 (the brain's box; publishes; runs the store reads):
 1. PUBLISHED 81d5d42b (00:04:47Z) and 228 step 6 RE-READ (91e1b664; 10 of
@@ -97,10 +99,11 @@ decision service):
 1. 228 step 1b and 256 step 3a DONE (ee33fd7d; gates228b LIGHT; publish
    gx10-1's).
 2. 256 steps 3b and 3c DONE (81d5d42b; publish gx10-1's).
-3. 240 DONE (34701017). NOW its step 1 tree fix and results 240's amendment,
-   then the green-keeps-the-ref change (ruled 01:4xZ), then 255 step 3 (three questions not usable by
-   design; the dismissal floor from the set, margin up, the allowed set named
-   as the protection) and steps 4 and 5.
+3. 240 DONE (34701017; results amendment on origin). 255 STEP 3 DONE
+   (7913e58e: dismissal 0.55 from the distribution; the other three not
+   usable, each for its own reason; publish gx10-1's). NOW 254, then 257,
+   258; 255 steps 4 and 5 and the green-keeps-the-ref change (240) at the
+   start of the next sitting.
 4. 254 (the robot can search its own memory on purpose; Ryan's ask).
 5. 257 (SOUL.md readable and editable from the console; Ryan's ask 23:0xZ).
    Then 258 (the inner life takes its time: a research budget and DETAIL
