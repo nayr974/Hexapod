@@ -94,7 +94,11 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    restart). PUBLISHED 260 at 3180c8d4 (20:49:47Z; addressing closed and nobody
    addressed at the restart). 261 DONE (30af0675: the engine hedged on both of Ryan's dismissals
    and only an outright 'dismissal' verdict acts at any floor; nothing closed;
-   decision 106 to Ryan). NOW 254 step 4
+   decision 106 to Ryan). PUBLISHED docs-only 5c4a3562 (no restart). NOW the
+   `four_gates.sh` non-empty `<OUT>/gates` guard (SHARED_INFRA, FULL by the
+   classifier; Ryan's standing word covers the outage, nothing waits) and 243's
+   amendment (the barrier's 600 s and 1202 s cycles; `wait-engine.sh` reports
+   elapsed, probes get ceilings). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
