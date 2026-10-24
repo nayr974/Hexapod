@@ -9,7 +9,8 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `8cf79de9` (brain-only restart 2026-10-23 23:48:17Z,
+- Live tree on gx10-1: `e355b5a4` (docs and `deploy/` fast-forward over
+  `8cf79de9`, no restart; `wait-engine.sh` in force by path) over `8cf79de9` (brain-only restart 2026-10-23 23:48:17Z,
   child 777947, span 3220c626..ae57c39e, 20 files, code only under the console
   API and page; carries 262 (the console lists every count card's items; live
   read 351 items, all text resolved) and 240 (b); the ordered restart before it
@@ -99,10 +100,14 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    decision 106 to Ryan). PUBLISHED docs-only 5c4a3562 (no restart). Results
    251 section 17 DONE (8335b114: `four_gates.sh` refuses an occupied output
    directory, exit 93; FULL on 482f092c, five gates 0, outage 4,931 s). PUBLISHED
-   8cf79de9 (23:48:17Z, brain only: 262 and 240 (b) live). NOW 243's amendment
-   (the barrier's 600 s and 1202 s cycles; `wait-engine.sh` reports elapsed,
-   probes get ceilings; tonight's window saw the engine exist ~507 s before it
-   served). Then 254 step 4
+   8cf79de9 (23:48:17Z, brain only: 262 and 240 (b) live). 243's amendment DONE
+   (e355b5a4, 00:16:05Z, LIGHT, in force by pull, no restart owed; `wait-engine.sh`
+   prints elapsed, the existing `curl -m` ceiling pinned; the amendment's own
+   premises corrected: SEVEN cycles of 603.6 s, never 1202 s, that figure a
+   second invocation; the fixed script has never run inside `ExecStartPre`,
+   read at the next real restart). NOW 263 (why belief, opinions, intentions
+   and reverie are empty on the console after 46 days: writer, container,
+   counts, knob state per domain; rows 4.3, 5.3, 6.3). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
