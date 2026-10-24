@@ -68,21 +68,26 @@ def test_THE_DISMISSAL_QUESTION_IS_DECLARED_ONCE_AND_ITS_FLOOR_WITH_IT():
     assert q.DEFAULT_MIN_P[q.DISMISSAL.kind] == 0.55
 
 
-def test_ONLY_ONE_OF_THE_THREE_OPTIONS_CAN_WITHDRAW_AND_IT_IS_A_SET():
-    """D1's asymmetry, expressed as data for 253 and in the other direction.
+def test_271_ONLY_not_dismissal_SAVES_AND_THE_ASYMMETRY_IS_STILL_A_SET():
+    """**271, DECISION 106 (a), AND THE SET FLIPS.** His ruling: a hedge on a
+    candidate phrase now acts, and only `not_dismissal` saves.
 
-    `unclear` is the one that matters: a closed vocabulary without it forces
-    the engine to pick a side on a sentence that genuinely does not say, and
-    results 132/138 record that a cannot-tell value clears an agreement rule
-    by arithmetic -- which is why step 3's pre-registered rule has two
-    clauses and why this option exists at all.
+    253 built this as `frozenset({DISMISSAL_YES})` -- the engine could only
+    ENABLE a withdrawal -- and 261 then measured what that cost: the engine
+    hedged on BOTH of his real dismissals and neither acted. The engine's
+    job is now to VETO, which is the pre-253 direction with a veto added.
+
+    `unclear` is still the option that matters; it has simply changed sides.
     """
-    assert q.DISMISSAL_WITHDRAWING == frozenset({q.DISMISSAL_YES})
-    assert q.DISMISSAL_NO not in q.DISMISSAL_WITHDRAWING
-    assert q.DISMISSAL_UNCLEAR not in q.DISMISSAL_WITHDRAWING
+    assert q.DISMISSAL_WITHDRAWING == frozenset({q.DISMISSAL_YES, q.DISMISSAL_UNCLEAR})
+    assert q.DISMISSAL_NO not in q.DISMISSAL_WITHDRAWING, "the one that saves"
+    assert q.DISMISSAL_UNCLEAR in q.DISMISSAL_WITHDRAWING, "271: a hedge acts"
     #: Every option is either withdrawing or not; a fourth option arriving
     #: without a decision about which side it is on fails here.
     assert set(q.DISMISSAL.options) >= q.DISMISSAL_WITHDRAWING
+    #: And the complement is exactly one option, which is what "only
+    #: `not_dismissal` saves" means stated as a set rather than as prose.
+    assert set(q.DISMISSAL.options) - q.DISMISSAL_WITHDRAWING == {q.DISMISSAL_NO}
 
 
 def decision(chosen: str, p: float) -> Decision:
@@ -102,15 +107,61 @@ def decision(chosen: str, p: float) -> Decision:
         (q.DISMISSAL_YES, 0.9, True),
         (q.DISMISSAL_YES, 0.89, False),
         (q.DISMISSAL_NO, 0.99, False),
-        (q.DISMISSAL_UNCLEAR, 0.99, False),
+        #: 271: `unclear` is in the acting set now, so it is consumed when it
+        #: clears -- the GATED half of the change, before the floor is taken
+        #: off the question entirely below.
+        (q.DISMISSAL_UNCLEAR, 0.99, True),
+        (q.DISMISSAL_UNCLEAR, 0.89, False),
     ],
 )
-def test_CONSUME_TAKES_ONLY_A_CONFIRMED_ANSWER_AT_THE_FLOOR(chosen, p, consumed):
+def test_CONSUME_STILL_HONOURS_THE_FLOOR_WHEN_IT_IS_GATED(chosen, p, consumed):
     taken = q.consume(decision(chosen, p), min_p=0.9,
                       allowed=q.DISMISSAL_WITHDRAWING)
     assert (taken is not None) is consumed
     if consumed:
-        assert taken == q.DISMISSAL_YES
+        assert taken == chosen
+
+
+@pytest.mark.parametrize(
+    ("chosen", "p", "consumed"),
+    [
+        #: **271: THE FLOOR NO LONGER GATES THIS QUESTION.** Decision 106 (a)
+        #: in one table: the SAME answers that fail the floor above are taken
+        #: here, and the only thing that still refuses is `not_dismissal`.
+        (q.DISMISSAL_YES, 0.01, True),
+        (q.DISMISSAL_UNCLEAR, 0.01, True),
+        (q.DISMISSAL_UNCLEAR, 0.47, True),
+        (q.DISMISSAL_NO, 0.99, False),
+        (q.DISMISSAL_NO, 0.01, False),
+    ],
+)
+def test_271_UNGATED_CONSUME_TAKES_EVERYTHING_BUT_not_dismissal(chosen, p, consumed):
+    taken = q.consume(decision(chosen, p), min_p=0.9,
+                      allowed=q.DISMISSAL_WITHDRAWING, gated=False)
+    assert (taken is not None) is consumed
+    if consumed:
+        assert taken == chosen
+
+
+def test_271_THE_OTHER_THREE_QUESTIONS_KEEP_THEIR_FLOORS_AND_ACTING_SETS():
+    """**THE BLAST RADIUS, ASSERTED OVER EVERY KIND IN `DEFAULT_MIN_P`.**
+
+    The brief's own constraint: "the other questions' acting sets and floors
+    are untouched, asserted by a test over every kind". `gated` defaults to
+    True, so this holds by construction -- and construction is exactly what
+    a later edit changes without noticing, which is why it is a test.
+    """
+    for kind, floor in q.DEFAULT_MIN_P.items():
+        if kind == q.DISMISSAL.kind:
+            continue
+        question = next(x for x in q.ALL_QUESTIONS if x.kind == kind)
+        chosen = question.options[0]
+        under = Decision(kind=kind, chosen=chosen,
+                         probs={chosen: floor - 0.1,
+                                **{o: 0.0 for o in question.options[1:]}},
+                         latency_ms=3, state_chars=5)
+        assert q.consume(under, min_p=floor, allowed=None) is None, (
+            f"{kind}: an answer under its floor must still be refused")
 
 
 def test_NO_ANSWER_AT_ALL_IS_NOT_A_DISMISSAL():
@@ -249,16 +300,18 @@ async def test_A_CONFIRMED_DISMISSAL_WITHDRAWS_FOR_THIRTY_MINUTES_AND_SAYS_SO(st
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("chosen", [q.DISMISSAL_NO, q.DISMISSAL_UNCLEAR])
-async def test_AN_UNCONFIRMED_CANDIDATE_WITHDRAWS_NOTHING_AND_STILL_WRITES_ITS_ROW(
-    store, chosen
-):
+async def test_not_dismissal_IS_THE_ONE_ANSWER_THAT_STILL_SAVES(store):
     """**"I'm busy Thursday, remind me" is the sentence this task exists for.**
     A candidate, asked, answered `not_dismissal`, and nothing happens -- but
     the row is written, because step 5's question is how many candidates were
-    false friends and a silent refusal is not countable."""
+    false friends and a silent refusal is not countable.
+
+    271 leaves this arm alone on purpose: it is the ONLY path through the
+    gate that still declines to withdraw, so it is the control for every
+    inverted arm below.
+    """
     taken: list[tuple[str, float]] = []
-    stack = stack_for(store, ask=lambda text: decision(chosen, 0.99))
+    stack = stack_for(store, ask=lambda text: decision(q.DISMISSAL_NO, 0.99))
     stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
 
     await drive(stack, "I'm busy Thursday, remind me")
@@ -266,27 +319,58 @@ async def test_AN_UNCONFIRMED_CANDIDATE_WITHDRAWS_NOTHING_AND_STILL_WRITES_ITS_R
     assert taken == []
     assert stack.addressing.state == social_rows.ADDRESSING_OPEN, "still talking"
     row = dismissal_rows(store)[-1]
-    assert row[social_rows.DISMISSAL_VERDICT] == chosen
+    assert row[social_rows.DISMISSAL_VERDICT] == q.DISMISSAL_NO
     assert row[social_rows.DISMISSAL_WITHDREW] is False
     assert row[social_rows.DISMISSAL_FOR_S] is None
     assert row[social_rows.DISMISSAL_PHRASE_INDEX] == 7
+    assert row[social_rows.DISMISSAL_BRANCH] is None, "nothing acted"
 
 
 @pytest.mark.asyncio
-async def test_A_CONFIRMED_ANSWER_UNDER_THE_FLOOR_IS_A_ROW_AND_NOT_A_WITHDRAWAL(store):
-    """`verdict: dismissal` beside `withdrew: false` is the floor refusing a
-    hedge, and that pair is why the floor is readable from the rows rather
-    than only from the env."""
+async def test_271_A_HEDGE_NOW_ACTS_AND_THE_ROW_SAYS_hedge(store):
+    """**RED ON THE PRE-271 CODE**, where `unclear` was outside the acting
+    set and withdrew nothing. 261's two live rows are this case: the engine
+    hedged on both of Ryan's real dismissals and the robot kept talking."""
     taken: list[tuple[str, float]] = []
-    stack = stack_for(store, ask=lambda text: decision(q.DISMISSAL_YES, 0.5))
+    stack = stack_for(store, ask=lambda text: decision(q.DISMISSAL_UNCLEAR, 0.99))
+    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
+
+    await drive(stack, "I'm busy Thursday, remind me")
+
+    assert taken == [("id:Ryan", 1800.0)]
+    assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
+    row = dismissal_rows(store)[-1]
+    assert row[social_rows.DISMISSAL_VERDICT] == q.DISMISSAL_UNCLEAR
+    assert row[social_rows.DISMISSAL_WITHDREW] is True
+    assert row[social_rows.DISMISSAL_FOR_S] == 1800.0
+    assert row[social_rows.DISMISSAL_BRANCH] == social_rows.DISMISSAL_BRANCH_HEDGE
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("chosen", [q.DISMISSAL_YES, q.DISMISSAL_UNCLEAR])
+async def test_271_AN_ANSWER_UNDER_THE_FLOOR_ACTS_BECAUSE_THE_FLOOR_IS_OFF(
+    store, chosen
+):
+    """**RED ON THE PRE-271 CODE FOR BOTH VALUES.** 0.5 is under the 0.55
+    floor, and decision 106 (a) is that the floor no longer gates this
+    question: "a hedge under the floor acts" is his ruling applied to the
+    one place it is spendable.
+
+    The 253 pairing this replaces -- `verdict: dismissal` beside `withdrew:
+    false` meaning "the floor refused a hedge" -- cannot occur any more, and
+    `DISMISSAL_BRANCH` is where that discrimination went.
+    """
+    taken: list[tuple[str, float]] = []
+    stack = stack_for(store, ask=lambda text: decision(chosen, 0.5))
     stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
 
     await drive(stack, "be quiet")
 
-    assert taken == []
+    assert taken == [("id:Ryan", 1800.0)]
     row = dismissal_rows(store)[-1]
-    assert row[social_rows.DISMISSAL_VERDICT] == q.DISMISSAL_YES
-    assert row[social_rows.DISMISSAL_WITHDREW] is False
+    assert row[social_rows.DISMISSAL_VERDICT] == chosen
+    assert row[social_rows.DISMISSAL_WITHDREW] is True
+    assert row[social_rows.DISMISSAL_P] == pytest.approx(0.5), "under 0.55, and it acted"
 
 
 @pytest.mark.asyncio
@@ -316,8 +400,15 @@ async def test_NO_SERVICE_CONFIGURED_IS_A_NAMED_ROW_AND_NOT_A_SILENT_PASS(store)
     row = dismissal_rows(store)[-1]
     assert row[social_rows.DISMISSAL_FALLBACK] == "not_bound"
     assert row[social_rows.DISMISSAL_VERDICT] is None
-    assert row[social_rows.DISMISSAL_WITHDREW] is False
     assert row[social_rows.DISMISSAL_MS] is None, "no call, so no latency"
+    #: **271 INVERTS THIS LINE AND IT IS RED ON THE PRE-271 CODE.** Decision
+    #: 106 (a) names "none configured" among the branches that withdraw, so
+    #: a box with no asker honours "be quiet" on the phrase alone -- the
+    #: pre-253 behaviour, reached deliberately rather than by regression.
+    #: The row still says WHICH branch, so the loss of confirmation stays
+    #: countable instead of looking like an engine that said yes.
+    assert row[social_rows.DISMISSAL_WITHDREW] is True
+    assert row[social_rows.DISMISSAL_BRANCH] == social_rows.DISMISSAL_BRANCH_UNCONFIGURED
 
 
 @pytest.mark.asyncio
@@ -340,11 +431,16 @@ async def test_AN_ASKER_THAT_RAISES_WITHDRAWS_NOTHING_AND_COUNTS_UNDER_ITS_OWN_S
     out = await drive(stack, "be quiet")
 
     assert swallowed == [(bk.SWALLOWED_SITE_GATE_DISMISSAL, "RuntimeError")]
-    assert stack.addressing.state == social_rows.ADDRESSING_OPEN
     assert out.admit is True, "the turn is still his"
     row = dismissal_rows(store)[-1]
     assert row[social_rows.DISMISSAL_FALLBACK] == "RuntimeError"
-    assert row[social_rows.DISMISSAL_WITHDREW] is False
+    #: 271: an unreachable engine WITHDRAWS (decision 106 (a)). The slug is
+    #: still this site's, so "the decision service fell over" and "the
+    #: addressing gate failed" stay two different counts -- that half of
+    #: the 253 arm is unchanged and is what the first assertion holds.
+    assert row[social_rows.DISMISSAL_WITHDREW] is True
+    assert row[social_rows.DISMISSAL_BRANCH] == social_rows.DISMISSAL_BRANCH_UNREACHABLE
+    assert stack.addressing.state == social_rows.ADDRESSING_CLOSED
 
 
 @pytest.mark.asyncio
@@ -371,7 +467,11 @@ async def test_NO_DECISION_SERVICE_READS_AS_NOT_CONFIGURED_AND_NOT_AS_NO_ANSWER(
     assert row[social_rows.DISMISSAL_FALLBACK] != "no_answer"
     assert row[social_rows.DISMISSAL_VERDICT] is None
     assert row[social_rows.DISMISSAL_MS] is None, "never asked, so no latency"
-    assert row[social_rows.DISMISSAL_WITHDREW] is False
+    #: 271: withdraws, under the same branch as `not_bound` -- both are "no
+    #: engine configured" -- while `fallback` keeps the two apart, which is
+    #: the distinction 158's rule and this test's own docstring are about.
+    assert row[social_rows.DISMISSAL_WITHDREW] is True
+    assert row[social_rows.DISMISSAL_BRANCH] == social_rows.DISMISSAL_BRANCH_UNCONFIGURED
 
 
 @pytest.mark.asyncio
@@ -390,7 +490,9 @@ async def test_AN_ASKER_THAT_ANSWERS_NOTHING_IS_NO_ANSWER_AND_NOT_A_DENIAL(store
     """A timeout, an HTTP error and a malformed reply all arrive as None. The
     row says `no_answer` and NOT `not_dismissal`: "the engine said no" and
     "the engine did not answer" are different facts about the same silence."""
+    taken: list[tuple[str, float]] = []
     stack = stack_for(store, ask=lambda text: None)
+    stack.bind(withdraw=lambda who, for_s: taken.append((who, for_s)))
 
     await drive(stack, "shut up")
 
@@ -398,6 +500,13 @@ async def test_AN_ASKER_THAT_ANSWERS_NOTHING_IS_NO_ANSWER_AND_NOT_A_DENIAL(store
     assert row[social_rows.DISMISSAL_VERDICT] is None
     assert row[social_rows.DISMISSAL_FALLBACK] == "no_answer"
     assert row[social_rows.DISMISSAL_MS] is not None, "it was asked, so it took time"
+    #: **271, AND THIS IS THE BRANCH THE GATE HAD TO DECIDE POSITIVELY.**
+    #: `consume` returns None here AND for `not_dismissal`; reading that
+    #: None as "do not withdraw" would have reinstated 253's direction for
+    #: every failure mode while the acting set made the change look done.
+    assert row[social_rows.DISMISSAL_WITHDREW] is True
+    assert row[social_rows.DISMISSAL_BRANCH] == social_rows.DISMISSAL_BRANCH_NO_ANSWER
+    assert taken == [("id:Ryan", 1800.0)]
 
 
 @pytest.mark.asyncio

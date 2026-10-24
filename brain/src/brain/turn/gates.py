@@ -2811,16 +2811,31 @@ class GateStack:
 
         **NEVER RAISES AND NEVER BLOCKS THE LOOP.** The client's `decide`
         blocks by design (166: "must not be called from the event loop"), so
-        it goes through `asyncio.to_thread`; an exception, a timeout, an
-        unreachable service or no bound asker all return False, which is the
-        answer that WITHDRAWS NOTHING. The pre-253 behaviour was the opposite
-        -- the regex alone withdrew -- so every failure mode now leaves the
-        robot talking, and RYAN-DECISIONS 98 is why that is the right
-        direction: a dismissal he has to repeat costs him a sentence, and a
-        wrong one costs him thirty minutes of a robot that will not answer.
+        it goes through `asyncio.to_thread`.
+
+        **271 (DECISION 106 (a)) INVERTS WHAT A FAILURE MEANS, AND THIS IS
+        THE WHOLE CHANGE.** Under 253 an exception, a timeout, an unreachable
+        service, no bound asker, no answer and a hedge ALL returned False and
+        withdrew nothing: the engine could only ENABLE. Ryan's ruling is that
+        only `not_dismissal` saves, so each of those now WITHDRAWS, and the
+        engine can only VETO. 261 is why: it hedged on both of his real
+        dismissals and neither acted.
+
+        The failure direction is therefore reversed on purpose. A box with no
+        decision service honours "be quiet" on the phrase alone, which is the
+        pre-253 behaviour -- and the cost is a false friend buying
+        `WITHDRAW_S` of silence instead of a repeated sentence. He chose that
+        after living with the other one.
+
+        **THE ONE THING THAT STILL DOES NOT WITHDRAW** is a candidate read
+        that RAISED: "could not tell whether this sentence is a candidate" is
+        not a candidate, so there is no question to answer and no row. That
+        branch is below and it is deliberately not in `DISMISSAL_BRANCHES`.
 
         The row is written on EVERY candidate, confirmed or not, because the
-        question step 5 asks is how many candidates were false friends.
+        question step 5 asks is how many candidates were false friends, and
+        271 adds `DISMISSAL_BRANCH` so the five withdrawing paths stay
+        countable apart.
         """
         try:
             index = _addressing_mod().dismissal_candidate_in(turn.text or "")
@@ -2838,56 +2853,92 @@ class GateStack:
             return False
         if index is None:
             return False
+        rows_mod = _social_rows()
         if self.ask_dismissal is None:
+            #: 271: no asker bound at all. Withdraws, under `unconfigured`
+            #: with the `not_bound` fallback that already distinguished it
+            #: from a configured asker that declined.
             self._dismissal_row(index=index, turn=turn, wall=wall,
                                 chosen=None, p=None, ms=None,
-                                fallback="not_bound")
-            return False
+                                fallback="not_bound", consumed=True,
+                                branch=rows_mod.DISMISSAL_BRANCH_UNCONFIGURED)
+            return True
         started = self.wall_clock()
         try:
             decision = await asyncio.to_thread(self.ask_dismissal, turn.text or "")
         except Exception as exc:  # noqa: BLE001 - an opinion is never an outage
-            log.debug("dismissal question raised (nothing withdrawn)", exc_info=True)
+            #: 271: the ask itself failed -- a timeout, a connection refused,
+            #: a malformed reply. WITHDRAWS now; the exception type stays on
+            #: the row as the fallback so the cause is still countable.
+            log.debug("dismissal question raised (271: withdrawing)", exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_DISMISSAL, exc)
             self._dismissal_row(index=index, turn=turn, wall=wall,
                                 chosen=None, p=None, ms=None,
-                                fallback=type(exc).__name__)
-            return False
+                                fallback=type(exc).__name__, consumed=True,
+                                branch=rows_mod.DISMISSAL_BRANCH_UNREACHABLE)
+            return True
         ms = int(round((self.wall_clock() - started) * 1000.0))
         if isinstance(decision, str):
             #: THE ASKER NAMING WHY THERE IS NO ANSWER. `not_configured` is
             #: the live case on a box with no decision service, and it must
             #: not read as `no_answer`: one says the engine was asked and
-            #: said nothing, the other says it was never asked at all.
+            #: said nothing, the other says it was never asked at all. 271:
+            #: withdraws, and the asker's own word stays the fallback.
             self._dismissal_row(index=index, turn=turn, wall=wall,
                                 chosen=None, p=None, ms=None,
-                                fallback=decision)
-            return False
+                                fallback=decision, consumed=True,
+                                branch=rows_mod.DISMISSAL_BRANCH_UNCONFIGURED)
+            return True
         questions = _questions_mod()
+        #: 271: `gated=False`. The floor is still COMPUTED and still fed to
+        #: 255 step 4's inert watch from inside `consume`; it no longer
+        #: vetoes. Decision 106 (a): a hedge under the floor acts.
         chosen = questions.consume(
             decision,
             min_p=self.config.dismissal_min_p,
             allowed=questions.DISMISSAL_WITHDRAWING,
+            gated=False,
         )
+        #: **THE BRANCH IS DECIDED FROM FACTS, NOT FROM `chosen` ALONE.**
+        #: `consume` returns None for two opposite situations -- the engine
+        #: said `not_dismissal` (the one answer that SAVES) and the engine
+        #: gave no answer at all (a withdrawal) -- so reading `chosen is
+        #: None` as "do not withdraw" would reinstate 253's direction for
+        #: every failure mode while looking like 271. The save is asserted
+        #: positively, against the one verdict that earns it.
+        if decision is None:
+            branch = rows_mod.DISMISSAL_BRANCH_NO_ANSWER
+        elif decision.chosen == questions.DISMISSAL_NO:
+            branch = None
+        elif chosen == questions.DISMISSAL_YES:
+            branch = rows_mod.DISMISSAL_BRANCH_CONFIRMED
+        else:
+            #: `unclear` -- and anything the engine returns that is not one
+            #: of the three declared options. Only `not_dismissal` saves, so
+            #: an answer nobody declared acts rather than being discarded
+            #: into the saving path by its own unfamiliarity.
+            branch = rows_mod.DISMISSAL_BRANCH_HEDGE
         self._dismissal_row(
             index=index, turn=turn, wall=wall,
             chosen=None if decision is None else decision.chosen,
             p=None if decision is None else decision.top_p,
             ms=ms,
             fallback=None if decision is not None else "no_answer",
-            consumed=chosen is not None,
+            consumed=branch is not None,
+            branch=branch,
         )
         #: 255 step 4: `consume` above fed the watch; this is the store-side
         #: half, and the gate is the only holder of a store on this path.
         _inert_mod().inert_rows(
             self.store, writer=self.writer,
             event=FLOOR_INERT_EVENT, source=DECISION_SOURCE, at=float(wall))
-        return chosen is not None
+        return branch is not None
 
     def _dismissal_row(self, *, index: int, turn: Turn, wall: float,
                        chosen: str | None, p: float | None, ms: int | None,
-                       fallback: str | None, consumed: bool = False) -> None:
+                       fallback: str | None, consumed: bool = False,
+                       branch: str | None = None) -> None:
         """One `social.dismissal` row per CANDIDATE. 2026-10-13's shape.
 
         A decision's own numbers on its row: what was asked, what came back,
@@ -2920,6 +2971,9 @@ class GateStack:
                         rows_mod.DISMISSAL_FOR_S: (
                             _addressing_mod().WITHDRAW_S if consumed else None
                         ),
+                        #: 271: which of the five withdrawing paths acted,
+                        #: NULL on the one verdict that saves.
+                        rows_mod.DISMISSAL_BRANCH: branch,
                     },
                 },
                 writer=self.writer,

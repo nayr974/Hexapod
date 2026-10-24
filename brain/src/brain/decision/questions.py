@@ -149,14 +149,31 @@ DISMISSAL = Question(
     options=(DISMISSAL_YES, DISMISSAL_NO, DISMISSAL_UNCLEAR),
 )
 
-#: **THE ASYMMETRY, AND IT POINTS THE OTHER WAY FROM `addressed`'s.** For
-#: `addressed` the live path already replies, so the engine can only SUPPRESS.
-#: Here the live path after 253 withdraws NOTHING -- a phrase hit is a
-#: candidate and no more -- so the engine can only ENABLE, and `dismissal` at
-#: the floor is the one answer that silences the robot. `not_dismissal` and
-#: `unclear` are outside this set, so a hedge and a denial take the same path
-#: as no answer at all, which is the path that leaves the robot talking.
-DISMISSAL_WITHDRAWING: frozenset[str] = frozenset({DISMISSAL_YES})
+#: **271, DECISION 106 (a): ONLY `not_dismissal` SAVES, AND THE ASYMMETRY
+#: FLIPS BACK.** Ryan's ruling, verbatim: a hedge on a candidate phrase now
+#: ACTS. So the acting set is every option but one, and the engine's job is
+#: no longer to ENABLE a withdrawal but to VETO one.
+#:
+#: 253 built it the other way (`frozenset({DISMISSAL_YES})`) on decision 98,
+#: where the worry was phrases "caught out of turn"; 261 then measured what
+#: that cost -- the engine hedged on BOTH of his real dismissals and neither
+#: acted. An `unclear` on a sentence he aimed at the robot is the common
+#: case, not the exceptional one, because the phrase list only fires on
+#: sentences that already look like dismissals.
+#:
+#: **THE FAILURE DIRECTION IS NOW THE OTHER ONE, AND THAT IS THE RULING.**
+#: Under 253 a dismissal he had to repeat cost him a sentence; under 271 a
+#: false friend costs him `DISMISSAL_FOR_S` of a quiet robot. He chose the
+#: second after living with the first.
+#:
+#: Note what this set does NOT cover: no answer, an unreachable engine and
+#: no service configured are not options and cannot appear here. They
+#: withdraw too (106 (a) names them), and they do it at the gate, in branches
+#: `brain/social/rows.py:DISMISSAL_BRANCHES` enumerates -- `consume` can only
+#: ever speak about an answer it was given.
+DISMISSAL_WITHDRAWING: frozenset[str] = frozenset({
+    DISMISSAL_YES, DISMISSAL_UNCLEAR,
+})
 
 #: **WHAT AN UNREACHABLE ENGINE COSTS, SAID HERE RATHER THAN DISCOVERED.**
 #: Because the engine can only enable, a box whose engine is down stops
@@ -239,18 +256,29 @@ DEFAULT_MIN_P: Mapping[str, float] = {
     WORTH.kind: 0.8,
     RESPONSE.kind: 0.8,
     ADDRESSED.kind: 0.9,
-    #: **0.55, FROM gx10-1's HELD-OUT TWENTY, AND THE FLOOR IS NOT WHAT IS
-    #: PROTECTING HIM.** Read `bench/255/step2-run.json`, kind `dismissal`,
-    #: twenty items, both repeats identical to sixteen figures (20 of 20, a
-    #: deterministic classifier -- 253 found the same).
+    #: **271: THIS NUMBER NO LONGER GATES ANYTHING, AND THE ACTING SET IS NOW
+    #: THE WHOLE MECHANISM.** Decision 106 (a) took the floor off this
+    #: question: `consume(..., gated=False)` reads it, reports it to 255
+    #: step 4's watch, and does not spend it. A hedge BELOW 0.55 acts.
     #:
-    #: Of its ten false friends, NINE are rejected by the acting set alone
-    #: (`DISMISSAL_WITHDRAWING`: the engine chose `not_dismissal` or
-    #: `unclear`, which cannot act whatever the floor). **Exactly one reaches
-    #: the floor at all**, at top_p 0.4424. So the floor's own contribution
-    #: to the separation is 1 of 10 and the acting set's is 9 of 10, and
-    #: 0.9 -> 0.47 -> 0.55 must not be read as a tuning curve on the
-    #: mechanism doing the work. It is not. The allowed set is.
+    #: 255's own comment here already said the floor was not what protected
+    #: him: of the held-out twenty's ten false friends, NINE were rejected
+    #: by the acting set alone and **exactly one reached the floor**, at
+    #: top_p 0.4424 -- a 1-of-10 contribution against the set's 9 of 10,
+    #: with a margin whose denominator was one observation. 271 removes that
+    #: single point's veto and nothing else.
+    #:
+    #: **WHAT THAT COSTS, STATED RATHER THAN DISCOVERED.** That one false
+    #: friend now acts, because `unclear` is in the acting set and the floor
+    #: no longer stops it. On the held-out twenty that is the whole measured
+    #: cost of 106 (a): one item in ten. Against it, 261's two live rows --
+    #: both of Ryan's real dismissals, both hedged, both inert under 253 --
+    #: now act. The figure is kept here because it is the only measured
+    #: thing either ruling has to stand on.
+    #:
+    #: The value stays 0.55 rather than being deleted: `inert` compares
+    #: against it, `/health.social.decision` publishes it, and a floor
+    #: removed from the map would read as a question that never had one.
     #:
     #: f* -- the lowest value rejecting every false friend -- is 0.47, a
     #: margin of 0.0276 over that single point. RYAN-DECISIONS 99, his
@@ -276,7 +304,8 @@ DEFAULT_MIN_P: Mapping[str, float] = {
 
 
 def consume(decision: Decision | None, *, min_p: float,
-            allowed: frozenset[str] | None = None) -> str | None:
+            allowed: frozenset[str] | None = None,
+            gated: bool = True) -> str | None:
     """The one place an answer becomes an ACTION, or does not.
 
     Returns the chosen option when the engine's answer should decide, and None
@@ -287,6 +316,23 @@ def consume(decision: Decision | None, *, min_p: float,
     the set, so it can never be consumed and the live path runs. Passing it
     here rather than branching at the call site means the rule is testable in
     one place and cannot be half-applied by a second consumer later.
+
+    **`gated=False` IS 271: THE FLOOR IS STILL READ AND NO LONGER DECIDES.**
+    Decision 106 (a) takes the floor off `dismissal` -- a hedge UNDER the
+    floor acts -- and the obvious way to write that is to stop calling this
+    function for that question. That would be wrong twice over: the acting
+    set would move to the call site, which this docstring's own paragraph
+    above forbids, and 255 step 4's inert-floor watch would lose its feed,
+    because `observe_consume` below is fed from here and nowhere else.
+
+    So the floor keeps being COMPUTED and REPORTED at its real value, and
+    only its veto is dropped. `inert`'s "this floor has not cleared in N
+    decisions" therefore goes on being true of `dismissal` -- it simply
+    stops being a statement about what the robot did. Results 271 says what
+    inert means for a question the floor no longer gates.
+
+    The default is the gated behaviour, so the other three questions are
+    untouched by construction rather than by review.
     """
     if decision is None:
         return None
@@ -303,7 +349,7 @@ def consume(decision: Decision | None, *, min_p: float,
     #: both named, rather than one that pretends to be universal.
     from .inert import observe_consume
     observe_consume(decision, min_p=min_p, cleared=cleared)
-    if not cleared:
+    if gated and not cleared:
         return None
     if allowed is not None and decision.chosen not in allowed:
         return None

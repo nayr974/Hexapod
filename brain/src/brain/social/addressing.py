@@ -665,7 +665,8 @@ def step_tick(
     present: bool = True,
     muted: bool = False,
 ) -> Step:
-    """The closes nothing says out loud: decay, departure, mute, silence.
+    """The closes nothing says out loud: decay, departure, mute, silence,
+    and -- since 271 -- an OPEN conversation nobody answered.
 
     ONE CLOSE PER TICK AND THE ORDER IS THE PRECEDENCE: the mute is Ryan's
     hand and outranks everything; a departure is a fact about the room; the
@@ -737,6 +738,29 @@ def step_tick(
         and not state.inside_window(now)
     ):
         return _close(state, now=now, reason=rows.ADDRESSING_BY_DECAY)
+
+    #: **271 / DECISION 104 (b): AN OPEN CONVERSATION CLOSES BY ITS OWN
+    #: SILENCE.** His "Yes." to closing 30 s after the robot's last speech
+    #: with no reply. Before 271 an OPEN state closed only on gaze decay, a
+    #: departure, the mute or a dismissal -- say the name once and a silent
+    #: room kept it answering unaddressed speech indefinitely.
+    #:
+    #: **IT SITS BELOW DECAY ON PURPOSE, AND THE ORDER IS LOAD-BEARING.**
+    #: This predicate is strictly weaker than decay's -- decay is this plus
+    #: a gaze figure under the band -- so putting it ABOVE would make
+    #: `ADDRESSING_BY_DECAY` unreachable for the only state that can produce
+    #: it, deleting a reason from the publish read while every test still
+    #: passed. Below, the specific cause keeps its word and this one takes
+    #: the rest, which is what "one close per tick and the order is the
+    #: precedence" means at the top of this function.
+    #:
+    #: **"WITH NO REPLY" IS CARRIED BY `spoke_at`, NOT BY A SECOND CLOCK.**
+    #: A turn of his inside the window is answered by the robot, and that
+    #: answer re-stamps `spoke_at`; so a window that has run out IS a window
+    #: nothing arrived in. `inside_window` is reused rather than widened,
+    #: per the same contract `window_left`'s docstring states.
+    if state.open and state.spoke_at is not None and not state.inside_window(now):
+        return _close(state, now=now, reason=rows.ADDRESSING_BY_UNANSWERED)
 
     return Step(state=state, admit=True, why=state.state)
 

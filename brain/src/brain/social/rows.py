@@ -454,9 +454,10 @@ ADDRESSING_BY_REMARK = "remark"
 
 #: THE CLOSES. `decay` is the engaged band ending (`F` under
 #: `FOCUS_FOLLOW_F`), `dismissal` a `TOLD_SILENT_RE` hit, `departure` the
-#: person gone, `mute` Ryan's hand, `silence` a reply window that ran out.
-#: Five words because step 6's publish read is "closes by reason", and a
-#: sixth cause arriving as a blank would be unreadable (the openness row's
+#: person gone, `mute` Ryan's hand, `silence` a reply window that ran out on
+#: an OPENING state, `unanswered` the same window running out on an OPEN
+#: one. Six words because step 6's publish read is "closes by reason", and a
+#: seventh cause arriving as a blank would be unreadable (the openness row's
 #: own `why` fault, task 242).
 ADDRESSING_BY_DECAY = "decay"
 ADDRESSING_BY_DISMISSAL = "dismissal"
@@ -464,11 +465,24 @@ ADDRESSING_BY_DEPARTURE = "departure"
 ADDRESSING_BY_MUTE = "mute"
 ADDRESSING_BY_SILENCE = "silence"
 
+#: **271, DECISION 104 (b): THE OPEN CONVERSATION'S OWN SILENCE.** His word
+#: was "Yes." to: *"close 30 s after its last speech with no reply, so it
+#: stops answering unaddressed speech sooner."*
+#:
+#: **A SEPARATE WORD FROM `silence`, AND THAT IS THE POINT.** The two fire
+#: on the same quantity -- `REPLY_WINDOW_S` since `spoke_at` -- from two
+#: different states, and `window_left` answers only for OPENING by a
+#: contract 228 step 1b set and this change keeps (`None` is not `0.0` on
+#: the health surface). Collapsing them into one reason would make "how
+#: often did a named conversation time out" unanswerable from the rows,
+#: which is the whole question 104 was asked to settle.
+ADDRESSING_BY_UNANSWERED = "unanswered"
+
 ADDRESSING_REASONS: frozenset[str] = frozenset({
     ADDRESSING_BY_NAME, ADDRESSING_BY_ARRIVAL, ADDRESSING_BY_WAKE,
     ADDRESSING_BY_ADDRESSED, ADDRESSING_BY_REPLY, ADDRESSING_BY_REMARK,
     ADDRESSING_BY_DECAY, ADDRESSING_BY_DISMISSAL, ADDRESSING_BY_DEPARTURE,
-    ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE,
+    ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE, ADDRESSING_BY_UNANSWERED,
 })
 
 #: THE VERDICT WORDS, which are NOT reasons: a reason is why the state changed
@@ -570,16 +584,48 @@ DISMISSAL_VERDICT = "verdict"
 DISMISSAL_P = "p"
 DISMISSAL_MS = "ms"
 DISMISSAL_FALLBACK = "fallback"
-#: Whether the answer ACTED. `verdict == 'dismissal'` with `withdrew` false is
-#: the floor refusing a hedge, and that pair is the whole reason the floor is
-#: readable from the rows rather than only from the env.
+#: Whether the answer ACTED. Under 253 `verdict == 'dismissal'` with
+#: `withdrew` false was the floor refusing a hedge, and that pair was the
+#: whole reason the floor was readable from the rows rather than only from
+#: the env. **271 ENDS THAT PAIRING**: the floor no longer gates this
+#: question (decision 106 (a)), so `withdrew` false now means one thing
+#: only -- the engine said `not_dismissal`. `DISMISSAL_BRANCH` below is
+#: where the discrimination went.
 DISMISSAL_WITHDREW = "withdrew"
 DISMISSAL_FOR_S = "for_s"
+
+#: **271: WHICH BRANCH ACTED, IN ONE WORD.** Decision 106 (a) makes five
+#: different situations withdraw, and `verdict` can only speak for the two
+#: where an answer arrived. A row with `verdict` NULL and `withdrew` true
+#: would otherwise be three distinct facts wearing one shape -- the engine
+#: answered nothing, the engine was unreachable, no engine was configured --
+#: and the first is a model problem while the third is a deployment one.
+#:
+#: NULL on the one row where nothing acted (`not_dismissal`), which is the
+#: only verdict 271 leaves saving.
+DISMISSAL_BRANCH = "branch"
+
+#: The closed vocabulary for that key, so a sixth branch cannot be added at
+#: the gate without this list and its test seeing it. The order is the order
+#: `_dismissal_confirmed` reaches them.
+DISMISSAL_BRANCH_CONFIRMED = "confirmed"
+DISMISSAL_BRANCH_HEDGE = "hedge"
+DISMISSAL_BRANCH_NO_ANSWER = "no_answer"
+DISMISSAL_BRANCH_UNREACHABLE = "unreachable"
+DISMISSAL_BRANCH_UNCONFIGURED = "unconfigured"
+
+DISMISSAL_BRANCHES: tuple[str, ...] = (
+    DISMISSAL_BRANCH_CONFIRMED,
+    DISMISSAL_BRANCH_HEDGE,
+    DISMISSAL_BRANCH_NO_ANSWER,
+    DISMISSAL_BRANCH_UNREACHABLE,
+    DISMISSAL_BRANCH_UNCONFIGURED,
+)
 
 DISMISSAL_ROW_KEYS: frozenset[str] = frozenset({
     DISMISSAL_PHRASE_INDEX, DISMISSAL_CHARS, DISMISSAL_WHO, DISMISSAL_VERDICT,
     DISMISSAL_P, DISMISSAL_MS, DISMISSAL_FALLBACK, DISMISSAL_WITHDREW,
-    DISMISSAL_FOR_S,
+    DISMISSAL_FOR_S, DISMISSAL_BRANCH,
 })
 
 
@@ -1142,6 +1188,7 @@ ACT_COOLDOWN_S = 30.0
 
 __all__ = [
     "ADDRESSING_BY_ADDRESSED",
+    "ADDRESSING_BY_UNANSWERED",
     "ADDRESSING_BY_ARRIVAL",
     "ADDRESSING_BY_DECAY",
     "ADDRESSING_BY_DEPARTURE",
@@ -1177,6 +1224,13 @@ __all__ = [
     "DISMISSAL_FALLBACK",
     "DISMISSAL_WITHDREW",
     "DISMISSAL_FOR_S",
+    "DISMISSAL_BRANCH",
+    "DISMISSAL_BRANCH_CONFIRMED",
+    "DISMISSAL_BRANCH_HEDGE",
+    "DISMISSAL_BRANCH_NO_ANSWER",
+    "DISMISSAL_BRANCH_UNREACHABLE",
+    "DISMISSAL_BRANCH_UNCONFIGURED",
+    "DISMISSAL_BRANCHES",
     "DISMISSAL_ROW_KEYS",
     "ADDRESSING_SINCE",
     "ADDRESSING_SPOKE_AT",

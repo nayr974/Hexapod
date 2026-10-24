@@ -606,7 +606,16 @@ def test_260e_A_DETECTION_GAP_IS_NOT_A_DEPARTURE_AND_A_REAL_ABSENCE_IS():
     assert gap.transition is None, "one absent tick is a detection gap"
     assert gap.state.absent_since == T0 + 100.0
 
-    back = addr.step_tick(gap.state, now=T0 + 113.5, present=True,
+    #: **271 MOVED THIS LEG'S STATE AND NOT ITS SUBJECT.** Decision 104 (b)
+    #: closes an OPEN conversation whose reply window has run out, on any
+    #: tick -- so with `spoke_at=T0` still 113.5 s behind, the present tick
+    #: below would close by `unanswered` and this arm would be asserting
+    #: 104 (b) by accident instead of the hysteresis it is named for. The
+    #: robot having spoken at T0 + 100 is also the ordinary case: speaking
+    #: is what re-stamps the window. The absent legs above and below are
+    #: untouched, because that branch returns before the new close.
+    resumed = dataclasses.replace(gap.state, spoke_at=T0 + 100.0)
+    back = addr.step_tick(resumed, now=T0 + 113.5, present=True,
                           best_f=social_rows.FOCUS_FOLLOW_F,
                           follow_f=social_rows.FOCUS_FOLLOW_F)
     assert back.transition is None
@@ -893,13 +902,20 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
                        now=T0, present=False),
         addr.step_tick(opened(spoke_at=T0 - 31.0), now=T0, best_f=0.0,
                        follow_f=social_rows.FOCUS_FOLLOW_F),
+        #: **271 / DECISION 104 (b): THE EMISSION SITE FOR `unanswered`.**
+        #: The SAME state as the decay arm above with no gaze reading --
+        #: which is the whole difference between the two reasons, and why
+        #: this line sits directly beneath that one. `best_f is None` closes
+        #: nothing by decay ("an absent reading is not a low one"), so what
+        #: closes here is the window alone.
+        addr.step_tick(opened(spoke_at=T0 - 31.0), now=T0, best_f=None),
     ):
         assert step.transition is not None
         produced.add(step.transition.reason)
 
     assert produced <= social_rows.ADDRESSING_REASONS
-    #: Ten of the eleven declared reasons are reachable in step 1; the
-    #: eleventh is opener 4's, which step 3 wires.
+    #: Eleven of the twelve declared reasons are reachable here; the
+    #: twelfth is opener 4's, which step 3 wires.
     assert social_rows.ADDRESSING_REASONS - produced == {
         social_rows.ADDRESSING_BY_ADDRESSED
     }

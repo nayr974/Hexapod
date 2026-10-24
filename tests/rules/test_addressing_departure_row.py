@@ -29,6 +29,20 @@ def _open_state(now: float) -> addressing.Addressing:
         opened, now=now - addressing.REPLY_WINDOW_S - 1.0).state
 
 
+def _open_state_inside_window(now: float) -> addressing.Addressing:
+    """The same OPEN conversation with its reply window STILL RUNNING.
+
+    271 needs the distinction: with the window elapsed, decision 104 (b)
+    closes an OPEN state by `unanswered` on any tick, which would mask what
+    the absence-clock arms are testing.
+    """
+    opened = addressing.step_voice(
+        addressing.closed(now), text="Reachy, are you there?",
+        speaker="Ryan", names=("reachy",), now=now,
+    ).state
+    return addressing.step_speech_ended(opened, now=now).state
+
+
 def test_260c_A_THE_DEPARTURE_ROW_CARRIES_absent_for_s():
     """**THE ARM THAT FAILS ON PRE-FIX CODE**, where the field does not exist
     on the row at all."""
@@ -105,9 +119,19 @@ def test_260c_D_THE_KEY_IS_DECLARED_IN_THE_EQUALITY_SET():
 def test_260c_E_A_GAP_THAT_CLEARS_LEAVES_NO_ROW_AND_NO_FIGURE():
     """The detection-gap case the amendment exists for: one absent tick then
     a present one closes nothing, so there is no row to carry a figure and
-    the clock is cleared rather than carried."""
+    the clock is cleared rather than carried.
+
+    **271 MOVED THIS TEST'S FIXTURE AND NOT ITS SUBJECT.** `_open_state`
+    elapses the reply window so that the clock-driven closes are reachable
+    at all, and since decision 104 (b) an elapsed window on an OPEN state
+    is itself a close (`unanswered`) -- so the present tick below started
+    closing for a reason that has nothing to do with the absence clock, and
+    this arm would have been asserting 104 (b) by accident. The window is
+    left RUNNING here, which is the only state in which "a gap that clears
+    leaves no row" is still a statement about gaps.
+    """
     now = 1_700_000_000.0
-    state = _open_state(now)
+    state = _open_state_inside_window(now)
     first = addressing.step_tick(state, now=now, present=False, best_f=None)
     back = addressing.step_tick(first.state, now=now + 13.5, present=True,
                                 best_f=0.9)
