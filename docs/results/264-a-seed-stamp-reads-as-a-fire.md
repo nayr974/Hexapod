@@ -111,3 +111,60 @@ So `test_264_F` states the defect directly and passes before and after: after
 reader taking it as a fire time reports a faculty that has never run as
 having run. That is still true after this task, deliberately. What changed is
 that a second field now disagrees with it.
+
+## 6. THE SAME TRAP ONE FIELD OVER, LIVE (gx10-1, 2026-10-24)
+
+Measured on the live store while the publish was being planned:
+
+| reading | value |
+|---|---|
+| newest `reflective_pass` row, `source='preoccupation'` | 2026-10-24T00:27:39.494Z |
+| rows since the 01:53:59Z boot | 0 |
+| `state.mind.preoccupation.updated_at` | **2026-10-24T02:01:30.266Z** |
+
+So the state row was written 94 minutes after the faculty's last actual fire,
+with no pass behind it. **The writer is `prune`** — `mind/preoccupation.py:208`,
+writing state at `:226` after `state["concerns"] = keep`; four
+`write_state(store, STATE, ...)` sites in that file and a sweep is one of them.
+
+A reader taking `updated_at` as a fire time gets the same wrong answer
+`last.<name>` was giving. CLAUDE.md already says a STATE row's `updated_at` is
+the last WRITE and durations come from event rows; this is a live instance of
+the cost. A seed stamp and a last-write stamp are different mistakes with one
+shape, and `fired` is the field that answers both, because it has exactly one
+writer and that writer means "a pass happened".
+
+### 6.1 The control for `fired` is an INEQUALITY, and the equality is a false red
+
+gx10-1 proposed joining the two independent writers — assert
+`fired.<faculty>` EQUALS the newest `reflective_pass` stamp for that source —
+which is the right instrument and the wrong operator.
+
+`reflective.py:574-578`: the nothing-to-work-on path calls
+`mind_residents.stamp(...)`, which is now the writer of `fired`, and returns
+without writing a ledger row. `reflective.py:915-926` states the general rule,
+itself a TASK 100 E.2.2 correction of a comment that was once false: the row
+is written by the engines' `apply` and by `belief.tick`, so **five of the six
+outcomes — knob off, refractory, nothing to work on, held, model unreachable —
+write no row at all.**
+
+So `fired` moves on an outcome the ledger does not record. The relation is:
+
+```
+fired >= newest reflective_pass stamp        the control
+fired  < newest reflective_pass stamp        the failure that matters
+fired == newest reflective_pass stamp        additionally: the last fire reached `apply`
+```
+
+`fired` OLDER than the newest row would mean the field is not written by real
+fires, which is the property the control exists to establish and which a
+persisting value cannot fake. Equality is a bonus reading, not the test.
+
+**Both of this task's proposed controls failed the same way and neither
+survived contact with the writer.** This box proposed "`fired` present and
+dated inside the boot", which a state-backed field satisfies by surviving a
+restart — it persists by design, unlike the in-memory `passes` counter — and
+would have produced a false red on the first publish. gx10-1 proposed the
+equality above. Each is an instrument whose pass condition assumes a path its
+subject does not always take, and each was caught by the other box reading the
+writer rather than the proposal.
