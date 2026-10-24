@@ -1,0 +1,113 @@
+# 264: a reflective faculty's seed stamp reads as a fire
+
+Box gx10-2. Serves `docs/architecture/personality.md` section 4 (the inner
+life's reflective passes). Brief `docs/tasks/264-a-seed-stamp-reads-as-a-fire.md`.
+
+## 1. Step 1: the census, and it is smaller than the brief assumes
+
+`/health.mind.reflective.last.<faculty>` reads `mind_residents.run_key(name)`
+= `last_<name>_at`. Every writer and reader of that key, by qualified grep
+across `brain/src`, `mind/src`, `perception/src`, `tools` and `tests`:
+
+| site | what it does |
+|---|---|
+| `residents.seed` (`residents.py:1128`) | **writes it at boot** as `now - refractory + offset`, for every faculty whose key is `None` |
+| `residents.stamp` (`residents.py:1063`) | writes it on a pass that HAPPENED |
+| `residents.due` (`residents.py:1007`) | reads it for the refractory |
+| `reflective.py:851` | publishes it as `/health.mind.reflective.last.<k>` |
+
+Production callers: `reflective.py:984` seeds at start-up;
+`reflective.py:578`, `:603` and `:784` stamp, **all three through
+`residents.stamp`**. `stamp_attempt` writes `attempt_key` and never this one.
+
+So there is exactly ONE place a real pass is recorded, which is what made the
+repair a two-line change rather than a sweep: the fire is written on the same
+statement pair as the refractory, in the one function that means "a pass
+happened", and it cannot drift from it.
+
+**`due()` does not need the seed to be persisted** — `residents.py:1030-1032`
+computes `now - refractory + offset` itself when the key is absent. The seed's
+only effect is to put the value in the ROW, so that a restart does not re-phase
+the faculty. That is load-bearing and the seed stays; it is also the whole
+mechanism of the defect.
+
+## 2. What was published, before and after
+
+Before, for a faculty that has never run:
+
+```
+last:    {"belief": 1757221835.762, ...}      <- the seed, a real timestamp
+```
+
+After:
+
+```
+last:    {"belief": 1757221835.762, ...}      <- unchanged: the refractory
+fired:   {...}                                <- belief ABSENT
+```
+
+`fired_key(name)` = `last_<name>_fired_at`, written by `residents.stamp`
+alone. **Absent on a faculty that has never run — not `None`, not 0.** The
+key's absence IS the published fact, which is this repo's "absent is not
+zero" with a seeded stamp as the zero wearing a measurement's clothes.
+
+`last` is deliberately KEPT. The scheduler's question — when is this due
+again — is answered by it, and a reader asking that is not asking whether it
+ran. The fix is not "stop publishing the seed"; it is "stop publishing ONLY
+the seed", and `test_264_F` pins that so nobody later removes `last`
+believing this task wanted it gone.
+
+## 3. The measurement this rests on is gx10-1's and it is a millisecond match
+
+Results 263 part 7: `/health.mind.reflective.last.belief` read
+`2026-09-07T05:00:35.762Z` on a faculty whose knob is unset, with no
+`last_tally_at` though `tally` sets it unconditionally, and a live outcome
+bucket of `{"knob off": 2}`. Belief's `(900, 600)` puts the seed at
+boot − 300 s, and that matched `mind.reflective`'s first write **to the
+millisecond**.
+
+The millisecond match is what makes it a measurement rather than a suspicion:
+two independent quantities agreeing to 1 ms is not a coincidence a reader has
+to argue about. 263's verdict survived only because gx10-1 followed the
+writer instead of reading the field.
+
+## 4. A BRIEF PREMISE THAT IS FALSE: there is no perception twin
+
+Step 2 asks that "`HEALTH_WRITES` in `brain/row_keys.py` and its perception
+twin follow". **There is no twin.** `perception/src/perception/row_keys.py`
+contains the string `HEALTH` exactly once, inside a comment at `:35`, and
+defines no `HEALTH_WRITES`; `brain/row_keys.py` has 56 `HEALTH` references.
+CLAUDE.md's "deliberate duplicates held equal by
+`tests/rules/test_row_keys.py`" is about the names the two modules SHARE, not
+about every name in either.
+
+**And `HEALTH_WRITES` needs no change regardless.** It is an equality over
+TOP-LEVEL `/health` keys — `test_health_social_block.py:247-248` says so in
+as many words — and `mind` is already one of them. `fired` is nested three
+levels inside it.
+
+Both facts are asserted in `test_264_E` rather than left as prose, so a later
+reader who goes looking for the twin finds the answer instead of the gap.
+
+## 5. Pre-fix
+
+Six arms in `tests/rules/test_reflective_seed_is_not_a_fire.py`, each
+reaching its state through `residents.seed` and `residents.stamp` and never
+by assigning the row. Run against a worktree at `af16eb5a` with
+`residents.__file__` and `reflective.__file__` asserted inside it.
+
+**Four fail, one passes, and one is a characterisation that passes on both
+sides and says so in its name.**
+
+The four fail with `AttributeError: module 'mind.residents' has no attribute
+'fired_key'`, which is honest and is weaker than showing the defect: an
+attribute that does not exist is not the same as an answer that is wrong.
+What was wrong pre-fix is that the question could not be asked at all — there
+was one field, and reading it gave a fire time for a faculty that had never
+fired.
+
+So `test_264_F` states the defect directly and passes before and after: after
+`seed` alone, `last_belief_at` is a real timestamp 300 s BEFORE boot, and a
+reader taking it as a fire time reports a faculty that has never run as
+having run. That is still true after this task, deliberately. What changed is
+that a second field now disagrees with it.

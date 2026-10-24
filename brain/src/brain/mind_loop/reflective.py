@@ -848,7 +848,21 @@ class ReflectiveJobs:
             "writeback": self.config.writebacks,
             "phases": {k: {"refractory_s": v[0], "offset_s": v[1]} for k, v in PHASES.items()},
             "retry_s": RETRY_S,
+            #: **264: `last` IS THE REFRACTORY STAMP AND IS NOT A FIRE.**
+            #: `residents.seed` writes this key at boot for every unseen
+            #: faculty, so a faculty that has never run carries a value
+            #: here. Kept under its own name because the scheduler's
+            #: question -- when is this due again -- is answered by it, and
+            #: a reader asking that is not asking whether it ran.
             "last": {k: state.get(mind_residents.run_key(k)) for k in PHASES},
+            #: **AND THE FIRE, ABSENT UNTIL ONE HAPPENS.** Written only by
+            #: `residents.stamp`, which runs on an executed pass. A faculty
+            #: that has never fired has NO KEY here -- not `None`, not 0 --
+            #: so `fired` and `last` disagreeing is the readable form of
+            #: "seeded but never run", which is what belief has been since
+            #: 2026-09-07 while `last` said otherwise (results 263 part 7).
+            "fired": {k: state[mind_residents.fired_key(k)]
+                      for k in PHASES if mind_residents.fired_key(k) in state},
             # TASK 100 E.3. `last` is the last PASS; this is the last fire that
             # reached the tier and got nothing, and the error it got. They are
             # two keys because they are two facts: a `last_attempt` newer than

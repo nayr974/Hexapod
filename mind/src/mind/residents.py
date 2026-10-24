@@ -1004,6 +1004,30 @@ def error_key(name: str) -> str:
     return f"{name}_error"
 
 
+#: **264: A FIRE, WHICH `run_key` IS NOT.** `run_key` is the REFRACTORY
+#: stamp and has two writers: `stamp()` on an executed pass, and `seed()` at
+#: boot, which writes `now - refractory + offset` so the phase offsets hold
+#: from a restart. The second is a scheduler quantity wearing a timestamp,
+#: and `/health.mind.reflective.last.<faculty>` reads it -- so a faculty
+#: that has NEVER RUN publishes a stamp, and a reader taking `last` as a
+#: fire time reports it as having fired.
+#:
+#: Measured by gx10-1 on 2026-10-24 (results 263 part 7): belief's knob is
+#: unset, it has no `last_tally_at`, its outcome bucket reads
+#: `{"knob off": 2}` -- and `/health.mind.reflective.last.belief` carried
+#: `2026-09-07T05:00:35.762Z`, which is belief's (900, 600) seed landing
+#: boot - 300 s, matching `mind.reflective`'s first write TO THE
+#: MILLISECOND. That millisecond match is what made it a measurement rather
+#: than a suspicion.
+#:
+#: So a fire gets its own key, written by `stamp()` alone. It is ABSENT on a
+#: faculty that has never run -- never a placeholder, never zero -- because
+#: "absent is not zero" is the rule this whole family keeps proving, and a
+#: seeded stamp is precisely a zero wearing a measurement's clothes.
+def fired_key(name: str) -> str:
+    return f"last_{name}_fired_at"
+
+
 def due(
     state: Mapping[str, Any],
     name: str,
@@ -1075,6 +1099,13 @@ def stamp(store: StoreLike, name: str, now: float, **extra: Any) -> dict[str, An
     """
     state = load_reflective(store)
     state[run_key(name)] = now
+    #: **264: THE REFRACTORY AND THE FIRE MOVE TOGETHER HERE AND NOWHERE
+    #: ELSE.** Both are written on the same statement pair in the one
+    #: function that records a pass that HAPPENED, so they cannot drift:
+    #: `seed()` writes the refractory alone, `stamp_attempt()` writes
+    #: neither, and every production pass (`reflective.py:578`, `:603`,
+    #: `:784`) comes through here.
+    state[fired_key(name)] = now
     _write_extras(state, name, extra)
     write_state(store, REFLECTIVE_STATE, state, writer=WRITER)
     return state
@@ -1129,6 +1160,9 @@ def seed(store: StoreLike, names: Mapping[str, tuple[float, float]], now: float)
     """Seed every unseen faculty's stamp so the phase offsets hold from boot."""
     state = load_reflective(store)
     changed = False
+    #: 264: THE SEED TOUCHES THE REFRACTORY ONLY. `fired_key` is deliberately
+    #: not written here -- that absence IS the published fact that the
+    #: faculty has never run.
     for name, (refractory_s, offset_s) in names.items():
         key = run_key(name)
         if state.get(key) is None:
