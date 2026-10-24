@@ -186,8 +186,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    never closed; the writer fires on a fresh frame; perception replays), then
    275 (the boxes fix the camera themselves, decision 109: the app way back
    then one root command from gx10-1's Pi login, on any fault kind past a bound
-   from the 47-outage census; the root rung waits on decision 110, the app
-   rung does not). 272's code is on origin (a929547d, gates272c LIGHT, 10,273
+   from the 47-outage census; 110 answered: gx10-1 reads `sudo -n true`
+   itself, the root rung on 0). 272's code is on origin (a929547d, gates272c LIGHT, 10,273
    passed; results and row 2.1 owed), then
    255 step 3's `addressed` read once the shadow ask passes 100 (11 at 07:51Z),
    then 254 step 4 (a week from 10:45Z), the dismissal
@@ -324,8 +324,7 @@ Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 
 ## Open on Ryan (2026-10-24 07:xxZ)
 
-Decision 110 open: may gx10-1 run the one root command on the Pi, in your
-words, or what number `sudo -n true; echo $?` prints there. 109 ANSWERED 2026-10-24 ("the camera is already fixed. I would prefer the boxes do any fix themselves"): gx10-1 owns the camera's recovery, brief 275 after 274; a non-zero `sudo -n true` on the Pi would open a sudoers step for him. Ruled 2026-10-24 04:4xZ: 108 closed unanswerable; 106 (a), 104
+110 ANSWERED 2026-10-24 ("no, you understood my answer. gx10-1 may use sudo if it has access"). 109 ANSWERED 2026-10-24 ("the camera is already fixed. I would prefer the boxes do any fix themselves"): gx10-1 owns the camera's recovery, brief 275 after 274; a non-zero `sudo -n true` on the Pi would open a sudoers step for him. Ruled 2026-10-24 04:4xZ: 108 closed unanswerable; 106 (a), 104
 (b) and 105 (a) in brief 271; 100 done and live at 04:51Z; 107 (no privacy
 rule) and 103 (30 s window) stand.
 Waiting on his time: the coherence read at 194 stage 4 (no hurry); a read of

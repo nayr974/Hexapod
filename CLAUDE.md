@@ -400,8 +400,9 @@ appended there and the rule line here added or amended. Compacted
   `/api/apps/current-app-status` until neither the shell nor error,
   `/api/apps/start-app/<old>`, running, camera 200, a person seen. A daemon
   400 is "state unknown"; the lever for a stuck field is `sudo -n systemctl
-  restart reachy-mini-daemon`, gx10-1's OWN from its Pi login ONCE DECISION 110 IS
-  ANSWERED in his words (109, 2026-10-24: "I would prefer the boxes do any fix themselves"; brief
+  restart reachy-mini-daemon`, since 2026-10-24 gx10-1's OWN from its Pi login
+  if that login has it (109 and 110, Ryan: "gx10-1 may use sudo if it has
+  access"; "I would prefer the boxes do any fix themselves"; brief
   275: app way back first, that one root command second, a bound from the
   outage census, one row per rung; no other `sudo` by any route); an abort
   burst is read from `run_aborted`'s reason first. (incidents: tasks 38, 111;

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 18:46Z: RYAN ANSWERED 110: "no, you understood my answer. gx10-1 may use sudo if it has access". 275 step 0 runs as written (gx10-1's own `sudo -n true` on the Pi; rung 2 on 0, UNAVAILABLE otherwise with the sudoers line a new question). CLAUDE.md's Pi line carries the words. OPEN ON RYAN: the standing five.
+
 ## 2026-10-24 18:44Z: gx10-1: 272's code on origin (a929547d; gates272c LIGHT, 10,273 passed / 17 skipped; results and row 2.1 owed), after gates272 was out-raced and gates272b lost to the power cut. gx10-1 REFUSED 275 step 0 a third time; upheld: the planning session read a root grant into Ryan's preference sentence. 275 amended: rung 2 waits on decision 110 (his words or his `sudo -n true` number), rungs 1 and 3 build now; CLAUDE.md line qualified. OPEN ON RYAN: 110 and the standing five.
 
 ## 2026-10-24 18:41Z: RYAN ANSWERED 109: "the camera is already fixed. I would prefer the boxes do any fix themselves". Effect (a) in full: gx10-1 owns the camera's recovery, the app way back then `sudo -n systemctl restart reachy-mini-daemon` from its own Pi login, on any fault kind past a bound from the 47-outage census, one row per rung; brief 275 (gx10-1, after 274); CLAUDE.md's Pi line amended, incident recorded; the GET-only allowlist withdrawn by his word. OPEN ON RYAN: the standing five.

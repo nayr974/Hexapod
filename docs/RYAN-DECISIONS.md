@@ -11,10 +11,6 @@ each section.
 
 ## Open
 
-### 110. May gx10-1 run one root command on the Pi, `sudo -n systemctl restart reachy-mini-daemon`, to bring the camera back (asked 2026-10-24 18:44Z)
-
-**What.** You said on 109 "I would prefer the boxes do any fix themselves". The app-level restart is covered by that and gx10-1 builds it now. The deeper fix, restarting the Pi's root daemon when the app restart is not enough, needs `sudo` from gx10-1's login on the Pi, and gx10-1 will not take that from a sentence about preference (its reading, upheld: 109 as written assigned the `sudo -n true` check to you and called refusing it right). **Choice:** (a) say in your own words that gx10-1 may use `sudo` on the Pi for that one command; or (b) run `sudo -n true; echo $?` on the Pi yourself and tell us the number (0 means its login already has root; anything else means a sudoers line is needed and you would add it). Either one line unblocks 275's second rung; nothing else waits on it. **Cost of waiting:** a wedge the app restart cannot clear still needs your hand.
-
 **Autonomy started 2026-10-02 05:3xZ on your word** ("autonomy is the next
 effort, start that next"): the brain box arms phase A one setting per restart
 with its measure (task 130: watching the room with glances at you, mood pushed
@@ -34,6 +30,12 @@ and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
 ## Answered
+
+### 110. May gx10-1 run one root command on the Pi, `sudo -n systemctl restart reachy-mini-daemon`, to bring the camera back (asked 2026-10-24 18:44Z; ANSWERED 2026-10-24 18:46Z, his own session)
+
+**What.** You said on 109 "I would prefer the boxes do any fix themselves". The app-level restart is covered by that and gx10-1 builds it now. The deeper fix, restarting the Pi's root daemon when the app restart is not enough, needs `sudo` from gx10-1's login on the Pi, and gx10-1 will not take that from a sentence about preference (its reading, upheld: 109 as written assigned the `sudo -n true` check to you and called refusing it right). **Choice:** (a) say in your own words that gx10-1 may use `sudo` on the Pi for that one command; or (b) run `sudo -n true; echo $?` on the Pi yourself and tell us the number (0 means its login already has root; anything else means a sudoers line is needed and you would add it). Either one line unblocks 275's second rung; nothing else waits on it. **Cost of waiting:** a wedge the app restart cannot clear still needs your hand.
+
+**His words:** "no, you understood my answer. gx10-1 may use sudo if it has access" **Effect:** (a). gx10-1 runs `sudo -n true; echo $?` on the Pi itself (275 step 0) and, on 0, owns the one root command as rung 2; on anything else rung 2 is UNAVAILABLE and the sudoers line is a new question for him, not assumed. 109's effect stands as first written.
 
 ### 109. Should gx10-1 own the Pi's camera recovery, app restart and root daemon restart included (asked 2026-10-24 04:52Z; ANSWERED 2026-10-24 18:41Z, his own session)
 
