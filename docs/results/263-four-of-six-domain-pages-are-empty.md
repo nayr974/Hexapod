@@ -704,7 +704,30 @@ quietly conforming.
 
 ---
 
-## 10. pytest NOT RUN
+## 10. pytest NOT RUN, and the mode the classifier gave
+
+**The classifier's own reason line, quoted as the brief requires** (`python3
+tools/receipt_mode.py`, run on this span at tree `748f2746`):
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 2 path(s) (origin/main..HEAD)
+```
+
+**RECORDED DEVIATION on the publish route.** Every path in this commit is
+under `docs/` (`docs/architecture/personality.md` and this file), so by
+CLAUDE.md's docs-only route the commit publishes no code and its requirement
+is `make lint` on the union plus `tools/union_check.py` exiting zero, with the
+push chaining on that exit -- decided by the COMMIT's paths. That route, and
+not a LIGHT receipt, is what this landing took. The classifier's LIGHT verdict
+is recorded above because the brief asked for it; it is quoted, not acted on,
+and a reader should not infer from it that `make test` ran. `make lint` DID
+run in the worktree and exited 0 (ruff clean; shadow-lint 662 files;
+record-check clean, 87 briefs and 77 results numbered 176+, 48 audit rows),
+and `personality.md` is a lint input since 179, so the moved rows 4.3, 5.3 and
+6.3 were checked by `tools/record_check.py` rather than by eye.
+
 
 **pytest was NOT run, and neither was `make test`, `make test-orders`,
 `make test-clock`, nor `tools/four_gates.sh`.** The reason: **this is a READ
