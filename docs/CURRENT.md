@@ -169,8 +169,10 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    (Persistent, 03:30:09Z daily) refuses a 7200 s FULL armed 01:30-03:30Z;
    that band is closed to FULL there. NOW 272 (the stall becomes one row and
    a console line; the way back as a dry-run tool, live only on decision 109).
-   Then 255 step 3's `addressed` read once the shadow ask passes 100, then
-   254 step 4 (a week from 10:45Z), the dismissal
+   Then 273 (the take ref expires before the watcher it guards: one deadline,
+   the unit's own start stamp, refusing on an empty one; gx10-1's finding on
+   gates271, mechanism in results 240), then 255 step 3's `addressed` read
+   once the shadow ask passes 100 (11 at 07:51Z), then 254 step 4 (a week from 10:45Z), the dismissal
    first-week count; Ryan's next music ask and next turns are the reads for
    256 and 228.
 4. 228 step 6 read DONE (a3a1d1b4). THE FULL WINDOW gates251c CLOSED 05:10:10Z

@@ -1,0 +1,48 @@
+# 273: the take ref expires before the watcher it guards
+
+**Serves `docs/architecture/personality.md` section 14's rule** (the record's
+gates; no row moves). Box: gx10-1 (`tools/arm_watcher.sh` is its file).
+Results: `docs/results/273-the-take-ref-expires-before-the-watcher-it-guards.md`.
+Receipt by the classifier, mode as it falls, the reason line quoted in results
+(gx10-1 reads `arm_watcher.sh` as outside `SHARED_INFRA`, so LIGHT is expected;
+the classifier decides). After 272, before 255 step 3's read.
+
+## Why
+
+gx10-1's reading, 2026-10-24 08:xxZ, on gx10-2's gates271 announcement: the
+take ref's expiry is `now + CEILING` stamped in the arm script, while the
+unit's `RuntimeMaxSec=$CEILING` counts from the unit's own start, so the ref
+dies before the unit by the take-to-launch latency (11.8 s measured on that
+run; unbounded on a loaded box). The gap is reachable only when the unit runs
+to its ceiling, a timeout or a wedge, which is the one state where a pytest is
+still live against the tree and the hold matters most: a peer reading the ref
+sees origin free while the work runs on. The mechanism and exposure are in
+results 240 (gx10-2's section, written after its 271 DONE); 273 cites it and
+does not restate it.
+
+## Steps
+
+1. **One deadline, the unit's.** After the unit is launched, its own start
+   stamp is read from `systemctl --user show -p ExecMainStartTimestamp` (or
+   `InactiveExitTimestamp`; `ActiveEnterTimestamp` is EMPTY on this unit shape
+   and is never read), asserted non-empty and parseable before any arithmetic,
+   the arm REFUSING on an empty stamp rather than computing; the take ref is
+   then stamped (or re-stamped) to that start plus `CEILING` plus a stated
+   margin. A new call site: `--restamp-window`'s only caller today is inside
+   `--end` behind `verdict = DONE` (240 (b)), and this is the ARM edge, so the
+   results say the two are different edges and why neither replaces the other.
+2. **The test drives the gap.** Stub the launch with a delay longer than the
+   old gap, assert the ref's expiry is at or after the unit's deadline; a second
+   arm with an empty stamp asserts the refusal and the printed line; the
+   pre-fix code is seen to fail the first arm (expiry before deadline).
+3. The announcement line prints the ref's expiry and the unit's deadline as
+   the same instant, so a quoted due time and the ref agree by construction;
+   `--takes` prints the expiry it reads.
+4. Results: the measured gap on gates271 beside the new construction, the
+   three stamps on the unit shape, the receipt reason line, and the sentence
+   on what a peer reads when a unit wedges.
+
+Constraints: the committed file is the one that runs, driven with `DRY_RUN=1`
+printing argv before any live arm; no live receipt is started to test it (the
+test stubs the launch and asserts the CALL); no `pkill`; `-m "not live"`;
+counts by default (decision 107); report once at DONE in the fixed shape.
