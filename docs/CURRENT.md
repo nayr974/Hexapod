@@ -187,7 +187,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    275 (the boxes fix the camera themselves, decision 109: the app way back
    then one root command from gx10-1's Pi login, on any fault kind past a bound
    from the 47-outage census; 110 answered: gx10-1 reads `sudo -n true`
-   itself, the root rung on 0). 272's code is on origin (a929547d, gates272c LIGHT, 10,273
+   itself, the root rung on 0), then 280 (a hold's due time travels with its
+   release condition: an empty `--takes` says released, expired or never
+   taken). 273 RECEIPTING 22:0xZ (gates273, tree 3f23a778, LIGHT, due
+   23:28:31Z): both repairs seen in the arm's output, the currency check caught
+   a stale base on its first arm; carries the soul-override fix (three
+   `test_context.py` sites given an isolated `state_dir`; Ryan in gx10-1's
+   session: "fix it"). 274 step 0a first: `window_receipt.sh`'s serve wait
+   reads the whole engine log and calls the 18:21Z container's line stale; a
+   FULL window would leave the restore guard armed. 272's code is on origin (a929547d, gates272c LIGHT, 10,273
    passed; results and row 2.1 owed). AHEAD OF 273: 276 (a read for Ryan's
    question: the robot announced as news at 19:01Z what it had told him at
    18:59Z; the turn_request rows' history ids and the remark's want). Then
