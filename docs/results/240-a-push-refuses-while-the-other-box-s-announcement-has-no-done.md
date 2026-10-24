@@ -584,3 +584,129 @@ that had to be redone and a push that could not start.** A window has to
 cover the recovery and the yield. Both are bounded by the OTHER box's
 behaviour rather than by this one's, which is precisely the quantity
 `done + 900` cannot see.
+
+---
+
+## 10. The window take expires before the window does (2026-10-24)
+
+**Found by gx10-1 reading the take ref on origin against the due time this
+box announced, rather than believing the announcement.** The announcement
+was wrong and the ref was right, and then the ref turned out to be wrong
+too, in the other direction.
+
+gx10-2 announced `gates271` due **08:54:05Z**. The ref on origin was
+`refs/push-take/receipt-gx10-2-1792832034`, and 1792832034 is
+**08:53:54Z** — 11 s earlier.
+
+### 10.1 The mechanism
+
+`arm_watcher.sh:1096-1098` takes the window with the expiry computed in the
+ARM SCRIPT:
+
+```sh
+TAKE_REF=$("$PUSH_GATE" --take-window \
+  "$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" \
+  "$(( $(date -u +%s) + CEILING ))" 2>/dev/null) || TAKE_REF=""
+```
+
+`push_gate.sh:573` puts that number straight into the name
+(`ref=$(window_take_name "$expiry")`), and arm_watcher's own header says so:
+*"THE EXPIRY IS THE CEILING, and it is in the NAME"*.
+
+The unit does not start until `:1112`, and `RuntimeMaxSec="$CEILING"` at
+**:1114** is counted by systemd **from the unit's own start**. So:
+
+| deadline | computed from | gates271 |
+| --- | --- | --- |
+| the REF's | arm-script clock read + ceiling | 08:53:54Z |
+| the UNIT's | unit start + ceiling | 08:54:05Z |
+
+The difference is the take→launch latency. **Measured from the manager's own
+field rather than from a log line:** `ExecMainStartTimestamp` = 07:54:05Z
+against a take at 07:53:54Z (1792832034 − 3600) = **11 s**. It is not a
+constant and nothing bounds it; a loaded box makes it larger.
+
+### 10.2 When it bites, which is narrower than the gap suggests
+
+The `ExecStopPost` releases the ref at DONE, which on a normal run is far
+earlier than either deadline — `gates271` released around 08:05Z against a
+08:53:54Z ref. **The gap is only reachable when the unit runs to its
+ceiling**: a timeout or a wedge. That is precisely the state in which a
+pytest is still live against the tree with origin reading free, which is the
+state 240 exists to prevent. Small in probability, landing exactly on the
+failure the mechanism was built for — which is why it is not a curiosity.
+
+### 10.3 THE PROPOSITION WAS ALREADY WRITTEN, FOR THE OTHER EDGE
+
+This is the part worth keeping. `arm_watcher.sh:899-902`, the comment above
+the one `--restamp-window` call:
+
+> *"The expiry is recomputed HERE because only this process knows when the
+> done happened — **the arm's ceiling is the wrong clock** and the ref's old
+> name carries it."*
+
+That is the same proposition as this defect, written by whoever built
+240 (b), for the DONE edge. Nobody carried it back to the arm edge. **A
+known-and-stated fact applied at one of its two edges, not an oversight
+about an obscure property.**
+
+### 10.4 `--restamp-window` is NOT already wired for this
+
+Recorded because this box said the opposite first, and gx10-1 corrected it.
+`--restamp-window` has exactly one call site, `:904`, inside the `--end`
+branch behind `[ "$verdict" = DONE ]` and `green=yes`. It is 240 (b) — the
+green receipt's window becoming the push take, `now + 900` — and it fires
+after the gap has already bitten or not. **The repair is a NEW CALL SITE at
+the arm, not a re-use of an existing one.** gx10-2's first message called it
+"a fix already has its mechanism", which is the present-tense-but-unbuilt
+shape that turns an absence into a false all-clear.
+
+### 10.5 The empty-stamp trap, on two shapes and two boxes
+
+gx10-1 found that the obvious field is not safe. Four readings between the
+boxes:
+
+| unit | shape | `ExecMainStartTimestamp` | `InactiveExitTimestamp` | `ActiveEnterTimestamp` |
+| --- | --- | --- | --- | --- |
+| `hexapod-logrotate.service` (gx10-1) | `Type=oneshot` unit file | set | set | **EMPTY** |
+| `gates271` (gx10-2, live) | transient `--collect`, `Type=simple` | set | set | set |
+| gx10-1's probe transient | transient `--collect`, `Type=simple` | set | set | set |
+
+`ActiveEnterTimestamp` is **empty on the oneshot unit file and populated on
+the transient the receipts actually arm**. That is the bad direction: a
+repair written and tested against arm_watcher's own shape would read it
+correctly every time and be silently wrong on the other shape in the same
+repo. `ExecMainStartTimestamp` is the only field populated on both shapes in
+all four readings, so it is what the repair reads, with
+`InactiveExitTimestamp` as the fallback and **a refusal on empty, never a
+default** — arithmetic on an empty string yields a confident wrong expiry
+rather than an error.
+
+**The assertion is unreachable on the shape the repair will be tested
+against**, so its test has to drive the empty case by stubbing the launch
+rather than by arming anything.
+
+**A third path to an empty stamp** (gx10-1, same probe): after `systemctl
+--user stop`, a `--collect` unit reads `LoadState=not-found` — it has already
+been garbage-collected — so the stamp is readable only for the unit's
+lifetime, on every shape. At the arm edge that is safe, because
+`systemd-run` returns with the unit active and the read is immediate; but it
+means the repair must read the stamp BEFORE any wait, and it is a second
+independent reason the refusal cannot be a default. **Empty by shape and
+absent by collection are different causes with the same reading.**
+
+### 10.6 What each box did
+
+The repair is **gx10-1's**: `arm_watcher.sh` is their file and the gap is
+theirs. Planning placed it as **brief 273** (commit `796e5a2f`), after 272
+and before 255 step 3 — the deadline from `ExecMainStartTimestamp` or
+`InactiveExitTimestamp`, refusing on empty, a new call site at the arm, the
+test stubbing the launch. `arm_watcher.sh` is **not** in `receipt_mode.py`'s
+`SHARED_INFRA`, so it receipts LIGHT.
+
+**On the release, gx10-1 held the later of the two and said out loud that it
+was not what the mechanism says:** obeying the ref is correct protocol and
+unsafe here; obeying 08:54:05.825Z is incorrect protocol and safe. Choosing
+safe while naming the discrepancy is the reason the mechanism gets fixed
+rather than worked around. Academic on the day — `gates271` released around
+08:05Z.

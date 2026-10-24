@@ -308,3 +308,58 @@ store** (the brief's own constraints, and CLAUDE.md), and this box has no
 - **This box does not publish.** The change is in the tree and not live;
   gx10-1's next gated restart publishes it, and the first live `unanswered`
   and the first post-271 `social.dismissal` row are read there.
+
+## 7. The receipt
+
+`gates271`, armed 2026-10-24T07:53:54Z, DONE 08:04:34Z.
+
+```
+tools/arm_watcher.sh --task 271 --unit gates271 --ceiling 3600 \
+  --workdir /home/ryan/repos/Hexapod -- \
+  /home/ryan/repos/Hexapod/tools/window_receipt.sh \
+  /home/ryan/repos/Hexapod /home/ryan/bench-archive/271/gates271 90
+```
+
+**The mode is the classifier's and its reason line is quoted**, as the brief
+asks and without a mode being named in the announcement:
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test
+        infrastructure, and nothing collected only by test-overlay
+```
+
+```
+tree cf28373cd06e6cad74ca000eb4e2d6b9f023f30f  HEAD 5cee929a  dirty 0
+GATE lint exit 0  07:54:09Z -> 07:54:14Z
+GATE test exit 0  07:54:14Z -> 08:04:33Z
+dirty-lines-after 0
+RECEIPT end 08:04:34Z  sum-of-exits 0 over 2 gates: lint 0 test 0
+DONE (mode=LIGHT four_gates=0 engine=na)
+```
+
+Whole tree: **10,246 passed, 14 skipped, 17 deselected, 1 xfailed** in
+615.69 s. The previous whole-tree figure was 10,227 passed / 31 skipped
+(results 260's amendment); the skip set is the same size — 14 + 17
+deselected = 31 — and the move is the selector's, not a test going quiet.
+**Skip set out of scope by count**, per the receipt's own rule; the `live`
+set does not run on this box.
+
+**No outage, and the log says why it is not a zero:** *"a LIGHT receipt has
+no stop and no serve line, so there is no window to cost. NOT ZERO — not
+measured, because nothing was taken away. Tier A served throughout."*
+
+The timer grid was **CLEAR at the 3600 s ceiling** — 0 of 1 in-scope timers,
+21 enumerated — so the run sat well clear of the 09:30Z nightly. The window
+take is `refs/push-take/receipt-gx10-2-1792832034`; being green it was held
+to its ceiling rather than shortened (240 (b)). **That ref's expiry is 11 s
+short of the unit's own deadline, which gx10-1 caught while reading the hold:
+results 240 §10, repair placed as brief 273.**
+
+## 8. Not live
+
+In the tree and not live. gx10-1's next gated restart publishes it, and the
+two live reads this landing cannot take are theirs: the first post-271
+`social.dismissal` row (which branch, and whether a hedge acted), and
+`unanswered`'s first firing — zero, not absent, until the robot speaks to
+him again (§5.1).
