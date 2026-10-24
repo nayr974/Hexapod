@@ -9,8 +9,9 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `cb983c48` (brain-only restart 2026-10-24 01:40:18Z,
-  child 1091726, span ea043dae..a027ff84; carries 262's field fix and 240 (c)
+- Live tree on gx10-1: `c3bfebc4` (brain-only restart 2026-10-24 01:53:59Z,
+  child 1093109; 262's scan live: reverie 36 items, curiosity 353 scanned) over
+  `cb983c48` (brain-only restart 2026-10-24 01:40:18Z, child 1091726, span ea043dae..a027ff84; carries 262's field fix and 240 (c)
   from 7b3b11bb and 265: the engine barrier at 872 probes / 877.2 s,
   `TimeoutStartUSec` 44 min 36 s, `make units-install` applied; no perception
   restart, `mind` is not imported by perception) over `5218e98b` (docs; `wait-engine.sh` in force by path) over `8cf79de9` (brain-only restart 2026-10-23 23:48:17Z,
@@ -217,8 +218,8 @@ decision service):
    carries it), the refusal and the nightly it names recorded, then a re-arm
    clear of 09:30Z for the real receipt. 262's SCAN DONE (4d1da56c, LIGHT
    gates262b: curiosity and reverie pages served by the prefix scan, `needs`
-   strings gone, the last console literals imported from their writers; publish
-   gx10-1's). Then 264 (the reflective `last.<faculty>` seed stamp reads as a fire; a fire
+   strings gone, the last console literals imported from their writers; LIVE
+   c3bfebc4 01:53:59Z). Then 264 (the reflective `last.<faculty>` seed stamp reads as a fire; a fire
    gets its own field, absent until a pass runs). Then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
