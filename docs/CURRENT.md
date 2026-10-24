@@ -194,11 +194,16 @@ decision service):
    (`concern`, `summary`, `do`, `verdict`), belief's un-graduated cells fall
    back to the key as the mind does. 240 (c) DONE (ce147ae1: hold expiry is
    max(ceiling, done+900), `--takes` prints the kind; `assert_no_take`'s
-   positional read fixed with it) and the 262 FIELD FIX DONE (7b3b11bb: the list
-   as data in `mind/common.py`, belief's key fallback, the explanation order and
+   positional read fixed with it) and the 262 FIELD FIX DONE (7b3b11bb: each writer
+   exports its sentence-field constant and the console imports it, NOT a list
+   in `mind/common.py` as first recorded; curiosity's is still the console's
+   own spelling; belief's key fallback, the explanation order and
    the empty-container sentence, the `privacy` string; nine arms red pre-fix),
    one LIGHT receipt gates240c on 679d33f6, union test 10,196 passed; publish
-   gx10-1's next gated restart. NOW the detector demonstration: an arm at a 7200 s ceiling
+   gx10-1's next gated restart (gx10-1 drove both first reads against 7b3b11bb
+   read-only: preoccupation `chars=90`, belief carries its explanation; it
+   publishes with 265's landing, one restart, since 265 measures the brain
+   unit's own start timeout). NOW the detector demonstration: an arm at a 7200 s ceiling
    between 07:30Z and 09:30Z over whatever span is in hand (the detector reads
    the ceiling, not the mode; results 251's 12.14 part named the mode that
    carries it), the refusal and the nightly it names recorded, then a re-arm
