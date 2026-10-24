@@ -710,3 +710,48 @@ unsafe here; obeying 08:54:05.825Z is incorrect protocol and safe. Choosing
 safe while naming the discrepancy is the reason the mechanism gets fixed
 rather than worked around. Academic on the day — `gates271` released around
 08:05Z.
+
+### 10.7 The gap PROPAGATES through the re-stamp; it does not end at DONE
+
+gx10-1's finding on `gates271`'s own hold, read from origin rather than from
+this box's log. At 08:05:40Z origin held exactly one take ref:
+
+```
+5cee929a  refs/push-take/receipt-done-gx10-2-1792832034
+```
+
+One ref and not two, so the re-stamp landed AND the old `receipt-gx10-2-...`
+ref was deleted — the `git push --delete` succeeded rather than taking its
+tolerated-failure path, which the count is what establishes.
+
+**The expiry in the name is UNCHANGED at 1792832034 = 08:53:54Z** — the
+arm's number, which §10.1 showed is the SHORT one. So on the ceiling branch
+the done ref inherits the arm's expiry, and the 11 s discrepancy is now in
+the hold that covers the **push**, not only in the one that covered the
+watcher.
+
+Harmless on the day: the unit is gone and nothing is running against the
+tree, so there is no pytest for a peer to collide with. But the writeup
+would be wrong to leave the reader thinking the defect is confined to the
+watcher's lifetime. **The same arm-edge fix removes it from both**, because
+both numbers descend from the one clock read at `:1096-1098`, so brief 273
+needs no extra scope — only this sentence.
+
+### 10.8 240 (c)'s ceiling branch has its first live instance
+
+Also from that read, and worth recording because until now the branch had an
+argument and no sighting. `push_gate.sh:641`: done at ~08:05Z plus the 900 s
+grace is ~08:20Z; the ceiling 08:53:54Z already outlasts it, so the hold is
+**left where the arm put it and is not shortened**. The log's own line:
+
+```
+WINDOW HELD TO ITS CEILING  refs/push-take/receipt-done-gx10-2-1792832034
+  (green receipt; the ceiling 2026-10-24T08:53:54Z already outlasts done
+   plus 900s at 2026-10-24T08:19:34Z, so the hold is LEFT where the arm put
+   it and is NOT shortened)
+```
+
+This is the fourth distinct way 240 (c) has earned itself (results 240 §9.5
+has the first three: a refused push forcing a union re-run, a yield to
+gx10-1's 270 window, and an unused margin on gates250b) and the first that
+exercises the ceiling comparison rather than the grace.
