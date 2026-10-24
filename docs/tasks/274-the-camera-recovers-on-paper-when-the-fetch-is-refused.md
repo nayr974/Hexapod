@@ -46,3 +46,7 @@ Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
 `docker exec`; no `pkill`; the Pi allowlist is GET on `/status` and the
 camera headers; counts by default (decision 107); report once at DONE in the
 fixed shape.
+
+## AMENDMENT 2026-10-24 08:41Z: STEP 0 IS THE PER-ROW TRUTH, AND THE FIELD SHIPS HERE
+
+Step 0 (a read): the 31 `error` and 4 `dark` recovered rows against the same discriminator the frozen census used (a stale `seq` or salt on the row; the first fresh frame after `at` from the fetch log), one verdict per row, the census of 24 false / 10 real / 5 undetermined re-derived and reconciled to 39. Step 1's fixture set is built from the rows step 0 marks false, one per path found. Step 3 ships `blind_for_s` ONLY after step 1 makes `at` the first fresh frame on every state; 272 ships no duration field (its 2026-10-24 amendment). The 8 unclosed outages are all `error` ones (39 error outages against 31 error recovered rows), a different defect from the frozen false recoveries; step 2 reads them as such.
