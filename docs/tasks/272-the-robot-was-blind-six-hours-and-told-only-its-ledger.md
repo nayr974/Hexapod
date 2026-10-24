@@ -44,9 +44,11 @@ owns the recovery).
    one `camera_wayback` row with the outcome. `DRY_RUN=1` prints argv and
    performs no POST; the committed file is the one that runs. **It is NOT
    wired to fire on its own and is NOT run live in this brief**: the live run
-   and any automatic trigger wait on decision 109. Read `sudo -n true` once
-   on the Pi login and record whether the root daemon restart is reachable
-   from this box, acting on nothing.
+   and any automatic trigger wait on decision 109. Whether the root daemon
+   restart is reachable is RYAN'S to read (he runs `sudo -n true` on the Pi
+   himself and gives the exit code under decision 109); no worker invokes
+   `sudo` by any route, a probe included, and no worker has a Pi login grant.
+   The planning session asked gx10-1 for that probe twice and withdrew it here.
 4. The window of the stall, read once for the record: his turns inside
    [22:57:15Z, 04:59:48Z] by source, `object.enter` before and inside,
    `camera_fault` rows per hour, the body app's `seq` before and after (fresh
