@@ -9,6 +9,12 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
+- gx10-1 WENT DOWN HARD 2026-10-24 10:00:00Z and came back 18:21:02Z (8 h
+  21 m; the journal stops mid-stream, no shutdown entry, no fault line in the
+  last ten minutes: power loss or a hard reset, cause not claimed; console login
+  18:25:10Z). The brain, engine and perception re-start by their units on the
+  same tree; gates272b died mid-suite (LOST MEASUREMENT, not a red), re-armed as
+  gates272c on d79232fb at 18:28Z.
 - Live tree on gx10-1: `e019089b` (brain-only restart 2026-10-24 09:28:32Z,
   child 1711545; 271 and 260's departure amendment live: a hedge on a quiet
   phrase withdraws, OPEN closes by `unanswered` after 30 s, `absent_for_s` on
