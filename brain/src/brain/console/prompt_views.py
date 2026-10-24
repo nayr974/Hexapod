@@ -88,6 +88,9 @@ def tools_now(api: Any) -> dict[str, Any]:
     return {
         "names": names,
         "count": len(names),
+        #: 269 STEP 4: the whole in-memory set, so page == population.
+        "returned": len(names),
+        "total": len(names),
         "as_of": "now",
         "note": ("the registry as it stands at this request, not a capture of "
                  "the turn: this engine's chat template renders the tool "
@@ -197,6 +200,9 @@ def listing(prompts: Any, *, session: str | None = None,
         "view": "prompts",
         "session": session or None,
         "count": len(entries),
+        #: 269 STEP 4: the whole ring, so page == population.
+        "returned": len(entries),
+        "total": len(entries),
         "prompts": [summary(e, now=now) for e in entries],
         "sessions": [
             {**row, "latest_at_iso": _iso(row.get("latest_at"))}

@@ -102,7 +102,9 @@ def test_preoccupation_reads_the_writers_concerns_list(seeded):
                 writer="test-b5")
 
     body = domain_views.mind_domain(seeded, "preoccupation")
-    assert body["n"] == 1
+    #: 269 step 4: `n` on a row-served domain was the PAGE and is gone;
+    #: read at the full limit the three agree, and `total` is the name.
+    assert (body["total"], body["returned"]) == (1, 1)
     #: 262: the words AND the length, which is the pair this route now carries.
     assert body["items"][0]["text"] == HIS_WORDS
     assert body["items"][0]["chars"] == len(HIS_WORDS)
@@ -124,7 +126,7 @@ def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
                 writer="test-b5")
 
     body = domain_views.mind_domain(seeded, "belief")
-    assert body["n"] == 2
+    assert (body["total"], body["returned"]) == (2, 2)
     assert "belief.conjectures" not in body["absent"]
     assert HIS_WORDS in repr(body), "262: the words reach the response"
     #: **REVERSED BY THE 262 AMENDMENT.** This read `"cell-a" not in
@@ -140,7 +142,11 @@ def test_an_empty_domain_says_why_rather_than_showing_zero(seeded):
     #: `mind.goals`, so a whitelisted name for it implied a writer that does not
     #: exist. `belief` is a real domain with no row in this fixture.
     body = domain_views.mind_domain(seeded, "belief")
-    assert body["n"] == 0
+    #: 269 step 4, and this arm's own name finally holds: a domain whose
+    #: row does not exist carries NO container, so its population is
+    #: unknown rather than zero. It used to answer 0 here -- the very
+    #: "showing zero" the test is named against.
+    assert body["total"] is None and body["returned"] == 0
     assert "belief" in body["absent"]
 
 

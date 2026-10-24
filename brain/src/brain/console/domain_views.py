@@ -171,6 +171,29 @@ ITEM_LIMIT = 200
 #: `entities` rows a single object listing may scan.
 OBJECT_SCAN = 5000
 
+#: BRIEF 269 STEP 4: `returned` IS THE PAGE AND `total` IS THE POPULATION, on
+#: every list route. `n` meant both -- the population on
+#: `/api/mind/curiosities/items` and on a SCAN-served `/api/mind/domain/*`,
+#: the page on `/api/perception/objects` and on a ROW-served domain, which is
+#: a third reading the ruling did not know about and this module carried in
+#: one function. `n` survives only where it already meant the population and
+#: is now an alias of `total`; where it meant the page it is REMOVED rather
+#: than redefined, because a count whose meaning changes is renamed
+#: (CLAUDE.md, the suite-count rule).
+#:
+#: `total` is `None` when the route cannot know it, and a reader must then
+#: say so rather than print a number: the store has no COUNT, so a route
+#: that pages SQL rows cannot answer the population without an unbounded
+#: scan it has no business running.
+def _scan_cap(name: str, value: int, scanned: int) -> dict[str, object]:
+    """The cap that bounds a scan, DISCLOSED BY NAME AND VALUE.
+
+    A population read off a capped scan is the scan's, not the world's, and
+    the only honest way to publish it is beside the bound that produced it.
+    """
+    return {"name": name, "value": value, "scanned": scanned,
+            "capped": scanned >= value}
+
 #: A run page's turns lookup is bounded by the page, not the table.
 RUN_TURN_SCAN = 2000
 
@@ -341,6 +364,11 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
 
     items: list[dict[str, Any]] = []
     truncated = None
+    #: 269 STEP 4: the population behind `items`, which this branch
+    #: truncates to `want`. `None` until a container is found, so a
+    #: domain whose row carries nothing answers an unknown total
+    #: rather than 0 -- 0 is a reading.
+    population: int | None = None
     #: TASK 112 B.5: a domain that needs a capability this route does not have
     #: says so, instead of reporting an empty list as a measurement.
     #: A SCAN-SERVED DOMAIN TAKES ITS ITEMS FROM THE SCAN rather than from
@@ -354,7 +382,10 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         absent.update(page["absent"])
         return {
             "domain": name, "what": spec["what"], "state_key": spec["key"],
-            "n": page["n"], "items": page["items"],
+            #: 269 STEP 4: the scan branch's `n` WAS the population; `total`
+            #: names it and `returned` is the page beside it.
+            "total": page["total"], "n": page["total"],
+            "returned": page["returned"], "items": page["items"],
             "truncated": "limit" if page["more"] else None,
             "updated_age_s": _age(body.get("ts"), now), "absent": absent,
             "scan": page["scan"],
@@ -393,6 +424,12 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
             pairs = [(str(k), v) for k, v in raw.items()]
         elif isinstance(raw, list):
             pairs = [(None, v) for v in raw]
+        #: PRESENT-BUT-EMPTY IS NOT ABSENT, and the total must keep the two
+        #: apart: a row carrying an empty container has a population of 0,
+        #: which is a reading, and a row carrying no container at all has
+        #: none, which is not. `pairs` is [] in both cases, so the
+        #: discriminator is `raw`, not `pairs`.
+        population = len(pairs) if isinstance(raw, dict | list) else None
         if pairs:
             said = spec.get("sentence")
             for item_key, item in pairs[:want]:
@@ -454,7 +491,13 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         "domain": name,
         "what": spec["what"],
         "state_key": spec["key"],
-        "n": len(items),
+        #: 269 STEP 4: this `n` WAS `len(items)` -- the page after the
+        #: `pairs[:want]` truncation above -- while the scan branch a few
+        #: lines up answered the population under the same name. `returned`
+        #: is the page, `total` the population, and `n` is NOT re-exported
+        #: here: it would have to change meaning to stay.
+        "returned": len(items),
+        "total": population,
         "items": items,
         "truncated": truncated,
         "updated_age_s": _age(body.get("ts"), now),
@@ -480,9 +523,20 @@ def mind_domains(store: Any, *, now: float | None = None) -> dict[str, Any]:
     out = []
     for name in DOMAIN_NAMES:
         one = mind_domain(store, name, now=now, limit=1)
+        #: 269 STEP 4: `one["n"]` WAS A BUG, AND THE RENAME IS WHAT FOUND IT.
+        #: This asks each domain for ONE item to keep the catalogue cheap,
+        #: and the row-served branch answered `n = len(items)` -- the page --
+        #: so every row-served domain reported `n: 1` however many it held
+        #: (measured on the pre-fix tree: a `mind.opinions` row carrying 7
+        #: answered 1 here and 7 on its own page). The scan-served domains
+        #: were right, which is why the map looked plausible. `total` is the
+        #: population by construction, so the catalogue now reads it and `n`
+        #: stays as its alias.
         out.append({"domain": name, "what": one["what"],
                     "state_key": one["state_key"],
-                    "n": one["n"], "updated_age_s": one["updated_age_s"],
+                    "total": one["total"], "n": one["total"],
+                    "returned": one["returned"],
+                    "updated_age_s": one["updated_age_s"],
                     "present": not one["absent"]})
     return {"domains": out, "privacy": "counts and ages only"}
 
@@ -560,7 +614,13 @@ def objects(store: Any, *, now: float | None = None,
             absent_objects["objects[].map_bearing_deg"])
 
     return {
-        "n": len(out),
+        #: 269 STEP 4: `n` IS GONE FROM THIS ROUTE. It was `len(out)` -- the
+        #: page -- while `n` on the curiosity routes was the population, so
+        #: the same name on two cards meant two things. Renamed, not
+        #: redefined.
+        "returned": len(out),
+        "total": len(rows),
+        "cap": _scan_cap("OBJECT_SCAN", OBJECT_SCAN, len(rows)),
         "objects": out,
         "truncated": "limit" if len(rows) > want else None,
         "body_yaw_deg": pose.get("yaw_deg"),
@@ -960,6 +1020,10 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
 
     return {
         "items": page,
+        #: 269 STEP 4: `total` is the name; `n` stays as its ALIAS because
+        #: here it always did mean the population, and every card reading it
+        #: reads the right number.
+        "total": total,
         "n": total,
         "returned": len(page),
         "limit": limit,

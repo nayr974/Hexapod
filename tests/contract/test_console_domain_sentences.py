@@ -43,7 +43,7 @@ def test_262c_A_PREOCCUPATION_SHOWS_THE_CONCERN_ITS_WRITER_WROTE(seeded):
     said = _writer_built_preoccupation(seeded, 1_700_000_000.0)
 
     body = domain_views.mind_domain(seeded, "preoccupation")
-    assert body["n"] == 1, "the writer's concern did not reach the route"
+    assert body["total"] == 1, "the writer's concern did not reach the route"
     item = body["items"][0]
     assert item["text"] == said
     assert item["chars"] == len(said)

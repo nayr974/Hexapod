@@ -309,6 +309,10 @@ def route(store: Any, *, since: str | None = None, limit: int = 200) -> dict[str
     return {
         "view": "route",
         "count": len(decisions),
+        #: 269 STEP 4: a bounded ledger read; `limit` is the bound and
+        #: the store has no COUNT, so the population is unknown.
+        "returned": len(decisions),
+        "total": None,
         "limit": limit,
         "decisions": decisions,
         "intents": intents,
@@ -1067,6 +1071,9 @@ def inner_life(
     return {
         "session": session,
         "count": len(passes),
+        #: 269 STEP 4: as the route page above -- a bounded read.
+        "returned": len(passes),
+        "total": None,
         "limit": capped,
         "turns_read": len(turns),
         "with_row": sum(1 for p in passes if p["effects"] is not None),

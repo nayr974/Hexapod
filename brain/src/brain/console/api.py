@@ -1048,6 +1048,33 @@ def _query(api: ConsoleAPI, table: str, where: dict, order: str | None, limit: i
         raise ConsoleError(422, str(exc), {"table": table, "where": where}) from None
 
 
+
+#: BRIEF 269 STEP 4: THE PAGED-SQL ROUTES ANSWER `returned` AND AN UNKNOWN
+#: `total`. These page `store.query` with a LIMIT, and the store has no
+#: COUNT, so the population is not available without an unbounded scan a
+#: read route has no business running. The ruling's own provision covers
+#: this: `total` is `null` when the route cannot know it, and the card then
+#: says "of an unknown total" instead of printing the page as if it were the
+#: population. `count` is KEPT and is the page, unchanged in meaning, so no
+#: existing reader moves; `returned` is the same number under the name every
+#: list route now uses.
+TOTAL_UNKNOWN = (
+    "the store has no COUNT and this route pages a LIMITed query, so the "
+    "population behind the page is not known here; `returned` is this page "
+    "and `limit` is the bound that produced it"
+)
+
+
+def _page(page: list, limit: int, **rest: object) -> dict:
+    """The list-route envelope: the page, its bound, and an honest total.
+
+    The page is positional and everything else is the route's own, so a
+    route whose list is called `rows` can still pass it by name.
+    """
+    return {"count": len(page), "returned": len(page), "total": None,
+            "total_unknown": TOTAL_UNKNOWN, "limit": limit, **rest}
+
+
 def build_router(api: ConsoleAPI) -> APIRouter:
     """The whole contract, in the contract's own order."""
     router = APIRouter(prefix="/api", tags=["console"])
@@ -1064,7 +1091,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         params = request.query_params
         limit = _limit(params.get("limit"))
         rows = _query(api, table, _where(params.get("where")), params.get("order"), limit)
-        return {"table": table, "count": len(rows), "limit": limit, "rows": rows}
+        return _page(rows, limit, table=table, rows=rows)
 
     @router.get("/state/{table}/{key}", summary="one keyed row")
     async def state_row(table: str, key: str, request: Request) -> dict[str, Any]:
@@ -1281,7 +1308,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: TASK 112 B.3: `trigger` and `was_silent`, derived from the turns
         #: rows that already carry them. ONE query for the whole page.
         rows = domain_views.run_derivations(api.store, rows)
-        return {"count": len(rows), "limit": limit, "session": scope, "runs": rows}
+        return _page(rows, limit, session=scope, runs=rows)
 
     @router.get("/turns", summary="the transcript")
     async def turns(request: Request) -> dict[str, Any]:
@@ -1299,7 +1326,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             where["ts"] = {">=": params["since"]}
         limit = _limit(params.get("limit"))
         rows = _query(api, "turns", where, params.get("order") or "id desc", limit)
-        return {"count": len(rows), "limit": limit, "session": scope, "turns": rows}
+        return _page(rows, limit, session=scope, turns=rows)
 
     @router.get("/jobs", summary="jobs with schedule, last run, after-guard state")
     async def jobs(request: Request) -> dict[str, Any]:
@@ -1338,6 +1365,15 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 merged.append({"key": name, **spec, "last_status": spec.get("last_status")})
         return {
             "count": len(merged),
+            #: 269 STEP 4: the job list is the whole merged set, bounded by
+            #: `MAX_LIMIT`, so the population is knowable and equals the
+            #: page. Found by the derived pin over `CONTRACT_ROUTES` rather
+            #: than by reading the route list, which is the point of
+            #: deriving it.
+            "returned": len(merged),
+            "total": len(merged),
+            "cap": {"name": "MAX_LIMIT", "value": MAX_LIMIT,
+                    "scanned": len(merged), "capped": len(merged) >= MAX_LIMIT},
             "limit": MAX_LIMIT,
             "stamps": stamps,
             "stamps_hidden": stamps_hidden,
@@ -1357,7 +1393,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             where["ts"] = {">=": params["since"]}
         limit = _limit(params.get("limit"))
         rows = _query(api, "ledger", where, params.get("order") or "id desc", limit)
-        return {"count": len(rows), "limit": limit, "ledger": rows}
+        return _page(rows, limit, ledger=rows)
 
     # ------------------------------------------------- the mind's history views
     #
@@ -1521,7 +1557,13 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: reads could straddle an applier and publish two gate modes from
         #: different instants.
         live = knobmod.live_values(api.brain)
-        return {"count": len(rows),
+        #: 269 STEP 4: the knob list is the whole declared set, bounded by
+        #: `MAX_LIMIT`, so the population IS knowable here and `total` says
+        #: so -- with the bound disclosed by name and value, because a
+        #: population read off a bounded query is that query's.
+        return {"count": len(rows), "returned": len(rows), "total": len(rows),
+                "cap": {"name": "MAX_LIMIT", "value": MAX_LIMIT,
+                        "scanned": len(rows), "capped": len(rows) >= MAX_LIMIT},
                 "knobs": [knobmod.public(row, live=live) for row in rows],
                 #: Named on the envelope so a reader who sees `source:
                 #: stored` on every row can tell "this brain has no gate
@@ -1785,6 +1827,9 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.ledger(request, "stt_substitutions", {"count": len(rules)})
         return {
             "count": len(rules),
+            #: 269 STEP 4: the whole substitution table.
+            "returned": len(rules),
+            "total": len(rules),
             "substitutions": [list(r) for r in live],
             "applied": True,
             "note": ("live now: the next voice turn is read through these, after the "
@@ -2177,7 +2222,11 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         hours = params.get("hours")
         if not key:
             rows = perception_views.people(api.store)
-            return {"view": "people", "count": len(rows), "people": rows}
+            #: 269 STEP 4: this index is unbounded -- `perception_views.
+            #: people` returns every row -- so the page IS the population
+            #: and `total` equals `returned` rather than being unknown.
+            return {"view": "people", "count": len(rows),
+                    "returned": len(rows), "total": len(rows), "people": rows}
         return perception_views.person(
             api.store, key,
             hours=None if hours in (None, "") else _int_param(
