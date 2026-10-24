@@ -142,13 +142,26 @@ def test_bootstrap_files_load_in_the_rrrobot_order(tmp_path):
         (tmp_path / f"{name}.md").write_text(f"body of {name}\n")
     (tmp_path / "SOUL.md").write_text("   \n")          # empty: skipped
     (tmp_path / "NOTES.md").write_text("not a bootstrap file\n")
-    assert [f.name for f in load_bootstrap(tmp_path)] == \
+    # 273: `state_dir` IS NOT OPTIONAL IN A TEST. Without it `load_bootstrap`
+    # reads the BOX's `~/.local/state/hexapod/prompts/`, so the moment Ryan
+    # saved a SOUL override through the console (2026-10-24 19:34Z, task 257)
+    # this arm began asserting the tree's order against the tree PLUS his
+    # override, and the two boxes started disagreeing about `main` -- green on
+    # one, red on the other, from local state alone. `tmp_path` has no
+    # `prompts/` subdirectory, so it names an override root that is ABSENT.
+    assert [f.name for f in load_bootstrap(tmp_path, state_dir=tmp_path)] == \
         ["AGENTS", "TOOLS", "USER", "MEMORY"]
-    assert [f.name for f in load_bootstrap(tmp_path, "subagent")] == ["AGENTS", "TOOLS"]
+    assert [f.name for f in load_bootstrap(tmp_path, "subagent",
+                                           state_dir=tmp_path)] == ["AGENTS", "TOOLS"]
 
 
-def test_repo_prompts_are_the_five_files_in_order():
-    assert [f.name for f in load_bootstrap(PROMPTS)] == \
+def test_repo_prompts_are_the_five_files_in_order(tmp_path):
+    # 273: `state_dir` for the same reason, though this arm passes today --
+    # its subject is the REPO's prompts, so the box's override must not
+    # participate. It survives only because the override directory happens to
+    # hold SOUL.md alone, which the tree also has; one more file in there and
+    # this list would change without the repo changing.
+    assert [f.name for f in load_bootstrap(PROMPTS, state_dir=tmp_path)] == \
         ["AGENTS", "SOUL", "TOOLS", "IDENTITY", "USER"]
 
 

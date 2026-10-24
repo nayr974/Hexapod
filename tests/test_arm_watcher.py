@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,10 +25,27 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 TOOL = REPO / "tools/arm_watcher.sh"
 
+#: 273: RESOLVED AT IMPORT, which is before any fixture has put a `git` shadow
+#: on PATH. The shadow below exists to stop the SUBJECT from moving a remote;
+#: the harness that builds this file's throwaway repos is not the subject, and a
+#: shadow it resolved through itself would be a second wrapper around the same
+#: binary. Nothing the harness runs pushes, and the remote it creates is a bare
+#: repo under `tmp_path`, so even a push could not reach the real origin.
+REAL_GIT = shutil.which("git")
+
 #: Records argv and the environment, then succeeds -- so the arms below read what the
 #: launcher ASKED systemd for, which is the thing under test.
 STUB = """#!/usr/bin/env bash
 printf '%s\\n' "$@" >> "$ARM_WATCHER_STUB_LOG"
+#: 273: the race in which a `--collect` unit is reaped BEFORE the arm can read
+#: its start stamp leaves a terminal line in the log and no stamp to read. The
+#: stub writes that line when an arm asks for it, so the branch that reads the
+#: finish POSITIVELY -- rather than refusing over the empty stamp -- is drivable
+#: without a real unit. Off unless an arm sets it.
+if [ -n "${ARM_WATCHER_FAKE_TERMINAL_LOG:-}" ]; then
+  printf 'ARM_WATCHER DONE unit=stub result=success exit=exited status=0 at=stub\\n' \\
+    >> "$ARM_WATCHER_FAKE_TERMINAL_LOG"
+fi
 exit 0
 """
 #: `systemctl is-active` answers "inactive" unless an arm says otherwise, so the
@@ -69,8 +87,33 @@ case "${args[0]:-}" in
     if [ -n "$dir" ] && [ -f "$dir/$mgr.show.$unit" ]; then
       cat "$dir/$mgr.show.$unit"; exit 0
     fi
-    printf 'no fixture for %s on the %s manager\\n' "$unit" "$mgr" >&2
-    exit 1
+    #: 273: A SERVICE WITH NO FIXTURE GETS THE MEASURED QUIET CASE, and a TIMER
+    #: with none still exits 1. The two are different questions. A timer's
+    #: invented answer would hand the collision detector the exact reading the
+    #: WRONG MANAGER hands it in production (every field answered, `LoadState`
+    #: the only tell), which is why that half stays a failure. The arm's own
+    #: transient, by contrast, HAS a start stamp whenever it has started -- all
+    #: three stamps populated on a `--collect` `Type=simple` unit, measured on
+    #: two boxes (results 240 section 10.5) and again on this box's own probe
+    #: (`probe273agentf`, 2026-10-24T21:07:41Z, all three equal) -- so the quiet
+    #: case for a service
+    #: is populated, and the empty one is what an arm has to ask for. This is
+    #: `add_timer`'s rule ("THE DEFAULTS ARE THE QUIET CASE and they are the
+    #: measured quiet case") applied to the other unit type.
+    case "$unit" in
+      *.timer)
+        printf 'no fixture for %s on the %s manager\\n' "$unit" "$mgr" >&2
+        exit 1 ;;
+    esac
+    #: systemd's own spelling, measured on this box 2026-10-24:
+    #: `ExecMainStartTimestamp=Sat 2026-10-24 18:30:09 UTC`. `date` and not a
+    #: python stamp, because this is the clock domain the tool under test reads
+    #: (`gate_now`'s rule) -- the clock-shift plugin moves python's, not bash's.
+    now=$(date -u +'%a %Y-%m-%d %H:%M:%S UTC')
+    printf 'ExecMainStartTimestamp=%s\\n' "$now"
+    printf 'InactiveExitTimestamp=%s\\n' "$now"
+    printf 'ActiveEnterTimestamp=%s\\nLoadState=loaded\\n' "$now"
+    exit 0
     ;;
 esac
 printf '%s\\n' "${ARM_WATCHER_FAKE_STATE:-inactive}"
@@ -188,8 +231,77 @@ def _no_arm_can_reach_the_real_origin(tmp_path, monkeypatch):
     return stub
 
 
+def _git(*args: str, cwd: Path | None = None) -> str:
+    """273: the harness's own git, with the ambient config OUT OF THE WAY.
+
+    `GIT_CONFIG_GLOBAL=/dev/null` because a commit here must not pick up this
+    box's `commit.gpgsign`, `init.defaultBranch` or hooks: a fixture that
+    depends on the operator's config is a fixture that passes on one box.
+    """
+    assert REAL_GIT, "no git on PATH"
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": "/dev/null",
+        "GIT_CONFIG_SYSTEM": "/dev/null",
+        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid",
+        "GIT_TERMINAL_PROMPT": "0",
+    }
+    out = subprocess.run([REAL_GIT, *args], cwd=cwd, env=env,
+                         capture_output=True, text=True)
+    assert out.returncode == 0, (args, out.stdout, out.stderr)
+    return out.stdout.strip()
+
+
+def _repo_pair(root: Path, *, behind: int = 0) -> Path:
+    """273 step 1a: a real repo whose `origin` IS A BARE REPO ON DISK.
+
+    **A REAL FETCH AND NOT A STUBBED ONE, because the subject is a `git
+    merge-base --is-ancestor` against a ref a fetch has to have written.** A
+    stub would answer for the ancestry and say nothing about whether the fetch
+    populated `origin/main` -- and `arm_watcher.sh` had no remote read at all,
+    so there was nothing to regress against. `file://`-less local paths keep it
+    offline: no network, a few milliseconds, and the suite's `git push` shadow
+    is never exercised because nothing here pushes.
+
+    `behind=n` is gates272's own shape: five commits, origin/main at the last,
+    HEAD reset back n -- so `origin/main` is NOT an ancestor of HEAD and
+    `rev-list --count HEAD..origin/main` is exactly n.
+    """
+    work = root / "work"
+    work.mkdir(parents=True)
+    _git("init", "-q", "-b", "main", str(work))
+    shas = []
+    for i in range(5):
+        (work / f"f{i}.txt").write_text(f"{i}\n")
+        _git("add", f"f{i}.txt", cwd=work)
+        _git("commit", "-q", "-m", f"c{i}", cwd=work)
+        shas.append(_git("rev-parse", "HEAD", cwd=work))
+    _git("clone", "-q", "--bare", str(work), str(root / "origin.git"))
+    _git("remote", "add", "origin", str(root / "origin.git"), cwd=work)
+    _git("fetch", "-q", "origin", cwd=work)
+    if behind:
+        _git("reset", "-q", "--hard", shas[-1 - behind], cwd=work)
+    return work
+
+
+@pytest.fixture(scope="session")
+def current_tree_repo(tmp_path_factory) -> Path:
+    """273: the repo EVERY arm in this file now runs against, built once.
+
+    **IT IS NOT THE REAL CHECKOUT ANY MORE, and that is the point.** Step 1a
+    makes the arm run `git fetch origin` and refuse a tree behind it. Pointed at
+    `REPO`, every arm in this file would fetch the SHARED remote over the network
+    on every run and would pass or fail on what the other box pushed thirty
+    seconds ago -- the `sysstat-collect.timer` problem with a remote behind it.
+    So `ARM_WATCHER_REPO` is a throwaway repo whose origin is on disk and whose
+    HEAD equals `origin/main`: the quiet case, offline, built once per session.
+    """
+    return _repo_pair(tmp_path_factory.mktemp("current-tree"))
+
+
 @pytest.fixture
-def box(tmp_path: Path):
+def box(tmp_path: Path, current_tree_repo: Path):
     """An archive root, the two stubs, and a runner that returns (rc, out)."""
     archive = tmp_path / "bench-archive"
     archive.mkdir()
@@ -211,6 +323,9 @@ def box(tmp_path: Path):
     def call(*args: str, state: str = "inactive", **env_extra: str):
         env = {
             **os.environ,
+            #: 273 step 1a: the arm fetches and reads `origin/main`, so the repo
+            #: it reads is a fixture now. See `current_tree_repo`.
+            "ARM_WATCHER_REPO": str(current_tree_repo),
             "ARM_WATCHER_ARCHIVE": str(archive),
             "ARM_WATCHER_SYSTEMD_RUN": str(run_stub),
             "ARM_WATCHER_SYSTEMCTL": str(ctl_stub),
@@ -265,8 +380,24 @@ def box(tmp_path: Path):
         with (timers / f"{manager}.units").open("a") as fh:
             fh.write(row.rstrip("\n") + "\n")
 
+    def set_unit_show(unit: str, manager: str = "user", **fields: str) -> None:
+        """273: serve `systemctl show -p <...> <unit>` for a SERVICE.
+
+        The arm reads its own transient's start stamp through `$SYSTEMCTL`, so
+        the EMPTY and the UNPARSEABLE readings are drivable without arming
+        anything -- which is the only way to drive them at all: on the shape
+        this file arms, all three stamps are populated (results 240 section
+        10.5), so the refusal is unreachable through a real launch.
+        """
+        (timers / f"{manager}.show.{unit}").write_text(
+            "".join(f"{k}={v}\n" for k, v in fields.items()))
+
     call.add_timer = add_timer  # type: ignore[attr-defined]
     call.add_timer_row = add_timer_row  # type: ignore[attr-defined]
+    call.set_unit_show = set_unit_show  # type: ignore[attr-defined]
+    call.repo = current_tree_repo  # type: ignore[attr-defined]
+    call.window_ref_file = (  # type: ignore[attr-defined]
+        lambda task, unit: archive / task / f"{unit}.log.window")
     call.archive = archive  # type: ignore[attr-defined]
     call.argv = lambda: stub_log.read_text() if stub_log.exists() else ""  # type: ignore[attr-defined]
     pg_log = Path(os.environ["ARM_WATCHER_PUSH_GATE_LOG"])
@@ -345,7 +476,12 @@ def test_THE_UNIT_TAKES_AN_ABSOLUTE_PATH_AND_A_WORKING_DIRECTORY(box):
     #: `command -v echo` answers `echo` and the first version resolved that to
     #: `$WORKDIR/echo`, a path that does not exist. `type -P` asks for a file.
     argv = box.argv().splitlines()
-    assert f"--property=WorkingDirectory={REPO}" in argv
+    #: `box.repo` AND NOT `REPO` SINCE 273: the default workdir is
+    #: `$ARM_WATCHER_REPO`, which step 1a turned into a fixture (the arm fetches
+    #: and reads `origin/main` from it, so it cannot be the shared checkout).
+    #: The claim is unchanged -- a WorkingDirectory went with the launch and it
+    #: is the repo the arm was told about.
+    assert f"--property=WorkingDirectory={box.repo}" in argv
     assert argv[argv.index("--") + 1].startswith("/"), argv
 
 
@@ -603,7 +739,13 @@ def test_ARM_WATCHER_ALLOWS_THE_SAME_OUTAGE_THROUGH_THE_TRACKED_WRAPPER(box):
     calling convention that points at a file nobody tracked is the fault brief
     235 exists to end.
     """
-    rc, out = box("--task", "99", "--unit", "g2", "--ceiling", "5100", "--",
+    #: `--workdir REPO` EXPLICITLY SINCE 273: `tools/window_receipt.sh` is
+    #: resolved against the workdir, and the default workdir is now a throwaway
+    #: repo with no `tools/` in it (step 1a made `$ARM_WATCHER_REPO` a fixture).
+    #: The arm's subject is the outage filter and clause (6)'s resolution, both
+    #: of which need the REAL tree to resolve against, so it names it.
+    rc, out = box("--task", "99", "--unit", "g2", "--ceiling", "5100",
+                  "--workdir", str(REPO), "--",
                   "tools/window_receipt.sh", "/tmp/w", "/tmp/o", "70",
                   "--window-minutes", "70", "--engine-outage", "tier-a")
     assert rc == 0, out
@@ -678,11 +820,20 @@ def test_THE_ARM_TAKES_A_WINDOW_REF_BEFORE_THE_UNIT_STARTS(box, gate_now):
     assert "--take-window" in gate, gate
     assert "window   refs/push-take/receipt-testbox-" in out, out
 
-    #: THE EXPIRY IS THE CEILING, and it is in the NAME so either box reads
-    #: live-from-dead with one `ls-remote` and nobody awake.
+    #: THE EXPIRY IS IN THE NAME so either box reads live-from-dead with one
+    #: `ls-remote` and nobody awake.
+    #:
+    #: **273 MOVED WHICH CEILING IT IS, so this arm now reads the FIRST take.**
+    #: Before 273 there was one take and its expiry was `now + CEILING` on the
+    #: ARM's clock; that number is still taken first, and it is still what this
+    #: arm is about -- origin held from before the unit exists. The arm then
+    #: re-stamps it to the UNIT's own deadline, so `taken[-1]` is a different
+    #: quantity with a different bound and is pinned by the 273 arms at the
+    #: bottom of this file. Two quantities, two assertions, neither reading the
+    #: other's.
     taken = [ln for ln in gate.splitlines() if ln.isdigit()]
     assert taken, gate
-    assert 0 < int(taken[-1]) - gate_now() <= 121, taken
+    assert 0 < int(taken[0]) - gate_now() <= 121, taken
 
 
 def test_THE_UNIT_CARRIES_THE_REF_TO_ITS_OWN_ExecStopPost(box):
@@ -1726,3 +1877,489 @@ def test_THE_TWO_CEILING_BRANCHES_SHARE_ONE_VALIDATOR(box):
     assert tool.index('[ "${#CEILING}" -le 18 ]') < tool.index(
         'die "--ceiling must be greater than 0"'), (
         "the length clause must precede the `-gt 0` it protects")
+
+
+# ============ 273: THE TAKE REF MUST OUTLIVE THE UNIT IT GUARDS =============
+#
+# The arm took the window for `now + CEILING` on its OWN clock while
+# `RuntimeMaxSec=$CEILING` is counted by systemd from the UNIT's start, so the
+# ref died before the unit by the take-to-launch latency: 11.8 s measured on
+# gx10-2's gates271, 9.0 s on gx10-1's gates272c, unbounded on a loaded box.
+# Reachable only when the unit runs to its ceiling -- a timeout or a wedge --
+# which is the one state where a pytest is still live against the tree and a
+# peer reading the ref sees origin free. Mechanism: results 240 section 10.
+#
+# EVERY ARM HERE STUBS THE LAUNCH, for this file's standing reason and for one
+# more: the empty-stamp refusal is UNREACHABLE on the shape a real arm would
+# produce (a live transient has all three stamps), so it can only be driven by
+# serving the fields.
+
+
+def test_273_THE_WINDOW_EXPIRY_IS_AT_OR_AFTER_THE_UNITS_OWN_DEADLINE(box, gate_now):
+    """**THE ARM THAT FAILS ON THE PRE-FIX TREE**, which is the one the brief
+    asks to be seen red.
+
+    The launch's delay is 30 s -- longer than the 11.8 s measured gap -- and it
+    is REPRESENTED IN THE STAMP RATHER THAN SLEPT: the quantity under test is
+    `unit start + ceiling` against the ref's name, and a real `sleep 30` would
+    put the suite's clock and the box's load inside the assertion while
+    measuring nothing extra. The stamp is built with `gate_now` for the
+    two-clock-domains reason: `arm_watcher.sh` reads bash's `date`, and the
+    clock-shift plugin moves python's.
+
+    Pre-fix the single take is `now + 120` while the unit's deadline is
+    `now + 30 + 120`, so the ref expired before the unit it guards. DRIVEN on
+    the pre-fix file (restored from `HEAD:tools/arm_watcher.sh`, 2026-10-24):
+
+        AssertionError: the window take expires 30s BEFORE the unit it guards:
+        ref expiry 1792875665, unit deadline 1792875695 (= start 1792875575 +
+        ceiling 120) ... takes=[1792875665]
+        assert 1792875665 >= 1792875695
+
+    FOURTEEN of this section's SEVENTEEN arms are red on that file (measured
+    2026-10-24: `14 failed, 3 passed, 66 deselected`); the three that are not
+    say so in their own docstrings and carry the mutation that reds them.
+    """
+    start = gate_now() + 30
+    box.set_unit_show("u273", ExecMainStartTimestamp=_systemd_stamp(start),
+                      InactiveExitTimestamp=_systemd_stamp(start),
+                      ActiveEnterTimestamp="", LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u273", "--ceiling", "120",
+                  "--", "/bin/true")
+    assert rc == 0, out
+
+    takes = [int(ln) for ln in box.gate_argv().splitlines() if ln.isdigit()]
+    assert takes, box.gate_argv()
+    deadline = start + 120
+    expiry = takes[-1]
+    assert expiry >= deadline, (
+        f"the window take expires {deadline - expiry}s BEFORE the unit it guards: "
+        f"ref expiry {expiry}, unit deadline {deadline} (= start {start} + "
+        f"ceiling 120). The gap is reachable exactly when the unit runs to its "
+        f"ceiling, which is when a pytest is still live against the tree. "
+        f"takes={takes}")
+    #: AND THE OLD, SHORT REF IS LET GO -- created first, deleted second, so
+    #: origin is held twice in between and by neither at no instant.
+    gate = box.gate_argv()
+    assert "--release-window" in gate, gate
+    assert gate.index("--take-window") < gate.index("--release-window"), gate
+
+
+def test_273_THE_ANNOUNCEMENT_PRINTS_BOTH_INSTANTS_AND_NAMES_THE_DUE_TIME(box, gate_now):
+    """Step 3. gates271 announced due 08:54:05Z over a ref expiring 08:53:54Z,
+    because the two numbers came off different clocks; both now descend from the
+    one start stamp, and the line says which one a message quotes.
+
+    The margin means they are NOT the same instant, so the arm asserts the
+    ORDER and the labels rather than equality: a ref that expires at or after
+    the deadline it covers, and a deadline marked as the thing to quote.
+    """
+    start = gate_now() + 5
+    box.set_unit_show("u273b", ExecMainStartTimestamp=_systemd_stamp(start),
+                      InactiveExitTimestamp="", LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u273b", "--ceiling", "600",
+                  "--", "/bin/true")
+    assert rc == 0, out
+    import datetime as dt
+
+    def iso(epoch: int) -> str:
+        return dt.datetime.fromtimestamp(epoch, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    assert f"unit deadline {iso(start + 600)}" in out, out
+    assert "QUOTE THIS as the due time" in out, out
+    assert f"ref expires   {iso(start + 600 + 120)}" in out, out
+    assert "ExecMainStartTimestamp" in out, out
+    #: the record carries it too, in the log the morning's reader opens
+    log = (box.archive / "999" / "u273b.log").read_text()
+    assert f"ARM_WATCHER WINDOW ref=refs/push-take/receipt-testbox-{start + 720} " in log, log
+    assert (f"unit_deadline={start + 600} unit_start={start} "
+            "field=ExecMainStartTimestamp") in log, log
+
+
+def test_273_AN_EMPTY_START_STAMP_REFUSES_AND_NAMES_BOTH_CAUSES(box):
+    """**AN ASSERTION AND NOT A DEFAULT, because one reading covers two causes.**
+
+    Empty by unit shape (`ActiveEnterTimestamp` on a `Type=oneshot` unit file)
+    and absent by collection (a `--collect` unit already reaped, which reads
+    `LoadState=not-found` with every field answered and `systemctl show`
+    exiting 0) are different causes with the same reading. Arithmetic on the
+    empty string would yield a confident wrong expiry -- a ref named for an
+    instant nobody computed -- so the refusal is the instrument.
+
+    AND IT IS THE ONE REFUSAL IN THE FILE THAT FIRES WITH A UNIT RUNNING, so
+    the arm asserts the message says so: a refusal that implied nothing was
+    armed would send an operator away from a live receipt.
+    """
+    box.set_unit_show("u273c", ExecMainStartTimestamp="", InactiveExitTimestamp="",
+                      LoadState="not-found")
+
+    rc, out = box("--task", "999", "--unit", "u273c", "--ceiling", "120",
+                  "--", "/bin/true")
+
+    assert rc == 10, (rc, out)
+    assert "EMPTY BY UNIT SHAPE" in out, out
+    assert "ABSENT BY COLLECTION" in out, out
+    assert "LoadState               not-found" in out, out
+    assert "CANNOT SAY 'NOTHING HAS BEEN ARMED'" in out, out
+    #: the unit WAS armed and is not stopped: the refusal is about the deadline,
+    #: never about the run.
+    assert box.argv() != "", "the launch happened; only the deadline is unverified"
+    assert "--take-window" in box.gate_argv()
+
+
+def test_273_AN_UNPARSEABLE_START_STAMP_REFUSES_TOO(box):
+    """A stamp `date -d` cannot place is an UNMEASURED start, not a zero.
+
+    A separate arm from the empty one because the cures differ: an empty field
+    is a shape or a collection question, an unparseable one is a format this
+    file has not measured.
+    """
+    box.set_unit_show("u273d", ExecMainStartTimestamp="Yesterday-ish",
+                      InactiveExitTimestamp="", LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u273d", "--ceiling", "120",
+                  "--", "/bin/true")
+
+    assert rc == 10, (rc, out)
+    assert "could not" in out and "Yesterday-ish" in out, out
+    assert "WAS NOT STOPPED" in out, out
+
+
+def test_273_THE_FALLBACK_FIELD_IS_READ_WHEN_ExecMainStart_IS_EMPTY(box, gate_now):
+    """`InactiveExitTimestamp` is the documented fallback and
+    `ActiveEnterTimestamp` is NEVER read -- the measured reason being that the
+    field which is populated on the shape this file arms is EMPTY on the
+    `Type=oneshot` unit file in the same repo, so a repair tested only against
+    its own shape would be silently wrong on the other.
+
+    So: `ActiveEnterTimestamp` is served with a stamp 9,999 s later, and the
+    deadline must not be computed from it.
+    """
+    start = gate_now() + 7
+    box.set_unit_show("u273e", ExecMainStartTimestamp="",
+                      InactiveExitTimestamp=_systemd_stamp(start),
+                      ActiveEnterTimestamp=_systemd_stamp(start + 9999),
+                      LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u273e", "--ceiling", "300",
+                  "--", "/bin/true")
+    assert rc == 0, out
+    takes = [int(ln) for ln in box.gate_argv().splitlines() if ln.isdigit()]
+    assert takes[-1] == start + 300 + 120, (takes, start)
+    assert "InactiveExitTimestamp" in out, out
+
+
+def test_273_A_UNIT_THAT_FINISHED_BEFORE_THE_READ_IS_NOT_A_REFUSAL(box):
+    """**THE THIRD READING, AND IT IS READ POSITIVELY.** A `--collect` unit
+    whose command took milliseconds is reaped before the stamp can be read, and
+    its own `ExecStopPost` has already written the terminal line AND released
+    the ref -- so nothing is running against the tree and nothing is left to
+    hold. Refusing there would exit non-zero over a run that completed.
+
+    Driven by serving an empty stamp with a terminal line already in the log,
+    which is exactly the state that race leaves behind.
+    """
+    box.set_unit_show("u273f", ExecMainStartTimestamp="", InactiveExitTimestamp="",
+                      LoadState="not-found")
+
+    rc, out = box("--task", "999", "--unit", "u273f", "--ceiling", "120",
+                  "--", "/bin/true",
+                  ARM_WATCHER_FAKE_TERMINAL_LOG=str(box.archive / "999" / "u273f.log"))
+
+    assert rc == 0, out
+    assert "NOT RE-STAMPED" in out, out
+    assert "ExecStopPost has released the ref" in out, out
+
+
+def test_273_NO_TAKE_MEANS_NO_STAMP_REFUSAL(box):
+    """The refusal is scoped to a ref that EXISTS. With origin unreachable the
+    arm already says "origin is NOT held" and runs on, and an unreadable stamp
+    must not turn that announced degradation into a refusal: there is no
+    arithmetic to be wrong about and nothing to re-stamp.
+
+    **GREEN ON THE PRE-FIX FILE, because pre-fix there was no refusal at all:
+    it is a no-regression pin, not a demonstration.** Its own mutation, driven
+    2026-10-24: replacing the `[ -n "$TAKE_REF" ]` guard on the stamp block with
+    `true` reds it (rc 10 for rc 0) AND reds the 240 arm beside it,
+    `test_A_TAKE_THAT_FAILS_IS_SAID_OUT_LOUD_AND_THE_RUN_STILL_GOES` -- two
+    failures from one token, which is what the guard is holding.
+    """
+    box.set_unit_show("u273g", ExecMainStartTimestamp="", InactiveExitTimestamp="",
+                      LoadState="not-found")
+
+    rc, out = box("--task", "999", "--unit", "u273g", "--ceiling", "120",
+                  "--", "/bin/true", ARM_WATCHER_FAKE_TAKE_FAILS="1")
+
+    assert rc == 0, out
+    assert "NOT TAKEN" in out, out
+    assert "--take-ref none" in box.argv(), box.argv()
+
+
+def test_273_THE_HOLD_IS_NEVER_SHORTENED_AT_THIS_EDGE_EITHER(box, gate_now):
+    """240 (c)'s rule, at the arm: `max`, never `=`. A hold a receipt already
+    has is not handed back, whatever the new reading says.
+
+    **THE FIRST DRIVER FOR THIS ARM WAS WRONG AND IS RECORDED HERE.** It used a
+    10 s ceiling, on the reasoning that a ceiling shorter than the margin leaves
+    the arm's expiry already past the unit's deadline. It does not: both numbers
+    carry the same ceiling, so the corrected expiry is later than the arm's by
+    the margin MINUS the launch latency, which for a just-started unit is always
+    later. The branch is reachable only when the START READING ITSELF is more
+    than the margin OLDER than the arm's own clock read -- and that is a real
+    reading rather than a hypothetical: measured on this box 2026-10-24,
+    `brain.service` reads `InactiveExitTimestamp` 8m52s EARLIER than
+    `ExecMainStartTimestamp`, because the second is the current main process and
+    the first is when the unit left inactive. The fallback field on a restarted
+    unit is exactly this shape, which is why it is a fallback and not a
+    preference.
+
+    FAILS IF the re-stamp is unconditional: a start read 300 s ago with a 120 s
+    ceiling would then move the expiry 300 s EARLIER than the arm took it.
+    """
+    start = gate_now() - 300
+    box.set_unit_show("u273h", ExecMainStartTimestamp=_systemd_stamp(start),
+                      InactiveExitTimestamp="", LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u273h", "--ceiling", "120",
+                  "--", "/bin/true")
+    assert rc == 0, out
+    assert "LEFT AS TAKEN" in out, out
+    takes = [int(ln) for ln in box.gate_argv().splitlines() if ln.isdigit()]
+    assert len(takes) == 1, ("nothing may be re-stamped shorter", takes)
+    assert "--release-window" not in box.gate_argv(), box.gate_argv()
+
+
+def test_273_THE_CORRECTED_REF_REACHES_THE_UNITS_OWN_ExecStopPost(box, gate_now):
+    """**THE COMPLEMENT OF THE FIX, AND WITHOUT IT THE FIX IS A LEAK.**
+
+    `ExecStopPost=` is baked at `systemd-run` time, so the name on it is the one
+    taken BEFORE the unit existed. The correction happens after. Without a
+    carrier the unit would delete a name no longer at origin and the corrected
+    ref would be released by nobody -- holding origin to its full expiry after
+    every ordinary DONE, which is worse than the gap being repaired.
+
+    So: the arm writes the corrected name into `$LOG.window`, the ExecStopPost
+    names that file, and `--end` releases what the file says. A FILE and not a
+    line in the log, because the unit's own stdout appends to that log and a
+    sentinel the subject can write is the forged-sentinel shape.
+    """
+    start = gate_now() + 20
+    box.set_unit_show("u273i", ExecMainStartTimestamp=_systemd_stamp(start),
+                      InactiveExitTimestamp="", LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u273i", "--ceiling", "120",
+                  "--", "/bin/true")
+    assert rc == 0, out
+
+    carrier = box.window_ref_file("999", "u273i")
+    corrected = f"refs/push-take/receipt-testbox-{start + 120 + 120}"
+    assert carrier.read_text().strip() == corrected, carrier.read_text()
+    argv = box.argv()
+    assert f"--take-ref-file {carrier}" in argv, argv
+
+    #: and now the unit dies: `--end` must release the CORRECTED ref, not the
+    #: one baked into its own ExecStopPost.
+    log = box.archive / "999" / "u273i.log"
+    stale = "refs/push-take/receipt-testbox-1"
+    rc2, _ = box("--end", "--unit", "u273i", "--log", str(log),
+                 "--take-ref", stale, "--take-ref-file", str(carrier),
+                 SERVICE_RESULT="timeout", EXIT_CODE="killed")
+    assert rc2 == 0
+    gate = box.gate_argv()
+    assert corrected in gate.splitlines(), gate
+    assert stale not in gate.splitlines(), (
+        "the ExecStopPost's baked name is no longer at origin: releasing it "
+        "would leave the corrected ref held by nobody")
+    assert "carrier=" in log.read_text(), log.read_text()
+
+
+def test_273_A_STALE_CARRIER_FROM_LAST_NIGHT_IS_REMOVED_WITH_THE_LOG(box, gate_now):
+    """A unit name is reusable and this file's `--status` already reads the LAST
+    terminal line for that reason. A carrier left from a previous run would be
+    read by tonight's `--end` and would release a ref that expired hours ago
+    while tonight's went on holding origin, so it is removed where the log is
+    truncated -- the two records cannot then disagree about which run they are.
+    """
+    carrier = box.window_ref_file("999", "u273j")
+    carrier.parent.mkdir(parents=True, exist_ok=True)
+    carrier.write_text("refs/push-take/receipt-testbox-1\n")
+    start = gate_now()
+    box.set_unit_show("u273j", ExecMainStartTimestamp=_systemd_stamp(start),
+                      InactiveExitTimestamp="", LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u273j", "--ceiling", "120",
+                  "--", "/bin/true")
+    assert rc == 0, out
+    assert carrier.read_text().strip() == (
+        f"refs/push-take/receipt-testbox-{start + 240}"), carrier.read_text()
+
+
+def test_273_A_CARRIER_THAT_IS_NOT_A_WINDOW_REF_IS_NOT_BELIEVED(box):
+    """It is read into a `--release-window` call, and `push_gate.sh` exits 2 on a
+    name that is not a window take ref -- so a garbage carrier would mean
+    nothing is released at all. Validated by shape, the handed argument stands,
+    and the log says which was used.
+    """
+    log = box.archive / "999" / "u273k.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+    carrier = box.window_ref_file("999", "u273k")
+    carrier.write_text("/etc/passwd\n")
+
+    rc, _ = box("--end", "--unit", "u273k", "--log", str(log),
+                "--take-ref", "refs/push-take/receipt-testbox-123",
+                "--take-ref-file", str(carrier),
+                SERVICE_RESULT="timeout", EXIT_CODE="killed")
+
+    assert rc == 0
+    assert "refs/push-take/receipt-testbox-123" in box.gate_argv()
+    assert "holds no window take ref" in log.read_text(), log.read_text()
+
+
+def test_273_AN_END_WITH_NO_CARRIER_FLAG_BEHAVES_AS_BEFORE(box):
+    """A unit armed by the PREVIOUS version of this file calls the new one with
+    the old argv, so the flag is optional and its absence means "no correction
+    happened" rather than an error. Absent is unambiguous, which is the only
+    reason a file is allowed to carry this at all.
+
+    **GREEN ON THE PRE-FIX FILE BY DEFINITION** -- it asserts the pre-fix
+    behaviour -- so it is a pin on the new flag not changing the old path. Its
+    mutation, driven 2026-10-24: replacing the
+    `[ -n "$TAKE_REF_FILE" ] && [ -s "$TAKE_REF_FILE" ]` guard with `true` reds
+    it, because the carrier note is then written over an empty path (`carrier at
+    holds no window take ref ()`).
+    """
+    log = box.archive / "999" / "u273l.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+
+    rc, _ = box("--end", "--unit", "u273l", "--log", str(log),
+                "--take-ref", "refs/push-take/receipt-testbox-123",
+                SERVICE_RESULT="timeout", EXIT_CODE="killed")
+
+    assert rc == 0
+    assert "refs/push-take/receipt-testbox-123" in box.gate_argv()
+    assert "carrier" not in log.read_text()
+
+
+# -------- 273 STEP 1a: THE ARM ALSO CHECKS THE TREE IS CURRENT --------------
+#
+# gates272 was armed 09:34:33Z on a base four docs commits behind origin, the
+# last of them landed 09:32:29Z, with no fetch. `push_gate.sh` makes this exact
+# check immediately before the push; `arm_watcher.sh` had no executable remote
+# read at all. One check at the second of two edges -- the same single-edge
+# shape as the deadline, in the same file, found the same day.
+
+
+def test_273_1a_A_TREE_BEHIND_ORIGIN_IS_REFUSED_WITH_BOTH_HASHES_AND_THE_COUNT(
+        box, tmp_path: Path):
+    """gates272's own shape: HEAD four commits behind `origin/main`.
+
+    The refusal prints both hashes and the COUNT, because "behind" without a
+    number is a sentence a reader cannot act on -- and it fires before anything
+    is armed, before the take and before the log is truncated, which
+    `_refused_nothing` is what asserts.
+    """
+    behind = _repo_pair(tmp_path / "behind", behind=4)
+    head = _git("rev-parse", "HEAD", cwd=behind)
+    ref = _git("rev-parse", "origin/main", cwd=behind)
+
+    rc, out = box("--task", "99", "--unit", "b273", "--ceiling", "5100",
+                  "--", "/bin/true", ARM_WATCHER_REPO=str(behind))
+
+    assert rc == 11, (rc, out)
+    assert "origin/main is NOT an ancestor of HEAD" in out, out
+    assert head in out and ref in out, (head, ref, out)
+    assert "behind       4 commit(s)" in out, out
+    _refused_nothing(box, "b273")
+
+
+def test_273_1a_A_CURRENT_TREE_PROCEEDS_AND_SAYS_SO(box):
+    """The proceed path, driven -- otherwise the refusal is a gate nobody has
+    seen open. `box.repo`'s HEAD is `origin/main`, which is the quiet case.
+    """
+    rc, out = box("--task", "99", "--unit", "c273", "--ceiling", "120",
+                  "--", "/bin/true")
+    assert rc == 0, out
+    head = _git("rev-parse", "HEAD", cwd=box.repo)
+    assert f"tree     CURRENT: origin/main {head} is an ancestor of HEAD {head}" in out, out
+    assert "0 behind" in out, out
+
+
+def test_273_1a_A_FETCH_THAT_CANNOT_RUN_IS_A_REFUSAL_not_a_pass(box, tmp_path: Path):
+    """The timer grid's rule, for the timer grid's reason: an unmeasured
+    ancestry reads exactly like a current tree. The cost is named in the code --
+    with origin unreachable this refuses every arm on the box and there is
+    deliberately no operator flag.
+
+    Driven with a remote that is a path which does not exist, which is what an
+    unreachable origin looks like to `git fetch` from here.
+    """
+    repo = tmp_path / "noremote"
+    repo.mkdir()
+    _git("init", "-q", "-b", "main", str(repo))
+    (repo / "a").write_text("a\n")
+    _git("add", "a", cwd=repo)
+    _git("commit", "-q", "-m", "a", cwd=repo)
+    _git("remote", "add", "origin", str(tmp_path / "does-not-exist.git"), cwd=repo)
+
+    rc, out = box("--task", "99", "--unit", "f273", "--ceiling", "120",
+                  "--", "/bin/true", ARM_WATCHER_REPO=str(repo))
+
+    assert rc == 11, (rc, out)
+    assert "git fetch origin` failed" in out, out
+    assert "UNMEASURED" in out, out
+    _refused_nothing(box, "f273")
+
+
+def test_273_1a_THE_TAKE_AND_THE_ANCESTRY_READ_ONE_COMMIT(box):
+    """The sha the ref carries is `$TREE_HEAD`, read by the ancestry check in the
+    same run, rather than a second `rev-parse HEAD`. One read, so the ref and
+    the verdict cannot be about different commits.
+
+    **GREEN ON THE PRE-FIX FILE, AND IT CARRIES AN EQUIVALENT SURVIVING MUTANT
+    NAMED RATHER THAN HIDDEN.** Pre-fix the take did its own `git -C "$REPO"
+    rev-parse HEAD`, which returns the same value, so this arm cannot tell one
+    read from two reads of an unchanged ref -- the race it would take to
+    distinguish them is one nobody can summon, and a race you cannot summon is
+    not a control. What it DOES hold is that the ref carries the sha the
+    ancestry verdict was about: emptying `TREE_HEAD` after the check reds it
+    (driven 2026-10-24, `assert '' == '77657cc2dac4...'`).
+    """
+    rc, out = box("--task", "99", "--unit", "s273", "--ceiling", "120",
+                  "--", "/bin/true")
+    assert rc == 0, out
+    head = _git("rev-parse", "HEAD", cwd=box.repo)
+    gate = box.gate_argv().splitlines()
+    assert gate[0] == "--take-window", gate
+    assert gate[1] == head, (gate, head)
+
+
+def test_273_THE_TWO_NEW_REFUSAL_CODES_ARE_DISTINCT_AND_PASSED_BY_NAME():
+    """10 and 11, held the way 9 is held and for the same reason: a caller must
+    tell "the window's deadline is unverified" and "this tree is behind origin"
+    from "your argv is wrong" without parsing prose.
+
+    The sibling arm above censuses every BARE integer a `die` call passes and
+    asserts 9 is not among them; this one asserts the same of 10 and 11, and
+    that both are passed BY NAME -- a literal `die ... 10` beside the constant
+    is how a code quietly comes to mean two things. The behaviour is pinned
+    separately: the refusal arms assert rc 10 and rc 11 off real runs.
+    """
+    tool = TOOL.read_text()
+    assert "STAMP_RC=10" in tool, "the start-stamp refusal code moved"
+    assert "STALE_TREE_RC=11" in tool, "the stale-tree refusal code moved"
+    passed = sorted(int(m) for m in
+                    re.findall(r'"\s+(\d+)\s*(?:;;)?\s*$', tool, re.M))
+    assert passed, "no `die <msg> <code>` call found at all -- the census is blind"
+    assert 10 not in passed and 11 not in passed, (
+        f"a literal `die ... 10|11` has appeared beside the named constants, so "
+        f"the code no longer means one thing: {passed}")
+    assert re.search(r'"\$STAMP_RC"', tool), (
+        "the start-stamp refusals no longer pass $STAMP_RC, so the constant is "
+        "a decoration")
+    assert re.search(r'"\$STALE_TREE_RC"', tool), (
+        "the stale-tree refusals no longer pass $STALE_TREE_RC, so the constant "
+        "is a decoration")

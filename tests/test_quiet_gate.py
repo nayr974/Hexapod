@@ -1823,7 +1823,15 @@ def test_every_docker_call_a_whole_gate_read_makes_is_a_permitted_read(
         "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
     assert code == 0
     assert verdicts(payload) == ["OPEN"] * 5
-    assert [call[0] for call in calls] == ["inspect", "logs", "logs", "inspect"], calls
+    #: **273 MOVED THE ORDER AND NOT THE CLAIM.** Clause 2 may now bound on the
+    #: container's `StartedAt` when the serve line is ABSENT and Tier A answers
+    #: 200, so `read_gate` probes clause 3 -- which reads the argv with its own
+    #: `inspect` -- BEFORE the store is opened and before the serve line is
+    #: looked for. The claim this arm makes is unchanged: every docker call a
+    #: whole gate read makes is an `inspect` or a `logs`, never an `exec`, and
+    #: every one of them names the container.
+    assert [call[0] for call in calls] == ["inspect", "inspect", "logs", "logs"], calls
+    assert set(call[0] for call in calls) == {"inspect", "logs"}, calls
     assert all(GATE.DEFAULT_CONTAINER in call for call in calls), calls
 
 
@@ -2839,3 +2847,319 @@ def test_the_clause_count_in_the_docstring_matches_the_clauses_read():
     for n in (1, 2, 3, 4, 5):
         assert f"\nCLAUSE {n} --" in source, n
     assert "\nCLAUSE 6 --" not in source
+
+
+# ============ 273: AN ABSENT SERVE LINE OVER AN ENGINE THAT IS SERVING ======
+#
+# Measured on gx10-1 after the 18:21:18Z power-cut boot: the engine container
+# came back SERVING -- `/v1/models` 200 at the port read from its own argv, 107
+# runs since that boot with one ERROR -- with NO `Application startup complete`
+# line anywhere after its `StartedAt`; the newest readable one is
+# 2026-10-24T03:20:52Z, from 270's restart, before the 10:00Z hard-down. Clause
+# 2's SUBJECT was absent and the clause reported that as FAILED, which shuts the
+# gate and blocks every restart and receipt on the box.
+#
+# A SECOND, INDEPENDENT READING FROM THE SAME NIGHT, which is why repair 2 is
+# about coverage rather than about one wider window: on this container
+# `docker logs --since <anything>` returns ZERO entries (driven for `1h`, `3h`
+# and three spellings of StartedAt) while `--tail 4000` returns 4,000 spanning
+# 19:35Z..21:32Z, and `--tail 64000` returns only PRE-CRASH entries ending
+# 10:00:33Z. So neither widening is trustworthy here and the gate has to SAY
+# what its windows actually covered.
+
+
+SERVE_TEXT = "INFO:     Application startup complete."
+
+
+def _plus(ts: str, seconds: float) -> str:
+    """`ts` shifted, in the store's own 24-character shape."""
+    base = dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    return GATE._iso_ms(base + dt.timedelta(seconds=seconds))
+
+
+def _logs_stub(started: str, *, boot=(), tail=(), wide=(), argv=None, calls=None):
+    """A `_docker` double that answers the THREE slices separately.
+
+    The slices are told apart the way `docker` itself would: `--until` present
+    is the boot window, `--tail` is the backwards read, and `--since` with no
+    `--until` is the wide read 273 adds when the first two leave a hole. Each
+    is a list of `(stamp, text)` pairs, so an arm can put a line in exactly one
+    of them -- which is the only way to drive the hole.
+    """
+    def _docker(args, timeout):
+        if calls is not None:
+            calls.append([str(a) for a in args])
+        if args[0] == "inspect" and "{{json .Args}}" in args[2]:
+            return 0, json.dumps({"path": argv[0], "args": argv[1:]}), ""
+        if args[0] == "inspect":
+            return 0, started + "\n", ""
+        if "--tail" in args:
+            rows = tail
+        elif "--until" in args:
+            rows = boot
+        else:
+            rows = wide
+        return 0, "", "".join(f"{ts} {text}\n" for ts, text in rows)
+    return _docker
+
+
+def test_273_clause_2_bounds_on_StartedAt_when_the_serve_line_is_absent(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**REPAIR 1, AND THE ARM THAT IS RED ON THE PRE-FIX FILE.**
+
+    No serve line anywhere, Tier A answering 200: the clause bounds on the
+    container's own `StartedAt` instead of refusing, because `StartedAt` is read
+    from `docker inspect` rather than from the log -- it survives exactly the
+    failure that lost the serve line -- and a run older than the container
+    cannot be evidence about the process now serving.
+
+    The fixture's engine-side errors are all BEFORE `StartedAt`, which is the
+    shape the live box had: the bound must exclude them.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_after"]
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started,
+        boot=[(_plus(started, 1), "INFO:     nothing like a serve line")],
+        tail=[(_plus(started, 2), "INFO:     nor here")]))
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db), *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["verdict"] == "OPEN", c2
+    assert code == 0
+    assert c2["serve_line"] is None, "there is no serve line and the field says so"
+    assert c2["serve_bound"] == started
+    assert c2["serve_bound_is"] == "StartedAt (serve line ABSENT)"
+    assert c2["sql_params"] == {"serve": started}
+    assert c2["engine_side_since_serve"] == 0
+
+
+def test_273_the_rendered_line_says_ABSENT_and_names_the_bound(
+        capsys, monkeypatch, tmp_path, all_open):
+    """The printed line matters as much as the arithmetic: `serve line: None`
+    beside a count is the one reading a reader could take for "a serve line of
+    zero errors", and `ABSENT (bounded on StartedAt)` is a different claim about
+    the same number. The bound stamp is on the next line, with the reason it is
+    allowed."""
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_after"]
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[(_plus(started, 1), "INFO:     x")],
+        tail=[(_plus(started, 2), "INFO:     y")]))
+
+    code, out = run_gate_text(capsys, ["--window-seconds", "900", "--db", str(db), *all_open])
+
+    assert code == 0, out
+    assert "serve line: ABSENT (bounded on StartedAt)" in out, out
+    assert f"bound       {started}" in out, out
+    assert "clause 3 answered 200" in out, out
+    #: AND THE SELF-TEST NAMES WHICH BOUND IT RAN ON. A self-test labelled "the
+    #: serve bound" over a StartedAt bound would be a true PASS about a subject
+    #: nobody asked about.
+    assert "clause 2 bound (StartedAt (serve line ABSENT)): PASS" in out, out
+
+
+def test_273_the_StartedAt_bound_still_discriminates(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**NOT A RUBBER STAMP.** The same absence with `StartedAt` EARLIER than
+    the engine-side errors: the clause must SHUT. A substitution that opened the
+    gate whatever the rows said would be worse than the FAILED it replaced.
+
+    `StartedAt` is earlier than any true serve line, so this is the direction
+    the repair errs in: the window is wider than the one the clause wants, and
+    wider can only SHUT more readily.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_before"]
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[(_plus(started, 1), "INFO:     x")],
+        tail=[(_plus(started, 2), "INFO:     y")]))
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db), *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["verdict"] == "SHUT", c2
+    assert code == 1
+    assert c2["engine_side_since_serve"] == 3, c2["breakdown"]
+
+
+def test_273_an_absent_serve_line_is_still_FAILED_when_tier_a_is_not_answering(
+        capsys, monkeypatch, tmp_path, tier_a_ok):
+    """**THE GATE ON THE REPAIR.** "The engine never came up" and "it came up
+    and the line was lost" are different claims, and only the second licenses a
+    bound. With no 200 there is no evidence it is serving, so the clause stays
+    the honest FAILED it always was.
+
+    Driven with a port THIS process bound and closed, which is what makes it
+    reachable under the outbound-socket guard.
+
+    **IT IS RED ON THE PRE-FIX FILE FOR A FIELD AND NOT FOR A VERDICT, and the
+    difference is recorded rather than left for a reader to assume.** Pre-fix
+    the verdict here was already FAILED -- correctly -- so what reds is
+    `c2["serve_bound"]`, a key the old clause did not write. The behaviour this
+    arm pins is therefore unchanged by 273; what it pins is that the repair did
+    not reach a case it has no licence for.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    started = "2026-09-26T00:00:00.000Z"
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[(_plus(started, 1), "INFO:     x")],
+        tail=[(_plus(started, 2), "INFO:     y")]))
+
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db),
+        "--tier-a-url", f"http://127.0.0.1:{dead_port()}",
+        "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
+
+    c2 = clause(payload, 2)
+    assert c2["verdict"] == "FAILED", c2
+    assert c2["serve_bound"] is None
+    assert c2["sql_params"] is None, "nothing was counted, so no window is claimed"
+    assert code == 1
+
+
+def test_273_a_serve_line_in_THE_HOLE_between_the_two_windows_is_found(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**REPAIR 2, AND THE SECOND ARM THAT IS RED ON THE PRE-FIX FILE.**
+
+    The boot window ends at `StartedAt + scan_seconds`; the tail window begins
+    wherever `tail_lines` entries reach back to, which MOVES WITH THE ENGINE'S
+    LOG RATE. Measured on gx10-1 at 21:2xZ: the 4,000-entry tail reached back
+    only to 19:34:50Z while the boot window ended at 19:21:18Z -- an 812 s hole
+    in which a serve line is invisible to both reads. (At 19:3xZ the same two
+    windows still MET, which is why this is a hole that opens as the log
+    grows rather than a constant.)
+
+    Here the only serve line in the container is stamped INSIDE that hole:
+    after the boot window's end, before the tail's oldest entry. The pre-fix
+    reader cannot see it; the wide slice 273 adds when the windows do not meet
+    does, and the note says what it did and why.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_before"]
+    scan = 60
+    in_the_hole = _plus(started, scan + 10)          # past the boot window's end
+    tail_oldest = _plus(started, scan + 20)          # the tail begins after it
+    assert bounds["serve_after"] < tail_oldest, "the fixture must leave room"
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started,
+        boot=[(_plus(started, 1), "INFO:     the boot window, no serve line")],
+        tail=[(tail_oldest, "INFO:     the tail, no serve line")],
+        wide=[(in_the_hole, SERVE_TEXT)]))
+
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db),
+        "--serve-scan-seconds", str(scan), *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == in_the_hole, (
+        "a serve line stamped between the boot window's end and the tail's "
+        f"oldest entry was missed: {c2}")
+    assert c2["serve_bound"] == in_the_hole
+    assert c2["serve_bound_is"] == "the engine's own serve line"
+    assert "HOLE" in c2["serve_line_note"], c2["serve_line_note"]
+    assert c2["engine_side_since_serve"] == 0
+    assert code == 0
+
+
+def test_273_the_wide_slice_is_read_ONLY_when_the_windows_do_not_meet(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**THE COST IS CONDITIONAL, and that is the decision this arm pins.**
+
+    One window `StartedAt`..now was the shape asked for; on a container up for
+    days that is the whole log -- 231 bytes/entry measured (929,681 / 4,000) and
+    about 2,200 entries/h from this engine, so ~85 MB after a week, read through
+    the page cache the engine's 26.82 GiB PLE table lives in. Paying it only
+    when the cheap pair leaves a hole costs nothing in the ordinary case.
+
+    Two drives of the same stub shape, differing only in where the tail reaches
+    back to: windows that MEET make two `logs` calls, windows that do not make
+    three.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    started = "2026-09-26T00:00:00.000Z"
+    scan = 60
+
+    meets: list[list[str]] = []
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[(_plus(started, 1), "INFO:     x")],
+        tail=[(_plus(started, scan - 10), "INFO:     inside the boot window")],
+        calls=meets))
+    run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                      "--serve-scan-seconds", str(scan), *all_open])
+    assert [c[0] for c in meets].count("logs") == 2, meets
+
+    apart: list[list[str]] = []
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[(_plus(started, 1), "INFO:     x")],
+        tail=[(_plus(started, scan + 30), "INFO:     past the boot window")],
+        calls=apart))
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      "--serve-scan-seconds", str(scan), *all_open])
+    assert [c[0] for c in apart].count("logs") == 3, apart
+    wide = [c for c in apart if c[0] == "logs" and "--until" not in c and "--tail" not in c]
+    assert len(wide) == 1 and "--since" in wide[0], wide
+    note = clause(payload, 2)["serve_line_note"]
+    assert "HOLE 30s" in note, note
+
+
+def test_273_each_slice_reports_its_OWN_ENTRY_COUNT(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**THE EMPTY INSTRUMENT, in the function whose answer bounds clause 2.**
+
+    The pre-fix reader collected serve-pattern matches and nothing else, so a
+    slice that returned NO ENTRIES AT ALL and a slice that returned thousands
+    with no match were the same reading -- and on this box the boot slice is the
+    first of those on every run. The note now carries each slice's entry count
+    and stamp range, which is the denominator of the sentence "no serve line".
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    started = "2026-09-26T00:00:00.000Z"
+    newest = _plus(started, 5)
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[],
+        tail=[(_plus(started, 1), "INFO:     a"), (newest, "INFO:     b")]))
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db), *all_open])
+
+    note = clause(payload, 2)["serve_line_note"]
+    assert "boot StartedAt..+3600s: 0 entries" in note, note
+    assert f"tail 4000 entries: 2 entries {_plus(started, 1)}..{newest}" in note, note
+    assert note.startswith("no 'Application startup complete' line."), note
+
+
+def test_273_a_since_slice_that_reads_nothing_while_the_tail_reads_entries_is_CONTRADICTED(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**A `--since` SLICE IS A SUPERSET OF THE TAIL'S WINDOW BY CONSTRUCTION,
+    so fewer entries is a contradiction and not a quiet container.**
+
+    Measured on gx10-1 2026-10-24: both `--since` slices return 0 entries while
+    the tail returns 4,000 inside the same span. Whatever docker is doing with
+    that container's rotated log, the gate must not report an ABSENCE it did not
+    read -- so it says UNMEASURED, and repair 1 bounds on `StartedAt`, which
+    needs no log at all.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    started = "2026-09-26T00:00:00.000Z"
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[], wide=[],
+        tail=[(_plus(started, 4000), "INFO:     entries the --since slices cannot see")]))
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db), *all_open])
+
+    note = clause(payload, 2)["serve_line_note"]
+    assert "`--since` IS CONTRADICTED on this container" in note, note
+    assert "UNMEASURED, not a quiet engine" in note, note
+    #: and the clause still gets its verdict, from the bound that does not
+    #: depend on the log.
+    assert clause(payload, 2)["serve_bound"] == started
+    assert code == 0

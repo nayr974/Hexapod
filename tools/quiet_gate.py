@@ -848,19 +848,59 @@ def classify_error(error: str | None) -> tuple[bool, str]:
     return False, cls
 
 
+#: **273 REPAIR 1: AN ABSENT SERVE LINE OVER A SERVING ENGINE BOUNDS ON
+#: `StartedAt`, AND THE LINE SAYS SO.**
+#:
+#: Measured on gx10-1 after the 18:21:18Z power-cut boot: the engine container
+#: came back SERVING -- clause 3 OPEN, `/v1/models` 200 at the port read from
+#: its own argv, 107 runs since that boot with ONE ERROR -- with NO
+#: `Application startup complete` line anywhere after its `StartedAt`. The
+#: newest serve line readable at 21:2xZ is 2026-10-24T03:20:52Z, from 270's
+#: own restart, and that is BEFORE the hard-down at 10:00Z. So clause 2's
+#: SUBJECT WAS ABSENT and the clause reported that as FAILED, which shuts the
+#: gate and blocks every restart and every receipt on a box whose engine is
+#: demonstrably up.
+#:
+#: **WHAT THE OLD BRANCH DID AND DID NOT DO, because the difference matters:**
+#: it returned FAILED and counted NOTHING -- no window, no rows, no
+#: denominator. (It did not fall back to all time: `error_rows_all_time` is
+#: computed only on the path below. The all-time pair a reader may have seen
+#: beside this, 219 ERROR of 16,634 runs back to 2026-09-06, is the store's own
+#: all-time census and was never this clause's window.)
+#:
+#: **WHY `StartedAt` IS THE RIGHT SECOND BOUND AND NOT A GUESS.** It is read
+#: from `docker inspect`, not from the log, so it survives exactly the failure
+#: that lost the serve line. A run older than the container's own start cannot
+#: be evidence about the process now serving. And it is EARLIER than any true
+#: serve line, so the window is strictly WIDER than the one this clause wants:
+#: the substitution can only make the clause SHUT more readily, never less --
+#: the fail-closed direction.
+#:
+#: **IT IS GATED ON CLAUSE 3, which is why `read_gate` probes Tier A BEFORE
+#: this clause now.** Without a 200 the engine is not known to be serving and
+#: an absent serve line is then the honest FAILED it always was: "the engine
+#: never came up" and "it came up and the line was lost" are different claims
+#: and only one of them licenses a bound.
 def clause2(db: sqlite3.Connection, serve: str | None, source: str,
-            note: str = "") -> dict[str, Any]:
-    if serve is None:
+            note: str = "", *, started: str | None = None,
+            tier_a_answering: bool = False) -> dict[str, Any]:
+    bound, bound_is = serve, "the engine's own serve line"
+    if serve is None and started is not None and tier_a_answering:
+        bound = started
+        bound_is = "StartedAt (serve line ABSENT)"
+    if bound is None:
         return {
             "name": "no engine-side ERROR run since the engine last began serving",
             "verdict": FAILED,
             "reason": f"could not establish the engine's serve line ({note or source})",
             "serve_line": None,
             "serve_line_source": source,
+            "serve_bound": None,
+            "serve_bound_is": None,
             "sql": CLAUSE2_SQL,
             "sql_params": None,
         }
-    rows = db.execute(CLAUSE2_SQL, {"serve": serve}).fetchall()
+    rows = db.execute(CLAUSE2_SQL, {"serve": bound}).fetchall()
     breakdown: dict[str, int] = {}
     engine_side = 0
     for _id, _ts, error in rows:
@@ -879,8 +919,14 @@ def clause2(db: sqlite3.Connection, serve: str | None, source: str,
         "serve_line": serve,
         "serve_line_source": source,
         "serve_line_note": note,
+        #: THE BOUND ACTUALLY USED, beside the serve line that may be absent.
+        #: Two fields because they are two claims: `serve_line: None` with
+        #: `serve_bound: <StartedAt>` is the state 273 repairs, and a reader
+        #: must not have to infer which number the SQL ran with.
+        "serve_bound": bound,
+        "serve_bound_is": bound_is,
         "sql": CLAUSE2_SQL,
-        "sql_params": {"serve": serve},
+        "sql_params": {"serve": bound},
     }
 
 
@@ -1112,81 +1158,224 @@ def _docker(args: list[str], timeout: float) -> tuple[int, str, str]:
     return p.returncode, p.stdout, p.stderr
 
 
+def _read_log_slice(args: list[str], timeout: float) -> dict[str, Any]:
+    """ONE bounded `docker logs` read, reported with its OWN COVERAGE.
+
+    **THE LINE COUNT AND THE STAMP RANGE, not only the matches (273).** The
+    first version collected serve-pattern matches and nothing else, so a slice
+    that returned NO LINES AT ALL and a slice that returned thousands with no
+    match were the same reading -- the empty instrument, in the one function
+    whose answer bounds clause 2. Measured on gx10-1 2026-10-24T21:2xZ, that is
+    not hypothetical: `docker logs --since <anything>` on `qwen38-flash`
+    returns ZERO entries (rc 0, both streams empty, driven for
+    `--since 1h`, `--since 3h` and three spellings of StartedAt) while
+    `--tail 4000` returns 4,000 entries spanning 19:34:57Z..21:27:20Z. The
+    boot slice below has therefore been contributing NOTHING on this box, and
+    the old note said "no serve line in the boot slice or the last N lines" --
+    a sentence about a window one of whose halves was never read.
+
+    BOTH STREAMS, because the serve line is uvicorn's and arrives on the
+    container's STDERR (measured: all four serve lines in the last 64,000
+    entries are on stderr, 503 entries against stdout's 55,062).
+
+    NO LOG LINE IS RETURNED OR PRINTED: only leading TIMESTAMPS leave here.
+    """
+    try:
+        rc, out, err = _docker(args, timeout)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {"ok": False, "error": f"docker logs unavailable: {type(exc).__name__}"}
+    if rc != 0:
+        return {"ok": False, "error": f"docker logs exit {rc}: {err.strip()[:120]}"}
+    stamps: list[str] = []
+    serves: list[str] = []
+    lines = 0
+    for line in (out + err).splitlines():
+        if not line.strip():
+            continue
+        lines += 1
+        head = line.split(" ", 1)[0]
+        try:
+            ts = normalise_store_ts(head)
+        except ValueError:
+            continue
+        stamps.append(ts)
+        if SERVE_PATTERN in line:
+            serves.append(ts)
+    return {
+        "ok": True, "error": "", "lines": lines, "stamped": len(stamps),
+        "oldest": min(stamps) if stamps else None,
+        "newest": max(stamps) if stamps else None,
+        "serves": serves,
+    }
+
+
+def _stamp_gap_seconds(earlier: str, later: str) -> int:
+    """Whole seconds between two normalised store stamps, floor 0."""
+    a = dt.datetime.fromisoformat(earlier.replace("Z", "+00:00"))
+    b = dt.datetime.fromisoformat(later.replace("Z", "+00:00"))
+    return max(0, int((b - a).total_seconds()))
+
+
 def find_serve_line(container: str, scan_seconds: int, tail_lines: int,
-                    timeout: float) -> tuple[str | None, str, str]:
+                    timeout: float) -> tuple[str | None, str, str, dict[str, Any]]:
     """The engine's own SERVE line, from a source this session may read.
 
     `docker exec` is REFUSED and stays refused; this never runs it. It reads
-    the container's own recorded start time and then TWO BOUNDED slices of its
-    stdout:
-      * `--since StartedAt --until StartedAt+scan_seconds`, which is the boot
+    the container's own recorded start time and then bounded slices of its
+    output:
+      * `--since StartedAt --until StartedAt+scan_seconds`, the boot slice
         (433 KB / 1,894 lines / 15 ms on 2026-09-26, against a 3-day log), and
-      * `--tail tail_lines`, a backwards read (870 KB / 33 ms for 4,000 lines,
-        12.4 h of this engine's log), so a serve line from a LATER in-container
-        restart is seen rather than assumed away.
-    Neither is a bulk read of the whole log, which on this box would evict the
-    page cache the engine's n-gram table lives in (CLAUDE.md).
+      * `--tail tail_lines`, a backwards read (929,681 bytes / 4,000 entries
+        measured 2026-10-24, reaching back 1.9 h of this engine's log), so a
+        serve line from a LATER in-container restart is seen rather than
+        assumed away.
 
-    NO LOG LINE IS RETURNED OR PRINTED. Only the leading timestamp of a line
-    that matches the serve pattern leaves this function: an engine's log can
-    carry request text.
+    **273: THOSE TWO WINDOWS DO NOT HAVE TO MEET, and when they do not this
+    adds ONE wide slice rather than leaving a hole.** The boot window ends at
+    `StartedAt + scan_seconds`; the tail window begins wherever
+    `tail_lines` entries happen to reach back to, which moves with the
+    engine's log RATE. Measured on gx10-1: at 21:2xZ the 4,000-entry tail
+    reached back only to 19:34:50Z while the boot window ended at 19:21:18Z --
+    a **812 s hole** in which a serve line would have been invisible to both
+    reads. So when the tail's own OLDEST STAMP is later than the boot
+    window's end, `--since StartedAt` (to now) is read as well.
+
+    **IT IS CONDITIONAL AND NOT UNCONDITIONAL, and that is a decision with a
+    number behind it.** One window `StartedAt`..now was the shape asked for;
+    on a container up for days it is the WHOLE log -- 231 bytes/entry measured
+    (929,681 / 4,000), about 2,200 entries/h from this engine, so ~85 MB after
+    a week -- read through the page cache the engine's 26.82 GiB PLE table
+    lives in (CLAUDE.md's bulk-read rule). Paying it only when the cheap pair
+    leaves a hole costs nothing in the ordinary case and closes the hole in
+    every case.
+
+    Returns `(serve, source, note, reading)`. **THE READING CARRIES THE
+    DENOMINATOR**: per-slice entry counts and stamp ranges, the hole in
+    seconds, and whether a `--since` slice was CONTRADICTED -- a `--since`
+    slice that returns zero entries while the tail returned entries inside
+    that same window cannot be a true reading of it, which is exactly what
+    this box reads today.
+
+    **NO LOG LINE IS RETURNED OR PRINTED, by this or by `_read_log_slice`.**
+    Only leading TIMESTAMPS and COUNTS leave either function: an engine's log
+    can carry request text, and the coverage this now reports is stamps and
+    integers for that reason.
     """
     try:
         rc, out, err = _docker(
             ["inspect", "--format", "{{.State.StartedAt}}", container], timeout
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        return None, "docker", f"docker inspect unavailable: {type(exc).__name__}"
+        return None, "docker", f"docker inspect unavailable: {type(exc).__name__}", {}
     if rc != 0:
-        return None, "docker", f"docker inspect exit {rc}: {err.strip()[:120]}"
+        return None, "docker", f"docker inspect exit {rc}: {err.strip()[:120]}", {}
     try:
         started = dt.datetime.fromisoformat(
             re.sub(r"(\.\d{6})\d+", r"\1", out.strip()).replace("Z", "+00:00")
         )
     except ValueError as exc:
-        return None, "docker", f"unparseable StartedAt: {exc}"
+        return None, "docker", f"unparseable StartedAt: {exc}", {}
 
+    started_iso = _iso_ms(started)
+    boot_until = _iso_ms(started + dt.timedelta(seconds=scan_seconds))
+    reading: dict[str, Any] = {
+        "started": started_iso, "boot_window_end": boot_until,
+        "slices": [], "hole_seconds": None, "widened": False,
+        "since_contradicted": False,
+    }
     stamps: list[str] = []
-    slices = [
-        [
-            "logs", "--timestamps",
-            "--since", _iso_ms(started),
-            "--until", _iso_ms(started + dt.timedelta(seconds=scan_seconds)),
-            container,
-        ],
+
+    def _take(what: str, args: list[str]) -> str:
+        """Read one slice into `reading`; returns an error string or ''."""
+        got = _read_log_slice(args, timeout)
+        if not got["ok"]:
+            return str(got["error"])
+        reading["slices"].append({
+            "what": what, "entries": got["lines"], "stamped": got["stamped"],
+            "oldest": got["oldest"], "newest": got["newest"],
+            "serve_lines": len(got["serves"]),
+        })
+        stamps.extend(got["serves"])
+        return ""
+
+    err_note = _take(
+        f"boot StartedAt..+{scan_seconds}s",
+        ["logs", "--timestamps", "--since", started_iso, "--until", boot_until, container],
+    )
+    if err_note:
+        return None, "docker", err_note, reading
+    err_note = _take(
+        f"tail {tail_lines} entries",
         ["logs", "--timestamps", "--tail", str(tail_lines), container],
-    ]
-    for args in slices:
-        try:
-            rc, out, err = _docker(args, timeout)
-        except (OSError, subprocess.SubprocessError) as exc:
-            return None, "docker", f"docker logs unavailable: {type(exc).__name__}"
-        if rc != 0:
-            return None, "docker", f"docker logs exit {rc}: {err.strip()[:120]}"
-        # BOTH streams. The serve line is uvicorn's and arrives on the
-        # container's STDERR: the first run of this gate (2026-09-26 12:01Z)
-        # read clause 2 as FAILED because it scanned stdout alone, while the
-        # hand command that found the line had merged the two with `2>&1`.
-        for line in (out + err).splitlines():
-            if SERVE_PATTERN in line:
-                head = line.split(" ", 1)[0]
-                try:
-                    stamps.append(normalise_store_ts(head))
-                except ValueError:
-                    continue
+    )
+    if err_note:
+        return None, "docker", err_note, reading
+
+    #: index 1 is the tail slice, appended second by the two `_take` calls above.
+    tail = reading["slices"][1]
+    #: **STRING COMPARISON IS CHRONOLOGICAL HERE BY CONSTRUCTION, and only
+    #: here**: both operands are the SAME 24-character shape, one from
+    #: `_iso_ms` and one from `normalise_store_ts`, and the lengths are
+    #: asserted equal before they are compared -- "never use a string compare
+    #: as a time filter" is about comparing two shapes, which this refuses to
+    #: do rather than assuming.
+    if tail["oldest"] is not None and len(tail["oldest"]) == len(boot_until) \
+            and tail["oldest"] > boot_until:
+        reading["hole_seconds"] = _stamp_gap_seconds(boot_until, tail["oldest"])
+        err_note = _take(
+            "wide StartedAt..now (the hole)",
+            ["logs", "--timestamps", "--since", started_iso, container],
+        )
+        if err_note:
+            return None, "docker", err_note, reading
+        reading["widened"] = True
+
+    #: **A `--since` SLICE THAT RETURNS NOTHING WHILE THE TAIL RETURNED
+    #: ENTRIES INSIDE THE SAME WINDOW IS NOT A READING OF THAT WINDOW.** It is
+    #: a superset by construction, so fewer entries is a contradiction and not
+    #: a quiet container. Measured on gx10-1 2026-10-24: both `--since` slices
+    #: return 0 entries while the tail returns 4,000 inside the same span, and
+    #: a deeper `--tail 64000` returns only PRE-CRASH entries (ending
+    #: 10:00:33Z, the hard-down at 10:00Z) -- so on this box neither widening
+    #: is trustworthy and the gate must SAY SO instead of reporting an
+    #: absence. Printed, never silently corrected.
+    since_slices = [s for s in reading["slices"] if s["what"].startswith(("boot", "wide"))]
+    if tail["entries"] > 0 and tail["newest"] is not None \
+            and tail["newest"] > started_iso \
+            and all(s["entries"] == 0 for s in since_slices):
+        reading["since_contradicted"] = True
+
+    where = "; ".join(
+        f"{s['what']}: {s['entries']} entr{'y' if s['entries'] == 1 else 'ies'}"
+        + (f" {s['oldest']}..{s['newest']}" if s["oldest"] else "")
+        + (f", {s['serve_lines']} serve line(s)" if s["serve_lines"] else "")
+        for s in reading["slices"]
+    )
+    coverage = (
+        f"StartedAt {started_iso}; windows read -- {where}"
+        + (f"; HOLE {reading['hole_seconds']}s between the boot window's end "
+           f"{boot_until} and the tail's oldest entry, so `--since StartedAt`"
+           " (to now) was read as well"
+           if reading["hole_seconds"] is not None else "")
+        + ("; `--since` IS CONTRADICTED on this container (0 entries over a"
+           " window the tail read entries inside), so an ABSENT serve line"
+           " here is UNMEASURED, not a quiet engine"
+           if reading["since_contradicted"] else "")
+    )
     if not stamps:
         return (
             None,
             f"docker logs {container}",
-            f"no {SERVE_PATTERN!r} line in the boot slice "
-            f"(StartedAt +{scan_seconds}s) or the last {tail_lines} lines",
+            f"no {SERVE_PATTERN!r} line. {coverage}",
+            reading,
         )
     serve = max(stamps)
     return (
         serve,
         f"docker logs {container}",
         f"{len(stamps)} serve line(s) seen; latest taken. "
-        f"StartedAt {_iso_ms(started)} (process start is NOT the serve line)",
+        f"{coverage} (process start is NOT the serve line)",
+        reading,
     )
 
 
@@ -1538,27 +1727,42 @@ def clause4(stt_resolved: dict[str, Any], tts_resolved: dict[str, Any],
 def read_gate(args: argparse.Namespace) -> dict[str, Any]:
     at = dt.datetime.now(dt.UTC)
     bound = _iso_ms(at - dt.timedelta(seconds=args.window_seconds))
+    #: **CLAUSE 3 IS PROBED BEFORE THE STORE IS OPENED (273), and the ORDER OF
+    #: THE PRINTED CLAUSES IS UNCHANGED.** Clause 2 needs to know whether the
+    #: engine is answering before it may bound on `StartedAt`, and the only
+    #: honest source for that is clause 3's own probe rather than a second
+    #: read of the same port. It is lifted out of the `finally` block below so
+    #: the store is held open for a shorter time, not longer.
+    c3 = clause3(resolve_tier_a(args), args.http_timeout)
     db = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True, timeout=args.sqlite_timeout)
     try:
         selftests = [bound_self_test(db, bound, "clause 1 window bound")]
         if args.serve_since is not None:
             serve, source, note = normalise_store_ts(args.serve_since), \
                 "--serve-since (OPERATOR OVERRIDE)", "not read from the engine"
+            log_reading: dict[str, Any] = {}
         else:
-            serve, source, note = find_serve_line(
+            serve, source, note, log_reading = find_serve_line(
                 args.engine_container, args.serve_scan_seconds, args.serve_tail_lines,
                 args.docker_timeout,
             )
-        if serve is not None:
-            selftests.append(bound_self_test(db, serve, "clause 2 serve bound"))
+        c2 = clause2(db, serve, source, note,
+                     started=log_reading.get("started"),
+                     tier_a_answering=c3["verdict"] == OPEN)
+        #: THE BOUND THE CLAUSE ACTUALLY RAN WITH IS THE ONE SELF-TESTED, and
+        #: it is labelled with which of the two it is: a self-test naming "the
+        #: serve bound" over a StartedAt bound would be a true PASS about a
+        #: subject nobody asked about (273).
+        if c2.get("serve_bound"):
+            selftests.append(bound_self_test(
+                db, c2["serve_bound"],
+                "clause 2 bound (" + str(c2["serve_bound_is"]) + ")"))
         c1 = clause1(db, bound)
-        c2 = clause2(db, serve, source, note)
         # `at`, not a second `now()`: the elapsed and the window bound are read
         # from ONE instant, and that instant is printed with the duration.
         c5 = clause5(db, at, args.courtesy_seconds)
     finally:
         db.close()
-    c3 = clause3(resolve_tier_a(args), args.http_timeout)
     c4 = clause4(
         resolve_speech_url("STT", args.stt_url, args.brain_env_file),
         resolve_speech_url("TTS", args.tts_url, args.brain_env_file),
@@ -1621,7 +1825,18 @@ def render(result: dict[str, Any]) -> str:
         f"            params: {c1['sql_params']}",
         "",
         f"CLAUSE 2  {c2['verdict']:6}  {c2['name']}",
-        f"            serve line: {c2['serve_line']}  [{c2['serve_line_source']}]",
+        #: **273: THE LINE SAYS WHICH BOUND IT RAN WITH.** "serve line: None"
+        #: beside a count was the one reading a reader could take for a serve
+        #: line of zero; `ABSENT (bounded on StartedAt)` is a different claim
+        #: about the same number and is spelled as one.
+        (f"            serve line: ABSENT (bounded on StartedAt)"
+         f"  [{c2['serve_line_source']}]"
+         if c2.get("serve_bound") and c2.get("serve_line") is None else
+         f"            serve line: {c2['serve_line']}  [{c2['serve_line_source']}]"),
+        *([f"            bound       {c2['serve_bound']}  ({c2['serve_bound_is']};"
+           f" clause 3 answered 200, so the engine IS serving and a run older"
+           f" than the container cannot be evidence about it)"]
+          if c2.get("serve_bound") and c2.get("serve_line") is None else []),
         f"            {c2.get('serve_line_note') or c2.get('reason', '')}",
     ]
     if c2["verdict"] != FAILED:

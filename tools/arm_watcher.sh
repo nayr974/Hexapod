@@ -116,6 +116,18 @@ die() { printf '%s\n' "$*" >&2; exit "${2:-2}"; }
 #: parsing prose.
 TIMER_RC=9
 
+#: **273 ADDS 10 AND 11, numbered here beside 9 and for the same reason:** a
+#: caller must be able to tell these apart without parsing prose.
+#:   10  the unit was ARMED and its own start stamp could not be read, so the
+#:       window's deadline is UNVERIFIED. It is the ONE refusal in this file
+#:       that fires with a unit already running, and its message says so --
+#:       every other one can promise "NOTHING HAS BEEN ARMED" and this one
+#:       cannot.
+#:   11  `origin/main` is not an ancestor of HEAD at the arm: the tree about to
+#:       be certified is not the tree that can be pushed. Nothing is armed.
+STAMP_RC=10
+STALE_TREE_RC=11
+
 #: ---------------------------------------------- WHICH TIMERS ARE IN SCOPE
 #: **"ANY TIMER" WOULD REFUSE EVERY RECEIPT ON THIS BOX, so it is not the
 #: predicate.** Measured on gx10-1 at 2026-10-23T12:00Z: 18 system timers and
@@ -717,7 +729,273 @@ $counts
   say "timers   CLEAR: 0 of $scoped in-scope timer(s) elapse inside the ${ceiling}s ceiling (enumerated $total; $(( total - scoped - exempt )) out of scope by vendor provenance; $exempt exempt by the harmless-list)"
 }
 
-TASK="" UNIT="" CEILING="" LOG="" WORKDIR="" MODE=arm TAKE_REF=""
+
+# ========= 273: THE TAKE REF MUST OUTLIVE THE UNIT IT GUARDS (2026-10-24) ====
+#: **TWO DEADLINES WHERE THERE IS ONE WINDOW, AND THE REF'S WAS THE EARLIER.**
+#: The `--take-window` call below is handed `$(( $(date -u +%s) + CEILING ))` --
+#: THIS SCRIPT'S clock read -- and `push_gate.sh:573` puts that number straight
+#: into the ref's NAME, where either box reads it with one `ls-remote`. But
+#: `RuntimeMaxSec="$CEILING"` on the unit is counted by systemd FROM THE UNIT'S
+#: OWN START. The difference is the take-to-launch latency: **11.8 s measured on
+#: gx10-2's gates271** (`ExecMainStartTimestamp` 07:54:05.8Z against a take at
+#: 07:53:54Z, results 240 section 10.1) and **about 9 s on gx10-1's own
+#: gates272** -- that second figure's provenance, stated exactly because the
+#: unit is long collected and its `ExecMainStartTimestamp` cannot be read now:
+#: `~/bench-archive/272/gates272.log` carries `ARM_WATCHER START ... at=2026-
+#: 10-24T09:34:33Z` (this script's clock, BEFORE the take) and the receipt's
+#: own first output line at `09:34:42.152Z`, so 9.15 s is an UPPER BOUND on
+#: take-to-launch that includes the receipt's own startup, not a reading of the
+#: launch alone. It is not a constant and nothing bounds it: on an IDLE box it is
+#: under a second -- measured here 2026-10-24T21:07:41Z, where `systemd-run`
+#: returned and `ExecMainStartTimestamp` read the same second -- and both the
+#: 11.8 s and the 9.0 s readings were taken on a box already inside a receipt.
+#: A number that moves by an order of magnitude with load is exactly the one no
+#: constant may stand in for.
+#:
+#: The gap is reachable only when the unit runs to its CEILING -- a timeout or a
+#: wedge -- which is the one state where a pytest is still live against the tree
+#: and the hold matters most: a peer reading the ref sees origin FREE while the
+#: work runs on. Mechanism and exposure: **results 240 section 10**, cited and
+#: not restated here.
+#:
+#: **THE PROPOSITION WAS ALREADY IN THIS FILE, AT THE OTHER EDGE.** The comment
+#: above the one `--restamp-window` call says "the arm's ceiling is the wrong
+#: clock and the ref's old name carries it" -- written for the DONE edge by
+#: whoever built 240 (b), and never carried back to the ARM edge. The defect is
+#: a stated fact applied at one of its two edges, which is why the review
+#: question is which OTHER single-edge applications exist.
+#:
+#: **WHY THIS IS NOT A `--restamp-window` CALL, which is what the brief's words
+#: suggest.** `push_gate.sh:626` builds that verb's output with
+#: `window_done_take_name` (defined at `:562-564`), i.e.
+#: `refs/push-take/receipt-done-<box>-<expiry>`,
+#: and that infix is not a spelling -- `assert_no_take` reads it as "the
+#: measurement is GREEN and holds origin FOR that author's push" and LETS THIS
+#: BOX'S OWN `--push` CROSS IT (`push_gate.sh:754-759`, read 2026-10-24: the
+#: `"$mine_done"*` arm, `--push|--push-docs-union`, "crossing my own green
+#: receipt's window ... it is held for THIS push"). Calling it at the arm
+#: would mark a receipt that has not run as a green one and unlock the very push
+#: the window exists to refuse. So the arm corrects its ref with its OWN verb,
+#: `--take-window` at the corrected expiry, and then `--release-window` on the
+#: short one: **create first, delete second**, which is 240 section 8.4's
+#: discipline -- between the two calls origin is held TWICE and there is no
+#: instant at which it is held by neither.
+
+#: ------------------------------------------------- THE MARGIN IS A CHOICE
+#: **AND IT IS NOT A BOUND ON THE TAKE-TO-LAUNCH LATENCY.** That quantity is
+#: unbounded, which is exactly why no constant here may stand in for it: this
+#: repair reads the UNIT'S OWN START, so the latency drops out of the arithmetic
+#: entirely and the margin does not have to cover it. What it does cover, in the
+#: order it is spent:
+#:
+#:   * **THE STOP PHASE, which is the load-bearing half.** At
+#:     `start + RuntimeMaxSec` systemd SIGTERMs the main process; the unit's
+#:     processes are still live against the tree until they are gone, and systemd
+#:     waits `TimeoutStopSec` before SIGKILL. **Measured on a transient of this
+#:     file's own shape rather than inherited from the manager's default**
+#:     (gx10-1, 2026-10-24T21:07:41Z, `systemd-run --user --collect
+#:     --property=RuntimeMaxSec=30 /bin/sleep 6`): `TimeoutStopUSec=1min 30s` on
+#:     the unit itself, beside `DefaultTimeoutStopUSec=1min 30s` on the user
+#:     manager at 20:45Z. Then `ExecStopPost=` runs `--end`, which is what
+#:     releases the ref. A ref expiring exactly AT the unit's deadline is
+#:     therefore still EARLY, by up to that 90 s plus the release's own run.
+#:   * The seconds between reading the stamp and the new ref existing at origin
+#:     (one `systemctl show`, one `git push` of a ref), and any skew between this
+#:     script's `date -u +%s` and the manager's own stamp.
+#:   * The truncation below: the stamp is read to whole seconds, so the computed
+#:     deadline can be up to 1 s early.
+#:
+#: **120 s IS 90 + 30 AND IT IS A CHOICE, RECORDED HERE RATHER THAN DERIVED.**
+#: The stop phase is the measured 90 s; the rest is slack for a push and a clock.
+#: Too large costs origin held two minutes past a wedged receipt's ceiling, which
+#: is the direction every failure in this block takes; too small lets the ref
+#: expire over a dying pytest, which IS the defect. It is deliberately NOT read
+#: from the unit's own `TimeoutStopUSec`: that would be a second field whose empty
+#: reading needs its own refusal, and a margin that is sometimes measured and
+#: sometimes defaulted is two margins.
+#:
+#: **SO THE REF'S EXPIRY AND THE UNIT'S DEADLINE ARE NOT THE SAME INSTANT, and
+#: the announcement prints BOTH rather than one.** They agree by construction in
+#: the sense that matters -- both descend from the one start stamp read below, and
+#: the ref can no longer precede the unit -- and the line names which of the two
+#: is the DUE TIME to quote.
+WINDOW_DEADLINE_MARGIN_S=120
+
+#: Epoch seconds to the ISO the announcements use. `push_gate.sh:269` has the
+#: same one-liner as `take_iso`; a bash function cannot be imported across two
+#: files, so this is a second SPELLING of one format and not a second OWNER of
+#: the quantity -- every number it prints was computed above it.
+_window_iso() { date -u -d "@$1" +%FT%TZ 2>/dev/null || printf 'epoch %s' "$1"; }
+
+#: ------------------------------------------------ THE UNIT'S OWN START STAMP
+#: **`ExecMainStartTimestamp` IS THE READING, `InactiveExitTimestamp` IS THE
+#: DOCUMENTED FALLBACK, AND `ActiveEnterTimestamp` IS NEVER READ.** Four readings
+#: across two shapes and two boxes (results 240 section 10.5): on a `Type=oneshot`
+#: UNIT FILE `ActiveEnterTimestamp` is EMPTY while the other two carry the value;
+#: on the transient `--collect` `Type=simple` unit this file actually arms, all
+#: three are populated. That is the bad direction -- a repair written and tested
+#: against the shape this file arms would read `ActiveEnterTimestamp` correctly
+#: every time and be silently wrong on the other shape in the same repo -- so the
+#: one field populated in all four readings is the one read.
+#:
+#: **THE FALLBACK IS EARLIER ON A UNIT THAT HAS RESTARTED, measured here rather
+#: than assumed:** `brain.service` at 2026-10-24T20:45Z reads
+#: `ExecMainStartTimestamp=Sat 2026-10-24 18:30:09 UTC` against
+#: `InactiveExitTimestamp=Sat 2026-10-24 18:21:17 UTC` -- 8m52s apart, because the
+#: first is the current main process and the second is when the unit left
+#: inactive. EARLIER is the shorter-hold direction, so it is a fallback and never
+#: a preference. It is safe for the units this file arms, and that is a reading
+#: of THIS shape and not an inference from the other: the probe above
+#: (`probe273agentf`, gx10-1 2026-10-24T21:07:41Z) reads `Type=simple`,
+#: `Restart=no`, and **all three stamps populated and EQUAL** -- `Sat 2026-10-24
+#: 21:07:41 UTC` three times -- which `date -u -d` placed at 1792876061. A
+#: transient starts once, so the fallback cannot be earlier than the reading on
+#: the units this file arms.
+#:
+#: **`systemctl show` EXITS 0 OVER A UNIT THAT DOES NOT EXIST.** Measured on this
+#: box 2026-10-24: `systemctl --user show -p ExecMainStartTimestamp
+#: no-such-unit-273.service` printed an EMPTY field, `LoadState=not-found`, and
+#: **exit 0**. So the exit status is not the instrument and the EMPTINESS is --
+#: the same shape as the timer grid's `LoadState` finding one screen up. This
+#: returns the two stamps AND `LoadState`, tab-separated because a systemd stamp
+#: CONTAINS SPACES (`Sat 2026-10-24 18:30:09 UTC`) and a space-separated triple
+#: could not be split back; the caller refuses on an empty stamp rather than
+#: computing with one.
+_unit_start_reading() {
+  local show line k v main inactive load
+  show=$("$SYSTEMCTL" --user show --no-pager \
+    -p ExecMainStartTimestamp -p InactiveExitTimestamp -p LoadState "$UNIT" \
+    2>/dev/null) || show=""
+  main="" inactive="" load=""
+  while IFS= read -r line; do
+    k=${line%%=*}
+    v=${line#*=}
+    case "$k" in
+      ExecMainStartTimestamp) main=$v ;;
+      InactiveExitTimestamp)  inactive=$v ;;
+      LoadState)              load=$v ;;
+    esac
+  done <<<"$show"
+  #: systemd prints an unset timestamp as the EMPTY STRING on this version
+  #: (measured 2026-10-24 on `gnome-session-failed.service`, never run: all
+  #: three fields empty, exit 0). `n/a` is folded in because older systemd
+  #: spells some unset values that way and a literal `n/a` would otherwise
+  #: reach `date -d` as a parse failure rather than as an EMPTY reading, which
+  #: are different refusals.
+  case "$main" in n/a) main="" ;; esac
+  case "$inactive" in n/a) inactive="" ;; esac
+  printf '%s\t%s\t%s' "$main" "$inactive" "${load:-(unread)}"
+}
+
+# ========== 273 STEP 1a: THE ARM CHECKS THE TREE IS CURRENT (2026-10-24) =====
+#: **A RECEIPT CERTIFIES A TREE, AND NOTHING HERE CHECKED IT WAS THE TREE THAT
+#: CAN BE PUSHED.** Measured on gx10-1: `gates272` was armed 09:34:33Z on a base
+#: FOUR docs commits behind origin, the last of them landed 09:32:29Z, with no
+#: fetch anywhere in the arm. `push_gate.sh:1137` and `:1167` already run `git
+#: merge-base --is-ancestor origin/main HEAD` immediately before the push; this
+#: file had **no executable remote read at all** -- every fetch / ls-remote /
+#: merge-base / is-ancestor match in it was inside a `#:` comment. One check at
+#: the SECOND of two edges: the same single-edge shape as the deadline above, in
+#: the same file, found the same day. gx10-2 reached the same gap an hour later
+#: and escaped only by fetching by hand, so it is two instances rather than one.
+#:
+#: **RECORDED BECAUSE THE FIRST VERSION OF THE FINDING WAS WRONG:** origin did
+#: NOT move under that receipt. The tree was behind BEFORE the arm, and the
+#: earlier claim that origin moved mid-window is withdrawn by its author. The
+#: cure is the same; the sentence is not.
+#:
+#: **A FETCH THAT CANNOT RUN IS A REFUSAL, NOT A PASS** -- the timer grid's rule,
+#: for the timer grid's reason: an unmeasured ancestry reads exactly like a
+#: current tree. The cost is named rather than hidden: with origin unreachable
+#: this refuses every arm on the box, and there is deliberately NO operator flag.
+#: A receipt whose push cannot reach origin is a receipt that cannot land, so the
+#: cure is the network or a rebase -- both things a person fixes rather than
+#: overrides. This repo has already decided it once, in the one other place that
+#: fetches before certifying: `tools/nightly_receipt.sh:73` is
+#: `"$GIT" -C "$REPO" fetch --quiet origin || { say "NIGHTLY ABORT: fetch
+#: failed"; exit 3; }`. (That runner is also why gx10-2's
+#: `hexapod-nightly-receipt.service` is unaffected by this check: it is a user
+#: unit whose `ExecStart` is that script, not an `arm_watcher.sh` arm, and it
+#: already fetches and builds its worktree AT `origin/main`.)
+#:
+#: **IT RUNS AFTER THE TIMER GRID AND BEFORE THE TRUNCATION AND THE TAKE.** After
+#: the grid because the grid is local and free and a busy box should refuse
+#: without a network round trip; before the truncation and the take for the grid's
+#: own two reasons -- a refused arm must not leave a ref on origin and must not
+#: have destroyed last night's log to say no.
+#:
+#: **WHICH TREE IT IS ABOUT, SAID OUT LOUD AND THEN MEASURED.** `$REPO` is the
+#: tree THIS SCRIPT lives in (`$HERE/..`, overridable by `ARM_WATCHER_REPO`),
+#: and it is the same tree whose HEAD the window take publishes as the ref's sha
+#: -- so the refusal and the hold are about ONE commit rather than two. It is
+#: NOT `--workdir`, which is where the unit runs and which `window_receipt.sh`
+#: also takes as its first argument, so an arm launched from one tree against
+#: another would check the LAUNCHING tree. That is the sha the ref has carried
+#: since 240 and aligning them would change what the ref MEANS, which is not
+#: this brief -- but it is only a hazard if the two ever differ, so:
+#:
+#: Measured on this box 2026-10-24 over `~/bench-archive/*/*.log`: 24 arms, 19
+#: of them with a WORKTREE as `workdir` (5 the live tree). `--workdir` defaults
+#: to `$REPO` and the documented launch line in BOTH wrappers
+#: (`four_gates.sh:40`, `window_receipt.sh:24`) passes no `--workdir` and names
+#: the command relatively, so the operator runs it from the tree under receipt
+#: and the two coincide. gates272's own log is the instance: `workdir=/home/
+#: ryan/b272/wt` and `ARM_WATCHER ARGV /home/ryan/b272/wt/tools/
+#: window_receipt.sh`, with window_receipt echoing "the same tree this script is
+#: tracked in". An arm that passes `--workdir` to point somewhere else is the
+#: case this check would answer about the wrong tree, and it says so here rather
+#: than pretending the question does not exist.
+#:
+#: **THE EXIT IS READ AS ITS OWN CALL AND NEVER THROUGH A PIPE** (CLAUDE.md: "an
+#: exit through a pipe is the LAST command's"), and the refusal prints BOTH
+#: hashes and the COUNT behind, because "behind" without a number is the sentence
+#: a reader cannot act on.
+TREE_HEAD=""
+_assert_tree_is_current() {
+  local head ref behind
+  if ! git -C "$REPO" fetch --quiet origin; then
+    die "REFUSING: \`git fetch origin\` failed in $REPO, so whether this tree is
+  current is UNMEASURED -- and an unmeasured ancestry reads exactly like a
+  current one. A receipt certifies a tree; a tree behind origin is not the tree
+  that can be pushed (gx10-1's gates272, 2026-10-24: armed on a base four
+  commits behind, and the 12 minutes were spent before anyone read it).
+  git's own message is on stderr above.
+  NOTHING HAS BEEN ARMED, no window take ref was taken, and the log has not been
+  touched. Fix the network or fetch by hand, then arm again." "$STALE_TREE_RC"
+  fi
+  head=$(git -C "$REPO" rev-parse HEAD 2>/dev/null) || head=""
+  test -n "$head" ||
+    die "REFUSING: cannot read HEAD in $REPO, so there is no tree to certify.
+  NOTHING HAS BEEN ARMED and no window take ref was taken." "$STALE_TREE_RC"
+  ref=$(git -C "$REPO" rev-parse origin/main 2>/dev/null) || ref=""
+  test -n "$ref" ||
+    die "REFUSING: \`origin/main\` does not resolve in $REPO even after a fetch, so
+  the ancestry question has no answer here. An unmeasured ancestry is a refusal
+  and not a pass.
+  NOTHING HAS BEEN ARMED and no window take ref was taken." "$STALE_TREE_RC"
+  if ! git -C "$REPO" merge-base --is-ancestor "$ref" "$head"; then
+    behind=$(git -C "$REPO" rev-list --count "$head..$ref" 2>/dev/null) || behind=""
+    case "$behind" in
+      ''|*[!0-9]*) behind="(uncounted)" ;;
+    esac
+    die "REFUSING: origin/main is NOT an ancestor of HEAD, so this tree is not the
+  tree that can be pushed and a green receipt over it certifies something nobody
+  will push.
+    HEAD         $head
+    origin/main  $ref
+    behind       $behind commit(s) on origin/main that are not in HEAD
+  Measured on this box 2026-10-24: gates272 was armed at 09:34:33Z on a base four
+  docs commits behind, the last of them landed at 09:32:29Z, and the receipt had
+  to be redone -- 12 minutes. \`push_gate.sh\` makes this exact check immediately
+  before the push; this is the same check at the first of the two edges.
+  NOTHING HAS BEEN ARMED, no window take ref was taken, and the log has not been
+  touched. Rebase or pull onto origin/main, then arm again." "$STALE_TREE_RC"
+  fi
+  TREE_HEAD=$head
+  say "tree     CURRENT: origin/main $ref is an ancestor of HEAD $head (fetched in this call; 0 behind)"
+}
+
+TASK="" UNIT="" CEILING="" LOG="" WORKDIR="" MODE=arm TAKE_REF="" TAKE_REF_FILE=""
 CMD=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -738,6 +1016,12 @@ while [ $# -gt 0 ]; do
     #: a second derivation of the name would be a second place for it to
     #: drift from `push_gate.sh`'s.
     --take-ref) TAKE_REF=${2:-}; shift 2 ;;
+    #: 273: the file the ARM writes the CORRECTED ref name into, passed by the
+    #: unit's own `ExecStopPost=` beside `--take-ref`. OPTIONAL on purpose: a
+    #: unit armed by the previous version of this file calls the new one with
+    #: the old argv, and a missing flag must mean "no correction happened"
+    #: rather than an error.
+    --take-ref-file) TAKE_REF_FILE=${2:-}; shift 2 ;;
     --)        shift; CMD=("$@"); break ;;
     *)         die "unknown argument: $1 (the command goes after --)" ;;
   esac
@@ -894,6 +1178,40 @@ if [ "$MODE" = end ]; then
       four_gates=0) green=yes ;;
     esac
   fi
+  #: ================================================= 273: WHICH REF TO RELEASE
+  #: **`ExecStopPost=` IS BAKED AT `systemd-run` TIME, so the ref name on it is
+  #: the one the arm took BEFORE the unit existed -- and 273 re-stamps that ref
+  #: AFTER the launch, once there is a start stamp to read.** Without a carrier
+  #: the correction would be a leak rather than a fix: this process would delete
+  #: a name that is no longer at origin and the corrected ref would be released
+  #: by nobody, holding origin to its full expiry after every ordinary DONE.
+  #: That is the narrowing-whose-complement-went-unwritten shape, so the carrier
+  #: is part of the repair and not an extra.
+  #:
+  #: **IT IS A FILE AND NOT A LINE IN THE LOG.** The unit's own stdout appends to
+  #: this log, so a sentinel line here is a sentinel the SUBJECT can write -- the
+  #: forged-sentinel shape that made a killed receipt answer a verdict grep. Only
+  #: the arm writes `$LOG.window`, the arm removes a stale one at truncation, and
+  #: it is validated as a window take ref before it is believed.
+  #:
+  #: ABSENT IS UNAMBIGUOUS AND IS NOT AN ERROR: no file means no correction
+  #: happened, which is exactly the pre-273 behaviour, and the handed argument
+  #: stands. Every failure here holds origin LONGER than needed and none holds it
+  #: shorter.
+  if [ -n "$TAKE_REF_FILE" ] && [ -s "$TAKE_REF_FILE" ]; then
+    carried=$(head -1 -- "$TAKE_REF_FILE" 2>/dev/null | tr -d '[:space:]')
+    case "$carried" in
+      refs/push-take/receipt-*)
+        if [ "$carried" != "$TAKE_REF" ]; then
+          printf 'ARM_WATCHER WINDOW carrier=%s (273: the arm re-stamped the window onto the deadline of the unit itself; the ExecStopPost was baked with %s)\n' \
+            "$carried" "$TAKE_REF" >> "$LOG"
+        fi
+        TAKE_REF=$carried ;;
+      *)
+        printf 'ARM_WATCHER WINDOW carrier at %s holds no window take ref (%s): using the ExecStopPost argument %s\n' \
+          "$TAKE_REF_FILE" "$carried" "$TAKE_REF" >> "$LOG" ;;
+    esac
+  fi
   if [ -n "$TAKE_REF" ] && [ "$TAKE_REF" != none ]; then
     if [ "$green" = yes ]; then
       #: THE WINDOW BECOMES THE PUSH TAKE (gx10-1's words, adopted): held by
@@ -1048,7 +1366,20 @@ CMD[0]="$PROG"
 #: say no.
 _timer_grid_check "$CEILING"
 
+#: **273 STEP 1a: AND THE TREE IS CURRENT.** Second of the two pre-flight
+#: refusals, in this order for the reason given at the function: the local one
+#: first, the one that costs a network round trip second, both before anything is
+#: taken or truncated.
+_assert_tree_is_current
+
 : > "$LOG" || die "cannot write the log: $LOG"
+#: **273: THE CARRIER FILE IS REMOVED WITH THE LOG, NOT LEFT.** It names the ref
+#: THIS run ends up holding, and a unit name is reusable: a leftover from last
+#: night would be read by tonight's `--end` and would release a ref that expired
+#: hours ago while tonight's went on holding origin. Removed where the log is
+#: truncated, so the two records cannot disagree about which run they describe.
+WINDOW_REF_FILE="$LOG.window"
+rm -f -- "$WINDOW_REF_FILE"
 STARTED=$(date -u +%FT%TZ)
 {
   printf 'ARM_WATCHER START unit=%s at=%s ceiling=%ss workdir=%s\n' \
@@ -1093,12 +1424,21 @@ THIS=$HERE/$(basename -- "${BASH_SOURCE[0]}")
 #: ceiling and it is what observes the kill.
 TAKE_REF=""
 if [ -x "$PUSH_GATE" ]; then
-  TAKE_REF=$("$PUSH_GATE" --take-window \
-    "$(git -C "$REPO" rev-parse HEAD 2>/dev/null)" \
+  #: `$TREE_HEAD` AND NOT A SECOND `rev-parse`: `_assert_tree_is_current` read
+  #: HEAD in this same run, so the sha the ref carries and the sha the ancestry
+  #: verdict was about are ONE commit rather than two reads that could straddle
+  #: a change.
+  TAKE_REF=$("$PUSH_GATE" --take-window "$TREE_HEAD" \
     "$(( $(date -u +%s) + CEILING ))" 2>/dev/null) || TAKE_REF=""
 fi
 if [ -n "$TAKE_REF" ]; then
-  say "window   $TAKE_REF  (origin held for ${CEILING}s; released at done or void)"
+  #: **273: THIS EXPIRY IS A FLOOR, NOT THE ANSWER.** It is `now + CEILING` on
+  #: THIS script's clock, which is EARLIER than the unit's own deadline by the
+  #: take-to-launch latency. It is taken first anyway, because a window open
+  #: while origin is unheld is the defect 240 exists for, and it is re-stamped
+  #: to the unit's own deadline as soon as there is a unit to read a start
+  #: stamp from -- a few lines below, before any wait.
+  say "window   $TAKE_REF  (origin held from before the unit exists; this expiry is the ARM's clock and is re-stamped to the unit's own deadline below)"
 else
   #: **SAID OUT LOUD AND NOT SWALLOWED.** A receipt whose window holds
   #: nothing is exactly the state that voided gates241, and an operator who
@@ -1114,13 +1454,163 @@ fi
   --property=RuntimeMaxSec="$CEILING" \
   --property=StandardOutput="append:$LOG" \
   --property=StandardError="append:$LOG" \
-  --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG --take-ref ${TAKE_REF:-none}" \
+  --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG --take-ref ${TAKE_REF:-none} --take-ref-file $WINDOW_REF_FILE" \
   -- "${CMD[@]}" >/dev/null 2>&1 ||
   die "systemd-run refused to start $UNIT (see: journalctl --user -u $UNIT)" 7
+
+#: ===== 273: THE WINDOW'S DEADLINE IS THE UNIT'S, READ FROM THE UNIT ========
+#: **THE READ IS THE FIRST STATEMENT AFTER THE LAUNCH, BEFORE ANY WAIT.**
+#: Measured on gx10-1 2026-10-24: after `systemctl --user stop`, a `--collect`
+#: unit reads `LoadState=not-found` -- the manager had already garbage-collected
+#: it -- so the start stamp is readable ONLY WHILE THE UNIT LIVES, on every
+#: shape, and a re-stamp attempted after the run reads nothing at all.
+#: `systemd-run` returns with the unit active, so here it is readable; twenty
+#: seconds later, past the first-line wait below, a short command's unit may
+#: already be gone.
+#:
+#: Guarded on `$TAKE_REF`: with nothing taken there is no ref to correct and no
+#: arithmetic to refuse over, and the "NOT TAKEN" announcement above has already
+#: said origin is unheld.
+UNIT_START_READING=""
+if [ -n "$TAKE_REF" ]; then
+  UNIT_START_READING=$(_unit_start_reading)
+fi
 
 say "unit     $UNIT"
 say "log      $LOG"
 say "ceiling  ${CEILING}s (RuntimeMaxSec, the manager's, not a loop's)"
+
+if [ -n "$TAKE_REF" ]; then
+  stamp=${UNIT_START_READING%%$'\t'*}
+  rest=${UNIT_START_READING#*$'\t'}
+  fallback=${rest%%$'\t'*}
+  load=${rest##*$'\t'}
+  field=ExecMainStartTimestamp
+  if [ -z "$stamp" ]; then
+    stamp=$fallback
+    field=InactiveExitTimestamp
+  fi
+
+  if [ -z "$stamp" ]; then
+    #: **ONE OF THE THREE CAUSES IS NOT A PROBLEM, AND IT IS READ POSITIVELY
+    #: RATHER THAN ASSUMED.** A `--collect` unit whose command finished in
+    #: milliseconds is gone before this read, and its own `ExecStopPost` has
+    #: already written the terminal line AND released the ref -- so there is
+    #: provably nothing running against the tree and nothing left to hold. That
+    #: is a different reading from an empty stamp with no terminal line, not a
+    #: default in place of one, which is why it is a branch and not a fallback.
+    ended=$(grep -a -m1 '^ARM_WATCHER \(DONE\|LOST MEASUREMENT\)' "$LOG" 2>/dev/null) || ended=""
+    if [ -n "$ended" ]; then
+      say "window   NOT RE-STAMPED: the unit finished and was collected before its start"
+      say "         stamp could be read, so nothing is running against the tree and its own"
+      say "         ExecStopPost has released the ref. $ended"
+    else
+      die "REFUSING: $UNIT WAS ARMED AND IS PRESUMED RUNNING, but its own start stamp is
+  empty, so the window's deadline could not be computed and WAS NOT.
+    ExecMainStartTimestamp  (empty)
+    InactiveExitTimestamp   (empty)
+    LoadState               $load
+  An empty reading here has three causes and ONE READING COVERS ALL THREE, which
+  is why this is an assertion and not a default:
+    (1) EMPTY BY UNIT SHAPE. Measured 2026-10-24 across two shapes and two boxes:
+        on a \`Type=oneshot\` unit file \`ActiveEnterTimestamp\` is empty while these
+        two carry the value. A shape where all of them are empty is one nobody
+        here has measured.
+    (2) ABSENT BY COLLECTION. A \`--collect\` unit that has already exited is
+        garbage-collected and every stamp reads empty with LoadState=not-found;
+        \`systemctl show\` EXITS 0 over a unit that does not exist (measured on
+        this box), so the exit status is not the instrument and the emptiness is.
+    (3) the unit never started at all.
+  Arithmetic on an empty string yields a CONFIDENT WRONG expiry -- a ref named
+  for an instant nobody computed -- which is worse than no expiry at all.
+  THIS IS THE ONE REFUSAL IN THIS FILE THAT CANNOT SAY 'NOTHING HAS BEEN ARMED'.
+  The unit was NOT stopped, and the window ref
+    $TAKE_REF
+  STANDS and expires at $(_window_iso "${TAKE_REF##*-}") -- the ARM's clock, which
+  may precede the unit's own deadline by the take-to-launch latency (11.8 s
+  measured on gates271, unbounded on a loaded box). Read the run with:
+    $0 --status --unit $UNIT --log $LOG" "$STAMP_RC"
+    fi
+  else
+    unit_start=$(date -u -d "$stamp" +%s 2>/dev/null) || unit_start=""
+    case "$unit_start" in
+      ''|*[!0-9]*)
+        die "REFUSING: $UNIT WAS ARMED AND IS PRESUMED RUNNING, but \`date -d\` could not
+  place its $field: '$stamp'. The field is a human date string (measured spelling:
+  \`Sat 2026-10-24 18:30:09 UTC\`), and a stamp that will not parse is an
+  UNMEASURED start -- so the window's deadline was not computed and the ref was
+  not re-stamped.
+  THE UNIT WAS NOT STOPPED and the window ref $TAKE_REF STANDS, expiring at
+  $(_window_iso "${TAKE_REF##*-}") on the ARM's clock. Read the run with:
+    $0 --status --unit $UNIT --log $LOG" "$STAMP_RC" ;;
+    esac
+    unit_deadline=$(( unit_start + CEILING ))
+    ref_expiry=$(( unit_deadline + WINDOW_DEADLINE_MARGIN_S ))
+    #: The old ref's own expiry, read from its NAME exactly as
+    #: `push_gate.sh`'s `restamp_window` reads it (`old_expiry=${ref##*-}`), and
+    #: an unreadable trailing segment is treated as 0 so the corrected expiry
+    #: wins -- the direction that lengthens.
+    old_expiry=${TAKE_REF##*-}
+    case "$old_expiry" in
+      ''|*[!0-9]*) old_expiry=0 ;;
+    esac
+    if [ "$ref_expiry" -gt "$old_expiry" ]; then
+      new_ref=$("$PUSH_GATE" --take-window "$TREE_HEAD" "$ref_expiry" 2>/dev/null) || new_ref=""
+      #: A FAILED take prints its own message on stdout and returns 15, so the
+      #: capture holds prose rather than a ref: the shape is asserted, never the
+      #: exit alone.
+      case "$new_ref" in
+        refs/push-take/receipt-*) ;;
+        *) new_ref="" ;;
+      esac
+      if [ -n "$new_ref" ]; then
+        #: **THE CARRIER IS WRITTEN BEFORE THE OLD REF IS RELEASED**, and the
+        #: order is the whole correctness of the pair: the unit's
+        #: `ExecStopPost=` was baked with the OLD name, so if the old ref were
+        #: deleted while the carrier was missing, the corrected ref would be
+        #: released by nobody and would hold origin to its full expiry after
+        #: every ordinary DONE.
+        printf '%s\n' "$new_ref" > "$WINDOW_REF_FILE"
+        if [ -s "$WINDOW_REF_FILE" ]; then
+          "$PUSH_GATE" --release-window "$TAKE_REF" >> "$LOG" 2>&1 || true
+          TAKE_REF=$new_ref
+        else
+          say "window   WARNING: $new_ref is at origin but the carrier file"
+          say "         $WINDOW_REF_FILE could not be written, so the unit will release the OLD"
+          say "         ref and the new one expires by its own name at $(_window_iso "$ref_expiry")."
+          say "         Two refs hold origin, which is stricter than one: nothing is unheld."
+        fi
+      else
+        say "window   RE-STAMP FAILED -- $TAKE_REF stands and expires at $(_window_iso "$old_expiry"),"
+        say "         which is the ARM's clock and may precede the unit's own deadline"
+        say "         $(_window_iso "$unit_deadline"). The receipt runs on -- a receipt is worth more"
+        say "         than the hold around it -- but ANNOUNCE THE DEADLINE, not the ref's name."
+      fi
+    else
+      #: 240 (c)'s rule at this edge: THE HOLD IS NEVER SHORTENED. Reachable
+      #: when a caller's ceiling is shorter than the margin plus the latency, or
+      #: on a clock that moved backwards.
+      say "window   LEFT AS TAKEN -- the arm's expiry $(_window_iso "$old_expiry") already outlasts"
+      say "         the unit's deadline plus the ${WINDOW_DEADLINE_MARGIN_S}s margin, so it is NOT shortened"
+    fi
+    #: **STEP 3: BOTH INSTANTS, FROM THE ONE START STAMP, AND WHICH ONE TO
+    #: QUOTE.** The announcement a box sends its peers quotes a due time; until
+    #: now that number and the ref's name were computed from different clocks and
+    #: disagreed by the launch latency (gates271: announced 08:54:05Z, ref
+    #: 08:53:54Z). Both of these descend from `$field` below, so a reader
+    #: comparing the message with `push_gate.sh --takes` -- which prints the
+    #: expiry it reads as its fourth field -- can no longer find them in
+    #: disagreement about the unit.
+    say "window   $TAKE_REF"
+    say "         ref expires   $(_window_iso "${TAKE_REF##*-}")  (the name's own trailing segment)"
+    say "         unit deadline $(_window_iso "$unit_deadline")  <-- QUOTE THIS as the due time"
+    say "                       = $field $(_window_iso "$unit_start") + ceiling ${CEILING}s"
+    say "                         (+ a ${WINDOW_DEADLINE_MARGIN_S}s margin on the ref for the stop phase; LoadState=$load)"
+    printf 'ARM_WATCHER WINDOW ref=%s ref_expiry=%s unit_deadline=%s unit_start=%s field=%s ceiling=%s margin=%s\n' \
+      "$TAKE_REF" "${TAKE_REF##*-}" "$unit_deadline" "$unit_start" "$field" \
+      "$CEILING" "$WINDOW_DEADLINE_MARGIN_S" >> "$LOG"
+  fi
+fi
 
 #: CLAUSE (7): the first log line, read before this says it started. The START line
 #: above is this script's own, so the wait is for the line AFTER the ARGV line --
