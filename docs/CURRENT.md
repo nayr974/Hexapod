@@ -256,8 +256,11 @@ decision service):
    a `boot_probe` row per deferral and recovery; `boot_probes` is a new
    top-level /health key, `HEALTH_WRITES` caught it; the unsealed history
    region was a second cost of the same `None`; LIVE 2b66f0be 03:25:11Z, the
-   trivial pass only). Then 250 (a
-   job that loses its output records success), 260's amendment (the departure row carries
+   trivial pass only). 250 DONE (68782296, LIGHT: the scheduler's
+   `_run_capped` returned SUCCESS on every non-raising path, discarding the
+   handler's status; a handler may now return skipped/held/misfire/unavailable,
+   `error` only by raising; `source='integration'` is four writers under three
+   discriminator keys; publish gx10-1's next gated restart). NOW 260's amendment (the departure row carries
    `absent_for_s`; `resolved_at` one type), 260's second amendment (the window's
    base is the room's drained instant, not the gateway's), 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
