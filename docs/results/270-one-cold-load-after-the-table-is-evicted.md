@@ -810,11 +810,22 @@ gives from the other side.
 begins `AGENT=b270w`):
 
 ```
-du -ah /tmp/claude-1000/.../scratchpad/b270w
-  4.0K  wr_serve.txt      the 86 ready/serve log lines of section 4.2
-  4.0K  init.txt          the 43 `init engine` lines
-  12K   (total)
+du -ah /tmp/claude-1000/.../scratchpad/b270w        (AT CLOSE)
+  4.0K  wr_serve.txt   the 86 ready/serve log lines of section 4.2
+  4.0K  init.txt       the 43 `core.py:354] init engine` lines
+   40K  265.orig       origin/main's copy of results 265, fetched with
+                       `git show origin/main:...` to byte-compare the
+                       amendment against it and prove 0 original lines
+                       were removed or changed
+   52K  (total)
 ```
+
+**A FIGURE OF MY OWN, RE-READ AT THE MOMENT OF QUOTING IT.** This section first
+carried **12K**, which was the honest reading when it was written and was stale
+by the time it was committed: the final verification then wrote `265.orig` into
+the same directory to run the deletion check, and the close reading is **52K**.
+A `du` "at close" taken before the last step is not at close. Corrected in its
+own commit rather than amended away, so the sequence stays visible.
 
 **A CORRECTION OF THIS WORKER'S OWN DRAFT, left in rather than quietly fixed.**
 This section first read "it sits on tmpfs, not on the engine's NVMe, so nothing
