@@ -219,3 +219,49 @@ The argument for the inequality was made from reading the writer; the
 confirmation arrived from a reading taken for a different purpose two hours
 later. Both were needed: the source said it COULD happen, the measurement
 says it HAS.
+
+### 6.4 VERIFIED, and the first write refuted the equality by 1.7 days
+
+Measured on gx10-1, 2026-10-24 02:39–02:41Z (`bench-archive/267/read264.txt`,
+`fired-arrival.txt`). The field's first write landed 2 minutes after the
+publish, from **loom**, not the expected preoccupation:
+
+```
+fired = {loom: 2026-10-24T02:40:13.361Z}
+loom's newest reflective_pass row:     2026-10-22T10:06:42.286Z
+fired >= row:  TRUE, ahead by ~1.7 days
+belief in fired:  False        <- interpretable now, loom is present beside it
+belief in last:   2026-09-07T05:00:35.762Z   <- the seed
+```
+
+**The equality control would have red-flagged a correct field within 120
+seconds of its first use, by 1.7 days.** Loom's last row-writing fire was
+2026-10-22T10:06Z and it has stamped since without writing one — the
+`pass_ is None` path at `reflective.py:578`, live, on the first write the
+field ever took. Section 6.1 argued the inequality from the writer and
+called the equality a false red; this is that false red, measured, on the
+first opportunity it had.
+
+The pair reads as designed. POSITIVE: `loom` present and bounded. NEGATIVE:
+`belief` absent from `fired` while present in `last` with a seed stamp from
+2026-09-07. The field distinguishes a seeded faculty from a fired one, which
+is the whole of 264, and the negative is licensed by the positive standing
+beside it.
+
+### 6.5 A fourth instance of the one shape, in the verifying instrument
+
+gx10-1's watcher took the bound against **preoccupation's** newest row while
+the first write came from **loom** — one faculty's stamp against another
+faculty's history. It printed `fired >= row: True`, and that `True` was
+about nobody. They caught it because loom's name was in the output and
+preoccupation's was in the query; had the first write happened to come from
+preoccupation, a pass would have been published that was not earned.
+
+The subject was hardcoded in an instrument whose subject is **whatever fires
+first**. That is the same shape as the other three — a pass condition
+encoding a path the subject takes only sometimes — now occurring in the
+instrument built to check the field rather than in the field.
+
+Four instances in one night, three of them in controls and one in the code:
+a control is not exempt from the fault it is built to catch, and the only
+thing that caught any of them was the other box reading the writer.
