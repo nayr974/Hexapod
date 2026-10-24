@@ -7,7 +7,9 @@
 # engines moved to gx10-2 (bench/17/speech-box.env). This script is what the
 # barriers call instead: it resolves the health URL from the SAME env the brain
 # reads, and keeps the barrier's shape -- `--max-time 2` per probe, one probe a
-# second, 600 tries, a timeout is a refusal to start.
+# second, a timeout is a refusal to start. The probe COUNT is `tries=` below
+# and is derived from the measured cold loads (task 265); it was 600 until
+# then.
 #
 #   deploy/wait-engine.sh tier-a|tier-b|tts|stt   wait, then exit 0
 #   deploy/wait-engine.sh tts --print-url         print the URL, probe nothing
@@ -50,12 +52,15 @@
 # the three-line edit that bench/17/speech-box.env is: if the barrier needed
 # BRAIN_VOICE_TTS_HEALTH_URL edited in lockstep with BRAIN_VOICE_TTS_URL, a
 # copy of those three lines would point the brain at gx10-2 and leave the
-# barrier waiting on a loopback engine that is deliberately stopped -- 600 s,
-# then a refusal to start. The explicit knobs stay for the engine that ever
-# serves health somewhere else than its service URL; nothing needs them today.
+# barrier waiting on a loopback engine that is deliberately stopped -- 877 s
+# at the bound below, then a refusal to start. The explicit knobs stay for the
+# engine that ever serves health somewhere else than its service URL; nothing
+# needs them today.
 # =================================================================
 
-# THE BOUND IS 600 PROBES, NOT 600 SECONDS, AND BOTH LINES NOW PRINT THE CLOCK.
+# THE BOUND IS A PROBE COUNT, NOT A SECOND COUNT, AND BOTH LINES PRINT THE
+# CLOCK. (The two "600 s" strings below are QUOTATIONS of what the 2026-10-23
+# refusals printed, not the bound; they stay at 600 whatever `tries=` becomes.)
 # Task 243's amendment (2026-10-23 21:48Z). This script used to report
 # `$((i * interval))` as the time it waited: the sum of its own sleeps, which
 # equals wall time only when every probe is instant -- i.e. never in the case
@@ -77,7 +82,33 @@ set -uo pipefail
 started_epoch="$(date -u +%s)"
 
 engine=""
-tries=600
+# THE BOUND, DERIVED FROM THE MEASURED COLD LOADS (task 265, 2026-10-24).
+# 872 probes ~= 877 s against a loopback refusal (5.4 ms a probe + 1 s interval
+# = 1.006 s a probe, 243 2.7's measured 603.6 s / 600). NOT a round number on
+# purpose: a round number reads as chosen, and this one is derived.
+#
+#   rule (written before the figures, docs/results/265 section 1.2):
+#       bound = ceil(1.5 x max(P)), P = the cold-load population
+#   max(P) = 584.464 s   (n=42, docs/results/265 section 2)
+#   ceil(1.5 x 584.464)  = 877 s
+#   ceil(877 / 1.006)    = 872 probes
+#
+# WHY IT WENT UP AND NOT DOWN. 243 set this against five loads with a worst of
+# 554.7 s and read an 8.8% margin. The engine's own log holds 42 served cold
+# loads, worst 584.5 s, so the margin was 3.3% -- and the record's component
+# maxima (weights 501.76 s, `init engine` 76.75 s on a cold compile cache,
+# multi-modal warmup 19.47 s, remainder 39.61 s) sum to 643.6 s, ALREADY ABOVE
+# the old 603.6 s bound. The engine cannot load warm on this box: its
+# checkpoint is 98.57 GiB and `weight_utils.py:866` printed 30.86-41.47 GiB of
+# available RAM at every one of the 45 starts, so every load reads from NVMe
+# and there is no fast regime to bias the bound down.
+#
+# RAISE OR LOWER THIS ONLY WITH brain.service's TimeoutStartSec, which is
+# 3 x this + 60 and is pinned to it in tests/deploy/test_unit_barriers.py by
+# test_the_three_barriers_are_in_chain_order_and_the_timeout_pays_for_them
+# (the arithmetic) and test_the_barrier_bound_covers_the_rule_over_the_
+# measured_cold_loads (that it still covers the rule).
+tries=872
 interval=1
 probe_timeout=2
 once=0

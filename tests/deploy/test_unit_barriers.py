@@ -38,6 +38,7 @@ Offline, no systemd, no engines, no `$HOME`: every subprocess gets
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import shutil
@@ -749,7 +750,8 @@ def test_the_stop_measurement_script_ships_and_is_executable():
 #   * THE THREE BARRIERS, IN CHAIN ORDER, AND THE CLOCK THAT PAYS FOR THEM.
 #     systemd charges the whole ExecStartPre chain to one `TimeoutStartSec`, so
 #     the count and the timeout have to move together; 243 raised it 1260 ->
-#     1860. The pin derives the expected timeout FROM THE BARRIERS IT COUNTS,
+#     1860 and 265 raised it 1860 -> 2676 with the bound. The pin derives the
+#     expected timeout FROM THE BARRIERS IT COUNTS,
 #     so removing a barrier or adding a fourth without touching the directive
 #     fails. Modelled on item 149's `RuntimeDirectory` pin
 #     (`tests/rules/test_body_gaze_relay.py`,
@@ -766,17 +768,42 @@ def test_the_stop_measurement_script_ships_and_is_executable():
 #     absent. The real resolution order is three-deep and first-hit-wins, and
 #     each of its three levels plus a malformed value is driven here.
 #
-# The nominal 600 is READ from the script, never retyped: it is the barrier's
-# own `tries=`, and if that default ever moves, this arithmetic has to follow.
-# Note that it is 600 PROBES and not 600 s -- ~603 s against loopback Tier A,
-# up to ~1806 s against an unreachable LAN host -- so 1860 is a nominal
-# convention and not a worst case. The unit says so at `TimeoutStartSec`.
+# The nominal is READ from the script, never retyped: it is the barrier's own
+# `tries=`, and if that default ever moves, this arithmetic has to follow.
+# Note that it is PROBES and not SECONDS -- 872 probes is ~877 s against
+# loopback Tier A, up to ~2616 s against an unreachable LAN host -- so 2676 is
+# a nominal convention and not a worst case. The unit says so at
+# `TimeoutStartSec`.
+#
+# TASK 265 DERIVED THE BOUND, 600 -> 872 PROBES. The figures below are that
+# derivation's two constants, and both are citations rather than opinions:
+# `docs/results/265-the-barrier-bound-from-the-measured-loads.md` section 2
+# (the population, n=42, and its max) and section 1.2 (the rule, committed
+# before the population was measured). They live here so that LOWERING the
+# barrier's `tries=` back under the rule is a red test and not a quiet edit.
 
 TIMEOUT_SLACK_S = 60
 
+#: Wall seconds a probe costs against a loopback REFUSAL: 5.4 ms of connect
+#: plus the 1 s interval. 243 section 2.7 measured 603.6 s for 600 probes on
+#: this box; 603.6 / 600 = 1.006. Not the LAN cost, which is the full `-m 2`.
+PROBE_WALL_COST_S = 603.6 / 600
+
+#: The worst cold load in the record, `docs/results/265` section 2: container
+#: `StartedAt` -> the engine's own `Application startup complete`, over the 42
+#: served cold loads in the engine log. A MEASUREMENT, frozen here on purpose.
+WORST_COLD_LOAD_S = 584.464
+
+#: The rule, written before the figures (`docs/results/265` section 1.2):
+#: `ceil(1.5 x max(P))`. Spelled as the arithmetic, not as its answer.
+RULE_BOUND_S = math.ceil(1.5 * WORST_COLD_LOAD_S)
+
 
 def _waiter_default_tries() -> int:
-    """`tries=600` out of `deploy/wait-engine.sh`, by name.
+    """The `tries=` default out of `deploy/wait-engine.sh`, by name.
+
+    872 since task 265, where it was derived from 42 measured cold loads; 600
+    before that, where it was inherited. The VALUE is never written here.
 
     READ, NEVER RETYPED, like `SPEECH_HOST_DEFAULT` above. The per-barrier
     nominal is one number in one place; a copy here is a second thing to go
@@ -813,7 +840,11 @@ def test_the_three_barriers_are_in_chain_order_and_the_timeout_pays_for_them():
         assert engine in ENGINES, f"{engine} is not one of {ENGINES}"
 
     nominal = _waiter_default_tries()
-    assert nominal == 600, nominal  # the tested shape; see the section note
+    # 872 since 265, where it was DERIVED; 600 before that, where it was
+    # inherited. Pinned as a literal so that moving the bound is a deliberate
+    # edit to this line and not a side effect somewhere else; what the bound
+    # has to COVER is pinned separately, and by arithmetic, below.
+    assert nominal == 872, nominal
     timeouts = _directive(text, "TimeoutStartSec")
     assert timeouts == [str(len(barriers) * nominal + TIMEOUT_SLACK_S)], (
         f"{len(barriers)} barriers x {nominal} + {TIMEOUT_SLACK_S} slack, "
@@ -821,10 +852,46 @@ def test_the_three_barriers_are_in_chain_order_and_the_timeout_pays_for_them():
     )
 
     # AND THE DERIVATION IS WRITTEN DOWN BESIDE THE NUMBER. 243 moved 1260 ->
-    # 1860; the arithmetic in the comment is what the next reader lowers or
-    # raises it from, so a bare number is a regression even when it is right.
-    assert "600 + 600 + 600 + 60" in text
+    # 1860, 265 moved it 1860 -> 2676; the arithmetic in the comment is what
+    # the next reader lowers or raises it from, so a bare number is a
+    # regression even when it is right.
+    assert "872 + 872 + 872 + 60" in text
     assert "NOMINAL CONVENTION, NOT A WORST CASE" in text
+
+
+def test_the_barrier_bound_covers_the_rule_over_the_measured_cold_loads():
+    """`tries=` x 1.006 s must reach `ceil(1.5 x worst measured cold load)`.
+
+    THIS IS THE ARM THE BOUND ITSELF HANGS ON, and it is the one 243 did not
+    have. 243 inherited 600 probes and checked the margin by hand against five
+    loads; 265 measured 42 and found the margin was 3.3%, not 8.8%, with the
+    record's per-phase maxima already summing ABOVE the old bound. So the
+    barrier's job is written here as arithmetic over two cited constants
+    instead of as a number to trust:
+
+        bound_wall = tries x PROBE_WALL_COST_S   >=   ceil(1.5 x max(P))
+
+    READ, NEVER RETYPED, like the nominal above: `tries` comes out of
+    `deploy/wait-engine.sh` by name, so this arm reds if the script's default
+    is lowered back under the rule -- which is exactly the edit that would put
+    a legitimate cold load back inside the barrier's reach. It reds against the
+    pre-265 default (600 x 1.006 = 603.6 s < 877 s) and that is how it was
+    checked.
+
+    IT DOES NOT PIN THE PER-PROBE CEILING, which is 243's pin and is asserted
+    where 243 put it; `--max-time` is untouched by 265.
+    """
+    tries = _waiter_default_tries()
+    bound_wall_s = tries * PROBE_WALL_COST_S
+    assert bound_wall_s >= RULE_BOUND_S, (
+        f"{tries} probes x {PROBE_WALL_COST_S:.3f} s = {bound_wall_s:.1f} s of "
+        f"bound, but the rule over n=42 cold loads (worst "
+        f"{WORST_COLD_LOAD_S} s) asks for {RULE_BOUND_S} s"
+    )
+    # And it is not absurdly over the rule either: a bound more than twice the
+    # rule would be a number nobody derived. 265 applied 872, the smallest
+    # probe count that reaches 877 s.
+    assert bound_wall_s < 2 * RULE_BOUND_S, bound_wall_s
 
 
 def test_the_unit_names_no_tier_a_address_either():

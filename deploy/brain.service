@@ -105,7 +105,9 @@
 # "answering". Both were written exactly as tts-qwen3-vc.service's barrier on
 # Tier B is, with the port moved, and task 19 Part A.1 moved that loop into
 # deploy/wait-engine.sh without changing any of it:
-#   * `-m 2` per probe, one probe a second, 600 tries;
+#   * `-m 2` per probe, one probe a second, 600 tries as task 19 moved it;
+#     the count is 872 since 265 (THE BOUND, below, and wait-engine.sh's
+#     `tries=`), and the `-m 2` per-probe ceiling is unchanged;
 #   * nothing depends on $i surviving systemd's own expansion (nothing is
 #     expanded in these two lines at all now -- see THE BARRIERS FOLLOW THE ENV
 #     FILE below);
@@ -185,15 +187,26 @@
 # to read as broken on a thinking model -- none of which fits a three-knob curl
 # script. If that failure is ever actually seen, this is the line to change.
 #
-# THE BOUND IS 600 PROBES, NOT 600 SECONDS, and the three barriers DO NOT have
+# THE BOUND IS 872 PROBES, NOT 872 SECONDS, and the three barriers DO NOT have
 # the same wall bound despite carrying the same number
-# (deploy/wait-engine.sh:61-63, :158-168). Tier A is loopback, where a refused
-# connection costs 5.4 ms a probe, so 600 probes is ~603 s there. The speech
-# barriers reach a LAN host under the remote arm, where a DROPPED packet costs
-# the full `-m 2`, so the same 600 probes can be ~1806 s. The refusal line's
-# `$((i * interval))` (:170) prints "600 s" either way, which is a reading to
-# distrust. Kept at 600 for all three anyway: it is the shape task 09 Part B
-# tested, and TimeoutStartSec below is the real ceiling.
+# (deploy/wait-engine.sh's `tries=` and its derivation). Tier A is loopback,
+# where a refused connection costs 5.4 ms a probe, so 872 probes is ~877 s
+# there. The speech barriers reach a LAN host under the remote arm, where a
+# DROPPED packet costs the full `-m 2`, so the same 872 probes can be ~2616 s.
+# The refusal line prints the CLOCK and the probe count separately since 243's
+# amendment, so neither figure has to be inferred from the other. Kept at one
+# number for all three: task 265 measured THIS box's Tier A engine and nothing
+# else, and TimeoutStartSec below is the real ceiling.
+#
+# WHAT 265 CONSIDERED AND DID NOT DO: give Tier A its own `--tries 872` on its
+# ExecStartPre line and leave the default at 600 for the two LAN barriers,
+# which would make TimeoutStartSec 872 + 600 + 600 + 60 = 2132 instead of 2676
+# and would not lengthen the wait on a dead speech box. Not done because the
+# brief (docs/tasks/265, step 2) asks for the clock re-derived from THREE
+# probes at the new bound, and because one nominal for three barriers is the
+# shape the pin in tests/deploy/test_unit_barriers.py was built to defend. The
+# arithmetic for the alternative is written here so the next reader can take
+# it without re-deriving it.
 #
 # WHAT THIS BARRIER DOES NOT COVER. The stable-prefix alignment latch:
 # `_align()` is called ONCE, at brain/src/brain/app.py:2395, and its failure
@@ -204,7 +217,7 @@
 # not read this barrier as covering it, and app.py is untouched here.
 #
 # AND `curl -sf` READS ANY NON-2XX AS DOWN, so a Tier A /health behind a key
-# would answer 401 and this barrier would wait out its 600 probes on an engine
+# would answer 401 and this barrier would wait out its 872 probes on an engine
 # that is fine. The TTS and STT barriers already carry exactly that exposure;
 # nothing in this chain is keyed today and nothing is changed for it here.
 #
@@ -213,15 +226,15 @@
 # `http://127.0.0.1:18801/health`, in the line. Task 19 points this brain at
 # gx10-2's speech engines by editing three URLs in
 # ~/.config/hexapod/brain.env (bench/17/speech-box.env), and with a literal
-# loopback address here the first restart after that edit would wait 600 s on
+# loopback address here the first restart after that edit would wait 877 s on
 # an engine THIS box has deliberately stopped, and then refuse to start. Both
 # barriers now call deploy/wait-engine.sh, which resolves the health URL from
 # the same keys the brain itself reads -- BRAIN_VOICE_TTS_URL and
 # BRAIN_VOICE_STT_URL, scheme + authority + /health, ws:// becoming http:// --
 # with BRAIN_VOICE_TTS_HEALTH_URL and BRAIN_VOICE_STT_HEALTH_URL as explicit
 # overrides and loopback as the default. The loop is unchanged in every respect
-# that was tested (`-m 2` per probe, one probe a second, 600 tries, a timeout is
-# a refusal to start); it moved into the script.
+# that was tested (`-m 2` per probe, one probe a second, 600 tries at the time,
+# 872 since 265, a timeout is a refusal to start); it moved into the script.
 #
 # WHY A SCRIPT AND NOT `${VAR}` IN THIS LINE. systemd does expand `${VAR}` in an
 # ExecStartPre command line from EnvironmentFile= -- systemd.service(5) on this
@@ -356,7 +369,7 @@ ExecStartPre=/bin/mkdir -p %h/.local/share/hexapod
 # refused by the barrier that names its ROOT and not a symptom. /health and not
 # a completion, because on this engine the 200 and the serve line are the same
 # readiness (n=3, 243 step 0) -- a completion would also catch a model that
-# cannot generate, and that is what was traded away. 600 probes is ~603 s HERE,
+# cannot generate, and that is what was traded away. 872 probes is ~877 s HERE,
 # because Tier A is loopback; that is not the wall bound the two LAN barriers
 # below have. This removes the boot race ONLY, NOT the stable-prefix alignment
 # latch (app.py:2395, :4405-4412), which a Tier A dying after this barrier
@@ -497,34 +510,52 @@ SuccessExitStatus=143
 
 # The engines take minutes; this process takes under a second once the barriers
 # clear. systemd charges the WHOLE ExecStartPre chain to this clock and there
-# are now THREE 600 s barriers on it -- Tier A, TTS, STT, the first added in
-# 243 -- so 600 + 600 + 600 + 60 (startup; **1 s** measured in task 09 Part B
-# from `systemctl --user start` to /health 200 against a warm chain -- the store
-# opens, the prefix alignment costs four /tokenize calls in 101 ms, and the
-# socket is up 111 ms after the first log line) = 1860.
+# are now THREE 872-probe barriers on it -- Tier A, TTS, STT, the first added
+# in 243 -- so 872 + 872 + 872 + 60 (startup; **1 s** measured in task 09 Part
+# B from `systemctl --user start` to /health 200 against a warm chain -- the
+# store opens, the prefix alignment costs four /tokenize calls in 101 ms, and
+# the socket is up 111 ms after the first log line) = 2676.
 #
-# THE 600 s PER BARRIER IS A NOMINAL CONVENTION, NOT A WORST CASE (243,
-# 2026-10-22). Each barrier's bound is 600 PROBES, not 600 s, and a probe
+# 1860 -> 2676 BECAUSE THE BARRIER'S BOUND MOVED, 600 -> 872 PROBES (task 265,
+# 2026-10-24). The bound is now DERIVED and not inherited: rule first
+# (docs/results/265 section 1.2, committed before any figure was computed),
+# then `ceil(1.5 x max(P))` over the cold-load population the engine's own log
+# holds -- n=42, max 584.464 s -> 877 s -> 872 probes at 1.006 s a probe.
+# wait-engine.sh's `tries=` carries that arithmetic; this directive is
+# 3 x it + 60 and a test pins the two together.
+#
+# WHAT 265 FOUND THAT 243 COULD NOT. 243 sized this from five loads with a
+# worst of 554.7 s and read an 8.8% margin against 603.6 s. The engine log
+# holds 42 served cold loads (45 starts, 3 of which never served), worst
+# 584.5 s -- a 3.3% margin -- and the record's per-phase maxima sum to 643.6 s,
+# which is ABOVE the old 603.6 s bound. A load that is both compile-cache cold
+# (`init engine` 76.75 s against a 21.6-28.4 s body) and on the slowest weight
+# read seen (501.76 s) is therefore a load the OLD barrier would have killed,
+# and killing one costs a Restart=on-failure cycle, not a slow start.
+#
+# THE PROBE COUNT IS A NOMINAL CONVENTION, NOT A WORST CASE (243, 2026-10-22,
+# and that still holds). Each barrier's bound is 872 PROBES, not 872 s, and a probe
 # against an UNREACHABLE host costs the full `-m 2` where a loopback refusal
 # costs 5.4 ms -- so three barriers against three unreachable hosts would be
-# ~5400 s and would still be running when this clock fires. This unit has never
-# been sized for that and is deliberately not being sized for it now: 1860 is
-# three NOMINAL barriers plus 60 s of slack, and a chain that far gone should
-# refuse to start rather than wait an hour and a half. What 1860 is sized for
-# is the measured cold load: container start -> `Application startup complete`
-# 536.27 / 542.84 / 532.21 s over n=3 on this box (243 step 0, max 542.84), to
-# which a `docker stop -t 30` inside the window adds up to 30 s.
+# ~7850 s and would still be running when this clock fires. This unit has never
+# been sized for that and is deliberately not being sized for it now: 2676 is
+# three NOMINAL barriers plus 60 s of slack. WHAT THAT COSTS, SAID PLAINLY: a
+# chain that is simply down now sits in `activating` for 2676 s (44.6 min)
+# before this clock ends the attempt, where it used to be 1860 s (31 min). The
+# robot is absent either way in that case -- the trade bought is that a
+# legitimate load is no longer killed, and what it costs is 13.6 min of extra
+# delay before the journal says so.
 #
 # THIS CLOCK, NOT StartLimitBurst, IS WHAT ENDS A BAD START. With attempts
-# costing 603-1860 s and StartLimitIntervalSec=10s, the limiter can never
+# costing 877-2676 s and StartLimitIntervalSec=10s, the limiter can never
 # accumulate 5 attempts, so Restart=on-failure retries indefinitely; on
 # 2026-10-08 the unit failed twice with Result=timeout at a 21 min 06 s period
 # (this clock + RestartSec) and was ended by an operator, not by systemd.
 #
-# Lower this only together with the three 600s in the barriers, and RAISE IT
-# WITH THEIR COUNT: one more barrier is one more 600 here. A test pins the two
+# Lower this only together with the three 872s in the barriers, and RAISE IT
+# WITH THEIR COUNT: one more barrier is one more 872 here. A test pins the two
 # together (tests/deploy/test_unit_barriers.py).
-TimeoutStartSec=1860
+TimeoutStartSec=2676
 
 Restart=on-failure
 RestartSec=5s
