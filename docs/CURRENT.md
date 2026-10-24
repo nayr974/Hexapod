@@ -9,7 +9,11 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `79e74949` (brain-only restart 2026-10-24 02:38:02Z,
+- Live tree on gx10-1: `2b66f0be` (brain-only restart 2026-10-24 03:25:11Z,
+  child 1211856; 252 live: `/health.boot_probes` present, outstanding empty,
+  the first two `boot_probe` rows ever on both transitions; the engine was up,
+  so the deferred-and-recovered path is UNEXERCISED until an engine outage
+  spans a brain boot) over `79e74949` (brain-only restart 2026-10-24 02:38:02Z,
   child 1150769; 264's `fired` field live, first write loom 02:40:13Z, belief
   absent, its `last` the seed) over `c3bfebc4` (brain-only restart 2026-10-24 01:53:59Z,
   child 1093109; 262's scan live: reverie 36 items, curiosity 353 scanned) over
@@ -251,7 +255,8 @@ decision service):
    outstanding boot probe on the warm loop's cadence, no counter, no backoff;
    a `boot_probe` row per deferral and recovery; `boot_probes` is a new
    top-level /health key, `HEALTH_WRITES` caught it; the unsealed history
-   region was a second cost of the same `None`; publish gx10-1's). Then 250 (a
+   region was a second cost of the same `None`; LIVE 2b66f0be 03:25:11Z, the
+   trivial pass only). Then 250 (a
    job that loses its output records success), 260's amendment (the departure row carries
    `absent_for_s`; `resolved_at` one type), 260's second amendment (the window's
    base is the room's drained instant, not the gateway's), 269 (the intents

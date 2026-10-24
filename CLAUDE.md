@@ -709,6 +709,10 @@ appended there and the rule line here added or amended. Compacted
   handed, refuses when they differ; a glob is discovery, never a write's
   target; a suite count travels as passed PLUS skipped with the skip set
   named. (incidents: 220; 215; 210)
+- `/health` on the brain's port and the console's `/api/health` are different
+  surfaces: `HEALTH_WRITES` is an equality over the BRAIN's route (38 keys);
+  the console's is a curated summary (20) and a key absent there proves
+  nothing. (incidents: 252 publish, 2026-10-24)
 - A watcher's completion drives the next action: the read is SCHEDULED. A
   fail-open path writes a row or counter; a restart step line reads the
   first unit of real work (`stt_source`) beside the counts; a local interface

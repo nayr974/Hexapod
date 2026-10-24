@@ -5080,3 +5080,7 @@ gx10-1 measured that `push_gate.sh`'s comment "the 62 archived gates/test.log fi
 ## 2026-10-23 21:31Z: 262, the count-only console hid his data from him
 
 Ryan, verbatim: "why can't I see the curiosities in the UI?" and "in fact all of these sub tabs don't show the actual lists". The think tab's cards (Curiosities, Reverie, Domains, Rhythm) drew tiles and bucket counts from routes that return no key, applying the record rule (a `curiosity.<slug>` key is his words) to his own console on his own box behind `CONSOLE_TOKEN`, a page that already renders his live chat. The rule is scoped: records, logs, tests and messages count and never list; the console lists. Brief 262 adds item routes and lists to every count card.
+
+## 2026-10-24 03:27Z: 252's publish, the console's /api/health is not the brain's /health
+
+gx10-1, verifying 252 live, read the console's `/api/health` (a curated 20-key summary), saw `boot_probes` absent and was a step from reporting that 252 published nothing; the brain's own `/health` on 18792 carries 38 top-level keys including it, and `HEALTH_WRITES` (`brain/row_keys.py`) is an equality over that route. The publish site in `app.py` is unconditional, so the key could not have been missing. Rule line added.
