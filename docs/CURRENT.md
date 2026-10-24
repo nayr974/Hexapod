@@ -11,7 +11,7 @@ means this file is behind and the handoff wins.
 
 - gx10-1 WENT DOWN HARD 2026-10-24 10:00:00Z and came back 18:21:02Z (8 h
   21 m; the journal stops mid-stream, no shutdown entry, no fault line in the
-  last ten minutes: power loss or a hard reset, cause not claimed; console login
+  last ten minutes: Ryan, 2026-10-24: "the power was off"; console login
   18:25:10Z). The brain, engine and perception re-start by their units on the
   same tree; gates272b died mid-suite (LOST MEASUREMENT, not a red), re-armed as
   gates272c on d79232fb at 18:28Z.

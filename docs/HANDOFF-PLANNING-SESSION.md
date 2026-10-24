@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 18:35Z: RYAN on gx10-1's 10:00Z to 18:21Z gap: "the power was off". Cause closed; no box fault. OPEN ON RYAN: 109 and the standing five.
+
 ## 2026-10-24 18:29Z: gx10-1 WAS DOWN HARD 10:00:00Z to 18:21:02Z (8 h 21 m): journal stops mid-stream, no shutdown entry, zero fault lines in the last ten minutes; power loss or hard reset, cause not claimed; console login 18:25:10Z. Units bring brain, engine and perception back unaided (perception queued After=brain). gates272b died mid-suite, LOST MEASUREMENT not red; 272 rebased onto d79232fb and re-armed as gates272c 18:28Z. Owed by gx10-1 after 272: the live window_base census for 260. OPEN ON RYAN: what happened to gx10-1 at 10:00Z; 109 and the standing five.
 
 ## 2026-10-24 14:07Z: gx10-2 DONE 260's second amendment (c124382a, LIGHT, 10,267 passed / 14 skipped): the reply window's base is re-stamped when the `body.speaker` row lands, on the brain's monotonic clock at the write (results 260's 10.2 part); publish at gx10-1's next gated restart. The 2026-10-24 nightly red was gx10-2's pre-check and the nightly voiding each other's census on origin's be5d43db, not a repo red (10.9 part). gx10-2 next: 269. OPEN ON RYAN: 109 and the standing five.
