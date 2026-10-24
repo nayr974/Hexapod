@@ -186,6 +186,7 @@ __all__ = [
     "BODY_SPEAKER_EVENT",
     "BODY_SPEAKER_PLAYED_S",
     "BODY_SPEAKER_SAMPLES_OUT",
+    "BODY_SPEAKER_WINDOW_BASE",
     "BODY_GAZE_ASIDES_EVENT",
     "GAZE_ASIDES_BAND_ERROR",
     "GAZE_ASIDES_DEFERRED",
@@ -3155,6 +3156,33 @@ BODY_SPEAKER_PLAYED_S = "played_s"
 #: `cleared_samples`, a discard counter, and the count that measures playback
 #: was not on the row at all. Declared, not read by anything today.
 BODY_SPEAKER_SAMPLES_OUT = "samples_out"
+#: **260 AMENDMENT (2026-10-24): WHICH INSTANT THE REPLY WINDOW IS MEASURED
+#: FROM FOR THIS RUN**, written on the row whose arrival decides it.
+#:
+#: 260 shipped with the window's base at the GATEWAY's drain -- the instant
+#: this process stopped handing the socket PCM -- and results 267 measured the
+#: room draining 1.929 s later, so the first turn after a reply missed a 30 s
+#: window by 0.754 s that the room's own end would have admitted. The base is
+#: now RE-STAMPED when this row's frame lands, which is the brain's first
+#: knowledge that the device finished playing.
+#:
+#: **IT RECORDS THE OUTCOME, NOT THE OCCASION, which is why the key is worth
+#: a row at all.** The row's existence already says a report arrived; what it
+#: cannot say is whether the re-stamp TOOK -- it is refused for a run the
+#: addressing state is not holding a base for, for a CLOSED state, and for a
+#: report later than `addressing.SPEAKER_REPORT_BOUND_S` past the gateway's
+#: drain. So `speaker` and `gateway` here are two different histories for one
+#: row shape, and a census that found only the row could not tell them apart.
+#: A turn with NO row of this kind is on the gateway base by that absence,
+#: which is the one case this key cannot carry and the reason the absence is
+#: written down here instead.
+#:
+#: THE VALUES ARE THE ADDRESSING LAYER'S (`social/rows.py:ADDRESSING_BASES`),
+#: which aliases this constant rather than spelling the key a second time.
+#: `brain/body/` must not import `social/` (personality.md 3.2), so the value
+#: arrives through the callback `brain/app.py` binds and this module never
+#: names one.
+BODY_SPEAKER_WINDOW_BASE = "window_base"
 #: TASK 168 ITEM 2, 2026-10-14. ONE ROW PER CHANGE OF THE GAZE RELAY'S DROP
 #: STATE: frames being offered to the policy and every one refused, then not.
 #:

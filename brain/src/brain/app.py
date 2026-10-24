@@ -2660,6 +2660,11 @@ class Brain:
         # every reconnect the body makes.
         self.identity = BrainIdentity(self.store, configured=cfg.brain_id)
         self.body_telemetry = BodyTelemetry(self.store)
+        # 260 AMENDMENT: the window's base is re-stamped off this object's
+        # `speaker_report`, which is the brain's first knowledge that the
+        # ROOM went quiet. Bound here and not in the lifespan, so a test can
+        # drive the bind (`_bind_speech_end_stamp`'s reason, one hook over).
+        self._bind_speaker_base(self.body_telemetry)
         # Task 39 Part E. The double tap is the SAME mute the console's button
         # sets (Ryan, 2026-09-15 05:57Z), so the switch is built here, beside
         # the store it writes, and both askers hold this one object. The
@@ -3129,11 +3134,39 @@ class Brain:
             return
         writer.bind_speech_ended(self._addressing_speech_ended)
 
-    def _addressing_speech_ended(self, reason: str) -> str | None:
+    def _addressing_speech_ended(self, reason: str,
+                                 run_id: str | None = None) -> str | None:
         """The robot's audio stopped. Re-stamps the window's base (260)."""
         if self.gates is None:
             return None
-        return self.gates.note_speech_ended(reason)
+        return self.gates.note_speech_ended(reason, run_id)
+
+    def _bind_speaker_base(self, telemetry: Any) -> None:
+        """260 AMENDMENT: give the body's telemetry the window's re-stamp.
+
+        `_bind_speech_end_stamp` above is the GATEWAY's drain and this is the
+        ROOM's, 1.929 s later on results 267's measurement, which is the
+        instant RYAN-DECISIONS 103 names. The two binds are separate methods
+        for one reason: they hang off two different objects that arrive at
+        two different points of the start-up, and a bind buried in the
+        lifespan is asserted by nobody -- `step_tick` and `step_robot_spoke`
+        shipped green and unreachable for nine days that way.
+
+        **THE DIRECTION IS WHY THIS IS A CALLBACK.** `brain/body/` must not
+        import `social/` (personality.md 3.2), so the telemetry is HANDED the
+        question rather than asking it, exactly as `body.gaze_asides`' window
+        is handed down. The callable resolves `self.gates` AT THE CALL, so a
+        process with no gate stack answers None instead of raising.
+        """
+        if telemetry is None:
+            return
+        telemetry.set_window_base(self._addressing_speaker_base)
+
+    def _addressing_speaker_base(self, run_id: str | None) -> str | None:
+        """The Pi's speaker report landed: which base this run is on."""
+        if self.gates is None:
+            return None
+        return self.gates.note_speaker_drained(run_id)
 
     def _addressing_arrival(self, who: str | None) -> str | None:
         """Opener 2: perception saw somebody arrive and the robot is greeting.

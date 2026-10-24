@@ -516,11 +516,49 @@ ADDRESSING_SPOKE_AT = "spoke_at"
 #: survives a restart and then closes on the first empty tick after it, which
 #: is the fault 260 fixes wearing a restart for a disguise.
 ADDRESSING_ABSENT_SINCE = "absent_since"
+#: **260 AMENDMENT (2026-10-24): WHICH RUN'S AUDIO THE BASE BELONGS TO.**
+#:
+#: The re-stamp arrives on the Pi's `speaker_report`, which is keyed by
+#: `run_id` and by nothing else, and the brain has runs the body never spoke
+#: and runs the body started without it (contract invariant 11). Without this
+#: field the only way to match a report to the base in force would be "the
+#: most recent one", which is `turn/played.py`'s per-session slot -- the
+#: silent, cumulative failure that module exists to refuse: a reply whose own
+#: report never came would quietly take the NEXT reply's.
+#:
+#: None when the base is the occasion's (`step_robot_spoke` fires before
+#: `perform` and no run has been named yet) or when there is no base at all.
+ADDRESSING_SPOKE_RUN = "spoke_run"
+#: **260 AMENDMENT (2026-10-24): WHICH INSTANT `spoke_at` IS, in one word.**
+#: `gateway` is this process's drain, `speaker` the Pi's report. None iff
+#: `spoke_at` is None, so the pair can never say "a base of no kind".
+#:
+#: It is also the idempotence guard: a second report for a run already
+#: re-stamped is refused here rather than walking the base forward, because
+#: `window_left` subtracts this stamp from a live `now` and a base that
+#: drifts later on a duplicate frame is a window that quietly grows.
+ADDRESSING_SPOKE_BASE = "spoke_base"
 ADDRESSING_STATE_KEYS: frozenset[str] = frozenset({
     ADDRESSING_STATE, ADDRESSING_WHO, ADDRESSING_SINCE, ADDRESSING_OPENED_BY,
     ADDRESSING_TOKEN, ADDRESSING_OVERHEARD, ADDRESSING_SPOKE_AT,
-    ADDRESSING_ABSENT_SINCE,
+    ADDRESSING_ABSENT_SINCE, ADDRESSING_SPOKE_RUN, ADDRESSING_SPOKE_BASE,
 })
+
+#: THE TWO BASES, AND THE KEY THE `body.speaker` ROW CARRIES THEM UNDER.
+#:
+#: The key is ALIASED from `row_keys` rather than spelled again: the row is
+#: written in `brain/body/telemetry.py`, which must not import this package
+#: (personality.md 3.2, the same direction `body.gaze_asides`' window is
+#: handed down across), so one of the two sides has to hold the string and the
+#: other has to import it. `row_keys` is where `body.speaker`'s other keys
+#: already live, and the alias is what makes "reader and writer share the key
+#: as one constant" true across that boundary instead of nearly true.
+ADDRESSING_BASE_GATEWAY = "gateway"
+ADDRESSING_BASE_SPEAKER = "speaker"
+ADDRESSING_BASES: frozenset[str] = frozenset({
+    ADDRESSING_BASE_GATEWAY, ADDRESSING_BASE_SPEAKER,
+})
+ADDRESSING_BASE_KEY = _row_keys.BODY_SPEAKER_WINDOW_BASE
 
 #: THE TRANSITION ROW'S FIELDS (`social.addressing` in the ledger). `chars` is
 #: the utterance's LENGTH and the row carries no text, ever (CLAUDE.md: a
@@ -1238,6 +1276,12 @@ __all__ = [
     "ADDRESSING_STATE",
     "ADDRESSING_STATES",
     "ADDRESSING_STATE_KEYS",
+    "ADDRESSING_BASE_KEY",
+    "ADDRESSING_BASES",
+    "ADDRESSING_BASE_SPEAKER",
+    "ADDRESSING_BASE_GATEWAY",
+    "ADDRESSING_SPOKE_BASE",
+    "ADDRESSING_SPOKE_RUN",
     "ADDRESSING_TO",
     "ADDRESSING_TOKEN",
     "ADDRESSING_WHO",

@@ -3060,7 +3060,8 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
 
-    def note_speech_ended(self, reason: str | None = None) -> str | None:
+    def note_speech_ended(self, reason: str | None = None,
+                          run_id: str | None = None) -> str | None:
         """260 STEP 2: the robot's audio stopped -- the window's REAL base.
 
         The producer for `step_speech_ended`, wired to the falling edge of
@@ -3082,6 +3083,15 @@ class GateStack:
         **THE STAMP IS THIS CLOCK'S**, for the reason `note_robot_spoke`
         gives: `spoke_at` is compared against `window_left`'s `now`.
 
+        **AND IT IS STILL PROVISIONAL SINCE THE 2026-10-24 AMENDMENT.** The
+        gateway's drain is 1.929 s before the room's (results 267), so this
+        stamp now also records WHICH RUN it belongs to and
+        `note_speaker_drained` below supersedes it when the Pi's report for
+        that run lands. `run_id` is the one the falling edge already carried
+        (`speaking_state.SpeakingWriter.note`); None leaves the base
+        unmatchable and therefore un-re-stampable, which is the gateway
+        fallback reached by absence rather than by a branch.
+
         Returns the step's `why`, or None when the gate is off. Never raises:
         a base that cannot be re-stamped leaves the provisional one standing,
         which is the pre-260 behaviour and not a new failure.
@@ -3090,12 +3100,49 @@ class GateStack:
             return None
         try:
             step = _addressing_mod().step_speech_ended(
-                self.addressing, now=self.clock.now())
+                self.addressing, now=self.clock.now(), run_id=run_id)
             self._addressing_apply(step)
             return str(step.why)
         except Exception as exc:  # noqa: BLE001
             log.debug("addressing: the end of the robot's speech (%s) was "
                       "not noted", reason, exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
+    def note_speaker_drained(self, run_id: str | None) -> str | None:
+        """260 AMENDMENT: the Pi's speaker report landed. Re-stamp the base.
+
+        The producer for `step_speaker_drained`, wired to
+        `brain/body/telemetry.py:speaker_report` through the callback
+        `app._bind_speaker_base` installs, and called BEFORE that row is
+        written so its answer can ride it.
+
+        **IT RETURNS THE BASE AND NOT THE `why`**, which every other producer
+        here returns, because the caller writes the answer onto a ledger row
+        rather than logging it: `gateway` or `speaker`, the one word that
+        says whether the re-stamp took. A `None` return means the gate is OFF
+        or the step raised -- the two cases where the brain has no opinion --
+        and the row then carries no base at all rather than a guess.
+
+        **IT CROSSES NO IMPORT.** `brain/body/` must not import `social/`
+        (personality.md 3.2), which is why this is a callback bound in
+        `app.py` and not a call: the body's telemetry names the KEY, which
+        lives in `row_keys`, and never a value.
+
+        Never raises, for the reason every gate here does not: a window base
+        is not worth a dropped telemetry frame.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            step = _addressing_mod().step_speaker_drained(
+                self.addressing, now=self.clock.now(), run_id=run_id)
+            self._addressing_apply(step)
+            return None if step.base is None else str(step.base)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the speaker report for %s was not noted",
+                      run_id, exc_info=True)
             if self._swallowed is not None:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None

@@ -143,6 +143,14 @@ class SpeakingWriter:
     def bind_speech_ended(self, callback: Any) -> None:
         """260 STEP 2: who to tell when the robot's audio STOPS.
 
+        **THE CALLBACK TAKES `(reason, run_id)` SINCE THE 2026-10-24
+        AMENDMENT.** The run id has been on `note` since task 75 B.2 and was
+        dropped one frame short of the hook; the base the hook stamps is
+        superseded by the Pi's `speaker_report`, which is keyed by `run_id`
+        and by nothing else, so without it the re-stamp would have to match
+        on "the most recent reply" -- the per-session slot `turn/played.py`
+        exists to refuse.
+
         **THE FALLING EDGE IS ALREADY HERE AND IT IS ALREADY DEDUPED**, which
         is the whole reason the hook hangs off this class and not off the
         three call sites in `gateway_voice/session.py`. `note` writes only on
@@ -172,6 +180,7 @@ class SpeakingWriter:
         #: store row of its own, and this lock is held by every clause of
         #: every reply.
         ended = False
+        ended_run: str | None = None
         try:
             busy = bool(busy)
             with self._lock:
@@ -183,6 +192,11 @@ class SpeakingWriter:
                     return
                 self._busy = busy
                 ended = not busy
+                #: Taken INSIDE the lock with the edge, not read off `self`
+                #: afterwards: the next clause of the next reply may have
+                #: moved on by the time the hook runs, and a hook told the
+                #: wrong run would re-stamp the wrong window.
+                ended_run = str(run_id) if run_id else None
                 self._seq += 1
                 now = float(self._now())
                 row = {
@@ -213,9 +227,9 @@ class SpeakingWriter:
             #: reached the store, and the reply window's base is a fact about
             #: the audio, not about the write.
             if ended:
-                self._note_ended(str(reason or ""))
+                self._note_ended(str(reason or ""), ended_run)
 
-    def _note_ended(self, reason: str) -> None:
+    def _note_ended(self, reason: str, run_id: str | None = None) -> None:
         """Tell the end-of-speech hook, and never raise into the gateway.
 
         The same bargain the rest of this module makes: a reply is not worth
@@ -228,7 +242,7 @@ class SpeakingWriter:
         if callback is None:
             return
         try:
-            callback(reason)
+            callback(reason, run_id)
         except Exception:  # noqa: BLE001 - the hook never breaks a reply
             with self._lock:
                 self.ended_errors += 1

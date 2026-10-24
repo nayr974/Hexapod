@@ -711,3 +711,172 @@ on, not this box's to substitute. **Per CLAUDE.md: never substitute a task.**
 Pending that ruling, the base stays the gateway's drain and the `turn_marks`
 row carries no base-kind key. **Row 3.2 of `docs/architecture/personality.md`
 does not move**, because nothing about openness changed.
+
+## 10. AMENDMENT 2, BUILT: the base is re-stamped when the speaker report lands
+
+Planning's 07:37Z re-ruling adopted §9.3's route. Built 2026-10-24 on
+gx10-2.
+
+### 10.1 The answer, first
+
+`spoke_at` is still stamped at the gateway's drain and is now **provisional
+and labelled**: the state carries `spoke_run` (the run whose audio it is the
+end of) and `spoke_base` (`gateway` or `speaker`). When the Pi's
+`speaker_report` for that run reaches `brain/body/telemetry.py`, the base is
+re-stamped to the gate's reading of that instant and `spoke_base` becomes
+`speaker`. The `body.speaker` row carries `window_base` saying which base the
+run ended on. A reply with no report stays on the gateway base; so does one
+whose report is late, duplicated, or for another run.
+
+Files: `brain/social/addressing.py` (the state fields, the bound,
+`step_speaker_drained`), `brain/social/rows.py` (the vocabulary),
+`brain/row_keys.py` (`BODY_SPEAKER_WINDOW_BASE`), `brain/speaking_state.py`
+(the run id at the falling edge), `brain/turn/gates.py`
+(`note_speaker_drained`), `brain/app.py` (`_bind_speaker_base`),
+`brain/body/telemetry.py` (`set_window_base`, the key on the row).
+
+### 10.2 The new base is NOT the room's drain, and the difference matters
+
+**This is the correction to §9.1 that the ruling makes, and it is also a
+limit on what the change delivers.** The ruling takes the base from *the
+`body.speaker` row's own `ts` — the brain's clock at receipt, never the Pi's
+`frame_ts`*. So the implemented base is:
+
+> the room's drain **plus** the Pi-to-brain transport of one websocket frame,
+
+read on **this box's clock**, in the same domain as `window_left`'s `now`.
+§9.1's objection — that the room's instant is another host's clock and the
+two boxes' offset is unmeasured — is therefore **answered rather than
+accepted**: no cross-host subtraction happens anywhere in the path, and an
+arm drives a frame whose `frame_ts` is from 2020 to prove the base ignores
+it (`test_the_restamp_takes_the_gates_clock_and_never_the_pis_frame_ts`).
+
+The cost of the answer is that the base is *later* than the room's true end
+by one hop. That is the generous direction — a window that is marginally too
+long errs toward answering him, which is what decision 103 is for — and it
+is why the implementation stamps `self.clock.now()` rather than parsing the
+row's `ts`: the row's `ts` is wall-clock text and `spoke_at` is
+CLOCK_MONOTONIC. Subtracting one from the other is the two-domain fault this
+layer has already paid for twice (`from_row`'s discarded stamps; the damper
+aged across two domains, 2026-10-13). **Same event, two clock domains, and
+the arithmetic happens in one of them.**
+
+### 10.3 The bound: 5.0 s, and what sets it
+
+`addressing.SPEAKER_REPORT_BOUND_S = 5.0`, measured from the gateway's
+drain. The lag it must clear is the 1.5–2.0 s of `turn/played.py` and
+results 267's 1.929 s. Three jobs fix the value and only the first is
+measurement:
+
+1. clear the measured lag with room for a loaded Pi or a reconnecting socket
+   (contract 2.4's 250 ms–5 s backoff): **2.5× the measured maximum**;
+2. stay small against `REPLY_WINDOW_S`: 5.0 is **a sixth of 30.0**, so the
+   worst admitted re-stamp lengthens the window by a sixth — less than the
+   tick cadence already overshoots (results 266 measured closes at 30.012 to
+   41.691 s against a 30.000 s bound);
+3. stay short against the gap between the drain and his answer: the one such
+   gap results 267 measured is 30.754 s. **That is one gap, not a
+   distribution**, and it is cited as an order of magnitude.
+
+**Nothing waits on the bound and no timer exists.** The fallback is the
+*absence* of a re-stamp, because the gateway base is already standing. A
+scheduled fallback would be a clock that can fire late; this one cannot fire
+at all.
+
+### 10.4 Five refusals, and why each is a refusal and not a `max()`
+
+`step_speaker_drained` leaves the provisional base standing for: a CLOSED
+state or no base; a run the state is not holding; a run already re-stamped;
+a report later than the bound; and a report **earlier** than the gateway's
+drain. The last is a guard against a *reading* rather than a scenario — no
+clock in this process should produce it, `max()` would have hidden it, and a
+base that can only move forward is a sentence a reader can check.
+
+The run-id match is `turn/played.py`'s argument reused: a per-session slot
+hands a reply the previous reply's figure whenever its own report is
+missing, which is a silent, cumulative error. There is no nearest-in-time
+arm to fall into.
+
+### 10.5 Why the row carries the base, and what it answers
+
+Results 266: *"The speech-end re-stamp is WIRED end to end … and whether it
+fired is unfindable: it writes no row."* It now writes one, on the row whose
+arrival decides it. The key records the **outcome, not the occasion**: the
+row's existence already says a report arrived, and `window_base` says
+whether the re-stamp took. `speaker` and `gateway` on an otherwise identical
+row shape are two different histories, and a census that found only the row
+could not tell them apart.
+
+The transition row carries nothing about the base — the 05:09Z ruling (a)'s
+reasoning holds and is the reason the carrier moved here: 320
+`social.addressing` rows against 12,598 `turn_marks` (gx10-1's counts) means
+a close row would report the base in force at the close, not the one
+measured from.
+
+A turn with **no** `body.speaker` row is on the gateway base by that
+absence. That is the one case the key cannot carry, which is why it is
+written down here.
+
+### 10.6 Where the import boundary sits
+
+`brain/body/` must not import `social/` (personality.md 3.2). The telemetry
+is **handed** the question: `app._bind_speaker_base` installs
+`Brain._addressing_speaker_base` through `BodyTelemetry.set_window_base`,
+the same direction `body.gaze_asides`' window is handed down. The body names
+the **key** (`row_keys.BODY_SPEAKER_WINDOW_BASE`) and never a **value**; the
+two values live in `social/rows.py`, which aliases that same constant as
+`ADDRESSING_BASE_KEY` so the two sides provably share one string.
+`set_window_base` is a setter and not a bare attribute, for
+`set_gaze_target`'s reason: a wrong object here would make every row say the
+window was never re-stamped, which is indistinguishable from the true
+reading on a robot whose Pi is silent. `window_base_errors` on the telemetry
+snapshot is what tells a broken hook from no hook.
+
+### 10.7 The run id was already at the edge
+
+`SpeakingWriter.note` has taken `run_id` since task 75 B.2 and
+`_note_ended` dropped it one frame before the hook. The amendment's wiring
+is therefore two frames, not a new channel: `note` captures the id **inside
+the lock with the edge** (the next clause of the next reply may have moved
+on by the time the hook runs) and the callback signature becomes
+`(reason, run_id)`.
+
+### 10.8 The arms, and the pre-fix red
+
+`tests/rules/test_260_window_base_is_the_rooms_end.py`, 21 arms, every one
+driven at a producer: the speaking writer's falling edge for the gateway
+base, and a real `speaker_report` frame from the body's own builder
+(`body.frames.speaker_report`, schema-checked against the frozen contract)
+through the real dispatcher for the room's.
+
+The two the amendment names:
+
+* `test_a_report_at_t_plus_1_9_leaves_his_reply_at_t_plus_30_5_inside` —
+  drain at t, report at t+1.9, his reply at t+30.5: **OPEN**.
+* `test_a_reply_with_no_speaker_report_stays_on_the_gateway_base` — the
+  fallback, and the first arm's control.
+
+**SEEN RED ON THE PRE-FIX CODE.** `step_speaker_drained`'s re-stamping
+return was mutated to the refusal branch (anchor count asserted 1 before
+the write, `.pyc` dropped, file restored byte-identical after and checked
+with `diff -q`). **6 of 21 failed**, headed by the named arm at
+`1000.0 != 1001.9`; the fallback arm stayed **green**, which is what makes
+the pair a control rather than a window that grew for everybody.
+
+### 10.9 What this does NOT do
+
+* **It does not re-derive §9.2's "1 turn in 19".** That count is 267's D
+  column, measured on the Pi's clock; the implemented base is D plus one
+  transport hop, read on this box's clock. The two are not the same column
+  and gx10-2 has no store to re-cut it from. The brief's figure stands as
+  the planning session published it, and the live count is **owed to
+  gx10-1** after the publish: `body.speaker` rows grouped by `window_base`,
+  and his turns' gaps against the re-stamped base.
+* **It publishes no new health key.** The state row carries `spoke_base` and
+  `spoke_run`, so `/health.social.addressing` can grow them without a writer
+  change; nothing here adds one.
+* **It takes no position on whether a `speaker` base should also close**
+  anything. `step_speaker_drained` moves a base and transitions nothing, for
+  `step_speech_ended`'s reasons.
+
+Row 3.2 of `docs/architecture/personality.md` moves with this landing.

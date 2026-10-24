@@ -70,6 +70,14 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
     260 step 2 added `step_speech_ended`, whose production caller is
     `turn/gates.py`'s `note_speech_ended` -- reached from the falling edge of
     `speaking_state.SpeakingWriter.note`, bound by `Brain._bind_speech_end_stamp`.
+
+    260's 2026-10-24 amendment added `step_speaker_drained`, whose production
+    caller is `turn/gates.py`'s `note_speaker_drained` -- reached from
+    `brain/body/telemetry.py:speaker_report`, bound by
+    `Brain._bind_speaker_base`. It is a SEVENTH arriving wired, which is what
+    this pin is for: the amendment's whole subject is a base that was stamped
+    at the wrong edge, and a re-stamp nobody called would read exactly like
+    the robot's room never going quiet.
     """
     import ast
     import pathlib
@@ -79,7 +87,7 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
     steps = {n for n in dir(addr) if n.startswith("step_")}
     assert steps == {"step_voice", "step_arrival", "step_wake",
                      "step_robot_spoke", "step_speech_ended",
-                     "step_tick"}, sorted(steps)
+                     "step_speaker_drained", "step_tick"}, sorted(steps)
 
     called: set[str] = set()
     for path in sorted(src.rglob("*.py")):
@@ -559,7 +567,7 @@ def test_A_HOOK_THAT_RAISES_NEVER_REACHES_THE_GATEWAY(store):
     COUNTED rather than swallowed silently, so `/health` can tell a hook that
     is wired and failing from a robot that has not spoken."""
     writer = speaking_writer(store)
-    writer.bind_speech_ended(lambda reason: (_ for _ in ()).throw(
+    writer.bind_speech_ended(lambda reason, run_id: (_ for _ in ()).throw(
         RuntimeError("the gate stack went away")))
 
     writer.note(True, "enqueue")

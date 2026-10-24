@@ -48,6 +48,7 @@ __all__ = [
     "Addressing",
     "REPLY_WINDOW_S",
     "ROSTER_CANNOT_TELL",
+    "SPEAKER_REPORT_BOUND_S",
     "Step",
     "Transition",
     "WITHDRAW_S",
@@ -56,6 +57,7 @@ __all__ = [
     "name_token",
     "step_arrival",
     "step_robot_spoke",
+    "step_speaker_drained",
     "step_speech_ended",
     "step_tick",
     "step_voice",
@@ -84,6 +86,39 @@ __all__ = [
 #: arriving mid-sentence must not be judged against nothing -- and the end of
 #: speech re-stamps it.
 REPLY_WINDOW_S = 30.0
+
+#: **260 AMENDMENT (2026-10-24): HOW LATE A `speaker_report` MAY STILL MOVE
+#: THE BASE.** Past this many seconds after the gateway's drain the report is
+#: recorded and the provisional base STANDS.
+#:
+#: THE MEASURED LAG IS 1.5 TO 2.0 s -- the body reports once the device has
+#: drained and the gateway writes when it stops sending (`turn/played.py`'s
+#: own measurement, and results 267's 1.929 s between the two instants on the
+#: sentence before Ryan's complaint). This is 5.0 s because a bound has three
+#: jobs here and the measurement only sets the first:
+#:
+#:   1. It must clear the measured lag with room for a loaded Pi or a
+#:      reconnecting socket (contract 2.4's 250 ms to 5 s backoff), so a
+#:      healthy report is never refused. 2.5x the measured maximum.
+#:   2. It must be SMALL AGAINST `REPLY_WINDOW_S`, because every second of
+#:      slack here is a second a late report could add to the window. 5.0 is
+#:      a sixth of 30.0, so the worst admitted re-stamp lengthens the window
+#:      by a sixth and cannot turn a closed conversation into an open one by
+#:      much more than the tick cadence already does (results 266 measured
+#:      closes at 30.012 to 41.691 s against the 30.000 s bound).
+#:   3. It must be short against the gap between the robot's drain and his
+#:      answer, so that a base being re-stamped is never in doubt by the time
+#:      a turn is judged against it. The one such gap results 267 measured is
+#:      30.754 s, which is the whole finding behind this amendment; 5.0 s is
+#:      a sixth of it. That is ONE gap and not a distribution, and it is
+#:      cited as an order of magnitude rather than as a bound.
+#:
+#: **IT IS NOT A TIMER AND NOTHING WAITS ON IT.** There is no scheduled
+#: fallback to the gateway base, because the gateway base is what is already
+#: standing: the fallback is the ABSENCE of a re-stamp, which costs no clock
+#: and cannot fire late. A report that never comes is a turn on the gateway
+#: base, and the `body.speaker` row that would have said so is absent too.
+SPEAKER_REPORT_BOUND_S = 5.0
 
 #: RYAN-DECISIONS 94: "yes a hard dismissal should withraw it's bids for 15
 #: minutes", AMENDED 2026-10-22 under 98 (his words: "let's make it not 15
@@ -174,6 +209,17 @@ class Addressing:
     #: far as this state knows; a float is the first absent tick's stamp and
     #: a present tick clears it.
     absent_since: float | None = None
+    #: **260 AMENDMENT (2026-10-24): THE RUN WHOSE AUDIO `spoke_at` IS THE
+    #: END OF**, so the Pi's `speaker_report` can be matched to the base it
+    #: is allowed to move. None when no run has been named yet -- which is
+    #: every `step_robot_spoke` stamp, since the occasion precedes the run's
+    #: audio -- or when there is no base.
+    spoke_run: str | None = None
+    #: Which instant `spoke_at` is: `gateway` (this process stopped sending)
+    #: or `speaker` (the Pi said the device drained). **None IF AND ONLY IF
+    #: `spoke_at` IS None**, which is what stops "a base of no kind" from
+    #: being a state this machine can reach.
+    spoke_base: str | None = None
 
     def as_row(self) -> dict[str, Any]:
         """The `state` row's payload. Keys are `row_keys`', never typed here."""
@@ -186,6 +232,8 @@ class Addressing:
             rows.ADDRESSING_OVERHEARD: self.overheard,
             rows.ADDRESSING_SPOKE_AT: self.spoke_at,
             rows.ADDRESSING_ABSENT_SINCE: self.absent_since,
+            rows.ADDRESSING_SPOKE_RUN: self.spoke_run,
+            rows.ADDRESSING_SPOKE_BASE: self.spoke_base,
         }
 
     @property
@@ -300,6 +348,17 @@ class Step:
     transition: Transition | None = None
     admit: bool = True
     why: str = ""
+    #: **260 AMENDMENT (2026-10-24): WHICH BASE IS IN FORCE FOR THE RUN THIS
+    #: STEP WAS ASKED ABOUT**, set by `step_speaker_drained` and by nothing
+    #: else, and None on every other step.
+    #:
+    #: It is on the Step rather than read off `state.spoke_base` by the
+    #: caller because the two answer different questions: the state's field
+    #: is the base for whatever run the state is holding, and this is the
+    #: base for the run in the report -- a report for run B arriving while
+    #: the state holds a `speaker` base for run A must answer `gateway`, and
+    #: reading the state would answer `speaker`.
+    base: str | None = None
     #: Whether the caller stores the utterance as `turns.source='overheard'`.
     #: NEW BEHAVIOUR, not a re-pointing: the writer exists (`engine.py:1480`)
     #: with one caller on the body's websocket and no production emitter, and a
@@ -602,16 +661,21 @@ def step_robot_spoke(state: Addressing, *, who: str | None, now: float) -> Step:
     """
     if state.open:
         return Step(
-            state=dataclasses.replace(state, spoke_at=now),
+            state=dataclasses.replace(
+                state, spoke_at=now,
+                spoke_base=rows.ADDRESSING_BASE_GATEWAY, spoke_run=None),
             admit=True,
             why=rows.ADDRESSING_WHY_OPEN,
         )
     return _opening(
-        state, who=who, now=now, reason=rows.ADDRESSING_BY_REMARK, spoke_at=now
+        state, who=who, now=now, reason=rows.ADDRESSING_BY_REMARK, spoke_at=now,
+        spoke_base=rows.ADDRESSING_BASE_GATEWAY,
     )
 
 
-def step_speech_ended(state: Addressing, *, now: float) -> Step:
+def step_speech_ended(
+    state: Addressing, *, now: float, run_id: str | None = None
+) -> Step:
     """260 STEP 2: THE ROBOT'S AUDIO STOPPED. Re-stamp the window's base.
 
     **RYAN-DECISIONS 103: "after the robot finishes speaking, not when it
@@ -649,10 +713,95 @@ def step_speech_ended(state: Addressing, *, now: float) -> Step:
     #: `absent_since` IS NOT TOUCHED. The absence clock is about the room and
     #: this edge is about the robot; a conversation 20 s into a departure
     #: countdown is still 20 s into it after the robot stops talking.
+    #:
+    #: **260 AMENDMENT (2026-10-24): `spoke_run` IS SET HERE AND NOWHERE
+    #: ELSE**, because this is the first edge that knows which run the audio
+    #: belonged to -- `SpeakingWriter.note` has carried `run_id` since task
+    #: 75 B.2 and dropped it before the hook, so the id was already at the
+    #: edge and only the last two frames of the wiring were missing. The
+    #: stamp is still the GATEWAY's drain and is still provisional; what
+    #: changes is that the report which supersedes it can now be recognised.
     return Step(
-        state=dataclasses.replace(state, spoke_at=now),
+        state=dataclasses.replace(
+            state, spoke_at=now, spoke_run=(str(run_id) if run_id else None),
+            spoke_base=rows.ADDRESSING_BASE_GATEWAY),
         admit=True,
         why=state.state,
+    )
+
+
+def step_speaker_drained(
+    state: Addressing,
+    *,
+    now: float,
+    run_id: str | None,
+    bound_s: float = SPEAKER_REPORT_BOUND_S,
+) -> Step:
+    """260 AMENDMENT: the Pi says the DEVICE drained. Re-stamp the base.
+
+    **THE ROOM GOES QUIET AFTER THIS PROCESS DOES, AND RYAN'S 103 IS ABOUT
+    THE ROOM.** `step_speech_ended` takes the falling edge of the gateway's
+    speaking predicate -- the instant the brain stopped handing the socket
+    PCM -- and results 267 measured the room draining 1.929 s later, so the
+    first turn after a reply missed its 30 s window by 0.754 s that the
+    room's own end would have admitted. This step is the room's end, as near
+    as the brain can know it: the `speaker_report` frame the body sends once
+    the device has finished playing.
+
+    **THE STAMP IS `now` ON THIS GATE'S CLOCK AND NOT THE ROW'S `ts`,
+    ALTHOUGH THE RULING NAMES THE ROW'S `ts`, AND THE TWO ARE THE SAME
+    INSTANT.** The ruling's point is WHICH EVENT is stamped -- the brain's
+    receipt of the report, never the Pi's `frame_ts`, which is another host's
+    clock an hour and some seconds away (`body/telemetry.py:speaker_report`,
+    trap 3). `Store.append` stamps that receipt as wall-clock text and
+    `spoke_at` is CLOCK_MONOTONIC, compared against `window_left`'s `now`;
+    subtracting one domain from the other is the two-clock fault this layer
+    has already paid for twice (`from_row`'s discarded stamps, and the damper
+    aged across two domains, 2026-10-13). So the gate reads its own clock at
+    the instant the row is written, which is the same event in the domain the
+    arithmetic happens in.
+
+    **IT MOVES A BASE AND IT TRANSITIONS NOTHING**, for `step_speech_ended`'s
+    reasons. Five cases refuse and leave the provisional base standing, and
+    `base` on the Step says which base the run is on either way, because the
+    `body.speaker` row carries that word and a row that could not say whether
+    the re-stamp TOOK would be a row recording its own occasion:
+
+      * CLOSED, or no base at all. Nothing is waiting for a reply; there is
+        no window to move and this step does not open one.
+      * A run the state is not holding. `turn/played.py` argues this at
+        length: a per-session slot hands a reply the previous reply's figure
+        whenever its own report is missing, which is a silent, cumulative
+        error, and there is no nearest-in-time arm here to fall into.
+      * A run already re-stamped. The body emits one report per reply from
+        two sites (drain and cancel) and a duplicate must not walk the base
+        forward; `window_left` subtracts this stamp from a live `now`.
+      * Later than `bound_s` past the gateway's drain. The constant's own
+        comment sets the three jobs that fix it at 5.0 s.
+      * EARLIER than the gateway's drain, which no clock this process reads
+        should produce and which would SHORTEN the window if it did. A guard
+        against a reading rather than against a scenario: `max()` would have
+        hidden it, and a base that can only move forward is a sentence a
+        reader can check.
+    """
+    gateway = rows.ADDRESSING_BASE_GATEWAY
+    speaker = rows.ADDRESSING_BASE_SPEAKER
+    key = str(run_id) if run_id else None
+    if (state.state == rows.ADDRESSING_CLOSED or state.spoke_at is None
+            or key is None or state.spoke_run != key):
+        return Step(state=state, admit=True, why=state.state, base=gateway)
+    if state.spoke_base == speaker:
+        #: Already the room's end for THIS run, so `speaker` is the honest
+        #: word for the duplicate's row: the base it reports is the one in
+        #: force, and the refusal is about moving it, not about what it is.
+        return Step(state=state, admit=True, why=state.state, base=speaker)
+    if now < state.spoke_at or (now - state.spoke_at) > float(bound_s):
+        return Step(state=state, admit=True, why=state.state, base=gateway)
+    return Step(
+        state=dataclasses.replace(state, spoke_at=now, spoke_base=speaker),
+        admit=True,
+        why=state.state,
+        base=speaker,
     )
 
 
@@ -814,7 +963,13 @@ def _opening(
     now: float,
     reason: str,
     spoke_at: float | None = None,
+    spoke_base: str | None = None,
 ) -> Step:
+    #: `spoke_base` IS NOT DEFAULTED FROM `spoke_at`. Every caller that
+    #: passes a stamp passes its kind beside it, because the pair's whole
+    #: contract is "None if and only if there is no base", and a default
+    #: computed here would make a caller that forgot one look exactly like a
+    #: caller that meant the other.
     opening = Addressing(
         state=rows.ADDRESSING_OPENING,
         who=who,
@@ -823,6 +978,7 @@ def _opening(
         token=None,
         overheard=0,
         spoke_at=spoke_at,
+        spoke_base=spoke_base,
     )
     return Step(
         state=opening,
@@ -948,6 +1104,12 @@ def from_row(row: Mapping[str, Any] | None, *, now: float = 0.0) -> Addressing:
     #: which is the detection-gap close this brief exists to stop, wearing a
     #: restart as a disguise.
     absent_since = None
+    #: **AND SO ARE THE BASE'S TWO COMPANIONS**, by construction rather than
+    #: by a line: `spoke_run` and `spoke_base` are left at their defaults
+    #: because `spoke_at` above is, and the trio's contract is that
+    #: `spoke_base` is None if and only if `spoke_at` is. A restored state
+    #: holding a run id for a base it no longer has would be a report from
+    #: the next boot's body re-stamping a window that does not exist.
     return Addressing(
         state=state,
         absent_since=absent_since,

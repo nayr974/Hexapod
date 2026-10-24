@@ -117,6 +117,7 @@ from ..row_keys import (
     BODY_SPEAKER_EVENT,
     BODY_SPEAKER_PLAYED_S,
     BODY_SPEAKER_SAMPLES_OUT,
+    BODY_SPEAKER_WINDOW_BASE,
     BODY_TOUCH_EVENT,
     EVENT,
     POSE_MOVING,
@@ -339,6 +340,19 @@ class BodyTelemetry:
         #: stamps are readings; a climbing number means the pose rows' `who`
         #: is blank for a reason that is not "nothing was commanded".
         self.gaze_target_errors = 0
+        #: **260 AMENDMENT (2026-10-24).** Asked `(run_id)` on every
+        #: `speaker_report` and answers which instant the reply window is
+        #: measured from for that run -- `gateway` or `speaker`, the
+        #: addressing layer's two words, which this module never spells. Set
+        #: by `app._bind_speaker_base`; `None` on a process with no gate
+        #: stack, and the row then carries no base rather than a guess.
+        self.window_base: Callable[..., Any] | None = None
+        self.set_window_base(None)
+        #: A re-stamp hook that RAISED, counted beside the gaze relay's for
+        #: its reason: a row with no base because nobody is bound and a row
+        #: with no base because the hook is broken are the same row, and this
+        #: is what tells them apart.
+        self.window_base_errors = 0
         self.source = source
         self.clock = clock
         #: None until the first pose of this process. The first pose is a
@@ -424,6 +438,41 @@ class BodyTelemetry:
                 f"{type(fn).__name__}. It is asked for (who, policy, who_at) "
                 "on every pose frame.")
         self.gaze_target = fn
+
+    def set_window_base(self, fn: Callable[..., Any] | None) -> None:
+        """Point the speaker row's base at the addressing layer. The ONE way in.
+
+        A SETTER AND NOT A BARE ATTRIBUTE, for `set_gaze_target`'s reason one
+        field up: the check must not be walkable past by an assignment, and a
+        wrong object here would make every `speaker_report` row say the
+        window was never re-stamped -- a reading indistinguishable from the
+        true one on a robot whose Pi is silent.
+        """
+        if fn is not None and not callable(fn):
+            raise TypeError(
+                "window_base must be callable or None; got "
+                f"{type(fn).__name__}. It is asked for the reply window's "
+                "base on every speaker_report.")
+        self.window_base = fn
+
+    def _window_base(self, run_id: Any) -> str | None:
+        """Which base this run's reply window is on, or None. NEVER RAISES.
+
+        Called BEFORE the row is written and not after, so the answer can
+        ride it: the re-stamp and the record of the re-stamp are then one
+        event, and a store write that refuses cannot leave the window moved
+        with nothing saying so.
+        """
+        if self.window_base is None:
+            return None
+        try:
+            base = self.window_base(run_id)
+        except Exception:  # noqa: BLE001 - a base never costs a speaker row
+            self.window_base_errors += 1
+            log.warning("body telemetry: the reply window's base could not "
+                        "be re-stamped", exc_info=True)
+            return None
+        return None if base is None else str(base)
 
     def _gaze_target(self) -> tuple[str | None, str | None, float | None]:
         """The gaze command in force, or three `None`s. NEVER RAISES.
@@ -602,6 +651,12 @@ class BodyTelemetry:
         # number on exactly the box whose store is unhappy. `PLAYED.note`
         # cannot raise on a bad frame -- it drops what it cannot read.
         PLAYED.note(data.get("run_id"), data.get("played_s"))
+        #: 260 AMENDMENT, AND IT IS BEFORE THE ROW FOR `PLAYED.note`'S REASON
+        #: ONE LINE UP, PLUS ONE OF ITS OWN: this call MOVES the reply
+        #: window's base, and its answer is the only record that it did. A
+        #: row written first and a re-stamp taken after would separate the
+        #: act from the evidence by a store write that is allowed to fail.
+        window_base = self._window_base(data.get("run_id"))
         self._append({
             EVENT: BODY_SPEAKER_EVENT,
             "session_id": session_id,
@@ -639,6 +694,11 @@ class BodyTelemetry:
             #: across a module boundary share the key as one constant.
             BODY_SPEAKER_SAMPLES_OUT: data.get("samples_out"),
             BODY_SPEAKER_PLAYED_S: data.get("played_s"),
+            #: 260 AMENDMENT: `gateway`, `speaker`, or None when no gate
+            #: stack answered. The row's existence says a report arrived;
+            #: this says whether the re-stamp TOOK, which is the half a
+            #: census of the rows alone could never recover.
+            BODY_SPEAKER_WINDOW_BASE: window_base,
         })
 
     def sensors(self, data: dict[str, Any], *, session_id: str = "") -> None:
@@ -689,6 +749,10 @@ class BodyTelemetry:
             # 0.8.2 -- the rollback -- produces for ever, which is why it is a
             # counter beside the others and not a health flag.
             "speaker_reports": self.speaker_reports,
+            #: A re-stamp hook that raised. Zero with a live hook means the
+            #: bases on the rows are answers; a climbing number means they
+            #: are blank for a reason that is not "no gate stack".
+            "window_base_errors": self.window_base_errors,
             "sensors": self.sensors_seen,
             "doas": self.doas,
             "errors": self.errors,
