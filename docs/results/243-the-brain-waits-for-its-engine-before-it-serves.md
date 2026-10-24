@@ -299,6 +299,356 @@ http://HOST:8013/health (probe 257)`, the speech host by role, measured here),
 so ~260 s of the 1260 was already spent before a Tier A barrier would have
 begun. Section 4.2 decision 3 is what was done about it.
 
+## 2.7 The barrier's own clock: SEVEN cycles, every one 603.6 s
+
+**The amendment's own figures are wrong, and that is the first finding.** The
+`AMENDMENT 2026-10-23 21:48Z` says *"the barrier cycled at 600 s once and
+1202 s twice from one script"*, carrying forward section 8.3's table. There
+were **eight start attempts and seven barrier exhaustions**, and every one of
+the seven took **603.6 s**. Nothing cycled for 1202 s.
+
+Measured here on gx10-1, 2026-10-23 23:36Z, worktree `/home/ryan/b243clock/wt`
+at `origin/main` `8335b114`, tree `482f092c`:
+
+```
+journalctl --user -u brain.service --since "2026-10-23 03:45:00" \
+  --until "2026-10-23 05:15:00" -o short-iso-precise --no-pager
+```
+
+| attempt | Starting | Failed / Started | seconds | gap before |
+|---|---|---|---|---|
+| 1 | 03:52:19.086 | 04:02:22.642 | **603.556** | -- |
+| 2 | 04:02:27.788 | 04:12:31.473 | **603.685** | 5.146 |
+| 3 | 04:12:36.534 | 04:22:40.202 | **603.668** | 5.061 |
+| 4 | 04:22:45.288 | 04:32:48.889 | **603.601** | 5.086 |
+| 5 | 04:32:54.036 | 04:42:57.631 | **603.595** | 5.147 |
+| 6 | 04:43:02.780 | 04:53:06.364 | **603.584** | 5.149 |
+| 7 | 04:53:11.538 | 05:03:15.214 | **603.676** | 5.174 |
+| 8 (cleared) | 05:03:20.282 | 05:10:08.865 | **408.584** | 5.068 |
+
+The arithmetic is computed here from those stamps (`python3`, same session).
+The gaps are `RestartSec=5s` (`deploy/brain.service:530`, read here at
+`origin/main`) plus systemd's own scheduling, and `NRestarts=7` is the seven
+restarts that produced attempts 2 through 8.
+
+**And the corroborating record, which section 8.3 did not have: the barrier's
+own seven refusal lines.** `ExecStartPre` inherits the unit's
+`StandardError=append:...brain.log` (`deploy/brain.service:539-540`), so they
+are in the brain's log and not in the journal. Measured here:
+
+```
+grep -n "wait-engine:" /home/ryan/.local/state/hexapod/log/brain.log
+```
+
+**22 lines, of which 7 are refusals and all 7 read `in 600 s (600 probes,
+-m 2)`**, at `brain.log:5870-5876`; the clear is `brain.log:5877`,
+`wait-engine: tier-a healthy at http://127.0.0.1:18300/health (probe 407)`,
+with `tts` and `stt` on probe 1 at `:5878-5879`. Seven refusals in the log and
+seven 603.6 s attempts in the journal is a **1:1 match with a denominator** --
+the three cycles section 8.3 could measure were 3 of 7, and the four it
+declined to assume about look exactly like the three.
+
+## 2.8 So what were the "600 s" and the "1202 s"
+
+Both questions the amendment asks are answered, and neither answer is a sleep
+that overran or a probe that hung past its timeout.
+
+**THE 1202 s WAS A SECOND INVOCATION** -- the third of the amendment's three
+hypotheses. Section 8.3's cycle 2 is `04:02:40 -> 04:22:42`, which brackets
+journal attempts **2 and 3** (04:02:27.788 -> 04:12:31.473 and
+04:12:36.534 -> 04:22:40.202); its cycle 3 is `04:22:57 -> 04:42:59`, which
+brackets attempts **4 and 5**. `2 x 603.6 + 5.1 = 1212.3`, and the relayed
+end-stamps are 2 s early and the start-stamps 12-20 s late, which is the
+residue. **The relayed stamp set was missing the intermediate `Failed` and
+`Scheduled restart` rows, so two consecutive barrier runs were read as one**,
+and section 8.3's refutation of the `600 x ~2 s` arithmetic was right for the
+right reason: there was no 1202 s cycle to explain.
+
+**THE 586 s ALSO RESOLVES, and it resolves the way section 8.3 predicted it
+would have to.** That section flagged 586 s as *"below the floor the stated
+mechanism allows"* and said *"it needs re-deriving before anyone reasons from
+the 586 s"*. Re-derived here: attempt 1 ran 03:52:19.086 -> 04:02:22.642 =
+**603.556 s**. The relayed start stamp of `03:52:39` was **20 s late**. The
+floor argument was sound and the figure that violated it was the artefact.
+
+**Consequence for 8.5's reconnect reading:** the brain's absence was
+03:52:19.086 -> 05:10:08.865 = **4,669.8 s (77.8 min)**, not the 77.5 min
+computed from the late stamp. The reconnect finding itself is untouched.
+
+**AND THE 603.6 s IS EXACTLY WHAT THE LOOP PREDICTS, which is how we know the
+sleeps did not overrun.** One iteration is `curl` plus `sleep 1`. The clear on
+attempt 8 took 408.584 s over 407 probes with 406 sleeps, so the probe cost is
+`(408.584 - 406) / 407` = **6.3 ms** -- the 4 ms loopback refusal plus a
+fork/exec of `curl`. Carried to 600 probes: `599 sleeps + 600 x 0.0063` =
+602.8 s, plus the script's own startup, against 603.6 s measured. The owner's
+STEP 0 figure of *"about 603 s on a refusal"* (brief 243, 2026-10-22 14:15Z) is
+**confirmed live to within a second**, by seven independent instances.
+
+**THE DEFECT, CONFIRMED AT ITS LINE AND ITS MAGNITUDE STATED HONESTLY.**
+`deploy/wait-engine.sh:170` at `origin/main` `8335b114` (tree `482f092c`, read
+here; the amendment's citation of tree `7c39eba1:170` is correct and the line
+had not moved) is
+
+```bash
+echo "wait-engine: $engine did not answer $url in $((i * interval)) s ($i probes, -m ${probe_timeout}); refusing to start ..." >&2
+```
+
+Seven lines printed **600 s** where the clock gives **603.6 s**: an
+under-report of 3.6 s, **0.6%**. That is the whole realised error, and it is
+small because the subject was a *loopback* refusal. The reason to fix it is
+the other arm: `tts` and `stt` point at `192.168.88.3` (`brain.log:5878-5879`,
+measured here), and a dropped SYN there makes every probe cost its full
+`--max-time 2`, so the same line would print **600 s** against a true
+**~1806 s** -- a factor of three, in the direction that reads as reassuring.
+**`i * interval` is the sum of the sleeps; it is a lower bound that is typeset
+as a measurement.**
+
+## 2.9 The fix: the clock, and the probe's ceiling
+
+`deploy/wait-engine.sh`, this commit. Two changes and one repair of my own.
+
+**1. ONE STAMP, TAKEN AT ENTRY.** `started_epoch="$(date -u +%s)"` sits above
+the argument parser, before any file is read, and `elapsed_s ()` is
+`now - started_epoch`. Epoch seconds and a subtraction, never
+`date -d "$STAMP +1 minute"`, which parses `+1` as a zone. Both output lines
+now carry it:
+
+* refusal: `did not answer <url> in <N> s elapsed (<i> probes at <interval> s,
+  --max-time <t>)` -- the clock first, **the count beside it** as the amendment
+  asks, and the two never multiplied together again.
+* success: `healthy at <url> (probe <i>, <N> s elapsed)`. This is the figure
+  the live arm wanted and did not have: `brain.log:5877` recorded *probe 407*
+  and not the *408.6 s* the brain was absent for.
+
+**2. THE PROBE'S CEILING, AND A CORRECTION TO THE BRIEFING I WAS GIVEN.** My
+instructions said *"No probe has an explicit ceiling"*. **That is false.**
+`wait-engine.sh:160` at `origin/main` already read
+`curl -sf -m "$probe_timeout" "$url"`, and `-m` **is** `--max-time`: the
+ceiling has been there since task 19 Part A.1 and the refusal line has been
+printing it (`-m 2`) all along. The amendment's own wording -- *"give every
+probe an explicit ceiling (`curl --max-time`)"* -- is satisfied in substance
+before this commit. What this commit does is (a) spell it `--max-time` in the
+brief's own words so deleting it is a visible edit, and (b) **pin it**, by a
+test that reads what the probe was *called with*. An unpinned correct property
+is a gap; it was unpinned. **No connect timeout was added**: the brief does not
+ask for one, `--max-time` bounds the whole operation including name resolution
+on this box (`curl --version` reports **AsynchDNS**, curl 8.5.0, measured
+here), and the two addresses the barrier dials are literal IPs.
+
+**3. A FAULT OF MINE, CAUGHT BY ITS OWN NEW TEST.** `usage ()` is
+`sed -n '2,30p' "${BASH_SOURCE[0]}"` -- the help text **is** the first 29 lines
+of the file. I wrote the new explanatory paragraph into the header, which
+pushed the `Exit status:` block out of that range, and `--help` began
+truncating mid-sentence. The paragraph now sits below the `====` banner, and
+`test_the_help_text_survived_the_header_edit` pins the coupling, which nothing
+did before.
+
+**What was deliberately NOT changed.** `tries=600` / `interval=1` stand: the
+owner's STEP 0 decision kept *"the 600-PROBE bound unchanged with its
+loopback-against-LAN asymmetry written down"*, and the amendment asks for a
+clock and a ceiling, not a new bound. A wall-clock deadline on the loop is now
+*cheap* to add (the stamp exists) and is **recorded here as a candidate, not
+taken**: it would convert the bound from 600 probes into N seconds, which is a
+contract change and the owner's call.
+
+## 2.10 Does the bound fit a real cold engine
+
+**It fits, with 8.8% of margin, and the margin is the finding.**
+
+The barrier's bound is **603.6 s** of wall time on a loopback refusal (2.8,
+seven instances). Cold loads of `qwen38-flash`, every one to the engine's own
+serve line:
+
+| when | start -> serve line | seconds | provenance |
+|---|---|---|---|
+| 2026-10-22 (x3) | -- | 536.27, 542.84, 532.21 | **relayed** (brief 243 STEP 0) |
+| 2026-10-23 05:00:53.320 -> 05:10:08.038 | | **554.7** | **relayed** (results 243 8.2, from `gates251c.log:32`) |
+| 2026-10-23 23:22:32.528 -> 23:30:59.742 | | **507.2** | **measured here** |
+
+Tonight's figure, measured here at 23:44Z:
+
+```
+docker inspect -f '{{.State.Running}} {{.State.StartedAt}} {{.RestartCount}}' qwen38-flash
+  -> true 2026-10-23T23:22:32.528095489Z 0
+grep -n "TierA 200 after" /home/ryan/bench-archive/251/fgguard251.log
+  -> :32  TierA 200 after ~516s; last serve line 2026-10-23T23:30:59.741743116Z; this start 2026-10-23T23:22:32.528095489Z
+```
+
+`23:30:59.742 - 23:22:32.528` = **507.214 s** in which the container existed
+and the robot could not use it. **That 507 s is outage the robot really
+suffered, not an overcount** -- `tools/window_receipt.sh:375-380` records this
+exact error in the other direction (*"taking the `docker start` as the end
+reported 15 minutes on 2026-10-15 where the robot-facing figure was 26.7"*) and
+`:658-659` sets `COST_END="$SERVE_LINE_TS"` for that reason. The composition is
+*weight load with all five gates already green*, so it is the fastest end of
+the distribution, not an error in anyone's figures.
+
+**So: 603.6 s of bound against a worst measured load of 554.7 s = 48.9 s of
+margin, 8.8%.** A load 9% slower than the slowest ever measured here costs one
+extra restart cycle -- which is **not** a failure (`Restart=on-failure` brings
+the unit back, and attempt 8 above is that mechanism working) but is **+609 s
+of brain absence**, and the brain would print `600 s` about it. With the clock
+in place it will print the truth. **The bound is adequate and thin**; widening
+it is `tries`, and it is the owner's call, not this commit's.
+
+## 2.11 THREE INSTRUMENTS NOW ANSWER "IS THE ENGINE UP", AND ONLY TWO ASK IT
+
+Worth naming together, because the same receipt chain holds all three (read
+here at `origin/main` `8335b114`, tree `482f092c`):
+
+1. **`tools/four_gates.sh:932`** -- `docker inspect -f '{{.State.Running}}
+   {{.State.StartedAt}} {{.State.FinishedAt}}'` on the name mapped at `:903`.
+   **Container state. It does not ask the engine anything and it does not
+   wait.** It is corroboration by its own comment (`:930`), and `:949` says of
+   the script *"This script contains no docker line and never stops
+   anything"*, which is true of **stopping and starting**: `command -v docker`
+   at `:891` and the `inspect` at `:932` are read-only.
+2. **`tools/window_receipt.sh:373-382`** -- polls, then ends the window only on
+   a serve line **NEWER than this start**, with an absent one meaning ABSENT
+   and never zero. **Asks the engine's own log, and waits.** The worked example
+   of the right discriminator.
+3. **`deploy/wait-engine.sh`** (this commit) -- `GET /health` at the address
+   the brain itself dials. **Asks the engine's HTTP listener, and waits.**
+
+**The third one is in the right family, and the live arm proves it rather than
+asserting it.** `/health` on this engine answers 200 only once the model
+serves, and on 2026-10-23 the serve line was **05:10:08.038** while the
+`tier-a` barrier returned **05:10:08** status=0 (results 243 8.2, relayed from
+`systemctl --user show`): the two agree to the second. The barrier reads
+neither container state nor a port opening nor a process's existence.
+
+**And the same defect, in a second file, out of this span.**
+`tools/window_receipt.sh:373` prints `~$((i*6))s` -- a poll count times a 6 s
+interval, a **grid and not a clock**, exactly `wait-engine.sh:170`'s family.
+Tonight it printed `~516s` where the true span was 513.4 s (relayed, measured
+by another agent on this box and verified by the planning session). **Not
+changed here**: it is outside this span and inside another box's live receipt
+path tonight. It is a candidate for the same repair -- a start stamp and a
+subtraction -- and this is the record of it.
+
+## 2.12 The tests, and the five arms that RED against the unfixed script
+
+`tests/deploy/test_unit_barriers.py`, new section at the end: **8 arms**.
+
+**None of them can start a real engine or a real wait.** Each puts a `curl` of
+its own first on `$PATH` that appends its argv to a log and exits from the
+environment; the barrier is pointed at `192.0.2.42` (RFC 5737 TEST-NET-1,
+unroutable) through `BRAIN_TIER_A_HEALTH_URL`; `BRAIN_ENV_FILE` is a path under
+`tmp_path` so `~/.config/hexapod/brain.env` is never opened; and the script is
+driven **bare** -- `subprocess.run([script, ...])`, never a pipeline whose exit
+would be the last command's. The pins are on **what the probe was called
+with**, read out of the stub's recording, not on a grep of the script: a
+ceiling present in the source but not passed to the process cannot satisfy
+them.
+
+**THE MUTANT WAS SEEN TO FAIL FIRST.** The eight arms were run against the
+UNFIXED script before the fix was trusted. Method, in the worktree:
+`git diff deploy/wait-engine.sh` saved to the agent scratch dir,
+`git checkout HEAD -- deploy/wait-engine.sh`, run, `git apply` the patch back,
+and the restore asserted **byte-identical by sha256**
+(`f36018691c659a7f0f53b6343c829c0bf6dfb8e137c0a11252823b6243a58371` before and
+after).
+
+| arm | unfixed | what it would have let through |
+|---|---|---|
+| `test_the_refusal_reports_the_clock_and_not_the_sum_of_its_sleeps` | **RED** | counter 3 vs clock ~6.5 s: the stub blocks 1.5 s, longer than `--interval 1` |
+| `test_the_elapsed_figure_is_the_clock_when_the_counter_says_zero` | **RED** | `--interval 0` makes `i*interval` **0**; the pre-fix line read "in 0 s" after waiting 2.1 s |
+| `test_the_success_line_reports_the_clock_too` | **RED** | the cleared barrier printed a probe number and no seconds |
+| `test_every_probe_carries_an_explicit_max_time_ceiling` | **RED** | the ceiling, over 4 of 4 probes, in the brief's own spelling |
+| `test_the_ceiling_is_the_probe_timeout_and_not_a_literal` | **RED** | `--probe-timeout 7` reaching the probe as `--max-time 7` |
+| `test_the_barrier_in_these_arms_never_reaches_a_real_engine` | green | THE CONTROL: 3 tries -> 3 recorded stub calls, with its denominator |
+| `test_the_timeout_path_still_exits_nonzero_and_names_its_subject` | green | the contract pin: `exit 1`, empty stdout, url + "refusing to start" in stderr |
+| `test_the_help_text_survived_the_header_edit` | green | pins `usage ()`'s `sed -n '2,30p'` coupling -- which my own first draft broke |
+
+**The three green arms pin nothing new and are declared as such.** Two are the
+control and the pre-existing contract; the third pins a coupling that was
+unpinned and that I had already broken once in this commit.
+
+**WHY NO `gate_now` HERE, stated because the rule says to reach for it.**
+`tools/pytest_clock_shift` moves Python's calendar clock and **not**
+`time.monotonic` (`tools/pytest_clock_shift.py:89-90`, read here). These arms
+compare a **duration** the script computed from bash's `date -u +%s` against a
+**duration** measured with `time.monotonic`; a constant offset cancels out of
+both, so there is no two-clock-domain crossing to cure. `gate_now()` is for a
+fixture that builds a **stamp** a shell tool will read, which none of these do.
+The elapsed assertions are two-sided -- at least the blocking time, so the
+counter cannot satisfy them, and at most the measured wall plus one second, so
+a raw epoch second or the stamp itself cannot satisfy them either.
+
+## 2.13 The publish shape, prepared and NOT performed
+
+**`deploy/wait-engine.sh` is a unit script, so this is a publish**, and the
+restart is not taken here.
+
+* **`make units-install`: APPLIES, and it is a NO-OP for this commit.** On
+  gx10-1 the installed units are *copies*: `make units-install` creates the log
+  directory and copies `deploy/*.service` into `UNIT_DIR` with the repo path
+  rewritten (pinned by `tests/deploy/test_unit_barriers.py`). gx10-2's units are
+  symlinks into `deploy/gx10-2/` whose header forbids the target; **that is not
+  gx10-1's case**. But `brain.service` itself is **unchanged** by this commit
+  (`git diff --name-only` has no `deploy/brain.service`), and the installed unit
+  invokes the script by absolute path from the live tree
+  (`ExecStartPre=/home/ryan/Repos/Hexapod/deploy/wait-engine.sh tier-a`, read
+  here from `systemctl --user show -p ExecStartPre brain.service` at 23:35Z).
+  **So the publish is the `git pull` in the live tree, and `make units-install`
+  is a no-op that should still be run and recorded.**
+* **The unit file and `systemctl --user show` AGREE, checked because a
+  disagreement would have been a finding.** Five `ExecStartPre`, three naming
+  `wait-engine.sh` in the order tier-a, tts, stt, `TimeoutStartUSec=31min`
+  (= `TimeoutStartSec=1860`, `deploy/brain.service:527`), `Restart=on-failure`,
+  `StartLimitIntervalUSec=10s`, `StartLimitBurst=5`. Measured here, 23:35Z,
+  one call. The loaded unit's five entries all carry
+  `start_time=[Fri 2026-10-23 20:49:49 UTC]`.
+* **The span, the commit and what goes live.** Built on `origin/main`
+  `8335b114`, tree **`482f092c`** (verified before anything ran); the code
+  commit is **`3a2babed`**, tree **`824609b3`**, and this results commit
+  follows it. `git diff --name-only 482f092c..<this tree>` names exactly
+  **three** paths: `deploy/wait-engine.sh` (the only one that goes live),
+  `tests/deploy/test_unit_barriers.py` and this file.
+* **`origin/main` MOVED while this was being built, and it is said here rather
+  than discovered at the push.** It was `8335b114` / tree `482f092c` at the
+  fetch and is `8cf79de9` / tree `ae57c39e` by 2026-10-24 00:0xZ -- three
+  commits from the other box (240 b, 262, results 251 section 17). A worktree
+  shares its refs with `/home/ryan/Repos/Hexapod`, which is how it arrived
+  mid-build. `git diff --name-only 8335b114 8cf79de9` touches **none** of this
+  branch's three paths, so the rebase is clean; every `origin/main` citation in
+  2.7 to 2.13 was read at `8335b114`, tree `482f092c`, and says so.
+* **No restart, no outage, no receipt was taken by this build.** Tier A had
+  just come back up (`StartedAt` 23:22:32.528Z, `RestartCount` 0, measured
+  here) and another box was mid-receipt.
+
+## 2.14 What this does not verify
+
+* **THE NEW CEILING HAS NEVER BEEN EXERCISED BY A REAL SLOW ENGINE. Only by a
+  stub.** Every figure in 2.12 comes from a `curl` the test wrote, blocking for
+  a time the test chose, with `tries` between 3 and 9. The fixed script has not
+  run inside `ExecStartPre`, has not waited on the real engine, and has not
+  printed a single line into `brain.log`. The 603.6 s and 408.6 s of 2.7 were
+  produced by the **unfixed** script; the fixed one's own refusal line is
+  unobserved outside pytest. Section 8's own lesson applies to this commit:
+  *a fix whose verification needs an expensive occasion can sit correct and
+  unverified for days, and its record will read as proven by tests the whole
+  time.*
+* **The live arm this owes** is the same shape 243's barrier already owed: a
+  cold or absent Tier A with an ordered brain restart, read for a refusal line
+  whose elapsed figure matches `journalctl`'s per-exec span to within a second,
+  and a clear line whose elapsed matches the brain's absence. It is discharged
+  by the next occasion of that condition, for any reason.
+* **The 8.8% margin of 2.10 is not a measurement of the worst case**, only of
+  the worst case *measured here*. Five cold loads is the whole population
+  (3 relayed, 1 relayed, 1 measured here) and none of them was on a box under
+  load or after an NVMe eviction, which CLAUDE.md records as a thing that
+  happens to this engine's PLE table.
+* **The LAN asymmetry is reasoned, not measured.** The *"~1806 s against a
+  printed 600 s"* of 2.8 is arithmetic from `tries`, `interval` and
+  `--max-time`; no run with dropped packets to `192.168.88.3` was taken, and
+  taking one would mean breaking the speech path.
+* **Nothing here measures `tools/window_receipt.sh:373`.** Its 513.4 s is
+  relayed; this section did not re-derive it and did not touch the file.
+* **No `personality.md` row moved and none should.** This is a reporting fix in
+  a deploy script the architecture of record does not describe, exactly as
+  section 8.6 says of the defect it found.
+
 ## 3. What did not reproduce
 
 The most valuable part of a step 0. Five of these correct brief 243, two
