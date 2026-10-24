@@ -149,12 +149,22 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    353" for 6 of 36, objects 50 behind an undisclosed scan cap) and the
    intents tables read empty while the store holds ten because `mind_views.py`
    reads `rows` where the writer spells `intents` (brief 269, gx10-2); `n` means
-   population on some routes and page on others (269 step 4). NOW 270 (one
-   engine cold load after the PLE table is evicted, the regime 265 never
-   sampled; announced outage under the armed watcher). Then 254 step 4
-   (a week from 10:45Z), the dismissal first-week count, 240's publish picking
-   up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
-   music ask and next turns are the reads for 256 and 228.
+   population on some routes and page on others (269 step 4). 270 DONE
+   (b8c947409, 03:38Z): the evicted cold load took 508.690 s, second-fastest of
+   43 and 368.5 s under the 877.23 s bound; the start path touches 130 pages of
+   the PLE table (faulted lazily during inference, not at load), so 265's 54 s
+   PLE attribution is RETRACTED and the bound UNCHANGED; the eviction's cost
+   moves to the first inferences after a restart, unmeasured; window cost five
+   warm-probe `TierUnavailable`, 0 of his turns, 0 ERROR runs. CAMERA DARK
+   (Ryan, 04:4xZ): the Pi's `libcamerasrc` pipeline stalled 22:57:15Z
+   2026-10-23, both tee branches 0.0 Hz, perception writing `camera_fault`
+   continuously, vision rows end 22:58Z; the lever is Ryan's daemon restart.
+   NOW: after Ryan's daemon restart, read camera 200, frame age, a person seen;
+   then the gated brain restart publishing 250 and `BRAIN_DECIDE_ADDRESSED=1`
+   (decision 100 done, absent from child 1211856 until then), the step line
+   printing the knob. Then 254 step 4 (a week from 10:45Z), the dismissal
+   first-week count; Ryan's next music ask and next turns are the reads for
+   256 and 228.
 4. 228 step 6 read DONE (a3a1d1b4). THE FULL WINDOW gates251c CLOSED 05:10:10Z
    RED: four gates 0, test-clock exit 2 with ONE finding (gx10-1's first
    report of six was its own miscount: five are the declared ARTEFACTS and the
