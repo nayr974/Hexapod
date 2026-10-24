@@ -55,10 +55,14 @@ The commitments that recur in every section:
   where a threshold would make a binary personality. The hard doors are few and
   each is Ryan's word: asleep means no initiative (RYAN-DECISIONS 67, 69); mute
   means stop listening and nothing else (27).
-- **Every fact is a row, and his words are never one.** Behaviour is readable
-  afterwards from the store: kinds, counts, probabilities, times. What he said
-  stays in his own conversation; the records of the robot's inner life carry
-  lengths and hashes of it, never the text.
+- **Every fact is a row, and his words may be one.** Behaviour is readable
+  afterwards from the store: kinds, counts, probabilities, times, and the text
+  itself where a faculty keeps it; the console shows him all of it. There is no
+  privacy rule in this system (Ryan, 2026-10-23, decision 107: "this is my
+  personal hobby project for me myself and I"). What never becomes a row is a
+  secret: tokens, keys, the env files that hold them; that rule is security and
+  stands. Counts and lengths remain the default in records and messages only to
+  save tokens.
 - **Knobs are rollout, not modes.** A new faculty ships behind an allowlist
   switch with a way back; old behaviour is replaced, never dual-pathed.
 

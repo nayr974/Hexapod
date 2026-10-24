@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 00:25Z: gx10-2 found the THIRD instance of the withdrawn privacy claim, in personality.md's principle bullet ("his words are never one... lengths and hashes, never the text"). Re-tensed to decision 107: his words may be a row, the console shows him all of it, the only thing that never becomes a row is a secret. gx10-2's span (both 262 fixes, 240 (c)) is green locally, nine of nine 262 arms red pre-fix; commit, the 07:30Z demonstration, then its receipt. OPEN ON RYAN: 100, 104, 105, 106 and the standing five.
+
 ## 2026-10-24 00:19Z: gx10-1 DONE 243's amendment (e355b5a4, LIGHT, in force by pull): `wait-engine.sh` prints elapsed time and the existing probe ceiling is pinned; my premises were wrong twice (seven cycles of 603.6 s, no 1202 s; the ceiling already existed), corrected in results 243 sections 2.7 to 2.14; the fixed script is unrun inside `ExecStartPre` until the next real restart. Brief 263 to gx10-1: why four domain pages are empty, per domain. OPEN ON RYAN: 100, 104, 105, 106 and the standing five.
 
 ## 2026-10-24 00:02Z: gx10-2's census (tree 8fbbc7a5): every domain item page misses its sentence field (preoccupation `concern`, opinions `summary`, intentions `do`, belief `verdict`); only the items route carries text live. Ruled: belief's un-graduated conjecture renders `verdict or key` through the mind's own accessor, the key carried as a field. 262 amended a third time; gx10-2 builds the field list as data in `mind/common.py` with 240 (c), receipt after the 07:30Z demonstration. OPEN ON RYAN: 100, 104, 105, 106 and the standing five.
