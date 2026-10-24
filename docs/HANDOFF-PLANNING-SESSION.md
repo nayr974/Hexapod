@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 23:12Z: Ryan on 112, his own session: "it's still acceptable overall, if we're going to add a second or more latency that's probably too much". (b) CLOSED: a transcriber change stays inside the 250 ms deadline. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-24 23:11Z: Ryan on 112, his own session: "it's not house words that are the problem, it's just mis-hearing things: Eon vs Don ... Small things that throw the robot off". Results 279's ten house-word clips measure nothing about that, so no engine has a number for his problem. 112 re-framed: (d) a scripted read of a dozen short lines with names, references known, both engines; (e) known names handed to the reply engine for context; (f) Granite inside the existing deadline on short turns. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-24 22:54Z: gx10-2 DONE 279 (ad46c881, LIGHT, 10,332 passed / 14 skipped, results-only): Granite Speech 4.1 2B builds and serves on a GB10 and beats the live parakeet on results 103's set (WER 0.0250 vs 0.0679, control re-measured exactly), but its keyword list is INERT (discarded above the model at `granite_speech.py:866`), it takes 876 ms at Ryan's p95 turn against a 250 ms deadline, and costs ~17.6 GiB. Recommendation KEEP; `DEADLINE_MS` unchanged. Decision 112 opened: correction layer, slower turn, or leave it. gx10-2 NOW 269 step 2. OPEN ON RYAN: 112 and the standing five.
