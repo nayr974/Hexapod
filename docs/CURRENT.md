@@ -262,10 +262,12 @@ decision service):
    `error` only by raising; `source='integration'` is four writers under three
    discriminator keys; publish gx10-1's next gated restart). NOW 260's amendment (the departure row carries
    `absent_for_s`; `resolved_at` one type), 260's second amendment (the window's
-   base is the room's drained instant, not the gateway's), 269 (the intents
+   base is the room's drained instant, not the gateway's), 271 (Ryan's
+   rulings 106 (a) and 104 (b): a hedge on "be quiet" acts, an OPEN
+   conversation closes by 30 s of silence; built on 260's amendments; his asks
+   go ahead of 269), 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
-   `total` on every list route). Then 106 on Ryan's
-   word.
+   `total` on every list route).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure

@@ -11,22 +11,6 @@ each section.
 
 ## Open
 
-### 108. Which three turns did you mean on the morning of 2026-10-23, and were any of them yours (asked 2026-10-24 02:15Z; results 266)
-
-The store shows 19 turns marked overheard between 20:06Z and 20:37Z on 2026-10-23, all after one sentence from the robot, which then said nothing for 31 minutes. Your complaint named three. Which were they (a time, or what you said), and were any of the 19 yours? Nobody has spoken to the robot since the 30 s window went live at 20:49Z, so the fix has not yet been tested by a real reply; your next few exchanges with it are the test. Nothing is changed on this question.
-
-### 106. Nothing silences the robot unless the engine says 'dismissal' outright, and it hedged on 'Be quiet' (asked 2026-10-23 20:35Z; results 261)
-
-**What.** Your 20:04Z exchange: the engine was asked on both "Not now, Reachy" and "Be quiet" and answered within 200 ms, but neither answer was a confident `dismissal`; both were hedges, and a hedge or a denial is the same as no answer (253's design, your 98: "I'm worried these words / phrases will get caught out of turn"). So nothing closed, nothing withdrew, and the robot kept answering until perception lost your track 70 s later. Moving the 0.55 floor changes nothing here. **Choice:** (a) a candidate phrase plus a hedge acts as a dismissal (only a `not_dismissal` verdict saves the robot from going quiet), the direction that silences it more often and risks a wrong 30 minutes; (b) keep 'only an outright yes acts' and improve the question put to the engine (more examples, the room's state, the last robot sentence) and measure it on a held-out set first; (c) a phrase said with the name or inside an open conversation acts without the engine, the engine judging only overheard or ambiguous cases. The planning session's recommendation is (c): in your own conversation, 'be quiet' means be quiet. **Cost of waiting:** the robot keeps answering after you tell it to stop. **Ready:** gx10-2 on your word.
-
-### 105. Should the robot answer the sentence that tells it to be quiet (asked 2026-10-23 20:07Z; made smaller by 106: today that reply is the last thing you hear before 30 minutes of silence)
-
-**What.** Today a confirmed "be quiet" closes the conversation and withdraws the robot's own remarks for 30 minutes, but the robot still replies to that one sentence ("Okay."), by 228's design: the dismissal is your turn and belongs in your transcript. **Choice:** (a) keep the one-word acknowledgement; (b) silence at once, no reply, maybe a nod from the body. Nothing is held on this; 260 and 261 leave it as (a).
-
-### 104. Should an OPEN conversation also close after 30 s of no reply (asked 2026-10-23 15:29Z)
-
-**What.** 103 makes the reply window 30 s after the robot finishes and holds gaze decay until then. Today an OPEN conversation never closes by silence at all: once you have said the name it stays open until your gaze drops, you leave, the mute, or a dismissal. **Choice:** (a) keep that, so a long pause with you still looking at it keeps it listening; (b) close 30 s after its last speech with no reply, so it stops answering unaddressed speech sooner. Nothing is held on this; 260 ships (a).
-
 **Autonomy started 2026-10-02 05:3xZ on your word** ("autonomy is the next
 effort, start that next"): the brain box arms phase A one setting per restart
 with its measure (task 130: watching the room with glances at you, mood pushed
@@ -45,7 +29,33 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
-### 100. One line in brain.env so the robot starts measuring 'is he talking to me' (2026-10-23)
+## Answered
+
+### 108. Which three turns did you mean on the morning of 2026-10-23, and were any of them yours (asked 2026-10-24 02:15Z; results 266; ANSWERED 2026-10-24 04:47Z, his own session)
+
+The store shows 19 turns marked overheard between 20:06Z and 20:37Z on 2026-10-23, all after one sentence from the robot, which then said nothing for 31 minutes. Your complaint named three. Which were they (a time, or what you said), and were any of the 19 yours? Nobody has spoken to the robot since the 30 s window went live at 20:49Z, so the fix has not yet been tested by a real reply; your next few exchanges with it are the test. Nothing is changed on this question.
+
+**His words:** "That's too far back, I don't remember." **Effect:** Closed without an answer; the 19 overheard turns stay unattributed and nothing about them is changed; his next exchanges test the 30 s window.
+
+### 106. Nothing silences the robot unless the engine says 'dismissal' outright, and it hedged on 'Be quiet' (asked 2026-10-23 20:35Z; results 261; ANSWERED 2026-10-24 04:47Z, his own session)
+
+**What.** Your 20:04Z exchange: the engine was asked on both "Not now, Reachy" and "Be quiet" and answered within 200 ms, but neither answer was a confident `dismissal`; both were hedges, and a hedge or a denial is the same as no answer (253's design, your 98: "I'm worried these words / phrases will get caught out of turn"). So nothing closed, nothing withdrew, and the robot kept answering until perception lost your track 70 s later. Moving the 0.55 floor changes nothing here. **Choice:** (a) a candidate phrase plus a hedge acts as a dismissal (only a `not_dismissal` verdict saves the robot from going quiet), the direction that silences it more often and risks a wrong 30 minutes; (b) keep 'only an outright yes acts' and improve the question put to the engine (more examples, the room's state, the last robot sentence) and measure it on a held-out set first; (c) a phrase said with the name or inside an open conversation acts without the engine, the engine judging only overheard or ambiguous cases. The planning session's recommendation is (c): in your own conversation, 'be quiet' means be quiet. **Cost of waiting:** the robot keeps answering after you tell it to stop. **Ready:** gx10-2 on your word.
+
+**His words:** "I think A is fine. I don't want to have to name the robot for C." **Effect:** (a): a candidate phrase plus a hedge acts as a dismissal, only a `not_dismissal` verdict saves the robot from going quiet; brief 271 (gx10-2).
+
+### 105. Should the robot answer the sentence that tells it to be quiet (asked 2026-10-23 20:07Z; made smaller by 106: today that reply is the last thing you hear before 30 minutes of silence; ANSWERED 2026-10-24 04:47Z, his own session)
+
+**What.** Today a confirmed "be quiet" closes the conversation and withdraws the robot's own remarks for 30 minutes, but the robot still replies to that one sentence ("Okay."), by 228's design: the dismissal is your turn and belongs in your transcript. **Choice:** (a) keep the one-word acknowledgement; (b) silence at once, no reply, maybe a nod from the body. Nothing is held on this; 260 and 261 leave it as (a).
+
+**His words:** "Yes." **Effect:** (a) stands: the robot still answers the sentence that tells it to be quiet; brief 271 step 3 pins it.
+
+### 104. Should an OPEN conversation also close after 30 s of no reply (asked 2026-10-23 15:29Z; ANSWERED 2026-10-24 04:47Z, his own session)
+
+**What.** 103 makes the reply window 30 s after the robot finishes and holds gaze decay until then. Today an OPEN conversation never closes by silence at all: once you have said the name it stays open until your gaze drops, you leave, the mute, or a dismissal. **Choice:** (a) keep that, so a long pause with you still looking at it keeps it listening; (b) close 30 s after its last speech with no reply, so it stops answering unaddressed speech sooner. Nothing is held on this; 260 ships (a).
+
+**His words:** "Yes." **Effect:** (b): an OPEN conversation also closes 30 s after the robot last finished speaking with no reply; brief 271 (gx10-2), built on 260's room-silence base.
+
+### 100. One line in brain.env so the robot starts measuring 'is he talking to me' (2026-10-23; ANSWERED 2026-10-24 04:47Z, his own session)
 
 **What.** 255 step 1 put the 'addressed' question on every voice turn in shadow (nothing acts on the answer), so a distribution exists before any floor is chosen. It has been live since 2026-10-23 00:04:47Z but behind a knob that is off, and gx10-1 cannot write your `brain.env` (the file is refused on its box). The line, no secret in it:
 
@@ -53,7 +63,7 @@ phantom tap and one console click clears it.**
 
 **Cost.** One extra call to the decision service per voice turn while it is on (253 bounded the dismissal question to the phrase rate for exactly this cost). **Recommendation.** Run it; the next brain restart picks it up, and it discharges your ruling 61 ("start without 'is he talking to me' until we do some baseline measurements") by taking the baseline. It has an end date: once 255 step 3 has its distribution the knob is revisited. **Ready:** gx10-1 reads the knob from the running process at the restart; 255 step 3 sets the fourth floor from the rows.
 
-## Answered
+**His words:** "Done." **Effect:** He appended the line to `brain.env`; gx10-1 read it absent from the running child (pid 1211856), so it is inert until the next gated restart, whose step line prints the knob; 255 step 3's distribution accrues from that boot.
 
 ### 107. There is no privacy rule (ANSWERED 2026-10-23 21:44Z, his own session, unasked)
 
