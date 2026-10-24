@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 09:32Z: gx10-1 PUBLISHED e019089b at 09:28:32Z (271 and 260's departure amendment live; `unanswered` 0 of 0 opportunities; no dismissal row yet carries `branch`; both ABSENT with denominators). Section 3 prose re-tensed, row 3.3 LIVE. RULED for 272: the row_keys comment re-date moves to 274 so 272 is not FULL for a comment; the camera line lives on Perceive > Camera and the Health page, not the Quiet card. OPEN ON RYAN: 109 and the standing five.
+
 ## 2026-10-24 08:41Z: RULED on gx10-1's census: 272 ships NO `blind_for_s` (the `error`-row premise was one outage generalised in relay; at least 20 error/dark recovered rows are false); the console line only, the last outage's span labelled as the row's. 274 gains step 0 (per-row truth for the 35 error/dark rows) and ships the field after `at` is the first fresh frame; the 8 unclosed are all `error` outages, a separate defect. OPEN ON RYAN: 109 and the standing five.
 
 ## 2026-10-24 08:38Z: gx10-1 MEASURED (272 step 4): `camera_recovered.$.at` on a frozen outage is the fetch's refusal, not the camera's return; 24 of 39 recovered rows false, 4 of 4 frozen. RULED: `blind_for_s` written only where the end is the return, absent on frozen rows; brief 274 (gx10-1, after 273) fixes the writer and the 8 unclosed outages. The robot told Ryan in words at 04:38Z, 21 min before his restart. 109's lever as built covers `dark` only (4 of 47); noted for Ryan. OPEN ON RYAN: 109 and the standing five.

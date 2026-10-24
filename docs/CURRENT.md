@@ -9,8 +9,12 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `e1a5aae7` (brain-only restart 2026-10-24 04:51:00Z,
-  child 1268533; 250 live, `BRAIN_DECIDE_ADDRESSED=1` confirmed by name in the
+- Live tree on gx10-1: `e019089b` (brain-only restart 2026-10-24 09:28:32Z,
+  child 1711545; 271 and 260's departure amendment live: a hedge on a quiet
+  phrase withdraws, OPEN closes by `unanswered` after 30 s, `absent_for_s` on
+  the departure close; `unanswered` 0 of 0 opportunities, no `social.dismissal`
+  row yet carries `branch`) over `e1a5aae7` (brain-only restart 2026-10-24
+  04:51:00Z, child 1268533; 250 live, `BRAIN_DECIDE_ADDRESSED=1` confirmed by name in the
   child's environ, the `addressed` shadow ask asked 11 by 07:5xZ, cleared 0,
   `not_usable` by design, ruling 61's baseline accruing) over `2b66f0be`
   (brain-only restart 2026-10-24 03:25:11Z, child 1211856; 252 live: `/health.boot_probes` present, outstanding empty,
