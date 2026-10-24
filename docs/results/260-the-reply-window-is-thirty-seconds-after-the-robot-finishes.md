@@ -529,3 +529,97 @@ needed nothing.
   the behaviour reaches Ryan at gx10-1's next gated restart, and the figures
   in sections 2.2 and 3.1 are gx10-1's measurements quoted from tasks 75 and
   results 259, not re-taken here.
+
+## 8. AMENDMENT: the departure row carries its absence
+
+Results 266 (gx10-1): `absent_for_s` was on **0 of 313** `social.addressing`
+transition rows. It lived on `/health` only, and `absent_since` on a state
+row that keeps no history, so a departure close could not be read back for
+how long the person had been gone — the one number that tells a real
+departure from the detection gap behind Ryan's overheard turns in 259.
+
+`Transition.absent_for_s` now travels on the row, taken from
+`Addressing.absent_for(now)` — **the same accessor `/health` derives its
+figure from**, called on the state the decision was made from. Never
+recomputed at the writer: a second subtraction against a second clock is
+how one quantity becomes two.
+
+`ADDRESSING_ABSENT_FOR_S` is declared in `ADDRESSING_ROW_KEYS`, which is an
+EQUALITY set, so the field and its declaration land together or the
+contract test reds. `test_260c_D` asserts the row's key set EQUALS it.
+
+**None on every close that is not a departure, and None is the honest
+value.** A dismissal judged no absence; 0.0 there would read as "they were
+present", which is a measurement nobody took. That is this layer's "absent
+is not zero" in its row form, and `test_260c_C` pins it.
+
+### 8.1 `resolved_at` is one type at both writers
+
+262's 7.2 part, from gx10-1's live read: `mind.inner_life` wrote
+`resolved_at` as a raw float on ONE row while `mind/curiosity.py:450`
+writes `iso(now)` on forty. `brain/mind_loop/inner_life.py` now writes
+`iso(now)` too.
+
+The string form wins because forty rows and the other writer already use
+it, not because it is better. **The one live float row is listed and NOT
+repaired** — a migration for a single development-era row costs more than
+it buys, and the memory is reset after development.
+
+The arm reads both writers' SOURCE by AST and asserts each assignment to
+`resolved_at` is an `iso(...)` call, rather than asserting a type on a
+payload this test built — a fixture agreeing with the reader is what 262
+spent its night on.
+
+### 8.2 Pre-fix
+
+Six arms, run against a worktree at origin with `addressing.__file__` and
+`inner_life.__file__` asserted inside it. **Five fail.**
+
+Four fail on the missing constant. The `resolved_at` arm fails with the
+DEFECT rather than an absence — `AssertionError: Name(id='now', ctx=Load())`
+— which is the float write itself, and is stronger evidence than an
+`AttributeError`.
+
+`test_260c_E` passes on both sides and says so: the one-absent-tick-then-
+present case is 260's own hysteresis, landed earlier, and counting it among
+the reds would claim a reproduction this amendment did not have.
+
+### 8.3 The first receipt was RED, and it was the same fault as 250's
+
+gates260c, tree `b74ac668`: `GATE lint exit 2` in zero seconds. I001, import
+order in the new test file.
+
+**I discarded ruff's output myself**, with `ruff check . >/dev/null 2>&1`
+chained ahead of the pytest call whose tail I read. Results 250's section 4
+describes this exact mistake, written by this box about ninety minutes
+earlier, and the version here is worse: 250 lost the verdict to a pipe, this
+one sent it to `/dev/null` on purpose.
+
+Recorded rather than quietly fixed, because the lesson is not "be careful".
+A gate's verdict is read on its own line — the repo's existing rule for an
+exit through a pipe — and the practical form of it is that **a lint call
+whose output is discarded is not a lint call.** Every lint invocation in
+this span now prints and its exit is echoed separately.
+
+### 8.4 The reasoning for not repairing the float row is narrowed
+
+The comment at the `resolved_at` writer carried "and the memory is reset
+after development anyway". That is Ryan's word — RYAN-DECISIONS 14,
+2026-10-01, *"I'll reset it manually now that there's a console feature for
+this"* — but **the decision is closed on his INTENT, not on an event**, and
+23 days later the store still runs from 2026-09-06 (gx10-1's reading:
+`turn_marks` from 2026-09-06T09:00:12Z, 353 `curiosity.*` rows over ~46
+days, 4,587 of his voice turns all-time).
+
+So the clause asserts a future voluntary act in the present tense, in
+support of a decision that does not need it. It is gone from the comment.
+**The no-repair call stands on cost alone**, which survives the wipe never
+happening.
+
+Three mis-citations travelled in the thread that produced this, all of them
+right about the substance: this box attributed the parenthetical to gx10-1
+when it is the planning session's, quoting Ryan; the planning session dated
+it 2026-09-23 when decision 14 is 2026-10-01; and gx10-1 wrote that it was
+not in RYAN-DECISIONS while their own grep output, printed immediately
+above, carried the hit. A citation that has been relayed twice starts to
+feel like a reading.

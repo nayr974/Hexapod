@@ -266,6 +266,12 @@ class Transition:
     #: decided. None when the roster was not consulted on this transition.
     roster: str | None = None
     overheard: int = 0
+    #: 260 AMENDMENT: the absence the DEPARTURE decision read, in seconds.
+    #: Taken from `Addressing.absent_for(now)` -- the same method `/health`
+    #: derives its own figure from -- and never recomputed at the writer,
+    #: because a second subtraction against a second clock is how one
+    #: quantity becomes two.
+    absent_for_s: float | None = None
 
     def as_row(self) -> dict[str, Any]:
         return {
@@ -277,6 +283,7 @@ class Transition:
             rows.ADDRESSING_CHARS: self.chars,
             rows.ADDRESSING_ROSTER: self.roster,
             rows.ADDRESSING_OVERHEARD: self.overheard,
+            rows.ADDRESSING_ABSENT_FOR_S: self.absent_for_s,
         }
 
 
@@ -691,8 +698,15 @@ def step_tick(
         started = now if state.absent_since is None else state.absent_since
         waiting = dataclasses.replace(state, absent_since=started)
         if (now - started) >= REPLY_WINDOW_S and not waiting.inside_window(now):
+            #: THE DECIDING QUANTITY TRAVELS ONTO THE ROW. `absent_for` is
+            #: the same accessor `/health` derives its figure from, called on
+            #: the state the decision was made from, so the row cannot
+            #: disagree with the reason it was written for. Results 266: this
+            #: was on 0 of 313 rows and a departure could not be read back
+            #: for how long the person had been gone.
             return _close(waiting, now=now,
-                          reason=rows.ADDRESSING_BY_DEPARTURE)
+                          reason=rows.ADDRESSING_BY_DEPARTURE,
+                          absent_for_s=waiting.absent_for(now))
         #: Absent, but not for long enough -- or inside the window, where
         #: decision 103 says nothing closes. The state travels so the next
         #: tick can tell a 1 s gap from a 31 s one.
@@ -810,6 +824,7 @@ def _close(
     who: str | None = None,
     admit: bool = True,
     token: str | None = None,
+    absent_for_s: float | None = None,
 ) -> Step:
     """A close KEEPS the overheard count on the row and resets it on the state.
 
@@ -837,6 +852,7 @@ def _close(
             chars=chars,
             roster=roster,
             overheard=state.overheard,
+            absent_for_s=absent_for_s,
         ),
         admit=admit,
         why=reason,

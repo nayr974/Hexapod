@@ -43,7 +43,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from mind.common import DEFAULT_TZ, append_ledger, read_state, write_state
+from mind.common import DEFAULT_TZ, append_ledger, iso, read_state, write_state
 
 from . import deliver, route_effects
 
@@ -1037,7 +1037,29 @@ def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> boo
     payload = dict(row)
     payload["status"] = "resolved"
     payload["resolved_source"] = source[:500]
-    payload["resolved_at"] = now
+    #: **260 AMENDMENT: ONE TYPE, AND IT IS THE ONE THE OTHER WRITER USES.**
+    #: This wrote the raw float while `mind/curiosity.py:450` writes
+    #: `iso(now)`, so the live store carries `resolved_at` as a string on 40
+    #: rows and a float on ONE -- gx10-1's read of the curiosities route,
+    #: results 262's 7.2 part. The console survives it (unknown keys are
+    #: dumped by name and TYPE, which is how it was found), but any consumer
+    #: doing date arithmetic on the field breaks on the one row.
+    #:
+    #: The string form wins because it is what forty rows and the other
+    #: writer already use, not because it is better. The one live float row
+    #: is LISTED in results and NOT repaired, **on cost alone**: a migration
+    #: for a single row written during development costs more than it buys.
+    #:
+    #: An earlier draft of this comment added "and the memory is reset after
+    #: development anyway". That is Ryan's word (RYAN-DECISIONS 14,
+    #: 2026-10-01: "I'll reset it manually now that there's a console
+    #: feature for this") and the decision is CLOSED ON HIS INTENT, not on
+    #: an event -- 23 days later the store still runs from 2026-09-06. So it
+    #: is a future voluntary act stated in the present tense, and a
+    #: no-repair decision resting on it rests on a cleanup that may never
+    #: come. The cost argument survives the wipe never happening; the
+    #: parenthetical does not, so it is gone. (gx10-1, 2026-10-24.)
+    payload["resolved_at"] = iso(now)
     try:
         store.set("state", key, {"json": payload}, writer=WRITER)
     except Exception:  # noqa: BLE001 - a refused write is not a lost pass

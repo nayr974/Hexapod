@@ -518,10 +518,20 @@ ADDRESSING_TO = "to"
 ADDRESSING_REASON = "reason"
 ADDRESSING_CHARS = "chars"
 ADDRESSING_ROSTER = "roster"
+#: **260 AMENDMENT (2026-10-24): HOW LONG THE ROOM HAD READ EMPTY.** Results
+#: 266: `absent_for_s` was on 0 of 313 `social.addressing` rows -- it lived on
+#: `/health` only, and `absent_since` on a state row that keeps no history, so
+#: a departure close could not be read back for how long the person was gone.
+#: The quantity that DECIDED the close now travels on the row that records it.
+#:
+#: None on every close that is not a departure, and None is the honest value:
+#: a dismissal judged no absence, and 0.0 there would read as "they were
+#: present", which is a measurement nobody took.
+ADDRESSING_ABSENT_FOR_S = "absent_for_s"
 ADDRESSING_ROW_KEYS: frozenset[str] = frozenset({
     ADDRESSING_FROM, ADDRESSING_TO, ADDRESSING_REASON, ADDRESSING_WHO,
     ADDRESSING_TOKEN, ADDRESSING_CHARS, ADDRESSING_ROSTER,
-    ADDRESSING_OVERHEARD,
+    ADDRESSING_OVERHEARD, ADDRESSING_ABSENT_FOR_S,
 })
 
 #: `robot`, added to the wake list by opener 1 and declared here rather than
@@ -1154,6 +1164,7 @@ __all__ = [
     "ADDRESSING_REASON",
     "ADDRESSING_REASONS",
     "ADDRESSING_ROBOT_TOKEN",
+    "ADDRESSING_ABSENT_FOR_S",
     "ADDRESSING_ROSTER",
     "ADDRESSING_ROW_KEYS",
     "DISMISSAL_EVENT",
