@@ -159,6 +159,126 @@ SELF_HEAL_EVENTS = (APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED)
 RECOVERY_EVENT = CAMERA_RECOVERED
 FAULT_EVENT = CAMERA_FAULT
 
+# ===================================================================
+# BRIEF 272 STEP 2: IS THE CAMERA BLIND RIGHT NOW, AND FOR HOW LONG
+# ===================================================================
+#
+# On 2026-10-23 the Pi's camera pipeline stalled at 22:57:25.524Z and nothing
+# said so until Ryan opened the console six hours later and asked why the
+# camera was dark. The ledger knew the whole time: 2,160 `camera_fault` rows
+# went in during the outage. The console showed the fault COUNTS over a window
+# and the instantaneous `camera_ok` off `state.room_now`, and neither of those
+# is the sentence a human wants, which is "the camera has been faulted since
+# 22:57 and still is".
+#
+# THE OUTAGE IS A PAIR, AND THE PAIR JOINS ON `since`. `camera_fault` is
+# written once per fault-report cadence while the fault stands and carries the
+# outage's start in `$.since`; `camera_recovered` is written once on the way
+# back and carries the SAME `$.since`. `since` is therefore the writer's own
+# grouping key for an outage, and it is what this join uses -- not a timestamp
+# ordering, and not a gap threshold.
+#
+# WHAT WAS TRIED AND IS WRONG, recorded because it is the obvious rule and it
+# fails on real data:
+#
+#   * "OPEN when the newest fault row is newer than the newest recovered row".
+#     8 of the 47 distinct `$.since` values all-time have NO `camera_recovered`
+#     row at all, and five of those eight run consecutively on 2026-10-19 from
+#     00:52 to 12:05Z. Under that rule the console would have read OPEN for
+#     15.4 hours across five real recoveries. Measured on the live store
+#     2026-10-24: 26,554 fault rows, 0 with a NULL `$.since` (`typeof` says
+#     `text` for all 26,554), 47 distinct values, 39 with their own
+#     `camera_recovered` row, 8 with none, 39 + 8 = 47 exactly.
+#   * "segment the fault rows into episodes on a 60 s gap". That gives 34
+#     episodes against the writer's own 47 and is the wrong instrument: it
+#     infers the grouping the writer already recorded.
+#
+# THE RULE READS THE NEWEST FAULT ROW WHATEVER ITS `state` IS, AND THAT IS
+# DELIBERATE, because the state that matters is neither the common one nor the
+# one anything automatic acts on. Measured on the live store 2026-10-24, one
+# row per outage keyed on `$.since`: of 47 outages, `error` 39, `frozen` 4,
+# `dark` 4; and across the 39 `camera_recovered` rows, `$.was` is `error` 31,
+# `frozen` 4, `dark` 4.
+#
+# ALL 2,160 FAULT ROWS OF THE 2026-10-23/24 STALL CARRY `state='frozen'` with
+# `dark_s` exactly 0.0 (min equals max) -- the RARE state, 4 of 47 -- and
+# perception's self-heal is gated `if health.state != CAMERA_DARK: return None`
+# (`perception/ingest_head.py:1768-1769`, re-read in this worktree
+# 2026-10-24), so NOTHING AUTOMATIC COULD HAVE FIRED for six hours. A console
+# rule that filtered to one state, or that spoke of a dark camera, would have
+# been silent for the whole outage this brief exists for.
+#
+# SO THE RULE HAS TWO TERMS, and the second is why the first is safe:
+#   OPEN iff  the newest fault row's `$.since` has no `camera_recovered` row
+#             carrying the same `$.since`
+#        AND  the newest fault row is RECENT.
+#
+# Without the recency term those 8 unclosed outages read OPEN forever. With it,
+# an unclosed outage whose fault rows stopped arriving is neither OPEN nor
+# RECOVERED but STALE, which is a third answer and not a false all-clear:
+# nothing is writing fault rows and nothing wrote a closing row, so the honest
+# reading is "the instrument stopped" rather than "the camera is well". A
+# camera that is actually well produces a `camera_recovered` row.
+
+#: THE MEASURED CADENCE OF `camera_fault`, which is what the staleness bound
+#: below is a multiple OF. **10.058 s/row**, measured on gx10-1's live store
+#: for the 2026-10-23/24 outage, 2026-10-24.
+#:
+#: THE DENOMINATOR IS INTERVALS, NOT ROWS. 2,160 rows carrying
+#: `$.since = '2026-10-23T22:57:25.524Z'` span 21,715.561 s from the first
+#: (22:57:40.751Z) to the last (04:59:36.312Z), and n rows have n-1 gaps
+#: between them, so the cadence is over 2,159 intervals. Dividing by 2,160 --
+#: or worse, dividing the outage's whole 21,736.913 s by the row count, which
+#: mixes a span the rows do not cover with a count of the rows -- gives
+#: 10.0634 and 10.062, each off by an interval's worth.
+#:
+#:   SELECT COUNT(*), MIN(ts), MAX(ts) FROM ledger
+#:    WHERE json_extract(json,'$.event')='camera_fault'
+#:      AND json_extract(json,'$.since')='2026-10-23T22:57:25.524Z';
+#:   -- 2160 | 2026-10-23T22:57:40.751Z | 2026-10-24T04:59:36.312Z
+#:   -- 21715.561 / 2159 = 10.058
+#:
+#: It is written here as the MEASUREMENT and not as perception's configured
+#: `FAULT_REPORT_EVERY_S`, which is 10.0 (`perception/ingest_head.py:206`,
+#: overridable by `PERCEPTION_FAULT_REPORT_EVERY_S`). The two agreeing to
+#: 0.6% is the corroboration that the knob is live and the cadence is real;
+#: the brain must not import perception, so the configured value cannot be
+#: read from here anyway, and a bound built on a number measured from the rows
+#: this reader actually reads is the one that survives the knob moving.
+CAMERA_FAULT_CADENCE_S = 10.058
+
+#: HOW MANY REPORTS' WORTH OF SILENCE MAKES THE NEWEST FAULT ROW STALE.
+#:
+#: Six, and the reasoning is a bound and not a taste. While a fault stands the
+#: writer emits a row every cadence, so one missed report is ordinary jitter (a
+#: slow tick, a store write that queued) and the console must not flicker out
+#: of OPEN on it. Six consecutive missed reports is not jitter: it is a minute
+#: in which the only process that writes these rows wrote none, which means the
+#: tick is dead, the store socket is gone, or perception was restarted -- and
+#: in all three the right answer is "this reading is stale", not OPEN and not
+#: well. It is also comfortably longer than the console's own poll interval, so
+#: a page open through one missed report never sees the state change under it.
+#:
+#: The number is a MULTIPLE of the line above and is never written as a bare
+#: 60: if the cadence is re-measured, the bound follows it.
+CAMERA_OUTAGE_STALE_MULTIPLE = 6
+CAMERA_OUTAGE_STALE_AFTER_S = round(
+    CAMERA_FAULT_CADENCE_S * CAMERA_OUTAGE_STALE_MULTIPLE, 3)
+
+#: `camera_recovered` rows to scan when looking for the one that closes the
+#: newest outage. 39 rows ALL-TIME on gx10-1 (2026-10-24), against 26,554
+#: fault rows, so this cap is three orders of magnitude above the whole
+#: population and is a guard against a runaway writer rather than a window.
+#: `capped` is reported on the block when it bites, because a `since` not
+#: found in a capped scan is "not found HERE", not "no closing row exists".
+RECOVERY_SCAN = 500
+
+#: The four answers `camera_outage` gives, as the page spells them.
+OUTAGE_OPEN = "open"
+OUTAGE_RECOVERED = "recovered"
+OUTAGE_STALE = "stale"
+OUTAGE_NONE = "none"
+
 #: The room events `room.py` puts on the ledger and the room page shows.
 #: `PERSON_KEY_MIGRATED` is task 111's `tr:` -> `anon:` edge. It is here and
 #: NOT in `people.ROOM_EVENT_TYPES`: the person page's story joins on
@@ -372,9 +492,272 @@ def _display(label: Any, pending: Mapping[str, Any] | None) -> tuple[str, bool, 
     return UNINTRODUCED, False, None
 
 
+def _event_rows(store: Any, missing: list[str], *, event: str,
+                limit: int) -> list[dict[str, Any]]:
+    """The newest `limit` perception rows of one event, newest first.
+
+    `_ledger` above takes a time window and every event; this takes one event
+    and no window, which is what the outage pair needs -- an outage that began
+    before the page's window still has to be findable, and the two events it
+    joins are 26,554 rows and 39.
+
+    **THE PREDICATE IS `event`, SPELLED AS A COLUMN, AND THAT IS THE QUERY
+    PLAN AND NOT A STYLE.** Migration 0016 built
+    `ledger_source_event_id ON ledger (source, json_extract(json,'$.event'),
+    id DESC)` and `store.py:_EXPR_COLUMNS` maps the `event` key onto that same
+    expression, so this is a three-column index seek. Written as a `LIKE` over
+    the `json` text it would return the same rows off a full scan of every
+    perception row in the store -- the fault measured at `health.py`'s object
+    counters, 3838.61 ms against 0.24 ms, same answer, growing with a table
+    that never prunes.
+
+    **`row_ts` AND NOT `at`.** `_ledger` merges the payload over
+    `{"at": row.get("ts")}`, so a payload with its own `at` silently wins --
+    and both of these payloads have one: `camera_recovered.at` is the moment
+    frames returned, and the fault fixtures in
+    `tests/contract/test_console_perception_views.py` carry an `at` too. The
+    staleness term needs the `ts` COLUMN, which is when the row was WRITTEN,
+    so it is carried under a name no payload uses. Reading the outage's age
+    off a key the payload can overwrite is the fault family where a field
+    answers the adjacent question.
+    """
+    out: list[dict[str, Any]] = []
+    for row in _rows(store, "ledger", missing,
+                     where={"source": PERCEPTION_SOURCE, "event": event},
+                     order="id desc", limit=limit):
+        payload = row.get("json")
+        if isinstance(payload, Mapping):
+            out.append({"id": row.get("id"), "row_ts": row.get("ts"),
+                        **dict(payload)})
+    return out
+
+
+def _fault_since(row: Mapping[str, Any]) -> tuple[Any, str | None]:
+    """The outage's start off a `camera_fault` row, and WHICH KEY said so.
+
+    `$.since` is the writer's grouping key and the answer in every real row:
+    read off the live store 2026-10-24, all 26,554 `camera_fault` rows carry it
+    and `typeof(json_extract(json,'$.since'))` is `text` for all 26,554 -- not
+    one NULL. So this is not a guess between two keys, it is a primary with a
+    named fallback.
+
+    `$.last_fresh_ts` is that fallback, for the case brief 272 asks to be
+    handled: a build whose fault rows carry no `since`. It is NOT the same
+    quantity and must never be reported as if it were -- `since` is when the
+    fault began, `last_fresh_ts` is the stamp of the last frame that arrived,
+    and the two differ by however long the health model waits before it calls
+    a quiet camera faulted (`dark_after_s`, 15 s). The returned provenance
+    string is what the page prints, so a reader is never shown a derived start
+    as a recorded one.
+    """
+    since = row.get("since")
+    if isinstance(since, str) and since:
+        return since, "camera_fault.$.since"
+    fresh = row.get("last_fresh_ts")
+    if isinstance(fresh, str) and fresh:
+        return fresh, "camera_fault.$.last_fresh_ts (no $.since on the row)"
+    return None, None
+
+
+def camera_outage(store: Any, *, now: float | None = None,
+                  missing: list[str] | None = None) -> dict[str, Any]:
+    """Is the camera faulted, since when, and the recorded span. BRIEF 272 STEP 2.
+
+    The rule, its two terms and everything that was tried and rejected are
+    argued at `CAMERA_FAULT_CADENCE_S` above. This is the implementation, and
+    it is the ONE implementation: `/api/perception/room` carries it under
+    `camera.outage` and `GET /api/health` carries it under
+    `perception.camera`, both by calling this. Two renderings of one outage
+    computed two ways is how two surfaces disagree about whether the robot can
+    see.
+
+    Four answers, each naming itself:
+
+      `none`       no `camera_fault` row in this store at all. An EMPTY STORE
+                   lands here, and so does a box that has never run a tick.
+                   It is not `recovered`: nothing has been measured.
+      `open`       the newest fault row's `since` has no closing row and the
+                   fault row is recent. `open_for_s` is the duration SO FAR,
+                   `now - since`, computed here because there is no closing row
+                   to carry it and `at` does not exist yet.
+      `recovered`  a `camera_recovered` row carries the same `since`. THE NAME
+                   IS THE EVENT'S, NOT A CLAIM THAT FRAMES RETURNED: that row
+                   fires when the fault STATE clears, which for a `frozen`
+                   outage is the app stop. `row_span_s` is `at` minus `since`
+                   off that row, and is labelled THE ROW'S SPAN everywhere it
+                   appears, never the time the camera was out.
+      `stale`      no closing row, and the newest fault row is older than
+                   `CAMERA_OUTAGE_STALE_AFTER_S`. Nothing is writing fault rows
+                   and nothing wrote a recovery: the reading is stale and the
+                   block says so rather than reading as well.
+
+    **THE TWO DURATIONS ARE TWO KEYS, NOT ONE KEY MEANING TWO THINGS.**
+    `open_for_s` is `now - since` and exists only while the outage is open;
+    `row_span_s` is `at - since` off the closing row and exists only once it
+    has closed. They are bounded by different instants and measured against
+    different clocks, so one name carrying whichever applies would be a
+    counter whose meaning changes with the row it came from. Each carries a
+    `*_from` string naming its own arithmetic.
+
+    **NOTHING HERE CALLS EITHER OF THEM A DURATION OF BLINDNESS.** Brief 272
+    shipped NO stored field for this: planning withdrew it on 2026-10-24 once
+    the boundary was measured, and the withdrawn work is under `bench/272/`.
+    The reason is `row_span_s`'s upper bound. `camera_recovered` fires on
+    `health.state == CAMERA_OK`, which `CameraHealth._recompute` reaches by
+    FALLING THROUGH its three fault branches rather than by seeing a frame --
+    the frozen branch is gated on `_error_since is None`, so a stop that makes
+    the daemon refuse a fetch blocks it while the error branch is not yet
+    armed. For the 2026-10-23/24 stall the row landed 04:59:42.437Z carrying
+    the STALE frame seq 5542031, while the first successful fetch was
+    04:59:50.380Z: `at - since` is 21,736.913 s against a true 21,744.856 s.
+    Trivial in size, wrong in KIND.
+
+    AND IT IS NOT ONLY THE FROZEN CASE. Joining all 39 `camera_recovered` rows
+    to their outage's last `camera_fault` row (39 of 39 joined) and comparing
+    `$.seq` with `$.last_seq` -- equal means no new frame was seen -- gives:
+    `error` 17 stale / 10 new / 4 undetermined, `frozen` 4 stale / 0 new,
+    `dark` 3 stale / 0 new / 1 undetermined. So on most closed outages the
+    row's `at` is not the camera's return, which is why `row_span_caveat`
+    travels on the block beside the number: a figure's caveat is as citable as
+    the figure. `head_fetch_recovered` is the row that knows when fetches came
+    back, and brief 274 owns both the repair and the field.
+    """
+    at = _now() if now is None else float(now)
+    miss: list[str] = [] if missing is None else missing
+
+    out: dict[str, Any] = {
+        "state": OUTAGE_NONE,
+        "since": None,
+        "since_from": None,
+        "open_for_s": None,
+        "open_for_from": None,
+        "row_span_s": None,
+        "row_span_from": None,
+        "was": None,
+        "fault_row_ts": None,
+        "fault_row_age_s": None,
+        "stale_after_s": CAMERA_OUTAGE_STALE_AFTER_S,
+        "stale_basis": (f"{CAMERA_OUTAGE_STALE_MULTIPLE} x the measured "
+                        f"{CAMERA_FAULT_CADENCE_S} s camera_fault cadence "
+                        f"(2,160 rows over 21,736.913 s, the 2026-10-23/24 "
+                        f"outage)"),
+        "recovered_at": None,
+        #: WHAT `row_span_s` BOUNDS, ON THE BLOCK ITSELF, so no consumer of
+        #: this API can read the number without the caveat -- a figure's caveat
+        #: is as citable as the figure, and this one is a difference in KIND
+        #: and not in size. `camera_recovered.at` is the instant the fault
+        #: STATE cleared, not the instant frames returned. Measured across all
+        #: 39 recovered rows by comparing the row's `$.seq` with its outage's
+        #: last fault row's `$.last_seq` (39 of 39 joined; equal means no new
+        #: frame was seen): error 17 stale / 10 new / 4 undetermined, frozen
+        #: 4 stale / 0 new, dark 3 stale / 0 new / 1 undetermined.
+        "row_span_caveat": (
+            "camera_recovered.$.at minus $.since, subtracted by this reader. "
+            "`at` is when the fault STATE cleared, NOT when frames returned: "
+            "for the 2026-10-23/24 stall the row landed 04:59:42.437Z carrying "
+            "the stale frame seq while the first successful fetch was "
+            "04:59:50.380Z. Across all 39 recovered rows only 10 carry a new "
+            "frame seq. Not a duration of blindness; head_fetch_recovered is "
+            "the row that knows when fetches came back (brief 274)."),
+        "recoveries_capped": False,
+        "line": "camera: no camera_fault row in this store",
+        "reason": ("no camera_fault row has ever been written to this store, "
+                   "which is not evidence the camera is well"),
+    }
+
+    faults = _event_rows(store, miss, event=FAULT_EVENT, limit=1)
+    if not faults:
+        return out
+
+    newest = faults[0]
+    since, since_from = _fault_since(newest)
+    out["since"], out["since_from"] = since, since_from
+    out["fault_row_ts"] = newest.get("row_ts")
+    out["fault_row_age_s"] = _age_s(newest.get("row_ts"), at)
+
+    if since is None:
+        #: A fault row carrying NEITHER key. Not seen on this box (all 26,554
+        #: rows carry `$.since`); reported as a reading that could not be
+        #: taken rather than as a recovered camera.
+        out["state"] = OUTAGE_STALE
+        out["line"] = "camera: a fault row with no start stamp"
+        out["reason"] = ("the newest camera_fault row carries neither $.since "
+                         "nor $.last_fresh_ts, so the outage has no start")
+        return out
+
+    recoveries = _event_rows(store, miss, event=RECOVERY_EVENT,
+                             limit=RECOVERY_SCAN)
+    out["recoveries_capped"] = len(recoveries) >= RECOVERY_SCAN
+    closing = next((r for r in recoveries if r.get("since") == since), None)
+
+    if closing is not None:
+        out["state"] = OUTAGE_RECOVERED
+        out["recovered_at"] = closing.get("at")
+        out["was"] = closing.get("was")
+        #: `at` MINUS `since`, SUBTRACTED HERE, because brief 272 ships no
+        #: stored field for it (planning withdrew it 2026-10-24 once the
+        #: boundary was measured; `bench/272/` holds the withdrawn work). The
+        #: subtraction is this reader's and says so in `row_span_from`, which
+        #: is the whole discipline available without a field: a derived number
+        #: that NAMES ITSELF AS DERIVED cannot be mistaken for a record.
+        #: NOT `_age_s`, WHICH CLAMPS AT ZERO. A closing row whose `at`
+        #: precedes its `since` is two stamps disagreeing about the order of
+        #: the outage's own ends -- a defect to SEE, and `max(0.0, ...)` would
+        #: turn it into a 0.0 that reads as an instantaneous outage. Both ends
+        #: are parsed, and a span is produced only when both parsed.
+        t0, t1 = _epoch(since), _epoch(closing.get("at"))
+        span = None if t0 is None or t1 is None else round(t1 - t0, 3)
+        if span is not None:
+            out["row_span_s"] = span
+            out["row_span_from"] = (
+                "camera_recovered.$.at minus $.since, subtracted by the "
+                "console (no stored field; see row_span_caveat)")
+            #: "fault cleared" AND "row span", NEVER "recovered after N s" or
+            #: "blind for N s". The wording carries more weight than the
+            #: arithmetic: on a frozen outage `at` is the app stop, so a label
+            #: claiming blindness would be false on the rows where it is most
+            #: visible.
+            out["line"] = (f"camera: fault cleared {closing.get('at')}, "
+                           f"row span {span} s from {since}")
+        else:
+            out["line"] = (f"camera: fault cleared, stall since {since} "
+                           f"(the closing row carries no readable `at`)")
+        out["reason"] = (f"a camera_recovered row carries the same $.since "
+                         f"({since}) as the newest camera_fault row; `was` is "
+                         f"{closing.get('was')!r}")
+        return out
+
+    age = out["fault_row_age_s"]
+    if age is None or age > CAMERA_OUTAGE_STALE_AFTER_S:
+        out["state"] = OUTAGE_STALE
+        out["line"] = f"camera: stall since {since}, last report {newest.get('row_ts')}"
+        out["reason"] = (
+            f"no camera_recovered row carries $.since {since}, and the newest "
+            f"camera_fault row is "
+            + ("undateable" if age is None else f"{age} s old")
+            + f", past the {CAMERA_OUTAGE_STALE_AFTER_S} s staleness bound: "
+              f"nothing is writing fault rows and nothing wrote a recovery, "
+              f"so this is a stale reading and not a well camera")
+        return out
+
+    out["state"] = OUTAGE_OPEN
+    so_far = _age_s(since, at)
+    out["open_for_s"] = so_far
+    out["open_for_from"] = ("now minus camera_fault.$.since; the outage is "
+                            "open, so there is no closing row and no `at`")
+    out["line"] = f"camera: stalled since {since}"
+    if so_far is not None:
+        out["line"] += f" ({so_far} s so far)"
+    out["reason"] = (f"no camera_recovered row carries $.since {since}, and "
+                     f"the newest camera_fault row is {age} s old, inside the "
+                     f"{CAMERA_OUTAGE_STALE_AFTER_S} s staleness bound")
+    return out
+
+
 def _camera(room: Mapping[str, Any] | None, rows: list[dict[str, Any]], *,
-            now: float, hours: int) -> dict[str, Any]:
-    """Camera health, with the counts and the last self-heal.
+            store: Any, missing: list[str], now: float,
+            hours: int) -> dict[str, Any]:
+    """Camera health, with the counts, the last self-heal and the OUTAGE.
 
     The instantaneous half (`camera_ok`, `camera`, the two fault clocks, the
     frame age) is `state.room_now`'s, straight through: `slot.dark_s` and
@@ -384,6 +767,15 @@ def _camera(room: Mapping[str, Any] | None, rows: list[dict[str, Any]], *,
     row is written once per `PERCEPTION_FAULT_REPORT_EVERY_S` while the fault
     stands, so `episodes` (a fault whose `since` differs from the last one's)
     is given beside `rows` and is the number a human means by "how many times".
+
+    `outage` IS THE ONE SENTENCE THE OTHER KEYS COULD NOT SAY (brief 272 step
+    2). Everything above is either an instantaneous flag or a count over a
+    window; neither answers "the camera has been faulted since 22:57 and still
+    is", which is the question that went unanswered for six hours on
+    2026-10-23. It is read through `camera_outage`, which takes the store
+    rather than this window's `rows`: an outage that began before the window
+    still has to be findable, and `FAULT_CAP` could cut the pair apart (2,160
+    fault rows went in during that one outage against a 4,000-row cap).
     """
     room = room or {}
     counts = {name: 0 for name in FAULT_STATES}
@@ -427,6 +819,7 @@ def _camera(room: Mapping[str, Any] | None, rows: list[dict[str, Any]], *,
         "last_fault": {name: last[name] for name in FAULT_STATES},
         "last_self_heal": heal,
         "last_recovery": recovery,
+        "outage": camera_outage(store, now=now, missing=missing),
     }
 
 
@@ -657,7 +1050,8 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
             "roster_frame": (snapshot or {}).get(ROOM_ROSTER_FRAME),
             "gist": (snapshot or {}).get("gist"),
         },
-        "camera": _camera(snapshot, ledger_rows, now=at, hours=hours),
+        "camera": _camera(snapshot, ledger_rows, store=store, missing=missing,
+                          now=at, hours=hours),
         "head": _head(store, at),
         "people": people,
         "objects": objects,

@@ -4035,6 +4035,33 @@ VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
       "right now, not counts. The counts beside them are fault EPISODES over the " +
       "window, with the ten-second repeat reports in brackets. “transport” is " +
       "the ledger's camera_fault state “error”."));
+    //: BRIEF 272 STEP 2: THE SENTENCE THE TILES ABOVE CANNOT SAY. They are an
+    //: instantaneous flag and counts over a window; this is "the camera has
+    //: been faulted since 22:57 and still is", which is what went unanswered
+    //: for six hours on 2026-10-23. The API computes the whole thing -- state,
+    //: line, since, span -- so this renders `o.line` and never rebuilds the
+    //: sentence or re-subtracts the stamps in JavaScript.
+    //:
+    //: THE CLOSED LINE SAYS "fault cleared" AND "row span", NEVER "recovered
+    //: after N s" or "blind for N s", and the caveat is rendered beside it.
+    //: `camera_recovered.at` is when the fault STATE cleared, not when frames
+    //: returned: across all 39 recovered rows only 10 carry a NEW frame seq.
+    //: Brief 272 ships no stored field for this -- planning withdrew it on
+    //: 2026-10-24 once the boundary was measured -- so the span is the API's
+    //: own subtraction and says so in `row_span_from`.
+    const og = c.outage || {};
+    cam.appendChild(el("p", {
+      class: og.state === "open" ? "err" : og.state === "stale" ? "note" : "mono dim",
+      title: og.reason || "" },
+      og.line || "the API returned no outage reading"));
+    if (og.state === "recovered")
+      cam.appendChild(el("p", { class: "note" }, og.row_span_caveat || ""));
+    if (og.state === "stale")
+      cam.appendChild(el("p", { class: "note" },
+        "A stall with no closing row whose fault reports have stopped: past " +
+        og.stale_after_s + " s (" + og.stale_basis + ") this is read as a " +
+        "STALE instrument, not a well camera. 8 of 47 outages all-time end " +
+        "with no camera_recovered row."));
     cam.appendChild(el("h3", null, "the last self-heal"));
     cam.appendChild(c.last_self_heal
       ? el("p", { class: "mono" }, clock(c.last_self_heal.at) + " — " +
@@ -4302,6 +4329,13 @@ VIEWS.push({ id: "overview", mode: "live", label: "Overview", render(root) {
       dt("recall"), dd((h.recall || {}).available ? (h.recall.model + " @ " + h.recall.deadline_s + "s") : "off"),
       dt("voice"), dd((h.voice || {}).enabled ? (h.voice.path + " :" + h.voice.port) : "off"),
       dt("perception"), dd((h.perception || {}).available ? "up" : "Phase 4"),
+      //: BRIEF 272 STEP 2. `/api/health.perception.camera` is the same block
+      //: Perceive › Camera renders, from the same function. It is read out
+      //: here because this is the page a human opens to ask "is the robot
+      //: well", and on 2026-10-23 it could not have answered "no, it has been
+      //: blind for six hours".
+      dt("camera"), dd(((h.perception || {}).camera || {}).line
+        || "no reading (the API returned no camera block)"),
       dt("wake names"), dd(((h.gates || {}).wake_names || []).join(", "))));
 
     const rows = runs.runs || [];

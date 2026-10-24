@@ -514,7 +514,61 @@ class HealthMonitor:
             #: endpoint's own, read off a row, exactly as the `reason` above
             #: says perception's health is read.
             "objects": self._object_counters(),
+            #: BRIEF 272 STEP 2: WHETHER THE CAMERA IS BLIND RIGHT NOW, AND
+            #: SINCE WHEN. Nested here for the same reason `objects` is -- it
+            #: is this endpoint's own key read off perception's rows, not a key
+            #: of `Brain.health()`, so `HEALTH_WRITES` is untouched (that
+            #: equality is over the BRAIN's `/health` route, a different
+            #: surface from this one).
+            #:
+            #: It sits under `perception` and not at the top level because it
+            #: IS perception's reading: the `reason` above says perception's
+            #: health is read from the rows it writes, and this is the one row
+            #: pair that says whether the eye is open. On 2026-10-23 the
+            #: camera's fault stood from 22:57:25.524Z to 04:59:42.437Z and
+            #: `/api/health` said nothing
+            #: about it; the 20-key curated summary carried `available: false`
+            #: and a reason, and a human reading this endpoint had no way to
+            #: learn the camera had been faulted for six hours.
+            #:
+            #: NOT CACHED, deliberately, where `objects` above is. The block
+            #: carries `fault_row_age_s` -- an age computed at read time -- and
+            #: a cached age is a wrong age. The cost is two index seeks on
+            #: `ledger_source_event_id` (`camera_fault` limit 1,
+            #: `camera_recovered` limit 500 against 39 rows all-time), which is
+            #: the same read `_object_counters` measured at 0.24 ms.
+            "camera": self._camera_outage(),
         }
+
+    def _camera_outage(self) -> dict[str, Any]:
+        """`perception_views.camera_outage` off this console's store.
+
+        ONE IMPLEMENTATION, CALLED TWICE. `/api/perception/room` carries the
+        same block under `camera.outage` by calling the same function. Two
+        surfaces computing one outage two ways is how they come to disagree
+        about whether the robot can see, and the rule has two terms and three
+        rejected alternatives -- it is not a thing to spell twice.
+
+        EVERY FAILURE IS A REASON AND NOT A ZERO, the discipline
+        `_object_counters` states at length: no store and a read that raises
+        are distinct states, and neither of them is "the camera is well".
+        """
+        from .perception_views import camera_outage
+
+        store = self.store if self.store is not None else getattr(self.brain, "store", None)
+        if store is None or not callable(getattr(store, "query", None)):
+            return {"state": None,
+                    "reason": "no store with a query is attached to this console"}
+        missing: list[str] = []
+        try:
+            out = camera_outage(store, missing=missing)
+        except Exception:  # noqa: BLE001 -- a read that fails is a reason
+            log.warning("console: the camera outage pair could not be read",
+                        exc_info=True)
+            return {"state": None, "reason": "the ledger could not be read"}
+        if missing:
+            out = {**out, "missing": missing}
+        return out
 
     def _object_counters(self) -> dict[str, Any]:
         """`stage_counters.objects` off perception's newest `tick_summary` row.

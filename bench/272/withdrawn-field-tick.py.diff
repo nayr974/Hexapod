@@ -1,0 +1,153 @@
+diff --git a/perception/src/perception/tick.py b/perception/src/perception/tick.py
+index a453a584..d0686367 100644
+--- a/perception/src/perception/tick.py
++++ b/perception/src/perception/tick.py
+@@ -65,6 +65,7 @@ rows over the same one connection.
+ from __future__ import annotations
+ 
+ import base64
++import datetime as _dt
+ import json
+ import logging
+ import os
+@@ -100,6 +101,7 @@ from .row_keys import (
+     APP_RESTART_SUPPRESSED,
+     CAMERA_FAULT,
+     CAMERA_RECOVERED,
++    CAMERA_STALLED_FOR_S,
+     HEAD_FETCH_RECOVERED,
+     READ_LEGS_BOUND,
+     READ_LEGS_N,
+@@ -1105,6 +1107,49 @@ class WindowCounters:
+     last_seq: int | None = None
+ 
+ 
++def _stalled_for_s(since: str | None, at: str) -> float | None:
++    """`at` minus `since` in seconds, or None when there is no reading.
++
++    BRIEF 272 STEP 1. The one place the span is computed, called only from
++    `_publish` step 2, where both stamps are already in hand.
++
++    **IT IS THE SPAN BETWEEN THE ROW'S TWO STAMPS AND NOT THE TIME THE CAMERA
++    WAS BLIND.** `at` is the instant the fault STATE cleared, which for a
++    `frozen` outage is the app stop and not the first fresh frame -- measured
++    7.943 s short for the 2026-10-23/24 stall, and wrong in KIND rather than
++    in size. The whole argument, the citations and the census are at the call
++    site in `_publish` step 2; read them before quoting this number as a
++    duration.
++
++    **NONE IS RETURNED FOR EVERY STATE THAT IS NOT A MEASUREMENT**, and none
++    of them is 0.0. `since` is `None` when no `camera_fault` row opened this
++    outage (the camera left OK and came back inside one fault-report cadence,
++    so `_fault_started_ts` was never stamped); either stamp can also fail to
++    parse if a build ever writes something other than the store contract's
++    ISO-with-milliseconds. A 0.0 in any of those cases would be a reading that
++    parses -- a zero-length span -- and would be averaged, thresholded and
++    charted as one. The false ZERO is the fault family CLAUDE.md names; `None`
++    is the cure, and the caller writes it onto the row under its own key so a
++    consumer sees ABSENT rather than nothing.
++
++    It is NOT clamped at zero and NOT rounded away: a negative would mean the
++    two stamps disagree about the order of the outage's own ends, which is a
++    defect to see on the row rather than a number to tidy. Milliseconds are
++    kept to three places, the precision `utcnow()` writes.
++    """
++    if not isinstance(since, str) or not isinstance(at, str):
++        return None
++    try:
++        t0 = _dt.datetime.fromisoformat(since.replace("Z", "+00:00"))
++        t1 = _dt.datetime.fromisoformat(at.replace("Z", "+00:00"))
++    except ValueError:
++        log.warning("perception: a camera_recovered stamp would not parse "
++                    "(since=%r at=%r); stalled_for_s is absent, not zero",
++                    since, at)
++        return None
++    return round((t1 - t0).total_seconds(), 3)
++
++
+ # ----------------------------------------------------------------- the tick
+ 
+ 
+@@ -1269,11 +1314,81 @@ class PerceptionTick:
+ 
+         # 2. the recovery, once, on the transition back
+         if health.state == CAMERA_OK and self._camera_was != CAMERA_OK:
++            #: BRIEF 272 STEP 1. THE SPAN BETWEEN THIS ROW'S OWN TWO STAMPS,
++            #: RECORDED RATHER THAN LEFT TO EVERY READER TO SUBTRACT.
++            #: `since` and `at` were both already on the row and their
++            #: difference was in no field anywhere, so any consumer that wanted
++            #: it had to find the row and subtract two ISO strings of its own.
++            #: It is subtracted HERE, once, by the writer, because a reader's
++            #: subtraction is a reconstruction presented as a record, two
++            #: readers spell it two ways, and only this side can tell "the
++            #: outage started at X" from "no fault row opened this outage, so
++            #: the start is unknown" -- a reader seeing no `since` must choose
++            #: between a crash and a `0.0` that reads as a zero-length outage,
++            #: the false-ZERO fault CLAUDE.md names.
++            #:
++            #: ============================================================
++            #: WHAT THE BOUNDARY `at` ACTUALLY IS, AND WHAT IT IS NOT
++            #: ============================================================
++            #: **`at` IS THE INSTANT THE FAULT STATE CLEARED, WHICH IS NOT IN
++            #: GENERAL THE INSTANT FRAMES CAME BACK.** This field is therefore
++            #: the span between two recorded stamps and MUST NOT be read, named
++            #: or charted as "how long the camera was blind".
++            #:
++            #: The condition above fires on `health.state == CAMERA_OK`, and
++            #: `CameraHealth._recompute` reaches `CAMERA_OK` by FALLING THROUGH
++            #: its three fault branches, not by seeing a frame:
++            #: `ingest_head.py:1423` initialises `state, since = CAMERA_OK,
++            #: None`; `:1424` takes dark, `:1426` takes error, and the frozen
++            #: branch at `:1428-1436` is gated on `self._dark_since is None and
++            #: self._error_since is None`. So the moment a stop makes the
++            #: daemon refuse a fetch, `_error_since` is set, which BLOCKS the
++            #: frozen branch -- while the error branch itself is not yet armed
++            #: (it needs `dark_after_s` to elapse). With all three
++            #: unavailable `state` falls through to the initialiser, and this
++            #: block writes the row. (Lines re-read in this worktree
++            #: 2026-10-24 at the moment this comment was written; they drift.)
++            #:
++            #: MEASURED, for the 2026-10-23/24 stall, in order to the
++            #: millisecond (gx10-1's store and live tree, brief 272 step 4):
++            #:   04:59:42.297Z  first refused fetch
++            #:   04:59:42.437Z  THIS ROW, carrying the FROZEN seq 5542031 and
++            #:                  the frozen salt beb54217 -- the proof, since a
++            #:                  real recovery cannot carry the stale counter
++            #:   04:59:47.966Z  the new app starts
++            #:   04:59:50.380Z  first successful fetch
++            #: `at` minus `since` is 21,736.913 s against a true span of
++            #: 21,744.856 s: short by 7.943 s. The SIZE is trivial; the KIND is
++            #: wrong, because the boundary is an artefact of the way back and
++            #: not a measurement of the camera.
++            #:
++            #: THE DISCRIMINATOR IS THIS ROW'S OWN `was`. For `was='error'` the
++            #: two instruments agree to 37 ms, because there `since` really is
++            #: the fetch failure. For `was='frozen'` the end belongs to the
++            #: fetch's recovery, not to this row. Closed census of all 39
++            #: `camera_recovered` rows all-time, NULL excluded as undetermined:
++            #: 24 FALSE, 10 real, 5 undetermined, and 4 of 4 `frozen` outages
++            #: FALSE -- no frozen camera in this store has ever come back on
++            #: its own. `frozen` is the common fault: 43 of 47 outages.
++            #:
++            #: WHY THE ARITHMETIC IS STILL `at` MINUS `since`: that is brief
++            #: 272's ruling, and inventing a different boundary here would be
++            #: this writer deciding on its own authority what the row means.
++            #: The honest move is to record the span and say what it bounds.
++            #: `head_fetch_recovered` is the row that knows when fetches came
++            #: back; joining the two is a separate brief's work.
++            #:
++            #: `None` IS WRITTEN RATHER THAN THE KEY OMITTED when the start is
++            #: unknown, so the absence of a READING is a value a consumer can
++            #: see and name, not a key it has to guess was never added. It is
++            #: never 0.0 for an unknown start.
++            at = utcnow()
+             self.ledger.append({
+                 "event": CAMERA_RECOVERED,
+                 "was": self._camera_was,
+                 "since": self._fault_started_ts,
+-                "at": utcnow(),
++                "at": at,
++                CAMERA_STALLED_FOR_S: _stalled_for_s(self._fault_started_ts, at),
+                 "etag": health.last_fresh_etag,
+                 "seq": health.last_fresh_seq,
+             })

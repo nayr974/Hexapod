@@ -276,6 +276,286 @@ def test_the_thumbnail_is_not_reachable_with_a_query_token_alone_by_the_spa(
     assert client.get("/api/perception/frame?token=nope").status_code == 401
 
 
+# ------------------------------------------- brief 272: the outage as a PAIR
+#
+# The console showed the camera's fault COUNTS over a window and the
+# instantaneous `camera_ok` off `state.room_now`. On 2026-10-23 the Pi's
+# pipeline stalled at 22:57:25.524Z and nothing on any page said "the camera
+# has been blind since 22:57 and still is"; Ryan found it six hours later by
+# asking. These arms are that sentence, and the rule behind it.
+#
+# EVERY STAMP BELOW IS TRANSCRIBED FROM THE LIVE STORE, read read-only on
+# 2026-10-24, not invented: the fault row's key list, the recovered row's five
+# keys and the outage's own two ends.
+
+#: The real outage, off the live `camera_recovered` row's own two fields.
+#:
+#: **`STALL_SPAN_S` IS NOT THE OUTAGE'S TRUE LENGTH AND NO ARM BELOW SAYS IT
+#: IS.** It is `at` minus `since`, and `at` is when the fault STATE cleared:
+#: brief 272 step 4 measured the true span at 21,744.856 s, because the row
+#: fired at the app stop 7.943 s before the first successful fetch, carrying
+#: the FROZEN frame seq that proves it. Brief 272 therefore ships NO stored
+#: field for this -- planning withdrew it 2026-10-24 and `bench/272/` holds
+#: the withdrawn work -- and the arms here assert that the console subtracts
+#: the two stamps, LABELS the result as the row's span, and carries the
+#: caveat beside it.
+STALL_SINCE = "2026-10-23T22:57:25.524Z"
+STALL_AT = "2026-10-24T04:59:42.437Z"
+STALL_SPAN_S = 21736.913
+
+
+def _fault_row(since: str) -> dict:
+    """A `camera_fault` row in the shape the live store carries.
+
+    Every key here is one the live rows really have, read off the newest fault
+    row of the 2026-10-23 outage: `state`, `since`, `seconds`, `camera_url`,
+    `pull_hz`, `dark_s`, `frozen_s`, `last_fresh_ts`, `last_etag`, `last_seq`,
+    `consecutive`, `http_status`, `error`. `since` IS PRESENT ON EVERY ONE of
+    the 26,554 fault rows in the store (`typeof(json_extract(json,'$.since'))`
+    is `text` for all 26,554, 0 NULL), which is why the reader's primary key is
+    `$.since` and `last_fresh_ts` is only its named fallback.
+    """
+    return {"event": "camera_fault", "state": "frozen", "since": since,
+            "seconds": 21730.789,
+            "camera_url": "http://192.168.88.2:8765/camera/latest.jpg",
+            "pull_hz": 14.0, "dark_s": 0.0, "frozen_s": 21730.789,
+            "last_fresh_ts": "2026-10-23T22:57:25.521Z",
+            "last_etag": '"beb54217-j5542031"', "last_seq": 5542031,
+            "consecutive": 0, "http_status": None, "error": None}
+
+
+def _recovered_row(since: str, at: str, was: str = "frozen") -> dict:
+    """A `camera_recovered` row, in the shape the live store carries.
+
+    Six keys and no duration: that is what all 39 rows in the store really
+    have, and brief 272 adds none. `seq` is the FROZEN counter the live row
+    carried, which is the evidence that its `at` was the app stop and not a
+    frame arriving. `was` defaults to this stall's `frozen` -- the RARE state,
+    4 of 47 outages, against `error`'s 39.
+    """
+    return {"event": "camera_recovered", "was": was, "since": since,
+            "at": at, "etag": '"beb54217-j5542031"', "seq": 5542031}
+
+
+def _put(store: Store, *rows: dict) -> None:
+    for row in rows:
+        store.append("ledger", {"source": "perception", "json": row},
+                     writer="perception.tick")
+
+
+def test_an_open_stall_says_since_when_and_for_how_long(store: Store) -> None:
+    """BRIEF 272 STEP 2, the sentence that was missing for six hours.
+
+    A fault row whose `since` no `camera_recovered` row carries, written just
+    now, is an OPEN outage: the page says since when and how long so far.
+    """
+    _put(store, _fault_row(STALL_SINCE))
+    out = pv.camera_outage(store)
+
+    assert out["state"] == pv.OUTAGE_OPEN, out
+    assert out["since"] == STALL_SINCE
+    #: WHICH KEY ANSWERED, on the block, so a derived start is never shown as a
+    #: recorded one. Fault rows DO carry `$.since`; this asserts the reader
+    #: took the primary and not the fallback.
+    assert out["since_from"] == "camera_fault.$.since"
+    assert out["line"].startswith(f"camera: stalled since {STALL_SINCE}")
+    #: THE DURATION SO FAR IS `now - since` AND THE BLOCK SAYS SO. It is its
+    #: own key: `open_for_s` and `row_span_s` are bounded by different instants
+    #: against different clocks, so one name carrying whichever applied would
+    #: be a counter whose meaning changed with the row it came from.
+    assert out["open_for_s"] is not None
+    assert "now minus camera_fault.$.since" in out["open_for_from"]
+    assert out["row_span_s"] is None, "an open outage has no closing row"
+
+
+def test_a_closed_outage_shows_the_rows_span_labelled_as_the_rows_span(
+    store: Store,
+) -> None:
+    """The pair, closed, from the closing row's own two stamps.
+
+    BRIEF 272 SHIPS NO STORED FIELD, so the console subtracts `at` from
+    `since` itself -- and the whole discipline available without a field is
+    that the derivation NAMES ITSELF. `row_span_from` says who subtracted
+    what, and the rendered line says "fault cleared" and "row span", never
+    "recovered after N s" and never "blind for N s": `at` is the fault state
+    clearing, which on this very row (a `frozen` outage carrying the stale
+    frame seq) was the app stop.
+    """
+    _put(store, _fault_row(STALL_SINCE), _recovered_row(STALL_SINCE, STALL_AT))
+    out = pv.camera_outage(store)
+
+    assert out["state"] == pv.OUTAGE_RECOVERED, out
+    assert out["row_span_s"] == STALL_SPAN_S
+    assert "subtracted by the console" in out["row_span_from"]
+    assert "no stored field" in out["row_span_from"]
+    assert out["recovered_at"] == STALL_AT
+    assert out["was"] == "frozen"
+    assert out["open_for_s"] is None, "a closed outage is not open for anything"
+
+    #: THE CAVEAT TRAVELS WITH THE FIGURE, on the block, because a figure's
+    #: caveat is as citable as the figure and this number is one word away
+    #: from being read as a duration of blindness.
+    caveat = out["row_span_caveat"]
+    assert "not a duration of blindness" in caveat.lower()
+    assert "head_fetch_recovered" in caveat
+    assert "only 10 carry a new frame seq" in caveat
+
+    #: AND THE LINE ITSELF CLAIMS NOTHING ABOUT FRAMES RETURNING.
+    low = out["line"].lower()
+    assert "fault cleared" in low and "row span" in low
+    assert "blind" not in low and "recovered after" not in low
+
+
+def test_a_closing_row_with_no_readable_at_is_absent_and_never_zero(
+    store: Store,
+) -> None:
+    """THE SPAN IS ABSENT, NOT 0.0, WHEN EITHER END WILL NOT PARSE.
+
+    A `0.0` parses, averages, charts and thresholds exactly like a
+    measurement, and it would read as an instantaneous outage -- the
+    false-ZERO fault. The outage is still RECOVERED (the pair joined on
+    `since`, which is the state), and only the span is missing.
+
+    THE CLAMP IS THE TRAP THIS ARM ALSO GUARDS. `_age_s` clamps at zero, so
+    computing the span through it would turn an out-of-order pair into a 0.0
+    as well; the branch parses both ends and subtracts directly.
+    """
+    row = _recovered_row(STALL_SINCE, STALL_AT)
+    row["at"] = "not a stamp"
+    _put(store, _fault_row(STALL_SINCE), row)
+    out = pv.camera_outage(store)
+
+    assert out["state"] == pv.OUTAGE_RECOVERED, out
+    assert out["row_span_s"] is None, "absent, and never 0.0"
+    assert out["row_span_from"] is None
+    assert "no readable `at`" in out["line"]
+
+
+def test_an_out_of_order_pair_is_a_negative_span_and_not_a_clamped_zero(
+    store: Store,
+) -> None:
+    """Two stamps disagreeing about the order of the outage's own ends is a
+    DEFECT TO SEE, not a number to tidy. `max(0.0, ...)` would hide it behind
+    a value indistinguishable from an instantaneous outage."""
+    _put(store, _fault_row(STALL_AT), _recovered_row(STALL_AT, STALL_SINCE))
+    out = pv.camera_outage(store)
+
+    assert out["state"] == pv.OUTAGE_RECOVERED, out
+    assert out["row_span_s"] == -STALL_SPAN_S, "the negative survives"
+
+
+def test_an_unclosed_outage_whose_reports_stopped_is_stale_not_open_forever(
+    store: Store,
+) -> None:
+    """THE RECENCY TERM, AND WHY THE OBVIOUS RULE IS WRONG.
+
+    8 of the 47 distinct `camera_fault.$.since` values all-time have NO
+    `camera_recovered` row, and five of those eight run consecutively on
+    2026-10-19 from 00:52 to 12:05Z. "OPEN when the newest fault is newer than
+    the newest recovered" would have read OPEN for 15.4 hours straight across
+    five real recoveries. The cure is the second term: past
+    `CAMERA_OUTAGE_STALE_AFTER_S` of silence the reading is STALE.
+
+    STALE IS NOT "WELL", which is the other way to get this wrong. Nothing is
+    writing fault rows and nothing wrote a recovery, so the honest answer is
+    that the instrument stopped -- a camera that really came back writes a
+    `camera_recovered` row.
+
+    DRIVEN ON BOTH SIDES OF THE BOUND, from the ROW'S OWN `ts`: the store
+    stamps `ts` at the append, so the bound is crossed by moving `now` and not
+    by back-dating a row the fixture cannot back-date.
+    """
+    _put(store, _fault_row("2026-10-19T00:52:59.551Z"))
+    row_ts = [r["ts"] for r in store.query("ledger", order="id desc", limit=1)][0]
+    base = pv._epoch(row_ts)
+    bound = pv.CAMERA_OUTAGE_STALE_AFTER_S
+
+    inside = pv.camera_outage(store, now=base + bound - 0.5)
+    assert inside["state"] == pv.OUTAGE_OPEN, inside
+
+    outside = pv.camera_outage(store, now=base + bound + 0.5)
+    assert outside["state"] == pv.OUTAGE_STALE, outside
+    assert "staleness bound" in outside["reason"]
+
+    #: and days later, which is the 2026-10-19 cluster's real shape
+    days = pv.camera_outage(store, now=base + 5 * 86400)
+    assert days["state"] == pv.OUTAGE_STALE, days
+
+
+def test_the_staleness_bound_is_a_stated_multiple_of_the_measured_cadence(
+) -> None:
+    """Brief 272's amendment: "a stated multiple of the measured cadence".
+
+    Not a bare 60. The bound is the product, so re-measuring the cadence moves
+    it, and the block carries the basis so a reader of the API sees where the
+    number came from without reading this file.
+    """
+    #: the product, rounded to the millisecond the store's stamps carry --
+    #: `round(..., 3)` and not `approx`, so this asserts the constant IS the
+    #: expression and not merely near it
+    assert pv.CAMERA_OUTAGE_STALE_AFTER_S == round(
+        pv.CAMERA_FAULT_CADENCE_S * pv.CAMERA_OUTAGE_STALE_MULTIPLE, 3)
+    assert pv.CAMERA_OUTAGE_STALE_AFTER_S == 60.348, "6 x 10.058"
+
+    #: AND THE CADENCE IS OVER INTERVALS, NOT ROWS. 2,160 fault rows span
+    #: 21,715.561 s from the first (22:57:40.751Z) to the last
+    #: (04:59:36.312Z), and n rows have n-1 gaps. Dividing by 2,160 gives
+    #: 10.054 and dividing the outage's whole 21,736.913 s by 2,160 gives
+    #: 10.0634 -- each off by about an interval's worth, and the second mixes
+    #: a span the rows do not cover with a count of the rows.
+    assert pv.CAMERA_FAULT_CADENCE_S == pytest.approx(
+        21715.561 / 2159.0, abs=0.001)
+    assert pv.CAMERA_FAULT_CADENCE_S != pytest.approx(
+        STALL_SPAN_S / 2160.0, abs=0.001), "that is the row-count divisor"
+
+
+def test_the_outage_on_an_empty_store_is_none_and_not_recovered(
+    store: Store,
+) -> None:
+    """An empty store must not read as "the camera is well".
+
+    `none` is its own answer: nothing has been measured. Reading it as
+    `recovered` is the false all-clear -- the absence of a `camera_fault` row
+    is not evidence about the camera, which is the sentence
+    `overview_views.py` already carries for `camera_ok`.
+    """
+    out = pv.camera_outage(store)
+    assert out["state"] == pv.OUTAGE_NONE, out
+    assert out["since"] is None
+    assert out["open_for_s"] is None and out["row_span_s"] is None
+    assert "not evidence the camera is well" in out["reason"]
+
+
+def test_the_room_page_carries_the_outage_on_an_empty_store(client) -> None:
+    """Through the ROUTE and the client, not the function: a field picker is
+    checked against the route's answer. The empty store is the console
+    fixture's own, which is a box that has never run a tick."""
+    body = client.get("/api/perception/room", headers=auth()).json()
+    assert body["camera"]["outage"]["state"] == pv.OUTAGE_NONE
+    assert body["camera"]["outage"]["line"]
+
+
+def test_api_health_carries_the_same_outage_block_as_the_room_page(
+    client,
+) -> None:
+    """ONE IMPLEMENTATION, TWO SURFACES. `/api/health` and
+    `/api/perception/room` must not compute this two ways.
+
+    The block hangs under `perception`, beside `objects`, because it is this
+    endpoint's own reading off perception's rows and not a key of
+    `Brain.health()` -- so `HEALTH_WRITES`, which is an equality over the
+    BRAIN's `/health` route, is untouched.
+    """
+    health = client.get("/api/health", headers=auth()).json()
+    room = client.get("/api/perception/room", headers=auth()).json()
+
+    block = health["perception"]["camera"]
+    assert block["state"] == room["camera"]["outage"]["state"]
+    assert block["line"] == room["camera"]["outage"]["line"]
+    assert "stale_after_s" in block and "stale_basis" in block
+    assert "row_span_caveat" in block
+
+
 # ------------------------------------------------------- the empty store
 
 

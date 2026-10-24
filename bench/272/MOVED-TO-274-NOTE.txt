@@ -1,0 +1,7 @@
+MOVED TO BRIEF 274 by planning's ruling 2026-10-24 ~09:33Z (message, recorded at 1f54f5d1).
+WHY: receipt_mode.py:310-311 classifies ANY path under perception/ as FULL by prefix,
+with no content awareness, so this COMMENT-ONLY diff would have cost 272 five gates
+and a Tier A outage. 274 touches perception/ for real and carries the re-date instead.
+The comment it corrects is the dated '15 camera_fault / 0 camera_recovered' note.
+Apply with: git apply bench/272/moved-to-274-row_keys-redate.diff
+--- diff follows ---

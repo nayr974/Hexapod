@@ -1,0 +1,25 @@
+# from brain/src/brain/row_keys.py, as it stood before the withdrawal
+#: BRIEF 272 STEP 1, MIRRORED from `perception/row_keys.py`, where the writer
+#: (`perception/tick.py:_publish` step 2) and the full reasoning live; held
+#: equal to it by `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`.
+#:
+#: `camera_recovered.at` minus `.since`, in seconds, written by the writer ONLY
+#: when the row's `$.was` is `error`, and ABSENT BY CONSTRUCTION on `frozen`
+#: and `dark` rows -- because a frozen outage's `at` is the app stop and not
+#: the first fresh frame (the row carries the STALE frame seq, which is the
+#: proof). 31 of 39 recovered rows carry it; 8 do not (4 frozen + 4 dark).
+#:
+#: THIS MODULE'S SIDE IS THE READER HALF, and it has two duties.
+#: `brain/console/perception_views.py:camera_outage` must NEVER re-derive the
+#: value from the row's two stamps -- a reconstruction presented as a record is
+#: how a derived number outlives the field it replaced -- and must report the
+#: absence as ABSENT, never as 0.0 and never coalesced to a default.
+#:
+#: AND IT DOES NOT PRESENT THE FIELD AS RELIABLE FOR THE `error` CLASS. Joining
+#: all 39 recovered rows to their outage's last fault row (39 of 39 joined) and
+#: comparing `$.seq` with `$.last_seq`: of the 31 error rows, 17 carry the
+#: STALE seq -- no new frame was seen -- 10 carry a new one, and 4 are
+#: undetermined. The narrowing to `error` is planning's ruling; whether an
+#: error row's end really is the camera's return is established for 10 of 31
+#: and refuted for 17, and brief 274 owns the repair.
+CAMERA_BLIND_FOR_S = "blind_for_s"

@@ -1,0 +1,80 @@
+# from perception/src/perception/row_keys.py, as it stood before the withdrawal
+#: BRIEF 272 STEP 1, as ruled by planning 2026-10-24 after the boundary was
+#: measured: HOW LONG THE CAMERA WAS BLIND, ON THE OUTAGES WHERE THAT IS WHAT
+#: THE CLOSING ROW'S `at` ACTUALLY MEANS -- AND ABSENT ON THE REST.
+#:
+#: `at` minus `since`, in seconds, computed by the writer
+#: (`tick.py:_publish` step 2), and written ONLY when the row's `$.was` is
+#: `error`.
+#:
+#: ---------------------------------------------------------------------
+#: WHY IT IS NARROWED TO `error` AND IS ABSENT ON `frozen` AND `dark`
+#: ---------------------------------------------------------------------
+#: `camera_recovered` fires on `health.state == CAMERA_OK`, and
+#: `CameraHealth._recompute` reaches `CAMERA_OK` by FALLING THROUGH its three
+#: fault branches rather than by seeing a frame. The frozen branch is gated on
+#: `self._dark_since is None and self._error_since is None`, so the moment a
+#: stop makes the daemon refuse a fetch, `_error_since` is set, the frozen
+#: branch is BLOCKED, the error branch is not yet armed (it waits
+#: `dark_after_s`), and `state` lands on its own initialiser. The row then goes
+#: out carrying the STALE frame counter.
+#:
+#: Measured in order to the millisecond for the 2026-10-23/24 stall, whose
+#: 2,160 fault rows all read `state='frozen'` with `dark_s` exactly 0.0:
+#:   04:59:42.297Z  first refused fetch
+#:   04:59:42.437Z  the `camera_recovered` row, carrying the FROZEN seq
+#:                  5542031 and the frozen salt beb54217 -- the proof, since a
+#:                  real recovery cannot carry the stale counter
+#:   04:59:47.966Z  the new app starts
+#:   04:59:50.380Z  first successful fetch
+#: For that row `at - since` is 21,736.913 s against a true 21,744.856 s: the
+#: SIZE is trivial, the KIND is wrong, because the boundary is an artefact of
+#: the way back and not a measurement of the camera. So on a `frozen` row this
+#: field is NOT WRITTEN AT ALL.
+#:
+#: THE ABSENCE IS BY CONSTRUCTION AND IS NOT PAPERED OVER. No default, no
+#: `None`-coalesce, no zero: on a `frozen` or `dark` row the key is simply not
+#: there, because the quantity does not exist for that row. A reader must
+#: report it absent. A `0.0` would parse, average, chart and threshold exactly
+#: like a measurement -- the false-ZERO fault CLAUDE.md names.
+#:
+#: NO SECOND SOURCE IS REACHED FOR. `head_fetch_recovered` knows when fetches
+#: came back and is NOT consulted here to patch the frozen case; joining the
+#: two, and repairing the writer so it fires on a fresh frame, is brief 274.
+#:
+#: ---------------------------------------------------------------------
+#: COVERAGE, AND AN UNSETTLED PREMISE THIS COMMENT DOES NOT HIDE
+#: ---------------------------------------------------------------------
+#: Measured on gx10-1's live store 2026-10-24, one row per outage keyed on
+#: `$.since`: 47 outages -- error 39, frozen 4, dark 4 -- and 39
+#: `camera_recovered` rows whose `$.was` is error 31, frozen 4, dark 4. So the
+#: field lands on 31 of 39 recovered rows and is absent on 8 (4 frozen +
+#: 4 dark). 39 error outages against 31 error closing rows also means all 8 of
+#: the unclosed outages are `error` ones; that is brief 274's, not this one's.
+#:
+#: **THE PREMISE THAT AN `error` ROW'S END IS THE CAMERA'S RETURN IS NOT
+#: ESTABLISHED FOR THE CLASS, AND IS REFUTED FOR MOST OF IT.** The row carries
+#: `$.seq`, the frame counter; the outage's last `camera_fault` row carries
+#: `$.last_seq`. If they are EQUAL, no new frame was seen and the state cleared
+#: without the camera returning -- the same proof that damns this stall. Run
+#: over all 39 recovered rows joined to their outage's last fault row (39 of 39
+#: joined, so the denominator is whole):
+#:
+#:     was=error    17 stale seq, 10 new seq, 4 undetermined (a NULL seq)
+#:     was=frozen    4 stale seq,  0 new seq
+#:     was=dark      3 stale seq,  0 new seq, 1 undetermined
+#:
+#: So `blind_for_s` is written on 31 rows of which at most 10 have a boundary
+#: that is really the camera's return. The narrowing to `error` is planning's
+#: ruling and is implemented as ruled; it is NOT a claim that error rows are
+#: reliable, and nothing here or in the tests asserts that they are. The
+#: writer cannot currently tell the two apart at write time -- it would have
+#: to compare `health.last_fresh_seq` against the seq at the outage's open,
+#: which is a second source and brief 274's to add.
+#:
+#: IT IS THE WRITER'S ARITHMETIC AND NOT THE READER'S. A reader subtracting the
+#: row's own two strings is a reconstruction presented as a record: it cannot
+#: tell a missing `since` from a zero span, it cannot tell an out-of-scope row
+#: from an unreadable one, and two readers spell the subtraction two ways. The
+#: console reads this field and never re-derives it.
+CAMERA_BLIND_FOR_S = "blind_for_s"

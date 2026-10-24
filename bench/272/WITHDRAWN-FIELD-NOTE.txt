@@ -1,0 +1,113 @@
+AGENT-A 272 steps 1-3
+
+WHAT THIS IS, AND WHY IT IS HERE RATHER THAN IN THE TREE
+========================================================
+Brief 272 step 1 asked for a new field on perception's `camera_recovered` row
+carrying the length of the outage the row closes. It was built, it ran, its
+tests were green, and PLANNING WITHDREW IT on 2026-10-24 before it landed.
+This directory holds it as it ran. It is WITHDRAWN WORK, NOT ABANDONED WORK:
+it was correct against its spec, and the spec changed under it twice and was
+then dropped. The field ships in brief 274 instead, once `camera_recovered`'s
+`at` is the first fresh frame on every state.
+
+The files are moved EXACTLY AS THEY RAN and are deliberately not reformatted
+and not linted. `bench/` is excluded from ruff on purpose -- frozen as it ran
+-- and running ruff over it to tidy these would destroy the thing they are
+kept for.
+
+  withdrawn-field-tick.py.diff            the writer: `_stalled_for_s` plus the
+                                          field on `_publish` step 2's row
+  withdrawn-field-perception-row_keys.txt the key declaration, perception side
+  withdrawn-field-brain-row_keys.txt      the key declaration, brain side
+  withdrawn-field-writer-arms.py.txt      the three arms, moved out of
+                                          tests/rules/test_perception_ingest.py
+
+!! A WRONG FIGURE IS FROZEN INTO TWO OF THOSE FILES AND IS NOT EDITED OUT.
+!! `withdrawn-field-tick.py.diff` and `withdrawn-field-writer-arms.py.txt`
+!! both say "frozen is the common fault: 43 of 47 outages". THAT IS INVERTED
+!! AND WRONG. Measured: error 39 of 47, frozen 4, dark 4 -- `frozen` is the
+!! RARE state and was this stall's. The figure was circulated to the author
+!! mid-task and corrected an hour later; it is left standing in the artefacts
+!! because they are kept AS THEY RAN and a corrected artefact is no longer
+!! evidence of what ran. The correct distribution is at the foot of this file.
+
+NOTHING IN `tests/` REFERENCES THE FIELD ANY MORE, and no skipped or xfailed
+arm was left standing in for it: a skip is not a record, and an arm that
+cannot run is not evidence. The arms were MOVED here whole rather than
+deleted, so what was asserted is still readable; they will not collect, because
+`testpaths = ["tests"]` and a `.py` under `bench/` is uncollected -- and these
+carry a `.txt` suffix as well, so they cannot be collected even by accident.
+
+THE THREE SPECS, IN ORDER, SO THE NEXT READER CAN SEE WHY IT MOVED
+=================================================================
+1. `stalled_for_s` = `at` - `since` on every `camera_recovered` row. Built,
+   green: 21,736.913 s for the 2026-10-23/24 stall.
+2. Narrowed and renamed to `blind_for_s`, written only when `$.was` is
+   `error`, absent by construction on `frozen` and `dark`. The reason was
+   measured: `camera_recovered` fires on `health.state == CAMERA_OK`, which
+   `CameraHealth._recompute` reaches by FALLING THROUGH its three fault
+   branches rather than by seeing a frame (the frozen branch is gated on
+   `_error_since is None`, so a stop that makes the daemon refuse a fetch
+   blocks it while the error branch is not yet armed). For this stall the row
+   landed 04:59:42.437Z carrying the STALE frame seq 5542031 while the first
+   successful fetch was 04:59:50.380Z -- 7.943 s, trivial in size and wrong in
+   KIND, because the boundary is an artefact of the way back.
+3. WITHDRAWN ENTIRELY. 272 ships the console line only, computed from the
+   rows, labelled as the ROW'S SPAN and never as the camera's blindness.
+
+WHY NARROWING TO `error` WOULD NOT HAVE BEEN ENOUGH EITHER, measured here
+========================================================================
+The premise behind spec 2 was that an `error` row's `at` IS the camera's
+return. Tested per row, over all 39 `camera_recovered` rows, by joining each
+to its own outage's LAST `camera_fault` row on `$.since` and comparing the
+recovered row's `$.seq` with the fault row's `$.last_seq` -- equal means no
+new frame was ever seen, which is the same proof that damns this stall. 39 of
+39 rows joined, so the denominator is whole:
+
+    was=error     17 stale seq, 10 new seq, 4 undetermined (a NULL seq)
+    was=frozen     4 stale seq,  0 new seq
+    was=dark       3 stale seq,  0 new seq, 1 undetermined
+
+So of the 31 error rows the field would have landed on, at most 10 have a
+boundary that is really the camera's return, and 17 are refuted. 24 false /
+10 real / 5 undetermined reproduces the step-4 agent's census exactly -- and
+that is REPRODUCTION, NOT CORROBORATION: both readings rest on the same frame
+counter, so they share an input and agreement between them is not independent
+evidence.
+
+Query, run read-only on 2026-10-24:
+
+  WITH lastf AS (
+    SELECT json_extract(json,'$.since') AS s,
+           json_extract(json,'$.last_seq') AS last_seq,
+           ROW_NUMBER() OVER (PARTITION BY json_extract(json,'$.since')
+                              ORDER BY id DESC) rn
+    FROM ledger WHERE json_extract(json,'$.event')='camera_fault'),
+  rec AS (
+    SELECT json_extract(json,'$.since') AS s,
+           json_extract(json,'$.was') AS was,
+           json_extract(json,'$.seq') AS seq
+    FROM ledger WHERE json_extract(json,'$.event')='camera_recovered')
+  SELECT r.was,
+         CASE WHEN r.seq IS NULL OR f.last_seq IS NULL THEN 'undetermined'
+              WHEN r.seq = f.last_seq THEN 'STALE seq (no new frame)'
+              ELSE 'new seq (a frame really arrived)' END AS verdict,
+         COUNT(*) AS n
+  FROM rec r JOIN lastf f ON f.s = r.s AND f.rn = 1
+  GROUP BY r.was, verdict ORDER BY r.was, n DESC;
+
+A NOTE FOR 274, offered and not acted on: the writer can run that same seq
+test at write time -- `health.last_fresh_seq` against the seq held at the
+outage's open -- and so could write the field only when a frame really
+arrived. It was NOT added here: it is a second source, and reaching for one
+was refused by the ruling.
+
+THE DISTRIBUTIONS, measured 2026-10-24, one row per outage keyed on `$.since`
+============================================================================
+  47 outages:            error 39, frozen 4, dark 4
+  39 recovered rows:     $.was error 31, frozen 4, dark 4
+  47 = 39 closed + 8 unclosed, and all 8 unclosed are `error` (39 error
+  outages against 31 error closing rows). That is brief 274's, not 272's.
+`frozen` is the RARE state and was this stall's -- all 2,160 of its fault rows
+carry `state='frozen'` with `dark_s` exactly 0.0 (min equals max). An earlier
+figure of "frozen 43 of 47" was circulated and is INVERTED; it is wrong.

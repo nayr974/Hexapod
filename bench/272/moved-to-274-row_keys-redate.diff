@@ -1,0 +1,56 @@
+diff --git a/perception/src/perception/row_keys.py b/perception/src/perception/row_keys.py
+index 8678bea5..8d15452d 100644
+--- a/perception/src/perception/row_keys.py
++++ b/perception/src/perception/row_keys.py
+@@ -383,6 +383,7 @@ STORE_UPGRADED = "store_upgraded"
+ #: the three below.
+ CAMERA_FAULT = "camera_fault"
+ CAMERA_RECOVERED = "camera_recovered"
++
+ APP_RESTART_REQUESTED = "app_restart_requested"
+ APP_RESTART_SUPPRESSED = "app_restart_suppressed"
+ 
+@@ -416,9 +417,40 @@ APP_RESTART_SUPPRESSED = "app_restart_suppressed"
+ # row at all while still producing fetch failures; and it is about the CAMERA's
+ # state (dark, frozen, error) where this is about the FETCH's exception class.
+ # A census that wants outages counts this one; a census that wants the camera's
+-# health counts that one. Measured 2026-10-19 on the live store for the episode
+-# this task exists for: 679 `swallowed_exception` rows beside 15 `camera_fault`
+-# rows and 0 `camera_recovered`, all describing one event.
++# health counts that one.
++#
++# THE FIGURES BELOW ARE TWO DIFFERENT POPULATIONS AND ARE LABELLED AS SUCH,
++# because the first of them was re-read in brief 272 and read as a total.
++#
++#   * AS WRITTEN, 2026-10-19, and still true of what it measured: for the ONE
++#     EPISODE task 229 exists for, 679 `swallowed_exception` rows beside 15
++#     `camera_fault` rows and 0 `camera_recovered`, all describing one event.
++#     That is an EPISODE-scoped count, not a count of the store.
++#   * RE-DATED 2026-10-24 (brief 272 step 1), ALL-TIME on gx10-1's live store:
++#     `camera_fault` 26,554 rows, `camera_recovered` 39 rows, 45,242
++#     `swallowed_exception` rows, `head_fetch_recovered` 2. The ratio the
++#     paragraph above is about is unchanged in kind and worse in degree --
++#     26,554 per-tick fault rows against 39 edge rows is 681:1 -- which is the
++#     per-tick-over-edge shape this module warns about, measured rather than
++#     predicted. `camera_recovered` is no longer 0: the 39 rows are real
++#     closing edges, and they close 39 of the 47 distinct
++#     `camera_fault.$.since` values all-time, the other 8 closing with no row
++#     at all (a second defect in `tick.py`'s state machine, NOT task 229's and
++#     NOT brief 272's; the 2026-10-19 cluster is its evidence).
++#
++# Queries, run read-only on 2026-10-24 against
++# `~/.local/share/hexapod/hexapod.db`:
++#   SELECT json_extract(json,'$.event') AS e, COUNT(*) FROM ledger
++#    WHERE e IN ('camera_fault','camera_recovered','swallowed_exception',
++#                'head_fetch_recovered') GROUP BY e;
++#   -- 47 outages, 39 closed, 8 not:
++#   WITH f AS (SELECT DISTINCT json_extract(json,'$.since') s FROM ledger
++#               WHERE json_extract(json,'$.event')='camera_fault'),
++#        r AS (SELECT DISTINCT json_extract(json,'$.since') s FROM ledger
++#               WHERE json_extract(json,'$.event')='camera_recovered')
++#   SELECT (SELECT COUNT(*) FROM f),
++#          (SELECT COUNT(*) FROM f WHERE s IN (SELECT s FROM r)),
++#          (SELECT COUNT(*) FROM f WHERE s NOT IN (SELECT s FROM r));
+ HEAD_FETCH_RECOVERED = "head_fetch_recovered"
+ 
+ #: Which failure the backoff was holding when the head came back, one of

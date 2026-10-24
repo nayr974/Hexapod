@@ -1,0 +1,80 @@
+AGENT-A 272 steps 1-3
+tools/camera_wayback.sh exercised with DRY_RUN=1 only. NO POST was ever issued.
+Proof the Pi was untouched: health.uptime_s rose monotonically across both runs
+  (12292.3 -> 13994.9 s); a stop/start would have reset it to near 0, and
+  health.app stayed 'body' throughout.
+
+RUN 1 -- against the LIVE robot, which refused at gate 1 (camera is well):
+  exit 2
+2026-10-24T08:50:16.510Z ######## camera_wayback (brief 272 step 3), DRY_RUN=1
+2026-10-24T08:50:16.512Z   tree          /home/ryan/b272/wt
+2026-10-24T08:50:16.514Z   interpreter   /home/ryan/Repos/Hexapod/.venv/bin/python  (from HEXAPOD_PY)
+2026-10-24T08:50:16.515Z   status        http://192.168.88.2:8765/status
+2026-10-24T08:50:16.517Z   camera        http://192.168.88.2:8765/camera/latest.jpg
+2026-10-24T08:50:16.519Z   daemon        http://192.168.88.2:8000
+2026-10-24T08:50:16.520Z   store         /home/ryan/.local/share/hexapod/hexapod.db
+2026-10-24T08:50:16.522Z   ceilings      stop 60s start 90s camera 60s person 30s, poll every 2s
+2026-10-24T08:50:16.523Z   fresh bound   X-Frame-Age-Ms < 2000
+2026-10-24T08:50:16.525Z   curl          /usr/bin/curl
+2026-10-24T08:50:16.815Z   perception_views  /home/ryan/b272/wt/brain/src/brain/console/perception_views.py
+2026-10-24T08:50:16.817Z ## gate 1: the robot's own reading
+2026-10-24T08:50:16.882Z   app           body (body 0.8.10)
+2026-10-24T08:50:16.884Z   health.camera ok
+2026-10-24T08:50:16.886Z REFUSED: health.camera is 'ok', not 'fault'
+2026-10-24T08:50:16.909Z DRY_RUN: the camera_wayback row would be appended to /home/ryan/.local/share/hexapod/hexapod.db:
+2026-10-24T08:50:16.910Z DRY_RUN:   {"app_before": "body", "camera_health": "ok", "daemon_base": "http://192.168.88.2:8000", "dry_run": true, "event": "camera_wayback", "exit_code": 2, "frame_age_ms": null, "outage_since": null, "outage_state": null, "outcome": "refused", "reason": "health.camera is 'ok', not 'fault'", "status_url": "http://192.168.88.2:8765/status", "steps": []}
+
+RUN 2 -- the FULL walk: /status stubbed to health.camera=fault (file:// URL) and
+  a scratch store carrying the real 2026-10-23 camera_fault row, so the outage
+  reads open. The camera HEAD is the REAL Pi (headers only, never a frame body).
+  exit 0
+2026-10-24T08:52:43.672Z ######## camera_wayback (brief 272 step 3), DRY_RUN=1
+2026-10-24T08:52:43.674Z   tree          /home/ryan/b272/wt
+2026-10-24T08:52:43.676Z   interpreter   /home/ryan/Repos/Hexapod/.venv/bin/python  (from HEXAPOD_PY)
+2026-10-24T08:52:43.677Z   status        file:///home/ryan/b272/scratch/agent-a/status-fault.json
+2026-10-24T08:52:43.679Z   camera        http://192.168.88.2:8765/camera/latest.jpg
+2026-10-24T08:52:43.681Z   daemon        http://192.168.88.2:8000
+2026-10-24T08:52:43.682Z   store         /home/ryan/b272/scratch/agent-a/waybackstore/s.db
+2026-10-24T08:52:43.684Z   ceilings      stop 60s start 90s camera 60s person 3s, poll every 1s
+2026-10-24T08:52:43.686Z   fresh bound   X-Frame-Age-Ms < 2000
+2026-10-24T08:52:43.688Z   curl          /usr/bin/curl
+2026-10-24T08:52:43.995Z   perception_views  /home/ryan/b272/wt/brain/src/brain/console/perception_views.py
+2026-10-24T08:52:43.997Z ## gate 1: the robot's own reading
+2026-10-24T08:52:44.070Z   app           body (body 0.8.10)
+2026-10-24T08:52:44.072Z   health.camera fault
+2026-10-24T08:52:44.073Z   -> gate1 health.camera=fault
+2026-10-24T08:52:44.075Z ## gate 2: the stall row, by the console's own rule
+2026-10-24T08:52:44.394Z   outage        {"fault_row_age_s": 0.665, "open_for_s": 35718.785, "reason": "no camera_recovered row carries $.since 2026-10-23T22:57:25.524Z, and the newest camera_fault row is 0.665 s old, inside the 60.348 s staleness bound", "since": "2026-10-23T22:57:25.524Z", "since_from": "camera_fault.$.since", "stale_after_s": 60.348, "state": "open"}
+2026-10-24T08:52:44.396Z   -> gate2 stall open since 2026-10-23T22:57:25.524Z
+2026-10-24T08:52:44.397Z ## step 1: POST /api/apps/stop-current-app
+2026-10-24T08:52:44.400Z DRY_RUN: would issue: curl -sS -X POST --max-time 8 http://192.168.88.2:8000/api/apps/stop-current-app
+2026-10-24T08:52:44.401Z   answer        DRY_RUN-no-post (curl rc 0)
+2026-10-24T08:52:44.403Z   -> stop posted
+2026-10-24T08:52:44.405Z ## step 2: poll current-app-status until neither the shell nor error (ceiling 60s)
+2026-10-24T08:52:44.408Z DRY_RUN: would issue: curl -sS --max-time 8 http://192.168.88.2:8000/api/apps/current-app-status
+2026-10-24T08:52:44.411Z   [0s] current-app-status: running (rc 0)
+2026-10-24T08:52:45.417Z DRY_RUN: would issue: curl -sS --max-time 8 http://192.168.88.2:8000/api/apps/current-app-status
+2026-10-24T08:52:45.420Z   [1s] current-app-status: stopped (rc 0)
+2026-10-24T08:52:45.422Z   -> app stopped
+2026-10-24T08:52:45.423Z ## step 3: POST /api/apps/start-app/body
+2026-10-24T08:52:45.426Z DRY_RUN: would issue: curl -sS -X POST --max-time 8 http://192.168.88.2:8000/api/apps/start-app/body
+2026-10-24T08:52:45.428Z   answer        DRY_RUN-no-post (curl rc 0)
+2026-10-24T08:52:45.430Z   -> start posted (body)
+2026-10-24T08:52:45.432Z ## step 4: the app reaches running (ceiling 90s)
+2026-10-24T08:52:45.435Z DRY_RUN: would issue: curl -sS --max-time 8 http://192.168.88.2:8000/api/apps/current-app-status
+2026-10-24T08:52:45.438Z   [0s] current-app-status: starting (rc 0)
+2026-10-24T08:52:46.443Z DRY_RUN: would issue: curl -sS --max-time 8 http://192.168.88.2:8000/api/apps/current-app-status
+2026-10-24T08:52:46.446Z   [1s] current-app-status: running (rc 0)
+2026-10-24T08:52:46.448Z   -> app running
+2026-10-24T08:52:46.450Z ## step 5: the camera answers 200 with a frame younger than 2000 ms (ceiling 60s)
+2026-10-24T08:52:46.467Z   [0s] camera HTTP 200 X-Frame-Age-Ms 50.044 X-Frame-Seq 209668 (curl rc 0)
+2026-10-24T08:52:46.470Z   -> camera fresh (X-Frame-Age-Ms 50.044)
+2026-10-24T08:52:46.473Z ## step 6: somebody on the roster (ceiling 3s, NOT a gate)
+2026-10-24T08:52:46.568Z   [0s] room_now: {"n_present": null, "names": null, "ts": null, "updated_at": null} (rc 0)
+2026-10-24T08:52:47.701Z   [1s] room_now: {"n_present": null, "names": null, "ts": null, "updated_at": null} (rc 0)
+2026-10-24T08:52:48.807Z   [2s] room_now: {"n_present": null, "names": null, "ts": null, "updated_at": null} (rc 0)
+2026-10-24T08:52:49.823Z   -> person: not seen inside 3s
+2026-10-24T08:52:49.825Z ## done: the way back completed
+2026-10-24T08:52:49.827Z   steps         gate1 health.camera=fault|gate2 stall open since 2026-10-23T22:57:25.524Z|stop posted|app stopped|start posted (body)|app running|camera fresh (X-Frame-Age-Ms 50.044)|person: not seen inside 3s|
+2026-10-24T08:52:49.850Z DRY_RUN: the camera_wayback row would be appended to /home/ryan/b272/scratch/agent-a/waybackstore/s.db:
+2026-10-24T08:52:49.852Z DRY_RUN:   {"app_before": "body", "camera_health": "fault", "daemon_base": "http://192.168.88.2:8000", "dry_run": true, "event": "camera_wayback", "exit_code": 0, "frame_age_ms": 50.044, "outage_since": "2026-10-23T22:57:25.524Z", "outage_state": "open", "outcome": "completed", "reason": "the way back completed; person: not seen inside 3s", "status_url": "file:///home/ryan/b272/scratch/agent-a/status-fault.json", "steps": ["gate1 health.camera=fault", "gate2 stall open since 2026-10-23T22:57:25.524Z", "stop posted", "app stopped", "start posted (body)", "app running", "camera fresh (X-Frame-Age-Ms 50.044)", "person: not seen inside 3s"]}

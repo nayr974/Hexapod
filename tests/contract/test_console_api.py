@@ -639,8 +639,17 @@ def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
     # perception row in it, so what it asserts here is the ABSENT reading, and
     # a `re_mints: 0` on an unmeasured box would be the false zero the counter
     # exists to replace.
+    # BRIEF 272 STEP 2 added the nested `camera` block -- the outage pair,
+    # read off `camera_fault` and `camera_recovered`. Handled EXACTLY as
+    # `objects` above is, and for the same reason: the equality over this
+    # block's keys is what keeps the sentence honest, so the new key is popped
+    # and asserted apart rather than the equality being loosened to a subset.
+    # This store has no perception row in it, so what is asserted below is the
+    # ABSENT reading -- `state: "none"`, nothing measured -- and a `recovered`
+    # or a `0` here would be the false all-clear the block exists to refuse.
     perception = dict(body["perception"])
     objects = perception.pop("objects")
+    camera = perception.pop("camera")
     assert perception == {
         "available": False,
         "reason": (
@@ -655,6 +664,18 @@ def test_health_covers_the_brain_the_units_the_store_and_the_integrations(
     assert objects["re_mints"] is None
     assert "no 'tick_summary' row from perception" in objects["reason"]
     assert objects["ts"] is None
+    # BRIEF 272 STEP 2, the empty store's reading. `none` is its own answer and
+    # is NOT `recovered`: the absence of a `camera_fault` row is not evidence
+    # about the camera, which is the sentence `overview_views.py` already
+    # carries for `camera_ok`.
+    assert camera["state"] == "none"
+    assert camera["since"] is None
+    assert camera["open_for_s"] is None and camera["row_span_s"] is None
+    assert "not evidence the camera is well" in camera["reason"]
+    # THE BOUND TRAVELS WITH ITS BASIS, on the route's own answer, so a reader
+    # of the API never meets the number without where it came from.
+    assert camera["stale_after_s"] == 60.348
+    assert "10.058" in camera["stale_basis"]
     # TASK 118: the UNITS are this box's (perception and the brain); the
     # engines are readings of the addresses the brain uses, two of them on
     # gx10-2 and one a container, and none of them is asked of systemctl here.

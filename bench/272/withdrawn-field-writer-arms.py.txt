@@ -1,0 +1,184 @@
+# MOVED OUT OF tests/rules/test_perception_ingest.py, unmodified, when
+# planning withdrew the new field from brief 272 on 2026-10-24.
+# These arms drove `perception/tick.py:_publish` step 2 and asserted the
+# field it no longer writes. Kept as they ran; NOT reformatted, NOT linted.
+
+# ------------- brief 272: the span between the recovery row's own two stamps
+
+
+def _recovery_row(dark_ticks: int, step_s: float) -> dict:
+    """Drive the real tick through one outage and return its `camera_recovered`.
+
+    BUILT BY CALLING THE WRITER, which is the point of the arms below: the row
+    comes out of `PerceptionTick._publish` step 2 over a real `HeadIngest` and
+    a real `CameraHealth`, off a scripted camera that goes dark for
+    `dark_ticks` polls and then serves a frame. Nothing here hand-builds a dict
+    or assigns `_fault_started_ts`: a fixture that reaches the state by
+    assigning the boundary proves the assignment, not the writer.
+    """
+    import perception.ingest_head as ih
+
+    script = [frame_response(1)]
+    script.extend(dark_response() for _ in range(dark_ticks))
+    script.append(frame_response(2))
+    ih.http.client.HTTPConnection = _script_factory(script)
+
+    clock = FakeClock()
+    ledger = LogLedger()
+    tick = PerceptionTick(
+        Config(),
+        ingest=HeadIngest(Config(), decoder=CountingDecoder(), clock=clock),
+        ledger=ledger,
+        clock=clock,
+        sleep=lambda s: clock.advance(s),
+    )
+    for _ in range(dark_ticks + 2):
+        tick.tick()
+        clock.advance(step_s)
+
+    rows = [r for r in ledger.rows if r["event"] == "camera_recovered"]
+    assert len(rows) == 1, f"one recovery per outage, got {len(rows)}"
+    return rows[0]
+
+
+def _seconds_between(since: str, at: str) -> float:
+    """The row's own two stamps, subtracted by the TEST and not by the writer.
+
+    This is the independent check: the writer computes `stalled_for_s` from
+    these two values, and the arm recomputes it here from what the row
+    actually carries. If the writer ever starts subtracting the wrong pair --
+    `last_fresh_ts` instead of `since`, say, which differ by `dark_after_s` --
+    the field and the row's own stamps part company and this reds.
+    """
+    import datetime as _d
+
+    t0 = _d.datetime.fromisoformat(since.replace("Z", "+00:00"))
+    t1 = _d.datetime.fromisoformat(at.replace("Z", "+00:00"))
+    return (t1 - t0).total_seconds()
+
+
+def test_the_recovery_row_records_the_span_between_its_own_two_stamps(
+        fake_http):
+    """BRIEF 272 STEP 1. The field that did not exist on 2026-10-23.
+
+    `since` and `at` were both already on the `camera_recovered` row and their
+    difference was in no field anywhere, so every consumer that wanted it had
+    to find the row and subtract two ISO strings of its own.
+
+    **THIS ARM ASSERTS ONLY WHAT THE FIELD IS: the span between the row's own
+    two stamps.** It does NOT assert that the span is how long the camera was
+    blind, and it must not be changed to. `at` is the instant the fault STATE
+    cleared; for a `frozen` outage (43 of 47 all-time) that is the app stop and
+    not the first fresh frame, measured 7.943 s short for the 2026-10-23/24
+    stall. The argument and the citations are at the call site in
+    `tick.py:_publish` step 2.
+
+    RED ON THE PRE-FIX CODE: the key is simply absent from the row the writer
+    builds. `camera_recovered` rows exist all-time (39 of them on gx10-1), so
+    this is a MISSING FIELD on a real row and not a missing row -- absent, not
+    zero.
+
+    **WHY THIS ARM DOES NOT PIN SIX HOURS, AND WHERE THAT IS PINNED INSTEAD.**
+    The outage's start is stamped ONCE, at the open, by
+    `CameraHealth._recompute`, which converts the fault's monotonic start into
+    wall time against `time.time()` -- the REAL clock -- while `at` is
+    `utcnow()`, also the real clock. In production the two clocks advance
+    together and the difference IS the outage. Under a `FakeClock` the real
+    clock does not move, so the difference collapses to the fault's fake age
+    at the moment the opening row was written, which is `dark_after_s` and not
+    the scripted outage. A fixture cannot drive this arm to six hours without
+    patching the clock the SUBJECT reads, and a fixture stamped in the wrong
+    clock domain is its own fault family. So:
+
+      * the SHAPE and the INVARIANT are pinned here, through the real writer;
+      * that the value MOVES WITH THE STAMPS is pinned by the arm below, which
+        runs two outages of different lengths and compares them;
+      * the exact arithmetic on the live stall's two stamps, 21,736.913 s, is
+        pinned at the helper in
+        `test_an_outage_with_no_recorded_start_is_absent_and_never_zero`,
+        from the two stamps the live row really carries.
+    """
+    row = _recovery_row(dark_ticks=40, step_s=1.0)
+
+    assert CAMERA_STALLED_FOR_S in row, (
+        f"the recovery row carries no span between its own two stamps; "
+        f"its keys are {sorted(row)}")
+    value = row[CAMERA_STALLED_FOR_S]
+    assert isinstance(value, float), f"a duration, not {type(value).__name__}"
+    assert value >= 0.0, "an outage cannot have negative length"
+
+    #: THE STAMPS ARE BOTH THERE, so a writer that dropped one and left the
+    #: duration behind reds here rather than reading as an absent duration.
+    assert isinstance(row["since"], str) and row["since"]
+    assert isinstance(row["at"], str) and row["at"]
+
+    #: THE INVARIANT, against the row's own two stamps, recomputed by the test.
+    #: A writer that subtracted the wrong pair -- `last_fresh_ts` for `since`,
+    #: which differ by `dark_after_s` -- parts company with the row here.
+    assert value == pytest.approx(
+        _seconds_between(row["since"], row["at"]), abs=0.002), (
+        f"stalled_for_s {value} is not `at` minus `since` "
+        f"({row['since']} -> {row['at']})")
+
+
+def test_the_recovery_rows_span_moves_with_the_stamps_and_is_no_constant(
+        fake_http):
+    """TWO OUTAGES OF DIFFERENT LENGTHS, COMPARED. Brief 272 step 1.
+
+    The arm above asserts the field equals the row's own stamp gap, which a
+    writer returning a CONSTANT would also satisfy if it happened to stamp
+    `since` to match. This one cannot be satisfied by a constant: the same
+    writer is driven twice over scripted outages whose fake clocks advance a
+    hundredfold apart, and the two durations must differ in the same
+    direction and roughly the same proportion.
+
+    The absolute numbers are deliberately NOT pinned -- see the arm above for
+    why a fake clock cannot produce the real magnitude, and for why no arm in
+    this file asserts that the span is the camera's blindness. What is pinned
+    is that the field is a SUBTRACTION OF THE PAIR OF STAMPS and not a
+    literal, which is the mutation this arm exists to catch.
+    """
+    short = _recovery_row(dark_ticks=40, step_s=1.0)[CAMERA_STALLED_FOR_S]
+    long_ = _recovery_row(dark_ticks=40, step_s=100.0)[CAMERA_STALLED_FOR_S]
+
+    assert short > 0.0 and long_ > 0.0, (short, long_)
+    assert long_ > short * 5.0, (
+        f"a hundredfold longer outage measured {long_} s against {short} s: "
+        f"the field is not tracking the stamps")
+
+
+def test_an_outage_with_no_recorded_start_is_absent_and_never_zero():
+    """THE GUARD DRIVEN WITH THE FIELD MISSING, which is the dangerous case.
+
+    `_fault_started_ts` is `None` when no `camera_fault` row opened the
+    outage -- reachable in production because `CameraHealth.due_report`
+    rate-limits on `_last_report`, which is NOT reset by a recovery, so a
+    second fault inside one `fault_report_every_s` of the first outage's last
+    report writes no opening row and leaves the start unstamped.
+
+    **THE WRONG ANSWER HERE IS 0.0, NOT A CRASH.** A zero parses, averages,
+    charts and thresholds exactly like a measurement, and it would read as a
+    zero-length span -- the false-ZERO fault. `None` is the
+    only honest answer, and the writer puts it on the row under its own key so
+    a consumer sees ABSENT rather than a key it has to know was never added.
+
+    Driven at the helper because the state above needs two outages inside one
+    cadence to summon and the quantity under test is the guard, not the
+    schedule; the end-to-end absence is pinned on the READER side by
+    `test_a_recovery_row_without_the_field_reads_absent_and_not_zero`.
+    """
+    from perception.tick import _stalled_for_s
+
+    assert _stalled_for_s(None, "2026-10-24T04:59:42.437Z") is None
+    assert _stalled_for_s("2026-10-23T22:57:25.524Z", None) is None  # type: ignore[arg-type]
+    assert _stalled_for_s("not a stamp", "2026-10-24T04:59:42.437Z") is None
+    assert _stalled_for_s(42, "2026-10-24T04:59:42.437Z") is None  # type: ignore[arg-type]
+
+    #: AND THE REAL PAIR, so this arm cannot pass by returning None always.
+    #: 21736.913 is the SUBTRACTION of the live row's two stamps -- it is not
+    #: asserted to be the outage's true length, which step 4 measured at
+    #: 21,744.856 s.
+    assert _stalled_for_s("2026-10-23T22:57:25.524Z",
+                          "2026-10-24T04:59:42.437Z") == 21736.913
+
+
