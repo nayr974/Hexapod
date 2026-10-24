@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 14:07Z: gx10-2 DONE 260's second amendment (c124382a, LIGHT, 10,267 passed / 14 skipped): the reply window's base is re-stamped when the `body.speaker` row lands, on the brain's monotonic clock at the write (results 260's 10.2 part); publish at gx10-1's next gated restart. The 2026-10-24 nightly red was gx10-2's pre-check and the nightly voiding each other's census on origin's be5d43db, not a repo red (10.9 part). gx10-2 next: 269. OPEN ON RYAN: 109 and the standing five.
+
 ## 2026-10-24 09:32Z: gx10-1 PUBLISHED e019089b at 09:28:32Z (271 and 260's departure amendment live; `unanswered` 0 of 0 opportunities; no dismissal row yet carries `branch`; both ABSENT with denominators). Section 3 prose re-tensed, row 3.3 LIVE. RULED for 272: the row_keys comment re-date moves to 274 so 272 is not FULL for a comment; the camera line lives on Perceive > Camera and the Health page, not the Quiet card. OPEN ON RYAN: 109 and the standing five.
 
 ## 2026-10-24 08:41Z: RULED on gx10-1's census: 272 ships NO `blind_for_s` (the `error`-row premise was one outage generalised in relay; at least 20 error/dark recovered rows are false); the console line only, the last outage's span labelled as the row's. 274 gains step 0 (per-row truth for the 35 error/dark rows) and ships the field after `at` is the first fresh frame; the 8 unclosed are all `error` outages, a separate defect. OPEN ON RYAN: 109 and the standing five.

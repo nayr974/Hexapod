@@ -296,8 +296,10 @@ decision service):
    255 step 4's watch; OPEN closes by 30 s of silence, reason `unanswered`,
    independent of how `spoke_at` is stamped; the "Okay." pinned; row 3.3
    moved; publish gx10-1's, the `unanswered` zero-not-absent read with it).
-   NOW 260's second amendment (the window's base re-stamped from the
-   `body.speaker` row), then 269 (the intents
+   260's second amendment DONE (c124382a, LIGHT, 10,267 passed: the
+   window's base is re-stamped when the `body.speaker` row lands, on the
+   brain's monotonic clock at the write, results 260's 10.2 part; publish
+   gx10-1's). NOW 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
    `total` on every list route).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
