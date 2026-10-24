@@ -192,16 +192,18 @@ decision service):
    and preoccupation's writer uses `concern`; four domains are empty on the box
    and unread; gx10-2's census: ALL FOUR domain pages miss their field
    (`concern`, `summary`, `do`, `verdict`), belief's un-graduated cells fall
-   back to the key as the mind does. 262 amended again: six sentence fields read at their writers,
-   the list made data with one owner, a writer-built fixture per domain. NOW one
-   span: both 262 fixes and 240 (c) (hold expiry is max(ceiling, done+900), ruled (B); `--takes`
-   prints the kind). The detector demonstration: an arm at a 7200 s ceiling
+   back to the key as the mind does. 240 (c) DONE (ce147ae1: hold expiry is
+   max(ceiling, done+900), `--takes` prints the kind; `assert_no_take`'s
+   positional read fixed with it) and the 262 FIELD FIX DONE (7b3b11bb: the list
+   as data in `mind/common.py`, belief's key fallback, the explanation order and
+   the empty-container sentence, the `privacy` string; nine arms red pre-fix),
+   one LIGHT receipt gates240c on 679d33f6, union test 10,196 passed; publish
+   gx10-1's next gated restart. NOW the detector demonstration: an arm at a 7200 s ceiling
    between 07:30Z and 09:30Z over whatever span is in hand (the detector reads
    the ceiling, not the mode; results 251's 12.14 part named the mode that
    carries it), the refusal and the nightly it names recorded, then a re-arm
-   clear of 09:30Z for the real receipt. 262 amended again from 263: reverie's
-   items from the `curiosity.reverie-%` scan, the explanation ordering
-   (`:228` clobbered by `:245`) and the empty-dict branch that explains nothing.
+   clear of 09:30Z for the real receipt. Then the one item of 262's last
+   amendment still open: reverie's items from the `curiosity.reverie-%` scan.
    Then 264 (the reflective `last.<faculty>` seed stamp reads as a fire; a fire
    gets its own field, absent until a pass runs). Then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
