@@ -215,9 +215,10 @@ decision service):
    between 07:30Z and 09:30Z over whatever span is in hand (the detector reads
    the ceiling, not the mode; results 251's 12.14 part named the mode that
    carries it), the refusal and the nightly it names recorded, then a re-arm
-   clear of 09:30Z for the real receipt. Then the one item of 262's last
-   amendment still open: reverie's items from the `curiosity.reverie-%` scan.
-   Then 264 (the reflective `last.<faculty>` seed stamp reads as a fire; a fire
+   clear of 09:30Z for the real receipt. 262's SCAN DONE (4d1da56c, LIGHT
+   gates262b: curiosity and reverie pages served by the prefix scan, `needs`
+   strings gone, the last console literals imported from their writers; publish
+   gx10-1's). Then 264 (the reflective `last.<faculty>` seed stamp reads as a fire; a fire
    gets its own field, absent until a pass runs). Then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
