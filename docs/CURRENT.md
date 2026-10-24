@@ -324,11 +324,32 @@ decision service):
    new only when never seen since boot or away past `VIEW_NEW_AFTER_S`, the
    all-time p90 of leave-to-return gaps, 10,578 s on n 1,037; the question
    names the event; reading skips `origin='view'`; carries 269 steps 1 and 4;
-   publish gx10-1's; decision 111). 278 WITHDRAWN on Ryan's word. NOW 279 (a stand-in trial of IBM Granite Speech 4.1 2B as the second pass
-   on gx10-2: GB10 build verdict, latency against the 250 ms deadline, WER and
-   the keyword arm on results 103's set against the live parakeet; swap is a
-   follow-on; research in `docs/research/stt-second-pass-options-2026-10-24.md`).
-   Then 269 (the intents
+   publish gx10-1's; decision 111). 278 WITHDRAWN on Ryan's word. **279 DONE
+   (results-only; LIGHT): recommendation KEEP the live parakeet. Granite
+   Speech 4.1 2B BUILDS AND SERVES on a GB10 (vLLM 0.28.0, torch 2.13.0+cu130,
+   driver 580.173.02, rev de575db6) and is the more accurate model on results
+   103's set (WER 0.0250 against the incumbent's 0.0679, re-measured in the
+   same run and landing on 103's published figure EXACTLY, which is the
+   cross-check). It is rejected anyway on three measured grounds. (a) THE
+   KEYWORD LIST IS INERT -- the one property it was chosen for: `prompt` and
+   `hotwords` are advertised in the OpenAPI schema, accepted with 200, and
+   never read, because `granite_speech.py:866 get_generation_prompt` builds
+   the user turn from a hardcoded literal and only six other models in
+   `vllm/model_executor/models/` consume `request_prompt` (one consumes
+   `hotwords`). 120 transcripts over six arms are byte-identical to the
+   control, INCLUDING A DECOY LIST of words not in the audio -- results 103
+   B.4's shape again, now with the source line and not only the null. (b) IT
+   MISSES THE 250 ms DEADLINE from 94 characters of transcript onward:
+   measured 876 ms at 187 chars, which is Ryan's p95 turn, against the
+   incumbent's 41 ms; latency tracks the TRANSCRIPT (r=+0.83) where parakeet
+   tracks the AUDIO (r=+0.86). Named per step 4; `DEADLINE_MS` NOT changed.
+   (c) ~17.6 GiB of the unified pool (the loader's need, 13,087 MiB GPU,
+   against 4.6 GB of weights) beside a 39.9 GiB Tier B. `Nemotron` and
+   `tripod gait` come out wrong IDENTICALLY in both engines, so the next
+   lever is a correction layer over the transcript, not a bigger acoustic
+   model -- a suggestion for planning, not a decision taken. Stand-in stopped
+   by PID and verified gone; live units untouched; model and image kept
+   (reclaim is Ryan's call).** NOW 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
    `total` on every list route).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that

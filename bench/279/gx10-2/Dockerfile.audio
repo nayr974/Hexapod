@@ -1,0 +1,9 @@
+# Brief 279: vllm/vllm-openai:v0.28.0 cannot decode audio.
+#
+# The stock image registers /v1/audio/transcriptions and then refuses every
+# file with "Failed to load audio via soundfile: ImportError('Please install
+# vllm[audio] for audio support')" -- a route that exists and cannot work.
+# This adds ONLY the decode extras; the vLLM version, CUDA and the model are
+# untouched, so the trial still measures the stock engine.
+FROM vllm/vllm-openai:v0.28.0
+RUN pip install --no-cache-dir 'soundfile' 'librosa'
