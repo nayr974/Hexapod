@@ -139,8 +139,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    drain, 1.9 s before the room's, so from the room's silence the first turn was
    inside the window: 260 amended for gx10-2 (base on the room's drain). 264
    PUBLISHED 79e74949 (02:38:02Z, with 267), the four readings taken, `fired`
-   filed as ARRIVING until loom's first write. NOW 268 (every console card
-   against the store, one table for Ryan's morning). Then 254 step 4
+   filed as ARRIVING until loom's first write. 268 DONE (635eebe8): 83 cards,
+   every item-holding card lists, none only counts; three show part without
+   saying so (curiosity page 200 of 353 with no paging, Reverie footer "6 of
+   353" for 6 of 36, objects 50 behind an undisclosed scan cap) and the
+   intents tables read empty while the store holds ten because `mind_views.py`
+   reads `rows` where the writer spells `intents` (brief 269, gx10-2); `n` means
+   population on some routes and page on others (269 step 4). NOW 270 (one
+   engine cold load after the PLE table is evicted, the regime 265 never
+   sampled; announced outage under the armed watcher). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
@@ -243,7 +250,9 @@ decision service):
    clear). Then 252 (the boot probe that latches), 250 (a job that loses its
    output records success), 260's amendment (the departure row carries
    `absent_for_s`; `resolved_at` one type), 260's second amendment (the window's
-   base is the room's drained instant, not the gateway's). Then 106 on Ryan's
+   base is the room's drained instant, not the gateway's), 269 (the intents
+   key, the Reverie card's route, the curiosity page's paging, `returned` and
+   `total` on every list route). Then 106 on Ryan's
    word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
