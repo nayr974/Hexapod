@@ -1,5 +1,7 @@
 # 278: the misheard turns become a test set
 
+**WITHDRAWN 2026-10-24 19:44Z on Ryan's word, his own session:** "I don't think I want to keep the audio and manually score it, cancel that brief". Nothing in this brief is built. The transcriber question continues as the research of larger second-pass models (planning session's agent, 2026-10-24) and whatever brief follows it.
+
 **Serves `docs/architecture/personality.md` section 2** (2.5 Hearing; row 2.5
 moves with the landing, gx10-2 moves it). Box: gx10-2 (`brain/gateway_voice`,
 `brain/console`, worktree; publish by gx10-1's gated restart). Results:

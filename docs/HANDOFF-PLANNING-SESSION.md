@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 19:44Z: RYAN WITHDREW 278: "I don't think I want to keep the audio and manually score it, cancel that brief". The brief is marked withdrawn, nothing built; gx10-2's queue is 277 then 269. The transcriber question continues as a research agent on larger second-pass models. OPEN ON RYAN: the standing five.
+
 ## 2026-10-24 19:40Z: RYAN RULED 111 "Narrow the writer for now" (object curiosities): brief 277 (gx10-2, ahead of 269): new means a label new to the room by `since_last_seen_s`, the question names the event, the reading faculty skips `origin='view'`. RYAN ASKED what improves the transcriber: results 103 found every setting inert or harmful and no set of his errors exists; brief 278 (gx10-2, after 277): utterance audio ring, console misheard flag with correction, `tools/stt_score.py`. OPEN ON RYAN: the standing five.
 
 ## 2026-10-24 19:22Z: gx10-1 CORRECTED itself: origin did not move under gates272; the arm was on a base four docs commits behind with no fetch. RULED into 273: the arm fetches and refuses a tree that is not current (`merge-base --is-ancestor origin/main HEAD`), the same single-edge shape as the deadline, one landing. 275's Why corrected: the stall was `frozen` 2,160 of 2,160 rows, no `error` row. 272's results in revision (94 KB trimmed). OPEN ON RYAN: the standing five.
