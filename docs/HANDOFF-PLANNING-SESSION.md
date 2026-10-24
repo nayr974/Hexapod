@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 20:47Z: gx10-2 DONE 277 (183bad4c, LIGHT, 10,307 passed / 14 skipped): an object earns a curiosity only when its label is new to the room (never since boot, or away past `VIEW_NEW_AFTER_S` = all-time p90 of leave-to-return gaps, 10,578 s, n 1,037, from gx10-1's census); reading skips view arms; carries 269 steps 1 and 4. Publish at gx10-1's next gated restart, 6.2 prose re-tensed then. Its section 6 finding (two perception comments contradicting a docstring) folded into 274 as step 6. gx10-2 next: 279, then 269. OPEN ON RYAN: the standing five.
+
 ## 2026-10-24 19:51Z: TRANSCRIBER RESEARCH filed (`docs/research/stt-second-pass-options-2026-10-24.md`, web agent; vendor figures, nothing measured here): the live parakeet second pass beats most larger models; only LLM-decoder models beat it, Granite Speech 4.1 2B first, with a keyword list the streaming model lacks; LLM post-correction argues for gating only. Brief 279 (gx10-2, after 277, before 269): stand-in trial, no live unit touched, swap a follow-on. OPEN ON RYAN: the standing five.
 
 ## 2026-10-24 19:47Z: RULED on gx10-2's second finding for 277: `since_last_seen_s` is on `object.re_mint` only, not the room payload; the writer as written would arm MORE. (b): the moment owns a label-to-last-seen map seeded from the first payload after boot (nothing in it is new), the bound on the brain's clock, no perception change; gx10-1's census becomes leave-to-return gaps per label, source named. OPEN ON RYAN: the standing five.

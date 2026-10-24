@@ -312,11 +312,11 @@ decision service):
    260's second amendment DONE (c124382a, LIGHT, 10,267 passed: the
    window's base is re-stamped when the `body.speaker` row lands, on the
    brain's monotonic clock at the write, results 260's 10.2 part; publish
-   gx10-1's). AHEAD OF 269, Ryan's asks: NOW 277 (an object earns a
-   curiosity only when its label is new to the room, the question names the
-   event, reading does not web-search a glance; decision 111 "Narrow the writer
-   for now"). 278 WITHDRAWN on Ryan's word (no audio kept, no manual scoring).
-   Then 279 (a stand-in trial of IBM Granite Speech 4.1 2B as the second pass
+   gx10-1's). 277 DONE (183bad4c, LIGHT, 10,307 passed: an object label is
+   new only when never seen since boot or away past `VIEW_NEW_AFTER_S`, the
+   all-time p90 of leave-to-return gaps, 10,578 s on n 1,037; the question
+   names the event; reading skips `origin='view'`; carries 269 steps 1 and 4;
+   publish gx10-1's; decision 111). 278 WITHDRAWN on Ryan's word. NOW 279 (a stand-in trial of IBM Granite Speech 4.1 2B as the second pass
    on gx10-2: GB10 build verdict, latency against the 250 ms deadline, WER and
    the keyword arm on results 103's set against the live parakeet; swap is a
    follow-on; research in `docs/research/stt-second-pass-options-2026-10-24.md`).
