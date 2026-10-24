@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 108. Which three turns did you mean on the morning of 2026-10-23, and were any of them yours (asked 2026-10-24 02:15Z; results 266)
+
+The store shows 19 turns marked overheard between 20:06Z and 20:37Z on 2026-10-23, all after one sentence from the robot, which then said nothing for 31 minutes. Your complaint named three. Which were they (a time, or what you said), and were any of the 19 yours? Nobody has spoken to the robot since the 30 s window went live at 20:49Z, so the fix has not yet been tested by a real reply; your next few exchanges with it are the test. Nothing is changed on this question.
+
 ### 106. Nothing silences the robot unless the engine says 'dismissal' outright, and it hedged on 'Be quiet' (asked 2026-10-23 20:35Z; results 261)
 
 **What.** Your 20:04Z exchange: the engine was asked on both "Not now, Reachy" and "Be quiet" and answered within 200 ms, but neither answer was a confident `dismissal`; both were hedges, and a hedge or a denial is the same as no answer (253's design, your 98: "I'm worried these words / phrases will get caught out of turn"). So nothing closed, nothing withdrew, and the robot kept answering until perception lost your track 70 s later. Moving the 0.55 floor changes nothing here. **Choice:** (a) a candidate phrase plus a hedge acts as a dismissal (only a `not_dismissal` verdict saves the robot from going quiet), the direction that silences it more often and risks a wrong 30 minutes; (b) keep 'only an outright yes acts' and improve the question put to the engine (more examples, the room's state, the last robot sentence) and measure it on a held-out set first; (c) a phrase said with the name or inside an open conversation acts without the engine, the engine judging only overheard or ambiguous cases. The planning session's recommendation is (c): in your own conversation, 'be quiet' means be quiet. **Cost of waiting:** the robot keeps answering after you tell it to stop. **Ready:** gx10-2 on your word.

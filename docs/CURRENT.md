@@ -124,7 +124,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    877 s ceiling unexercised (every barrier cleared on probe 1); the unsampled
    regime is a load after a PLE-table eviction. NOW 266 (the reply window's
    first night read from the store: transitions by reason, overheard gaps from
-   speech end, dismissal verdicts; Ryan's morning sentence first). Then 254 step 4
+   speech end, dismissal verdicts; Ryan's morning sentence first). 266 DONE
+   (1faa3f09): 14 closes since 20:49Z, floor 30.012 s, none cut short; 0 of his
+   turns since the landing, so the window is untested by a real reply; his 19
+   overheard turns 20:06Z to 20:37Z all follow one robot sentence and their
+   attribution is his word (decision 108); departure rows carry no
+   `absent_for_s` (it lives on /health only; a brief when wanted); 253 LIVE
+   (two `social.dismissal` rows in production). NOW 267 (is an assistant row's
+   `ts` the start or the end of speech: the writer, a ten-turn cross-check
+   against `tts_trace`, the 19 gaps recomputed from speech end). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
