@@ -63,3 +63,7 @@ curiosity is the reading faculty (4.2, brief 181), which web-searches it.
 Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
 live store read on gx10-2; counts by default; report once at DONE in the fixed
 shape.
+
+## AMENDMENT 2026-10-24 19:45Z: THE CENSUS RUNS NOW, ON gx10-1, BEFORE THE LANDING (gx10-2's ordering objection, ruled (a))
+
+Step 0 is gx10-1's and runs NOW, ahead of its queue after 272's results: (1) `curiosity.view.object.%` rows, `times` sum, distinct labels; `curiosity.view.activity.%`; the reading faculty's searches of `view.*` arms, by its row name; (2) the re-key census: for every object label in the store's room payloads or object rows, the distribution of `since_last_seen_s` on keys re-minted for a label already seen (perception's own field; `perception/objects.py` ~569, "verify this"), as quantiles with n, over the whole store and over the last seven days. gx10-1 appends a "Step 0 (gx10-1)" section to results 277 and messages gx10-2 one line that it landed. gx10-2 builds everything that does not depend on the number meanwhile, and the bound is written ONLY from that section, cited by its quantile. No provisional constant lands.
