@@ -349,7 +349,8 @@ decision service):
    lever is a correction layer over the transcript, not a bigger acoustic
    model -- a suggestion for planning, not a decision taken. Stand-in stopped
    by PID and verified gone; live units untouched; model and image kept
-   (reclaim is Ryan's call).** NOW 269 (the intents
+   (reclaim is Ryan's call).** Decision 112 open on Ryan: correction layer,
+   slower turn, or leave the transcriber. NOW 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
    `total` on every list route).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that

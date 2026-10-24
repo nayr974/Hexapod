@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 112. The transcriber's next lever: a correction layer, a slower turn, or leave it (asked 2026-10-24 22:54Z; results 279)
+
+You asked what improvements can be made to the transcriber. The trial (results 279) says the bigger second-pass model, Granite Speech 4.1 2B, hears your words about two and a half times better on the test set (WER 0.0250 against 0.0679) but cannot be told the house words at all, takes about 0.9 s on a long sentence where the deadline is 0.25 s, and the two words still wrong (Nemotron, tripod gait) are wrong in BOTH models. Three ways forward, your call: (a) a correction layer over the transcript, a small text model fixing known house words after the fact, gated on the recogniser's confidence so it cannot invent words (the research file argued for exactly this gating); (b) accept a slower turn, raising the second-pass deadline toward 0.9 s so the better model is used, every turn then waiting that long before the robot answers; (c) keep what is there and stop here. The planning session recommends (a), briefed on gx10-2 as a stand-in first.
+
 **Autonomy started 2026-10-02 05:3xZ on your word** ("autonomy is the next
 effort, start that next"): the brain box arms phase A one setting per restart
 with its measure (task 130: watching the room with glances at you, mood pushed
