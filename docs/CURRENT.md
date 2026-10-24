@@ -247,8 +247,12 @@ decision service):
    faculty that never ran; `last` stays the scheduler's seed; row 4.3 belief
    moved; publish gx10-1's). NOW the 07:30Z timer-collision demonstration (an
    arm at a 7200 s ceiling over the span in hand, the refusal recorded, re-arm
-   clear). Then 252 (the boot probe that latches), 250 (a job that loses its
-   output records success), 260's amendment (the departure row carries
+   clear). 252 DONE (ba620f68, LIGHT: `BootProbes` re-attempts each
+   outstanding boot probe on the warm loop's cadence, no counter, no backoff;
+   a `boot_probe` row per deferral and recovery; `boot_probes` is a new
+   top-level /health key, `HEALTH_WRITES` caught it; the unsealed history
+   region was a second cost of the same `None`; publish gx10-1's). Then 250 (a
+   job that loses its output records success), 260's amendment (the departure row carries
    `absent_for_s`; `resolved_at` one type), 260's second amendment (the window's
    base is the room's drained instant, not the gateway's), 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
