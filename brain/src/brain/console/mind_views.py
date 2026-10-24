@@ -30,6 +30,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from mind.route import DURABLE_MEMBER, DURABLE_STATE as DURABLE_INTENT_STATE
+
 from ..mind_loop.presence import WAKE_EVENT
 from ..row_keys import (
     BODY_SPEAKER_EVENT,
@@ -50,7 +52,7 @@ AFFECT_SOURCES = ("mood", "soma", "appraiser")
 AFFECT_STATE = ("mind.mood", "mind.soma", "mind.drives", "mind.taste")
 #: The route page's ledger sources: the decision, and the intents it minted.
 ROUTE_SOURCES = ("route", "intent")
-ROUTE_STATE = ("mind.route", "mind.route_intents_durable")
+ROUTE_STATE = ("mind.route", DURABLE_INTENT_STATE)
 
 #: How far back the 24-hour half of the affect page looks, and how many rows it
 #: will pull to fill it. The cap is a guard, not a window: a busy day writes a
@@ -293,7 +295,10 @@ def route(store: Any, *, since: str | None = None, limit: int = 200) -> dict[str
         if value is None:
             missing.append(key)
 
-    durable = (state.get("mind.route_intents_durable") or {}).get("rows") or []
+    #: BRIEF 269 STEP 1: `DURABLE_MEMBER`, not a literal. This read asked for
+    #: `rows`; `mind/route.py` and `mind/intentions.py` both write `intents`,
+    #: so all three tables below rendered empty against a row holding ten.
+    durable = (state.get(DURABLE_INTENT_STATE) or {}).get(DURABLE_MEMBER) or []
     intents = {
         "open": [r for r in durable if isinstance(r, Mapping) and r.get("status") == "open"],
         "resolved": [r for r in durable if isinstance(r, Mapping)

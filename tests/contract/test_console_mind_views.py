@@ -124,7 +124,14 @@ def _seed(store) -> str:
             tier="act", effects={"woke": True}, now=1_790_000_000.0,
         ),
     }, writer="mind.route")
-    write_state(store, "mind.route_intents_durable", {"rows": [
+    #: BRIEF 269 STEP 1: this seeded `{"rows": [...]}` with `writer="test"` --
+    #: the READER's spelling, which no writer of this row has ever used. The
+    #: two assertions below therefore passed while the live page rendered
+    #: three empty tables. The member now comes from the writer's own
+    #: constant; `tests/contract/test_269_the_console_reads_the_writers_key.py`
+    #: builds the row by calling `add_durable` outright.
+    from mind.route import DURABLE_MEMBER, DURABLE_STATE as DURABLE_INTENT_STATE
+    write_state(store, DURABLE_INTENT_STATE, {DURABLE_MEMBER: [
         {"id": "i-1", "speaker": "Ryan", "intent": "fix the light", "status": "open"},
         {"id": "i-2", "speaker": "Ryan", "intent": "call the shop", "status": "resolved"},
     ]}, writer="test")

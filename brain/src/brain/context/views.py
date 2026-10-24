@@ -58,6 +58,8 @@ from collections.abc import Callable, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any
 
+from mind import route as _route
+
 from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
 from .blocks import (
     INTEGRATION_PREFIX,
@@ -455,7 +457,8 @@ def render_intentions_view(row: Mapping[str, Any] | None, *, now: float,
     if not rows:
         out += ["None.", ""]
     out += ["## Theirs (the durable intent ledger)", ""]
-    durable_rows = [r for r in (durable.get("intents") or ()) if isinstance(r, Mapping)]
+    durable_rows = [r for r in (durable.get(_route.DURABLE_MEMBER) or ())
+                    if isinstance(r, Mapping)]
     out += [f"- [{r.get('status')}] {r.get('speaker')}: {r.get('intent') or r.get('text')}"
             f" ({r.get('when_hint')}, {r.get('date')})"
             + (" · due" if r.get("due") else "")

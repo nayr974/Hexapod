@@ -92,6 +92,8 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from mind import route as _route
+
 from ..row_keys import MOOD_STATE_KEY
 from .blocks import (
     DEFAULT_TZ,
@@ -117,7 +119,8 @@ _LOG = logging.getLogger(__name__)
 MOOD_KEY = MOOD_STATE_KEY
 SOMA_KEY = "mind.soma"
 TASTE_KEY = "mind.taste"
-DURABLE_INTENT_KEY = "mind.route_intents_durable"
+DURABLE_INTENT_KEY = _route.DURABLE_STATE
+DURABLE_INTENT_MEMBER = _route.DURABLE_MEMBER
 REST_KEY = "rest"
 #: TASK 170 STEP 2: the summarise job's row, read through
 #: `integrations.briefing.summary_state` so the sentence, the tool and the
@@ -363,7 +366,7 @@ def _intent(ctx: Ctx) -> str:
     if _quiet(ctx.now, ctx.tz):
         return ""
     row = ctx.row(DURABLE_INTENT_KEY)
-    intents = row.get("intents") if row is not None else None
+    intents = row.get(DURABLE_INTENT_MEMBER) if row is not None else None
     if isinstance(intents, Sequence) and not isinstance(intents, str):
         rows = [
             item for item in intents

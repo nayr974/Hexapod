@@ -53,6 +53,14 @@ from .common import (
 WRITER = "mind.route"
 STATE = "mind.route"
 DURABLE_STATE = "mind.route_intents_durable"
+#: THE MEMBER INSIDE THAT ROW, exported because a reader and a writer must
+#: share it as one constant (CLAUDE.md; brief 269 step 1). The console's route
+#: page spelled it `rows` while every writer here spells it `intents`, so the
+#: three intents tables read empty against a row holding ten -- and the
+#: contract fixture that should have caught it was hand-written to the
+#: reader's spelling with `writer="test"` rather than built by calling this
+#: module, which is the fault underneath the fault.
+DURABLE_MEMBER = "intents"
 LEDGER_SOURCE = "intent"
 
 #: Rule 126, `inner_voice_route.py:32`: "NOT `or now` -- 0.0 is falsy (the
@@ -540,7 +548,7 @@ def add_durable(
     Its reason is recorded as review #16, intent follow-through: a deferred
     commitment "would die there unseen" against the twenty-minute TTL.
     """
-    intents = list(durable.get("intents") or [])
+    intents = list(durable.get(DURABLE_MEMBER) or [])
     intents.append(
         {
             "ts": now,
@@ -552,7 +560,7 @@ def add_durable(
             "status": "open",
         }
     )
-    durable["intents"] = intents[-DURABLE_MAX:]
+    durable[DURABLE_MEMBER] = intents[-DURABLE_MAX:]
     return durable
 
 

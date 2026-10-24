@@ -80,6 +80,7 @@ WRITER = "mind.intentions"
 STATE = "mind.intentions"
 LEDGER_SOURCE = "intentions"
 DURABLE_STATE = route_engine.DURABLE_STATE
+DURABLE_MEMBER = route_engine.DURABLE_MEMBER
 DURABLE_LEDGER_SOURCE = route_engine.LEDGER_SOURCE
 
 # --------------------------------------------------------------- constants
@@ -573,7 +574,7 @@ def nightly_mint(store: StoreLike, digest: Any, target_date: _date, *,
 def durable_rows(store: StoreLike) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     row = read_state(store, DURABLE_STATE)
     state = dict(row) if isinstance(row, Mapping) else {}
-    rows = [dict(r) for r in (state.get("intents") or ()) if isinstance(r, Mapping)]
+    rows = [dict(r) for r in (state.get(DURABLE_MEMBER) or ()) if isinstance(r, Mapping)]
     for index, entry in enumerate(rows):
         entry.setdefault("id", f"{slug(entry.get('intent') or entry.get('text'))[:ID_CHARS]}"
                                or f"durable-{index}")
@@ -617,7 +618,7 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
     due: list[str] = []
     if not open_rows:
         kept = [r for r in rows if r.get("status") != "open"][-DURABLE_HISTORY_KEEP:]
-        state["intents"] = kept
+        state[DURABLE_MEMBER] = kept
         write_state(store, DURABLE_STATE, state, writer=WRITER)
         stamp_integrated(store, "intents", now)
         return {"ok": True, "date": day, "expired": expired, "done": [], "due": [],
@@ -658,7 +659,7 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
 
     history = [r for r in rows if r.get("status") != "open"][-DURABLE_HISTORY_KEEP:]
     still_open = [r for r in rows if r.get("status") == "open"][-DURABLE_OPEN_KEEP:]
-    state["intents"] = history + still_open
+    state[DURABLE_MEMBER] = history + still_open
     write_state(store, DURABLE_STATE, state, writer=WRITER)
     stamp_integrated(store, "intents", now)
     outcome = {"ok": True, "date": day, "expired": expired, "done": done, "due": due,
@@ -693,6 +694,7 @@ __all__ = [
     "DURABLE_HISTORY_KEEP",
     "DURABLE_MAX_AGE_DAYS",
     "DURABLE_OPEN_KEEP",
+    "DURABLE_MEMBER",
     "DURABLE_STATE",
     "KEEP_NON_OPEN",
     "MAX_AGE_DAYS",
