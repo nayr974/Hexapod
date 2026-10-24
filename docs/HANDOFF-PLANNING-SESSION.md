@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 19:47Z: RULED on gx10-2's second finding for 277: `since_last_seen_s` is on `object.re_mint` only, not the room payload; the writer as written would arm MORE. (b): the moment owns a label-to-last-seen map seeded from the first payload after boot (nothing in it is new), the bound on the brain's clock, no perception change; gx10-1's census becomes leave-to-return gaps per label, source named. OPEN ON RYAN: the standing five.
+
 ## 2026-10-24 19:45Z: RULED on gx10-2's objection: 277's step 0 (the object re-key census and the view-curiosity counts) runs NOW on gx10-1, after 272's results, appended to results 277; gx10-2 writes the bound only from it, no provisional constant. gx10-2's 269 is paused at a clean local commit (steps 1 and 4 done: a third meaning of `n` in the domain catalogue fixed and pinned). OPEN ON RYAN: the standing five.
 
 ## 2026-10-24 19:44Z: RYAN WITHDREW 278: "I don't think I want to keep the audio and manually score it, cancel that brief". The brief is marked withdrawn, nothing built; gx10-2's queue is 277 then 269. The transcriber question continues as a research agent on larger second-pass models. OPEN ON RYAN: the standing five.
