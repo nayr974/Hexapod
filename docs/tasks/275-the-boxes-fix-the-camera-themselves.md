@@ -88,3 +88,7 @@ Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
 nothing else; the ssh key is never printed, copied or put in a message; no
 secret on a command line; counts by default (decision 107); `-m "not live"`;
 report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-24 18:44Z: STEP 0 WAITS ON RYAN'S OWN WORD; RUNGS 1 AND 3 DO NOT (gx10-1's objection, upheld)
+
+gx10-1 refused step 0 a third time and is right on the record: Ryan's sentence is about who fixes, not about `sudo`, and the written 109 assigned `sudo -n true` to him and called the worker's refusal right. The planning session read a root grant into a preference; that reading is withdrawn. Step 0 runs only on one of two things from Ryan's own session: the number `sudo -n true; echo $?` prints on the Pi, or the words that gx10-1 may invoke `sudo` on the Pi for that one command (RYAN-DECISIONS 110). Until then rung 2 is UNAVAILABLE in the row's vocabulary and the brief is built without it: rungs 1 and 3 on his word above (`tools/camera_wayback.sh` is the app route, already dry-run), the bound from the census, the row, the tests, the replays. The brief's "Effect" paragraph's root clause and CLAUDE.md's amended Pi line are read under this amendment: the root command is the boxes' own ONLY once 110 is answered. The trigger is on every fault kind: the live predicate `health.state != CAMERA_DARK` (`ingest_head.py`, "verify this" line) covers 4 of 47 outages and none of the 2026-10-23 stall.
