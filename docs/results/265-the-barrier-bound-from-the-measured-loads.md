@@ -11,6 +11,14 @@ in `/home/ryan/b265/wt`. The live tree `/home/ryan/Repos/Hexapod` is
 `5218e98b` (tree `ea043dae`) and is read-only here; every citation and every
 record line below is read from `origin/main`, not from the live checkout.
 
+> **AMENDED 2026-10-24 BY RESULTS 270 -- SEE SECTION 6, THE RETRACTION, AT THE
+> END OF THIS FILE.** Nothing above or below it is altered or removed: every
+> figure, every correction and every sentence of the original stands as
+> written, which is this repo's house rule for a retraction. Section 6 records
+> what was withdrawn (an attribution carried in session messages, **not** in
+> this file), what this file said instead, and the one thing that did NOT
+> change -- the bound.
+
 ---
 
 ## 1. THE RULE, WRITTEN BEFORE THE FIGURES
@@ -738,3 +746,94 @@ pre-change state is `5b808bda` and a second full suite there costs another ten
 minutes of a box that is also serving the robot. The two whole-suite failures
 are instead pinned to that parent directly, by running the failing file there
 (above), which is the narrower and stronger claim.
+
+---
+
+## 6. RETRACTION, added 2026-10-24 by results 270
+
+**Nothing above is altered or deleted.** This section is additive; the original
+is left visible, which is the house rule. Source:
+`docs/results/270-one-cold-load-after-the-table-is-evicted.md`, one engine cold
+load taken on gx10-1 inside an announced outage after the 26.82 GiB PLE table
+was evicted to **0 of 7,031,284 pages**.
+
+### 6.1 What is withdrawn
+
+**The attribution of boot 1's ~54 s excess to a cold PLE table is withdrawn in
+full.** It was carried in session messages, was relayed to gx10-2, and was used
+to derive a figure that the start path touches "roughly 40-44%" of the table.
+270 refutes it at its premise: between a fully evicted table and the serve line
+the engine faulted in **130 pages -- 0.002% of 7,031,284**. The start path does
+not read the table; it is faulted lazily during inference. The 40-44% figure
+came from dividing 54 s by a rate derived from the **weights**, and was wrong in
+what it was a rate of, not merely in its precision.
+
+### 6.2 What this file actually said, and what therefore does NOT need retracting
+
+**This file never made that attribution**, and the retraction is recorded here
+because this is where the 54 s and the bound live, not because section 2.9 was
+wrong:
+
+* **Section 2.9** attributes boot 1's excess to a **cold `torch.compile`
+  cache** -- "`init engine` **76.75 s** against a 21.62-28.39 s body everywhere
+  else" -- citing 194's `0 cached` / 2,350 compilations. **270 did not test the
+  compile cache and neither confirms nor refutes this.** It stands.
+* **Section 2.7** had **already corrected** the eviction premise, in this
+  file's own words: "the post-eviction regime is not an unsampled tail -- **it
+  is the only regime, and all 42 loads are in it.**" Finding 2 in section 5.4
+  says the same. 270's measurement **confirms** that correction from the other
+  side.
+* The figure "54 s" does not appear anywhere in this file.
+
+So what 270 removes is a **competing** explanation that was being carried
+alongside section 2.9's, in messages and in brief 270's own "Why" paragraph,
+which restated the premise section 2.7 had corrected eight hours earlier.
+
+### 6.3 What replaces it
+
+Boot 1's excess is **located** rather than re-attributed. Measured in 270 over
+all 43 boots in the container's log: boot 1's post-worker-ready phase
+(`worker.py:235` to the serve line) is **99.050 s** against a **45.183 s**
+median over the 41 ordinary earlier boots -- an excess of **53.867 s**, the
+"54 s" -- and **52.94 s of it is in `core.py:354] init engine`** (76.75 s on
+boot 1 against a 23.81 s median over 43), which is the component section 2.9
+named. Its status is **attributed but not directly measured for boot 1**:
+there is no `N cached` / `N compilations` line for boot 1 in this container's
+log, so section 2.9's reading rests on boot 1 being the container's first boot,
+on the engine's own `shm_broadcast.py:801` line naming compilation as a typical
+cause at 21:04:13Z, and on 194's cold/warm contrast measured on a different
+boot. It is **not** unattributed, and it is **not** proven. It sits inside the
+**584.464 s** maximum from which the entire bound is derived, so it remains the
+most interesting open question about this distribution -- more interesting than
+the eviction was.
+
+### 6.4 The bound is UNCHANGED, and its headroom is better supported than when it was set
+
+`max(P)` is still **584.464 s** over n=42; `deploy/wait-engine.sh` `tries=872`;
+the applied wall bound **877.23 s**; the margin over the worst measured load
+292.8 s (50.1%). 270's load was **508.690 s** -- 1.477 s above the floor of 42,
+**75.774 s below the worst**, and 368.540 s below the bound -- so it did not
+become the new maximum and nothing in section 3 moves.
+
+What **does** change is what the headroom rests on. Section 1.3's admissibility
+clause required a load in regime (c), "page cache cold for the PLE table, i.e.
+after an eviction", and section 2.7 argued that regime was not distinct because
+the weights are never resident. **That argument is now backed by a direct
+measurement instead of by inference**: the regime has been sampled once, with
+the table at 0% resident, and it produced the second-fastest total load and the
+second-fastest post-worker-ready phase of 43 boots. The 1.5x multiplier chosen
+in section 1.2 as "a margin for the regime we have never sampled" now has one
+sample of that regime below the median, which is a stronger position than the
+one this file was written from.
+
+**Two limits on that, stated so this section is not read more widely than its
+input.** (1) **It is one load**: the eviction's effect on the start path is
+established as "none measurable at n=1", not as "none". (2) **The cost moved
+rather than vanished**: the table read 130 pages at the serve line and
+172,639 pages (2.46%) after ~4 h of serving, so it becomes resident **during
+inference**, and the ~0.65 GiB an eviction drops is re-faulted across the early
+turns after a restart -- paid by whoever is talking to the robot, not by the
+barrier. That is a turn-latency question, it is **unmeasured**, and results 270
+sections 6.2 and 11 record it as owed to
+`docs/rules/turn-latency-invariants.md` with the cheap read that would settle
+it.
