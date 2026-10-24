@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 19:22Z: gx10-1 CORRECTED itself: origin did not move under gates272; the arm was on a base four docs commits behind with no fetch. RULED into 273: the arm fetches and refuses a tree that is not current (`merge-base --is-ancestor origin/main HEAD`), the same single-edge shape as the deadline, one landing. 275's Why corrected: the stall was `frozen` 2,160 of 2,160 rows, no `error` row. 272's results in revision (94 KB trimmed). OPEN ON RYAN: the standing five.
+
 ## 2026-10-24 19:10Z: RYAN ASKED why the robot loses conversation context (his 18:58 to 19:01Z example: news re-announced). Code read: history joins the prompt at the run's terminal row, unsealed lines included, 16 turns verbatim then a fold after 20 s silence; the speak-first frame carries a want SUBJECT that nothing retires once said (hypothesis). Brief 276 (gx10-1, a read, ahead of 273) reads the rows. OPEN ON RYAN: the standing five.
 
 ## 2026-10-24 18:46Z: RYAN ANSWERED 110: "no, you understood my answer. gx10-1 may use sudo if it has access". 275 step 0 runs as written (gx10-1's own `sudo -n true` on the Pi; rung 2 on 0, UNAVAILABLE otherwise with the sudoers line a new question). CLAUDE.md's Pi line carries the words. OPEN ON RYAN: the standing five.

@@ -96,3 +96,7 @@ gx10-1 refused step 0 a third time and is right on the record: Ryan's sentence i
 ## AMENDMENT 2026-10-24 18:46Z: RYAN ANSWERED 110; STEP 0 RUNS AS WRITTEN
 
 His words, his own session: "no, you understood my answer. gx10-1 may use sudo if it has access". Step 0 is gx10-1's own under that word: `sudo -n true; echo $?` on the Pi, the number recorded with the stamp beside the quote. On 0, rung 2 is the one root command; on anything else rung 2 is UNAVAILABLE in the row's vocabulary, built without, and a sudoers line is put to Ryan as a new question rather than assumed from "if it has access". The previous amendment's hold is lifted; everything else in it (the trigger on every fault kind, rungs 1 and 3, the bound from the census) stands.
+
+## AMENDMENT 2026-10-24 19:22Z: THE 2026-10-23 STALL WAS `frozen` THROUGHOUT (gx10-1's results read)
+
+The Why's "`error` then `frozen`" is corrected: 0 of this outage's 2,160 `camera_fault` rows carry `state='error'`, all 2,160 are `frozen`; an error shorter than `dark_after_s` (15 s) writes no row, so a passage through error is unrecorded, not shown. "Never `dark`" stands. The trigger on every fault kind is unchanged.
