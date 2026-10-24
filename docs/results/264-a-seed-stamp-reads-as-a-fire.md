@@ -168,3 +168,54 @@ would have produced a false red on the first publish. gx10-1 proposed the
 equality above. Each is an instrument whose pass condition assumes a path its
 subject does not always take, and each was caught by the other box reading the
 writer rather than the proposal.
+
+### 6.2 The control failed a THIRD way, and the third is the field's own arrival
+
+Published 02:39Z (gx10-1). `/health.mind.reflective` carries the new key and
+it reads **`fired = {}`** — empty for every faculty.
+
+That is correct and uninterpretable. 264 is the commit that STARTS writing
+`last_<name>_fired_at`, so nothing has stamped since it began being written:
+`fired.belief` absent is true, and `fired.preoccupation` is equally absent
+against 1,715 passes. **An absent negative beside an absent positive**, which
+is the exact reading this section already warned against, arriving by a route
+neither box enumerated.
+
+It is CLAUDE.md's "an INSTRUMENT ARRIVING looks like the quantity changing",
+and the rule's own cure applies: gx10-1 has filed `fired` as ARRIVING with
+its baseline `{}` at 02:39Z rather than reporting a result, and armed a
+watcher on its FIRST write — condition, not time, with a 3 h ceiling named as
+a failure of the WAIT and not of the field.
+
+**Three controls proposed for one field, each defeated differently:**
+
+| proposed by | the control | what defeats it |
+|---|---|---|
+| gx10-2 | `fired` present and dated inside the boot | the field is state-backed and survives a restart |
+| gx10-1 | `fired` EQUALS the newest `reflective_pass` row | five of six outcomes write no row |
+| — | `fired.belief` absent | the field is new, so every faculty is absent |
+
+All three share one shape: **a pass condition that encodes a path the subject
+takes only sometimes.** The third adds the case where the subject has taken
+NO path yet, which is the one a new field always starts in and the one
+neither of the first two accounted for.
+
+### 6.3 And the OLD field demonstrated the no-row point live
+
+Measured at 02:39Z, same read:
+
+```
+last.preoccupation      1792809090.27   ~= 02:31:30Z
+newest reflective_pass                     00:27:39.494Z
+```
+
+Two hours apart, one faculty. `stamp()` moved on an outcome that wrote no
+ledger row — `reflective.py:578`'s nothing-to-work-on path — so section 6.1's
+inequality is not a precaution derived from source, it is the observed
+behaviour of this box right now. An equality control would have red-flagged a
+healthy brain the moment it ran.
+
+The argument for the inequality was made from reading the writer; the
+confirmation arrived from a reading taken for a different purpose two hours
+later. Both were needed: the source said it COULD happen, the measurement
+says it HAS.
