@@ -417,9 +417,43 @@ alike (`_qsa_mqa_paged_kernel`, `_expand_qsa_indices_kernel`,
 cost.** 0.65 GiB of faulting spread over early decode could sit well under
 100 ms per probe and be invisible against a 10 s JIT spike and a 138 ms
 steady-state spread. The residency readings still force the conclusion that
-the faulting happens. The honest sentence is: **the one instrument available
-does not detect an eviction penalty on the first inferences either, and it is
-not sharp enough to have detected the size of penalty gx10-2 predicted.**
+the faulting happens.
+
+**AMENDED, AND THE STRONG FORM IS REFUTED RATHER THAN UNDETECTED (gx10-2,
+2026-10-24, against its own correction).** The paragraph above originally ended
+"not sharp enough to have detected the size of penalty gx10-2 predicted". That
+was too weak, and gx10-2 supplied the arithmetic that makes the negative a real
+one: 0.65 GiB re-faulted at the weights path's measured 211-237 MB/s is ~3 s,
+which on top of a 9.8 s first probe would be ~12.8 s -- **outside the
+9,825.5-11,357.1 ms range the three comparable boots span.** A one-shot
+re-fault of that magnitude would have been visible and was not. So it is
+**refuted at that magnitude**, not merely unobserved.
+
+**The refutation carries its own bound, which gx10-2 did not state and which
+matters.** The ~3 s figure is computed from the 211-237 MB/s rate derived by
+dividing a checkpoint size by a phase duration -- a quantity this record has
+already flagged as including dequantisation and host-to-device transfer, with
+its error direction unknown in BOTH directions (section 5). So:
+
+* **refuted** for a re-fault at the weights path's rate **or slower** -- the
+  slower the path, the larger the predicted penalty and the more visible its
+  absence;
+* **NOT refuted** for a re-fault that is much faster. A pure page-cache fill
+  from NVMe at several GB/s would cost 0.65 GiB in well under a second, which
+  is inside the control's spread and inside the JIT spike, and nothing here
+  excludes it.
+
+**So the surviving shape is narrow and worth stating exactly:** the table does
+become resident during inference (sections 3 and 6.1 force that), a one-shot
+multi-second re-fault on the first inference is refuted, and what remains
+possible is faulting spread thin enough to be invisible per turn. That is
+neither "there is a cost" nor "no cost", and it stays **OWED** to
+`docs/rules/turn-latency-invariants.md` rather than claimed in either
+direction. **`init engine` at 20.80 s -- the fastest of 43 and below the whole
+21.62-28.39 s range 265 measured -- on the one boot with a 100%-evicted table
+is the oddest number in the set; neither box has an account of it and none is
+offered here, deliberately, so that a later reader with a mechanism in mind can
+test it against a figure nobody has fitted.**
 
 ### 6.3 RETRACTION
 
