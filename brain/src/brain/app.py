@@ -86,6 +86,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import __version__
+from .boot_probes import BootProbes
 from .context.align import DEFAULT_TIER_A_LOG
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
 from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
@@ -1795,6 +1796,10 @@ class Brain:
         #: TASK 46 ITEM 3: the periodic prefix warm's loop. `None` before
         #: `start()`, and `health()` must answer either way.
         self.periodic_warm: Any = None
+        #: 252: the re-attempt loop for the boot probes a dead engine
+        #: defeats. Built beside `periodic_warm` because it waits on the
+        #: same thing and runs on the same cadence.
+        self.boot_probes: Any = None
         self.gateway: Any = None
         self.assembler: Any = None
         self.engine: Any = None
@@ -3456,6 +3461,13 @@ class Brain:
             self.periodic_warm = PeriodicWarm(
                 self, period_s=self.config.prefix_warm_period_s)
             self.periodic_warm.start()
+        # 252: AND THE BOOT PROBES, unconditionally -- not behind
+        # `prefix_warm`, because the fault it repairs is an alignment that
+        # never happened and an engine verification that reads `unavailable`
+        # for the life of the process, neither of which is a warm concern.
+        # A tick with nothing outstanding is a few attribute reads.
+        self.boot_probes = BootProbes(self)
+        self.boot_probes.start()
         self.scheduler = build_brain_scheduler(self)
         self.scheduler.speech_hold.admission = self.voice_admission.busy
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
@@ -6267,6 +6279,11 @@ class Brain:
             "voice_admission": self.voice_admission.health(),
             "prefix_warm_periodic": (self.periodic_warm.snapshot()
                                      if self.periodic_warm else None),
+            #: 252. `None` when the loop was never built, which is a
+            #: different fact from "built and nothing outstanding" -- the
+            #: second publishes an empty `outstanding` list.
+            "boot_probes": (self.boot_probes.snapshot()
+                            if self.boot_probes else None),
             "version": __version__,
             "session_id": self.store.current_session_id() if self.store else None,
             "store": str(self.store.path) if self.store else None,
@@ -6754,6 +6771,10 @@ class Brain:
         if self.scheduler is not None:
             await self.scheduler.stop()
         self._shutdown_step = "warm"
+        if self.boot_probes is not None:
+            # 252: stopped before the warm loop for no reason but symmetry
+            # with the order they were started in.
+            await self.boot_probes.stop()
         if self.periodic_warm is not None:
             # TASK 46 ITEM 3, beside the two tasks below and for their reason:
             # a warm in flight must not hold "Waiting for application

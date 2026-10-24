@@ -2385,6 +2385,12 @@ HEALTH_SOCIAL = "social"
 #: Every key `Brain.health()` returns, asserted equal to the real thing by
 #: `tests/rules/test_row_keys.py`.
 HEALTH_WRITES: frozenset[str] = frozenset({
+    #: TASK 252: the boot probes' re-attempt loop. Declared because
+    #: `/health` is a SURFACE in this file and an undeclared top-level key
+    #: fails `test_the_writer_writes_exactly_what_is_declared` -- which is
+    #: exactly what it did on this change's first whole-tree run, the rule
+    #: catching its author rather than a stranger.
+    "boot_probes",
     "ambient", "console", "decode_pacing", "gates", "history", "history_reseed",
     "history_summary", "integrations", "mind", "nightly", "prefix_block",
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",

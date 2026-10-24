@@ -82,3 +82,70 @@ restarts. That is the brief's claim and it holds.
 **What does not reproduce:** nothing yet — step 0 is a source read and the
 2026-10-22 window is gx10-1's measurement, not re-derivable here. This box
 has no Tier A.
+
+## 1. Step 1: a period-gated tick, not a retry count
+
+`brain/src/brain/boot_probes.py`, `BootProbes`, started in the same block as
+`PeriodicWarm` and stopped beside it. **It holds no attempt counter and no
+backoff.** Each tick asks each probe one question — *are you still
+outstanding?* — computed fresh from the brain's own attributes:
+
+```python
+if config.align and brain.aligned is None:              -> ALIGNMENT
+if engine_verification["status"] in ("unavailable", "pending"): -> ENGINE_BOOT
+```
+
+That is 0.3's mechanism copied rather than its word. A probe that lands by
+some other route — `_on_tools_changed`'s realign, the nightly rebuild —
+drops off the list without anyone telling it, and `test_252_D` drives that
+case. A retry COUNT would have healed 2026-10-22 and reintroduced the family
+at whatever bound it chose.
+
+**Three probes, TWO retry subjects.** The `deploy/models.lock` comparison is
+computed inside `compare_boot` and written by `_record_engine_boot` on the
+same row, so re-running `_verify_engine_boot` re-runs it. Said in the module
+and here because it is the kind of arithmetic a later reader checks.
+
+### 1.1 A deferral is a row, which is the half `_align` never had
+
+`_align`'s only trace on failure was one `log.warning`, which is why the
+5 h 33 m window had to be established from the ABSENCE of a `prefix aligned`
+line. **A census cannot read an absence.** `BootProbes` writes a
+`boot_probe` row on the transition in both directions: `landed: false` when
+a probe is first seen outstanding, `landed: true` with `delay_s`,
+`deferred_at` and `attempts` when it lands.
+
+`/health.boot_probes` carries `outstanding`, `attempts`, `recovered` and
+`deferred_at`. **`recovered` is ABSENT for a probe that never had to
+recover** — not 0 — because "landed at boot" and "recovered after 300 s" are
+different facts and a zero reads as the second.
+
+## 2. Step 2: the arms, and the reverse-apply
+
+Seven arms in `tests/rules/test_boot_probes_retry.py`, each driving
+`BootProbes.tick` against a brain double whose engine refuses until a chosen
+instant. The double is built from the attribute names the real `Brain` sets
+(`config.align`, `aligned`, `engine_verification`, `warm_tool_specs`,
+`_align_now`, `_log_alignment`, `_verify_engine_boot`, `store`), so a rename
+on the brain reds this file rather than leaving it passing.
+
+`test_252_G` is the reverse-apply the brief asks for. It cannot be a
+worktree run of these arms, because pre-fix there is no loop to run; it
+drives the pre-fix SHAPE on the same fixture — one `_align_now` at boot, the
+exception swallowed, nothing else attempting — and asserts `aligned` is
+still `None` at t = 5 h 33 m, with `align_calls == 1` and no row written.
+Then the fixed loop, on the same brain, lands it on the first tick past the
+engine's return.
+
+## 3. The declaration caught its own author
+
+The first whole-tree run came back RED on
+`test_the_writer_writes_exactly_what_is_declared[health]`: `boot_probes` is
+a new TOP-LEVEL `/health` key and `HEALTH_WRITES` is an equality over those.
+
+Worth recording for two reasons. It is the rule working on the person who
+had just written about it — results 264 section 4 argued, correctly, that
+264 needed no `HEALTH_WRITES` change because its key was nested; this change
+adds a top-level one and the same test that was silent there fired here.
+And it is the cheapest possible demonstration that the declaration is not
+ceremony: nothing else in the suite noticed a new published surface.
