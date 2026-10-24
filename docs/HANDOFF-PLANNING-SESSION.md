@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 01:43Z: gx10-1 DONE 265 and PUBLISHED cb983c48 (01:40:18Z, brain only, one restart with 7b3b11bb): the engine barrier's bound 603.6 s -> 877.2 s from 42 served cold loads (worst 584.5 s; 243's margin was 3.27%, not 8.8%), unit timeout 44 min 36 s, elapsed clock proven live, ceiling unexercised, PLE-eviction loads unsampled. 262's field fix LIVE (preoccupation 90 chars, belief explained). Row 11 re-tensed. Brief 266 to gx10-1: the reply window's first night. OPEN ON RYAN: 100, 104, 105, 106 and the standing five.
+
 ## 2026-10-24 01:14Z: CORRECTION to f68ba1ef: 262's field fix is not a list in `mind/common.py`; each writer exports its own sentence-field constant and the console imports it (gx10-1 read the module: no such constant), curiosity's still the console's spelling. gx10-1 drove both first reads against 7b3b11bb read-only and both pass (preoccupation 90 chars, belief explained); it publishes with 265's landing in one restart. OPEN ON RYAN: 100, 104, 105, 106 and the standing five.
 
 ## 2026-10-24 01:12Z: gx10-2 DONE 240 (c) (ce147ae1: hold expiry max(ceiling, done+900), `--takes` prints the kind) and 262's field fix (7b3b11bb: the sentence list as data in `mind/common.py`, belief's key fallback, the explanation order, empty against missing, the `privacy` string; nine writer-built arms red pre-fix), one LIGHT receipt landed by the union route. Row 11 extended. Open for gx10-2 after the 07:30Z demonstration: reverie's scan, then 264. Publish at gx10-1's next gated restart. OPEN ON RYAN: 100, 104, 105, 106 and the standing five.

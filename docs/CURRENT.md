@@ -9,8 +9,11 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `5218e98b` (docs fast-forward over `e355b5a4` and
-  `8cf79de9`, no restart; `wait-engine.sh` in force by path) over `8cf79de9` (brain-only restart 2026-10-23 23:48:17Z,
+- Live tree on gx10-1: `cb983c48` (brain-only restart 2026-10-24 01:40:18Z,
+  child 1091726, span ea043dae..a027ff84; carries 262's field fix and 240 (c)
+  from 7b3b11bb and 265: the engine barrier at 872 probes / 877.2 s,
+  `TimeoutStartUSec` 44 min 36 s, `make units-install` applied; no perception
+  restart, `mind` is not imported by perception) over `5218e98b` (docs; `wait-engine.sh` in force by path) over `8cf79de9` (brain-only restart 2026-10-23 23:48:17Z,
   child 777947, span 3220c626..ae57c39e, 20 files, code only under the console
   API and page; carries 262 (the console lists every count card's items; live
   read 351 items, all text resolved) and 240 (b); the ordered restart before it
@@ -113,9 +116,14 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    expired durable intents elsewhere), reverie's ROWS EXIST under the
    `curiosity.reverie-%` scan the route does not read. Rows 4.3, 5.3, 6.3 moved,
    a belief row added. No faculty lives in `jobs.yaml` (2 jobs, neither a
-   faculty): the grid is `faculties.py` ORDER and `reflective.py` PHASES. NOW
-   265 (the engine barrier's 603.6 s bound set from the measured cold loads,
-   `deploy/`). Then 254 step 4
+   faculty): the grid is `faculties.py` ORDER and `reflective.py` PHASES. 265
+   DONE and PUBLISHED cb983c48 (01:40:18Z, one restart with 7b3b11bb): the
+   barrier bound 603.6 s -> 877.2 s from 42 served cold loads (worst 584.5 s;
+   243's five-load 8.8% margin was 3.27%); the elapsed clock proven live, the
+   877 s ceiling unexercised (every barrier cleared on probe 1); the unsampled
+   regime is a load after a PLE-table eviction. NOW 266 (the reply window's
+   first night read from the store: transitions by reason, overheard gaps from
+   speech end, dismissal verdicts; Ryan's morning sentence first). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
