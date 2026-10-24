@@ -1,0 +1,48 @@
+# 274: the camera recovers on paper when the fetch is refused
+
+**Serves `docs/architecture/personality.md` section 2** (row 2.1, the blind
+room block; the row moves with the landing, gx10-1 moves it). Box: gx10-1
+(`perception/`, worktree; replays per the perception rule). Results:
+`docs/results/274-the-camera-recovers-on-paper-when-the-fetch-is-refused.md`.
+Receipt by the classifier, mode as it falls (a path under `perception/` is
+FULL), the reason line quoted in results. After 272 and 273.
+
+## Why
+
+gx10-1's store read, 2026-10-24 08:xxZ (results 272 carries the queries): of
+39 `camera_recovered` rows all-time, 24 are FALSE, 10 real, 5 undetermined;
+all 4 `frozen` outages closed falsely. For the 2026-10-23 stall the row fired
+at 04:59:42.437Z carrying the frozen `seq` 5542031 and the frozen salt, 145 ms
+after a refused fetch and 8 s before the first fresh frame. Mechanism:
+`_recompute` (`ingest_head.py`, the frozen branch blocked while `_error_since
+is not None`) falls through to its initialiser `CAMERA_OK` when dark, error and
+frozen are all unavailable, and `tick.py` writes the row. Separately, 8 of 47
+outages (distinct `$.since`) have no recovered row at all, five of them
+consecutive on 2026-10-19 00:52 to 12:05Z. Both are the state machine's.
+
+## Steps
+
+1. Read `_recompute` to the end and every writer of `camera_recovered`; a
+   fixture reproduces the false row by the production path (a frozen camera,
+   then a refused fetch), red on the pre-fix code: the row fires with the
+   frozen `seq`. After: a recovery is written only on a FRESH frame (new
+   `seq`, fresh `X-Frame-Age-Ms`), never on a transition between failure
+   kinds; `at` is the first fresh frame's receipt.
+2. The 8 unclosed outages: read the rows at each boundary (the 2026-10-19
+   cluster first), name the path that left them open, fix it or record why
+   not; a fixture per path, red first.
+3. `camera_recovered` gains `blind_for_s` (`at` minus `since`) computed by the
+   writer once `at` is the camera's return (272 withholds the field on
+   `frozen` rows for this reason; 274 makes it one formula); the 272 console
+   line reads it.
+4. Replays per the perception rule (`~/bench-archive/31`), the receipt
+   naming skipped gates; the live perception restart ordered
+   (`tools/restart_ordered.py`).
+5. Results: the before/after census over all 47 outages (false, real,
+   undetermined, unclosed), the first real `camera_recovered` after the
+   publish, row 2.1 moved.
+
+Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
+`docker exec`; no `pkill`; the Pi allowlist is GET on `/status` and the
+camera headers; counts by default (decision 107); report once at DONE in the
+fixed shape.

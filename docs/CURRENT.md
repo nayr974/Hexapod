@@ -171,8 +171,11 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    a console line; the way back as a dry-run tool, live only on decision 109).
    Then 273 (the take ref expires before the watcher it guards: one deadline,
    the unit's own start stamp, refusing on an empty one; gx10-1's finding on
-   gates271, mechanism in results 240), then 255 step 3's `addressed` read
-   once the shadow ask passes 100 (11 at 07:51Z), then 254 step 4 (a week from 10:45Z), the dismissal
+   gates271, mechanism in results 240), then 274 (the camera recovers on paper
+   when the fetch is refused: 24 of 39 recovered rows false, 8 of 47 outages
+   never closed; the writer fires on a fresh frame; perception replays), then
+   255 step 3's `addressed` read once the shadow ask passes 100 (11 at 07:51Z),
+   then 254 step 4 (a week from 10:45Z), the dismissal
    first-week count; Ryan's next music ask and next turns are the reads for
    256 and 228.
 4. 228 step 6 read DONE (a3a1d1b4). THE FULL WINDOW gates251c CLOSED 05:10:10Z

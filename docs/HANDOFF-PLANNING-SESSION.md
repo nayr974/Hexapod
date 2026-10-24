@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 08:38Z: gx10-1 MEASURED (272 step 4): `camera_recovered.$.at` on a frozen outage is the fetch's refusal, not the camera's return; 24 of 39 recovered rows false, 4 of 4 frozen. RULED: `blind_for_s` written only where the end is the return, absent on frozen rows; brief 274 (gx10-1, after 273) fixes the writer and the 8 unclosed outages. The robot told Ryan in words at 04:38Z, 21 min before his restart. 109's lever as built covers `dark` only (4 of 47); noted for Ryan. OPEN ON RYAN: 109 and the standing five.
+
 ## 2026-10-24 08:19Z: gx10-2 DONE 271 (64542c92, LIGHT): a hedge on "be quiet" now withdraws for 30 minutes and the floor no longer gates `dismissal` (261's two rows sat under it, results 271's 1.1 part); an OPEN conversation closes 30 s after speech with no reply (`unanswered`), independent of 260's base; the "Okay." pinned. Row 3.3 moved. Publish gx10-1's at its next gated restart, with 250's successor and 260's departure amendment; section 3 prose re-tensed then. gx10-2 next: 260's second amendment, 269. OPEN ON RYAN: 109 and the standing five.
 
 ## 2026-10-24 07:59Z: gx10-1 FOUND the take ref dies before the unit it guards (`now + CEILING` at the take against `RuntimeMaxSec` from the unit's start; 11.8 s on gates271, unbounded under load), reachable only when a unit wedges, the state the hold exists for; `--restamp-window` is wired to the DONE edge only; `ActiveEnterTimestamp` reads empty on this unit shape. Brief 273 to gx10-1 after 272, before 255 step 3. OPEN ON RYAN: 109 (with `sudo -n true; echo $?` on the Pi) and the standing five.
