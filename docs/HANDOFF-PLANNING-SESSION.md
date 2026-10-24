@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 05:09Z: RULED on gx10-2's objection (gx10-1 concurring): 260's "base written on the decision's row" is withdrawn; the base used goes as one key on the `turn_marks` row at the drained edge, the addressing close row carrying none (320 addressing rows against 12,598 turn_marks; a close row could report the base in force at the close, not the one measured). The memory-reset premise sourced to Ryan's 2026-09-23 word. 271 step 2 aligned. gates260c running on gx10-2 to 06:05Z. OPEN ON RYAN: 109 and the standing five.
+
 ## 2026-10-24 04:52Z: RYAN ("why is the only lever mine, the boxes have access to and control the robot"): gx10-1's GET-only Pi allowlist is widened to the two app calls and it is sent to recover the camera now (he is reachable, the app-restart rule's condition), reading whether its login has root for the daemon restart. Decision 109 opened: whether gx10-1 owns camera recovery outright. OPEN ON RYAN: 109 and the standing five.
 
 ## 2026-10-24 04:49Z: gx10-1 DONE 270 (b8c947409): one cold load with the PLE table fully evicted took 508.690 s, second-fastest of 43, 368.5 s under the bound; the start path faults 130 pages of the table (lazy, during inference), so 265's 54 s PLE attribution is RETRACTED and the bound stands; the eviction's cost moves to the first inferences after a restart, unmeasured. Window cost: five warm-probe TierUnavailable, none of his turns. gx10-1 next: the camera read-back after Ryan's daemon restart, then the gated restart publishing 250 and the `addressed` knob. OPEN ON RYAN: the standing five.

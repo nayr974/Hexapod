@@ -53,7 +53,8 @@ whose emission site has never fired all-time.
    declared transition reason in `ADDRESSING_REASONS` (`rows.py`), OPEN to
    CLOSED when `REPLY_WINDOW_S` has passed since the room's drained instant
    (260's amended base; the gateway fallback carried on the row) with no
-   turn of his inside the window, the base written on the row. `window_left`
+   turn of his inside the window; the base used is on the `turn_marks` row
+   (260's 2026-10-24 amendment), the close row carries none. `window_left`
    stays OPENING-only and `None`-is-not-`0.0` stands; `inside_window` is the
    predicate, not a new one. Gaze decay's own close is unchanged. Test: OPEN,
    robot drained at t, his turn at t + 29 keeps it OPEN; no turn by t + 30
