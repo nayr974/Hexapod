@@ -623,3 +623,91 @@ it 2026-09-23 when decision 14 is 2026-10-01; and gx10-1 wrote that it was
 not in RYAN-DECISIONS while their own grep output, printed immediately
 above, carried the hit. A citation that has been relayed twice starts to
 feel like a reading.
+
+---
+
+## 9. AMENDMENT 2 (the window's base): BLOCKED, not built
+
+**The amendment cannot be built as written, because its carrier is the
+instant it is trying to move away from.** Nothing was changed in `brain/`.
+The objection went to the planning session before any edit, under CLAUDE.md's
+"a planning ruling is not a reason to stop reading the route".
+
+The brief (`260`, line 83) says the window's base becomes *"the room's
+drained instant where the store already carries it (the `turn_marks` row's
+own `ts`, written in `_finish_turn`; results 267 names the writer)"*. The
+ruling (line 87) then puts the base-kind key *"on the `turn_marks` row
+written at the DRAINED edge inside `_finish_turn` (results 267), the instant
+the fact is true"*.
+
+**Results 267 says the opposite of the premise, in its own table** (§1.5,
+blob `ac0d4a3344347dfd2222cea81c6f3e6817d644d9`, the three instants for reply
+`r5b72dba82f88`):
+
+| # | quantity | instant |
+| --- | --- | --- |
+| 2 | **DRAINED** (`turn_marks.ts`) — *"the gateway's pipeline emptied"*, labelled **"260's base"** | 20:05:44.999Z |
+| 3 | **room drained** (`body.speaker.frame_ts`) — *"the Pi's device finished playing"* | 20:05:46.928Z |
+
+`turn_marks.ts` **is** row 2 — the gateway's drain, which is what 260 reads
+today. The room's drain is row 3, a **different row on a different event**,
+1.929 s later. So the amendment as written replaces the gateway's drain with
+the gateway's drain: a no-op that would have landed green, with a test
+written to the same wrong carrier passing for the same wrong reason.
+
+### 9.1 Three findings, each from the brief's own cited source
+
+**(1) The carriers are two rows, not one.** `session.py:4290-4303` (blob
+`2d749694d4c1caf04f4179ab4b6d36e6991248d8`) states it at the write site:
+*"the Pi's `speaker_report` lands 1.5-2.0 s AFTER this row is written,
+because the body reports once the device has drained and this row is written
+when the gateway stops sending."* That is why `played_ms_pi` was deleted
+from this row in 2026-10-03 — it was non-null on 0 of 12 rows. The room's
+figure is read off `body.speaker`, joined on `run_id`. 267's 1.929 s sits
+inside that same 1.5-2.0 s band, which is the corroboration.
+
+**(2) Ruling (a)'s "the only instant the fact is true" is not an instant the
+fact is knowable.** The hook fires from `_note_speaking(False,
+SPEAKING_REASON_DRAINED)` at `session.py:4175`, inside the **synchronous**
+`_finish_turn`; the `turn_marks` append is at `:4303` of that same call.
+The room has not drained at either point. At the moment the row is written,
+which base will be used is not yet decidable and the room's stamp does not
+exist — so the one key cannot be filled there even in principle. This is
+the amendment's own failure mode 2 (a row reporting a base other than the
+one measured from) arriving through the carrier chosen to prevent it.
+
+**(3) The room's stamp is cross-host, and 267 declined to rely on it.**
+`body.speaker.frame_ts` is the Pi's wall clock, *"a different host's and
+carried rather than converted"* (`marks.py:155-161`, blob
+`892b2ba6019b10e9b6bf289c691a6cc007cefa1d`). 267 §3 says of it: *"D's
+one-under-30 reading (28.825 s) rests on the Pi's clock being comparable to
+the brain's, which is not established here"*, and §2.9: *"It is not relied
+on for the verdict."* Making it the base makes **every** 30 s openness
+decision depend on an offset this repo has never measured.
+
+### 9.2 What the change buys, on 267's own numbers
+
+Over the 19 gaps of results 266, under 30 s by base: **A** (`turns.ts`) 0/19,
+**B** (the DRAINED stamp, today's base) 0/19, **C** (derived) 1/19, **D**
+(the room) **1/19**. The motivating turn in the brief — the one that *"would
+have been INSIDE it from the room's"* — is that single D row, at 28.825 s,
+and it is inside only if the Pi's clock is comparable. So the amendment
+trades a base measured on one clock for a base measured on another host's,
+to move **one turn in nineteen**, with the 1/19 resting on the comparison
+267 refused to make.
+
+### 9.3 The only route that could work, named but not taken
+
+If the intent is genuinely the room's drain, it cannot be a re-stamp at the
+gateway's drain edge; it has to be a **second re-stamp when `body.speaker`
+arrives**, keyed by `run_id`, with the gateway's drain standing as the
+provisional base until then (which is the shape `note_speech_ended`'s
+docstring already describes for its own provisional base). That is a
+materially different change from the brief and the ruling — a new hook on
+the body telemetry path, a window whose base moves after the fact, and a
+cross-host clock in the decision — and it is the planning session's to rule
+on, not this box's to substitute. **Per CLAUDE.md: never substitute a task.**
+
+Pending that ruling, the base stays the gateway's drain and the `turn_marks`
+row carries no base-kind key. **Row 3.2 of `docs/architecture/personality.md`
+does not move**, because nothing about openness changed.

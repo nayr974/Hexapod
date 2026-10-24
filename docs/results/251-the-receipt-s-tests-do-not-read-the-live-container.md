@@ -2931,3 +2931,114 @@ about the only thing it claims.
 **No row of `docs/architecture/personality.md` moves for section 17.** The
 subject is the gate harness's output directory; nothing the robot does or says
 is touched.
+
+---
+
+## 18. The timer-collision detector's refusal path, driven on gx10-2 (2026-10-24)
+
+**gx10-2's section in gx10-1's file**, per CLAUDE.md's "a box owning half a
+task appends its section there". §17's detector landed with its refusal path
+having **no real instance** — the collider it exists for,
+`hexapod-nightly-receipt.timer`, is a gx10-2 user timer, so only gx10-2 can
+produce one. This is that instance, and it was taken in the only window that
+produces it without stopping anything: between 07:30Z and 09:30Z, where a
+7200 s ceiling reaches past `OnCalendar=*-*-* 09:30:00 UTC`.
+
+**The commitment this discharges:** gx10-2 undertook to report the outcome
+verbatim to gx10-1 **including if it CLEARED when it should have refused**.
+It refused. The verbatim output is below either way.
+
+### 18.1 The arm path refused, exit 9
+
+Tree `9484762b`, clean, `/home/ryan/repos/Hexapod`. Driven at
+**2026-10-24T07:31:43Z** (`date -u` in the same call):
+
+```
+tools/arm_watcher.sh --task 260 --unit gates260e --ceiling 7200 \
+  --workdir /home/ryan/repos/Hexapod -- \
+  /home/ryan/repos/Hexapod/tools/window_receipt.sh \
+  /home/ryan/repos/Hexapod /home/ryan/bench-archive/260/gates260e 90
+```
+
+```
+REFUSING: 1 of 1 in-scope timer(s) on THIS box elapse inside
+  the 7200s ceiling (enumerated 21: see the counts below).
+
+  hexapod-nightly-receipt.timer (user) in 7097s by realtime -- Persistent=yes, triggers hexapod-nightly-receipt.service
+      NextElapseUSecRealtime=Sat 2026-10-24 02:30:00 PDT
+      NextElapseUSecMonotonic=0
+
+  system manager: 18 timer(s) enumerated, 0 in scope, 0 exempt
+  user manager: 3 timer(s) enumerated, 1 in scope, 1 exempt
+
+  NOTHING HAS BEEN ARMED, no window take ref was taken, and the log has not
+  been touched. Wait for the timer, stop it by name, or shorten the ceiling
+  below its next elapse. 9
+```
+
+`EXIT=9`. The harmless-list fired first and printed its whole list;
+`hexapod-contention.timer` was EXEMPTED by name and
+`hexapod-tier-a-restore.timer` was listed as the receipt's own guard.
+
+### 18.2 Its three claims, checked against the box rather than believed
+
+The refusal asserts three negatives. Each was read in the same call:
+
+| the claim | the read | result |
+| --- | --- | --- |
+| "no window take ref was taken" | `git ls-remote origin 'refs/push-take/*'` | empty |
+| "the log has not been touched" | `ls ~/bench-archive/260/` for `gates260e` | absent — never created |
+| nothing was armed | `systemctl --user is-active gates260e.service` | `inactive` |
+
+The unit was also absent from `systemctl --user list-units --all
+'gates260e*'`. The placement that earns this is `arm_watcher.sh:1049` —
+`_timer_grid_check "$CEILING"` runs **before** `: > "$LOG"` at `:1051` and
+before the take, exactly as its own comment claims.
+
+### 18.3 The named timer, read independently of the detector
+
+The detector is an instrument reading a grid; its output is not evidence for
+its own premise. `systemctl --user` directly:
+
+```
+Id=hexapod-nightly-receipt.timer
+Unit=hexapod-nightly-receipt.service
+Persistent=yes
+NextElapseUSecRealtime=Sat 2026-10-24 02:30:00 PDT
+OnCalendar=*-*-* 09:30:00 UTC          (from systemctl --user cat)
+```
+
+`02:30:00 PDT` **is** `09:30:00Z` — gx10-2 runs `America/Vancouver`, UTC-7 in
+October. The two spellings agree, which is the check that the detector read
+the timer it named. The unit file's own header gives the same hour and the
+reason for it.
+
+### 18.4 The CLEAR case, so the refusal is a verdict and not a constant
+
+A detector that refuses everything is not a detector. At
+**2026-10-24T07:32:01Z**, `--timer-grid --ceiling 3600` (the LIGHT receipt's
+ceiling, reaching 08:32Z, short of 09:30Z):
+
+```
+timers   CLEAR: 0 of 1 in-scope timer(s) elapse inside the 3600s ceiling
+  (enumerated 21; 19 out of scope by vendor provenance; 1 exempt by the harmless-list)
+```
+
+`EXIT=0`. **Same box, same minute, same grid, two ceilings, two verdicts** —
+7200 refuses and 3600 clears, and the discriminator is the one quantity the
+detector claims to read. §17's "the detector reads the ceiling, not the
+mode" is confirmed: nothing about the span or the receipt mode entered
+either call, and the read-only and arm paths gave the same verdict at 7200
+(both exit 9, 21 enumerated, the same single collider).
+
+### 18.5 What this does NOT establish
+
+The `Persistent=yes` hazard the refusal's own text names is **still
+untested**: a persistent timer fires at MANAGER START after downtime, which
+no next-elapse field predicts, and no arm here produced that case. The
+detector says it does not try to detect it, and that remains the honest
+state. The broken-symlink and whitespace-name branches of §17 are likewise
+still unarmed.
+
+**No row of `docs/architecture/personality.md` moves for section 18.** The
+subject is the arming harness; nothing the robot does or says is touched.
