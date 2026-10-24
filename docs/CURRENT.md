@@ -173,8 +173,13 @@ decision service):
    string on 40 live rows and a float on 1 (`mind.inner_life`); the undated-row
    ordering has no live instance. DEFECT (results 262 sections 7 and 8): the
    `mind_domain` route still publishes a `privacy` string saying it never
-   carries the text, beside items that do; 262 amended. NOW one span: the 262
-   fix and 240 (c) (hold expiry is max(ceiling, done+900), ruled (B); `--takes`
+   carries the text, beside items that do; 262 amended. SECOND DEFECT (gx10-1,
+   driving the publish): `/api/mind/domain/preoccupation` shows his preoccupation
+   with an empty sentence because `_text_shape` promotes only `text`/`question`
+   and preoccupation's writer uses `concern`; four domains are empty on the box
+   and unread. 262 amended again: six sentence fields read at their writers,
+   the list made data with one owner, a writer-built fixture per domain. NOW one
+   span: both 262 fixes and 240 (c) (hold expiry is max(ceiling, done+900), ruled (B); `--takes`
    prints the kind). The detector demonstration: an arm at a 7200 s ceiling
    between 07:30Z and 09:30Z over whatever span is in hand (the detector reads
    the ceiling, not the mode; results 251's 12.14 part named the mode that
