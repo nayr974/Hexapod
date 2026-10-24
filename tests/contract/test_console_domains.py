@@ -42,23 +42,32 @@ def test_262_A_MIND_DOMAIN_CARRIES_THE_WORDS_AND_THEIR_LENGTHS(seeded):
     The lengths STAY and are asserted beside the text, because they are what
     a results file or a log line quotes by default -- a route that stopped
     carrying them would push a reader toward quoting the sentence.
+
+    **262's AMENDMENT MOVED ITS SUBJECT, and the old fixture was a shape the
+    store never had.** It seeded `mind.curiosity` with an `items` LIST --
+    which that row has never carried, as the spec's own `needs` line said at
+    the time -- so this arm passed over a payload no writer produces.
+    Curiosity is served by the `curiosity.%` prefix scan now, so the rows
+    are armed through `residents.arm_curiosity` and the assertions are
+    unchanged.
     """
-    seeded.set("state", "mind.curiosity", {"json": {
-        "ts": "2026-09-25T10:00:00Z",
-        "items": [{"text": HIS_WORDS, "topic": "weather",
-                   "ts": "2026-09-25T09:00:00Z"},
-                  {"text": "another " + HIS_WORDS}]}}, writer="test")
+    from mind.residents import arm_curiosity
+
+    for i, said in enumerate((HIS_WORDS, "another " + HIS_WORDS)):
+        arm_curiosity(seeded, now=1_790_000_000.0 + i, faculty="loom",
+                      arm_id=f"loom-{i}", question=said,
+                      watch_terms=(), refractory_s=60.0)
 
     body = domain_views.mind_domain(seeded, "curiosity")
     assert body["n"] == 2
 
-    first = body["items"][0]
-    assert first["text"] == HIS_WORDS, "the words did not reach the response"
+    shown = {it["text"] for it in body["items"]}
+    assert HIS_WORDS in shown, "the words did not reach the response"
+    first = next(it for it in body["items"] if it["text"] == HIS_WORDS)
     assert first["chars"] == len(HIS_WORDS)
     assert first["words"] == len(HIS_WORDS.split())
-    #: a short single-word label is the robot's vocabulary, not his prose,
-    #: and it is still promoted to the top level so the page can read it there
-    assert first["topic"] == "weather"
+    #: and the sentence came out of the writer's own field name
+    assert first["says_field"] == "question"
 
 
 def test_a_sentence_shaped_label_is_not_carried_either(seeded):
@@ -258,32 +267,38 @@ def test_api_runs_now_carries_the_two_derived_fields(client):
         assert "trigger" in row and "was_silent" in row
 
 
-def test_a_domain_needing_a_capability_says_so_rather_than_showing_zero(seeded):
-    """`curiosity` and `reverie` are NOT field renames (task 112 B.5).
+def test_a_domain_needing_a_capability_IS_NOW_SERVED_BY_IT(seeded):
+    """**THE CAPABILITY ARRIVED, SO THE ARM ASSERTS THE OPPOSITE.**
 
-    `mind.curiosity`'s row is `{top_question, top_salience, ts,
-    resolved_refractory}` and the curiosities are individual state rows keyed
-    `curiosity.<slug>`. `mind.reverie` DOES have a row -- the claim here that it
-    had none was a no-writer claim made from a census, and `reverie.py:87` hands
-    `REVERIE` to `loom.nightly_for`, which writes it (task 112 C.6) -- but the
-    row carries `last_nightly`, not an `items` list, so this page is wrong about
-    it either way. Both need a state-prefix scan THIS route does not have, and
-    an empty `items` list would read as a measurement of nothing rather than as
-    a missing capability. The scan is `/api/mind/curiosities`, and the reason
-    names it.
+    This read: `curiosity` and `reverie` "both need a state-prefix scan THIS
+    route does not have", and pinned that each said `not served yet: needs
+    ...`. Task 112 C.6 wrote that sentence, 262 built the scan it named, and
+    262's amendment wired both pages to it -- so a route still saying "not
+    served yet" would be the published-claim fault the amendment exists to
+    remove, in the one place that had been honest about it.
 
-    The keys are slugified from his conversation, so a real card counts them by
-    prefix and never lists them; the reason says that too.
+    What is kept from the old arm is its real subject: an empty `items` list
+    must never read as a measurement of nothing. It now reads as the scan's
+    own count, which is a measurement of something.
     """
+    from mind.residents import arm_curiosity
+    from mind.reverie import REVERIE
+
     for name in ("curiosity", "reverie"):
         body = domain_views.mind_domain(seeded, name)
         assert body["n"] == 0
-        reason = body["absent"].get(f"{name}.items", "")
-        assert reason.startswith("not served yet: needs "), (name, reason)
-        assert "state-prefix scan" in reason, (name, reason)
-        #: The capability now exists, so the reason points at it rather than
-        #: leaving a reader to wonder whether anything ever will.
-        assert "/api/mind/curiosities" in reason, (name, reason)
+        assert not body["absent"].get(f"{name}.items"), body["absent"]
+        #: the empty page says WHAT IT SCANNED rather than nothing at all
+        assert body["scan"]["scanned"] == 0
+        assert body["scan"]["prefix"], body["scan"]
+
+    arm_curiosity(seeded, now=1_790_000_000.0, faculty="reverie",
+                  arm_id=f"{REVERIE.prefix}a1", question="what the quiet was for",
+                  watch_terms=(), refractory_s=60.0)
+
+    assert domain_views.mind_domain(seeded, "reverie")["n"] == 1
+    #: and the wider scan takes it too, because a reverie arm IS a curiosity
+    assert domain_views.mind_domain(seeded, "curiosity")["n"] == 1
 
 
 def test_goals_and_interests_are_not_whitelisted_at_all(seeded):

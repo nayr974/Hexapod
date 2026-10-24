@@ -445,6 +445,17 @@ def expired_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, d
     return out
 
 
+#: **THE SENTENCE FIELD, BESIDE THE WRITER** (262 amendment). `arm_curiosity`
+#: writes a curiosity's sentence under `question` at `:474`, not `text` --
+#: which is the fault 262's section 2.1 found and then generalised wrongly.
+#: The other four domains declare theirs this way; this one was still the
+#: console's own spelling, so the console held one literal no writer owned.
+#: gx10-1 read `7b3b11bb` and caught that the fix had left its own instance
+#: out, which is the census-short-of-its-subject shape for the third time
+#: tonight.
+SENTENCE_FIELD = "question"
+
+
 def arm_curiosity(
     store: StoreLike,
     *,

@@ -48,14 +48,22 @@ from mind.belief import SENTENCE_FIELD as BELIEF_SENTENCE_FIELD
 from mind.belief import cell_sentence as belief_cell_sentence
 from mind.intentions import SENTENCE_FIELD as INTENTION_SENTENCE_FIELD
 from mind.preoccupation import SENTENCE_FIELD as PREOCCUPATION_SENTENCE_FIELD
+from mind.residents import SENTENCE_FIELD as CURIOSITY_SENTENCE_FIELD
+from mind.reverie import REVERIE as _REVERIE_SPEC
 
 log = logging.getLogger(__name__)
+
+#: **DEFINED HERE RATHER THAN BESIDE ITS SCAN, because `MIND_DOMAINS` below
+#: now names it**: `curiosity` and `reverie` are served by a prefix scan and
+#: their specs carry the prefix. It sat ~660 lines down, which was fine while
+#: only the scan used it and a NameError the moment a spec did.
+CURIOSITY_PREFIX = "curiosity."
 
 #: The sentence a curiosity row carries. `residents.arm_curiosity` writes
 #: `question` (`residents.py:474`); `text` is kept ahead of it because the
 #: items route also serves rows written before that name settled, and a
 #: reader that drops a name can only be found by a row that uses it.
-CURIOSITY_SAYS: tuple[str, ...] = ("text", "question")
+CURIOSITY_SAYS: tuple[str, ...] = ("text", CURIOSITY_SENTENCE_FIELD)
 
 #: The mind state keys this module serves, and what each one's items are called
 #: inside its payload. A key not here is not served -- the list is a whitelist
@@ -77,13 +85,33 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: (~170 of them), so this is not a field rename: it needs a state-prefix
     #: scan returning a count and a distribution, never the keys, which are
     #: slugified from his conversation. `needs` says so on the response.
+    #: **SERVED BY THE SCAN ITS OWN `needs` LINE NAMED, AND SO IS REVERIE**
+    #: (262 amendment; planning ruled both, the brief's "reverie" being the
+    #: instance and the pair the family). Neither row carries an items list
+    #: -- `mind.curiosity` holds `{top_question, top_salience, ts,
+    #: resolved_refractory}` and `mind.reverie` holds `last_nightly` -- so
+    #: both pages were blank for their whole lives while the rows they
+    #: wanted sat one key prefix away. The `needs` strings are GONE rather
+    #: than left beside a `scan` that satisfies them: a route saying "not
+    #: served yet" while serving is the published-claim fault this
+    #: amendment has now fixed five times.
     "curiosity": {"key": "mind.curiosity", "items": "items",
                   "says": CURIOSITY_SAYS,
+                  "scan": CURIOSITY_PREFIX,
                   #: TASK 112 C.6: the scan now EXISTS and the reason names it.
-                  "needs": "a state-prefix scan of `curiosity.%`: the "
-                           "curiosities are one row each, not a list on this "
-                           "row, and their keys are his words. "
-                           "`GET /api/mind/curiosities` is that scan",
+                  #: **THE POINTER NAMES THE ROUTE THAT ANSWERS, AND 262 IS
+                  #: WHAT MADE IT WRONG.** Both `needs` strings ended
+                  #: "`GET /api/mind/curiosities` is that scan" -- the
+                  #: CENSUS, which returns counts and never a key. That was
+                  #: the best pointer available when task 112 C.6 wrote it,
+                  #: because the route that returns the rows did not exist
+                  #: until 262 added `/api/mind/curiosities/items`. So a
+                  #: reader following the sentence landed on counts and
+                  #: still could not see the arms, which is the complaint
+                  #: Ryan opened 262 with. gx10-1 found it by following the
+                  #: sentence rather than reading it: a correct statement
+                  #: made false by a later change, and the later change was
+                  #: ours.
                   "what": "open questions it has not resolved"},
     #: The field name was right; the SHAPE was not. `becoming.py:1352` keeps
     #: `opinions` as a DICT keyed by id, and the reader accepted only a list.
@@ -105,10 +133,14 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: themselves are still `curiosity.reverie-<id>` rows needing the scan.
     "reverie": {"key": "mind.reverie", "items": "items",
                 "says": CURIOSITY_SAYS,
-                "needs": "a state-prefix scan of `curiosity.reverie-%`: the "
-                         "arms are one row each, and `mind.reverie` carries "
-                         "`last_nightly`, not an items list. "
-                         "`GET /api/mind/curiosities` is that scan",
+                #: **THE ARM PREFIX IS THE FACULTY'S OWN, IMPORTED.**
+                #: `reverie.py:76` sets `prefix="reverie-"` and
+                #: `loom.py:237` builds every arm_id from it, so the keys
+                #: are `curiosity.reverie-<hex>`. Spelling that here would
+                #: be the console holding a literal no writer owns -- the
+                #: exact fault this amendment removed from the sentence
+                #: fields an hour ago.
+                "scan": CURIOSITY_PREFIX + _REVERIE_SPEC.prefix,
                 "what": "what it thought about when idle"},
     #: WAS `items: "beliefs"`; `mind/belief.py:115` writes `conjectures`, and a
     #: DICT keyed by cell rather than a list.
@@ -311,6 +343,25 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
     truncated = None
     #: TASK 112 B.5: a domain that needs a capability this route does not have
     #: says so, instead of reporting an empty list as a measurement.
+    #: A SCAN-SERVED DOMAIN TAKES ITS ITEMS FROM THE SCAN rather than from
+    #: a container on its own row. Before the `needs`/`items` branches
+    #: because it replaces both: the row is still read above for its `ts`
+    #: and for whether it exists, and a container it does not carry is not
+    #: an absence worth reporting when the items come from elsewhere.
+    scan_prefix = spec.get("scan")
+    if scan_prefix:
+        page = curiosity_items(store, limit=want, now=now, prefix=scan_prefix)
+        absent.update(page["absent"])
+        return {
+            "domain": name, "what": spec["what"], "state_key": spec["key"],
+            "n": page["n"], "items": page["items"],
+            "truncated": "limit" if page["more"] else None,
+            "updated_age_s": _age(body.get("ts"), now), "absent": absent,
+            "scan": page["scan"],
+            "privacy": "the items carry the text as stored; counts and "
+                       "lengths travel beside it so a reader can quote a "
+                       "length without quoting the sentence",
+        }
     if spec.get("needs"):
         #: **THE KEY IS DERIVED, NOT SPELLED** (gx10-1, 262 amendment). This
         #: hardcoded `.items` while the generic line below derives
@@ -696,7 +747,6 @@ def _float_or_none(value: Any) -> float | None:
 #: from his conversation (`residents.curiosity_key`: "the memory tool's
 #: grammar, `curiosity.<slug>`, hyphenated"), so this route counts them and
 #: NEVER returns one -- the same rule the `state`-table census follows.
-CURIOSITY_PREFIX = "curiosity."
 
 #: Rows a single census may scan. The population is ~170 today; the cap is far
 #: above it so that hitting it is news, and `scan.capped` says so on the
@@ -813,7 +863,8 @@ class _Tally:
 
 
 def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
-                    offset: int = 0, now: float | None = None) -> dict[str, Any]:
+                    offset: int = 0, now: float | None = None,
+                    prefix: str = CURIOSITY_PREFIX) -> dict[str, Any]:
     """262: THE CURIOSITIES THEMSELVES, newest first, bounded.
 
     The census beside this (`mind_curiosities`) counts by prefix and returns
@@ -853,7 +904,15 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
         #: LIMIT pushed into SQL would return the alphabetically-first 50 and
         #: call them the newest. The scan cap is the census's, and `capped`
         #: says so on the response for the same reason it does there.
-        rows = list(store.query("state", where={"key": {"like": f"{CURIOSITY_PREFIX}%"}},
+        #: **THE PREFIX IS A PARAMETER SO A NARROWER FAMILY CAN USE THIS
+        #: SCAN** (262 amendment). `reverie`'s arms are `curiosity.reverie-%`
+        #: rows, one each exactly like a curiosity, and the route's own
+        #: `needs` line has NAMED that scan since task 112 C.6 while nothing
+        #: performed it. The SLUG and BUCKET below still strip
+        #: `CURIOSITY_PREFIX` rather than this one, so a reverie arm keeps
+        #: the slug `reverie-<id>` it carries everywhere else; only the
+        #: QUERY narrows.
+        rows = list(store.query("state", where={"key": {"like": f"{prefix}%"}},
                                 order="key", limit=CURIOSITY_SCAN + 1))
     except Exception:  # noqa: BLE001 - a list shows what it can
         log.warning("console: the curiosity items could not be read", exc_info=True)
@@ -908,7 +967,11 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
         #: SO THE PAGE KNOWS WHETHER TO DRAW "more" WITHOUT GUESSING FROM
         #: `len(items) == limit`, which is wrong on the exact boundary.
         "more": offset + len(page) < total,
-        "scan": {"cap": CURIOSITY_SCAN, "scanned": len(rows), "capped": capped},
+        #: THE PREFIX IS NAMED: two callers now scan different families and
+        #: a count whose population is not stated is the figure this file
+        #: keeps being burnt by.
+        "scan": {"cap": CURIOSITY_SCAN, "scanned": len(rows), "capped": capped,
+                 "prefix": prefix},
         "absent": absent,
         #: **THIS SAID "an undated row sorts last" AND THERE IS NO SUCH ROW.**
         #: `state.updated_at` is `NOT NULL` in the schema and `Store.set`

@@ -582,3 +582,87 @@ longer reports an empty container as a missing one.
 branch reachable is a behaviour change to the branch, and the branch had
 never been read for whether it was TRUE. It had been correct for its whole
 life by never running.
+
+## 12. THE SCAN THE `needs` LINE HAD NAMED FOR A YEAR
+
+Section 11 established that the route's own diagnosis of reverie was
+written, correct, and unreadable. This section performs it. Planning ruled
+BOTH domains after I asked: the brief named reverie, and `curiosity`'s
+domain page has the identical defect and the identical fix — "the brief's
+reverie named the instance, the family is the fix."
+
+Neither row carries an items list. `mind.curiosity` holds
+`{top_question, top_salience, ts, resolved_refractory}`; `mind.reverie`
+holds `last_nightly`. Both pages were blank for their whole lives while the
+rows they wanted sat one key prefix away.
+
+`curiosity_items` now takes a `prefix`, the domain spec carries `scan`, and
+`mind_domain` serves from the scan when it is set. The SLUG and BUCKET still
+strip `CURIOSITY_PREFIX` rather than the narrower prefix, so a reverie arm
+keeps the slug `reverie-<hex>` it carries everywhere else; only the query
+narrows. `scan.prefix` is published, because two callers now scan different
+families and a count whose population is not stated is the figure this file
+keeps being burnt by.
+
+**Both `needs` strings are GONE rather than left beside a `scan` that
+satisfies them.** A route saying "not served yet" while serving is the
+published-claim fault this amendment has now fixed five times.
+
+### 12.1 The pointer named the route that cannot answer, and 262 is what made it wrong
+
+gx10-1, by FOLLOWING the sentence instead of reading it: both `needs`
+strings ended ``​`GET /api/mind/curiosities` is that scan``. That is the
+CENSUS — `api.py:1158`, "the curiosity prefix census: counts, never a key".
+The route that returns the rows is `/api/mind/curiosities/items`, added by
+262 itself.
+
+**The strings were RIGHT when task 112 C.6 wrote them.** The items route did
+not exist; the census was the best pointer there was. 262 built the route
+that answers and left the sentence aimed at the one that cannot, so a reader
+following it landed on counts and still could not see the arms — which is
+the complaint Ryan opened 262 with. Fixed before the strings were removed
+entirely, and pinned: any surviving `needs` must name a route
+`CONTRACT_ROUTES` carries.
+
+Second time in one night that a sentence was made false by a later change
+rather than written wrong, and both changes were ours.
+
+### 12.2 Two more console literals no writer owned
+
+* `CURIOSITY_SAYS` spelled `"question"` itself. gx10-1 read `7b3b11bb` and
+  found that the fix which gave four domains writer-owned constants had left
+  its own instance out — `mind/residents.py` exported nothing. It exports
+  `SENTENCE_FIELD` now and the console imports it. Census short of its
+  subject, third time tonight.
+* The reverie scan prefix. `reverie.py:76` sets `prefix="reverie-"` and
+  `loom.py:237` builds every arm_id from it, so the keys are
+  `curiosity.reverie-<hex>`. Spelling `"curiosity.reverie-"` in the console
+  would have been the same fault an hour after removing it, so the spec
+  imports `REVERIE.prefix`.
+
+Also corrected in the record: the constants are WRITER-OWNED, one per
+module, not a list in `mind/common.py` as section 10.2 first described the
+plan.
+
+### 12.3 Two old arms were testing shapes the store never had
+
+`test_262_A_MIND_DOMAIN_CARRIES_THE_WORDS_AND_THEIR_LENGTHS` seeded
+`mind.curiosity` with an `items` LIST. That row has never carried one — the
+spec's own `needs` line said so at the time the arm was written. So the arm
+passed for its whole life over a payload no writer produces, which is the
+same fault as 10.4's `{"text": ...}` fixtures one level up: not the wrong
+FIELD this time but the wrong CONTAINER, and the route's own documentation
+contradicted it in the same file.
+
+`test_a_domain_needing_a_capability_says_so_rather_than_showing_zero` pinned
+that both domains said "not served yet". The capability arrived, so the arm
+now asserts the opposite and keeps its real subject: an empty `items` list
+must never read as a measurement of nothing. It reads as the scan's own
+count with its prefix beside it, which is a measurement of something.
+
+### 12.4 Pre-fix
+
+Four arms red against a worktree at `7b3b11bb` with `domain_views.__file__`
+and `residents.__file__` asserted inside it. Arms I and J pass there, as
+they should: their fix landed in `7b3b11bb` an hour earlier, and counting
+them among the reds would be claiming a reproduction this span did not have.

@@ -228,35 +228,37 @@ def test_262c_H_A_PUBLISHED_PRIVACY_STRING_MATCHES_ITS_OWN_PAYLOAD(seeded):
         assert body["privacy"], route
 
 
-def test_262c_I_A_DOMAIN_THAT_NEEDS_A_CAPABILITY_SAYS_SO(seeded):
+def test_262c_I_A_DOMAIN_THAT_NEEDS_A_CAPABILITY_SAYS_SO(seeded, monkeypatch):
     """**THE `needs` TEXT WAS BEING CLOBBERED AND HAD NEVER REACHED A READER.**
 
     Task 112 C.6 added `needs` so "a domain that needs a capability this
     route does not have says so, instead of reporting an empty list as a
-    measurement". Both it and the generic "carries no `items` list" line key
-    `absent` by `f"{name}.{spec['items']}"`, and the only two domains with a
-    `needs` -- `curiosity` and `reverie` -- both spell their container
-    `items`, so the generic line overwrote the specific one every time.
+    measurement". Both it and the generic "carries no `items` list" line
+    keyed `absent` by the container, and the only two domains with a `needs`
+    -- `curiosity` and `reverie` -- both spelled their container `items`, so
+    the generic line overwrote the specific one every time. Found by gx10-1
+    driving 263's question at the live store.
 
-    Found by gx10-1 driving 263's question at the live store: `mind.reverie`
-    exists, 130 bytes, one key `last_nightly`, and the console said only
-    "carries no `items` list or dict" -- true, unhelpful, and hiding the
-    sentence that names the fix.
+    **THE SUBJECT IS NOW SYNTHETIC AND THAT IS THE POINT.** Both real
+    `needs` domains are served by the prefix scan this amendment wired, so
+    neither declares one any more -- the clobber is unreachable through
+    them. The property still has to hold for the next domain that needs a
+    capability this route does not have, and a test that quietly stopped
+    testing anything when its subjects were fixed is the reachability fault
+    this file records twice over. So one is registered.
     """
-    seeded.set("state", "mind.reverie",
-               {"json": {"last_nightly": {"arms": 3}}}, writer="mind.reverie")
+    spec = {"key": "mind.synthetic", "items": "items",
+            "says": ("text",),
+            "needs": "a state-prefix scan of `synthetic.%`",
+            "what": "a domain this route cannot serve yet"}
+    monkeypatch.setitem(domain_views.MIND_DOMAINS, "synthetic", spec)
+    seeded.set("state", "mind.synthetic", {"json": {"other": 1}},
+               writer="test-262c")
 
-    absent = domain_views.mind_domain(seeded, "reverie")["absent"]
-    said = absent.get("reverie.items", "")
+    said = domain_views.mind_domain(seeded, "synthetic")["absent"]["synthetic.items"]
     assert "needs" in said, said
-    assert "curiosity.reverie-%" in said, said
+    assert "synthetic.%" in said, said
     assert "carries no `items` list" not in said, said
-
-    #: and the same for the other domain that declares one
-    seeded.set("state", "mind.curiosity",
-               {"json": {"top_question": "x"}}, writer="mind.curiosity")
-    said = domain_views.mind_domain(seeded, "curiosity")["absent"]["curiosity.items"]
-    assert "needs" in said, said
 
 
 def test_262c_J_THE_ABSENCE_KEY_IS_THE_CONTAINERS_NAME_WHATEVER_IT_IS(seeded,
@@ -314,3 +316,68 @@ def test_262c_K_AN_EMPTY_CONTAINER_IS_NOT_A_MISSING_ONE(seeded):
                {"json": {"ts": "2026-10-23T08:00:00Z"}}, writer="test-262c")
     said = domain_views.mind_domain(seeded, "opinions")["absent"]["opinions.opinions"]
     assert "carries no `opinions`" in said, said
+
+
+def test_262c_L_A_SERVED_DOMAIN_DOES_NOT_SAY_IT_IS_NOT_SERVED(seeded):
+    """**A ROUTE CANNOT BOTH SERVE AND CLAIM IT DOES NOT.**
+
+    `needs` means "not served yet: ...". `curiosity` and `reverie` are now
+    served by the prefix scan their own `needs` lines named, so carrying
+    both would be the published-claim fault this amendment keeps fixing --
+    this time in the spec rather than in a sentence.
+
+    And a `needs` that DOES survive must point somewhere that answers. Both
+    strings used to end "`GET /api/mind/curiosities` is that scan", the
+    CENSUS -- counts, never a key. They were RIGHT when task 112 C.6 wrote
+    them, because the route that returns the rows did not exist until 262
+    added `/api/mind/curiosities/items`; 262 is what made them false, and
+    gx10-1 found it by FOLLOWING the sentence rather than reading it.
+    """
+    from tests.contract.test_console_api import CONTRACT_ROUTES
+
+    served = [n for n, s in domain_views.MIND_DOMAINS.items() if s.get("scan")]
+    assert sorted(served) == ["curiosity", "reverie"], served
+    for name in served:
+        assert not domain_views.MIND_DOMAINS[name].get("needs"), (
+            f"{name} is served by a scan and still says it is not")
+
+    #: any surviving `needs` names a route the contract carries
+    for name, spec in domain_views.MIND_DOMAINS.items():
+        says = spec.get("needs")
+        if not says or "GET /api/" not in says:
+            continue
+        route = says.split("`GET ")[1].split("`")[0]
+        assert ("GET", route) in CONTRACT_ROUTES, (name, route)
+
+
+def test_262c_M_A_SCAN_SERVED_PAGE_SHOWS_THE_ARMS_ITS_WRITER_ARMED(seeded):
+    """Built by calling `residents.arm_curiosity`, one per page.
+
+    `mind.curiosity` carries `{top_question, top_salience, ...}` and
+    `mind.reverie` carries `last_nightly`; neither has an items list, so
+    both pages were blank for their whole lives while the rows they wanted
+    sat one key prefix away.
+    """
+    from mind import residents
+
+    def arm(faculty, arm_id, question):
+        return residents.arm_curiosity(
+            seeded, now=1_700_000_000.0, faculty=faculty, arm_id=arm_id,
+            question=question, watch_terms=(), refractory_s=60.0)
+
+    from mind.reverie import REVERIE
+
+    #: the arm_id carries the faculty's prefix, as `loom.py:237` builds it
+    arm("reverie", f"{REVERIE.prefix}rv1", "what the quiet was for")
+    arm("loom", "loom-c1", "whether he slept")
+
+    rev = domain_views.mind_domain(seeded, "reverie")
+    assert rev["n"] == 1, rev
+    assert rev["items"][0]["text"] == "what the quiet was for"
+    assert rev["scan"]["prefix"] == f"curiosity.{REVERIE.prefix}"
+    #: the slug keeps the name it carries everywhere else
+    assert rev["items"][0]["slug"].startswith("reverie-")
+
+    cur = domain_views.mind_domain(seeded, "curiosity")
+    assert cur["n"] == 2, "the wider scan takes both"
+    assert cur["scan"]["prefix"] == "curiosity."
