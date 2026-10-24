@@ -159,7 +159,8 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    (Ryan, 04:4xZ): the Pi's `libcamerasrc` pipeline stalled 22:57:15Z
    2026-10-23, both tee branches 0.0 Hz, perception writing `camera_fault`
    continuously, vision rows end 22:58Z; the lever is Ryan's daemon restart.
-   NOW: after Ryan's daemon restart, read camera 200, frame age, a person seen;
+   NOW: the Pi's app way back on Ryan's word (04:5xZ, decision 109; allowlist
+   widened to the two app calls), camera 200, frame age, a person seen;
    then the gated brain restart publishing 250 and `BRAIN_DECIDE_ADDRESSED=1`
    (decision 100 done, absent from child 1211856 until then), the step line
    printing the knob. Then 254 step 4 (a week from 10:45Z), the dismissal

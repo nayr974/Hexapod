@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 109. Should gx10-1 own the Pi's camera recovery, app restart and root daemon restart included (asked 2026-10-24 04:52Z)
+
+**What.** The camera stalled at 22:57Z 2026-10-23 and gx10-1 read it, correctly, but did not act: its Pi allowlist is GET-only (2026-10-14) and the daemon restart rule names the root restart as yours. Your words, 2026-10-24 04:52Z: "why is the only lever mine, the boxes have access to and control the robot". The planning session widened the allowlist to the two app calls on the spot (you were reachable, the rule's condition) and sent gx10-1 to recover the camera. **Choice:** (a) gx10-1 may run the app way back and, if its Pi login has root, `sudo systemctl restart reachy-mini-daemon`, on its own whenever `health.camera` reads `fault` past a bound, one row per recovery; (b) the app way back only, the root restart still yours. Recommendation (a) if the login has root (gx10-1 is reading that now, without acting). **Cost of waiting:** the robot is blind until someone notices.
+
 **Autonomy started 2026-10-02 05:3xZ on your word** ("autonomy is the next
 effort, start that next"): the brain box arms phase A one setting per restart
 with its measure (task 130: watching the room with glances at you, mood pushed
