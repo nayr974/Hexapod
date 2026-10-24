@@ -9,7 +9,9 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `c3bfebc4` (brain-only restart 2026-10-24 01:53:59Z,
+- Live tree on gx10-1: `79e74949` (brain-only restart 2026-10-24 02:38:02Z,
+  child 1150769; 264's `fired` field live, first write loom 02:40:13Z, belief
+  absent, its `last` the seed) over `c3bfebc4` (brain-only restart 2026-10-24 01:53:59Z,
   child 1093109; 262's scan live: reverie 36 items, curiosity 353 scanned) over
   `cb983c48` (brain-only restart 2026-10-24 01:40:18Z, child 1091726, span ea043dae..a027ff84; carries 262's field fix and 240 (c)
   from 7b3b11bb and 265: the engine barrier at 872 probes / 877.2 s,
@@ -130,9 +132,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    overheard turns 20:06Z to 20:37Z all follow one robot sentence and their
    attribution is his word (decision 108); departure rows carry no
    `absent_for_s` (it lives on /health only; a brief when wanted); 253 LIVE
-   (two `social.dismissal` rows in production). NOW 267 (is an assistant row's
-   `ts` the start or the end of speech: the writer, a ten-turn cross-check
-   against `tts_trace`, the 19 gaps recomputed from speech end). Then 254 step 4
+   (two `social.dismissal` rows in production). 267 DONE (79e74949): a turn's
+   `ts` is the START of speech (`Store.append` stamps it); the drained instant
+   is the `turn_marks` row's own `ts`; 0 of the 19 fell under 30 s from the
+   GATEWAY's drain (first gap 30.754 s), but 260's hook reads the gateway's
+   drain, 1.9 s before the room's, so from the room's silence the first turn was
+   inside the window: 260 amended for gx10-2 (base on the room's drain). 264
+   PUBLISHED 79e74949 (02:38:02Z, with 267), the four readings taken, `fired`
+   filed as ARRIVING until loom's first write. NOW 268 (every console card
+   against the store, one table for Ryan's morning). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
@@ -234,7 +242,9 @@ decision service):
    arm at a 7200 s ceiling over the span in hand, the refusal recorded, re-arm
    clear). Then 252 (the boot probe that latches), 250 (a job that loses its
    output records success), 260's amendment (the departure row carries
-   `absent_for_s`; `resolved_at` one type). Then 106 on Ryan's word.
+   `absent_for_s`; `resolved_at` one type), 260's second amendment (the window's
+   base is the room's drained instant, not the gateway's). Then 106 on Ryan's
+   word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 02:44Z: gx10-1 DONE 267 (79e74949): a turn's `ts` is the start of speech; the drained instant is the `turn_marks` row; 0 of Ryan's 19 turns fell under 30 s from the gateway's drain (first 30.754 s), BUT 260's hook reads the gateway's drain, 1.9 s before the room's, so by his words the first turn was inside the window. 260 amended for gx10-2: base on the room's drain. 264 published 79e74949, `fired` verified against loom's first write. Brief 268 to gx10-1 (every console card against the store). OPEN ON RYAN: 108, 100, 104, 105, 106 and the standing five.
+
 ## 2026-10-24 02:30Z: gx10-1 objected to 264's publish read ("present for a faculty that fired that boot" cannot be satisfied: `fired` persists across restarts, preoccupation's cadence is 72 min) and proposed the equality read, `fired.preoccupation` against the faculty's own newest `reflective_pass` row; accepted, no faculty driven, 264 amended. `updated_at` on the preoccupation state row is a live instance of the last-write-read-as-fire shape. OPEN ON RYAN: 108, 100, 104, 105, 106 and the standing five.
 
 ## 2026-10-24 02:28Z: gx10-2 DONE 264 (3021898d, LIGHT): a reflective faculty's fire gets its own health field, absent until a pass runs, the seed left to the scheduler; the brief's "perception twin" of `HEALTH_WRITES` does not exist (asserted in a test). Row 4.3 belief moved; publish gx10-1's. gx10-2 next: the 07:30Z demonstration, then 252, 250, and a 260 amendment (departure rows carry `absent_for_s`; `resolved_at` one type). OPEN ON RYAN: 108, 100, 104, 105, 106 and the standing five.
