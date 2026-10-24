@@ -57,7 +57,7 @@ import contextlib
 import datetime as _dt
 import inspect
 import logging
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -67,6 +67,8 @@ from .hold import AMBIENT_JOBS, SpeechHold
 from .jobs import AFTER_LOOKBACK_S, JobsFile, JobSpec
 from .ledger import (
     ERROR,
+    HANDLER_STATUS_KEY,
+    HANDLER_STATUSES,
     HELD,
     MISFIRE,
     RUNNING,
@@ -383,6 +385,45 @@ class Scheduler:
                 triggered.append(await self.run_job(name, reason=f"triggered by {spec.name}"))
         return RunResult(spec.name, status, detail, ms, tuple(triggered))
 
+    @staticmethod
+    def _outcome(result: Any) -> tuple[str, str, int | None]:
+        """**250: A HANDLER THAT RETURNED IS NOT A HANDLER THAT SUCCEEDED.**
+
+        This read `return SUCCESS, "", None` on both non-raising paths, so
+        the handler's return value was discarded and every outcome short of
+        an exception was recorded green. Inside the gates241 outage
+        `briefing_summarize` wrote its OWN ledger row reading
+        `unavailable / TierUnavailable: tier a is not answering / items 78 /
+        stories 0` and the scheduler wrote `success` over the job row 2.2 ms
+        later: Ryan got no briefing and `jobs` was green end to end.
+        `reflective.py:304` records the same complaint from the other side
+        ("`Scheduler._run_capped` discards the handler's return value and
+        writes `success` with `detail=""` for all six outcomes").
+
+        A handler may now ASK for a terminal status by returning a mapping
+        carrying `job_status`. Opt-in and narrow on purpose:
+
+        * only `HANDLER_STATUSES` is honoured -- `running` is not terminal
+          and `error` is not askable, because a handler that wants `error`
+          raises, and one quietly asking to be recorded broken instead of
+          raising loses the traceback that makes the row worth reading;
+        * an unknown value is IGNORED and the run is a success, because a
+          typo must not invent a status the vocabulary does not have;
+        * a handler that returns anything else -- which is all of them but
+          one today -- is unchanged.
+
+        The key is namespaced because the briefing's handler returns the
+        same dict it writes to `state`, so a bare `status` would collide
+        with a payload's own field.
+        """
+        if not isinstance(result, Mapping):
+            return SUCCESS, "", None
+        asked = result.get(HANDLER_STATUS_KEY)
+        if not isinstance(asked, str) or asked not in HANDLER_STATUSES:
+            return SUCCESS, "", None
+        detail = result.get("reason")
+        return asked, str(detail)[:200] if detail else "", None
+
     async def _run_capped(
         self, spec: JobSpec, handler: Handler
     ) -> tuple[str, str, int | None]:
@@ -408,7 +449,7 @@ class Scheduler:
             log.warning("job %s failed: %s", spec.name, error)
             return ERROR, f"{type(error).__name__}: {error}", None
         if not inspect.isawaitable(result):
-            return SUCCESS, "", None
+            return self._outcome(result)
 
         work = asyncio.ensure_future(result)
         cap = asyncio.ensure_future(self.time.sleep(spec.wall_cap_s))
@@ -426,7 +467,7 @@ class Scheduler:
                 await cap
             error = work.exception()
             if error is None:
-                return SUCCESS, "", None
+                return self._outcome(work.result())
             log.warning("job %s failed: %s", spec.name, error)
             return ERROR, f"{type(error).__name__}: {error}", None
 

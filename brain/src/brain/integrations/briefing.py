@@ -47,6 +47,7 @@ from typing import Any
 import httpx
 
 from .. import row_keys as rk
+from ..scheduler.ledger import HANDLER_STATUS_KEY, UNAVAILABLE
 from .base import PROBE_TIMEOUT_S, Integration, ProbeOutcome, sanitize_error, utc_iso
 from .secrets import IntegrationEnv
 
@@ -1303,6 +1304,37 @@ def summary_stories(text: str) -> list[str]:
     return [block.strip() for block in tail.split("\n\n") if block.strip()]
 
 
+def _unavailable(payload: dict[str, Any], reason: str) -> dict[str, Any]:
+    """**250: ASK THE SCHEDULER FOR THE STATUS THIS LEG ALREADY WROTE.**
+
+    The handler has recorded `status: unavailable` on its OWN ledger row
+    since it was written. What it could not do was stop the scheduler
+    writing `success` over the JOB row 2.2 ms later, because
+    `_run_capped` discarded the handler's return value. Inside the gates241
+    outage that produced a morning with no briefing and a green `jobs`
+    table, the only trace being a row whose status is a word that is not an
+    error.
+
+    **A COPY, NOT A MUTATION.** `payload` has already been handed to
+    `_write` and is the dict the `state` row holds; adding a key to it here
+    would put a scheduler-facing flag into the briefing's stored payload.
+    The copy carries `job_status` out to the scheduler and nothing else
+    sees it.
+
+    Scoped to the two sites that already say `unavailable`. The `NO_NEWS`
+    path above is deliberately NOT one: its reasons are `no cache`,
+    `no items` and `stale`, which are facts about the fetch leg's output
+    rather than a call that failed, and the brief asks for the leg whose
+    MODEL CALL failed. `stale` is arguably the same family and is left
+    alone rather than swept in -- recorded in results 250 as considered and
+    excluded, not as unnoticed.
+    """
+    out = dict(payload)
+    out[HANDLER_STATUS_KEY] = UNAVAILABLE
+    out.setdefault("reason", reason)
+    return out
+
+
 def summarize_handler(
     *,
     store: Any = None,
@@ -1393,7 +1425,7 @@ def summarize_handler(
             _write(payload)
             _record({"job": "briefing_summarize", "status": "unavailable",
                      "reason": "no gateway", "items": len(rows), "stories": 0})
-            return payload
+            return _unavailable(payload, "no gateway")
 
         from ..gateway.types import CompletionRequest
 
@@ -1421,7 +1453,7 @@ def summarize_handler(
             _record({"job": "briefing_summarize", "status": "unavailable",
                      "reason": why or "empty reply", "items": len(rows),
                      "stories": 0})
-            return payload
+            return _unavailable(payload, why or "empty reply")
 
         stories = summary_stories(text)
         payload = {

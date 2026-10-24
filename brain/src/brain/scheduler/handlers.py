@@ -32,7 +32,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from .jobs import DEFAULT_JOBS_PATH, load_jobs
-from .ledger import WRITER, JobLedger
+from .ledger import HANDLER_STATUS_KEY, UNAVAILABLE, WRITER, JobLedger
 from .scheduler import Handler, Scheduler
 from .timebase import Timebase
 
@@ -72,18 +72,38 @@ def boundary_handler(
 
 
 def rewarm_handler(rewarm: Callable[[], Awaitable[Any]]) -> Handler:
-    """Part D's rebuild-and-re-warm, with its result logged onto the run."""
+    """Part D's rebuild-and-re-warm, with its result logged AND recorded.
 
-    async def run() -> None:
+    **250: IT RETURNED `None` UNCONDITIONALLY, SO IT COULD NEVER SAY IT
+    FAILED.** `rebuild_prelude_and_rewarm` swallows both of its own
+    exceptions into `PreludeRewarm.error` (`prelude.py:413`, `:430`) and
+    this handler LOGGED that error and returned `None`, so the scheduler
+    recorded `success`. Inside the gates241 outage `prefix_rewarm` fired at
+    11:00:00Z with a clean 119.3 ms success and no reason field -- "a
+    reading that cannot tell a lost call from a made one", in the brief's
+    words, which is why a window's cost could not count it.
+
+    It now asks for `unavailable` when the result carries an error, with
+    that error as the row's reason, and returns `None` otherwise so every
+    healthy run is unchanged. The job's own ledger row is `quiet`; the
+    `jobs` row is the only place this was ever going to be visible.
+    """
+
+    async def run() -> dict[str, Any] | None:
         result = await rewarm()
-        if result is not None:
-            log.info(
-                "prefix re-warm: changed=%s aligned=%s warmed=%s error=%s",
-                getattr(result, "changed", None),
-                getattr(result, "aligned", None),
-                getattr(result, "warmed", None),
-                getattr(result, "error", None),
-            )
+        if result is None:
+            return None
+        error = getattr(result, "error", None)
+        log.info(
+            "prefix re-warm: changed=%s aligned=%s warmed=%s error=%s",
+            getattr(result, "changed", None),
+            getattr(result, "aligned", None),
+            getattr(result, "warmed", None),
+            error,
+        )
+        if error:
+            return {HANDLER_STATUS_KEY: UNAVAILABLE, "reason": str(error)}
+        return None
 
     return run
 

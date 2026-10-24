@@ -58,6 +58,37 @@ MISFIRE = "misfire"
 #: held job exactly as it reads a skipped one, and a quiet job (which every
 #: ambient job is) writes no `ledger` row for it at all.
 HELD = "held"
+#: **250: THE JOB RAN, REACHED ITS DEPENDENCY, AND THE DEPENDENCY WAS NOT
+#: THERE.** Not `error` -- nothing is broken and nobody need look at the
+#: code -- and emphatically not `success`, which is what it recorded until
+#: today.
+#:
+#: Inside the gates241 outage `briefing_summarize` fired at 10:20:05.623Z,
+#: wrote its own ledger row `unavailable / TierUnavailable: tier a is not
+#: answering / items 78 / stories 0`, and then the SCHEDULER wrote
+#: `success` over it 2.2 ms later. Ryan got no briefing that morning and
+#: every status a reader of `jobs` could see was green; the only trace was
+#: a row whose status is a word that is not an error.
+#:
+#: For `should_catch_up` this behaves exactly as `error` does and that is
+#: deliberate: the job RAN, so `last_start` moves and `last_success_at`
+#: stays None, which lands on the killed-mid-run branch and declines the
+#: catch-up. A leg whose tier was down is not re-run by the catch-up path
+#: today and this does not change that; 232's retry shape is where a retry
+#: would go.
+UNAVAILABLE = "unavailable"
+
+#: The terminal statuses a HANDLER may ask for by returning them. `running`
+#: is excluded because it is not terminal, and `error` because a handler
+#: that wants `error` raises -- a handler quietly asking to be recorded as
+#: broken, rather than raising and carrying a traceback, is a worse record
+#: than the exception it swallowed.
+HANDLER_STATUSES: frozenset[str] = frozenset({SKIPPED, HELD, MISFIRE, UNAVAILABLE})
+
+#: The key a handler sets on its returned mapping to ask for one. Reserved,
+#: and namespaced so it cannot collide with a payload's own fields: the
+#: briefing's handler returns the same dict it writes to `state`.
+HANDLER_STATUS_KEY = "job_status"
 
 #: `scheduler.py:258`: a run killed at its wall-clock cap exits 124 and is
 #: recorded `error`.
