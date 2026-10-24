@@ -316,6 +316,10 @@ decision service):
    curiosity only when its label is new to the room, the question names the
    event, reading does not web-search a glance; decision 111 "Narrow the writer
    for now"). 278 WITHDRAWN on Ryan's word (no audio kept, no manual scoring).
+   Then 279 (a stand-in trial of IBM Granite Speech 4.1 2B as the second pass
+   on gx10-2: GB10 build verdict, latency against the 250 ms deadline, WER and
+   the keyword arm on results 103's set against the live parakeet; swap is a
+   follow-on; research in `docs/research/stt-second-pass-options-2026-10-24.md`).
    Then 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
    `total` on every list route).

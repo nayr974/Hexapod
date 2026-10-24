@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 19:51Z: TRANSCRIBER RESEARCH filed (`docs/research/stt-second-pass-options-2026-10-24.md`, web agent; vendor figures, nothing measured here): the live parakeet second pass beats most larger models; only LLM-decoder models beat it, Granite Speech 4.1 2B first, with a keyword list the streaming model lacks; LLM post-correction argues for gating only. Brief 279 (gx10-2, after 277, before 269): stand-in trial, no live unit touched, swap a follow-on. OPEN ON RYAN: the standing five.
+
 ## 2026-10-24 19:47Z: RULED on gx10-2's second finding for 277: `since_last_seen_s` is on `object.re_mint` only, not the room payload; the writer as written would arm MORE. (b): the moment owns a label-to-last-seen map seeded from the first payload after boot (nothing in it is new), the bound on the brain's clock, no perception change; gx10-1's census becomes leave-to-return gaps per label, source named. OPEN ON RYAN: the standing five.
 
 ## 2026-10-24 19:45Z: RULED on gx10-2's objection: 277's step 0 (the object re-key census and the view-curiosity counts) runs NOW on gx10-1, after 272's results, appended to results 277; gx10-2 writes the bound only from it, no provisional constant. gx10-2's 269 is paused at a clean local commit (steps 1 and 4 done: a third meaning of `n` in the domain catalogue fixed and pinned). OPEN ON RYAN: the standing five.
