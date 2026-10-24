@@ -9,8 +9,11 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `2b66f0be` (brain-only restart 2026-10-24 03:25:11Z,
-  child 1211856; 252 live: `/health.boot_probes` present, outstanding empty,
+- Live tree on gx10-1: `e1a5aae7` (brain-only restart 2026-10-24 04:51:00Z,
+  child 1268533; 250 live, `BRAIN_DECIDE_ADDRESSED=1` confirmed by name in the
+  child's environ, the `addressed` shadow ask asked 11 by 07:5xZ, cleared 0,
+  `not_usable` by design, ruling 61's baseline accruing) over `2b66f0be`
+  (brain-only restart 2026-10-24 03:25:11Z, child 1211856; 252 live: `/health.boot_probes` present, outstanding empty,
   the first two `boot_probe` rows ever on both transitions; the engine was up,
   so the deferred-and-recovered path is UNEXERCISED until an engine outage
   spans a brain boot) over `79e74949` (brain-only restart 2026-10-24 02:38:02Z,
@@ -159,11 +162,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    (Ryan, 04:4xZ): the Pi's `libcamerasrc` pipeline stalled 22:57:15Z
    2026-10-23, both tee branches 0.0 Hz, perception writing `camera_fault`
    continuously, vision rows end 22:58Z; the lever is Ryan's daemon restart.
-   NOW: the Pi's app way back on Ryan's word (04:5xZ, decision 109; allowlist
-   widened to the two app calls), camera 200, frame age, a person seen;
-   then the gated brain restart publishing 250 and `BRAIN_DECIDE_ADDRESSED=1`
-   (decision 100 done, absent from child 1211856 until then), the step line
-   printing the knob. Then 254 step 4 (a week from 10:45Z), the dismissal
+   CAMERA BACK: Ryan restarted the body app himself at about 04:59:48Z (seq
+   reset, a fresh app); camera 200, frame age 9.7 ms, a person seen 05:09Z,
+   15 Hz sustained at 07:51Z; the stall ran 6 h 02 m. 250 and the knob
+   PUBLISHED 04:51:00Z (tree e1a5aae7). gx10-1's `hexapod-logrotate.timer`
+   (Persistent, 03:30:09Z daily) refuses a 7200 s FULL armed 01:30-03:30Z;
+   that band is closed to FULL there. NOW 272 (the stall becomes one row and
+   a console line; the way back as a dry-run tool, live only on decision 109).
+   Then 255 step 3's `addressed` read once the shadow ask passes 100, then
+   254 step 4 (a week from 10:45Z), the dismissal
    first-week count; Ryan's next music ask and next turns are the reads for
    256 and 228.
 4. 228 step 6 read DONE (a3a1d1b4). THE FULL WINDOW gates251c CLOSED 05:10:10Z
@@ -290,23 +297,14 @@ decision service):
 Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 253 (9e6d8c91), 255 step 1 (468c6fd3).
 
-## Open on Ryan (2026-10-23 23:5xZ)
+## Open on Ryan (2026-10-24 07:xxZ)
 
-The 262 prompt in gx10-2's session is cleared (262 DONE 2e5fe1e0).
-
-Decision 107 answered 21:xxZ: no privacy rule anywhere; counts and lengths
-stay the default in records to save tokens; secrets rules stand.
-
-Decision 103 answered 15:2xZ (30 s window from speech end; brief 260). Decision
-106 open: nothing silences the robot unless the engine says 'dismissal'
-outright, and it hedged on 'Be quiet' (results 261; recommendation (c): a
-phrase in his own conversation acts without the engine). 105 open: should a
-confirmed 'be quiet' still get its one-word reply. Decision
-104 open: should an OPEN conversation also close 30 s after speech with no
-reply (260 ships without it).
-Decision 100: one line appended to brain.env so the 'addressed' question starts
-measuring (gx10-1 cannot write the file; until then 255 step 3 sets three floors
-of four). 99 answered 22:5xZ.
+Decision 109 open: should gx10-1 own the camera's recovery outright (the app
+way back and, if its Pi login has root, the daemon restart) whenever the camera
+reads fault past a bound; recommendation yes if root is reachable (272 step 3
+reads that). Ruled 2026-10-24 04:4xZ: 108 closed unanswerable; 106 (a), 104
+(b) and 105 (a) in brief 271; 100 done and live at 04:51Z; 107 (no privacy
+rule) and 103 (30 s window) stand.
 Waiting on his time: the coherence read at 194 stage 4 (no hurry); a read of
 4.1; his word on the stare after 226 and 227's joint day; the cone's table
 after its day of yaw-ratio data; the mute after 228's first week. His first
