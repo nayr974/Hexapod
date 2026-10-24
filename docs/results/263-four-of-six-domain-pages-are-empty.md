@@ -771,9 +771,18 @@ unchanged**, not moved.
 
 `make lint` in the worktree, `UV_PROJECT_ENVIRONMENT=/home/ryan/Repos/Hexapod/.venv
 UV_NO_SYNC=1`: **exit 0** -- ruff clean, `shadow_lint` 662 files clean from
-`git ls-files`, `record_check` clean over 87 briefs and 76 results files
+`git ls-files`, `record_check` clean over 87 briefs and **77** results files
 numbered 176+, 48 audit rows, 37 knobs, 45 sections. No "Creating virtual
 environment" line.
+
+**A GREEN THAT WOULD HAVE MEANT NOTHING, CAUGHT BY ITS DENOMINATOR.** The
+first `make lint` I ran was clean while THIS file was still untracked, and
+`record_check`'s population is `git ls-files` (its own header: "THE POPULATION
+IS `git ls-files`, NEVER A DISK WALK"), so that green said nothing about the
+file the gate exists to check. The tell was the denominator: **76** results
+files numbered 176+ before the commit, **77** after. The exit code was 0 both
+times. Lint was therefore re-run AFTER the commit, and the 77 above is the run
+that actually covered this file.
 
 **The live venv was not written to by that worktree `uv run`**, which is the
 instrument the rule asks for. I had no pre-gate baseline to compare shas
