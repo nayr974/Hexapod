@@ -241,12 +241,32 @@ RECEIPT_INFIX="receipt"
 RECEIPT_DONE_INFIX="receipt-done"
 
 #: The grace a GREEN receipt holds origin for after its done, in seconds.
-#: **THE PUSH TAKE'S OWN FIGURE AND DELIBERATELY NOT THE RECEIPT'S CEILING**:
-#: a green receipt that ran 12 minutes of a 3600 s ceiling would otherwise
-#: hold origin for about 3,000 s it has no use for. It is `TAKE_TTL_S`
-#: because this IS a push take now -- the same 900 s, already justified where
-#: that constant is set, and reused rather than respelled.
+#: It is `TAKE_TTL_S` because this IS a push take now -- the same 900 s,
+#: already justified where that constant is set, and reused rather than
+#: respelled.
+#:
+#: **240 (c) NARROWED WHAT THIS IS A FLOOR ON, AND THE SENTENCE THAT STOOD
+#: HERE IS WITHDRAWN.** It read "THE PUSH TAKE'S OWN FIGURE AND DELIBERATELY
+#: NOT THE RECEIPT'S CEILING: a green receipt that ran 12 minutes of a
+#: 3600 s ceiling would otherwise hold origin for about 3,000 s it has no
+#: use for." Measured on gates262, that reasoning was paying for the wrong
+#: thing: the re-stamp DISCARDED 2,082 s of hold the ceiling already had,
+#: and the line announcing it said "WINDOW HELD PAST DONE" -- a lengthening
+#: sentence over a shortening (results 240's 8.7 part).
+#:
+#: The hold is now `max(ceiling, done + this)`. The old worry -- origin held
+#: for a window nobody needs -- is bounded by the fact that a green receipt
+#: RELEASES on its own push (`release_crossed_window`), so the ceiling is
+#: only ever reached by an author who took a receipt and then never pushed.
+#: Holding origin in that case is the safe direction and this file already
+#: says so where a failed re-stamp leaves the old ref standing: "an
+#: un-re-stamped window expires at its ceiling, which holds origin too long,
+#: and that is the safe direction."
 WINDOW_DONE_GRACE_S=$TAKE_TTL_S
+
+#: Epoch seconds to the ISO the announcements use, so an expiry can be
+#: COMPARED by a reader rather than subtracted. One spelling, here.
+take_iso() { date -u -d "@$1" +%FT%TZ 2>/dev/null || printf 'epoch %s' "$1"; }
 
 #: The box, for the take's name and the announcement line. `hostname -s` and not a
 #: spelled name: the two boxes spell their checkouts differently and would spell this
@@ -577,12 +597,28 @@ take_window() {
 #: safe direction. The opposite failure -- releasing the old one and failing to
 #: create the new -- is the gap itself.
 restamp_window() {
-  local ref="$1" expiry="$2" sha new
+  local ref="$1" expiry="$2" sha new old_expiry kept grace="$2"
   case "$ref" in
     "$TAKE_PREFIX/$RECEIPT_INFIX-"*) ;;
     *) say "--restamp-window takes a window take ref, got: $ref"; exit 2 ;;
   esac
   case "$expiry" in ''|*[!0-9]*) { say "--restamp-window wants <ref> <expiry epoch>"; exit 2; }; esac
+  #: **240 (c): THE HOLD IS NEVER SHORTENED.** The old ref carries its own
+  #: expiry in its NAME -- the ceiling the arm took it for -- and a green
+  #: receipt that finishes early must not hand back hold it already has.
+  #: `max(ceiling, done + grace)`. An unreadable trailing segment is treated
+  #: as ABSENT and the grace stands alone, which is the same direction every
+  #: other failure in this function takes.
+  old_expiry=${ref##*-}
+  case "$old_expiry" in
+    ''|*[!0-9]*) old_expiry="" ;;
+  esac
+  if [ -n "$old_expiry" ] && [ "$old_expiry" -ge "$expiry" ]; then
+    expiry=$old_expiry
+    kept=ceiling
+  else
+    kept=grace
+  fi
   sha=$(git ls-remote origin "$ref" 2>/dev/null | cut -f1)
   test -n "$sha" || {
     say "WINDOW RE-STAMP FAILED  $ref is not at origin; nothing to re-stamp"
@@ -596,7 +632,16 @@ restamp_window() {
   #: `assert_no_take` the moment it expires.
   git push --quiet origin --delete "$ref" 2>/dev/null \
     || say "WINDOW RE-STAMP: the old ref $ref survived and expires by its own name"
-  say "WINDOW HELD PAST DONE  $new  (green receipt; ${WINDOW_DONE_GRACE_S}s for its push)"
+  #: **THE LINE SAYS WHICH WAY THE WINDOW MOVED, AND BOTH EXPIRIES ARE ON
+  #: IT.** "WINDOW HELD PAST DONE" was printed on every green receipt,
+  #: including the ones where the re-stamp SHORTENED the hold by half an
+  #: hour, and a reader of a take listing holds the ceiling in mind -- not
+  #: the done instant the sentence was true against.
+  if [ "$kept" = ceiling ]; then
+    say "WINDOW HELD TO ITS CEILING  $new  (green receipt; the ceiling $(take_iso "$expiry") already outlasts done plus ${WINDOW_DONE_GRACE_S}s at $(take_iso "$grace"), so the hold is LEFT where the arm put it and is NOT shortened)"
+  else
+    say "WINDOW HELD PAST DONE  $new  (green receipt; ${WINDOW_DONE_GRACE_S}s for its push, to $(take_iso "$expiry") -- past the ceiling$([ -n "$old_expiry" ] && printf " at %s" "$(take_iso "$old_expiry")"))"
+  fi
   printf '%s\n' "$new"
 }
 
@@ -633,7 +678,7 @@ release_crossed_window() {
 #: Every live take at origin, as `<ref> <expiry>`, newest bound last. Expired refs are
 #: reported separately so a caller can sweep them.
 takes_live() {
-  local now ref expiry
+  local now ref expiry kind
   now=$(date -u +%s)
   #: 240 step 1: THE SHA TRAVELS. It was read into `_sha` and dropped one
   #: line before the refusal that needed it, so a reader was told a ref and
@@ -645,8 +690,24 @@ takes_live() {
     case "$expiry" in
       ''|*[!0-9]*) continue ;;
     esac
-    if [ "$expiry" -gt "$now" ]; then printf 'LIVE %s %s %s\n' "$ref" "$expiry" "$sha"
-    else printf 'DEAD %s %s %s\n' "$ref" "$expiry" "$sha"; fi
+    #: **240 (c): THE KIND, READ FROM THE REF'S OWN NAME AND NEVER FROM ITS
+    #: AGE.** gx10-1 asked for this against a live reading of their own:
+    #: `LIVE` on a receipt that finished eleven minutes earlier is only
+    #: readable by someone who knows 240 (b) exists, and "someone is
+    #: mid-receipt" and "someone finished and is protected for their push"
+    #: are opposite instructions to a reader deciding whether to wait.
+    #: Inferring it from the remaining seconds would be timing again, which
+    #: is the thing the infix was introduced to replace.
+    #:
+    #: **DONE-FIRST**, for the reason the infix's own comment gives:
+    #: `receipt-done-...` matches `receipt-*` too.
+    case "$ref" in
+      "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-"*) kind="DONE+${WINDOW_DONE_GRACE_S}" ;;
+      "$TAKE_PREFIX/$RECEIPT_INFIX-"*)      kind=WINDOW ;;
+      *)                                    kind=PUSH ;;
+    esac
+    if [ "$expiry" -gt "$now" ]; then printf 'LIVE %s %s %s %s\n' "$kind" "$ref" "$expiry" "$sha"
+    else printf 'DEAD %s %s %s %s\n' "$kind" "$ref" "$expiry" "$sha"; fi
   done
 }
 
@@ -678,7 +739,15 @@ assert_no_take() {
   #: push from gx10-1 doing precisely that.
   mine_done="$TAKE_PREFIX/$RECEIPT_DONE_INFIX-$BOX-"
   WINDOW_TO_RELEASE=""
-  while read -r state ref expiry sha; do
+  #: **THE KIND IS A FIELD NOW (240 (c)) AND THIS READ TAKES IT.** A loop
+  #: left at four names would bind `ref` to the kind and `expiry` to the
+  #: ref, and the numeric test below would then refuse every take on this
+  #: box with an arithmetic error -- the push gate failing CLOSED over a
+  #: format change inside its own file. Named `_kind` because this loop
+  #: already has a `kind` of its own, computed below from `$ref` for the
+  #: refusal sentence; two different quantities must not share a name in
+  #: one function.
+  while read -r state _kind ref expiry sha; do
     test "$state" = LIVE || { git push --quiet origin --delete "$ref" 2>/dev/null; continue; }
     case "$ref" in "$mine"*) continue ;; esac
     case "$ref" in

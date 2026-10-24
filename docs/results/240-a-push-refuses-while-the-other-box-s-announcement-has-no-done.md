@@ -461,3 +461,92 @@ origin. Two boxes, one hour, opposite directions.
 
 The bullet has been corrected in place rather than left standing, since a
 wrong prediction in a "what this does not do" section is read as a constraint.
+
+## 9. ITEM (c): THE HOLD IS NEVER SHORTENED, AND THE LINE SAYS WHICH WAY IT MOVED
+
+From 8.7(a) and gx10-1's request. Ruled **(B)** by the planning session after
+the tradeoff was put to them: the expiry is `max(ceiling, done + grace)`, a
+BEHAVIOUR change, and their earlier "the behaviour is unchanged" was
+withdrawn.
+
+### 9.1 The ruling reverses a deliberate choice, and the comment arguing for it is gone
+
+`WINDOW_DONE_GRACE_S` carried this, written by me when (b) landed:
+
+> **THE PUSH TAKE'S OWN FIGURE AND DELIBERATELY NOT THE RECEIPT'S CEILING**:
+> a green receipt that ran 12 minutes of a 3600 s ceiling would otherwise
+> hold origin for about 3,000 s it has no use for.
+
+(B) does exactly what that sentence rejects, so the sentence is **withdrawn
+in the file** rather than left standing beside code that contradicts it —
+the same fault as 262's `privacy` string, which this box reported four hours
+earlier. Leaving it would have been the stale-rationale version of the same
+thing.
+
+**Why (B) is nonetheless right, stated so the reversal is not just deference.**
+The old worry is bounded by a fact the comment did not account for: a green
+receipt RELEASES its window on its own push (`release_crossed_window`, after
+`verify_at_origin`). So the ceiling is reached only by an author who took a
+receipt and then never pushed, and holding origin in that case is the safe
+direction — which `restamp_window`'s own failure comment already says: "an
+un-re-stamped window expires at its ceiling, which holds origin too long, and
+that is the safe direction." Tonight this cost gx10-1 nothing: I released at
+23:45:33Z, 48 minutes before the ceiling.
+
+### 9.2 Both lines, and both expiries on each
+
+```
+WINDOW HELD TO ITS CEILING  <ref>  (green receipt; the ceiling <ISO> already
+  outlasts done plus 900s at <ISO>, so the hold is LEFT where the arm put it
+  and is NOT shortened)
+WINDOW HELD PAST DONE  <ref>  (green receipt; 900s for its push, to <ISO> --
+  past the ceiling at <ISO>)
+```
+
+A reader of a take listing holds the CEILING in mind, not the done instant,
+so the line carries both and names the comparison rather than a direction.
+
+An unreadable trailing segment on the old ref is treated as ABSENT and the
+grace stands alone — the same direction every other failure in that function
+takes, and the one arm of the five that passes before and after.
+
+### 9.3 `--takes` prints the kind, from the name and never from the age
+
+```
+LIVE WINDOW    refs/push-take/receipt-<box>-<exp>       a measurement is running
+LIVE DONE+900  refs/push-take/receipt-done-<box>-<exp>  green, held for its author's push
+LIVE PUSH      refs/push-take/<box>-<exp>               an in-flight push
+```
+
+gx10-1's reason, adopted: `LIVE` on a receipt that finished eleven minutes
+ago is only readable by someone who knows item (b) exists, and "someone is
+mid-receipt" and "someone finished and is protected" are opposite
+instructions to a reader deciding whether to wait. Read from the infix,
+DONE-first because `receipt-done-` matches `receipt-*`; inferring it from the
+remaining seconds would be timing again, which is what the second infix was
+introduced to replace. A DEAD done-ref is still a `DONE+900`, pinned.
+
+**The format change had one consumer and it would have failed CLOSED.**
+`assert_no_take` reads `while read -r state ref expiry sha`; a fourth field
+inserted ahead of `ref` would have bound `expiry` to the ref and the numeric
+test below it would have errored on every take — the push gate refusing
+everything because of a format change inside its own file. The loop now reads
+`state _kind ref expiry sha`, named `_kind` because that function already has
+a `kind` of its own computed from `$ref` for the refusal sentence.
+
+### 9.4 Pre-fix, and the one arm that is a guard
+
+Five arms, run against a worktree at `e355b5a4`; `SCRIPT` derives from
+`__file__`, so the copied file drives that tree's `push_gate.sh`.
+
+**Four fail pre-fix.** The fifth — an unreadable ceiling leaving the grace
+standing — passes on both sides and is kept with that written in its
+docstring: pre-fix the old expiry was ignored entirely, so "the grace stands
+alone" was its only behaviour. What it pins is that `max()` did not turn an
+unreadable tail into an arithmetic error inside the function that holds
+origin. A guard, not a reproduction, and labelled as one rather than counted
+among the four.
+
+Two existing arms changed with the behaviour: the (b) re-stamp arm now
+expects the ceiling to be kept (its own subject, create-before-delete, is
+untouched), and the window-name arm reads `LIVE WINDOW <ref>`.

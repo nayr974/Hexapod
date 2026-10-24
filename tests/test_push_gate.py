@@ -2093,8 +2093,9 @@ def test_THE_WINDOW_TAKE_IS_NAMED_SO_THE_EXISTING_PARSER_CAN_READ_IT(work, gate_
     assert ref in take_refs(work)
 
     #: And the reader sees it as LIVE, which is the property the name buys.
+    #: 240 (c) put the KIND between the two: `LIVE WINDOW <ref> ...`.
     listed = gate(work, "--takes").stdout
-    assert f"LIVE {ref}" in listed, listed
+    assert f"LIVE WINDOW {ref}" in listed, listed
 
 
 def test_ANOTHER_BOXS_OPEN_WINDOW_REFUSES_A_PUSH_AND_NAMES_THE_TREE(work, gate_now):
@@ -2175,8 +2176,12 @@ def test_240b_RESTAMP_CREATES_THE_NEW_REF_BEFORE_DELETING_THE_OLD(work, gate_now
     got = gate(work, "--restamp-window", old, str(done_at))
 
     assert got.returncode == 0, got.stdout
-    assert "WINDOW HELD PAST DONE" in got.stdout
-    assert take_refs(work) == [f"refs/push-take/receipt-done-boxA-{done_at}"], \
+    #: **240 (c) CHANGED THE EXPIRY THIS LANDS ON.** `done_at` is inside the
+    #: ceiling here, so the hold is LEFT at the ceiling and the ref keeps
+    #: that number; the arm's subject -- create before delete -- is
+    #: unchanged and is what the ref list below still proves.
+    assert "WINDOW HELD TO ITS CEILING" in got.stdout
+    assert take_refs(work) == [f"refs/push-take/receipt-done-boxA-{expiry}"], \
         "the old ref survived, or the new one was never made"
     #: THE SHA TRAVELS: the new ref holds what the old one held, so the
     #: refusal on the other box still names the tree being protected.
@@ -2378,3 +2383,96 @@ def test_THE_REFUSAL_RESOLVES_A_TREE_IT_HAS_NEVER_FETCHED(work, tmp_path, gate_n
     #: local box instead of origin.
     local = git(work, "for-each-ref", "--format=%(refname)", "refs/tmp")
     assert local == "", f"the refusal left refs behind: {local}"
+
+
+def test_240c_A_GREEN_RECEIPT_INSIDE_ITS_CEILING_KEEPS_THE_CEILING(work, gate_now):
+    """**THE BRANCH THAT WAS GIVING HOLD AWAY.** Measured on gates262: the
+    arm took the window to 00:33:18Z on a 3600 s ceiling, the receipt was
+    green at 23:43:36Z, and the re-stamp moved the expiry DOWN to 23:58:36Z
+    -- 2,082 s of hold handed back, under a line reading "WINDOW HELD PAST
+    DONE". Every LIGHT receipt does this: ~10 minutes of gates against a
+    3600 s ceiling.
+
+    Ruled (B) by the planning session: `max(ceiling, done + grace)`.
+    """
+    ceiling = gate_now() + 3600
+    old = window_ref(work, "boxA", ceiling)
+    done_at = gate_now() + 900
+
+    got = gate(work, "--restamp-window", old, str(done_at))
+
+    assert got.returncode == 0, got.stdout
+    assert take_refs(work) == [f"refs/push-take/receipt-done-boxA-{ceiling}"], \
+        "the hold was shortened to done+grace"
+    assert "WINDOW HELD TO ITS CEILING" in got.stdout
+    assert "NOT shortened" in got.stdout
+    #: the line carries BOTH, so a reader can see which way it moved
+    assert "already outlasts done plus" in got.stdout
+
+
+def test_240c_B_A_RECEIPT_PAST_ITS_CEILING_IS_HELD_TO_DONE_PLUS_GRACE(work, gate_now):
+    """The other branch, and the one the old line was always right about: a
+    receipt that ran to or past its ceiling has no hold left to keep, so the
+    grace is a genuine EXTENSION and says so."""
+    ceiling = gate_now() + 60
+    old = window_ref(work, "boxA", ceiling)
+    done_at = gate_now() + 900
+
+    got = gate(work, "--restamp-window", old, str(done_at))
+
+    assert got.returncode == 0, got.stdout
+    assert take_refs(work) == [f"refs/push-take/receipt-done-boxA-{done_at}"]
+    assert "WINDOW HELD PAST DONE" in got.stdout
+    assert "past the ceiling" in got.stdout
+
+
+def test_240c_C_TAKES_PRINTS_THE_KIND_OF_EVERY_REF_SHAPE(work, gate_now):
+    """gx10-1's request, and their reason: `LIVE` on a receipt that finished
+    eleven minutes ago is only readable by someone who knows 240 (b) exists.
+    Three shapes, three kinds, each read from the ref's own NAME."""
+    expiry = gate_now() + 900
+    window = window_ref(work, "boxB", expiry)
+    git(work, "push", "-q", "origin",
+        f"HEAD:refs/push-take/receipt-done-boxB-{expiry}")
+    git(work, "push", "-q", "origin", f"HEAD:refs/push-take/boxB-{expiry}")
+
+    listed = gate(work, "--takes").stdout
+
+    assert f"LIVE WINDOW {window}" in listed, listed
+    assert f"LIVE DONE+900 refs/push-take/receipt-done-boxB-{expiry}" in listed, listed
+    assert f"LIVE PUSH refs/push-take/boxB-{expiry}" in listed, listed
+
+
+def test_240c_D_THE_KIND_IS_READ_FROM_THE_NAME_AND_NEVER_FROM_THE_AGE(work, gate_now):
+    """A DEAD done-ref is still a DONE+900, because the kind is what the ref
+    IS and not how long it has left. Inferring it from the remaining seconds
+    would be timing again -- the thing the second infix replaced."""
+    past = gate_now() - 10
+    git(work, "push", "-q", "origin",
+        f"HEAD:refs/push-take/receipt-done-boxB-{past}")
+
+    listed = gate(work, "--takes").stdout
+    assert f"DEAD DONE+900 refs/push-take/receipt-done-boxB-{past}" in listed, listed
+
+
+def test_240c_E_AN_UNREADABLE_CEILING_LEAVES_THE_GRACE_STANDING(work, gate_now):
+    """`max()` needs the old ref's own tail and a non-numeric one is ABSENT,
+    not zero. The grace then stands alone -- the same direction every other
+    failure in `restamp_window` takes.
+
+    **THIS ARM PASSES BEFORE AND AFTER THE FIX AND IS KEPT ANYWAY**, said
+    here rather than left for a reader to assume it caught something. The
+    pre-fix code ignored the old expiry entirely, so "the grace stands
+    alone" was its only behaviour; what this pins is that introducing
+    `max()` did not turn an unreadable tail into an arithmetic error inside
+    the function that holds origin. Four of 240 (c)'s five arms fail pre-fix
+    (results 240's 8.8 part); this is the fifth and it is a guard, not a
+    reproduction."""
+    done_at = gate_now() + 900
+    git(work, "push", "-q", "origin", "HEAD:refs/push-take/receipt-boxA-notanepoch")
+
+    got = gate(work, "--restamp-window",
+               "refs/push-take/receipt-boxA-notanepoch", str(done_at))
+
+    assert got.returncode == 0, got.stdout
+    assert f"refs/push-take/receipt-done-boxA-{done_at}" in take_refs(work)
