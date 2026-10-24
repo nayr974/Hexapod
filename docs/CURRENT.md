@@ -283,11 +283,14 @@ decision service):
    discriminator keys; publish gx10-1's next gated restart). 260's departure amendment DONE (9484762b, LIGHT:
    `absent_for_s` on the departure close from the same accessor `/health` uses,
    None when no absence was judged, in the EQUALITY set; `resolved_at` one type,
-   the one float row listed; publish gx10-1's). NOW 260's second amendment (the window's
-   base is the room's drained instant, not the gateway's), 271 (Ryan's
-   rulings 106 (a) and 104 (b): a hedge on "be quiet" acts, an OPEN
-   conversation closes by 30 s of silence; built on 260's amendments; his asks
-   go ahead of 269), 269 (the intents
+   the one float row listed; publish gx10-1's). 271 DONE (64542c92, LIGHT: a hedge on a
+   candidate phrase withdraws and the 0.55 floor no longer gates `dismissal`
+   (261's rows were p 0.467 and 0.512, under it), the floor still computed for
+   255 step 4's watch; OPEN closes by 30 s of silence, reason `unanswered`,
+   independent of how `spoke_at` is stamped; the "Okay." pinned; row 3.3
+   moved; publish gx10-1's, the `unanswered` zero-not-absent read with it).
+   NOW 260's second amendment (the window's base re-stamped from the
+   `body.speaker` row), then 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
    `total` on every list route).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 08:19Z: gx10-2 DONE 271 (64542c92, LIGHT): a hedge on "be quiet" now withdraws for 30 minutes and the floor no longer gates `dismissal` (261's two rows sat under it, results 271's 1.1 part); an OPEN conversation closes 30 s after speech with no reply (`unanswered`), independent of 260's base; the "Okay." pinned. Row 3.3 moved. Publish gx10-1's at its next gated restart, with 250's successor and 260's departure amendment; section 3 prose re-tensed then. gx10-2 next: 260's second amendment, 269. OPEN ON RYAN: 109 and the standing five.
+
 ## 2026-10-24 07:59Z: gx10-1 FOUND the take ref dies before the unit it guards (`now + CEILING` at the take against `RuntimeMaxSec` from the unit's start; 11.8 s on gates271, unbounded under load), reachable only when a unit wedges, the state the hold exists for; `--restamp-window` is wired to the DONE edge only; `ActiveEnterTimestamp` reads empty on this unit shape. Brief 273 to gx10-1 after 272, before 255 step 3. OPEN ON RYAN: 109 (with `sudo -n true; echo $?` on the Pi) and the standing five.
 
 ## 2026-10-24 07:56Z: gx10-1 REFUSED 272's `sudo -n true` probe and the earlier allowlist widening, rightly: no worker invokes sudo by any route, no worker has a Pi login grant, and a peer cannot widen either; the planning session asked twice. Clause withdrawn from 272 and 109 (the root read is Ryan's own keystroke). gx10-2's receipt gates271 on cf28373c due 08:54Z; 271 steps 1-4 built, step 2 independent of 260's base. OPEN ON RYAN: 109 (with `sudo -n true; echo $?` on the Pi) and the standing five.
