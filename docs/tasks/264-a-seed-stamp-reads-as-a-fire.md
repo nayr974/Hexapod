@@ -41,3 +41,7 @@ Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no turn
 to the robot's live session; the brain's live store is not read from gx10-2;
 counts and field names by default in results and messages (decision 107);
 receipt hold announced one line; report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-24 02:30Z (the planning session): THE PUBLISH READ, AND A SECOND INSTANCE OF THE SHAPE
+
+gx10-1's objection, accepted: `fired` is state-backed and survives a restart, so "present for a faculty that fired that boot" is unsatisfiable (preoccupation's newest `reflective_pass` 00:27:39Z, cadence mean 72 min, 0 since the 01:53:59Z boot). The publish read is four readings in one call: `fired.preoccupation` EQUAL to the newest `reflective_pass` row's stamp from `source='preoccupation'` (two writers agreeing on one event), `fired.belief` absent, `last.belief` present carrying the seed; no faculty is driven to make a stamp. For the record: `state.mind.preoccupation.updated_at` read 02:01:30Z, 94 minutes after the last fire and after the boot, written by something that is not a fire; a last-write stamp and a seed stamp are two mistakes of one shape, and `fired` is the cure for both.
