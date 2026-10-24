@@ -9,7 +9,7 @@ means this file is behind and the handoff wins.
 
 ## The robot (2026-10-22 18:2xZ)
 
-- Live tree on gx10-1: `e355b5a4` (docs and `deploy/` fast-forward over
+- Live tree on gx10-1: `5218e98b` (docs fast-forward over `e355b5a4` and
   `8cf79de9`, no restart; `wait-engine.sh` in force by path) over `8cf79de9` (brain-only restart 2026-10-23 23:48:17Z,
   child 777947, span 3220c626..ae57c39e, 20 files, code only under the console
   API and page; carries 262 (the console lists every count card's items; live
@@ -105,9 +105,17 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    prints elapsed, the existing `curl -m` ceiling pinned; the amendment's own
    premises corrected: SEVEN cycles of 603.6 s, never 1202 s, that figure a
    second invocation; the fixed script has never run inside `ExecStartPre`,
-   read at the next real restart). NOW 263 (why belief, opinions, intentions
-   and reverie are empty on the console after 46 days: writer, container,
-   counts, knob state per domain; rows 4.3, 5.3, 6.3). Then 254 step 4
+   read at the next real restart). 263 DONE (5218e98b, docs-only, in force):
+   four empty pages, four causes: belief NEVER FIRES (knob unset, inherited
+   default, no decision, graduation inert anyway), opinions FIRE AND PRODUCE
+   NOTHING (44 of 44 nights `active: 0`; `opinion_add` has no caller), intentions
+   WRITE WHERE THE ROUTE DOES NOT READ (`mind.intentions` never existed; 10
+   expired durable intents elsewhere), reverie's ROWS EXIST under the
+   `curiosity.reverie-%` scan the route does not read. Rows 4.3, 5.3, 6.3 moved,
+   a belief row added. No faculty lives in `jobs.yaml` (2 jobs, neither a
+   faculty): the grid is `faculties.py` ORDER and `reflective.py` PHASES. NOW
+   265 (the engine barrier's 603.6 s bound set from the measured cold loads,
+   `deploy/`). Then 254 step 4
    (a week from 10:45Z), the dismissal first-week count, 240's publish picking
    up `BRAIN_DECIDE_ADDRESSED=1` if Ryan appends it (decision 100); Ryan's next
    music ask and next turns are the reads for 256 and 228.
@@ -191,7 +199,11 @@ decision service):
    between 07:30Z and 09:30Z over whatever span is in hand (the detector reads
    the ceiling, not the mode; results 251's 12.14 part named the mode that
    carries it), the refusal and the nightly it names recorded, then a re-arm
-   clear of 09:30Z for the real receipt. Then 106 on Ryan's word.
+   clear of 09:30Z for the real receipt. 262 amended again from 263: reverie's
+   items from the `curiosity.reverie-%` scan, the explanation ordering
+   (`:228` clobbered by `:245`) and the empty-dict branch that explains nothing.
+   Then 264 (the reflective `last.<faculty>` seed stamp reads as a fire; a fire
+   gets its own field, absent until a pass runs). Then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
