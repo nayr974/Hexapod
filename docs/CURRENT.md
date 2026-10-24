@@ -177,7 +177,9 @@ decision service):
    driving the publish): `/api/mind/domain/preoccupation` shows his preoccupation
    with an empty sentence because `_text_shape` promotes only `text`/`question`
    and preoccupation's writer uses `concern`; four domains are empty on the box
-   and unread. 262 amended again: six sentence fields read at their writers,
+   and unread; gx10-2's census: ALL FOUR domain pages miss their field
+   (`concern`, `summary`, `do`, `verdict`), belief's un-graduated cells fall
+   back to the key as the mind does. 262 amended again: six sentence fields read at their writers,
    the list made data with one owner, a writer-built fixture per domain. NOW one
    span: both 262 fixes and 240 (c) (hold expiry is max(ceiling, done+900), ruled (B); `--takes`
    prints the kind). The detector demonstration: an arm at a 7200 s ceiling
