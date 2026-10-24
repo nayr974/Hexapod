@@ -188,7 +188,9 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    then one root command from gx10-1's Pi login, on any fault kind past a bound
    from the 47-outage census; 110 answered: gx10-1 reads `sudo -n true`
    itself, the root rung on 0). 272's code is on origin (a929547d, gates272c LIGHT, 10,273
-   passed; results and row 2.1 owed), then
+   passed; results and row 2.1 owed). AHEAD OF 273: 276 (a read for Ryan's
+   question: the robot announced as news at 19:01Z what it had told him at
+   18:59Z; the turn_request rows' history ids and the remark's want). Then
    255 step 3's `addressed` read once the shadow ask passes 100 (11 at 07:51Z),
    then 254 step 4 (a week from 10:45Z), the dismissal
    first-week count; Ryan's next music ask and next turns are the reads for
