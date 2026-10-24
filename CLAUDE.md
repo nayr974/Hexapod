@@ -399,10 +399,13 @@ appended there and the rule line here added or amended. Compacted
 - The Pi's way back: `/api/apps/stop-current-app`, poll
   `/api/apps/current-app-status` until neither the shell nor error,
   `/api/apps/start-app/<old>`, running, camera 200, a person seen. A daemon
-  400 is "state unknown"; the only lever for a stuck field is `sudo
-  systemctl restart reachy-mini-daemon` (Ryan's), so an app restart happens
-  only while he is reachable; an abort burst is read from `run_aborted`'s
-  reason first. (incidents: tasks 38, 111)
+  400 is "state unknown"; the lever for a stuck field is `sudo -n systemctl
+  restart reachy-mini-daemon`, since 2026-10-24 gx10-1's OWN from its Pi login
+  (Ryan, decision 109: "I would prefer the boxes do any fix themselves"; brief
+  275: app way back first, that one root command second, a bound from the
+  outage census, one row per rung; no other `sudo` by any route); an abort
+  burst is read from `run_aborted`'s reason first. (incidents: tasks 38, 111;
+  decision 109, 2026-10-24)
 - A guarded path's test sets the GUARD the robot runs with; a module alone
   in typing a name differently takes the mainland's type. (incidents: 111)
 - The quiet gate before a publish is the direct read ("no non-terminal

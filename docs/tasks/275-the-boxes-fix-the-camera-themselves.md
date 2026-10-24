@@ -1,0 +1,90 @@
+# 275: the boxes fix the camera themselves
+
+**Serves `docs/architecture/personality.md` section 2** (row 2.1, the blind
+room block; gx10-1 moves the row, the planning session re-tenses the prose).
+Box: gx10-1 (`perception/`, worktree; replays per the perception rule; the
+Pi link is its). Results: `docs/results/275-the-boxes-fix-the-camera-themselves.md`.
+Receipt by the classifier, mode as it falls, the reason line quoted in results.
+After 273 and 274 (274 makes `camera_recovered` fire on a fresh frame; this
+brief's rungs read that writer, so it is built on top of 274's commit).
+
+## Ryan's word (RYAN-DECISIONS 109, answered 2026-10-24, his own session)
+
+"the camera is already fixed. I would prefer the boxes do any fix themselves"
+
+Effect, ruled by the planning session on that word: gx10-1 owns the Pi
+camera's recovery end to end. The Pi allowlist for gx10-1 widens from GET
+(`/status`, the camera headers) to the app way back (`/api/apps/stop-current-app`,
+`/api/apps/current-app-status`, `/api/apps/start-app/<old>`) and to ONE root
+command on the Pi, `sudo -n systemctl restart reachy-mini-daemon`, from
+gx10-1's own Pi login by its key. That is the whole grant: no other `sudo`, no
+other Pi route, nothing on gx10-2. The 2026-10-14 GET-only allowlist and the
+"only while he is reachable" clause of the daemon rule are withdrawn by this
+word; CLAUDE.md's Pi line is amended in the same push as this brief.
+
+## Why
+
+The camera stalled 2026-10-23 22:57Z and stayed stalled until Ryan restarted
+the body app himself at 04:59Z (results 272): six hours blind with the robot
+telling its ledger every tick and him once, at 04:38Z. The automatic recovery
+path in `ingest_head.py` returns None unless the state is `dark`, and `dark` is
+4 of 47 outages all-time; the 2026-10-23 stall was `error` then `frozen` and
+never `dark`. The lever was his because the rules said so; he has now said
+otherwise.
+
+## Steps
+
+0. **The root reading.** From gx10-1's own Pi login, once: `sudo -n true;
+   echo $?`, the number recorded in results with the stamp. 0 means rung 2
+   below is available. Anything else means it is not: record it, build rungs
+   1 and 3 only, mark rung 2 UNAVAILABLE in the row's vocabulary, and the
+   planning session opens the sudoers step for Ryan (a `NOPASSWD` entry for
+   that one command). This is the only `sudo` probe and it is authorised by
+   the word above; results quote the word beside the reading.
+1. **The bound comes from the census.** Over the 47 outages (distinct
+   `$.since`, results 272's query) and 274's step 0 per-row truth: how long
+   each outage ran before it closed, split by kind. The recovery fires only
+   on a fault older than a bound chosen from that distribution so that the
+   outages which healed on their own are not restarted (the floor rule: a
+   threshold is set from the measured distribution, never by analogy); the
+   bound and its derivation go in results and in the row's `bound_s`.
+2. **The ladder, in perception's camera leg** (the state machine 274 fixes;
+   one owner, no second watcher). On any fault kind (`error`, `frozen`,
+   `dark`) past the bound: rung 1, the app way back by the four-call route
+   (stop, poll until neither the shell nor error, start the old app, poll
+   running), then wait a bounded time for a FRESH frame (new `seq`, fresh
+   `X-Frame-Age-Ms`); rung 2, if step 0 read 0, the one root command over
+   ssh, then the same wait; rung 3, give up for a cooldown. One
+   `camera_recovery` row per rung attempted (`rung`, `outcome`, `since`,
+   `blind_for_s` when the frame returned, `bound_s`), the key declared in
+   BOTH `row_keys` modules, a counter on `tick_summary` for the rest. A
+   flapping camera is not restarted in a loop: attempts per hour are bounded
+   and the bound is on the row. The daemon restart is one process's wedge
+   (the 2026-09-28 rule); the ssh key path comes from the environment with
+   no code default, the command is a constant, nothing of the Pi's enters an
+   argv but that constant.
+3. **Tests, red first.** The fixture is the 2026-10-23 stall by the
+   production path (an `error` fault, then `frozen`, a refused fetch); the
+   pre-fix code is seen to fire nothing. The Pi calls are stubbed and the
+   test asserts the CALL sequence and the wait; an arm with step 0 read
+   non-zero asserts rung 2 is skipped and the row says UNAVAILABLE; a
+   flapping arm asserts the per-hour bound. A test of this must not be able
+   to restart the real Pi: the stub is the fixture's, asserted by
+   `inspect.signature` against the production caller.
+4. **Dry run then live.** The committed helper is driven with `DRY_RUN=1`
+   printing argv against the live Pi's status before any live arm. The first
+   live firing is OWED: nobody fakes a stall on the robot (its session is
+   not a bench); results name the read that will be taken when the next
+   outage comes (the row, the Pi's app status before and after, the first
+   fresh frame).
+5. Replays per the perception rule (`~/bench-archive/31`); the receipt
+   names skipped gates; the perception restart ordered
+   (`tools/restart_ordered.py`). Results: step 0's number, the bound and its
+   census, which rung each of the 47 outages would have reached, the suite
+   count, row 2.1 moved.
+
+Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no
+`docker exec`; no `pkill`; the Pi routes are exactly the ones named above and
+nothing else; the ssh key is never printed, copied or put in a message; no
+secret on a command line; counts by default (decision 107); `-m "not live"`;
+report once at DONE in the fixed shape.

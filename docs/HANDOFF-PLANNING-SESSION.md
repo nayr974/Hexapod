@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 18:41Z: RYAN ANSWERED 109: "the camera is already fixed. I would prefer the boxes do any fix themselves". Effect (a) in full: gx10-1 owns the camera's recovery, the app way back then `sudo -n systemctl restart reachy-mini-daemon` from its own Pi login, on any fault kind past a bound from the 47-outage census, one row per rung; brief 275 (gx10-1, after 274); CLAUDE.md's Pi line amended, incident recorded; the GET-only allowlist withdrawn by his word. OPEN ON RYAN: the standing five.
+
 ## 2026-10-24 18:35Z: RYAN on gx10-1's 10:00Z to 18:21Z gap: "the power was off". Cause closed; no box fault. OPEN ON RYAN: 109 and the standing five.
 
 ## 2026-10-24 18:29Z: gx10-1 WAS DOWN HARD 10:00:00Z to 18:21:02Z (8 h 21 m): journal stops mid-stream, no shutdown entry, zero fault lines in the last ten minutes; power loss or hard reset, cause not claimed; console login 18:25:10Z. Units bring brain, engine and perception back unaided (perception queued After=brain). gates272b died mid-suite, LOST MEASUREMENT not red; 272 rebased onto d79232fb and re-armed as gates272c 18:28Z. Owed by gx10-1 after 272: the live window_base census for 260. OPEN ON RYAN: what happened to gx10-1 at 10:00Z; 109 and the standing five.
