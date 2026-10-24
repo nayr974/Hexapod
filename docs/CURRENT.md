@@ -227,8 +227,14 @@ decision service):
    clear of 09:30Z for the real receipt. 262's SCAN DONE (4d1da56c, LIGHT
    gates262b: curiosity and reverie pages served by the prefix scan, `needs`
    strings gone, the last console literals imported from their writers; LIVE
-   c3bfebc4 01:53:59Z). Then 264 (the reflective `last.<faculty>` seed stamp reads as a fire; a fire
-   gets its own field, absent until a pass runs). Then 106 on Ryan's word.
+   c3bfebc4 01:53:59Z). 264 DONE (3021898d, LIGHT: `fired` carries
+   `last_<name>_fired_at`, written by `residents.stamp` alone, absent on a
+   faculty that never ran; `last` stays the scheduler's seed; row 4.3 belief
+   moved; publish gx10-1's). NOW the 07:30Z timer-collision demonstration (an
+   arm at a 7200 s ceiling over the span in hand, the refusal recorded, re-arm
+   clear). Then 252 (the boot probe that latches), 250 (a job that loses its
+   output records success), 260's amendment (the departure row carries
+   `absent_for_s`; `resolved_at` one type). Then 106 on Ryan's word.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
