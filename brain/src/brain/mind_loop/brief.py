@@ -496,8 +496,26 @@ SECTIONS: tuple[tuple[str, Any], ...] = (
 
 
 def top_curiosity(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """The highest-salience open question (`curiosity.py:168-204`, rule 11)."""
-    open_rows = [r for r in rows if str(r.get("status") or "open") in ("open", "pursuing")]
+    """The highest-salience open question (`curiosity.py:168-204`, rule 11).
+
+    **BRIEF 277 STEP 3: READING DOES NOT WEB-SEARCH A GLANCE.** This is the
+    picker that puts a curiosity in front of the inner life's research pass
+    (4.2), and an arm born of the head turning toward an object is not a
+    question research can answer -- "a bottle has appeared where there was
+    none" resolves by LOOKING, which is the path that armed it, or it
+    expires by its refractory and 6.2's decay. View arms were 81.7% of all
+    arming events when this was written (results 277 step 0), so leaving
+    them in meant the pass was mostly offered glances.
+
+    They are skipped HERE rather than at the arm, because the arm is still
+    worth having: it is what makes the robot dwell on the thing and what the
+    night reads. Only the research picker is wrong to take it.
+    """
+    from mind.residents import VIEW_ORIGIN
+
+    open_rows = [r for r in rows
+                 if str(r.get("status") or "open") in ("open", "pursuing")
+                 and str(r.get("origin") or "") != VIEW_ORIGIN]
     if not open_rows:
         return None
     return max(open_rows, key=lambda r: as_float(r.get("salience")))

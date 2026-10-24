@@ -637,3 +637,145 @@ rehydration artefacts.
   presence contributed no gap because they have never been absent. No
   threshold was used to get there — the discriminator is "has a second
   presence interval", which is exact.
+
+## Steps 1-4 (gx10-2, 2026-10-24)
+
+### 1. The bound, and why p90
+
+`brain/src/brain/social/moment.py` now declares:
+
+    VIEW_NEW_AFTER_S = 10578.2
+
+**It is section 0.3.3's all-time p90 of the room leave-to-return gap**, n
+1,037 over 42 days, nearest-rank, folded by gx10-1 from `object.enter` /
+`object.leave` per label. Written from the ALL-TIME series on gx10-1's
+instruction; the last-7-day series (n 84, p50 640.8 s against all-time
+188.0 s) is quoted as the sensitivity check only, and its p90 is 25,702.3 s
+— higher than this bound, so under recent conditions this value admits MORE
+than the recent data would. The bound errs toward arming.
+
+**Why p90 and not the median.** The bound governs RETURNS ONLY. A label the
+map has never held has not been seen since the map was seeded and is new
+whatever this number says, so a large bound cannot suppress a genuinely
+first-time object; it can only delay re-asking about something already seen,
+which is the noise Ryan named. The cost is one-sided and the generous
+direction is up. p50 (188.0 s) would have admitted a return after three
+minutes as a new object, which is the flicker regime: 57.8% of all observed
+gaps are under 300 s.
+
+**The caution travels with the number** (section 0.3.4, and it is gx10-1's
+finding rather than mine): the distribution comes from 8 labels, five of
+which never armed anything, while 22 of the 25 `view.object` arms are for
+labels with exactly ONE room interval and no gap at all — 5,012 of 5,020
+arming events, 99.84%, `glasses` alone 1,931 times for a label that has
+never left the room. **So a bound of any size inverts this population
+rather than trimming it, and the exact value matters far less than its
+existence.** It is written from the measured series anyway, because a number
+chosen by analogy is what the rule forbids. The constant carries all of this
+at its definition, not only here.
+
+### 2. New means new to the ROOM
+
+`interesting_view` compared KEYS against the previous payload. It now takes
+the label memory, a clock and the bound, and admits an object only when it
+is in view AND its LABEL is new — absent from the map, or last seen at least
+the bound ago. The key comparison is gone.
+
+`Moment` keeps `_label_last_seen` beside the `_room_seen` payload it already
+kept, on the brain's clock. Both are seeded from the first room payload
+after boot and **nothing in that payload is an edge**, so a restart does not
+re-ask about the furniture; the map is stamped AFTER the verdict, because
+stamping first would make every label zero seconds old for ever.
+
+With no map or no clock the reader REFUSES rather than admits. An unbuilt
+memory must not re-open the thing it was built to close: defaulting to "new"
+would have made the narrowed writer arm on every object on every tick, which
+is worse than the fault. That is pinned.
+
+**The defect reproduced on the pre-fix code, same fixture, both directions:**
+
+    PRE-FIX,  lamp re-keyed one second later: (True, 'object', 'lamp')
+    POST-FIX, same fixture:                   (False, None, None)
+
+### 3. The question names the event, and the arm says how it was born
+
+`"What changed about <label>?"` → `"A <label> has appeared where there was
+none"`. Nothing had changed about the lamp; it had been re-keyed.
+
+`mind.residents.VIEW_ORIGIN = "view"` is the one constant the writer
+(`social/moment.py`) and the reader (`mind_loop/brief.py`) share; neither
+spells it. `arm_curiosity` grew an `origin` parameter defaulting to the
+faculty, so every existing caller is unchanged, and the ledger row now
+carries `payload["origin"]` rather than a second spelling of the same fact.
+
+### 4. Reading does not web-search a glance
+
+The picker is `brain/src/brain/mind_loop/brief.py:top_curiosity` — the
+function that puts one open curiosity in front of the inner life's research
+pass (4.2). It now skips `origin == VIEW_ORIGIN`. View arms were 81.7% of
+all arming events (section 0.1), so the pass was mostly being offered
+glances.
+
+Skipped at the PICKER and not at the arm: the arm is still what makes the
+robot dwell and what the night reads. Only research is wrong to take it. An
+arm with no origin, or an unfamiliar one, stays eligible, so the back
+catalogue is not quietly dropped.
+
+**THE AFTER-READ FOR THIS STEP CANNOT BE TAKEN, and that is gx10-1's finding
+in section 0.2, not an omission here.** There is no before-figure: the quiet
+pass hands the model a constant observation and the MODEL picks which open
+question to chase, so nothing records which arm it acted on. 0 of 467
+`mind.inner_life` rows name a `view.*` subject, and that is a MISSING PATH
+on a path that fires, not a zero. The picker-skip test pins the code; a live
+after-read cannot distinguish "skipped a view arm" from "never considered
+one". Making the pass record its chosen arm is a rider or its own brief and
+is not done here.
+
+### 5. Tests, and what was red first
+
+`tests/rules/test_277_an_object_earns_a_curiosity_only_when_it_is_new.py`,
+17 arms: the bound's value, the re-key refusal, the return past the bound,
+just-under against just-over, a never-seen label, out of view, the refusing
+fallback, the activity path unchanged, `seen_labels` against a junk payload,
+the five seeding arms through `Moment._interesting_view`, and the three
+picker arms.
+
+**Exact equality at the bound is deliberately NOT asserted.** `(T0 +
+VIEW_NEW_AFTER_S) - T0` is 10578.199999999953, not 10578.2, so an arm
+pinning the `>=` branch at the nominal bound would pin a floating-point
+artefact of the stamps it chose and flip with a different `T0`. The arm
+asserts one second either side instead, which pins the comparison and not
+the arithmetic.
+
+**Two existing arms went red and were updated rather than worked around.**
+`test_social_explore_restlessness.py`'s direction-filter arm called
+`interesting_view` with no map, so the refusing fallback caught it; it now
+passes an EMPTY map, which makes its mug new on any bound and leaves the
+direction filter as the only thing those three assertions can be testing.
+The second was a SIGNATURE PIN asserting `params == {"room", "previous"}`,
+written to stop a head pose being added to this filter. It fired correctly.
+The set is widened to the five parameters with the reason, and a second
+assertion now states the invariant the pin exists for directly: no parameter
+whose name carries `yaw`, `pose` or `head`.
+
+Suite: `tests/rules` **7216 passed, 23 skipped** (7199 before this landing;
++17 is exactly this file, and the two repaired arms were already counted).
+
+### 6. Owed, and one finding handed on
+
+- The after-count a day after the publish (step 5), against section 0.1's
+  before-table. Existing `view.object.*` rows are LISTED in section 0.1.1
+  and LEFT: a memory reset is Ryan's (decision 14).
+- The step 3 after-read is not takeable; see above.
+- **Two comments in `perception/` claim in the present tense that the sole
+  writer of the event this whole distribution rests on is unreachable.**
+  `objects.py:864` says "Unreachable on this slice; `Viewpoints` is frozen
+  at one" and `persistence.py:489-491` says `object_should_leave` "Returns
+  False for every real input on this slice", while `objects.py:824-830`'s
+  docstring eleven lines above says "THIS IS THE CALL
+  `persistence.object_should_leave` HAS BEEN WAITING FOR ... It stops being
+  free the moment the head moves" and `self.viewpoint += 1` is right there.
+  gx10-1 reports 197,762 `object.leave` rows. Both stale comments verified
+  in the tree by gx10-2 at the lines quoted. **Not touched here**: they are
+  under `perception/`, which would make this receipt FULL for a comment
+  edit. Handed to planning as a candidate brief.

@@ -216,12 +216,23 @@ def test_an_OBJECT_change_counts_only_in_the_direction_it_is_looking():
     unplaced = {"gist": {"activity": "desk"},
                 "objects": [{"key": "o1", "label": "a mug", "bearing_deg": None}]}
 
-    assert moment_mod.interesting_view(room=near, previous=was) == (
-        True, "object", "a mug")
-    assert moment_mod.interesting_view(room=far, previous=was)[0] is False
+    #: BRIEF 277: the reader now needs the label memory and a clock as well as
+    #: the payload, so every call here supplies them. An EMPTY map is passed
+    #: deliberately: "a mug" has never been seen, so it is new on any bound and
+    #: the DIRECTION FILTER is the only thing these three arms can be testing,
+    #: which is what this test is for.
+    seen: dict[str, float] = {}
+    now = 1_000_000.0
+
+    def view(room):
+        return moment_mod.interesting_view(
+            room=room, previous=was, label_last_seen=seen, now=now)
+
+    assert view(near) == (True, "object", "a mug")
+    assert view(far)[0] is False
     #: An object perception could not place must not hold the head: a missing
     #: bearing is NOT in view, rather than defaulting to centre.
-    assert moment_mod.interesting_view(room=unplaced, previous=was)[0] is False
+    assert view(unplaced)[0] is False
     assert moment_mod.VIEW_NEAR_DEG == 5.0
 
 
@@ -262,10 +273,20 @@ def test_the_view_filter_TAKES_NO_HEAD_POSE():
     import inspect
 
     params = set(inspect.signature(moment_mod.interesting_view).parameters)
-    assert params == {"room", "previous"}, (
+    #: BRIEF 277 WIDENED THIS SET, AND THE GUARD IS UNCHANGED IN SUBSTANCE.
+    #: The reader gained the label memory, the clock and the bound so that a
+    #: re-keyed object stops earning a question; none of the three is a head
+    #: pose, and the invariant this test exists for is that no head pose is
+    #: subtracted from a `head_camera` bearing. The set is pinned EXACTLY --
+    #: not merely checked for yaw -- so the next parameter is argued for
+    #: here too rather than slipped in.
+    assert params == {"room", "previous", "label_last_seen", "now",
+                      "new_after_s"}, (
         f"interesting_view grew a parameter: {sorted(params)}. If a head pose is "
         "wanted here it must be reconciled with the head_camera frame first, not "
         "subtracted from a bearing already measured in it.")
+    assert not [p for p in params if "yaw" in p or "pose" in p or "head" in p], (
+        "no head pose enters this filter; see the docstring")
 
 
 def test_an_ACTIVITY_change_is_room_wide_because_the_gist_carries_no_bearing():
@@ -278,7 +299,8 @@ def test_an_ACTIVITY_change_is_room_wide_because_the_gist_carries_no_bearing():
     """
     was = {"gist": {"activity": "desk"}, "objects": []}
     now = {"gist": {"activity": "cooking"}, "objects": []}
-    assert moment_mod.interesting_view(room=now, previous=was) == (
+    assert moment_mod.interesting_view(
+        room=now, previous=was, label_last_seen={}, now=1_000_000.0) == (
         True, "activity", "cooking")
     #: And it holds even with every object out of view, which is the case that
     #: would have been lost to a direction filter applied to the activity.

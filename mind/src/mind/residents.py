@@ -456,6 +456,16 @@ def expired_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, d
 SENTENCE_FIELD = "question"
 
 
+#: BRIEF 277: HOW A QUESTION WAS BORN, not which module typed it.
+#: `origin` has always been the faculty name, which answers a different
+#: question from the one its readers ask. An arm born of the head turning
+#: toward something carries this instead, and `brief.top_curiosity` skips it:
+#: a glance resolves by LOOKING, not by a web search. Reader and writer share
+#: it as one constant -- `brain/social/moment.py` writes it,
+#: `brain/mind_loop/brief.py` reads it, and neither spells it.
+VIEW_ORIGIN = "view"
+
+
 def arm_curiosity(
     store: StoreLike,
     *,
@@ -469,6 +479,7 @@ def arm_curiosity(
     about: str | None = None,
     person: str | None = None,
     beat_ids: Sequence[str] = (),
+    origin: str | None = None,
 ) -> str:
     """`inner_voice.py:655`, `curiosity.py:50-59,290-313`: the durable arm.
 
@@ -485,7 +496,9 @@ def arm_curiosity(
         "question": truncate(question, 2000),
         "topic": about,
         "status": existing.get("status") or "open",
-        "origin": faculty,
+        #: 277: defaults to the faculty, so every existing caller is
+        #: unchanged; a caller that knows how the question was born says so.
+        "origin": str(origin or faculty),
         "ephemeral": False,
         "salience": ARM_SALIENCE,
         "trigger": {
@@ -514,7 +527,9 @@ def arm_curiosity(
             "session_id": None,
             "key": key,
             "question": payload["question"],
-            "origin": faculty,
+            #: The ledger row carries the SAME origin as the state row: two
+            #: spellings of one fact is how this family goes wrong.
+            "origin": payload["origin"],
             "ephemeral": False,
             "salience": ARM_SALIENCE,
         },
@@ -1263,6 +1278,7 @@ __all__ = [
     "live_arms",
     "load_reflective",
     "note_for_key",
+    "VIEW_ORIGIN",
     "read_curiosities",
     "record_reflective_fire",
     "resolve",

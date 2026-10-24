@@ -632,8 +632,67 @@ def explore_period_s(
 VIEW_NEAR_DEG = (BUCKET_RANGE_DEG / N_BUCKETS) / 2.0
 
 
+#: BRIEF 277 (Ryan, RYAN-DECISIONS 111: "what's the purpose of the object
+#: curiosities? they seem like noise" -> "Narrow the writer for now").
+#: HOW LONG A LABEL MUST HAVE BEEN OUT OF THE ROOM BEFORE ITS RETURN IS NEW.
+#:
+#: DERIVED, from results 277 section "Step 0 (gx10-1)": the all-time
+#: distribution of gaps between a label LEAVING the room payload and
+#: RETURNING, folded from `object.enter`/`object.leave` -- `room_now.objects`
+#: is `objects.model.admitted()` and nothing else, so that pair per label IS
+#: room presence. n = 1,037 gaps over 42 days, nearest-rank. **This value is
+#: the p90: 10,578.2 s.**
+#:
+#: WHY p90 AND NOT THE MEDIAN. The bound governs RETURNS ONLY. A label absent
+#: from the map has never been seen since the map was seeded and is new
+#: whatever this number says, so a large bound cannot suppress a genuinely
+#: first-time object -- it can only delay re-asking about something the robot
+#: has already seen, which is precisely the noise Ryan named. The cost of
+#: this number is therefore ONE-SIDED, and the generous direction is up.
+#:
+#: SENSITIVITY, not the basis (gx10-1's instruction): the last-7-day series
+#: (n 84) has p50 640.8 s against all-time 188.0 s, a 3.4x difference that is
+#: temporal rather than compositional, and its p90 is 25,702.3 s -- higher
+#: than this bound, so under recent conditions this value admits MORE than
+#: the recent data would. It errs toward arming, not away.
+#:
+#: THE CAUTION THAT TRAVELS WITH IT (results 277 section 0.3.4): the
+#: distribution comes from 8 labels and five of them never armed anything.
+#: 22 of the 25 `view.object` arms are for labels with exactly ONE room
+#: interval and NO gap at all -- never absent once in 42 days -- and they
+#: hold 5,012 of 5,020 arming events (99.84%); `glasses` armed 1,931 times
+#: for a label that has never left the room. So a bound of ANY size inverts
+#: this population rather than trimming it, and the exact value matters far
+#: less than its existence. It is written from the measured series anyway,
+#: because a number chosen by analogy is the thing the rule forbids.
+VIEW_NEW_AFTER_S = 10578.2
+
+
+def seen_labels(room: Any) -> set[str]:
+    """Every object LABEL in a room payload. The map's unit, and the edge's.
+
+    A KEY is not an object: the tracker re-keys a static shelf whenever its
+    track drops and re-forms, which is fault (1) in brief 277. The label is
+    what the question is about and what the person in the room would call
+    the same thing, so the memory is per label.
+    """
+    if not isinstance(room, dict):
+        return set()
+    out = set()
+    for entry in room.get("objects") or []:
+        if not isinstance(entry, dict):
+            continue
+        label = entry.get("label") or entry.get("key")
+        if label:
+            out.add(str(label))
+    return out
+
+
 def interesting_view(
     *, room: Any, previous: Any,
+    label_last_seen: Mapping[str, float] | None = None,
+    now: float | None = None,
+    new_after_s: float = VIEW_NEW_AFTER_S,
 ) -> tuple[bool, str | None, str | None]:
     """Does the room report a change worth staring at? -> (yes, why, subject).
 
@@ -681,12 +740,35 @@ def interesting_view(
             return False
         return abs(float(at)) <= VIEW_NEAR_DEG
 
+    def new_to_the_room(label: str) -> bool:
+        """BRIEF 277: new means new TO THE ROOM, not new to the tracker.
+
+        A label absent from the map has not been seen since the map was
+        seeded, so it is new. A label the map holds is new only if it has
+        been gone at least the bound -- which is what makes a re-keyed shelf
+        stop earning a question, since its last sighting is this tick or the
+        one before.
+
+        With no map or no clock this falls back to REFUSING, not admitting:
+        an unbuilt memory must not re-open the thing it was built to close.
+        """
+        if label_last_seen is None or now is None:
+            return False
+        last = label_last_seen.get(label)
+        if last is None:
+            return True
+        return (now - float(last)) >= float(new_after_s)
+
     objects = [o for o in (room.get("objects") or []) if isinstance(o, dict)]
-    before = {str(o.get("key")) for o in (was.get("objects") or [])
-              if isinstance(o, dict)}
+    #: THE KEY COMPARISON IS GONE. It was `key not in before`, and a new key
+    #: is not a new object: `perception/objects.py` re-mints a key for a
+    #: label it already holds (its own `object.re_mint` row counts 246,183 of
+    #: them, 57.8% with `since_last_seen_s` exactly 0.0), so furniture
+    #: re-asked the same question for ever.
     for entry in objects:
-        if str(entry.get("key")) not in before and near(entry):
-            return (True, "object", str(entry.get("label") or entry.get("key")))
+        label = str(entry.get("label") or entry.get("key"))
+        if near(entry) and new_to_the_room(label):
+            return (True, "object", label)
     return (False, None, None)
 
 
@@ -1039,6 +1121,12 @@ class Moment:
         #: robot and has no business in the store. `None` means the first tick,
         #: where there is no edge by construction -- a change needs a before.
         self._room_seen: dict[str, Any] | None = None
+        #: BRIEF 277: THE MEMORY LIVES WHERE THE EDGE LIVES. `_room_seen` is
+        #: the last payload; this is when each LABEL was last in one, on the
+        #: brain's clock. Both are this process's, so both are seeded on the
+        #: first payload after boot -- see `_interesting_view`.
+        self._label_last_seen: dict[str, float] = {}
+        self._labels_seeded = False
         #: The subject of the curiosity already noted for the CURRENT interesting
         #: view, so a thing it is still staring at is not re-noted every tick.
         #: "one curiosity is noted, not one per tick" is the brief's own
@@ -1505,8 +1593,29 @@ class Moment:
         """
         from ..turn.gates import read_room
         room = read_room(self._store)
-        verdict = interesting_view(room=room, previous=self._room_seen)
+        now = self._wall()
+        #: **THE FIRST PAYLOAD AFTER BOOT SEEDS THE MAP AND IS NOT AN EDGE**
+        #: (planning's ruling, 277 amendment 2). Without this a restart finds
+        #: an empty map, every label in the room is "never seen", and the
+        #: robot re-asks about the furniture -- the exact failure the brief
+        #: exists to end, reintroduced by the fix. It is the same rule
+        #: `interesting_view` already applies to a missing `previous`, and
+        #: the seed happens even when that branch would have returned early.
+        if isinstance(room, dict) and not self._labels_seeded:
+            self._labels_seeded = True
+            for label in seen_labels(room):
+                self._label_last_seen[label] = now
+            self._room_seen = room
+            return (False, None, None)
+        verdict = interesting_view(
+            room=room, previous=self._room_seen,
+            label_last_seen=self._label_last_seen, now=now)
+        #: STAMPED AFTER THE VERDICT, never before: the comparison is against
+        #: the PREVIOUS sighting, so stamping first would make every label
+        #: zero seconds old and nothing would ever be new.
         if isinstance(room, dict):
+            for label in seen_labels(room):
+                self._label_last_seen[label] = now
             self._room_seen = room
         return verdict
 
@@ -1530,11 +1639,19 @@ class Moment:
             return
         self._view_noted = token
         try:
+            from mind.residents import VIEW_ORIGIN
+
             from mind import residents
         except Exception:
             return
         what = subject or why
-        question = (f"What changed about {what}?" if why == "object"
+        #: BRIEF 277 STEP 2: THE QUESTION NAMES THE EVENT. "What changed
+        #: about <label>?" was not a real open question -- nothing had
+        #: changed about the lamp, it had merely been re-keyed -- and the
+        #: only consumer that acted on a curiosity web-searched it. An
+        #: object view is now the appearance itself, said as the event.
+        question = (f"A {what} has appeared where there was none"
+                    if why == "object"
                     else f"What is going on with {what}?")
         #: A STABLE `arm_id`, not a timestamped one. `loom.py:201` builds
         #: `f"{prefix}{int(now*1000):x}"` because each realization is a new
@@ -1552,7 +1669,14 @@ class Moment:
                 #: re-arm faster than the longest it could have been looked at.
                 #: One number, one source -- `EXPLORE_SPAN` again.
                 refractory_s=EXPLORE_PERIOD_S[1] * EXPLORE_SPAN,
-                about=what)
+                about=what,
+                #: BRIEF 277 STEP 2: A GLANCE IS NOT A THOUGHT, and a reader
+                #: must be able to tell them apart. `arm_curiosity` defaults
+                #: `origin` to the FACULTY, which for every arm from this
+                #: file is `brain.social.moment` -- true, and useless to the
+                #: reading faculty, which wants to know how the question was
+                #: born rather than which module typed it.
+                origin=VIEW_ORIGIN)
         except Exception:
             #: A curiosity that cannot be written must not cost the tick: this
             #: runs inside `Store.set`'s hook chain, where an exception delays

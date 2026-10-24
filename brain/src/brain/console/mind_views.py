@@ -30,7 +30,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-from mind.route import DURABLE_MEMBER, DURABLE_STATE as DURABLE_INTENT_STATE
+from mind.route import DURABLE_MEMBER
+from mind.route import DURABLE_STATE as DURABLE_INTENT_STATE
 
 from ..mind_loop.presence import WAKE_EVENT
 from ..row_keys import (

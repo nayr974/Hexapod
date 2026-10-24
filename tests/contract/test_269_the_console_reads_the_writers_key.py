@@ -26,12 +26,11 @@ from datetime import date
 from typing import Any
 from zoneinfo import ZoneInfo
 
-import pytest
 from mind.common import read_state, write_state
+from mind.nightly import Digest as Context
 
 from mind import becoming, intentions
 from mind import route as route_engine
-from mind.nightly import Digest as Context
 
 from .test_console_api import auth
 

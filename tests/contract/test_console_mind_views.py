@@ -130,7 +130,8 @@ def _seed(store) -> str:
     #: three empty tables. The member now comes from the writer's own
     #: constant; `tests/contract/test_269_the_console_reads_the_writers_key.py`
     #: builds the row by calling `add_durable` outright.
-    from mind.route import DURABLE_MEMBER, DURABLE_STATE as DURABLE_INTENT_STATE
+    from mind.route import DURABLE_MEMBER
+    from mind.route import DURABLE_STATE as DURABLE_INTENT_STATE
     write_state(store, DURABLE_INTENT_STATE, {DURABLE_MEMBER: [
         {"id": "i-1", "speaker": "Ryan", "intent": "fix the light", "status": "open"},
         {"id": "i-2", "speaker": "Ryan", "intent": "call the shop", "status": "resolved"},
