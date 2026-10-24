@@ -271,8 +271,10 @@ decision service):
    `_run_capped` returned SUCCESS on every non-raising path, discarding the
    handler's status; a handler may now return skipped/held/misfire/unavailable,
    `error` only by raising; `source='integration'` is four writers under three
-   discriminator keys; publish gx10-1's next gated restart). NOW 260's amendment (the departure row carries
-   `absent_for_s`; `resolved_at` one type), 260's second amendment (the window's
+   discriminator keys; publish gx10-1's next gated restart). 260's departure amendment DONE (9484762b, LIGHT:
+   `absent_for_s` on the departure close from the same accessor `/health` uses,
+   None when no absence was judged, in the EQUALITY set; `resolved_at` one type,
+   the one float row listed; publish gx10-1's). NOW 260's second amendment (the window's
    base is the room's drained instant, not the gateway's), 271 (Ryan's
    rulings 106 (a) and 104 (b): a hedge on "be quiet" acts, an OPEN
    conversation closes by 30 s of silence; built on 260's amendments; his asks

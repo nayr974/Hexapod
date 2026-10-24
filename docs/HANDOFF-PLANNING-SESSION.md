@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-24 05:39Z: gx10-2 DONE 260's departure amendment (9484762b, LIGHT): `absent_for_s` rides the departure close row from the accessor `/health` derives from, None when no absence was judged; `resolved_at` one type at both writers, the one float row listed. Results 260's 8.3 part: a lint whose output is discarded is not a lint. 8.4: the memory reset is an intent (decision 14, 2026-10-01), so the no-repair call rests on cost; my 2026-09-23 citation was the saying, not the ruling, corrected in 260's amendment. Publish gx10-1's. gx10-2 next: the window base (a), 271, 269. OPEN ON RYAN: 109 and the standing five.
+
 ## 2026-10-24 05:09Z: RULED on gx10-2's objection (gx10-1 concurring): 260's "base written on the decision's row" is withdrawn; the base used goes as one key on the `turn_marks` row at the drained edge, the addressing close row carrying none (320 addressing rows against 12,598 turn_marks; a close row could report the base in force at the close, not the one measured). The memory-reset premise sourced to Ryan's 2026-09-23 word. 271 step 2 aligned. gates260c running on gx10-2 to 06:05Z. OPEN ON RYAN: 109 and the standing five.
 
 ## 2026-10-24 04:52Z: RYAN ("why is the only lever mine, the boxes have access to and control the robot"): gx10-1's GET-only Pi allowlist is widened to the two app calls and it is sent to recover the camera now (he is reachable, the app-restart rule's condition), reading whether its login has root for the daemon restart. Decision 109 opened: whether gx10-1 owns camera recovery outright. OPEN ON RYAN: 109 and the standing five.
