@@ -312,7 +312,13 @@ decision service):
    260's second amendment DONE (c124382a, LIGHT, 10,267 passed: the
    window's base is re-stamped when the `body.speaker` row lands, on the
    brain's monotonic clock at the write, results 260's 10.2 part; publish
-   gx10-1's). NOW 269 (the intents
+   gx10-1's). AHEAD OF 269, Ryan's asks: NOW 277 (an object earns a
+   curiosity only when its label is new to the room, the question names the
+   event, reading does not web-search a glance; decision 111 "Narrow the writer
+   for now"), then 278 (the misheard turns become a test set: the gateway keeps
+   each utterance's audio in a bounded ring, a console "misheard" flag with his
+   correction, `tools/stt_score.py` as the bench for every transcriber lever).
+   Then 269 (the intents
    key, the Reverie card's route, the curiosity page's paging, `returned` and
    `total` on every list route).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
