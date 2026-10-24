@@ -84,29 +84,72 @@ def test_AN_EMPTY_STORE_IS_AN_EMPTY_PAGE_AND_NOT_AN_ERROR(seeded):
     assert body["absent"] == {}, "an empty store is not a failed read"
 
 
-def test_NEWEST_FIRST_AND_AN_UNDATED_ROW_SORTS_LAST(seeded):
-    """The order is the state row's `updated_at`, which the store stamps on
-    every write -- so no writer can backdate one into the top of his list.
+class _RowsOnly:
+    """A store that answers `query` with rows handed to it and nothing else.
 
-    **AN UNDATED ROW SORTS LAST AND THAT IS THE POINT.** An unknown age is
-    not a fresh one; sorting it first would put a row nobody can date at the
-    head of the list for ever, which is this layer's "absent is not zero" in
-    its ordering form.
+    **IT EXISTS BECAUSE THE REAL STORE CANNOT PRODUCE THE ROW UNDER TEST.**
+    `state.updated_at` is `NOT NULL` and `Store.set` writes it from
+    `utcnow()` on every write, discarding any `updated_at` in the payload, so
+    no writer can make a row this view fails to date. The `-math.inf` branch
+    is a guard against a stamp that cannot be PARSED, and a double is the
+    only honest way to reach it -- said here rather than left as a fixture
+    that looks like a store and is not one.
     """
-    arm(seeded, arm_id="loom-old", question=Q1, now=1_790_000_000.0)
-    arm(seeded, arm_id="loom-new", question=Q2, now=1_790_000_000.0)
-    #: The store stamps `updated_at` itself, so the second write is the newer
-    #: row whatever `now` the writer was handed.
-    body = domain_views.curiosity_items(seeded)
 
-    assert [it["slug"] for it in body["items"]][0] == "loom-new"
+    def __init__(self, rows):
+        self._rows = rows
 
-    #: A row with no stamp at all, written straight to the store because no
-    #: writer produces one -- which is why it is built here and said so.
-    seeded.set("state", "curiosity.undated", {"json": {"question": "no stamp"}},
-               writer="test-262")
-    ordered = [it["slug"] for it in domain_views.curiosity_items(seeded)["items"]]
-    assert ordered[-1] == "undated", ordered
+    def query(self, table, **kw):
+        assert table == "state"
+        return list(self._rows)
+
+
+def _row(slug: str, updated_at, question: str = "q"):
+    return {"key": f"curiosity.{slug}", "updated_at": updated_at,
+            "json": {"question": question}}
+
+
+def test_262c_NEWEST_FIRST_BY_THE_ROWS_OWN_COLUMN():
+    """Deterministic, because the stamps are given rather than raced for.
+
+    **THE ARM THIS REPLACES WAS FLAKY AND SAID SO ONLY UNDER LOAD.** It wrote
+    two rows through the writer and asserted which was newer; both landed in
+    the same `updated_at` resolution, so it passed on a tie and returned
+    `['loom-new', 'undated', 'loom-old']` the first time the whole contract
+    suite ran it. A test whose subject is an ORDER must control the quantity
+    it orders by.
+    """
+    rows = [_row("older", "2026-10-01T00:00:00Z"),
+            _row("newest", "2026-10-23T00:00:00Z"),
+            _row("middle", "2026-10-10T00:00:00Z")]
+    body = domain_views.curiosity_items(_RowsOnly(rows))
+    assert [it["slug"] for it in body["items"]] == ["newest", "middle", "older"]
+
+
+def test_262c_A_STAMP_THAT_CANNOT_BE_READ_SORTS_LAST():
+    """**UNREADABLE, NOT UNDATED** -- and 262's original arm for this tested
+    neither. It seeded a payload with no `ts`, which does nothing: `ts` is a
+    column and the row still carried an `updated_at`. This drives the branch
+    that actually exists, with a stamp `_epoch` returns `None` for.
+
+    An unknown age is not a fresh one: sorting it first would park a row
+    nobody can date at the head of his list for ever.
+    """
+    rows = [_row("unreadable", "not-a-timestamp"),
+            _row("older", "2026-10-01T00:00:00Z"),
+            _row("newest", "2026-10-23T00:00:00Z")]
+    ordered = [it["slug"] for it in
+               domain_views.curiosity_items(_RowsOnly(rows))["items"]]
+    assert ordered == ["newest", "older", "unreadable"], ordered
+
+
+def test_262c_THE_ORDER_LINE_DOES_NOT_CLAIM_AN_UNDATED_ROW():
+    """The response's own `order` string is a published claim and was false:
+    it promised a row that `Store.set` makes impossible. Pinned so the
+    sentence cannot drift back."""
+    body = domain_views.curiosity_items(_RowsOnly([]))
+    assert "undated" not in body["order"], body["order"]
+    assert "cannot be read" in body["order"]
 
 
 def test_THE_PAGE_IS_BOUNDED_AND_more_SAYS_WHETHER_ANOTHER_EXISTS(seeded):

@@ -117,6 +117,28 @@ def load(store: StoreLike) -> dict[str, Any]:
     return state
 
 
+#: **THE SENTENCE FIELD, AND BELIEF IS THE ONE THAT NEEDS A FALLBACK.** A
+#: conjecture carries no `verdict` until it graduates (`:225` fills it,
+#: `:216` clears it on demotion), so this module has always rendered an
+#: un-graduated cell as its KEY -- `graduations()` did it inline. That
+#: expression now has ONE owner, `cell_sentence()` below, which both
+#: `graduations()` and the console call rather than spelling it twice.
+SENTENCE_FIELD = "verdict"
+
+
+def cell_sentence(cell: Mapping[str, Any], key: str) -> str:
+    """A conjecture's sentence: its verdict, or its key until it graduates.
+
+    **262 amendment.** This was `str(cell.get("verdict") or key)` written out
+    at `graduations()` and nowhere else, which made it unavailable to the
+    console -- so the console had no way to render an un-graduated cell and
+    would have shown a blank line for every conjecture still earning. Lifted
+    here so the two readers cannot drift: the console asserts equality with
+    this function rather than reproducing the `or`.
+    """
+    return str(cell.get("verdict") or key)
+
+
 def cell_key(bucket: str, event: str) -> str:
     return f"{bucket}:{event}"
 
@@ -259,7 +281,7 @@ def graduations(store: StoreLike, day: str) -> list[str]:
             continue
         at = cell.get("graduated_at")
         if at is not None and local_date(as_float(at)) == day:
-            out.append(str(cell.get("verdict") or key))
+            out.append(cell_sentence(cell, key))
     return out
 
 

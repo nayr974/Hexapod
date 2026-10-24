@@ -165,6 +165,13 @@ def save(store: StoreLike, state: Mapping[str, Any]) -> bool:
     return write_state(store, STATE, state, writer=WRITER)
 
 
+#: **THE SENTENCE FIELD, BESIDE THE WRITER** (262 amendment). An
+#: intention's sentence is what it means to DO; `new_intention` writes it at
+#: `:186` as `truncate(do, DO_CHARS)`. The console imports this rather than
+#: carrying a second copy of the name.
+SENTENCE_FIELD = "do"
+
+
 def intention_id(do: str) -> str:
     """s8: "id (slug of `do`, ≤48)"."""
     return slug(do)[:ID_CHARS]

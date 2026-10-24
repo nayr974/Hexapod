@@ -1293,6 +1293,12 @@ def nightly_intents(store: StoreLike, digest: Any, target_date: _date) -> dict[s
 #                   nightly half only -- dedup, staleness, the taste promotion.
 
 #: s14, `opinions.py:17-24,50,252-256`: the entry's fields.
+#: **THE SENTENCE FIELD FOR AN OPINION ROW** (262 amendment). Written at
+#: `:1463` as `summary=summary`. Named `OPINION_SENTENCE_FIELD` and not
+#: `SENTENCE_FIELD` because this module writes several row types and a bare
+#: name here would not say which one it belongs to.
+OPINION_SENTENCE_FIELD = "summary"
+
 OPINION_KINDS = ("opinion", "preference", "how-to")
 OPINION_SUBJECTS = ("reachy", "ryan")
 #: s14, `opinions.py:49,51,87-98,295-331`: "untouched >180 d → archived unless a

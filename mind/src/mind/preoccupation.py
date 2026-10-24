@@ -137,6 +137,15 @@ SYSTEM = (
     "those beats. Cite at least two ids, and only ids you were given."
 )
 
+#: **THE SENTENCE FIELD, DECLARED BESIDE THE WRITER THAT FILLS IT** (262
+#: amendment). The console used to hold its own list of names and read
+#: `text` for every domain, which is not a name this module has ever
+#: written: his one preoccupation rendered with an empty sentence and
+#: `chars` 0 on the live console. Reader and writer share the key as one
+#: constant (CLAUDE.md), so the name lives HERE, next to `:480` and the
+#: SCHEMA below that require it, and the console imports it.
+SENTENCE_FIELD = "concern"
+
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,

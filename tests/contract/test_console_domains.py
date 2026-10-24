@@ -1,9 +1,18 @@
 """Task 112 B.3: the mind domains, the object list, and the run derivations.
 
-The privacy rule governs the mind routes absolutely: a preoccupation, a
-curiosity, an opinion are HIS WORDS. These routes carry lengths, stamps,
-labels and counts and never the text — not truncated, not a preview, not the
-first forty characters.
+**262 AND ITS AMENDMENT REVERSED THIS FILE'S PREMISE.** The header read
+"The privacy rule governs the mind routes absolutely ... these routes carry
+lengths, stamps, labels and counts and never the text". They carry the text
+now, Ryan having asked for it (decision 107), and the lengths stay beside it
+because a length is what a results file quotes by default.
+
+The amendment reversed a second thing these arms had wrong: their fixtures
+spelled `text`, which is a name NO mind writer uses for these rows. A
+reader's fixture agreeing with the reader is why the console showed him an
+empty sentence for a year. The arms below now seed each domain's OWN field —
+`concern`, `summary`, `do`, `verdict` — and
+`tests/contract/test_console_domain_sentences.py` builds them by calling the
+writers outright.
 """
 
 from __future__ import annotations
@@ -75,7 +84,10 @@ def test_preoccupation_reads_the_writers_concerns_list(seeded):
     from mind.residents import write_state
 
     write_state(seeded, STATE,
-                {"concerns": [{"text": HIS_WORDS, "strength": 0.8,
+                #: `concern`, NOT `text`: `preoccupation.py:480` writes the
+                #: sentence under its own name and this fixture used to
+                #: disagree with its writer.
+                {"concerns": [{"concern": HIS_WORDS, "strength": 0.8,
                                "born": 1_790_000_000.0}],
                  "ts": "2026-09-25T10:00:00Z"},
                 writer="test-b5")
@@ -96,8 +108,9 @@ def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
     from mind.residents import write_state
 
     write_state(seeded, STATE,
-                {"conjectures": {"cell-a": {"text": HIS_WORDS, "strength": 0.4},
-                                 "cell-b": {"text": "another", "strength": 0.2}},
+                #: `verdict`, NOT `text` (`belief.py:225`).
+                {"conjectures": {"cell-a": {"verdict": HIS_WORDS, "strength": 0.4},
+                                 "cell-b": {"verdict": "another", "strength": 0.2}},
                  "ts": "2026-09-25T10:00:00Z"},
                 writer="test-b5")
 
@@ -105,7 +118,12 @@ def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
     assert body["n"] == 2
     assert "belief.conjectures" not in body["absent"]
     assert HIS_WORDS in repr(body), "262: the words reach the response"
-    assert "cell-a" not in repr(body), "the keys are ids and stay out"
+    #: **REVERSED BY THE 262 AMENDMENT.** This read `"cell-a" not in
+    #: repr(body), "the keys are ids and stay out"`. The key is carried now:
+    #: a belief cell's key names its bucket and event, it IS the sentence
+    #: until the conjecture graduates (`mind.belief.cell_sentence`), and the
+    #: reason it was withheld was a privacy reading decision 107 withdrew.
+    assert body["items"][0]["item_key"] == "cell-a"
 
 
 def test_an_empty_domain_says_why_rather_than_showing_zero(seeded):

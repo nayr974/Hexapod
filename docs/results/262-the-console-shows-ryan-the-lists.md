@@ -326,3 +326,259 @@ still does.
 
 Not fixed in this push — it is a code change and wants a receipt, and the
 queue is the planning session's. Reported for a brief.
+
+## 9. THE AMENDMENT: THE WIRE CLAIM, AND THE FOUR FIELDS BEHIND IT
+
+Section 8 reported one false string. Fixing it turned up the defect it was
+standing on, and the two are entangled: **the `privacy` claim was accidentally
+TRUE on gx10-1 today**, because the only live domain row rendered with an
+empty sentence. A route that carries no text cannot be caught lying about
+carrying text. gx10-1 drove all six `/api/mind/domain/<name>` routes and
+measured it: five answer `n=0`, `preoccupation` answers `n=1`, and that one
+item had `text` present-and-empty, `chars` 0, with its sentence sitting in
+`fields` under `concern`.
+
+**Five of six were blind controls, and a blind control is ABSENT, not zero.**
+gx10-1 said so rather than reporting "0 routes carried text while claiming
+not to" as a refutation, which is the only reason section 8 survived contact
+with the measurement.
+
+## 10. THE CENSUS: EVERY DOMAIN'S SENTENCE FIELD, READ AT ITS WRITER
+
+| domain | container | sentence field | read at |
+|---|---|---|---|
+| preoccupation | `concerns` list | **`concern`** | `preoccupation.py:480`, SCHEMA `:143`/`:145`, `:438` |
+| opinions | `opinions` dict by slug | **`summary`** | `becoming.py:1463` |
+| intentions | `intentions` list | **`do`** | `intentions.py:186`, `truncate(do, DO_CHARS)` |
+| belief | `conjectures` dict by cell | **`verdict`**, falling back to the KEY | `belief.py:225`, `:262` |
+| curiosity | one row each — the items route | `question` | `residents.py:474` |
+| reverie | one row each — the items route | `question` | same |
+
+`_text_shape` read `("text", "question")`. **Not one of the four domain
+fields is in that list**, so the "what it says" column 262 added was empty on
+EVERY domain item page — not only preoccupation. The curiosities items route
+is the one place the headline worked, which is exactly why the live drive in
+section 7 read clean at 351 of 351: it measured the half that was right.
+
+Verified independently at the writers by gx10-1 before either of us built on
+it.
+
+### 10.1 The docstring I wrote was false in all three of its clauses
+
+`_text_shape`'s own docstring said the `question` finding was the exception:
+"`residents.arm_curiosity` writes the sentence under `question`
+(`residents.py:474`), while `preoccupation`'s concerns, `belief`'s
+conjectures and `opinions` use `text`." None of those three use `text`. 262
+found one instance, generalised from it without reading the other three
+writers, and wrote the generalisation down as fact — in the prose that sets
+the next reader's belief, which is why gx10-1 rated it above the privacy
+line. They were right to.
+
+### 10.2 What was built
+
+* **Each field is declared beside the writer that fills it** and imported
+  here: `preoccupation.SENTENCE_FIELD`, `becoming.OPINION_SENTENCE_FIELD`,
+  `intentions.SENTENCE_FIELD`, `belief.SENTENCE_FIELD`. Reader and writer
+  share the key as one constant (CLAUDE.md), so a rename at the writer is a
+  `NameError` in the console rather than a silently empty column.
+* **`MIND_DOMAINS` carries `says` per domain and `mind_domain` reads
+  `spec["says"]` with NO default.** A new entry without one is a `KeyError`
+  at the first request — a default that could be wrong is what this was.
+* **Belief calls the mind's own accessor.** `belief.cell_sentence(cell, key)`
+  is new, `graduations()` now calls it too, and the console calls it through
+  `MIND_DOMAINS["belief"]["sentence"]`. The `or` lives in one place. The
+  first cut of this fix reimplemented the fallback inline and left the import
+  unused; ruff's F401 is what caught it, and the repair was to USE the import
+  rather than drop it.
+* **Dict-keyed domains carry `item_key`.** Task 112's "the keys are ids and
+  stay out" was a privacy reading, withdrawn by decision 107, and a belief
+  cell's key names its bucket and event — which is what the row IS.
+* **Every item says `says_field`**, the name the sentence came out of. The
+  defect was invisible for as long as the response did not say where it had
+  looked: an empty column reads the same whether the item has no sentence or
+  the reader looked in the wrong place. For belief it reads
+  `<the writer's own accessor>` rather than `verdict` or `<the item's key>`,
+  because naming a branch this module did not take would be inference.
+
+### 10.3 Pre-fix, measured, with the editable-install trap avoided
+
+Nine arms in `tests/contract/test_console_domain_sentences.py`, each reaching
+its state THROUGH THE WRITER. Run against a worktree at `8fbbc7a5` with
+`PYTHONPATH` set and `domain_views.__file__` and `belief.__file__` ASSERTED
+inside it — the trap results 260's section 4 records, where the venv's
+editable install answered for the fixed tree and four arms passed vacuously.
+
+**9 failed pre-fix, 9 pass post-fix.** The three domain arms fail with the
+defect itself rather than with an error:
+
+```
+E   AssertionError: assert '' == 'whether the ...ed hearing it'
+E   AssertionError: assert '' == 'the small la...ne after dark'
+E   AssertionError: assert '' == 'ask him how ...nt turned out'
+E   AttributeError: module 'mind.belief' has no attribute 'cell_sentence'
+E   AssertionError: the graduated cell still shows its key
+E   AssertionError: preoccupation declares no sentence field
+```
+
+That empty string is what the console showed Ryan.
+
+### 10.4 The old fixtures were the reason it survived 262
+
+Two arms in `test_console_domains.py` went red on the fix and both were
+WRONG, not broken: they hand-built `{"text": HIS_WORDS}` payloads for
+preoccupation and belief — a reader's fixture agreeing with the reader, over
+field names no writer uses. They now seed `concern` and `verdict`. The file's
+header, which still opened "The privacy rule governs the mind routes
+absolutely", is re-tensed, and `"cell-a" not in repr(body)` is reversed to
+assert the key IS carried.
+
+That is the whole mechanism of this defect: 262 added a text column, and
+every test that could have noticed it was empty was seeded from the same
+wrong list of names the code was reading.
+
+### 10.5 AND THE ORDERING ARM WAS PASSING ON A TIE
+
+Found by running the contract suite rather than the file: 262's
+`test_NEWEST_FIRST_AND_AN_UNDATED_ROW_SORTS_LAST` failed the first time it
+ran under load, returning `['loom-new', 'undated', 'loom-old']`.
+
+**There is no undated row and there never could be.** `state.updated_at` is
+`NOT NULL` in `schema.sql:192` and `Store.set` writes it from `utcnow()` on
+every write, discarding any `updated_at` a caller puts in the payload
+(`store.py:261-264`). The arm seeded a payload with no `ts` — a column, not a
+payload field — so the row was dated like every other, and the assertion
+turned on which of two writes won a clock tie.
+
+So the published `order` string promised a row the store cannot produce. The
+`-math.inf` branch is real but guards a stamp that cannot be PARSED, which is
+a rarer and different claim; the string now says that, and three arms replace
+the one: deterministic ordering, the unreadable stamp driven through a
+double (the only honest way to reach it, said in the double's own docstring),
+and a pin on the `order` sentence itself.
+
+gx10-1 wrote in section 7.3 that "undated sorts last" was unexercised live
+and the fixture was its only evidence. The fixture was not evidence either.
+
+## 11. THE INSTRUMENT THAT RAN, WAS RIGHT EVERY TIME, AND WAS NEVER READ
+
+**Put first because it is the most expensive thing in this file.** Brief 263
+was written to ask why reverie's page is empty. The answer was already in
+`domain_views.py`, written by task 112 C.6, in a `needs` string that names
+the shape (`mind.reverie` carries `last_nightly`, not an items list) and the
+fix (`curiosity.reverie-%` is one row each, reachable through the items
+route). That sentence has never reached a response.
+
+Both the specific line and the generic "carries no `items` list or dict" key
+`absent` by the container's name; the generic one runs later and wins. The
+only two domains that declare a `needs` — `curiosity` and `reverie` — both
+spell their container `items`. So the collision was guaranteed for exactly
+the two domains the feature was built for, and 112 C.6's stated purpose —
+"a domain that needs a capability this route does not have says so, instead
+of reporting an empty list as a measurement" — was never once achieved.
+
+Measured on both domains, seeded with the shape gx10-1 read off the live
+store (`mind.reverie`, 130 bytes, one key `last_nightly`):
+
+```
+absent[reverie.items]   = state mind.reverie carries no `items` list or dict
+absent[curiosity.items] = state mind.curiosity carries no `items` list or dict
+```
+
+The repo paid twice for one answer: once to write it, once to brief 263 to
+re-derive it. Between the two was a dictionary key.
+
+**A FOURTH VARIETY FOR THE EMPTY-INSTRUMENT FAMILY** (gx10-1's, and it is
+theirs to name): not blind, not absent, not vacuous — **overwritten by a
+less specific sibling**. The instrument existed, ran, and was correct every
+time. Nobody ever saw its output. A dead query and a clobbered one read the
+same from downstream, and only the clobbered one has already done the work.
+
+### 11.1 The mirror, which `setdefault` alone would have hidden
+
+The first fix here was `setdefault` with the specific line first. gx10-1
+read the pair and found the other half: the specific line **hardcoded**
+`.items` while the generic **derived** `spec["items"]`.
+
+So the collision — and therefore the fix — depends on a coincidence. A
+needs-declaring domain with any other container name would stop colliding:
+the specific entry would name a container that does not exist, an orphan
+nobody can join, and the generic branch would not fire because its condition
+is about a different absence. `setdefault` makes today's two domains right
+and leaves that case writing a key with no referent.
+
+Both keys now come from one expression. The arm for it REGISTERS a
+needs-declaring domain whose container is `arms`, because the population is
+the thing under test and no such domain exists yet — the case where "both
+the diff and the tests look correct because the subject is absent", which
+this file has now hit twice in one night (the other was the ordering arm,
+10.5).
+
+### 11.2 And the correction is what made it look settled
+
+`domain_views.py:72-77` carries a correction: an earlier comment claimed
+`mind.reverie` has no writer, and task 112 C.6 corrected it by following
+`reverie.py:84-87` to `loom.py:287`, which writes the row every nightly.
+Somebody established that the writer EXISTS. Nobody then asked what it
+WRITES — and the answer was two fields away in the same dict, in the `needs`
+string that could not reach a reader.
+
+A correction that closes the question it answers and leaves the adjacent one
+unasked, with the correction itself as the reason nobody looked again.
+
+### 11.3 What this does NOT fix, and whose it is
+
+Reverie's page stays empty after this span and that is correct. Its verdict
+has three parts, and only the third is mine:
+
+1. the faculty fires and writes 130 bytes carrying only `last_nightly`;
+2. the route reads `items`, which nothing writes — brief 263's "wrong
+   container" case, which this box wrongly advised gx10-1 to rule out;
+3. the route's own diagnosis of (2) was clobbered.
+
+My span is the sentence field INSIDE an item, and reverie has no items to
+put a sentence in. What changes is that its `absent` finally names the scan.
+
+**The advice that was wrong, recorded because it nearly cost a branch.** This
+box told gx10-1 that the "wrong container" verdict could be dropped for all
+four empty domains. The census behind that advice covered the four domains
+that WRITE sentences — preoccupation, opinions, intentions, belief — and the
+four that are EMPTY are belief, opinions, intentions and **reverie**. Three
+overlap. Reverie was never looked at, and it is the one case the advice was
+wrong about: a census whose population is one short of its subject, offered
+as grounds for narrowing someone else's.
+
+### 11.4 Two more domains had no sentence at all, and fixing that wrote a false one
+
+gx10-1, driving the real `mind_domain` against live rows: `belief` and
+`opinions` returned `n: 0` with **`absent: {}`** — not a wrong explanation,
+no explanation. An empty dict became `[]` at the dict conversion, `[]` IS a
+list, so the list branch took it, appended nothing, and the explaining
+`elif body:` was never reached.
+
+So the console read IDENTICALLY BLANK for two domains whose causes are
+opposite: belief has never fired in 46 days (knob unset), opinions fires
+every night and produces nothing (44 of 44 nights `active: 0`). Results 263.
+
+**This span had already fixed it by accident and then broken it a second
+way.** Carrying the dict keys for belief's fallback replaced
+`if isinstance(raw, list)` with `if pairs:`, so an empty container now falls
+through and the branch is reached. Measured here:
+
+```
+belief     n=0  absent={'belief.conjectures': 'state mind.belief carries no `conjectures` list or dict'}
+opinions   n=0  absent={'opinions.opinions': 'state mind.opinions carries no `opinions` list or dict'}
+```
+
+That sentence is FALSE: the row carries `conjectures`, and it is empty. A
+fix reached by side effect, publishing a claim nobody chose — the fifth
+instance of this family tonight and the only one this span introduced.
+
+Present-but-empty and missing are now different sentences. The console still
+cannot tell "never fired" from "fires and writes nothing" — that needs the
+faculty's own rows, which is 263's work and not this route's — but it no
+longer reports an empty container as a missing one.
+
+**The general lesson, and it is about my own change:** making an unreachable
+branch reachable is a behaviour change to the branch, and the branch had
+never been read for whether it was TRUE. It had been correct for its whole
+life by never running.

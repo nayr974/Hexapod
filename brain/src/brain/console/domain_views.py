@@ -32,10 +32,30 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
+#: **EACH DOMAIN'S SENTENCE FIELD IS IMPORTED FROM ITS WRITER, NEVER SPELLED
+#: HERE** (262 amendment). This module used to read `text` for every domain
+#: and `text` is a name NO mind writer uses for these rows: `concern`,
+#: `summary`, `do` and `verdict` are the four, one per module, and the "what
+#: it says" column 262 added was empty on every domain item page because of
+#: it. Reader and writer share the key as one constant (CLAUDE.md), so the
+#: constant lives beside each writer and arrives here by import -- a rename
+#: there is a NameError here, which is the whole point of not copying it.
+from mind.becoming import OPINION_SENTENCE_FIELD
+from mind.belief import SENTENCE_FIELD as BELIEF_SENTENCE_FIELD
+from mind.belief import cell_sentence as belief_cell_sentence
+from mind.intentions import SENTENCE_FIELD as INTENTION_SENTENCE_FIELD
+from mind.preoccupation import SENTENCE_FIELD as PREOCCUPATION_SENTENCE_FIELD
+
 log = logging.getLogger(__name__)
+
+#: The sentence a curiosity row carries. `residents.arm_curiosity` writes
+#: `question` (`residents.py:474`); `text` is kept ahead of it because the
+#: items route also serves rows written before that name settled, and a
+#: reader that drops a name can only be found by a row that uses it.
+CURIOSITY_SAYS: tuple[str, ...] = ("text", "question")
 
 #: The mind state keys this module serves, and what each one's items are called
 #: inside its payload. A key not here is not served -- the list is a whitelist
@@ -49,6 +69,7 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: `body["text"]` -- and `mind/preoccupation.py:169` writes `concerns`, a
     #: LIST. So this page reported `n: 0` for ever.
     "preoccupation": {"key": "mind.preoccupation", "items": "concerns",
+                      "says": (PREOCCUPATION_SENTENCE_FIELD,),
                       "what": "what the robot keeps returning to"},
     #: `items` is not a key `mind.curiosity` has. Its row is
     #: `{top_question, top_salience, ts, resolved_refractory}` and the
@@ -57,6 +78,7 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: scan returning a count and a distribution, never the keys, which are
     #: slugified from his conversation. `needs` says so on the response.
     "curiosity": {"key": "mind.curiosity", "items": "items",
+                  "says": CURIOSITY_SAYS,
                   #: TASK 112 C.6: the scan now EXISTS and the reason names it.
                   "needs": "a state-prefix scan of `curiosity.%`: the "
                            "curiosities are one row each, not a list on this "
@@ -66,8 +88,10 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: The field name was right; the SHAPE was not. `becoming.py:1352` keeps
     #: `opinions` as a DICT keyed by id, and the reader accepted only a list.
     "opinions": {"key": "mind.opinions", "items": "opinions",
+                 "says": (OPINION_SENTENCE_FIELD,),
                  "what": "positions it has formed"},
     "intentions": {"key": "mind.intentions", "items": "intentions",
+                   "says": (INTENTION_SENTENCE_FIELD,),
                    "what": "what it means to do"},
     #: `mind.reverie` HAS A WRITER, and the comment that stood here saying it
     #: had no state row was the no-writer claim made from a census (TASK 112
@@ -80,6 +104,7 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: the same reason it was wrong before, and the reverie curiosities
     #: themselves are still `curiosity.reverie-<id>` rows needing the scan.
     "reverie": {"key": "mind.reverie", "items": "items",
+                "says": CURIOSITY_SAYS,
                 "needs": "a state-prefix scan of `curiosity.reverie-%`: the "
                          "arms are one row each, and `mind.reverie` carries "
                          "`last_nightly`, not an items list. "
@@ -88,6 +113,15 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
     #: WAS `items: "beliefs"`; `mind/belief.py:115` writes `conjectures`, and a
     #: DICT keyed by cell rather than a list.
     "belief": {"key": "mind.belief", "items": "conjectures",
+               "says": (BELIEF_SENTENCE_FIELD,),
+               #: **THE MIND'S OWN ACCESSOR, CALLED -- NOT A COPY OF ITS
+               #: RULE.** A conjecture's sentence is its verdict until it
+               #: graduates and its KEY before that, and
+               #: `mind.belief.cell_sentence` is the one place that `or`
+               #: lives (`graduations()` calls the same function). A
+               #: console that reimplemented it would be two spellings of
+               #: one rule, which is how `pcm_sec` happened.
+               "sentence": belief_cell_sentence,
                "what": "what it takes to be so"},
     #: `goals` and `interests` ARE GONE. Nothing in this store writes
     #: `mind.goals` or `mind.interests` -- checked against every writer, and
@@ -130,8 +164,10 @@ def _payload(row: Any) -> dict[str, Any]:
     return body if isinstance(body, dict) else {}
 
 
-def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None
-                ) -> dict[str, Any]:
+def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None,
+                *, says: Sequence[str] = CURIOSITY_SAYS,
+                item_key: str | None = None,
+                sentence: str | None = None) -> dict[str, Any]:
     """One item as the console shows it: **the text, and what it is made of.**
 
     **262.** This docstring read "What a text-bearing item is allowed to
@@ -164,13 +200,33 @@ def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None
     #: A field that is only read for its LENGTH can be the wrong field for
     #: years without anybody seeing it.
     text = ""
-    for field in ("text", "question"):
+    says_field = ""
+    #: **A DOMAIN WHOSE OWN MODULE DEFINES THE SENTENCE WINS OUTRIGHT.**
+    #: `belief` hands `mind.belief.cell_sentence`'s answer down here, so
+    #: this function does not get a vote on a rule the mind owns.
+    if sentence:
+        text = sentence
+        says_field = "<the writer's own accessor>"
+    for field in () if text else says:
         got = body.get(field)
         if isinstance(got, str) and got:
             text = got
+            says_field = field
             break
     if not text and isinstance(value, str):
         text = value
+        says_field = "<the item itself>"
+    #: **THE KEY IS THE SENTENCE UNTIL THE FIELD IS FILLED, AND THAT RULE IS
+    #: BELIEF'S, NOT THIS FUNCTION'S.** A conjecture carries no `verdict`
+    #: until it graduates, and `mind.belief.cell_sentence` has always
+    #: rendered such a cell as its KEY. A dict-keyed domain therefore hands
+    #: its key down here, and `tests` assert this branch EQUAL to
+    #: `belief_cell_sentence` rather than hoping the two agree -- the import
+    #: above exists so the equality has something to be asserted against.
+    if not text and item_key:
+        text = item_key
+        says_field = "<the item's key>"
+
     out: dict[str, Any] = {
         #: 262: THE TEXT, whole and untruncated. A preview would be the old
         #: rule wearing a smaller number, and "the first forty characters" is
@@ -179,7 +235,21 @@ def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None
         "chars": len(text),
         "words": len(text.split()) if text else 0,
         "age_s": _age(body.get("ts") or (extra or {}).get("ts"), now),
+        #: **WHICH FIELD THE SENTENCE CAME OUT OF, SAID ON THE ITEM.** The
+        #: defect this amendment fixes was invisible for exactly as long as
+        #: the response did not say which name it had read: an empty column
+        #: looks the same whether the item has no sentence or this function
+        #: looked in the wrong place. Empty here means NO FIELD YIELDED ONE.
+        "says_field": says_field,
     }
+    #: **A DICT-KEYED DOMAIN CARRIES ITS KEY, FULL STOP** (262 amendment,
+    #: planning). Not only when it is the sentence: `belief`'s cell key names
+    #: the bucket and the event, which is what the row IS, and a reader who
+    #: can see the verdict but not which cell produced it cannot act on it.
+    #: Task 112's "the keys are ids and stay out" was a privacy reading and
+    #: decision 107 withdrew it.
+    if item_key is not None:
+        out["item_key"] = item_key
     #: Labels and enumerations are the robot's vocabulary, not his: a
     #: curiosity's `topic` is a word the mind chose. Carried when it is short
     #: enough to be a label rather than a sentence.
@@ -196,17 +266,34 @@ def _text_shape(value: Any, now: float, extra: Mapping[str, Any] | None = None
     out["fields"] = {
         str(k): type(v).__name__
         for k, v in sorted(body.items())
-        if isinstance(k, str) and k not in out and k not in ("ts", "question")
+        #: The consumed field is excluded by NAME rather than by a literal:
+        #: it is already carried as `text` and `says_field` says which it
+        #: was. Every OTHER candidate in `says` stays in the dump, because a
+        #: present-but-empty `question` beside a filled `concern` is a fact
+        #: about the row that a reader of this page may need.
+        if isinstance(k, str) and k not in out and k not in ("ts", says_field)
     }
     return out
 
 
 def mind_domain(store: Any, name: str, *, now: float | None = None,
                 limit: int | None = None) -> dict[str, Any]:
-    """One mind domain: how many, how old, how long. Never what they say."""
+    """One mind domain: how many, how old, how long, **and what it says.**
+
+    262 AMENDMENT. This docstring read "Never what they say" while the items
+    below carried the text, and the response said the same thing in a
+    `privacy` field served to the client. Both are fixed here; the field now
+    describes the route (see its comment) and this line describes the
+    function.
+    """
     spec = MIND_DOMAINS.get(name)
     if spec is None:
         raise KeyError(name)
+    #: **NO DEFAULT THAT COULD BE WRONG.** Every served domain declares its
+    #: `says` above, imported from its writer; a new entry without one is a
+    #: KeyError at the first request rather than a page that silently shows
+    #: empty sentences, which is the failure this amendment exists to end.
+    says: Sequence[str] = spec["says"]
     now = float(now if now is not None else _dt.datetime.now(_dt.UTC).timestamp())
     want = ITEM_LIMIT if limit is None else max(1, min(int(limit), ITEM_LIMIT))
 
@@ -225,7 +312,17 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
     #: TASK 112 B.5: a domain that needs a capability this route does not have
     #: says so, instead of reporting an empty list as a measurement.
     if spec.get("needs"):
-        absent[f"{name}.items"] = f"not served yet: needs {spec['needs']}"
+        #: **THE KEY IS DERIVED, NOT SPELLED** (gx10-1, 262 amendment). This
+        #: hardcoded `.items` while the generic line below derives
+        #: `f"{name}.{spec['items']}"`. The two collide today ONLY because
+        #: both needs-declaring domains happen to spell their container
+        #: `items` -- so `setdefault` alone would fix the instance and leave
+        #: the family open: a `needs` domain with any other container name
+        #: would write an `absent` entry naming no container at all, an
+        #: orphan nobody can join, while the generic branch stayed silent.
+        #: Both keys now come from ONE expression, which is the same rule
+        #: this module applies to the sentence fields above.
+        absent[f"{name}.{spec['items']}"] = f"not served yet: needs {spec['needs']}"
     if spec["items"]:
         raw = body.get(spec["items"])
         #: A DICT KEYED BY ID IS A COLLECTION TOO. `mind.opinions`
@@ -234,15 +331,65 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         #: list recorded "carries no list" about a row that carried every item
         #: it asked for. The keys are ids and are not returned -- only the
         #: values are shaped -- so this adds no text of his to the response.
+        #: **THE KEY IS KEPT.** This read `list(raw.values())` and threw the
+        #: dict key away, which is fine for `opinions` and WRONG for
+        #: `belief`: a conjecture's sentence IS its key until it graduates
+        #: (`mind.belief.cell_sentence`). Pairs go down to `_text_shape` so
+        #: the rule the mind already has can be applied rather than
+        #: reinvented, and a list domain simply has no key to pass.
+        pairs: list[tuple[str | None, Any]] = []
         if isinstance(raw, dict):
-            raw = list(raw.values())
-        if isinstance(raw, list):
-            for item in raw[:want]:
-                items.append(_text_shape(item, now, body))
-            if len(raw) > want:
+            pairs = [(str(k), v) for k, v in raw.items()]
+        elif isinstance(raw, list):
+            pairs = [(None, v) for v in raw]
+        if pairs:
+            said = spec.get("sentence")
+            for item_key, item in pairs[:want]:
+                items.append(_text_shape(
+                    item, now, body, says=says, item_key=item_key,
+                    sentence=(said(item, item_key)
+                              if said and isinstance(item, Mapping)
+                              and item_key is not None else None)))
+            if len(pairs) > want:
                 truncated = "limit"
         elif body:
-            absent[f"{name}.{spec['items']}"] = (
+            #: **THE `needs` EXPLANATION IS NOT OVERWRITTEN, AND IT WAS.**
+            #: Both lines key `absent` by `f"{name}.{spec['items']}"`, and
+            #: the two domains that declare `needs` -- `curiosity` and
+            #: `reverie` -- both spell their container `items`. So this
+            #: generic line landed on the SAME KEY a few statements later
+            #: and the specific one never reached a reader: measured here,
+            #: `absent` carried only "carries no `items` list or dict" for
+            #: both, on every response since task 112 C.6 wrote the `needs`
+            #: text to stop exactly that ("a domain that needs a capability
+            #: this route does not have says so, instead of reporting an
+            #: empty list as a measurement"). It never said so once.
+            #:
+            #: The specific explanation wins. It is the only one naming the
+            #: fix -- for `reverie`, that `mind.reverie` carries
+            #: `last_nightly` and the arms are `curiosity.reverie-%` rows
+            #: reachable through `GET /api/mind/curiosities/items`.
+            #: **PRESENT-BUT-EMPTY IS NOT ABSENT, AND THIS BRANCH COULD NOT
+            #: SAY SO.** Before this amendment an empty dict became `[]` at
+            #: the conversion above, which IS a list, so the list branch
+            #: took it, appended nothing, and this `elif` was never reached:
+            #: `belief` and `opinions` returned `n: 0` with `absent: {}` and
+            #: no explanation at all (gx10-1, measured against the live
+            #: store). Carrying the dict keys made the branch reachable --
+            #: and then it said "carries no `conjectures` list or dict"
+            #: about a row that carries an empty one, which is the false
+            #: claim this span has now fixed four times over.
+            #:
+            #: The two are different facts and the console can see which:
+            #: `belief` has never fired in 46 days and `opinions` fires
+            #: every night and writes nothing (results 263), and they are
+            #: identically blank to a reader. This cannot tell those two
+            #: apart -- that needs the faculty's own rows -- but it can stop
+            #: reporting an empty container as a missing one.
+            absent.setdefault(
+                f"{name}.{spec['items']}",
+                f"state {spec['key']} carries `{spec['items']}` and it is EMPTY"
+                if spec["items"] in body else
                 f"state {spec['key']} carries no `{spec['items']}` list or dict")
     else:
         #: A singleton domain: the one item, or none. No domain uses this branch
@@ -250,7 +397,7 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         #: kept for one that needs it rather than deleted, and the fact that
         #: nothing exercises it is recorded here rather than left to be found.
         if body.get("text"):
-            items.append(_text_shape(body, now))
+            items.append(_text_shape(body, now, says=says))
 
     return {
         "domain": name,
@@ -261,9 +408,18 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         "truncated": truncated,
         "updated_age_s": _age(body.get("ts"), now),
         "absent": absent,
-        #: Said on every response, so nobody has to infer it from the shape.
-        "privacy": "lengths, stamps and labels only; this route never carries "
-                   "the text, which is his",
+        #: **SAID ON EVERY RESPONSE, AND IT MUST SAY WHAT THE ROUTE DOES.**
+        #: This read "lengths, stamps and labels only; this route never
+        #: carries the text, which is his" while `items[]` beside it carried
+        #: the text -- a published field stating the opposite of its own
+        #: payload, and the comment above it ("so nobody has to infer it
+        #: from the shape") is why that mattered: it is written to be
+        #: believed instead of checked. Ryan, decision 107: "there is no
+        #: privacy concern in general, this is my personal hobby project for
+        #: me myself and I".
+        "privacy": "the items carry the text as stored; counts and lengths "
+                   "travel beside it so a reader can quote a length without "
+                   "quoting the sentence",
     }
 
 
@@ -736,6 +892,7 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
     #: take the head of his list. `sort` is stable, so two rows written in the
     #: same second keep the scan's key order rather than shuffling between two
     #: reads of the same page.
+    #: `None` here means UNREADABLE, not undated -- see the `order` note.
     dated.sort(key=lambda pair: -math.inf if pair[0] is None else pair[0],
                reverse=True)
     ordered = [item for _stamp, item in dated]
@@ -753,8 +910,20 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
         "more": offset + len(page) < total,
         "scan": {"cap": CURIOSITY_SCAN, "scanned": len(rows), "capped": capped},
         "absent": absent,
+        #: **THIS SAID "an undated row sorts last" AND THERE IS NO SUCH ROW.**
+        #: `state.updated_at` is `NOT NULL` in the schema and `Store.set`
+        #: writes it from `utcnow()` on EVERY write, discarding any value a
+        #: caller puts in the payload -- so nothing written through the store
+        #: can reach this view undated. The `-math.inf` branch below is a
+        #: guard against a stamp this module cannot PARSE, which is a
+        #: different claim and a rarer row, and it is now described as one.
+        #: 262's own arm for it seeded a payload with no `ts` and never
+        #: touched the branch; it passed on a write-clock tie and failed the
+        #: first time the suite ran it under load. gx10-1's live reading
+        #: (`absent` empty over 351 rows) was the same fact from outside.
         "order": "newest first by the state row's `updated_at` column (its "
-                 "last write), falling back to `ts`; an undated row sorts last",
+                 "last write), falling back to `ts`; a row whose stamp "
+                 "cannot be read sorts last",
     }
 
 
