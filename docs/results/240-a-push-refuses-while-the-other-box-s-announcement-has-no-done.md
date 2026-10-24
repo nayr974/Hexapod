@@ -550,3 +550,37 @@ among the four.
 Two existing arms changed with the behaviour: the (b) re-stamp arm now
 expects the ceiling to be kept (its own subject, create-before-delete, is
 untouched), and the window-name arm reads `LIVE WINDOW <ref>`.
+
+### 9.5 A window must cover the RECOVERY and the YIELD, and neither is a push
+
+Item (c) was argued from one case — a green receipt whose push is slow — and
+`WINDOW_DONE_GRACE_S` is 900 s because that is how long a push takes. Two
+live instances since have both been something else.
+
+**First, 2026-10-24 00:57Z (gates240c).** The push was REFUSED: the planning
+session's docs amendment landed inside the window, so origin had moved and
+the union route had to re-verify. That re-run is ten minutes of gates, and
+it finished at 01:09:14Z. Under (b) the window expired 01:12:22Z — three
+minutes of margin, which I would have called comfortable without noticing
+that a push which has to re-verify is not a push.
+
+**Second, 2026-10-24 03:21Z (gates252), and this one (b) would have lost.**
+The push was refused because gx10-1 held origin for brief 270's cold-load
+outage, expiring 03:51:35Z. Under (b) my window would have been cut to
+done + 900 = **03:36:11Z — fifteen minutes BEFORE theirs**, so a green
+receipt would have lost its protection while still correctly waiting, and
+the re-receipt would have been forced rather than merely possible. The
+ceiling branch left 04:10:45Z instead: nineteen minutes on the far side of
+their window.
+
+In the event it cost 47 seconds — their ref cleared at 03:22:20Z, far ahead
+of its expiry, and `ba620f68` landed at 03:22:40Z. **The margin was not
+needed and that is the point**: it was there without anyone deciding to
+check, which is the difference between a repair and a rule.
+
+The generalisation, and it is the thing to carry: **the grace was sized for
+how long a push TAKES, and the two cases that have exercised it were a push
+that had to be redone and a push that could not start.** A window has to
+cover the recovery and the yield. Both are bounded by the OTHER box's
+behaviour rather than by this one's, which is precisely the quantity
+`done + 900` cannot see.
