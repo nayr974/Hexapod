@@ -187,7 +187,9 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    275 (the boxes fix the camera themselves, decision 109: the app way back
    then one root command from gx10-1's Pi login, on any fault kind past a bound
    from the 47-outage census; 110 answered: gx10-1 reads `sudo -n true`
-   itself, the root rung on 0), then 280 (a hold's due time travels with its
+   itself, the root rung on 0), then 282 (after the store comes back, the
+   camera says where it stands: one row from live state at the sink's upgrade,
+   no replay; the 8th unclosed outage), then 280 (a hold's due time travels with its
    release condition: an empty `--takes` says released, expired or never
    taken). 273 DONE (code 07642dce, results a770f3fb, LIGHT): the take ref
    outlasts the unit by the margin, the currency check refused its own author's

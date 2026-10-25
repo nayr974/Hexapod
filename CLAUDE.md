@@ -248,7 +248,10 @@ appended there and the rule line here added or amended. Compacted
   `uv run` is guarded by `UV_PROJECT_ENVIRONMENT` (the live venv) AND
   `UV_NO_SYNC=1`; the instrument is every `.pth`'s sha256 before and after
   every gate; PYTHONPATH covers all FOUR src dirs and `<package>.__file__` is
-  asserted inside the worktree taken from the receipt's argument. The rule
+  asserted inside the worktree taken from the receipt's argument. A BARE
+  `make test` FROM A WORKTREE WITHOUT PYTHONPATH TESTS THE LIVE TREE and goes
+  green unless the change added a name: a hand-run suite is not a gate and is
+  never quoted as one (274, 2026-10-25). The rule
   is scoped to the box whose live unit imports the package (gx10-2: none).
   (incidents: task 96; task 113 B.0.1; 2026-09-28; 2026-10-03; task 111)
 - An "unchanged" directory assertion is a LISTING comparison. A receipt may
@@ -520,7 +523,8 @@ appended there and the rule line here added or amended. Compacted
   `file:line` is read before it becomes an instruction; a pin with no
   verifier pins nothing. A citation INTO A FILE UNDER CONCURRENT EDIT is by
   SYMBOL, no line number (a hash says a citation is stale; a symbol does not
-  go stale). A dated results row a later landing falsified is never rewritten:
+  go stale); a cited path is spelled FROM THE REPO ROOT (four `replay.py`,
+  two `row_keys.py`; a bare name resolves against the wrong one). A dated results row a later landing falsified is never rewritten:
   the planning session APPENDS a dated SUPERSEDED note naming the landing.
   (incidents: 2026-10-22; 2026-10-03; 152; 2026-10-02; 274, 2026-10-25)
 - A DECISION FLOOR IS SET FROM THE QUESTION'S MEASURED DISTRIBUTION ON A

@@ -54,3 +54,7 @@ The test gate names skip reasons and reports the live set by count, so a skipped
 ## AMENDMENT 2026-10-25 07:13Z: TWO PRACTICES FROM 274 STEP 6, FOR THE RECORD 280 KEEPS
 
 A citation into a file under concurrent edit is by symbol with no line number (now a CLAUDE.md line). A count a reader can grep carries the grep's denominator and names the subset that is the subject ("three of the five `exit 97` are statements; two are message text"), because a true sentence a grep appears to refute reads as a false one.
+
+## AMENDMENT 2026-10-25 07:30Z: STEP 4, THE CITATION SWEEP (gx10-1's auditor at 274's arm)
+
+19 of 21 `tick.py:`/`ingest_head.py:` line citations in live code were stale on origin before 274; 274 re-aimed 7 and left 12 in a table in results 274 with resolved targets. Step 4 (gx10-1): re-aim those 12, each spelled from the repo root; `overview_views.py:68` cites `tick.py:768` for a `describe` that does not exist in `tick.py` (it is on the stages), so that one is re-aimed at the stage that owns it, named in results. The auditor keys on FILENAME: it is given repo-root paths or it resolves a brain citation against RRRobot's unvendored tree. A hand-run `make test` from a worktree without PYTHONPATH tests the live tree (CLAUDE.md line, this date).
