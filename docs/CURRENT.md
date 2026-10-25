@@ -227,8 +227,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    REPLAYS RED at 4a331592: one case SIGSEGV 139 with `[nvimgcodec] Failed to
    retain CUDA primary context`, 4 passed, 2 skipped; not re-run (the rule);
    NOT LANDED until the control at ee9bfeb3 attributes it (machine, diff or
-   transient). Step 4's dry run taken as the offline argv (275 amendment). NOW
-   the attribution control, then results parts 2-5 and row 2.1, then 249's data half, 282, 280, 283 (the push
+   transient). Step 4's dry run taken as the offline argv (275 amendment). ATTRIBUTED TO THE
+   MACHINE 15:2xZ: 0 of 3 red at ee9bfeb3 and 0 of 3 at 4a331592, interleaved;
+   16 kernel `NV_ERR_NO_MEMORY` lines inside the red's window (`journalctl -k`,
+   unprivileged) and none in six control windows; results 130's signature,
+   tallied there. Still open before results: outage #8's rung projection
+   (28/6/0/13 in results 1.7 and the landed `camera_recovery.py` comment
+   against 29/5/0/13 fresh, one upstream source; UNDETERMINED carries the
+   interval; a wrong comment gets its own commit and receipt). NOW that
+   adjudication, then results parts 2-5 and row 2.1, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a

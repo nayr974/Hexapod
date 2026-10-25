@@ -814,7 +814,11 @@ appended there and the rule line here added or amended. Compacted
   expectation cites its results file; a chat report is not a result until
   its file holds it. Briefs are self-contained. (incidents: tasks 26, 28)
 - A ZERO is read against its base rate with the power line; the per-receipt
-  NVRM row is the replay arm's detector, never evidence about the engine.
+  NVRM row is the replay arm's detector, never evidence about the engine. The
+  NVRM lines are read UNPRIVILEGED with `journalctl -k` (`dmesg` refuses under
+  `dmesg_restrict=1`; one reader's refusal is never a claim about the class;
+  275, 2026-10-25). A replay SIGSEGV is attributed by the kernel census
+  bounded to the child's window against interleaved controls at both trees.
   An arm's n is set before the run by the effect it must see; a negative
   from an arm that could not confirm is untested; extend the CONTROL while
   the treatment is at zero. A lever's FIRST arm on a fresh process is
