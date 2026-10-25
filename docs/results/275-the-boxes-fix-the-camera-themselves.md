@@ -2176,3 +2176,580 @@ whose prose is the planning session's (part 5.10); **`camera_wayback.sh`'s gate
 ruled out, and the container `.LogPath` denial behind it (part 5.5); **the 16
 in-suite skips by name**, which needs `-rs` on the gate (part 3.4); and **the
 second of the replay run's two skips**, published unexplained (part 5.4).
+
+---
+
+# 6. The bound re-derived on MERGED episodes: `BOUND_S` = 205.734 s over 39 episodes
+
+**THIS PART EXISTS BECAUSE THE CODE POINTS AT A DERIVATION OF A NUMBER IT NO
+LONGER HOLDS.** `perception/src/perception/camera_recovery.py` now reads
+`BOUND_S = 205.734` (`:187`, blob `ae4614fd7b1ff9bd136be8c90e7404ab7d0629b0`)
+and its own comment sends the next reader to this file for the arithmetic
+(`:182-183` and `:249-250`). **Part 1.6 above derives 108.604 s**, over 47
+recorded outages, and part 1.7 projects the rungs over that same 47. Both are
+kept exactly as they were written and both are still true of the population and
+bound they name. **The derivation that produced the figure now in the code is
+this part**, and every figure below carries the bound and the population it was
+projected under, as the 2026-10-25 15:37Z amendment requires.
+
+**THE PROVENANCE LABEL THIS PART USES IS A SIXTH ONE, and `measured here` is
+not among them.** This writer ran no store query and no arithmetic of its own:
+
+- **relayed from the merged-bound record (agent-measured, gx10-1, 2026-10-25
+  15:41–16:0xZ)** — the measuring agent's own store reads, scripts and tables
+  under
+  `/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/275-merged-bound/`
+  (`record.md`, 727 lines; `merge2.py`, `episodes.json`, `project.py`,
+  `project.out`). **Every number in part 6 is relayed from that record**, and
+  where the record gives two readings of one quantity both are published here
+  with the question each answers, never reconciled.
+- **read here (results-writing agent, gx10-1, 2026-10-25 16:4xZ)** — this
+  writer's own reads of the tree: the three source files' blobs, the ruling at
+  `origin/main`, the commit messages, and the build agent's pre-change and
+  post-change pytest captures under
+  `/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/275-bound-build/`.
+  Every `file:line` below was re-resolved in this worktree after the last edit
+  to this file and travels with its blob hash; the table of them is 6.10.
+
+**ONE WORD, ON PURPOSE.** The word "landed" appears below only inside material
+quoted verbatim from `origin/main`'s ruling, from the commit messages or from
+the code's own comments, where it describes the 108.604 s bound that was in
+force. **It is not this writer's word about 275**: 275's first live firing is
+OWED (part 4.5), the ladder is in force unarmed (part 2.4), and nothing in this
+part changes either.
+
+## 6.1 The subject, and why the denominator changed: 47 recorded outages are 39 MERGED episodes
+
+The quantity this ladder compares is `health.fault_s`, **anchored at the first
+fault and cleared only by a fresh frame.** The three lines that make that true,
+each re-resolved in this worktree (`perception/src/perception/ingest_head.py`,
+blob `f8d9b8ade5a82d2407a88c261ead2879ccc8275b`):
+
+| what | the line | file:line |
+|---|---|---|
+| the state is recomputed with freshness as its one caller-supplied fact | `self._recompute(now, fresh=result.kind == FRESH)` | `ingest_head.py:1445` |
+| the HOLD: a return to `ok` without a fresh frame does not clear the fault | `if state == CAMERA_OK and self._state != CAMERA_OK and not fresh: return` | `ingest_head.py:1499` |
+| **THE GUARD, and it is the whole of 6.1** | `if was == CAMERA_OK:` re-anchors `_fault_since`; `elif state == CAMERA_OK:` clears it | `ingest_head.py:1522`, `:1526` |
+| `last_fresh_etag`/`last_fresh_seq` are assigned ONLY in the FRESH branch | `observe`'s `if result.kind == FRESH:` block | `ingest_head.py:1399-1403` |
+
+**The guard is `was == CAMERA_OK`, not `was == CAMERA_DARK`.** A change between
+fault KINDS does not re-anchor, so the rule is general over kinds: `dark` →
+`error` does not re-anchor **and neither does `frozen` → `error`**. The
+2026-10-25 15:35Z amendment's clause (1) names "a `dark` fragment and its
+successor"; the mechanism in the file is wider than that sentence, and three of
+the eight merge pairs below are `frozen` → `error`. The 16:12Z amendment is the
+ruling on that reading, quoted verbatim:
+
+> "gx10-1's derivation: the `was == CAMERA_OK` guard means `frozen`->`error`
+> does not re-anchor either, so 47 recorded outages are 39 merged episodes (8
+> pairs); the landed docstring's freshness rule (`ingest_head.py`,
+> `_recompute`'s 26/13/0) is the discriminator, not the census's D1 alone"
+
+**The discriminator is the freshness rule the file already states.** Over the
+39 closed outages, each `camera_recovered` row joined to the last
+`camera_fault` row of its own `$.since`, a frozen identity — or both ABSENT
+with `$.last_fresh_ts` ABSENT too — means no FRESH observation happened:
+**26 false, 13 real, 0 undetermined**, stated in the code at
+`ingest_head.py:1472-1478` and reproduced by the merged-bound record's own
+independent SQL (relayed from the record §A.2, which classes the 47 as 13
+`REAL_MOVED`, 24 `FALSE_FROZEN`, 2 `FALSE_BOTH_ABSENT`, 8 `CENSORED`). Part
+1.4's split used D1 alone — 24/13/2, which calls outages #1 and #40
+UNDETERMINED — and that reading is what made the merge pair at #1+#2 invisible
+to part 1. Both readings put **the same 13 rows in REAL**, so no reading moves
+that column.
+
+**THE EIGHT MERGE PAIRS** (relayed from the record §A.3; the gap column is the
+successor's `$.since` minus the predecessor's recorded end):
+
+| pred (old #) | kind, freshness class | succ | gap | the frozen identity carried across |
+|---|---|---|---:|---|
+| #1 `2026-09-12T18:29:47.822Z` | dark, FALSE (both ABSENT) | #2 | **−0.005 s** | ABSENT / ABSENT |
+| #6 `2026-09-14T05:23:10.690Z` | dark, FALSE (frozen) | #7 | **−0.007 s** | `6aa6d20f-j365913` / `05:22:55.948Z` |
+| #8 `2026-09-14T07:59:19.394Z` | dark, FALSE (frozen) | #9 | **−0.027 s** | `6aa7858c-j73310` / `07:59:11.150Z` |
+| #11 `2026-09-14T17:57:51.072Z` | dark, FALSE (frozen) | #12 | **−0.010 s** | `6aa7acd3-j280448` / `17:57:49.082Z` |
+| #32 `2026-10-03T23:03:20.100Z` | **frozen**, FALSE (frozen) | #33 | **−0.056 s** | `6ed4064f-j1900313` / `23:03:20.097Z` |
+| #34 `2026-10-06T22:58:11.051Z` | **frozen**, FALSE (frozen) | #35 | **−0.002 s** | `16472024-j2667561` / `22:58:11.048Z` |
+| #36 `2026-10-12T22:41:13.208Z` | **frozen**, FALSE (frozen) | #37 | **−0.082 s** | `43f80666-j2807290` / `22:41:13.201Z` |
+| #44 `2026-10-19T09:17:01.645Z` | error, CENSORED (close row LOST) | #45 | **+10.725 s** | ABSENT / ABSENT |
+
+The negative gaps are the fragmentation signature: the successor's `$.since` is
+stamped from `now - (now - since)` while the close is stamped with `utcnow()` a
+few ms later.
+
+**#44's CLOSE ROW EXISTS AND WAS LOST, and that is measured and not assumed.**
+#45's first fault row reads `"seconds": 172.509` off its own `$.since`, so
+`_fault_since` was re-anchored there, which per `:1522` requires the state to
+have passed through `CAMERA_OK` — so the close row existed. The record found
+where it went: **`store_upgraded` has 2 rows all-time** (control: the same
+count over every source is also 2), the second at
+`2026-10-19T09:21:36.507Z` with `degraded_s` **170.016** and `logged_rows` 22,
+`replayed` **0**, so that degradation window ran `09:18:46.491Z` →
+`09:21:36.507Z` and **#44's close at `09:18:48.928Z` is inside it.** No process
+boundary falls in the pair and the process never saw a fresh frame, so under
+the ladder's own clock `_fault_since` never cleared. The corroboration is the
+`tick_summary` at `09:21:48.566Z` reading `frames_in 0, frames_fresh 0`. This
+is the only one of the eight censored outages whose close falls inside a
+degradation window.
+
+**`29 + 5 + 0 + 13 = 47` CANNOT SURVIVE MERGING, and it is kept rather than
+rewritten.** Part 5.6's and 5.7's rung counts are a count over 47 `$.since`
+keys; the ladder compares `fault_s` anchors, of which there are **39**. The 47
+is not wrong about what it counted — it is a denominator that does not exist
+under the ladder's own subject. Per the 15:37Z amendment, in its own words:
+
+> "the results file is where a dated figure lives, labelled by the bound and
+> population it was projected under (`29/5/0/13` over 47 is the projection
+> under the landed 108.604 s and is published as that)."
+
+**So: `29 / 5 / 0 / 13` over 47 is the projection under the 108.604 s bound
+over the unmerged 47 recorded outages, and it is published as exactly that.**
+The merged projection is 6.5 and carries its own denominator.
+
+## 6.2 Qualification, measured and not assumed: 11 candidates, 10 qualify, 0 UNDETERMINED
+
+Part 1.5(a)'s eleven self-heals map onto **eleven merged episodes**. The
+ruling's three tests (15:35Z: "a fresh close with a new salt and no evidenced
+intervention inside the merged span ... qualifies; any that fails is listed
+with the evidence") were applied to each. **10 of 11 QUALIFY; 1 FAILS with its
+row as the evidence; 0 of 11 are UNDETERMINED.** All figures relayed from the
+record §B.5.
+
+**THE ONE THAT FAILS IS THE OLD 169.929 s**, and the row is this
+(relayed from the record §B.2):
+
+| field | value |
+|---|---|
+| `ledger` id | **56781**, `writer=perception.tick` |
+| `ts` | **`2026-09-14T17:59:54.085Z`** |
+| event | **`app_restart_requested`**, `requested: true` |
+| what it did | a POST to `http://192.168.88.2:8000/api/apps/restart-current-app` |
+| `error` | **`"TimeoutError: timed out"`**, `status` null |
+| `why` | `camera dark >= 120 s; no run in flight, nothing speaking`, `dark_s 123.013` |
+| where it sits | **inside the merged span**, **46.808 s before the close** |
+
+**THE OLD SELF-HEAL OF 46.808 s WAS NEVER ONE, and the only reason that was
+invisible is the boundary the old census measured against: the request row
+falls 0.108 s on the PREDECESSOR's side of outage #12's `$.since`.** Outside
+#12 as part 1 measured it; inside the merged episode. The camera's return came
+back on a new app instance after a restart had been asked for.
+
+**It does not move the bound and that is said plainly:** 169.929 s is below
+both 205.663 s and 267.947 s, so whichever way the timed-out POST is read — an
+intervention, or state-unknown because the daemon's answer never came — the
+maximum is unchanged. What it changes is the record.
+
+**THE INSTRUMENTS, NAMED BEFORE READING, EACH WITH ITS CONTROL** (relayed from
+the record §B.1–§B.4). ABSENT and 0 are different tokens here and which is
+which is stated:
+
+| intervention | reading | control |
+|---|---|---|
+| a body-app restart by perception's own retired actuator | **3 rows all-time** (`app_restart_requested`/`app_restart_suppressed`), all `writer=perception.tick`; the two others are `requested: false` (one `robot not idle`, one blocked by `PERCEPTION_ALLOW_APP_RESTART='0'`, neither a POST) | the same `IN (...)` predicate on sibling keys returns `camera_recovered` **39** and `head_fetch_recovered` **2**, so the index and shape are live |
+| `camera_wayback` rows | **0** across every `source`, by the `writer` column, and on **both** `row_keys` copies' spelling (`perception/src/perception/row_keys.py` and `brain/src/brain/row_keys.py` spell the one string) — **and STRUCTURALLY ABSENT**: `tools/camera_wayback.sh` was first committed **`2026-10-24T18:26:15Z`** (commit `a929547d`), after every candidate span, the last of which ends `2026-09-17T07:38:30.378Z`. The script did not exist, so it cannot have fired | **146** distinct `$.event` values in the store, **26,593** rows match `$.event LIKE 'camera%'`, **57** distinct writers; `writer LIKE 'tools.%'` is 0, which says the instrument has never been exercised by any tool |
+| Ryan's restarts by his word | **0 of his turns** (`source IN ('voice','web')`) inside **every one of the 11** candidate spans | **positive control 21** of his turns over `2026-09-12T18:00–19:00Z`, an hour that contains a span returning 0; denominators **1,073** of his turns over 2026-09-12..09-18 (per-source that week: NULL 1,093, voice 1,073, overheard 16 counted separately and excluded), and over those 1,073 a keyword sweep for `restart`/`restarted`/`reboot`/`rebooted`/`power cycle`/`unplug` returns **0 rows**; the 14 lead-in turns were read in full and are ordinary conversation |
+| `body.pose` | **ABSENT as an instrument, not 0.** Its first row is `2026-09-15T00:11:42.222Z`, after seven of the eleven spans, and it is an edge-driven writer: a control hour `2026-09-15T01:00–02:00Z` returns 0 rows with a healthy robot | 1,233,003 rows all-time, `writer brain.body`, `source gateway` — a rate over an edge-driven writer measures churn, not presence |
+| `boot_probe` | **ABSENT in every candidate span, not 0** | 10 rows all-time, all `"probe": "engine_boot"` (the brain's own engine, not the Pi), all 2026-10-24/25 |
+
+**AND THE REACH OF THE SECOND TEST IS BOUNDED, which the record states rather
+than leaves implied:** a body-app restart inside a span by an agency OTHER than
+perception's own actuator produces no row in this store unless it also produced
+a frame. Part 1.5(c) carries the same limit in as many words — the agency is
+UNDETERMINED there too. The ruling's test is "no EVIDENCED intervention", and
+that is what these five instruments answer.
+
+**`RESTART_AFTER_DARK_S = 120.0` (`ingest_head.py:210`) is why the retired
+restarter appears in exactly these spans and nowhere else:** only four outages
+were ever `dark`, and they are the four merge predecessors #1, #6, #8 and #11.
+
+## 6.3 The excluded episode, and the distinction that matters more than the exclusion
+
+**Episode 1 — the 267.947 s merged episode, old outages #1+#2 — is OUT of the
+population.** The ruling, 2026-10-25 16:12Z, quoted verbatim:
+
+> "(1) episode 1 (267.947 s merged) is EXCLUDED on the cold-start ground alone:
+> its span opens 8 ms after a `tick_started` that ends a seven-hour perception
+> outage, a cold start finding no frames, not a camera stalling under watch;
+> the population the bound protects is the latter, and the brief says so now.
+> It is NOT excluded on its salt reading, which would also invalidate the row
+> that set the landed bound."
+
+The measurement behind it (relayed from the record §B.6 item 2): perception was
+**DOWN from `2026-09-12T11:27:13.541Z` to `2026-09-12T18:29:47.814Z`, 7 h
+02 m**, read off the 200 process-boundary rows, and #1's `$.since` is
+`18:29:47.822Z` — **8 ms after the `tick_started`.** No `brain_started` row
+falls in `2026-09-12T17:00–19:30Z` (control: 200 `brain_started` rows
+all-time), so it is not a brain deploy either. **This is a question about who
+is in the population, not about where the threshold goes**, and it is the one
+thing that moves the bound: with episode 1 in, the maximum qualifying episode
+is 267.947 s; without it, 205.663 s.
+
+**THE PART THAT MATTERS MORE, AND IT IS RECORDED BECAUSE IT WOULD OTHERWISE BE
+INVISIBLE: episode 1 was NOT excluded on its frame-identity reading.** Test
+1's "new salt" cannot be verified by comparison on episode 1 at all — the
+pre-close salt is **ABSENT**, because the process had never observed a frame
+(`last_etag` and `last_fresh_ts` ABSENT on all 21 of #1's and all 4 of #2's
+fault rows). It passes on the published instrument instead: part 1.5(c) states
+the salt DIFFERS in 10 of 13 fresh closes, is the SAME in **0 of 13**, and in
+the remaining 3 the pre-close salt is ABSENT with `seq` **111, 171 and 177** —
+"a counter that has just restarted".
+
+**171 is episode 1's. 177 is episode 12's — the 108.604 s episode, the row that
+set the bound now being replaced.** So a stricter identity test would have
+disqualified episode 12 by the identical reading, and the bound it set with it.
+The test is applied here exactly as it was applied to produce the figure it
+replaces, and the exclusion rests on the cold start alone.
+
+## 6.4 The bound: `BOUND_S` = 205.663 + 1/14.0 = 205.734 s
+
+> **`BOUND_S` = the maximum QUALIFYING MERGED duration plus one tick interval
+> = 205.663 + 1/14.0 = 205.73442857142857… → 205.734 s at 3 dp**, the
+> precision the other constants in the file use. **The rounding goes DOWN,
+> which is what keeps the inequality strict**, and that was checked rather than
+> assumed. **Margin = `BOUND_S` − M = 0.071 s.** (Relayed from the record §D.)
+
+**The maximum is episode 5** — old outages #6+#7, `$.since`
+`2026-09-14T05:23:10.690Z`, close `05:26:36.353Z`, **205.663 s**, a fresh close
+with the salt moving `6aa6d20f` → `6aa7858c` and the one restart row in its
+span `requested: false`, blocked by `PERCEPTION_ALLOW_APP_RESTART='0'`, no
+POST. The nine qualifying merged durations in the population are **30.179,
+36.293, 36.409, 40.835, 48.543, 48.787, 107.173, 108.604, 205.663 s** (the ten
+that qualify, less episode 1, which 6.3 puts out of the population).
+
+**THE MARGIN AS A FRACTION, BOTH READINGS, because the record gives two and
+they answer different questions:** against the 205.734 s bound the margin is
+**0.071 s = 0.03451 %** of the bound; against the 268.018 s bound that episode
+1's inclusion would have produced, the same 0.071 s is **0.02649 %**. The first
+is the figure for the constant in the tree. (Record §D, both rows.)
+
+**THE THREE THRESHOLDS: 205.734 / 415.734 / 565.734 s, and not one of them is
+a literal.** Each is built from `BOUND_S` and the hand tool's own summed
+ceilings, verified at source in `camera_recovery.py` (blob `ae4614fd`):
+`RUNG1_BUDGET_S = STOP_CEILING_S + START_CEILING_S + CAMERA_CEILING_S = 60 +
+90 + 60 = 210.0`; `RUNG2_BUDGET_S = DAEMON_CEILING_S + CAMERA_CEILING_S = 90 +
+60 = 150.0`; `RUNG1_AFTER_S = BOUND_S`, `RUNG2_AFTER_S = BOUND_S +
+RUNG1_BUDGET_S`, `RUNG3_AFTER_S = BOUND_S + RUNG1_BUDGET_S + RUNG2_BUDGET_S`
+(`:255-257`), read off one table at `:266-270`.
+
+| threshold | under 108.604 (part 1.7) | under 205.734 (here) |
+|---|---:|---:|
+| rung 1 fires above | 108.604 | **205.734** |
+| rung 2 fires above | 318.604 | **415.734** |
+| rung 3 fires above | 468.604 | **565.734** |
+
+**THE TICK, STATED HONESTLY, BOTH HALVES.** The interval in the arithmetic is
+the **declared** one: `Config.period_s` is `1.0 / pull_hz`
+(`ingest_head.py:405-406`) and `tick()` calls the ladder once per tick
+(`perception/src/perception/tick.py:1388`, blob
+`5f9c49a3842dd5853d1ae13fdc7740e4886c30d6`, `recovery_row =
+self.recovery.consider(health, result)`), so **1/`pull_hz` is the cadence at
+which the comparison SAMPLES `fault_s`** — the granularity at which a
+threshold crossing can be observed at all. The live `pull_hz` is **14.0**, read
+from the writer's own rows: **50,224 `tick_summary` rows carry it since
+`2026-09-16T06:06:12.650Z`** (8.0 before `2026-09-16T04:26`, 15.0 for 100 rows
+between), against this module's default of 15.0. **1/14.0 =
+0.0714285714285714… s.**
+
+**AND THE MEASURED ACTUAL TICK PERIOD IS 0.088 s, so the margin is SHORTER
+than one real tick.** Over **1,279** healthy-camera `tick_summary` windows in
+the 24 h to 2026-10-25 the loop ran at min **9.4731 Hz**, mean **11.3695 Hz**,
+max **12.0933 Hz** — **never 14** — i.e. 0.0827 to 0.1056 s, mean **0.08796 s**.
+The eleven stages plus the fetch cost more than the slot. **The two readings
+answer different questions and are not reconciled**: 1/14.0 is the cadence the
+code declares and the one a constant can be built from; 0.088 s is what the
+loop actually does. A third cadence exists and is neither: `fault_s` is STAMPED
+INTO A ROW every **`FAULT_REPORT_EVERY_S = 10.0`** s (`ingest_head.py:206`;
+measured, 26,507 within-outage inter-row gaps run min 0.003, mean 10.397, max
+20.144 s), and if the margin had been read as that cadence the bound would be
+215.663 s.
+
+**NO PHYSICAL SAFETY MARGIN IS INTENDED.** The 15:37Z amendment, verbatim:
+
+> "The margin in clause (2) is for a well-defined strict comparison only, one
+> interval of the cadence at the writer that stamps `fault_s`, named beside the
+> bound; no physical safety margin is intended, since a false rung-0/rung-1
+> boundary costs one way-back call on a camera about to heal."
+
+That is the whole reason it exists, and the record's §G.1 is why it was needed:
+**108.604 as an IEEE double is `0x405b26a7ef9db22d` and episode 12's duration
+is the same double, bit for bit**, so "the maximum is rung 0" rested on
+`_next_rung`'s `<=` and on a float equality holding. Under 205.734 the count of
+merged durations bit-identical to the bound is **0 of 39**, with the old
+collision re-shown in the same expression as the working control.
+
+**THE FLOAT FACTS, MEASURED IN THE BUILD AND NOT SMOOTHED HERE** (relayed from
+commit `7d3fb763`'s message and the arm's own comment at
+`tests/rules/test_perception_camera_recovery.py:462-496`, blob
+`13dd62c6743518078095337b1d5c444f2b5b16e9`): **`BOUND_S + RUNG1_BUDGET_S` is
+`415.73400000000004`, not 415.734**, and **`RUNG2_AFTER_S - RUNG1_AFTER_S` is
+`210.00000000000003`, not 210.0.** The three thresholds above are DECIMAL
+figures, not the doubles the code holds. The arms are written to that: the
+derivation is asserted **exactly** (`RUNG2_AFTER_S == BOUND_S +
+cr.RUNG1_BUDGET_S`) and the 3-dp figure **approximately**
+(`== pytest.approx(415.734)`), with `BOUND_S == 205.734` exact because it is a
+3-dp literal and nothing else.
+
+**The strictness itself is unchanged code and that is deliberate**:
+`camera_recovery.py:948` is `if fault_s <= RUNG_AFTER_S[rung]: return None` and
+`:953` is `fault_s > RUNG_AFTER_S[RUNG_GIVE_UP]` — complements, so firing needs
+an age STRICTLY past the threshold at all three rungs and **the boundary value
+itself is rung 0**. Commit `7d3fb763`'s message records that departure from a
+literal reading of the ruling and its two reasons.
+
+## 6.5 The re-projected census: 25 / 1 / 0 / 13 over 39
+
+> **Of the 39 MERGED camera episodes in this store, 25 of 39 reach no rung at
+> all, 1 of 39 reaches rung 1, 0 of 39 reach rung 2 and 13 of 39 reach rung 3;
+> 25 + 1 + 0 + 13 = 39** (relayed from the merged-bound record, `BOUND_S`
+> 205.734, thresholds 205.734 / 415.734 / 565.734, compared as exact decimals
+> parsed from the 3-dp strings and never as doubles; the 16:12Z amendment
+> states the same counts: "census over 39 of 25/1/0/13").
+
+**Like for like, the SAME merged population under the 108.604 s bound is 21 /
+5 / 0 / 13 over 39.** That is the only honest comparison with part 1.7's
+numbers; `29 / 5 / 0 / 13` is over the unmerged 47 and has a different
+denominator (6.1).
+
+**WHAT THIS CENSUS DOES NOT CLAIM, and no sentence here may be read as
+claiming it.** It counts **which rung the ladder's arithmetic selects** for
+each episode replayed exactly as it ran, under the pessimistic assumption that
+nothing the ladder does changes the outcome. **It does not count episodes the
+ladder would have recovered, and no figure in this file does.** The only
+evidence that will exist about whether a rung fixes anything is the first live
+firing, which is OWED (part 4.5, with the read specified).
+
+**AND 26 OF THE 39 DURATIONS ARE LOWER BOUNDS.** Only 13 of 39 episodes end on
+a genuine fresh close and have an exact duration — the same 13 the freshness
+rule puts in REAL; the other 26 end on a non-fresh close or a censored span,
+are marked as lower bounds in the record's episode table, and **can only move
+UP a rung.** So **the rung-0 count 25 is an upper bound and the rung-3 count 13
+is a lower one.**
+
+**RUNG 1 IS REACHED BY EXACTLY 1 OF 39 EPISODES**, and that is worth saying
+rather than burying in a row: the gentlest actuator in the ladder — the app way
+back, the one that needs no root and touches nothing but the Pi's own app — is
+**almost unexercised by the whole record**. Every other episode that offers any
+rung at all goes to rung 3. That is a statement about thresholds and clocks and
+not about cameras, and it is part of why the first live firing carries the
+weight part 4.5 gives it.
+
+**THE GATES, RE-PROJECTED — AND THE PROJECTION'S OWN BOUND IS STATED, BECAUSE
+IT IS NOT 205.734.** The record's gate table was computed at `BOUND_S`
+**268.018** (episode 1 in the population, which the 16:12Z ruling then
+excluded), and the record re-projects only the rung reclassification at
+205.734, not this table. It is relayed with that label and **not re-derived
+here**:
+
+| gate | constant [`camera_recovery.py`, blob `ae4614fd`] | projected worst case over the 39 merged episodes, at `BOUND_S` 268.018 | refuses? |
+|---|---|---|---|
+| floor between actuations | `MIN_ATTEMPT_GAP_S` **113.002** [`:312`] | minimum gap between consecutive projected actuations **210.000 s** | **No.** 210.000 > 113.002 |
+| rolling-hour ceiling | `ATTEMPTS_PER_HOUR` **4** [`:334`] | maximum actuations in any rolling hour **2**, window opening `2026-09-13T11:25:37.092Z` | **No.** 2 < 4 |
+| cooldown after a give-up | `COOLDOWN_S = HOUR_S` **3600.0** [`:343`, `:287`] | **13** cooldowns armed; **0** projected actuations fall inside any of them | **No.** |
+| second-actuator interlock | `INTERLOCK_LOOKBACK_S = RUNG1_BUDGET_S` **210.0** [`:351`, `:219`] | relayed by the record from the step-5 census and not re-derived there either: 14 `writer='brain.body.camera_heal'` rows all-time, all `healing=0`, 0 qualifying | **No.** |
+
+> **TOTAL projected suppressions of an actuating rung: 0, out of 26 projected
+> actuations over the 39 merged episodes, at `BOUND_S` 268.018.** The
+> actuation count is **bound-dependent**: it was 0 out of 31 over the unmerged
+> 47, and 26 = 13 rung-1 plus 13 rung-2 firings over the 13 episodes that
+> offer any rung at that bound. **At 205.734 one further episode reaches rung
+> 1 (6.5's `1 of 39`), so the 26 is not the count at the bound in the tree and
+> is not published as one; the record does not give that count and this writer
+> does not compute it.** What the gates refuse is zero at both bounds the
+> record projects.
+
+## 6.6 The cost, in the terms a person recognises
+
+The 16:12Z amendment's clause (4), verbatim:
+
+> "(4) Results state the trade in Ryan's terms: first attempt at 3 min 25.7 s
+> instead of 1 min 48.6 s, give-up at 9 min 25.7 s instead of 7 min 48.6 s,
+> 97.130 s longer blind on each of the 13 stalls that reach the give-up; he can
+> move it."
+
+So, stated:
+
+> **The robot now waits 3 min 25.7 s (205.734 s) instead of 1 min 48.6 s
+> (108.604 s) before it first tries to fix its own camera, and 9 min 25.7 s
+> (565.734 s) instead of 7 min 48.6 s (468.604 s) before it gives up and says
+> it needs a person. On the 13 of 39 merged episodes in the record that reach
+> the give-up, that is 97.130 s longer blind, every time.**
+
+**97.130 s IS A SINGLE VALUE WITH MULTIPLICITY 13, NOT A SPREAD.** The rung-3
+threshold is `BOUND_S + 360` for every episode and **no episode's duration
+falls between the two rung-3 thresholds** (468.604 and 565.734 s), so the same
+13 episodes reach the give-up under both bounds, the two sets are identical,
+and the delay grows by exactly the same amount for each: `{97.130 s: 13}`.
+Measured, not assumed (relayed from the record §F). The same 97.130 s is also
+the delay before the FIRST attempt, since `RUNG1_AFTER_S = BOUND_S`.
+
+**What it buys, measured:** five merged episodes move from rung 1 to rung 0
+under the larger bound the record projected in full — 267.947, 205.663,
+169.929, 136.229 and 180.215 s — of which three are episodes whose camera came
+back on a fresh frame with no evidenced intervention, so the 108.604 s bound
+would have restarted an app that was about to serve frames again. **The
+pre-change RED in 6.7 is that error happening, not an argument that it could.**
+
+**THE RULING SAYS THIS IS RYAN'S TO MOVE, and it was put to him.** The 15:35Z
+amendment: "the extra blindness on a stall (about 97 s on the 13 that reach
+rung 3) is stated plainly in results and to Ryan, who can move it." It is
+stated here, and it was stated to him in the same terms; **the figure is a
+protection floor and he can lower it at the cost of restarting one of the
+qualifying self-heals in 6.2's table**, each of which is listed there with its
+duration.
+
+## 6.7 What the old bound's prose had leaked, and the arm that was deleted
+
+**FIVE PLACES IN `camera_recovery.py` CARRIED 108.604-ERA FIGURES AND THREE OF
+THEM SHIPPED ON LIVE ROWS OR IN LIVE LOG LINES.** Read here from
+`git show 7d3fb763 -- perception/src/perception/camera_recovery.py`, the removed
+lines quoted as they stood:
+
+| where | what it said | what it says now |
+|---|---|---|
+| `BOUND_RULE` — **the sentence every `camera_recovery` row carries**, written onto the row at `:1501` as `"bound_rule"` | `"the bound is the MAXIMUM time-to-close over the 11 outages that closed on a genuinely fresh frame with no evidenced human intervention, so that 11 of 11 self-healed outages are not restarted"` | figure-free, and it names the MERGED subject: "over the MERGED episodes … plus one tick interval, so that every qualifying self-heal in the record is strictly below it" (`:198-203`) |
+| the bound's own comment block | the 11 self-heal durations, the band `[29.416, 108.604]`, and `0 of 11` | the arithmetic of the bound and **no census**, with a pointer to this file (15:37Z) |
+| the thresholds comment | `108.604, 318.604, 468.604 s` and a `28/6/0/13` projection | the SHAPE only: `BOUND_S`, `BOUND_S + 210`, `BOUND_S + 360` |
+| `_next_rung`'s docstring — the three thresholds as numbers | `increasing (108.604 < 318.604 < 468.604, …)` | symbolic: `` `BOUND_S` < `BOUND_S + 210` < `BOUND_S + 360` `` (`:927`) |
+| `_step_stop`'s docstring — **the phase that posts the live stop** | `"the bound exists so that 11 of 11 self-healed outages are not restarted"` | "the bound exists so that no qualifying self-heal in the record is restarted" (`:1218`) |
+
+**ONE ARM WAS DELETED, NOT FIXED**, and the reason is that every clause in it
+was false under the merged subject:
+`test_the_bound_is_the_census_maximum_and_the_rule_sentence_travels_with_it`
+asserted `BOUND_S == max(self_heals)` over the 11-outage population and
+`"11 of 11" in BOUND_RULE`. **A bound EQUAL to its maximum is the defect 6.4
+removes**, so that arm pinned the thing being fixed. Its purpose is carried by
+`test_the_bound_is_strictly_above_the_census_maximum_and_the_rule_sentence_travels`
+(`:383`), which asserts the inequality **strictly** over the nine qualifying
+merged durations with the maximum as a named constant
+(`MAX_QUALIFYING_MERGED_S = 205.663`, `:366`), so a future re-derivation cannot
+set them equal without reddening. **Five further arms were silent passengers of
+the old constant**: three drove a literal number of seconds "to get past rung
+1's threshold" and now drive off the outage's own age, and two asserted
+`BOUND_S + 210.0 == 415.734`, which is false of the double (6.4).
+
+**THE PRE-CHANGE RED IS THE FINDING, and it is quoted verbatim** from the build
+agent's own capture
+(`/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/275-bound-build/red-before.txt`,
+the two new arms run against the pre-change module, blob `ba489d79`):
+
+```
+E   AssertionError: the ladder acted at or below the bound: attempts 1, rows 0
+    assert (1 == 0)
+------------------------------ Captured log call -------------------------------
+WARNING  perception.camera_recovery:camera_recovery.py:1158 camera recovery: rung 1,
+POST http://127.0.0.1:34543/api/apps/stop-current-app -> 200 (camera error for 109 s)
+```
+
+**That line is the 108.604 s bound restarting the app on a camera that healed
+on its own at 109 s** — episode 12, the row that set it. Two honest notes on
+the quotation: the address is the **loopback `FakeRobot`** the arm drives, not
+the Pi, and `camera_recovery.py:1158` is the log call's line in the PRE-change
+blob (it is `:1238` in the blob now in the tree). The other arm red at
+`assert 108.604 > 205.663`. Post-change, both pass (`green-after.txt`, 2 passed,
+28 deselected) — **hand-run by the build agent, which is not a gate and is not
+quoted as one.**
+
+## 6.8 Two corrections to earlier figures of ours, stated as corrections
+
+**(1) THE SURVIVING UNDER-FLOOR GAP IS 69.430 s AND IT IS NOT THE PAIR THE
+COMMENT USED TO BLAME.** `MIN_ATTEMPT_GAP_S`'s comment used to name three gaps
+under the floor — 69.43, 76.491 and 107.283 s. Over the **39 merged** episode
+starts **only one** is under it: **69.430 s, episode 17 → episode 18 (old #21 →
+#22)**, a pair whose predecessor DID close on a fresh frame and therefore
+correctly does not merge. 76.491 s was #8 → #9 and 107.283 s was #44 → #45, and
+**both are now INSIDE merged episodes and are not gaps between starts at all.**
+**The #15/#16 pair is NOT the under-floor gap**: its gap is **113.002 s**, which
+is the floor's own value and not under it — that pair is split by a perception
+restart (`tick_started 2026-09-15T03:22:22.523Z`) and a new process's
+`_fault_since` is `None`, so merging cannot join it, which is why
+`MIN_ATTEMPT_GAP_S`'s VALUE survives the merge unchanged. (Relayed from the
+record §E.2; the comment in the tree now says one gap, not three, at `:297-311`.)
+
+**(2) A BLOB HASH IN A CITATION OF OURS IS STALE, and it is the ruling's
+citation and not the record's.** The `tests/conftest.py` outbound-socket
+guard's clause is cited with blob **`39c1a68a`** — in the brief's own 2026-10-25
+11:04Z amendment at `origin/main`, which reads "`tests/conftest.py`'s
+outbound-socket guard says in its own text (`:377-378`, blob 39c1a68a)". **The
+live blob in this worktree is `f67a4a8ce885fd12f2442e196f92a481cf29e074`**
+(`git hash-object tests/conftest.py`, read here), so the cited hash is the stale
+one. The clause's TEXT is not disputed and nothing in 275's code or arms depends
+on the hash; the correction is recorded because a published `file:line` travels
+with its blob or is re-resolved, and this one was neither. **The merged-bound
+record does not cite `tests/conftest.py` at all** — a grep of its whole
+directory for `conftest` and for `39c1a68a` returns nothing — so the brief that
+ordered this part has the citation in the wrong document, and that is recorded
+with it.
+
+## 6.9 The measuring agent's own two faults, recorded
+
+Both were caught and corrected **before** any figure in this part was produced,
+and both are in the record's own §I:
+
+1. **THE `ts` STRING-COMPARE TRAP, hit.** The lead-in window was first built as
+   `datetime('<iso>','-300 seconds')||'Z'`, which yields a **space**-separated
+   stamp; a space sorts before `T`, so the lower bound silently became the start
+   of the day and **a 6-row window returned 214 turns across the whole day.**
+   Caught because `in_span = 0` and `in_span_minus_300 = 214` cannot both be
+   true of the same subject. Every figure in 6.2's turns row is from the
+   corrected query, which builds a `T…Z` string in Python, and a positive
+   control was added to it.
+2. **THE FIRST MERGE RULE RETURNED 40 EPISODES**, by treating **every** censored
+   predecessor as a process boundary — right seven times and wrong once. #44's
+   close row exists and was lost to the measured 170.016 s degradation window
+   (6.1), so the correct count is **39**. What found it was the near-miss list:
+   #44 → #45 was the only blocked pair whose ONLY block was that rule.
+
+## 6.10 What part 6 does not close, and the citations it publishes
+
+**STILL OWED, and none of it is closed by this part:**
+
+- **THE CODE'S POINTER IS ONE WORD SHORT.** `camera_recovery.py`'s comments
+  send the reader to "`docs/results/275-the-boxes-fix-the-camera-themselves.md`,
+  part 1 (the census and the bound)" at **`:182-183`** and **`:249-250`**.
+  Part 1 derives 108.604 over 47; the derivation of the constant in the tree is
+  **part 6**. This part is prose and changes no code, so **the pointer still
+  names part 1** and the two comment sites are recorded here by line for
+  whoever amends them.
+- **The gate projection at the bound in the tree** (6.5): the record projects
+  the gates at 268.018 and gives only the rung reclassification at 205.734.
+- **The first live firing** (part 4.5), which is the only thing that will say
+  whether a rung fixes a camera, and which rung 1's `1 of 39` makes more
+  important rather than less.
+- **Whether `pull_hz` will still be 14.0**: it comes from the environment with
+  a code default of 15.0, so the margin is built from today's config. At 15.0
+  the margin is 0.067 s. **Its size changes with `pull_hz`; its sign does not.**
+- **`OUTCOME_REFUSED_SECOND_ACTUATOR_BLIND`** is a property of the deployed
+  wiring at firing time and is not projectable from rows — unmeasured, and
+  named as unmeasured.
+- **One surviving census in a comment, noted and not touched:**
+  `ATTEMPTS_PER_HOUR`'s comment at `:314-333` derives its 4 from "the census's
+  per-outage rung table over the 47 outages", a 108.604-era population. Its
+  VALUE is unaffected — the worst hour is 2 under the merged projection too
+  (6.5) — so this is a population label and not a wrong figure, recorded
+  because 6.7 is a list of exactly this kind of leak.
+
+**NO TEST SUITE WAS RUN FOR THIS PART.** No pytest, no `make test`, no
+`-m replay`, no `four_gates.sh`, no `window_receipt.sh`, no receipt. The one
+gate run here is **`make lint`** in this worktree after the last edit and before
+the commit, for the reason part 5.12 gives: since task 179 every results file
+numbered 176+ is an input to it. Its three commands' outcomes and
+`tools/record_check.py`'s summary line are reported with this commit.
+
+**EVERY `file:line` THIS PART PUBLISHES, with the blob it was resolved against
+in this worktree after the last edit to any file cited:**
+
+| path | blob | lines cited here |
+|---|---|---|
+| `perception/src/perception/camera_recovery.py` | `ae4614fd7b1ff9bd136be8c90e7404ab7d0629b0` | `:182-183`, `:187`, `:198-203`, `:219`, `:249-250`, `:255-257`, `:266-270`, `:287`, `:297-311`, `:312`, `:314-333`, `:334`, `:343`, `:351`, `:927`, `:948`, `:953`, `:1218`, `:1238`, `:1501` |
+| `perception/src/perception/ingest_head.py` | `f8d9b8ade5a82d2407a88c261ead2879ccc8275b` | `:206`, `:210`, `:405-406`, `:1399-1403`, `:1445`, `:1472-1478`, `:1499`, `:1522`, `:1526` |
+| `perception/src/perception/tick.py` | `5f9c49a3842dd5853d1ae13fdc7740e4886c30d6` | `:1388` |
+| `tests/rules/test_perception_camera_recovery.py` | `13dd62c6743518078095337b1d5c444f2b5b16e9` | `:366`, `:383`, `:462-496` |
+| `tests/conftest.py` | `f67a4a8ce885fd12f2442e196f92a481cf29e074` | the brief's `:377-378` citation, corrected in 6.8 |
+| `tools/camera_wayback.sh` | `92bea8a903a675149498fb80d4db5e8075957906` | first committed `2026-10-24T18:26:15Z`, commit `a929547d` |
+
+**THE THREE LINE NUMBERS THAT ARE WRONG IN THE BRIEF'S PARAPHRASE and are not
+reproduced here:** `:1470`, `:1502` and `:1524` for the anchoring rule. The
+file says **`:1445`, `:1499`, `:1522`**, re-resolved above; the TEXT at each is
+what the brief said it was. One more of the same kind: `RUNG_AFTER_S` is at
+**`:266-270`** of `camera_recovery.py`, not `:208` — `:208` of that file is a
+BLANK line inside the rung-budget heading block, and `:208` of `ingest_head.py`
+is `FAULT_REPORT_EVERY_S = 10.0`.
