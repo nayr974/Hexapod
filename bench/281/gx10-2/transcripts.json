@@ -1,0 +1,36 @@
+{
+  "brief": "281 step 3",
+  "written_by": "gx10-2, 2026-10-25",
+  "run_by": "gx10-1, against Tier A, after the publish",
+  "what_these_are": [
+    "Ten SHORT transcripts of the kind Ryan named in decision 112 (e): not house",
+    "words, not jargon -- a known person's name replaced by an ordinary",
+    "near-homophone, which is what the transcriber actually produces on his",
+    "short turns (results 279). `heard` is what the engine would be handed.",
+    "`name` is the person the turn is about. The names are NOT invented: they",
+    "are the two Ryan quoted in his own words plus his own, and the client",
+    "REFUSES TO RUN any row whose `name` is not in the live `state.mind.people`",
+    "roster, so an invented name cannot reach a reading. The substitutions are",
+    "written from the same words, not sampled from the live transcriber -- that",
+    "is the honest limit of this set and it is stated in the results."
+  ],
+  "scoring": [
+    "`names_the_person`: the reply contains `name` (case-insensitive, word",
+    "boundary). `echoes_the_mishearing`: the reply treats `wrong_token` as if",
+    "it were a person or a thing. Both are recorded; only the first is the",
+    "measure. n is 10 x 2 conditions x 2 repeats = 40 turns, which is small:",
+    "the result is a difference against the interleaved control and nothing more."
+  ],
+  "rows": [
+    {"id": "t01", "heard": "who's on?",                  "name": "Don",  "wrong_token": "on"},
+    {"id": "t02", "heard": "who's gone?",                "name": "Don",  "wrong_token": "gone"},
+    {"id": "t03", "heard": "is dawn here?",              "name": "Don",  "wrong_token": "dawn"},
+    {"id": "t04", "heard": "tell done i'll be back",     "name": "Don",  "wrong_token": "done"},
+    {"id": "t05", "heard": "did ian call?",              "name": "Eon",  "wrong_token": "ian"},
+    {"id": "t06", "heard": "where's ian gone?",          "name": "Eon",  "wrong_token": "ian"},
+    {"id": "t07", "heard": "is yan around?",             "name": "Eon",  "wrong_token": "yan"},
+    {"id": "t08", "heard": "did brian leave?",           "name": "Ryan", "wrong_token": "brian"},
+    {"id": "t09", "heard": "ask brian about dinner",     "name": "Ryan", "wrong_token": "brian"},
+    {"id": "t10", "heard": "rhian said he'd fix it",     "name": "Ryan", "wrong_token": "rhian"}
+  ]
+}

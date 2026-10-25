@@ -1,0 +1,17 @@
+KNOWN_PEOPLE_BUDGET_TOKENS = 120
+KNOWN_PEOPLE_MAX           = 24
+
+ in store | block tokens | names rendered | under budget
+        0 |            0 |              0 | yes
+        1 |           77 |              1 | yes
+        3 |           80 |              3 | yes
+       12 |           92 |             12 | yes
+       24 |          108 |             24 | yes
+       30 |          108 |             24 | yes
+
+the block at the three names the decision quotes:
+----------------------------------------------------------------------
+## People I know
+Ryan, Don, Eon.
+The transcript of what is said to me is machine-heard and its mistakes are usually near-homophones. A word that sounds like one of these names is probably that name, especially in a short turn: "who's on" for "who's Don". Not everyone here is in the room; the room model below says who is.
+----------------------------------------------------------------------

@@ -1084,3 +1084,167 @@ def render_tail(blocks: Sequence[TailBlock]) -> str:
     """The fitted tail as one user-message body; empty slots contribute
     nothing to the text but stay in the list."""
     return "\n\n".join(b.text.strip() for b in blocks if b.text.strip())
+
+
+# ------------------------------------------------- the people the robot knows
+
+#: **281: THE NAMES, IN THE STABLE PREFIX, NOT IN THE TAIL.** Ryan, 2026-10-25:
+#: *"it's not house words that are the problem, it's just mis-hearing things:
+#: Eon vs Don. Who's on or \"Who's gone\" vs \"Who's Don?\" Small things that
+#: throw the robot off"*, and *"if we're going to add a second or more latency
+#: that's probably too much"*.
+#:
+#: Results 279 closed the louder route: a better second pass cannot be told
+#: names, and the transcriber's errors on his short turns are ordinary
+#: near-homophones of words a listener who knows the house would resolve. The
+#: reply engine is that listener; it just was never told who the house holds.
+#: **EVERY PATH HERE IS SPELLED FROM THE REPO ROOT, never a bare
+#: filename.** `git ls-files` returns TWO `people.py` -- `mind/src/mind/people.py`
+#: and `perception/src/perception/people.py` -- so a bare `people.py:861`
+#: in a block that is ABOUT people resolves against whichever tree the
+#: reader reaches first, and a citation auditor keying on the filename
+#: cannot flag the misattribution, only print content that does not
+#: match (gx10-1, 2026-10-25, found in its own tool). The line numbers
+#: were re-resolved against the blob named beside them.
+#: `mind.people` reaches no prompt line today -- `brain/context/views.py:17-27`
+#: renders PEOPLE.md as an EXPORT ("Nothing in `brain/` opens them", pinned by
+#: `test_nothing_reads_the_rendered_views`), and the only per-turn store reader
+#: in this package reads `room_now`, `entities` and `enrolment.provisional`,
+#: all of which answer who is IN VIEW.
+#:
+#: **WHY THE PREFIX AND NOT A TAIL BLOCK, which is a deviation from the brief's
+#: step 1 and is argued in results 281.** The brief asks for the block "beside
+#: the roster" carrying "whether each is in view now". Those two pull apart: a
+#: tail block is re-sent and re-prefilled on EVERY turn, which is the latency
+#: his second quotation rules out, while the prefix is sealed once by `_align`
+#: and served from cache. The in-view half is already on the page -- the roster
+#: names who is in view, every turn, two blocks up -- so paying per-turn tokens
+#: to restate it would buy nothing. What the model cannot get anywhere else is
+#: the name of someone who is NOT in view, which is exactly Ryan's case.
+#:
+#: The refresh falls out of the architecture rather than being added to it:
+#: `prelude_for_store` already reads the store, and `rebuild_prelude_and_rewarm`
+#: re-reads it at the 04:00 boundary -- the same nightly that `people.nightly`
+#: writes these records in. A record that changes today is in the prefix
+#: tomorrow morning, with no extra reseal.
+#:
+#: **This module never imports `mind`**, the rule
+#: `brain/context/views.py:100-102` states for
+#: the same rows: the renderer takes the payload dict the store holds, so an
+#: engine that has never run renders as nothing rather than as an import error.
+#: The test builds its fixture by calling `people.new_record`, which is the
+#: other half of the same rule.
+#: **MEASURED, NOT CHOSEN, AND THE FIRST VALUE WAS WRONG IN A WAY THAT RENDERED
+#: NOTHING.** This was 60, picked before the sentence was written. The sentence
+#: is the fixed cost and it is 77 tokens with ONE name, so every name popped
+#: and `render_known_people` returned "" for a store holding four records --
+#: a block that silently disappears rather than a block that is short, which
+#: is the `ROOM_BUDGET_TOKENS` fault (rows dropped from the bottom, silently)
+#: in its worst form. Measured with `approx_tokens`: 77 at one name, 92 at
+#: twelve (the live population), 108 at `KNOWN_PEOPLE_MAX`. 120 is the ceiling
+#: at the bound with headroom for longer names than the live store holds, and
+#: the floor below is what stops the value being wrong this way again.
+KNOWN_PEOPLE_BUDGET_TOKENS = 120
+
+#: The bound the brief asks for, with its reason. The live store holds 12
+#: records (gx10-1, state `mind.people`, 2026-10-25), so this does not bite
+#: today and is a ceiling against growth, not a filter: at 24 the block is
+#: still under its token budget, and past that the oldest-seen names are the
+#: ones a near-homophone is least likely to be about.
+KNOWN_PEOPLE_MAX = 24
+
+#: **NO STAMP IN THE RECORD TOTALLY ORDERS IT, so the order is spelled out.**
+#: Measured on the live store (gx10-1, 2026-10-25, 12 records): `last_noted`
+#: and `last_exchange` are json-null on 12 of 12; `last_seen` is a 10-character
+#: DATE with four distinct values, one of which holds six records; `first_met`
+#: has three; `familiarity_at` and `warmth_at` hold ONE identical value across
+#: every record, because `people.nightly` calls `familiarity_step` and
+#: `warmth_step` unconditionally for every record on every pass
+#: (`mind/src/mind/people.py:861-862`, assigning at `:468` and `:501`;
+#: blob `537c165a`) -- they are sweep
+#: stamps and carry nothing about a person. `last_seen` advances only inside
+#: `if key in seen` (`mind/src/mind/people.py:859-860`), which is why it
+#: alone means
+#: anything.
+#:
+#: So: `last_seen` descending, ties broken on `_seq` descending and then on the
+#: slug, which is stable and unique. The tie-break is not cosmetic -- ten of
+#: the twelve live records sit in ties, so without it the drop at the bound
+#: would be arbitrary between runs.
+def _known_people_key(item: tuple[str, Mapping[str, Any]]) -> tuple[str, int, str]:
+    slug, record = item
+    seen = record.get("last_seen")
+    seq = record.get("_seq")
+    return (str(seen) if isinstance(seen, str) else "",
+            int(seq) if isinstance(seq, int) else 0,
+            slug)
+
+
+#: THE SENTENCE HAS ONE OWNER. It was written twice -- once for the full list
+#: and once inside the budget loop -- which is two copies of the instruction
+#: that has to stay identical, and the kind of pair that drifts on the edit
+#: nobody makes to both.
+def _known_people_text(names: Sequence[str]) -> str:
+    return ("## People I know\n"
+            + ", ".join(names) + ".\n"
+            + "The transcript of what is said to me is machine-heard and its "
+            + "mistakes are usually near-homophones. A word that sounds like "
+            + "one of these names is probably that name, especially in a short "
+            + "turn: \"who's on\" for \"who's Don\". Not everyone here is in "
+            + "the room; the room model below says who is.")
+
+
+def render_known_people(people: Mapping[str, Any] | None, *,
+                        limit: int = KNOWN_PEOPLE_MAX,
+                        budget: int | None = KNOWN_PEOPLE_BUDGET_TOKENS,
+                        count_tokens: TokenCounter = approx_tokens) -> str:
+    """The people the robot knows, for a transcript it knows is machine-heard.
+
+    `people` is `state.mind.people`'s own `people` member: a dict keyed by
+    slug, each value a record carrying `display`. Anything else -- a missing
+    row, an empty dict, a payload of the wrong shape -- renders as the empty
+    string, because **an empty block is absent and not a heading**: a heading
+    over no names tells the model there is a list and that it is empty, which
+    is a worse thing to say than nothing.
+    """
+    if not isinstance(people, Mapping) or not people:
+        return ""
+    records = [(str(slug), rec) for slug, rec in people.items()
+               if isinstance(rec, Mapping)]
+    if not records:
+        return ""
+    records.sort(key=_known_people_key, reverse=True)
+    names: list[str] = []
+    for slug, record in records[:max(0, limit)]:
+        display = record.get("display")
+        name = str(display).strip() if isinstance(display, str) else ""
+        #: THE SLUG IS THE FALLBACK AND NOT A SKIP. A record with no `display`
+        #: is still someone the robot knows, and the slug is derived from the
+        #: name it was first told -- 12 of 12 carry `display` on the live store
+        #: today, so this is the untested branch and is recorded as one.
+        names.append(name or slug)
+    #: The budget is a CEILING ON THE BLOCK, paid by dropping names from the
+    #: END -- the oldest-seen -- and never by cutting the sentence, which is
+    #: the part that does the work. A truncated instruction is worse than a
+    #: shorter list, so the sentence is built ONCE, by `_known_people_text`,
+    #: and only the list it wraps gets shorter.
+    while len(names) > 1:
+        body = _known_people_text(names)
+        if budget is None or count_tokens(body) <= budget:
+            return body
+        names.pop()
+    #: **THE LAST NAME AND THE SENTENCE ARE THE FLOOR, NOT A STEP ON THE WAY
+    #: TO NOTHING.** The loop above stops at one name rather than popping it:
+    #: a budget too small to hold the sentence plus one name is a budget that
+    #: is wrong, and the honest reading of it is "this block costs more than
+    #: you budgeted" -- not an empty string, which reads downstream as "the
+    #: robot knows nobody" and is indistinguishable from an empty store. The
+    #: block is returned over budget and `fit_tail`'s equivalent never sees
+    #: it, because the prefix is not the tail; the cost shows up in the
+    #: aligner's own count, which is where a prefix's cost belongs.
+    #: This module has no logger and does not acquire one to say it: the
+    #: condition is pinned instead, by
+    #: `test_the_default_budget_can_hold_the_sentence_and_one_name`, which
+    #: fails on the exact mistake that produced the 60 above rather than
+    #: leaving a warning for someone to read in a log.
+    return _known_people_text(names)

@@ -69,10 +69,10 @@ import logging
 import pathlib
 import re
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from .blocks import TokenCounter, approx_tokens
+from .blocks import TokenCounter, approx_tokens, render_known_people
 
 _LOG = logging.getLogger(__name__)
 
@@ -211,6 +211,7 @@ def render_prelude(
     file_budget: int = PRELUDE_FILE_TOKENS,
     total_budget: int = PRELUDE_TOTAL_TOKENS,
     count_tokens: TokenCounter = approx_tokens,
+    known_people: Mapping[str, Any] | None = None,
 ) -> Prelude:
     """The prelude for one service day. Never raises; a missing tree is fine.
 
@@ -224,6 +225,26 @@ def render_prelude(
     if session_id:
         head.append(f"This session is `{session_id}`; it opened at that boundary.")
     head += ["", UNTRUSTED_GUARD]
+    #: **281: THE NAMES SIT IN THE HEAD, ABOVE THE MEMORY FILES AND INSIDE
+    #: THE SEAL.** Above them because the head is "the part that is true
+    #: whether or not any memory file exists" and this is such a part: it is
+    #: read from `state.mind.people`, not from the tree, so a box with no
+    #: `memory/` still gets it. Inside the prelude because the prelude IS the
+    #: stable prefix -- sealed once by `_align`, served from cache, and
+    #: rebuilt at the 04:00 boundary by `rebuild_prelude_and_rewarm`, which is
+    #: the same boundary `mind.people`'s nightly writes in. The alternative,
+    #: a tail block beside the roster, is re-prefilled on every turn, and
+    #: that is the latency Ryan ruled out (decision 112 (e), 2026-10-25).
+    #:
+    #: It is NOT charged against `total_budget`: that budget bounds the
+    #: memory files, which compete with each other and fall off oldest-first,
+    #: and spending it on a fixed block would silently drop a day of
+    #: recollection to pay for a list of names. The block carries its own
+    #: ceiling (`blocks.KNOWN_PEOPLE_BUDGET_TOKENS`) and its cost is read off
+    #: the aligner, where a prefix's cost belongs.
+    people_block = render_known_people(known_people, count_tokens=count_tokens)
+    if people_block:
+        head += ["", people_block]
     text = "\n".join(head)
     spent = count_tokens(text)
     sources: list[PreludeSource] = []
@@ -313,7 +334,33 @@ def prelude_for_store(store: Any, memory_root: str | pathlib.Path | None = None,
     if memory_root is None:
         memory_root = default_memory_root(getattr(store, "path", None))
     return render_prelude(memory_root, service_day=day, session_id=session_id,
-                          count_tokens=count_tokens, **kw)
+                          count_tokens=count_tokens,
+                          known_people=_known_people_rows(store), **kw)
+
+
+def _known_people_rows(store: Any) -> Mapping[str, Any] | None:
+    """`state.mind.people`'s own `people` member, or None.
+
+    **281.** The read belongs here and not in `LiveBlockSource` because this
+    block is PREFIX and not tail: it is read once when the prelude is built
+    -- at start and at the 04:00 rebuild, which is the same boundary
+    `mind.people`'s own nightly writes these records in -- and never on a
+    turn. A record that changes today is in the prefix tomorrow morning, at
+    no per-turn cost.
+
+    Never raises, for `prelude_for_store`'s stated reason: the prelude is
+    never worth a failed start, and a mind that has never run is a store
+    with no row, which renders as no block at all.
+    """
+    try:
+        row = store.get("state", "mind.people")
+    except Exception:  # noqa: BLE001 - the prelude is never worth a failed start
+        return None
+    payload = (row or {}).get("json") if isinstance(row, Mapping) else None
+    if not isinstance(payload, Mapping):
+        return None
+    people = payload.get("people")
+    return people if isinstance(people, Mapping) else None
 
 
 # ------------------------------------------------------- the 04:00 rebuild
