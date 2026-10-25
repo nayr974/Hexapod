@@ -114,6 +114,18 @@ gx10-1's corrected row). A camera is RECOVERED only on a fresh observation,
 never on a fetch that was merely refused, and a perception stop carries the
 open outage so the next child can close it (274, live 2026-10-25: 26 of 39
 earlier recoveries were paper); the stall is one row and a console line (272).
+The boxes fix the camera themselves: when it has been faulted longer than a
+bound, perception climbs a ladder, the Pi's own app way back first, one root
+daemon restart second, a give-up row third, one row per rung, each refusal
+scoped so the give-up is always written (275, armed live 2026-10-25 18:20Z on
+Ryan's three env lines; the first live firing is owed to a real stall). The
+bound is a PROTECTION FLOOR, not a prediction: it sits just above the longest
+outage that healed on its own (205.7 s over 39 merged episodes, results 275's
+6 part), because the record shows outage length says nothing about whether the
+camera will come back by itself; the robot cannot tell a stall from a self-heal
+in progress, and the price of never interrupting one is about 97 s more
+blindness on a stall that never heals. A perception cold start that finds no
+frames is not a camera stalling under watch and is outside the population.
 
 **2.2 The temporal stream.** The room row says what *is*; two slower readers
 say what is *happening*. The scene-event detector captures a moment on

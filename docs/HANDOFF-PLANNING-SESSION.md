@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 18:39Z: 275 PUBLISHED AND ARMED (gx10-1, 18:20:03Z): three names present in the file and the new child's environ, the parser reads ARMED, first minute clean. 275 closed but for the first live firing. 2.1 prose written: the ladder, the bound as a protection floor, the cold-start exclusion. gx10-1 NOW 282; gx10-2 unblocked to 246. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.
+
 ## 2026-10-25 18:38Z: gx10-2 DONE 248 build half (f357dc99; LIGHT, 10,447 passed): `tools/census.py`, 17 arms; a LIGHT receipt on gx10-2 runs the replay invocation as 7 skips, the archive being gx10-1's (results 248's 5 part, correction fdce8cf2). Stray 262 MB worktree venv moved aside, ruled deletable (its own tool made it today). 248 step 3 is gx10-1's. gx10-2 NOW 246 after gx10-1's publish. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.
 
 ## 2026-10-25 18:19Z: 275 BOUND COMMIT AND RESULTS ON ORIGIN (gx10-1, a2676a8d; gates275b FULL, five gates at 0, replays green inside it, engine down 16:50 to 18:17Z). `BOUND_S` 205.734 s strict relation, comment figure-free, results parts 0-6 with the merged derivation. NEXT: the publish that arms the ladder with Ryan's three lines, then row 2.1 and my 2.1 prose. gx10-2's 248 push unblocked. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.

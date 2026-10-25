@@ -243,9 +243,13 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    blind on each of 13 give-up stalls (Ryan can move it). The code comment
    carries no census. BOUND COMMIT AND RESULTS ON ORIGIN (a2676a8d, 18:2xZ;
    gates275b FULL, five gates at 0, 10,428 passed, replays 5 passed inside it):
-   `BOUND_S` 205.734 s, the comment figure-free, results parts 0-6. NOW the
-   publish that ARMS the ladder (ff, name-only parse of perception.env, quiet
-   gate, `restart_ordered`, environ step line), then row 2.1 with my prose, then 249's data half, 282, 280, 283 (the push
+   `BOUND_S` 205.734 s, the comment figure-free, results parts 0-6. PUBLISHED AND ARMED
+   18:20:03Z (quiet gate OPEN on five clauses; `restart_ordered` brain then
+   perception; the three names PRESENT in the file and in the new child's
+   environ; `recovery_arm_reason()` None = ARMED; perception's first minute 0
+   WARNING 0 ERROR). 275 CLOSED but for the first live rung firing, owed to a
+   real stall. 2.1 prose written (planning session); row 2.1 unchanged with its
+   reason in results 275's 5.10 part. Follow-up record 36ba8c90. NOW 282, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
@@ -456,7 +460,7 @@ decision service):
    uncollected module). 248 step 3 (first live run of each subcommand) is
    gx10-1's. A stray 262 MB worktree venv (born 11:36Z, the 2026-10-13 fault's
    shape) was moved to `~/.cache/stray-wt269-venv-20261025T1836Z`, ruled
-   deletable. NOW 246 and 247 AFTER gx10-1's 275 publish (a tools landing is in force on a box only once
+   deletable. 275 published 18:20Z, so NOW 246, then 247 (a tools landing is in force on a box only once
    it fast-forwards).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
