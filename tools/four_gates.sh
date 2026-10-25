@@ -334,17 +334,166 @@ nvrm_self_test() {
 #: `foreign=0 matched=0 ps-lines=615` is a quiet box. No state of the box leaves this
 #: reading silently zero without saying which zero it is.
 #:
+#: ----------------------------------- THE SHARED-INFRASTRUCTURE PRE-FLIGHT (246 step 1)
+#:
+#: **THE BOX MORE CAREFUL ABOUT THE ROBOT'S CODE IS THE ONE WHOSE GATE CONFIGURATION
+#: GOES STALE.** `THE PULL IS THE PUBLISH` holds a live checkout at its last receipted
+#: commit, so on 2026-10-22 three of the five paths then in `SHARED_INFRA` were behind
+#: origin in gx10-1's live tree -- `four_gates.sh` itself 79 lines behind and missing
+#: 234's `OUTAGE_SEEN` refusal. A stale copy reaches tests the receipt does not name,
+#: which is the FULL rule's own justification pointed the other direction in time.
+#:
+#: **THE LIST IS IMPORTED, NEVER RE-SPELLED.** `SHARED_INFRA` grew a sixth entry in 274
+#: (`tools/window_receipt.sh`) and the brief for this step still named five. A check
+#: written from the brief would have shipped a staleness gate that silently skipped the
+#: wrapper -- a pre-flight with a hole exactly where the newest entry is.
+#:
+#: **AND THE ENTRIES ARE PREFIXES, NOT PATHS**, as `receipt_mode.py` says in its own
+#: comment: `tools/pytest_clock_shift` is not a file on disk at all, it is a prefix that
+#: matches `tools/pytest_clock_shift.py`. A check that stat'ed each entry would call the
+#: real file missing and skip it, and skipping is the silent half of this failure. So
+#: each entry is expanded through `git ls-files`, which is also what the lint gates read.
+infra_preflight() {
+  local allow_reason="$1"
+  local py; py=$(command -v python3) || {
+    echo "  infra REFUSED: no python3 to read SHARED_INFRA with"; return 94; }
+  local -a prefixes=()
+  #: `-B` SO THE PRE-FLIGHT DOES NOT DIRTY THE TREE IT IS CHECKING. Importing
+  #: `receipt_mode` writes `tools/__pycache__/`, which `git status --porcelain` then
+  #: reports -- the receipt's own `dirty-lines-before` went from 1 to 2 and named the
+  #: directory this check created. A receipt that modifies the tree it certifies is
+  #: the fault `test_A_RECEIPT_LEAVES_THE_TREE_IT_CERTIFIES_EXACTLY_AS_IT_FOUND_IT`
+  #: exists for, and the instrument must not be the thing that trips it. `-I` as well:
+  #: an inherited PYTHONPATH could resolve `receipt_mode` from another tree entirely.
+  mapfile -t prefixes < <("$py" -B -I - "$REPO" <<'PYINFRA'
+import pathlib, sys
+sys.path.insert(0, str(pathlib.Path(sys.argv[1]) / "tools"))
+import receipt_mode
+for entry in receipt_mode.SHARED_INFRA:
+    print(entry)
+PYINFRA
+  )
+  #: AN EMPTY LIST IS A REFUSAL, NOT A PASS. If the import broke, every path would
+  #: silently agree with origin and this gate would print CLEAR over nothing.
+  if [ "${#prefixes[@]}" -eq 0 ]; then
+    echo "  infra REFUSED: SHARED_INFRA came back EMPTY -- the import failed, and an"
+    echo "  empty list would make this check pass over nothing"
+    return 94
+  fi
+  #: ---- NO ORIGIN AT ALL IS A DIFFERENT STATE FROM A FETCH THAT FAILED.
+  #: The clause-whose-subject-is-absent family again (task 252, the docker three
+  #: states). A repo with NO `origin` remote is not a tree anybody can push, so
+  #: "behind origin" is not a question about it and there is nothing to withhold;
+  #: a repo that HAS an origin and could not be reached is an applicable question
+  #: with an UNREADABLE answer, and that refuses. One sentence over both would be
+  #: the `UNREADABLE (no docker, or no such container)` fault one file along.
+  if ! git -C "$REPO" remote get-url origin >/dev/null 2>&1; then
+    echo "  infra NOT APPLICABLE: this checkout has no 'origin' remote, so there is no"
+    echo "  published copy for it to be behind. Nothing was compared; nothing is claimed."
+    return 0
+  fi
+  #: ---- A FETCH THAT FAILED IS NOT "NOTHING TO COMPARE AGAINST", and the first
+  #: cut of this check conflated them. `git fetch` REFRESHES the local `origin/main`
+  #: ref; it is not the only way to have one. A box with no route to the remote --
+  #: or, measured, a PATH with no `ssh` on it for this repo's `git@github.com:`
+  #: origin -- still holds the ref from its last fetch, and a file differing from
+  #: THAT commit differs from a commit that really was published. A stale baseline
+  #: weakens the CLEAR verdict, not the BEHIND one, so a failed fetch is PRINTED
+  #: with the baseline's own date beside it rather than refusing a whole receipt
+  #: over reachability. Refusal is kept for the state where there is genuinely
+  #: nothing to compare against: an origin exists, the fetch failed, AND no
+  #: origin/main ref was ever fetched. Measured: 34 `tests/test_window_receipt.py`
+  #: arms went red at exit 94 inside gates246 (gates/test.log), because they run
+  #: the real script against the real repo under a stub PATH with no `ssh`.
+  local base_stale=""
+  if ! git -C "$REPO" fetch origin --quiet 2>/dev/null; then
+    if ! git -C "$REPO" rev-parse --verify -q origin/main >/dev/null 2>&1; then
+      echo "  infra REFUSED: the fetch failed AND this checkout holds no origin/main"
+      echo "  ref, so there is no baseline of any age to compare differs from origin against."
+      echo "  Nothing was compared; nothing is claimed."
+      return 94
+    fi
+    base_stale=" -- AGAINST A STALE BASELINE, see the FETCH FAILED line above"
+    echo "  infra FETCH FAILED: comparing against the last-known origin/main" \
+         "$(git -C "$REPO" rev-parse --short origin/main 2>/dev/null)," \
+         "committed $(git -C "$REPO" log -1 --format=%cI origin/main 2>/dev/null)."
+    echo "  A BEHIND below is still a real BEHIND; a CLEAR means 'not behind THAT"
+    echo "  commit', and not 'not behind origin as it stands right now'."
+  fi
+  #: ---- BEHIND AND AHEAD ARE OPPOSITE STATES AND ONLY ONE IS THE FAULT (246 step 1,
+  #: amended by the planning session 2026-10-25 after this box objected). The measured
+  #: fault is a tree BEHIND origin: gx10-1's live `four_gates.sh` 79 lines back, missing
+  #: 234's `OUTAGE_SEEN` refusal. A span that CHANGES shared infrastructure differs from
+  #: origin by definition -- 246 itself does -- and refusing that would make the override
+  #: routine, which is how an override stops being read. So the discriminator is whether
+  #: origin/main is an ANCESTOR of HEAD: if it is, a difference is this span's own work
+  #: and prints AHEAD; if it is not, the tree is behind or divergent and that refuses.
+  local ahead_ok=0
+  git -C "$REPO" merge-base --is-ancestor origin/main HEAD 2>/dev/null && ahead_ok=1
+  if [ "$ahead_ok" -eq 1 ]; then
+    echo "  infra base: origin/main IS an ancestor of HEAD -- a difference below is this span's"
+  else
+    echo "  infra base: origin/main is NOT an ancestor of HEAD -- this tree is behind or"
+    echo "  divergent, so any difference below is STALENESS and refuses"
+  fi
+  local pre f live orig n=0 stale=0
+  local -a files=()
+  for pre in "${prefixes[@]}"; do
+    mapfile -t files < <(git -C "$REPO" ls-files -- "${pre}*")
+    if [ "${#files[@]}" -eq 0 ]; then
+      echo "  infra NO FILE MATCHES PREFIX $pre -- SHARED_INFRA names something this tree"
+      echo "       does not track, so the classifier is guarding a path that cannot exist"
+      stale=$((stale + 1)); continue
+    fi
+    for f in "${files[@]}"; do
+      n=$((n + 1))
+      live=$(sha256sum < "$REPO/$f" | cut -d' ' -f1)
+      if git -C "$REPO" rev-parse --verify -q "origin/main:$f" >/dev/null; then
+        orig=$(git -C "$REPO" cat-file blob "origin/main:$f" | sha256sum | cut -d' ' -f1)
+      else
+        orig="ABSENT-AT-ORIGIN"
+      fi
+      if [ "$live" = "$orig" ]; then
+        echo "  infra same   $f  ${live:0:16}"
+      elif [ "$ahead_ok" -eq 1 ]; then
+        echo "  infra AHEAD  $f  tree ${live:0:16}  origin ${orig:0:16} -- this span changes it"
+      else
+        echo "  infra BEHIND $f  tree ${live:0:16}  origin ${orig:0:16}"
+        stale=$((stale + 1))
+      fi
+    done
+  done
+  if [ "$stale" -eq 0 ]; then
+    echo "  infra CLEAR: $n file(s) over ${#prefixes[@]} prefix(es) checked; none is behind origin/main$base_stale"
+    return 0
+  fi
+  if [ -n "$allow_reason" ]; then
+    #: THE OVERRIDE IS EXPLICIT AND LOGGED, on the `--cross-hold` shape: an override
+    #: with no reason is a silent override, and the value of the flag is the record.
+    echo "  infra OVERRIDDEN: $stale of $n are behind origin, allowed by --allow-stale-infra"
+    echo "  infra override reason: $allow_reason"
+    return 0
+  fi
+  echo "  infra REFUSED (exit 94): $stale of $n shared-infrastructure file(s) are BEHIND"
+  echo "  origin/main. This receipt would certify a tree whose own gate configuration is"
+  echo "  not the published one. Pull, or pass --allow-stale-infra '<reason>'."
+  return 94
+}
+
 #: EXIT CODES OF THIS SCRIPT: 0 green, 1 a red gate, 95 a GRID REFUSAL (task 180: a
 #: scheduled model call falls inside the window the caller declared an outage for; a
 #: refusal is neither a red nor a void -- no gate ran at all), 97 a census VOID (including a census
 #: that could not be RUN -- an unrunnable instrument voids the measurement exactly as an
-#: overlap does). 96 is the caller's stale-pin refusal and is never emitted here (it has
+#: overlap does). 94 a SHARED-INFRASTRUCTURE REFUSAL (246 step 1: a path in
+#: `receipt_mode.SHARED_INFRA` differs from `origin/main`, so this receipt would
+#: certify a tree whose own gate configuration is not the published one -- also
+#: neither a red nor a void, because no gate ran). 96 is the caller's stale-pin refusal and is never emitted here (it has
 #: no occurrence in this file; `~/bench-archive/receipt-template.sh:94` is where it
 #: lives). **A VOID IS NOT A RED**: it says the measurement is void, not that the code
 #: failed, which is why it is its own code and why `$rcs` is not involved.
 census() {
   local when="$1" gate="$2" tool="$REPO/tools/box_census.sh"
-  local mine cg pid ppid etimes a0 a1 a2 rest pslines
+  local mine cg mev _line _match_ev pid ppid etimes a0 a1 a2 rest pslines
   local matched=0 own=0 foreign=0 unreadable=0 foreign_live=0
   local -a bad=() ownrows=() pairs=()
   if [ ! -x "$tool" ]; then
@@ -355,7 +504,20 @@ census() {
   pslines=$(ps -eo pid= 2>/dev/null | wc -l)
   #: A PROCESS SUBSTITUTION, not a pipe: a `while` on the right of a pipe runs in a
   #: subshell and every counter below would be discarded at the `done`.
-  while read -r pid ppid etimes a0 a1 a2 rest; do
+  #: ---- THE EVIDENCE FIELD IS OPTIONAL ON THE WIRE (246 step 4).
+  #: `--with-match` is opt-in precisely so the census's row shape stays compatible;
+  #: a reader that REQUIRED the new field would have thrown that away, and it was
+  #: measured: 27 arms whose census doubles emit the old shape failed at exit 97,
+  #: because a missing leading field shifts `pid` into `mev` and every `/proc/$pid`
+  #: read then misses. So the field is detected, not assumed -- and its ABSENCE is
+  #: printed as UNREAD rather than left as a blank, because a row that silently
+  #: dropped its evidence reads exactly like a row that never had any.
+  while IFS= read -r _line; do
+    mev=""
+    case "${_line%% *}" in
+      [0-9]*:*) mev="${_line%% *}"; _line="${_line#* }" ;;
+    esac
+    read -r pid ppid etimes a0 a1 a2 rest <<<"$_line"
     [ -n "${pid:-}" ] || continue
     matched=$((matched + 1))
     cg=$(tr '\n' ' ' < "/proc/$pid/cgroup" 2>/dev/null)
@@ -365,7 +527,17 @@ census() {
       #: receipt's own processes and they are the POSITIVE CONTROL's evidence -- the
       #: three tokens say WHICH form the matcher found, so `own-cgroup=2` can be read
       #: against the shape it counted instead of being a number to trust.
-      ownrows+=("  MIDGATE-OWN pid=$pid ppid=$ppid etimes=$etimes argv[0..2]=$a0 $a1 $a2")
+      #: THE MATCHED TOKEN AND ITS INDEX, BESIDE THE THREE (246 step 4). `argv[0..2]`
+      #: alone cannot be checked when the `-m` scan matched at argv[5]: the row printed
+      #: the shape without the evidence for it. The repair is the token and its index,
+      #: NOT a wider window -- whole command lines in a published receipt are what the
+      #: three-field truncation exists to prevent in the first place.
+      if [ -n "$mev" ]; then
+        _match_ev="matched=argv[${mev%%:*}]=${mev#*:}"
+      else
+        _match_ev="matched=UNREAD (the census sent no evidence field)"
+      fi
+      ownrows+=("  MIDGATE-OWN pid=$pid ppid=$ppid etimes=$etimes argv[0..2]=$a0 $a1 $a2 $_match_ev")
       continue
     fi
     foreign=$((foreign + 1))
@@ -396,7 +568,11 @@ census() {
     #: mid-gate reading differently from the bracket readings, which is what makes the
     #: churn and foreign-confirmation arms deterministic instead of races against the
     #: sampler. It is NOT a knob: no path through this file consults it.
-  done < <(CENSUS_WHEN="$when" "$tool")
+  #: `--with-match` (246 step 4) PREPENDS `<argv-index>:<token>`, so the row below can
+  #: name the token that matched instead of three fields that may not contain it. The
+  #: flag is opt-in in `box_census.sh` precisely so the other thirteen consumers of that
+  #: tool keep the row shape they parse today.
+  done < <(CENSUS_WHEN="$when" "$tool" --with-match)
   echo "census $when $gate: foreign=$foreign matched=$matched own-cgroup=$own ps-lines=$pslines unreadable=$unreadable"
   #: PUBLISHED TO THE CALLER, because the mid-gate sampler's verdict is an ASSERTION on
   #: these counts and not a reading of this function's exit status. `unreadable` is
@@ -567,7 +743,12 @@ case "${1:-}" in
     #: receipt path, in the reading path.
     nvrm_window "$@"; exit $? ;;
   --nvrm-self-test) nvrm_self_test; exit $? ;;
-  "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--grid-at STAMP] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test"; exit 2 ;;
+  #: 246 step 1: THE PRE-FLIGHT HAS ITS OWN ENTRY POINT so its test drives the gate
+  #: the way the receipt does, never by calling the function directly -- a gate called
+  #: around its own argument parsing is the empty-bound trap (CLAUDE.md). Takes the
+  #: override reason as its optional argument, exactly as the receipt path passes it.
+  --infra-self-test) shift; infra_preflight "${1:-}"; exit $? ;;
+  "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--grid-at STAMP] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test | --infra-self-test [reason]"; exit 2 ;;
 esac
 
 #: ---------------------------------------------------------------- the grid flags
@@ -595,6 +776,7 @@ WINDOW_MIN=""
 GRID_AT=""
 FORCE_REASON=""
 OUTAGES=""
+ALLOW_STALE_INFRA=""
 while :; do
   case "${1:-}" in
     --window-minutes)
@@ -619,6 +801,13 @@ while :; do
       test -n "$FORCE_REASON" || {
         echo "usage: --force-window <reason>  (a forced window with no reason is a silent override)"
         exit 2; }
+      shift ;;
+    --allow-stale-infra)
+      #: A REASON IS REQUIRED, on --force-window's shape: the whole value of an
+      #: override is that the receipt's own header says who allowed it and why.
+      shift; ALLOW_STALE_INFRA="${1:-}"
+      test -n "$ALLOW_STALE_INFRA" || {
+        echo "usage: --allow-stale-infra <reason>  (a silent override is not one)"; exit 2; }
       shift ;;
     --grid-at)
       shift; GRID_AT="${1:-}"
@@ -986,6 +1175,21 @@ fi
   #: gates have run, and the tree is what was actually tested (CLAUDE.md,
   #: 2026-10-03).
   echo "TREE $(git rev-parse HEAD^{tree})"
+  #: THE TREE THESE TOOLS CAME FROM (246 step 3). HEAD and TREE say what was
+  #: certified; they do not say WHICH COPY of the gates certified it. A worktree's
+  #: `tools/` and the live tree's can differ by 79 lines (2026-10-22) and both print
+  #: the same HEAD, so a reader cannot tell them apart without this. Derived from
+  #: BASH_SOURCE, like the wrapper's own "this script's tree" line, so the two agree.
+  echo "REPO $REPO (derived from BASH_SOURCE)"
+  #: ---- THE SHARED-INFRASTRUCTURE PRE-FLIGHT RUNS HERE, BEFORE ANY GATE (246 step 1)
+  #: In the header, so its pairs are in the receipt a reader quotes, and before the
+  #: first gate, so a refusal costs nothing. NAMED LINE: `infra_preflight` is called
+  #: here and nowhere else in this file; `tests/test_four_gates.py` asserts the call
+  #: site exists, on the `box_census.sh` no-caller shape.
+  if ! infra_preflight "$ALLOW_STALE_INFRA"; then
+    echo "RECEIPT void $(date -u +%FT%TZ) exit 94 (shared infrastructure differs from origin/main; no gate ran)"
+    exit 94
+  fi
   dirty_lines before
   #: ------------------------------------------------------------- THE GRID READ
   #: Printed into the header on every path, so a later reader can see WHY a receipt
@@ -1421,6 +1625,57 @@ for m in (brain, perception, mind, body):
         echo "  live-set UNREAD: no 'N deselected' in $g.log. THIS IS NOT A ZERO:" \
              "the selector may have stopped matching, which would put the live" \
              "tests back inside the receipt against the serving engine."
+      fi
+      #: ---- WHAT THIS GATE PROVED, PER FILE IN THE SPAN (246 step 6)
+      #:
+      #: **MEASURED AT gates251: a FULL receipt could not answer the question it was
+      #: TAKEN for.** `pytest -q` prints no test names, so the gate above proves the
+      #: suite at SUITE granularity and nothing finer; gates251 was taken to show
+      #: `tests/test_four_gates.py` green with the engine down and could not give that
+      #: file's own figure. A receipt that cannot answer its own motivating question is
+      #: a receipt somebody re-runs.
+      #:
+      #: SO THE SPAN'S OWN TEST FILES GET A LINE EACH, from their own invocation, after
+      #: the suite. Scoped to the span -- not the tree -- because the question is always
+      #: about what this landing changed; re-running 10,478 tests per file to answer it
+      #: would cost an hour to say what one line can.
+      #:
+      #: NO `-rs` HERE. The skip-reason half is 280 step 5's, on gx10-1, and two boxes
+      #: adding the same flag to the same gate is the duplicate this box raised on
+      #: 2026-10-25. This step adds the passed/failed line and nothing else.
+      _span_tests=$(git -C "$REPO" diff --name-only origin/main...HEAD -- 'tests/*' 2>/dev/null)
+      if [ -z "$_span_tests" ]; then
+        echo "  per-file: the span changes no file under tests/, so there is nothing to"
+        echo "  report per file. NOT ZERO TESTS -- no test FILE in the span."
+      else
+        #: THE `uv` IS THE MAKEFILE'S OWN, ASKED FOR RATHER THAN RE-SPELLED. The gate
+        #: above ran `make test`, so a per-file run must use the interpreter the suite
+        #: used or it is not reporting on the same thing. `command -v uv ||
+        #: $HOME/.local/bin/uv` is the Makefile's rule, and copying it here would be a
+        #: second speller of a one-line fact; `--eval` asks the Makefile for its own.
+        _uv=$(make --no-print-directory -s -C "$REPO" --eval='print-uv:;@echo $(UV)' print-uv 2>/dev/null)
+        if [ -z "$_uv" ] || [ ! -x "$_uv" ]; then
+          #: AN INSTRUMENT THAT COULD NOT RUN SAYS SO AND DOES NOT PRINT A ZERO.
+          echo "  per-file UNREAD: could not resolve UV from the Makefile (got" \
+               "'${_uv:-}'), so no per-file figure was taken. THIS IS NOT A PASS."
+        else
+          echo "  per-file: $(printf '%s\n' "$_span_tests" | grep -c .) test file(s) in" \
+               "the span, each in its own invocation after the suite:"
+          while read -r _tf; do
+            [ -n "$_tf" ] || continue
+            #: A FILE THE SPAN DELETED IS STILL IN THE DIFF. Say so, rather than let
+            #: pytest's "file or directory not found" read as a failing test file.
+            if [ ! -f "$REPO/$_tf" ]; then
+              echo "    per-file $_tf: NOT IN THIS TREE (the span deletes or renames it)"
+              continue
+            fi
+            _pf=$("$_uv" run pytest -q "$_tf" 2>&1 \
+                  | grep -E '[0-9]+ (passed|failed|error)' | tail -1)
+            echo "    per-file $_tf: ${_pf:-UNREAD (no summary line)}"
+          done <<EOF_SPAN
+$_span_tests
+EOF_SPAN
+        fi
       fi
       #: **THE FIFTH STEP: the overlay's own invocation, its own log, its exit in
       #: the sum.** Ruled by the planning session (160 A.2) conditional on A.1

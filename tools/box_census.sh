@@ -103,25 +103,50 @@ _usage() {
     sed -n '2,/^set -u$/p' "$0" | sed 's/^# \{0,1\}//'
 }
 
-case "${1-}" in
-    "")       _source=ps ;;
-    --stdin)  _source=stdin ;;
-    -h|--help) _usage; exit 0 ;;
-    *) echo "box_census.sh: unknown argument: $1" >&2
-       echo "usage: box_census.sh [--stdin]" >&2
-       exit 2 ;;
-esac
+# A LOOP, NOT A SINGLE `case` (246 step 4): the old form read `${1-}` once, so
+# `--stdin --with-match` was unreachable by construction -- the second flag became
+# "unknown argument". The empty-string branch is KEPT rather than tidied away,
+# because callers pass `""` for "no source given" and dropping it would turn a
+# working call into exit 2.
+_source=ps
+_with_match=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        "")           shift ;;
+        --stdin)      _source=stdin; shift ;;
+        # 246 step 4: PREPEND THE EVIDENCE, OPT IN. The row shape
+        # `pid ppid etimes argv...` has fourteen consumers; changing it for
+        # everybody to serve one reader is how a census starts disagreeing with
+        # itself. The alternative was `four_gates.sh` re-running this anchored
+        # scan over the argv it already holds, which is a SECOND SPELLER of the
+        # rule this file owns -- the fault 248 recorded three times over.
+        --with-match) _with_match=1; shift ;;
+        -h|--help)    _usage; exit 0 ;;
+        *) echo "box_census.sh: unknown argument: $1" >&2
+           echo "usage: box_census.sh [--stdin] [--with-match]" >&2
+           exit 2 ;;
+    esac
+done
 
 # $1 pid  $2 ppid  $3 etimes  $4.. argv. ONE copy of the matcher, fed by either
 # source; `--stdin` exists so a test can drive this exact program.
 _match() {
-    awk '
+    awk -v with_match="$_with_match" '
       function base(s) { n = split(s, p, "/"); return p[n] }
       {
         if (NF < 4) next
         b0 = base($4); b1 = (NF >= 5 ? base($5) : "")
-        is_pytest = (b0 == "pytest") || (b1 == "pytest") ||
-                    (b0 == "uv" && $5 == "run" && $6 == "pytest")
+        # THE TOKEN THAT MATCHED AND ITS argv INDEX (246 step 4). argv[0] is field 4,
+        # so field i is argv index i-4. Recorded at EVERY site that can set a flag,
+        # because a row whose evidence is "argv[0..2]" cannot be checked by a reader
+        # when the thing that matched was argv[9] -- and the whole point of printing
+        # three fields rather than the command line is that whole command lines in a
+        # receipt are what the truncation exists to prevent.
+        mtok = ""; midx = -1
+        is_pytest = 0
+        if (b0 == "pytest")                                   { is_pytest = 1; mtok = $4; midx = 0 }
+        else if (b1 == "pytest")                              { is_pytest = 1; mtok = $5; midx = 1 }
+        else if (b0 == "uv" && $5 == "run" && $6 == "pytest") { is_pytest = 1; mtok = $6; midx = 2 }
         # THE -m FORM. ANCHORED ON $4 (argv[0]) and bounded by the option list
         # of python itself -- see the header for why an unanchored scan matched
         # the test harness of this very script. (No apostrophes in here: the awk
@@ -132,10 +157,16 @@ _match() {
           else if (b0 == "uv" && $5 == "run")           start = 6
           if (start) {
             for (i = start; i <= NF; i++) {
-              if ($i == "-mpytest") { is_pytest = 1; break }
+              if ($i == "-mpytest") { is_pytest = 1; mtok = $i; midx = i - 4; break }
               if ($i == "-c") break          # a code string, not an option list
               if ($i == "-m") {
-                if (i < NF && base($(i + 1)) == "pytest") is_pytest = 1
+                if (i < NF && base($(i + 1)) == "pytest") {
+                  # JOINED WITH A COMMA, NOT A SPACE: this field is read by
+                  # `read -r mev pid ppid ...` on the other side, so a space here
+                  # would shift every column after it and `pid` would become the
+                  # word "pytest". Caught by driving it, not by reading it.
+                  is_pytest = 1; mtok = $i "," $(i + 1); midx = i - 4
+                }
                 break                        # the first -m ends the options
               }
             }
@@ -145,9 +176,15 @@ _match() {
         # --replay, so it is excluded without this file naming it.
         is_replay = 0
         if (b0 ~ /perception-tick/ || b1 ~ /perception-tick/ || b0 == "uv") {
-          for (i = 4; i <= NF; i++) if ($i == "--replay") is_replay = 1
+          for (i = 4; i <= NF; i++) if ($i == "--replay") {
+            is_replay = 1
+            if (midx < 0) { mtok = $i; midx = i - 4 }
+          }
         }
-        if (is_pytest || is_replay) print
+        if (is_pytest || is_replay) {
+          if (with_match) printf "%d:%s %s\n", midx, mtok, $0
+          else print
+        }
       }'
 }
 

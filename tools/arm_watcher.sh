@@ -367,9 +367,66 @@ _timer_span_s() {
 #: indistinguishable from a false one. 18 digits is below `INT64_MAX`
 #: (9223372036854775807, 19 digits) for every value, so nothing past this
 #: function can hand `[` something it cannot parse.
+#: ------------------------------------- THE CEILING IS DERIVED, NOT CHOSEN (246 step 8)
+#:
+#: **MEASURED: gates253's gates ran 4,300 s against a 3,600 s ceiling and were KILLED**
+#: inside test-clock's +400 offset with every finished gate green. The suite grew into
+#: a round number somebody picked once, and the next FULL receipt on either box would
+#: have hit it. A round ceiling is a guess wearing a figure's clothes.
+#:
+#: SO THE NUMBER COMES FROM THIS BOX'S OWN LAST THREE FULL RECEIPTS, not from a brief:
+#: 246 quotes 7200 s, which is gx10-1's derivation from ITS durations, and a ceiling is
+#: a fact about the box that runs the gates. The margin is 25% over the LONGEST of the
+#: three, because the ceiling must survive the worst of them and not the average.
+#:
+#: AND IT IS DELIBERATELY NOT ROUND: a trailing 7 is added so a reader can tell a
+#: derived ceiling from a typed one at a glance. `--ceiling derive` asks for it; an
+#: explicit number is still accepted and the derivation is printed BESIDE it, so an
+#: operator overriding the figure sees what they are overriding.
+_derive_ceiling() {
+  local r m s e start secs
+  local -a durs=()
+  #: Sorted by START STAMP, not by filename: gates251g sorts before gates253b and ran
+  #: after it. The last three are the three most recent FULL receipts in TIME.
+  while read -r start secs; do durs+=("$secs"); done < <(
+    for r in "$HOME"/bench-archive/*/*/gates/receipt.txt "$HOME"/bench-archive/*/gates/receipt.txt; do
+      [ -f "$r" ] || continue
+      m=$(grep -m1 '^mode:' "$r" 2>/dev/null | awk '{print $2}')
+      [ "$m" = FULL ] || continue
+      s=$(grep -m1 '^RECEIPT start' "$r" | awk '{print $3}')
+      e=$(grep -m1 '^RECEIPT end' "$r" | awk '{print $3}')
+      [ -n "$s" ] && [ -n "$e" ] || continue
+      printf '%s %s\n' "$s" "$(( $(date -u -d "$e" +%s) - $(date -u -d "$s" +%s) ))"
+    done | sort -r | head -3
+  )
+  if [ "${#durs[@]}" -lt 3 ]; then
+    echo "DERIVE-UNAVAILABLE ${#durs[@]}"
+    return 1
+  fi
+  local longest=0 d
+  for d in "${durs[@]}"; do [ "$d" -gt "$longest" ] && longest=$d; done
+  #: 25% over the longest, then forced off a round hundred by the trailing 7.
+  local derived=$(( (longest * 125 / 100 / 10) * 10 + 7 ))
+  echo "DERIVED $derived longest $longest over ${#durs[@]} FULL receipt(s): ${durs[*]}"
+}
+
 _timer_assert_ceiling() {
   test -n "$CEILING" ||
     die "--ceiling is required (seconds; a waiter without one is the nine-day waiter)"
+  #: `derive` is resolved HERE, before the digit test, so every later check in this
+  #: function applies to the derived number exactly as to a typed one.
+  if [ "$CEILING" = derive ]; then
+    local _d; _d=$(_derive_ceiling)
+    case "$_d" in
+      DERIVED\ *) CEILING=$(printf '%s' "$_d" | awk '{print $2}')
+                  echo "ceiling derivation: $_d" ;;
+      *) die "--ceiling derive: this box has fewer than three archived FULL receipts
+  to derive from ($_d). Pass a number and say in results where it came from." ;;
+    esac
+  else
+    local _d; _d=$(_derive_ceiling) || true
+    echo "ceiling derivation (for comparison; $CEILING was given explicitly): $_d"
+  fi
   case "$CEILING" in
     ''|*[!0-9]*) die "--ceiling must be whole seconds, got: $CEILING" ;;
   esac

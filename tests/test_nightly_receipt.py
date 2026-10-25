@@ -90,6 +90,12 @@ def _run(planted, tmp_path, *, red_gate=None, extra_env=None):
            "NIGHTLY_REPO": str(planted),
            "NIGHTLY_ARCHIVE": str(tmp_path / "archive"),
            "NIGHTLY_WORKTREE_ROOT": str(tmp_path / "wt"),
+           #: PINNED, SET-BUT-EMPTY: without it every arm below reads whatever
+           #: units THIS BOX is running, and inside a FULL receipt that is the
+           #: receipt itself -- 5 of these arms went red in gates246 for no reason
+           #: of their own. An arm about the nightly's verdict must not depend on
+           #: the box being idle while it runs.
+           "NIGHTLY_GATES_PROBE": "",
            **(extra_env or {})}
     (tmp_path / "wt").mkdir(exist_ok=True)
     got = subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
@@ -245,3 +251,131 @@ def test_THE_UNIT_CARRIES_NO_HARDENING_A_USER_MANAGER_CANNOT_PERFORM(directive):
     assert not [ln for ln in live if ln.startswith(directive)], live
     #: the DENOMINATOR, so a file that parsed to nothing cannot pass this
     assert any(ln.startswith("ExecStart=") for ln in live), live
+
+
+# --------------------------------------------------------------------------
+# 246 step 5: the nightly yields to a receipt on the same box.
+# --------------------------------------------------------------------------
+
+def _nightly_skip_run(tmp_path, probe):
+    env = {**os.environ,
+           "NIGHTLY_ARCHIVE": str(tmp_path / "arch"),
+           "NIGHTLY_GATES_PROBE": probe}
+    return subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
+                          capture_output=True, text=True, env=env)
+
+
+def test_A_RECEIPT_ON_THIS_BOX_MAKES_THE_NIGHTLY_YIELD(tmp_path):
+    """**MEASURED: gates242c, exit 97 at 4 min 48 s.**
+
+    This box's nightly timer fires 09:30Z and `job_grid.py` enumerates the brain's
+    cron only, so the grid has nothing to say about it. A receipt armed across that
+    hour was voided by its own mid-gate census -- correctly, two pytest trees were
+    running, and the census is the detector of LAST resort: it costs the whole
+    receipt. The collision is refused at the cheap end instead, and the nightly is
+    the one that yields, because a receipt is a window someone is holding origin for.
+    """
+    got = _nightly_skip_run(tmp_path, "gates248.service")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "NIGHTLY SKIPPED" in got.stdout, got.stdout
+    assert "gates248.service" in got.stdout, got.stdout
+    #: NOTHING WAS RUN: the skip is before the worktree, so no verdict line claims a
+    #: tree was tested. A skip that still printed GREEN or RED would be worse than
+    #: the collision.
+    assert "NIGHTLY GREEN" not in got.stdout, got.stdout
+    assert "NIGHTLY RED" not in got.stdout, got.stdout
+
+
+def test_THE_SKIP_IS_ITS_OWN_VERDICT_WORD_AND_NOT_A_SILENT_SUCCESS(tmp_path):
+    """Exit 0 with a NAMED third state. The verdict is read from this log, never from
+    the unit's `Result=` (CLAUDE.md, task 112 C.8): `Result=success` is the struct
+    default of a collected unit, so a skip that printed nothing would be
+    indistinguishable from a green night in every reading anyone takes."""
+    got = _nightly_skip_run(tmp_path, "gates282.service gates282b.service")
+    assert got.returncode == 0
+    #: BOTH units named: "a receipt is running" without saying which is a sentence a
+    #: reader cannot act on.
+    assert "gates282.service gates282b.service" in got.stdout, got.stdout
+    verdicts = [ln for ln in got.stdout.splitlines() if ln.startswith("NIGHTLY ")]
+    assert any(ln.startswith("NIGHTLY SKIPPED") for ln in verdicts), verdicts
+
+
+def test_NO_RECEIPT_RUNNING_DOES_NOT_TAKE_THE_SKIP_BRANCH(tmp_path):
+    """The negative control. An empty probe must reach the real work, or this guard
+    would silently disable every nightly on the box -- the failure mode that looks
+    exactly like success in the archive, because no verdict file would say otherwise.
+    Driven only as far as the branch: the arm asserts the skip did NOT happen, and
+    lets the run fail afterwards for its own reasons in a sandbox with no git repo.
+    """
+    got = _nightly_skip_run(tmp_path, "")
+    assert "NIGHTLY SKIPPED" not in got.stdout, got.stdout
+    assert "NIGHTLY start" in got.stdout, got.stdout
+
+
+def _nightly_live_probe_run(tmp_path, units):
+    """Run with `NIGHTLY_GATES_PROBE` UNSET and a STUB `systemctl` on `PATH`.
+
+    The default branch -- the one every real night takes -- had no arm at all: both
+    existing step-5 arms inject the probe and so never reach the `systemctl` read,
+    its `--state=active` filter or the `awk` that takes column 1. A stub is the only
+    hermetic way in, because the live read's answer is whatever the box is doing.
+    """
+    stub = tmp_path / "probebin"
+    stub.mkdir()
+    (stub / "systemctl").write_text(
+        "#!/usr/bin/env bash\n"
+        #: THE UNIT NAME IS COLUMN 1 OF A `--no-legend` LISTING, and the rest of the
+        #: row is what the `awk` has to drop. A stub printing the bare name would
+        #: pass over an `awk` that took the whole line.
+        f"printf '%s'  {units!r}\n")
+    (stub / "systemctl").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k != "NIGHTLY_GATES_PROBE"}
+    env["PATH"] = f"{stub}:{os.environ['PATH']}"
+    env["NIGHTLY_ARCHIVE"] = str(tmp_path / "arch")
+    return subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
+                          capture_output=True, text=True, env=env)
+
+
+def test_THE_DEFAULT_PROBE_IS_THE_LIVE_SYSTEMCTL_READ_AND_IT_YIELDS(tmp_path):
+    """Unset variable, a listing with one active unit: the nightly yields and names
+    it. This is the branch the timer takes at 09:30Z; the injected-probe arms above
+    prove the yielding, not the reading."""
+    got = _nightly_live_probe_run(
+        tmp_path, "gates291.service   loaded active running four gates\n")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "NIGHTLY SKIPPED" in got.stdout, got.stdout
+    #: COLUMN 1 ONLY: the description words from the stub's row must not reach the
+    #: verdict line, or the `awk` is not doing the job the probe claims it does.
+    assert "gates291.service" in got.stdout, got.stdout
+    assert "loaded active running" not in got.stdout, got.stdout
+
+
+def test_THE_DEFAULT_PROBE_WITH_AN_EMPTY_LISTING_REACHES_THE_WORK(tmp_path):
+    """The negative control for the LIVE branch, distinct from the injected one: an
+    idle box prints no rows, `awk` emits nothing, and the nightly proceeds. Without
+    this, a `systemctl` invocation that errored out would also look like 'idle' --
+    and that is the shape that silently disables every night."""
+    got = _nightly_live_probe_run(tmp_path, "")
+    assert "NIGHTLY SKIPPED" not in got.stdout, got.stdout
+    assert "NIGHTLY start" in got.stdout, got.stdout
+
+
+def test_AN_EMPTY_OVERRIDE_IS_HONOURED_AND_IS_NOT_READ_AS_UNSET(tmp_path):
+    """**The fault this arm is named for cost 6 reds in gates246.** The probe tested
+    `-n "${NIGHTLY_GATES_PROBE-}"`, which cannot tell an empty override from no
+    override, so an arm asking for 'no receipt is running' silently got the live
+    read instead. Driven with a stub `systemctl` that WOULD yield if consulted: the
+    empty override must win over it, which `-n` could never do."""
+    stub = tmp_path / "probebin"
+    stub.mkdir()
+    (stub / "systemctl").write_text(
+        "#!/usr/bin/env bash\nprintf '%s' 'gates999.service loaded active running x\n'\n")
+    (stub / "systemctl").chmod(0o755)
+    env = {**os.environ,
+           "PATH": f"{stub}:{os.environ['PATH']}",
+           "NIGHTLY_ARCHIVE": str(tmp_path / "arch"),
+           "NIGHTLY_GATES_PROBE": ""}
+    got = subprocess.run(["bash", str(SCRIPT), "--date", "2026-01-02"],
+                         capture_output=True, text=True, env=env)
+    assert "NIGHTLY SKIPPED" not in got.stdout, got.stdout
+    assert "gates999.service" not in got.stdout, got.stdout

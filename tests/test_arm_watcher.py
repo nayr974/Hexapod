@@ -2363,3 +2363,77 @@ def test_273_THE_TWO_NEW_REFUSAL_CODES_ARE_DISTINCT_AND_PASSED_BY_NAME():
     assert re.search(r'"\$STALE_TREE_RC"', tool), (
         "the stale-tree refusals no longer pass $STALE_TREE_RC, so the constant "
         "is a decoration")
+
+
+# --------------------------------------------------------------------------
+# 246 step 8: the ceiling is derived from this box's own FULL receipts.
+# --------------------------------------------------------------------------
+
+def _plant_full_receipt(home, task, unit, start, end, mode="FULL"):
+    d = home / "bench-archive" / task / unit / "gates"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "receipt.txt").write_text(
+        f"mode: {mode}\nreason: planted\nspan: 1 path(s)\n"
+        f"RECEIPT start {start}\nRECEIPT end {end}\n")
+
+
+def _derive(home):
+    """Drive the derivation through the tool, not by sourcing the function."""
+    return subprocess.run(
+        ["bash", "-c",
+         f'source <(sed -n "/^_derive_ceiling() {{/,/^}}$/p" {TOOL}); _derive_ceiling'],
+        capture_output=True, text=True,
+        env={**os.environ, "HOME": str(home)})
+
+
+def test_THE_CEILING_COMES_FROM_THIS_BOXS_OWN_LAST_THREE_FULL_RECEIPTS(tmp_path):
+    """**MEASURED: gates253's gates ran 4,300 s against a 3,600 s ceiling and were
+    KILLED** inside test-clock's +400 offset, every finished gate green. The suite
+    grew into a round number somebody picked once.
+
+    246 quotes 7200 s -- which is gx10-1's derivation from ITS durations. A ceiling
+    is a fact about the box that runs the gates, and copying one across boxes is the
+    error this session kept finding in other places.
+    """
+    _plant_full_receipt(tmp_path, "a", "g1", "2026-10-01T00:00:00Z", "2026-10-01T01:00:00Z")
+    _plant_full_receipt(tmp_path, "b", "g2", "2026-10-02T00:00:00Z", "2026-10-02T01:10:00Z")
+    _plant_full_receipt(tmp_path, "c", "g3", "2026-10-03T00:00:00Z", "2026-10-03T00:50:00Z")
+    got = _derive(tmp_path)
+    assert got.stdout.startswith("DERIVED "), got.stdout + got.stderr
+    derived = int(got.stdout.split()[1])
+    #: 25% OVER THE LONGEST (4200 s), not the average: the ceiling has to survive the
+    #: worst of the three, and an average ceiling is one the slowest receipt dies on.
+    assert "longest 4200" in got.stdout, got.stdout
+    assert 5250 <= derived <= 5260, got.stdout
+
+
+def test_A_DERIVED_CEILING_IS_NEVER_A_ROUND_NUMBER(tmp_path):
+    """A trailing 7, so a reader can tell a derived ceiling from a typed one at a
+    glance. 3600 and 7200 are the two numbers that have been wrong on this box."""
+    _plant_full_receipt(tmp_path, "a", "g1", "2026-10-01T00:00:00Z", "2026-10-01T01:00:00Z")
+    _plant_full_receipt(tmp_path, "b", "g2", "2026-10-02T00:00:00Z", "2026-10-02T01:00:00Z")
+    _plant_full_receipt(tmp_path, "c", "g3", "2026-10-03T00:00:00Z", "2026-10-03T01:00:00Z")
+    derived = int(_derive(tmp_path).stdout.split()[1])
+    assert derived % 100 != 0, derived
+    assert derived % 60 != 0, derived
+
+
+def test_A_LIGHT_RECEIPT_IS_NOT_IN_THE_DERIVATION(tmp_path):
+    """LIGHT is two gates and about ten minutes on this box; FULL is five and about
+    seventy. Averaging them would hand a FULL receipt a LIGHT ceiling, which is
+    gates253's death with extra steps."""
+    _plant_full_receipt(tmp_path, "a", "g1", "2026-10-01T00:00:00Z", "2026-10-01T01:00:00Z")
+    _plant_full_receipt(tmp_path, "b", "g2", "2026-10-02T00:00:00Z", "2026-10-02T01:00:00Z")
+    _plant_full_receipt(tmp_path, "L", "gL", "2026-10-04T00:00:00Z", "2026-10-04T00:10:00Z",
+                        mode="LIGHT")
+    got = _derive(tmp_path)
+    #: TWO FULL receipts is not three: it REFUSES rather than deriving from a short set.
+    assert got.stdout.startswith("DERIVE-UNAVAILABLE 2"), got.stdout
+
+
+def test_FEWER_THAN_THREE_REFUSES_RATHER_THAN_GUESSING(tmp_path):
+    """An empty archive must not produce a confident number. A derivation with no
+    data is the round number this step exists to remove, wearing a figure's clothes.
+    """
+    got = _derive(tmp_path)
+    assert got.stdout.startswith("DERIVE-UNAVAILABLE 0"), got.stdout

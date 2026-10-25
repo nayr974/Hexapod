@@ -843,6 +843,23 @@ def test_AN_UNCONFIRMED_FINISH_LEAVES_THE_GUARD_ARMED(box, tmp_path: Path):
     assert "WINDOW COST" in out and "THIS WINDOW IS STILL OPEN" in out
 
 
+def test_THE_WRAPPERS_INFRA_READ_LABELS_ITS_BASELINE_WHENEVER_THE_FETCH_FAILED(box):
+    """**Every arm in this file runs the real wrapper against the real repo under a
+    `PATH` with no `ssh`, so every one of them takes the failed-fetch path** -- and
+    before this arm not one of them said so. They went red at exit 94 in gates246
+    and were fixed by making the failure survivable; a fix nothing asserts is a fix
+    that comes back. The invariant, not the branch: the caveat and the weakened
+    verdict are the same reading, so they appear together or not at all. That holds
+    on a box where the fetch SUCCEEDS too, which a bare `assert "FETCH FAILED" in
+    out` would not.
+    """
+    rc, out = box("--window-minutes", "70", WR_MODE="LIGHT", WR_MODE_RC="0")
+    assert rc == 0, out
+    clear = [ln for ln in out.splitlines() if "infra CLEAR" in ln]
+    assert len(clear) == 1, out
+    assert ("infra FETCH FAILED" in out) == ("STALE BASELINE" in clear[0]), out
+
+
 def test_LIGHT_STOPS_NOTHING_AND_ARMS_NOTHING(box):
     """RYAN-DECISIONS 76: whether Tier A stops is a function of the SPAN.
 

@@ -90,6 +90,121 @@ if [ "$IN_TREE" != 0 ] || [ ! -f "$SELF_REPO/tools/four_gates.sh" ]; then
   exit 91
 fi
 
+#: ---- THE WRAPPER CHECKS THE GATES' FRESHNESS ITSELF (246 step 1, the wrapper half)
+#:
+#: **A STALE `four_gates.sh` CANNOT BE TRUSTED TO REPORT ITS OWN STALENESS.** The same
+#: pre-flight lives in `four_gates.sh`, and that copy is the right one for a direct
+#: call -- but it is also the file most likely to be the stale one: gx10-1's live copy
+#: was 79 lines behind origin on 2026-10-22, missing 234's `OUTAGE_SEEN` refusal. A
+#: check that only the suspect runs is not a check. So the wrapper reads the SAME
+#: question independently, before it arms a guard or stops an engine, and the two
+#: answers are expected to agree; a wrapper that refuses while the script would have
+#: passed is exactly the case worth catching.
+#:
+#: **THE LIST IS THE CLASSIFIER'S, NEVER RE-SPELLED HERE** -- `receipt_mode.SHARED_INFRA`
+#: gained a sixth entry in 274 and a hand-typed copy would have a hole where the newest
+#: entry is. The entries are PREFIXES (`tools/pytest_clock_shift` is no file at all; it
+#: matches `tools/pytest_clock_shift.py`), so each is expanded through `git ls-files`.
+#:
+#: BEHIND REFUSES, AHEAD DOES NOT: a span that changes shared infrastructure differs
+#: from origin by definition, and refusing that would make the override routine.
+WR_ALLOW_STALE_INFRA=${WR_ALLOW_STALE_INFRA:-}
+_wr_infra_preflight() {
+  local py; py=$(command -v python3) || {
+    echo "REFUSING: no python3 to read SHARED_INFRA with" >&2; return 94; }
+  local -a prefixes=()
+  #: `-B` SO THE PRE-FLIGHT DOES NOT DIRTY THE TREE IT IS CHECKING. Importing
+  #: `receipt_mode` writes `tools/__pycache__/`, which `git status --porcelain` then
+  #: reports -- the receipt's own `dirty-lines-before` went from 1 to 2 and named the
+  #: directory this check created. A receipt that modifies the tree it certifies is
+  #: the fault `test_A_RECEIPT_LEAVES_THE_TREE_IT_CERTIFIES_EXACTLY_AS_IT_FOUND_IT`
+  #: exists for, and the instrument must not be the thing that trips it. `-I` as well:
+  #: an inherited PYTHONPATH could resolve `receipt_mode` from another tree entirely.
+  mapfile -t prefixes < <("$py" -B -I - "$SELF_REPO" <<'PYWR'
+import pathlib, sys
+sys.path.insert(0, str(pathlib.Path(sys.argv[1]) / "tools"))
+import receipt_mode
+for entry in receipt_mode.SHARED_INFRA:
+    print(entry)
+PYWR
+  )
+  [ "${#prefixes[@]}" -gt 0 ] || {
+    echo "REFUSING: SHARED_INFRA came back EMPTY; an empty list would pass over nothing" >&2
+    return 94; }
+  #: ---- NO ORIGIN AT ALL IS A DIFFERENT STATE FROM A FETCH THAT FAILED.
+  #: The clause-whose-subject-is-absent family again (task 252, the docker three
+  #: states). A repo with NO `origin` remote is not a tree anybody can push, so
+  #: "behind origin" is not a question about it and there is nothing to withhold;
+  #: a repo that HAS an origin and could not be reached is an applicable question
+  #: with an UNREADABLE answer, and that refuses. One sentence over both would be
+  #: the `UNREADABLE (no docker, or no such container)` fault one file along.
+  if ! git -C "$SELF_REPO" remote get-url origin >/dev/null 2>&1; then
+    echo "  infra NOT APPLICABLE: this checkout has no 'origin' remote, so there is no"
+    echo "  published copy for it to be behind. Nothing was compared; nothing is claimed."
+    return 0
+  fi
+  #: ---- A FETCH THAT FAILED IS NOT "NOTHING TO COMPARE AGAINST", and the first
+  #: cut of this check conflated them. `git fetch` REFRESHES the local `origin/main`
+  #: ref; it is not the only way to have one. A box with no route to the remote --
+  #: or, measured, a PATH with no `ssh` on it for this repo's `git@github.com:`
+  #: origin -- still holds the ref from its last fetch, and a file differing from
+  #: THAT commit differs from a commit that really was published. A stale baseline
+  #: weakens the CLEAR verdict, not the BEHIND one, so a failed fetch is PRINTED
+  #: with the baseline's own date beside it rather than refusing a whole receipt
+  #: over reachability. Refusal is kept for the state where there is genuinely
+  #: nothing to compare against: an origin exists, the fetch failed, AND no
+  #: origin/main ref was ever fetched. Measured: 34 `tests/test_window_receipt.py`
+  #: arms went red at exit 94 inside gates246 (gates/test.log), because they run
+  #: the real script against the real repo under a stub PATH with no `ssh`.
+  local base_stale=""
+  if ! git -C "$SELF_REPO" fetch origin --quiet 2>/dev/null; then
+    if ! git -C "$SELF_REPO" rev-parse --verify -q origin/main >/dev/null 2>&1; then
+      echo "  infra REFUSED: the fetch failed AND this checkout holds no origin/main"
+      echo "  ref, so there is no baseline of any age to compare behind origin against."
+      echo "  Nothing was compared; nothing is claimed."
+      return 94
+    fi
+    base_stale=" -- AGAINST A STALE BASELINE, see the FETCH FAILED line above"
+    echo "  infra FETCH FAILED: comparing against the last-known origin/main" \
+         "$(git -C "$SELF_REPO" rev-parse --short origin/main 2>/dev/null)," \
+         "committed $(git -C "$SELF_REPO" log -1 --format=%cI origin/main 2>/dev/null)."
+    echo "  A BEHIND below is still a real BEHIND; a CLEAR means 'not behind THAT"
+    echo "  commit', and not 'not behind origin as it stands right now'."
+  fi
+  local ahead_ok=0
+  git -C "$SELF_REPO" merge-base --is-ancestor origin/main HEAD 2>/dev/null && ahead_ok=1
+  local pre f live orig n=0 stale=0
+  local -a files=()
+  for pre in "${prefixes[@]}"; do
+    mapfile -t files < <(git -C "$SELF_REPO" ls-files -- "${pre}*")
+    [ "${#files[@]}" -gt 0 ] || { echo "  infra NO FILE MATCHES PREFIX $pre"; stale=$((stale+1)); continue; }
+    for f in "${files[@]}"; do
+      n=$((n+1))
+      live=$(sha256sum < "$SELF_REPO/$f" | cut -d' ' -f1)
+      if git -C "$SELF_REPO" rev-parse --verify -q "origin/main:$f" >/dev/null; then
+        orig=$(git -C "$SELF_REPO" cat-file blob "origin/main:$f" | sha256sum | cut -d' ' -f1)
+      else orig="ABSENT-AT-ORIGIN"; fi
+      if [ "$live" = "$orig" ]; then echo "  infra same   $f  ${live:0:16}"
+      elif [ "$ahead_ok" -eq 1 ]; then echo "  infra AHEAD  $f  ${live:0:16} -- this span changes it"
+      else echo "  infra BEHIND $f  tree ${live:0:16}  origin ${orig:0:16}"; stale=$((stale+1)); fi
+    done
+  done
+  if [ "$stale" -eq 0 ]; then
+    echo "  infra CLEAR (wrapper's own read): $n file(s) over ${#prefixes[@]} prefix(es)$base_stale"
+    return 0
+  fi
+  if [ -n "$WR_ALLOW_STALE_INFRA" ]; then
+    echo "  infra OVERRIDDEN in the wrapper: $stale of $n behind origin"
+    echo "  infra override reason: $WR_ALLOW_STALE_INFRA"
+    return 0
+  fi
+  echo "REFUSING (exit 94): $stale of $n shared-infrastructure file(s) are BEHIND" >&2
+  echo "  origin/main. NOTHING HAS BEEN ARMED, STOPPED OR CREATED. Pull, or set" >&2
+  echo "  WR_ALLOW_STALE_INFRA='<reason>'." >&2
+  return 94
+}
+if ! _wr_infra_preflight; then exit 94; fi
+
 #: **THE DEFAULT IS 90 MINUTES AND 70 WAS STRUCTURALLY TOO SHORT** (gx10-1,
 #: measured on this script's FIRST PRODUCTION RUN, 2026-10-19, results 237
 #: section 9). The guard is cancelled only on a CONFIRMED-UP finish, and

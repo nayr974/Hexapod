@@ -252,11 +252,23 @@ def test_an_unknown_argument_is_a_usage_error_and_not_an_empty_census():
 
 
 def test_the_tracked_census_is_executable_and_is_the_only_copy_of_the_matcher():
-    """The duplication this file exists to end: the matcher's awk appears once."""
+    """The duplication this file exists to end: the matcher's awk appears once.
+
+    **THE ANCHOR MOVED IN 246 STEP 4 AND THE INTENT DID NOT.** This arm used to count
+    `is_pytest = (b0 ==`, the single combined expression. Recording WHICH token matched
+    required splitting that expression into branches, so the old string is now absent
+    rather than duplicated -- the arm would have gone green on count 0 if it had been
+    written as "not more than one". It is anchored on the things a second copy would
+    actually need instead: one matcher function and one `awk` program. Both are
+    counted, because a second copy pasted into a new function would keep the awk count
+    at one if the function count were not also checked.
+    """
     import os
     assert os.access(CENSUS, os.X_OK), "the receipt calls it directly"
     text = CENSUS.read_text()
-    assert text.count("is_pytest = (b0 ==") == 1, "two copies of the matcher again"
+    assert text.count("_match() {") == 1, "two matcher functions"
+    assert len([ln for ln in text.splitlines()
+                if ln.lstrip().startswith("awk ")]) == 1, "two copies of the awk"
     # One process table is read, in one place. The string also appears in the
     # header and in `--stdin`'s own help, which is why the PIPELINE is counted
     # and not the flag name.
@@ -273,3 +285,77 @@ def test_the_matcher_reads_the_real_ps_format():
         " 492966       1      0 /usr/local/bin/perception-tick --once tests/live",
     ]
     assert census(*real) == [real[0]]
+
+
+# --------------------------------------------------------------------------
+# 246 step 4: the match evidence -- the token that matched and its argv index.
+# --------------------------------------------------------------------------
+
+_MATCH_ROWS = (
+    # (ps line, expected "<argv-index>:<token>")
+    ("111 1 50 /usr/bin/pytest -q", "0:/usr/bin/pytest"),
+    ("222 1 50 /home/r/.local/bin/uv run pytest -q tests", "2:pytest"),
+    ("333 1 50 /usr/bin/python3 -X dev -W error -m pytest -q", "5:-m,pytest"),
+    ("444 1 50 /opt/perception-tick --replay 34-c3", "1:--replay"),
+)
+
+
+def _match(*lines, flags=()):
+    return subprocess.run(
+        [str(CENSUS), "--stdin", *flags],
+        input="".join(line + "\n" for line in lines),
+        capture_output=True, text=True).stdout
+
+
+@pytest.mark.parametrize("line,evidence", _MATCH_ROWS)
+def test_THE_MATCHED_TOKEN_TRAVELS_WITH_ITS_ARGV_INDEX(line, evidence):
+    """**THE `-m` CASE IS THE WHOLE REASON** (246 step 4).
+
+    The receipt's `MIDGATE-OWN` row printed `argv[0..2]` and nothing else, so a
+    process the `-m` scan matched at argv[5] was published WITHOUT the token that
+    matched it: the evidence for the row was not in the row. The repair is the token
+    and its index beside the three -- NOT a wider window, because whole command lines
+    in a published receipt are what that truncation exists to prevent.
+    """
+    got = _match(line, flags=("--with-match",))
+    assert got.split()[0] == evidence, got
+
+
+def test_THE_EVIDENCE_FIELD_NEVER_CONTAINS_A_SPACE():
+    """**CAUGHT BY DRIVING IT, NOT BY READING IT.**
+
+    The first version joined `-m` and `pytest` with a SPACE. `four_gates.sh` reads
+    these rows with `read -r mev pid ppid etimes ...`, so that space shifted every
+    column after it and `pid` became the word "pytest". Any future separator has the
+    same constraint, so the arm is on the shape rather than on the comma.
+    """
+    for line, _ in _MATCH_ROWS:
+        row = _match(line, flags=("--with-match",)).rstrip("\n")
+        evidence, rest = row.split(" ", 1)
+        assert " " not in evidence, row
+        #: AND THE COLUMNS AFTER IT STILL LINE UP: pid is a number, not a word.
+        assert rest.split()[0].isdigit(), row
+
+
+def test_WITHOUT_THE_FLAG_THE_ROW_IS_BYTE_IDENTICAL():
+    """`box_census.sh`'s row shape has fourteen consumers. The evidence is opt-in so
+    the other thirteen keep parsing what they parse today; this arm is what makes
+    "opt-in" a fact rather than an intention."""
+    for line, _ in _MATCH_ROWS:
+        assert _match(line) == line + "\n"
+
+
+def test_A_NON_MATCHING_ROW_IS_STILL_SILENT_UNDER_THE_FLAG():
+    assert _match("555 1 50 /usr/bin/bash -c ls", flags=("--with-match",)) == ""
+
+
+def test_THE_TWO_FLAGS_COMPOSE_because_the_parser_is_a_loop_now():
+    """The old parser read `${1-}` ONCE, so `--stdin --with-match` was unreachable by
+    construction: the second flag became "unknown argument". Both orders are driven,
+    because a loop that only works in the order its author tried is the same bug."""
+    line = _MATCH_ROWS[0][0]
+    assert _match(line, flags=("--with-match",)).startswith("0:")
+    both = subprocess.run([str(CENSUS), "--with-match", "--stdin"],
+                          input=line + "\n", capture_output=True, text=True)
+    assert both.returncode == 0, both.stderr
+    assert both.stdout.startswith("0:"), both.stdout

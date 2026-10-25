@@ -61,6 +61,48 @@ say() { printf '%s\n' "$*" | tee -a "$VERDICT"; }
 : > "$VERDICT"
 say "NIGHTLY start $(date -u +%FT%TZ)  box $(hostname)  date $DATE"
 
+#: ---- A RECEIPT AND THIS NIGHTLY DO NOT SHARE A BOX (246 step 5)
+#:
+#: **MEASURED: gates242c, exit 97 at 4 min 48 s.** This box's own
+#: `hexapod-nightly-receipt.timer` fires 09:30Z daily and `job_grid.py` enumerates the
+#: BRAIN's cron only, so the grid has nothing to say about it; a receipt armed across
+#: that hour is voided by its own mid-gate census, which was right -- two pytest trees
+#: were running. The census is the detector of last resort and it costs the whole
+#: receipt, so the collision is refused at the cheap end instead: the nightly is the
+#: one that yields, because a receipt is a window someone is holding origin for.
+#:
+#: BOX-LOCAL: gx10-1 has no such timer, so this check is a no-op there rather than a
+#: shape both boxes carry.
+#:
+#: THE PROBE IS INJECTABLE so a test can drive this branch without arming a real
+#: transient unit -- a test of a window script must not be able to start one
+#: (CLAUDE.md). Default is the live read.
+#:
+#: SET-BUT-EMPTY IS THE OVERRIDE FOR "NO RECEIPT IS RUNNING", and the first cut of
+#: this probe could not express it: `-n "${NIGHTLY_GATES_PROBE-}"` reads an empty
+#: override as UNSET and falls through to the live `systemctl`. The arm driving the
+#: negative control therefore read whatever this box happened to be doing -- and
+#: inside gates246 this box was running gates246, so the control asserting the skip
+#: did NOT happen failed, along with the 5 arms that never set the variable at all.
+#: A branch whose test passes only while the box is idle is untested on the one
+#: occasion it runs: every FULL receipt. `+x` tests SET-ness, which is the question.
+_gates_probe() {
+  if [ -n "${NIGHTLY_GATES_PROBE+x}" ]; then printf '%s' "$NIGHTLY_GATES_PROBE"; return 0; fi
+  systemctl --user list-units --no-legend --state=active 'gates*' 2>/dev/null | awk '{print $1}'
+}
+_active_gates=$(_gates_probe | tr '\n' ' ' | sed 's/ *$//')
+if [ -n "$_active_gates" ]; then
+  say "NIGHTLY SKIPPED $DATE -- a receipt is running on this box: $_active_gates"
+  say "  A nightly and a receipt are two pytest trees on one box, which voids the"
+  say "  receipt's mid-gate census (gates242c, exit 97 at 4m48s). The nightly yields;"
+  say "  the receipt is the window someone is holding origin for. Nothing was run."
+  #: EXIT 0 AND A NAMED VERDICT LINE: a deliberate skip is not a failure, and the
+  #: verdict is read from THIS LOG, never from the unit's Result= (CLAUDE.md, task
+  #: 112 C.8). "NIGHTLY SKIPPED" is the third state beside GREEN and RED, so a reader
+  #: that finds neither of those is not left guessing which one it was.
+  exit 0
+fi
+
 #: THE VENV, FROM THE MAIN CHECKOUT, via the interpreter's OWN `sys.prefix`.
 VENV=$("$REPO/.venv/bin/python" -c 'import sys; print(sys.prefix if sys.prefix != sys.base_prefix else "")' 2>/dev/null)
 if [ -z "$VENV" ] || [ ! -x "$VENV/bin/python" ]; then

@@ -738,6 +738,12 @@ def _sandbox(tmp_path, *, census=None, tracked=()):
     #: other tool the script reaches is deterministic given its input, so the
     #: tracked one is what the arms should drive -- stubbing it would make
     #: these arms agree with a fixture instead of with the tool.
+    #: 246 step 1: THE PRE-FLIGHT IMPORTS `receipt_mode.SHARED_INFRA`, so the sandbox
+    #: needs that file or the check refuses with "SHARED_INFRA came back EMPTY" -- which
+    #: is the right refusal (an empty list would pass over nothing) and the wrong reason
+    #: here. The sandbox has no `origin` remote, so the pre-flight then reads NOT
+    #: APPLICABLE and proceeds, which is what these arms are about.
+    shutil.copy2(REPO / "tools" / "receipt_mode.py", root / "tools" / "receipt_mode.py")
     shutil.copy2(REPO / "tools" / "module_level_skips.py",
                  root / "tools" / "module_level_skips.py")
 
@@ -760,15 +766,27 @@ def _sandbox(tmp_path, *, census=None, tracked=()):
     #: real script's own call sites rather than assumed.
     rows = dict(census) if census else {}
     rows.setdefault("during", [OWN_PYTEST])
+    #: **THE DOUBLE CARRIES THE REAL TOOL'S CONTRACT, INCLUDING ITS FLAGS** (246 step
+    #: 4). `four_gates.sh` now calls the census with `--with-match`, which prepends
+    #: `<argv-index>:<token>`. A stub that ignored the flag kept emitting the old row
+    #: shape, so `read -r mev pid ppid ...` on the other side took the PID as the
+    #: evidence field and shifted every column after it: `/proc/$pid/cgroup` then
+    #: missed, every own row counted foreign, and 56 arms failed with a census VOID at
+    #: exit 97 -- a test-double fault wearing a tool fault's exit code. The same shape
+    #: CLAUDE.md records for the two-positional `Store.append` double.
     body = ["#!/usr/bin/env bash",
             "# STUB (task 205). Format: `pid ppid etimes argv...`, exit 0.",
+            "# With --with-match (246) `<argv-index>:<token> ` is prepended, as the",
+            "# real box_census.sh does, so the caller's field split still lines up.",
             "# `$PPID` is four_gates.sh itself, which IS in the receipt's own",
             "# cgroup -- that is what makes an OWN row own.",
+            '_m=""',
+            'for _a in "$@"; do [ "$_a" = --with-match ] && _m="0:/usr/bin/pytest "; done',
             'case "${CENSUS_WHEN:-}" in']
     for phase, lines in rows.items():
         emit = NL.join(
-            f'    printf "%s {_shq_dq(line)}" "$PPID"' if line is OWN_PYTEST
-            else f"    printf '%s' {_shq(line)}" for line in lines)
+            f'    printf "%s%s {_shq_dq(line)}" "$_m" "$PPID"' if line is OWN_PYTEST
+            else '    printf "%s%s" "$_m" ' + _shq(line) for line in lines)
         body.append(f"  {phase})")
         body.append(emit)
         body.append("    ;;")
@@ -1362,6 +1380,11 @@ def _plant_census_repo(tmp_path, census_body):
     (root / "Makefile").write_text("lint:\n\t@true\n")
     planted = root / "tools" / "four_gates.sh"
     planted.write_text(SCRIPT.read_text())
+    #: 246 step 1: the pre-flight imports `receipt_mode.SHARED_INFRA`, so the planted
+    #: tree needs that file or the check refuses with "came back EMPTY" -- the right
+    #: refusal for the wrong reason here. With no `origin` remote the pre-flight then
+    #: reads NOT APPLICABLE and proceeds, which is what these census arms are about.
+    shutil.copy2(REPO / "tools" / "receipt_mode.py", root / "tools" / "receipt_mode.py")
     census = root / "tools" / "box_census.sh"
     census.write_text(census_body)
     census.chmod(0o755)
@@ -1869,8 +1892,8 @@ def test_THE_MID_GATE_CENSUS_PASSES_WITH_A_REAL_PYTEST_ALIVE_DURING_THE_GATE(tmp
     env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
            "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path)}
     try:
-        got = subprocess.run(["bash", str(SCRIPT), str(out)], capture_output=True,
-                             text=True, cwd=tmp_path, env=env)
+        got = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM, str(out)],
+                             capture_output=True, text=True, cwd=tmp_path, env=env)
         assert got.returncode == 0, got.stdout + got.stderr
         text = (out / "receipt.txt").read_text()
         assert stamp.exists(), "the forged pytest never ran, so no such process existed"
@@ -2665,6 +2688,20 @@ def test_EVERY_ARM_THAT_DRIVES_THE_SCRIPT_PINS_ITS_MODE(tmp_path):
 # ===========================================================================
 
 
+#: ---- ARMS THAT DRIVE THE TRACKED SCRIPT AGAINST THE REAL REPO MUST NOT ALSO BE
+#: ARMS ABOUT THIS CHECKOUT'S RELATION TO ORIGIN. 246's pre-flight compares the
+#: shared-infrastructure files against `origin/main` and refuses on exit 94 when
+#: the tree is behind or divergent -- which is true of this worktree for as long
+#: as 246 is unlanded, and became true MID-SESSION the moment the other box
+#: pushed. Three arms below went red that way with nothing wrong in what they
+#: test: the refusal fires before the census, the grid or any gate they drive.
+#: They name the override with a reason, which is what it is for; the pre-flight
+#: itself is driven by the `--infra-self-test` arms against a sandbox whose
+#: origin is real, so nothing here is the only reading of it.
+_NOT_AN_INFRA_ARM = ["--allow-stale-infra",
+                     "this arm drives the census/grid, not the infra check"]
+
+
 def _a_foreign_pytest(tmp_path):
     """Start a real pytest in ITS OWN CGROUP and return `(unit, pid)`.
 
@@ -2775,8 +2812,9 @@ def test_A_SECOND_PYTEST_ON_THE_BOX_DOES_NOT_CHANGE_THE_ARMS_VERDICT(tmp_path):
         #: `make` is still stubbed, so no gate of this repo can run; what is
         #: being driven is the census, not the suite.
         pre = tmp_path / "before"
-        was = subprocess.run(["bash", str(SCRIPT), str(pre)], capture_output=True,
-                             text=True, cwd=REPO, env=_stub_make(tmp_path))
+        was = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM, str(pre)],
+                             capture_output=True, text=True, cwd=REPO,
+                             env=_stub_make(tmp_path))
         before = (pre / "receipt.txt").read_text()
         assert "VOID: census found" in before, (
             "the pre-205 shape did NOT void with a second pytest alive, so this "
@@ -3366,7 +3404,8 @@ def _run_gates(tmp_path, stubdir, args, *, mode="FULL"):
     (stubdir / "make").chmod(0o755)
     env = {**os.environ, "PATH": f"{stubdir}:{os.environ['PATH']}",
            "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, mode)}
-    out = subprocess.run(["bash", str(SCRIPT), *args, str(tmp_path / "out")],
+    out = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM, *args,
+                          str(tmp_path / "out")],
                          capture_output=True, text=True, env=env, cwd=str(REPO))
     out.make_calls = calls.read_text().splitlines() if calls.exists() else []
     #: **THE GRID LINE GOES TO THE RECEIPT FILE, NOT STDOUT.** The script wraps
@@ -4592,3 +4631,345 @@ def test_THE_OCCUPIED_GUARD_SITS_ABOVE_mkdir_IN_THE_SOURCE(tmp_path):
     #: AND BELOW THE USAGE CHECK, so an empty argv is still the usage refusal
     #: and not a reading of `-d ""`.
     assert src.index("usage: $0 [grid flags]") < guard
+
+
+# --------------------------------------------------------------------------
+# 246 step 1 and step 3: the shared-infrastructure pre-flight, and the receipt
+# naming the tree its own tools came from.
+# --------------------------------------------------------------------------
+
+def _receipt_mode_shared_infra():
+    """THE LIST, IMPORTED. Never a copy: the tuple grew a sixth entry in 274 and
+    246's brief still said five, so a literal here would pin the wrong set and the
+    arms below would agree with a stale pre-flight."""
+    sys.path.insert(0, str(REPO / "tools"))
+    import receipt_mode
+    return tuple(receipt_mode.SHARED_INFRA)
+
+
+SHARED_INFRA_PREFIXES = _receipt_mode_shared_infra()
+
+
+def _infra_sandbox(tmp_path):
+    """A repo with a real `origin/main`, holding one file per SHARED_INFRA prefix.
+
+    THE SCRIPT UNDER TEST IS THE REAL ONE, copied in and driven through its own
+    `--infra-self-test` entry point: a gate called around its argument parsing is
+    the empty-bound trap (CLAUDE.md), and these arms exist to check the gate, not
+    a function lifted out of it.
+    """
+    origin = tmp_path / "origin.git"
+    #: `-b main` ON THE BARE REPO TOO. Without it the bare HEAD points at `master`,
+    #: the clone below checks out nothing, and the push fails with "src refspec main
+    #: does not match any" -- a setup fault that reads like a tool fault.
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+    work = tmp_path / "work"
+    (work / "tools").mkdir(parents=True)
+    (work / "tests").mkdir()
+    for rel in ("tools/four_gates.sh", "tools/receipt_mode.py"):
+        shutil.copy2(REPO / rel, work / rel)
+    (work / "tools" / "four_gates.sh").chmod(0o755)
+    #: ONE REAL FILE PER PREFIX, spelled from the prefix rather than from a list in
+    #: this test: a hand-typed set here would go stale the same way the brief's did.
+    for pre in SHARED_INFRA_PREFIXES:
+        target = work / (pre + ".py" if pre == "tools/pytest_clock_shift" else pre)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            target.write_text(f"# {pre}\n")
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    for cmd in (["git", "init", "-q", "-b", "main", "."],
+                ["git", "add", "-A"],
+                ["git", "commit", "-qm", "base"],
+                ["git", "remote", "add", "origin", str(origin)],
+                ["git", "push", "-q", "origin", "main"]):
+        subprocess.run(cmd, cwd=work, check=True, env=env)
+    return work, env
+
+
+def _infra(work, env, *args):
+    return subprocess.run(["bash", str(work / "tools" / "four_gates.sh"),
+                           "--infra-self-test", *args],
+                          capture_output=True, text=True, cwd=work, env=env)
+
+
+def _break_origin(work, env):
+    """Make `git fetch origin` fail while leaving the already-fetched ref in place.
+
+    Renaming the bare repo is the honest shape: the remote is CONFIGURED and
+    UNREACHABLE, which is the state a box with no route (or, measured in gates246,
+    no `ssh` on `PATH` for an `ssh://` origin) is in. Deleting the `origin` remote
+    instead would drive the NOT APPLICABLE branch, which is a different clause.
+    """
+    url = subprocess.run(["git", "remote", "get-url", "origin"], cwd=work, env=env,
+                         capture_output=True, text=True, check=True).stdout.strip()
+    pathlib.Path(url).rename(str(url) + ".gone")
+
+
+def test_AN_UNREACHABLE_ORIGIN_FALLS_BACK_TO_THE_FETCHED_REF_AND_SAYS_SO(tmp_path):
+    """**A FETCH THAT FAILED IS NOT "NOTHING TO COMPARE AGAINST".** The first cut
+    refused on exit 94 the moment the fetch failed, which took 34 of
+    `tests/test_window_receipt.py`'s arms red inside gates246: they run the real
+    wrapper against the real repo under a stub `PATH` with no `ssh`, so every one
+    of them hit it. The ref from the last fetch is still a baseline; what a stale
+    one weakens is CLEAR, not BEHIND, so the run PROCEEDS and the verdict line
+    carries the caveat rather than the receipt being refused over reachability.
+    """
+    work, env = _infra_sandbox(tmp_path)
+    _break_origin(work, env)
+    got = _infra(work, env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "infra FETCH FAILED" in got.stdout, got.stdout
+    #: THE CAVEAT TRAVELS WITH THE VERDICT. A FETCH FAILED line twenty lines above
+    #: a bare "infra CLEAR" is a line a reader skips; the weakened verdict has to
+    #: say on its own line that it is weakened.
+    clear = [ln for ln in got.stdout.splitlines() if "infra CLEAR" in ln]
+    assert len(clear) == 1, got.stdout
+    assert "STALE BASELINE" in clear[0], clear[0]
+
+
+def test_A_BEHIND_FILE_IS_STILL_CAUGHT_AGAINST_A_STALE_BASELINE(tmp_path):
+    """The fallback must not turn the check off. A file behind a commit that really
+    was published is behind, and the baseline being older than now does not make it
+    less so -- that is exactly why the fetch failure is survivable. Driven with
+    origin genuinely ahead of HEAD, fetched while the remote was still reachable,
+    and the remote then taken away.
+    """
+    work, env = _infra_sandbox(tmp_path)
+    mk = work / "Makefile"
+    mk.write_text(mk.read_text() + "# a change published after this tree\n")
+    for cmd in (["git", "add", "-A"], ["git", "commit", "-qm", "published"],
+                ["git", "push", "-q", "origin", "main"],
+                #: HEAD GOES BACK, origin/main does not: the tree is now BEHIND a
+                #: commit it has already fetched, which is the gx10-1 fault (their
+                #: live `four_gates.sh` 79 lines back) in miniature.
+                ["git", "reset", "-q", "--hard", "HEAD~1"],
+                ["git", "fetch", "-q", "origin"]):
+        subprocess.run(cmd, cwd=work, check=True, env=env)
+    _break_origin(work, env)
+    got = _infra(work, env)
+    assert got.returncode == 94, got.stdout + got.stderr
+    assert "infra FETCH FAILED" in got.stdout, got.stdout
+    assert "infra BEHIND Makefile" in got.stdout, got.stdout
+
+
+def test_NO_FETCHED_REF_AND_NO_FETCH_IS_THE_ONE_STATE_THAT_STILL_REFUSES(tmp_path):
+    """The third state, and the reason the fallback is not just a pass. An origin
+    that was configured and NEVER successfully fetched leaves no baseline of any
+    age, so there is nothing to compare against and nothing to claim -- the
+    `UNREADABLE` case the docker three-state reading (252) is named for. Silence
+    here would be a receipt asserting its infrastructure is current on the strength
+    of never having looked.
+    """
+    work, env = _infra_sandbox(tmp_path)
+    subprocess.run(["git", "update-ref", "-d", "refs/remotes/origin/main"],
+                   cwd=work, check=True, env=env)
+    _break_origin(work, env)
+    got = _infra(work, env)
+    assert got.returncode == 94, got.stdout + got.stderr
+    assert "holds no origin/main" in got.stdout, got.stdout
+    #: NOTHING IS CLAIMED: no per-file verdict may be printed from a run that had
+    #: no baseline, or the refusal is decoration over an answer already given.
+    assert "infra same" not in got.stdout, got.stdout
+    assert "infra CLEAR" not in got.stdout, got.stdout
+
+
+def test_THE_PREFLIGHT_COUNTS_THE_CLASSIFIERS_OWN_LIST_AND_NOT_A_COPY(tmp_path):
+    """The number of prefixes checked IS `len(receipt_mode.SHARED_INFRA)`.
+
+    **THIS IS THE ARM THAT WOULD HAVE CAUGHT THE BRIEF.** 246's own text enumerates
+    FIVE paths; the tuple has carried six since 274 added `tools/window_receipt.sh`.
+    A pre-flight built from the brief would have had a hole exactly where the newest
+    entry is -- a staleness gate that skipped the file most likely to be stale.
+    """
+    work, env = _infra_sandbox(tmp_path)
+    got = _infra(work, env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert f"over {len(SHARED_INFRA_PREFIXES)} prefix(es)" in got.stdout, got.stdout
+
+
+def test_A_PREFIX_IS_EXPANDED_THROUGH_GIT_LS_FILES_AND_NEVER_STATTED(tmp_path):
+    """`tools/pytest_clock_shift` is not a file; it is a prefix for `...py`.
+
+    `receipt_mode.py` says so in its own comment, and a check that stat'ed each
+    entry would call the real file missing and SKIP it. Skipping is the silent half
+    of this failure, so the arm asserts the expanded name appears.
+    """
+    work, env = _infra_sandbox(tmp_path)
+    got = _infra(work, env)
+    assert "tools/pytest_clock_shift.py" in got.stdout, got.stdout
+    assert "NO FILE MATCHES PREFIX" not in got.stdout, got.stdout
+
+
+def test_A_PLANTED_STALE_MAKEFILE_REFUSES_BY_NAME_AT_EXIT_94(tmp_path):
+    """The brief's own test: a tree BEHIND origin refuses, naming the path."""
+    work, env = _infra_sandbox(tmp_path)
+    #: ORIGIN MOVES, THE TREE DOES NOT -- which is the measured fault's shape: a live
+    #: checkout held at its last receipted commit while origin went on.
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(other)],
+                   check=True, env=env)
+    (other / "Makefile").write_text("# moved on\n")
+    for cmd in (["git", "add", "-A"], ["git", "commit", "-qm", "origin moves"],
+                ["git", "push", "-q", "origin", "main"]):
+        subprocess.run(cmd, cwd=other, check=True, env=env)
+    got = _infra(work, env)
+    assert got.returncode == 94, (got.returncode, got.stdout, got.stderr)
+    assert "infra BEHIND Makefile" in got.stdout, got.stdout
+    assert "REFUSED (exit 94)" in got.stdout, got.stdout
+
+
+def test_ALL_EQUAL_PROCEEDS_AND_SAYS_SO(tmp_path):
+    work, env = _infra_sandbox(tmp_path)
+    got = _infra(work, env)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "infra CLEAR" in got.stdout, got.stdout
+    assert "BEHIND" not in got.stdout, got.stdout
+
+
+def test_THE_OVERRIDE_LOGS_ITS_REASON_AND_A_SILENT_ONE_IS_IMPOSSIBLE(tmp_path):
+    """An override with no reason is not an override: the value of the flag is the
+    record it leaves. The receipt path requires the argument; here the reason has
+    to reach the log or the arm fails."""
+    work, env = _infra_sandbox(tmp_path)
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", str(tmp_path / "origin.git"), str(other)],
+                   check=True, env=env)
+    (other / "Makefile").write_text("# moved on\n")
+    for cmd in (["git", "add", "-A"], ["git", "commit", "-qm", "origin moves"],
+                ["git", "push", "-q", "origin", "main"]):
+        subprocess.run(cmd, cwd=other, check=True, env=env)
+    got = _infra(work, env, "gates282 is mid-flight and this is the union")
+    assert got.returncode == 0, (got.returncode, got.stdout, got.stderr)
+    assert "infra OVERRIDDEN" in got.stdout, got.stdout
+    assert "gates282 is mid-flight and this is the union" in got.stdout, got.stdout
+
+
+def test_AHEAD_IS_NOT_BEHIND_because_a_span_that_changes_infra_differs_by_definition(tmp_path):
+    """**THE ARM FOR THE PREDICATE THE PLANNING SESSION AMENDED.**
+
+    246 itself changes `tools/four_gates.sh`. Under a "any difference refuses" rule
+    246's own receipt would need the override, and so would every later span touching
+    those six paths -- an override that fires on every legitimate change is one people
+    type without reading. So a tree AHEAD of origin proceeds and says which file it
+    changes; only BEHIND or divergent refuses.
+    """
+    work, env = _infra_sandbox(tmp_path)
+    (work / "Makefile").write_text("# this span changes the Makefile\n")
+    for cmd in (["git", "add", "-A"], ["git", "commit", "-qm", "this span"]):
+        subprocess.run(cmd, cwd=work, check=True, env=env)
+    got = _infra(work, env)
+    assert got.returncode == 0, (got.returncode, got.stdout, got.stderr)
+    assert "infra AHEAD  Makefile" in got.stdout, got.stdout
+    assert "this span changes it" in got.stdout, got.stdout
+
+
+def test_THE_PREFLIGHT_IS_CALLED_ON_THE_RECEIPT_PATH_EXACTLY_ONCE():
+    """The `box_census.sh` no-caller shape: a gate nothing calls guards nothing.
+
+    Asserts the CALL, not the definition -- `infra_preflight` existing in the file
+    proves only that somebody wrote it.
+    """
+    src = (REPO / "tools" / "four_gates.sh").read_text()
+    calls = [ln for ln in src.splitlines()
+             if "infra_preflight" in ln and not ln.lstrip().startswith("#")]
+    #: the definition, the self-test entry point, and the receipt-path call
+    assert len(calls) == 3, calls
+    assert any('if ! infra_preflight "$ALLOW_STALE_INFRA"' in ln for ln in calls), calls
+
+
+def test_THE_RECEIPT_NAMES_THE_TREE_ITS_OWN_TOOLS_CAME_FROM():
+    """246 step 3. HEAD and TREE say what was certified, not WHICH COPY of the gates
+    certified it; a worktree's `tools/` and the live tree's differed by 79 lines on
+    2026-10-22 and both would print the same HEAD."""
+    src = (REPO / "tools" / "four_gates.sh").read_text()
+    assert 'echo "REPO $REPO (derived from BASH_SOURCE)"' in src
+
+
+# --------------------------------------------------------------------------
+# 246 step 6: the test gate names what it proved, per file in the span.
+# --------------------------------------------------------------------------
+
+def test_THE_PER_FILE_READER_ASKS_THE_MAKEFILE_FOR_ITS_OWN_UV():
+    """The gate ran `make test`; a per-file run must use the interpreter the suite
+    used or it is not reporting on the same thing. `command -v uv || $HOME/.local/
+    bin/uv` is the Makefile's rule and copying it into the shell script would be a
+    second speller of a one-line fact. Driven, because an `--eval` that silently
+    printed nothing would make every per-file line read UNREAD."""
+    got = subprocess.run(
+        ["make", "--no-print-directory", "-s", "-C", str(REPO),
+         "--eval=print-uv:;@echo $(UV)", "print-uv"],
+        capture_output=True, text=True)
+    assert got.returncode == 0, got.stderr
+    uv = got.stdout.strip()
+    assert uv and pathlib.Path(uv).is_file(), got.stdout
+
+
+def test_THE_PER_FILE_LINE_IS_SCOPED_TO_THE_SPAN_AND_NOT_THE_TREE():
+    """10,478 tests per changed file would cost an hour to say what one line can."""
+    src = SCRIPT.read_text()
+    assert "git -C \"$REPO\" diff --name-only origin/main...HEAD -- 'tests/*'" in src
+
+
+def test_THE_PER_FILE_STEP_ADDS_NO_rs_because_that_half_is_280s():
+    """gx10-2 raised the duplicate on 2026-10-25 and the planning session ruled the
+    skip-reason flag belongs to 280 step 5, on gx10-1, alone. Two boxes adding the
+    same flag to the same gate is the collision this arm pins shut."""
+    src = SCRIPT.read_text()
+    body = src[src.index("PER FILE IN THE SPAN"):]
+    body = body[:body.index("THE FIFTH STEP")]
+    #: COMMENT LINES ARE STRIPPED FIRST. The block's own comment SAYS `-rs` is 280's,
+    #: so a naive substring search matches the sentence forbidding the flag and the
+    #: arm fails on the words that make it true. The assertion is about what the
+    #: script RUNS, so it is made against the runnable lines alone.
+    code = [ln for ln in body.splitlines() if not ln.lstrip().startswith("#")]
+    assert not any("-rs" in ln for ln in code), \
+        "246 must not add -rs to the test gate; that half is 280 step 5's, on gx10-1"
+
+
+def test_A_FILE_THE_SPAN_DELETES_IS_NAMED_AND_NOT_READ_AS_A_FAILURE():
+    """A deleted path is still in `git diff --name-only`. Without this branch
+    pytest's "file or directory not found" lands in the receipt looking like a
+    failing test file."""
+    src = SCRIPT.read_text()
+    assert "NOT IN THIS TREE (the span deletes or renames it)" in src
+
+
+def test_AN_UNREADABLE_PER_FILE_READER_SAYS_SO_RATHER_THAN_PRINTING_NOTHING():
+    """An instrument that could not run is not a pass. The empty-span message and
+    the could-not-resolve-uv message are DIFFERENT sentences, because "no test files
+    in the span" and "the reader never ran" are opposite facts that a single line
+    would conflate -- the clause-whose-subject-is-absent family."""
+    src = SCRIPT.read_text()
+    assert "per-file UNREAD: could not resolve UV" in src
+    assert "THIS IS NOT A PASS" in src
+    assert "NOT ZERO TESTS -- no test FILE in the span" in src
+
+
+# --------------------------------------------------------------------------
+# 246 step 1, the wrapper half.
+# --------------------------------------------------------------------------
+
+def test_THE_WRAPPER_READS_THE_SAME_QUESTION_ITSELF():
+    """**A STALE `four_gates.sh` CANNOT BE TRUSTED TO REPORT ITS OWN STALENESS**, and
+    it is the file most likely to be the stale one -- gx10-1's live copy was 79 lines
+    behind origin on 2026-10-22, missing 234's `OUTAGE_SEEN` refusal. A check only the
+    suspect runs is not a check, so the wrapper asks independently before it arms a
+    guard or stops an engine.
+    """
+    wrapper = (REPO / "tools" / "window_receipt.sh").read_text()
+    assert "_wr_infra_preflight" in wrapper
+    assert "if ! _wr_infra_preflight; then exit 94; fi" in wrapper
+    #: AND IT IMPORTS THE LIST TOO. A wrapper with its own hand-typed copy would be
+    #: the same hole one level up.
+    assert "import receipt_mode" in wrapper
+    assert "NOTHING HAS BEEN ARMED, STOPPED OR CREATED" in wrapper
+
+
+def test_BOTH_COPIES_OF_THE_PREFLIGHT_USE_THE_SAME_PREDICATE():
+    """Two readers of one question must not disagree about which way is the fault.
+    Both resolve `merge-base --is-ancestor origin/main HEAD`; a copy that refused on
+    any difference would refuse every span that changes shared infrastructure."""
+    for path in ("tools/four_gates.sh", "tools/window_receipt.sh"):
+        src = (REPO / path).read_text()
+        assert "merge-base --is-ancestor origin/main HEAD" in src, path
