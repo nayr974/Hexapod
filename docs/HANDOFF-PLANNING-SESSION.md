@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 04:52Z: gx10-1 DONE 273 (code 07642dce, results a770f3fb, LIGHT): ref outlasts the unit; currency check caught its author's stale base first use; clause 2 bounds on `StartedAt` when the serve line is absent (results 273's 6 and 7 parts, repair 4 deliberately not the single window); the soul-override test fix (its 8 part). The brain restart was DROPPED on Ryan's word in gx10-1's session ("skip the restart then"); 272's console line and 277's narrowing wait for 274's restart. gx10-1 NOW 274 step 0a; gx10-2 on 269 step 2. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-24 23:12Z: Ryan on 112, his own session: "it's still acceptable overall, if we're going to add a second or more latency that's probably too much". (b) CLOSED: a transcriber change stays inside the 250 ms deadline. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-24 23:11Z: Ryan on 112, his own session: "it's not house words that are the problem, it's just mis-hearing things: Eon vs Don ... Small things that throw the robot off". Results 279's ten house-word clips measure nothing about that, so no engine has a number for his problem. 112 re-framed: (d) a scripted read of a dozen short lines with names, references known, both engines; (e) known names handed to the reply engine for context; (f) Granite inside the existing deadline on short turns. OPEN ON RYAN: 112 (d), the standing five.

@@ -189,11 +189,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    from the 47-outage census; 110 answered: gx10-1 reads `sudo -n true`
    itself, the root rung on 0), then 280 (a hold's due time travels with its
    release condition: an empty `--takes` says released, expired or never
-   taken). 273 RECEIPTING 22:0xZ (gates273, tree 3f23a778, LIGHT, due
-   23:28:31Z): both repairs seen in the arm's output, the currency check caught
-   a stale base on its first arm; carries the soul-override fix (three
-   `test_context.py` sites given an isolated `state_dir`; Ryan in gx10-1's
-   session: "fix it"). 274 step 0a first: `window_receipt.sh`'s serve wait
+   taken). 273 DONE (code 07642dce, results a770f3fb, LIGHT): the take ref
+   outlasts the unit by the margin, the currency check refused its own author's
+   stale base on its first arm, clause 2 bounds on `StartedAt` when the serve
+   line is absent; carries the soul-override test fix (Ryan in gx10-1's
+   session: "fix it"). The ordered brain restart was DROPPED on Ryan's word in
+   gx10-1's session ("skip the restart then", after gx10-1 showed his override
+   was already live): the brain child still runs the pre-f8447b24 code, so 272's
+   console line and 277's curiosity narrowing go live at the next gated
+   restart, which 274's landing brings. NOW 274 step 0a: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
    FULL window would leave the restore guard armed. 272's code is on origin (a929547d, gates272c LIGHT, 10,273
    passed; results and row 2.1 owed). AHEAD OF 273: 276 (a read for Ryan's
