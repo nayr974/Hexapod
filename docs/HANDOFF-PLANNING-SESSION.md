@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 11:29Z: gx10-2 DONE 245 (ce835027; LIGHT, 10,388 passed): the job grid closes an in-flight span at the jobs row's `last_end`; a live-store default that would have made 62 arms box-dependent moved out of `report()` (results 245's 4 part). 249 amended: the two cited lines moved and a third and fourth site exist (four sites, three meanings). gx10-2 NOW 249's code half. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 11:19Z: queue collision ruled (gx10-1 raised it): `tools/union_check.py` belongs to 283 on gx10-1; 247 imports its walker, never edits it; 246/247 rebase onto 274 step 6's `four_gates.sh`/`window_receipt.sh` and wait for 275's publish, since a tools landing is live on a box only after it fast-forwards (gx10-1's live tree is twelve commits behind origin, no `tools/` among them). OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 11:04Z: 275 rung 1 is a Python leg in perception, not a wrap of `camera_wayback.sh` (gx10-1: perception spawns no process; the conftest socket guard does not cross a subprocess, so step 3's safety clause would have no mechanism; the script imports `brain.console`). Accepted; `camera_wayback` still declared in both row_keys. Census for the bound running. OPEN ON RYAN: 112 (d), the standing five.

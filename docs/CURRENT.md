@@ -406,8 +406,14 @@ decision service):
    preludes with the production renderer and sends each to Tier A, so it is
    gx10-1's after the publish and reads the prefix difference, not a live turn
    (6 part); the live read is Ryan's next misheard turn, owed. Row 3.2 (260)
-   moved to LIVE. Publish gx10-1's at its next gated restart. NOW 245 (the job
-   grid reads the completion row), then 246, 247, 248, 249.
+   moved to LIVE. Publish gx10-1's at its next gated restart. 245 DONE (ce835027; gates245
+   LIGHT, 10,388 passed): the grid closes an in-flight span at the jobs row's
+   `last_end`, the line naming the clock; a live-store default in `report()`
+   moved to `main()` (results 245's 4 part); `jobs` is one row per job, so
+   "newest completion" has exactly one. NOW 249's code half, then 248 (reads
+   `union_check.py`'s walker, never edits it: 283's file), then 246 and 247
+   AFTER gx10-1's 275 publish (a tools landing is in force on a box only once
+   it fast-forwards).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure

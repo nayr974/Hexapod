@@ -19,3 +19,7 @@ Box: **gx10-2** builds (`mind/nightly.py`, its tests); **gx10-1** runs the data 
 ## Acceptance
 
 Results 249 (gx10-2's code part, gx10-1's data part); receipt LIGHT by the classifier (mind), announced to gx10-1. The 7.3 row annotated.
+
+## AMENDMENT 2026-10-25 11:29Z: THE CITED LINES MOVED, AND THERE ARE FOUR SITES, NOT TWO (gx10-2's reading at blob d543fe96, 2026-10-25)
+
+The brief's `nightly.py:664` (attempt ceiling) and `:689` (abandon lookback) are `:721` and `:745` at d543fe96, the file having been edited the day the brief was written; a third site the brief did not name, a second `attempts_of(row) < max_days` at `:755` inside the abandon walk, and the retry lookback at `:798` make FOUR sites of `RETRY_MAX_DAYS` across three meanings. Step 1's split covers all four, each site named by symbol in results; the source's own argument for a derived `ABANDON_LOOKBACK_DAYS` (`:447-458`) is cited, not re-made.
