@@ -222,8 +222,13 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    the bound is a protection floor), refusals carry SCOPES so rung 3 is always
    reachable; `camera_wayback` and `recovery_rows` declared in both row_keys.
    UNARMED until Ryan writes three lines in `~/.config/hexapod/perception.env`
-   (below). NOW the publish (ff 21 commits, quiet gate, `restart_ordered`), then
-   results parts 2-5 and row 2.1, then 249's data half, 282, 280, 283 (the push
+   (below). PUBLISHED 14:55:4xZ (brain, perception by `restart_ordered`; the ladder's
+   gate name ABSENT from the live environ, so the code is in force UNARMED).
+   REPLAYS RED at 4a331592: one case SIGSEGV 139 with `[nvimgcodec] Failed to
+   retain CUDA primary context`, 4 passed, 2 skipped; not re-run (the rule);
+   NOT LANDED until the control at ee9bfeb3 attributes it (machine, diff or
+   transient). Step 4's dry run taken as the offline argv (275 amendment). NOW
+   the attribution control, then results parts 2-5 and row 2.1, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a

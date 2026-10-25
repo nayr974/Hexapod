@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 15:15Z: 275 PUBLISHED unarmed (gx10-1, 14:55Z) but its REPLAY GATE IS RED: one case SIGSEGV with a CUDA primary-context line, minutes after engine, brain and perception all restarted; no re-run; gx10-1 runs the same case at ee9bfeb3 as the control before saying landed. Step 4's dry run is the offline argv (amended). Routed to 282: the hand tool opens the live store under DRY_RUN. OPEN ON RYAN: the three perception.env lines, 112 (d), the standing five.
+
 ## 2026-10-25 14:57Z: 275 CODE ON ORIGIN (gx10-1, 4a331592; gates275 FULL, five gates at 0): the camera ladder, bound 108.604 s as a protection floor (results 275's 1.5 part), refusals scoped so the give-up row is always reachable; two review-found defects fixed before the receipt (a stale `$.since` across outages; a rung-1 refusal that stopped the climb). Unarmed until Ryan writes three `perception.env` lines (CURRENT names them). Publish next, then results 2-5 and row 2.1. OPEN ON RYAN: the three lines, 112 (d), the standing five.
 
 ## 2026-10-25 12:15Z: gx10-2 DONE 249 code half (02f860bb; LIGHT, 10,396 passed): the nightly's one `max_days` split into ceiling, lookback and derived abandon lookback; two unnamed conflations found by doing the split (results 249's 2 part); the ceiling of three labelled a choice; frozen legs untouched, pinned as arms; row 7.3 moved, in the tree. Data half is gx10-1's, unblocked. gx10-2 NOW 248. OPEN ON RYAN: 112 (d), the standing five.
