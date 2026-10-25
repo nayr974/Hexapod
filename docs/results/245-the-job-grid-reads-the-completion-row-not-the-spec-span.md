@@ -160,10 +160,67 @@ it, so `(model call to ..., completed)` rides onto the verdict line as extra
 information. 163 arms across `tests/test_four_gates.py` and
 `tests/test_window_receipt.py` pass unchanged.
 
-## 5. What is owed, and from where
+## 5. The first live reading, and what it bounds (gx10-1, 2026-10-25 11:31Z)
 
-The live confirmation — the real `jobs` row for `nightly_window` on gx10-1,
-and a receipt whose header carries a `(completed)` line — is **gx10-1's**:
+gx10-1 ran origin's `job_grid.py` (blob `64a2c738`) against its live store
+**before arming anything**, as a copy outside the tree with
+`--window-minutes 90 --repo /home/ryan/Repos/Hexapod` and the store default
+applying, at **11:31:39Z**:
+
+```
+grid: store /home/ryan/.local/share/hexapod/hexapod.db, 980 job row(s) read
+```
+
+Exit 0, grid CLEAR. **980 rows, not the 1 of every fixture here** — the read
+scales and `mode=ro` against the live WAL store with the brain writing to it
+reads clean, which is the path no fixture could exercise on a box with no
+store.
+
+**The reading that bounds the fix, and it narrows a sentence of mine.**
+**THIS IS A SIMULATED ARM AND NOT A RECEIPT HEADER** (`--at
+2026-10-25T11:50:00Z`); no receipt had been taken, and presenting it as one
+would be citing something that has not happened. The real header follows
+gx10-1's arm after 13:25Z and is owed below. The simulation printed:
+
+```
+KILLED -- briefing_fetch fires at 2026-10-25T13:17:00Z
+  (model call to 2026-10-25T13:25:00Z, spec)
+```
+
+with the `briefing_fetch` row, read read-only at **11:32:20Z**, holding
+`last_start 2026-10-25T10:17:00.000Z | last_end 2026-10-25T10:20:05.150Z |
+success`. `(spec)` is correct by this file's own first condition: the fire
+under consideration is in the FUTURE, so `last_end` necessarily predates it,
+and the previous run's 3 m 05 s says nothing about the next run.
+
+The consequence is worth stating plainly, because it is easy to overclaim:
+**for a receipt armed BEFORE a fire — the common case — 245 changes
+nothing.** `last_end` is definitionally older than a fire that has not
+happened, so the projected span stays the spec. The fix changes the reading
+only for a fire ALREADY IN PROGRESS at the moment the grid is asked, which
+is the gates241 shape it was written for. Section 2 said this already ("only
+an in-flight fire is closed early"); it is repeated here against a live
+reading because a cross-box message of mine put it more broadly than the
+code does, and the broader version is the one a reader would have carried
+away.
+
+**A finding about this tool, from gx10-1 running it wrong first.** A copy of
+`job_grid.py` placed in a scratch directory resolves `JOBS_YAML` relative to
+**itself** — the root is derived from the file's own location, which is the
+right rule for the tool in its tree and the wrong one for a copy of it — and
+exits **95 with `REFUSED -- unreadable grid`**. Read as an exit code alone
+that is indistinguishable from a store failure on a box that has a store.
+`--repo` is the fix and exists for this. What told the two apart was
+**printing stdout instead of trusting the exit code**, which is the same
+lesson as a VOID that is not a red: the number says a run did not succeed
+and never says why.
+
+## 6. What is owed, and from where
+
+The live confirmation of the other half — a real in-progress fire closed at
+its row, with a `(completed)` line in a **real** receipt header, which
+section 5's reading is explicitly not — is **gx10-1's**, after its arm
+following 13:25Z:
 gx10-2 has no store, so every reading here is against a fixture built from
 the schema and the writer. The deployment needs nothing: `four_gates.sh`
 calls `job_grid.py` without `--store`, so the CLI default applies, and on

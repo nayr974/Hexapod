@@ -389,7 +389,7 @@ class FacultyRun:
 #: `jobs.last_status` values a stamp writes. `success` is the only one that
 #: satisfies the resume guard; the rest are the gap the next night sees.
 #: TASK 232 adds two. `deferred` is "the engine was not there, this date is
-#: still owed"; `abandoned` is "it was owed for RETRY_MAX_DAYS and is now a gap
+#: still owed"; `abandoned` is "it was owed for RETRY_MAX_ATTEMPTS and is now a gap
 #: its dependants can see". Both are distinct from `error`, which keeps its
 #: meaning: the leg ran, reached a model, and did not do its job.
 STATUS = {DONE: "success", FAILED: "error", TIMEOUT: "timeout", SKIPPED: "skipped",
@@ -456,7 +456,32 @@ from .becoming import UNREACHABLE_PREFIX  # noqa: E402
 #: state is a leg that spent its last offer and is never retired: the frozen
 #: row this whole mechanism exists to remove. Until then, a reader moving this
 #: number is moving three things, two of them silently.
-RETRY_MAX_DAYS = 3
+#: **THE SPLIT (249). THREE QUANTITIES, AND THE THIRD IS DERIVED.** Everything
+#: above this line is the argument for it, written when the conflation was
+#: found and left standing because it is the evidence.
+#:
+#: The ceiling is a CHOICE AND NOT A MEASUREMENT, and says so until a leg has
+#: actually been retried three times: it inherited its value from a quantity
+#: measured in DAYS, and no sentence anywhere argued that three is the right
+#: number of ATTEMPTS. The sentence that read as evidence was a counterfactual
+#: the record refutes for both frozen legs.
+RETRY_MAX_ATTEMPTS = 3
+
+#: How far back a leg may still be OFFERED its date (`owed_dates`).
+RETRY_LOOKBACK_DAYS = 3
+
+#: **DERIVED, NEVER A THIRD INDEPENDENT CONSTANT.** The abandon walk must
+#: reach one day FURTHER back than the retry walk, because a leg's last offer
+#: falls on the oldest retryable day and the retirement has to happen after
+#: it. Two independent day bounds make "abandon narrower than retry" reachable
+#: by editing one of them, and that state is a leg that spent its last offer
+#: and is never retired -- the frozen row this whole mechanism exists to
+#: remove. Derived, that state is unreachable rather than reviewed.
+ABANDON_LOOKBACK_DAYS = RETRY_LOOKBACK_DAYS + 1
+
+#: **GONE, NOT ALIASED.** An alias would let a reader keep moving one number
+#: and still move three things, which is the fault. `tests/rules/
+#: test_nightly_retry.py` names `RETRY_MAX_ATTEMPTS` where it meant attempts.
 
 
 #: The gateway's own word for "I did not send this call", unchanged since
@@ -670,7 +695,7 @@ def attempts_of(row: Mapping[str, Any] | None) -> int:
     What actually happens: a stamp written before 232 carries no `attempts`
     key, so this returns 0, and `after_guards`' rewrite at `:589` is
     `attempts_of(prior) + 1` = **1**. The pre-232 failure is therefore NOT
-    counted, and the leg gets `RETRY_MAX_DAYS` post-232 offers rather than one
+    counted, and the leg gets `RETRY_MAX_ATTEMPTS` post-232 offers rather than one
     fewer -- it over-offers by one. Behaviour is unaffected and arguably right
     (over-offering an owed date is the harmless direction), which is exactly
     why nothing else caught it.
@@ -689,11 +714,12 @@ def attempts_of(row: Mapping[str, Any] | None) -> int:
 
 
 def retryable(store: StoreLike, faculty: str, day: date, *,
-              cadence: str = "nightly", max_days: int = RETRY_MAX_DAYS) -> bool:
+              cadence: str = "nightly",
+              max_attempts: int = RETRY_MAX_ATTEMPTS) -> bool:
     """May `day` be offered to `faculty` again? Task 232 step 2.
 
     True when the leg has a stamp that is NOT success and has been attempted
-    fewer than `max_days` times. False for a leg that never ran at all on that
+    fewer than `max_attempts` times. False for a leg that never ran at all on that
     date -- a date with no stamp is not a retry, it is a night that did not
     happen.
 
@@ -709,21 +735,31 @@ def retryable(store: StoreLike, faculty: str, day: date, *,
     So the sentence described a hazard this function was already closed
     against, and it was read later as evidence FOR a bound. The bound does stay
     -- widening a nightly constant permanently to repair two frozen September
-    rows is the wrong instrument, and `RETRY_MAX_DAYS` is also an ATTEMPT count
-    (see its own note), so the lookback cannot move without moving the ceiling
-    -- but it stays for those reasons and not for this one.
+    rows is the wrong instrument -- but it stays for that reason and not for
+    this one.
+
+    **THE SECOND REASON THIS PARAGRAPH GAVE IS NOW GONE (249).** It also said
+    "`RETRY_MAX_DAYS` is also an ATTEMPT count, so the lookback cannot move
+    without moving the ceiling". That was true, and it was a property of the
+    conflation rather than of the design: the lookback and the ceiling are
+    `RETRY_LOOKBACK_DAYS` and `RETRY_MAX_ATTEMPTS` now and move
+    independently. Kept rather than deleted because a justification that
+    stops holding is worth a reader seeing retired, and because this is the
+    second time in one docstring that a sentence outlived its reason.
     """
     row = stamp_row(store, faculty, day, cadence=cadence)
     if not row or row.get("last_status") == STATUS[DONE]:
         return False
     if row.get("last_status") == STATUS[ABANDONED]:
         return False
-    return attempts_of(row) < max_days
+    return attempts_of(row) < max_attempts
 
 
 def abandon_exhausted(store: StoreLike, today: date, *, writer: str,
                       faculties: Sequence[Faculty] | None = None,
-                      max_days: int = RETRY_MAX_DAYS) -> dict[str, list[str]]:
+                      max_attempts: int = RETRY_MAX_ATTEMPTS,
+                      lookback_days: int = ABANDON_LOOKBACK_DAYS,
+                      ) -> dict[str, list[str]]:
     """Stamp `abandoned` on every leg that used its last offer. Task 232 step 2.
 
     A GAP ITS DEPENDANTS CAN SEE, which is the whole point of the bound: a
@@ -742,7 +778,11 @@ def abandon_exhausted(store: StoreLike, today: date, *, writer: str,
     """
     chosen = faculties if faculties is not None else registry()
     out: dict[str, list[str]] = {}
-    for back in range(max_days + 1, 0, -1):
+    #: 249: the `+ 1` is IN THE DERIVED CONSTANT now, not here. It read as
+    #: part of the walk, which is how one parameter came to mean two things
+    #: inside one function -- a conflation no caller could undo by passing
+    #: an argument, because there was only one to pass.
+    for back in range(lookback_days, 0, -1):
         day = today - _dt.timedelta(days=back)
         retired: list[str] = []
         for f in chosen:
@@ -752,13 +792,13 @@ def abandon_exhausted(store: StoreLike, today: date, *, writer: str,
             status = row.get("last_status")
             if status in (STATUS[DONE], STATUS[ABANDONED]):
                 continue
-            if attempts_of(row) < max_days:
+            if attempts_of(row) < max_attempts:
                 continue
             value = dict(row)
             guards = dict(value.get("after_guards") or {})
             guards["abandoned_after"] = attempts_of(row)
             guards["abandoned_reason"] = (
-                f"owed for {max_days} attempts and never completed; "
+                f"owed for {max_attempts} attempts and never completed; "
                 f"last status {status}")
             value["after_guards"] = guards
             value["last_status"] = STATUS[ABANDONED]
@@ -778,7 +818,8 @@ def abandon_exhausted(store: StoreLike, today: date, *, writer: str,
 
 def owed_dates(store: StoreLike, today: date, *,
                faculties: Sequence[Faculty] | None = None,
-               max_days: int = RETRY_MAX_DAYS) -> dict[str, list[str]]:
+               lookback_days: int = RETRY_LOOKBACK_DAYS,
+               max_attempts: int = RETRY_MAX_ATTEMPTS) -> dict[str, list[str]]:
     """Dates BEFORE `today` that legs still owe and may still be offered.
 
     **THE DEFECT THIS EXISTS FOR.** `arm_resume` only ever targets the date of
@@ -789,16 +830,23 @@ def owed_dates(store: StoreLike, today: date, *,
     dated one-shot row `nightly:<leg>@<date>` keeps its `error` for ever.
     Twenty green legs beside one red is the shape nobody reads.
 
-    Returns `{date.isoformat(): [faculty, ...]}` for the `max_days` days
+    Returns `{date.isoformat(): [faculty, ...]}` for the `lookback_days` days
     before `today`, oldest first, so the caller runs the oldest owed date
     first and a backlog drains in order rather than by luck.
     """
     chosen = faculties if faculties is not None else registry()
     out: dict[str, list[str]] = {}
-    for back in range(max_days, 0, -1):
+    for back in range(lookback_days, 0, -1):
         day = today - _dt.timedelta(days=back)
         names = [f.name for f in chosen
-                 if retryable(store, f.name, day, cadence=f.cadence, max_days=max_days)]
+                 #: **249: THIS PASSED THE LOOKBACK AS THE ATTEMPT CEILING.**
+                 #: One name meant two things, so the single argument this
+                 #: function had was handed to a parameter that wanted the
+                 #: other one. The two happened to be equal at 3, which is
+                 #: why it never showed: moving the lookback alone would
+                 #: have silently moved every leg's attempt ceiling with it.
+                 if retryable(store, f.name, day, cadence=f.cadence,
+                              max_attempts=max_attempts)]
         if names:
             out[day.isoformat()] = names
     return out

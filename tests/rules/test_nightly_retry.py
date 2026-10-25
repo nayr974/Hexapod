@@ -207,16 +207,16 @@ def test_THE_BACKLOG_DRAINS_OLDEST_FIRST(store, becoming):
 
 
 def test_THE_BOUND_STOPS_THE_OFFERS(store, becoming):
-    put(store, LOST, "deferred", n.RETRY_MAX_DAYS - 1)
+    put(store, LOST, "deferred", n.RETRY_MAX_ATTEMPTS - 1)
     assert n.retryable(store, "becoming", LOST) is True
-    put(store, LOST, "deferred", n.RETRY_MAX_DAYS)
+    put(store, LOST, "deferred", n.RETRY_MAX_ATTEMPTS)
     assert n.retryable(store, "becoming", LOST) is False
 
 
 def test_A_DATE_OLDER_THAN_THE_WINDOW_IS_NOT_OFFERED(store, becoming):
     """2026-09-28's digest is past any sane N and is recorded as lost, which
     the brief says in as many words."""
-    put(store, TODAY - dt.timedelta(days=n.RETRY_MAX_DAYS + 5), "error", 1)
+    put(store, TODAY - dt.timedelta(days=n.RETRY_LOOKBACK_DAYS + 5), "error", 1)
     assert n.owed_dates(store, TODAY, faculties=becoming) == {}
 
 
@@ -257,7 +257,7 @@ def test_A_STAMP_WRITTEN_BEFORE_232_COUNTS_AS_ONE_PRIOR_ATTEMPT(store):
 def test_THE_BOUND_WRITES_A_GAP_ITS_DEPENDANTS_CAN_SEE(store, becoming):
     """Retiring a date must SAY so. A date that silently stops being retried
     is a row nobody reads, which is the state 232 exists to fix."""
-    put(store, LOST, "deferred", n.RETRY_MAX_DAYS)
+    put(store, LOST, "deferred", n.RETRY_MAX_ATTEMPTS)
     retired = n.abandon_exhausted(store, TODAY, writer="mind.nightly",
                                   faculties=becoming)
     assert retired == {LOST.isoformat(): ["becoming"]}
@@ -265,7 +265,7 @@ def test_THE_BOUND_WRITES_A_GAP_ITS_DEPENDANTS_CAN_SEE(store, becoming):
     row = n.stamp_row(store, "becoming", LOST)
     assert row["last_status"] == "abandoned"
     assert "never completed" in row["after_guards"]["abandoned_reason"]
-    assert row["after_guards"]["abandoned_after"] == n.RETRY_MAX_DAYS
+    assert row["after_guards"]["abandoned_after"] == n.RETRY_MAX_ATTEMPTS
     #: STILL NOT A SUCCESS. The gap stays visible to `/health.nightly`,
     #: `digest.gaps` and `missing_for`; only the OFFERS stop.
     assert n.stamped(store, "becoming", LOST) is False
@@ -289,7 +289,7 @@ def test_ABANDONMENT_NEVER_TOUCHES_A_SUCCESS(store, becoming):
 def test_ABANDONMENT_IS_IDEMPOTENT(store, becoming):
     """It runs on every window; a second pass must not re-retire or bump the
     count, or `attempts` would climb for ever on a dead date."""
-    put(store, LOST, "deferred", n.RETRY_MAX_DAYS)
+    put(store, LOST, "deferred", n.RETRY_MAX_ATTEMPTS)
     first = n.abandon_exhausted(store, TODAY, writer="mind.nightly", faculties=becoming)
     before = n.attempts_of(n.stamp_row(store, "becoming", LOST))
     second = n.abandon_exhausted(store, TODAY, writer="mind.nightly", faculties=becoming)
@@ -325,3 +325,142 @@ def test_THE_PRE_232_READER_LOSES_THE_DATE_ON_THIS_EXACT_ROW(store, becoming):
     #: And 232's answer on the same row.
     assert n.owed_dates(store, TODAY, faculties=becoming) == {
         LOST.isoformat(): ["becoming"]}, "the fix does not recover this date"
+
+
+# ------------------------------------------- 249: three quantities, one name
+
+
+def test_THE_ABANDON_LOOKBACK_IS_DERIVED_AND_IS_WIDER_BY_EXACTLY_ONE():
+    """**Derived so the broken state is unreachable, not merely unreviewed.**
+
+    The abandon walk must reach one day FURTHER back than the retry walk: a
+    leg's last offer falls on the oldest retryable day, and the retirement
+    has to be able to happen after it. Two independent day constants make
+    "abandon narrower than retry" reachable by editing one of them, and that
+    state is a leg that spent its last offer and is never retired -- the
+    frozen row this whole mechanism exists to remove.
+
+    Asserted as the STRICT inequality the brief asks for, and not only as
+    the arithmetic, so the relation is what fails if someone later makes the
+    derived constant independent.
+    """
+    assert n.ABANDON_LOOKBACK_DAYS == n.RETRY_LOOKBACK_DAYS + 1
+    assert n.ABANDON_LOOKBACK_DAYS > n.RETRY_LOOKBACK_DAYS
+
+
+def test_THE_THREE_CONSTANTS_ARE_SEPARATE_NAMES_AND_THE_OLD_ONE_IS_GONE():
+    """`RETRY_MAX_DAYS` is removed rather than aliased. An alias would let a
+    reader keep moving one number and still move three things, which is the
+    whole fault: the attempt ceiling, the retry lookback and the abandon
+    lookback had one name between them.
+    """
+    assert not hasattr(n, "RETRY_MAX_DAYS")
+    assert (n.RETRY_MAX_ATTEMPTS, n.RETRY_LOOKBACK_DAYS,
+            n.ABANDON_LOOKBACK_DAYS) == (3, 3, 4)
+
+
+def test_THE_CEILING_AND_THE_LOOKBACK_MOVE_INDEPENDENTLY(store, becoming):
+    """The property the conflation denied, driven rather than asserted.
+
+    Before 249 the ceiling and the lookback were the same number, so this
+    call was not expressible: `retryable` took one `max_days` that was both.
+    A leg two days back with 2 attempts is retryable under a ceiling of 3 and
+    not under a ceiling of 2, and the lookback is not consulted either way.
+    """
+    put(store, LOST, "deferred", 2)
+    assert n.retryable(store, "becoming", LOST, max_attempts=3) is True
+    assert n.retryable(store, "becoming", LOST, max_attempts=2) is False
+
+
+def test_OWED_DATES_NO_LONGER_PASSES_ITS_LOOKBACK_AS_THE_ATTEMPT_CEILING(store, becoming):
+    """**249 FOUND THIS, AND THE BRIEF DOES NOT NAME IT.** `owed_dates`
+    called `retryable(..., max_days=max_days)`, handing its own LOOKBACK to a
+    parameter that wanted the ATTEMPT CEILING. The two were both 3, which is
+    why nothing ever showed: widening the lookback alone would silently have
+    raised every leg's attempt ceiling with it.
+
+    Driven by giving the two different values. A leg with 3 attempts is over
+    a ceiling of 3 and must not be offered, however wide the lookback is; if
+    the lookback were still feeding the ceiling, a lookback of 5 would admit
+    it.
+    """
+    put(store, LOST, "deferred", 3)
+    assert n.owed_dates(store, TODAY, faculties=becoming,
+                        lookback_days=5, max_attempts=3) == {}
+    #: And the same row IS offered when the ceiling alone is raised, which
+    #: shows the arm above is not passing for want of a stamp.
+    assert n.owed_dates(store, TODAY, faculties=becoming,
+                        lookback_days=5, max_attempts=4) == {
+                            LOST.isoformat(): ["becoming"]}
+
+
+def test_A_LEGACY_LEG_WITH_NO_ATTEMPTS_KEY_IS_OFFERED_AND_NEVER_RETIRED(store, becoming):
+    """The two frozen legs' mechanism, reproduced on a fixture.
+
+    `attempts_of` reads an ABSENT key as 0 (`nightly.py`, "absent reads as 0,
+    and the direction is over-offering"), which 39 of 42 becoming legs have.
+    So a legacy leg inside the lookback is offered for ever and retired
+    never: 0 < the ceiling on every pass, so `abandon_exhausted` skips it on
+    every pass. This is the half of the frozen-row fault that is NOT about
+    the lookback, and 249's split does not fix it -- the data repair is
+    gx10-1's step 2. Pinned so the gap is a measured fact and not a
+    recollection.
+    """
+    store.set("jobs", n.stamp_name("becoming", LOST), {
+        "schedule": "01:45-05:00",
+        #: No `attempts` key at all -- a row written before 232 existed.
+        "after_guards": {"faculty": "becoming", "target_date": LOST.isoformat()},
+        "last_status": "error", "wall_cap_s": 900.0, "running_pid": None,
+    }, writer="mind.nightly")
+    assert n.attempts_of(n.stamp_row(store, "becoming", LOST)) == 0
+    assert n.retryable(store, "becoming", LOST) is True
+    assert n.abandon_exhausted(store, TODAY, writer="mind.nightly",
+                               faculties=becoming) == {}
+    assert n.stamp_row(store, "becoming", LOST)["last_status"] == "error"
+
+
+def test_A_LEG_OUTSIDE_THE_ABANDON_LOOKBACK_IS_NEITHER_OFFERED_NOR_RETIRED(store, becoming):
+    """The other half, and the one the two September legs actually hit.
+
+    `nightly:becoming@2026-09-28` and `nightly:people@2026-09-12` are far
+    outside either walk, so neither `owed_dates` nor `abandon_exhausted`
+    visits them at all: frozen at `error` for ever, whatever their attempt
+    count. Widening the lookback permanently to reach two September rows is
+    the wrong instrument (it is a nightly constant, and they are two rows
+    against 869), which is why this is pinned as the shape rather than
+    repaired in code.
+    """
+    ancient = TODAY - dt.timedelta(days=n.ABANDON_LOOKBACK_DAYS + 10)
+    put(store, ancient, "error", 99)
+    assert n.owed_dates(store, TODAY, faculties=becoming) == {}
+    assert n.abandon_exhausted(store, TODAY, writer="mind.nightly",
+                               faculties=becoming) == {}
+    assert n.stamp_row(store, "becoming", ancient)["last_status"] == "error"
+
+
+def test_THE_PRE_249_SINGLE_CONSTANT_CONFLATED_THE_THREE(store, becoming):
+    """REVERSE-APPLY, as the brief's step 3 asks.
+
+    Re-implements the pre-249 reader -- one number serving all three uses --
+    and shows the state that number could not express. With `max_days = 3`
+    the old code's abandon walk reached `range(3 + 1, 0, -1)` and its ceiling
+    was the same 3; there was no way to ask for a ceiling of 2 with a
+    lookback of 3, or to widen the lookback without raising the ceiling. The
+    assertion is on the OLD arithmetic agreeing with itself and the NEW one
+    separating, which is the difference the split buys.
+    """
+    def pre_249_bounds(max_days: int) -> tuple[int, int, int]:
+        """ceiling, retry lookback, abandon lookback -- all from one number."""
+        return max_days, max_days, max_days + 1
+
+    ceiling, retry_back, abandon_back = pre_249_bounds(3)
+    assert ceiling == retry_back, "the pre-249 reader could not separate them"
+    assert (n.RETRY_MAX_ATTEMPTS, n.RETRY_LOOKBACK_DAYS,
+            n.ABANDON_LOOKBACK_DAYS) == (ceiling, retry_back, abandon_back), (
+        "249 changed a VALUE as well as a name; the split is meant to be "
+        "behaviour-preserving at today's numbers")
+    #: The expressible state the old shape could not reach.
+    put(store, LOST, "deferred", 2)
+    assert n.retryable(store, "becoming", LOST, max_attempts=2) is False
+    assert n.owed_dates(store, TODAY, faculties=becoming,
+                        lookback_days=3, max_attempts=4) != {}
