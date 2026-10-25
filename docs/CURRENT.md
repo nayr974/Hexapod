@@ -197,7 +197,11 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    gx10-1's session ("skip the restart then", after gx10-1 showed his override
    was already live): the brain child still runs the pre-f8447b24 code, so 272's
    console line and 277's curiosity narrowing go live at the next gated
-   restart, which 274's landing brings. NOW 274 step 0a: `window_receipt.sh`'s serve wait
+   restart, which 274's landing brings. 274 step 0a DONE (43f66b72, LIGHT, 10,335 passed / 16 skipped; the serve
+   wait bounds by tail with coverage asserted, `--since` being blind on the
+   container). NOW 274 proper (FULL; step 6 carries four `window_receipt.sh`
+   items: SHARED_INFRA, twelve citations, the 93 single assertion, two stale
+   perception comments). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
    FULL window would leave the restore guard armed. 272's code is on origin (a929547d, gates272c LIGHT, 10,273
    passed; results and row 2.1 owed). AHEAD OF 273: 276 (a read for Ryan's

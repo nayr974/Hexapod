@@ -38,3 +38,7 @@ BOUND and nothing beside it names the release condition.
 Constraints: the hold protocol itself (240) is not changed, only what it
 prints; nothing live is touched; `-m "not live"`; report once at DONE in the
 fixed shape.
+
+## AMENDMENT 2026-10-25 05:34Z: THE GREEN-AGAINST-GREEN TIEBREAK GOES IN THE HOLD LINE (gx10-1's finding, 2026-10-25 05:xxZ; incidents.md)
+
+Step 1 also: when two green receipts hold each other, the hold line names the resolution, "if both green: the push that unblocks held work goes first, the other re-receipts on the union"; and `--takes` showing two done-refs prints that sentence beside them. The mechanism (the second push loses its receipt regardless of order) is in incidents.md under this date; 280 cites it. Step 6's 93 wording for 274 is the SINGLE assertion that `$R` is this run's file before any read of it (gx10-2's refinement), not a tree id beside the quote.

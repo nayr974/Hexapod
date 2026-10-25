@@ -649,10 +649,14 @@ appended there and the rule line here added or amended. Compacted
   receipt keeps it 15 min past DONE once that step lands); the other holds
   EVERY push that moves origin until "done" or T plus 15 min and asks before
   a code push; `tools/push_gate.sh` enforces it (`--cross-hold "<reason>"`
-  overrides); on a collision gx10-2 re-receipts on the union. A DEPENDENCY
+  overrides); on a collision gx10-2 re-receipts on the union. TWO GREEN
+  RECEIPTS HOLDING EACH OTHER are not resolved by expiry: the second push
+  loses its receipt regardless, so the box whose landing unblocks the most
+  held work pushes FIRST and the other re-receipts on the union (brief 280
+  puts it in the hold line). A DEPENDENCY
   TRAVELS WITH THE RESOURCE, NOT THE DIFF: a run on the other box that dials
   an OWNED service waits as a push would. (incidents: 181-183; 209;
-  2026-10-22)
+  2026-10-22; 2026-10-25)
 - A suite count difference is reconciled per file. A claim that Ryan is or
   is not present cites `person.enter` with its query or is not made (Ryan,
   2026-10-14: "I've been in frame all evening"); most `person.enter` rows are
