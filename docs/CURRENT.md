@@ -217,7 +217,7 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    gates275 FULL, five gates at 0, 10,427 passed, 16 skipped; the Tier A
    outage opened and closed by the wrapper): the camera ladder in perception
    (rung 1 the four-call way back over stdlib http, rung 2 the one root
-   command, rung 3 the give-up row), bound 108.604 s from the 11 self-heals
+   command, rung 3 the give-up row), bound 108.604 s AS LANDED at 4a331592 (superseded below by 205.734 s on merged episodes)
    (results 275's 1.5 part: duration does not separate self-heals from stalls,
    the bound is a protection floor), refusals carry SCOPES so rung 3 is always
    reachable; `camera_wayback` and `recovery_rows` declared in both row_keys.
