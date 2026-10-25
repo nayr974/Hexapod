@@ -88,6 +88,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import sqlite3
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -540,6 +541,115 @@ def _iso(when: dt.datetime) -> str:
     return when.astimezone(dt.UTC).strftime("%FT%TZ")
 
 
+#: The brain's store, where the `jobs` row lives. Spelled as a DEFAULT and
+#: overridable (`--store`), never derived from the repo: the store is not in
+#: the tree and the two boxes do not both have one. gx10-2 has no
+#: `hexapod.db` and must never have one, so this file has to be correct with
+#: no store at all.
+DEFAULT_STORE = "~/.local/share/hexapod/hexapod.db"
+
+
+@dataclass(frozen=True)
+class Completion:
+    """One `jobs` row's terminal stamps, as the grid needs them.
+
+    **`jobs` IS KEYED, ONE ROW PER JOB, AND IS NOT A RUN HISTORY** --
+    `brain/src/brain/store/schema.sql:210` (`key TEXT NOT NULL UNIQUE`) and
+    `brain/src/brain/scheduler/ledger.py:1-16`, which says it in those words.
+    So brief 245's "the job's newest completion" is the only one there is:
+    the row is overwritten in place by every start, end, skip and misfire.
+    Nothing here can look further back than the last run, and nothing should
+    read as though it could.
+    """
+    last_start: dt.datetime | None
+    last_end: dt.datetime | None
+    last_status: str | None
+
+
+def _store_stamp(raw: object) -> dt.datetime | None:
+    """`ledger.py:98-101`'s form -- ISO, milliseconds, `Z` -- or nothing."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        when = dt.datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return when if when.tzinfo else when.replace(tzinfo=dt.UTC)
+
+
+def read_completions(store: Path) -> tuple[dict[str, Completion], str]:
+    """Every `jobs` row, by key, and one line saying where it came from.
+
+    **A MISSING OR UNREADABLE STORE IS NOT A REFUSAL, AND THAT IS AN ARGUED
+    ASYMMETRY, NOT A SHRUG.** An unreadable GRID is a refusal (brief 180 step
+    2) because without it the tool cannot say what runs at all. The store is
+    a REFINEMENT on top of a grid that was already read: every use of it can
+    only CLOSE a span early, never open or extend one, so losing it leaves
+    exactly today's verdict -- the conservative one. A refusal here would
+    turn a tool that works on both boxes into one that works only on the box
+    with a store, and gx10-2 has none by rule.
+
+    Read-only by URI, so this can never create the file it is looking for --
+    on a box whose rule is that the file must not exist, a reader that
+    creates an empty one is the whole fault.
+    """
+    path = Path(store).expanduser()
+    if not path.is_file():
+        return {}, f"grid: store {path} not present -- every span is its spec"
+    try:
+        db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    except sqlite3.Error as exc:
+        return {}, f"grid: store {path} unreadable ({exc}) -- every span is its spec"
+    try:
+        rows = db.execute(
+            "select key, last_start, last_end, last_status from jobs").fetchall()
+    except sqlite3.Error as exc:
+        #: A store with no `jobs` table is a store from before the scheduler,
+        #: or not this store at all. Same answer, named differently so a
+        #: reader can tell the two apart.
+        return {}, f"grid: store {path} has no readable jobs table ({exc}) -- spec spans"
+    finally:
+        db.close()
+    out = {
+        str(key): Completion(_store_stamp(start), _store_stamp(end),
+                             str(status) if status is not None else None)
+        for key, start, end, status in rows
+    }
+    return out, f"grid: store {path}, {len(out)} job row(s) read"
+
+
+def completed_end(
+    completion: Completion | None, *, fired_at: dt.datetime, now: dt.datetime
+) -> dt.datetime | None:
+    """When this fire actually finished, or None to keep the spec span.
+
+    Three conditions, each with a fault it puts out (brief 245 step 2):
+
+    * **`last_end` must be at or after the fire.** The row is overwritten in
+      place, so a `last_end` older than this fire belongs to the PREVIOUS
+      run and says nothing about this one. This is also what makes a
+      `running` row safe without naming it: a job still running carries the
+      previous run's `last_end`, which fails this test. `held` and `skipped`
+      move `last_end` without moving `last_start` (`ledger.py:56-57`), and
+      closing the span for them is right -- nothing ran.
+    * **`last_end` must not be in the future.** A stamp after `now` is a
+      clock disagreement or a bad row, and the one thing it must not do is
+      extend a span past where the spec put it.
+    * **`last_status` is NOT consulted.** Deliberate: the question the grid
+      asks is "is a model call still in flight", and a job that ended with
+      `error` or `unavailable` is just as finished as one that ended with
+      `success`. Reading the status here would hold the span open over a
+      failed job for the rest of its spec cap -- the same false refusal 245
+      exists to remove, in a new costume.
+    """
+    if completion is None or completion.last_end is None:
+        return None
+    end = completion.last_end
+    if end < fired_at or end > now:
+        return None
+    return end
+
+
 @dataclass(frozen=True)
 class Fire:
     job: GridJob
@@ -550,10 +660,15 @@ class Fire:
     #: grid was blind to the first kind, which is the kind that matters most,
     #: because an outage taken inside one kills a call that is already loaded.
     in_flight: bool = False
+    #: Which clock closed this span: the job's declared cap, or the `jobs`
+    #: row saying it finished. On the line, so a reader of a cost line never
+    #: has to guess which of the two they are being told (brief 245 step 1).
+    ended_by: str = "spec"
 
 
 def model_fires(
-    jobs: tuple[GridJob, ...], *, now: dt.datetime, zone: ZoneInfo
+    jobs: tuple[GridJob, ...], *, now: dt.datetime, zone: ZoneInfo,
+    completions: dict[str, Completion] | None = None,
 ) -> list[Fire]:
     """Every model-calling job's span that touches `now` or lies ahead of it.
 
@@ -575,8 +690,24 @@ def model_fires(
         started = prev_fire(cron, now, zone, where=job.name)
         if started is not None:
             until = started + dt.timedelta(seconds=job.span_s)
+            ended_by = "spec"
+            #: **THE COMPLETION ROW CLOSES AN IN-FLIGHT SPAN, AND ONLY AN
+            #: IN-FLIGHT ONE.** A fire still to come has no row that could
+            #: speak for it; its span stays the prediction it is. For one
+            #: already fired, the cap was always a ceiling on how long the
+            #: call COULD run, and the row says how long it DID (brief 245).
+            done = completed_end((completions or {}).get(job.name),
+                                 fired_at=started, now=now)
+            if done is not None:
+                #: Provably a shortening, never an extension: the fire is
+                #: listed only while `until > now`, and `completed_end`
+                #: refuses a `last_end` after `now`, so `done < until`
+                #: always. Said here because a grid that could LENGTHEN a
+                #: span would be a new way to refuse a clean window.
+                until, ended_by = done, "completed"
             if until > now:
-                out.append(Fire(job=job, at=started, until=until, in_flight=True))
+                out.append(Fire(job=job, at=started, until=until,
+                                in_flight=True, ended_by=ended_by))
         at = next_fire(cron, now, zone, where=job.name)
         out.append(Fire(job=job, at=at, until=at + dt.timedelta(seconds=job.span_s)))
     #: By START, and by NAME where two fires share one, so the header's order is
@@ -591,11 +722,18 @@ def earliest_clean_start(
     now: dt.datetime,
     zone: ZoneInfo,
     window_s: float,
+    completions: dict[str, Completion] | None = None,
 ) -> dt.datetime | None:
     """The first instant from which the whole window clears every fire."""
     candidate = now
     for _ in range(64):
-        fires = model_fires(jobs, now=candidate, zone=zone)
+        #: The SAME completions at every candidate, which is right: they are
+        #: a reading of what has already happened, and walking the candidate
+        #: forward does not make more of it true. A fire that has not yet
+        #: happened at `now` has no row at any candidate either, so the walk
+        #: cannot close a future span on a past job's stamps.
+        fires = model_fires(jobs, now=candidate, zone=zone,
+                            completions=completions)
         close = candidate + dt.timedelta(seconds=window_s)
         clash = [f for f in fires if f.at < close and f.until > candidate]
         if not clash:
@@ -614,6 +752,7 @@ def report(
     now: dt.datetime,
     ceiling_min: float,
     margin_min: float,
+    store: Path | None = None,
 ) -> tuple[int, list[str]]:
     """The grid read, as the lines the receipt's header carries, and an exit."""
     lines: list[str] = []
@@ -643,13 +782,31 @@ def report(
             f"grid:   {job.name} {job.cron!r} span {job.span_s:.0f}s [{mark}] "
             f"-- {job.source}: {job.why}"
         )
+    #: READ AFTER THE GRID AND BEFORE THE VERDICT. After, because an
+    #: unreadable grid is a refusal and must not be delayed behind a store
+    #: read that cannot change it; before, because every fire line below
+    #: names which clock closed its span.
+    #:
+    #: **`store=None` READS NO STORE, AND `DEFAULT_STORE` IS APPLIED IN
+    #: `main` ALONE.** If this defaulted to the live path, every caller that
+    #: does not pass one -- which is every test in `tests/test_job_grid.py` --
+    #: would read whatever `jobs` rows the box happens to hold, and the suite
+    #: would pass or fail by which box ran it. That is 269 step 7's fault
+    #: exactly: a contract test must not depend on which producers a box
+    #: happens to run. The CLI is the one place a live default belongs,
+    #: because the CLI is the one caller that means "this box, now".
+    if store is None:
+        completions, store_line = {}, "grid: no store given -- every span is its spec"
+    else:
+        completions, store_line = read_completions(Path(store))
+    lines.append(store_line)
     window_s = (ceiling_min + margin_min) * 60.0
     close = now + dt.timedelta(seconds=window_s)
     lines.append(
         f"grid: receipt window {_iso(now)} -> {_iso(close)} "
         f"(ceiling {ceiling_min:g} min + margin {margin_min:g} min)"
     )
-    fires = model_fires(jobs, now=now, zone=zone)
+    fires = model_fires(jobs, now=now, zone=zone, completions=completions)
     for fire in fires:
         inside = fire.at < close and fire.until > now
         if fire.in_flight:
@@ -659,11 +816,22 @@ def report(
             #: step 3). An in-flight fire is INSIDE by construction -- it is
             #: listed only when `until > now` -- and the word is printed anyway
             #: so a reader comparing lines does not have to know that.
-            lines.append(
-                f"grid: IN FLIGHT -- {fire.job.name} fired at {_iso(fire.at)}, "
-                f"model call can be in flight to {_iso(fire.until)} "
-                f"({'INSIDE' if inside else 'outside'} the window)"
-            )
+            #: **WHICH CLOCK, ON THE LINE** (brief 245 step 1). `ran ... to
+            #: ... (completed)` and `can be in flight to ... (spec)` are
+            #: different claims, and the whole fault 245 fixes is a reader
+            #: being told the second while the first was true.
+            if fire.ended_by == "completed":
+                lines.append(
+                    f"grid: IN FLIGHT -- {fire.job.name} ran {_iso(fire.at)} "
+                    f"to {_iso(fire.until)} (completed) "
+                    f"({'INSIDE' if inside else 'outside'} the window)"
+                )
+            else:
+                lines.append(
+                    f"grid: IN FLIGHT -- {fire.job.name} fired at {_iso(fire.at)}, "
+                    f"model call can be in flight to {_iso(fire.until)} (spec) "
+                    f"({'INSIDE' if inside else 'outside'} the window)"
+                )
         else:
             lines.append(
                 f"grid: next model fire {fire.job.name} at {_iso(fire.at)}, "
@@ -689,10 +857,11 @@ def report(
         lines.append(
             f"grid: KILLED -- {fire.job.name} "
             f"{'in flight from' if fire.in_flight else 'fires at'} {_iso(fire.at)} "
-            f"(model call to {_iso(fire.until)}); recovers at its next fire "
-            f"{_iso(recovery)}"
+            f"(model call to {_iso(fire.until)}, {fire.ended_by}); recovers at "
+            f"its next fire {_iso(recovery)}"
         )
-    clean = earliest_clean_start(jobs, now=now, zone=zone, window_s=window_s)
+    clean = earliest_clean_start(jobs, now=now, zone=zone, window_s=window_s,
+                                 completions=completions)
     where = _iso(clean) if clean is not None else "none within 64 fires"
     #: THE IN-FLIGHT ONE LEADS. `fires` is sorted by start and an in-flight fire
     #: has `at <= now`, so it already sorts first; this says so rather than
@@ -737,6 +906,12 @@ def main(argv: list[str] | None = None) -> int:
                     help="read the grid as of this UTC stamp (tests and dry runs)")
     ap.add_argument("--repo", default=str(here.parent),
                     help="repo root (default: the one holding this file)")
+    #: NOT derived from --repo: the store is not in the tree, and a box may
+    #: have no store at all, which is not an error here (see
+    #: `read_completions`).
+    ap.add_argument("--store", default=DEFAULT_STORE,
+                    help=f"the brain's store, read-only (default {DEFAULT_STORE}; "
+                         "absent or unreadable means every span is its spec)")
     args = ap.parse_args(argv)
     if args.window_minutes <= 0:
         print("job_grid: --window-minutes must be positive", file=sys.stderr)
@@ -757,6 +932,7 @@ def main(argv: list[str] | None = None) -> int:
             now=now,
             ceiling_min=args.window_minutes,
             margin_min=args.margin_minutes,
+            store=Path(args.store),
         )
     except UnreadableGrid as exc:
         #: AN UNREADABLE GRID IS A REFUSAL AND NEVER A CLEAR (brief 180 step 2).

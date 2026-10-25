@@ -43,9 +43,13 @@ def at(stamp: str) -> dt.datetime:
     return dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
 
-def fires(stamp: str, *, ceiling=70.0, margin=jg.DEFAULT_MARGIN_MIN, repo=REPO):
+def fires(stamp: str, *, ceiling=70.0, margin=jg.DEFAULT_MARGIN_MIN, repo=REPO,
+          store=None):
+    #: `store` defaults to None and NOT to the live path, so every arm in
+    #: this file is hermetic on both boxes (245; see
+    #: `test_REPORT_READS_NO_STORE_UNLESS_IT_IS_GIVEN_ONE`).
     rc, lines = jg.report(repo=repo, now=at(stamp), ceiling_min=ceiling,
-                          margin_min=margin)
+                          margin_min=margin, store=store)
     return rc, "\n".join(lines)
 
 
@@ -603,10 +607,21 @@ def test_PREV_FIRE_RETURNS_NONE_rather_than_inventing_one():
 
 
 def test_THE_IN_FLIGHT_LINE_IS_MACHINE_READABLE_for_the_receipts_force_header():
-    """`four_gates.sh` lifts these lines into its `--force-window` header with
-    `sed -n 's/^grid: IN FLIGHT -- //p'`, so the prefix is a contract between
-    two files and not a sentence somebody may tidy. Asserted here, at the
-    writer, because a prefix pinned only at the reader is pinned nowhere."""
+    """The prefix is a contract between two files, not a sentence somebody
+    may tidy. Asserted here, at the writer, because a prefix pinned only at
+    the reader is pinned nowhere.
+
+    **THE READER NAMED IN THIS DOCSTRING NO LONGER EXISTS, and the arm is
+    kept anyway (245, gx10-2, 2026-10-25).** It said `four_gates.sh` lifts
+    these lines into its `--force-window` header with
+    `sed -n 's/^grid: IN FLIGHT -- //p'`. There is no such sed in
+    `four_gates.sh` today: `--force-window` has been ACCEPTED AND IGNORED
+    since RYAN-DECISIONS 77 (`four_gates.sh:617`, task 189 removed the
+    hold), and the only line the gate lifts by prefix is `KILLED --`
+    (`:1055`). What keeps this arm honest is `:1008`, which echoes the WHOLE
+    grid block into the receipt, so the prefix is still what a reader of a
+    receipt scans for -- a weaker contract than the docstring claimed, and
+    the real one."""
     _, text = fires("2026-10-15T08:50:00Z", ceiling=2.0)
     rows = [row for row in text.splitlines() if row.startswith("grid: IN FLIGHT -- ")]
     assert len(rows) == 1, text
@@ -713,3 +728,168 @@ def _iso_s(when: dt.datetime) -> str:
 
 def _iso_min(when: dt.datetime) -> str:
     return when.strftime("%Y-%m-%dT%H:%MZ")
+
+
+# ------------------------------------------- 245: the completion row closes it
+
+
+#: The 2026-10-22 shape the brief is written from, as gx10-1 measured it:
+#: `nightly_window` fired 08:45:00.000Z and finished 08:46:08.089Z, 68.1 s of
+#: an 11,400 s spec cap, and the grid was asked at 10:04Z -- three hours and
+#: twenty minutes inside a span that had been over for an hour and eighteen.
+N245_FIRED = "2026-10-22T08:45:00.000Z"
+N245_ENDED = "2026-10-22T08:46:08.089Z"
+N245_ASKED = "2026-10-22T10:04:00Z"
+
+
+def jobs_store(tmp_path, rows, *, name="jobs-fixture.sqlite3"):
+    """A store holding `jobs` and nothing else, in the schema's own columns.
+
+    **NEVER NAMED `hexapod.db`.** gx10-2 has no store and must never have
+    one; a fixture that borrowed the name would be the file the rule is
+    about. The columns are copied from `brain/src/brain/store/schema.sql`
+    (`jobs`, `key TEXT NOT NULL UNIQUE`) so an arm cannot pass against a
+    shape the brain does not write.
+    """
+    import sqlite3
+
+    path = tmp_path / name
+    db = sqlite3.connect(path)
+    db.execute(
+        "create table jobs (id integer primary key, key text not null unique,"
+        " ts text not null, updated_at text not null, writer text not null,"
+        " schedule text, misfire_policy text, after_guards text,"
+        " last_start text, last_end text, last_status text,"
+        " running_pid integer, wall_cap_s real)")
+    for key, start, end, status in rows:
+        db.execute(
+            "insert into jobs (key, ts, updated_at, writer, last_start,"
+            " last_end, last_status) values (?,?,?,?,?,?,?)",
+            (key, "x", "x", "brain.scheduler", start, end, status))
+    db.commit()
+    db.close()
+    return path
+
+
+def test_THE_20261022_SHAPE_READS_CLEAR_OF_THE_NIGHTLY_AND_NAMES_THE_BRIEFING(tmp_path):
+    """Brief 245's acceptance, as the measurement that produced it.
+
+    The pre-fix grid named TWO kills at 10:04Z and only one was real: the
+    briefing fires 10:17Z inside the window (true), and the nightly was
+    reported in flight to 11:55Z (false -- it had run 68.1 s and finished at
+    08:46:08Z). With the completion row read, the nightly is not a casualty
+    and is not even listed as in flight, because its span ended before `now`.
+    """
+    store = jobs_store(tmp_path, [
+        ("nightly_window", N245_FIRED, N245_ENDED, "success")])
+    _, text = fires(N245_ASKED, store=store)
+    killed = [r for r in text.splitlines() if r.startswith("grid: KILLED -- ")]
+    assert not any("nightly_window" in r for r in killed), text
+    assert any("briefing_fetch" in r for r in killed), text
+    assert "nightly_window ran" not in text or "(completed)" in text, text
+
+
+def test_A_FIRE_WITH_NO_COMPLETION_ROW_STILL_READS_ITS_SPEC_SPAN(tmp_path):
+    """187's arm, unchanged by 245.
+
+    A store that holds no row for the job -- a brain that has never run it,
+    or a store from before it existed -- leaves the span exactly where the
+    spec puts it. The refinement is allowed to shorten a span it has
+    evidence about and nothing else.
+    """
+    store = jobs_store(tmp_path, [("mind_taste", N245_FIRED, N245_ENDED, "success")])
+    _, text = fires(N245_ASKED, store=store)
+    row = [r for r in text.splitlines() if r.startswith("grid: IN FLIGHT -- ")]
+    assert len(row) == 1, text
+    assert "nightly_window" in row[0] and "(spec)" in row[0], row
+    assert "2026-10-22T11:55:00Z" in row[0], row
+
+
+def test_A_COMPLETION_OLDER_THAN_THE_FIRE_DOES_NOT_CLOSE_IT(tmp_path):
+    """The row is overwritten in place, so a stale `last_end` is the PREVIOUS
+    run's and says nothing about this fire. Yesterday's nightly finished at
+    08:46Z on the 21st; today's fired at 08:45Z on the 22nd and is still
+    running, and a grid that closed the span on yesterday's stamp would
+    declare a running model call finished -- the opposite fault to 245's, and
+    the dangerous direction, since 245's only costs a reader a false line
+    while this one would take an outage over a live call.
+    """
+    store = jobs_store(tmp_path, [
+        ("nightly_window", "2026-10-21T08:45:00.000Z",
+         "2026-10-21T08:46:08.089Z", "success")])
+    _, text = fires(N245_ASKED, store=store)
+    row = [r for r in text.splitlines() if r.startswith("grid: IN FLIGHT -- ")]
+    assert len(row) == 1 and "(spec)" in row[0], text
+    assert "2026-10-22T11:55:00Z" in row[0], row
+
+
+def test_A_RUNNING_ROW_CARRIES_THE_PREVIOUS_RUNS_END_AND_SO_CANNOT_CLOSE_IT(tmp_path):
+    """`last_status` is one of seven (`ledger.py:48-80`) and `running` is the
+    only non-terminal one. A job still running carries the previous run's
+    `last_end`, so the at-or-after-the-fire test already refuses it -- but
+    that is load-bearing enough to be driven rather than reasoned about.
+    """
+    store = jobs_store(tmp_path, [
+        ("nightly_window", N245_FIRED, "2026-10-21T08:46:08.089Z", "running")])
+    _, text = fires(N245_ASKED, store=store)
+    assert "(spec)" in text and "2026-10-22T11:55:00Z" in text, text
+
+
+def test_A_COMPLETION_IN_THE_FUTURE_IS_REFUSED_rather_than_extending_a_span(tmp_path):
+    """A `last_end` after `now` is a clock disagreement or a bad row. The one
+    thing the refinement must never do is LENGTHEN a span: that would be a
+    new way to refuse a window that is clean, which is the fault 245 removes
+    rather than a new one to add.
+    """
+    store = jobs_store(tmp_path, [
+        ("nightly_window", N245_FIRED, "2026-10-22T23:00:00.000Z", "success")])
+    _, text = fires(N245_ASKED, store=store)
+    assert "(spec)" in text and "2026-10-22T11:55:00Z" in text, text
+
+
+@pytest.mark.parametrize("status", ["error", "unavailable", "held", "skipped",
+                                    "misfire", "success"])
+def test_EVERY_TERMINAL_STATUS_CLOSES_THE_SPAN_because_the_call_is_over(status, tmp_path):
+    """`last_status` is deliberately NOT consulted. The grid's question is
+    whether a model call is still in flight, and a job that ended with
+    `error` or `unavailable` is as finished as one that ended with `success`.
+    Holding the span open over a failed job for the rest of its cap would be
+    245's own false refusal wearing a different word.
+
+    `held` and `skipped` move `last_end` without moving `last_start`
+    (`ledger.py:56-57`); they are in this sweep because nothing ran at all
+    under them, which is the clearest case for closing.
+    """
+    store = jobs_store(tmp_path, [
+        ("nightly_window", N245_FIRED, N245_ENDED, status)])
+    _, text = fires(N245_ASKED, store=store)
+    killed = [r for r in text.splitlines() if r.startswith("grid: KILLED -- ")]
+    assert not any("nightly_window" in r for r in killed), (status, text)
+
+
+def test_NO_STORE_IS_NOT_A_REFUSAL_AND_LEAVES_TODAYS_VERDICT(tmp_path):
+    """The argued asymmetry. An unreadable GRID is exit 95 (brief 180 step 2)
+    because without it the tool cannot say what runs. A missing STORE can
+    only cost the refinement, and the refinement can only ever shorten a
+    span, so its absence leaves exactly the conservative verdict the tool
+    gave before 245. gx10-2 has no store by rule, so this is its normal path
+    and not an edge.
+    """
+    rc, text = fires(N245_ASKED, store=tmp_path / "no-store-here.sqlite3")
+    assert "not present -- every span is its spec" in text, text
+    assert rc != 95 or "unreadable grid" not in text, text
+    assert "(spec)" in text, text
+
+
+def test_REPORT_READS_NO_STORE_UNLESS_IT_IS_GIVEN_ONE():
+    """**The live default lives in `main`, not in `report`.** If `report`
+    defaulted to `~/.local/share/hexapod/hexapod.db`, every arm in this file
+    would read whatever rows the box happens to hold and the suite would pass
+    or fail by which box ran it -- 269 step 7's fault exactly (a contract test
+    must not depend on which producers a box happens to run). Pinned at the
+    writer, because the two boxes differ precisely here: gx10-1 has a store
+    and gx10-2 must never have one.
+    """
+    _, text = fires(N245_ASKED)
+    assert "grid: no store given -- every span is its spec" in text, text
+    assert jg.DEFAULT_STORE not in text, text
