@@ -319,6 +319,66 @@ moves it with the landing and that was not one; this is.
 Counts at the landing are in the receipt line at the head of this file's
 commit, not transcribed here (a count is read in the call that quotes it).
 
+## 7a. A pin that was red on one box and green on the other (step 7)
+
+`test_every_contract_route_was_either_reached_or_named` — the arm section 5
+added so a route the sweep cannot reach fails loudly — **failed on gx10-1 and
+passed here, off the same commit.** gx10-1 measured it on a clean worktree
+detached at `origin/main` `b326d2da`, `git status --porcelain` empty, exit 1
+in 0.10 s, and it blocked 274's receipt.
+
+`NOT_REACHED` names `/api/perception/faces.json` a 503. The route reads
+`default_faces_path()`, `$XDG_RUNTIME_DIR/hexapod/faces.json`, and **the live
+perception unit rewrites that file every tick** — 293 bytes, mode 0600, PID
+57567 up 12.4 h on gx10-1. So the route answers 200 where perception runs and
+503 where it does not, and the anti-dumping-ground half of the arm fired
+correctly about an entry that was never stale.
+
+**Nothing was wrong except the fixture, and the file already knew it.** The
+`app` fixture has pinned `api.frame_path` inside `tmp_path` since 2026-10-02,
+when `PERCEPTION_FRAME_SNAPSHOT=1` made `frame.jpg` exist on gx10-1 and broke
+a different contract test the same way. Its comment ends: *"A contract test
+must not depend on which producers a box happens to run."* `faces_path` is
+the second of this api's two producer-written paths and had no such line. A
+rule applied to one of two identical paths is a rule that fires again on the
+other.
+
+So the fix is one line beside the one that was already there, and
+`NOT_REACHED` is untouched — the entry is correct on every box once the
+fixture stops reading the box.
+
+**My own first attempt was worse and is recorded as the wrong cut.** I began
+splitting `NOT_REACHED` into a fixture table and a box table, the latter
+carrying a predicate read in the same call. It would have worked, and it
+describes the box-dependence instead of removing it: the route would still
+answer 200 on gx10-1 and still be exempted there. Planning ruled the fixture
+parameter (brief step 7, "do not edit `NOT_REACHED` to make one box green")
+before I finished, and that ruling is better than what I was building.
+
+**Red first, with gx10-1's condition reproduced on a box where perception
+never runs.** With the new fixture line removed and a fresh feed planted at
+`default_faces_path()`:
+
+    PRE-FIX, feed absent  (this box as it is):  1 failed, 11 passed
+    PRE-FIX, feed planted (gx10-1's condition): 2 failed, 10 passed
+        FAILED ...::test_every_contract_route_was_either_reached_or_named
+    POST-FIX, feed STILL planted:               12 passed
+
+The middle line is gx10-1's red, reproduced here by the one fact that
+differs between the boxes. The last is the proof that matters: the fix makes
+the planted file irrelevant rather than making the arm tolerant of it. The
+planted file and the `/run/user/1000/hexapod` directory my `mkdir -p`
+created were both removed afterwards, by name, with their mtimes read in
+the same call as the removal.
+
+`test_the_faces_feed_the_sweep_reads_is_the_FIXTURES_and_never_the_BOXS`
+pins it: the path is inside `tmp_path`, is not `default_faces_path()`, is
+unwritten, and is the path the route actually reads — asserted by planting a
+feed there and seeing the 503 become a 200. Its first version wrote
+`ts: 0` and failed, because the route refuses a feed older than
+`faces_stale_s` (1.5 s); the arm caught its own driver rather than the code,
+which is the only reason that 200 means anything.
+
 ## 8. A process note, and a correction to it
 
 Three background suite runs were killed mid-flight during the steps 1 and 4

@@ -324,6 +324,18 @@ def app(seeded: Store, hub: Hub, systemctl: StubSystemctl, tmp_path: Path):
     # A contract test must not depend on which producers a box happens to run.
     # Same idiom as `test_console_perception_views.py:275`.
     api.frame_path = tmp_path / "no-thumbnail-here.jpg"
+    # AND THE FACES FEED, for the same reason, after the same fault happened
+    # again through the other route (269 step 7, 2026-10-25). The paragraph
+    # above was written for `frame.jpg` on 2026-10-02 and ends "A contract test
+    # must not depend on which producers a box happens to run" -- and the line
+    # under it pinned ONE of this api's two producer-written paths. The live
+    # perception unit rewrites `$XDG_RUNTIME_DIR/hexapod/faces.json` every
+    # tick, so on gx10-1 `/api/perception/faces.json` answered 200 while on
+    # gx10-2, where perception does not run, it answered 503: 269's
+    # `test_every_contract_route_was_either_reached_or_named` was red on one
+    # box and green on the other, off the same commit. A rule applied to one
+    # of two identical paths is a rule that fires again on the other.
+    api.faces_path = tmp_path / "no-faces-feed-here.json"
     api.monitor = HealthMonitor(
         brain=brain, store=seeded, bus=api.bus, runner=systemctl, prober=_stub_probe
     )

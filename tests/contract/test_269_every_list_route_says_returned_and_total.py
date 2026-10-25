@@ -24,6 +24,8 @@ vocabulary.
 
 from __future__ import annotations
 
+import json
+import time
 from typing import Any
 
 import pytest
@@ -346,3 +348,57 @@ def test_the_census_routes_total_is_a_summary_and_not_a_population(answers) -> N
         "if this ever becomes an int the two meanings have merged silently")
     assert "returned" not in body, "the census pages nothing"
     assert isinstance(body["total"]["n"], int)
+
+
+def test_the_faces_feed_the_sweep_reads_is_the_FIXTURES_and_never_the_BOXS(
+        app, client, tmp_path) -> None:
+    """269 step 7: a pin that was red on one box and green on the other.
+
+    `test_every_contract_route_was_either_reached_or_named` failed on
+    gx10-1's clean worktree at `origin/main` and passed on gx10-2 off the
+    same commit. `NOT_REACHED` names `/api/perception/faces.json` a 503;
+    the route read `default_faces_path()`, which is
+    `$XDG_RUNTIME_DIR/hexapod/faces.json`, which the LIVE PERCEPTION UNIT
+    rewrites every tick -- so the route answered 200 where perception runs
+    and 503 where it does not, and the anti-dumping-ground check fired
+    correctly about an entry that was never stale.
+
+    The entry was right and the arm was right; the FIXTURE was wrong, and
+    it was wrong in a way the file already knew about. `app` has pinned
+    `api.frame_path` inside `tmp_path` since 2026-10-02, when enabling
+    `PERCEPTION_FRAME_SNAPSHOT=1` on gx10-1 made that file exist and broke
+    a different contract test the same way, and the comment there ends "A
+    contract test must not depend on which producers a box happens to
+    run." `faces_path` is the second of this api's two producer-written
+    paths and had no such line.
+
+    So this asserts the pin itself rather than the symptom: the path the
+    route reads is the fixture's, inside `tmp_path`, on every box.
+    """
+    api = app.state.console
+    from brain.console.api import default_faces_path
+
+    assert api.faces_path.parent == tmp_path, (
+        "the faces feed must be the fixture's; a path outside tmp_path is a "
+        "path some box's producer can write", api.faces_path)
+    assert api.faces_path != default_faces_path(), (
+        "the route must not read the box's own runtime feed")
+    assert not api.faces_path.exists(), "and the fixture never writes it"
+
+    #: THE PATH IS THE ONE ACTUALLY READ, not merely the one set: planting a
+    #: feed there turns the 503 into a 200, which is the same lever the live
+    #: unit pulls on gx10-1 -- so this arm reproduces that box's condition
+    #: on a box where perception never runs.
+    assert client.get("/api/perception/faces.json",
+                      headers=auth()).status_code == 503
+    #: `ts` IS NOW AND NOT 0: the route 503s a feed older than
+    #: `faces_stale_s` (1.5 s), so a zero stamp proves the fixture's path is
+    #: unread when in fact it was read and correctly refused. The first
+    #: version of this arm wrote 0 and failed here, which is the arm
+    #: catching its own driver rather than the code.
+    api.faces_path.write_text(
+        json.dumps({"faces": [], "ts": time.time()}), encoding="utf-8")
+    assert client.get("/api/perception/faces.json",
+                      headers=auth()).status_code == 200, (
+        "the fixture's path is not the one the route reads, so pinning it "
+        "pins nothing")
