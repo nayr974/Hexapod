@@ -267,7 +267,7 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    clock gate's exact-id `ARTEFACTS` allowlist, unchanged; the file 282 touched
    was MODIFIED, not created. CLAUDE.md line added (a date literal in a test is
    a fuse; a LIGHT green is absent about the calendar); 280 gains step 7
-   (artefacts re-derived by property). 282 DONE (d83a8e42, gates282b FULL, 10,451 passed, replay 5+2 skipped, test-clock OK at +30/+180/+400; live 23:21Z by `restart_ordered`, perception's first minute 0 WARNING 0 ERROR; the late-close path has never fired here, owed; row 2.1 moved by the planning session). gx10-1's session ENDED (decision 114): a fresh session opens on 280, then 283, 249's data half, 248 step 3, 285 publish, 284 publish. 283 (the push
+   (artefacts re-derived by property). 282 DONE (d83a8e42, gates282b FULL, 10,451 passed, replay 5+2 skipped, test-clock OK at +30/+180/+400; live 23:21Z by `restart_ordered`, perception's first minute 0 WARNING 0 ERROR; the late-close path has never fired here, owed; row 2.1 moved by the planning session). gx10-1's session ENDED (decision 114): a fresh session opens on 286 (Ryan's ask, 2026-10-25 23:43Z: every music search returns nothing; the request sends `search_input`, a field Roon's browse API does not have, so the core searched for nothing; step 1 observes one real search page for `Ninajirachi` as its own probe extension, steps 3-4 publish and validate after gx10-2's fix), then 280, then 283, 249's data half, 248 step 3, 285 publish, 284 publish. 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
@@ -478,7 +478,7 @@ decision service):
    uncollected module). 248 step 3 (first live run of each subcommand) is
    gx10-1's. A stray 262 MB worktree venv (born 11:36Z, the 2026-10-13 fault's
    shape) was moved to `~/.cache/stray-wt269-venv-20261025T1836Z`, ruled
-   deletable. 275 published 18:20Z, so NOW 246, then 285 (Granite Speech as the
+   deletable. 275 published 18:20Z, so NOW 246, then 286 step 2 (Ryan's ask: the search request's field is `input`, verified at roonapi's source; the double refuses unknown fields), then 285 (Granite Speech as the
    live second pass, Ryan's word, decision 112 answered; deadline 1000 ms, his word; three
    brain.env lines are his), then 284 (an object seen
    before a restart is not new; the console marks view arms and sorts by arm
