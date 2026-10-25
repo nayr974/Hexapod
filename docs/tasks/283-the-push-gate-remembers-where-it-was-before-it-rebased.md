@@ -48,3 +48,7 @@ very fault it leaves open on that axis.
 Constraints: the hold protocol (240) and the receipt modes (decision 76) are
 unchanged; nothing live is touched; `-m "not live"`; report once at DONE in
 the fixed shape.
+
+## AMENDMENT 2026-10-25 16:16Z: STEP 5, A DOCS-ONLY PUSH IS NOT HOSTAGE TO GPU HEADROOM (gx10-1's finding, 2026-10-25 16:1xZ)
+
+`--push-docs-union`'s union test runs the replay selection as its second invocation (`UNION-TEST 1308`), so a record-only push on gx10-1 fails at exit 12 whenever the replay child hits a CUDA allocation failure; it did at 16:11Z on a clean diff (16 kernel `NV_ERR_NO_MEMORY` lines inside the child's window, the same signature as 15:01Z, results 130's family). The docs-only route's requirement (CLAUDE.md) is `make lint` on the union plus `union_check.py`: the replay selection is not part of it. Step 5 (gx10-1): the union route's test gate runs the suite with `-m "not replay"` (the replays are the perception landing's gate, not the record's), the omission printed in the receipt line by name; a test drives the route on a fixture with a replay-marked test that would fail and sees the docs push proceed, and a code path in the span still refused. Until it lands, a docs push blocked this way rides the next FULL receipt, as 275's results do.

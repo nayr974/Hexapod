@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 16:16Z: 275's results ride its FULL receipt: the docs route's union test runs the replay selection and the same case segfaulted again at 16:11Z (16 more kernel `NV_ERR_NO_MEMORY` lines; the machine, 34 this boot). Routed to 283 as step 5: the docs-only route's test gate runs `-m "not replay"`, since the record's requirement is lint plus `union_check`. gx10-1 building `BOUND_S` 205.734 with both arms seen red first. OPEN ON RYAN: the three perception.env lines, the blindness trade, 112 (d), the standing five.
+
 ## 2026-10-25 16:12Z: 275 bound RULED on gx10-1's merged derivation: 47 outages are 39 episodes; episode 1 excluded as a perception cold start after a seven-hour outage (not on its salt, which would void the old bound's own row); one old self-heal failed on a restart row 0.108 s inside its span. `BOUND_S` 205.734 s, strict, census 25/1/0/13 over 39, 97.130 s more blind on each of 13 give-up stalls, Ryan told. OPEN ON RYAN: the three perception.env lines, the blindness trade, 112 (d), the standing five.
 
 ## 2026-10-25 15:37Z: 275 clause (3) replaced (gx10-1 raised it): the shipped comment carries NO census, only the thresholds' shape and a pointer to results 275; the `29/5/0/13` over 47 is published as the projection under the landed 108.604 s; the blindness delta and rung-3 set are re-derived under the new bound over merged episodes. Margin is one writer-cadence interval, for strictness only. OPEN ON RYAN: the three perception.env lines, the bound's blindness trade, 112 (d), the standing five.
