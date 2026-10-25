@@ -74,3 +74,7 @@ gates274 ran the suite and the replay gate with `-q` and no `-rs`, so the skip C
 ## AMENDMENT 2026-10-25 11:02Z: ONE MORE FOR STEP 4's SWEEP
 
 `perception/src/perception/ingest_head.py`'s `AppRestarter` docstring (`:1778-1786` at cac48195, blob eeec9f0b; an agent cited `:1273-1276`, which does not resolve) says `consider()` "still records its suppressions ... dated evidence"; `consider()` returns None for every non-dark state, so for frozen and error faults it records nothing. The sentence is reworded to say what it does (dark only), 275 having filled the hole.
+
+## AMENDMENT 2026-10-25 20:57Z: STEP 7, THE CLOCK GATE's ARTEFACTS ARE RE-DERIVED BY PROPERTY (gx10-1's reading at gates282)
+
+`tools/pytest_clock_shift.py`'s `ARTEFACTS` (`:164-175`) is an exact-id allowlist checked for equality in `check()` (`:178-201`): an unknown failing id is a finding, a missing artefact is its own red, so the filter cannot miss a literal in a new file. The hole is the mirror: a test that KEEPS an artefact id while acquiring a genuine calendar literal stays inside the list and the gate reads OK; nothing ties an entry to the PROPERTY that earned it (an age of a file the test itself made). Step 7 (gx10-1): each artefact's exemption is re-derived by that property at check time (the shifted failure's message names the file age or the entry is a finding), the five current entries driven through it, and a test plants a literal in an artefact-named test and sees the pre-fix check pass and the post-fix check red.

@@ -875,7 +875,12 @@ appended there and the rule line here added or amended. Compacted
   restart"): `COURTESY_SECONDS` 0, the gate prints WAIVED with the elapsed
   and its clock. (incidents: 2026-10-01 to 05)
 - `make lint`, `make test`, `make test-orders` gate every push. A test
-  derives its day from the row it seeds, never `date.today()`; a contract
+  derives its day from the row it seeds, never `date.today()`; a DATE
+  LITERAL IN A TEST IS A FUSE (a census window ending 2026-11-01 would have
+  redded `make test` on both boxes six days after it landed LIGHT), and a
+  LIGHT green is ABSENT about the calendar, not clean: a `tests/` change
+  carrying any date literal is proven by `make test-clock` in the worktree
+  (248, 2026-10-25); a contract
   test never depends on runtime state; a lint edit in a file that writes
   files is checked by the bytes; a failing seed is replayed BY NAME; a lint
   gate's population is `git ls-files`. (incidents: task 105; 2026-10-01;

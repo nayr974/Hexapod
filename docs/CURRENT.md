@@ -259,11 +259,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    asserted, UNEXECUTED. THE WRITE IS RYAN'S: approve it in gx10-1's session or
    run it himself. gates282 RED at test-clock (exit 2; four
    CALENDAR FINDINGS, all in `tests/test_census.py`, 248's file, not in 282's
-   span; the other four gates 0, 10,451 passed). gx10-1 is confirming the red
-   pre-exists at origin/main; gx10-2 fixes the file first (its LIGHT receipt
-   never ran test-clock). Open on the gate: `test-clock.30.log`'s FAILED pool
-   holds five more entries, three in a file 282 CREATED, tolerated by a
-   mechanism not yet named at file:line. NOW 282 re-receipt after the fix, then 249's data half, 282, 280, 283 (the push
+   span; the other four gates 0, 10,451 passed). PRE-EXISTING, measured at origin/main
+   2e926865: `tests/test_census.py:27-28` hard-codes a census window ending
+   2026-11-01, so plain `make test` reds on BOTH boxes from that date (+6 days
+   1 passed, +7 days 4 failed); gx10-2 fixes first, relative to the fixture's
+   clock, proven by `make test-clock`. The five other FAILED entries are the
+   clock gate's exact-id `ARTEFACTS` allowlist, unchanged; the file 282 touched
+   was MODIFIED, not created. CLAUDE.md line added (a date literal in a test is
+   a fuse; a LIGHT green is absent about the calendar); 280 gains step 7
+   (artefacts re-derived by property). NOW 282 re-receipt after the fix, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
