@@ -210,7 +210,10 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    perception, socket answered in 1.3 s; perception's child imports the new
    files). LIVE with it: 272's stall row and console line, 277's object
    narrowing, 260's reply-window base, 271 already live. Replays ran inside the receipt
-   (5 passed, 2 skipped, alone). NOW step 5 results (40 outages, 26/13/0), then 275, 282, 280, 283 (the push
+   (5 passed, 2 skipped, alone). 274 DONE (results 81d28fe8,
+   09:38Z; two censuses published, 25/13/1 and 26/13/0, agreeing that 26 of 39
+   recoveries were not written on a fresh observation; post-publish
+   `camera_recovered` ABSENT, the subject has not occurred). NOW 275, then 275, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
