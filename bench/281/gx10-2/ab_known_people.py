@@ -55,6 +55,8 @@ import sqlite3
 import sys
 import time
 
+NL = chr(10)
+
 ENV_FILE = "~/.config/hexapod/brain.env"
 STORE = "~/.local/share/hexapod/hexapod.db"
 
@@ -64,6 +66,46 @@ STORE = "~/.local/share/hexapod/hexapod.db"
 #: pair is the prefix.
 TEMPERATURE = 0.0
 MAX_TOKENS = 120
+
+
+def assert_imports_are_this_tree(*modules: object) -> list[str]:
+    """Every module whose code decides a number resolves under THIS tree.
+
+    **THE EXPORT IS NOT THE INSTRUMENT** (gx10-1, 2026-10-25, answering 281's
+    own fault). A `PYTHONPATH` with three of the four src dirs fails loudly
+    only when the missing dir holds a NEW module; otherwise the import
+    silently resolves to the main checkout and the run goes green. The same
+    hole opens when the export is set in a shell and absent from the
+    subprocess that actually runs. So the check is made HERE, against
+    `__file__`, at the moment of use -- not in a wrapper, and not by trusting
+    the environment variable that was supposed to arrange it.
+
+    Only the modules this client imports are asserted. Asserting `body` here
+    would be theatre: nothing on this path imports it, so its location says
+    nothing about this reading.
+
+    The root is derived from this file's own location, the way
+    `tools/four_gates.sh`, `tools/window_receipt.sh` and
+    `tools/arm_watcher.sh` each derive theirs, so a copy of this script in
+    another tree checks THAT tree.
+    """
+    root = pathlib.Path(__file__).resolve().parents[3]
+    lines, wrong = [], []
+    for module in modules:
+        where = pathlib.Path(getattr(module, "__file__", "") or "?").resolve()
+        inside = root in where.parents
+        lines.append(f"  {'ok ' if inside else 'NO '} {module.__name__} -> {where}")
+        if not inside:
+            wrong.append(module.__name__)
+    print(f"import sites, against {root}:")
+    print(NL.join(lines))
+    if wrong:
+        print(f"REFUSED: {len(wrong)} of {len(modules)} module(s) resolve OUTSIDE "
+              f"this tree ({', '.join(wrong)}). The reading would be of other "
+              f"code. Export PYTHONPATH over brain/src, perception/src, "
+              f"mind/src and body/src of THIS tree and run again.")
+        raise SystemExit(2)
+    return lines
 
 
 def env_value(env_file: str, key: str) -> str:
@@ -141,7 +183,14 @@ def main() -> int:
     a = ap.parse_args()
 
     import httpx
+    from brain.context import blocks as _blocks
+    from brain.context import prelude as _prelude
+    from brain.store import boundary as _boundary
     from brain.context.prelude import render_prelude
+
+    #: Before anything is read or sent. The three modules below are the ones
+    #: whose code decides the prompt and therefore the numbers.
+    assert_imports_are_this_tree(_prelude, _blocks, _boundary)
 
     rows = json.loads(pathlib.Path(a.transcripts).read_text())["rows"]
     people = live_people(a.store)
