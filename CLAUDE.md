@@ -211,7 +211,9 @@ appended there and the rule line here added or amended. Compacted
 - Never `uv sync --all-extras` on a brain box (the `faces` extra replaces
   CPU `onnxruntime`); after a dependency edit on gx10-1 verify the live venv
   imports `brain.app` with CPU providers. A `uv run` in the live tree after a
-  pull is a small publish: the four `.pth` sha256s before and after.
+  pull is a small publish: EVERY `.pth` in site-packages, sha256 before and
+  after, the gate printing its own count (five on gx10-1, `_virtualenv.pth`
+  among them, 2026-10-25; "four" left that one unwatched).
   (incidents: task 31 B.1; 2026-10-02)
 - THE PULL IS THE PUBLISH: both units `uv run` from the working tree. On
   gx10-1 `tools/push_gate.sh --push-docs` rebases `$REPO` (from the script's
@@ -244,7 +246,7 @@ appended there and the rule line here added or amended. Compacted
   the live tree, which receives green commits by `git pull` alone; `git add
   -A` is never used; a merge with markers is not staged past. A worktree's
   `uv run` is guarded by `UV_PROJECT_ENVIRONMENT` (the live venv) AND
-  `UV_NO_SYNC=1`; the instrument is the four `.pth` sha256s before and after
+  `UV_NO_SYNC=1`; the instrument is every `.pth`'s sha256 before and after
   every gate; PYTHONPATH covers all FOUR src dirs and `<package>.__file__` is
   asserted inside the worktree taken from the receipt's argument. The rule
   is scoped to the box whose live unit imports the package (gx10-2: none).

@@ -46,3 +46,7 @@ Step 1 also: when two green receipts hold each other, the hold line names the re
 ## AMENDMENT 2026-10-25 05:49Z: A COLLECTED COUNT TRAVELS WITH ITS IMPORTORSKIP CENSUS (gx10-2's caveat, gx10-1's confirmation, 2026-10-25)
 
 "Collected is a property of the tree" holds only while nothing prevents collection: a column-0 `importorskip` whose module does not resolve removes a file's arms with no arm added or removed, so a box installing that module moves collected by the file's count and cross-box arithmetic diverges silently (the two boxes agreed twice because both lack `cv2`). Step 2 also: the receipt line's collected count carries the census of column-0 importorskips (CLAUDE.md's regex) with each module's resolve verdict ON THIS BOX and the arm count it gates; a reconciliation across boxes reads that list first.
+
+## AMENDMENT 2026-10-25 05:51Z: AN UNCOLLECTED FILE PRINTS NOTHING (gx10-2's generalisation, gx10-1 confirmed on both boxes)
+
+The test gate names skip reasons and reports the live set by count, so a skipped ARM is visible and a FILE that never collects leaves no line; 34 arms stayed dead across every receipt both boxes ever took. The importorskip census above is the detector; step 2 also prints, per column-0 importorskip, "collects N here" or "COLLECTS NOTHING here: <reason line>", so an absent file is a printed line and not a silence.
