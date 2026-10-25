@@ -1,0 +1,17 @@
+# 284: an object the robot saw before its restart is not new
+
+**Serves `docs/architecture/personality.md` sections 6.2 and 11.** Box: gx10-2 (`brain/src/brain/social/moment.py`, `brain/console/domain_views.py`, tests); publish gx10-1's at its next gated restart. Results: `docs/results/284-an-object-the-robot-saw-before-its-restart-is-not-new.md`. Receipt by the classifier, mode as it falls, the reason line quoted in results. Author: the planning session, third person, from gx10-1's read-only census of 2026-10-25 18:54Z (its file carries every query; results 284 copies the figures it relies on). Order on gx10-2: after 246, before 247.
+
+## Why
+
+Ryan, 2026-10-25 (his own session): "I'm still seeing a bunch of object curiosities in the console". gx10-1's census: 356 `curiosity.*` state rows, 25 of them `view.object`, ALL 25 created before 277 went live (09:05:16Z; newest 2026-10-23T16:09:22.853Z), 0 since. What he sees is the backlog, which 277 left in place (decision 14). But two object arms fired after 277: `lamp_base` at 18:11:55Z, genuinely new (label gap 60,158 s against `VIEW_NEW_AFTER_S` 10,578.2 s); and `mouse` at 18:20:08Z, NOT new (in the room until 18:16:32Z, a 216 s gap), armed through the `last is None` branch 8.46 s after the brain restart at 18:20:00Z. `_label_last_seen` in `moment.py` is process memory, reseeded empty by every restart, so every label present at boot can arm as new. Perception's `identity_seed` (`perception/src/perception/tick.py`) already cures this on the PERSON path from `entities.last_seen`; the object path has no equivalent. Two more from the census: `new_to_the_room` runs only inside the object loop, so the 7 `view.activity` rows never meet the predicate (277 step 2's scope); and the console's curiosity list (`curiosity_items` in `domain_views.py`) carries no kind marker for a view arm and sorts on `updated_at`, which the 300 s decay commit bumps, so age on that page is not arm age.
+
+## Steps
+
+1. **The object path is seeded at boot.** At the first tick after construction, `_label_last_seen` is seeded from the store's last sighting per label (the writer of the object rows names the stamp; the brief does not: gx10-2 finds it and names it in results) so the first sighting after a restart is a return, not a novelty; the boot line prints the seeded count. The test: a label seen before a simulated restart does not arm after it; a label absent longer than `VIEW_NEW_AFTER_S` still does; an empty store seeds zero and arms as today.
+2. **Activity arms meet the same predicate** or results say why they should not; if they do, the fixture is an activity label re-keyed within the gap.
+3. **The console marks and orders.** Each curiosity item carries its kind (`view.object`, `view.activity`, free-text, preoccupation, loom, reverie) and the list sorts on the arm's own stamp, never `updated_at`; status and kind filters are NOT added (262's ruling stands: he sees everything). A rendered test asserts the marker and the order on a fixture with a decayed row.
+4. **Nothing is deleted.** The 25 old object rows are listed by key in results with their creation stamps; whether they are cleared is Ryan's (decision 113).
+5. Results: the before/after on the `mouse` fixture, the seeded count at the first live boot (gx10-1 appends), the audit rows for 6.2 and 11 moved.
+
+Constraints: brain code only, worktree, `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no store on gx10-2; `-m "not live"` on gx10-1's publish; report once at DONE in the fixed shape.
