@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 09:10Z: 274's replays ran inside the FULL receipt (`Makefile:67`), queue corrected; the receipt recorded skip counts (16, 2) and not names (`-q` without `-rs`), ruled into 280 as step 5. gx10-1 on step 5 results, rows for 274/272/277 moving with it; 272's console camera line is the one thing unseen live, Ryan's next glance at Perceive > Camera is the read. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 09:08Z: PUBLISHED 09:05Z (gx10-1, 274 step 4): live tree ee9bfeb3, ordered restart brain then perception, quiet gate OPEN on five clauses. Live: 274's recovery writer, 272's stall row, 277's object narrowing, 260's reply-window base; prose in 2.1, 3 and 6.2 re-tensed (rows are gx10-1's with the step line). gx10-1 UN-RETRACTED in part: `--prepare` then `--push-docs-union` empties the incoming check (the pre-rebase base is not persisted) and `union_check.py` guards the scanned set, not the incoming one; brief 283, after 280. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 09:03Z: gx10-1 RETRACTED the union-route finding: `--push-docs-union` asserts the incoming span then rebases itself; a hand rebase first empties the span (results 251's 2186-2200 part records the same). 274's landing stands on the by-hand verdict (6 docs paths, 0 read dependencies), the gate's `(0)` line recorded as vacuous. Correction to this record's earlier "CLAUDE.md is a lint input": `record_check.py` reads personality.md and 176+ briefs and results only; of 9cc6f00a's six paths three were lint inputs. OPEN ON RYAN: 112 (d), the standing five.
