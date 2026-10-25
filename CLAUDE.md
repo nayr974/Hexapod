@@ -518,7 +518,11 @@ appended there and the rule line here added or amended. Compacted
   when written or mark "verify this"; a ruling is checked against its file
   before relay; a premise's VERSION is read where it lives; an agent's
   `file:line` is read before it becomes an instruction; a pin with no
-  verifier pins nothing. (incidents: 2026-10-22; 2026-10-03; 152; 2026-10-02)
+  verifier pins nothing. A citation INTO A FILE UNDER CONCURRENT EDIT is by
+  SYMBOL, no line number (a hash says a citation is stale; a symbol does not
+  go stale). A dated results row a later landing falsified is never rewritten:
+  the planning session APPENDS a dated SUPERSEDED note naming the landing.
+  (incidents: 2026-10-22; 2026-10-03; 152; 2026-10-02; 274, 2026-10-25)
 - A DECISION FLOOR IS SET FROM THE QUESTION'S MEASURED DISTRIBUTION ON A
   HELD-OUT SET, never by analogy or from the cost of a wrong answer: every
   floor sat above everything the service had produced for nine days (brief

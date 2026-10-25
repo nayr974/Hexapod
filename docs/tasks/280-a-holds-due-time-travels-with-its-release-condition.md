@@ -50,3 +50,7 @@ Step 1 also: when two green receipts hold each other, the hold line names the re
 ## AMENDMENT 2026-10-25 05:51Z: AN UNCOLLECTED FILE PRINTS NOTHING (gx10-2's generalisation, gx10-1 confirmed on both boxes)
 
 The test gate names skip reasons and reports the live set by count, so a skipped ARM is visible and a FILE that never collects leaves no line; 34 arms stayed dead across every receipt both boxes ever took. The importorskip census above is the detector; step 2 also prints, per column-0 importorskip, "collects N here" or "COLLECTS NOTHING here: <reason line>", so an absent file is a printed line and not a silence.
+
+## AMENDMENT 2026-10-25 07:13Z: TWO PRACTICES FROM 274 STEP 6, FOR THE RECORD 280 KEEPS
+
+A citation into a file under concurrent edit is by symbol with no line number (now a CLAUDE.md line). A count a reader can grep carries the grep's denominator and names the subset that is the subject ("three of the five `exit 97` are statements; two are message text"), because a true sentence a grep appears to refute reads as a false one.

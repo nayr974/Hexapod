@@ -3660,3 +3660,7 @@ lenient parser silently kept the one row that fitted. **Both cells were re-taken
 the truncation was removed (`run1-truncated-*` keeps the first run). A truncated instrument
 reads as a missing measurement, and a parser that swallows a decode error reads as a
 smaller sample.
+
+## SUPERSEDED NOTE, 2026-10-25 07:13Z (planning session; the text above is left as written)
+
+The objects row of the Part E table ("`object_should_leave` is unsatisfiable: an object can never be forgotten", pinned by `test_one_viewpoint_so_object_leave_can_never_fire_this_slice`) was true when written and is false since E.2: `object.leave` has a writer (197,762 rows all-time by 2026-10-24, results 277 section 6) and the test was renamed in 274 step 6 because its name asserted a "never" that no longer holds. A grep that lands on the row above lands on history, not the architecture; `docs/architecture/personality.md` section 2 is current.

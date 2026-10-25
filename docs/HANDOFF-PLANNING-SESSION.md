@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 07:13Z: gx10-1 274 step 6 COMPLETE (ten items, e0e91ab2 + ea4091bf, tree 26819e4e, FULL, 300 passed on the touched subjects), waiting on gx10-2's 269 step 7 (receipting, due 08:07Z) to arm. Ruled: two more stale perception citations into the diff; `job_grid.py:69` was wrong when written, not moved. Results 31's "never forgotten" row gets an appended SUPERSEDED note (new rule: dated rows are annotated, never rewritten); symbol citations for files under concurrent edit (rule). OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 07:01Z: RULED: 274 WAITS on a 269 pin that is red on gx10-1 and green on gx10-2 (`NOT_REACHED` names `faces.json` 503; the live perception unit's file makes it 200 there): 269 step 7, gx10-2, ahead of 281, the fixture takes the faces path as `tmp_path`. 274 step 6 built (e0e91ab2, FULL, seven items; `nlog < N` refuted, back edge gates the negative only); residue ruled in: two `replay.py` comments, a stale test name, two pre-existing stale citations. CLAUDE.md's SHARED_INFRA summary names `window_receipt.sh`. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 06:32Z: gx10-1 RETRACTED the dead-arms finding: `make test-overlay` (`Makefile:77-79`) is FULL receipts' fifth gate (`four_gates.sh:1455-1463`) and has run the 34 `cv2` arms since task 42. 274 step 0b WITHDRAWN; I ruled (d) without grepping the Makefile, the same fault. Kept: the overlay gate's line records every `.pth` sha256 before and after; 280's importorskip census stands (an uncollected file leaves no line). OPEN ON RYAN: 112 (d), the standing five.
