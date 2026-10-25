@@ -226,3 +226,32 @@ and the **15 -> 14 difference this box has carried as UNRESOLVED was comparing
 two numbers that each silently included a non-item**. That does not resolve it
 -- 246 step 6 is still the brief -- but both denominators were wrong and that
 is worth knowing before anyone measures.
+
+## 6. A 262 MB artefact the push gate caught, and its removal
+
+`tools/push_gate.sh --push-docs` refused this task's correction with a clean
+diff and union lint exit 0: **a `.venv` existed under the worktree being
+pushed**, `/home/ryan/build/wt-269/.venv`, 262 MB, born 2026-10-25 04:36:32
+-0700 -- inside this session's own earlier window, so one of this box's own
+`uv run` calls made it without the two guards. It is the 2026-10-13 fault's
+artefact, the one `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1` exist to prevent,
+and it is gitignored (`.gitignore:4`), so nothing in the push CONTENT was
+affected and no lint gate would ever have seen it.
+
+The gate refuses anyway, and says why in its own line: "removing it is the
+operator's call, not this gate's". That is the right split. A tool that deletes
+262 MB because it is in the way is a tool nobody can run safely.
+
+It was moved first and deleted second, on the facts read in the same call: no
+process held it (a walk of `/proc/*/cwd` and `/proc/*/exe` for the path found
+none), it was gitignored and untracked, and a venv is reconstructible by
+definition. Moved to `/home/ryan/.cache/stray-wt269-venv-20261025T1836Z`,
+then removed after the planning session confirmed, with the path named and
+`du -sh` read in the same call as the `rm`: 262M, 4 entries at top level, and
+both `ls` checks after it empty.
+
+The reason to record a removal this ordinary is that the gate's refusal is the
+only reason anyone knows it was there. A green docs push would have left a
+262 MB venv in a worktree indefinitely, and the next `uv run` without guards
+would have resolved against it instead of the live venv -- which is how the
+2026-10-13 fault produces a suite that passes against the wrong tree.
