@@ -362,15 +362,18 @@ tree ran: the tree id printed beside the verdict"), and on a 93 the tree id
 printed beside the verdict is the wrong one.
 
 **gx10-1 read the source and the fault is wider than this file first said.**
-It is not one grep. `window_receipt.sh:609` takes `^TREE`, `^HEAD`, `^GATE`,
+It is not one grep. **Line numbers below are in
+`tools/window_receipt.sh` blob `7812c77c`** (origin/main after 274 step 0a),
+re-resolved 2026-10-25 — see the correction at the end of this section.
+`:735` takes `^TREE`, `^HEAD`, `^GATE`,
 `sum-of-exits`, `dirty-lines`, `^VOID` and the census lines out of `$R`, and
-`:617` reads `RMODE` out of the same `$R` and compares it against THIS run's
+`:744` reads `RMODE` out of the same `$R` and compares it against THIS run's
 `$MODE` — with nothing anywhere asserting that `$R` was written by this run.
 So on a 93 the block can print **"mode agrees: this wrapper and the receipt
 header both say LIGHT" about two different runs**, or manufacture a
 disagreement between them.
 
-That line is the one that can least afford it. `:611-616` argues for it at
+That line is the one that can least afford it. `:737-743` argues for it at
 length precisely as a WITNESS — "not a restatement of `$MODE`… The header
 line is downstream of THEIR decision, so it is a witness; printing `$MODE`
 twice would not be" — and it stops being downstream of anything the moment
@@ -382,6 +385,21 @@ Not fixed here. Planning has ruled the whole VERDICT block must assert the
 receipt's own `^TREE` against this run's tree before quoting a line of it
 (recorded `e61777b5`, into 274 step 6), which sits beside gx10-1's 274 step
 0a in the same file.
+
+**CORRECTION, 2026-10-25, to this section's own citations.** As first
+published at `447b2c89` they read `:609`, `:611-616` and `:617`, and at
+origin/main `:609` is a comment about `docker` conflating two states —
+they do not resolve. The cause is mine and is worth more than the fix: I
+read the file, wrote the line numbers, then **rebased onto 274 step 0a,
+which edits that very file**, and pushed without re-resolving them. A
+rebase moves every line number in every file it touches, and a citation
+written before one is a citation to a tree that no longer exists — the
+`file:line` rule's "not read this hour is a guess", with the hour spent
+inside my own rebase. The numbers above are re-resolved against the blob
+and now travel WITH it, which is the repo's cross-box rule applied to a
+same-box citation for the same reason. gx10-1 relayed the pre-fix numbering
+and caught it on its own re-check; both of us published it, and only the
+blob-hash form would have failed loudly instead of quietly.
 
 Two things are worth keeping from that. **An empty output file does not mean
 a lost measurement; it also means a run that has not got there yet**, and the
