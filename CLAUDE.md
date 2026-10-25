@@ -52,6 +52,16 @@ appended there and the rule line here added or amended. Compacted
 
 ## Rules for the GX10 session
 
+- A FRESH SESSION PER TASK (Ryan, 2026-10-25: "let's do a fresh session rule
+  per task, you are the coordinating agent and can carry longer session
+  context"). A worker session ends at its DONE message and Ryan opens a new
+  one for the next brief; the new session reads `docs/CURRENT.md` and its
+  brief, messages the planning session ONE line (box, its bridge id, the
+  brief it starts) so the address list is updated, and relies on nothing the
+  old session remembered: what is not in the record does not exist. The
+  planning session carries the long context. Measured cause: gx10-1's
+  context re-read was 85% of 276.6M tokens in one day at 195k per turn;
+  message bodies were 0.03%. (incidents: 2026-10-25)
 - REPORT ONCE, AT DONE (Ryan, 2026-10-03). A worker decides every choice
   inside its brief and records it in results; it messages mid-task only for
   a cross-box ordering, a Ryan-only choice, or a stop. (incidents:

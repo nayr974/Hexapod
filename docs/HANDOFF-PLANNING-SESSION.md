@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 21:22Z: token review (Ryan's ask): gx10-1's context re-read was 85% of its day, messages 0.03%; gx10-2's shell text and read-backs 70%. RULED by Ryan: a fresh worker session per task, the planning session carrying the long context (CLAUDE.md line, incident, decision 114). Workers batch reads and bound outputs. The address list in CURRENT is rewritten from each fresh session's first message. OPEN ON RYAN: open fresh worker sessions at each DONE; the 113 delete; the brain.env lines when 285 lands; the standing five.
+
 ## 2026-10-25 20:57Z: the 282 red is 248's six-day FUSE: `tests/test_census.py:27-28` hard-codes a window ending 2026-11-01, so `make test` on both boxes reds from that date (gx10-1 measured +6 days 1 passed, +7 days 4 failed at origin/main). LIGHT cannot see it; rule line added, incident appended; gx10-2 told to fix first with relative stamps. The clock gate's allowlist is exact-id and sound; its mirror hole (a kept id acquiring a literal) is 280 step 7. OPEN ON RYAN: the 113 delete (run or approve), the brain.env lines when 285 lands, the standing five.
 
 ## 2026-10-25 20:52Z: gates282 RED at test-clock: four calendar literals in `tests/test_census.py` (248, gx10-2; a LIGHT receipt never runs test-clock), not in 282's span; gx10-1 confirming pre-existence, gx10-2 told to fix first. Unsettled: the +30 log's FAILED pool holds five tolerated entries, three in a file 282 created; the tolerating mechanism is to be named before the gate is believed. OPEN ON RYAN: the 113 delete (run or approve), the brain.env lines when 285 lands, the standing five.

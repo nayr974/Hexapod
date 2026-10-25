@@ -508,7 +508,13 @@ Waiting on his time: the coherence read at 194 stage 4 (no hurry); a read of
 after its day of yaw-ratio data; the mute after 228's first week. His first
 ask for music was made and FAILED (brief 256). Details and his answers: `docs/RYAN-DECISIONS.md`.
 
-## The sessions' addresses (2026-10-22 17:0xZ)
+## The sessions' addresses (2026-10-22 17:0xZ; FRESH SESSION PER TASK since 2026-10-25 21:22Z)
+
+A worker session ends at its DONE and Ryan opens a new one per brief; the new
+session's FIRST message to the planning session (whose id below is stable)
+names its box, its bridge id and the brief it starts, and the planning session
+rewrites the two worker ids below. Until a fresh session reports, the id below
+is the last known one.
 
 A session's LISTED NAME IS PER VIEWER (three machines, three disjoint name
 sets) and its from-name rotates per message, so no name is written here as an
