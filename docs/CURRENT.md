@@ -385,7 +385,9 @@ decision service):
    route docstring's "Never the words"; the contract's "These routes never
    carry the text"); `docs/contracts/console-api.md` edited by the worker and
    flagged for planning. Audit row 11 moved. Publish is gx10-1's at its next
-   gated restart. NOW 252.
+   gated restart. NOW 281 (a name the robot knows resolves a name it
+   misheard: the prompt names the people the robot knows and says a
+   near-homophone is probably that name; decision 112 (e), no latency).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure

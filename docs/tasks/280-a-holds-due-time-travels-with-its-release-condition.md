@@ -42,3 +42,7 @@ fixed shape.
 ## AMENDMENT 2026-10-25 05:34Z: THE GREEN-AGAINST-GREEN TIEBREAK GOES IN THE HOLD LINE (gx10-1's finding, 2026-10-25 05:xxZ; incidents.md)
 
 Step 1 also: when two green receipts hold each other, the hold line names the resolution, "if both green: the push that unblocks held work goes first, the other re-receipts on the union"; and `--takes` showing two done-refs prints that sentence beside them. The mechanism (the second push loses its receipt regardless of order) is in incidents.md under this date; 280 cites it. Step 6's 93 wording for 274 is the SINGLE assertion that `$R` is this run's file before any read of it (gx10-2's refinement), not a tree id beside the quote.
+
+## AMENDMENT 2026-10-25 05:49Z: A COLLECTED COUNT TRAVELS WITH ITS IMPORTORSKIP CENSUS (gx10-2's caveat, gx10-1's confirmation, 2026-10-25)
+
+"Collected is a property of the tree" holds only while nothing prevents collection: a column-0 `importorskip` whose module does not resolve removes a file's arms with no arm added or removed, so a box installing that module moves collected by the file's count and cross-box arithmetic diverges silently (the two boxes agreed twice because both lack `cv2`). Step 2 also: the receipt line's collected count carries the census of column-0 importorskips (CLAUDE.md's regex) with each module's resolve verdict ON THIS BOX and the arm count it gates; a reconciliation across boxes reads that list first.
