@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 06:32Z: gx10-1 DONE 274 step 0 (a read): the brief's fresh-frame instrument has two rows all-time, the route is `tick_summary.$.last_fresh_ts`; the census is 25 false / 13 real / 1 undetermined (272's rule over-covered NULLs); three fixture paths meet at `_recompute`; a false close fragments an outage, so step 5's 47 moves under the fix (7 fragments found); the brief's 145 ms is 138 ms. All into 274's amendment; steps 1-3 and 6 building. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 05:56Z: gx10-1 DONE 274 step 0a results (f469d19e). Its own 0a repair has a one-sided coverage assertion (forward only) making rc 5 possible over a tail that cannot hold the serve line; into step 6 with post-fix lines, a thirteenth citation (`arm_watcher.sh:1165`, the arm's DONE discriminator) and a stale citation printed by `module_level_skips.py`. 281 step 1 re-bounded on `last_seen` (the only per-person stamp), step 3's bench is gx10-1's on Tier A. My two quoted hashes were pre-rebase locals; the landed ones are 3df43c06 and 91df609d. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 05:51Z: gx10-1 on 274 step 0b: the `.pth` population is FIVE (`_virtualenv.pth` beside the four editables), so CLAUDE.md's two "four `.pth`" lines now say every `.pth` with the gate printing its count; the overlay command collects 34 and leaves the venv byte-identical (measured). `cv2` resolves on neither box, so the collected invariance held by luck; 280 adds "an uncollected file prints nothing" to the census. OPEN ON RYAN: 112 (d), the standing five.
