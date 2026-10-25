@@ -1324,7 +1324,693 @@ PENDING.
 
 # 5. The before/after census, and row 2.1
 
-PENDING.
+**A FIFTH PROVENANCE LABEL, because this writer is not the one the header
+names.** Sections 0a.* carry four labels and the fourth is time-stamped
+(`re-measured here ... 05:35-05:38Z`). Step 5's own readings are labelled
+**measured here (step 5, gx10-1, 2026-10-25 09:15-09:35Z)**, with scripts and
+output under
+`/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/s5/`
+(`rederive.py`, `unclosed.py`, `union_check_out.txt`). Sections 0 through 4
+above are still `PENDING`; the figures those steps measured are carried here
+because step 5's own subject is the before/after census, and this section is
+not a substitute for their own records. **Every figure below that step 5
+publishes was re-derived against the store or the tree rather than copied**,
+and where a figure handed to this writer did not reproduce, both numbers and
+both methods are here (5.13).
+
+---
+
+## 5.1 The denominator is 40, not 47, and the -7 is step 2's whole half
+
+**The outage population is keyed on the writer's own grouping key.** Measured
+here, over the live store read-only at 2026-10-25T09:17:50Z:
+
+| quantity | measured here | query |
+|---|---|---|
+| `camera_fault` rows all-time | **26,554** | `source='perception'`, `$.event='camera_fault'` |
+| distinct `$.since` (= outages) | **47** | `COUNT(DISTINCT json_extract(json,'$.since'))` |
+| by `$.state`, distinct `$.since` | **error 39 / frozen 4 / dark 4** | `GROUP BY $.state` |
+| outages whose own fault rows carry a MOVING frame identity | **0 of 47** | distinct `$.last_etag`/`$.last_seq`/`$.last_fresh_ts` per `$.since` |
+| `camera_recovered` rows all-time | **39** | and **39 of 39 are `source='perception'`**, measured by grouping the event over `source`: no other source writes one |
+| closed (a recovery names the same `$.since`) | **39** | every one of the 39 recovered `$.since` values is one of the 47 |
+| unclosed | **8**, all `error` | `47 - 39`, and the state census of the complement |
+
+**So the pre-fix outage count is 47 = 39 closed + 8 unclosed, and the fix moves
+it -7, to 40.** The 7 are the seven unclosed outages that stopped mid-fault and
+whose record is what was missing (5.4); the 8th is a different defect and is
+NOT fixed here. The number to carry forward is **40**, and it is a count of
+outages, not of rows: the 26,554 fault rows are unchanged by this landing.
+
+**`source='perception'` on every query is not decoration.** The index is
+`ledger_source_event_id ON ledger (source, json_extract(json,'$.event'), id DESC)`
+over 2,998,631 rows, of which 1,009,799 are perception's (measured here, one
+covering-index scan, 0.17 s). The `source` census of `camera_recovered` above
+is what licenses the filter rather than assuming it: the event has exactly one
+writer and the filter therefore loses nothing.
+
+---
+
+## 5.2 The per-row verdict: 25/13/1 here, 26/13/0 at step 1, and the one row they disagree about
+
+**Re-derived here, by step 0's discriminator, in this writer's own script.**
+D1 is frame identity: `last_fresh_etag`/`last_fresh_seq` are assigned only in
+`observe`'s FRESH branch, the recovered row copies them, so identity that did
+not move across the outage means the row was not written on a fresh
+observation. D3 is the successor outage's own fault clock, and it can prove
+FALSE and never REAL.
+
+| `$.was` | FALSE | REAL | UNDETERMINED | total |
+|---|---:|---:|---:|---:|
+| error | 17 | 13 | 1 | 31 |
+| frozen | 4 | 0 | 0 | 4 |
+| dark | 4 | 0 | 0 | 4 |
+| **TOTAL** | **25** | **13** | **1** | **39** |
+
+D1 alone reads 24 / 13 / 2; D3 moves exactly one row (id 33357, `dark`) from
+UNDETERMINED to FALSE. **This reproduces step 0's published census exactly**
+(`25/13/1`, agent-measured 2026-10-25 ~06:0xZ), including the intermediate
+figure, which is the reconciliation.
+
+**AND IT IS NOT THE ONLY PUBLISHED CENSUS OF THE SAME 39 ROWS.** Step 1's
+commit (`ee9bfeb3`, on origin) publishes **26 FALSE / 13 REAL / 0
+UNDETERMINED -- error 18, frozen 4, dark 4** from a re-derivation at 06:59Z,
+and names the single difference itself: recovered row **2147083**, which step 0
+left UNDETERMINED and step 1 calls FALSE.
+
+**The disputed row, measured here, in full, because a one-row disagreement
+between two of our own censuses is exactly the thing that gets rounded away:**
+
+- The recovery: id 2147083, `ts 2026-10-18T21:19:49.321Z`, `was error`,
+  `since 2026-10-18T21:19:33.473Z`, `at 2026-10-18T21:19:49.307Z`,
+  **`etag null`, `seq null`**.
+- Its outage has **exactly one** `camera_fault` row, `ts
+  2026-10-18T21:19:48.554Z` -- **0.753 s before `at`** -- carrying
+  `last_fresh_ts null`, `last_etag null`, `last_seq null`, `consecutive 209`,
+  `error "ConnectionRefusedError: [Errno 111] Connection refused"`.
+- The first fresh-gated vision row after `at` is **+1.342 s**, which sits
+  inside the band this instrument's own lag occupies on the 13 REAL rows
+  (0.107 s to 4.949 s, median 1.225 s, measured here), **so the vision
+  instrument cannot discriminate this row either**.
+
+**Both verdicts are defensible and the sentence says which this file
+publishes.** Step 1's is the stronger reading of the mechanism: a child whose
+fault row says it had never stamped `last_fresh_ts` had never seen a fresh
+frame, and 209 consecutive refusals is not a camera about to hand one over in
+the next 0.753 s. Step 0's is the stricter reading of the evidence: `last_etag
+null` is ALSO what a fresh 200 with no ETag produces, the fault row's proof
+stops 0.753 s short of `at`, and nothing in the store closes that sliver.
+**This file publishes 25/13/1 as the measured census and 26/13/0 as step 1's,
+with the row named** -- and the figure both agree on, and the one the landing
+rests on, is **26 of 39 recoveries were NOT written on a fresh observation**
+(25 proven plus 1 unresolved, or 26 proven, depending on which reading you
+take; no reading makes it fewer than 25 or more than 26).
+
+**The orchestrator's brief to this writer carried `26 FALSE / 13 REAL / 0
+UNDETERMINED` as the census AND `by state: error 39 / frozen 4 / dark 4` for
+the same 39 rows.** The first is step 1's, not step 0's, and the second is the
+**47**-outage fault-state census, not the 39-row one (the 39 recovered rows
+split `error 31 / frozen 4 / dark 4` by `$.was`, measured here). Both
+corrected here with the queries above.
+
+---
+
+## 5.3 `blind_for_s` understated on every non-real row, and by how much
+
+**The recorded field was `at - since` where `at` was the fault STATE clearing,
+so on a row that cleared without a fresh frame it is a floor and not a
+duration.** Measured here, with the upper bound taken per row as the tighter of
+two instruments (the first fresh-gated vision row after `at`, and the first
+`tick_summary.$.last_fresh_ts` later than `at`), both of which are upper
+bounds:
+
+| population | n | min | median | max |
+|---|---:|---:|---:|---:|
+| under-report on the NON-REAL rows (25 false + 1 undetermined) | **26** | **0.706** | **2.576** | **98.833** |
+| under-report on the FALSE rows alone | 25 | 0.706 | 2.727 | 98.833 |
+| the same quantity on the 13 REAL rows -- **this is the instrument's own lag, not an error in the field** | 13 | 0.107 | 1.225 | 4.949 |
+| LOW band (the recorded `at - since`, all 39) | 39 | 15.686 | 48.543 | 94,443.490 |
+| HIGH band (first fresh frame minus `since`, all 39) | 39 | 16.887 | 48.543 | 94,542.323 |
+
+**The brief to this writer gave `min 0.706 / median 2.576 / max 98.833` over
+"all 26 false rows".** The figures reproduce exactly and the denominator does
+not: that band is over the **26 NON-REAL** rows. The FALSE-only band of the
+same quantity has the same min and max and a median of **2.727**. The
+difference is one row and 0.151 s, and it is recorded rather than smoothed
+because the label on a denominator is how a correct number becomes a wrong
+sentence.
+
+**And the REAL rows' band is the honest caveat on the whole table.** On a REAL
+row the recorded field IS the truth, so the 0.107-4.949 s there is the
+measuring instrument's lag and nothing else -- which is also the ceiling on how
+much of each non-real row's under-report is instrument rather than defect. The
+floor of the non-real band (0.706 s) is inside that ceiling; the median
+(2.576 s) and the maximum (98.833 s) are not.
+
+---
+
+## 5.4 Step 2's two paths, and the 8th outage routed to 282
+
+**Re-derived here over the 8 unclosed outages, all `error`.** For each, the
+nearest `tick_stopped` row after its last fault row (93 `tick_stopped` rows
+all-time):
+
+| # | `$.since` | fault rows | last fault row | nearest `tick_stopped` after | gap |
+|--:|---|---:|---|---|---:|
+| 1 | 2026-09-15T03:20:29.525Z | 10 | 03:22:15.400Z | 03:22:20.526Z | 5.126 s |
+| 2 | 2026-10-18T01:11:08.631Z | 372 | 02:28:50.549Z | 02:28:58.990Z | 8.441 s |
+| 3 | 2026-10-18T02:29:02.589Z | 260 | 03:12:43.518Z | 03:12:46.745Z | 3.227 s |
+| 4 | 2026-10-19T00:52:59.551Z | 15 | 00:55:59.766Z | 00:56:03.125Z | 3.359 s |
+| 5 | 2026-10-19T03:49:00.189Z | 680 | 06:11:06.448Z | 06:11:06.699Z | 0.251 s |
+| 6 | 2026-10-19T06:11:13.343Z | 1,019 | 09:16:52.212Z | 09:16:55.206Z | 2.994 s |
+| 7 | **2026-10-19T09:17:01.645Z** | 9 | 09:18:38.203Z | 12:05:34.581Z | **10,016.378 s** |
+| 8 | 2026-10-19T09:18:48.928Z | 897 | 12:05:30.819Z | 12:05:34.581Z | 3.762 s |
+
+**7 of 8 within 300 s, and the margin is not close: the seven are 0.251 s to
+8.441 s, three and a half orders of magnitude inside the bound, while the
+eighth is 10,016.378 s outside it.** A 300 s test over this data is not a
+threshold anyone has to defend. Those seven are one defect: the outage's start
+lives in the child's memory, a stop mid-fault abandons it, and the next child
+opens its own `since`. The fix is a record, not a recovery -- `tick_stopped`
+now carries `camera` and `camera_since`, **both keys always**, so `absent`
+means an older build and `null` means no outage was open
+(`perception/src/perception/tick.py:1736` and `:1745`).
+
+**The 8th is 2026-10-19T09:17:01.645Z and it is brief 282's, not this
+landing's.** Measured here: the store sink's `store_upgraded` row is
+`id 2200514`, `ts 2026-10-19T09:21:36.507Z`, `attempts 28`, `degraded_s
+170.016`, `retry_every_s 5.0`, `logged_rows 22`, `logged_sets 33`, **`replayed
+0`**. Back-dating the degraded window from the upgrade gives
+**[09:18:46.491Z, 09:21:36.507Z]**. This outage's last fault row is
+09:18:38.203Z and the NEXT outage's `since` is 09:18:48.928Z, so the closing
+row had to be written inside the 10.725 s between them -- and the part of that
+interval that lies inside the degraded window is **2.437 s wide**. The close
+fell in that sliver, the sink logged 22 rows and replayed 0 of them, and the
+row is gone.
+
+**The routing, and the reason it is not fixed here: the writer is the store
+sink, not the camera state machine.** Brief 282 (on origin,
+`docs/tasks/282-after-the-store-comes-back-the-camera-says-where-it-stands.md`)
+takes it: when the sink upgrades, the camera state machine writes its CURRENT
+state once -- a late close carrying `late_close: true` with the degraded window
+stamped now, or a fresh fault carrying the standing `since` -- **from
+`_fault_since`, never from the buffer**, and 219's `replayed: 0` stands. Taking
+it here would have meant 274 building a replay path for a sink it does not own.
+
+---
+
+## 5.5 The first live run of 0a's repaired serve wait
+
+**This is the reading step 0a was built for, and it is the first time the
+repaired path ran in production.** `/home/ryan/bench-archive/274/gates274.log`
+lines 45-46, verbatim:
+
+```
+2026-10-25T08:53:46.664Z   TierA 200 after ~558s; serve-line read: --tail 3000 returned 3000 entries covering 2026-10-25T03:21:57.391888398Z..2026-10-25T08:53:46.568258905Z; last serve line 2026-10-25T08:53:45.637032508Z; this start 2026-10-25T08:44:32.562903277Z
+2026-10-25T08:53:46.667Z   serve line is NEWER than this start -- up (window end 2026-10-25T08:53:45)
+```
+
+**1. The read provably contained this start, in both directions -- and only one
+of the two edges is a branch that executed.** The newest entry
+(08:53:46.568Z) is 554.0 s AFTER this start (08:44:32.562Z) and the oldest
+(03:21:57.391Z) is 5 h 22 m BEFORE it, so a startup line written by this start
+was inside the read. The forward edge is the branch that ran and passed
+(`tools/window_receipt.sh:482-491`: `nlog -eq 0`, empty `newest`, or `newest <
+started` returns 6). **The back edge did NOT execute**, and by design: it sits
+BELOW the success return (`:492-502`), so it can only ever turn a would-be rc 5
+into rc 6 (`:503-534`, and its own comment says why -- presence of evidence is
+self-certifying, absence is not). The brief to this writer said the back edge
+"ran live"; corrected here by reading the control flow: what ran live is the
+coverage PRINT, and what the printed range licenses is the verdict sentence at
+`:535-545`, which quotes both bounds for exactly this reason.
+
+**2. The defect was CURRENT on this run, not potential.** The pre-fix read was
+`docker logs --timestamps qwen38-flash 2>&1 | grep 'Application startup
+complete' | tail -1` with no bound (the removed line is in `43f66b72`'s diff).
+Its newest entry, agent-measured at 0a on 2026-10-25 and recorded in the file's
+own comment at `tools/window_receipt.sh:404-415`, was
+**2026-10-24T10:00:33.376640517Z** -- lexically and actually older than this
+run's start of **2026-10-25T08:44:32.562903277Z**. `[[ "$last" > "$started" ]]`
+would have been false by construction, the stale branch would have printed
+*"SERVE LINE IS STALE"* -- a sentence about the ENGINE -- and returned 5, with
+the restore guard left armed. **This FULL receipt would have died there**, 77
+minutes of gates already spent. Not re-measured here: step 5 did not read the
+engine log, and the corroboration available is 0a's own measurement, the quiet
+gate printing the same contradiction at 09:04:13Z (measured by the
+orchestrator: `boot StartedAt..+3600s: 0 entries; tail 4000: 4066 entries`),
+and the committed comment block.
+
+**3. 3000 requested, 3000 returned -- so the bound was not a cap on this run,
+and that is a property of the region and not of the fix.** `SERVE_LOG_TAIL_N=3000`
+(`tools/window_receipt.sh:182`, derived in the comment at `:152-181`). The
+readable region measured at 0a was 14,971 entries and then 15,113 within about
+35 minutes on **2026-10-25** (0a.4; the brief to this writer dated that
+measurement 2026-10-24 -- the container's `StartedAt` is 2026-10-24T18:21:18Z,
+the readings are 2026-10-25 ~04:5x-05:37Z). 3000 sits an order of magnitude
+below it. **The margin is therefore not evidence about the bound**: the cliff
+moves, three readers measured it at three values inside an hour, and 0a's own
+rule is that no N may be published as a safe maximum. **The coverage assertion
+remains the instrument**; the 3000-of-3000 is only the statement that the
+assertion was not tested on this run.
+
+**4. The serve wait took 554.0 s against a guard that was 211.3 s away, and
+that is a margin, not a defect.** `docker start` at 08:44:32.539Z
+(`gates274.log:43`), TierA 200 and the serve line read at 08:53:46.664Z: 554.1 s
+wall, printed as `~558s` by the loop's own `i*6` estimate at poll 93 of 150
+(`tools/window_receipt.sh:395`). The restore guard was armed at 07:27:18.013Z
+to fire **08:57:18Z** (`gates274.log:35`) and was disarmed at 08:53:46.674Z
+(`:48`), **211.3 s = 3 m 31 s** of margin. The structure behind that margin is
+already recorded, not new: `tools/window_receipt.sh:93-104` (results 237
+section 9) states that the guard fires inside the serve wait whenever the gates
+exceed about 61 minutes, and this run's gates took **77.2 minutes**
+(07:27:19.614Z to 08:44:32.537Z). The engine's load figure is the same one that
+note carries from 2026-10-19 -- **558 s** -- reproduced to the second a week
+later by the same instrument. What is new here is the margin, and it is named
+rather than dressed up: at a 15% slower load, or 3.5 minutes more gates, the
+guard would have fired inside the serve wait as a redundant `docker start`.
+
+**5. PROVENANCE: the `--since`-is-blind finding is 273's, not 274's.** The
+sentence *"`--since` IS CONTRADICTED on this container"* entered
+`tools/quiet_gate.py` at commit **`07642dce`**, author date
+**2026-10-24T22:02:58Z**, committer date 22:03:15Z, whose subject is *"273: one
+deadline from the unit's own start, and an arm that refuses a stale base"*
+(measured here with `git log -S` over that file; the line is at
+`tools/quiet_gate.py:1360` today). 274's 0a reading of `window_receipt.sh` was
+taken at 22:09Z, about seven minutes later. **So 0a is that finding reaching
+the second reader of the same log, not an independent discovery of it**, and
+the amendment that created step 0a (brief 274, 22:09Z) should be read that way.
+What 0a adds is the refutation of `--since` as the REPAIR and the coverage
+assertion; what it inherited is the observation that the reader is blind.
+
+**6. One defect of 0a's own, found in this log and not previously recorded.**
+`gates274.log:44` reads:
+
+```
+/home/ryan/b274m/wt/tools/window_receipt.sh: line 434: printf: write error: Broken pipe
+```
+
+Line 434 is `oldest=$(printf '%s\n' "$logs" | grep -m1 . | awk '{print $1}')`,
+byte-identical at the receipted HEAD `977fa1b5` and at origin/main (measured
+here, both blobs). `grep -m1` exits after the first match and closes the pipe
+while `printf` is still writing 3,000 lines, so `printf` takes EPIPE and the
+error lands in the receipt's own log. **The value is correct** -- `oldest` is
+the first line either way, and the coverage assertion that consumed it was
+sound -- so this is noise and not a wrong reading, but it is noise inside the
+instrument that certifies a tree, on the very run the instrument was repaired
+for. Candidate for step 6's `window_receipt.sh` pile (`head -1` in place of
+`grep -m1`, or a single awk pass for all four reads at `:433-436`); **not fixed
+here** and not routed by anyone yet.
+
+---
+
+## 5.6 The receipt, gate by gate
+
+274 landed as ONE FULL receipt. Receipt `gates274`, log
+`/home/ryan/bench-archive/274/gates274.log`, gate outputs
+`/home/ryan/bench-archive/274/gates/`; HEAD `977fa1b5`, tree **`fedbf4e7`**
+(`gates274.log:51-52`), mode FULL agreed by wrapper and header (`:73`).
+
+| gate | exit | window | the figure in its own log |
+|---|---:|---|---|
+| lint | 0 | 07:27:21Z -> 07:27:27Z | ruff + `shadow_lint.py` + `record_check.py` (`Makefile:168-176`) |
+| test | 0 | 07:27:27Z -> 07:39:16Z | `10360 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 633.65s (0:10:33)` (`gates/test.log:1201`), then the replay gate ALONE: `5 passed, 2 skipped, 10387 deselected, 2 warnings in 73.90s (0:01:13)` (`:1216`) |
+| test-overlay | 0 | 07:39:17Z -> 07:39:44Z | `uv run --with opencv-python-headless==5.0.0.93 pytest -q tests/rules/test_perception_sev.py` -> **`34 passed in 26.69s`** (`gates/test-overlay.log`), the asserted collected count of 34 met |
+| test-orders | 0 | 07:39:44Z -> 08:12:40Z | three orders |
+| test-clock | 0 | 08:12:40Z -> 08:44:32Z | `OK: the 5 known artefacts and nothing else` at +30, +180 and +400 days (`gates/test-clock.log`) |
+
+`RECEIPT end 2026-10-25T08:44:32Z sum-of-exits 0 over 5 gates: lint 0 test 0
+test-overlay 0 test-orders 0 test-clock 0` (`gates274.log:72`), `DONE
+(mode=FULL four_gates=0 engine=0)` at 08:53:46.751Z (`:124`). The MIDGATE
+census read `foreign=0` on every sample, with one sample carrying
+`matched=2 own-cgroup=2` (`:60`) -- this receipt's own children, which is what
+`own-cgroup` is for.
+
+**The window's cost, both populations, because a line naming only the first
+reads 0 while a faculty's budget went into a dead engine**
+(`/home/ryan/bench-archive/274/window_cost.txt`, quoted at `gates274.log:122`):
+window `[07:27:18, 08:53:45]`, **0** of HIS turns (`source IN ('voice','web')`;
+the bare `role='user'` count over the same window is 246 and is NOT his), **0**
+faculty passes eaten at gate `gates:not-voice`, against all-time controls of
+154 ERROR runs at that gate and 16,697 `runs` rows -- so the zeros are readings
+and not dead queries.
+
+---
+
+## 5.7 THE RECEIPT RECORDS THE SKIP COUNTS AND NOT THE SKIP NAMES, AND THAT IS THE GAP
+
+**The brief asked for "the receipt naming skipped gates". It does not, and no
+reconstruction below is presented as the receipt's.** Both suite invocations
+ran `-q` WITHOUT `-rs` (`gates/test.log:3` and `:1203` carry the two commands), so
+what is on the record is `16 skipped` for the main run and `2 skipped` for the
+replay gate, and **nothing on the record says which arms those are**. This is
+the fix owed to the next perception receipt: `-rs` on the `test` gate, or a
+`--skip-report` artefact beside the log.
+
+**What CAN be said from the record is arithmetic, and it is worth saying
+because it proves the two counts are not even the same KIND of thing**
+(measured here, from the archived logs and the tree at origin/main, labelled as
+a separate read and not as the receipt's):
+
+- Main run: `10360 passed + 16 skipped + 1 xfailed + 17 deselected` = **10,394**.
+- Replay-alone run: `5 passed + 2 skipped + 10387 deselected` = **10,394**.
+- But the replay run's progress line is `...s..` (`gates/test.log:1204`) --
+  **six characters for seven reported outcomes**.
+- And `-m replay` can only select six items: `tests/replay/test_perception_gate.py`
+  is the ONLY file in the tree carrying `@pytest.mark.replay` (3 occurrences,
+  at `:160`, `:439`, `:628`, measured by `git grep` over `d3ca9ba4`), each
+  `@pytest.mark.parametrize` over `SEQUENCES`, which holds **2** entries
+  (`:50-53`). 3 x 2 = 6.
+
+**So one of the two "skips" in the replay gate is not an arm at all: it is a
+MODULE skipped at import, which pytest counts and the progress line never shows,
+and which no `-m` expression can deselect.** Reconciled: 6 items + 1 module
+skip = 7 outcomes, and 10,387 deselected + 6 selected items = 10,393 items in
+both runs, with the module skip the 16th skip of the main run as well.
+
+**And the module is identifiable, by elimination over the tree rather than by
+guessing.** Three column-0 `pytest.importorskip` calls exist in `tests/`:
+`tests/body/test_shell_wsclient.py:29` (`websockets.sync.server`),
+`tests/rules/test_perception_frame_snapshot.py:20` (`numpy`) and
+`tests/rules/test_perception_sev.py:81` (`cv2`). Measured here in the live venv
+the receipt used: `numpy` RESOLVES, `websockets.sync.server` RESOLVES, **`cv2`
+does not**. So the module-level skip in both runs is
+`tests/rules/test_perception_sev.py` -- **the same 34-arm file the
+`test-overlay` gate then ran green under its overlay** (5.6). The file is
+counted once as a skip in each pytest run and its 34 arms are collected by
+neither.
+
+**The transferable half: without `-rs`, a skip COUNT cannot tell an arm that
+skipped itself from a file that was never collected, and the two have different
+cures.** The count said `2`; the tree says one arm and one file. That is the
+seventh layer of the empty-instrument family and it was caught here by
+arithmetic on a progress line, which is not a reliable instrument either --
+which is why the fix is `-rs`, in the receipt, and not a cleverer reading.
+
+---
+
+## 5.8 Step 4: the publish, and IN FORCE verified rather than inferred
+
+**Done by the orchestrator at 09:0xZ; the evidence below is re-measured here
+against the running processes and the live tree.**
+
+- The live tree was fast-forwarded to `ee9bfeb3` (31 commits, 0 ahead, clean)
+  and is still there: `git rev-parse HEAD` = `ee9bfeb3`, and `git status
+  --porcelain` over the two changed perception sources is empty (measured
+  here). The code is identical to origin/main's current head `d3ca9ba4`, which
+  is docs-only on top of it.
+- The quiet gate was OPEN on all five clauses at the sanctioned `--window-seconds
+  900` (his quiet 7,619.7 s, last turn 2026-10-25T06:57:14.286Z; measured by
+  the orchestrator, not re-taken here -- re-running it would itself have been a
+  live read).
+- **The order held and the socket race of 2026-10-17 did not occur**: the
+  store socket answered after 1.332 s on 2 probes before perception was started
+  (measured by the orchestrator). Measured here from `/proc`, the children's
+  start times are **brain 2026-10-25T09:05:13.760Z** (pid 1929349,
+  `/home/ryan/Repos/Hexapod/.venv/bin/python3`) and **perception
+  2026-10-25T09:05:16.450Z** (pid 1929479, under the unit's uv overlay) -- brain
+  first, 2.69 s apart.
+- **IN FORCE, and this is the part that is verified rather than inferred.** The
+  two changed perception sources have mtime **2026-10-25T09:03:46Z**
+  (`tick.py` 09:03:46.521Z, `ingest_head.py` 09:03:46.518Z, measured here),
+  which is **90 s before** the perception child started, so the process
+  necessarily imported this content. And the content carries the landing:
+  `_recompute(self, now: float, *, fresh: bool)` at
+  `perception/src/perception/ingest_head.py:1412`, `"blind_for_s":
+  _span_s(self._fault_started_ts, at)` at `perception/src/perception/tick.py:1324`,
+  and the always-present stop keys at `tick.py:1736`/`:1745` -- each line
+  re-resolved at origin/main `d3ca9ba4` and present byte-identically in the
+  live tree.
+- **Three other landings went live in the same restart**, and their rows move
+  here with 274's (5.12): 272's console reader (`camera_outage` in
+  `brain/src/brain/console/perception_views.py`, code commit `a929547d`, an
+  ancestor of `ee9bfeb3`, measured here), 277's picker skip
+  (`brain/src/brain/mind_loop/brief.py:518`, code `199ffea5`, an ancestor;
+  the file's mtime is 2026-10-24T20:48:26Z, 12.3 h before the brain child
+  started), and 260's reply-window base (planning's prose, section 3).
+- Step 5 restarted nothing, wrote nothing to the live tree, and took no write
+  lock on the store: every store read was `mode=ro` with `PRAGMA query_only=ON`.
+
+---
+
+## 5.9 The first real recovery after the publish does not exist yet, and the absence is not a reading about the fix
+
+**The anchor, re-measured here at 2026-10-25T09:17:50Z: `camera_recovered` is
+39 rows all-time, max id 2883330, and `COUNT(*) WHERE id > 2883330` is 0.** So
+no recovery row has been written since the publish, and **any row with
+`id > 2883330` is post-publish** -- that is the query, recorded here so the
+next reader does not have to re-derive the anchor.
+
+The newest row remains the one 274's Why names: id 2883330, `ts
+2026-10-24T04:59:42.444Z`, `was frozen`, `since 2026-10-23T22:57:25.524Z`, `at
+2026-10-24T04:59:42.437Z`, `seq 5542031`, `etag "beb54217-j5542031"`.
+
+**And the control says why the zero is ABSENT and not clean: there has been
+nothing to recover from.** `camera_fault` rows with `id > 2883330`: **0**. The
+newest fault row of any kind is id 2883328, `ts 2026-10-24T04:59:36.312Z`. The
+camera has not faulted since, so the new writer has had no fault to hold and no
+fresh frame to close one with. **An effect's absence is not evidence about its
+cause**: this says nothing yet about whether the fix works, and it is left as
+an open reading rather than dressed as a pass.
+
+**The one post-anchor row there IS, and it is the convention's own control.**
+`tick_stopped` id 3003413, `ts 2026-10-25T09:05:15.219Z`, carries exactly
+`{"event": "tick_stopped", "at": ..., "ticks": 592106}` -- **no `camera`, no
+`camera_since`**. That is correct and it is the proof the convention is
+decidable: the row was written **1.231 s before the new child started**, by the
+outgoing PRE-fix process, and step 2's rule is that `absent` means an older
+build while `null` means no outage was open. The first stop of the new child
+will carry both keys, and if it does not, this row is the discriminator that
+says which of the two readings applies.
+
+**What will answer each open question, named with the state that would change
+it:** a `camera_recovered` row with `id > 2883330` carrying `blind_for_s`
+(step 3's key) answers "does the writer ship the field"; the same row's
+`$.at` being a fresh frame's receipt answers step 1; a `tick_stopped` row with
+`id > 3003413` carrying `camera`/`camera_since` answers step 2's seven; and
+brief 282's landing answers the eighth. None of them exists yet.
+
+---
+
+## 5.10 THREE INSTRUMENTS THAT PRINTED A TRUE SENTENCE ABOUT NOTHING: two corrections to the record, and one found here
+
+### 5.10.1 The push's `incoming paths (0)` line certifies nothing, and the substantive check is a hand one
+
+**The route asserts the incoming span and THEN rebases itself**, so it wants an
+un-rebased HEAD: `tools/push_gate.sh:1158` computes `mb=$(git merge-base HEAD
+origin/main)`, `:1159` runs `union_verdict "$mb" origin/main`, and `:1163` runs
+`git pull --rebase` (the whole route is `do_push_docs_union`,
+`tools/push_gate.sh:1145-1171`). **274's publish rebased by hand first**, which
+moved `merge-base HEAD origin/main` onto `origin/main` and left the gate
+asserting over an empty span: it printed `incoming paths (0)` and verdict 0
+over nothing.
+
+**The verdict that bears the claim is therefore a hand one, and it reproduces.**
+Re-run here from this worktree, `PYTHONPATH= python tools/union_check.py
+9f4dd787 9cc6f00a`, exit **0**:
+
+```
+incoming paths (6):
+    CLAUDE.md
+    docs/CURRENT.md
+    docs/HANDOFF-PLANNING-SESSION.md
+    docs/tasks/274-the-camera-recovers-on-paper-when-the-fetch-is-refused.md
+    docs/tasks/280-a-holds-due-time-travels-with-its-release-condition.md
+    docs/tasks/282-after-the-store-comes-back-the-camera-says-where-it-stands.md
+scanned 420 tracked files under tests/ and tools/
+READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+non-Python mentions (6), the weaker instrument, read by hand:
+    tools/arm_watcher.sh  mentions  CLAUDE.md
+    tools/camera_wayback.sh  mentions  CLAUDE.md
+    tools/four_gates.sh  mentions  CLAUDE.md
+    tools/nightly_receipt.sh  mentions  CLAUDE.md
+    tools/push_gate.sh  mentions  CLAUDE.md
+    tools/window_receipt.sh  mentions  CLAUDE.md
+```
+
+**The six "mentions" are six FILES and 46 mention LINES, and every one is
+prose.** Measured here: `arm_watcher.sh` 2, `camera_wayback.sh` 7,
+`four_gates.sh` 20, `nightly_receipt.sh` 2, `push_gate.sh` 9,
+`window_receipt.sh` 6 -- and **0 of 46 occur outside a `#` comment** (each
+hit's line, stripped of leading whitespace, begins with `#`). Zero reads, which
+is what the strong instrument already said.
+
+**And the code-subtree identity is the mechanical proof the rebase could not
+have moved code.** The 12 `CODE_SUBTREES` (`tools/push_gate.sh:102`: brain,
+mind, perception, body, console, tests, tools, deploy, prompts, Makefile,
+pyproject.toml, uv.lock), measured here by `git rev-parse <tree>:<subtree>`:
+
+| pair | same | differ |
+|---|---:|---:|
+| pushed tree `89272c17` vs receipted tree `fedbf4e7` | **12** | **0** |
+| the incoming span `9f4dd787` vs `9cc6f00a` | **12** | **0** |
+
+The second row is the one that matters for the rebase: a docs-only span moves
+no code subtree, whether or not anything was replayed onto it.
+
+**In the gate's favour, it printed its own zero denominator rather than hiding
+it** -- `incoming paths (0)` is on the record, which is how the emptiness was
+noticed at all. `tools/union_check.py` guards the SCANNED population
+(`:208-211` refuses fewer than `--min-tracked` files) and nothing guards the
+INCOMING one (`paths = []` returns 0 through `:195`, `:198`, `:212`, `:220`).
+
+**The record's state, and this is where it stands rather than what this writer
+proposes.** `docs/results/251-the-receipt-s-tests-do-not-read-the-live-container.md`'s
+2186-2200 part recorded this mechanism for the arm where origin had **NOT**
+moved, where an empty span is harmless. The complement -- origin HAD moved and
+six real paths sat unclassified -- is what 274's publish hit, and the planning
+session has already routed it: the handoff carries a RETRACTION at 09:03Z and a
+partial UN-RETRACTION at 09:08Z, and **brief 283**
+(`docs/tasks/283-the-push-gate-remembers-where-it-was-before-it-rebased.md`, on
+origin, after 280) now owns the fix: `--prepare` persists its pre-rebase HEAD
+(it keeps it in a shell variable at `tools/push_gate.sh:1099` and rebases at
+`:1100`, and nothing persists it), `union_check.py` refuses an empty incoming
+set when origin moved, and the denominator line names both populations. Nothing
+is proposed here; 274's record simply states that **the gate's line was vacuous
+on this push and the by-hand verdict is the one that carries the claim.**
+
+### 5.10.2 CLAUDE.md is NOT a `make lint` input, and three of the six paths were
+
+**Re-verified here at origin/main `d3ca9ba4`, because this is a correction of
+the record and the false half reached two sessions.** `make lint` is three
+commands (`Makefile:168-176`): `ruff check .`, `python tools/shadow_lint.py`,
+`python tools/record_check.py`. The first two are AST passes over Python and no
+`.md` file reaches them. `record_check.py`'s population is closed in three
+lines: `DOC = "docs/architecture/personality.md"` (`:43`), `FIRST_ENFORCED =
+176` (`:48`), and `tracked("docs/tasks")` / `tracked("docs/results")` filtered
+to numbers >= 176 (`:367-368`). **A grep for `CLAUDE` in that file at
+origin/main returns nothing at all** (measured here) -- the tool does not read
+CLAUDE.md, by name or by population.
+
+**So of `9cc6f00a`'s six incoming paths, THREE were lint inputs**: the briefs
+274, 280 and 282 (all numbered >= 176). `CLAUDE.md`, `docs/CURRENT.md` and
+`docs/HANDOFF-PLANNING-SESSION.md` were not. The union LINT is what covers the
+three, and it ran.
+
+**Two notes on where the false half lives, so the correction is not itself
+imprecise.** First, the planning session has **already appended** the
+correction -- `docs/HANDOFF-PLANNING-SESSION.md`'s 2026-10-25 09:03Z entry
+says it in its own words -- so the record now carries both halves, and per the
+house rule no dated row is rewritten. Second, the citation this writer was
+handed for the false claim, `docs/HANDOFF-PLANNING-SESSION.md:429`, **does not
+resolve to it**: at `ee9bfeb3` line 429 is the 2026-10-19 01:37Z entry and at
+`d3ca9ba4` it is the 2026-10-19 02:48Z one, and a grep of the whole handoff for
+a sentence putting CLAUDE.md inside `make lint` finds **only** planning's own
+correction (measured here). The false half was relayed in messages, not carried
+as a standing sentence in that file. **The correction above stands on the
+mechanism and not on the citation**, which is the only way a correction of the
+record can stand when the claim it corrects cannot be located in it.
+
+### 5.10.3 A third instrument that cannot see this landing: the audit-date check is EXEMPT on this very file
+
+**Found here while checking that the row moves below would pass the lint they
+are an input to.** `record_check.check_audit_date_is_not_stale`
+(`tools/record_check.py:254`) reds a results file that says a row moved and
+carries a landing date later than `personality.md`'s `Dated` line -- unless the
+file matches `NO_ROW_MOVED` (`:105`), in which case it `continue`s past it
+(`:279`). **This file matches.** The sentence is 0a.17's first bullet, which begins
+*"No audit row"* and goes on to say that nothing of the kind happened and that
+`personality.md` is untouched by step 0a -- true of step 0a, and load-bearing
+for every later step in the same file. Measured here, by running the committed
+regex over the file at origin/main: exactly **1** match.
+
+**AND THE QUOTATION HAD TO BE TRUNCATED, WHICH IS THE SAME FAULT ONE LEVEL
+UP.** The first draft of this subsection quoted that sentence in full. Re-run
+over the edited file, the regex then found **2** matches -- the original and
+this section's quotation of it -- so a correction that names the exemption
+would have re-armed it. The quotation above stops after three words
+deliberately, and the rule it obeys is already written down: re-run the grep
+after annotating any artefact something greps.
+
+So for 274's landing the audit-date clause is **vacuous**: it would not have
+caught a stale `Dated` line no matter what section 5 said. The `Dated` line is
+re-dated below because the convention requires it, **by hand and not because
+the gate asked**. The shape is a per-FILE check defeated by a per-STEP
+sentence, in a file whose steps land on different days -- the same family as a
+clause whose subject is absent, and the cure is a scope (the phrase read per
+section, or a positive "this file moves rows" assertion) rather than a better
+phrase. **Recorded, not fixed here, and not yet routed to any brief.**
+
+---
+
+## 5.11 Citations: one moved, with its own correction
+
+**`docs/results/251-the-receipt-s-tests-do-not-read-the-live-container.md`
+cites `tools/push_gate.sh:896-921` for `do_push_docs_union`; the function is at
+`:1145-1171` at origin/main today** (measured here). Two corrections to the
+pointer as it was handed to this writer:
+
+- The citation is at **`:2175`** of that file, not `:2166`. Line 2166 carries a
+  DIFFERENT citation, `tools/push_gate.sh:13-16` for the route's header
+  sentence, **and that one still resolves** (measured here at `d3ca9ba4`).
+- It is not one stale line but **six**: the table at `:2180-2184` cites
+  `:910-913`, `:914`, `:916`, `:918` and `:919-920` for the route's five steps,
+  all from the same pre-move numbering. The live equivalents are `:1158-1162`,
+  `:1163`, `:1165`, `:1167` and `:1168-1169`.
+
+They are a dated record of lines that were right when written and are left
+where they are, as 0a.14 leaves results 193 and 209, and as 0a.4 leaves 273's
+`--tail` figures. They go on the moved-citation pile; **the mechanical cure is
+the one already written down -- a published `file:line` travels with its blob
+hash or is re-resolved in the action that finalises the diff** -- and the pile
+is step 6's and 280 step 4's, not this section's.
+
+---
+
+## 5.12 Row 2.1, row 6.2, and the audit's date
+
+**Three audit rows move with this landing, not one.** 274's is this task's;
+272's and 277's were owed from their own landings and planning routed them
+here, because all three went live in the same ordered restart (5.8). The
+planning session owns the PROSE and has already written it -- `d3ca9ba4`
+re-tensed the section-2.1, section-3 and section-6.2 prose -- so this landing
+touches **only the audit rows and the `Dated` line**:
+
+- **Row 2.1** (`the blind room block names WHICH blindness`): 272's clause read
+  *IN THE TREE, NOT YET LIVE* and is corrected to LIVE from the 2026-10-25
+  09:05Z ordered restart; 274's clause is appended, with the step line and
+  `Results 274.`
+- **Row 6.2** (`curiosity`): 277's clause read *IN THE TREE, NOT YET LIVE
+  (gx10-2, 2026-10-24)* and is corrected to LIVE from the same restart, with
+  `Results 277.`
+- **Section 14's `Dated` line** moves 2026-10-24 -> **2026-10-25**, which the
+  convention requires of a push that moves a row and which this landing's own
+  lint would not have enforced (5.10.3).
+
+Row 2.1's `LIVE` status is unchanged by all of this, and no status word moves:
+the four-word column (`tools/record_check.py:55`) holds `LIVE` before and
+after, and every qualifier is in the note. Citations into `personality.md` are
+made **by row id and section number with no line numbers**, because the
+planning session is editing that file concurrently and a line number into a
+file under another writer's hand is stale before it is read.
+
+---
+
+## 5.13 The figures handed to this writer that did not reproduce
+
+Five, all re-measured against the store or the tree, and all recorded here
+rather than silently adopted:
+
+| handed to step 5 | measured here | the reading |
+|---|---|---|
+| census `26 FALSE / 13 REAL / 0 UNDETERMINED` | **25 / 13 / 1** by step 0's method, **26 / 13 / 0** by step 1's, differing on row 2147083 | two published censuses, one row apart; 5.2 |
+| `by state: error 39 / frozen 4 / dark 4` over the 39 closed | that is the **47**-outage census by `camera_fault.$.state`; the 39 recovered rows are `error 31 / frozen 4 / dark 4` by `$.was` | two denominators, one sentence; 5.1 |
+| `blind_for_s` understates on all **26 false** rows: 0.706 / 2.576 / 98.833 | the figures are exact **over the 26 NON-REAL rows**; FALSE-only (25) is 0.706 / **2.727** / 98.833 | a correct band under a wrong label; 5.3 |
+| `tick_summary` **54,817** rows | **54,997** at that same 09:04:55Z stamp; 55,019 at 09:26:53Z, of which 54,368 carry a non-null `$.last_fresh_ts` (651 NULL). The cadence is exactly **1 row per minute**, measured over the 30 minutes either side of the restart, so the 180-row difference is not drift | does not reproduce; 5.1's instrument note |
+| step 6's back edge `ran live` | the back edge sits below the success return and **did not execute**; the forward edge did | 5.5 point 1 |
+| the `--tail` cliff `measured 2026-10-24` | measured **2026-10-25** ~04:5x-05:37Z (0a.4), on a container started 2026-10-24T18:21:18Z | 5.5 point 3 |
+| `perception` child started `09:05:16.545Z` | **09:05:16.450Z** by `/proc` (`btime` + `starttime/CLK_TCK`), its uv parent at 09:05:16.080Z | 95 ms apart, two methods; either way 90 s after the sources were written, which is the load-bearing comparison; 5.8 |
+
+**And the instrument correction the brief asked for, which reproduces
+exactly.** `head_fetch_recovered` is **2 rows all-time**, ids **2205760** and
+**2883336** (measured here) -- adjacent to recovered rows 2205761 and 2883330 --
+so the brief's named step-0 instrument covered **2 of the 39** recovery
+boundaries. The complete substitute is `tick_summary.$.last_fresh_ts`, and its
+own denominator must travel with it: **55,019 rows, 54,368 with a non-null
+`$.last_fresh_ts`, 651 NULL**, at 2026-10-25T09:26:53Z. A count of a table a
+live writer is appending to is a reading with a timestamp, not a constant --
+which is why the two reads twelve minutes apart in this file differ by 22 rows
+and both are printed.
+
+---
 
 # 6. The routed items
 
