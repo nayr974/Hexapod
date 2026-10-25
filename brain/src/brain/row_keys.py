@@ -23,7 +23,7 @@ WHAT IS OWNED HERE AND WHAT IS MIRRORED.
     event names.
 
 THE MIRROR IS DUPLICATION BY CONTRACT, ON PURPOSE. `brain` must not import
-`perception` (`console/api.py:247`, `console/perception_views.py:1068`) and
+`perception` (`console/api.py:247`, `console/perception_views.py:1143`) and
 `perception` may take no dependency at all (`perception/pyproject.toml`: the
 workspace .venv is the live brain's, so a dependency added there is installed
 into a running process's environment at its next start). There is no package
@@ -3902,7 +3902,7 @@ GENERIC_KEYS: frozenset[str] = frozenset({
     # `state.body_pose` and are bare common words everywhere else: `yaw_deg`
     # is a field of `object_bearing`'s answer, of `refresh_target`'s, of the
     # v2 `gaze` and `look_at` frames and of this row, and
-    # `console/perception_views.py:1687` assigns `answer["yaw_deg"]` -- a
+    # `console/perception_views.py:1762` assigns `answer["yaw_deg"]` -- a
     # subscript the lint's shape rule flags whether it is a read or a write.
     # `moving` is on `base_state` as well as on `pose`. Linting them would be
     # the "fires on everything" failure the module's header warns about; they

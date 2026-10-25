@@ -189,6 +189,15 @@ FAULT_EVENT = CAMERA_FAULT
 #     2026-10-24: 26,554 fault rows, 0 with a NULL `$.since` (`typeof` says
 #     `text` for all 26,554), 47 distinct values, 39 with their own
 #     `camera_recovered` row, 8 with none, 39 + 8 = 47 exactly.
+#     WHY THOSE 8 ARE UNCLOSED, read 2026-10-25 for brief 274 step 2: 7 of
+#     them have a `tick_stopped` row within 300 s of their last fault row --
+#     the outage's start lives in the tick's memory, so stopping the child
+#     while a fault stands abandons it and the next child opens its own
+#     `since`. The 8th (2026-10-19T09:17:01.645Z) lost its closing row to a
+#     degraded store sink (`store_upgraded` 09:21:36.507Z, `degraded_s`
+#     170.016, `logged_rows` 22, `replayed` 0). Since 274 the abandoning
+#     `tick_stopped` row carries `camera` and `camera_since`, so a census can
+#     tell an abandoned outage from one still open.
 #   * "segment the fault rows into episodes on a 60 s gap". That gives 34
 #     episodes against the writer's own 47 and is the wrong instrument: it
 #     infers the grouping the writer already recorded.
@@ -203,7 +212,7 @@ FAULT_EVENT = CAMERA_FAULT
 # ALL 2,160 FAULT ROWS OF THE 2026-10-23/24 STALL CARRY `state='frozen'` with
 # `dark_s` exactly 0.0 (min equals max) -- the RARE state, 4 of 47 -- and
 # perception's self-heal is gated `if health.state != CAMERA_DARK: return None`
-# (`perception/ingest_head.py:1768-1769`, re-read in this worktree
+# (`perception/ingest_head.py:1820-1821`, re-read in this worktree
 # 2026-10-24), so NOTHING AUTOMATIC COULD HAVE FIRED for six hours. A console
 # rule that filtered to one state, or that spoke of a dark camera, would have
 # been silent for the whole outage this brief exists for.
@@ -599,28 +608,43 @@ def camera_outage(store: Any, *, now: float | None = None,
     counter whose meaning changes with the row it came from. Each carries a
     `*_from` string naming its own arithmetic.
 
-    **NOTHING HERE CALLS EITHER OF THEM A DURATION OF BLINDNESS.** Brief 272
-    shipped NO stored field for this: planning withdrew it on 2026-10-24 once
-    the boundary was measured, and the withdrawn work is under `bench/272/`.
-    The reason is `row_span_s`'s upper bound. `camera_recovered` fires on
-    `health.state == CAMERA_OK`, which `CameraHealth._recompute` reaches by
-    FALLING THROUGH its three fault branches rather than by seeing a frame --
-    the frozen branch is gated on `_error_since is None`, so a stop that makes
-    the daemon refuse a fetch blocks it while the error branch is not yet
-    armed. For the 2026-10-23/24 stall the row landed 04:59:42.437Z carrying
-    the STALE frame seq 5542031, while the first successful fetch was
-    04:59:50.380Z: `at - since` is 21,736.913 s against a true 21,744.856 s.
-    Trivial in size, wrong in KIND.
+    **AND `row_span_s` IS ONE FORMULA WITH TWO PROVENANCES, NOT A THIRD KEY.**
+    Brief 274 step 3 put the subtraction on the row: `camera_recovered` now
+    carries `blind_for_s`, `$.at` minus `$.since` computed by its writer
+    (`perception/tick.py:_publish`). It is the SAME arithmetic this reader was
+    doing, so it goes into the SAME key -- a `blind_for_s` beside a
+    `row_span_s` would be two names for one quantity, which is the fault
+    `open_for_s` and `row_span_s` were split to avoid in the other direction.
+    `row_span_from` says which of the two took the subtraction, and that is
+    the whole difference a reader needs.
 
-    AND IT IS NOT ONLY THE FROZEN CASE. Joining all 39 `camera_recovered` rows
-    to their outage's last `camera_fault` row (39 of 39 joined) and comparing
-    `$.seq` with `$.last_seq` -- equal means no new frame was seen -- gives:
-    `error` 17 stale / 10 new / 4 undetermined, `frozen` 4 stale / 0 new,
-    `dark` 3 stale / 0 new / 1 undetermined. So on most closed outages the
-    row's `at` is not the camera's return, which is why `row_span_caveat`
-    travels on the block beside the number: a figure's caveat is as citable as
-    the figure. `head_fetch_recovered` is the row that knows when fetches came
-    back, and brief 274 owns both the repair and the field.
+    **WHAT CHANGED UNDER IT, AND WHY A ROW WITHOUT THE FIELD STILL CARRIES THE
+    CAVEAT.** Before 274 `camera_recovered` fired on `health.state ==
+    CAMERA_OK`, which `CameraHealth._recompute` could reach by FALLING THROUGH
+    its three fault branches rather than by seeing a frame: a transition
+    between two failure kinds starts the new kind's 15 s window at `now` and
+    clears the old kind's, so all three were unavailable and the initialiser
+    won. For the 2026-10-23/24 stall the row landed 04:59:42.437Z carrying the
+    STALE frame seq 5542031 while the first successful fetch was
+    04:59:50.380Z: `at - since` 21,736.913 s against a true 21,744.856 s.
+    Trivial in size, wrong in KIND -- and not only on `frozen`: re-derived
+    2026-10-25 06:59Z over all 39 closed outages, 26 were closed by that
+    fall-through -- `error` 18, `frozen` 4, `dark` 4, against 13 real and 0
+    undetermined, 39 of 39 joined. 274 step 1 holds a fault
+    until a FRESH frame is observed, so on every row written since, `at` IS
+    the first fresh frame's receipt and `blind_for_s` is a duration of
+    blindness.
+
+    A row carrying no NUMBER in `blind_for_s` keeps the old caveat verbatim and
+    the console keeps subtracting, because that is every row written before the
+    fix. The writer always writes the key, `None` included, so its absence does
+    mean "an older build"; the branch below tests for a number rather than for
+    presence because a post-fix row with `None` there had no readable `since`
+    either, and the console's own subtraction of that row produces `None` too
+    -- the two routes agree on the one case where they differ in spelling. The
+    caveat on the block is REPLACED, never dropped: a figure's caveat is as
+    citable as the figure, and the post-fix sentence says what the number now
+    bounds.
     """
     at = _now() if now is None else float(now)
     miss: list[str] = [] if missing is None else missing
@@ -645,20 +669,26 @@ def camera_outage(store: Any, *, now: float | None = None,
         #: WHAT `row_span_s` BOUNDS, ON THE BLOCK ITSELF, so no consumer of
         #: this API can read the number without the caveat -- a figure's caveat
         #: is as citable as the figure, and this one is a difference in KIND
-        #: and not in size. `camera_recovered.at` is the instant the fault
-        #: STATE cleared, not the instant frames returned. Measured across all
-        #: 39 recovered rows by comparing the row's `$.seq` with its outage's
-        #: last fault row's `$.last_seq` (39 of 39 joined; equal means no new
-        #: frame was seen): error 17 stale / 10 new / 4 undetermined, frozen
-        #: 4 stale / 0 new, dark 3 stale / 0 new / 1 undetermined.
+        #: and not in size. THIS IS THE PRE-274 WORDING AND IT IS THE DEFAULT,
+        #: because it is true of every `camera_recovered` row written before
+        #: brief 274 landed and those are the rows a store already holds. The
+        #: closing branch replaces it when the row carries `blind_for_s`.
+        #: Re-derived 2026-10-25 06:59Z over the 39 closed outages by the
+        #: identity the row's `$.etag` carries against its outage's last fault
+        #: row's `$.last_etag` (a frozen identity, or both ABSENT with
+        #: `$.last_fresh_ts` ABSENT too, means no FRESH observation between
+        #: `since` and `at`): 26 false, 13 real, 0 undetermined -- error 18/13,
+        #: frozen 4/0, dark 4/0, 39 of 39 joined.
         "row_span_caveat": (
             "camera_recovered.$.at minus $.since, subtracted by this reader. "
+            "This row carries no $.blind_for_s, so it predates brief 274 and "
             "`at` is when the fault STATE cleared, NOT when frames returned: "
             "for the 2026-10-23/24 stall the row landed 04:59:42.437Z carrying "
             "the stale frame seq while the first successful fetch was "
-            "04:59:50.380Z. Across all 39 recovered rows only 10 carry a new "
-            "frame seq. Not a duration of blindness; head_fetch_recovered is "
-            "the row that knows when fetches came back (brief 274)."),
+            "04:59:50.380Z. Of the 39 closed outages all-time, 26 were closed "
+            "without a fresh frame. Not a duration of blindness on such a "
+            "row; head_fetch_recovered is the row that knows when fetches "
+            "came back."),
         "recoveries_capped": False,
         "line": "camera: no camera_fault row in this store",
         "reason": ("no camera_fault row has ever been written to this store, "
@@ -705,13 +735,47 @@ def camera_outage(store: Any, *, now: float | None = None,
         #: the outage's own ends -- a defect to SEE, and `max(0.0, ...)` would
         #: turn it into a 0.0 that reads as an instantaneous outage. Both ends
         #: are parsed, and a span is produced only when both parsed.
+        #: BRIEF 274 STEP 3: THE WRITER'S OWN SUBTRACTION, WHEN THE ROW HAS
+        #: ONE. `blind_for_s` is `$.at` minus `$.since` taken in
+        #: `perception/tick.py:_publish`, and since step 1 `at` is the first
+        #: FRESH frame's receipt -- so on these rows the quantity is a
+        #: duration of blindness and may be called one. It lands in
+        #: `row_span_s` and NOT in a key of its own: one quantity, one key,
+        #: `row_span_from` naming who subtracted. `bool` is excluded before
+        #: the number test because `isinstance(True, int)` is true and a
+        #: flag in this field would otherwise publish as a 1.0 s outage.
+        stored = closing.get("blind_for_s")
+        if isinstance(stored, (int, float)) and not isinstance(stored, bool):
+            out["row_span_s"] = round(float(stored), 3)
+            out["row_span_from"] = (
+                "camera_recovered.$.blind_for_s, $.at minus $.since "
+                "subtracted by the WRITER (brief 274 step 3)")
+            out["row_span_caveat"] = (
+                "camera_recovered.$.blind_for_s, computed by the writer. "
+                "Since brief 274 step 1 a recovery is written only on a FRESH "
+                "frame, so $.at is that frame's receipt and this IS the span "
+                "no frame arrived in. $.since is the fault clock's own start, "
+                "NOT the moment the state flipped 15 s later: the last fresh "
+                "frame on a frozen outage, the first 503 or failed fetch on "
+                "the others -- so on those two it understates the gap since "
+                "the last frame by up to one tick period.")
+            #: AND HERE THE LABEL MAY SAY BLINDNESS, which is the sentence the
+            #: pre-274 branch below is forbidden from writing.
+            out["line"] = (f"camera: frames returned {closing.get('at')}, "
+                           f"blind for {out['row_span_s']} s since {since}")
+            out["reason"] = (f"a camera_recovered row carries the same $.since "
+                             f"({since}) as the newest camera_fault row; `was` "
+                             f"is {closing.get('was')!r}")
+            return out
+
         t0, t1 = _epoch(since), _epoch(closing.get("at"))
         span = None if t0 is None or t1 is None else round(t1 - t0, 3)
         if span is not None:
             out["row_span_s"] = span
             out["row_span_from"] = (
                 "camera_recovered.$.at minus $.since, subtracted by the "
-                "console (no stored field; see row_span_caveat)")
+                "console (the row carries no $.blind_for_s; see "
+                "row_span_caveat)")
             #: "fault cleared" AND "row span", NEVER "recovered after N s" or
             #: "blind for N s". The wording carries more weight than the
             #: arithmetic: on a frozen outage `at` is the app stop, so a label
@@ -826,9 +890,20 @@ def _camera(room: Mapping[str, Any] | None, rows: list[dict[str, Any]], *,
 #: TASK 114 PART D: the head camera's horizontal field of view, for the
 #: console's radar cone. The brain never imports perception, so the number is
 #: repeated here with its sources: `perception/pixel_scale.py:30` (IMX708 wide,
-#: sensor mode `R2304x1296at30fps`, "HFOV 98") and `perception/objects.py:913`,
-#: whose bearing formula is built on it. A constant, served beside the pose so
-#: the page never carries a second copy of it.
+#: sensor mode `R2304x1296at30fps`, "HFOV 98") and the bearing formula built on
+#: it, `theta = atan((cx - W/2) / f_x), f_x = (W/2) / tan(HFOV/2)`, which lives
+#: in `perception/room.py:311` (`bearing_rad`) and is PUBLISHED with both
+#: constants on `ObjectsStage.describe()`'s `"bearing"` block
+#: (`perception/objects.py:1346-1353`: `hfov_deg: 98.0`,
+#: `focal_px_at_1920: 834.52`, "reused, not re-derived"). A constant, served
+#: beside the pose so the page never carries a second copy of it.
+#:
+#: BRIEF 274: THE OLD CITATION HERE WAS `perception/objects.py:913`, "whose
+#: bearing formula is built on it". That line is `self._wall = wall`, and
+#: `objects.py` does not derive the bearing at all -- it imports `bearing_rad`
+#: and says so in its own header ("THE BEARING IS RE-USED, NOT RE-DERIVED").
+#: Both ends re-resolved in this worktree 2026-10-25. Found by the citation
+#: audit run for brief 274 step 6.
 HEAD_CAMERA_HFOV_DEG = 98.0
 
 #: How old the head pose may be and still aim the radar's cone. The body sends

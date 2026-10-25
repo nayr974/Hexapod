@@ -11,7 +11,7 @@
 # every one of those rows carries `state='frozen'` with `dark_s` exactly 0.0
 # (min equals max), and perception's own self-heal is gated
 # `if health.state != CAMERA_DARK: return None`
-# (`perception/ingest_head.py:1768-1769`), so the automatic path could not
+# (`perception/ingest_head.py:1820-1821`), so the automatic path could not
 # fire and did not. Ryan restarted the app himself at about 04:59:48Z.
 #
 # ============================================================================

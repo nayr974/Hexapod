@@ -9,7 +9,7 @@ mirror the brain reads them through, and `tests/rules/test_row_keys.py` holds
 the two equal.
 
 WHY THERE ARE TWO MODULES AND NOT ONE. `brain` must not import `perception`
-(`brain/console/api.py:247`, `brain/console/perception_views.py:1068`: "the
+(`brain/console/api.py:247`, `brain/console/perception_views.py:1143`: "the
 brain does not import `perception` anywhere"), and `perception` has no runtime
 dependencies on purpose (`perception/pyproject.toml`: a dependency added there
 is installed into the LIVE brain's venv at its next start). There is no
@@ -2273,7 +2273,7 @@ GENERIC_KEYS: frozenset[str] = frozenset({
     # `state.body_pose` and are bare common words everywhere else: `yaw_deg`
     # is a field of `object_bearing`'s answer, of `refresh_target`'s, of the
     # v2 `gaze` and `look_at` frames and of this row, and
-    # `console/perception_views.py:1687` assigns `answer["yaw_deg"]` -- a
+    # `console/perception_views.py:1762` assigns `answer["yaw_deg"]` -- a
     # subscript the lint's shape rule flags whether it is a read or a write.
     # `moving` is on `base_state` as well as on `pose`. Linting them would be
     # the "fires on everything" failure the module's header warns about; they

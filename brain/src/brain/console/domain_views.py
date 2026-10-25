@@ -636,7 +636,7 @@ def objects(store: Any, *, now: float | None = None,
         #: TASK 112 B.5: `map_bearing_deg` and `map_range_m` are derived from `x`
         #: and `y`, and `perception`'s object rows carry neither on this store --
         #: `IDENTITY_TF` means the bearing is the camera's and `x`/`y`/`z` are
-        #: "never written" (`console/perception_views.py:1007`). So both fields
+        #: "never written" (`console/perception_views.py:1082`). So both fields
         #: were null on every row with no reason beside them, which is the one
         #: thing this surface's `absent` exists to prevent.
         absent_objects["objects[].map_bearing_deg"] = (

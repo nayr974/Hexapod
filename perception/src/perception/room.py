@@ -193,7 +193,7 @@ BODY_FRAME = "body"
 #: WHY `entities.yaw` AND `entities.frame` ARE **NOT** MOVED INTO THAT FRAME BY
 #: THIS PART, WHICH IS A DECISION AND NOT AN OVERSIGHT.
 #:
-#: `brain/console/perception_views.py:1115` spells `IDENTITY_TF = "head_camera"`
+#: `brain/console/perception_views.py:1190` spells `IDENTITY_TF = "head_camera"`
 #: as its own literal and stamps it onto every `object_bearing` answer
 #: (`:1512`, `:1518`, `:1549`, `:1691`) WITHOUT reading the row's `frame`
 #: column. That route is the brain's half of `[LOOK:<ref>]` and it is live. So
@@ -210,7 +210,7 @@ BODY_FRAME = "body"
 #: durable `entities` row is untouched; and the remaining half is named here so
 #: the next slice does not have to rediscover why it stopped at this line.
 BODY_FRAME_BLOCKED_ON = (
-    "brain/console/perception_views.py:1115 stamps head_camera onto every "
+    "brain/console/perception_views.py:1190 stamps head_camera onto every "
     "object_bearing answer without reading the row's frame column"
 )
 

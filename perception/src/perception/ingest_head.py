@@ -224,10 +224,10 @@ RESTART_COOLDOWN_S = 3600.0
 # carry no information after the first.
 #
 # **WHY IT MUST BE A SKIPPED TICK.** `HeadIngest.poll()` is called from
-# `tick.py:886` INSIDE THE SINGLE-THREADED TICK, before the `for stage in
+# `tick.py:1207` INSIDE THE SINGLE-THREADED TICK, before the `for stage in
 # self.stages` loop that runs pose, detect, identify, assign, update, objects,
 # gist, sev, room, gaze, faces_feed and snapshot; and the loop already paces
-# itself (`tick.py:1256-1271`: tick, `next_at += period`, an overrun counter
+# itself (`tick.py:1703-1710`: tick, `next_at += period`, an overrun counter
 # with catch-up, then sleep to the deadline). So a backoff implemented as a
 # sleep, a longer `timeout_s`, or anything that blocks inside `fetch()` stalls
 # ELEVEN OTHER STAGES behind a dead camera -- and caveat 8's whole rule is that
@@ -319,7 +319,7 @@ def head_backoff_ceiling(fail_class: str) -> float:
 #: AND IT WOULD NOT HAVE BEEN A CAMERA FAULT, IT WOULD HAVE BEEN A DEAD TICK.
 #: `_note_failure` is called from inside `fetch()`'s `except`, whose whole
 #: contract is that the caller never sees the failure; a raise there escapes
-#: `fetch()` into `poll()` and into `tick.py:886`, which sits OUTSIDE the `for
+#: `fetch()` into `poll()` and into `tick.py:1207`, which sits OUTSIDE the `for
 #: stage in self.stages` try/except, so it takes the loop down. Perception
 #: would have stopped ticking overnight with the camera as the apparent cause.
 #:
@@ -824,9 +824,11 @@ class HeadFetcher:
         #: tree was green.
         #:
         #: `CameraHealth` HAD THE ANSWER AND I TOOK HALF OF IT. Its
-        #: `_fault_since_ts` uses the same expression, but `_recompute` returns
-        #: early on `state == self._state`, so it is computed ONCE AT THE
-        #: TRANSITION AND STORED, and `due_report()` returns the stored string.
+        #: `_fault_since_ts` uses the same expression, but `_recompute`
+        #: computes it ONCE AT THE OUTAGE'S START AND STORES IT -- it returns
+        #: early on `state == self._state`, and since brief 274 a change of
+        #: fault KIND leaves it alone -- and `due_report()` returns the stored
+        #: string.
         #: I copied the derivation and not the lifetime. It does not have this
         #: defect; nothing else in this module derives a published instant at
         #: read time (checked).
@@ -904,7 +906,7 @@ class HeadFetcher:
         against a tree whose unit arms were all green. `summary_row()` is a
         pure read of `WindowCounters` and has TWO callers --
         `write_summary()` and the replay's report assembly
-        (`tick.py:2219`) -- and `run()`'s `finally` calls the first before the
+        (`tick.py:2684`) -- and `run()`'s `finally` calls the first before the
         second. So a take inside `summary_row()` meant the replay's published
         report row read `attempts: 0, skipped: 0` over a run that attempted on
         every one of 370 and 682 ticks: the row lying about the replay in
@@ -1387,7 +1389,8 @@ class CameraHealth:
             # `_recompute` is still called below, so the state goes on ageing
             # toward `CAMERA_ERROR` on the clock while we stop probing --
             # which is the truth: the camera IS in error, we are simply not
-            # asking it again this tick.
+            # asking it again this tick. `fresh=False` below holds the standing
+            # fault, so a declined tick cannot end an outage either.
             #
             # WITHOUT THIS BRANCH A DEAD CAMERA READS HEALTHY. `SKIPPED` would
             # fall to the `else` below, which is UNCHANGED's branch: it clears
@@ -1404,9 +1407,9 @@ class CameraHealth:
             self._dark_since = None
             self._error_since = None
             self._consecutive = 0
-        self._recompute(now)
+        self._recompute(now, fresh=result.kind == FRESH)
 
-    def _recompute(self, now: float) -> None:
+    def _recompute(self, now: float, *, fresh: bool) -> None:
         """Pick the state. Dark beats error beats frozen; anything else is ok.
 
         Each fault needs its own window to have elapsed: a single 503 between
@@ -1419,6 +1422,30 @@ class CameraHealth:
         a fault row naming the wrong fault, which is exactly the confusion this
         class exists to end. Frozen means a healthy 200/304 underneath and
         only the encoder standing still.
+
+        **AND `CAMERA_OK` IS REACHED ONLY BY A FRESH FRAME, WHICH IS BRIEF
+        274 STEP 1.** The three windows above are what makes a fault, and
+        `CAMERA_OK` at the top is the initialiser for "no window has elapsed".
+        That initialiser is the right answer on the way INTO a fault and the
+        wrong one on the way out: a transition between two failure KINDS
+        starts the new kind's window at `now` and clears the old kind's, so
+        for the 15 s until the new window elapses all three branches are
+        unavailable and the state fell through to `CAMERA_OK` -- which
+        `tick.py:_publish` reads as "the camera came back" and writes a
+        `camera_recovered` row carrying the FROZEN frame's `etag` and `seq`,
+        because `last_fresh_etag`/`last_fresh_seq` are only ever assigned in
+        `observe`'s FRESH branch. Re-derived on the live store 2026-10-25 06:59Z over
+        all 39 closed outages, each `camera_recovered` row joined to the last
+        `camera_fault` row of its own `since` and the row's `$.etag` compared
+        with that row's `$.last_etag` -- a frozen identity, or both ABSENT with
+        `$.last_fresh_ts` ABSENT too, means no FRESH observation happened
+        between `since` and `at`: **26 false, 13 real, 0 undetermined**,
+        `error` 18/13, `frozen` 4/0, `dark` 4/0, 39 of 39 joined. So a fault,
+        once entered, is HELD until a
+        FRESH frame is observed, and `fresh` is the one thing only the caller
+        knows. It has no default: a new caller must say which it is, because a
+        wrong `False` holds a fault for ever and a wrong `True` re-opens this
+        defect.
         """
         state, since = CAMERA_OK, None
         if self._dark_since is not None and (now - self._dark_since) >= self._cfg.dark_after_s:
@@ -1434,11 +1461,36 @@ class CameraHealth:
             # A 304 streak with a healthy 200 underneath is a FROZEN camera and
             # is not the same fault as a dark one (caveat 8).
             state, since = CAMERA_FROZEN, self.last_fresh_mono
+        if state == CAMERA_OK and self._state != CAMERA_OK and not fresh:
+            # The standing fault is held, with its own `_fault_since` and its
+            # own report cadence, until a frame actually arrives. The camera's
+            # KIND of fault may be wrong for these 15 s -- an `error` row while
+            # the app has started answering 503 -- and that is the lesser of
+            # the two, because the alternative is a row saying the camera is
+            # well while no frame has arrived since `since`.
+            return
         if state == self._state:
             return
-        self._state = state
-        self._fault_since = since
-        self._fault_since_ts = None if since is None else _iso(time.time() - (now - since))
+        was, self._state = self._state, state
+        #: AND `since` ADVANCES ONLY ON LEAVING `ok`, WHICH IS THE OTHER HALF
+        #: OF STEP 1. `$.since` is the writer's own grouping key for an outage
+        #: -- `tick.py:_publish` keeps `_fault_started_ts` across kind changes
+        #: and `camera_recovered` closes exactly one `since` -- so a kind
+        #: change that re-anchored it would leave the second `since` with no
+        #: closing row for ever, and the console's join would read a WELL
+        #: camera as open and then stale. Before step 1 the false recovery hid
+        #: this by closing each kind separately. `mind/soma` already keeps this
+        #: rule for the same reason (rule 87, "the ok re-anchor happens only on
+        #: leaving ok"); the per-kind clocks stay available on the row as
+        #: `dark_s` and `frozen_s`, so nothing that wanted the current kind's
+        #: age has to read `since` for it.
+        if was == CAMERA_OK:
+            self._fault_since = since
+            self._fault_since_ts = (None if since is None
+                                    else _iso(time.time() - (now - since)))
+        elif state == CAMERA_OK:
+            self._fault_since = None
+            self._fault_since_ts = None
         self._last_report = None
 
     # ---- the ledger cadence ------------------------------------------------

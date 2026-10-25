@@ -166,7 +166,7 @@ LOOK_AT_PERSONS = False
 #: THIS IS NOT `PERCEPTION_OBJECT_BEARING_PERSONS`, AND BOTH LIVE IN
 #: `brain.env`. That one is `perception_views.OBJECT_BEARING_PERSONS`, read at
 #: MODULE IMPORT by the brain's own process -- its comment
-#: (`brain/console/perception_views.py:1325-1358`) says in terms that despite
+#: (`brain/console/perception_views.py:1400-1433`) says in terms that despite
 #: the prefix it belongs in `~/.config/hexapod/brain.env` and NOT in
 #: `perception.env`, "and the wrong-file mistake is the silent one". So this is
 #: two gates in one file, not two files.
@@ -303,7 +303,7 @@ def look_at_for(
         age_s = None
     # A row with no stamp cannot be aged and keeps the benefit of the doubt,
     # which is the rule `_persistence_now` already applies to an unstamped row
-    # (`perception_views.py:1315-1316`); a second spelling of that judgement
+    # (`perception_views.py:1390-1391`); a second spelling of that judgement
     # here would be the thing to argue with, not the silence.
     if age_s is not None and age_s > cap:
         # NOT "resolved to nothing". A refusal that says only that is

@@ -71,6 +71,9 @@ from perception.ingest_head import (  # noqa: E402
     under_test,
 )
 from perception.row_keys import (  # noqa: E402
+    CAMERA_RECOVERED as CAMERA_RECOVERED_EVENT,
+)
+from perception.row_keys import (  # noqa: E402
     FETCH_FAIL_CLASSES,
     FETCH_FAIL_REFUSED,
     FETCH_FAIL_UNREACHABLE,
@@ -99,6 +102,7 @@ from perception.tick import (  # noqa: E402
     PerceptionTick,
     StageRing,
     StoreSocketLedger,
+    _span_s,
     build_stages,
 )
 
@@ -484,6 +488,342 @@ def test_the_tick_writes_the_fault_line_and_the_recovery(fake_http):
     assert len(recovered) == 1
     assert recovered[0]["was"] == "dark"
     assert recovered[0]["seq"] == 2
+
+
+# =====================================================================
+# BRIEF 274 STEP 1: A RECOVERY IS WRITTEN ONLY ON A FRESH FRAME
+# =====================================================================
+#
+# `camera_recovered` has one writer (`tick.py:_publish`, "the recovery, once,
+# on the transition back") and it fires on `health.state == CAMERA_OK` with the
+# previous published state not OK. `CameraHealth._recompute` could reach
+# `CAMERA_OK` WITHOUT A FRAME: it is the initialiser for "no fault window has
+# elapsed", and a transition between two failure KINDS starts the new kind's
+# 15 s window at `now` while clearing the old kind's, so for those 15 s all
+# three fault branches are unavailable and the initialiser won. The row then
+# went out carrying `health.last_fresh_etag`/`last_fresh_seq`, which are
+# assigned ONLY in `observe`'s FRESH branch -- so it named the frame the outage
+# froze on and called it the camera's return.
+#
+# Re-derived on gx10-1's live store 2026-10-25 06:59Z by that identity, each
+# recovered row joined to the last `camera_fault` row of its own `since` (39 of
+# 39 joined): of the 39 closed outages all-time, 26 were closed with no FRESH
+# observation between `since` and `at` -- `error` 18, `frozen` 4, `dark` 4 --
+# against 13 real and 0 undetermined.
+#
+# THREE ARMS AND NOT ONE, because the branch that steals the state differs and
+# a guard on one arm would leave the other two:
+#
+#   A  `error` -> a 503. `observe` sets `_dark_since = now` and clears
+#      `_error_since`; the frozen branch is additionally gated on
+#      `_dark_since is None`, so it is blocked too.
+#   B  `dark` -> a transport failure. `_error_since = now`, `_dark_since`
+#      cleared, frozen blocked on `_error_since is None`.
+#   C  `frozen` -> a transport failure. The brief's named mechanism and the
+#      2026-10-24 stall: the frozen branch is blocked while `_error_since is
+#      not None` and the error window has not elapsed.
+#
+# A and B are ONE kind of evidence and C another. B and C are proven from the
+# store: on 7 of the 8 boundaries where one outage's `$.since` sits within
+# 100 ms of a recovered row's `$.at`, the successor's start is -0.002 s to
+# -0.082 s from it. **A IS DERIVED FROM THE CODE BY ELIMINATION AND NO ROW
+# COULD EVER HAVE RECORDED IT**: for `error` to clear, something must clear
+# `_error_since`, which only FRESH, DARK or UNCHANGED do; FRESH is refuted by
+# the stale identity on the row, UNCHANGED sends the state to FROZEN whenever
+# `last_fresh_mono` is set (true on all 17 `error` rows), and a 503 shorter
+# than `dark_after_s` writes no row anywhere. So A's arm is built from the path
+# and claims no row as its witness.
+#
+# EACH ARM DRIVES THE PRODUCTION PATH: a real `PerceptionTick`, a real
+# `HeadIngest`, the stub standing in for `http.client.HTTPConnection` only, and
+# the row read off the ledger the tick wrote it to. Nothing assigns a field on
+# `CameraHealth` and nothing calls `_recompute`.
+#
+# THE MUTATION THAT REDS EACH ARM is the fix removed: delete the
+# `state == CAMERA_OK and self._state != CAMERA_OK and not fresh` return from
+# `_recompute` and all three arms fail on their first assertion, which is the
+# pre-fix code and is how they were first seen to fail.
+
+
+def _install(monkeypatch, factory) -> None:
+    """Point the ingest module's `HTTPConnection` at `factory`, MID-RUN.
+
+    The two phases of a kind transition are two different stubs -- a script of
+    responses for 200/304/503 and a raising constructor for a transport
+    failure -- and the whole point of these arms is the instant the second
+    replaces the first.
+    """
+    import perception.ingest_head as ih
+
+    monkeypatch.setattr(ih.http.client, "HTTPConnection", factory)
+
+
+def _raising(exc: type[BaseException]):
+    """`RaisingConnection` with its exception set and its counter reset."""
+    RaisingConnection.built = 0
+    RaisingConnection.exc = exc
+    return RaisingConnection
+
+
+def _tick_for(clock, ledger, stage):
+    return PerceptionTick(
+        Config(), ingest=HeadIngest(Config(), decoder=CountingDecoder(), clock=clock),
+        stages=[stage], ledger=ledger, clock=clock, sleep=lambda s: clock.advance(s),
+    )
+
+
+def _run(tick, clock, seconds: float, *, step: float = 0.5) -> None:
+    end = clock.t + seconds
+    while clock.t < end:
+        tick.tick()
+        clock.advance(step)
+
+
+def _recovered(ledger) -> list[dict]:
+    return [r for r in ledger.rows if r["event"] == CAMERA_RECOVERED_EVENT]
+
+
+def test_an_error_camera_going_dark_is_not_a_recovery(monkeypatch):
+    """BRIEF 274 STEP 1, PATH A: `error` -> a 503 is not the camera coming back.
+
+    The 503 is the app ANSWERING with no frame, which is strictly worse news
+    than a timeout, and before the fix it read as a recovery for the 15 s until
+    `dark_after_s` elapsed.
+    """
+    clock = FakeClock()
+    ledger, stage = LogLedger(), RecordingStage("detect")
+    script = [frame_response(1)]
+    _install(monkeypatch, _script_factory(script))
+    tick = _tick_for(clock, ledger, stage)
+    tick.tick()                                   # one real frame: seq 1
+    assert stage.slots[-1].camera == CAMERA_OK
+
+    _install(monkeypatch, _raising(ConnectionRefusedError))
+    _run(tick, clock, 30.0)
+    assert stage.slots[-1].camera == CAMERA_ERROR, "the arm never reached `error`"
+
+    #: THE TRANSITION. 503s from here, so `_dark_since` is `now` and
+    #: `_error_since` is cleared on the first one the backoff lets through.
+    script.extend(dark_response() for _ in range(200))
+    _install(monkeypatch, _script_factory(script))
+    _run(tick, clock, 12.0)
+
+    assert _recovered(ledger) == [], (
+        "a 503 after a timeout wrote `camera_recovered`: the camera never "
+        "produced a frame")
+    assert stage.slots[-1].camera == CAMERA_ERROR, (
+        "the standing fault is held until a frame arrives, so the camera is "
+        "not `ok` while a 503 is being served")
+
+    #: AND THE HOLD IS NOT PERMANENT: once `dark_after_s` has elapsed on the
+    #: 503s the state becomes the new kind, which is the fault row's own answer.
+    _run(tick, clock, 20.0)
+    assert stage.slots[-1].camera == CAMERA_DARK
+    assert _recovered(ledger) == []
+
+
+def test_a_dark_camera_whose_fetch_starts_failing_is_not_a_recovery(monkeypatch):
+    """BRIEF 274 STEP 1, PATH B: `dark` -> a transport failure."""
+    clock = FakeClock()
+    ledger, stage = LogLedger(), RecordingStage("detect")
+    script = [frame_response(1)]
+    script.extend(dark_response() for _ in range(200))
+    _install(monkeypatch, _script_factory(script))
+    tick = _tick_for(clock, ledger, stage)
+    _run(tick, clock, 25.0)
+    assert stage.slots[-1].camera == CAMERA_DARK, "the arm never reached `dark`"
+
+    _install(monkeypatch, _raising(ConnectionRefusedError))
+    tick.tick()
+    clock.advance(0.5)
+
+    assert _recovered(ledger) == [], (
+        "the fetch starting to fail wrote `camera_recovered` off a camera that "
+        "was already dark")
+    assert stage.slots[-1].camera == CAMERA_DARK
+
+    _run(tick, clock, 20.0)
+    assert stage.slots[-1].camera == CAMERA_ERROR
+    assert _recovered(ledger) == []
+
+
+def test_a_frozen_camera_whose_fetch_is_refused_is_not_a_recovery(monkeypatch):
+    """BRIEF 274 STEP 1, PATH C: the brief's own sequence, and the 2026-10-24 stall.
+
+    "a frozen camera, then a refused fetch", red on the pre-fix code with the
+    row carrying the frozen `seq`. On the live store that row is id 2883330,
+    fired 04:59:42.437Z carrying seq 5542031 and the frozen salt, 145 ms after
+    a refused fetch and 8 s before the first fresh frame.
+    """
+    clock = FakeClock()
+    ledger, stage = LogLedger(), RecordingStage("detect")
+    script = [frame_response(1)]
+    script.extend(not_modified(1) for _ in range(400))
+    _install(monkeypatch, _script_factory(script))
+    tick = _tick_for(clock, ledger, stage)
+    _run(tick, clock, 25.0, step=0.125)
+    assert stage.slots[-1].camera == CAMERA_FROZEN, "the arm never reached `frozen`"
+
+    _install(monkeypatch, _raising(ConnectionRefusedError))
+    tick.tick()
+    clock.advance(0.5)
+
+    rows = _recovered(ledger)
+    assert rows == [], (
+        f"a refused fetch on a frozen camera wrote {rows}: the frozen frame's "
+        "own seq, published as the camera's return")
+    assert stage.slots[-1].camera == CAMERA_FROZEN
+
+    _run(tick, clock, 20.0)
+    assert stage.slots[-1].camera == CAMERA_ERROR
+    assert _recovered(ledger) == []
+
+
+def test_the_recovery_is_the_first_fresh_frame_and_carries_the_blind_span(
+        monkeypatch):
+    """BRIEF 274 STEPS 1 AND 3: `at` is the fresh frame's receipt, and the field.
+
+    The positive control for the three arms above -- a "never" is checked
+    against a case built to succeed -- and step 3's `blind_for_s` on the same
+    row, because the field is only honest once `at` is the camera's return.
+    The outage here crosses a KIND boundary (frozen, then refused) so the arm
+    also pins that `since` is the FIRST fault's start and not the last kind's:
+    one outage, one row, one span.
+    """
+    clock = FakeClock()
+    ledger, stage = LogLedger(), RecordingStage("detect")
+    script = [frame_response(1)]
+    script.extend(not_modified(1) for _ in range(400))
+    _install(monkeypatch, _script_factory(script))
+    tick = _tick_for(clock, ledger, stage)
+    _run(tick, clock, 25.0, step=0.125)
+    assert stage.slots[-1].camera == CAMERA_FROZEN
+
+    _install(monkeypatch, _raising(ConnectionRefusedError))
+    _run(tick, clock, 30.0)
+    assert stage.slots[-1].camera == CAMERA_ERROR
+
+    fresh = [frame_response(2)]
+    fresh.extend(not_modified(2) for _ in range(40))
+    _install(monkeypatch, _script_factory(fresh))
+    _run(tick, clock, 12.0)
+
+    rows = _recovered(ledger)
+    assert len(rows) == 1, f"one outage, one closing row: {rows}"
+    row = rows[0]
+    #: THE FRESH FRAME's identity, not the frozen one's. This is the whole
+    #: discriminator the census used on the live rows.
+    assert row["seq"] == 2 and row["etag"] == '"6aa488c3-j2"'
+    assert row["was"] == CAMERA_ERROR, "the last kind the outage wore"
+    #: `since` IS THE FIRST FAULT'S START. `tick.py:_publish` keeps
+    #: `_fault_started_ts` across kind changes, so the outage is one row and
+    #: not one per kind -- and the false close used to clear it, which is how
+    #: 7 of the 47 distinct `$.since` on the live store are fragments of an
+    #: outage that was already open.
+    faults = [r for r in ledger.rows if r["event"] == "camera_fault"]
+    assert row["since"] == faults[0]["since"]
+    assert {f["state"] for f in faults} == {CAMERA_FROZEN, CAMERA_ERROR}
+    #: AND EVERY FAULT ROW OF THE OUTAGE CARRIES THE SAME `since`, WHICH IS
+    #: STEP 1's OTHER HALF. `camera_recovered` closes exactly one `since`, so
+    #: a kind change that re-anchored `camera_fault.$.since` would leave the
+    #: second one unclosed for ever and the console's join would read a well
+    #: camera as open and then stale. Before the fix the false recovery hid
+    #: that by closing each kind separately, so this arm is not a tightening
+    #: of the old behaviour -- it is the hole the fix would otherwise open.
+    #:
+    #: THE MUTATION: restore the unconditional `self._fault_since = since` in
+    #: `_recompute` and this set has two members.
+    assert {f["since"] for f in faults} == {row["since"]}, (
+        f"one outage wore two `since` values: "
+        f"{sorted({f['since'] for f in faults})}")
+
+    #: STEP 3's FIELD, computed by the writer and equal to the subtraction
+    #: every reader was doing for itself.
+    assert row["blind_for_s"] == _span_s(row["since"], row["at"])
+    assert row["blind_for_s"] > 15.0, row["blind_for_s"]
+
+
+# ------------------------------------------------- brief 274 step 2: the stop
+
+
+def test_a_tick_stopped_while_faulted_names_the_outage_it_abandons():
+    """BRIEF 274 STEP 2: the path 7 of the 8 unclosed outages took.
+
+    Only `camera_recovered.$.since` closes a `camera_fault.$.since`, and the
+    start lives in `_fault_started_ts` in the child's memory. Stop the child
+    mid-fault and that start is gone: the next child opens its own `since`
+    (5 ms after its own `tick_started` on 2026-10-18T02:29:02Z, read from the
+    live store) and nothing ever writes a row carrying the old one. Read
+    2026-10-25 over the 8 unclosed `$.since` all-time, 7 have a `tick_stopped`
+    within 300 s of their last fault row; the 8th lost its closing row to a
+    degraded store sink (`store_upgraded`, `replayed` 0).
+
+    NO RECOVERY IS WRITTEN HERE AND THAT IS THE POINT: the outage really was
+    open at the stop. What was missing is the record that it was abandoned, so
+    `tick_stopped` now carries the standing fault's state and start.
+
+    THE MUTATION: drop `camera_since` from the row (or hard-code it to `None`)
+    and the `camera_since == faults[0]["since"]` assertion reds.
+    """
+    clock = FakeClock()
+    ledger = LogLedger()
+    import perception.ingest_head as ih
+
+    original = ih.http.client.HTTPConnection
+    try:
+        ih.http.client.HTTPConnection = _raising(TimeoutError)
+        tick = _tick_for(clock, ledger, RecordingStage("detect"))
+        ticks = {"n": 0}
+
+        def stop() -> bool:
+            #: `run()` paces itself off `period_s` (1/14 s at the live
+            #: `pull_hz`), so the count is the one that carries the clock past
+            #: `dark_after_s` 15 s and into a standing fault: 400 ticks is
+            #: ~28.6 s.
+            ticks["n"] += 1
+            return ticks["n"] > 400
+
+        tick.run(stop=stop)
+    finally:
+        ih.http.client.HTTPConnection = original
+
+    faults = [r for r in ledger.rows if r["event"] == "camera_fault"]
+    assert faults, "the arm never reached a fault"
+    stopped = [r for r in ledger.rows if r["event"] == "tick_stopped"]
+    assert len(stopped) == 1
+    assert stopped[0]["camera"] == CAMERA_ERROR
+    assert stopped[0]["camera_since"] == faults[0]["since"], (
+        "the stop row does not name the outage it is abandoning, so the "
+        "`camera_fault.$.since` it leaves open has no closing record of any "
+        "kind")
+    assert _recovered(ledger) == [], (
+        "a stop is not a recovery: no frame arrived")
+
+
+def test_a_tick_stopped_on_a_well_camera_says_so_rather_than_being_silent(
+        fake_http):
+    """The complement, and it is why both keys are always written.
+
+    `camera_since: null` says this child stopped with no outage open; the keys
+    ABSENT says the row predates 274. A conditional key cannot tell a reader
+    those apart, and they are the two answers the row exists to separate.
+    """
+    fake_http.extend(frame_response(i) for i in range(1, 30))
+    clock = FakeClock()
+    ledger = LogLedger()
+    tick = _tick_for(clock, ledger, RecordingStage("detect"))
+    ticks = {"n": 0}
+
+    def stop() -> bool:
+        ticks["n"] += 1
+        return ticks["n"] > 5
+
+    tick.run(stop=stop)
+
+    stopped = [r for r in ledger.rows if r["event"] == "tick_stopped"]
+    assert len(stopped) == 1
+    assert stopped[0]["camera"] == CAMERA_OK
+    assert "camera_since" in stopped[0] and stopped[0]["camera_since"] is None
 
 
 # ------------------------------------------------------------ the minute summary
@@ -1418,7 +1758,7 @@ def test_the_backoff_is_a_skipped_tick_and_the_other_stages_keep_ticking(
         raising_http):
     """THE ARM FOR THE CONSTRAINT THE BRIEF DOES NOT STATE.
 
-    `HeadIngest.poll()` is called from `tick.py:886` inside the
+    `HeadIngest.poll()` is called from `tick.py:1207` inside the
     single-threaded tick, BEFORE the `for stage in self.stages` loop, and the
     loop already paces itself. So the backoff must be a DECISION NOT TO
     ATTEMPT, taken before the fetch; implemented as a sleep, a longer
@@ -1636,7 +1976,7 @@ def test_the_schedule_survives_an_outage_longer_than_a_float_exponent():
 
     AND IT WOULD NOT HAVE LOOKED LIKE A CAMERA FAULT. `_note_failure` runs
     inside `fetch()`'s `except`, whose contract is that the caller never sees
-    the failure, so the raise escapes into `poll()` and into `tick.py:886` --
+    the failure, so the raise escapes into `poll()` and into `tick.py:1207` --
     outside the `for stage in self.stages` try/except -- and takes the whole
     tick loop down with the camera as the apparent cause.
 
@@ -1738,7 +2078,7 @@ def test_the_counter_survives_a_summary_row_being_read_twice(raising_http):
     """THE ARM WHOSE ABSENCE PUBLISHED ZEROS INTO EVERY REPLAY REPORT.
 
     `summary_row()` is a pure read with TWO callers: `write_summary()` and the
-    replay's report assembly (`tick.py:2219`), and `run()`'s `finally` reaches
+    replay's report assembly (`tick.py:2684`), and `run()`'s `finally` reaches
     the first before the second. The first cut of this counter RESET inside
     `summary_row()`, so the replay's published report carried `attempts: 0,
     skipped: 0` over a run that attempted on every one of 370 and 682 ticks --

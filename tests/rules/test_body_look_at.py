@@ -513,7 +513,7 @@ def test_the_call_site_does_no_geometry_of_its_own():
 # "fails when it has not been seen in 60 s". It does not, and never has:
 # `object_bearing:1595` is `matches = fresh or matches`, `_located_objects` is
 # called with no `forget_th` by any caller, and `bearing_conf` is deliberately
-# the UNDECAYED confidence (`perception_views.py:1361-1369`) precisely so the
+# the UNDECAYED confidence (`perception_views.py:1436-1444`) precisely so the
 # Pi's 0.25 floor does not refuse an answer from memory.
 # `test_console_perception_views.py::
 # test_when_every_instance_has_decayed_the_durable_row_still_answers` has

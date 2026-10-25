@@ -981,7 +981,7 @@ def test_room_block_says_empty_and_stays_inside_its_budget():
 # the brain read it. `render_room` is the only function that turns
 # `state.room_now` into text for the model; a word-boundary grep found the key
 # read in exactly one other place in the whole brain
-# (`console/perception_views.py:562`, a JSON field the console fetches and does
+# (`console/perception_views.py:571`, a JSON field the console fetches and does
 # not draw). No decision anywhere said it should not be rendered: results 31
 # B.4.3 deferred it to the perception half, which delivered the fold onto the
 # row and named a *different* omission as its not-done item.

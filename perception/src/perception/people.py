@@ -1303,7 +1303,7 @@ class PeopleModel:
                     # 86 `tr:` episodes could not be joined to the `anon:` rows
                     # they became and 136 `tr:` rows sit with a NULL pid that
                     # did in fact resolve. The console's person story joins on
-                    # `was_key` (`perception_views.py:699`) and simply could not
+                    # `was_key` (`perception_views.py:729`) and simply could not
                     # see across this one.
                     #
                     # One field, `was_key`, in the same spelling, at the moment

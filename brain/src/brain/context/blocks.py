@@ -480,7 +480,7 @@ def _gist_line(room: Mapping[str, Any], *, now: float,
     run every 60 s since task 31 Part D. Until now nothing in the brain read it:
     `render_room` is the only function that turns `state.room_now` into text for
     the model, and the key appeared in exactly one other place in the whole
-    brain (`console/perception_views.py:562`, a JSON field the console fetches
+    brain (`console/perception_views.py:571`, a JSON field the console fetches
     and does not draw). A builder with no caller, at 1,407 successful calls a
     day.
 

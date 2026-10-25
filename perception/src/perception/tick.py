@@ -65,6 +65,7 @@ rows over the same one connection.
 from __future__ import annotations
 
 import base64
+import datetime as _dt
 import json
 import logging
 import os
@@ -1073,6 +1074,36 @@ def open_ledger(path: str | None = None) -> tuple[LedgerSink, str]:
     return sink, f"store socket {p}"
 
 
+def _span_s(since: str | None, at: str | None) -> float | None:
+    """`at` minus `since` in seconds, both store-contract ISO stamps.
+
+    BRIEF 274 STEP 3's ARITHMETIC, AND IT IS THE WRITER'S. `camera_recovered`
+    carries both ends already and every reader that wanted the length was
+    subtracting them itself -- `brain/console/perception_views.py`'s
+    `row_span_s` is that subtraction, named as derived because there was no
+    field. Computing it here makes it one formula with one provenance, and the
+    field is honest only because step 1 made `at` the first FRESH frame's
+    receipt: before that the two ends bounded the fault STATE and not the
+    blindness.
+
+    NOT CLAMPED AT ZERO, for the reason `perception_views` gives for its own
+    span: `since` is derived from a monotonic delta against `time.time()` and
+    `at` is a direct `utcnow()`, so a wall-clock step between them can order
+    the outage's own ends wrongly. That is a defect to SEE on the row, and
+    `max(0.0, ...)` would publish it as an instantaneous outage. `None` means
+    the span could not be taken -- an absent `since` or a stamp that does not
+    parse -- and never 0.0.
+    """
+    if not since or not at:
+        return None
+    try:
+        t0 = _dt.datetime.fromisoformat(since.replace("Z", "+00:00"))
+        t1 = _dt.datetime.fromisoformat(at.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return round(t1.timestamp() - t0.timestamp(), 3)
+
+
 # -------------------------------------------------------------------- counters
 
 
@@ -1268,12 +1299,29 @@ class PerceptionTick:
             self.ledger.append({"event": HEAD_FETCH_RECOVERED, **recovery})
 
         # 2. the recovery, once, on the transition back
+        #
+        # BRIEF 274 STEP 1 IS WHAT MAKES THIS ROW TRUE, AND IT IS NOT HERE.
+        # `health.state == CAMERA_OK` was reachable without a frame -- the
+        # initialiser `CameraHealth._recompute` fell through to on a
+        # transition between two failure kinds -- so this wrote "the camera
+        # came back" carrying `last_fresh_etag`/`last_fresh_seq` from the
+        # frame the outage froze on. Step 1 holds the fault until a FRESH
+        # frame is observed, so `at` below is the first fresh frame's receipt
+        # and the `etag`/`seq` are that frame's. The guard stays exactly as it
+        # was: the fix belongs where the state is decided, and a second
+        # freshness test here would be a predicate over the same quantity in
+        # two places.
         if health.state == CAMERA_OK and self._camera_was != CAMERA_OK:
+            at = utcnow()
             self.ledger.append({
                 "event": CAMERA_RECOVERED,
                 "was": self._camera_was,
                 "since": self._fault_started_ts,
-                "at": utcnow(),
+                "at": at,
+                #: BRIEF 274 STEP 3. How long no frame arrived, subtracted
+                #: HERE so no reader has to and so the one formula has one
+                #: owner. `None` when `since` is absent, never 0.0.
+                "blind_for_s": _span_s(self._fault_started_ts, at),
                 "etag": health.last_fresh_etag,
                 "seq": health.last_fresh_seq,
             })
@@ -1668,7 +1716,35 @@ class PerceptionTick:
                     self._on_stop(self._clock())
                 except Exception:  # noqa: BLE001 -- a failed save is not a failed shutdown
                     log.exception("perception: on_stop hook failed")
-            self.ledger.append({"event": TICK_STOPPED, "at": utcnow(), "ticks": self.ticks})
+            #: BRIEF 274 STEP 2, AND IT IS WHY 7 OF THE 8 UNCLOSED OUTAGES ARE
+            #: UNCLOSED. `camera_recovered.$.since` is the only thing that
+            #: closes a `camera_fault.$.since`, and the outage's start lives in
+            #: `_fault_started_ts`, in THIS process's memory. Stop the tick
+            #: while a fault stands and that start dies here: the next child
+            #: opens its own `since` (measured on the live store: 5 ms after
+            #: its own `tick_started` on 2026-10-18T02:29:02Z) and nothing ever
+            #: writes a row carrying the old one. Read 2026-10-25 over the 8
+            #: unclosed `$.since` all-time: 7 have a `tick_stopped` within
+            #: 300 s of their last fault row.
+            #:
+            #: THE OUTAGE WAS GENUINELY OPEN AT THE STOP, so this is not a
+            #: missing recovery -- writing one would be the fall-through defect
+            #: step 1 removes, in a new place. What was missing is the RECORD
+            #: that it was abandoned and by whom, and that is this row's to
+            #: carry: it is already the last row the child writes.
+            #:
+            #: BOTH KEYS ARE ALWAYS PRESENT. `camera_since: null` says this
+            #: child stopped with no outage open; the keys ABSENT says the row
+            #: was written by a build before 274. A reader cannot tell those
+            #: apart from a conditional key, and "absent" and "none" are the
+            #: two answers this row exists to separate.
+            camera = self.ingest.health.state
+            self.ledger.append({
+                "event": TICK_STOPPED, "at": utcnow(), "ticks": self.ticks,
+                "camera": camera,
+                "camera_since": (None if camera == CAMERA_OK
+                                 else self._fault_started_ts),
+            })
             self.ingest.close()
             closer = getattr(self.ledger, "close", None)
             if callable(closer):

@@ -92,7 +92,7 @@ def _initiate_calls() -> list[tuple[str, int, list[str]]]:
     """
     found: list[tuple[str, int, list[str]]] = []
     #: **PARSING EVERY PRODUCTION FILE EMITS TWO `SyntaxWarning`s THAT ARE NOT
-    #: MINE AND ARE WORTH NAMING.** `console/perception_views.py:1680` and
+    #: MINE AND ARE WORTH NAMING.** `console/perception_views.py:1755` and
     #: `context/blocks.py:736` carry `\w` inside a NON-RAW string, so every
     #: `ast.parse` of them warns "invalid escape sequence". Harmless at runtime
     #: (CPython keeps the literal) and invisible to `make lint`, because ruff's

@@ -373,7 +373,8 @@ def test_a_closed_outage_shows_the_rows_span_labelled_as_the_rows_span(
 ) -> None:
     """The pair, closed, from the closing row's own two stamps.
 
-    BRIEF 272 SHIPS NO STORED FIELD, so the console subtracts `at` from
+    THIS ROW CARRIES NO `blind_for_s`, which is every `camera_recovered` row
+    written before brief 274 landed, so the console subtracts `at` from
     `since` itself -- and the whole discipline available without a field is
     that the derivation NAMES ITSELF. `row_span_from` says who subtracted
     what, and the rendered line says "fault cleared" and "row span", never
@@ -387,7 +388,7 @@ def test_a_closed_outage_shows_the_rows_span_labelled_as_the_rows_span(
     assert out["state"] == pv.OUTAGE_RECOVERED, out
     assert out["row_span_s"] == STALL_SPAN_S
     assert "subtracted by the console" in out["row_span_from"]
-    assert "no stored field" in out["row_span_from"]
+    assert "no $.blind_for_s" in out["row_span_from"]
     assert out["recovered_at"] == STALL_AT
     assert out["was"] == "frozen"
     assert out["open_for_s"] is None, "a closed outage is not open for anything"
@@ -398,12 +399,88 @@ def test_a_closed_outage_shows_the_rows_span_labelled_as_the_rows_span(
     caveat = out["row_span_caveat"]
     assert "not a duration of blindness" in caveat.lower()
     assert "head_fetch_recovered" in caveat
-    assert "only 10 carry a new frame seq" in caveat
+    assert "26 were closed without a fresh frame" in caveat
 
     #: AND THE LINE ITSELF CLAIMS NOTHING ABOUT FRAMES RETURNING.
     low = out["line"].lower()
     assert "fault cleared" in low and "row span" in low
     assert "blind" not in low and "recovered after" not in low
+
+
+def test_a_row_carrying_blind_for_s_is_the_writers_span_in_the_same_key(
+    store: Store,
+) -> None:
+    """BRIEF 274 STEP 3: ONE QUANTITY, ONE KEY, THE PROVENANCE NAMING ITS OWNER.
+
+    `camera_recovered` now carries `blind_for_s` -- `$.at` minus `$.since`
+    computed by `perception/tick.py:_publish` -- and since 274 step 1 that
+    `at` is the first FRESH frame's receipt. So this reader takes the writer's
+    number INTO `row_span_s` rather than publishing a third key beside it:
+    `blind_for_s` and `row_span_s` would be two names for one quantity, which
+    is exactly the fault `open_for_s` and `row_span_s` were split to avoid in
+    the other direction.
+
+    AND THE TWO ROUTES ARE THE SAME FORMULA, asserted here rather than
+    assumed: the writer's field equals the console's own subtraction of the
+    same two stamps on the same row. That equality is what makes the key safe
+    to share; without it the console would be publishing one arithmetic under
+    the other's name.
+    """
+    row = _recovered_row(STALL_SINCE, STALL_AT, was="error")
+    row["blind_for_s"] = STALL_SPAN_S
+    _put(store, _fault_row(STALL_SINCE), row)
+    out = pv.camera_outage(store)
+
+    assert out["state"] == pv.OUTAGE_RECOVERED, out
+    assert out["row_span_s"] == STALL_SPAN_S
+    #: THE SAME NUMBER THE CONSOLE'S OWN SUBTRACTION GIVES.
+    assert out["row_span_s"] == round(
+        pv._epoch(STALL_AT) - pv._epoch(STALL_SINCE), 3)
+    assert "blind_for_s" in out["row_span_from"]
+    assert "by the WRITER" in out["row_span_from"]
+    assert "blind_for_s" not in out, "one quantity, one key"
+
+    #: THE CAVEAT IS REPLACED AND NOT DROPPED. The number is now a duration of
+    #: blindness, and what it still is NOT -- the span from the last frame, as
+    #: against the span from `since`, which is `dark_after_s` later -- is the
+    #: sentence that takes the old one's place.
+    caveat = out["row_span_caveat"]
+    assert "computed by the writer" in caveat
+    assert "only on a FRESH frame" in caveat
+    assert "the fault clock's own start" in caveat
+    assert "not a duration of blindness" not in caveat.lower()
+
+    #: AND HERE THE LINE MAY SAY IT.
+    low = out["line"].lower()
+    assert "frames returned" in low and "blind for" in low
+
+
+def test_a_blind_for_s_that_is_not_a_number_falls_back_to_the_subtraction(
+    store: Store,
+) -> None:
+    """A BOOLEAN IS NOT A SPAN, and `isinstance(True, int)` is true.
+
+    The branch tests for a number and excludes `bool` explicitly, because a
+    flag arriving in this field would otherwise publish as a 1.0 s outage --
+    a value that parses, charts and thresholds like a measurement. Anything
+    that is not a number falls to the console's own subtraction, which is the
+    pre-274 route and carries the pre-274 caveat.
+    """
+    #: ONE PAIR PER CASE, each with its own `since`, because the reader joins
+    #: the NEWEST fault row to the recovered row carrying the same `since` --
+    #: so three pairs in one store are three independent readings and not
+    #: three reads of the first.
+    for n, bad in enumerate((True, "21736.913", None)):
+        since = f"2026-10-23T22:57:2{n}.524Z"
+        row = _recovered_row(since, STALL_AT)
+        row["blind_for_s"] = bad
+        _put(store, _fault_row(since), row)
+        out = pv.camera_outage(store)
+
+        assert out["row_span_s"] == round(
+            pv._epoch(STALL_AT) - pv._epoch(since), 3), bad
+        assert "subtracted by the console" in out["row_span_from"], bad
+        assert "not a duration of blindness" in out["row_span_caveat"].lower()
 
 
 def test_a_closing_row_with_no_readable_at_is_absent_and_never_zero(

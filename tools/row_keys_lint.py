@@ -307,7 +307,7 @@ def scan_file(rel: str, reg: Reg) -> tuple[list[Finding], int]:
 
     with warnings.catch_warnings():
         # Two registered files carry `\w` inside a plain docstring
-        # (`perception_views.py:1382`, `blocks.py:558`) and Python warns on
+        # (`perception_views.py:1457`, `blocks.py:558`) and Python warns on
         # every parse. That is not this lint's business and it must not be
         # this lint's output.
         warnings.simplefilter("ignore", SyntaxWarning)
