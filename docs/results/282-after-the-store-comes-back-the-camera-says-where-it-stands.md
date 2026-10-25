@@ -1047,6 +1047,11 @@ red again on the same four findings. The push protocol's own clause applies: the
 box whose landing unblocks the most held work pushes first and the other
 re-receipts on the union.
 
+**TAKEN AND GREEN, 2026-10-25 23:08:54Z — §13.** The union receipt `gates282b`
+ran on the rebased tree and came back `sum-of-exits 0 over 5 gates`. The two
+paragraphs above stand as written: they were true of `gates282` on tree
+`927a7960`, and §13 is the later reading, not a correction of them.
+
 ---
 
 # 9. `personality.md` row 2.1: ABSENT, and the reason is the record's own rule
@@ -1059,7 +1064,9 @@ in 282's span** (§0). Nothing in that document changed. Three reasons, and the
 first two are decisive on their own:
 
 1. **This landing is not on origin, and the audit's own rule binds the row move
-   to the landing push.** CLAUDE.md: *a landing updates the section AND moves
+   to the landing push.** (**It is on origin as of 2026-10-25T23:20:00Z — §13.
+   The reasoning in this item was true when written and the row move is now
+   DUE, recorded as owed in §13.5 rather than taken retroactively here.**) CLAUDE.md: *a landing updates the section AND moves
    the audit row in the same push.* 282 has no push. **A row moved now would be
    re-tensed twice** — once for the red re-receipt and once for the publish —
    and that is precisely the reason results 275 §5.10 gave for not moving this
@@ -1226,3 +1233,148 @@ source and this file is Markdown. **`record_check` is the only one of the three
 whose subject includes a 176+ results file**, which is exactly why task 179 put
 it in `make lint`. Reporting all three as "green on this file" would be three
 verdicts where there is one.
+
+
+## 13 THE UNION RECEIPT, THE PUSH, AND THE READS THAT SAY IT IS IN FORCE
+
+Everything in this section is **measured on gx10-1 after the re-receipt**, and
+each figure is marked for where it was read.
+
+## 13.1 `gates282b`: FULL, five gates at 0, and the clock gate now says OK
+
+The tree under receipt is `fcfd1ad857371706014a58c534128caea4dac7ef` (HEAD
+`d83a8e42b3447c38fe9e4ba1de791aa2a1e8a7f3`), this file's commit **rebased onto
+`dfcd8305`**, which is gx10-2's census fix. Mode **FULL** by the classifier, for
+the same reason as before: `perception/src/perception/tick.py` is under
+`perception/`. Read from `/home/ryan/bench-archive/282b/gates282b.log`:
+
+    tree fcfd1ad857371706014a58c534128caea4dac7ef HEAD d83a8e42... dirty 0
+    GATE lint          exit 0
+    GATE test          exit 0
+    GATE test-overlay  exit 0
+    GATE test-orders   exit 0
+    GATE test-clock    exit 0
+    RECEIPT end 2026-10-25T23:08:54Z sum-of-exits 0 over 5 gates
+    mode agrees: this wrapper and the receipt header both say FULL
+    ######## DONE (mode=FULL four_gates=0 engine=0)
+
+**BOTH test invocations, not just the first** (`gates/test.log:1202` and
+`:1217`): `10451 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in
+637.56s` and `5 passed, 2 skipped, 10478 deselected, 2 warnings in 75.55s`.
+Reading only the first is the error this file's §8.5 was written against.
+
+**The clock gate's own verdict file** — the smallest file in the gate directory
+— now reads, identically at **+30, +180 and +400 days**:
+
+    OK: the 5 known artefacts and nothing else
+    test-clock: no literal in tests/ is inside a window the clock is
+      walking towards, out to 400 days.
+
+**That is the same instrument that produced the four CALENDAR FINDINGS of §8.2,
+run over a tree that carries the fix.** The allowlist was not touched to get
+there: `ARTEFACTS` is the same five ids, and `check()` reds on a STALE entry as
+well as an unexpected one (§8.4), so an allowlist edit could not have bought
+this verdict quietly.
+
+## 13.2 gx10-2's fix, verified here before the receipt was armed
+
+A peer's count is not this box's reading, so the fix was driven here first, in
+the rebased worktree, with `pytest_clock_shift` asserted importing from inside
+it (`/home/ryan/b282/wt/tools/pytest_clock_shift.py`):
+
+    +0   days: 17 passed in 1.40s   rc=0
+    +30  days: 17 passed in 1.26s   rc=0
+    +400 days: 17 passed in 1.19s   rc=0
+
+**The first attempt at that read returned `rc=1` at all three offsets with no
+summary line, and it was an instrument fault, not a red**: `pytest_clock_shift`
+lives in `tools/`, which `Makefile:250` puts on `PYTHONPATH` for the gate and
+which a hand-run does not inherit. `ModuleNotFoundError: No module named
+'pytest_clock_shift'` was in the log. **A broken instrument and a broken subject
+read alike; the log said which one this was.**
+
+## 13.3 ON ORIGIN
+
+    ANNOUNCE  gx10-1  --push  9 path(s)  tree fcfd1ad8...  at 2026-10-25T23:19:54Z
+      base dfcd8305  (merge-base HEAD origin/main; fetched 2026-10-25T23:19:54Z)
+    ON ORIGIN d83a8e42...  tree fcfd1ad8...  at 2026-10-25T23:20:00Z
+
+`push_gate.sh --push` was given the **tree id**, not a path. The push crossed
+this box's own green window (`refs/push-take/receipt-done-gx10-1-1792972367`),
+which is held for exactly that purpose, and released it afterwards.
+
+**The other box's hold was read as released from origin, not from a message**:
+`refs/push-take/receipt-gx10-2-1792970221` was **absent** from
+`git ls-remote origin 'refs/push-take/*'` at 23:19:29Z, and gx10-2's announced
+due time of 23:15:01Z had passed. The announcement went to both boxes with the
+base printed so either can re-derive it.
+
+## 13.4 IN FORCE, which a green receipt does not prove
+
+`git diff --name-only HEAD origin/main` over the live tree showed **`brain/src`
+(2 files) and `perception/src` (1)** moved, so this publish cost a restart; a
+docs-only move would not have.
+
+    live tree 36ba8c90 -> d83a8e42 by pull --ff-only, dirty 0
+    quiet gate: GATE OPEN (exit 0), five clauses; clause 5 courtesy WAIVED at
+      0 s by Ryan's 2026-10-03 ruling, his quiet 3573.8 s MEASURED and printed
+    ordered restart: brain.service 23:21:15 -> the store socket ANSWERED after
+      2.278 s (3 probes) -> perception.service 23:21:18
+    both units: active
+
+**The in-force instrument is each changed module's `.pyc` mtime against its own
+unit's `ExecMainStartTimestamp`, and all three land after it:**
+
+    brain.service      started 23:21:15
+      brain/.../store/__pycache__/store.cpython-312.pyc              23:21:15.773
+      brain/.../console/__pycache__/perception_views.cpython-312.pyc 23:21:16.007
+    perception.service started 23:21:18
+      perception/.../__pycache__/tick.cpython-312.pyc                23:21:19.061
+
+Perception's first minute: **4 journal lines, 0 WARNING, 0 ERROR**, then
+`tick_started` at 23:21:22.255Z and a `tick_summary` at 23:22:22.288Z over 567
+ticks with 462 fresh frames. **The gate was re-run chained to the restart**
+(`quiet_gate && restart_ordered`) rather than read and then acted on, because a
+verdict read minutes before an action is not the verdict that gated it.
+
+## 13.5 What this landing does NOT yet show, and what it now owes
+
+**282's late-close path has never fired on this robot.** Measured read-only
+against the live store, source-scoped:
+
+    SELECT count(*) FROM ledger WHERE source='perception' AND json LIKE '%late_close%';
+    -> 0
+
+and the newest `store_upgraded` row is **2026-10-19T09:21:36.507Z**, five days
+before this landing. **The window 282 instruments has not occurred since the
+code went in force**, so every claim in this file about the late close rests on
+its test arms and not on a live firing. This is the same owed shape as 275's
+first live rung: it is **OWED, not absent**, and it cannot be manufactured — it
+needs a real store outage with a camera outage open across it.
+
+**Also now due: the `personality.md` audit row.** §9 declined to move it because
+the audit's rule binds the move to the landing push and there was no push. There
+is one now, at 23:20:00Z, and the row did not move with it. The row's prose for
+this family was written by the planning session for 275, so the move is
+**recorded here as owed to that session** rather than taken unilaterally in a
+follow-up commit — but it IS owed, and this paragraph exists so the omission is
+in the record rather than only in the diff.
+
+## 13.6 Two instrument faults of mine at the arm, both caught before they decided anything
+
+**The replay arm's precondition is "no other pytest on the box", and my census
+of it counted itself.** `ps -eo args | grep '[p]ytest'` matched the shell running
+the pipeline, because my own `echo "pytest processes"` put the word in that
+shell's argv. It read **2**, then **3**, all of them its own subshells, and it
+refused to arm on a precondition that was in fact clean. **A pattern that can
+match the searcher counts a pool and calls it a population.** The cure is
+structural rather than a better regex: the pattern now lives in a script FILE,
+so no command line carries it, and it matches a pytest **entry point**
+(`-m pytest`, `/bin/pytest`) instead of the word anywhere in a line.
+
+**Then the positive control for the new census was blind.** The first control
+started a `--collect-only` that exited before the sample, so the census read
+**0 with nothing alive** — a zero that meant ABSENT. Re-run against a subject
+held alive across samples it read **COMPETING=1 while it ran and 0 after**, and
+only then was the 0 believed and the receipt armed. **A control that cannot see
+its own subject agrees with every verdict.**
