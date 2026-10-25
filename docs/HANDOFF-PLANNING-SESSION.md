@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 19:04Z: decision 113 ANSWERED ("clear the old 25 rows"): gx10-1 removes the 25 pre-277 object curiosity rows ahead of 282, archive first, dry run and live count asserted equal, keys named; the 7 activity rows stay. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.
+
 ## 2026-10-25 18:58Z: 246 step 1 ruled ancestor-aware (gx10-2's objection): refuse a differing shared-infrastructure file only when origin/main is not an ancestor of HEAD; a span that changes one prints AHEAD and proceeds. OPEN ON RYAN: 113 (clear or leave the 25 old object curiosities), the blindness trade (optional), 112 (d), the standing five.
 
 ## 2026-10-25 18:54Z: Ryan's ask answered by gx10-1's census: the object curiosities he sees are the 25 pre-277 rows (0 created since 09:05Z); one post-277 arm (`mouse`, 18:20Z) was a restart artefact, `_label_last_seen` being process memory. Brief 284 (gx10-2, after 246): seed the object path at boot as `identity_seed` does for people, activity arms meet the predicate, the console marks view arms and sorts by arm age. Decision 113 asked: clear the 25 or leave them. OPEN ON RYAN: 113, the blindness trade (optional), 112 (d), the standing five.

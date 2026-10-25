@@ -249,7 +249,10 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    environ; `recovery_arm_reason()` None = ARMED; perception's first minute 0
    WARNING 0 ERROR). 275 CLOSED but for the first live rung firing, owed to a
    real stall. 2.1 prose written (planning session); row 2.1 unchanged with its
-   reason in results 275's 5.10 part. Follow-up record 36ba8c90. NOW 282, then 249's data half, 282, 280, 283 (the push
+   reason in results 275's 5.10 part. Follow-up record 36ba8c90. Decision 113 ANSWERED 2026-10-25 19:04Z ("clear the old 25 rows"): the
+   removal of the 25 pre-277 `view.object` curiosity rows goes AHEAD of 282
+   (archive copy, dry run, live count asserted equal, keys named, after-count
+   0, console re-read). NOW that, then 282, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
