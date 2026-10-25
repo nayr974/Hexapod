@@ -1048,9 +1048,20 @@ class CameraRecoveryLadder:
                        OUTCOME_UNAVAILABLE):
             self._rungs_done.add(rung)
         row = self._row(rung, outcome, health, why=why, extra=extra)
+        #: EVERY FIELD OF THE WALK IS CLEARED HERE, AND IT IS NOT TIDINESS.
+        #: `_started`, `_steps`, `_app` and `_seq_before` are read by `_row`;
+        #: a value left standing would be published on the NEXT row, which may
+        #: be a refusal that started no walk at all -- `elapsed_s` measured
+        #: from a walk that ended minutes ago, `steps` listing calls this
+        #: decision never made. A figure about the wrong subject is worse than
+        #: an absent one, and every one of these fields is honestly None for a
+        #: decision that did not walk.
         self._phase = None
         self._deadline = None
         self._app = None
+        self._started = None
+        self._steps = []
+        self._seq_before = None
         return row
 
     def _row(self, rung: int, outcome: str, health: CameraHealth, *, why: str,

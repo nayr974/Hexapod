@@ -111,7 +111,11 @@ from tests.rules.test_camera_heal import Clock, FakeRobot, build_watcher
 
 # The fixtures brief 274 left, reused rather than re-spelled: a second copy of
 # a response script factory is a second place a script can be attached to the
-# wrong connection (task 229's own note on `_script_factory`).
+# wrong connection (task 229's own note on `_script_factory`). `dark_response`
+# is the one of them NOT taken: the 2026-10-23 stall was `frozen` throughout
+# and never `dark`, so an arm here that served a 503 would be testing a kind
+# this fixture is not about. The trigger covers all three kinds; the FIXTURE
+# is the brief's.
 from tests.rules.test_perception_ingest import (  # noqa: F401  (fixtures reused)
     CountingDecoder,
     FakeClock,
@@ -122,7 +126,6 @@ from tests.rules.test_perception_ingest import (  # noqa: F401  (fixtures reused
     _run,
     _script_factory,
     _tick_for,
-    dark_response,
     frame_response,
     not_modified,
 )
@@ -1049,3 +1052,48 @@ def test_the_ticks_read_leg_refuses_an_unbound_sink_rather_than_answering_empty(
     assert tick.recovery._query == tick._recovery_query
     assert inspect.signature(tick._recovery_query).parameters.keys() == {
         "table", "where", "order", "limit"}
+
+
+def test_a_refusal_after_a_walk_carries_no_field_of_that_walk():
+    """THE WALK'S FIELDS DO NOT SURVIVE ITS VERDICT, and this arm is here
+    because they did: `elapsed_s`, `steps`, `app` and `seq_before` are read by
+    the row builder, so a value left standing after one rung's verdict was
+    published on the NEXT row -- which may be a refusal that started no walk
+    at all. An `elapsed_s` measured from a walk that ended minutes ago, and a
+    `steps` list naming calls that decision never made: a figure about the
+    wrong subject, which is worse than an absent one.
+
+    Driven without the robot, because the subject is the ROW and not the walk:
+    rung 2 fires (the stub refuses at firing, which ends its walk), and then a
+    rung whose rate the floor refuses writes the next row.
+    """
+    clock = FakeClock()
+    ssh = SshRecorder(rc=1, text="sudo: a password is required")
+    ladder, cfg = _ladder(None, clock, run_ssh=ssh,
+                          env={SSH_KEY_ENV: "/k", SSH_TARGET_ENV: "u@h"})
+    #: RUNG 1 IS SPENT, SO RUNG 2 IS NEXT. The episode is seeded WITH the
+    #: rung: `consider`'s first act is to clear the spent rungs when the
+    #: outage's `$.since` differs from the one it holds, so seeding the set
+    #: alone is wiped on the way in -- and rung 1 would then fire, which from
+    #: a default `Config` means a real dial at 192.168.88.2 that the suite's
+    #: socket guard refuses. That refusal is the guard doing its job, and it
+    #: is how this seeding was found.
+    health = _FaultedHealth(CAMERA_ERROR, RUNG2_AFTER_S + 1.0)
+    ladder._episode = health.fault_since_ts
+    ladder._rungs_done.add(RUNG_APP_WAY_BACK)
+    fired = ladder.consider(health, None)
+    assert fired["rung"] == RUNG_DAEMON_RESTART
+    assert fired["outcome"] == OUTCOME_REFUSED_FIRING
+    assert fired["steps"] == [] and fired["elapsed_s"] is not None
+    assert fired["seq_before"] == 5_542_031
+
+    #: a new outage, inside the floor: a refusal that walked nothing
+    clock.advance(1.0)
+    row = ladder.consider(_FaultedHealth(CAMERA_ERROR, BOUND_S + 1.0,
+                                         since="2026-10-24T00:00:00.000Z"), None)
+    assert row["outcome"] == OUTCOME_REFUSED_RATE
+    assert row["elapsed_s"] is None, (
+        f"a refusal that started no walk reported {row['elapsed_s']} s of one")
+    assert row["steps"] == [], f"a refusal reported the last walk's steps: {row['steps']}"
+    assert row["app"] is None
+    assert row["seq_before"] is None
