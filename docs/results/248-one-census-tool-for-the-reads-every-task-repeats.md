@@ -1,0 +1,190 @@
+# 248: one census tool for the reads every task repeats
+
+Box gx10-2 (the build half), 2026-10-25. Brief
+`docs/tasks/248-one-census-tool-for-the-reads-every-task-repeats.md`
+(planning, 2026-10-22, on Ryan's order to cut token use). Serves none: an
+operational tool, so no `personality.md` row moves. The **first live run is
+gx10-1's** step 3, against the store this box does not have. Blobs:
+`tools/census.py` `49027be2`, `tools/quiet_gate.py` `1106d77c`,
+`tools/window_cost.py` `adea0996`.
+
+**Order note.** The brief says "Order on gx10-2: after 247". Planning reordered
+it on 2026-10-25 so that 246 and 247 follow gx10-1's 275 publish — an arm runs
+the LIVE tree's `tools/`, and 275 step 5 fast-forwards that tree, so a 246/247
+landing before it would put a rewrite of `four_gates.sh` into force on the
+other box mid-receipt. 248 runs first because it touches neither file.
+
+## 1. Step 0: the premises, and the four that do not reproduce
+
+**(a) THE WINDOW-COST READ IS ALREADY A TRACKED TOOL.** The brief asks for a
+`window-cost` subcommand implementing "193 step 7's window cost query as
+landed". It is landed — as `tools/window_cost.py`, with
+`read(db, *, start, end)`, its own `--self-test`, and stdlib-only imports.
+So the subcommand **delegates** and does not re-implement. Re-typing that SQL
+here would have been precisely the fault 248 exists to end, committed by 248
+itself, and it is pinned: `test_THE_WINDOW_COST_SUBCOMMAND_DELEGATES_AND_DOES_NOT_RESPELL`
+asserts `wc.read(` is called and that this file holds no `from runs` query
+of its own.
+
+**(b) THE CLASSIFIER'S CITATION POINTS ONE FUNCTION SHORT.** The brief cites
+`tools/quiet_gate.py:573-640` for "the turn-source classifier". That range is
+the CONSTANTS block (`TURN_SOURCES`, `RYAN_SOURCES`, `OVERHEARD_SOURCES`,
+`ROBOT_SOURCES`); the callable is `source_bucket` at `:648`. Both are
+imported. `quiet_gate.py` is stdlib-only, so importing it does not cost this
+tool its own `/usr/bin/python3` constraint — checked, not assumed.
+
+**(c) "THE THREE THE RULED CLASSIFICATION DOES NOT NAME" DOES NOT REPRODUCE.**
+Step 2 asks for a turns row per declared source "including the three the ruled
+classification does not name". There are none. The schema CHECK
+(`brain/src/brain/store/schema.sql:63-65`) and `TURN_SOURCES` agree exactly
+at seven values, and task 163 named `presence`, `iv_proposal` and
+`iv_proposal_deliver` in `ROBOT_SOURCES` on 2026-10-14 — eight days before
+the brief was written. The arm asserts the property that still has teeth:
+**every declared source lands in a bucket**, so a migration that appends one
+reds it. NULL is the eighth state and is named, not folded.
+
+**(d) THERE IS NO REDACTION HELPER IN THE TREE.** The brief says to read "the
+key-name redaction helper if one exists". None exists (looked for,
+2026-10-25). So the discipline is selection BY NAME at every call site, and
+the guard is a test rather than a helper.
+
+**A NAME THREE COMPONENTS SPELL IS SPELLED THREE WAYS.** `("voice", "web")`
+— his channels — is spelled independently in three tracked places:
+
+| where | name | form |
+|---|---|---|
+| `brain/src/brain/row_keys.py` | `HIS_TURN_SOURCES` | literal tuple |
+| `tools/quiet_gate.py` | `RYAN_SOURCES` | slice of `TURN_SOURCES` |
+| `tools/window_cost.py` | `HIS_SOURCES` | **bare literal** |
+
+while `quiet_gate.py`'s own comment on that slice says *"there is no second
+copy anywhere"*. It is the repo's own named fault — "a name two components
+both spell will be spelled two ways" — with the comment that denies it sitting
+on one of the copies. **248 does not repair it**: two of the three are outside
+this brief's named files, and `window_cost.py` is a file a receipt runs. It
+is PINNED instead, by
+`test_HIS_CHANNELS_ARE_SPELLED_THREE_TIMES_AND_THIS_PINS_THEM_EQUAL`, so the
+next divergence is loud; the repair wants an owner.
+
+**A fourth stale-citation note, for the record.** `quiet_gate.py:573` opens
+"THIS QUOTE HAS NOW GONE STALE TWICE, AND IT IS THE CITATION THE WHOLE DESIGN
+RESTS ON" — the schema quote above `TURN_SOURCES` was wrong twice while the
+tuple was right both times. That is the fifth instance this week of a comment
+outliving the code it describes, and the reason every citation in this file
+carries a blob.
+
+## 2. Step 1: the tool
+
+`tools/census.py`, stdlib only, `?mode=ro` by URI, the store path a
+required argument that is never derived. Six subcommands, each taking the
+window as two ISO bounds and printing **its query, its denominator and a
+control** beside the figure:
+
+| subcommand | reads | notes |
+|---|---|---|
+| `turns` | rows per day by `source`, bucketed by `quiet_gate.source_bucket` | control is the equal-length interval before |
+| `gates` | `source='gateway'`, `$.kind='gate'` by gate/admit/reason | **the key list prints first** |
+| `presence` | `person.enter`/`person.leave` per hour by rung | `json_type($.rung)` beside the count |
+| `window-cost` | **delegates to `window_cost.read`** | 193 step 7 has one owner |
+| `nightly` | `jobs` legs by `last_status` | prints that `jobs` is keyed, not a history |
+| `events` | `$.event` census over a source | **NULL bucket first**, `$.kind` beside |
+
+Three decisions worth stating:
+
+**Counts carry `json_type`.** An absent key and a JSON null are two rows and
+never one. 281's census turned on exactly this distinction (`last_noted` was
+json-null on 12 of 12, not absent, which made a design over it a design over
+an empty column), and 249's `attempts` reads 0 when absent — where absent and
+0 want different repairs.
+
+**The trailing `Z` is stripped, in a named function.** `ts` is ISO with a
+`T` and no zone suffix, so a bound written `...:00Z` drops every row in its
+own boundary second: `.` sorts below `Z`. `window_cost.py` strips for the
+same reason; this is the second place the rule must hold, which is why it is
+`bounds()` and not two `rstrip` calls. An arm asserts the ordering fact
+itself, so the reason survives the function.
+
+**`nightly` prints what its table is.** `jobs` is keyed, one row per job,
+not a run history (249's step 0), so each count is a leg's CURRENT state. A
+reader who thinks otherwise reads "2 error" as two failures rather than two
+legs now holding an error. The output says so.
+
+## 3. Step 2: the arms
+
+`tests/test_census.py`, **17 arms, all green**. Every fixture row is written
+by `Store.append` — the writer the brain itself calls — so no arm can pass
+against a shape the brain does not write. The tool is driven as a
+**subprocess through its own argv**, because a tool that passes when imported
+and dies at its argv is the `check_live.py` fault.
+
+**The mutant arm, and the proof it has teeth.**
+`test_NO_SUBCOMMAND_PRINTS_A_TEXT_BEARING_VALUE` seeds a transcript, a
+`turn_cut.partial`, a `tts_trace` clause list and a `curiosity.<slug>`
+state key, each carrying a sentinel that appears nowhere else, and asserts no
+subcommand's stdout contains it. Verified by mutation rather than by passing:
+replacing `gates`' key-by-name select with `select ledger.json` **reds it**,
+and restoring greens it again. A guard that has never been seen to fail is a
+preference.
+
+Also pinned: every subcommand is zero and does not crash on an empty store;
+every figure carries its query and a denominator; the key list precedes the
+counts; the NULL bucket precedes the named events; and a missing store exits
+non-zero **without creating the file** — on a box whose rule is that
+`hexapod.db` must not exist, a reader that creates an empty one is the whole
+fault.
+
+## 4. What is owed, and from where
+
+**Step 3 is gx10-1's**: each subcommand once over the last seven days, the
+outputs into this file as the tool's own tables, and one line per subcommand
+saying which earlier results file's hand-typed read it reproduces **or
+contradicts**. gx10-2 has no store, so every figure here is from fixtures and
+this file contains no live reading at all.
+
+The three-way duplication of `("voice", "web")` is recorded above and
+**unowned**: it wants a brief, and it is not this one.
+
+## 5. The receipt's mode, by the classifier
+
+The brief names no mode and this file does not pick one. `tools/receipt_mode.py
+--base origin/main --head HEAD` over the span's three paths returns **LIGHT**,
+and its reason line verbatim:
+
+    LIGHT: no perception path, no replay-marked test, no shared test
+    infrastructure, and nothing collected only by test-overlay
+
+Worth saying what LIGHT does not mean here, because gx10-1 and I both had it
+wrong this afternoon. A LIGHT receipt still runs the replay gate: `make test`
+is three commands, not one -- `tools/row_keys_lint.py`, then `pytest -q -m "not
+replay and not live"`, then `pytest -q -m replay` on its own (Makefile:67-71,
+"the row-keys lint, then the suite, then the replay gate ALONE"). So a LIGHT
+receipt is exposed to a replay SIGSEGV exactly as a FULL one is, and the mode
+says nothing about that exposure. The mode is about the five gates and the
+engine outage, not about which tests run.
+
+If this receipt's replay gate goes red, the attribution is the kernel census
+bounded to the child's window against interleaved controls at both trees
+(CLAUDE.md's re-run rule; a SIGSEGV is never re-run). The baseline for that
+read was taken on this box BEFORE the receipt, which is the half that is easy
+to lose: gx10-2 carries 559 `NV_ERR_NO_MEMORY` lines this boot and every one is
+`_memdescAllocInternal(pMemDesc) @ mem_desc.c` -- not one through
+`kgrctxAllocMainCtxBuffer -> kgrctxAllocCtxBuffers @ kernel_graphics_object.c`,
+the chain results 130 tallies 7-for-7 on gx10-1. Same `NV_ERR_NO_MEMORY`,
+different allocation path, so 130's chain is **the chain on gx10-1** rather
+than the chain. And the count is misleading without its distribution: all 559
+sit in one burst on 2026-10-24, 556 in the 20:00Z hour and 3 at 22:13:46Z, on a
+boot that started 2026-10-22, with nothing since. 559 reads as noise and is
+actually a quiet line with one historical spike, so on this box any NVRM line
+inside a replay child's window is signal. Read unprivileged with `journalctl
+-k`; `dmesg_restrict` is 1 here too and `journalctl -k` is still the route.
+
+**A count correction that applies to every skip figure in this file's
+neighbours.** `tests/rules/test_perception_sev.py:81` is a column-0
+`pytest.importorskip("cv2")`: it stops collection, so it is reported as one
+`skipped` and is not an item, and it is not deselected by `-m` because
+collection never reaches marker selection. Every selection in this repo
+therefore carries one free non-item skip. `pytest -m replay --collect-only -rs`
+on this tree prints `collected 10477 items / 10471 deselected / 1 skipped / 6
+selected` -- the replay population is SIX, and the seventh outcome in a replay
+log is that module. This is task 160 A.3's file and `tools/module_level_skips.py`
+declares the set; the finding is a pointer, not news.
