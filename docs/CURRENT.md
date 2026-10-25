@@ -205,9 +205,14 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    receipted tree fedbf4e7, pushed 89272c17 by `--push-docs-union`): the
    recovery writer fires on a fresh observation only, `tick_stopped` carries the
    camera state, step 6's ten receipt-script and comment repairs; 26 of 39
-   recoveries false, outages 47 -> 40 under the fix. NOW step 4 (the publish:
-   `restart_ordered`, replays, the 272/277 brain code going live with it),
-   then step 5 results. Step 0a was: `window_receipt.sh`'s serve wait
+   recoveries false, outages 47 -> 40 under the fix. PUBLISHED 09:05Z (step 4: live tree
+   ee9bfeb3, quiet gate OPEN on five clauses, `restart_ordered` brain then
+   perception, socket answered in 1.3 s; perception's child imports the new
+   files). LIVE with it: 272's stall row and console line, 277's object
+   narrowing, 260's reply-window base, 271 already live. NOW replays, then
+   step 5 results (40 outages, 26/13/0), then 275, 282, 280, 283 (the push
+   gate remembers its pre-rebase base; `union_check` refuses an empty incoming
+   set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
    FULL window would leave the restore guard armed. 272's code is on origin (a929547d, gates272c LIGHT, 10,273
    passed; results and row 2.1 owed). AHEAD OF 273: 276 (a read for Ryan's

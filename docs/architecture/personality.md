@@ -110,7 +110,10 @@ age is read before the camera flag, so a record nobody is writing says that
 nothing is watching, a fresh record with the camera down says the camera is not
 ok, and the first seeing block after a blind stretch says so once, so the robot
 does not carry a blind sentence forward as its own (230, live 2026-10-19 by
-gx10-1's corrected row).
+gx10-1's corrected row). A camera is RECOVERED only on a fresh observation,
+never on a fetch that was merely refused, and a perception stop carries the
+open outage so the next child can close it (274, live 2026-10-25: 26 of 39
+earlier recoveries were paper); the stall is one row and a console line (272).
 
 **2.2 The temporal stream.** The room row says what *is*; two slower readers
 say what is *happening*. The scene-event detector captures a moment on
@@ -245,7 +248,9 @@ it). The robot still answers the sentence that told it to be quiet (105, his
 word: *"Yes."*). Each candidate writes a `social.dismissal` row with the
 verdict, the probability, the phrase's index and the branch that acted, never
 the sentence. An OPEN conversation also closes thirty seconds after the robot
-last finished speaking with no reply (`unanswered`; 104, his word: *"Yes."*). "I'm busy" is on the candidate list ONLY -- the
+last finished speaking with no reply (`unanswered`; 104, his word: *"Yes."*;
+the base is the body's own last-audio row, re-stamped when the speaker
+finishes, not the turn's stamp: 260's second amendment, live 2026-10-25). "I'm busy" is on the candidate list ONLY -- the
 global `told_silent_at` damper and task 158's sibling flag read the
 unchanged seven, so the new phrase cannot reach the two readers the
 confirmation does not cover (253, gx10-2, 2026-10-22, IN THE TREE, NOT YET
@@ -485,8 +490,11 @@ with Ryan is an agenda item that needs a good moment and a bright mood.
 
 **6.2 Curiosity.** The intake queue of real open questions in three budgets
 (durable, ephemeral, reflective) so a fleeting wondering cannot evict a
-standing one. Questions come from the inner life, the scene (a new object, a
-changed activity), rhythm deviations and the nightly pass; they resolve by
+standing one. Questions come from the inner life, the scene (an object NEW to
+the room: never seen since boot, or away longer than the all-time p90 of
+leave-to-return gaps, 10,578 s on n 1,037; the question names the event, and
+reading does not web-search a glance; 277, decision 111, live 2026-10-25), a
+changed activity, rhythm deviations and the nightly pass; they resolve by
 search, by looking, by observing or by asking Ryan, with provenance, and a
 person-fact from a single source lands quarantined until recurrence confirms
 it. Resolved questions graduate into memory, an interest or an opinion and
