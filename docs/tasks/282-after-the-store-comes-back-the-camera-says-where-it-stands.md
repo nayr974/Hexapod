@@ -54,3 +54,7 @@ argv or messages; report once at DONE in the fixed shape.
 ## AMENDMENT 2026-10-25 15:15Z: ONE MORE STEP, THE HAND TOOL's DRY RUN MUST NOT OPEN THE LIVE STORE (gx10-1's finding, 2026-10-25)
 
 `tools/camera_wayback.sh`'s gate 2 calls `Store.open` under `DRY_RUN=1` too, which on gx10-1 contends for the write lock the live brain holds; the documented dry run is therefore unsafe against the live store as written (it did not fire: the agent pointed `HEXAPOD_STORE` at a scratch sentinel). Step (gx10-1, in 282 since both are camera-store seams): under `DRY_RUN=1` the script reads the outage state by a read-only route or prints `DRY RUN: store not opened` and skips gate 2's read; the test drives `DRY_RUN=1` with `HEXAPOD_STORE` pointing at a path that must not be opened and asserts it was not.
+
+## RULING 2026-10-25 23:26Z (sent in a message mid-task, appended at the landing): THE 7 PRE-274 UNCLOSED OUTAGES STAY OPEN
+
+The seven outages that ended at a `tick_stopped` written before 274 landed carry no `camera`/`camera_since` keys and no closing row; 282 writes nothing for them. They stay open in the record, listed as right-censored with their cause (results 282's 1.3 part), never closed by a value chosen after the fact. 282 DONE 2026-10-25 23:26Z (code and record d83a8e42, follow-up bd9ce03d).

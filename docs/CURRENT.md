@@ -267,7 +267,7 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    clock gate's exact-id `ARTEFACTS` allowlist, unchanged; the file 282 touched
    was MODIFIED, not created. CLAUDE.md line added (a date literal in a test is
    a fuse; a LIGHT green is absent about the calendar); 280 gains step 7
-   (artefacts re-derived by property). NOW 282 re-receipt after the fix, then 249's data half, 282, 280, 283 (the push
+   (artefacts re-derived by property). 282 DONE (d83a8e42, gates282b FULL, 10,451 passed, replay 5+2 skipped, test-clock OK at +30/+180/+400; live 23:21Z by `restart_ordered`, perception's first minute 0 WARNING 0 ERROR; the late-close path has never fired here, owed; row 2.1 moved by the planning session). gx10-1's session ENDED (decision 114): a fresh session opens on 280, then 283, 249's data half, 248 step 3, 285 publish, 284 publish. 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
