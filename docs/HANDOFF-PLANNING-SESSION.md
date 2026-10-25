@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 11:02Z: 275 ruled on gx10-1's readings: the live brain already runs a second, DISARMED camera watcher (`CameraHealWatcher`, `armed=False` at boot); perception owns the ladder, the brain stays disarmed, rung 1 refuses mechanically on a recent brain-side heal, `camera_heal`'s constants not adopted. `camera_wayback` is declared in neither row_keys (grep 0, 0): into 275. AppRestarter docstring overstates `consider()`: 280 step 4. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 11:00Z: gx10-2 DONE 281 (464563a9; LIGHT, 10,375 passed): the prelude lists the robot's known people and says a near-homophone is probably one of them (decision 112 (e)); bound by `last_seen`, the in-view flag dropped for a pointer to the room model (results 281's 3.2 part), the bench re-designed as two rendered preludes on Tier A, gx10-1's after the publish (6 part); row 3.2 moved to LIVE. gx10-2 NOW 245. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 09:39Z: gx10-1 DONE 274 (results 81d28fe8): two censuses published (step 0's 25/13/1, step 1's 26/13/0, one row apart), 26 of 39 recoveries not fresh; six of its sent figures corrected in the file (results 274's 5.13 part); the back edge of 0a's serve wait is NOT yet exercised live (the forward branch returned first), its earlier claim retracted. Routed: record_check's sentence-matched exemption becomes a header field (280 step 6), the broken-pipe noise (280 step 5), six stale citations in results 251 (280 step 4). Row 3.2 (260's base, live) is gx10-2's to move. gx10-1 NOW 275. OPEN ON RYAN: 112 (d), the standing five.
