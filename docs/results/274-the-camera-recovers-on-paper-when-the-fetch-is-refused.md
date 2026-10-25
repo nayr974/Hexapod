@@ -808,20 +808,64 @@ necessary:**
    also the reason to compute the delta at all rather than read the total and
    move on.
 
-**The 274 disposition, and it needs no cross-box step.** Resolved: gx10-1 can run
-those 34 arms ephemerally against 274's own diff, by the command above, with no
-install and no engine involved. **Baseline, measured by the orchestrator: the 34
+**The 274 disposition.** Resolved, and by a gate that already exists — see the
+retraction immediately below. **Baseline, measured by the orchestrator: the 34
 pass on the current tree** (`origin/main` plus step 0a, commit `43f66b72`), so if
 274 reds any of them it is 274's doing and not a pre-existing red.
 
-**What remains is Ryan's, and it is put here as a question with no answer
-attached.** The standing fact is that **34 green arms have never been run by any
-receipt on either box** — dead by dependency layout rather than by anyone's
-decision — and the dependency layout is deliberate and correct for the reasons
-above. The question is whether the test gate should gain an **ephemeral
-perception pass** so that those arms are inside a receipt's verdict rather than
-reachable only by hand. That is a design choice about what a receipt certifies,
-which makes it his and not this box's.
+### RETRACTED: THE ARMS WERE NEVER DEAD, AND THIS FILE IS THE THIRD TIME THE CLAIM HAS BEEN MADE
+
+**This section originally stated that "34 green arms have never been run by any
+receipt on either box" and put a question to Ryan on that premise. BOTH WERE
+WRONG, and the question is withdrawn** — it asked him to rule on whether
+receipts should cover arms his FULL receipts already cover.
+
+`make test-overlay` (**`Makefile:77-79`**) runs exactly
+`uv run --with opencv-python-headless==5.0.0.93 pytest -q tests/rules/test_perception_sev.py`,
+the very command this section had proposed as new work. `tools/four_gates.sh:1455`
+is `test "$MODE" = FULL || continue`, `:1458` runs that target, `:1463` records
+`GATE test-overlay exit N`, and `tests/test_four_gates.py:1215` asserts that line
+for a red one. `four_gates.sh:1451` says it outright: "AND NOT IN LIGHT:
+`make test-overlay` is the fifth gate".
+
+**THE ACCURATE SENTENCE, with the date that makes it true** (gx10-2's correction,
+verified here): the 34 arms run as the fifth gate of **every FULL receipt taken
+since 2026-10-13**, and in **no LIGHT receipt**, by the classifier's own design.
+`make test-overlay` entered `four_gates.sh` at **`d4da41bb`, 2026-10-13**, whose
+subject is *"task 160: the receipt prints what it did not collect, then runs it"*.
+So the retraction's first draft — "every FULL receipt on either box has run all
+34 arms" — is itself wrong in the other direction for any receipt before that
+commit. Both overshoots came from stating a scope wider than the measurement.
+
+**AND THE REPO HAD ALREADY SETTLED THIS, TWICE.**
+`docs/results/160-gates-whose-coverage-is-invisible.md:38-42`, 2026-10-13, reads:
+*"The brief was right to ask, and my proposal's wording was wrong. **"34 tests
+have never run anywhere" is not true.** What is true is narrower and worse in a
+different way: they have a target, the target is in no gate, and no results file
+records a run of it."* Results 158 made the claim, 160 refuted it **and then
+closed the gap it had documented** — which is why its title is *gates whose
+coverage is invisible* — and this file made it a third time. Three results
+files, one fact.
+
+**How the error was produced, because the shape is the finding.** Three
+independent confirmations that `cv2` is absent (an import, `--collect-only`
+returning rc 5, the venv's own site listing), a correct reading of CLAUDE.md's
+column-0 `importorskip` rule, and a peer confirming the same on their box — and
+**not one grep of the `Makefile` for a target naming that file.** Every
+instrument run was sound and not one of them had the question's subject. The
+peer's and this box's agreement corroborated nothing, because the command each
+of us "found" came from the `importorskip`'s own reason string, which is also
+where the make target got it: two readers sharing one source. It is the same
+fault as section 0a.2's — a conclusion drawn from a surface that was never
+read — and it is the second time in this one session that the repo held the
+answer in a line nobody had opened.
+
+**What survives, and it is gx10-2's:** an uncollected file leaves no trace in the
+gate's own output, so a skipped ARM is visible and a file that never collects is
+not. That is exactly why the overlay gate was invisible from `make test`'s
+output, and results 160 built an entire task on it. It does not license the
+conclusion drawn from it here. The census of column-0 `importorskip` modules with
+each one's resolve verdict on the box, in the receipt line, is ruled into 280.
 
 **The box-specific line, which is a property of THIS BOX and not of the tree**
 (`gates274a/gates/test.log:1199`):
