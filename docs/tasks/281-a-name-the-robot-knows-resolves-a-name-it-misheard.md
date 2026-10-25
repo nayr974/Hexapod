@@ -66,3 +66,7 @@ Constraints: no transcriber, deadline or engine change; the live tree receives
 the change by gx10-1's pull alone; secrets never in argv or messages; counts by
 default, a name quoted when the finding needs it; the robot's live session is
 not a bench; report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-25 05:56Z: STEP 1's ORDERING PREMISE IS REFUTED, AND STEP 3's BENCH IS gx10-1's (gx10-2's reading of the writer, relayed by gx10-1)
+
+`people.nightly` (`people.py:822`, "verify this") calls `familiarity_step` and `warmth_step` unconditionally for every record and both assign the pass date, so `familiarity_at` and `warmth_at` carry no per-person information and may not order or bound the block; `last_seen` advances only for records seen that day (`:859-860`) and is the one per-person stamp. Step 1's bound orders by `last_seen` (absent sorting last and still admitted up to the bound), and gx10-2 names in results any second per-person stamp it finds. Step 3: gx10-2's Tier B is a different model (its container's argv, not the unit) from Tier A's `qwen3.8-flash-next`, so the bench runs on gx10-1 against Tier A after the publish, on a bench session, as the brief's default had it; gx10-2 writes the ten transcripts and the client, gx10-1 runs them.
