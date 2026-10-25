@@ -149,6 +149,37 @@ shift 3 2>/dev/null || shift $#
 #: starting", on the box that stops the robot's engine).
 GRID_ARGS=("$@")
 GUARD=hexapod-tier-a-restore
+#: ============= THE SERVE-LINE READ'S BOUND (274 step 0a), CHOSEN BY MEASUREMENT
+#: **THE READER IS NOT MONOTONIC IN N, SO "GROW N UNTIL IT COVERS THE START" IS
+#: UNSOUND.** Measured on gx10-1 2026-10-25 against the live `qwen38-flash`
+#: (`running`, `.State.StartedAt` 2026-10-24T18:21:18.137353984Z, driver
+#: `json-file`, `.HostConfig.LogConfig.Config` EMPTY -- no rotation configured):
+#:
+#:   --tail 12000  -> 12,000 entries, 2026-10-24T19:01:56Z .. 2026-10-25T04:54Z
+#:   --tail 14971  -> 14,971 entries, 2026-10-24T18:21:24Z .. 2026-10-25T04:56Z
+#:                    (oldest is 6.1s AFTER this container's start: the whole of it)
+#:   --tail 14972  -> ZERO entries
+#:   --tail 15000  -> 29 entries, newest 2026-10-24T10:00:33Z -- an OLDER set
+#:   --tail 19000  -> 4,029 entries, newest 2026-10-24T10:00:33Z
+#:
+#: So one entry past the readable region the reader does not return less, it
+#: returns a DIFFERENT and older region, and a larger N can buy no coverage at
+#: all. `.LogPath` is root-only and unreadable from here, so the CAUSE of that
+#: boundary is below this box's access and is NOT stated.
+#:
+#: WHAT THE BOUND HAS TO COVER is the entries written between `docker start` and
+#: the moment the read below runs, which is at most the 15-minute ceiling of the
+#: poll loop. Measured in the current start's own region: 253 entries from the
+#: start to its `Application startup complete.` line (18:21:24Z -> 18:30:09Z),
+#: 810 entries in the first 15 minutes. 3000 is 3.7x the 15-minute figure and
+#: 11.9x the measured need.
+#:
+#: AND IT IS NOT LARGER because of the cliff above: 3000 sits an order of
+#: magnitude below the measured readable region (14,971 and growing, since it
+#: only accumulates) while already exceeding what the serve wait can span.
+#: Coverage is ASSERTED below in any case, so a bound that turns out to be too
+#: small reads as UNMEASURABLE -- never as a verdict about the engine.
+SERVE_LOG_TAIL_N=3000
 #: THE WINDOW'S TWO BOUNDS, EMPTY UNTIL MEASURED. Empty means ABSENT and is
 #: tested for as such downstream -- never defaulted to 0, which would read as a
 #: measurement (a `getattr` default cannot report ABSENT, CLAUDE.md).
@@ -369,8 +400,60 @@ start_engine() {
       # THE SERVE LINE BY TIMESTAMP, NOT BY COUNT: `docker logs` spans every
       # start this container has ever had, so a count reads as "up" on a stale
       # line. It must be NEWER than this start.
-      local last; last=$(docker logs --timestamps qwen38-flash 2>&1 | grep 'Application startup complete' | tail -1 | awk '{print $1}')
-      log "  TierA 200 after ~$((i*6))s; last serve line $last; this start $started"
+      #
+      #: **AND THE READ IS BOUNDED, BECAUSE THE UNBOUNDED ONE COULD NOT SEE THIS
+      #: START AT ALL** (274 step 0a). What stood here was
+      #: `docker logs --timestamps qwen38-flash` with no bound. Measured on
+      #: gx10-1 2026-10-25, against the engine `running` since
+      #: 2026-10-24T18:21:18.137353984Z: that read returns 508,637 stdout and
+      #: 5,690 stderr entries, 120,637,893 bytes, and its NEWEST entry is
+      #: 2026-10-24T10:00:33.376640517Z -- EIGHT HOURS OLDER than the start it
+      #: was being compared against. So `[[ "$last" > "$started" ]]` below was
+      #: false BY CONSTRUCTION on this box, and a FULL receipt would have
+      #: declared the Tier A outage and then refused to call the engine up for
+      #: the whole window, printing a sentence about the ENGINE over a reading
+      #: that had no entry from this start in it.
+      #:
+      #: `--since <StartedAt>` WAS THE FIRST REPAIR PROPOSED AND IT IS REFUTED
+      #: HERE: measured the same day, `--since` at that stamp returns 0 entries,
+      #: and at every relative form that returns anything (`--since=20h`: 1,622,
+      #: `24h`: 12,301, `36h`: 26,299) its newest entry is the same
+      #: 2026-10-24T10:00:33Z. A `--since`-bounded read would make this line
+      #: PERMANENTLY absent -- the same outage with a new cause.
+      #:
+      #: THE COVERAGE IS PRINTED IN THE VERDICT LINE, not beside it: the
+      #: sentence below is only readable against the entry count and the stamp
+      #: range the read actually returned, and a coverage figure on its own line
+      #: is one an abridged log loses.
+      local logs; logs=$(docker logs --timestamps --tail "$SERVE_LOG_TAIL_N" qwen38-flash 2>&1)
+      local nlog oldest newest last
+      #: `grep .` AND NOT `wc -l`: `printf '%s\n'` over an empty capture emits
+      #: one empty line, so `wc` would report 1 entry over a read that returned
+      #: nothing -- a zero printed as a reading.
+      nlog=$(printf '%s\n' "$logs" | grep -c .)
+      oldest=$(printf '%s\n' "$logs" | grep -m1 . | awk '{print $1}')
+      newest=$(printf '%s\n' "$logs" | grep . | tail -1 | awk '{print $1}')
+      last=$(printf '%s\n' "$logs" | grep 'Application startup complete' | tail -1 | awk '{print $1}')
+      log "  TierA 200 after ~$((i*6))s; serve-line read: --tail $SERVE_LOG_TAIL_N returned $nlog entries covering ${oldest:-<none>}..${newest:-<none>}; last serve line ${last:-<none>}; this start $started"
+      #: ==================== COVERAGE FIRST, AND IT IS A FACT ABOUT THE READER
+      #: **A BLIND INSTRUMENT AND A STALE ENGINE READ ALIKE AND THEY ARE NOT THE
+      #: SAME FINDING.** If the newest entry the read returned is older than this
+      #: start, then no entry in it was written by this start: the reading is
+      #: about the READER and contains nothing about the engine. That must not
+      #: fall through to the stale branch below, whose sentence is a claim about
+      #: the engine -- which is exactly what the unbounded read did here on
+      #: 2026-10-25. rc 6, distinct from 0/3/4/5, and the guard stays armed for
+      #: the reason the log gives rather than for a verdict nobody took.
+      if [ "$nlog" -eq 0 ] || [ -z "$newest" ] || [[ "$newest" < "$started" ]]; then
+        log "  SERVE LINE UNMEASURABLE -- the LOG READER cannot see this container's start (newest entry ${newest:-<the read returned nothing>}, this start $started)"
+        log "  NOT 'the serve line is stale': that sentence is a claim about the ENGINE and"
+        log "  this read had no entry from this start in it, so it says nothing about the"
+        log "  engine either way. /v1/models answered 200, which is the only thing measured."
+        log "  The window's end is UNMEASURABLE from here. If this repeats, the reader's"
+        log "  boundary is the subject -- .LogPath is root-only, so its cause needs sudo and"
+        log "  is NOT guessed here -- and SERVE_LOG_TAIL_N ($SERVE_LOG_TAIL_N) is where to look first."
+        return 6
+      fi
       if [[ "$last" > "$started" ]]; then
         #: **THE WINDOW ENDS AT THIS LINE, AND ONLY WHEN IT IS FRESH** (193 step
         #: 7). A restart that is stopped again before it ever serves does NOT end
@@ -381,7 +464,15 @@ start_engine() {
         SERVE_LINE_TS=$(printf '%s' "$last" | cut -c1-19)
         log "  serve line is NEWER than this start -- up (window end $SERVE_LINE_TS)"
         return 0
-      else log "  SERVE LINE IS STALE -- 200 without a fresh startup line, NOT calling it up"; return 5; fi
+      fi
+      #: rc 5 IS NOW SOUND, because coverage was asserted above: the read DOES
+      #: reach this start, so "no fresh startup line" is a reading about the
+      #: engine and not about the reader. Before 274 this branch took both.
+      log "  SERVE LINE IS STALE -- 200 without a fresh startup line, NOT calling it up"
+      log "  (coverage HELD: the read's newest entry $newest is at or after this start"
+      log "  $started, so this IS a reading about the engine -- see the UNMEASURABLE"
+      log "  branch above for the case where it is not.)"
+      return 5
     fi
     sleep 6
   done
@@ -540,7 +631,25 @@ fi
 #: to 15 minutes polling an engine that never left `running`.
 if ! cd "$W"; then
   log "CANNOT cd $W"
-  if [ "$MODE" = FULL ]; then start_engine; else log "  (nothing was stopped, so nothing to restore)"; fi
+  #: **THE SECOND CALLER, AND ITS rc IS NOW READ** (274 step 0a). It was
+  #: discarded here, so every outcome of the restore on this path -- confirmed
+  #: up, container dead, ceiling, stale, and now a blind reader -- printed the
+  #: same nothing, and the guard was left armed with no line saying why. The
+  #: guard is deliberately NOT disarmed on this path even on rc 0: this exit is
+  #: an abort, not a clean finish, and a redundant `docker start` against a
+  #: running container is harmless where a cancelled timer is a 62-hour outage.
+  if [ "$MODE" = FULL ]; then
+    start_engine; _crc=$?
+    log "  restore attempted on the way out: start_engine rc=$_crc"
+    if [ "$_crc" -eq 6 ]; then
+      log "  and that 6 is the LOG READER, not the engine -- the engine's state is"
+      log "  UNMEASURED here, not bad. The guard is left armed on that account."
+    else
+      log "  the guard is left armed regardless: this is an abort, not a clean finish."
+    fi
+  else
+    log "  (nothing was stopped, so nothing to restore)"
+  fi
   exit 90
 fi
 #: `UV_PROJECT_ENVIRONMENT` AND `UV_NO_SYNC` ARE SET AT THE TOP, above the
@@ -590,7 +699,25 @@ fi
 if [ "$MODE" = FULL ]; then
   start_engine; ERC=$?
   log "######## TIER A OUTAGE END (start_engine rc=$ERC)"
-  [ "$ERC" -eq 0 ] && disarm_guard || log "GUARD LEFT ARMED on purpose: the engine is not confirmed up"
+  #: **THREE OUTCOMES, WRITTEN AS THREE BRANCHES** (274 step 0a). This was
+  #: `[ "$ERC" -eq 0 ] && disarm_guard || log ...` -- an `&&`/`||` list whose
+  #: second arm also runs if `disarm_guard` itself fails, so a failed disarm
+  #: would have printed "GUARD LEFT ARMED on purpose" over a guard whose state
+  #: nobody read. It is an `if` now, and rc 6 gets its own arm: the guard is
+  #: still left armed, but the REASON is the instrument and the log says so.
+  #: An armed guard over a blind reader is a redundant `docker start`; an
+  #: unarmed one over a dead engine is the 62-hour outage.
+  if [ "$ERC" -eq 0 ]; then
+    disarm_guard
+  elif [ "$ERC" -eq 6 ]; then
+    log "GUARD LEFT ARMED, and the reason is the LOG READER and not the engine: the"
+    log "  serve-line read could not see this container's start, so the engine was"
+    log "  neither confirmed up nor found down. Leaving it armed costs a redundant"
+    log "  \`docker start\` on a container that is probably already running; disarming"
+    log "  it on an UNMEASURED engine is the 62-hour shape. So it stays."
+  else
+    log "GUARD LEFT ARMED on purpose: the engine is not confirmed up"
+  fi
 else
   ERC=na
   log "######## NO OUTAGE TO END (nothing was stopped, so nothing is started and the"
@@ -663,7 +790,15 @@ else
     #: a clock reading and is labelled as one. Reporting it as the serve line is
     #: how 15 minutes got published against a robot-facing 26.7.
     COST_END=$(date -u +%FT%T)
-    COST_END_KIND="NOT A SERVE LINE: start_engine rc=$ERC, so the engine never confirmed up and THIS WINDOW IS STILL OPEN. The end below is this script's clock, provisional, and the real figure is larger."
+    #: **AND WHICH ABSENCE IT IS** (274 step 0a). One sentence covered every
+    #: non-zero rc, and on rc 6 "the engine never confirmed up" is a claim about
+    #: the engine drawn from a reading about the READER. The window is open
+    #: either way; the two causes are not the same record.
+    if [ "$ERC" = 6 ]; then
+      COST_END_KIND="NOT A SERVE LINE, AND THE WINDOW'S END IS UNMEASURABLE: start_engine rc=6 -- the log reader could not see this container's start, so no serve line could be read and the engine was neither confirmed up nor found down. The end below is this script's clock, provisional. The real figure may be SMALLER than this (the engine may have served long before) or larger; this is not a bound in either direction."
+    else
+      COST_END_KIND="NOT A SERVE LINE: start_engine rc=$ERC, so the engine never confirmed up and THIS WINDOW IS STILL OPEN. The end below is this script's clock, provisional, and the real figure is larger."
+    fi
   fi
   log "  window [$STOP_TS, $COST_END]"
   log "  end is $COST_END_KIND"

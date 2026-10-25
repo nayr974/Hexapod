@@ -77,7 +77,39 @@ case "${1:-}" in
     esac ;;
   stop)  : > "$WR_STATE/stopped" ;;
   start) rm -f "$WR_STATE/stopped" ;;
-  logs)  printf '%s INFO:     Application startup complete.\n' "$WR_SERVE_AT" ;;
+  logs)
+    #: **THE LOG READER IS A SUBJECT HERE, NOT A BACKDROP** (274 step 0a). Until
+    #: this stub grew two regions it answered every `docker logs` with one serve
+    #: line at `$WR_SERVE_AT`, so no arm in this file could reach the shape the
+    #: engine is in on gx10-1 right now: a FORWARD read (no `--tail`) whose
+    #: NEWEST entry is 2026-10-24T10:00:33Z while a `--tail` read of the same
+    #: container returns entries from 2026-10-25T04:56Z. Measured here
+    #: 2026-10-25 with `.State.StartedAt` = 2026-10-24T18:21:18Z, so the
+    #: forward read cannot see this container's start AT ALL and the subject's
+    #: timestamp compare was false by construction -- a reader fault printed as
+    #: "SERVE LINE IS STALE", which is a claim about the ENGINE.
+    #:
+    #: `WR_LOG_FILE` is the whole log, oldest first, `<ts> <text>` per line.
+    #: `WR_LOG_FWD_CUT` is where the FORWARD reader stops; a `--tail N` read
+    #: ignores it and returns the last N lines, which is the measured
+    #: asymmetry. Both unset keeps the one-line answer every pre-274 arm gets.
+    tail_n=""; prev=""
+    for a in "$@"; do
+      if [ "$prev" = --tail ]; then tail_n=$a; fi
+      prev=$a
+    done
+    if [ -n "${WR_LOG_FILE:-}" ]; then
+      if [ -n "$tail_n" ]; then
+        tail -n "$tail_n" "$WR_LOG_FILE"
+      elif [ -n "${WR_LOG_FWD_CUT:-}" ]; then
+        awk -v c="$WR_LOG_FWD_CUT" '$1 <= c' "$WR_LOG_FILE"
+      else
+        cat "$WR_LOG_FILE"
+      fi
+    else
+      printf '%s INFO:     Application startup complete.\n' "$WR_SERVE_AT"
+    fi
+    ;;
 esac
 exit 0
 '''
@@ -303,6 +335,24 @@ def _flat(text: str) -> str:
     sentence spans a line break in the subject.
     """
     return " ".join(text.split())
+
+
+#: 274's own serve-line text, as the engine spells it (measured in the live
+#: container's log 2026-10-25): `INFO:     Application startup complete.`
+SERVE_TEXT = "(APIServer pid=1) INFO:     Application startup complete."
+
+
+def _log(tmp_path: Path, name: str, *entries: tuple[str, str]) -> str:
+    """A `docker logs --timestamps` fixture: `(stamp, text)` pairs, oldest first.
+
+    Returned as a str because it goes into the subject's environment, and the
+    stub reads it with `tail`/`awk` -- the same two readers the subject itself
+    uses on the real output, so a quoting fault in the fixture shows up here
+    rather than as a silent empty read.
+    """
+    f = tmp_path / name
+    f.write_text("".join(f"{ts} {txt}\n" for ts, txt in entries))
+    return str(f)
 
 
 def test_THE_SCRIPT_PARSES():
@@ -713,7 +763,7 @@ def test_A_CLEAN_FINISH_STARTS_THE_ENGINE_AND_ONLY_THEN_DISARMS(box):
     assert "TIER A OUTAGE END (start_engine rc=0)" in out
 
 
-def test_AN_UNCONFIRMED_FINISH_LEAVES_THE_GUARD_ARMED(box):
+def test_AN_UNCONFIRMED_FINISH_LEAVES_THE_GUARD_ARMED(box, tmp_path: Path):
     """A 200 over a STALE startup line is not "up", and the timer stays.
 
     `docker logs` spans every start this container has ever had, so a COUNT of
@@ -724,10 +774,25 @@ def test_AN_UNCONFIRMED_FINISH_LEAVES_THE_GUARD_ARMED(box):
     The assertion is again the EFFECT: no `stop ...restore.timer` call exists
     after the start. "It printed the warning" would be green over a subject that
     printed the warning and disarmed anyway.
+
+    **274 AMENDED THE FIXTURE, AND THE OLD ONE IS THE FINDING.** This arm used
+    to drive a log holding ONE entry, a serve line at 11:00:00Z against a start
+    of 12:00:00Z -- a read whose NEWEST entry predates the start, which is the
+    blind-reader shape and not a stale engine at all. The two were
+    indistinguishable to the subject, which is the whole of 274 step 0a, so the
+    arm proved rc 5 over a reading that contained nothing about the engine. The
+    fixture now puts post-start entries in the read, so COVERAGE HOLDS and the
+    only thing missing is a fresh serve line: that is a reading about the
+    engine, and rc 5 is what it means. The reader-fault half has its own arm
+    (`test_A_READER_THAT_CANNOT_SEE_THIS_START_IS_NOT_A_STALE_ENGINE`).
     """
+    logs = _log(tmp_path, "unconfirmed.log",
+                ("2026-10-19T11:00:00.000000000Z", SERVE_TEXT),
+                ("2026-10-19T12:00:04.000000000Z", "INFO: 200 OK"),
+                ("2026-10-19T12:00:36.000000000Z", "INFO: 200 OK"))
     rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
                   WR_MODE="FULL", WR_MODE_RC="1",
-                  WR_SERVE_AT="2026-10-19T11:00:00.000000000Z")
+                  WR_LOG_FILE=logs)
     assert "SERVE LINE IS STALE" in out, out
     assert "GUARD LEFT ARMED on purpose: the engine is not confirmed up" in out
     lines = box.calls()
@@ -981,3 +1046,189 @@ def test_WITH_NO_FURTHER_ARGUMENTS_THE_DEFAULT_CEILING_IS_90(box):
     assert len(armed) == 1, f"expected exactly one arming, got {len(armed)}: {lines}"
     assert "--on-active=90min" in armed[0], (
         f"with no third positional the default must be 90: {armed[0]}")
+
+
+#: ============================ 274 STEP 0a: THE READER IS A THIRD OUTCOME
+#:
+#: `start_engine` had TWO outcomes over a 200 and three causes: a fresh serve
+#: line (up), and everything else printed as "SERVE LINE IS STALE", which is a
+#: sentence about the ENGINE. The third cause is the READER -- measured on
+#: gx10-1 2026-10-25, with `qwen38-flash` `running` since
+#: 2026-10-24T18:21:18.137353984Z:
+#:
+#:   docker logs --timestamps              -> 508,637 stdout + 5,690 stderr,
+#:                                            NEWEST 2026-10-24T10:00:33Z
+#:   docker logs --timestamps --since <started>  -> 0 entries
+#:   docker logs --timestamps --tail 14971 -> 14,971, oldest 18:21:24Z,
+#:                                            newest 2026-10-25T04:56Z, and
+#:                                            ONE serve line, at 18:30:09Z
+#:
+#: So the unbounded read the subject used had a newest entry EIGHT HOURS OLDER
+#: than the start it was comparing against: `[[ "$last" > "$started" ]]` was
+#: false by construction, and a FULL receipt would have declared the Tier A
+#: outage and then refused to call the engine up for the whole of the window.
+#: The arms below are a reader that cannot see the start, a serve line on each
+#: side of the start, and the genuinely stale case kept at rc 5.
+
+def test_A_READER_THAT_CANNOT_SEE_THIS_START_IS_NOT_A_STALE_ENGINE(box, tmp_path: Path):
+    """THE COVERAGE ASSERTION: an UNMEASURABLE reading, and not rc 5.
+
+    Every entry the read returns is older than `$started`, which is a fact about
+    the INSTRUMENT and says nothing at all about the engine. The measured live
+    shape: the reader's newest entry was 2026-10-24T10:00:33Z against a start of
+    18:21:18Z. The old code printed "SERVE LINE IS STALE" over it -- a claim
+    about the engine made from a reading that had no engine in it.
+
+    **THE MESSAGE TEXT IS ASSERTED, not only the code**, so a later edit cannot
+    collapse the two causes back into one sentence while keeping the number.
+    """
+    logs = _log(tmp_path, "blind.log",
+                ("2026-10-19T09:00:00.000000000Z", SERVE_TEXT),
+                ("2026-10-19T09:30:00.000000000Z", "INFO: 200 OK"))
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs)
+    assert "SERVE LINE UNMEASURABLE" in out, out
+    assert "the LOG READER cannot see this container's start" in _flat(out), out
+    #: THE OTHER CAUSE MUST BE ABSENT. A subject that printed both sentences
+    #: would pass an arm that only asserted the new one, and the record would
+    #: still carry the claim about the engine.
+    assert "SERVE LINE IS STALE" not in out, (
+        "a reader fault is still being printed as a claim about the engine:\n" + out)
+    assert "TIER A OUTAGE END (start_engine rc=6)" in out, out
+    #: THE EFFECT, not the warning: no disarm after the start.
+    lines = box.calls()
+    start = _one(lines, "docker start ")
+    after = [lines[i] for i in _guard_timer_stops(lines) if i > start]
+    assert after == [], (
+        "the guard was disarmed on a reading that never saw the engine; "
+        f"{len(lines)} calls recorded:\n" + "\n".join(lines))
+    #: and it says WHICH it is doing and WHY -- the guard is armed because the
+    #: instrument is blind, which is a different reason from a dead engine.
+    assert "GUARD LEFT ARMED" in out and "LOG READER" in out, out
+    #: downstream: the cost end must not claim the engine never confirmed up.
+    assert "THE WINDOW'S END IS UNMEASURABLE" in out, out
+
+
+def test_THE_SERVE_LINE_BEFORE_THIS_START_IS_NOT_THE_ONE_THIS_START_WROTE(box, tmp_path: Path):
+    """THE RULING'S OWN TEST: a serve line each side of the start.
+
+    `WR_LOG_FWD_CUT` sits between the two, which is the measured asymmetry on
+    this box -- a forward read stops at the power cut while a `--tail` read of
+    the same container returns the current region. So the PRE-274 unbounded read
+    saw ONLY the serve line from the previous start and called the engine stale;
+    the bounded read sees the one THIS start wrote.
+
+    PRE-FIX RED (reverse-applied 2026-10-25): `AssertionError: ... SERVE LINE IS
+    STALE -- 200 without a fresh startup line, NOT calling it up`, with
+    `TIER A OUTAGE END (start_engine rc=5)` -- the engine blamed for a reader.
+    """
+    logs = _log(tmp_path, "twosided.log",
+                ("2026-10-19T08:00:00.000000000Z", SERVE_TEXT),
+                ("2026-10-19T08:00:01.000000000Z", "INFO: 200 OK"),
+                ("2026-10-19T12:00:07.000000000Z", SERVE_TEXT),
+                ("2026-10-19T12:00:09.000000000Z", "INFO: 200 OK"))
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs,
+                  WR_LOG_FWD_CUT="2026-10-19T10:00:00.000000000Z")
+    assert rc == 0, out
+    assert "serve line is NEWER than this start -- up" in out, out
+    #: THE WINDOW'S END IS THE AFTER LINE, to the second. The before line is
+    #: 08:00:00 and publishing it would be a four-hour window out of a
+    #: seven-second one.
+    assert "(window end 2026-10-19T12:00:07)" in out, out
+    assert "SERVE LINE IS STALE" not in out, out
+    assert "SERVE LINE UNMEASURABLE" not in out, out
+    assert "TIER A OUTAGE END (start_engine rc=0)" in out, out
+    assert "guard disarmed (clean finish)" in out, out
+
+
+def test_THE_READS_COVERAGE_IS_PRINTED_IN_THE_VERDICT_LINE(box, tmp_path: Path):
+    """The bound, the entry COUNT and the OLDEST..NEWEST range, in the line itself.
+
+    A verdict sentence carries its denominator (CLAUDE.md): the serve-line
+    verdict is only readable beside what the read actually returned, and a
+    coverage figure printed on a separate line is one an abridged log loses.
+    """
+    logs = _log(tmp_path, "counted.log",
+                ("2026-10-19T11:59:00.000000000Z", "INFO: loading"),
+                ("2026-10-19T12:00:07.000000000Z", SERVE_TEXT),
+                ("2026-10-19T12:00:09.000000000Z", "INFO: 200 OK"))
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs)
+    assert rc == 0, out
+    verdict = [ln for ln in out.splitlines() if "serve-line read" in ln]
+    assert len(verdict) == 1, f"expected one serve-line read line, got {verdict}\n{out}"
+    ln = verdict[0]
+    assert "--tail 3000" in ln, ln
+    assert "returned 3 entries" in ln, ln
+    assert "2026-10-19T11:59:00.000000000Z..2026-10-19T12:00:09.000000000Z" in ln, ln
+    #: the subject of the verdict is in the same sentence as its coverage
+    assert "this start 2026-10-19T12:00:00.000000000Z" in ln, ln
+
+
+def test_A_COVERED_READ_WITH_NO_FRESH_LINE_IS_STILL_RC_5(box, tmp_path: Path):
+    """ITEM 3: the genuinely stale case keeps its code, now soundly.
+
+    Coverage HOLDS -- the read's newest entry is newer than `$started` -- and
+    there is still no serve line after the start. That is a reading about the
+    engine and it keeps rc 5 and its own sentence. Without this arm the repair
+    could have turned every stale engine into an UNMEASURABLE instrument, which
+    is the same conflation in the other direction.
+    """
+    logs = _log(tmp_path, "stale.log",
+                ("2026-10-19T08:00:00.000000000Z", SERVE_TEXT),
+                ("2026-10-19T12:00:05.000000000Z", "INFO: 200 OK"),
+                ("2026-10-19T12:00:40.000000000Z", "INFO: 200 OK"))
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs)
+    assert "SERVE LINE IS STALE" in out, out
+    assert "SERVE LINE UNMEASURABLE" not in out, out
+    assert "TIER A OUTAGE END (start_engine rc=5)" in out, out
+    assert "GUARD LEFT ARMED on purpose: the engine is not confirmed up" in out, out
+    assert "THIS WINDOW IS STILL OPEN" in out, out
+
+
+def test_THE_GUARD_IS_ARMED_BEFORE_THE_STOP_AND_DISARMED_THROUGH_THE_FIXED_WAIT(
+        box, tmp_path: Path):
+    """The guard's whole life driven once through the NEW wait, by index.
+
+    Its own arm rather than an extra assertion on the two-sided arm above,
+    because `box.calls()` accumulates and an arm that shares a harness with
+    another invocation reads the first one twice (the lesson in
+    `test_WITH_NO_FURTHER_ARGUMENTS_THE_DEFAULT_CEILING_IS_90`).
+
+    The read is given the FORWARD CUT as well, so the disarm at the end of it is
+    reached only through the bounded read: under the unbounded one the serve
+    line below is invisible and this arm reds on a guard that stayed armed.
+    """
+    logs = _log(tmp_path, "clean.log",
+                ("2026-10-19T11:00:00.000000000Z", "INFO: an older start's chatter"),
+                ("2026-10-19T11:59:50.000000000Z", "INFO: loading"),
+                ("2026-10-19T12:00:07.000000000Z", SERVE_TEXT))
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs,
+                  WR_LOG_FWD_CUT="2026-10-19T11:30:00.000000000Z")
+    assert rc == 0, out
+    lines = box.calls()
+    arm = _one(lines, "systemd-run ")
+    stop = _one(lines, "docker stop")
+    start = _one(lines, "docker start ")
+    stops = _guard_timer_stops(lines)
+    assert len(stops) == 2, (
+        f"expected the pre-arm clear and the disarm, got {len(stops)} of "
+        f"{len(lines)} calls:\n" + "\n".join(lines))
+    assert stops[0] < arm < stop < start < stops[1], (
+        "the guard's order is wrong; it must be cleared, armed, THEN the stop, "
+        "and disarmed only after the start:\n" + "\n".join(lines))
+    assert "GUARD ARMED, fires" in out, out
+    assert "guard disarmed (clean finish)" in out, out
