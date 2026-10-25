@@ -161,12 +161,31 @@ sys.exit(int(os.environ.get("WR_MODE_RC", "1")))
 GATES_STUB = r'''#!/usr/bin/env bash
 ''' + _REC.replace("PROGNAME", "four_gates.sh") + r'''
 d="${!#}"
+#: **A 93 WRITES NOTHING, AND THAT IS THE WHOLE OF 274 STEP 6 ITEM 2.** The real
+#: refusal for an occupied output directory (`tools/four_gates.sh:741`) runs
+#: BEFORE `mkdir -p` and before any gate, so on a 93 THIS run produces no
+#: receipt at all and whatever `receipt.txt` sits in the directory belongs to a
+#: PREVIOUS run -- and is precisely what made the refusal fire. A stub that
+#: wrote its own receipt on the way out could not reach that case, which is why
+#: `WR_GATES_RC=93` short-circuits here. (Every other rc still writes: a red
+#: gate does produce a receipt.)
+if [ "${WR_GATES_RC:-0}" = 93 ]; then
+  echo "REFUSING: the output directory $d ALREADY HOLDS entries."
+  echo "  Nothing has been written, no directory created and no gate run."
+  exit 93
+fi
 mkdir -p "$d"
 {
   printf 'mode: %s\n' "${WR_RECEIPT_MODE:-${WR_MODE:-FULL}}"
   printf 'reason: stubbed gates\n'
-  printf 'TREE 0000000000000000000000000000000000000000\n'
-  printf 'HEAD 0000000000000000000000000000000000000000\n'
+  #: **THE TREE AS THE REAL SCRIPT WRITES IT**, `git rev-parse HEAD^{tree}` from
+  #: the cwd the wrapper `cd`s into (`tools/four_gates.sh:988`), and not a
+  #: literal. It was forty zeros until 274 step 6, which would have made the
+  #: wrapper's new "is this receipt mine?" assertion false on every arm in this
+  #: file -- a stub constant answering a question about the real subject.
+  #: `WR_RECEIPT_TREE` is how an arm plants ANOTHER run's tree.
+  printf 'TREE %s\n' "${WR_RECEIPT_TREE:-$(git rev-parse HEAD^{tree})}"
+  printf 'HEAD %s\n' "$(git rev-parse HEAD)"
   printf 'GATE lint rc=0\nGATE test rc=0\nGATE test-orders rc=0\nGATE test-clock rc=0\n'
   printf 'sum-of-exits 0\n'
   printf 'dirty-lines 0\n'
@@ -340,6 +359,26 @@ def _flat(text: str) -> str:
 #: 274's own serve-line text, as the engine spells it (measured in the live
 #: container's log 2026-10-25): `INFO:     Application startup complete.`
 SERVE_TEXT = "(APIServer pid=1) INFO:     Application startup complete."
+
+
+def _tree(w: Path) -> str:
+    """The worktree's own tree id, read the way the subject reads it.
+
+    `git rev-parse HEAD^{tree}` and not the stub's old forty zeros: the
+    wrapper's "is this receipt mine?" assertion (274 step 6) compares the
+    receipt's `^TREE` line against the tree IT printed at its own start, so an
+    arm asserting on that comparison has to know the real value. Read here
+    rather than scraped out of the subject's output, which is what it is
+    being used to check.
+    """
+    p = subprocess.run(["git", "-C", str(w), "rev-parse", "HEAD^{tree}"],
+                       capture_output=True, text=True,
+                       env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null",
+                            "GIT_CONFIG_SYSTEM": "/dev/null"})
+    assert p.returncode == 0, p.stderr
+    tree = p.stdout.strip()
+    assert len(tree) == 40, tree
+    return tree
 
 
 def _log(tmp_path: Path, name: str, *entries: tuple[str, str]) -> str:
@@ -1232,3 +1271,220 @@ def test_THE_GUARD_IS_ARMED_BEFORE_THE_STOP_AND_DISARMED_THROUGH_THE_FIXED_WAIT(
         "and disarmed only after the start:\n" + "\n".join(lines))
     assert "GUARD ARMED, fires" in out, out
     assert "guard disarmed (clean finish)" in out, out
+
+
+#: ================= 274 STEP 6 ITEM 1: COVERAGE HAS TWO EDGES AND 0a ASSERTED ONE
+#:
+#: Step 0a's coverage assertion tested `newest >= started` -- that the read
+#: reaches FORWARD to this container's start -- and never `oldest <= started`,
+#: that it reaches BACK to it. So a `--tail` window that BEGINS after the startup
+#: line satisfies the forward edge, holds no `Application startup complete` line
+#: BECAUSE THE LINE IS OLDER THAN THE WINDOW, and fell straight through to rc 5:
+#: a verdict about the ENGINE over a read that could not contain the line it was
+#: judging. MEASURED on gx10-1 2026-10-25 05:53Z, against `.State.StartedAt`
+#: 2026-10-24T18:21:18.137353984Z: `docker logs --timestamps --tail 3000
+#: qwen38-flash` returned oldest 2026-10-24T22:32:38Z, newest 05:53:11Z and ZERO
+#: serve lines -- forward coverage HELD and rc 5 would have been printed over a
+#: four-hour hole with the start inside it.
+#:
+#: The two arms below are the two readings that satisfy the forward edge and
+#: fail the back one, and they are kept apart because they discriminate the FIX
+#: from the cheaper one the brief offered (`nlog < N`): the first fails both
+#: candidate tests, the second fails only the one that landed.
+
+
+def test_A_TAIL_WHOSE_WINDOW_BEGINS_AFTER_THE_START_IS_UNMEASURABLE(
+        box, tmp_path: Path):
+    """THE BACK EDGE: the measured live shape, where the verdict was also FALSE.
+
+    3,100 entries with the serve line on the FIRST one, so `--tail 3000` returns
+    a window that starts 100 entries later: the startup line is IN THE LOG and
+    OUTSIDE THE READ. The pre-fix sentence is therefore not merely unsound --
+    the engine HAD served and the receipt said it had not.
+
+    PRE-FIX RED (reverse-applied 2026-10-25): `AssertionError` on `SERVE LINE
+    UNMEASURABLE`, the output carrying `SERVE LINE IS STALE -- 200 without a
+    fresh startup line, NOT calling it up` and `TIER A OUTAGE END
+    (start_engine rc=5)`.
+
+    MUTATION THAT REDS IT: delete the `[[ "$oldest" > "$started" ]]` branch, or
+    weaken it to `[ "$nlog" -lt "$SERVE_LOG_TAIL_N" ]` (this fixture reds under
+    the deletion; its sibling below is the one that reds under the weakening).
+    """
+    def _ts(sec: int) -> str:
+        m, s = divmod(sec, 60)
+        return f"2026-10-19T12:{m:02d}:{s:02d}.000000000Z"
+
+    entries = [(_ts(1), SERVE_TEXT)]
+    entries += [(_ts(i), f"INFO: chatter {i}") for i in range(2, 3101)]
+    logs = _log(tmp_path, "tailwindow.log", *entries)
+    #: THE FIXTURE'S OWN PREMISE, ASSERTED: the serve line exists in the log.
+    #: Without this the arm would also pass over a log that never had one, which
+    #: is a different finding entirely.
+    assert SERVE_TEXT in Path(logs).read_text()
+
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs)
+    #: the forward edge HELD -- which is why the old code got this far.
+    #: **ANCHORED ON `serve-line read: --tail` AND NOT ON `serve-line read`**:
+    #: the rc 6 guard message four lines later also contains "serve-line read",
+    #: so the looser pattern this arm was first written with matched TWO lines
+    #: and counted a pool (CLAUDE.md: print what the pattern matched). The
+    #: sibling arm on the rc 0 path never saw it, because that path prints no
+    #: guard message.
+    verdict = [ln for ln in out.splitlines() if "serve-line read: --tail" in ln]
+    assert len(verdict) == 1, f"expected one serve-line read line, got {verdict}\n{out}"
+    assert "returned 3000 entries covering " in verdict[0], verdict[0]
+    assert "2026-10-19T12:01:41.000000000Z..2026-10-19T12:51:40.000000000Z" in \
+        verdict[0], verdict[0]
+    #: and the back edge did not
+    assert "SERVE LINE UNMEASURABLE" in out, out
+    assert "the LOG READER's window BEGINS AFTER this container's start" in \
+        _flat(out), out
+    assert "SERVE LINE IS STALE" not in out, (
+        "a bound too small is still being printed as a verdict about the "
+        "ENGINE, over a read that could not hold the startup line:\n" + out)
+    assert "TIER A OUTAGE END (start_engine rc=6)" in out, out
+    #: THE EFFECT, not the warning: no disarm after the start.
+    lines = box.calls()
+    start = _one(lines, "docker start ")
+    after = [lines[i] for i in _guard_timer_stops(lines) if i > start]
+    assert after == [], (
+        "the guard was disarmed on a read that could not see the startup "
+        f"line; {len(lines)} calls recorded:\n" + "\n".join(lines))
+    assert "THE WINDOW'S END IS UNMEASURABLE" in out, out
+
+
+def test_A_SHORT_READ_THAT_EXHAUSTED_THE_LOG_IS_STILL_UNMEASURABLE(
+        box, tmp_path: Path):
+    """WHY THE BACK EDGE IS `oldest <= started` AND NOT THE CHEAPER `nlog < N`.
+
+    `nlog < N` reads "the read returned fewer entries than its own bound, so it
+    exhausted the log and reaches as far back as THE LOG goes". True -- and as
+    far back as the LOG goes is not as far back as the CONTAINER'S START. This
+    fixture is two entries, both after the start, with no serve line: `nlog` is
+    2 and the bound is 3000, so `nlog < N` would call coverage HELD and hand rc
+    5 the exact unsound verdict the block exists to refuse, over a log whose
+    earliest surviving entry postdates the start.
+
+    It is also the conservative direction being pinned deliberately: a
+    container whose first ever log line was written a moment after `StartedAt`
+    reads UNMEASURABLE here too. That costs a redundant `docker start` under an
+    armed guard, where the other error costs a published sentence about the
+    engine, so this is the fail-closed choice and it is asserted rather than
+    left to the next reader's judgement.
+
+    MUTATION THAT REDS IT: replace the back edge with
+    `[ "$nlog" -ge "$SERVE_LOG_TAIL_N" ] && [[ "$oldest" > "$started" ]]`.
+    """
+    logs = _log(tmp_path, "rotated.log",
+                ("2026-10-19T12:05:00.000000000Z", "INFO: 200 OK"),
+                ("2026-10-19T12:06:00.000000000Z", "INFO: 200 OK"))
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                  WR_LOG_FILE=logs)
+    #: the denominator in the verdict line, so the reading is readable
+    assert "returned 2 entries covering 2026-10-19T12:05:00.000000000Z.." in out, out
+    assert "SERVE LINE UNMEASURABLE" in out, out
+    assert "a log rotated past" in _flat(out), out
+    assert "SERVE LINE IS STALE" not in out, out
+    assert "TIER A OUTAGE END (start_engine rc=6)" in out, out
+
+
+#: ============ 274 STEP 6 ITEM 2: THE VERDICT BLOCK QUOTED THE PREVIOUS RUN
+#:
+#: gx10-2's finding on a 93, root-caused by them. `[ -f "$R" ]` established that
+#: a receipt EXISTS in the output directory and NOTHING established that this run
+#: wrote it. On `four_gates.sh` exit 93 -- the refusal when the directory already
+#: holds artefacts -- the refusal fires before any gate writes, so this run makes
+#: no receipt and the leftover `receipt.txt` is PRECISELY WHAT MADE THE REFUSAL
+#: FIRE. The block then printed that run's TREE, HEAD, GATE lines and
+#: sum-of-exits under this run's `######## VERDICT` heading, and read `RMODE` out
+#: of the same file to compare with this run's mode -- so the mode-agreement
+#: check answered about a different receipt. The root is ONE missing assertion
+#: and not a list of affected reads, so one arm drives the whole block.
+
+
+def test_THE_VERDICT_BLOCK_DOES_NOT_QUOTE_A_PREVIOUS_RUNS_RECEIPT(
+        box, tmp_path: Path):
+    """A 93 WITH A PLANTED STALE RECEIPT, AND NOT ONE FIGURE OUT OF IT.
+
+    The planted receipt is a GREEN one from another tree, which is the shape
+    that misleads: every line in it reads as a pass, and its `mode:` line is
+    the one the agreement check compares against. The `test.log` beside it
+    carries a FAILED line, because the RED grep reads that directory too and
+    inherited the same missing assertion.
+
+    PRE-FIX RED (reverse-applied 2026-10-25): the output carried
+    `TREE dead00000000000000000000000000000000dead`, `GATE lint rc=0`,
+    `sum-of-exits 0`, `RED: FAILED tests/test_a_previous_run.py::test_x` and
+    `*** MODE DISAGREEMENT: this wrapper decided 'FULL' ... the receipt header
+    says 'LIGHT'` -- four figures and a warning about a window that ran no gate.
+
+    MUTATION THAT REDS IT: drop the `[ "$RTREE" != "$WTREE" ]` branch (the
+    quoting block runs unconditionally again), or compare `stat -c %Y "$R"`
+    against this run's clock instead of the content -- a 93 leaves the old
+    file's mtime untouched, so a freshness test on it answers about the
+    filesystem and this arm reds on the quoted figures returning.
+    """
+    stale = box.out / "gates"
+    stale.mkdir(parents=True)
+    (stale / "receipt.txt").write_text(
+        "mode: LIGHT\n"
+        "reason: a PREVIOUS run's receipt, left in the output directory\n"
+        "TREE dead00000000000000000000000000000000dead\n"
+        "HEAD beef00000000000000000000000000000000beef\n"
+        "GATE lint rc=0\nGATE test rc=0\n"
+        "sum-of-exits 0\n"
+        "dirty-lines 0\n"
+        + "padding so the 800-byte floor is met: " + "x" * 900 + "\n")
+    (stale / "test.log").write_text(
+        "FAILED tests/test_a_previous_run.py::test_x - AssertionError\n")
+
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1", WR_GATES_RC="93")
+    #: the subject: the gates refused and wrote nothing
+    assert "four_gates.sh exited 93" in out, out
+    #: the assertion fired, and it says whose receipt it is NOT
+    assert "the receipt in the output directory is NOT this run's" in _flat(out), out
+    assert "QUOTING NOTHING" in out, out
+    assert _tree(box.worktree) in out, (
+        "the verdict must print THIS run's tree beside the foreign one, or the "
+        "reader cannot check the discrimination:\n" + out)
+    #: **AND NOT ONE FIGURE OUT OF IT.** The point is not that a warning was
+    #: printed; it is that the four reads below produced nothing.
+    for quoted in ("TREE dead00000000000000000000000000000000dead",
+                   "HEAD beef00000000000000000000000000000000beef",
+                   "GATE lint rc=0",
+                   "sum-of-exits 0",
+                   "dirty-lines 0",
+                   "RED: FAILED tests/test_a_previous_run.py"):
+        assert quoted not in out, (
+            f"the previous run's {quoted!r} was quoted under this run's "
+            "VERDICT heading:\n" + out)
+    #: the mode-agreement check is the one whose stated justification the 93
+    #: falsifies (it is a witness only while it is downstream of THIS run's
+    #: gates), so it must answer in neither direction.
+    assert "mode agrees" not in out, out
+    assert "MODE DISAGREEMENT" not in out, out
+
+
+def test_THE_RECEIPT_THIS_RUN_WROTE_IS_STILL_QUOTED_WHOLE(box):
+    """THE OTHER DIRECTION, so the guard is not green over a subject that
+    quotes nothing at all.
+
+    A guard arm that only asserts the refusal passes under a block that
+    refuses always -- which would lose the gates, the sum-of-exits and the
+    mode agreement from every green receipt this box takes.
+    """
+    rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    assert "is NOT this run's" not in out, out
+    assert "GATE lint rc=0" in out, out
+    assert "sum-of-exits 0" in out, out
+    assert f"TREE {_tree(box.worktree)}" in out, out
+    assert "mode agrees: this wrapper and the receipt header both say FULL" in out, out

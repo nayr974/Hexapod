@@ -61,9 +61,22 @@ import sys
 DECLARED: dict[str, tuple[str, str]] = {
     "rules/test_perception_sev.py": (
         "cv2",
+        #: **THE CITATION IS THE LINE A READER OPENS, SO IT IS RE-RESOLVED HERE**
+        #: (274 step 6). This string printed `deploy/perception.service:193` as
+        #: the authority for "the workspace venv deliberately carries no cv2";
+        #: `:193` is mid-paragraph about `PERCEPTION_ALLOW_APP_RESTART` and says
+        #: nothing about cv2 at all. The CLAIM is true and it lives in two
+        #: places: the overlay paragraph (`:106-117`, "perception's
+        #: pyproject.toml declares NO runtime dependencies on purpose ... `--with`
+        #: layers an ephemeral environment on top", with
+        #: `opencv-python-headless 5.0.0.93` named in its table) and the
+        #: `ExecStart` that does it (`:233`). A wrong citation PRINTED TO A
+        #: READER is the same fault family as `arm_watcher.sh:215`.
         "make test-overlay (the fifth step inside the receipt's test gate since "
-        "2026-10-13; the workspace venv deliberately carries no cv2, "
-        "deploy/perception.service:193)",
+        "2026-10-13; the workspace venv deliberately carries no cv2 -- "
+        "perception's pyproject.toml declares no runtime dependencies and the "
+        "two decoders are an overlay, deploy/perception.service:106-117, laid "
+        "on by the unit's own ExecStart at :233)",
     ),
     "rules/test_perception_frame_snapshot.py": (
         "numpy",

@@ -3954,7 +3954,7 @@ def test_A_PLANTED_RUNNING_CONTAINER_REFUSES_AND_CITES_STARTEDAT(tmp_path):
 # quotes ONE line.
 #
 # The two states the old message spelled identically are `no docker` and `no such
-# container`, and `tools/window_receipt.sh:521-528` already tells them apart with
+# container`, and `tools/window_receipt.sh:693-700` already tells them apart with
 # `command -v docker` read on its own line. These arms hold the two tools to ONE
 # vocabulary: three states, three spellings, the same discriminator.
 
@@ -4307,7 +4307,7 @@ def test_THE_OUTAGE_CHECK_HAS_THREE_OUTCOMES_AND_ONLY_ONE_REFUSES():
 # `docs/results/251-the-receipt-s-tests-do-not-read-the-live-container.md`
 # section 13.9(a): `gates251h` was armed with `OUT=/home/ryan/bench-archive/251`
 # where every prior run of that task passed a PER-RUN SUBDIRECTORY, and
-# `tools/window_receipt.sh:567` appends `"$OUT/gates"` unconditionally -- so the
+# `tools/window_receipt.sh:757` appends `"$OUT/gates"` unconditionally -- so the
 # run wrote `/home/ryan/bench-archive/251/gates/` and overwrote `gates251c`'s
 # `test.log`, `lint.log`, `midgate-census.txt` and `receipt.txt` IN PLACE. The
 # genuine casualty was gates251c's FULL `test.log`: no re-run reproduces it and
@@ -4328,7 +4328,7 @@ def test_THE_OUTAGE_CHECK_HAS_THREE_OUTCOMES_AND_ONLY_ONE_REFUSES():
 #: The refusal's own code. 93, censused free over `tools/four_gates.sh` and
 #: `tools/window_receipt.sh`: 0 green, 1 a red gate, 2 usage/precondition
 #: (sixteen sites), 90/91/92 the wrapper's, 95 the grid hold, 96 reserved by
-#: name at `window_receipt.sh:572`, 97 a census VOID.
+#: name at `window_receipt.sh:762`, 97 a census VOID.
 OCCUPIED_RC = 93
 
 
@@ -4501,8 +4501,11 @@ def test_THE_REFUSAL_LISTING_IS_BOUNDED_AND_PRINTS_ITS_DENOMINATOR(tmp_path):
 
 def test_THE_OCCUPIED_REFUSAL_HAS_ITS_OWN_EXIT_CODE_AND_NOT_A_TAKEN_ONE(tmp_path):
     """**A COLLISION HERE MAKES A REFUSAL READ AS SOMETHING ELSE TO EVERY
-    CALLER.** `window_receipt.sh:572` reads `four_gates.sh`'s exit by number and
-    branches on 97; `tools/job_grid.py`'s header records the same reasoning for
+    CALLER.** `window_receipt.sh:758` reads `four_gates.sh`'s exit by number and
+    branches on 97 at `:770` (the citation said `:572`, which was the COMMENT
+    enumerating the codes and has since moved to `:762`; re-resolved onto the
+    code the sentence is about, 2026-10-25);
+    `tools/job_grid.py`'s header records the same reasoning for
     picking 95 over 97 ("two different conditions sharing one code would make a
     grid refusal indistinguishable from a void in exactly the place a reader goes
     looking").

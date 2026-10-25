@@ -145,16 +145,43 @@ def test_THE_OTHER_MODULE_SKIPS_ARE_NOT_OVERLAY_FILES():
     "pyproject.toml",
     "Makefile",
     "tools/four_gates.sh",
+    "tools/window_receipt.sh",
 ])
 def test_SHARED_TEST_INFRASTRUCTURE_FORCES_FULL(path):
     """A change here reaches tests the span does not name.
 
-    `four_gates.sh` is in the set for a reason of its own: a receipt script
-    cannot certify a change to ITSELF under its own reduced mode.
+    The two receipt scripts are in the set for a reason of their own: a receipt
+    script cannot certify a change to ITSELF under its own reduced mode.
+    `tools/window_receipt.sh` joined them on 2026-10-25 (274 step 6) -- it owns
+    the engine stop, the restore guard armed before it, the serve wait that
+    decides the window's end and the VERDICT block a reader quotes, none of
+    which any gate exercises, and until that day a change to ANY of them
+    classified LIGHT. This parametrize case is red before the addition.
     """
     mode, reasons = classify([path])
     assert mode == "FULL", reasons
     assert "shared test infrastructure" in reasons[0]
+
+
+def test_A_WINDOW_RECEIPT_ONLY_SPAN_IS_FULL_AND_NAMES_THE_WRAPPER():
+    """274 STEP 6 ITEM 3, driven as a SPAN and not only as a set membership.
+
+    The parametrize above proves the prefix matches; this proves the whole
+    classification of a span that touches the wrapper AND NOTHING ELSE -- the
+    case every later change to that file is -- and that the printed reason
+    names the file, because the receipt header takes these lines verbatim and
+    a reader has to be able to see WHICH trigger fired.
+
+    **AND IT IS NOT A `perception/` SPAN**, said out loud: 274 itself is FULL
+    by path, so a span mixing the two would classify FULL either way and would
+    prove nothing about this addition.
+    """
+    mode, reasons = classify(["tools/window_receipt.sh"])
+    assert mode == "FULL", reasons
+    assert len(reasons) == 1, reasons
+    assert "tools/window_receipt.sh is shared test infrastructure" in reasons[0]
+    #: the control: no perception path is doing the work here
+    assert "perception/" not in reasons[0]
 
 
 def test_EVERY_SHARED_INFRA_PREFIX_MATCHES_SOMETHING_IN_THE_TREE():

@@ -658,7 +658,7 @@ test -n "$DIR" || { echo "usage: $0 [grid flags] <output-dir>  (see --help in th
 #: `docs/results/251-the-receipt-s-tests-do-not-read-the-live-container.md` section
 #: 13.9(a): `gates251h` was armed with `OUT=/home/ryan/bench-archive/251`, where
 #: every prior run of that task had passed a PER-RUN SUBDIRECTORY (`gates251c`,
-#: `gates251d`, `gates251e`), and `tools/window_receipt.sh:567` appends `"$OUT/gates"`
+#: `gates251d`, `gates251e`), and `tools/window_receipt.sh:757` appends `"$OUT/gates"`
 #: unconditionally -- no mode branch, no check on the target. So the run wrote into
 #: `/home/ryan/bench-archive/251/gates/` and OVERWROTE `gates251c`'s `test.log`,
 #: `lint.log`, `midgate-census.txt` and `receipt.txt` IN PLACE. `receipt.txt` was
@@ -696,7 +696,7 @@ test -n "$DIR" || { echo "usage: $0 [grid flags] <output-dir>  (see --help in th
 #: **EXIT 93, CENSUSED FREE.** Over this file and `tools/window_receipt.sh`: 0 green,
 #: 1 a red gate, 2 every usage and precondition refusal (sixteen sites here), 90/91/92
 #: the wrapper's own refusals, 95 the grid hold, 96 RESERVED BY NAME at
-#: `tools/window_receipt.sh:572` for the older receipt templates' stale-pin refusal, 97 a
+#: `tools/window_receipt.sh:762` for the older receipt templates' stale-pin refusal, 97 a
 #: census VOID. NOT 2: a usage refusal says "the command was typed wrong" and this
 #: says "the command is right and the TARGET holds evidence" -- a caller that cannot
 #: tell those apart is precisely the caller that retries with the same argv.
@@ -851,7 +851,7 @@ fi
 #: boxes, and gx10-2 measured the difference on its own: `command -v docker`
 #: RESOLVES there and only the CONTAINER is missing. A reader told "no docker"
 #: on that box ACTS ON IT by installing something already installed. That is
-#: the same conflation `tools/window_receipt.sh:512-528` fixed one level down,
+#: the same conflation `tools/window_receipt.sh:684-700` fixed one level down,
 #: naming this very message as the one it must not inherit; the vocabulary here
 #: is now that file's, to the word, because a name two components both spell
 #: will be spelled two ways (CLAUDE.md).
@@ -873,7 +873,7 @@ fi
 #: loop `continue`s before `$_running` is ever read.
 #:
 #: **THE DENOMINATOR GOES IN THE VERDICT LINE**, because a reader quotes ONE
-#: line (CLAUDE.md, and `tools/window_receipt.sh:498-502` says it for the same event). An
+#: line (CLAUDE.md, and `tools/window_receipt.sh:670-674` says it for the same event). An
 #: inapplicable clause comes OUT of the `M` in `N of M verified` and the line
 #: says that it did: `0 of 0 verified` with the exclusion named cannot be quoted
 #: as either "the outage was verified" or "the outage could not be verified",
@@ -1202,8 +1202,8 @@ fi
   #: **IT ASSERTS AND DOES NOT REPAIR.** Setting `PYTHONPATH` here would change what
   #: every gate runs, which is a bigger claim than a receipt should make on its own
   #: authority; the repair belongs in the caller that chose the worktree
-  #: (`tools/window_receipt.sh:272-273` already has it right). A receipt's job is to
-  #: refuse to certify a tree it is not actually testing.
+  #: (`tools/window_receipt.sh:744-745` already has it right -- this read `:272-273` until 2026-10-25,
+  #: a line number from the UNTRACKED 423-line copy, unrelated in every tracked revision). A receipt's job is to refuse to certify a tree it is not actually testing.
   #:
   #: **AND IT PRINTS ITS DENOMINATOR**, because `grep -qv` over the printed lines
   #: passes when FEWER LINES ARE PRINTED THAN THERE ARE PACKAGES: two of four, both

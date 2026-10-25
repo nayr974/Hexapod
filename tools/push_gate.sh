@@ -983,7 +983,7 @@ union_lint() {
     #:
     #: A gate whose output goes to /dev/null is the fault this file already
     #: carries a paragraph about; a gate that imports the wrong source is the
-    #: same fault one layer in. `window_receipt.sh:272-273` had this right.
+    #: same fault one layer in. `window_receipt.sh:744-745` had this right (it said `:272-273` until 2026-10-25: a line from the untracked 423-line copy, unrelated in every tracked revision).
     #:
     #: FOUR DIRS AND NOT THREE: a brief on 2026-10-02 named three and `mind`
     #: resolved to the live tree.

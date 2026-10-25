@@ -210,15 +210,20 @@ OBJECT_ADMIT_TH = 0.35
 
 #: rules 1, "Forget threshold, objects" (`room_model.py:59-60`, `1323-1337`):
 #: `< 0.10` **and** `head_positions_since_seen >= 2`. CARRY. **This is the
-#: brief's "forget below 0.10 across two viewpoints"** -- and the viewpoint
-#: half of it is the clause that cannot run this slice (module docstring).
+#: brief's "forget below 0.10 across two viewpoints"** -- and BOTH halves run:
+#: the viewpoint half was unsatisfiable until task 38 E.2 filled the seam, and
+#: the sentence saying it could not run was left here afterwards (274 step 6).
 OBJECT_FORGET_TH = 0.10
 
 #: rules 1, same row: "'leave' is only declared when the object has been absent
 #: across multiple distinct head positions over the decay window"
-#: (`room_model.py:12-15`). CARRY the rule. With `Viewpoints` frozen at one,
-#: `object.leave` can never fire -- which is why no object detector is wired to
-#: this today and why Part D must either bring a pose or drop the clause.
+#: (`room_model.py:12-15`). CARRY the rule. **`object.leave` FIRES**: task 38
+#: E.2 gave `Viewpoints.bump()` its caller (`body_pose.HeadPoseMotion.
+#: _maybe_bump`, off a head-pose delta) and `objects.ObjectModel.tick`'s leave
+#: branch is the sole writer of the rows. The sentence that stood here -- "with
+#: `Viewpoints` frozen at one, `object.leave` can never fire ... Part D must
+#: either bring a pose or drop the clause" -- was written before that landing
+#: and read as a present tense for a month after it (corrected 274 step 6).
 OBJECT_LEAVE_HEAD_POSITIONS = 2
 
 #: RRRobot's object TTL, kept for the derivation.
@@ -355,7 +360,7 @@ OBJECT_MATCH_SIZE_RATIO = 1.774
 
 
 # =========================================================================
-# VIEWPOINTS -- the seam, and the reason it is frozen at one
+# VIEWPOINTS -- the seam, and the caller that filled it (task 38 E.2)
 # =========================================================================
 
 #: RRRobot's trigger, kept for the derivation. rules 1, "What counts as a new
@@ -367,8 +372,9 @@ VIEWPOINT_SHIFT_PX_AT_2304 = 1.0
 #: `pixel_scale` derived in Part B.1 (1920/2304): 0.8333 px. It is derived now,
 #: not when the seam is filled, because it is a pixel length carried between
 #: two scalings of one field of view and that arithmetic does not depend on
-#: what eventually measures the shift. **Nothing reads it today** -- see
-#: `Viewpoints`.
+#: what eventually measures the shift. **IT IS READ**: `body_pose.py` imports it
+#: in `HeadPoseMotion._maybe_bump` and again in that class's `describe()`, which
+#: is what task 38 E.2 promised when this said "nothing reads it today".
 VIEWPOINT_SHIFT_PX = rescale_px(VIEWPOINT_SHIFT_PX_AT_2304)
 
 
@@ -421,7 +427,12 @@ class Viewpoints:
 
     @property
     def is_frozen(self) -> bool:
-        """True while no viewpoint has ever been bumped -- the whole slice."""
+        """True while no viewpoint has ever been bumped.
+
+        NOT "the whole slice" any more, which is what this line said: it is now
+        true of a run with no pose (see the module docstring's last paragraph)
+        and false from the first head-pose delta over `VIEWPOINT_SHIFT_PX`.
+        """
         return self.bumps == 0
 
     def describe(self) -> dict[str, object]:
@@ -486,9 +497,22 @@ def person_should_leave(age_s: float, persistence: float) -> bool:
 def object_should_leave(persistence: float, head_positions_since_seen: int) -> bool:
     """rules 1, "Forget threshold, objects": `< 0.10` AND `>= 2` viewpoints.
 
-    Returns False for every real input on this slice, because
-    `head_positions_since_seen` cannot leave 0 (`Viewpoints`). That is not a
-    bug here; it is the cost of one viewpoint, stated in code.
+    **IT RETURNS TRUE, AND THE PARAGRAPH THAT SAID OTHERWISE IS THE FINDING**
+    (274 step 6, from gx10-2's reading in results 277 section 6). This said
+    "Returns False for every real input on this slice, because
+    `head_positions_since_seen` cannot leave 0 (`Viewpoints`)". That was true
+    until task 38 E.2 and false after it: `Viewpoints.bump()` has a caller
+    (`body_pose.HeadPoseMotion._maybe_bump`, off a head-pose delta over
+    `VIEWPOINT_SHIFT_PX`), `objects.ObjectModel.bump_viewpoint` increments every
+    unseen entity's counter on the same event, and that counter is this
+    function's second argument. Its one caller --
+    `objects.ObjectModel.tick`'s leave branch -- is the sole writer of the
+    `object.leave` rows, of which gx10-1 counted 197,762 all-time on
+    2026-10-25. A comment asserting reachability is checked against the call it
+    describes, and this one was checked against nothing.
+
+    Still False whenever there is no pose: `bump()` is never called, the
+    counter stays 0, and the module docstring's last paragraph is that case.
     """
     return (persistence < OBJECT_FORGET_TH
             and head_positions_since_seen >= OBJECT_LEAVE_HEAD_POSITIONS)
@@ -561,8 +585,15 @@ def derivation_record() -> dict[str, object]:
                 "now": round(VIEWPOINT_SHIFT_PX, 4),
                 "why": "a pixel length at 2304 wide, carried to the 1920 decoded "
                        "frame by pixel_scale's exact width ratio (Part B.1)",
-                "means": "nothing reads it: no pose and no optical flow, so "
-                         "Viewpoints.bump() is never called and VIEWPOINTS = 1",
+                #: **A PUBLISHED FIELD, AND IT WAS WRONG** (274 step 6). It
+                #: read "nothing reads it: no pose and no optical flow, so
+                #: Viewpoints.bump() is never called and VIEWPOINTS = 1" --
+                #: the pre-E.2 world, served into `people.describe()` as a
+                #: present tense long after contract 3.5 froze `pose`.
+                "means": "read by body_pose.HeadPoseMotion._maybe_bump, which "
+                         "bumps Viewpoints (and every unseen object's "
+                         "head_positions_since_seen) off a head-pose delta; "
+                         "VIEWPOINTS stays 1 only on a run with no pose",
             },
         ],
     }
@@ -572,11 +603,12 @@ def object_is_located(persistence: float) -> bool:
     """Is this object one the room model still believes is THERE?
 
     rules 1's forget threshold, read from the other side. The forget ROW
-    (`object_should_leave`) needs two viewpoints and so cannot fire on this
-    slice -- an admitted object is never *declared* gone -- but the number in
-    it, `0.10`, still says what "still there" means, and a reader that has to
-    decide whether a remembered bearing is a direction or a memory needs that
-    line drawn somewhere.
+    (`object_should_leave`) needs two viewpoints and DOES fire since task 38
+    E.2 -- the clause "and so cannot fire on this slice -- an admitted object
+    is never *declared* gone" stood here and was the pre-E.2 world (274 step
+    6). The number in it, `0.10`, is what "still there" means either way, and
+    a reader deciding whether a remembered bearing is a direction or a memory
+    needs that line drawn somewhere.
 
     It is RRRobot's own candidate rule for the reverse channel, ported:
     `resolve_object_bearing` filtered on `o.admitted and o.azimuth_rad is not

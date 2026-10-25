@@ -68,19 +68,17 @@ WHAT STILL CANNOT BE DONE HERE. Two things, and neither is the pan any more:
   * **The base cannot move.** Every angle here, camera or body, is measured
     from the ROBOT; `body_yaw_deg` survives a head turn and not a step.
     `OBJECT_TTL_S`' own comment is where that lands, and it is why 60 s stays
-    60 s: see `persistence.py`. `Viewpoints`' seam is still where
-    `object.leave` closes.
+    60 s: see `persistence.py`. `Viewpoints`' seam is FILLED (task 38 E.2)
+    and `object.leave` closes through it.
 
-`object.leave` CANNOT FIRE ON THIS SLICE, AND THAT IS INHERITED, NOT NEW.
-`persistence.object_should_leave` needs `head_positions_since_seen >= 2` and
-`Viewpoints` is frozen at one viewpoint (no head-pose frame in body protocol
-v1, no optical flow) -- so a decayed object is never *declared* gone. What
-bounds the model instead is the other half of the same rules row, which has no
-viewpoint clause: "never-admitted entities below 0.10 drop silently"
-(`room_model.py:59-60`, `1323-1337`). An admitted object therefore decays to
-confidence 0.0 and stays as a row; a flicker that never reached 0.35 is
-dropped. The consequence is stated in the results file and is a real cost of
-having one viewpoint, not an oversight of this file.
+`object.leave` DOES FIRE, AND THE PARAGRAPH THAT STOOD HERE SAYING IT COULD NOT
+WAS TRUE BEFORE TASK 38 E.2 AND FALSE AFTER IT (corrected 274 step 6).
+`persistence.object_should_leave` needs `head_positions_since_seen >= 2`, and
+`ObjectModel.bump_viewpoint` is the call that moves that counter off 0 --
+driven by `body_pose.HeadPoseMotion._maybe_bump` off a real head-pose delta.
+So an admitted object IS declared gone once the head has moved twice without
+seeing it. The other half of the same rules row still has no viewpoint clause:
+"never-admitted entities below 0.10 drop silently" (`room_model.py:59-60`).
 
 THE BEARING IS RE-USED, NOT RE-DERIVED. `room.bearing_rad` and
 `pixel_scale.focal_px`: `f_x = (W/2) / tan(HFOV/2) = 960 / tan(49 deg) =
@@ -861,7 +859,9 @@ class ObjectModel:
                 dropped.append(key)
             elif object_should_leave(entity.persistence,
                                      entity.head_positions_since_seen):
-                # Unreachable on this slice; `Viewpoints` is frozen at one.
+                #: **THE SOLE WRITER OF THE `object.leave` ROWS, AND REACHABLE.**
+                #: "Unreachable on this slice; `Viewpoints` is frozen at one"
+                #: stood here; `bump_viewpoint` is the call that falsifies it.
                 del self.entities[key]
                 dropped.append(key)
                 self.leaves.append({"event": OBJECT_LEAVE, "key": key,
@@ -875,10 +875,10 @@ class ObjectModel:
         """The admitted objects the model still believes are THERE.
 
         `persistence.object_is_located`: admitted, and above rules 1's forget
-        threshold. The difference between this and `admitted` is the whole of
-        what one viewpoint costs -- an admitted object is never declared gone
-        (`object_should_leave`), so `admitted` is "everything I have ever seen
-        and where" and this is "what I would turn my head to now".
+        threshold. The sentence that stood here -- "an admitted object is never
+        declared gone" -- was the pre-E.2 world; `tick`'s leave branch declares
+        it gone once the head has moved twice. `admitted` is "everything I
+        still hold" and this is "what I would turn my head to now".
         """
         return [e for e in self.admitted() if object_is_located(e.persistence)]
 

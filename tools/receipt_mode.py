@@ -29,9 +29,16 @@ WHAT FORCES FULL, and why each one:
   3. **Shared test infrastructure**, where a change reaches tests the span
      does not name: `tests/conftest.py`, `tools/pytest_clock_shift*`,
      `pyproject.toml` (its pytest section sets `addopts` and `testpaths`),
-     the `Makefile` (it IS the gate targets), and `tools/four_gates.sh`
-     itself -- a receipt script cannot certify a change to itself under its
-     own reduced mode.
+     the `Makefile` (it IS the gate targets), and BOTH receipt scripts --
+     `tools/four_gates.sh` and `tools/window_receipt.sh` -- on the one ground
+     that a receipt script cannot certify a change to ITSELF under its own
+     reduced mode. The wrapper joined the list on 2026-10-25 (274 step 6,
+     the 05:14Z amendment) for exactly the reason `four_gates.sh` was in it:
+     it owns the engine stop, the restore guard and the serve wait, and a
+     LIGHT green over a change to any of those is a receipt certifying its
+     own instrument with two gates. 274 is FULL by path, so the addition
+     costs that landing nothing and makes every later change to the wrapper
+     FULL.
 
   4. **A file `make test` CANNOT COLLECT** (gx10-2's addition to the brief's
      three, recorded in results 193). `tests/rules/test_perception_sev.py` is
@@ -84,6 +91,13 @@ SHARED_INFRA = (
     "pyproject.toml",
     "Makefile",
     "tools/four_gates.sh",
+    #: **AND THE WRAPPER, ON THE SAME GROUND AS THE GATES** (274 step 6). It
+    #: owns the engine stop, the restore guard armed before it, the serve wait
+    #: that decides the window's end and the VERDICT block a reader quotes --
+    #: none of which any gate exercises. A LIGHT span over a change to it is a
+    #: receipt certifying its own instrument with `make lint` and one `make
+    #: test`, which is the thing rule 3 exists to refuse.
+    "tools/window_receipt.sh",
 )
 
 

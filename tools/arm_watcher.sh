@@ -212,7 +212,7 @@ STALE_TREE_RC=11
 #: 03:33:15Z elapse, during which a 5100 s arm refuses. ACCEPTED, because
 #: nothing arms by hand at 02:00Z. Decided by the orchestrator.
 TIMER_HARMLESS=(
-"hexapod-tier-a-restore.timer|the receipt's own Tier A restore guard; NOT armed by this run yet -- window_receipt.sh:351 arms it and that is the command this arm is about to launch -- so a loaded one here is a PREVIOUS receipt's leftover, which window_receipt.sh:593 leaves armed on purpose whenever the engine is not confirmed up; exempt so that leftover cannot block the next FULL (read in the code 2026-10-23, gx10-1; no live leftover was observed) -- 2026-10-23, gx10-1"
+"hexapod-tier-a-restore.timer|the receipt's own Tier A restore guard; NOT armed by this run yet -- window_receipt.sh:382 arms it and that is the command this arm is about to launch -- so a loaded one here is a PREVIOUS receipt's leftover, which window_receipt.sh:800 leaves armed on purpose whenever the engine is not confirmed up; exempt so that leftover cannot block the next FULL (read in the code 2026-10-23, gx10-1; no live leftover was observed; both lines re-resolved 2026-10-25 against tree 274-step-6, the old :351/:593 having moved and :593 ceased to exist) -- 2026-10-23, gx10-1"
 "hexapod-contention.timer|stdlib only; reads two files under ~/.local/state/hexapod; writes one .txt outside the repo; system python; sub-second -- read 2026-10-23, gx10-2"
 )
 
@@ -1162,7 +1162,7 @@ if [ "$MODE" = end ]; then
   #: reasoned: both logs are in `~/bench-archive/255/`.
   #:
   #: **THE REAL DISCRIMINATOR IS THE RECEIPT'S OWN LAST LINE**, which
-  #: `window_receipt.sh:711` writes as
+  #: `window_receipt.sh:978` writes as
   #: `######## DONE (mode=<m> four_gates=<N> engine=<N>)` -- 0 green, 1 a red
   #: gate, 97 a census VOID. That file already argues it is the instrument,
   #: in its own words: "only a shell that reached the end can print it". So

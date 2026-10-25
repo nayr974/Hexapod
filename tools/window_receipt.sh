@@ -177,8 +177,8 @@ GUARD=hexapod-tier-a-restore
 #: AND IT IS NOT LARGER because of the cliff above: 3000 sits an order of
 #: magnitude below the measured readable region (14,971 and growing, since it
 #: only accumulates) while already exceeding what the serve wait can span.
-#: Coverage is ASSERTED below in any case, so a bound that turns out to be too
-#: small reads as UNMEASURABLE -- never as a verdict about the engine.
+#: Coverage is ASSERTED below IN BOTH DIRECTIONS -- forward to `StartedAt`, and BACK past it
+#: since 274 step 6 -- so a bound too small reads as UNMEASURABLE, never as a verdict about the engine.
 SERVE_LOG_TAIL_N=3000
 #: THE WINDOW'S TWO BOUNDS, EMPTY UNTIL MEASURED. Empty means ABSENT and is
 #: tested for as such downstream -- never defaulted to 0, which would read as a
@@ -194,9 +194,9 @@ log() { echo "$(date -u +%FT%T.%3NZ) $*"; }
 #: exports used to sit ~180 lines below, just before `four_gates.sh` was invoked
 #: -- so THIS script asked `receipt_mode.py` with `UV_PROJECT_ENVIRONMENT` UNSET
 #: and `four_gates.sh` asked it with the variable EXPORTED. The classifier's
-#: interpreter search honours that variable FIRST (`receipt_mode.py:196`), then
-#: the tree's own `.venv` (`:199`), then the main checkout's via
-#: `--git-common-dir` (`:201-205`). On this box both routes land on the same
+#: interpreter search honours that variable FIRST (`receipt_mode.py:210`), then
+#: the tree's own `.venv` (`:213`), then the main checkout's via
+#: `--git-common-dir` (`:215-219`). On this box both routes land on the same
 #: interpreter, so the two readers agreed BY COINCIDENCE -- while the MODE block
 #: below claims they are asked "to the letter -- same `python3`, same `--repo`,
 #: same `FOUR_GATES_MODE_TOOL`", and the ENVIRONMENT was the one thing that
@@ -206,7 +206,7 @@ log() { echo "$(date -u +%FT%T.%3NZ) $*"; }
 #:
 #: THE MAIN CHECKOUT IS WHERE THE VENV LIVES. A worktree on this box has none:
 #: the push gate refuses a `.venv` under the tree being pushed. Resolved exactly
-#: as `receipt_mode.py:201-205` resolves it, from `--git-common-dir`, because two
+#: as `receipt_mode.py:215-219` resolves it, from `--git-common-dir`, because two
 #: spellings of one derivation is how `pcm_sec` happened.
 venv_root() {
   local tree="$1" common root
@@ -223,12 +223,12 @@ venv_root() {
 #: guess would make the replay trigger collect through the wrong interpreter and
 #: answer confidently; leaving it ABSENT makes that trigger raise `Unmeasured`,
 #: which `classify` turns into FULL WITH THE REASON NAMED
-#: (`receipt_mode.py:208-211`, carried into the verdict at `:302-307`). The
+#: (`receipt_mode.py:221-224`, carried into the verdict at `:316-322`). The
 #: expensive mode with a printed reason is the safe failure; a silent guess is
 #: not, and an empty default that reads as a measurement is the fault family
 #: this file is littered with notes about.
 if [ -n "${UV_PROJECT_ENVIRONMENT:-}" ]; then
-  VENV_SRC="the caller's environment (honoured first, as receipt_mode.py:196 does)"
+  VENV_SRC="the caller's environment (honoured first, as receipt_mode.py:210 does)"
 elif _vr=$(venv_root "$W"); then
   export UV_PROJECT_ENVIRONMENT="$_vr/.venv"
   VENV_SRC="the main checkout of the worktree under test ($_vr), via --git-common-dir"
@@ -309,9 +309,9 @@ printf '%s\n' "$MODE_OUT" | sed 's/^/    /'
 #: `[ -x "$W/.venv/bin/python" ]` -- a repo-local venv the push gate REFUSES
 #: (exit 11) -- so it was true on every receipt this box takes, and it claimed
 #: the classifier "returns an empty set". Both halves are now wrong:
-#: `receipt_mode.py:194-207` resolves `UV_PROJECT_ENVIRONMENT` FIRST (`:196`),
-#: then the tree (`:199`), then the main checkout (`:201-205`), and `:208-211`
-#: RAISES `Unmeasured` when none of the three exists; `:302-307` carries that
+#: `receipt_mode.py:208-221` resolves `UV_PROJECT_ENVIRONMENT` FIRST (`:210`),
+#: then the tree (`:213`), then the main checkout (`:215-219`), and `:221-224`
+#: RAISES `Unmeasured` when none of the three exists; `:316-322` carries that
 #: reason into the verdict. (RE-READ 2026-10-19 for brief 235: the citations
 #: this comment used to carry -- `:147-156`, `:158-161`, `:303-306` -- were
 #: right when written and two of the three had MOVED, onto `span_paths`'
@@ -444,6 +444,41 @@ start_engine() {
       #: the engine -- which is exactly what the unbounded read did here on
       #: 2026-10-25. rc 6, distinct from 0/3/4/5, and the guard stays armed for
       #: the reason the log gives rather than for a verdict nobody took.
+      #:
+      #: **AND COVERAGE HAS TWO EDGES. THE FIRST CUT ASSERTED ONE OF THEM**
+      #: (274 step 6, a defect in 274 step 0a's own landing four hours old when
+      #: it was found). What stood here tested `newest >= started` ONLY -- that
+      #: the read reaches FORWARD to this start -- and never that it reaches BACK
+      #: to it. A `--tail` window that BEGINS after the startup line satisfies the
+      #: forward edge, holds no `Application startup complete` line BECAUSE THE
+      #: LINE IS OLDER THAN THE WINDOW, and fell straight through to rc 5: a
+      #: verdict about the ENGINE over a read that could not contain the line it
+      #: was judging. MEASURED on this box 2026-10-25 05:53Z, against
+      #: `.State.StartedAt` 2026-10-24T18:21:18.137353984Z:
+      #: `docker logs --timestamps --tail 3000 qwen38-flash` returned oldest
+      #: 2026-10-24T22:32:38Z, newest 2026-10-25T05:53:11Z and ZERO serve lines --
+      #: forward coverage HELD, the back edge never asked, and rc 5 would have
+      #: been printed over a four-hour hole with the start inside it. The sentence
+      #: that stood here, "a bound too small reads as UNMEASURABLE -- never as a
+      #: verdict about the engine", was true forward and FALSE BACKWARD, and it is
+      #: the sentence a future reader trusts; it is corrected rather than kept.
+      #:
+      #: **THE BACK EDGE IS `oldest <= started` AND NOT `nlog < N`, AND THE CHOICE
+      #: IS THE ARGUMENT.** `nlog < N` -- a read returning fewer entries than its
+      #: own bound exhausted the log -- is the cheaper test and it is NOT
+      #: SUFFICIENT: it bounds the read against the LOG'S back edge, never against
+      #: the CONTAINER'S start. A log ROTATED past this start, whose earliest
+      #: surviving entry postdates `$started`, satisfies `nlog < N` and still
+      #: cannot hold the startup line -- so it would hand rc 5 the very unsound
+      #: verdict this block exists to refuse. The stamp compare asks the question
+      #: the verdict is about: is the startup line's own era inside the read?
+      #: And it is asked BELOW the success branch, so it only ever turns a
+      #: would-be rc 5 into rc 6: see the block down there for why presence of
+      #: evidence is self-certifying and absence is not. Where it does fire the
+      #: cost is a redundant `docker start` under an armed guard, against the
+      #: other error's cost of a published sentence about the engine that the
+      #: reading cannot support -- the same fail-closed shape as the classifier
+      #: taking FULL on rc 2 above.
       if [ "$nlog" -eq 0 ] || [ -z "$newest" ] || [[ "$newest" < "$started" ]]; then
         log "  SERVE LINE UNMEASURABLE -- the LOG READER cannot see this container's start (newest entry ${newest:-<the read returned nothing>}, this start $started)"
         log "  NOT 'the serve line is stale': that sentence is a claim about the ENGINE and"
@@ -465,13 +500,50 @@ start_engine() {
         log "  serve line is NEWER than this start -- up (window end $SERVE_LINE_TS)"
         return 0
       fi
-      #: rc 5 IS NOW SOUND, because coverage was asserted above: the read DOES
-      #: reach this start, so "no fresh startup line" is a reading about the
-      #: engine and not about the reader. Before 274 this branch took both.
+      #: ============ THE BACK EDGE, AND IT GATES THE NEGATIVE VERDICT ONLY
+      #: **A READ THAT FOUND THE LINE NEEDS NO COVERAGE ARGUMENT; A READ THAT
+      #: FOUND NOTHING IS ENTIRELY A COVERAGE QUESTION.** The first cut of this
+      #: repair put the back edge ABOVE the branch above, and an existing arm
+      #: caught it at once: a log whose single entry is the startup line written
+      #: a few seconds AFTER `StartedAt` has `oldest > started` and also HAS the
+      #: answer in it, so that version returned 6 over a reading that confirmed
+      #: the engine up. Presence of evidence is self-certifying. Absence is not,
+      #: and it is the only verdict this block defends.
+      #:
+      #: So the back edge converts a would-be rc 5 into rc 6 and can do nothing
+      #: else -- and the conservative case the first cut created (a container
+      #: whose own first log line postdates its start) cannot arise here at all,
+      #: because if it served, the line is in the tail and we returned 0 above.
+      #:
+      #: ITS OWN SENTENCE, not folded into the forward branch's, because the two
+      #: directions are two different facts about the reader and a reader quotes
+      #: ONE line: "cannot see this container's start" would otherwise cover a
+      #: read that saw the start's successors and not the start.
+      if [ -z "$oldest" ] || [[ "$oldest" > "$started" ]]; then
+        log "  SERVE LINE UNMEASURABLE -- no startup line in the read, AND the LOG READER's window BEGINS AFTER this container's start (oldest entry ${oldest:-<the read returned nothing>}, this start $started; --tail $SERVE_LOG_TAIL_N returned $nlog entries ending ${newest:-<none>})"
+        log "  NOT 'the serve line is stale': the startup line this read is looking for"
+        log "  is written at or just after $started, which is EARLIER than the oldest"
+        log "  entry the read returned, so its absence here is a fact about the BOUND"
+        log "  and not about the engine. /v1/models answered 200, which is the only"
+        log "  thing measured."
+        log "  The window's end is UNMEASURABLE from here. SERVE_LOG_TAIL_N"
+        log "  ($SERVE_LOG_TAIL_N) is the bound to raise FIRST -- and a log rotated past"
+        log "  this start cannot be read at any bound, which is the other cause and the"
+        log "  reason a bigger number is not applied here automatically."
+        return 6
+      fi
+      #: rc 5 IS SOUND ON BOTH EDGES, because coverage was asserted in both
+      #: directions above: the read reaches FORWARD to this start and BACK past
+      #: it, so the startup line's own era is inside the read and "no fresh
+      #: startup line" is a reading about the engine. Before 274 step 0a this
+      #: branch took all three causes; between 0a and step 6 it still took the
+      #: backward one, which is the defect step 6 closes.
       log "  SERVE LINE IS STALE -- 200 without a fresh startup line, NOT calling it up"
-      log "  (coverage HELD: the read's newest entry $newest is at or after this start"
-      log "  $started, so this IS a reading about the engine -- see the UNMEASURABLE"
-      log "  branch above for the case where it is not.)"
+      log "  (coverage HELD IN BOTH DIRECTIONS: the read spans $oldest..$newest, which"
+      log "  begins at or before this start $started and ends at or after it, so a"
+      log "  startup line written by this start would be INSIDE this read -- this IS a"
+      log "  reading about the engine. See the two UNMEASURABLE branches above for the"
+      log "  cases where it is not.)"
       return 5
     fi
     sleep 6
@@ -480,7 +552,16 @@ start_engine() {
 }
 
 log "######## pre-state: $(docker inspect qwen38-flash --format '{{.State.Status}}') TierA=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:18300/v1/models)"
-log "######## tree $(git -C "$W" rev-parse HEAD^{tree}) HEAD $(git -C "$W" rev-parse HEAD) dirty $(git -C "$W" status --porcelain | wc -l)"
+#: **CAPTURED AND THEN PRINTED, NOT PRINTED AND THEN RE-READ** (274 step 6).
+#: This tree id is the only thing this script knows about WHICH TREE it is taking
+#: a receipt of, and the VERDICT block far below needs it to tell this run's
+#: `receipt.txt` from a previous run's. Read on its own statement above the line
+#: that prints it, so the printed line and the assertion downstream are ONE
+#: reading rather than two `git` calls that a `git commit --amend` between them
+#: could make disagree.
+WTREE=$(git -C "$W" rev-parse HEAD^{tree})
+WHEAD=$(git -C "$W" rev-parse HEAD)
+log "######## tree $WTREE HEAD $WHEAD dirty $(git -C "$W" status --porcelain | wc -l)"
 for o in 30 180 400; do log "  clock SOURCE before: test-clock.$o.log $(stat -c %y /tmp/test-clock.$o.log 2>/dev/null | cut -d. -f1)"; done
 
 #: ============================================ THE OUTAGE, CONDITIONAL (193/6)
@@ -732,22 +813,73 @@ if [ -f "$R" ]; then
   #: over 800 today, and if that ever stops being true a short VOID would read
   #: as "NO RECEIPT FILE", which is a void reading as an absence.
   log "  receipt $(stat -c %s "$R") bytes (floor 800, a GREEN-path figure)"
-  grep -hE '^GATE |sum-of-exits|^TREE|^HEAD|dirty-lines|^VOID|^  CENSUS-PROC|^census (before|during|after) ' "$R" | sed 's/^/    /'
-  grep -hE '^(FAILED|ERROR) ' "$OUT/gates"/lint.log "$OUT/gates"/test.log "$OUT/gates"/test-orders.log 2>/dev/null | sort -u | head -6 | sed 's/^/    RED: /'
-  #: **THE RECEIPT'S OWN MODE, READ BACK OUT OF THE ARTEFACT** -- not a
-  #: restatement of `$MODE`. This script and `four_gates.sh` each ask the
-  #: classifier once, and a tree that changed between the two calls can make
-  #: them disagree. The shape of that disagreement is an engine stopped for a
-  #: receipt that then ran two gates, or a replay arm run against a live
-  #: engine, and neither leaves any other trace. The header line is downstream
-  #: of THEIR decision, so it is a witness; printing `$MODE` twice would not be.
-  RMODE=$(grep -m1 '^mode: ' "$R" | awk '{print $2}')
-  if [ "$RMODE" = "$MODE" ]; then
-    log "  mode agrees: this wrapper and the receipt header both say $MODE"
+  #: ================= WHOSE RECEIPT IS THIS? ASKED BEFORE A WORD IS QUOTED
+  #: **ONE MISSING ASSERTION, AND EVERY READ BELOW INHERITED IT** (274 step 6;
+  #: gx10-2's finding on a 93, root-caused by them, confirmed in source here).
+  #: `[ -f "$R" ]` establishes that a receipt EXISTS in the output directory, and
+  #: nothing anywhere -- not here, not in the gate call, not in the argv -- ever
+  #: established THAT THIS RUN WROTE IT. On `four_gates.sh` exit 93, the refusal
+  #: when the output directory already holds artefacts (`tools/four_gates.sh:741`),
+  #: the refusal fires BEFORE `mkdir -p` and before any gate writes, so this run
+  #: produces no receipt at all -- and the leftover `receipt.txt` IS PRECISELY
+  #: WHAT MADE THE REFUSAL FIRE. `[ -f "$R" ]` was then true BECAUSE OF the
+  #: previous run, and this block printed that run's TREE, HEAD, GATE lines and
+  #: sum-of-exits under this run's `######## VERDICT` heading: a green receipt
+  #: quoted whole against a window that ran not one gate.
+  #:
+  #: **THE ROOT IS THE ONE ASSERTION AND NOT A LIST OF AFFECTED READS.** Each
+  #: read below could be given a freshness test of its own and the next read
+  #: added would not have one, so the question is asked ONCE, here, and the whole
+  #: quoting block sits inside the answer.
+  #:
+  #: **A CONTENT ASSERTION, NEVER mtime AND NEVER MERE EXISTENCE.** An mtime is a
+  #: fact about the filesystem: a 93 leaves the old file's mtime exactly as it
+  #: was, so a freshness test on it answers about the wrong subject, and on a
+  #: fast re-run into a directory written seconds ago it answers wrongly in the
+  #: other direction too. Existence is what was already being read. The
+  #: receipt's own `^TREE` line against `$WTREE` -- the tree THIS script read and
+  #: printed at its own start -- is the discriminator, and it is the same line
+  #: CLAUDE.md relies on for an unchanged red.
+  RTREE=$(grep -m1 '^TREE ' "$R" | awk '{print $2}')
+  if [ "$RTREE" != "$WTREE" ]; then
+    log "  *** the receipt in the output directory is NOT this run's: it carries"
+    log "  TREE '${RTREE:-<no TREE line>}' and this run's tree is '$WTREE'."
+    log "  QUOTING NOTHING. Not the gates, not the sum-of-exits, not the RED lines"
+    log "  and not the mode header -- a figure quoted under this heading would be a"
+    log "  verdict about another window. On four_gates rc=$FRC this is the reading to"
+    log "  expect when that rc is 93: the output directory already held artefacts, the"
+    log "  refusal wrote nothing, and the file that MADE it refuse is the one sitting"
+    log "  here. THIS run's record is $OUT/four_gates.stdout; the receipt above"
+    log "  belongs to whoever wrote tree ${RTREE:-<none>}. ***"
   else
-    log "  *** MODE DISAGREEMENT: this wrapper decided '$MODE' and acted on it (outage"
-    log "  taken or skipped accordingly); the receipt header says '${RMODE:-<no mode line>}'."
-    log "  One of the two classifications is not the one this window was paid for. ***"
+    grep -hE '^GATE |sum-of-exits|^TREE|^HEAD|dirty-lines|^VOID|^  CENSUS-PROC|^census (before|during|after) ' "$R" | sed 's/^/    /'
+    grep -hE '^(FAILED|ERROR) ' "$OUT/gates"/lint.log "$OUT/gates"/test.log "$OUT/gates"/test-orders.log 2>/dev/null | sort -u | head -6 | sed 's/^/    RED: /'
+    #: **THE RECEIPT'S OWN MODE, READ BACK OUT OF THE ARTEFACT** -- not a
+    #: restatement of `$MODE`. This script and `four_gates.sh` each ask the
+    #: classifier once, and a tree that changed between the two calls can make
+    #: them disagree. The shape of that disagreement is an engine stopped for a
+    #: receipt that then ran two gates, or a replay arm run against a live
+    #: engine, and neither leaves any other trace. The header line is downstream
+    #: of THEIR decision, so it is a witness; printing `$MODE` twice would not be.
+    #:
+    #: **AND THAT JUSTIFICATION IS THE FIRST THING A 93 TAKES AWAY, WHICH IS WHY
+    #: THE GUARD ABOVE IS WHAT MAKES THIS PARAGRAPH TRUE** (274 step 6). The
+    #: header line is a witness BECAUSE it is downstream of THEIR decision -- of
+    #: the decision `four_gates.sh` made IN THIS RUN. A `receipt.txt` written by
+    #: a previous run is downstream of a DIFFERENT run's classifier, so the one
+    #: property this paragraph rests on is exactly the property lost in the case
+    #: the check failed in, and "mode agrees" or "*** MODE DISAGREEMENT" was
+    #: printed about two classifications that were never meant to be compared.
+    #: The stated reason was falsified by its own failing case; it is sound now
+    #: only because `$RTREE` is asserted before this line is reached.
+    RMODE=$(grep -m1 '^mode: ' "$R" | awk '{print $2}')
+    if [ "$RMODE" = "$MODE" ]; then
+      log "  mode agrees: this wrapper and the receipt header both say $MODE"
+    else
+      log "  *** MODE DISAGREEMENT: this wrapper decided '$MODE' and acted on it (outage"
+      log "  taken or skipped accordingly); the receipt header says '${RMODE:-<no mode line>}'."
+      log "  One of the two classifications is not the one this window was paid for. ***"
+    fi
   fi
 else log "  NO RECEIPT FILE"; fi
 for o in 30 180 400; do log "  clock SOURCE after: test-clock.$o.log $(stat -c %y /tmp/test-clock.$o.log 2>/dev/null | cut -d. -f1)"; done
