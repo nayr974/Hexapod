@@ -252,7 +252,12 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    reason in results 275's 5.10 part. Follow-up record 36ba8c90. Decision 113 ANSWERED 2026-10-25 19:04Z ("clear the old 25 rows"): the
    removal of the 25 pre-277 `view.object` curiosity rows goes AHEAD of 282
    (archive copy, dry run, live count asserted equal, keys named, after-count
-   0, console re-read). NOW that, then 282, then 249's data half, 282, 280, 283 (the push
+   0, console re-read). CORRECTION 2026-10-25 19:20Z: the delete was REFUSED by gx10-1's own permission
+   classifier (a mass-delete class); not routed around, not retried, not
+   handed to a peer. Archive at `~/bench-archive/113/` (25 INSERTs counted
+   back, sha256), the delete written by the 25 named keys with rowcount
+   asserted, UNEXECUTED. THE WRITE IS RYAN'S: approve it in gx10-1's session or
+   run it himself. NOW 282 (built c4d6a634, receipt FULL next), then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a

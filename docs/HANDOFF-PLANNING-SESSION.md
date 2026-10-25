@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 19:20Z: CORRECTION to the 113 record: the 25 rows are NOT removed. gx10-1's permission classifier refused the delete; it did not route around it or ask a peer (right). Archive and named-key delete prepared, unexecuted; the write is Ryan's to approve or run. 282 built (c4d6a634), FULL receipt next. OPEN ON RYAN: run or approve the 113 delete, the blindness trade (optional), 112 (d), the standing five.
+
 ## 2026-10-25 19:04Z: decision 113 ANSWERED ("clear the old 25 rows"): gx10-1 removes the 25 pre-277 object curiosity rows ahead of 282, archive first, dry run and live count asserted equal, keys named; the 7 activity rows stay. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.
 
 ## 2026-10-25 18:58Z: 246 step 1 ruled ancestor-aware (gx10-2's objection): refuse a differing shared-infrastructure file only when origin/main is not an ancestor of HEAD; a span that changes one prints AHEAD and proceeds. OPEN ON RYAN: 113 (clear or leave the 25 old object curiosities), the blindness trade (optional), 112 (d), the standing five.

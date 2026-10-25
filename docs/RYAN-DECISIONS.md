@@ -41,7 +41,7 @@ phantom tap and one console click clears it.**
 
 **What.** His words, 2026-10-25: "I'm still seeing a bunch of object curiosities in the console". gx10-1 read the store: all 25 object curiosities were created BEFORE 277 went live (newest 2026-10-23); none has been created since, so the narrowing holds. They are listed because 262 shows every curiosity (his word, 2026-10-23) and 277 left old rows in place (decision 14). One new arm since (`mouse`, 18:20Z) was an artefact of the brain restart, fixed by brief 284. Choice: (a) clear the 25 old `view.object` rows now (and the 7 `view.activity`), a one-time removal by gx10-1 with the keys listed first; (b) leave them until the end-of-development memory reset; 284 marks them as view arms and sorts by arm age either way.
 
-**His words:** "clear the old 25 rows" **Effect:** (a); gx10-1 removes the 25 `view.object` rows created before 09:05:16Z, archive copy first, dry run then live count asserted equal, keys named; the 7 `view.activity` rows stay; 284 still seeds the object path at boot.
+**His words:** "clear the old 25 rows" **Effect:** (a); gx10-1 prepared the removal (archive, dry run, named keys) but its own permission classifier REFUSED the delete at 2026-10-25 19:20Z; the write is Ryan's to approve in gx10-1's session or run himself. Planned: gx10-1 removes the 25 `view.object` rows created before 09:05:16Z, archive copy first, dry run then live count asserted equal, keys named; the 7 `view.activity` rows stay; 284 still seeds the object path at boot.
 
 ### 111. Object curiosities: narrow the writer to the design or drop them (asked 2026-10-24 19:40Z; ANSWERED 2026-10-24 19:40Z, his own session)
 
