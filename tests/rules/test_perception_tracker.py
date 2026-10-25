@@ -264,10 +264,10 @@ def test_person_leave_has_no_viewpoint_condition_and_object_leave_does():
     assert "head_positions_since_seen" in inspect.signature(object_should_leave).parameters
 
 
-def test_one_viewpoint_so_object_leave_can_never_fire_this_slice():
-    """The two-viewpoint rule needs a camera-motion estimate this slice cannot
-    make: no head pose in body protocol v1 (rules 12) and no retained previous
-    frame. `Viewpoints` is frozen and `object.leave` is unsatisfiable."""
+def test_object_leave_needs_two_viewpoints_and_bump_is_what_supplies_them():
+    """THE RULE, BOTH ARMS, AND THE SEAM THAT FEEDS IT -- all these four lines
+    ever asserted. Renamed 274 step 6 from `..._can_never_fire_this_slice`,
+    whose prose said `object.leave` is unsatisfiable: false since task 38 E.2."""
     vp = Viewpoints()
     assert vp.is_frozen and vp.index == 0
     assert object_should_leave(0.0, vp.index) is False

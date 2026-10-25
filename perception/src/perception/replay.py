@@ -666,12 +666,25 @@ CANNOT_ASSERT = (
      "reached on a recorded sequence."),
     ("person.leave across two viewpoints",
      "rules 1, `Forget threshold, objects` / `What counts as a new viewpoint`",
-     "NEEDS A SECOND VIEWPOINT. results 31 B.2.1: body protocol v1 carries no "
-     "head-pose frame and nothing retains the previous frame for an LK estimate, "
-     "so `head_positions_since_seen` is always 0 and `VIEWPOINTS == 1`. The "
-     "viewpoint clause is an OBJECT rule (caveat 4) and `person.leave` has no "
-     "viewpoint condition, which is what R5 asserts instead -- not a weakened "
-     "version of this one."),
+     "NEEDS A SECOND VIEWPOINT -- AND ON A RECORDED SEQUENCE THAT IS A FACT "
+     "ABOUT THE REPLAY, NOT ABOUT THE PROTOCOL. The warrant this entry used to "
+     "give EXPIRED: it read 'body protocol v1 carries no head-pose frame and "
+     "nothing retains the previous frame for an LK estimate' (results 31 "
+     "B.2.1), and contract 3.5 then froze `pose` while task 38 E.2 gave "
+     "`Viewpoints.bump()` its caller in `body_pose.HeadPoseMotion._maybe_bump`. "
+     "The CONCLUSION survives on the replay's own scoping instead, which is "
+     "narrower and is what this list is about: `--replay` forces "
+     "`PERCEPTION_STORE_SOCKET` empty, so the tick's sink is a plain "
+     "`LogLedger`, which exposes no `get`; `PoseReader` is therefore bound to "
+     "`_no_pose_get`, `latest()` answers None, `HeadPoseMotion.shift()` is "
+     "(0.0, 0.0) and `bump()` is never called -- so "
+     "`head_positions_since_seen` stays 0 and `VIEWPOINTS == 1` for the life of "
+     "ANY replay, however the live tick behaves. (`tick.py` is cited here by "
+     "SYMBOL and not by line on purpose: those two sites are in a file under "
+     "active edit, and a line number into one is a guess by the time it is "
+     "read.) The viewpoint clause is an OBJECT rule (caveat 4) and "
+     "`person.leave` has no viewpoint condition, which is what R5 asserts "
+     "instead -- not a weakened version of this one."),
     ("the object rules: ramp +0.25, admit 0.35, forget < 0.10",
      "rules 1, the object rows",
      "NOTHING DETECTS AN OBJECT THIS SLICE (Part D). `persistence.py` implements "
@@ -1048,8 +1061,13 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
              f"{PERSON_FORGET_TH}, then the {PERSON_LEAVE_HOLD_S} s hold). "
              f"Emitted on a one-viewpoint sequence, which is caveat 4's point: "
              f"`person.leave` has no viewpoint clause, so a person who walks out "
-             f"is forgotten even though `head_positions_since_seen` can never "
-             f"increment on this slice."
+             f"is forgotten even though `head_positions_since_seen` never "
+             f"increments ON A REPLAY -- the replayed tick's sink is a "
+             f"`LogLedger` with no `get`, so `PoseReader` falls to "
+             f"`_no_pose_get` and `Viewpoints.bump()` is never called. NOT 'can "
+             f"never increment on this slice': task 38 E.2 gave that counter a "
+             f"caller on the live tick, and this sentence said otherwise until "
+             f"274 step 6."
              + (f" {len(migrated)} `tr:` rung key(s) were rekeyed rather than "
                 f"forgotten and are not counted as absences: {sorted(migrated)}"
                 if migrated else "")),

@@ -66,8 +66,18 @@ grace guessed against spans of up to 11,400 s, one constant below a margin
 derived from a measured nine-minute engine load.
 
 
-**95 AND NOT THE BRIEF'S 97.** 97 is TAKEN: `tools/four_gates.sh:256` documents
-it as a census VOID and three call sites emit it. Two different conditions
+**95 AND NOT THE BRIEF'S 97.** 97 is TAKEN: `tools/four_gates.sh:337-341`
+documents it as a census VOID (the clause is on `:339`) and THREE statements
+emit it -- `:1274`, `:1287` and `:1456` -- counted 2026-10-25. **The
+denominator, because a grep is wider than the subject here:** `grep -c "exit
+97"` over that file answers FIVE, and the other two (`:417`, `:557`) are the
+string inside the VOID MESSAGE the two census helpers `echo` before returning
+non-zero, not an exit. Three is the count of the statement. This cited
+`:256` until 2026-10-25, and that was NOT a line that moved: `:256` was already five
+lines short of its subject when it was written at e0f94657, where the
+`EXIT CODES OF THIS SCRIPT` block began at `:261` and `:256` was mid-paragraph
+about the census's own three denominators. Today `:256` is BLANK, which is the
+reading that found it. Two different conditions
 sharing one code would make a grid refusal indistinguishable from a void in
 exactly the place a reader goes looking (a VOID says the measurement cannot be
 read; a REFUSAL says the measurement must not be taken yet). 96 is the caller's
