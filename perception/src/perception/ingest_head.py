@@ -1347,6 +1347,41 @@ class CameraHealth:
         return max(0.0, self._clock() - self.last_fresh_mono)
 
     @property
+    def fault_s(self) -> float:
+        """How long the STANDING OUTAGE has run, and 0.0 while the camera is ok.
+
+        BRIEF 275 NEEDED THIS AND IT IS THE SAME QUANTITY THE FAULT ROW
+        ALREADY CARRIES. `due_report` publishes `max(0.0, now - since)` as
+        `camera_fault.$.seconds` off this same `_fault_since` (`seconds=` in
+        `due_report`, forty lines below), and 275's bound was measured against
+        exactly that quantity -- `camera_recovered.$.at` minus
+        `camera_fault.$.since` over the 47 outages. So the ladder reads the
+        outage's age HERE rather than re-deriving it, and `due_report` is left
+        untouched: one `_fault_since`, two readers, no second formula.
+
+        IT IS NOT `age_s` AND THE DIFFERENCE IS `dark_after_s`. `age_s` is
+        seconds since the last NEW frame and starts moving immediately;
+        `_fault_since` is where `_recompute` decided a fault had begun, which
+        is 15 s of evidence later and is the `$.since` every row in the census
+        is grouped by. A ladder armed on `age_s` would fire 15 s early against
+        a bound measured on this one.
+        """
+        if self._fault_since is None:
+            return 0.0
+        return max(0.0, self._clock() - self._fault_since)
+
+    @property
+    def fault_since_ts(self) -> str | None:
+        """The standing outage's `$.since`, the store-contract stamp, or None.
+
+        The same string `due_report` puts on `camera_fault.$.since` and
+        `tick.py:_publish` keeps in `_fault_started_ts` across kind changes
+        (brief 274 step 1's other half). None means no outage is open -- never
+        a stamp standing in for one.
+        """
+        return self._fault_since_ts
+
+    @property
     def camera_ok(self) -> bool:
         """`state.room_now.camera_ok`, and it means what its readers assumed.
 

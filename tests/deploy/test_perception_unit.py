@@ -179,9 +179,12 @@ def secret_assignments(text: str) -> list[str]:
 def test_the_env_example_holds_no_secret():
     """The committed template declares its keys; it must never carry a value.
 
-    Read the file, not the test's name: `perception.env.example` names exactly
-    one secret-shaped key, `#PERCEPTION_SEV_KEY=` at :283, commented out and
-    empty. Nothing in it is assigned a credential.
+    Read the file, not the test's name: `perception.env.example` names TWO
+    secret-shaped keys, `#PERCEPTION_PI_SSH_KEY=` at :141 and
+    `#PERCEPTION_SEV_KEY=` at :368, each commented out and EMPTY (the first
+    arrived with brief 275's rung 2 and moved the second from :283; both line
+    numbers re-resolved against the file after that edit). Nothing in it is
+    assigned a credential.
     """
     assert secret_assignments(ENV_EXAMPLE.read_text()) == []
 

@@ -1,0 +1,1051 @@
+"""BRIEF 275 STEP 3: the camera recovery ladder, red first, and offline.
+
+`docs/tasks/275-the-boxes-fix-the-camera-themselves.md` steps 2 and 3, against
+`perception/src/perception/camera_recovery.py`.
+
+THE DEFECT, AND THE RED IT WAS SEEN AS. On the pre-fix tree the 2026-10-23
+stall driven by the production path -- a frozen camera, then a refused fetch,
+625 s of it -- wrote 62 `camera_fault` rows and **0** `camera_recovery` and
+**0** `app_restart_requested`: the only automatic path was
+`ingest_head.AppRestarter`, whose `if health.state != CAMERA_DARK: return None`
+covers 4 of 47 outages all-time and none of that stall. Every arm below was
+first run against the pre-fix tree with the module absent.
+
+**NOTHING HERE CAN REACH THE REAL PI, AND IT IS NOT A PROMISE, IT IS FOUR
+MECHANISMS.**
+
+  1. The daemon's app routes and the camera route are served by
+     `tests/rules/test_camera_heal.py`'s `FakeRobot`, a REAL loopback HTTP
+     server on a port it binds itself, reached through the ladder's REAL
+     `_get`/`_post` -- so the real parsers run against the robot's own shapes
+     (the bare `null` from `stop-current-app`, the 400 "An app is already
+     running" while the state is `running` or `stopping`). The one route it
+     does not have is the shell's `/status`, which is where rung 1 reads the
+     app name to start back; that route, and only that route, is answered
+     inline by `_pi_get` below, by the same `$.app` path
+     `tools/camera_wayback.sh` reads (`json_get "$STATUS" app`).
+  2. `tests/conftest.py`'s session-wide outbound-socket guard refuses any
+     AF_INET connect to an address this process did not bind, so a ladder built
+     with the DEFAULT `Config` -- whose `camera_url` and `daemon_base` are
+     192.168.88.2 -- cannot dial the robot even if an arm forgot to inject.
+  3. That guard "does not reach a subprocess ... this patch is this
+     interpreter's only" (`tests/conftest.py:377-378`, blob
+     f67a4a8ce885fd12f2442e196f92a481cf29e074), so rung 2's spawner carries
+     its own refusal: `camera_recovery._run_ssh` raises under `pytest` before
+     `subprocess.run` is reached, and
+     `test_the_ssh_spawner_refuses_under_pytest_and_no_env_lifts_it` drives it.
+  4. Rung 2's key and target come from env names with NO code default, and
+     `_ladder`'s `env` parameter defaults to the empty `NO_PI_ENV`, pinned by
+     `inspect.signature` in
+     `test_the_stubs_carry_the_production_signatures_and_the_default_cannot_reach_the_pi`
+     -- so an arm that names nothing builds no argv at all.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import functools
+import http.client
+import inspect
+import json
+import pathlib
+from typing import Any
+
+import pytest
+from perception.camera_recovery import (
+    APP_STATUS_PATH,
+    ATTEMPTS_PER_HOUR,
+    BOUND_S,
+    HOUR_S,
+    MIN_ATTEMPT_GAP_S,
+    OUTCOME_COOLING_DOWN,
+    OUTCOME_FRAME_RETURNED,
+    OUTCOME_NO_FRAME,
+    OUTCOME_REFUSED_FIRING,
+    OUTCOME_REFUSED_RATE,
+    OUTCOME_REFUSED_SECOND_ACTUATOR,
+    OUTCOME_REFUSED_SECOND_ACTUATOR_BLIND,
+    OUTCOME_UNAVAILABLE,
+    OUTCOMES,
+    RUNG1_AFTER_S,
+    RUNG2_AFTER_S,
+    RUNG3_AFTER_S,
+    RUNG_APP_WAY_BACK,
+    RUNG_DAEMON_RESTART,
+    RUNG_GIVE_UP,
+    SHELL_STATUS_PATH,
+    SSH_KEY_ENV,
+    SSH_TARGET_ENV,
+    START_PATH,
+    STOP_PATH,
+    CameraRecoveryLadder,
+)
+from perception.ingest_head import (
+    CAMERA_ERROR,
+    CAMERA_FROZEN,
+    CAMERA_OK,
+    Config,
+    HeadIngest,
+)
+from perception.row_keys import (
+    CAMERA_HEAL_DECIDED_EVENT,
+    CAMERA_HEAL_OUTCOME_EVENT,
+    CAMERA_RECOVERED,
+    CAMERA_RECOVERY,
+    CAMERA_WAYBACK,
+)
+from perception.tick import PerceptionTick, StoreNotYet
+
+from perception import camera_recovery as cr
+
+# `FakeRobot` ITSELF is imported -- the fake Pi is not re-spelled here -- and
+# only its LIFECYCLE is local, as the `pi` fixture below. `test_camera_heal`'s
+# own `robot` fixture cannot simply be imported under another name: a fixture
+# is registered under the name of the FUNCTION, not the name it is bound to, so
+# an aliased import registers nothing (driven: `pi` came back "fixture not
+# found" for all eight arms); and importing it AS `robot` is `F811` in every
+# arm that takes it as a parameter, because the parameter shadows the import.
+# Six lines of teardown is the cheaper of the two, and the thing a second
+# speller would be -- the fake robot -- is the same class.
+from tests.rules.test_camera_heal import Clock, FakeRobot, build_watcher
+
+# The fixtures brief 274 left, reused rather than re-spelled: a second copy of
+# a response script factory is a second place a script can be attached to the
+# wrong connection (task 229's own note on `_script_factory`).
+from tests.rules.test_perception_ingest import (  # noqa: F401  (fixtures reused)
+    CountingDecoder,
+    FakeClock,
+    LogLedger,
+    RecordingStage,
+    _install,
+    _raising,
+    _run,
+    _script_factory,
+    _tick_for,
+    dark_response,
+    frame_response,
+    not_modified,
+)
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+#: WHAT AN ARM THAT NAMES NOTHING GETS: no key, no target, no argv. Pinned by
+#: `inspect.signature` below, the shape `tests/test_four_gates.py:3707-3712`
+#: uses for `_stub_make`'s `docker` default -- "a pin for a value a census
+#: cannot reach".
+NO_PI_ENV: dict[str, str] = {}
+
+
+def _no_heal(table: str, where: Any = None, order: Any = None,
+             limit: Any = None) -> list[dict]:
+    """A store that ANSWERED and holds no brain-side heal.
+
+    `_ladder`'s default read leg, and it is a real answer and not a stand-in
+    for an absent one: `[]` from `query` means "I asked the brain's own rows
+    and there are none inside the window", which is the state the live box is
+    in (`BRAIN_CAMERA_HEAL_ARM` absent, the watcher disarmed). The arms that
+    are ABOUT the interlock pass their own reader; the arms about the WALK
+    would otherwise every one of them be refused by a blind interlock, which
+    is a different test wearing their names.
+    """
+    return []
+
+
+# ---------------------------------------------------------------- the harness
+
+
+@pytest.fixture
+def pi():
+    """`FakeRobot`s, stopped at teardown. The fake itself is
+    `tests/rules/test_camera_heal.py`'s; this is only its lifecycle."""
+    made: list[FakeRobot] = []
+
+    def build(**kwargs: Any) -> FakeRobot:
+        bot = FakeRobot(**kwargs)
+        made.append(bot)
+        return bot
+
+    yield build
+    for bot in made:
+        bot.stop_server()
+
+
+class SshRecorder:
+    """Rung 2's spawner, stubbed, with its production signature.
+
+    `rc` is what the stub reports and it DEFAULTS TO A REFUSAL, not a success:
+    an arm that does not say what sudo did gets "sudo said no", because the
+    reading that would let a wrong default pass unnoticed is the hopeful one.
+    """
+
+    def __init__(self, rc: int | None = 1, text: str = "sudo: a password is required") -> None:
+        self.rc = rc
+        self.text = text
+        self.argvs: list[tuple[str, ...]] = []
+
+    def __call__(self, argv: tuple[str, ...], timeout: float) -> tuple[int | None, str]:
+        self.argvs.append(tuple(argv))
+        return self.rc, self.text
+
+
+#: THE REAL `http.client.HTTPConnection`, SAVED AT IMPORT, AND WHY IT HAS TO BE.
+#: The camera feed's stub (`_install`) patches `perception.ingest_head.http.
+#: client.HTTPConnection` -- and that is not a per-module alias, it is the one
+#: `http.client` module object, which `urllib.request` also builds its
+#: connections from. So while the camera is being faked, the ladder's own
+#: control-plane calls would go through the camera's fake too: a frozen-camera
+#: script would answer `stop-current-app`, and a RAISING stub would turn the
+#: daemon's routes into `AttributeError: no attribute 'debuglevel'` from inside
+#: urllib. `_real_http` restores the real class for the duration of ONE
+#: control-plane call, so the two subjects -- the camera's feed and the
+#: daemon's routes -- are faked by the two different things that own them.
+_REAL_HTTP_CONNECTION = http.client.HTTPConnection
+
+
+def _real_http(fn):
+    """Run `fn` with the real `http.client.HTTPConnection` in place.
+
+    `functools.wraps` is not cosmetic here: the safety arm compares
+    `inspect.signature` of these doubles against the production functions, and
+    a wrapper without it reports `(*args, **kwargs)` and would pass that
+    comparison while binding nothing.
+    """
+    @functools.wraps(fn)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        import perception.ingest_head as ih
+        faked = ih.http.client.HTTPConnection
+        ih.http.client.HTTPConnection = _REAL_HTTP_CONNECTION
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            ih.http.client.HTTPConnection = faked
+    return wrapper
+
+
+def _pi_get(bot: FakeRobot):
+    """The ladder's `get`, with the ONE route `FakeRobot` does not serve.
+
+    Everything but the shell's `/status` goes through the ladder's real `_get`
+    to the real loopback server, so the real parser reads the daemon's real
+    bytes. `/status` is answered here with the two fields the hand tool reads
+    off it -- `$.app` and `$.health.camera` -- and `$.app` is `bot.app`, which
+    the fake's own `start-app` route assigns, so the app name the ladder starts
+    back is the name the fake really has.
+    """
+    def get(url: str, timeout: float) -> tuple[int | None, str, str | None]:
+        if url.endswith(SHELL_STATUS_PATH):
+            if bot.app is None:
+                return 200, json.dumps({"health": {"camera": "fault"}}), None
+            return 200, json.dumps({"app": bot.app, "health": {"camera": "fault"}}), None
+        return _real_http(cr._get)(url, timeout)
+    return get
+
+
+def _ladder(bot: FakeRobot | None, clock: FakeClock, *, env: dict[str, str] = NO_PI_ENV,
+            query: Any = _no_heal, arm: bool = True, run_ssh: Any = None,
+            wall: Any = None) -> tuple[CameraRecoveryLadder, Config]:
+    """A ladder pointed at the fake robot, with every real parser in play."""
+    if bot is None:
+        cfg = Config()
+        get = post = None
+    else:
+        base = f"http://127.0.0.1:{bot.port}"
+        cfg = Config(camera_url=f"{base}/camera/latest.jpg", daemon_base=base)
+        get, post = _pi_get(bot), _real_http(cr._post)
+    ladder = CameraRecoveryLadder(
+        cfg, clock=clock, wall=(wall or (lambda: 1_700_000_000.0)),
+        get=get, post=post, run_ssh=run_ssh, query=query, arm=arm, env=env,
+    )
+    return ladder, cfg
+
+
+def _tick_with(ladder: CameraRecoveryLadder, cfg: Config, clock: FakeClock,
+               ledger: LogLedger, stage: RecordingStage) -> PerceptionTick:
+    """`_tick_for`'s tick with the ladder attached and the fake's own config."""
+    return PerceptionTick(
+        cfg, ingest=HeadIngest(cfg, decoder=CountingDecoder(), clock=clock),
+        stages=[stage], ledger=ledger, clock=clock, recovery=ladder,
+        sleep=lambda s: clock.advance(s),
+    )
+
+
+def _drive(tick: PerceptionTick, clock: FakeClock, bot: FakeRobot, seconds: float,
+           *, step: float = 0.5) -> None:
+    """Tick for `seconds`, reaping the fake daemon's stopped app as its own does.
+
+    `test_camera_heal.drive_stop` hangs that reap on its `Clock`'s `hooks`;
+    `FakeClock` has none, so it is driven here. WITHOUT IT THE FAKE NEVER
+    LEAVES `stopping` -- which is the WEDGE, not a walk, and a walk measured
+    against it would record every rung 1 as a 60 s stop ceiling.
+    """
+    end = clock.t + seconds
+    while clock.t < end:
+        tick.tick()
+        clock.advance(step)
+        if bot.state == "stopping":
+            bot.poll_stop_progress()
+
+
+def _rows(ledger: LogLedger) -> list[dict[str, Any]]:
+    return [r for r in ledger.rows if r["event"] == CAMERA_RECOVERY]
+
+
+def _frozen_then_refused(monkeypatch, clock: FakeClock, ledger: LogLedger,
+                         stage: RecordingStage, tick: PerceptionTick) -> None:
+    """THE 2026-10-23 STALL, BY THE PRODUCTION PATH. One fresh frame, a 304
+    streak until the camera is `frozen`, then a refused fetch until it is
+    `error` -- brief 274's path C and the brief's own fixture. 0 of that
+    outage's 2,160 `camera_fault` rows carry `state='error'`; the passage
+    through error is unrecorded, not shown (brief 275's 19:22Z amendment), so
+    the arm drives both kinds and the outage stays ONE `$.since`.
+    """
+    script = [frame_response(1)]
+    script.extend(not_modified(1) for _ in range(400))
+    _install(monkeypatch, _script_factory(script))
+    _run(tick, clock, 25.0, step=0.125)
+    assert stage.slots[-1].camera == CAMERA_FROZEN, "the arm never reached `frozen`"
+    _install(monkeypatch, _raising(ConnectionRefusedError))
+    _run(tick, clock, 30.0)
+    assert stage.slots[-1].camera == CAMERA_ERROR, "the arm never reached `error`"
+
+
+def _heal_rows(bot: FakeRobot) -> list[dict[str, Any]]:
+    """The brain's own camera-heal rows, BUILT BY CALLING THE WRITER.
+
+    `brain.body.camera_heal.CameraHealWatcher` is driven against the same
+    `FakeRobot` through `test_camera_heal.build_watcher` -- its real `observe`,
+    its real `_decide`, its real `_heal` -- so the rows the interlock reads are
+    the rows the brain really writes, not a reader's idea of them. A fixture
+    assigned by hand here would be a second speller for the one field the
+    interlock keys on.
+    """
+    heal_clock = Clock()
+    rows: list[dict[str, Any]] = []
+    watcher = build_watcher(bot, heal_clock, rows)
+    heal_clock.hooks.append(bot.poll_stop_progress)
+    bot.freeze()
+    watcher.consecutive = watcher.consecutive_required - 1
+    obs = watcher.observe()
+    watcher.consecutive = watcher.consecutive_required
+    watcher._decide(obs)
+    assert rows, "the writer wrote nothing; the interlock fixture is empty"
+    return rows
+
+
+def _ledger_rows(payloads: list[dict[str, Any]], *, writer: str, ts: str) -> list[dict]:
+    """The `ledger` table's own row shape around a payload: `id`, `ts`,
+    `writer`, `source`, `json` (`brain/src/brain/store/schema.sql:153-165`, blob
+    4b59693bdb2477a49befb091a30cdc3d317193ec)."""
+    return [{"id": 9_000 + i, "ts": ts, "writer": writer, "source": "gateway", "json": p}
+            for i, p in enumerate(payloads)]
+
+
+def _iso(epoch: float) -> str:
+    return (_dt.datetime.fromtimestamp(epoch, _dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+# =====================================================================
+# 1. the numbers: the bound, the budgets, the rate invariant
+# =====================================================================
+
+
+def test_the_bound_is_the_census_maximum_and_the_rule_sentence_travels_with_it():
+    """BRIEF 275 STEP 1. The bound is 108.604 s because that is the MAXIMUM
+    time-to-close over the 11 outages that closed on a genuinely fresh frame
+    with no evidenced human intervention -- so 11 of 11 self-healed outages are
+    not restarted. The eleven, from the census of 2026-10-25 over the 47
+    distinct `camera_fault.$.since` all-time.
+    """
+    self_heals = [29.416, 30.179, 30.682, 36.293, 36.409, 40.835,
+                  46.808, 48.543, 48.787, 49.325, 108.604]
+    assert len(self_heals) == 11
+    assert BOUND_S == max(self_heals)
+    #: THE ARM THAT PROTECTS THE ELEVEN, as arithmetic: none of them is past
+    #: the bound, so none of them would have been touched.
+    assert [d for d in self_heals if d > BOUND_S] == []
+    #: and the two rejected alternatives each restart one of the eleven
+    assert len([d for d in self_heals if d > 49.325]) == 1
+    assert len([d for d in self_heals if d > 60.348]) == 1
+    #: the rule sentence is one string and it is on every row
+    assert "MAXIMUM time-to-close" in cr.BOUND_RULE
+    assert "11 of 11" in cr.BOUND_RULE
+
+
+def test_the_rung_budgets_are_the_hand_tools_own_ceilings():
+    """The three ceilings are READ FROM `tools/camera_wayback.sh`, not retyped
+    from a brief: that script has walked this way back against the live Pi and
+    it is the one place the walk's cost is written down. This arm reads its
+    text, so a ceiling changed there without this module moving is a red."""
+    text = (REPO_ROOT / "tools" / "camera_wayback.sh").read_text()
+    for name, value in (("STOP_CEILING_S", cr.STOP_CEILING_S),
+                        ("START_CEILING_S", cr.START_CEILING_S),
+                        ("CAMERA_CEILING_S", cr.CAMERA_CEILING_S)):
+        line = f"{name}=${{{name}:-{int(value)}}}"
+        assert line in text, f"{line!r} is not in tools/camera_wayback.sh"
+    assert cr.RUNG1_BUDGET_S == 60.0 + 90.0 + 60.0 == 210.0
+    #: THE DAEMON CEILING IS A CHOSEN GUARD AND IT IS ITS OWN NAME. No
+    #: measurement of a daemon-restart duration exists in the tree; it is NOT
+    #: `START_CEILING_S` reused as if it had been measured for this, so a real
+    #: measurement lands in one place.
+    assert "DAEMON_CEILING_S" in cr.__all__
+    assert cr.RUNG2_BUDGET_S == cr.DAEMON_CEILING_S + cr.CAMERA_CEILING_S == 150.0
+    #: and each rung waits for the one below to have had its whole budget
+    assert RUNG1_AFTER_S == BOUND_S == 108.604
+    assert RUNG2_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S == 318.604
+    assert RUNG3_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S + cr.RUNG2_BUDGET_S == 468.604
+
+
+def test_the_floor_and_the_cap_leave_the_ceiling_reachable():
+    """`camera_heal`'s 2026-10-12 incident as a guard, over OUR numbers.
+
+    900 x 4 = 3600 against a 3600 s window makes the ceiling UNREACHABLE for
+    ever: attempts at the floor land at 0, 900, 1800, 2700, the fifth decision
+    cannot come before 3600, and by then the first has left the rolling window,
+    so the count the gate reads tops out at three against a cap of four. That
+    pair shipped once and healed twelve times in a row. The invariant is the
+    PRODUCT, strictly under the window.
+    """
+    assert MIN_ATTEMPT_GAP_S * ATTEMPTS_PER_HOUR < HOUR_S, (
+        f"{MIN_ATTEMPT_GAP_S} x {ATTEMPTS_PER_HOUR} = "
+        f"{MIN_ATTEMPT_GAP_S * ATTEMPTS_PER_HOUR} is not strictly under "
+        f"{HOUR_S}: at or above it the ceiling can never fire, because the "
+        f"oldest attempt leaves the rolling window before the cap is reached")
+    #: AND THE FLOOR IS STRICTLY BELOW THE LADDER'S OWN ESCALATION GAP, or it
+    #: would refuse rung 2 on a near miss of a few milliseconds for ever.
+    assert MIN_ATTEMPT_GAP_S < RUNG2_AFTER_S - RUNG1_AFTER_S == cr.RUNG1_BUDGET_S
+    #: neither number is `camera_heal`'s: the STRUCTURE is ported, the numbers
+    #: are this census's
+    from brain.body import camera_heal as ch
+    assert MIN_ATTEMPT_GAP_S != ch.MIN_HEAL_GAP_S
+    assert ATTEMPTS_PER_HOUR != ch.HEALS_PER_HOUR
+    assert BOUND_S != ch.FROZEN_BOUND_S
+
+
+def test_the_outcome_vocabulary_is_closed_and_the_two_row_names_differ():
+    assert len(OUTCOMES) == len(set(OUTCOMES)) == 8
+    #: ONE SUFFIX APART AND TWO DIFFERENT ROWS. `camera_recovered` is the
+    #: camera's own return; `camera_recovery` is what the box DID about it.
+    assert CAMERA_RECOVERY != CAMERA_RECOVERED
+    assert CAMERA_RECOVERY == "camera_recovery"
+    assert CAMERA_WAYBACK == "camera_wayback"
+
+
+def test_the_four_pi_routes_are_shared_with_the_hand_tool():
+    """BRIEF 275's 11:04Z amendment: "the two routes' URL paths are shared
+    constants". The hand tool is a shell script and cannot import these, so
+    the sharing is enforced here -- every path constant is read back out of
+    `tools/camera_wayback.sh`'s own text, and the allowlist is exactly four.
+    """
+    text = (REPO_ROOT / "tools" / "camera_wayback.sh").read_text()
+    for path in (STOP_PATH, APP_STATUS_PATH, START_PATH, SHELL_STATUS_PATH):
+        assert path in text, f"{path!r} is not spelled in tools/camera_wayback.sh"
+    assert CAMERA_WAYBACK in text, "the script's own event name"
+    #: and no fifth route is reachable from this module
+    assert sorted(n for n in cr.__all__ if n.endswith("_PATH")) == [
+        "APP_STATUS_PATH", "SHELL_STATUS_PATH", "START_PATH", "STOP_PATH"]
+
+
+# =====================================================================
+# 2. the safety arms: a test cannot restart the real Pi
+# =====================================================================
+
+
+def test_the_stubs_carry_the_production_signatures_and_the_default_cannot_reach_the_pi():
+    """BRIEF 275 STEP 3's SAFETY ARM, and it is two assertions, not one.
+
+    FIRST, the stubs bind to what production calls: `inspect.signature` of each
+    injected double against the module function the ladder uses by default --
+    the shape `tests/rules/test_decision_inert.py:68-70` uses for a store
+    double's `writer` and `tests/test_four_gates.py:3707-3712` uses for a
+    default a census cannot reach. A double whose parameters differ is a test
+    that drove a call production cannot make.
+
+    SECOND, the defaults. `_ladder`'s `env` is the EMPTY `NO_PI_ENV`, so an arm
+    that names no key and no target builds no argv at all and rung 2 is
+    UNAVAILABLE; and `DAEMON_RESTART_COMMAND` carries no address, so the only
+    way 192.168.88.2 can enter an argv is through an env this suite never sets.
+    """
+    assert inspect.signature(SshRecorder.__call__).parameters.keys() == {
+        "self", "argv", "timeout"}
+    prod_ssh = inspect.signature(cr._run_ssh)
+    stub_ssh = inspect.signature(SshRecorder().__call__)
+    assert list(stub_ssh.parameters) == list(prod_ssh.parameters) == ["argv", "timeout"]
+    assert inspect.signature(_pi_get(FakeRobot.__new__(FakeRobot))) == inspect.signature(cr._get)
+
+    #: THE DEFAULT, PINNED. An arm that names nothing cannot reach the Pi.
+    assert inspect.signature(_ladder).parameters["env"].default is NO_PI_ENV
+    assert NO_PI_ENV == {}, "an arm that names no env must have no key and no target"
+    argv_text = " ".join(cr.DAEMON_RESTART_COMMAND) + " " + " ".join(cr.SSH_OPTIONS)
+    assert "192.168.88.2" not in argv_text
+    assert cr.DAEMON_RESTART_COMMAND == ("sudo", "-n", "systemctl", "restart",
+                                         "reachy-mini-daemon")
+
+    #: and the production ladder's own defaults are the real functions, so the
+    #: signature assertions above are about the calls production really makes
+    ladder = CameraRecoveryLadder(Config())
+    assert ladder._run_ssh is cr._run_ssh
+    assert ladder._get is cr._get
+    assert ladder._post.__name__ == "_post"
+
+
+def test_the_ssh_spawner_refuses_under_pytest_and_no_env_lifts_it(monkeypatch):
+    """THE MECHANISM BEHIND STEP 3's "a test must not be able to restart the
+    real Pi" ON THE ONE LEG THE SOCKET GUARD CANNOT COVER.
+
+    `tests/conftest.py:377-378` (blob
+    f67a4a8ce885fd12f2442e196f92a481cf29e074) says the guard is "this
+    interpreter's only" and names subprocesses as what it does not reach, so
+    the refusal is inside the spawner, one statement before `subprocess.run`.
+    Driven here with the arming env SET, like
+    `test_a_test_run_can_never_issue_the_restart_post` drives its own.
+    """
+    monkeypatch.setenv(cr.ARM_ENV, "1")
+    monkeypatch.setenv(SSH_KEY_ENV, "/dev/null")
+    monkeypatch.setenv(SSH_TARGET_ENV, "nobody@127.0.0.1")
+    with pytest.raises(RuntimeError) as exc:
+        cr._run_ssh(("ssh", "-V"), 1.0)
+    assert "test run (pytest)" in str(exc.value)
+    assert "no environment variable lifts this" in str(exc.value)
+
+
+def test_the_ladder_ships_disarmed_and_a_disarmed_ladder_writes_nothing(monkeypatch):
+    """THE KNOB-OFF ARM. Landing this code changes no behaviour until
+    `PERCEPTION_ALLOW_CAMERA_RECOVERY` says yes: the ladder is constructed,
+    decides nothing and writes no row. Driven through `consider` at an age past
+    rung 3's threshold, with no env set -- which is the live box today.
+    """
+    monkeypatch.delenv(cr.ARM_ENV, raising=False)
+    clock = FakeClock()
+    ladder, cfg = _ladder(None, clock, arm=None)
+    assert cr.recovery_arm_reason() is not None
+    assert cr.ARM_ENV in cr.recovery_arm_reason()
+    health = _FaultedHealth(CAMERA_ERROR, RUNG3_AFTER_S + 1.0)
+    assert ladder.consider(health, None) is None
+    assert ladder.rows == 0 and ladder.attempts == 0
+    #: and the polarity is an ALLOWLIST: a value that is not a yes is a no
+    monkeypatch.setenv(cr.ARM_ENV, "maybe")
+    assert cr.recovery_arm_reason() is not None
+    monkeypatch.setenv(cr.ARM_ENV, "1")
+    assert cr.recovery_arm_reason() is None
+
+
+class _FaultedHealth:
+    """A `CameraHealth` stand-in for the arms that are about the DECISION and
+    not about the camera: it carries exactly the four members `consider` reads,
+    and `test_the_health_stand_in_carries_what_the_real_one_does` asserts the
+    real class has each of them. Every arm that is about the WALK drives the
+    real `CameraHealth` through the real tick instead.
+    """
+
+    def __init__(self, state: str, fault_s: float, *, since: str = "2026-10-23T22:57:25.524Z",
+                 seq: int | None = 5_542_031) -> None:
+        self.state = state
+        self.fault_s = fault_s
+        self.fault_since_ts = since
+        self.last_fresh_seq = seq
+
+
+def test_the_health_stand_in_carries_what_the_real_one_does():
+    """A test double is a second speller: these four are read off `health` by
+    `CameraRecoveryLadder.consider`, and all four are the real class's."""
+    from perception.ingest_head import CameraHealth
+    real = CameraHealth(Config())
+    for name in ("state", "fault_s", "fault_since_ts", "last_fresh_seq"):
+        assert hasattr(real, name), f"CameraHealth has no {name}"
+        assert hasattr(_FaultedHealth(CAMERA_ERROR, 1.0), name)
+    #: and the real one's ZERO is a real reading: no outage, no age, no stamp
+    assert real.state == CAMERA_OK and real.fault_s == 0.0
+    assert real.fault_since_ts is None
+
+
+# =====================================================================
+# 3. the bound, driven: below it nothing fires, past it rung 1 walks
+# =====================================================================
+
+
+def test_an_outage_below_the_bound_is_never_touched(monkeypatch, pi):
+    """THE ARM THAT PROTECTS THE ELEVEN SELF-HEALS, by the production path.
+
+    The longest self-heal in the record ran 108.604 s. This drives the stall
+    fixture for 100 s of outage -- inside the bound, past `dark_after_s`, with
+    `camera_fault` rows already flowing -- and asserts the ladder issued
+    nothing and wrote nothing. A ladder that fires here restarts a camera that
+    was coming back on its own, which is the one thing the bound exists to
+    stop.
+    """
+    bot = pi()
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    ladder, cfg = _ladder(bot, clock, run_ssh=SshRecorder())
+    tick = _tick_with(ladder, cfg, clock, ledger, stage)
+    _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
+    #: ~55 s of outage so far; run to just under the bound, paced on the
+    #: OUTAGE'S OWN AGE and not on a fault row's `seconds` -- those are written
+    #: every 10 s, so the newest row's figure lags the real age by up to 10 s
+    #: and a wait sized from it overshoots the bound.
+    assert [r for r in ledger.rows if r["event"] == "camera_fault"], "no fault row"
+    while tick.ingest.health.fault_s < BOUND_S - 3.0:
+        tick.tick()
+        clock.advance(0.5)
+    assert tick.ingest.health.fault_s < BOUND_S
+    assert _rows(ledger) == [], "the ladder fired inside the bound"
+    assert ladder.attempts == 0
+    assert bot.stops == 0 and bot.started == []
+    assert tick.counters.recovery_rows == 0
+
+
+def test_the_2026_10_23_stall_reaches_rung_1_at_the_bound_and_walks_the_way_back(
+        monkeypatch, pi):
+    """THE BRIEF'S OWN FIXTURE, AND THE WHOLE POINT OF 275.
+
+    A frozen camera, then a refused fetch, driven past 108.604 s: rung 1 reads
+    the app off `/status`, posts the stop, polls `current-app-status` until the
+    app is neither the shell nor error, posts `start-app/<the app that was
+    running>`, polls until running, and then waits for a FRESH FRAME. The
+    assertions are on the fake's own CALL LIST, in order, and on the row.
+
+    PRE-FIX THIS ARM REDS AT ITS FIRST ASSERTION: there was no ladder, the
+    retired `AppRestarter` returns None for every non-dark state, and 625 s of
+    this fixture wrote 0 `camera_recovery` rows.
+    """
+    bot = pi()
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    ladder, cfg = _ladder(bot, clock, run_ssh=SshRecorder())
+    tick = _tick_with(ladder, cfg, clock, ledger, stage)
+    _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
+
+    #: past the bound. The fake's stop leaves the app `stopping` and only its
+    #: own reap moves it on, exactly as the daemon's does; `_drive` is that
+    #: reap, and without it the walk sits on `stopping` for the whole 60 s
+    #: ceiling, which is the WEDGE.
+    _drive(tick, clock, bot, 60.0)
+    assert bot.stops == 1, f"rung 1 did not post the stop: calls {bot.calls}"
+    assert ladder.attempts == 1
+    _drive(tick, clock, bot, 10.0)
+    assert bot.started == ["body"], f"rung 1 started {bot.started}, calls {bot.calls}"
+    #: AND THE START WAS NOT ISSUED WHILE THE STATE WAS STILL `stopping`: the
+    #: fake answers 400 "An app is already running" to that, as the daemon does.
+    assert bot.start_refusals == 0, "the start was posted before the stop was confirmed"
+    assert bot.state_when_started == [None]
+
+    #: the call sequence, in order, on the fake's own log
+    seq = [p for m, p in bot.calls if m == "POST"]
+    assert seq == [STOP_PATH, f"{START_PATH}body"], seq
+    polls = [p for m, p in bot.calls if m == "GET" and p.endswith("current-app-status")]
+    assert len(polls) >= 2, f"the walk did not poll both waits: {bot.calls}"
+
+    #: THE WAIT IS FOR A FRAME AND THE ROW IS THE RESULT. No row yet: the walk
+    #: is in `await-frame` and nothing has come.
+    assert _rows(ledger) == []
+    fresh = [frame_response(7)]
+    fresh.extend(not_modified(7) for _ in range(40))
+    _install(monkeypatch, _script_factory(fresh))
+    _run(tick, clock, 12.0)
+
+    rows = _rows(ledger)
+    assert len(rows) == 1, f"one rung, one row: {rows}"
+    row = rows[0]
+    assert row["rung"] == RUNG_APP_WAY_BACK
+    assert row["outcome"] == OUTCOME_FRAME_RETURNED
+    assert row["app"] == "body"
+    assert row["bound_s"] == BOUND_S
+    assert row["rung_after_s"] == RUNG1_AFTER_S
+    assert row["attempts_per_hour"] == ATTEMPTS_PER_HOUR
+    assert row["min_attempt_gap_s"] == MIN_ATTEMPT_GAP_S
+    assert "MAXIMUM time-to-close" in row["bound_rule"]
+    assert row["steps"] == ["app read (body)", "stop posted",
+                            "app stopped (state '')", "start posted (body)",
+                            "app running"], row["steps"]
+    #: THE AGE THE DECISION WAS TAKEN AT, not the age at the write: this row
+    #: is written on the tick the fresh frame closed the outage, where
+    #: `health.fault_s` is a true 0.0 about a different question.
+    assert row["fault_s"] > BOUND_S
+    assert row["elapsed_s"] is not None and row["elapsed_s"] > 0.0
+    assert row["seq_after"] == 7 and row["seq_before"] == 1
+    #: `blind_for_s` BY 274's ONE FORMULA, and the row's own `since` is the
+    #: outage's -- the same `$.since` every `camera_fault` row of it carries.
+    from perception.tick import _span_s
+    assert row["blind_for_s"] == _span_s(row["since"], row["at"])
+    assert row["since"] == [r for r in ledger.rows
+                            if r["event"] == "camera_fault"][0]["since"]
+    #: and the camera's OWN return row is still the camera's: two rows, two
+    #: subjects, one outage
+    recovered = [r for r in ledger.rows if r["event"] == CAMERA_RECOVERED]
+    assert len(recovered) == 1 and recovered[0]["seq"] == 7
+    assert "rung" not in recovered[0]
+    assert tick.counters.recovery_rows == 1
+    assert all(r["outcome"] in OUTCOMES for r in rows)
+
+
+def test_a_fresh_status_code_is_not_a_fresh_frame(monkeypatch, pi):
+    """"ANSWERING IS NOT SEEING". A 304 streak after the restart is a camera
+    that answers and serves nothing new, so the frame wait runs to its ceiling
+    and the row says `fired-and-no-frame` -- not `the-frame-returned`. This is
+    the conjunction the row rests on: `kind == FRESH` with a NEW `seq`, never
+    an ETag-only test."""
+    bot = pi()
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    ladder, cfg = _ladder(bot, clock, run_ssh=SshRecorder())
+    tick = _tick_with(ladder, cfg, clock, ledger, stage)
+    _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
+    _drive(tick, clock, bot, 70.0)
+    assert bot.started == ["body"]
+    #: the camera answers 304 for the same frame it froze on, for ever
+    stale = [not_modified(1) for _ in range(4000)]
+    _install(monkeypatch, _script_factory(stale))
+    _run(tick, clock, cr.CAMERA_CEILING_S + 5.0)
+    rows = _rows(ledger)
+    assert [r["outcome"] for r in rows] == [OUTCOME_NO_FRAME], rows
+    assert "waiting for a fresh frame" in rows[0]["why"]
+    assert rows[0]["rung"] == RUNG_APP_WAY_BACK
+
+
+# =====================================================================
+# 4. rung 2: unavailable at build, refused at firing
+# =====================================================================
+
+
+def _to_rung_2(monkeypatch, robot_factory, *, env, run_ssh, query=_no_heal):
+    """Drive the stall to rung 2's threshold with rung 1 already spent.
+
+    Rung 1 is spent by a `/status` with no app name -- the fake's own state
+    between a stop and a start -- which is the UNAVAILABLE case for rung 1 and
+    costs the test no second mechanism.
+    """
+    bot = robot_factory()
+    bot.app = None                      # `/status` carries no app name
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    ladder, cfg = _ladder(bot, clock, env=env, run_ssh=run_ssh, query=query)
+    tick = _tick_with(ladder, cfg, clock, ledger, stage)
+    _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
+    _run(tick, clock, 60.0)             # past rung 1's threshold
+    assert bot.stops == 0, "rung 1 posted a stop with no app name to start back"
+    rows = _rows(ledger)
+    assert [r["rung"] for r in rows] == [RUNG_APP_WAY_BACK]
+    assert rows[0]["outcome"] == OUTCOME_UNAVAILABLE
+    assert "no app name" in rows[0]["why"]
+    _run(tick, clock, RUNG2_AFTER_S - RUNG1_AFTER_S + 5.0)   # past rung 2's
+    return bot, ladder, ledger, tick, clock
+
+
+def test_rung_2_with_the_env_absent_is_unavailable_and_builds_no_argv(monkeypatch, pi):
+    """BRIEF 275 STEP 3's OWN ARM, under the 11:02Z/18:46Z reading of step 0.
+
+    Step 0 READ 0 (`sudo -n true` from gx10-1's own Pi login at
+    2026-10-25T10:49:09.054394303Z), so rung 2 is AVAILABLE and is NOT built as
+    permanently unavailable -- UNAVAILABLE stays in the vocabulary for the case
+    the brief's non-zero arm describes and for this one: the key or target env
+    absent. With either absent NO ARGV IS BUILT AT ALL, which is the mechanism,
+    not the row.
+    """
+    ssh = SshRecorder(rc=0, text="")
+    bot, ladder, ledger, tick, clock = _to_rung_2(
+        monkeypatch, pi, env={}, run_ssh=ssh)
+    rows = [r for r in _rows(ledger) if r["rung"] == RUNG_DAEMON_RESTART]
+    assert [r["outcome"] for r in rows] == [OUTCOME_UNAVAILABLE], rows
+    assert SSH_KEY_ENV in rows[0]["why"] and SSH_TARGET_ENV in rows[0]["why"]
+    assert "no code default" in rows[0]["why"]
+    assert ssh.argvs == [], "an argv was built with no key and no target"
+    #: HALF THE PAIR IS STILL UNAVAILABLE, and the row names which half
+    ssh2 = SshRecorder(rc=0, text="")
+    _, _, ledger2, _, _ = _to_rung_2(
+        monkeypatch, pi, env={SSH_KEY_ENV: "/home/ryan/.ssh/id_ed25519"}, run_ssh=ssh2)
+    row = [r for r in _rows(ledger2) if r["rung"] == RUNG_DAEMON_RESTART][0]
+    assert row["outcome"] == OUTCOME_UNAVAILABLE
+    assert SSH_TARGET_ENV in row["why"] and SSH_KEY_ENV not in row["why"]
+    assert ssh2.argvs == []
+
+
+def test_rung_2_refused_at_firing_is_a_distinct_reading_from_unavailable(monkeypatch, pi):
+    """THE ONE HONEST LIMIT OF STEP 0, AS A ROW.
+
+    `sudo -n true` returning 0 proves non-interactive sudo for `true`. It does
+    NOT prove that `systemctl restart reachy-mini-daemon` is permitted by the
+    sudoers policy, and the restart is not run against a healthy robot to find
+    out -- its live session is not a bench. So rung 2's first real exit code is
+    a reading still to be taken, and a non-zero at firing time is
+    `refused-at-firing`, never `unavailable`.
+    """
+    ssh = SshRecorder(rc=1, text="sudo: a password is required")
+    bot, ladder, ledger, tick, clock = _to_rung_2(
+        monkeypatch, pi,
+        env={SSH_KEY_ENV: "/home/ryan/.ssh/id_ed25519",
+             SSH_TARGET_ENV: "pollen@192.168.88.2"},
+        run_ssh=ssh)
+    rows = [r for r in _rows(ledger) if r["rung"] == RUNG_DAEMON_RESTART]
+    assert [r["outcome"] for r in rows] == [OUTCOME_REFUSED_FIRING], rows
+    assert OUTCOME_REFUSED_FIRING != OUTCOME_UNAVAILABLE
+    assert "exited 1" in rows[0]["why"]
+    assert "non-interactive sudo for `true`" in rows[0]["why"]
+    #: THE ARGV IS THE BRIEF'S, EXACTLY, and the command half is the constant
+    assert len(ssh.argvs) == 1
+    argv = ssh.argvs[0]
+    assert argv == ("ssh", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+                    "-i", "/home/ryan/.ssh/id_ed25519", "pollen@192.168.88.2",
+                    "sudo", "-n", "systemctl", "restart", "reachy-mini-daemon")
+    assert argv[-5:] == cr.DAEMON_RESTART_COMMAND
+    #: nothing of the Pi's is in the argv but the constant and the two env
+    #: values the deployed box supplies
+    assert [a for a in argv if "192.168.88.2" in a] == ["pollen@192.168.88.2"]
+
+
+def test_rung_2_that_fires_clean_waits_for_a_frame_and_rung_3_gives_up(monkeypatch, pi):
+    """The whole climb: rung 1 unavailable, rung 2 fires and no frame comes,
+    rung 3 gives up for a cooldown -- and the cooldown then refuses a rung
+    whose threshold has passed, with `cooling-down` and the time left on the
+    row."""
+    ssh = SshRecorder(rc=0, text="")
+    bot, ladder, ledger, tick, clock = _to_rung_2(
+        monkeypatch, pi,
+        env={SSH_KEY_ENV: "/k", SSH_TARGET_ENV: "pollen@host"}, run_ssh=ssh)
+    assert len(ssh.argvs) == 1, "rung 2 did not fire"
+    #: the camera stays refused: the frame wait runs to its ceiling
+    _run(tick, clock, cr.CAMERA_CEILING_S + 5.0)
+    rows = [r for r in _rows(ledger) if r["rung"] == RUNG_DAEMON_RESTART]
+    assert [r["outcome"] for r in rows] == [OUTCOME_NO_FRAME], rows
+    #: and on to rung 3
+    _run(tick, clock, RUNG3_AFTER_S)
+    give_up = [r for r in _rows(ledger) if r["rung"] == RUNG_GIVE_UP]
+    assert [r["outcome"] for r in give_up] == [OUTCOME_COOLING_DOWN], give_up
+    assert give_up[0]["cooldown_left_s"] == pytest.approx(cr.COOLDOWN_S)
+    assert "rungs 1 and 2 are spent" in give_up[0]["why"]
+    #: THE COOLDOWN HOLDS. A new outage inside it is refused, once, with the
+    #: time left on the row -- and the ladder issues nothing more.
+    before = len(ssh.argvs)
+    _run(tick, clock, 300.0)
+    assert len(ssh.argvs) == before
+    assert bot.stops == 0
+
+
+# =====================================================================
+# 5. the flap: the per-hour bound, and it is ON the row
+# =====================================================================
+
+
+def test_a_flapping_camera_is_not_restarted_in_a_loop(monkeypatch, pi):
+    """BRIEF 275 STEP 2: "a flapping camera is not restarted in a loop:
+    attempts per hour are bounded and the bound is on the row."
+
+    Perception had no per-hour limiter at all. The STRUCTURE is
+    `camera_heal._decide`'s -- a rolling list pruned to the hour, the gates in
+    a fixed order so the FIRST refusal is the recorded one -- and the numbers
+    are the census's: a floor of 113.002 s (the gap between the one fragment
+    pair in the record) and four actuations an hour (double the worst hour the
+    47 outages replay to).
+
+    THE FLAP IS DRIVEN THROUGH THE PRODUCTION PATH: the camera comes back and
+    dies again, so each cycle is a new `$.since` and a new episode, which is
+    the only way the ladder can be asked to act twice.
+    """
+    bot = pi()
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    ladder, cfg = _ladder(bot, clock, run_ssh=SshRecorder())
+    tick = _tick_with(ladder, cfg, clock, ledger, stage)
+    _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
+
+    for cycle in range(6):
+        #: past the bound, through the walk, and out the far side of rung 1's
+        #: own frame wait -- so each cycle is one whole rung-1 decision.
+        _drive(tick, clock, bot, BOUND_S + cr.CAMERA_CEILING_S + 20.0)
+        #: the camera returns -- long enough for the fetch backoff to let a
+        #: poll through, which is what closes the outage and ends the episode
+        #: A STREAM OF DISTINCT FRAMES, not one frame and a 304 streak: one
+        #: fresh frame followed by 304s is `frozen` again fifteen seconds later
+        #: (`frozen_after_s`), which is the same outage wearing a second kind
+        #: and not a flap.
+        fresh = [frame_response(1000 + cycle * 500 + i) for i in range(200)]
+        _install(monkeypatch, _script_factory(fresh))
+        _drive(tick, clock, bot, 25.0)
+        assert tick.ingest.health.state == CAMERA_OK, (
+            f"cycle {cycle}: the camera never came back, so this is one long "
+            f"outage and not a flap")
+        #: and dies again: one flap, a new `$.since`, a new episode
+        _install(monkeypatch, _raising(ConnectionRefusedError))
+        _drive(tick, clock, bot, 25.0)
+
+    assert ladder.attempts <= ATTEMPTS_PER_HOUR, (
+        f"{ladder.attempts} actuations inside one hour against a ceiling of "
+        f"{ATTEMPTS_PER_HOUR}; the flap was restarted in a loop")
+    refused = [r for r in _rows(ledger) if r["outcome"] == OUTCOME_REFUSED_RATE]
+    assert refused, f"the rate bound never fired: {[r['outcome'] for r in _rows(ledger)]}"
+    #: THE BOUND IS ON THE ROW, both halves of it, and so is what was counted
+    assert refused[0]["attempts_per_hour"] == ATTEMPTS_PER_HOUR
+    assert refused[0]["min_attempt_gap_s"] == MIN_ATTEMPT_GAP_S
+    assert refused[0]["attempts_in_hour"] >= 1
+    assert ("floor is" in refused[0]["why"]
+            or "at a ceiling of" in refused[0]["why"]), refused[0]["why"]
+    #: and the stops the robot really took are bounded by the same number
+    assert bot.stops <= ATTEMPTS_PER_HOUR
+
+
+def test_the_floor_refuses_a_second_actuation_inside_the_fragment_gap():
+    """THE FLOOR, DRIVEN DIRECTLY, because what it protects is a pair of
+    outages 113 s apart that are ONE outage split by a perception restart --
+    the 2026-09-15T03:20:29.525Z / 03:22:22.527Z pair, 113.002 s, which is
+    where the floor's value comes from. The second fragment's rung 1 is
+    refused with `refused-rate` and the time left on the row.
+    """
+    clock = FakeClock()
+    ssh = SshRecorder(rc=0, text="")
+    ladder, cfg = _ladder(None, clock, run_ssh=ssh,
+                          env={SSH_KEY_ENV: "/k", SSH_TARGET_ENV: "u@h"})
+    #: an actuation just happened (the first fragment's rung 1)
+    ladder._attempts.append(clock.t)
+    ladder.attempts = 1
+    clock.advance(MIN_ATTEMPT_GAP_S - 1.0)
+    row = ladder.consider(_FaultedHealth(CAMERA_ERROR, BOUND_S + 1.0,
+                                         since="2026-09-15T03:22:22.527Z"), None)
+    assert row is not None and row["outcome"] == OUTCOME_REFUSED_RATE
+    assert row["rung"] == RUNG_APP_WAY_BACK
+    assert row["next_allowed_in_s"] == pytest.approx(1.0)
+    assert "floor is" in row["why"]
+    #: ONCE PER DISTINCT (rung, outcome) PER EPISODE: a refusal that holds for
+    #: a thousand ticks is one row. `ledger` is never pruned.
+    clock.advance(0.5)
+    assert ladder.consider(_FaultedHealth(CAMERA_ERROR, BOUND_S + 1.5,
+                                          since="2026-09-15T03:22:22.527Z"), None) is None
+    assert ladder.rows == 1
+
+
+# =====================================================================
+# 6. the interlock: the second actuator is excluded mechanically
+# =====================================================================
+
+
+def test_the_interlock_refuses_rung_1_on_a_recent_brain_side_heal(pi):
+    """BRIEF 275's 2026-10-25 11:02Z AMENDMENT, AND IT IS MECHANICAL.
+
+    The live brain constructs `brain.body.camera_heal.CameraHealWatcher`
+    against the same camera. It is DISARMED today -- `BRAIN_CAMERA_HEAL` present
+    and `BRAIN_CAMERA_HEAL_ARM` absent in the brain child's environ, both
+    `camera heal` lines in `brain.log` reading `armed=False` -- and arming both
+    actuators is a config error whose lever is Ryan's `BRAIN_CAMERA_HEAL_ARM`
+    line in `brain.env`. The exclusion does not rest on that: rung 1 refuses on
+    store evidence of a brain-side heal, and the evidence here is the row the
+    REAL WRITER wrote, driven through its own `_decide`/`_heal`.
+    """
+    bot = pi()
+    payloads = _heal_rows(bot)
+    events = [p["event"] for p in payloads]
+    assert CAMERA_HEAL_OUTCOME_EVENT in events, events
+    #: the decided row that precedes a heal says so in its own field, which is
+    #: the other half of what the interlock keys on
+    decided = [p for p in payloads if p["event"] == CAMERA_HEAL_DECIDED_EVENT]
+    assert decided and decided[0]["healing"] is True
+
+    wall = 1_700_000_000.0
+    rows = _ledger_rows(payloads, writer=cr.BRAIN_CAMERA_HEAL_WRITER,
+                        ts=_iso(wall - 10.0))
+    seen: list[dict] = []
+
+    def query(table, where=None, order=None, limit=None):
+        seen.append({"table": table, "where": where, "order": order, "limit": limit})
+        return rows
+
+    clock = FakeClock()
+    ladder, cfg = _ladder(bot, clock, query=query, wall=lambda: wall)
+    #: THE FAKE'S OWN COUNT BEFORE THE LADDER IS ASKED. It is not zero: the
+    #: fixture above is the BRAIN's heal, which really posted a stop and a
+    #: start to this robot, and that is the whole situation the interlock is
+    #: about. What must not move is this number.
+    stops_before, started_before = bot.stops, len(bot.started)
+    assert stops_before == 1, f"the brain's own heal took no restart: {bot.calls}"
+    row = ladder.consider(_FaultedHealth(CAMERA_ERROR, BOUND_S + 1.0), None)
+    assert row is not None
+    assert row["outcome"] == OUTCOME_REFUSED_SECOND_ACTUATOR
+    assert row["rung"] == RUNG_APP_WAY_BACK
+    assert "BRAIN_CAMERA_HEAL_ARM" in row["why"]
+    assert ladder.attempts == 0, "rung 1 acted on top of the brain's own heal"
+    assert (bot.stops, len(bot.started)) == (stops_before, started_before), (
+        "rung 1 stacked a second restart on the brain's")
+
+    #: THE QUERY IS KEYED BY DATAFLOW, NOT BY A GUESSED PATH: the `writer`
+    #: COLUMN, whose value is the writer's own constant, and a `ts` floor that
+    #: is an ISO string (an epoch against a text column matches everything).
+    assert seen[0]["table"] == "ledger"
+    assert seen[0]["where"]["writer"] == cr.BRAIN_CAMERA_HEAL_WRITER
+    assert set(seen[0]["where"]["ts"]) == {">="}
+    assert seen[0]["where"]["ts"][">="].endswith("Z")
+    assert seen[0]["order"] == "id desc" and seen[0]["limit"] is not None
+
+
+def test_the_interlock_reads_the_writers_own_writer_column_and_event_name():
+    """READ THE PATH AT THE WRITER. Three dataflow assertions, because the
+    interlock's whole soundness is that it selects on fields the brain really
+    writes:
+
+      1. `brain.body.camera_heal.WRITER` IS the string this package mirrors;
+      2. `brain/app.py` wires that constant into the `writer=` of the sink it
+         hands the watcher, so the `ledger` row really carries it;
+      3. `camera_heal` writes the outcome event under `EVENT:` and sets
+         `healing` True before it heals, which is what separates an ACTUATION
+         from the `decided` row every episode gets whatever happens.
+    """
+    from brain.body import camera_heal as ch
+    assert ch.WRITER == cr.BRAIN_CAMERA_HEAL_WRITER == "brain.body.camera_heal"
+    app = (REPO_ROOT / "brain" / "src" / "brain" / "app.py").read_text()
+    assert "from .body.camera_heal import WRITER as CAMERA_HEAL_WRITER" in app
+    assert "writer=CAMERA_HEAL_WRITER," in app
+    heal = (REPO_ROOT / "brain" / "src" / "brain" / "body" / "camera_heal.py").read_text()
+    assert "EVENT: CAMERA_HEAL_OUTCOME_EVENT," in heal
+    assert 'decided["healing"] = True' in heal
+    #: AND THE DISTINCTION IS LOAD-BEARING: a disarmed watcher writes a
+    #: `decided` row with `healing` False on every episode, so an interlock
+    #: keyed on the writer alone would refuse rung 1 for ever -- an inert
+    #: ladder. Driven: a decided row that is NOT a heal does not refuse.
+    clock = FakeClock()
+    wall = 1_700_000_000.0
+    not_a_heal = [{"event": CAMERA_HEAL_DECIDED_EVENT, "reason": "disarmed",
+                   "healing": False, "armed": False}]
+    rows = _ledger_rows(not_a_heal, writer=ch.WRITER, ts=_iso(wall - 5.0))
+    ladder, cfg = _ladder(None, clock, wall=lambda: wall,
+                          query=lambda *a, **k: rows)
+    blocked, why = ladder._second_actuator(clock.t)
+    assert blocked is None, why
+    assert "no brain-side heal" in why
+
+
+def test_an_unreadable_interlock_is_absent_and_not_a_zero():
+    """A BLIND CONTROL MEANS ABSENT, NEVER ZERO, and the row says which.
+
+    Two blind cases, each with its own `why`: a sink with no read leg at all
+    (the log fallback on a box with no brain), and a read that RAISED. Both
+    refuse rung 1 with `refused-second-actuator-unreadable` -- a distinct word
+    from the interlock firing on real evidence, because "I could not ask" and
+    "I asked and there was none" are different readings and only one of them
+    is a fact about the brain.
+    """
+    clock = FakeClock()
+    ladder, cfg = _ladder(None, clock, query=None)
+    row = ladder.consider(_FaultedHealth(CAMERA_ERROR, BOUND_S + 1.0), None)
+    assert row["outcome"] == OUTCOME_REFUSED_SECOND_ACTUATOR_BLIND
+    assert "no read leg" in row["why"] and "not a zero" in row["why"]
+    assert OUTCOME_REFUSED_SECOND_ACTUATOR_BLIND != OUTCOME_REFUSED_SECOND_ACTUATOR
+
+    def raising(*a, **k):
+        raise StoreNotYet("no store yet: this sink wanted the store socket")
+
+    clock2 = FakeClock()
+    ladder2, _ = _ladder(None, clock2, query=raising)
+    row2 = ladder2.consider(_FaultedHealth(CAMERA_ERROR, BOUND_S + 1.0), None)
+    assert row2["outcome"] == OUTCOME_REFUSED_SECOND_ACTUATOR_BLIND
+    assert "StoreNotYet" in row2["why"]
+    assert ladder2.attempts == 0
+
+
+def test_the_ticks_read_leg_refuses_an_unbound_sink_rather_than_answering_empty():
+    """`PerceptionTick._recovery_query` asks the sink for its binding on EVERY
+    call, because `RetryingLogLedger.store_bound` is the one of the three that
+    MOVES -- and a plain `LogLedger` says False for ever and has no `query` at
+    all. It raises `StoreNotYet`, never `[]`: an empty list from `query` is a
+    legitimate answer (no brain-side heal) and would let both actuators fire.
+    """
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    tick = _tick_for(clock, ledger, stage)
+    assert ledger.store_bound is False
+    with pytest.raises(StoreNotYet):
+        tick._recovery_query("ledger", where={"writer": "x"}, limit=1)
+    #: and the production ladder really holds that leg
+    assert tick.recovery._query == tick._recovery_query
+    assert inspect.signature(tick._recovery_query).parameters.keys() == {
+        "table", "where", "order", "limit"}

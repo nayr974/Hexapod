@@ -115,6 +115,17 @@ REGISTRY: dict[str, Reg] = {
         "this module's docstring says the whole argument for declaring the "
         "rows in both key modules is that the writer uses the constants",
         events=True),
+    "perception/src/perception/camera_recovery.py": Reg(
+        PERCEPTION_KEYS, (),
+        "brief 275 step 2: the WRITER of `camera_recovery`, the ladder's row. "
+        "Registered in the landing commit, beside `faces_instruments.py` and "
+        "for its stated reason -- and with sharper cause here than anywhere "
+        "else in this list: `camera_recovery` and the existing "
+        "`camera_recovered` differ by ONE SUFFIX and are different rows from "
+        "different subjects (what the box DID, against what the camera did), "
+        "so a bare string in this file is the one typo nothing else in the "
+        "tree would catch",
+        events=True),
     "perception/src/perception/body_pose.py": Reg(
         PERCEPTION_KEYS, ("body_pose",),
         "task 38 Part E.2: the READER of `state.body_pose`, the other end of "

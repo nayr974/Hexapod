@@ -79,6 +79,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from .camera_recovery import CameraRecoveryLadder
 from .ingest_head import (
     CAMERA_OK,
     DARK,
@@ -1122,6 +1123,14 @@ class WindowCounters:
     fault_reports: int = 0
     restart_requests: int = 0
     restart_suppressions: int = 0
+    #: BRIEF 275. `camera_recovery` ROWS written in this window, which is a
+    #: count of DECISIONS and not of actuations: a refusal, an UNAVAILABLE
+    #: rung and a firing each write one. The actuation count is derivable from
+    #: the rows themselves (`$.outcome` in the two `fired-...` words), so a
+    #: second counter here would be a number nobody could check against the
+    #: rows -- and a counter named for the attempt where the result is what
+    #: matters is this repo's oldest instrument fault.
+    recovery_rows: int = 0
     overruns: int = 0           # ticks that finished after their own deadline
     #: THE LAST FRAME OF THE WINDOW, NOT THE FIRST. Both are overwritten on
     #: every response that names a frame (200 and 304 alike -- a 304 confirms
@@ -1150,6 +1159,7 @@ class PerceptionTick:
         stages: Iterable[Stage] = (),
         ledger: LedgerSink | None = None,
         restarter: AppRestarter | None = None,
+        recovery: CameraRecoveryLadder | None = None,
         ring: StageRing | None = None,
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
@@ -1167,6 +1177,16 @@ class PerceptionTick:
         self.stages: list[Stage] = list(stages)
         self.ledger = ledger if ledger is not None else open_ledger()[0]
         self.restarter = restarter or AppRestarter(self.config, NeverIdle(), clock=clock)
+        #: BRIEF 275 STEP 2: the camera recovery ladder, beside the retired
+        #: dark-only restarter and NOT replacing it. Constructed
+        #: unconditionally and DISARMED unless `PERCEPTION_ALLOW_CAMERA_RECOVERY`
+        #: says yes -- read at decision time, not here, for the reason
+        #: `ingest_head.restart_block_reason` gives: a long-running process must
+        #: not carry an arming decision taken minutes earlier. Its store read
+        #: leg is `_recovery_query` below, which REFUSES rather than answering
+        #: an unbound sink with an empty list.
+        self.recovery = recovery or CameraRecoveryLadder(
+            self.config, clock=clock, query=self._recovery_query)
         self.ring = ring or StageRing()
         #: Dropped `counters` paths already logged, so the warning is once per
         #: process per path rather than once a minute for ever (Part I).
@@ -1196,6 +1216,30 @@ class PerceptionTick:
         #: `faults.store_writes`' epoch: `StoreSocketLedger.failures` as it
         #: read when the last summary row was written (task 39 Part F.3).
         self._store_failures_mark = 0
+
+    def _recovery_query(self, table: str, where: dict | None = None,
+                        order: str | None = None, limit: int | None = None) -> list[dict]:
+        """The ladder's store read leg, and it RAISES rather than guessing.
+
+        BRIEF 275's second-actuator interlock reads the brain's own
+        `camera_heal` rows through this. The sink is asked for its own binding
+        on every call rather than once at construction, because
+        `RetryingLogLedger.store_bound` is the one of the three that MOVES: a
+        tick that started before the brain did gets the socket later, and a
+        binding frozen at construction would leave the interlock blind for the
+        life of the process.
+
+        `StoreNotYet` and not `[]`, for the reason that class carries in its own
+        docstring: `[]` from `query` is a legitimate answer -- no brain-side
+        heal -- so a degraded sink answering it would turn "I could not ask"
+        into "I asked and there was none", which is the false ZERO, and here it
+        would let BOTH actuators fire at once.
+        """
+        sink = self.ledger
+        bound = sink.store_bound if hasattr(sink, "store_bound") else None
+        if not bound:
+            raise StoreNotYet(STORE_NOT_YET)
+        return sink.query(table, where=where, order=order, limit=limit)
 
     # ---- one tick ----------------------------------------------------------
 
@@ -1327,6 +1371,24 @@ class PerceptionTick:
             })
             self._fault_started_ts = None
         self._camera_was = health.state
+
+        # 2b. BRIEF 275 STEP 2: THE RECOVERY LADDER, ONE CALL, NO WAIT.
+        #
+        # Between the recovery row above and the retired restart path below,
+        # and that order is the one this module already keeps: every transition
+        # row goes out of one place in one order. The ladder is called on EVERY
+        # tick, fault or no fault, because its episode bookkeeping and the
+        # frame it is waiting for are both read off this tick's own health and
+        # fetch result -- a call skipped while the camera is well is a walk
+        # that never learns the camera came back.
+        #
+        # IT CANNOT WAIT HERE. `tick()` runs at `1/pull_hz`, so `consider`
+        # takes at most one bounded request per call and holds the rest as
+        # state; see `camera_recovery.py`'s docstring.
+        recovery_row = self.recovery.consider(health, result)
+        if recovery_row is not None:
+            self.counters.recovery_rows += 1
+            self.ledger.append(recovery_row)
 
         # 3. the restart path
         outcome = self.restarter.consider(health)
@@ -1524,6 +1586,13 @@ class PerceptionTick:
                 "reports": c.fault_reports,
                 "restart_requests": c.restart_requests,
                 "restart_suppressions": c.restart_suppressions,
+                # BRIEF 275. Under `faults` and not at the top level on
+                # purpose: this dict's sub-keys are not a declared surface
+                # (`TICK_FAULTS` is the only constant over it), where a new
+                # TOP-LEVEL key would have to be added to `TICK_SUMMARY_WRITES`
+                # in BOTH key modules and to the fixtures that assert the row's
+                # keys EQUAL that set.
+                "recovery_rows": c.recovery_rows,
                 "overruns": c.overruns,
                 # TASK 39 PART F.3. Store writes that failed after their retry
                 # IN THIS WINDOW, beside the other five faults. A write that

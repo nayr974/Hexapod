@@ -451,6 +451,17 @@ NET_ALLOWLIST: dict[str, str] = {
         "through a monkeypatched opener would not exercise the one thing that "
         "can fail in gx10-1's window: the request itself. The live brain is "
         "never addressed; the store is a tmp_path database built by `Store`.",
+    "tests/rules/test_perception_camera_recovery.py":
+        "BRIEF 275: perception's camera recovery ladder against the SAME fake "
+        "robot `tests/rules/test_camera_heal.py` binds -- its `FakeRobot` and "
+        "its `robot` fixture are imported, not re-spelled -- so rung 1's four "
+        "calls go over real HTTP through the ladder's own `_get`/`_post` and "
+        "the real parsers read the daemon's own shapes (the bare `null`, the "
+        "400 \"An app is already running\" while the state is `stopping`). "
+        "Loopback and this process's own port only; the real Pi is never "
+        "addressed, rung 2's ssh is refused inside `camera_recovery._run_ssh` "
+        "under pytest, and the one route the fake has no handler for (the "
+        "shell's `/status`) is answered inline in the test file.",
     "tests/rules/test_camera_heal.py":
         "TASK 140: the camera freeze self-heal against a FAKE ROBOT -- one "
         "`http.server` on an ephemeral loopback port serving the shell's "

@@ -238,6 +238,8 @@ __all__ = [
     "HEAD_FETCH_SINCE",
     "HEAD_FETCH_SKIPPED",
     "CAMERA_RECOVERED",
+    "CAMERA_RECOVERY",
+    "CAMERA_WAYBACK",
     "EVENT",
     "GENERIC_KEYS",
     "HEALTH_DECODE_PACING",
@@ -719,6 +721,25 @@ FETCH_FAIL_UNREACHABLE = "unreachable"
 FETCH_FAIL_CLASSES: tuple[str, ...] = (FETCH_FAIL_REFUSED, FETCH_FAIL_UNREACHABLE)
 APP_RESTART_REQUESTED = "app_restart_requested"
 APP_RESTART_SUPPRESSED = "app_restart_suppressed"
+
+# ----------------------------------------------------------------- brief 275
+# MIRRORED from `perception/row_keys.py`, where the writer and the full
+# reasoning live, and held equal to it by
+# `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree`.
+#
+#: BRIEF 275 STEP 2's ROW, one per rung ATTEMPTED of perception's camera
+#: recovery ladder. ONE SUFFIX FROM `CAMERA_RECOVERED` AND A DIFFERENT ROW:
+#: that one is the camera's own return, this one is what the box DID about it,
+#: and only this one carries `rung`.
+CAMERA_RECOVERY = "camera_recovery"
+
+#: `tools/camera_wayback.sh`'s own row -- its `EVENT=` assignment, "the one
+#: spelling of the row's event name" (`tools/camera_wayback.sh:93`, blob
+#: 92bea8a903a675149498fb80d4db5e8075957906). Written by the hand tool since
+#: task 272 and declared in neither key module until brief 275's 2026-10-25
+#: 11:02Z amendment said to declare it in both.
+CAMERA_WAYBACK = "camera_wayback"
+
 WAKE = "wake"
 RETIRED_WRITE_SUMMARY = "retired_write_summary"
 PERSON_ENTER = "person.enter"
@@ -1555,6 +1576,12 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     TICK_STARTED, TICK_SUMMARY, TICK_STOPPED, STORE_UPGRADED,
     CAMERA_FAULT, CAMERA_RECOVERED, HEAD_FETCH_RECOVERED,
     APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
+    # BRIEF 275. The ladder's row and the hand tool's row. Being here puts
+    # them in `LINTED_EVENTS`, which is what forbids the bare string in a
+    # registered file -- and with `camera_recovered` one suffix away from
+    # `camera_recovery`, a bare string is exactly how the wrong one gets
+    # typed.
+    CAMERA_RECOVERY, CAMERA_WAYBACK,
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
     PERSON_ATTENTIVE_FLIP,

@@ -122,7 +122,11 @@ __all__ = [
 
     "APP_RESTART_SUPPRESSED",
     "CAMERA_FAULT",
+    "CAMERA_HEAL_DECIDED_EVENT",
+    "CAMERA_HEAL_OUTCOME_EVENT",
     "CAMERA_RECOVERED",
+    "CAMERA_RECOVERY",
+    "CAMERA_WAYBACK",
     "EVENT",
     "GENERIC_KEYS",
     "LINTED",
@@ -385,6 +389,50 @@ CAMERA_FAULT = "camera_fault"
 CAMERA_RECOVERED = "camera_recovered"
 APP_RESTART_REQUESTED = "app_restart_requested"
 APP_RESTART_SUPPRESSED = "app_restart_suppressed"
+
+# ----------------------------------------------------------------- brief 275
+# THE RECOVERY LADDER'S ROW, AND THE HAND TOOL'S ROW BESIDE IT.
+#
+#: BRIEF 275 STEP 2's ROW: one per rung ATTEMPTED, written by
+#: `perception/camera_recovery.py:CameraRecoveryLadder` through
+#: `tick.py:PerceptionTick._publish`.
+#:
+#: **IT IS NOT `CAMERA_RECOVERED` AND THE TWO ARE ONE SUFFIX APART.**
+#: `camera_recovered` is the CAMERA's own return, written on the first fresh
+#: frame (brief 274 step 1); `camera_recovery` is OUR ATTEMPT to bring it
+#: back, written whether an attempt fired, was refused or was unavailable. A
+#: census that wants outages reads `camera_recovered`; one that wants what the
+#: box DID reads this; and `rung` is on every row of this one and on no row of
+#: that one, which is the discriminator a query can use when the names are
+#: read too fast.
+CAMERA_RECOVERY = "camera_recovery"
+
+#: `tools/camera_wayback.sh`'s own row -- "the one spelling of the row's event
+#: name", its `EVENT=` assignment (`tools/camera_wayback.sh:93`, blob
+#: 92bea8a903a675149498fb80d4db5e8075957906). Declared in BOTH key modules by
+#: brief 275's 2026-10-25 11:02Z amendment: the script has written this event
+#: since task 272 and it was declared in NEITHER module (grep count 0 in each,
+#: planning session 2026-10-25, re-counted here over every `.py` in the tree
+#: before this line was written). The script stays the hand tool and step 4's
+#: dry-run proof -- rung 1 is a python leg, not a wrap of it (the 11:04Z
+#: amendment) -- so the two rows are DIFFERENT rows from different actors over
+#: the same four Pi routes, and declaring this one is what makes "which actor
+#: walked the way back" one query instead of two spellings.
+CAMERA_WAYBACK = "camera_wayback"
+
+#: THE BRAIN'S OWN CAMERA ACTUATOR, MIRRORED HERE BECAUSE THIS PACKAGE IS NOW
+#: A READER OF IT. `brain/src/brain/body/camera_heal.py` writes these two
+#: (`brain/row_keys.py`'s `CAMERA_HEAL_DECIDED_EVENT` /
+#: `CAMERA_HEAL_OUTCOME_EVENT`, values re-read at the writer 2026-10-25), and
+#: brief 275's 11:02Z amendment makes the exclusion of the second actuator
+#: MECHANICAL: rung 1 refuses on store evidence of a recent brain-side heal.
+#: `perception` must not import `brain`, so the names are mirrored and held
+#: equal by `tests/rules/test_row_keys.py::test_the_two_keys_modules_agree` --
+#: the arrangement `SWALLOWED_*` already uses. They are NOT in
+#: `PERCEPTION_EVENTS`: they are the brain's events, perception only selects
+#: on them.
+CAMERA_HEAL_DECIDED_EVENT = "body.camera_heal_decided"
+CAMERA_HEAL_OUTCOME_EVENT = "body.camera_heal_outcome"
 
 # ----------------------------------------------------------------- task 229
 # THE HEAD FETCH'S OWN RECOVERY ROW, and why it is a new event rather than a
@@ -1331,6 +1379,12 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     TICK_STARTED, TICK_SUMMARY, TICK_STOPPED, STORE_UPGRADED,
     CAMERA_FAULT, CAMERA_RECOVERED, HEAD_FETCH_RECOVERED,
     APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
+    # BRIEF 275. The ladder's row and the hand tool's row. Being here puts
+    # them in `LINTED_EVENTS`, which is what forbids the bare string in a
+    # registered file -- and with `camera_recovered` one suffix away from
+    # `camera_recovery`, a bare string is exactly how the wrong one gets
+    # typed.
+    CAMERA_RECOVERY, CAMERA_WAYBACK,
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
     PERSON_ATTENTIVE_FLIP,
