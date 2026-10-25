@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 11:04Z: 275 rung 1 is a Python leg in perception, not a wrap of `camera_wayback.sh` (gx10-1: perception spawns no process; the conftest socket guard does not cross a subprocess, so step 3's safety clause would have no mechanism; the script imports `brain.console`). Accepted; `camera_wayback` still declared in both row_keys. Census for the bound running. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 11:02Z: 275 ruled on gx10-1's readings: the live brain already runs a second, DISARMED camera watcher (`CameraHealWatcher`, `armed=False` at boot); perception owns the ladder, the brain stays disarmed, rung 1 refuses mechanically on a recent brain-side heal, `camera_heal`'s constants not adopted. `camera_wayback` is declared in neither row_keys (grep 0, 0): into 275. AppRestarter docstring overstates `consider()`: 280 step 4. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 11:00Z: gx10-2 DONE 281 (464563a9; LIGHT, 10,375 passed): the prelude lists the robot's known people and says a near-homophone is probably one of them (decision 112 (e)); bound by `last_seen`, the in-view flag dropped for a pointer to the room model (results 281's 3.2 part), the bench re-designed as two rendered preludes on Tier A, gx10-1's after the publish (6 part); row 3.2 moved to LIVE. gx10-2 NOW 245. OPEN ON RYAN: 112 (d), the standing five.
