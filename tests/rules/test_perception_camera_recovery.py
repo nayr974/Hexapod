@@ -527,6 +527,140 @@ def test_the_four_pi_routes_are_shared_with_the_hand_tool():
 
 
 # =====================================================================
+# 1b. BRIEF 282's 15:15Z AMENDMENT: THE DRY RUN MUST NOT OPEN THE LIVE STORE
+# =====================================================================
+
+
+def test_the_dry_run_reads_the_store_without_opening_it_for_writing(tmp_path):
+    """282's 15:15Z amendment, driven end to end through the real script.
+
+    THE DEFECT. `tools/camera_wayback.sh` gate 2 called `Store.open` on
+    `$HEXAPOD_STORE` under `DRY_RUN=1` as well as live, and `Store.open`
+    CREATES the file if absent, sets `journal_mode = WAL` and runs the
+    migrations -- three writes. On gx10-1 the live brain holds that file's
+    write lock, so the DOCUMENTED dry run contended for it. The two existing
+    `DRY_RUN` branches are at the row append and at the POST; gate 2's read
+    was the gap, and it did not fire only because the agent who ran the dry
+    run had pointed `HEXAPOD_STORE` at a scratch sentinel.
+
+    THE EVIDENCE IS POSITIVE AND IT IS THE FILE's OWN mtime, with a control in
+    this same arm showing that the instrument SEES an open for writing: an
+    assertion that no error was raised would pass on a script that opened the
+    store, wrote to it and exited 0.
+
+    `-wal`/`-shm` ARE NOT THE INSTRUMENT, measured rather than assumed: a
+    `mode=ro` reader of a WAL store still has SQLite create those two sidecars
+    beside it when the directory is writable, so their existence says nothing
+    about a write. The database file's size, mtime and row count do.
+
+    NOTHING IS DIALLED. `tests/conftest.py`'s outbound-socket guard "does not
+    reach a subprocess", so this arm does not rely on it: `curl` is a shim on
+    `PATH` that answers `/status` from a string and never opens a socket, and
+    every URL handed to the script is the discard port.
+    """
+    import os
+    import sqlite3
+    import subprocess
+    import sys
+
+    from brain.store.store import Store
+
+    db = tmp_path / "sentinel.db"
+    #: A CLOSED OUTAGE, so gate 2 refuses immediately after its read and the
+    #: walk stops there: this arm is about gate 2's ROUTE, not about the steps
+    #: beyond it. And the closing row is a 282 LATE CLOSE, which is the other
+    #: half of what this heredoc had to be checked for: a late close turns
+    #: gate 2's `open` into `recovered`, and refusing is right -- the camera is
+    #: well, and the way back is for a camera that is not.
+    with Store.open(db) as store:
+        for row in (
+            {"event": "camera_fault", "state": "error",
+             "since": "2026-10-19T09:17:01.645Z", "seconds": 96.558,
+             "camera_url": "http://127.0.0.1:9/camera/latest.jpg",
+             "pull_hz": 14.0, "dark_s": 0.0, "frozen_s": 0.0,
+             "last_fresh_ts": None, "last_etag": None, "last_seq": None,
+             "consecutive": 9, "http_status": None, "error": "TimeoutError: "},
+            {"event": "camera_recovered", "was": "error",
+             "since": "2026-10-19T09:17:01.645Z",
+             "at": "2026-10-19T09:21:36.507Z", "blind_for_s": None,
+             "late_close": True,
+             "degraded_since": "2026-10-19T09:18:46.491Z",
+             "degraded_until": "2026-10-19T09:21:36.507Z",
+             "degraded_s": 170.016},
+        ):
+            store.append("ledger", {"source": "perception", "json": row},
+                         writer="perception.tick")
+
+    def rows_ro() -> int:
+        """The row count by a route that cannot itself write: `mode=ro`."""
+        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        try:
+            return conn.execute("SELECT COUNT(*) FROM ledger").fetchone()[0]
+        finally:
+            conn.close()
+
+    st = db.stat()
+    before = (st.st_size, st.st_mtime_ns, rows_ro())
+    assert before[2] == 2, before
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    curl = bin_dir / "curl"
+    curl.write_text(
+        "#!/bin/sh\n"
+        "# AGENT 282-build: a curl that answers /status from a string and\n"
+        "# opens no socket. Every other URL gets an empty object.\n"
+        "for a in \"$@\"; do\n"
+        "  case \"$a\" in\n"
+        "    *status*) printf '%s' "
+        "'{\"app\":\"sentinel_app\",\"health\":{\"camera\":\"fault\","
+        "\"app_version\":\"0.0.0-sentinel\"}}'; exit 0 ;;\n"
+        "  esac\n"
+        "done\n"
+        "printf '%s' '{}'\n")
+    curl.chmod(0o755)
+
+    env = dict(os.environ)
+    env.update({
+        "PATH": f"{bin_dir}:{env['PATH']}",
+        "DRY_RUN": "1",
+        "HEXAPOD_STORE": str(db),
+        "HEXAPOD_PY": sys.executable,
+        "LOG_DIR": str(tmp_path / "log"),
+        "STATUS_URL": "http://127.0.0.1:9/status",
+        "CAMERA_URL": "http://127.0.0.1:9/camera/latest.jpg",
+        "DAEMON_BASE": "http://127.0.0.1:9",
+    })
+    proc = subprocess.run(
+        [str(REPO_ROOT / "tools" / "camera_wayback.sh")],
+        env=env, capture_output=True, text=True, timeout=180, check=False)
+    out = proc.stdout + proc.stderr
+
+    #: THE GATE RAN AND READ THE STORE. Exit 2 is its refusal, and `recovered`
+    #: is a verdict it can only have reached by reading these two rows: a
+    #: skipped read could not name the state this sentinel is in.
+    assert proc.returncode == 2, f"rc {proc.returncode}\n{out}"
+    assert "gate 2: the stall row" in out, out
+    assert "REFUSED: the stall row is 'recovered', not 'open'" in out, out
+    st2 = db.stat()
+    after = (st2.st_size, st2.st_mtime_ns, rows_ro())
+    assert after == before, (
+        f"the dry run wrote to the store: {before} -> {after}\n{out}")
+
+    #: AND IT SAYS WHICH ROUTE IT TOOK, because a dry run that reads the store
+    #: has to be auditable as the safe route rather than trusted as one.
+    assert "DRY RUN: the store is opened READ-ONLY" in out, out
+
+    #: THE CONTROL, LAST, so it cannot contaminate the evidence above: an open
+    #: FOR WRITING moves the mtime this arm just found unmoved. Without this
+    #: the assertion above would also pass on a file nothing could change.
+    with Store.open(db):
+        pass
+    assert db.stat().st_mtime_ns != before[1], (
+        "`Store.open` did not move the mtime, so the unmoved mtime above was "
+        "no evidence at all")
+
+# =====================================================================
 # 2. the safety arms: a test cannot restart the real Pi
 # =====================================================================
 

@@ -690,6 +690,21 @@ class RetryingLogLedger(LogLedger):
             lambda: StoreSocketLedger(
                 self.path, connect_timeout=STORE_PROBE_CONNECT_TIMEOUT_S))
         self._started = clock()
+        #: BRIEF 282 STEP 1: THE DEGRADED WINDOW's START, AS A WALL-CLOCK
+        #: STAMP, TAKEN WHEN IT HAPPENS. `_started` is monotonic and
+        #: `store_upgraded` carries only `degraded_s`, so the window's start
+        #: can be recovered from that row ONLY by subtracting the span from
+        #: `ts` -- 282 step 0's census read all seven of that row's keys and
+        #: there is no `since` among them. The camera row written at the
+        #: upgrade carries the window instead, and this is the end of it that
+        #: cannot be stamped later: `open_ledger` builds this class only after
+        #: a connect has already failed, so now IS when the store went away.
+        self.started_at = utcnow()
+        #: BRIEF 282 STEP 1: called ONCE, from the upgrade commit, with the
+        #: window. One slot and not a list: the camera state machine is the
+        #: one owner of this hook (`PerceptionTick.__init__` sets it), and a
+        #: second subscriber would be a second writer of the same row.
+        self.on_upgraded: Callable[[dict[str, Any]], Any] | None = None
         #: The first retry is one whole cadence away: `open_ledger` has just
         #: tried this very path and failed, microseconds ago.
         self._next_try = self._started + self.retry_every_s
@@ -799,7 +814,55 @@ class RetryingLogLedger(LogLedger):
             self.path, row["degraded_s"], self.attempts,
             row["logged_rows"], row["logged_sets"],
         )
+        self._announce_upgrade(row)
         return True
+
+    def _announce_upgrade(self, row: dict[str, Any]) -> None:
+        """BRIEF 282 STEP 1: tell the state machine the store is back. ONCE.
+
+        CALLED AFTER THE COUNTED ROW HAS LANDED and after `self.sock` is set,
+        which is both halves of the brief's "from the upgrade commit after the
+        counted row lands": the callback's own row goes out through the socket
+        this upgrade just committed, so it lands AFTER the instrument that
+        says there was a gap at all. It cannot be called from `_live` before
+        `_upgrade` returns: an upgrade that did not commit has no socket to
+        write the callback's row through, and a row in the log would be the
+        very loss this hook exists to answer for.
+
+        THE WINDOW IS STAMPED, NEVER BACK-DATED. `degraded_since` was taken
+        when this sink was constructed and `degraded_until` is taken here;
+        `degraded_s` is the same monotonic span `store_upgraded` carries, so a
+        reader can check the two stamps against it. 282 step 0's census is why
+        they travel on the camera's row: `store_upgraded` has seven keys and
+        no window start, so the start is recoverable from it only by
+        subtracting a float from `ts`, and that row is not the one a camera
+        reader joins.
+
+        ONE CALL PER SINK. `_live` returns early once `self.sock` is set and
+        there is no downgrade path, so this fires exactly once per process
+        however many writes follow.
+
+        A CALLBACK THAT RAISES DOES NOT BREAK THE WRITE that triggered the
+        upgrade. The store coming back is the fact being committed here; the
+        camera's state row is a consequence of it, and a sink whose `append`
+        started raising because a consequence failed would turn a recovery
+        into an outage. Logged at WARNING with the traceback, which is where
+        a swallowed consequence can still be seen.
+        """
+        hook = self.on_upgraded
+        if hook is None:
+            return
+        window = {
+            "degraded_since": self.started_at,
+            "degraded_until": utcnow(),
+            "degraded_s": row["degraded_s"],
+        }
+        try:
+            hook(window)
+        except Exception:
+            log.warning(
+                "perception: the store upgraded and the camera's state row "
+                "could not be written (%s)", self.path, exc_info=True)
 
     # ---- the two read legs, TASK 225 --------------------------------------
     #
@@ -1211,11 +1274,30 @@ class PerceptionTick:
         self.counters = WindowCounters(started_mono=clock())
         self._camera_was = CAMERA_OK
         self._fault_started_ts: str | None = None
+        #: BRIEF 282 STEP 1: the close THIS PROCESS last wrote, as live state.
+        #: `{"was": ..., "since": ...}`, set when the recovery row goes out and
+        #: cleared when a new fault opens, so it always names the camera's
+        #: current standing rather than a row's history. It is NOT a buffered
+        #: row and reading it is not a replay (219 stands): it holds the two
+        #: facts the state machine itself decided -- which outage closed and
+        #: what it had been -- and `camera_state_after_store_upgrade` restates
+        #: them with its OWN stamp. It is only ever read at an upgrade, and at
+        #: an upgrade every row this process wrote went to the log, which is
+        #: why no "did it land" test is needed or possible here.
+        self._last_close: dict[str, Any] | None = None
         self._last_suppression: str | None = None
         self.ticks = 0
         #: `faults.store_writes`' epoch: `StoreSocketLedger.failures` as it
         #: read when the last summary row was written (task 39 Part F.3).
         self._store_failures_mark = 0
+        #: BRIEF 282 STEP 1: THE WRITER OF THE ROW AT THE UPGRADE IS THIS
+        #: STATE MACHINE, and the sink only calls it. Registered LAST, after
+        #: every attribute the callback reads exists, and by `hasattr` because
+        #: three sink classes reach this line and only `RetryingLogLedger` can
+        #: ever upgrade -- a plain `LogLedger` or a live `StoreSocketLedger`
+        #: has no window to report and no hook to hang this on.
+        if hasattr(self.ledger, "on_upgraded"):
+            self.ledger.on_upgraded = self.camera_state_after_store_upgrade
 
     def _recovery_query(self, table: str, where: dict | None = None,
                         order: str | None = None, limit: int | None = None) -> list[dict]:
@@ -1312,6 +1394,10 @@ class PerceptionTick:
         if fault is not None:
             self.counters.fault_reports += 1
             self._fault_started_ts = self._fault_started_ts or fault.since_ts
+            #: BRIEF 282 STEP 1: a standing fault IS the camera's current
+            #: state, so the close this process wrote before it is no longer
+            #: what an upgrade should restate.
+            self._last_close = None
             self.ledger.append({
                 "event": CAMERA_FAULT,
                 "state": fault.state,
@@ -1357,10 +1443,11 @@ class PerceptionTick:
         # two places.
         if health.state == CAMERA_OK and self._camera_was != CAMERA_OK:
             at = utcnow()
+            was, since = self._camera_was, self._fault_started_ts
             self.ledger.append({
                 "event": CAMERA_RECOVERED,
-                "was": self._camera_was,
-                "since": self._fault_started_ts,
+                "was": was,
+                "since": since,
                 "at": at,
                 #: BRIEF 274 STEP 3. How long no frame arrived, subtracted
                 #: HERE so no reader has to and so the one formula has one
@@ -1370,6 +1457,11 @@ class PerceptionTick:
                 "seq": health.last_fresh_seq,
             })
             self._fault_started_ts = None
+            #: BRIEF 282 STEP 1. The close is now this camera's current
+            #: standing, held so that a store that was DEGRADED when this row
+            #: went out can be told where the camera stands the moment it
+            #: comes back. The row above is not kept and is never re-sent.
+            self._last_close = {"was": was, "since": since}
         self._camera_was = health.state
 
         # 2b. BRIEF 275 STEP 2: THE RECOVERY LADDER, ONE CALL, NO WAIT.
@@ -1418,6 +1510,105 @@ class PerceptionTick:
         # 4. the minute summary
         if (self._clock() - self.counters.started_mono) >= self._summary_every_s:
             self.write_summary()
+
+    # ---- the camera's state when the store comes back (BRIEF 282 STEP 1) ---
+
+    def camera_state_after_store_upgrade(
+            self, window: dict[str, Any]) -> dict[str, Any] | None:
+        """Where the camera stands, written ONCE, when the store sink upgrades.
+
+        THE DEFECT THIS ANSWERS, measured on gx10-1's live store (282 step 0,
+        2026-10-25, `sqlite3 'file:...?mode=ro'`). Outage
+        `$.since 2026-10-19T09:17:01.645Z` (`error`, 9 fault rows, ledger ids
+        2200498..2200510, last at 09:18:38.203Z) has NO `camera_recovered` row
+        in the store and is still open today, one of 8 such of the 47 distinct
+        `$.since` all-time. Its close was written: the next `tick_stopped` is
+        +10,016.378 s away, against 0.251 s to 8.441 s for the other seven, so
+        the process was alive and saw the camera come back. It went to a
+        DEGRADED sink inside `store_upgraded` id 2200514's window
+        [09:18:46.491Z, 09:21:36.507Z] (`degraded_s 170.016`, `attempts 28`,
+        `logged_rows 22`, `replayed 0`) and no reader of the store can tell
+        that outage from one that is still open.
+
+        AND IT IS NOT A REPLAY. 219 stands and this method does not touch
+        `self.rows`: the camera's state is a STATE and the state machine knows
+        it at every tick, so what goes out is the CURRENT state from
+        `_fault_started_ts`, `_last_close` and `ingest.health` -- one row, or
+        none. The buffered rows stay in the log, unreplayed, and
+        `store_upgraded.replayed` stays 0.
+
+        TWO BRANCHES, AND THE DISCRIMINATOR IS THE CAMERA, NOT THE RECORD:
+
+          * the camera is OK and this process closed an outage -> the close
+            the store never saw, `late_close: true`, stamped NOW. `at` IS
+            `degraded_until`: one instant, one stamp, and the row says which
+            instant it is rather than implying the camera returned at the
+            upgrade.
+          * a fault still stands -> a fresh `camera_fault` carrying the
+            standing `since`, `late_fault: true`. The upgrade is not news
+            about the camera, and writing a close here would close an outage
+            that is still open.
+          * the camera is OK and this process closed nothing -> NO ROW. The
+            store missed no camera transition; a row saying so would be a
+            reading of nothing.
+
+        WHAT THE LATE CLOSE DOES NOT CARRY, and both omissions are readings:
+
+          * NO `etag`/`seq`. `health.last_fresh_etag/seq` name the frame in
+            hand NOW, which is not the frame that ended the outage -- naming
+            it would be 274 step 1's own defect (a recovery row carrying a
+            frame it did not return on) in a new place. ABSENT beats a frame
+            identity that is merely nearby.
+          * `blind_for_s` PRESENT AND `None`. The key is always written --
+            `brain/console/perception_views.py:camera_outage` reads its
+            absence as "an older build" -- and the duration is NOT KNOWN
+            here: the camera came back somewhere inside the window and
+            nothing recorded where. `at - since` off this row is an UPPER
+            BOUND, which is what `late_close` tells its readers.
+
+        The restated fault row carries every detail `CameraHealth` publishes
+        and NOT `consecutive`, `http_status` or `error`: those three belong to
+        `due_report`'s fault-report cadence, and this is a restatement of
+        STATE, not a report. Their absence is the honest reading rather than
+        three `None`s that parse.
+        """
+        at = str(window["degraded_until"])
+        health = self.ingest.health
+        if health.state == CAMERA_OK:
+            close = self._last_close
+            if close is None or not close.get("since"):
+                return None
+            row: dict[str, Any] = {
+                "event": CAMERA_RECOVERED,
+                "was": close["was"],
+                "since": close["since"],
+                "at": at,
+                "blind_for_s": None,
+                "late_close": True,
+                **window,
+            }
+            self._last_close = None
+        else:
+            since = self._fault_started_ts
+            if since is None:
+                return None
+            row = {
+                "event": CAMERA_FAULT,
+                "state": health.state,
+                "since": since,
+                "seconds": _span_s(since, at),
+                "camera_url": self.config.camera_url,
+                "pull_hz": self.config.pull_hz,
+                "dark_s": round(health.dark_s, 3),
+                "frozen_s": round(health.frozen_s, 3),
+                "last_fresh_ts": health.last_fresh_ts,
+                "last_etag": health.last_fresh_etag,
+                "last_seq": health.last_fresh_seq,
+                "late_fault": True,
+                **window,
+            }
+        self.ledger.append(row)
+        return row
 
     def stage_counters(self) -> dict[str, dict[str, Any]]:
         """Every stage's counters, by the path they live at. TASK 36 PART I.

@@ -189,6 +189,62 @@ class Store:
         store._reflect()
         return store
 
+    @classmethod
+    def open_read_only(cls, path: str | os.PathLike[str]) -> Store:
+        """Open an EXISTING store for reading. No creation, no migration, no write lock.
+
+        BRIEF 282's 15:15Z AMENDMENT. `open` above is a WRITER's route three
+        times over: it creates the file and its parent if absent, it sets
+        `journal_mode = WAL`, and it runs the migrations. A caller that only
+        wants to ask a question therefore contends for the write lock the live
+        brain holds -- which is what `tools/camera_wayback.sh`'s gate 2 was
+        doing under `DRY_RUN=1`, against
+        `~/.local/share/hexapod/hexapod.db`, on the box whose brain owns it.
+
+        This route connects through a `mode=ro` URI, which SQLite refuses to
+        create and refuses to write, and reflects the schema from
+        `sqlite_master` instead of migrating it. So:
+
+          * THE SCHEMA IS WHATEVER IS ON DISK. No migration runs and
+            `_load_views` is NOT called (it issues `CREATE VIEW`, a write), so
+            a view that the file does not already carry is absent here rather
+            than created. `schema_version` reads; it is not enforced.
+          * WRITES RAISE. `append`/`set` reach the connection and SQLite
+            answers "attempt to write a readonly database". This is a reader's
+            handle and the error is the right one.
+          * `FileNotFoundError` IF THE FILE IS ABSENT, raised here rather than
+            left to SQLite's "unable to open database file", because "there is
+            no store at this path" and "this store would not open" are
+            different answers.
+
+        MEASURED, so no caller mistakes the evidence (this box, 2026-10-25):
+        on a WAL store SQLite still creates `-shm` and `-wal` beside the file
+        for a read-only reader when the directory is writable, and leaves them
+        there. Their presence is NOT evidence of a write; the database file's
+        own size, mtime and row counts are, and they do not move (while
+        `Store.open` moves the mtime, which is the control).
+        """
+        file = Path(path).expanduser()
+        if not file.exists():
+            raise FileNotFoundError(f"no store to read at {file}")
+        conn = sqlite3.connect(f"file:{file}?mode=ro", uri=True,
+                               isolation_level=None, check_same_thread=False)
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA busy_timeout = 5000")
+            # The vec module has to be loadable before `_reflect` asks a
+            # virtual table for its columns: `PRAGMA table_info` on a `vec0`
+            # table with the extension absent is an error, not an empty list.
+            conn.enable_load_extension(True)
+            sqlite_vec.load(conn)
+            conn.enable_load_extension(False)
+        except BaseException:
+            conn.close()
+            raise
+        store = cls(conn, file)
+        store._reflect()
+        return store
+
     def close(self) -> None:
         """Close the connection. Idempotent."""
         with self._lock:

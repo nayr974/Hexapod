@@ -22,11 +22,19 @@
 # other tool. It has never been run live. Brief 272 exercises it with
 # `DRY_RUN=1` only, and the live run waits on decision 109.
 #
-# THE COMMITTED FILE IS THE ONE THAT WOULD RUN. `DRY_RUN=1` changes exactly two
-# things and changes them in ONE place each: `pi_post` prints its argv instead
-# of issuing it, and the ledger write prints the row instead of appending it.
-# Every gate, every ceiling, every terminal-state branch and every print runs
-# in both modes. A script published unrun is a claim; this one is driven with
+# THE COMMITTED FILE IS THE ONE THAT WOULD RUN. `DRY_RUN=1` changes exactly
+# THREE things and changes them in ONE place each: `pi_post` prints its argv
+# instead of issuing it, the ledger write prints the row instead of appending
+# it, and -- BRIEF 282's 15:15Z amendment -- gate 2 opens the store
+# READ-ONLY (`Store.open_read_only`) instead of through `Store.open`, which
+# creates, sets WAL and migrates, and so contended for the write lock the live
+# brain holds. The third was missing until 282: the dry run READ the live store
+# through a writer's route, and it did not bite only because the first dry run
+# pointed `HEXAPOD_STORE` at a scratch sentinel. Every gate, every ceiling,
+# every terminal-state branch and every print runs in both modes; gate 2's
+# verdict is the same verdict off the same rule, and if the read-only open
+# fails the gate's read is SKIPPED rather than retried through the writer.
+# A script published unrun is a claim; this one is driven with
 # `DRY_RUN=1` by its author and the dry run's output is in the results file.
 #
 # ============================================================================
@@ -365,16 +373,47 @@ step "gate1 health.camera=fault"
 # ==================================================== GATE 2: the stall row
 
 say "## gate 2: the stall row, by the console's own rule"
+
+#: BRIEF 282's 15:15Z AMENDMENT: THE DRY RUN DOES NOT OPEN THE STORE FOR
+#: WRITING. `Store.open` creates the file if absent, sets `journal_mode = WAL`
+#: and runs the migrations, so this gate -- the one read this script makes --
+#: was contending for the write lock the live brain holds on
+#: `~/.local/share/hexapod/hexapod.db` under `DRY_RUN=1` as well as live. The
+#: other two `DRY_RUN` branches are at the row append and at the POST; this
+#: was the gap, and it did not fire only because the agent who ran the first
+#: dry run had pointed `HEXAPOD_STORE` at a scratch sentinel.
+#:
+#: THE ROUTE AND NOT A SKIP, when the route is available: `Store.open_read_only`
+#: is a `mode=ro` connection that runs no migration and takes no write lock,
+#: so the documented dry run still reads the real state and still prints what
+#: it would do. If that open fails -- an absent file, a schema this build
+#: cannot reflect -- the read is SKIPPED and says so, and the script does NOT
+#: fall back to the writing route.
+if [ "$DRY_RUN" = "1" ]; then
+  say "  store route   DRY RUN: the store is opened READ-ONLY (mode=ro, no migration, no write lock)"
+else
+  say "  store route   read-write (Store.open): the live walk writes its own row"
+fi
 set +e
-OUTAGE=$("$PY" - "$HEXAPOD_STORE" <<'PYOUTAGE'
+OUTAGE=$("$PY" - "$HEXAPOD_STORE" "$DRY_RUN" <<'PYOUTAGE'
 import json, sys
 from brain.console.perception_views import camera_outage
 from brain.store import Store
-with Store.open(sys.argv[1]) as store:
+path, dry = sys.argv[1], sys.argv[2] == "1"
+try:
+    store = Store.open_read_only(path) if dry else Store.open(path)
+except Exception as exc:                      # noqa: BLE001 - reported, not hidden
+    if not dry:
+        raise
+    #: A SKIP IS A VERDICT AND IT CARRIES ITS CAUSE. Never a fall-back to
+    #: `Store.open`: this branch exists because that call is the hazard.
+    print(json.dumps({"skipped": f"{type(exc).__name__}: {exc}"}, sort_keys=True))
+    raise SystemExit(0)
+with store:
     out = camera_outage(store)
 print(json.dumps({k: out.get(k) for k in
                   ("state", "since", "since_from", "open_for_s",
-                   "fault_row_age_s", "stale_after_s", "reason")},
+                   "fault_row_age_s", "stale_after_s", "late_close", "reason")},
                  sort_keys=True))
 PYOUTAGE
 ) 2>&1
@@ -382,16 +421,27 @@ ORC=$?
 set -e
 [ "$ORC" -eq 0 ] || die 3 "the outage rule would not run (rc $ORC): $OUTAGE"
 
+OUTAGE_SKIPPED=$(json_get "$OUTAGE" skipped)
+if [ -n "$OUTAGE_SKIPPED" ]; then
+  say "DRY RUN: store not opened ($OUTAGE_SKIPPED); gate 2's read is SKIPPED"
+  step "gate2 SKIPPED (dry run: store not opened)"
+fi
+
 OUTAGE_STATE=$(json_get "$OUTAGE" state)
 OUTAGE_SINCE=$(json_get "$OUTAGE" since)
 say "  outage        $OUTAGE"
 
-if [ "$OUTAGE_STATE" != "open" ]; then
+if [ -n "$OUTAGE_SKIPPED" ]; then
+  #: NO `step` HERE: the skip wrote its own, and "stall open since" with no
+  #: `since` would be a line printing what it did not read.
+  :
+elif [ "$OUTAGE_STATE" != "open" ]; then
   say "REFUSED: the stall row is '$OUTAGE_STATE', not 'open'"
   record 2 "the stall row is '$OUTAGE_STATE', not 'open'"
   exit 2
+else
+  step "gate2 stall open since $OUTAGE_SINCE"
 fi
-step "gate2 stall open since $OUTAGE_SINCE"
 
 # ====================================================== the way back, step 1
 

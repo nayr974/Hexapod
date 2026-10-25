@@ -455,6 +455,199 @@ def test_a_row_carrying_blind_for_s_is_the_writers_span_in_the_same_key(
     assert "frames returned" in low and "blind for" in low
 
 
+# ----------------------------------------------------------------------
+# BRIEF 282: A CLOSE THE DEGRADED STORE SINK NEVER SAW
+# ----------------------------------------------------------------------
+#
+# THE ROW AND THE NUMBERS ARE THE 8th OUTAGE's OWN, off gx10-1's live store
+# (282 step 0's census, 2026-10-25, read `mode=ro`): outage
+# `$.since 2026-10-19T09:17:01.645Z`, kind `error`, 9 fault rows (ledger ids
+# 2200498..2200510, last at 09:18:38.203Z), closed by nothing -- its
+# `camera_recovered` row went to a DEGRADED sink inside `store_upgraded` id
+# 2200514's window [09:18:46.491Z, 09:21:36.507Z] (`degraded_s 170.016`,
+# `attempts 28`, `replayed 0`). 219 stands, so the row is not replayed: 282
+# step 1 writes the CURRENT state at the upgrade instead, `late_close: true`,
+# stamped NOW and carrying the window.
+#
+# WHAT THAT COSTS THIS READER. `camera_outage` matches a close to a fault by
+# `since` EQUALITY and never looks at `ts`, so a late close closes the outage
+# correctly -- and then publishes `at - since` as the row's span, which on
+# this row is 274.862 s against a true blindness of at most 107.283 s (the
+# successor outage's own `since`, 09:18:48.928Z, bounds the real return from
+# above). The number is not wrong, it is a DIFFERENT QUANTITY: an upper bound.
+# A reader that prints it as the span is out by the whole gap from the return
+# to the upgrade, and nothing on the pre-282 block says so.
+LATE_SINCE = "2026-10-19T09:17:01.645Z"
+LATE_WINDOW_FROM = "2026-10-19T09:18:46.491Z"
+LATE_AT = "2026-10-19T09:21:36.507Z"
+LATE_DEGRADED_S = 170.016
+#: `at - since`, the one arithmetic both the console and 274's census do.
+LATE_BOUND_S = 274.862
+#: THE TIGHTEST TRUE BOUND the store can support: the successor outage's
+#: `since`. The real return is somewhere in [09:18:46.491Z, 09:18:48.928Z] and
+#: no row in the store says where, which is why 282 publishes a BOUND.
+LATE_TRUE_BLIND_AT_MOST_S = 107.283
+
+
+def _late_close_row(since: str = LATE_SINCE, at: str = LATE_AT,
+                    was: str = "error") -> dict:
+    """The row 282 step 1 writes at the upgrade, in the writer's own shape.
+
+    `blind_for_s` is PRESENT AND None -- the writer always writes the key, and
+    the duration is not known on this row: the camera returned somewhere
+    inside the window and `at` is the upgrade. No `etag` and no `seq`, because
+    the frame in hand at the upgrade is not the frame that ended the outage.
+    """
+    return {"event": "camera_recovered", "was": was, "since": since, "at": at,
+            "blind_for_s": None, "late_close": True,
+            "degraded_since": LATE_WINDOW_FROM, "degraded_until": at,
+            "degraded_s": LATE_DEGRADED_S}
+
+
+def test_a_late_close_publishes_an_upper_bound_and_the_caveat_says_so(
+    store: Store,
+) -> None:
+    """BRIEF 282: the span off a late close is a BOUND, through the existing channel.
+
+    `console/index.html:sectionPage` renders `o.line` and `o.row_span_caveat`
+    and rebuilds no sentence of its own, so the honesty goes where the page
+    already looks: the line, `row_span_from` and the caveat. No new rendering
+    path, no second subtraction in JavaScript.
+
+    THE MUTATION: drop the `late_close` branch and the caveat reverts to the
+    pre-274 wording ("predates brief 274"), which is false of this row -- it
+    was written by today's writer -- and the line claims a span it does not
+    have.
+    """
+    _put(store, dict(_fault_row(LATE_SINCE), state="error"), _late_close_row())
+    out = pv.camera_outage(store)
+
+    assert out["state"] == pv.OUTAGE_RECOVERED, out
+    assert out["since"] == LATE_SINCE
+    assert out["late_close"] is True, "the block does not say the close was late"
+    assert out["recovered_at"] == LATE_AT
+    assert out["row_span_s"] == LATE_BOUND_S
+
+    #: THE QUANTITY NAMES ITSELF A BOUND in both channels a consumer reads.
+    assert "upper bound" in out["row_span_from"].lower(), out["row_span_from"]
+    caveat = out["row_span_caveat"].lower()
+    assert "upper bound" in caveat, caveat
+    #: AND THE WINDOW IS ON THE BLOCK, because the figure's own inflation is
+    #: the window plus the gap to the upgrade and a reader cannot recover
+    #: either from `store_upgraded` (seven keys, no start).
+    assert LATE_WINDOW_FROM in out["row_span_caveat"]
+    assert str(LATE_DEGRADED_S) in out["row_span_caveat"]
+    #: NEVER THE POST-274 SENTENCE, which claims the number IS the span no
+    #: frame arrived in. That sentence is true of a row whose `at` is a fresh
+    #: frame's receipt and false of every late close.
+    assert "this is the span" not in caveat
+    assert "blind for" not in out["line"].lower()
+    assert "at most" in out["line"].lower(), out["line"]
+
+    #: AND THE DELEGATING SURFACE CARRIES IT UNCHANGED. `GET /api/health`'s
+    #: `perception.camera` is this same function called once more (health.py:
+    #: "ONE IMPLEMENTATION, CALLED TWICE"), so the bound and its caveat reach
+    #: it without a second branch -- asserted, not assumed.
+    from brain.console.health import HealthMonitor
+
+    block = HealthMonitor(store=store, units=(), engines=())._camera_outage()
+    assert block["late_close"] is True
+    assert block["row_span_s"] == LATE_BOUND_S
+    assert block["row_span_caveat"] == out["row_span_caveat"]
+
+
+def test_the_same_row_without_the_field_keeps_the_old_wording(store: Store) -> None:
+    """THE CONTROL for the arm above: the branch is the FIELD's doing.
+
+    Identical stamps, no `late_close`, no window. This is every
+    `camera_recovered` row the store already holds, and the pre-282 reading of
+    it is unchanged -- a caveat that moved for every row alike would prove
+    nothing about the new one.
+    """
+    row = _late_close_row()
+    del row["late_close"], row["degraded_since"], row["degraded_until"], row["degraded_s"]
+    _put(store, dict(_fault_row(LATE_SINCE), state="error"), row)
+    out = pv.camera_outage(store)
+
+    assert out["state"] == pv.OUTAGE_RECOVERED, out
+    assert out["late_close"] is False
+    assert out["row_span_s"] == LATE_BOUND_S          # the same arithmetic
+    assert "upper bound" not in out["row_span_from"].lower()
+    assert "predates brief 274" in out["row_span_caveat"]
+    assert "at most" not in out["line"].lower()
+
+
+def test_the_blind_census_reads_a_late_close_as_a_bound_and_closes_the_outage(
+    store: Store,
+) -> None:
+    """BRIEF 282 STEP 2(c): 274's CENSUS SEMANTICS, PINNED HERE BECAUSE IT IS NOT IN THE TREE.
+
+    274's blind census is ABSENT from the repository: it ran from a throwaway
+    script and survives only as figures in `docs/results/274-...md` §5.1-5.4.
+    It is the ONLY reader that joins ALL `camera_recovered` rows to ALL
+    `camera_fault` `$.since` values rather than reading the newest fault row,
+    so it is the only one that sees a late close close an OLD outage and move
+    the unclosed count 8 -> 7. Nothing was built for it (building it as
+    production code would be a second census with no caller); its two
+    semantics are asserted here instead, over the same join it did.
+
+    ITS FORMULA IS `at - since`, and on a late close that is a STRICT UPPER
+    BOUND: 274.862 s published against a true blindness of at most 107.283 s,
+    inflated by the degraded window plus the gap to the upgrade.
+    """
+    fault = dict(_fault_row(LATE_SINCE), state="error")
+    _put(store, fault)
+    rows = store.query("ledger", where={"source": "perception"}, order="id asc")
+
+    def census(rows: list[dict]) -> tuple[set[str], list[float]]:
+        """274 §5's join: every fault `$.since` against every close's."""
+        faults = {r["json"]["since"] for r in rows
+                  if r["json"]["event"] == "camera_fault"}
+        closes = [r["json"] for r in rows
+                  if r["json"]["event"] == "camera_recovered"]
+        unclosed = faults - {c["since"] for c in closes}
+        spans = [round(pv._epoch(c["at"]) - pv._epoch(c["since"]), 3) for c in closes]
+        return unclosed, spans
+
+    #: BEFORE: the outage is one of the eight the census found open.
+    unclosed, spans = census(rows)
+    assert unclosed == {LATE_SINCE} and spans == []
+
+    #: AFTER: the late close closes it -- 8 -> 7 on the live store.
+    _put(store, _late_close_row())
+    rows = store.query("ledger", where={"source": "perception"}, order="id asc")
+    unclosed, spans = census(rows)
+    assert unclosed == set(), "the late close did not close the outage it names"
+    assert spans == [LATE_BOUND_S]
+
+    #: AND THE FIGURE IS A BOUND, NOT THE BLIND TIME. This is the assertion
+    #: the census itself has to carry: `at - since` on a `late_close` row is
+    #: strictly greater than the longest blindness the store can support.
+    assert spans[0] > LATE_TRUE_BLIND_AT_MOST_S
+    late = [r["json"] for r in rows
+            if r["json"]["event"] == "camera_recovered"][0]
+    assert late["late_close"] is True, (
+        "a census cannot tell the bound from a reading without the field")
+    #: THE WINDOW IS ON THE ROW, so the census can say how much of the
+    #: inflation it can account for without reading `store_upgraded` (whose
+    #: seven keys carry no window start at all).
+    assert late["degraded_since"] == LATE_WINDOW_FROM
+    assert late["degraded_until"] == LATE_AT
+    assert late["degraded_s"] == LATE_DEGRADED_S
+    assert late["blind_for_s"] is None, (
+        "a late close must not carry a writer's exact span: the writer does "
+        "not know when the camera came back either")
+
+    #: AND THE FIXTURE IS THE WRITER's ROW, not a shape this file invented:
+    #: the same key set is asserted against the row the state machine really
+    #: writes in `tests/rules/test_perception_ingest.py::test_the_store_
+    #: coming_back_closes_the_outage_the_degraded_sink_swallowed`, so a writer
+    #: that drops or renames one of these keys reds there and this comment is
+    #: the pointer between the two halves.
+    assert set(late) == {"event", "was", "since", "at", "blind_for_s", "late_close",
+            "degraded_since", "degraded_until", "degraded_s"}
+
+
 def test_a_blind_for_s_that_is_not_a_number_falls_back_to_the_subtraction(
     store: Store,
 ) -> None:

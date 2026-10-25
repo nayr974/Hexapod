@@ -30,6 +30,7 @@ The four things these tests exist to pin:
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,9 @@ from perception.ingest_head import (  # noqa: E402
     under_test,
 )
 from perception.row_keys import (  # noqa: E402
+    CAMERA_FAULT as CAMERA_FAULT_EVENT,
+)
+from perception.row_keys import (  # noqa: E402
     CAMERA_RECOVERED as CAMERA_RECOVERED_EVENT,
 )
 from perception.row_keys import (  # noqa: E402
@@ -95,16 +99,23 @@ from perception.row_keys import (  # noqa: E402
     TICK_HEAD_SKIPPED,
 )
 from perception.row_keys import (  # noqa: E402
+    STORE_UPGRADED as STORE_UPGRADED_EVENT,
+)
+from perception.row_keys import (  # noqa: E402
     TICK_SUMMARY as TICK_SUMMARY_EVENT,
 )
 from perception.tick import (  # noqa: E402
     LogLedger,
     PerceptionTick,
+    RetryingLogLedger,
     StageRing,
     StoreSocketLedger,
     _span_s,
     build_stages,
+    open_ledger,
 )
+
+from perception import tick as tick_mod  # noqa: E402
 
 # --------------------------------------------------------------- the fixtures
 
@@ -824,6 +835,280 @@ def test_a_tick_stopped_on_a_well_camera_says_so_rather_than_being_silent(
     assert len(stopped) == 1
     assert stopped[0]["camera"] == CAMERA_OK
     assert "camera_since" in stopped[0] and stopped[0]["camera_since"] is None
+
+
+# =====================================================================
+# BRIEF 282 STEP 1: AFTER THE STORE COMES BACK, THE CAMERA SAYS WHERE IT STANDS
+# =====================================================================
+#
+# THE DEFECT, MEASURED on gx10-1's live store (282 step 0's census,
+# 2026-10-25, every figure by `sqlite3 'file:...?mode=ro'`):
+#
+#   `store_upgraded` is TWO rows all-time. Row id 2200514
+#   (`ts 2026-10-19T09:21:36.507Z`, `attempts 28`, `degraded_s 170.016`,
+#   `logged_rows 22`, `logged_sets 33`, `replayed 0`) swallowed the closing
+#   row of outage `$.since 2026-10-19T09:17:01.645Z` -- 9 `camera_fault` rows,
+#   ledger ids 2200498..2200510, last fault 09:18:38.203Z, kind `error`. The
+#   close had to be written in the 10.725 s before the successor outage's
+#   `since` (09:18:48.928Z) and 2.437 s of that interval lies inside the
+#   degraded window [09:18:46.491Z, 09:21:36.507Z]. A perception restart is
+#   RULED OUT: the nearest `tick_stopped` is +10,016.378 s, against 0.251 s to
+#   8.441 s for the other seven unclosed outages. The process was alive, it
+#   saw the camera come back, it wrote the close, and the degraded sink
+#   dropped it. 8 of the 47 distinct `$.since` all-time are still open today;
+#   this is the ONE of the eight whose close was written and lost.
+#
+# AND THE WINDOW START IS NOT ON THE EXISTING ROW. `store_upgraded` carries
+# SEVEN keys -- event, attempts, degraded_s, retry_every_s, logged_rows,
+# logged_sets, replayed -- and no `since`: the window above is BACK-DATED from
+# `ts` by `degraded_s`. So the late close carries the window explicitly
+# (`degraded_since`, `degraded_until`, `degraded_s`), stamped when each end
+# happened, because a reader cannot recover the start from anything else.
+#
+# 219 STANDS AND THESE ARMS ASSERT IT: nothing buffered is replayed. The row
+# comes from `_fault_started_ts` and the CURRENT state, which is why the store
+# holds no fault row from inside the window in the first arm below.
+#
+# WHAT EACH ARM WOULD FAIL ON:
+#
+#   * `..._the_degraded_sink_swallowed` -- reds on the pre-fix tree, where the
+#     store ends the arm holding a `store_upgraded` row and NO camera row at
+#     all: the outage is open in the record for ever. SEEN RED before the fix
+#     (282 build, 2026-10-25).
+#   * `..._mid_fault_restates_the_fault_and_not_a_close` -- reds if the writer
+#     keys off "a close was written" instead of the CURRENT state, which would
+#     close an outage that still stands.
+#   * the `exactly once` assertion in the first arm -- reds if the hook is
+#     called per write rather than at the upgrade commit.
+
+
+def _late(rows: list[dict], event: str, key: str) -> list[dict]:
+    """The store rows of `event` carrying `key` true, payload only."""
+    return [r["json"] for r in rows
+            if r["json"].get("event") == event and r["json"].get(key) is True]
+
+
+@pytest.mark.asyncio
+async def test_the_store_coming_back_closes_the_outage_the_degraded_sink_swallowed(
+        tmp_path, monkeypatch):
+    """BRIEF 282 STEP 1: the close the degraded sink dropped, re-stated from LIVE STATE.
+
+    The fixture is the 8th outage's own shape: a fault opens and the camera
+    comes back WHILE THE SINK IS DEGRADED, so both the fault rows and the
+    close go to the log and the store never sees either. The sink then
+    upgrades and the state machine says where the camera stands.
+
+    EVERY ASSERTION IS AGAINST ROWS READ BACK OUT OF A REAL `Store` behind a
+    real `StoreServer` on a real unix socket in `tmp_path`: the sink's own
+    `rows` are the log, and what this arm is about is the difference between
+    the two.
+    """
+    from brain.store.server import StoreServer
+    from brain.store.store import Store
+
+    monkeypatch.setattr(tick_mod, "STORE_RETRY_EVERY_S", 0.0)
+    sock = tmp_path / "store.sock"
+    sink, where = open_ledger(str(sock))          # the socket is NOT there yet
+    assert isinstance(sink, RetryingLogLedger), where
+
+    clock = FakeClock()
+    stage = RecordingStage("detect")
+    #: `summary_every_s` 5.0 AND NOT THE LIVE 60.0, because the write that
+    #: triggers the upgrade has to be one the LOOP makes rather than one this
+    #: test appends: the upgrade is committed from inside `append`, and a
+    #: hand-written row would prove the hook fires and not that the loop
+    #: reaches it.
+    tick = PerceptionTick(
+        Config(), ingest=HeadIngest(Config(), decoder=CountingDecoder(), clock=clock),
+        stages=[stage], ledger=sink, clock=clock, sleep=lambda s: clock.advance(s),
+        summary_every_s=5.0)
+
+    # 1. a frame, then 503s: a real `dark` outage, all of it into the log.
+    script = [frame_response(1)]
+    script.extend(dark_response() for _ in range(400))
+    _install(monkeypatch, _script_factory(script))
+    _run(tick, clock, 30.0)
+    assert stage.slots[-1].camera == CAMERA_DARK, "the arm never reached a fault"
+
+    # 2. AND THE CAMERA COMES BACK WHILE THE SINK IS STILL DEGRADED.
+    _install(monkeypatch, _script_factory([frame_response(i) for i in range(2, 400)]))
+    _run(tick, clock, 5.0)
+    assert stage.slots[-1].camera == CAMERA_OK, "the arm never recovered"
+
+    assert sink.sock is None, "the sink upgraded with no socket to upgrade onto"
+    lost = _recovered(sink)
+    assert len(lost) == 1, f"the close was never written at all: {lost}"
+    since, lost_at, true_blind = lost[0]["since"], lost[0]["at"], lost[0]["blind_for_s"]
+    #: >= and not >, because `dark_after_s` is 15.0 and this clock advances in
+    #: 0.5 s steps: the fresh frame lands exactly on the bound.
+    assert true_blind is not None and true_blind >= 15.0, true_blind
+    logged_faults = [r for r in sink.rows if r["event"] == CAMERA_FAULT_EVENT]
+    assert logged_faults and {f["since"] for f in logged_faults} == {since}
+
+    # 3. THE STORE COMES BACK. The next write the loop makes upgrades the sink.
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        try:
+            await asyncio.to_thread(_run, tick, clock, 6.0)
+            rows = store.query("ledger", where={"source": "perception"}, order="id asc")
+            #: EXACTLY ONCE, and the control for it is more writes through the
+            #: upgraded sink: a hook called per write would put one of these
+            #: rows in the store per `tick_summary`.
+            await asyncio.to_thread(_run, tick, clock, 12.0)
+            after = store.query("ledger", where={"source": "perception"}, order="id asc")
+        finally:
+            await asyncio.to_thread(sink.close)
+            await server.stop()
+
+    assert sink.sock is not None, "the socket answered and the sink did not upgrade"
+    events = [r["json"]["event"] for r in rows]
+    assert events.count(CAMERA_RECOVERED_EVENT) == 1, (
+        f"the outage was left open in the record: {events}")
+    late = next(r["json"] for r in rows if r["json"]["event"] == CAMERA_RECOVERED_EVENT)
+    up = next(r["json"] for r in rows if r["json"]["event"] == STORE_UPGRADED_EVENT)
+
+    #: AFTER THE COUNTED ROW LANDS, which is the order the brief asks for: the
+    #: upgrade is only committed once a row has landed, and the camera's state
+    #: is written through the sink that commit produced.
+    assert events.index(STORE_UPGRADED_EVENT) < events.index(CAMERA_RECOVERED_EVENT)
+
+    #: 219 STANDS. Nothing buffered was replayed: the store holds NO fault row
+    #: from inside the window although the log holds several, and the upgrade
+    #: row still says `replayed: 0`.
+    assert up["replayed"] == 0
+    assert events.count(CAMERA_FAULT_EVENT) == 0, (
+        f"a fault row written while degraded reached the store: {events}")
+    assert len(sink.rows) > len(rows), "the log is not longer than the store"
+
+    #: THE ROW: the standing outage's own `since`, the state machine's `was`.
+    assert late["late_close"] is True
+    assert late["since"] == since, "the late close names another outage"
+    assert late["was"] == lost[0]["was"] == CAMERA_DARK
+
+    #: STAMPED NOW, NEVER BACK-DATED. `at` IS the window's end stamp -- one
+    #: instant, one stamp, not two readings of the same clock.
+    assert late["at"] == late["degraded_until"]
+    assert _span_s(lost_at, late["at"]) > 0.0, (
+        "the late close is stamped at or before the close that was lost")
+    assert _span_s(late["degraded_since"], lost_at) > 0.0, (
+        "the lost close did not fall inside the window the row carries")
+    assert late["degraded_s"] == up["degraded_s"]
+    assert _span_s(late["degraded_since"], late["degraded_until"]) > 0.0
+
+    #: NO FRAME IDENTITY ON A LATE CLOSE. `health.last_fresh_etag/seq` at the
+    #: upgrade name whatever frame is in hand now, which is not the frame that
+    #: ended the outage -- publishing it would be 274 step 1's own defect in a
+    #: new place. ABSENT, not a stale value.
+    assert "etag" not in late and "seq" not in late
+
+    #: AND `blind_for_s` IS PRESENT AND None. The writer always writes the key
+    #: (`perception_views.camera_outage` reads its ABSENCE as "an older
+    #: build"), and the duration is NOT KNOWN here: the return happened
+    #: somewhere inside the window and this row's `at` is the upgrade.
+    assert "blind_for_s" in late and late["blind_for_s"] is None
+
+    #: THE WHOLE KEY SET, so a key added here is a key a reader is told about.
+    #: `tests/contract/test_console_perception_views.py::test_the_blind_census_
+    #: reads_a_late_close_as_a_bound_and_closes_the_outage` asserts the SAME
+    #: set over its fixture row, which is what keeps that fixture the writer's.
+    assert set(late) == {"event", "was", "since", "at", "blind_for_s", "late_close",
+                        "degraded_since", "degraded_until", "degraded_s"}
+
+    #: DECISION 3 / 274's CENSUS SEMANTICS, pinned on the two real numbers:
+    #: `at - since` off a late close is a STRICT UPPER BOUND on blind time,
+    #: never the figure. The test knows the true span because the close that
+    #: was lost carries it.
+    bound = _span_s(late["since"], late["at"])
+    assert bound > true_blind, (
+        f"the bound {bound} does not exceed the true blind span {true_blind}, "
+        f"so this arm cannot tell a bound from an exact reading")
+
+    #: EXACTLY ONCE: 12 s and two more summary rows later, still one.
+    after_events = [r["json"]["event"] for r in after]
+    assert after_events.count(CAMERA_RECOVERED_EVENT) == 1, after_events
+    assert len(after) > len(rows), "no further write went through the upgraded sink"
+
+
+@pytest.mark.asyncio
+async def test_the_store_coming_back_mid_fault_restates_the_fault_and_not_a_close(
+        tmp_path, monkeypatch):
+    """BRIEF 282 STEP 1, THE OTHER BRANCH: a fault still stands, so it is a fault row.
+
+    The upgrade is not news about the camera. If the camera is still faulted
+    when the store comes back, what the record is missing is the standing
+    outage's own start -- so a FRESH `camera_fault` carrying it goes in, and
+    no close of any kind.
+    """
+    from brain.store.server import StoreServer
+    from brain.store.store import Store
+
+    monkeypatch.setattr(tick_mod, "STORE_RETRY_EVERY_S", 0.0)
+    sock = tmp_path / "store.sock"
+    sink, where = open_ledger(str(sock))
+    assert isinstance(sink, RetryingLogLedger), where
+
+    clock = FakeClock()
+    stage = RecordingStage("detect")
+    tick = PerceptionTick(
+        Config(), ingest=HeadIngest(Config(), decoder=CountingDecoder(), clock=clock),
+        stages=[stage], ledger=sink, clock=clock, sleep=lambda s: clock.advance(s),
+        summary_every_s=5.0)
+
+    script = [frame_response(1)]
+    script.extend(dark_response() for _ in range(900))
+    _install(monkeypatch, _script_factory(script))
+    _run(tick, clock, 30.0)
+    assert stage.slots[-1].camera == CAMERA_DARK, "the arm never reached a fault"
+    logged = [r for r in sink.rows if r["event"] == CAMERA_FAULT_EVENT]
+    assert logged, "no fault row was written even to the log"
+    since = logged[0]["since"]
+
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        try:
+            await asyncio.to_thread(_run, tick, clock, 12.0)
+            rows = store.query("ledger", where={"source": "perception"}, order="id asc")
+        finally:
+            await asyncio.to_thread(sink.close)
+            await server.stop()
+
+    assert sink.sock is not None, "the sink did not upgrade"
+    events = [r["json"]["event"] for r in rows]
+    assert events.count(CAMERA_RECOVERED_EVENT) == 0, (
+        f"the store coming back was written as the camera coming back: {events}")
+
+    restated = _late(rows, CAMERA_FAULT_EVENT, "late_fault")
+    assert len(restated) == 1, f"one upgrade, one restatement: {events}"
+    row = restated[0]
+    assert row["since"] == since, "the restated fault names another outage"
+    assert row["state"] == CAMERA_DARK == stage.slots[-1].camera
+    assert row["seconds"] > 15.0, row["seconds"]
+    assert row["degraded_s"] == next(
+        r["json"]["degraded_s"] for r in rows if r["json"]["event"] == STORE_UPGRADED_EVENT)
+    #: NO `at` ON A FAULT ROW. The event has never had one (all 26,554 rows
+    #: on the live store: camera_url, consecutive, dark_s, error, event,
+    #: frozen_s, http_status, last_etag, last_fresh_ts, last_seq, pull_hz,
+    #: seconds, since, state), so the restatement's own instant is
+    #: `degraded_until` and the ledger's `ts` column, not a new field on an
+    #: old event.
+    assert "at" not in row
+    assert row["degraded_until"] > row["degraded_since"]
+    assert _span_s(row["since"], row["degraded_until"]) == row["seconds"]
+    #: AND THE THREE CADENCE COUNTERS ARE ABSENT, not None: `consecutive`,
+    #: `http_status` and `error` belong to `due_report`'s fault REPORT and
+    #: this row is a restatement of STATE.
+    assert not {"consecutive", "http_status", "error"} & set(row)
+    assert events.index(STORE_UPGRADED_EVENT) < events.index(CAMERA_FAULT_EVENT)
+
+    #: AND THE REPORT CADENCE'S OWN ROWS STILL GO IN BESIDE IT, unmarked: this
+    #: is a restatement of STATE and not a fault report, and a reader counting
+    #: fault reports must be able to tell them apart.
+    plain = [r["json"] for r in rows
+             if r["json"]["event"] == CAMERA_FAULT_EVENT and "late_fault" not in r["json"]]
+    assert plain, "the upgraded sink wrote no ordinary fault row at all"
+    assert {p["since"] for p in plain} == {since}
 
 
 # ------------------------------------------------------------ the minute summary

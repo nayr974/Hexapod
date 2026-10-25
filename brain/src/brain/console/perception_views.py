@@ -666,6 +666,12 @@ def camera_outage(store: Any, *, now: float | None = None,
                         f"(2,160 rows over 21,736.913 s, the 2026-10-23/24 "
                         f"outage)"),
         "recovered_at": None,
+        #: BRIEF 282: did the closing row come from the camera's return, or
+        #: from the store coming back afterwards and the state machine saying
+        #: where the camera stood? It changes what `row_span_s` IS, so it is a
+        #: key and not a sentence only: a consumer that charts the number has
+        #: to be able to select on it without parsing English.
+        "late_close": False,
         #: WHAT `row_span_s` BOUNDS, ON THE BLOCK ITSELF, so no consumer of
         #: this API can read the number without the caveat -- a figure's caveat
         #: is as citable as the figure, and this one is a difference in KIND
@@ -744,6 +750,73 @@ def camera_outage(store: Any, *, now: float | None = None,
         #: `row_span_from` naming who subtracted. `bool` is excluded before
         #: the number test because `isinstance(True, int)` is true and a
         #: flag in this field would otherwise publish as a 1.0 s outage.
+        #: BRIEF 282: A CLOSE THE STORE NEVER SAW, AND THEREFORE A BOUND.
+        #:
+        #: `perception/tick.py:PerceptionTick.camera_state_after_store_upgrade`
+        #: writes this row when the store sink upgrades and the camera is well:
+        #: the real closing row went to a DEGRADED sink and was dropped (219:
+        #: nothing buffered is replayed, `store_upgraded.replayed` is 0 on both
+        #: rows the live store holds), so the state machine re-states the close
+        #: from its own live state, stamped at the upgrade and NEVER
+        #: back-dated. `$.at` is therefore the store's return, not the
+        #: camera's.
+        #:
+        #: THE JOIN IS UNAFFECTED and that is the point of the row: this reader
+        #: matches on `$.since` equality and never on `ts`, so the outage
+        #: closes correctly and stops reading as open for ever (8 of the 47
+        #: distinct `$.since` on gx10-1 are open today; 282's fixture is the
+        #: one of the eight whose close was written and lost).
+        #:
+        #: WHAT IT COSTS IS THE DURATION, AND THIS BRANCH IS AHEAD OF BOTH
+        #: OTHERS FOR THAT REASON. `at - since` is inflated by the whole gap
+        #: from the camera's return to the upgrade -- on the fixture, 274.862 s
+        #: published against at most 107.283 s of real blindness -- so the
+        #: figure is an UPPER BOUND. It is published in the same key as ever
+        #: (one quantity, one key) with its provenance and caveat saying what
+        #: it bounds, and the degraded window is quoted FROM THE ROW because
+        #: `store_upgraded` carries no window start to read it from. This
+        #: branch runs BEFORE the `blind_for_s` branch deliberately: a writer's
+        #: number on a late close would otherwise be published as exact, and
+        #: today's writer writes `None` there precisely because it does not
+        #: know.
+        if closing.get("late_close") is True:
+            out["late_close"] = True
+            t0, t1 = _epoch(since), _epoch(closing.get("at"))
+            span = None if t0 is None or t1 is None else round(t1 - t0, 3)
+            out["row_span_s"] = span
+            out["row_span_from"] = (
+                "camera_recovered.$.at minus $.since, subtracted by the "
+                "console -- AN UPPER BOUND, not the span: the row carries "
+                "$.late_close, so $.at is when the STORE came back and not "
+                "when the camera did")
+            out["row_span_caveat"] = (
+                f"camera_recovered.$.at minus $.since, AN UPPER BOUND ON THE "
+                f"TIME THE CAMERA WAS OUT AND NOT THAT TIME. This row carries "
+                f"$.late_close: the camera's return was never written to the "
+                f"store, because perception's store sink was degraded when it "
+                f"happened and rows written while degraded are not replayed "
+                f"(task 219; `store_upgraded.$.replayed` is 0). The state "
+                f"machine re-stated the close when the store came back, so "
+                f"$.at is the upgrade's instant and the figure is longer than "
+                f"the outage by however long the store stayed down after the "
+                f"camera returned. The degraded window is on the row: "
+                f"{closing.get('degraded_since')} to "
+                f"{closing.get('degraded_until')}, "
+                f"{closing.get('degraded_s')} s. Nothing in the store says "
+                f"where inside that window the camera came back, which is why "
+                f"this is a bound.")
+            out["line"] = (
+                f"camera: fault cleared, late close {closing.get('at')} when "
+                f"the store came back"
+                + ("" if span is None else f", row span at most {span} s")
+                + f" from {since}")
+            out["reason"] = (
+                f"a camera_recovered row carries the same $.since ({since}) as "
+                f"the newest camera_fault row and carries $.late_close: it was "
+                f"written at the store's upgrade from the camera's live state, "
+                f"not at the camera's return; `was` is {closing.get('was')!r}")
+            return out
+
         stored = closing.get("blind_for_s")
         if isinstance(stored, (int, float)) and not isinstance(stored, bool):
             out["row_span_s"] = round(float(stored), 3)

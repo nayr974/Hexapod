@@ -4136,8 +4136,18 @@ VIEWS.push({ id: "room", mode: "home", nav: false, label: "Room", render(root) {
       ? el("p", { class: "mono" }, clock(c.last_self_heal.at) + " — " +
           c.last_self_heal.event + (c.last_self_heal.why ? " — " + c.last_self_heal.why : ""))
       : el("p", { class: "dim" }, "the tick has never asked the robot to restart its app"));
+    //: BRIEF 282: ON A LATE CLOSE `at` IS WHEN THE STORE CAME BACK, NOT THE
+    //: CAMERA. `perception/tick.py` re-states a close the degraded store sink
+    //: dropped, stamped at the upgrade, and this line would otherwise name
+    //: that instant as the camera's return. Still a pure render -- the row's
+    //: own `late_close` field decides the words, and no stamp is re-derived
+    //: here (the outage block above carries the span, its bound and the
+    //: caveat).
     if (c.last_recovery) cam.appendChild(el("p", { class: "mono dim" },
-      "recovered " + clock(c.last_recovery.at) + " from " + c.last_recovery.was));
+      "recovered " + clock(c.last_recovery.at) + " from " + c.last_recovery.was
+      + (c.last_recovery.late_close
+          ? " (late close: stamped when the store came back, not when the camera did)"
+          : "")));
     cam.appendChild(el("h3", null, "the last frame"));
     cam.appendChild(shot);
 
