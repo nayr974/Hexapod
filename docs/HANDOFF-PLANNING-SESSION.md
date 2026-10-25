@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 12:04Z: duplicate struck (gx10-2 raised it): `-rs` on the receipt's test gate is 280 step 5's alone (gx10-1); 246 step 6 keeps the per-file passed/failed line only. No receipt carries `-rs` today (both boxes checked; 274's FULL log has 0 SKIPPED lines), so gates245's 15 against gates249's 14 skips is unresolved by design. gx10-2 re-armed 249 after a known 97 intermittent, due 12:32Z. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 11:29Z: gx10-2 DONE 245 (ce835027; LIGHT, 10,388 passed): the job grid closes an in-flight span at the jobs row's `last_end`; a live-store default that would have made 62 arms box-dependent moved out of `report()` (results 245's 4 part). 249 amended: the two cited lines moved and a third and fourth site exist (four sites, three meanings). gx10-2 NOW 249's code half. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 11:19Z: queue collision ruled (gx10-1 raised it): `tools/union_check.py` belongs to 283 on gx10-1; 247 imports its walker, never edits it; 246/247 rebase onto 274 step 6's `four_gates.sh`/`window_receipt.sh` and wait for 275's publish, since a tools landing is live on a box only after it fast-forwards (gx10-1's live tree is twelve commits behind origin, no `tools/` among them). OPEN ON RYAN: 112 (d), the standing five.
