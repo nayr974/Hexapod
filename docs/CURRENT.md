@@ -399,9 +399,15 @@ decision service):
    route docstring's "Never the words"; the contract's "These routes never
    carry the text"); `docs/contracts/console-api.md` edited by the worker and
    flagged for planning. Audit row 11 moved. Publish is gx10-1's at its next
-   gated restart. NOW 281 (a name the robot knows resolves a name it
-   misheard: the prompt names the people the robot knows and says a
-   near-homophone is probably that name; decision 112 (e), no latency).
+   gated restart. 281 DONE (464563a9; gates281 LIGHT, 10,375 passed, 15 skipped): the
+   prelude names the people the robot knows, bounded by `last_seen` (the two
+   other stamps are sweep stamps, results 281's 2 part); the in-view flag
+   DROPPED for a pointer to the room model (3.2 part); the bench renders both
+   preludes with the production renderer and sends each to Tier A, so it is
+   gx10-1's after the publish and reads the prefix difference, not a live turn
+   (6 part); the live read is Ryan's next misheard turn, owed. Row 3.2 (260)
+   moved to LIVE. Publish gx10-1's at its next gated restart. NOW 245 (the job
+   grid reads the completion row), then 246, 247, 248, 249.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure
