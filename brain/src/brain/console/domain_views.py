@@ -185,14 +185,38 @@ OBJECT_SCAN = 5000
 #: say so rather than print a number: the store has no COUNT, so a route
 #: that pages SQL rows cannot answer the population without an unbounded
 #: scan it has no business running.
-def _scan_cap(name: str, value: int, scanned: int) -> dict[str, object]:
+def scan_cap(name: str, value: int, scanned: int) -> dict[str, object]:
     """The cap that bounds a scan, DISCLOSED BY NAME AND VALUE.
 
     A population read off a capped scan is the scan's, not the world's, and
     the only honest way to publish it is beside the bound that produced it.
+
+    **PUBLIC, AND IMPORTED RATHER THAN RESPELLED** (269 step 5). It was
+    `_scan_cap` and private, so `api.py` spelled the same four keys by hand
+    at two sites and `series_views` published none at all. A shape two
+    modules agree on has ONE owner both import (CLAUDE.md), and the reason
+    is exactly the hole step 5 found: a route whose cap is typed out rather
+    than built here is a route that can quietly stop disclosing one.
     """
     return {"name": name, "value": value, "scanned": scanned,
             "capped": scanned >= value}
+
+def _page_cap(want: int, returned: int) -> dict[str, object]:
+    """The bound that stopped THIS page, named as the caller would find it.
+
+    `ITEM_LIMIT` when the effective bound IS that constant, `limit` when the
+    caller asked for fewer: the bound a reader needs named is the one that
+    actually bit, and saying `ITEM_LIMIT` for a page the caller capped at 40
+    would send them to the wrong constant.
+
+    **NAMED FROM `want`, NOT FROM `limit is None`.** The route hands this
+    function `_int_param(..., ITEM_LIMIT, ...)`, so `limit` is never `None`
+    on the served path and a `None` test would have called every page the
+    caller's own -- including the default one, whose bound is the constant.
+    """
+    return scan_cap("ITEM_LIMIT" if want == ITEM_LIMIT else "limit",
+                    want, returned)
+
 
 #: A run page's turns lookup is bounded by the page, not the table.
 RUN_TURN_SCAN = 2000
@@ -389,6 +413,11 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
             "truncated": "limit" if page["more"] else None,
             "updated_age_s": _age(body.get("ts"), now), "absent": absent,
             "scan": page["scan"],
+            #: 269 STEP 3: THE BOUND ON THIS PAGE, BY NAME AND VALUE, beside
+            #: `scan`'s bound on the READ. They are different caps and a page
+            #: that shows "newest N of M" needs the first one: `scan` says how
+            #: many rows were looked at, this says how many were served.
+            "cap": _page_cap(want, page["returned"]),
             "privacy": "the items carry the text as stored; counts and "
                        "lengths travel beside it so a reader can quote a "
                        "length without quoting the sentence",
@@ -500,6 +529,10 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
         "total": population,
         "items": items,
         "truncated": truncated,
+        #: 269 STEP 3: the bound on this page, by name and value, so the
+        #: domain page can say which cap stopped it rather than printing a
+        #: short list as the whole of what is there.
+        "cap": _page_cap(want, len(items)),
         "updated_age_s": _age(body.get("ts"), now),
         "absent": absent,
         #: **SAID ON EVERY RESPONSE, AND IT MUST SAY WHAT THE ROUTE DOES.**
@@ -620,7 +653,7 @@ def objects(store: Any, *, now: float | None = None,
         #: redefined.
         "returned": len(out),
         "total": len(rows),
-        "cap": _scan_cap("OBJECT_SCAN", OBJECT_SCAN, len(rows)),
+        "cap": scan_cap("OBJECT_SCAN", OBJECT_SCAN, len(rows)),
         "objects": out,
         "truncated": "limit" if len(rows) > want else None,
         "body_yaw_deg": pose.get("yaw_deg"),

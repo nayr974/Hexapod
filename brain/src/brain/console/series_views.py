@@ -35,6 +35,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..row_keys import TURN_MARKS_EVENT
+from .domain_views import scan_cap
 
 log = logging.getLogger(__name__)
 
@@ -406,7 +407,26 @@ def series(store: Any, name: str, *, since: str | None = None,
         "unit": spec["unit"],
         "what": spec["what"],
         "points": points,
-        "n": len(points),
+        #: 269 STEP 5: `n` HERE WAS THE PAGE, and it survived step 4's sweep
+        #: only because the sweep could not reach this route -- its `{name}`
+        #: resolved to a knob name and the fixture collected the 404 as "not
+        #: a list route". It is a list route: `points` is a page of objects
+        #: and `n` counted it, which is the one reading the ruling removes.
+        #: So `returned` is the page and `n` is gone rather than redefined.
+        "returned": len(points),
+        #: THE POPULATION IS KNOWABLE ONLY WHEN NOTHING TRUNCATED THIS READ.
+        #: With `truncated` set, older or further rows exist that were never
+        #: served, so the window's population is strictly more than the page
+        #: and this route does not know by how much: `null` with the reason,
+        #: never the page passed off as the whole.
+        "total": len(points) if truncated is None else None,
+        "total_unknown": None if truncated is None else (
+            f"truncated by {truncated}: rows in this window were not served, "
+            "and the store has no COUNT over a series, so the population "
+            "behind this page is unknown"),
+        #: The cap that bounds the scan, by name and value, from the one
+        #: owner of that shape.
+        "cap": scan_cap("scan", spec["scan"], scanned),
         #: None when the whole window fits. Otherwise `limit`, `bytes` or
         #: `scan` -- WHICH bound stopped it, because the fix differs.
         "truncated": truncated,

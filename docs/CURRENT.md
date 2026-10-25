@@ -354,9 +354,34 @@ decision service):
    model -- a suggestion for planning, not a decision taken. Stand-in stopped
    by PID and verified gone; live units untouched; model and image kept
    (reclaim is Ryan's call).** Decision 112 open on Ryan: correction layer,
-   slower turn, or leave the transcriber. NOW 269 (the intents
-   key, the Reverie card's route, the curiosity page's paging, `returned` and
-   `total` on every list route).
+   slower turn, or leave the transcriber.
+   **269 DONE (steps 2, 3, 5, 6; steps 1 and 4 landed earlier). THE REVERIE
+   CARD WAS DRAWING NONE OF ITS ARMS**: it paged
+   `/api/mind/curiosities/items` at 50 and filtered to `bucket === "reverie"`
+   in the browser, and that route pages the WHOLE `curiosity.` family
+   newest-first -- measured at **0 of 36 arms under a denominator of 186**,
+   the arm kept so the defect stays reproducible. It reads
+   `/api/mind/domain/reverie` now (own scan, own `total`, 200 against 36:
+   one read) and `itemsList` filters nothing. **Step 4 had broken four cards
+   and nothing said so**: `mindSection`'s glance and `mindDomainPage`'s items
+   tile still read the `n` step 4 REMOVED from the row-served branch, so
+   preoccupation, intentions, opinions and belief drew "--" over rows holding
+   items. Every denominator is `total` now, "newest N of M", "of an unknown
+   total" where null; the domain route takes no `offset`, so a page that hits
+   `ITEM_LIMIT` names the bound (`cap`, by name and value, both branches) and
+   points at the faculty's own card, which pages. **AND STEP 4'S OWN PIN HAD
+   A HOLE**: the sweep never reached `/api/series/{name}` (its `{name}` fell
+   through to the knob default, 404, and the fixture keeps only 200s), so
+   that route kept publishing `n` as the PAGE and `seriesNote` kept reading
+   it; series now answers `returned`/`total`/`total_unknown`/`cap`, `scan_cap`
+   is one public owner imported by all four cap sites, and
+   `test_every_contract_route_was_either_reached_or_named` fails on a route
+   the sweep cannot reach rather than losing it. Two stale prose claims gone
+   with it, both saying the opposite of their own payload since 262 (the
+   route docstring's "Never the words"; the contract's "These routes never
+   carry the text"); `docs/contracts/console-api.md` edited by the worker and
+   flagged for planning. Audit row 11 moved. Publish is gx10-1's at its next
+   gated restart. NOW 252.
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
 7. 247 (`make precheck`), 246 (the receipt checks its shared infrastructure

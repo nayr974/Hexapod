@@ -559,15 +559,31 @@ const card = (title, ...kids) => el("section", { class: "card" }, el("h2", null,
 //: rows" for an empty list (CLAUDE.md's placeholder-is-a-`<tr>` rule), so an
 //: empty faculty says so in the shape of the thing it would have been.
 //:
-//: `filter` picks one faculty out of the shared route: Reverie and
-//: Curiosities read the SAME `/items` and differ only in which bucket they
-//: draw, exactly as they already share the census route.
+//: **269 STEP 2 REMOVED `filter`.** It read: "`filter` picks one faculty out
+//: of the shared route: Reverie and Curiosities read the SAME `/items` and
+//: differ only in which bucket they draw". They do not differ only in that.
+//: `/items` pages the WHOLE `curiosity.` family newest-first, so a client
+//: filter kept whichever reverie arms happened to fall in the first page and
+//: drew the rest of the family's count under them -- a list that was a page
+//: of someone else's population and a denominator that was never this
+//: faculty's. Reverie reads `/api/mind/domain/reverie` now, whose scan is
+//: `curiosity.reverie-` and whose `total` is its own; nothing filters.
+//:
+//: **THE DENOMINATOR IS `total`, THE ROUTE'S POPULATION** (269 step 4). It
+//: was `n`, which meant the page on some routes and the population on
+//: others; `total` means one thing everywhere and is `null` where the route
+//: genuinely cannot know it, which this says rather than printing the page
+//: as the whole.
+//:
+//: A route that pages answers `more` and this walks it by `offset`; one that
+//: does not (the domain route) answers `truncated` and `cap`, and the note
+//: names the bound by name and value instead of a button that cannot exist.
 function itemsList(route, opts) {
   opts = opts || {};
   const limit = opts.limit || 50;
   const box = el("div", null);
   const rows = [];
-  let offset = 0, more = false, total = null;
+  let offset = 0, more = false, total = null, seen = false, cap = null, trunc = null;
   const draw = () => {
     box.textContent = "";
     box.appendChild(table(["what it says", "slug", "age", "length"], rows, (it, c) => {
@@ -579,12 +595,22 @@ function itemsList(route, opts) {
         it.row_age_s === null || it.row_age_s === undefined ? "—" : agoS(it.row_age_s));
       return el("td", { class: "mono" }, it.chars === undefined ? "—" : String(it.chars));
     }));
-    //: THE COUNT IS THE ROUTE'S `n`, NOT `rows.length`: with a filter on,
-    //: the two differ and the honest number is how many he has, not how
-    //: many this card drew.
-    if (total !== null) {
+    //: NEWEST N OF M, with M the population and never `rows.length`. A route
+    //: that cannot know its population says so in those words rather than
+    //: letting the page stand in for it.
+    if (seen) {
       box.appendChild(el("p", { class: "note dim2" },
-        "showing " + rows.length + " of " + total));
+        total === null || total === undefined
+          ? "newest " + rows.length + " of an unknown total"
+          : "newest " + rows.length + " of " + total));
+    }
+    //: THE CAP IS STATED WHEN IT BIT, BY NAME AND VALUE. A list that stops
+    //: at a bound and does not say which bound reads as the end of what
+    //: there is.
+    if (trunc && cap) {
+      box.appendChild(el("p", { class: "note warn" },
+        "stopped by " + cap.name + " = " + cap.value
+        + ", so this is a page and not the whole of them"));
     }
     if (more) {
       const btn = el("button", { class: "b" }, "more");
@@ -593,10 +619,11 @@ function itemsList(route, opts) {
     }
   };
   const page = () => api(route + qs({ limit, offset })).then(d => {
-    total = d.n;
-    for (const it of d.items || []) {
-      if (!opts.filter || opts.filter(it)) rows.push(it);
-    }
+    seen = true;
+    total = d.total;
+    cap = d.cap || null;
+    trunc = d.truncated || null;
+    for (const it of d.items || []) rows.push(it);
     offset += (d.items || []).length;
     more = !!d.more;
     draw();
@@ -1157,7 +1184,11 @@ const spanOf = (a, b) => {
 //: that draws one prints this under it rather than letting the left edge read
 //: as the start of the record.
 function seriesNote(r) {
-  const bits = [r.n + (r.n === 1 ? " point" : " points")];
+  //: 269 STEP 5: `r.n` was the PAGE on this route and the ruling removes a
+  //: count whose meaning is the page; `returned` is that number by its one
+  //: name. The series route escaped step 4's sweep (its `{name}` resolved to
+  //: a knob) and this reader escaped with it.
+  const bits = [r.returned + (r.returned === 1 ? " point" : " points")];
   if (r.scanned_span_h !== null && r.scanned_span_h !== undefined) {
     bits.push("scanned " + r.scanned_span_h + " h");
   }
@@ -2689,7 +2720,14 @@ const mindSection = (name, back) => ({
       if (l) labels[l] = (labels[l] || 0) + 1;
     }
     return el("div", null,
-      glRows([["items", d.n], ["updated", d.updated_age_s === null || d.updated_age_s === undefined
+      //: 269 STEP 4: `d.n` HERE WAS A DASH ON EVERY ROW-SERVED DOMAIN. The
+      //: ruling removed `n` where it meant the page, which is what it meant
+      //: on this route's row branch, and this glance kept reading it -- so
+      //: preoccupation, intentions, opinions and belief all read "—" while
+      //: their rows held items. `total` is the population and is `null` only
+      //: where the route cannot know it, which the reason says.
+      glRows([["items", d.total, "the route cannot know this domain's total"],
+              ["updated", d.updated_age_s === null || d.updated_age_s === undefined
         ? null : agoS(d.updated_age_s), "never written"]]),
       el("div", { class: "row" }, Object.keys(labels).sort().slice(0, 6).map(k => badge(k + " \u00d7" + labels[k]))));
   },
@@ -3187,13 +3225,19 @@ const DOMAINS = [
                 : el("span", { class: "dim2" }, "the nightly has not run yet."),
               " Written by ", el("code", null, row.writer || "?"), " at ",
               el("code", null, row.writes || "?"), "."),
-            //: 262: the arms themselves. Same route as Curiosities, filtered
-            //: to this faculty's bucket -- `curiosity.reverie-<id>` rows are
-            //: what reverie writes, and the census above already reads them
-            //: through the same scan.
+            //: 269 STEP 2: THE ARMS FROM THIS FACULTY'S OWN ROUTE, IN ONE
+            //: READ. 262 drew them by paging `/api/mind/curiosities/items`
+            //: at 50 and filtering to `bucket === "reverie"` client-side.
+            //: That route pages the WHOLE `curiosity.` family newest-first,
+            //: so the card showed only the reverie arms that happened to
+            //: fall in the first 50 rows of a 170-row family, under a
+            //: denominator that was the family's count and not this
+            //: faculty's. `/api/mind/domain/reverie` scans
+            //: `curiosity.reverie-` and nothing else: its `items` are the
+            //: arms, its `total` is how many there are, and `ITEM_LIMIT`
+            //: (200) brings today's population back in one request.
             el("h3", null, "the arms it opened"),
-            itemsList("/api/mind/curiosities/items",
-                      { limit: 50, filter: it => it.bucket === "reverie" }),
+            itemsList("/api/mind/domain/reverie", { limit: 200 }),
             //: THE NOTE THAT STOOD HERE WITHHELD WHAT A REVERIE SAYS and
             //: offered the field names instead. It carries what they say
             //: now. The old sentence is not quoted: the contract arm greps
@@ -3729,11 +3773,36 @@ function mindDomainPage(name, root, back) {
   api("/api/mind/domain/" + encodeURIComponent(name)).then(d => {
     slot.textContent = "";
     slot.appendChild(el("p", { class: "note" }, d.what || ""));
+    //: 269 STEPS 3 AND 4. `tile("items", d.n)` drew a dash on every
+    //: ROW-SERVED domain the moment step 4 removed the `n` that meant the
+    //: page there; `total` is the population and is what an "items" tile is
+    //: asking for. `returned` sits beside it because the two differ exactly
+    //: when this page is showing part of what is there.
     slot.appendChild(el("div", { class: "tiles" },
-      tile("items", d.n),
+      tile("items", d.total === null || d.total === undefined
+           ? el("span", { class: "dim2", title: "the route cannot know it" },
+                "unknown") : String(d.total)),
+      tile("on this page", num(d.returned)),
       tile("updated", d.updated_age_s === null ? "—" : agoS(d.updated_age_s)),
       tile("state key", d.state_key),
       tile("truncated", d.truncated === null ? "no" : String(d.truncated))));
+    //: **269 STEP 3: A PAGE SAYS SO, AND NAMES THE CAP THAT MADE IT ONE.**
+    //: This route does not take an `offset`, so this page cannot walk the
+    //: rest; what it can do is stop reading as the whole. The curiosity
+    //: domain is the one that reaches the bound today -- `ITEM_LIMIT` is 200
+    //: against ~170 rows and climbing -- and the list under the Curiosities
+    //: card is where the rest of them are, paged.
+    slot.appendChild(el("p", { class: "note" + (d.truncated ? " warn" : " dim2") },
+      d.total === null || d.total === undefined
+        ? "newest " + (d.returned === undefined ? "?" : d.returned)
+          + " of an unknown total"
+        : "newest " + d.returned + " of " + d.total,
+      d.truncated && d.cap
+        ? el("span", null, " — stopped by ", el("code", null, d.cap.name),
+             " = " + d.cap.value + "; the rest are under ",
+             el("a", { href: "#/think/curiosities" }, "the faculty's own card"),
+             ", which pages by offset")
+        : null));
     //: 262: THE WORDS, which this table withheld until Ryan asked for them.
     //: `text` is the writer's own string; `label` stays beside it because it
     //: is the robot's enumeration and answers a different question, and

@@ -39,7 +39,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/mind/domains` | every mind domain, its count and age — counts only (task 112 B.3) |
 | `GET /api/mind/curiosities` | *(task 112 C.6, added)* **the `curiosity.` prefix census: counts and ages by prefix, never a key.** A curiosity is one `state` row keyed `curiosity.<slug>` and the slug is made from his words, so this route returns no key, no question and no payload value. `total` and each `buckets[]` entry carry `n`, `newest_age_s`, `oldest_age_s`, `last_day` and `no_stamp`; the buckets are the plain `curiosity.<slug>` rows and the three arm prefixes (`loom-`, `reverie-`, `preoccupation-`), plus `belief-` and `replay-`, **which answer `n: null` and a `reason` because nothing writes them** — `residents.ARM_PREFIXES` holds three and `belief.py` and `replay.py` call `arm_curiosity` zero times, so a 0 there would be a reading of a number nobody writes. `row_writers` is **not** the faculty: every one of these rows goes through `residents._write`, which calls `store.set` with `writer="mind.residents"` so the key keeps the memory tool's grammar, so the writer column reads `mind.residents` for a loom arm, a reverie arm and a live curiosity alike; the faculty is the prefix and each bucket's `faculty`/`writes` name the arm site in source. `render_rows` is the two rows the faculties write themselves — `mind.curiosity` and `mind.reverie`, **which does exist**: `reverie.py:87` hands `REVERIE` to `loom.nightly_for`, whose `write_state` at `loom.py:287` writes it — with their presence, age and **top-level field names only**, because `top_question` is his words and `resolved_refractory` is keyed by slug. One bounded scan (`scan.cap` 5000) and two keyed reads; `scan.capped` says when a count is the scan's and not the population's |
 | `GET /api/mind/curiosities/items` | *(262, added)* **the curiosities themselves, newest first, bounded.** The census above counts by prefix and returns no key; this returns the rows, because Ryan asked for them (2026-10-23: *"the console may list my curiosities and the other items. This is a personal hobby project for myself and only I have access to the console"*). Each item carries `key`, `slug`, `text` as the writer stored it, `chars`, `words`, `bucket`, `writer`, `age_s` (the payload's own stamp) and `row_age_s` (the state row's `updated_at`, its last write) — two different questions, so two fields — plus `fields`, every other payload key **by name and type**, dumped rather than whitelisted so a writer that grows a column shows up without this route being edited. Ordered by `updated_at` falling back to `ts`, **an undated row sorting last** because an unknown age is not a fresh one. `limit` (default 50, max 500) and `offset` are refused out of range as **422** — `_int_param`'s spelling, the one this API already uses — never clamped; an offset past the end is an empty page and not an error. `n` is the population, `returned` this page, `more` whether another exists. One bounded scan (`scan.cap` 5000) with `scan.capped` when the page came from a capped scan |
-| `GET /api/mind/domain/{name}?limit=` | one mind domain: how many, how old, how long — **never the words** |
+| `GET /api/mind/domain/{name}?limit=` | one mind domain: how many, how old, how long, **and what it says** *(262 reversed the count-only rule; this row said “never the words” until 269 step 5 caught it)*. `returned` is the page, `total` the population, `cap` the bound that stopped the page by name and value |
 | `GET /api/mind/rhythm` | *(task 112 C.5, added)* **the rhythm baseline as a grid, and where the robot is in it.** `cells` is every cell of `state.mind.rhythm_baseline.cells_coarse` with its three probabilities and the count beside each (`presence_p`/`n`, `music_p`/`music_n`, `heard_per_hr`/`heard_n`), `now` is `state.mind.rhythm_now`'s cell, its confidence source and how many deviations are ripe, `days_folded` is how many days the nightly faculty has folded, and `absent` says why anything is missing. **The grid is `2 x 24`, not `7 x 48`**: `mind/rhythm.py:116`'s `cell_key` is `f"{'wknd' if weekday >= 5 else 'wkdy'}:{hour}"`, so weekdays fold together and hours are whole — RRRobot's heatmap was day-of-week by half-hours and the shape did not come across with the idea. **A cell never folded is `null`, never `0.0`**: a probability of zero is a reading ("this hour has been seen and he was not here") and an unfolded hour is not that; `n` is 0 for both, so the value is the only place the difference can live, and a heat row that drew them alike would be lying in a colour. Bounded by construction rather than by a cap — the writer makes exactly 48 cells, so there is no limit to get wrong and no scan to shed — and it is two `state` reads. **Counts and probabilities only**: a deviation carries its `kind` and its cell, which are labels, and the route serves neither those words nor any others |
 | `GET /api/perception/objects?limit=` | located objects, map-frame pose; robot-relative bearing is `null` with its reason |
 | `GET /api/series` | the series catalogue: names, units, scan caps (task 112 B.2) |
@@ -147,16 +147,39 @@ naming what exists. Domains: `preoccupation`, `curiosity`, `opinions`,
 (task 112 B.5 group 4): nothing in this store writes `mind.goals` or
 `mind.interests`, and a whitelisted name that can never fill is worse than
 a 404, because the 404 names what exists and the empty page implies a
-writer. `curiosity` and `reverie` carry a `needs` on their items instead of
-an empty list, and what they need is `GET /api/mind/curiosities`.
+writer. `curiosity` and `reverie` are **scan-served**: their items are not a
+container on their own `state` row but the `curiosity.<slug>` and
+`curiosity.reverie-<id>` rows, read by prefix, so their `items` come from the
+same scan `GET /api/mind/curiosities/items` performs and their `total` is
+that prefix's population. The Reverie card reads this route for exactly that
+reason (269 step 2): filtering the shared `/items` page client-side drew
+whichever reverie arms fell in the first page of the whole family — measured
+at **0 of 36, under a denominator of 186**.
 
-> **These routes never carry the text, and that is the whole design.** A
-> preoccupation, a curiosity, an opinion is *his words*. They carry lengths,
-> stamps, labels and counts — not truncated text, not a preview, not the first
-> forty characters. A label is only carried when it is **≤ 40 characters and
-> has no spaces**, i.e. an enumeration the mind chose, because a `label` field
-> holding a sentence is prose wearing a field name. Every response repeats the
-> rule in a `privacy` field so it cannot be read as an oversight.
+**Counts (269 step 4).** `returned` is this page, `total` the population,
+`null` only where the route cannot know it. `n` survives here as an **alias
+of `total`** because on this route it always meant the population — except
+on the row-served branch, where it meant the page and is therefore
+**removed** rather than redefined. `cap` names the bound that stopped the
+page by name and value: `ITEM_LIMIT` (200) when the caller named no smaller
+limit, `limit` when it did. `truncated` says which bound bit, and this route
+takes **no `offset`**, so a page that hit its cap says so and points at the
+faculty's own card, which pages.
+
+> **262 REVERSED THE RULE THAT STOOD HERE, and the old text is kept so the
+> reversal is legible.** It read: "These routes never carry the text, and that
+> is the whole design. A preoccupation, a curiosity, an opinion is *his
+> words*. They carry lengths, stamps, labels and counts — not truncated text,
+> not a preview, not the first forty characters." Ryan, 2026-10-23, asked
+> directly: *"the console may list my curiosities and the other items. This is
+> a personal hobby project for myself and only I have access to the console"*.
+> **So the items carry the text as the writer stored it**, with `chars` and
+> `words` beside it because a results file or a log line quotes a length by
+> default and not the sentence (decision 107). A label is still only carried
+> when it is **≤ 40 characters and has no spaces**, i.e. an enumeration the
+> mind chose, because a `label` field holding a sentence is prose wearing a
+> field name. The `privacy` field on every response now describes the route
+> rather than contradicting its own payload.
 
 `GET /api/perception/objects?limit=` — `kind=object` entities with their
 map-frame pose, `last_seen_age_s`, confidence and source; plus
@@ -196,8 +219,10 @@ used as the denominator of a reach it is not the denominator of; then a halving
 of the run series to 23 when runs a day measured **42 to 163 this week, 19-day
 median 128** (gx10-1, 139308dd). The day is bimodal — about twenty minutes of
 Ryan speaking in twenty-four hours — so a mean over it is a number that is never
-observed. A caller wanting a rate divides a response's `n` by its
+observed. A caller wanting a rate divides a response's `returned` by its
 `scanned_span_h`, both of which are measurements of the same read.
+(`n` until 269 step 5: it meant the PAGE here, which is the reading the
+step 4 ruling removes rather than redefines.)
 
 `GET /api/series/{name}?since=&limit=` — one series, **oldest first** so a
 chart can plot it directly.
@@ -210,6 +235,16 @@ would be a query builder pointed at the robot's own store. An unknown name is
 The unit is never inferred from the name — a point copied out of its response
 still says what it is, which is how a ratio avoids being plotted as a
 percentage.
+
+**Counts (269 step 5).** `returned` is the page. `total` is the window's
+population and is **`null` whenever `truncated` is set**, with the reason on
+`total_unknown`: a read stopped by `limit`, `bytes` or `scan` left rows in
+the window unserved and this route cannot say how many, so the page is never
+published as the whole. `cap` names the scan's bound by name and value. This
+route was **missed by step 4's sweep** — its `{name}` resolved to a knob
+name, the request 404'd, and the fixture kept only 200s — which is why
+`test_every_contract_route_was_either_reached_or_named` now fails on a route
+the sweep cannot reach instead of losing it.
 
 | series | unit | measures | rows/24 h (measured) | scan cap |
 |---|---|---|---|---|

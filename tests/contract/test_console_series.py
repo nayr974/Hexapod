@@ -103,12 +103,20 @@ def test_a_truncated_response_says_so_and_says_which_bound(seeded):
         _marks(seeded, anchor="speech_end", ms=100.0 + i,
                ts=f"2026-09-25T10:00:{i:02d}.000Z")
 
+    #: 269 STEP 5: `n` HERE WAS THE PAGE and the ruling removes that
+    #: reading rather than redefining it, so these read `returned`. The
+    #: population is `total`, which an untruncated read knows and a
+    #: truncated one does not -- asserted here because this arm is the one
+    #: that drives both states.
     whole = series_views.series(seeded, "first_sound.speech_end", limit=100)
-    assert whole["truncated"] is None and whole["n"] == 12
+    assert whole["truncated"] is None and whole["returned"] == 12
+    assert whole["total"] == 12 and whole["total_unknown"] is None
 
     cut = series_views.series(seeded, "first_sound.speech_end", limit=5)
-    assert cut["n"] == 5
+    assert cut["returned"] == 5
     assert cut["truncated"] == "limit", "and WHICH bound, because the fix differs"
+    assert cut["total"] is None, "a truncated read does not know the population"
+    assert "limit" in cut["total_unknown"]
 
 
 def test_points_are_oldest_first_so_a_chart_can_plot_them(seeded):
@@ -400,7 +408,7 @@ def test_the_span_is_the_scanned_rows_own_and_not_the_points(seeded):
                       writer="test")
 
     body = series_views.series(seeded, "first_sound.speech_end")
-    assert body["n"] == 1, "one point"
+    assert body["returned"] == 1, "one point"  # 269 step 5: `n` was the page
     #: TASK 112 B.6 CHANGED WHAT THIS ASSERTS, and the change is the point. It
     #: used to be `scanned_rows >= 21` -- the scan paid for every row on the
     #: source, which is why the old reach arithmetic was 100x out. The predicate

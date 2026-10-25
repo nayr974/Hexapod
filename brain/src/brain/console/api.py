@@ -1162,12 +1162,20 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
     @router.get("/mind/domain/{name}", summary="one mind domain: how many, how old")
     async def mind_domain(name: str, request: Request) -> dict[str, Any]:
-        """**Lengths, stamps and labels. Never the words.**
+        """One domain: how many, how old, how long, **and what it says.**
 
-        A preoccupation or a curiosity is Ryan's. This route says how many
-        there are, how old and how long; a view that showed what they say
-        would be a transcript, which the console's Prompt view is deliberately
-        not.
+        **262 REVERSED THIS AND THE ROUTE'S OWN DOCSTRING WAS LEFT BEHIND.**
+        It read "Lengths, stamps and labels. Never the words", and had read
+        it since task 112, while `items[]` under it carried the text and
+        `domain_views.mind_domain`'s docstring had already been corrected
+        for 262. Ryan, 2026-10-23: *"the console may list my curiosities and
+        the other items"*. A docstring that states the opposite of its own
+        payload is the fault this file keeps naming elsewhere (a comment
+        asserting a behaviour is checked against the line), so it is fixed
+        here where a reader of the route meets it.
+
+        `returned` is the page and `total` the population, with the bound
+        that stopped the page disclosed on `cap` by name and value.
         """
         api.authorize(request)
         if name not in domain_views.MIND_DOMAINS:
@@ -1372,8 +1380,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             #: deriving it.
             "returned": len(merged),
             "total": len(merged),
-            "cap": {"name": "MAX_LIMIT", "value": MAX_LIMIT,
-                    "scanned": len(merged), "capped": len(merged) >= MAX_LIMIT},
+            "cap": domain_views.scan_cap("MAX_LIMIT", MAX_LIMIT, len(merged)),
             "limit": MAX_LIMIT,
             "stamps": stamps,
             "stamps_hidden": stamps_hidden,
@@ -1562,8 +1569,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         #: so -- with the bound disclosed by name and value, because a
         #: population read off a bounded query is that query's.
         return {"count": len(rows), "returned": len(rows), "total": len(rows),
-                "cap": {"name": "MAX_LIMIT", "value": MAX_LIMIT,
-                        "scanned": len(rows), "capped": len(rows) >= MAX_LIMIT},
+                "cap": domain_views.scan_cap("MAX_LIMIT", MAX_LIMIT, len(rows)),
                 "knobs": [knobmod.public(row, live=live) for row in rows],
                 #: Named on the envelope so a reader who sees `source:
                 #: stored` on every row can tell "this brain has no gate

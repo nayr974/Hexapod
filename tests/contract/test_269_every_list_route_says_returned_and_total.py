@@ -40,8 +40,18 @@ PARAMS = {
     "{id}": "speaker_0",
     "{prompt_id}": "1",
 }
-#: `{name}` is two different parameters on two routes.
-NAMES = {"/api/mind/domain/{name}": "curiosity", "/api/knobs/{name}": "gate.floor"}
+#: `{name}` IS THREE DIFFERENT PARAMETERS ON THREE ROUTES, AND THE THIRD WAS
+#: MISSING (269 step 5). Without `/api/series/{name}` here, `concrete()` fell
+#: through to the knob default, `/api/series/gate.floor` answered 404, and the
+#: fixture below keeps only 200s -- so the sweep silently skipped a list route
+#: that published `n` as the PAGE, which is the one reading the ruling
+#: removes. The hole was in the PARAMETER TABLE, not in the discriminator:
+#: a derived pin is only as derived as its ability to reach what it derives
+#: over, which is why `test_every_contract_route_was_either_reached_or_named`
+#: now fails on an unreachable route instead of losing it.
+NAMES = {"/api/mind/domain/{name}": "curiosity",
+         "/api/knobs/{name}": "gate.floor",
+         "/api/series/{name}": "second_pass.ms"}
 
 
 def concrete(path: str) -> str:
@@ -62,6 +72,20 @@ NOT_POLLED = {
     "/api/perception/mint-crop": "proxies the Pi's camera",
     "/api/perception/object_bearing": "asks the Pi for its own pose",
     "/api/perception/attention/refresh_target": "a command to the Pi",
+}
+
+
+#: POLLED AND ANSWERED SOMETHING OTHER THAN 200, each for a reason about the
+#: fixture rather than about the route (269 step 5). These are NOT exempt from
+#: the ruling -- they are routes this fixture cannot bring to a 200, and they
+#: are named so that "the sweep could not reach it" and "the sweep found
+#: nothing wrong with it" stop looking the same from outside.
+NOT_REACHED = {
+    "/api/prompt": "503: no prompt build on the console fixture's store",
+    "/api/prompt/latest": "503: no prompt build on the console fixture's store",
+    "/api/prompt/{prompt_id}": "503: no prompt build on the console fixture's store",
+    "/api/perception/faces.json": "503: the face index is perception's, not here",
+    "/api/state/{table}/{key}": "404: one row, and the fixture seeds no `state.mute`",
 }
 
 
@@ -99,6 +123,67 @@ def list_keys(body: Any) -> list[str]:
         return []
     return [k for k, v in body.items()
             if isinstance(v, list) and all(isinstance(i, dict) for i in v)]
+
+
+@pytest.fixture()
+def statuses(client, seeded) -> dict[str, int]:
+    """Every GET route in the contract and the status it answered.
+
+    Separate from `answers` because `answers` keeps only 200s, and the hole
+    step 5 found is exactly what that discards: a route that 404s out of the
+    sweep leaves no trace in a dict of bodies.
+    """
+    return {path: client.get(concrete(path), headers=auth()).status_code
+            for path in get_routes()}
+
+
+def test_every_contract_route_was_either_reached_or_named(statuses) -> None:
+    """A route the sweep cannot reach is NAMED, never silently dropped.
+
+    THIS IS THE ARM THAT WOULD HAVE CAUGHT STEP 4'S OWN HOLE.
+    `/api/series/{name}` took the knob default `gate.floor`, answered 404,
+    and vanished from `answers` -- so the ruling was published as pinned
+    "over `CONTRACT_ROUTES`" while one list route in the contract had never
+    been asked. The fixture's docstring already claimed a route that cannot
+    be reached "is reported, never silently skipped"; nothing asserted it,
+    and a pin with no verifier pins nothing (CLAUDE.md).
+    """
+    missed = {p: code for p, code in statuses.items()
+              if code != 200 and p not in NOT_REACHED}
+    assert not missed, (
+        "unreachable and unnamed: give each a real parameter in `PARAMS`/"
+        "`NAMES` so it is swept, or name it in `NOT_REACHED` with why", missed)
+    #: AND THE NAMED LIST IS NOT A DUMPING GROUND: a route that starts
+    #: answering 200 is removed from it rather than left excused for ever.
+    stale = [p for p in NOT_REACHED if statuses.get(p) == 200]
+    assert not stale, ("these answer 200 now; drop them from NOT_REACHED", stale)
+    assert set(NOT_REACHED) <= set(statuses), (
+        set(NOT_REACHED) - set(statuses), "a name that is not a polled route")
+
+
+def test_the_series_route_is_in_the_sweep_and_its_page_count_is_not_n(
+        answers) -> None:
+    """269 step 5, the route step 4 never asked.
+
+    `/api/series/{name}` published `n: len(points)` -- the PAGE -- which is
+    the reading the ruling removes rather than redefines. Pinned by name
+    here as well as by the derived arm above, because the derived arm only
+    fires while the route is reachable and this one says what the right
+    answer is.
+    """
+    body = answers["/api/series/{name}"]
+    assert "points" in body and isinstance(body["points"], list)
+    assert "n" not in body, "`n` here was the page; it is removed, not redefined"
+    assert body["returned"] == len(body["points"])
+    assert body["cap"]["name"] == "scan"
+    #: An untruncated read knows its window's population; a truncated one
+    #: does not and says so rather than serving the page as the whole.
+    if body["truncated"] is None:
+        assert body["total"] == body["returned"]
+        assert body["total_unknown"] is None
+    else:
+        assert body["total"] is None
+        assert body["truncated"] in body["total_unknown"]
 
 
 @pytest.fixture()

@@ -1022,9 +1022,18 @@ def test_262_THE_TWO_C6_CARDS_LIST_THE_ITEMS_AND_KEEP_THEIR_COUNTS(
     assert "list one" not in cards
     assert "is the robot's and his" not in cards, "reverie's version of it"
 
-    #: BOTH cards read the items route, and Reverie filters it to its bucket.
-    assert cards.count('itemsList("/api/mind/curiosities/items"') == 2
-    assert 'it.bucket === "reverie"' in cards
+    #: **269 STEP 2 SUPERSEDED HALF OF THIS.** It read: "BOTH cards read the
+    #: items route, and Reverie filters it to its bucket", asserting
+    #: `count(...) == 2` and the presence of `it.bucket === "reverie"`. The
+    #: filter was the defect: `/items` pages the whole `curiosity.` family
+    #: newest-first, so Reverie drew whichever of its arms fell in the first
+    #: 50 rows of 170 and printed the family's count as its denominator.
+    #: Curiosities still reads the items route -- that card IS the family --
+    #: and Reverie reads its own domain route. The 262 reversal this arm
+    #: exists for (both cards LIST) is unchanged and still pinned below.
+    assert cards.count('itemsList("/api/mind/curiosities/items"') == 1
+    assert "it.bucket" not in cards, "the client-side bucket filter is back"
+    assert 'itemsList("/api/mind/domain/reverie"' in cards
 
     #: AND THE CENSUS SURVIVES: the tiles and the bucket table are what the
     #: list cannot answer.
