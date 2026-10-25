@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 12:15Z: gx10-2 DONE 249 code half (02f860bb; LIGHT, 10,396 passed): the nightly's one `max_days` split into ceiling, lookback and derived abandon lookback; two unnamed conflations found by doing the split (results 249's 2 part); the ceiling of three labelled a choice; frozen legs untouched, pinned as arms; row 7.3 moved, in the tree. Data half is gx10-1's, unblocked. gx10-2 NOW 248. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 12:04Z: duplicate struck (gx10-2 raised it): `-rs` on the receipt's test gate is 280 step 5's alone (gx10-1); 246 step 6 keeps the per-file passed/failed line only. No receipt carries `-rs` today (both boxes checked; 274's FULL log has 0 SKIPPED lines), so gates245's 15 against gates249's 14 skips is unresolved by design. gx10-2 re-armed 249 after a known 97 intermittent, due 12:32Z. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 11:29Z: gx10-2 DONE 245 (ce835027; LIGHT, 10,388 passed): the job grid closes an in-flight span at the jobs row's `last_end`; a live-store default that would have made 62 arms box-dependent moved out of `report()` (results 245's 4 part). 249 amended: the two cited lines moved and a third and fourth site exist (four sites, three meanings). gx10-2 NOW 249's code half. OPEN ON RYAN: 112 (d), the standing five.

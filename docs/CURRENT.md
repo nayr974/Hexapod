@@ -410,9 +410,16 @@ decision service):
    LIGHT, 10,388 passed): the grid closes an in-flight span at the jobs row's
    `last_end`, the line naming the clock; a live-store default in `report()`
    moved to `main()` (results 245's 4 part); `jobs` is one row per job, so
-   "newest completion" has exactly one. NOW 249's code half, then 248 (reads
-   `union_check.py`'s walker, never edits it: 283's file), then 246 and 247
-   AFTER gx10-1's 275 publish (a tools landing is in force on a box only once
+   "newest completion" has exactly one. 249 CODE HALF DONE (02f860bb; gates249b
+   LIGHT, 10,396 passed, 14 skipped; the first gates249 RED on task 97's
+   prefix-warm intermittent, not reproduced): `RETRY_MAX_DAYS` split into the
+   attempt ceiling (a CHOICE, labelled), the retry lookback and a derived abandon
+   lookback; two conflations the brief did not name (results 249's 2 part);
+   behaviour at today's numbers unchanged by an arm; the two frozen legs NOT
+   repaired, pinned as arms. Row 7.3 moved, IN THE TREE. 249's DATA HALF is
+   gx10-1's against the live store, unblocked, inside its current task. NOW 248
+   (reads `union_check.py`'s walker, never edits it: 283's file), then 246 and
+   247 AFTER gx10-1's 275 publish (a tools landing is in force on a box only once
    it fast-forwards).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
