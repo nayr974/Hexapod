@@ -213,7 +213,17 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    (5 passed, 2 skipped, alone). 274 DONE (results 81d28fe8,
    09:38Z; two censuses published, 25/13/1 and 26/13/0, agreeing that 26 of 39
    recoveries were not written on a fresh observation; post-publish
-   `camera_recovered` ABSENT, the subject has not occurred). NOW 275, then 275, 282, 280, 283 (the push
+   `camera_recovered` ABSENT, the subject has not occurred). 275 CODE ON ORIGIN (4a331592, 14:53Z;
+   gates275 FULL, five gates at 0, 10,427 passed, 16 skipped; the Tier A
+   outage opened and closed by the wrapper): the camera ladder in perception
+   (rung 1 the four-call way back over stdlib http, rung 2 the one root
+   command, rung 3 the give-up row), bound 108.604 s from the 11 self-heals
+   (results 275's 1.5 part: duration does not separate self-heals from stalls,
+   the bound is a protection floor), refusals carry SCOPES so rung 3 is always
+   reachable; `camera_wayback` and `recovery_rows` declared in both row_keys.
+   UNARMED until Ryan writes three lines in `~/.config/hexapod/perception.env`
+   (below). NOW the publish (ff 21 commits, quiet gate, `restart_ordered`), then
+   results parts 2-5 and row 2.1, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
@@ -430,7 +440,14 @@ decision service):
 Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 253 (9e6d8c91), 255 step 1 (468c6fd3).
 
-## Open on Ryan (2026-10-24 07:xxZ)
+## Open on Ryan (2026-10-25 15:0xZ)
+
+THREE LINES FOR HIS HAND (275): gx10-1 cannot write `~/.config/hexapod/perception.env`
+(refused on its box as a secret-store write, a boundary only Ryan changes). Until the
+first is there the ladder is published but unarmed:
+`PERCEPTION_ALLOW_CAMERA_RECOVERY=1`,
+`PERCEPTION_PI_SSH_KEY=/home/ryan/.ssh/id_ed25519`,
+`PERCEPTION_PI_SSH_TARGET=pollen@192.168.88.2`; then a perception restart (gx10-1's).
 
 110 ANSWERED 2026-10-24 ("no, you understood my answer. gx10-1 may use sudo if it has access"). 109 ANSWERED 2026-10-24 ("the camera is already fixed. I would prefer the boxes do any fix themselves"): gx10-1 owns the camera's recovery, brief 275 after 274; a non-zero `sudo -n true` on the Pi would open a sudoers step for him. Ruled 2026-10-24 04:4xZ: 108 closed unanswerable; 106 (a), 104
 (b) and 105 (a) in brief 271; 100 done and live at 04:51Z; 107 (no privacy

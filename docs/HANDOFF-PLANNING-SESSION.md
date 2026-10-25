@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 14:57Z: 275 CODE ON ORIGIN (gx10-1, 4a331592; gates275 FULL, five gates at 0): the camera ladder, bound 108.604 s as a protection floor (results 275's 1.5 part), refusals scoped so the give-up row is always reachable; two review-found defects fixed before the receipt (a stale `$.since` across outages; a rung-1 refusal that stopped the climb). Unarmed until Ryan writes three `perception.env` lines (CURRENT names them). Publish next, then results 2-5 and row 2.1. OPEN ON RYAN: the three lines, 112 (d), the standing five.
+
 ## 2026-10-25 12:15Z: gx10-2 DONE 249 code half (02f860bb; LIGHT, 10,396 passed): the nightly's one `max_days` split into ceiling, lookback and derived abandon lookback; two unnamed conflations found by doing the split (results 249's 2 part); the ceiling of three labelled a choice; frozen legs untouched, pinned as arms; row 7.3 moved, in the tree. Data half is gx10-1's, unblocked. gx10-2 NOW 248. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 12:04Z: duplicate struck (gx10-2 raised it): `-rs` on the receipt's test gate is 280 step 5's alone (gx10-1); 246 step 6 keeps the per-file passed/failed line only. No receipt carries `-rs` today (both boxes checked; 274's FULL log has 0 SKIPPED lines), so gates245's 15 against gates249's 14 skips is unresolved by design. gx10-2 re-armed 249 after a known 97 intermittent, due 12:32Z. OPEN ON RYAN: 112 (d), the standing five.
