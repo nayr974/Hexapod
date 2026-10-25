@@ -177,13 +177,13 @@ log = logging.getLogger(__name__)
 #:     `$.since` (`CameraHealth.fault_since_ts`) and sees exactly what the
 #:     derivation saw. `MIN_ATTEMPT_GAP_S` below is what pays for it.
 #:
-#: NO CENSUS LIVES IN THIS FILE (the 15:37Z amendment). The rung projection,
-#: the population, the blindness trade and the per-episode table are in
-#: `docs/results/275-the-boxes-fix-the-camera-themselves.md`, part 1 (the
-#: census and the bound), each figure labelled with the bound and population it
-#: was projected under. A comment restating a census went stale twice in one
-#: day; this one states the bound's own arithmetic and points at the dated file
-#: for everything projected FROM it.
+#: NO CENSUS LIVES IN THIS FILE (the 15:37Z amendment). The rung projection, the population, the
+#: blindness trade and the per-episode table are in
+#: `docs/results/275-the-boxes-fix-the-camera-themselves.md`, part 6 (the bound re-derived on
+#: MERGED episodes); part 1's 47-outage census is the SUPERSEDED one, kept and labelled, each
+#: figure carrying its own population. A comment restating a census went stale twice in one day;
+#: this one states the bound's own arithmetic and points at the dated file for everything projected
+#: FROM it.
 BOUND_S = 205.734
 #: `brain.body.camera_heal.WRITER`, the `writer` column every row of the
 #: brain's own camera actuator carries. Spelled here and not imported, for the
@@ -245,13 +245,13 @@ RUNG2_BUDGET_S = DAEMON_CEILING_S + CAMERA_CEILING_S  # 150.0
 #: (`RUNG1_BUDGET_S + RUNG2_BUDGET_S`). Not one of the three is a literal, and
 #: the two offsets are the hand tool's own ceilings summed above.
 #:
-#: THERE IS NO CENSUS IN THIS COMMENT AND THAT ABSENCE IS THE POINT. `BOUND_S`
-#: is derived in `docs/results/275-the-boxes-fix-the-camera-themselves.md`,
-#: part 1 (the census and the bound), and the per-rung projection of the
-#: record's episodes lives in that same file, each figure carrying the bound
-#: and the population it was projected under. The census that used to stand
-#: here went stale twice in one day: a dated figure belongs in the file that
-#: dates it, beside its own denominator.
+#: THERE IS NO CENSUS IN THIS COMMENT AND THAT ABSENCE IS THE POINT. `BOUND_S` is
+#: derived in `docs/results/275-the-boxes-fix-the-camera-themselves.md`, part 6 (MERGED
+#: episodes; part 1's 47-outage census is SUPERSEDED), and the per-rung projection of
+#: the record's episodes lives in that same file, each figure carrying the bound and the
+#: population it was projected under. The census that used to stand here went stale
+#: twice in one day: a dated figure belongs in the file that dates it, beside its own
+#: denominator.
 RUNG1_AFTER_S = BOUND_S
 RUNG2_AFTER_S = BOUND_S + RUNG1_BUDGET_S
 RUNG3_AFTER_S = BOUND_S + RUNG1_BUDGET_S + RUNG2_BUDGET_S

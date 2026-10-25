@@ -2183,7 +2183,7 @@ second of the replay run's two skips**, published unexplained (part 5.4).
 
 **THIS PART EXISTS BECAUSE THE CODE POINTS AT A DERIVATION OF A NUMBER IT NO
 LONGER HOLDS.** `perception/src/perception/camera_recovery.py` now reads
-`BOUND_S = 205.734` (`:187`, blob `ae4614fd7b1ff9bd136be8c90e7404ab7d0629b0`)
+`BOUND_S = 205.734` (`:187`, blob `6517987c952cca1ea46a778f7add301ee1517ca8`)
 and its own comment sends the next reader to this file for the arithmetic
 (`:182-183` and `:249-250`). **Part 1.6 above derives 108.604 s**, over 47
 recorded outages, and part 1.7 projects the rungs over that same 47. Both are
@@ -2423,7 +2423,7 @@ is the figure for the constant in the tree. (Record §D, both rows.)
 
 **THE THREE THRESHOLDS: 205.734 / 415.734 / 565.734 s, and not one of them is
 a literal.** Each is built from `BOUND_S` and the hand tool's own summed
-ceilings, verified at source in `camera_recovery.py` (blob `ae4614fd`):
+ceilings, verified at source in `camera_recovery.py` (blob `6517987c`):
 `RUNG1_BUDGET_S = STOP_CEILING_S + START_CEILING_S + CAMERA_CEILING_S = 60 +
 90 + 60 = 210.0`; `RUNG2_BUDGET_S = DAEMON_CEILING_S + CAMERA_CEILING_S = 90 +
 60 = 150.0`; `RUNG1_AFTER_S = BOUND_S`, `RUNG2_AFTER_S = BOUND_S +
@@ -2539,7 +2539,7 @@ excluded), and the record re-projects only the rung reclassification at
 205.734, not this table. It is relayed with that label and **not re-derived
 here**:
 
-| gate | constant [`camera_recovery.py`, blob `ae4614fd`] | projected worst case over the 39 merged episodes, at `BOUND_S` 268.018 | refuses? |
+| gate | constant [`camera_recovery.py`, blob `6517987c`] | projected worst case over the 39 merged episodes, at `BOUND_S` 268.018 | refuses? |
 |---|---|---|---|
 | floor between actuations | `MIN_ATTEMPT_GAP_S` **113.002** [`:312`] | minimum gap between consecutive projected actuations **210.000 s** | **No.** 210.000 > 113.002 |
 | rolling-hour ceiling | `ATTEMPTS_PER_HOUR` **4** [`:334`] | maximum actuations in any rolling hour **2**, window opening `2026-09-13T11:25:37.092Z` | **No.** 2 < 4 |
@@ -2739,7 +2739,7 @@ in this worktree after the last edit to any file cited:**
 
 | path | blob | lines cited here |
 |---|---|---|
-| `perception/src/perception/camera_recovery.py` | `ae4614fd7b1ff9bd136be8c90e7404ab7d0629b0` | `:182-183`, `:187`, `:198-203`, `:219`, `:249-250`, `:255-257`, `:266-270`, `:287`, `:297-311`, `:312`, `:314-333`, `:334`, `:343`, `:351`, `:927`, `:948`, `:953`, `:1218`, `:1238`, `:1501` |
+| `perception/src/perception/camera_recovery.py` | `6517987c952cca1ea46a778f7add301ee1517ca8` | `:182-183`, `:187`, `:198-203`, `:219`, `:249-250`, `:255-257`, `:266-270`, `:287`, `:297-311`, `:312`, `:314-333`, `:334`, `:343`, `:351`, `:927`, `:948`, `:953`, `:1218`, `:1238`, `:1501` |
 | `perception/src/perception/ingest_head.py` | `f8d9b8ade5a82d2407a88c261ead2879ccc8275b` | `:206`, `:210`, `:405-406`, `:1399-1403`, `:1445`, `:1472-1478`, `:1499`, `:1522`, `:1526` |
 | `perception/src/perception/tick.py` | `5f9c49a3842dd5853d1ae13fdc7740e4886c30d6` | `:1388` |
 | `tests/rules/test_perception_camera_recovery.py` | `13dd62c6743518078095337b1d5c444f2b5b16e9` | `:366`, `:383`, `:462-496` |
