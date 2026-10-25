@@ -53,3 +53,7 @@ it: a receipt can be armed on a tree nobody has linted.
 Results 247; receipt FULL by the classifier (`Makefile` and `four_gates.sh`
 are shared infrastructure), announced to gx10-1. The rule line in CLAUDE.md
 (the pre-check rule) gains "enforced by `make precheck`, 247" in the same push.
+
+## AMENDMENT 2026-10-25 11:19Z: `tools/union_check.py` HAS ONE OWNER, AND IT IS 283 (gx10-1)
+
+gx10-1 raised the collision (2026-10-25 11:2xZ): 283 edits `tools/push_gate.sh` and `tools/union_check.py` on gx10-1; 247 names `union_check.py`'s walker. Ruled: 247 IMPORTS the walker (or copies it to a sibling under `tools/` and says so) and does not edit `union_check.py`; the empty-incoming-set refusal stays in 283. `tools/four_gates.sh` and `tools/window_receipt.sh` were rewritten by 274 step 6 (on origin since ee9bfeb3): 246 and 247 rebase onto origin before their first edit and cite those files by symbol. And an arm runs the LIVE tree's `tools/`: a tools landing is in force on a box only after that box fast-forwards, so 246/247 follow gx10-1's 275 publish, as both boxes agreed.
