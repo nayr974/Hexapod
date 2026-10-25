@@ -144,47 +144,85 @@ this file contains no live reading at all.
 The three-way duplication of `("voice", "web")` is recorded above and
 **unowned**: it wants a brief, and it is not this one.
 
-## 5. The receipt's mode, by the classifier
+## 5. The receipt, and a claim this receipt refuted before it landed
+
+`gates248`, mode **LIGHT**, tree `a9ef95c5`, HEAD `f357dc99` over origin/main
+`ac9988f8`, sum-of-exits 0 over 2 gates (lint 0, test 0), 18:20:34Z to
+18:31:21Z, archive `~/bench-archive/248/gates248a`. Counts: **10447 passed, 14
+skipped, 17 deselected, 1 xfailed**, and the replay invocation separately **7
+skipped, 10472 deselected**.
 
 The brief names no mode and this file does not pick one. `tools/receipt_mode.py
---base origin/main --head HEAD` over the span's three paths returns **LIGHT**,
-and its reason line verbatim:
+--base origin/main --head HEAD` returns LIGHT over the span's three paths, and
+its reason line verbatim:
 
     LIGHT: no perception path, no replay-marked test, no shared test
     infrastructure, and nothing collected only by test-overlay
 
-Worth saying what LIGHT does not mean here, because gx10-1 and I both had it
-wrong this afternoon. A LIGHT receipt still runs the replay gate: `make test`
-is three commands, not one -- `tools/row_keys_lint.py`, then `pytest -q -m "not
-replay and not live"`, then `pytest -q -m replay` on its own (Makefile:67-71,
-"the row-keys lint, then the suite, then the replay gate ALONE"). So a LIGHT
-receipt is exposed to a replay SIGSEGV exactly as a FULL one is, and the mode
-says nothing about that exposure. The mode is about the five gates and the
-engine outage, not about which tests run.
+**The part I wrote before the run and the receipt then refuted.** This section
+first said that because `make test` is three commands whose third is the replay
+gate alone (`Makefile:67-71`, "the row-keys lint, then the suite, then the
+replay gate ALONE"), a LIGHT receipt on this box is exposed to a replay SIGSEGV
+exactly as a FULL one is. Half of that is right and half is not, and the
+receipt's own log is what separates them.
 
-If this receipt's replay gate goes red, the attribution is the kernel census
-bounded to the child's window against interleaved controls at both trees
-(CLAUDE.md's re-run rule; a SIGSEGV is never re-run). The baseline for that
-read was taken on this box BEFORE the receipt, which is the half that is easy
-to lose: gx10-2 carries 559 `NV_ERR_NO_MEMORY` lines this boot and every one is
-`_memdescAllocInternal(pMemDesc) @ mem_desc.c` -- not one through
+Right: the mode does not decide which tests run. A LIGHT receipt runs the
+replay invocation exactly as a FULL one does; the mode governs the five gates
+and the engine outage. That was worth writing down, because gx10-1 and I had
+both been reading LIGHT as `-m "not replay"` earlier the same afternoon.
+
+Wrong: that gx10-2 is exposed to it. The replay invocation here is **7 skipped,
+nothing run**. `tests/replay/test_perception_gate.py:55` points
+`ARCHIVE` at `~/bench-archive/31`, which exists on gx10-1 and not on this box,
+so every case skips with "this gate runs on gx10-1, where the sequences live
+outside the repo (CLAUDE.md's 5 MB rule)" -- and the file's own docstring says
+so in point 3: "this gate is skipped, not failed, anywhere else". **No replay
+child runs on gx10-2 at all**, so no receipt of mine can take that SIGSEGV. The
+exposure is real and it is gx10-1's.
+
+The shape is the one this file is about. I reasoned from the Makefile to a
+conclusion about a box, correctly as far as the Makefile goes, and did not open
+the file that decides it -- while writing a results section whose subject is
+reads that get re-derived instead of re-read. The receipt refuted it eleven
+minutes later and the correction cost a docs push.
+
+**The NVRM baseline, which stands for a different reason than I filed it
+under.** It was taken before the receipt as the attribution baseline for a red
+that, it turns out, cannot happen here. It keeps its value as the cross-box
+control: gx10-2 carries 559 `NV_ERR_NO_MEMORY` lines this boot and every one is
+`_memdescAllocInternal(pMemDesc) @ mem_desc.c`, not one through
 `kgrctxAllocMainCtxBuffer -> kgrctxAllocCtxBuffers @ kernel_graphics_object.c`,
 the chain results 130 tallies 7-for-7 on gx10-1. Same `NV_ERR_NO_MEMORY`,
-different allocation path, so 130's chain is **the chain on gx10-1** rather
-than the chain. And the count is misleading without its distribution: all 559
-sit in one burst on 2026-10-24, 556 in the 20:00Z hour and 3 at 22:13:46Z, on a
-boot that started 2026-10-22, with nothing since. 559 reads as noise and is
-actually a quiet line with one historical spike, so on this box any NVRM line
-inside a replay child's window is signal. Read unprivileged with `journalctl
--k`; `dmesg_restrict` is 1 here too and `journalctl -k` is still the route.
+different allocation path, 0-for-559, so 130's chain is **the chain on gx10-1**
+rather than the chain -- a verdict wider than its subject, and a second box is
+what shows it. The count also needs its distribution or it reads backwards: all
+559 sit in one burst on 2026-10-24, 556 in the 20:00Z hour and 3 at 22:13:46Z,
+on a boot from 2026-10-22, nothing since. 559 looks like noise and is a quiet
+line with one spike. Read unprivileged with `journalctl -k`; `dmesg_restrict`
+is 1 on this box too and `journalctl -k` is still the route, which is the
+generalisation of 275's rule to a second box.
 
 **A count correction that applies to every skip figure in this file's
 neighbours.** `tests/rules/test_perception_sev.py:81` is a column-0
 `pytest.importorskip("cv2")`: it stops collection, so it is reported as one
 `skipped` and is not an item, and it is not deselected by `-m` because
 collection never reaches marker selection. Every selection in this repo
-therefore carries one free non-item skip. `pytest -m replay --collect-only -rs`
-on this tree prints `collected 10477 items / 10471 deselected / 1 skipped / 6
-selected` -- the replay population is SIX, and the seventh outcome in a replay
-log is that module. This is task 160 A.3's file and `tools/module_level_skips.py`
-declares the set; the finding is a pointer, not news.
+therefore carries one free non-item skip. On this tree `pytest -m replay
+--collect-only -rs` prints `collected 10478 items / 10472 deselected / 1
+skipped / 6 selected`: the replay population is SIX, and the seventh outcome in
+a replay log is that module. This is task 160 A.3's file and
+`tools/module_level_skips.py` declares the set; the finding is a pointer, not
+news.
+
+It reconciles the two boxes exactly, which is the use of it. This receipt:
+10447 + 14 + 1 = 10462 outcomes, less the one non-item = 10461 items, plus 17
+deselected = **10478**. gx10-1's `gates275b` on tree `5613acb1`: 10428 + 16 + 1
+= 10445 outcomes, less one = 10444 items, plus 17 = **10461**. The difference
+is 17, which is `tests/test_census.py`, this task's own file. A suite count
+difference reconciled per file, as CLAUDE.md asks.
+
+The 14 skips here against gx10-1's 16 are therefore 13 item skips against 15,
+and the **15 -> 14 difference this box has carried as UNRESOLVED was comparing
+two numbers that each silently included a non-item**. That does not resolve it
+-- 246 step 6 is still the brief -- but both denominators were wrong and that
+is worth knowing before anyone measures.
