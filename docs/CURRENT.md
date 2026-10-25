@@ -449,9 +449,14 @@ decision service):
    lookback; two conflations the brief did not name (results 249's 2 part);
    behaviour at today's numbers unchanged by an arm; the two frozen legs NOT
    repaired, pinned as arms. Row 7.3 moved, IN THE TREE. 249's DATA HALF is
-   gx10-1's against the live store, unblocked, inside its current task. NOW 248
-   (reads `union_check.py`'s walker, never edits it: 283's file), then 246 and
-   247 AFTER gx10-1's 275 publish (a tools landing is in force on a box only once
+   gx10-1's against the live store, unblocked, inside its current task. 248 BUILD HALF DONE (f357dc99; gates248
+   LIGHT, 10,447 passed; correction fdce8cf2: a LIGHT receipt runs the replay
+   invocation but on gx10-2 it is 7 skipped, the archive lives on gx10-1, so no
+   gx10-2 receipt can take a replay SIGSEGV; every quoted skip count carries one
+   uncollected module). 248 step 3 (first live run of each subcommand) is
+   gx10-1's. A stray 262 MB worktree venv (born 11:36Z, the 2026-10-13 fault's
+   shape) was moved to `~/.cache/stray-wt269-venv-20261025T1836Z`, ruled
+   deletable. NOW 246 and 247 AFTER gx10-1's 275 publish (a tools landing is in force on a box only once
    it fast-forwards).
 6. 252 (a boot probe that fails retries instead of latching), 250 (a job that
    loses its output does not record success).
