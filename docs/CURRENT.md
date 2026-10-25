@@ -241,8 +241,11 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    failed on an `app_restart_requested` row inside its span. `BOUND_S` 205.734
    s (205.663 + 1/`pull_hz`), strict `<`, census 25/1/0/13 over 39, +97.130 s
    blind on each of 13 give-up stalls (Ryan can move it). The code comment
-   carries no census. NOW that FULL commit (strict comparison, bound, two
-   comments), results parts 2-5 pushed docs-only, row 2.1, then 249's data half, 282, 280, 283 (the push
+   carries no census. BOUND COMMIT AND RESULTS ON ORIGIN (a2676a8d, 18:2xZ;
+   gates275b FULL, five gates at 0, 10,428 passed, replays 5 passed inside it):
+   `BOUND_S` 205.734 s, the comment figure-free, results parts 0-6. NOW the
+   publish that ARMS the ladder (ff, name-only parse of perception.env, quiet
+   gate, `restart_ordered`, environ step line), then row 2.1 with my prose, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a

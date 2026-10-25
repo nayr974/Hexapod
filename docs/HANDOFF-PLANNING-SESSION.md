@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 18:19Z: 275 BOUND COMMIT AND RESULTS ON ORIGIN (gx10-1, a2676a8d; gates275b FULL, five gates at 0, replays green inside it, engine down 16:50 to 18:17Z). `BOUND_S` 205.734 s strict relation, comment figure-free, results parts 0-6 with the merged derivation. NEXT: the publish that arms the ladder with Ryan's three lines, then row 2.1 and my 2.1 prose. gx10-2's 248 push unblocked. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.
+
 ## 2026-10-25 18:11Z: Ryan wrote the three perception.env lines ("done", his own session); gx10-1 told, the 275 publish's restart arms the ladder, the step line reading the environ by name. The 206 s trade was explained to him and stands unless he moves it. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.
 
 ## 2026-10-25 16:55Z: gx10-1 CORRECTS a premise it gave twice: the replays ran INSIDE gates275 and passed (second summary line of the test gate, read past the first); the 15:01Z red was a second run, green-then-red on one tree with the kernel's reason. The 15:1xZ amendment stays, a correction appended. 130's chain is per box (gx10-2's 559 lines are a different allocation path, one burst). The replay gate's spare skip is the cv2 collection skip, deterministic. gates275b due 18:30Z. OPEN ON RYAN: the three perception.env lines, the blindness trade, 112 (d), the standing five.
