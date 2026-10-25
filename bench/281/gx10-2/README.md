@@ -11,8 +11,16 @@ Results: `docs/results/281-a-name-the-robot-knows-resolves-a-name-it-misheard.md
 
 ## Running it (gx10-1, after the publish)
 
-    export PYTHONPATH=<repo>/brain/src:<repo>/mind/src:<repo>/perception/src:<repo>/social/src
+    export PYTHONPATH=<repo>/brain/src:<repo>/perception/src:<repo>/mind/src:<repo>/body/src
+    export UV_PROJECT_ENVIRONMENT=<repo>/.venv UV_NO_SYNC=1
     uv run python bench/281/gx10-2/ab_known_people.py --out bench/281/gx10-1/
+
+**Four src dirs, and `body` is the fourth** -- there is no `social/src`; `social`
+lives inside `brain/src/brain/social`. This line shipped wrong in 281's first
+push and was corrected the same day: a worktree run with three of the four
+resolves the fourth package to the MAIN CHECKOUT and runs green while doing it
+(`tools/four_gates.sh`'s import-site check is what refuses it, and a hand-run
+has no such check). Assert all four by `__file__` before trusting a reading.
 
 It does not connect to the brain and does not open the robot's session: it
 reads the live store read-only for `state.mind.people` and the day boundary,
