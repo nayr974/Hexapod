@@ -49,3 +49,7 @@ Constraints: worktree with `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1`; no turn
 to the robot's live session; the brain's live store is not read from gx10-2;
 counts and field names by default (decision 107); receipt hold announced one
 line; report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-25 07:01Z: STEP 7, A PIN WHOSE VERDICT DEPENDS ON THE BOX (gx10-1's finding, 2026-10-25; gx10-2's fix, AHEAD of 281's remaining steps, LIGHT as the classifier reads it)
+
+`tests/contract/test_269_every_list_route_says_returned_and_total.py::test_every_contract_route_was_either_reached_or_named` is RED on origin/main on gx10-1 (clean worktree at b326d2da, exit 1) and green on gx10-2: `NOT_REACHED` names `/api/perception/faces.json` as a 503, and on the box where the live perception unit rewrites `/run/user/1000/hexapod/faces.json` the route answers 200, so the stale-entry check fires. The arm reads a live unit's file through the route; the fixture must not. Step 7 (gx10-2): the console fixture takes the faces index path as a `tmp_path` parameter (CLAUDE.md: every path a test factory can write is a `tmp_path` parameter) so the route's answer is the fixture's on every box, the entry then correct everywhere; the pre-fix arm is driven with a planted file and seen to fail; no edit to `NOT_REACHED` to make one box green. 274's receipt on gx10-1 waits on this landing, so it goes first.

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 07:01Z: RULED: 274 WAITS on a 269 pin that is red on gx10-1 and green on gx10-2 (`NOT_REACHED` names `faces.json` 503; the live perception unit's file makes it 200 there): 269 step 7, gx10-2, ahead of 281, the fixture takes the faces path as `tmp_path`. 274 step 6 built (e0e91ab2, FULL, seven items; `nlog < N` refuted, back edge gates the negative only); residue ruled in: two `replay.py` comments, a stale test name, two pre-existing stale citations. CLAUDE.md's SHARED_INFRA summary names `window_receipt.sh`. OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 06:32Z: gx10-1 RETRACTED the dead-arms finding: `make test-overlay` (`Makefile:77-79`) is FULL receipts' fifth gate (`four_gates.sh:1455-1463`) and has run the 34 `cv2` arms since task 42. 274 step 0b WITHDRAWN; I ruled (d) without grepping the Makefile, the same fault. Kept: the overlay gate's line records every `.pth` sha256 before and after; 280's importorskip census stands (an uncollected file leaves no line). OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-25 06:32Z: gx10-1 DONE 274 step 0 (a read): the brief's fresh-frame instrument has two rows all-time, the route is `tick_summary.$.last_fresh_ts`; the census is 25 false / 13 real / 1 undetermined (272's rule over-covered NULLs); three fixture paths meet at `_recompute`; a false close fragments an outage, so step 5's 47 moves under the fix (7 fragments found); the brief's 145 ms is 138 ms. All into 274's amendment; steps 1-3 and 6 building. OPEN ON RYAN: 112 (d), the standing five.

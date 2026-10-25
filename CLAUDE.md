@@ -684,7 +684,8 @@ appended there and the rule line here added or amended. Compacted
 - TWO RECEIPT MODES (RYAN-DECISIONS 76): LIGHT (`make lint`, one `make
   test`) unless a path is under `perception/`, a replay-marked test, or
   shared infrastructure (`tests/conftest.py`, `tools/pytest_clock_shift`,
-  `pyproject.toml`, `Makefile`, `tools/four_gates.sh`; prefixes in
+  `pyproject.toml`, `Makefile`, `tools/four_gates.sh`,
+  `tools/window_receipt.sh` since 274; prefixes in
   `tools/receipt_mode.py`), then FULL (five gates, engine stop, watcher
   7200 s). THE MODE IS THE CLASSIFIER'S: a brief says "receipt by the
   classifier, mode as it falls, the reason line quoted in results" and names
