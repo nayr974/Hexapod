@@ -103,10 +103,22 @@ log = logging.getLogger(__name__)
 #:
 #: NOT CHANGED HERE, AND NAMED SO IT IS NOT MISSED: `AnonLedger.describe()`'s
 #: `theta_is` string still says "an UNTUNED SEED ... this box has none
-#: (gallery.NO_ENROLMENT)". It is a runtime field, not a comment, it is pinned
-#: by `tests/rules/test_perception_tracker.py:598-604`, and the store now holds
+#: (gallery.NO_ENROLMENT)". It is a runtime field, not a comment; the arm that
+#: pins it is `tests/rules/test_perception_tracker.py`'s
+#: `test_theta_is_carried_as_an_untuned_seed_inside_its_recorded_bracket`
+#: (`:1007-1014`, the `theta_is` assertion on `:1014`), and the store now holds
 #: one enrolment, so its second clause is false as well. Task 111 Part A is the
 #: comments; that string is a code change and is left for whoever takes it.
+#:
+#: **THE PIN IS NAMED AND NOT ONLY NUMBERED, BECAUSE THIS CITATION HAS ALREADY
+#: ROTTED ONCE** (274 step 6). It read `:598-604`, and that was EXACTLY this
+#: arm's body when it was written at 64b52429 on 2026-09-25 -- so it was RIGHT
+#: WHEN WRITTEN AND MOVED BY A LATER COMMIT, the file having since gained 410
+#: lines above it. `:598-604` is now the attention-debounce arm, which asserts
+#: nothing about `theta_is` at all: a citation that still resolves and is no
+#: longer true, which is the variety only a re-read at merge time catches. A NAME
+#: needs no re-read: the function name survives every edit that renumbers the
+#: file, which is why it leads here and the numbers sit beside it.
 ANON_THETA = 0.48
 
 #: rules 5, same row: the working bracket the source recorded around the seed.

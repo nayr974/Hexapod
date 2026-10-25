@@ -1743,7 +1743,21 @@ ROSTER_LAST_SEEN_AGE_S = "last_seen_age_s"
 #: rules R2 and R4 read `present_duration_s` here for two tasks. Every row came
 #: back None, R2's delay list was empty, and it printed "delay from first
 #: sighting [] s, all >= 3.0 s" and was reported as a pass twice
-#: (`replay.py:509-522`). The key the writer writes is this one.
+#: (`replay.RunObserver.__call__`'s roster projection -- `replay.py:576-595`,
+#: which now carries the whole fault record in its own comment). The key the
+#: writer writes is this one.
+#:
+#: **RIGHT WHEN WRITTEN AND MOVED BY A LATER COMMIT** (274 step 6), which is the
+#: OTHER variety from `tools/job_grid.py`'s citation of `four_gates.sh` -- that
+#: one was five lines short of its subject the day it was typed. This cited
+#: `replay.py:509-522`, and at eb1a8f50 on 2026-09-14 that was precisely this
+#: roster projection: `:509` was `"quality": quality,` and `:522` was the first
+#: line of the `present_duration_s` note. `replay.py` has gained 152 lines above
+#: it since and the note itself has grown from one line to thirteen, so the old
+#: range now lands on a `connection_reused=False`, a `close()` and a class header
+#: -- a citation that resolves and is about nothing. THAT is the variety a rebase
+#: creates, and the reason the SYMBOL leads: `RunObserver.__call__` is true at
+#: every line number that block will ever have.
 ROSTER_PRESENT_S = "present_s"
 ROSTER_IN_VIEW = "in_view"
 ROSTER_ENTERED = "entered"
