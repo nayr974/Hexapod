@@ -1032,6 +1032,19 @@ the live set alone"* (`receipt.txt:55`) — the replay set runs in the same
 gate's second invocation (`5 passed, 2 skipped, 10454 deselected` at
 `receipt.txt:50`) and the live set runs on purpose under `make test-live`.
 
+**AND THE SKIP FIGURES ARE CORRECTED HERE, 2026-10-25 — a verdict wider than its
+subject, not a new finding.** Every `16 skipped` and `2 skipped` in this file is
+pytest's own summary text and stays **verbatim**; what was wrong is this file's
+own sentences about them. **The receipt's 16 is 15 ITEM SKIPS PLUS 1 UNCOLLECTED
+MODULE**, and **the replay invocation's 2 is 1 ITEM SKIP PLUS THAT SAME
+UNCOLLECTED MODULE** — `tests/rules/test_perception_sev.py:81`'s column-0
+`pytest.importorskip`, which stops collection, is counted as one `skipped`, emits
+no progress character, and is not deselected by `-m` (part 5.4(a) carries the
+mechanism and today's `-rs` evidence; results 160 part A.3 the enumerated class;
+`tools/module_level_skips.py` the census). So the total above reads
+**10,427 passed + 15 item skips + 1 xfailed + 1 uncollected module = 10,444** —
+the same figure with its parts named.
+
 **`test-overlay`: 34 passed in 26.65 s** (`receipt.txt:61`) — and those 34 are
 exactly the ones `make test` cannot collect. The receipt names its own
 uncollected population: `module-skips 1 of 3 declared file(s) stop collection
@@ -1048,7 +1061,8 @@ as its verdict and not a `^FAILED` count.
 
 ## 3.4 The skip COUNT with no names, and the reason there are no names is the gate
 
-**16 skipped, and this file cannot name them.** The reason is a property of the
+**16 skipped — 15 item skips plus 1 uncollected module (part 3.3) — and this
+file cannot name the 15.** The reason is a property of the
 gate and not a choice of mine: **the gate carries no `-rs`** — read here,
 `grep -n '\-rs' Makefile` (blob `5047028d`) returns nothing — so pytest prints
 no `SKIPPED` lines, and `grep -c '^SKIPPED'` over
@@ -1061,9 +1075,11 @@ and the two are distinguished here deliberately: the count 16 comes from
 pytest's own summary line and the names come from nowhere. The one skip
 population the receipt DOES name is the collection-time one — the 34 behind
 `test_perception_sev.py:81`'s cv2 `importorskip`, covered by `test-overlay` — and
-that is a different quantity from the 16 in-suite skips. Anyone who needs the
-16 by name has to add `-rs` to the gate, which is a `Makefile` change and
-therefore a receipt of its own.
+those 34 uncollected tests are a different quantity from the item skips — but
+**the module that stops them is counted ONCE inside the 16, as a single
+`skipped`**, which is why the 16 is **15 item skips plus that one module** and
+not 16 in-suite skips. Anyone who needs the **15** by name has to add `-rs` to
+the gate, which is a `Makefile` change and therefore a receipt of its own.
 
 ## 3.5 On origin at `4a331592`, AND in force in the live tree — both halves, because a green receipt proves only the first
 
@@ -1301,7 +1317,7 @@ it:**
 
 # 5. The replays, the attribution, and the rung census
 
-## 5.1 The replays: RED, run once, not re-run
+## 5.1 The replays: GREEN inside the receipt, then RED in a second hand-run invocation — run once, not re-run
 
 **The command, quoted from the Makefile and not retyped.** `Makefile` blob
 `5047028d`, read here: `Makefile:71` is `$(UV) run pytest -q -m replay` inside
@@ -1370,9 +1386,19 @@ all (5.3 corrects that premise, and the premise was mine); and **the absolute
 prohibition applies.** Two of the four permissive conditions fail outright and a
 third was reported unsatisfiable. **The gate was run exactly once.**
 
-**Reading 1's verdict, as the agent wrote it: RED.** The replays the perception
-rule owes before a perception change is in force have now been run on gx10-1
-against `~/bench-archive/31`, and they did not pass. What the agent would not
+**Reading 1's verdict, as the agent wrote it: RED — AND THAT VERDICT WAS WIDER
+THAN ITS SUBJECT. Narrowed 2026-10-25; not a new finding, only this file's own
+two figures read in order.** The replays the perception rule owes before a
+perception change is in force **ran GREEN INSIDE THE RECEIPT**: `5 passed, 2
+skipped` in the `test` gate at **13:38Z** and the same again in `test-orders`
+(part 3.3, `receipt.txt:50`). The **15:01:31Z SIGSEGV was a SECOND, hand-run
+invocation of the same gate, taken afterwards and outside any receipt** — so
+"the replays did not pass" was never true of the receipt; what is red is that
+one hand-run invocation. **The error was this writer's, and it is named for what
+it was: a log grepped for summary lines where only the FIRST of the two was
+read.** **The attribution to the machine is unchanged and stands** — 5.2's
+kernel census is about the hand-run child's own window and is untouched by this
+narrowing. What the agent would not
 assert was the cause — *"a cause I cannot test is a guess"* — and 5.2 is the
 control that settles it, taken afterwards by a different agent at a different
 tree.
@@ -1540,6 +1566,22 @@ given a story. The denominator this file stands behind is the one measured
 independently: **6 collected.** (The same arithmetic appears benignly at the
 control tree, where `5 passed, 2 skipped` also sums to 7 over the same 6 — so
 the extra outcome is not a property of the red.)
+
+**POINTER ADDED 2026-10-25, and it resolves the arithmetic rather than reporting
+anything new: the replay gate's spare skip is the cv2 overlay module stopping at
+COLLECTION, not an extra arm.** `tests/rules/test_perception_sev.py:81`'s
+column-0 `pytest.importorskip` stops collection, so pytest counts the whole FILE
+as **one `skipped`**, emits **no progress character** for it, and `-m replay`
+**cannot deselect it**, because the marker filter never sees items from a module
+that stopped — which is exactly why the summary says two and the six-character
+progress string says one. The class is enumerated and pinned in **results 160
+part A.3** and censused by **`tools/module_level_skips.py`**. **Direct evidence,
+relayed to this writer** (the task's own `-rs` reading on tree `5613acb1` in this
+worktree, `PYTHONPATH` over all four `src` dirs with the `__file__` assertion
+holding; **this writer ran no pytest**): `pytest -m replay --collect-only -rs`
+printed `6/10461 tests collected (10455 deselected)` and `SKIPPED [1]
+tests/rules/test_perception_sev.py:81: the detector's overlay: uv run --with
+opencv-python-headless==5.0.0.93`.
 
 **(b) The gate's comment says neither sequence carries a `faces-replay.json`;
 both do.** Agent-measured (step-5 replays agent): the comment above `watched`
@@ -2173,9 +2215,12 @@ denominator** (part 5.6's label); **row 2.1**,
 whose prose is the planning session's (part 5.10); **`camera_wayback.sh`'s gate
 2 `Store.open` under `DRY_RUN=1`**, routed to brief 282 (part 4.4); **why
 15:01:33Z had no context-buffer headroom and 15:17Z did**, unmeasured and not
-ruled out, and the container `.LogPath` denial behind it (part 5.5); **the 16
-in-suite skips by name**, which needs `-rs` on the gate (part 3.4); and **the
-second of the replay run's two skips**, published unexplained (part 5.4).
+ruled out, and the container `.LogPath` denial behind it (part 5.5); **the 15
+in-suite item skips by name** — the receipt's 16 being 15 item skips plus 1
+uncollected module — which needs `-rs` on the gate (part 3.4). **The replay
+run's second skip is no longer owed**: it is that same uncollected cv2 module,
+stopping at collection and not an extra arm (part 5.4(a), corrected
+2026-10-25).
 
 ---
 
