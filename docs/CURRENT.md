@@ -461,12 +461,10 @@ Landed this day, awaiting nothing: 228 step 1 (d7cd75a9), 244 (9a119fab),
 
 ## Open on Ryan (2026-10-25 15:0xZ)
 
-THREE LINES FOR HIS HAND (275): gx10-1 cannot write `~/.config/hexapod/perception.env`
-(refused on its box as a secret-store write, a boundary only Ryan changes). Until the
-first is there the ladder is published but unarmed:
-`PERCEPTION_ALLOW_CAMERA_RECOVERY=1`,
-`PERCEPTION_PI_SSH_KEY=/home/ryan/.ssh/id_ed25519`,
-`PERCEPTION_PI_SSH_TARGET=pollen@192.168.88.2`; then a perception restart (gx10-1's).
+THE THREE perception.env LINES (275) WRITTEN BY RYAN 2026-10-25 18:11Z (his word: "done");
+the 275 publish's ordered restart arms the ladder, gx10-1 reading the arm state from the
+child's environ by name. The bound's blindness trade (206 s before the first attempt) was
+put to him with the number; no word yet, so it stands.
 
 110 ANSWERED 2026-10-24 ("no, you understood my answer. gx10-1 may use sudo if it has access"). 109 ANSWERED 2026-10-24 ("the camera is already fixed. I would prefer the boxes do any fix themselves"): gx10-1 owns the camera's recovery, brief 275 after 274; a non-zero `sudo -n true` on the Pi would open a sudoers step for him. Ruled 2026-10-24 04:4xZ: 108 closed unanswerable; 106 (a), 104
 (b) and 105 (a) in brief 271; 100 done and live at 04:51Z; 107 (no privacy
