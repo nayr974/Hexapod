@@ -1056,12 +1056,23 @@ def test_the_ticks_read_leg_refuses_an_unbound_sink_rather_than_answering_empty(
 
 def test_a_refusal_after_a_walk_carries_no_field_of_that_walk():
     """THE WALK'S FIELDS DO NOT SURVIVE ITS VERDICT, and this arm is here
-    because they did: `elapsed_s`, `steps`, `app` and `seq_before` are read by
-    the row builder, so a value left standing after one rung's verdict was
-    published on the NEXT row -- which may be a refusal that started no walk
-    at all. An `elapsed_s` measured from a walk that ended minutes ago, and a
-    `steps` list naming calls that decision never made: a figure about the
-    wrong subject, which is worse than an absent one.
+    because they did: SIX fields of the walk are read by the row builder --
+    `elapsed_s` (`_started`), `steps`, `app`, `seq_before`, `since`
+    (`_since_ts`) and `fault_s` (`_decided_fault_s`) -- so a value left
+    standing after one rung's verdict was published on the NEXT row, which may
+    be a refusal that started no walk at all. An `elapsed_s` measured from a
+    walk that ended minutes ago, and a `steps` list naming calls that decision
+    never made: a figure about the wrong subject, which is worse than an absent
+    one.
+
+    AND THIS ARM ASSERTED FOUR OF THE SIX, which is how `_since_ts` shipped:
+    it was initialised, set by `_fire` and cleared NOWHERE, and the arm written
+    for exactly this defect did not name it (brief 275's review, finding 1). It
+    now asserts all six AND sweeps `camera_recovery._WALK_FIELDS`, so the next
+    field can only be missed if it is missing from the module's own
+    enumeration, which
+    `test_every_attribute_of_the_ladder_is_enumerated_with_where_it_is_cleared`
+    is the census against.
 
     Driven without the robot, because the subject is the ROW and not the walk:
     rung 2 fires (the stub refuses at firing, which ends its walk), and then a
@@ -1086,6 +1097,14 @@ def test_a_refusal_after_a_walk_carries_no_field_of_that_walk():
     assert fired["outcome"] == OUTCOME_REFUSED_FIRING
     assert fired["steps"] == [] and fired["elapsed_s"] is not None
     assert fired["seq_before"] == 5_542_031
+    #: THE FAMILY, NOT THE FIELD. `_verdict`'s own comment said "EVERY FIELD OF
+    #: THE WALK IS CLEARED HERE" over a set nobody had enumerated: it cleared
+    #: four of twelve. The module declares the twelve now, and `not` covers all
+    #: four shapes a cleared field takes (None, [], (), 0.0), so a thirteenth
+    #: field left standing after a verdict fails here whatever its type.
+    for name in cr._WALK_FIELDS:
+        assert not getattr(ladder, name), (
+            f"{name} survived the verdict holding {getattr(ladder, name)!r}")
 
     #: a new outage, inside the floor: a refusal that walked nothing
     clock.advance(1.0)
@@ -1097,3 +1116,341 @@ def test_a_refusal_after_a_walk_carries_no_field_of_that_walk():
     assert row["steps"] == [], f"a refusal reported the last walk's steps: {row['steps']}"
     assert row["app"] is None
     assert row["seq_before"] is None
+    #: THE FIFTH FIELD, WHICH THIS ARM DID NOT ASSERT AND IS THE WHOLE
+    #: FINDING: `since` is read by `_row` out of `_since_ts`, `_since_ts` is
+    #: set by `_fire` and was cleared NOWHERE, so this row -- a `refused-rate`
+    #: refusal belonging to the 2026-10-24T00:00:00.000Z outage -- carried the
+    #: PREVIOUS outage's `$.since` and a census grouping by `$.since` would
+    #: file it under an outage that closed hours earlier. Four fields asserted
+    #: and five mattering is how it survived the arm written for exactly this.
+    assert row["since"] == "2026-10-24T00:00:00.000Z", (
+        f"the row carries {row['since']!r}, which is the PREVIOUS outage's "
+        "since on a refusal that belongs to a new episode")
+    #: AND THE FAULT AGE IS THIS DECISION'S, never the ended walk's
+    assert row["fault_s"] == pytest.approx(BOUND_S + 1.0)
+
+
+# =====================================================================
+# 8. BRIEF 275's REVIEW: the five findings, and the arm that holds each
+# =====================================================================
+
+
+def test_every_attribute_of_the_ladder_is_enumerated_with_where_it_is_cleared():
+    """FINDING 1's FAMILY RATHER THAN ITS FIELD, AS A CLOSED CENSUS.
+
+    `_since_ts` was initialised in `__init__`, set in `_fire` and cleared
+    NOWHERE, so a new episode's refusal row carried the previous outage's
+    `$.since`. It survived an arm written for exactly that defect because the
+    arm asserted four fields and the module's own prose claimed twelve. The
+    cure is a count with a denominator: the module declares its attributes in
+    four groups, each group's comment proving where its members are cleared,
+    and this asserts the ladder's `vars()` is EXACTLY their union -- so a new
+    field cannot arrive without a clearing decision being taken for it.
+    """
+    clock = FakeClock()
+    ladder, cfg = _ladder(None, clock)
+    groups = (cr._WALK_FIELDS, cr._EPISODE_FIELDS, cr._BOX_FIELDS, cr._LADDER_FIELDS)
+    declared = [n for g in groups for n in g]
+    assert len(declared) == len(set(declared)), (
+        "a name is in two groups: "
+        f"{sorted({n for n in declared if declared.count(n) > 1})}")
+    assert set(vars(ladder)) == set(declared), (
+        f"undeclared: {sorted(set(vars(ladder)) - set(declared))}; "
+        f"declared and absent: {sorted(set(declared) - set(vars(ladder)))}")
+    #: the group sizes the comments claim, so a field moved between groups
+    #: without its comment moving is a red and not a silent reclassification
+    assert len(cr._WALK_FIELDS) == 12
+    assert len(cr._EPISODE_FIELDS) == 4
+    assert len(cr._BOX_FIELDS) == 2
+    #: AND A FRESH LADDER HOLDS NO WALK, which is what makes `not` the right
+    #: test for "cleared" in every arm that drives one.
+    for name in cr._WALK_FIELDS:
+        assert not getattr(ladder, name), name
+
+
+def test_a_blind_interlock_costs_rung_1_and_not_the_whole_climb():
+    """FINDING 2 OF BRIEF 275's REVIEW, AND THE RULING IS THE DESIGN.
+
+    PRE-FIX, DRIVEN: 80 minutes of outage past rung 3's threshold with `query`
+    raising `StoreNotYet` -- the case `PerceptionTick._recovery_query` exists
+    for, before the store socket binds -- wrote ONE
+    `refused-second-actuator-unreadable` row and then `None` for ever: attempts
+    0, rungs_done [], no rung 2, no rung 3, no give-up. `_next_rung` offered
+    only the lowest UNSPENT rung and the interlock's refusal deliberately
+    spends none, so a store that could not be read meant the ladder could
+    neither escalate nor give up for the whole outage.
+
+    THE RULING, VERBATIM: "refusals have SCOPES and the scope decides what is
+    still reachable. The interlock is rung-1-scoped: when it refuses, rung 1 is
+    UNAVAILABLE FOR THIS EPISODE and `_next_rung` must offer rung 2 once rung
+    2's threshold is passed. Rung 1 must NOT be counted as an attempt against
+    the hourly ceiling -- so carry 'blocked this episode' in its own set,
+    distinct from `_rungs_done`. The rate ceiling and the cooldown are
+    box-scoped and must keep blocking ACTUATION, which is rungs 1 and 2. Rung
+    3 is not an actuation -- it is the give-up record ('this needs a person'),
+    so it must stay reachable past its threshold under every refusal scope,
+    including a store that cannot be read, and it must be written exactly once
+    per episode."
+    """
+    clock = FakeClock()
+    ssh = SshRecorder(rc=0, text="")
+
+    def raising(*a: Any, **k: Any) -> list[dict]:
+        raise StoreNotYet("no store yet: this sink wanted the store socket")
+
+    ladder, cfg = _ladder(None, clock, query=raising, run_ssh=ssh,
+                          env={SSH_KEY_ENV: "/k", SSH_TARGET_ENV: "u@h"})
+    rows: list[dict[str, Any]] = []
+    fault_s = RUNG3_AFTER_S + 1.0
+    for _ in range(8):                      # 80 minutes of outage
+        row = ladder.consider(_FaultedHealth(CAMERA_ERROR, fault_s), None)
+        if row is not None:
+            rows.append(row)
+        fault_s += 600.0
+        clock.advance(600.0)
+
+    assert [(r["rung"], r["outcome"]) for r in rows] == [
+        (RUNG_APP_WAY_BACK, OUTCOME_REFUSED_SECOND_ACTUATOR_BLIND),
+        (RUNG_DAEMON_RESTART, OUTCOME_NO_FRAME),
+        (RUNG_GIVE_UP, OUTCOME_COOLING_DOWN),
+    ], [(r["rung"], r["outcome"]) for r in rows]
+    #: THE HONEST ABSENT COSTS THE HOURLY CEILING NOTHING: rung 1 issued
+    #: nothing, so it is not an attempt -- which is why "blocked this episode"
+    #: cannot be `_rungs_done`.
+    assert ladder.attempts == 1, "the interlock's ABSENT was counted as an actuation"
+    assert ladder._blocked == {RUNG_APP_WAY_BACK}
+    assert ladder._rungs_done == {RUNG_DAEMON_RESTART, RUNG_GIVE_UP}
+    assert rows[0]["attempts_in_hour"] == 0
+    #: THE GIVE-UP ROW SAYS WHAT HAPPENED, which the old sentence could not:
+    #: "rungs 1 and 2 are spent" over a rung 1 that never ran is a comment
+    #: prescribing the report, and this repo has shipped that defect before.
+    give_up = rows[-1]
+    assert "rungs 1 and 2 are spent" not in give_up["why"], give_up["why"]
+    assert "rung 1 was blocked for this episode and never ran" in give_up["why"]
+    assert "rung 2 is spent" in give_up["why"]
+    assert give_up["cooldown_left_s"] == pytest.approx(cr.COOLDOWN_S)
+    assert give_up["since"] == "2026-10-23T22:57:25.524Z"
+    #: NOT AN UNBOUNDED ROW WRITER: one row per rung attempted, and the dedupe
+    #: holds for the rest of the episode however long it runs.
+    for _ in range(50):
+        fault_s += 600.0
+        clock.advance(600.0)
+        assert ladder.consider(_FaultedHealth(CAMERA_ERROR, fault_s), None) is None
+    assert ladder.rows == 3, f"{ladder.rows} rows over 10 hours of one outage"
+    #: and the real Pi was never dialled: one ssh, no HTTP leg at all
+    assert len(ssh.argvs) == 1
+
+
+def test_the_rate_ceiling_blocks_actuation_and_not_the_give_up_record():
+    """THE OTHER HALF OF THE SCOPE RULING: box-scoped refusals keep blocking
+    rungs 1 and 2, and rung 3 stays reachable past its threshold anyway.
+
+    Rung 3 actuates nothing -- it is the record that this camera needs a
+    person, and a box that has already spent its hourly ceiling on a camera
+    still blind past 468.604 s is exactly the box that needs to say so. The
+    give-up's sentence is built from what the climb really did, so a ceiling
+    that held both actuating rungs reads as "never ran" and not as "spent".
+    """
+    clock = FakeClock()
+    ssh = SshRecorder(rc=0, text="")
+    ladder, cfg = _ladder(None, clock, run_ssh=ssh,
+                          env={SSH_KEY_ENV: "/k", SSH_TARGET_ENV: "u@h"})
+    #: THE CEILING'S OWN QUANTITY, seeded as the times the gate reads, far
+    #: enough back that the FLOOR passes and the gate under test is the ceiling
+    ladder._attempts = [clock.t - (MIN_ATTEMPT_GAP_S + 1.0)] * ATTEMPTS_PER_HOUR
+    ladder.attempts = ATTEMPTS_PER_HOUR
+    rows: list[dict[str, Any]] = []
+    fault_s = RUNG3_AFTER_S + 1.0
+    for _ in range(6):
+        row = ladder.consider(_FaultedHealth(CAMERA_ERROR, fault_s), None)
+        if row is not None:
+            rows.append(row)
+        fault_s += 1.0
+        clock.advance(1.0)
+
+    assert [(r["rung"], r["outcome"]) for r in rows] == [
+        (RUNG_APP_WAY_BACK, OUTCOME_REFUSED_RATE),
+        (RUNG_DAEMON_RESTART, OUTCOME_REFUSED_RATE),
+        (RUNG_GIVE_UP, OUTCOME_COOLING_DOWN),
+    ], [(r["rung"], r["outcome"]) for r in rows]
+    assert "at a ceiling of" in rows[0]["why"]
+    #: NOTHING ACTUATED: the ceiling held both actuating rungs
+    assert ladder.attempts == ATTEMPTS_PER_HOUR, "the ceiling let an actuation through"
+    assert ssh.argvs == []
+    assert ladder._rungs_done == {RUNG_GIVE_UP}
+    #: AND THE GIVE-UP SAYS SO, in the terms the row's reader can check
+    assert rows[-1]["why"].startswith("rung 1 never ran; rung 2 never ran"), rows[-1]["why"]
+    assert ladder._cooldown_until is not None
+
+
+def _counting_pi(app: str = "body"):
+    """An injected `get`/`post` pair that records the requests of EACH TICK.
+
+    Not the `FakeRobot`: the subject is how many bounded requests ONE
+    `consider` call pays, so the instrument is the call list and it has to be
+    read per tick -- a total over the walk cannot tell one tick paying two
+    requests from two ticks paying one, which is the whole finding. The three
+    answers are the ones the walk really reads: `/status`'s `$.app`, a bare
+    `null` for "no current app" (the shape `_app_state` returns "" for, and the
+    shape that made a hand-run poll print `parse_fail` twelve times on
+    2026-10-04) and `{"state": "running"}`.
+    """
+    state = {"running": True}
+    calls: list[tuple[str, float]] = []
+
+    def get(url: str, timeout: float) -> tuple[int | None, str, str | None]:
+        calls.append((f"GET {url}", timeout))
+        if url.endswith(SHELL_STATUS_PATH):
+            return 200, json.dumps({"app": app, "health": {"camera": "fault"}}), None
+        if url.endswith(APP_STATUS_PATH):
+            if state["running"]:
+                return 200, json.dumps({"state": "running"}), None
+            return 200, "null", None
+        return 404, "", "no such route on this stand-in"
+
+    def post(url: str, timeout: float) -> tuple[int | None, str | None]:
+        calls.append((f"POST {url}", timeout))
+        state["running"] = not url.endswith(STOP_PATH)
+        return 200, None
+
+    return get, post, state, calls
+
+
+def _counting_ladder(clock: FakeClock, get: Any, post: Any) -> CameraRecoveryLadder:
+    """The ladder over `_counting_pi`, built directly: `_ladder(None, ...)`
+    leaves `get`/`post` as the REAL ones, which against a default `Config` is
+    the socket guard's job and not this arm's subject."""
+    return CameraRecoveryLadder(
+        Config(), clock=clock, wall=lambda: 1_700_000_000.0, get=get, post=post,
+        run_ssh=SshRecorder(), query=_no_heal, arm=True, env=NO_PI_ENV)
+
+
+def test_rung_1_pays_at_most_one_request_per_tick_and_the_stop_is_its_own_phase():
+    """FINDING 3 OF BRIEF 275's REVIEW, AND THE CLAIM WAS IN TWO COMMENTS.
+
+    "one phase, at most one request, per tick" (the module docstring) and "At
+    most ONE row and at most ONE request per call" (`consider`) were both false
+    on the one tick that matters: rung 1's firing tick paid GET `/status` for
+    the app name AND POST `stop-current-app`. MEASURED PRE-FIX: 2 requests and
+    a 6.0 s worst case at `timeout_s` 3.0, against a tick of 1/15 s. The stop
+    is its own phase now -- `_PHASE_STOP`, the constant that was declared and
+    never used -- one tick later, ~1/pull_hz, 67 ms at 15 Hz.
+    """
+    clock = FakeClock()
+    get, post, state, calls = _counting_pi()
+    ladder = _counting_ladder(clock, get, post)
+    health = _FaultedHealth(CAMERA_FROZEN, BOUND_S + 1.0)
+    per_tick: list[list[tuple[str, float]]] = []
+    for _ in range(40):
+        calls.clear()
+        ladder.consider(health, None)
+        per_tick.append(list(calls))
+        clock.advance(cr.POLL_EVERY_S)
+
+    worst = max(len(c) for c in per_tick)
+    assert worst == 1, (
+        f"a tick paid {worst} bounded requests: {[c for c in per_tick if len(c) > 1]}")
+    #: AND THE WORST CASE IN SECONDS IS ONE TIMEOUT, which is the figure the
+    #: docstring now names: 3.0 s, not the measured 6.0.
+    worst_s = max(sum(t for _, t in c) for c in per_tick)
+    assert worst_s == pytest.approx(Config().timeout_s)
+    #: THE WALK IS THE SAME WALK, in the same order, one request per tick
+    issued = [name for c in per_tick for name, _ in c]
+    assert issued[0].endswith(SHELL_STATUS_PATH), issued[:4]
+    assert issued[1].endswith(STOP_PATH), issued[:4]
+    assert issued[2].endswith(APP_STATUS_PATH), issued[:4]
+    assert issued[3].endswith(f"{START_PATH}body"), issued[:4]
+    #: and the two that used to share a tick are on two CONSECUTIVE ticks
+    firing = [i for i, c in enumerate(per_tick) if c and c[0][0].endswith(SHELL_STATUS_PATH)]
+    stopping = [i for i, c in enumerate(per_tick) if c and c[0][0].endswith(STOP_PATH)]
+    assert firing and stopping and stopping[0] == firing[0] + 1, (firing, stopping)
+
+
+def test_a_camera_that_comes_back_before_the_stop_is_not_stopped():
+    """THE ONE HOLE THE SPLIT OPENS, CLOSED IN THE SAME LANDING.
+
+    Splitting the status read from the stop puts one tick between them, and the
+    camera can come back inside it -- which is the one thing `BOUND_S` exists
+    to prevent (11 of 11 self-healed outages not restarted) at a smaller scale.
+    `_PHASE_STOP` is the only phase before an actuation, so it is the only
+    phase that may abandon: nothing has been issued, so there is no start POST
+    that has to follow a stop. No row, because the ladder issued nothing and
+    perception writes `camera_recovered` for the return itself; and nothing
+    against the rate budget, because nothing was actuated.
+    """
+    clock = FakeClock()
+    get, post, state, calls = _counting_pi()
+    ladder = _counting_ladder(clock, get, post)
+    assert ladder.consider(_FaultedHealth(CAMERA_FROZEN, BOUND_S + 1.0), None) is None
+    assert len(calls) == 1 and calls[0][0].endswith(SHELL_STATUS_PATH), calls
+    assert ladder._phase == cr._PHASE_STOP, "the stop is not a phase of its own"
+    #: the camera comes back in that one tick, in the shape the real
+    #: `CameraHealth` reports it: no fault, no `$.since`
+    clock.advance(1.0 / 15.0)
+    calls.clear()
+    assert ladder.consider(_FaultedHealth(CAMERA_OK, 0.0, since=None), None) is None
+    assert calls == [], f"the app was stopped after its camera came back: {calls}"
+    assert ladder.attempts == 0 and ladder.rows == 0
+    assert ladder._attempts == [], "an actuation was counted against the rate budget"
+    for name in cr._WALK_FIELDS:
+        assert not getattr(ladder, name), (
+            f"{name} survived an abandoned walk holding {getattr(ladder, name)!r}")
+
+
+def test_the_faults_sub_keys_are_a_declared_surface_and_the_set_is_equal():
+    """FINDING 4, AND IT WAS THE REVIEWER'S ERROR, NOT THE AUTHOR'S.
+
+    `tick.py`'s comment said `recovery_rows` sits under `faults` because "this
+    dict's sub-keys are not a declared surface (`TICK_FAULTS` is the only
+    constant over it)". They ARE: `TICK_FAULT_WRITES` is a declared frozenset
+    in BOTH key modules, enumerating exactly the seven sub-keys that existed
+    before brief 275 -- so the declared set was 7 of 8 and nothing in the tree
+    noticed, because its only consumer tests NON-MEMBERSHIP
+    (`tests/rules/test_perception_store_sink_recovery.py`'s read-leg arm). An
+    equality arm would have redded, and there was none. This is it: equality
+    against the row the real writer produces.
+    """
+    import brain.row_keys as bk
+    import perception.row_keys as pk
+
+    clock, ledger, stage = FakeClock(), LogLedger(), RecordingStage("detect")
+    tick = _tick_for(clock, ledger, stage)
+    faults = tick.summary_row()["faults"]
+    assert set(faults) == set(pk.TICK_FAULT_WRITES), (
+        f"the writer writes {sorted(set(faults) - set(pk.TICK_FAULT_WRITES))} that "
+        f"is not declared, and declares "
+        f"{sorted(set(pk.TICK_FAULT_WRITES) - set(faults))} that it does not write")
+    assert "recovery_rows" in pk.TICK_FAULT_WRITES
+    assert len(pk.TICK_FAULT_WRITES) == 8
+    #: ONE DECLARATION IN TWO MODULES: `test_row_keys.py`'s
+    #: `test_the_two_keys_modules_agree` holds this for every mirrored name,
+    #: asserted here too because this is the landing that moved both halves.
+    assert bk.TICK_FAULT_WRITES == pk.TICK_FAULT_WRITES
+    #: AND THE COMMENT AGREES WITH THE CODE, which is the other half: a comment
+    #: that prescribes the next reader's report is a defect this repo has
+    #: shipped, and this one said the surface was undeclared.
+    src = (REPO_ROOT / "perception" / "src" / "perception" / "tick.py").read_text()
+    assert "not a declared surface" not in src
+
+
+def test_the_ladders_public_surface_is_exactly_what_production_calls():
+    """FINDING 5: `snapshot()` HAD NO CALLER, AND IT REPORTED A STALE RUNG.
+
+    No caller in `perception/`, `brain/` or `tests/`, and it published `_rung`,
+    which `_fire` set and nothing cleared -- so the one reader it eventually
+    got would have been told the rung of a walk that ended an hour ago, under
+    the name of a live reading. Dead code that reports a stale reading gets a
+    caller or gets deleted; brief 275 gives it no caller. The census is the
+    pin, so a second uncalled public reader cannot arrive quietly.
+    """
+    public = {n for n, v in vars(CameraRecoveryLadder).items()
+              if not n.startswith("_") and callable(v)}
+    assert public == {"consider"}, (
+        f"{sorted(public)} is public on the ladder: `tick.py` calls `consider` "
+        "and nothing else, and an uncalled reader of walk state tells its first "
+        "caller a stale reading under a live name")
+    tick_src = (REPO_ROOT / "perception" / "src" / "perception" / "tick.py").read_text()
+    assert "self.recovery.consider(" in tick_src
+    assert "recovery.snapshot" not in tick_src
+    #: and it was never exported, so nothing outside could have been reading it
+    assert "snapshot" not in cr.__all__

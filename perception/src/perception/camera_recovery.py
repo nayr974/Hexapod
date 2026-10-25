@@ -50,6 +50,18 @@ most one request, per tick. The one blocking call is that request --
 `timeout_s` 3 s on the HTTP leg, `SSH_TIMEOUT_S` on rung 2 -- and it is paid
 only while the camera has ALREADY been blind past the bound, never against a
 healthy loop.
+
+AND THAT SENTENCE WAS FALSE WHERE IT MATTERED MOST, WHICH IS WHY THE STOP IS
+ITS OWN PHASE. Brief 275's review measured rung 1's FIRING tick paying two
+bounded requests -- GET `/status` for the app name and POST
+`stop-current-app` -- for a worst case of 6.0 s at `timeout_s` 3.0 against a
+1/15 s tick, on exactly the tick the ladder first touches the robot. The app
+read and the stop are two phases now (`_fire_app_way_back` reads the app name
+and opens the walk at `_PHASE_STOP`, which issues the stop on the next tick),
+so the claim above is true of every phase of every rung: one request, one
+`timeout_s`, a 3.0 s worst case. It costs one tick -- ~1/pull_hz, 67 ms at
+15 Hz -- before the stop is issued, and `_PHASE_STOP` abandons the walk
+instead if the camera came back inside that tick.
 """
 
 from __future__ import annotations
@@ -429,7 +441,22 @@ OUTCOMES: tuple[str, ...] = (
     OUTCOME_COOLING_DOWN,
 )
 
+#: THE REFUSALS THAT ARE ABOUT THIS BOX RATHER THAN ABOUT ONE RUNG. The
+#: cooldown and the rate bound (the floor and the hourly ceiling) say "this box
+#: does not actuate this camera now": a fact about rungs 1 and 2 together, and
+#: no fact at all about rung 3, which actuates nothing. Enumerated as a named
+#: set because `_next_rung` has to ask whether a rung's box-scoped refusal is
+#: already on the record, and a membership test over a set declared beside the
+#: vocabulary cannot drift from it the way a retyped pair of strings would.
+_BOX_SCOPED_OUTCOMES: tuple[str, ...] = (OUTCOME_COOLING_DOWN, OUTCOME_REFUSED_RATE)
+
 # The phases of a walk. Internal; they reach a reader as the row's `steps`.
+#: RUNG 1's STOP, AND IT IS A PHASE OF ITS OWN SINCE BRIEF 275's REVIEW
+#: (finding 3). It was declared with the others and never used, because the
+#: stop POST was issued in the same call as the GET that reads the app name --
+#: which made "at most one request per tick" false on the firing tick, measured
+#: at 2 requests and 6.0 s. It is the only phase of the walk that sits BEFORE
+#: an actuation, so it is the only one that may abandon the walk.
 _PHASE_STOP = "stop"
 _PHASE_AWAIT_STOPPED = "await-stopped"
 _PHASE_START = "start"
@@ -445,6 +472,72 @@ _PHASE_AWAIT_FRAME = "await-frame"
 _SHELL_STATES = ("running", "starting", "stopping")
 _RUNNING_STATES = ("running",)
 _ERROR_STATES = ("error",)
+
+
+# =====================================================================
+# EVERY ATTRIBUTE THE LADDER HOLDS, IN FOUR GROUPS, EACH WITH WHERE IT IS
+# CLEARED -- BECAUSE THE FIELD THAT WAS CLEARED NOWHERE WAS NOT CAUGHT BY CARE
+# =====================================================================
+#
+# `_since_ts` was initialised in `__init__`, set in `_fire` and cleared NOWHERE,
+# so a new episode's refusal row carried the PREVIOUS outage's `$.since`
+# (brief 275's review, finding 1; driven: a `refused-rate` row belonging to the
+# 2026-10-24T00:00:00.000Z outage carrying 2026-10-23T22:57:25.524Z, which a
+# census grouping by `$.since` would file under an outage that closed hours
+# earlier). It survived the arm written for exactly that defect because the arm
+# asserted four fields while `_verdict`'s comment claimed "EVERY FIELD OF THE
+# WALK IS CLEARED HERE" over a set nobody had enumerated -- a prose claim
+# standing in for a count.
+#
+# So the set is DATA, the four groups are closed and disjoint, and
+# `tests/rules/test_perception_camera_recovery.py::
+# test_every_attribute_of_the_ladder_is_enumerated_with_where_it_is_cleared`
+# asserts this union is EXACTLY the ladder's own `vars()`. A thirteenth walk
+# field cannot arrive without a clearing decision being taken for it.
+
+#: THE WALK IN FLIGHT. Every one is set by `_fire` or by a step of the walk,
+#: and every one is cleared by `_clear_walk()` -- which `_verdict` calls on the
+#: tick a walk ends and `_step_stop` calls when it abandons a walk that has
+#: issued nothing. SIX ARE READ BY `_row` and are why clearing is not tidiness:
+#: `_started` (`elapsed_s`), `_steps`, `_app`, `_seq_before`, `_since_ts`
+#: (`since`) and `_decided_fault_s` (`fault_s`). The other six are read only
+#: inside the walk -- `_phase` and `_rung` (which rung, and where it is),
+#: `_deadline` (the current ceiling), `_next_poll` (the 2 s poll pace),
+#: `_age_before_ms` (the last frame age seen, for the ceiling row) and `_argv`
+#: (rung 2's one command, built at firing and held across the one tick that
+#: spawns it) -- and they are cleared in the same place anyway, so "where is
+#: this field cleared" has ONE answer for all twelve instead of twelve.
+_WALK_FIELDS: tuple[str, ...] = (
+    "_phase", "_rung", "_deadline", "_next_poll", "_steps", "_app",
+    "_started", "_seq_before", "_age_before_ms", "_since_ts",
+    "_decided_fault_s", "_argv",
+)
+
+#: THE EPISODE'S OWN STATE, cleared in `consider` on the tick
+#: `health.fault_since_ts` differs from `_episode`: a new outage resets the
+#: climb. `_episode` is REPLACED there rather than emptied, which is the same
+#: event; `_rungs_done`, `_rowed` and `_blocked` are `.clear()`ed in those same
+#: three lines.
+_EPISODE_FIELDS: tuple[str, ...] = ("_episode", "_rungs_done", "_rowed", "_blocked")
+
+#: THE BOX'S OWN STATE, AND IT DELIBERATELY SURVIVES AN EPISODE: the rate bound
+#: and the cooldown are about this box over the last hour and not about this
+#: outage, which is exactly what makes a flapping camera ONE budget instead of
+#: one per flap. `_attempts` is pruned to `HOUR_S` at the top of every
+#: `_decide`; `_cooldown_until` is set back to None in `_decide` on the first
+#: actuating decision after it expires, and is re-armed by `_give_up`.
+_BOX_FIELDS: tuple[str, ...] = ("_attempts", "_cooldown_until")
+
+#: WHAT IS NEVER CLEARED, AND MUST NOT BE. The injected collaborators and the
+#: two derived bases are construction-time and immutable for the life of the
+#: ladder. `rows` and `attempts` are PUBLIC counters over the life of the
+#: PROCESS -- `tick_summary` reads the first through its own per-window counter
+#: -- so clearing either at an episode or a verdict would make a lifetime
+#: figure count a window it never measured.
+_LADDER_FIELDS: tuple[str, ...] = (
+    "_cfg", "_clock", "_wall", "_post", "_get", "_run_ssh", "_query",
+    "_arm", "_env", "shell_base", "daemon_base", "rows", "attempts",
+)
 
 
 def recovery_arm_reason() -> str | None:
@@ -616,9 +709,37 @@ class CameraRecoveryLadder:
 
         #: The open episode's `$.since`, so a new outage resets the rungs.
         self._episode: str | None = None
-        #: Rungs this episode has spent. A refusal that could pass later --
-        #: the rate bound, the cooldown, the interlock -- does NOT spend one.
+        #: Rungs this episode has SPENT: the rung issued its actuation (or was
+        #: built and found unavailable) and a result was rowed for it. A
+        #: refusal that could pass later -- the rate bound, the cooldown --
+        #: does NOT spend one.
         self._rungs_done: set[int] = set()
+        #: RUNGS BLOCKED FOR THE REST OF THIS EPISODE BY A RUNG-SCOPED REFUSAL,
+        #: AND IT CANNOT BE `_rungs_done`. Brief 275's review ruling, verbatim:
+        #: "The interlock is rung-1-scoped: when it refuses, rung 1 is
+        #: UNAVAILABLE FOR THIS EPISODE and `_next_rung` must offer rung 2 once
+        #: rung 2's threshold is passed. Rung 1 must NOT be counted as an
+        #: attempt against the hourly ceiling -- so carry 'blocked this
+        #: episode' in its own set, distinct from `_rungs_done`, and say in a
+        #: comment why the two cannot be one."
+        #:
+        #: WHY THEY CANNOT BE ONE SET. `_rungs_done` means SPENT and `_blocked`
+        #: means NEVER RAN, and three readers tell them apart:
+        #:
+        #:  1. THE GIVE-UP ROW. `_climb_words` builds rung 3's sentence out of
+        #:     these two sets. Merged, the row would say the app way back was
+        #:     walked and brought no frame on an episode where the ladder never
+        #:     touched the robot -- a figure about the wrong subject, and a
+        #:     sentence prescribed by a comment rather than measured.
+        #:  2. THE RATE BUDGET. An interlock refusal appends nothing to
+        #:     `_attempts`, so an honest ABSENT costs the hourly ceiling
+        #:     nothing. A rung in `_rungs_done` is one the ladder reports as
+        #:     having acted; the two words would then disagree about whether
+        #:     anything was issued.
+        #:  3. A FUTURE RE-ARM. "Spent" is terminal by design and "blocked" is
+        #:     an episode-scoped fact about a DIFFERENT actuator; whoever
+        #:     widens either one needs to know which they are widening.
+        self._blocked: set[int] = set()
         #: `(rung, outcome)` already rowed this episode, so a refusal that
         #: holds for a thousand ticks is one row and not a thousand. The same
         #: once-per-distinct-reason shape `_publish` already uses for
@@ -663,7 +784,15 @@ class CameraRecoveryLadder:
 
         At most ONE row and at most ONE request per call: the walk is
         tick-spanning state, so `tick()` never waits on the Pi for longer than
-        a single bounded request.
+        a single bounded request. BOTH HALVES OF THAT ARE DRIVEN, the request
+        half because it was false: rung 1's firing tick paid the app-name GET
+        and the stop POST together, measured at 2 requests and 6.0 s at
+        `timeout_s` 3.0 (brief 275's review, finding 3). The stop has its own
+        phase now and
+        `tests/rules/test_perception_camera_recovery.py::
+        test_rung_1_pays_at_most_one_request_per_tick_and_the_stop_is_its_own_phase`
+        counts the requests PER TICK across a whole walk -- a total over the
+        walk cannot tell one tick paying two from two ticks paying one.
         """
         now = self._clock()
         if self._phase is not None:
@@ -678,6 +807,11 @@ class CameraRecoveryLadder:
             self._episode = since_ts
             self._rungs_done.clear()
             self._rowed.clear()
+            #: AND THE BLOCKED SET, which is episode-scoped for the same reason
+            #: the spent set is: a new outage is a new question about the
+            #: second actuator, and last outage's ABSENT reading is not an
+            #: answer about this one.
+            self._blocked.clear()
         if since_ts is None or health.state == CAMERA_OK:
             return None
         if not self._armed():
@@ -687,18 +821,17 @@ class CameraRecoveryLadder:
             return None
         return self._decide(rung, health, now)
 
-    def snapshot(self) -> dict[str, Any]:
-        """What this leg has done, for a reader that has the row but not the log."""
-        return {
-            "armed": self._armed(),
-            "rows": self.rows,
-            "attempts": self.attempts,
-            "attempts_in_hour": len(self._attempts),
-            "attempts_per_hour": ATTEMPTS_PER_HOUR,
-            "bound_s": BOUND_S,
-            "phase": self._phase,
-            "rung": self._rung,
-        }
+    #: THERE IS NO `snapshot()`, AND ITS ABSENCE IS A DECISION (brief 275's
+    #: review, finding 5). One existed, with no caller anywhere in
+    #: `perception/`, `brain/` or `tests/`, and it published `_rung` -- which
+    #: `_fire` set and nothing cleared -- so the first reader it ever got would
+    #: have been handed the rung of a walk that ended an hour ago under the
+    #: name of a live reading. Dead code that reports a stale reading gets a
+    #: caller or gets deleted, and 275 gives it none: the ladder's whole state
+    #: reaches a reader as the `camera_recovery` ROW, and the counter
+    #: `tick_summary.faults.recovery_rows` is `tick.py`'s own.
+    #: `test_the_ladders_public_surface_is_exactly_what_production_calls` pins
+    #: the census, so a second uncalled reader cannot arrive quietly.
 
     # -- the gates, in the order that makes the FIRST refusal the record ----
 
@@ -708,49 +841,91 @@ class CameraRecoveryLadder:
         return recovery_arm_reason() is None
 
     def _next_rung(self, fault_s: float) -> int | None:
-        """The LOWEST rung this episode has not spent whose threshold has passed.
+        """WHICH RUNG THIS TICK IS ABOUT, AND THE SCOPES DECIDE WHAT IS LEFT.
 
-        Not the highest: an outage already past rung 3's threshold when this
-        process started still gets rung 1 first, because "give up" without
-        having tried is not a ladder. The floor between actuations is what
-        paces the climb from there.
+        The ACTUATING rungs (1 and 2) are offered lowest first and never out of
+        order: an outage already past rung 3's threshold when this process
+        started still gets rung 1 first, because "give up" without having tried
+        is not a ladder, and the floor between actuations paces the climb from
+        there. A rung is passed over when it is SPENT (`_rungs_done`), BLOCKED
+        for this episode (`_blocked`, the interlock's scope) or when its own
+        box-scoped refusal is already on a row this episode.
+
+        RUNG 3 IS NOT IN THAT LOOP, which is finding 2's whole shape: it
+        actuates nothing, so no actuation scope can hold it, and past its
+        threshold it is offered whatever happened below it -- including when
+        every rung below is blocked and the store cannot be read at all. Once
+        per episode, because it spends itself.
+
+        THE EARLY `return None` RESTS ON ONE FACT: the thresholds are strictly
+        increasing (108.604 < 318.604 < 468.604, the values
+        `test_the_rung_budgets_are_the_hand_tools_own_ceilings` pins), so if the
+        lowest rung still available is not due, nothing above it is either.
         """
-        for rung in (RUNG_APP_WAY_BACK, RUNG_DAEMON_RESTART, RUNG_GIVE_UP):
-            if rung in self._rungs_done:
+        for rung in (RUNG_APP_WAY_BACK, RUNG_DAEMON_RESTART):
+            if rung in self._rungs_done or rung in self._blocked:
                 continue
-            return rung if fault_s > RUNG_AFTER_S[rung] else None
+            if fault_s <= RUNG_AFTER_S[rung]:
+                return None
+            if self._box_refusal_rowed(rung):
+                continue
+            return rung
+        if RUNG_GIVE_UP not in self._rungs_done and fault_s > RUNG_AFTER_S[RUNG_GIVE_UP]:
+            return RUNG_GIVE_UP
         return None
 
+    def _box_refusal_rowed(self, rung: int) -> bool:
+        """Is this rung's BOX-SCOPED refusal already on the record this episode?
+
+        A box-scoped refusal spends no rung on purpose: the cooldown expires
+        and the rolling hour rolls, so the rung must still be able to fire
+        later. But an unspent rung is offered again on the very next tick,
+        `_row`'s once-per-(rung, outcome) dedupe swallows the identical
+        refusal, and the decision never reaches any other rung -- so one
+        `cooling-down` row for rung 1 held rung 3's give-up for a whole episode
+        exactly as the interlock did (finding 2 again, by the other scope).
+        What matters is the RECORD: once this rung's refusal is on a row,
+        offering it again writes nothing, and the tick is better spent asking
+        about the next rung. `_rowed` is cleared per episode, so this is a
+        per-episode answer like every other one here.
+        """
+        return any((rung, outcome) in self._rowed for outcome in _BOX_SCOPED_OUTCOMES)
+
     def _decide(self, rung: int, health: CameraHealth, now: float) -> dict[str, Any] | None:
-        """`camera_heal._decide`'s order: cooldown, floor, ceiling, interlock, act.
+        """`camera_heal._decide`'s ORDER -- cooldown, floor, ceiling, interlock,
+        act -- WITH THE SCOPE CORRECTION OF BRIEF 275's REVIEW, FINDING 2.
 
         The first refusal is the one recorded, which is the whole reason the
-        order is fixed and written down.
+        order is fixed and written down. What the review's ruling changes is
+        not that order but WHICH RUNGS each refusal is about:
+
+          * THE INTERLOCK IS RUNG-1-SCOPED. It says the brain's own actuator
+            acted on this camera, or that nobody can tell; neither is a fact
+            about the daemon restart and neither is a fact about giving up.
+          * THE RATE FLOOR, THE HOURLY CEILING AND THE COOLDOWN ARE
+            BOX-SCOPED, and they keep blocking ACTUATION -- rungs 1 and 2.
+          * RUNG 3 IS NOT AN ACTUATION. It is the give-up record -- "this needs
+            a person" -- so it is decided ABOVE the gates that bound actuation
+            and stays reachable past its threshold under every refusal scope,
+            including a store that cannot be read at all.
+
+        PRE-FIX: 80 minutes of outage past rung 3's threshold with the store
+        unreadable wrote ONE `refused-second-actuator-unreadable` row and then
+        nothing, for ever -- one non-spending refusal of rung 1 held the whole
+        ladder, so a box whose store socket had not yet bound could neither
+        escalate nor give up on a camera that was blind the whole time.
         """
         self._attempts = [t for t in self._attempts if now - t < HOUR_S]
         self._decided_fault_s = health.fault_s
+
+        if rung == RUNG_GIVE_UP:
+            return self._give_up(health, now)
 
         if self._cooldown_until is not None and now < self._cooldown_until:
             return self._row(rung, OUTCOME_COOLING_DOWN, health,
                              why="the ladder gave up on this camera and the cooldown holds",
                              extra={"cooldown_left_s": round(self._cooldown_until - now, 3)})
         self._cooldown_until = None
-
-        if rung == RUNG_GIVE_UP:
-            # RUNG 3: GIVE UP, LOUDLY, FOR A COOLDOWN. The rate gates below
-            # are about actuations and this one actuates nothing.
-            self._cooldown_until = now + COOLDOWN_S
-            self._rungs_done.add(rung)
-            log.critical(
-                "camera recovery: GIVING UP on the head camera after rungs 1 and 2. "
-                "It has been faulted (%s) for %.0f s, past %.3f s, and neither the app "
-                "way back nor the daemon restart brought a frame. Nothing further will "
-                "be attempted for %.0f s. This needs a person.",
-                health.state, health.fault_s, RUNG3_AFTER_S, COOLDOWN_S)
-            return self._row(rung, OUTCOME_COOLING_DOWN, health,
-                             why=("rungs 1 and 2 are spent and no fresh frame came; "
-                                  f"nothing further for {COOLDOWN_S:.0f} s"),
-                             extra={"cooldown_left_s": round(COOLDOWN_S, 3)})
 
         last = self._attempts[-1] if self._attempts else None
         if last is not None and (now - last) < MIN_ATTEMPT_GAP_S:
@@ -775,9 +950,64 @@ class CameraRecoveryLadder:
         if rung == RUNG_APP_WAY_BACK:
             blocked, why = self._second_actuator(now)
             if blocked is not None:
+                #: RUNG-1-SCOPED, AND THAT IS THE WHOLE OF FINDING 2's FIX:
+                #: this episode's rung 1 is over, and `_next_rung` offers rung 2
+                #: at its own threshold instead of offering rung 1 for ever.
+                #: Carried in `_blocked` and NOT in `_rungs_done` -- see
+                #: `_blocked`'s comment in `__init__` for the three readers that
+                #: tell "never ran" from "spent".
+                self._blocked.add(RUNG_APP_WAY_BACK)
                 return self._row(rung, blocked, health, why=why)
 
         return self._fire(rung, health, now)
+
+    def _give_up(self, health: CameraHealth, now: float) -> dict[str, Any] | None:
+        """RUNG 3: GIVE UP, LOUDLY, FOR A COOLDOWN. It actuates nothing.
+
+        Decided before the gates that bound actuation, because it is the record
+        that this camera needs a person and not an attempt on it: a box that has
+        spent its hourly ceiling, or whose store cannot be read, is exactly the
+        box that has to be able to say so. Once per episode -- it spends itself
+        -- and `_row`'s dedupe is the second guard on that.
+        """
+        self._cooldown_until = now + COOLDOWN_S
+        self._rungs_done.add(RUNG_GIVE_UP)
+        climb = self._climb_words()
+        log.critical(
+            "camera recovery: GIVING UP on the head camera: %s, and no fresh frame "
+            "came. It has been faulted (%s) for %.0f s, past %.3f s. Nothing further "
+            "will be attempted for %.0f s. This needs a person.",
+            climb, health.state, health.fault_s, RUNG3_AFTER_S, COOLDOWN_S)
+        return self._row(RUNG_GIVE_UP, OUTCOME_COOLING_DOWN, health,
+                         why=(f"{climb} and no fresh frame came; "
+                              f"nothing further for {COOLDOWN_S:.0f} s"),
+                         extra={"cooldown_left_s": round(COOLDOWN_S, 3)})
+
+    def _climb_words(self) -> str:
+        """WHAT THE CLIMB ACTUALLY DID, FOR RUNG 3's OWN SENTENCE AND LOG LINE.
+
+        The give-up row said "rungs 1 and 2 are spent" unconditionally, and the
+        log line said "neither the app way back nor the daemon restart brought
+        a frame". Both were true only while rung 3 was unreachable unless
+        rungs 1 and 2 had really walked -- and finding 2's fix makes rung 3
+        reachable with rung 1 blocked for the episode and never run, or with
+        both held by the hourly ceiling. A sentence that then reported a walk
+        that never happened would be a comment prescribing the report, which
+        is a defect this repo has shipped before. So the sentence is BUILT from
+        `_rungs_done` and `_blocked`, and the both-spent case keeps its exact
+        old words, because for that case they were right.
+        """
+        if {RUNG_APP_WAY_BACK, RUNG_DAEMON_RESTART} <= self._rungs_done:
+            return "rungs 1 and 2 are spent"
+        words = []
+        for rung in (RUNG_APP_WAY_BACK, RUNG_DAEMON_RESTART):
+            if rung in self._rungs_done:
+                words.append(f"rung {rung} is spent")
+            elif rung in self._blocked:
+                words.append(f"rung {rung} was blocked for this episode and never ran")
+            else:
+                words.append(f"rung {rung} never ran")
+        return "; ".join(words)
 
     # -- the interlock -----------------------------------------------------
 
@@ -863,6 +1093,21 @@ class CameraRecoveryLadder:
         return self._fire_app_way_back(health, now)
 
     def _fire_app_way_back(self, health: CameraHealth, now: float) -> dict[str, Any] | None:
+        """RUNG 1, FIRST PHASE: READ THE APP NAME. ONE REQUEST, AND NO ACTUATION.
+
+        The stop POST used to be issued in this same call, which made this
+        module's own "at most one request per tick" false on exactly the tick
+        that first touches the robot: brief 275's review measured 2 bounded
+        requests and a 6.0 s worst case at `timeout_s` 3.0 against a 1/15 s
+        tick. It is `_PHASE_STOP` now, one tick later (~1/pull_hz, 67 ms at
+        15 Hz), and nothing has been actuated when this call returns.
+
+        `now` IS DELIBERATELY UNUSED HERE: this phase starts no clock and sets
+        no ceiling, and the stop's ceiling is measured from the `now` of the
+        tick that actually posts it. The parameter stays for the symmetry
+        `_fire` dispatches on (`_fire_daemon(health, now)`), so the two rungs'
+        firing calls have one shape.
+        """
         app_url = f"{self.shell_base}{SHELL_STATUS_PATH}"
         status, body, error = self._get(app_url, self._cfg.timeout_s)
         if status != 200 or error is not None:
@@ -877,6 +1122,33 @@ class CameraRecoveryLadder:
                      "becomes permanent"))
         self._app = app
         self._steps.append(f"app read ({app})")
+        self._phase = _PHASE_STOP
+        return None
+
+    def _step_stop(self, health: CameraHealth, now: float) -> dict[str, Any] | None:
+        """RUNG 1, SECOND PHASE: THE STOP -- AND THE ONE PHASE THAT MAY ABANDON.
+
+        THE CAMERA MAY HAVE COME BACK IN THE TICK SINCE THE APP NAME WAS READ.
+        This is the only phase where that can be acted on: nothing has been
+        issued yet, so there is no stop that a start POST has to follow. Past
+        this point the walk owns the tick whatever the camera does, which is
+        `consider`'s own rule and the reason it is written there.
+
+        THE WINDOW IS 67 ms AT 15 Hz AND IT IS STILL HONOURED, because the
+        bound exists so that 11 of 11 self-healed outages are not restarted and
+        restarting a camera that came back inside the split is that same error
+        at a smaller scale. NO ROW on the abandon: nothing was issued, nothing
+        was decided that is not already rowed, and perception writes
+        `camera_recovered` for the return itself -- a `camera_recovery` row
+        here would be a second writer on one fact.
+        """
+        if health.state == CAMERA_OK or health.fault_since_ts is None:
+            log.warning(
+                "camera recovery: rung 1 ABANDONED before the stop -- the camera came "
+                "back (%s) in the tick between the app read and the stop POST, so "
+                "nothing was issued", health.state)
+            self._clear_walk()
+            return None
         # THE ACTUATION STARTS HERE: counted before the POST, so a POST that
         # lands and then raises cannot be uncounted.
         self._attempts.append(now)
@@ -918,6 +1190,8 @@ class CameraRecoveryLadder:
                  now: float) -> dict[str, Any] | None:
         """One step of the walk in flight. At most one request."""
         phase = self._phase
+        if phase == _PHASE_STOP:
+            return self._step_stop(health, now)
         if phase == _PHASE_SSH:
             return self._step_ssh(health, now)
         if phase == _PHASE_AWAIT_STOPPED:
@@ -1040,28 +1314,61 @@ class CameraRecoveryLadder:
 
     # -- the row ------------------------------------------------------------
 
+    def _clear_walk(self) -> None:
+        """CLEAR EVERY FIELD OF A WALK IN FLIGHT -- `_WALK_FIELDS`, one each.
+
+        AND IT IS NOT TIDINESS. Six of the twelve are read by `_row`
+        (`_started` as `elapsed_s`, `_steps`, `_app`, `_seq_before`,
+        `_since_ts` as `since`, `_decided_fault_s` as `fault_s`), so a value
+        left standing is published on the NEXT row -- which may be a refusal
+        that started no walk at all: an `elapsed_s` measured from a walk that
+        ended minutes ago, a `steps` list naming calls that decision never
+        made, and the one that shipped, a `since` naming the PREVIOUS outage on
+        a refusal belonging to a new episode. A figure about the wrong subject
+        is worse than an absent one, and every one of these fields is honestly
+        empty for a decision that did not walk.
+
+        THE PREVIOUS VERSION OF THIS CLEARED FOUR OF THE TWELVE under a comment
+        claiming it cleared them all, which is why the twelve are now a
+        declared tuple above and `vars()` is censused against it in the arms.
+        Called from `_verdict` (a walk that ended in a row) and from
+        `_step_stop` (a walk abandoned before it issued anything).
+        """
+        self._phase = None
+        self._rung = None
+        self._deadline = None
+        self._next_poll = 0.0
+        self._steps = []
+        self._app = None
+        self._started = None
+        self._seq_before = None
+        self._age_before_ms = None
+        self._since_ts = None
+        self._decided_fault_s = None
+        self._argv = ()
+
     def _verdict(self, outcome: str, health: CameraHealth, *, why: str,
                  extra: dict[str, Any] | None = None) -> dict[str, Any] | None:
         """End the walk and row its RESULT, never its attempt (decision 4)."""
-        rung = self._rung if self._rung is not None else RUNG_APP_WAY_BACK
+        rung = self._rung
+        #: NO `else RUNG_APP_WAY_BACK` FALLBACK ANY MORE, because it was
+        #: unreachable and an unreachable fallback is a second answer nobody
+        #: can check (brief 275's review, finding 5): every path into
+        #: `_verdict` is inside a walk, and `_fire` sets `_rung` one statement
+        #: before the walk's first request. It read as a tolerance for a
+        #: verdict outside a walk while really encoding "attribute any such row
+        #: to rung 1" -- the same fault as a stale field on a row, a figure
+        #: about the wrong subject. A caller outside a walk is a defect and
+        #: says so here.
+        if rung is None:
+            raise AssertionError(
+                "a verdict outside a walk: `_rung` is None, so there is no rung "
+                f"this {outcome!r} row belongs to")
         if outcome in (OUTCOME_FRAME_RETURNED, OUTCOME_NO_FRAME, OUTCOME_REFUSED_FIRING,
                        OUTCOME_UNAVAILABLE):
             self._rungs_done.add(rung)
         row = self._row(rung, outcome, health, why=why, extra=extra)
-        #: EVERY FIELD OF THE WALK IS CLEARED HERE, AND IT IS NOT TIDINESS.
-        #: `_started`, `_steps`, `_app` and `_seq_before` are read by `_row`;
-        #: a value left standing would be published on the NEXT row, which may
-        #: be a refusal that started no walk at all -- `elapsed_s` measured
-        #: from a walk that ended minutes ago, `steps` listing calls this
-        #: decision never made. A figure about the wrong subject is worse than
-        #: an absent one, and every one of these fields is honestly None for a
-        #: decision that did not walk.
-        self._phase = None
-        self._deadline = None
-        self._app = None
-        self._started = None
-        self._steps = []
-        self._seq_before = None
+        self._clear_walk()
         return row
 
     def _row(self, rung: int, outcome: str, health: CameraHealth, *, why: str,

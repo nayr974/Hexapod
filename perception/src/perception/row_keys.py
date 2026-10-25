@@ -2225,6 +2225,16 @@ TICK_SUMMARY_READS: frozenset[str] = frozenset({
 TICK_FAULT_WRITES: frozenset[str] = frozenset({
     "dark", "errors", "reports", "restart_requests", "restart_suppressions",
     "overruns",
+    #: BRIEF 275. `camera_recovery` rows written in this window, the counter
+    #: `tick.py`'s `WindowCounters.recovery_rows` holds. DECLARED HERE AND NOT
+    #: LEFT UNDECLARED: the landing that added the key read a survey saying
+    #: these sub-keys were not a declared surface, and they are -- this set
+    #: enumerated exactly the seven that existed, so it was 7 of 8 and nothing
+    #: redded, because its only consumer tested NON-MEMBERSHIP. The arm that
+    #: holds the equality is
+    #: `tests/rules/test_perception_camera_recovery.py::
+    #: test_the_faults_sub_keys_are_a_declared_surface_and_the_set_is_equal`.
+    "recovery_rows",
     # Task 39 Part F.3: store writes that failed after their retry, in this
     # window's terms -- a scalar beside the other five so a reader already
     # counting faults counts this one without learning a new shape. The full

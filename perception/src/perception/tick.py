@@ -1586,12 +1586,23 @@ class PerceptionTick:
                 "reports": c.fault_reports,
                 "restart_requests": c.restart_requests,
                 "restart_suppressions": c.restart_suppressions,
-                # BRIEF 275. Under `faults` and not at the top level on
-                # purpose: this dict's sub-keys are not a declared surface
-                # (`TICK_FAULTS` is the only constant over it), where a new
-                # TOP-LEVEL key would have to be added to `TICK_SUMMARY_WRITES`
-                # in BOTH key modules and to the fixtures that assert the row's
+                # BRIEF 275. Under `faults` and not at the top level because
+                # this is a fault count beside the other seven, and because a
+                # new TOP-LEVEL key has to be added to `TICK_SUMMARY_WRITES` in
+                # BOTH key modules and to the fixtures that assert the row's
                 # keys EQUAL that set.
+                #
+                # THE SUB-KEYS ARE A DECLARED SURFACE TOO, and this comment
+                # said they were not until brief 275's review retracted the
+                # survey behind it: `TICK_FAULT_WRITES`, in both key modules,
+                # enumerates exactly these eight -- `recovery_rows` among them
+                # since that retraction -- and `TICK_FAULTS` is the constant for
+                # the key this dict HANGS ON, not the only constant over it.
+                # `tests/rules/test_perception_camera_recovery.py::
+                # test_the_faults_sub_keys_are_a_declared_surface_and_the_set_is_equal`
+                # holds this dict EQUAL to that set; before it, the only
+                # consumer tested non-membership and a 7-of-8 declaration
+                # redded nothing.
                 "recovery_rows": c.recovery_rows,
                 "overruns": c.overruns,
                 # TASK 39 PART F.3. Store writes that failed after their retry
