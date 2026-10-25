@@ -255,3 +255,69 @@ only reason anyone knows it was there. A green docs push would have left a
 262 MB venv in a worktree indefinitely, and the next `uv run` without guards
 would have resolved against it instead of the live venv -- which is how the
 2026-10-13 fault produces a suite that passes against the wrong tree.
+
+## 7. A date literal in this file's tests was a fuse, six days long
+
+**Found by gx10-1's gates282, 2026-10-25**, as four CALENDAR FINDINGS identical
+at +30, +180 and +400 days, one of them reading `tests/test_census.py:181
+ValueError: substring not found`:
+`test_TURNS_COUNTS_EVERY_DECLARED_SOURCE_AND_NAMES_THE_NULL`,
+`test_GATES_PRINTS_ITS_KEY_LIST_BEFORE_ITS_COUNTS`,
+`test_PRESENCE_COUNTS_BOTH_EVENTS_WITH_THE_RUNGS_TYPE`,
+`test_EVENTS_PRINTS_THE_NULL_BUCKET_FIRST`.
+
+**The cause.** The file pinned its query window as literals -- `START, END =
+"2026-10-01T00:00:00", "2026-11-01T00:00:00"` and `AT = 2026-10-20` -- while
+`Store.append` stamps `ts` from the clock the suite runs under. A shifted run
+seeded rows outside the window it then asked for, every subcommand printed no
+buckets, and `out.index("$.event")` raised. A calendar fault wearing a parse
+error's clothes.
+
+**It was not a test-clock artefact, and this box called it one.** gx10-1
+measured the real bound at `origin/main` 2e926865: +6 days 1 passed, **+7 days
+4 failed**. The four tests go red under plain `make test` on EVERY receipt on
+BOTH boxes from **2026-11-01T00:00:00Z**, six days out. The narrower reading
+was this box's and the planning session corrected it; the rule line and
+incident are at `0bd859f3`.
+
+**How it got in, in the rule's own words.** 248's receipt was LIGHT, and
+test-clock runs only in FULL -- so no gate on this box ever walked the seam the
+file introduced. CLAUDE.md already says a `tests/` fix to a clock seam is
+proven by `make test-clock` in the worktree and that the LIGHT receipt is
+protocol only. The LIGHT receipt was taken and nothing else was.
+
+**The fix: no stamp in the file is written down.** The fixture stamps `now` in
+the subject's own clock domain, and the window is read back FROM THE SEEDED
+ROWS -- `min`/`max` of `ts` across `turns` and `ledger`, bracketed by a day
+either side.
+
+The planning session prescribed `END = now+1d, START = END-31d, AT relative`,
+and this box deviated with the reason stated before acting; the deviation was
+accepted as the rule's own wording ("derives its day from the row it seeds").
+**A window computed from `now` independently of the writer is a SECOND CLOCK
+READ**, and two reads can disagree on a slow run or across a boundary second --
+which is the trailing-`Z` trap `census.bounds()` exists for in this very tool.
+Deriving from the row cannot drift past it by construction. A store with no
+rows, and a store that is not there at all, fall back to a window around now,
+so the refusal arm still refuses for its own reason rather than for a usage
+error in the fixture.
+
+**Seen to fail before it was trusted.** The PRE-FIX file, run at +7 days,
+fails exactly the four tests gates282 named; at +400 the same four. The fixed
+file passes 17 at +6, +7, +8, +45, +30, +180 and +400.
+
+No ARTEFACTS entry was added. An artefact entry would have recorded that the
+suite is expected to fail here, which is the opposite of the repair.
+
+**The proof, from this worktree** (`/home/ryan/build/wt-248clock`, so no other
+tree could change under the gate):
+
+    === +30 days ===   OK: the 5 known artefacts and nothing else
+    === +180 days ===  OK: the 5 known artefacts and nothing else
+    === +400 days ===  OK: the 5 known artefacts and nothing else
+    test-clock: no literal in tests/ is inside a window the clock is
+      walking towards, out to 400 days.
+
+The verdict is `--check`'s own line, never a `grep -c '^FAILED '`: an anchored
+FAILED count reads 5 both when the five known artefacts fail and when five
+OTHER tests do.
