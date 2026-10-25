@@ -100,42 +100,91 @@ log = logging.getLogger(__name__)
 # THE BOUND, AND WHERE IT CAME FROM
 # =====================================================================
 
-#: BRIEF 275 STEP 1's BOUND, AND THE RULE SENTENCE IS THE DERIVATION:
+#: BRIEF 275 STEP 1's BOUND, RE-DERIVED BY THE 2026-10-25 15:35Z AND 16:12Z
+#: AMENDMENTS. THE RULE SENTENCE IS THE DERIVATION:
 #:
-#:   the bound is the MAXIMUM time-to-close over the 11 outages that closed on
-#:   a genuinely fresh frame with no evidenced human intervention, so that
-#:   11 of 11 self-healed outages are not restarted.
+#:   the bound is the MAXIMUM time-to-close over the MERGED episodes that
+#:   closed on a genuinely fresh frame with no evidenced intervention, plus one
+#:   tick interval, so that every qualifying self-heal in the record is
+#:   STRICTLY below it and none of them is restarted.
 #:
-#: Census of 2026-10-25 over the 47 distinct `camera_fault.$.since` all-time
-#: (results 272's query, each outage's per-row truth re-derived by 274's step
-#: 0). The 11 self-heal durations, `camera_recovered.$.at` minus `$.since`:
-#: 29.416 30.179 30.682 36.293 36.409 40.835 46.808 48.543 48.787 49.325
-#: 108.604 s. A ladder armed at `t > 108.604` restarts 0 of 11 of them; at
-#: 49.325 (the second largest) or at 272's stale 60.348 it restarts 1 of 11.
+#: THE SUBJECT IS A MERGED EPISODE, AND THAT IS WHY THE BOUND MOVED. The
+#: quantity this ladder compares is `health.fault_s`, anchored at the first
+#: fault and cleared only by a fresh frame: `ingest_head._recompute` re-anchors
+#: only when `was == CAMERA_OK` (`ingest_head.py:1522`, blob f8d9b8ad, with the
+#: hold at `:1499`), so a `dark`->`error` or `frozen`->`error` succession
+#: inside one process is ONE episode to this code however many
+#: `camera_fault.$.since` keys it wrote. The record's 47 recorded outages are
+#: 39 merged episodes; a bound derived over the 47 was a bound measured on a
+#: quantity this code cannot read.
 #:
-#: THREE THINGS THAT ARE TRUE AND UNFLATTERING, kept here because a threshold
+#: THE ARITHMETIC IN FULL, because it is the one thing a later reader must not
+#: have to reconstruct:
+#:
+#:      maximum qualifying merged episode  M = 205.663 s
+#:      one tick interval                  T = 1 / pull_hz = 1 / 14.0
+#:                                           = 0.0714285714... s
+#:      M + T = 205.73442857...  ->  BOUND_S = 205.734  (3 dp; the rounding
+#:                                           goes DOWN, which is what keeps
+#:                                           M < BOUND_S true)
+#:      margin = BOUND_S - M = 0.071 s
+#:
+#: THE MARGIN IS A SAMPLING INTERVAL AND NOT SAFETY SLACK -- the 15:37Z
+#: amendment's own words are "no physical safety margin is intended". `T` is
+#: the cadence at which this ladder SAMPLES `fault_s`: `Config.period_s` is
+#: `1.0 / pull_hz` (`ingest_head.py:405-406`, blob f8d9b8ad) and `tick()` calls
+#: `consider` once per tick (`tick.py:1388`, blob 5f9c49a3). The margin exists
+#: so that "the maximum is rung 0" is a STRICT inequality instead of a float
+#: equality, and for nothing else: a false rung-0/rung-1 boundary costs one way
+#: back on a camera that was about to heal. THE MEASURED ACTUAL TICK PERIOD IS
+#: 0.088 s -- the loop never reaches 14 Hz -- so the margin is SHORTER than one
+#: real tick and may not be read as a tick of slack. It is built from the LIVE
+#: `pull_hz` 14.0 while this module's default is 15.0; at 15.0 the margin is
+#: 0.067 s, which changes its size and never its sign.
+#:
+#: WHAT IS EXCLUDED, NAMED, because an unnamed exclusion is not a population:
+#:
+#: (1) THE 267.947 s EPISODE IS OUT OF THE POPULATION, on the COLD-START
+#:     ground alone (16:12Z). Its span opens 8 ms after the `tick_started`
+#:     that ends a seven-hour perception outage: a cold start finding no
+#:     frames, not a camera stalling under watch, and the camera stalling
+#:     under watch is what this bound protects. It is NOT excluded on its
+#:     frame-identity reading -- that reading would equally invalidate the
+#:     108.604 s episode which set the landed bound and which still qualifies.
+#: (2) THE 169.929 s EPISODE FAILS QUALIFICATION, measured and not assumed: an
+#:     `app_restart_requested` row sits 0.108 s inside the predecessor half of
+#:     its merged span, so that camera's return followed an intervention and
+#:     was never a self-heal. Immaterial to the maximum, which is above it, and
+#:     recorded because the old census counted it as one.
+#:
+#: TWO THINGS THAT ARE TRUE AND UNFLATTERING, kept here because a threshold
 #: whose weaknesses live only in a results file is a threshold whose next
 #: reader does not know them:
 #:
-#: (a) THE DISTRIBUTION DOES NOT SEPARATE SELF-HEALS FROM STALLS. The
-#:     self-heal band is [29.416, 108.604] s and 11 of the 36 non-self-heal
-#:     outages have their time-to-first-fresh-frame (or censored row span)
-#:     INSIDE that band -- 31.321, 33.460, 33.836, 36.673, 39.886, 43.955,
-#:     55.382, 60.379, 96.558, 98.835, 105.875 s. So this is a PROTECTION
-#:     FLOOR and not a predictor: it says which outages must not be touched,
-#:     and says nothing about which of the rest a restart would have fixed.
-#: (b) THE ROW THAT SETS IT IS A FRAGMENTATION ARTEFACT. The 108.604 s outage
-#:     ($.since 2026-09-15T03:22:22.527Z) is a NEW perception child finding
-#:     the camera already faulted 4 ms after its own `tick_started` -- brief
-#:     274 step 2's defect, the second half of the 105.875 s outage that
-#:     starts 113.002 s earlier. It is KEPT deliberately: the live ladder
-#:     reads the child's own `$.since` (`CameraHealth.fault_since_ts`) and will
-#:     see fragments exactly the same way, so a bound derived without them
-#:     would be a bound measured on a quantity the code cannot read.
-#: (c) THE ALTERNATIVES WERE MEASURED AND REJECTED. 49.325 s protects 10 of
-#:     11; 221.606 s (the fragment pair merged: 108.604 + 113.002) protects
-#:     11 of 11 and buys +113.002 s of blindness on every stall.
-BOUND_S = 108.604
+#: (a) THE DISTRIBUTION DOES NOT SEPARATE SELF-HEALS FROM STALLS. Episodes
+#:     that never healed on their own sit inside the qualifying band, so this
+#:     is a PROTECTION FLOOR and not a predictor: it says which episodes must
+#:     not be touched and says nothing about which of the rest a restart would
+#:     have fixed. The band and the overlap are in results 275, dated.
+#: (b) THE EPISODE THAT USED TO SET IT IS A FRAGMENTATION ARTEFACT, AND
+#:     MERGING DOES NOT ABSORB IT. The 108.604 s episode ($.since
+#:     2026-09-15T03:22:22.527Z) is a NEW perception child finding the camera
+#:     already faulted 4 ms after its own `tick_started` -- brief 274 step 2's
+#:     defect, the second half of the 105.875 s outage that starts 113.002 s
+#:     earlier -- and a new process's `_fault_since` is `None`, so this ladder
+#:     cannot see across that split either. It is KEPT deliberately, for the
+#:     same reason the merge is made: the live ladder reads the child's own
+#:     `$.since` (`CameraHealth.fault_since_ts`) and sees exactly what the
+#:     derivation saw. `MIN_ATTEMPT_GAP_S` below is what pays for it.
+#:
+#: NO CENSUS LIVES IN THIS FILE (the 15:37Z amendment). The rung projection,
+#: the population, the blindness trade and the per-episode table are in
+#: `docs/results/275-the-boxes-fix-the-camera-themselves.md`, part 1 (the
+#: census and the bound), each figure labelled with the bound and population it
+#: was projected under. A comment restating a census went stale twice in one
+#: day; this one states the bound's own arithmetic and points at the dated file
+#: for everything projected FROM it.
+BOUND_S = 205.734
 #: `brain.body.camera_heal.WRITER`, the `writer` column every row of the
 #: brain's own camera actuator carries. Spelled here and not imported, for the
 #: reason every other mirrored name in this package is: `perception` takes no
@@ -147,9 +196,10 @@ BRAIN_CAMERA_HEAL_WRITER = "brain.body.camera_heal"
 #: THE BOUND'S RULE SENTENCE, ON EVERY ROW. One string, so the row, this
 #: module's docstring and the results file quote the same sentence.
 BOUND_RULE = (
-    "the bound is the MAXIMUM time-to-close over the 11 outages that closed on a "
-    "genuinely fresh frame with no evidenced human intervention, so that 11 of 11 "
-    "self-healed outages are not restarted"
+    "the bound is the MAXIMUM time-to-close over the MERGED episodes that closed on "
+    "a genuinely fresh frame with no evidenced intervention, plus one tick interval, "
+    "so that every qualifying self-heal in the record is strictly below it and none "
+    "of them is restarted"
 )
 
 # =====================================================================
@@ -188,12 +238,20 @@ DAEMON_CEILING_S = 90.0
 #: fresh frame rung 1 ends with.
 RUNG2_BUDGET_S = DAEMON_CEILING_S + CAMERA_CEILING_S  # 150.0
 
-#: THE THREE THRESHOLDS. Each rung waits for the one below it to have had its
+#: THE THREE THRESHOLDS, BY SHAPE AND NOT BY FIGURE (brief 275's 2026-10-25
+#: 15:37Z amendment). Each rung waits for the one below it to have had its
 #: whole budget, so a rung never fires while the previous one could still be
-#: working: 108.604, 318.604, 468.604 s. These are the numbers the census
-#: replayed the 47 outages against (rung 0: 28, rung 1: 6, rung 2: 0 under the
-#: pessimistic assumption that nothing the ladder does changes the outcome,
-#: rung 3: 13).
+#: working: `BOUND_S`, `BOUND_S + 210` (`RUNG1_BUDGET_S`) and `BOUND_S + 360`
+#: (`RUNG1_BUDGET_S + RUNG2_BUDGET_S`). Not one of the three is a literal, and
+#: the two offsets are the hand tool's own ceilings summed above.
+#:
+#: THERE IS NO CENSUS IN THIS COMMENT AND THAT ABSENCE IS THE POINT. `BOUND_S`
+#: is derived in `docs/results/275-the-boxes-fix-the-camera-themselves.md`,
+#: part 1 (the census and the bound), and the per-rung projection of the
+#: record's episodes lives in that same file, each figure carrying the bound
+#: and the population it was projected under. The census that used to stand
+#: here went stale twice in one day: a dated figure belongs in the file that
+#: dates it, beside its own denominator.
 RUNG1_AFTER_S = BOUND_S
 RUNG2_AFTER_S = BOUND_S + RUNG1_BUDGET_S
 RUNG3_AFTER_S = BOUND_S + RUNG1_BUDGET_S + RUNG2_BUDGET_S
@@ -234,10 +292,18 @@ HOUR_S = 3600.0
 #: which are one physical outage split by a perception restart (brief 274 step
 #: 2's defect, and note (b) on `BOUND_S`). Two outage STARTS closer together
 #: than that known fragmentation therefore get ONE actuation and not two,
-#: which is the right answer because they are one outage. The measured minimum
-#: gap between any two of the 47 starts is 69.43 s and three of the measured
-#: gaps fall under this floor (69.43, 76.491, 107.283 s), all of them pairs of
-#: the same shape.
+#: which is the right answer because they are one outage.
+#:
+#: ONE MEASURED GAP FALLS UNDER THIS FLOOR, NOT THREE, and the count moved with
+#: the 15:35Z amendment's subject rather than with the data. Over the 39 MERGED
+#: episode starts the minimum gap is still 69.430 s and it is the only one
+#: under the floor; the other two this comment used to name, 76.491 s and
+#: 107.283 s, are now INSIDE merged episodes and are not gaps between starts at
+#: all. THE FLOOR'S OWN VALUE SURVIVES THE MERGE UNCHANGED, which is why it is
+#: still 113.002: that pair is split by a perception restart (`tick_started
+#: 2026-09-15T03:22:22.523Z`) and a new process's `_fault_since` is `None`, so
+#: merging cannot join it and the fragmentation this floor exists for is still
+#: in the record.
 #:
 #: AND IT IS STRICTLY BELOW `RUNG1_BUDGET_S` (210 s) ON PURPOSE, so it can
 #: never refuse the ladder's own designed escalation: rung 2's threshold is
@@ -858,9 +924,23 @@ class CameraRecoveryLadder:
         per episode, because it spends itself.
 
         THE EARLY `return None` RESTS ON ONE FACT: the thresholds are strictly
-        increasing (108.604 < 318.604 < 468.604, the values
+        increasing (`BOUND_S` < `BOUND_S + 210` < `BOUND_S + 360`, the values
         `test_the_rung_budgets_are_the_hand_tools_own_ceilings` pins), so if the
         lowest rung still available is not due, nothing above it is either.
+
+        THE TWO COMPARISONS BELOW ARE ONE SENSE, written down because they read
+        differently: rungs 1 and 2 `return None` while
+        `fault_s <= RUNG_AFTER_S[rung]`, and rung 3 is offered while
+        `fault_s > RUNG_AFTER_S[RUNG_GIVE_UP]`. Those are complements, not two
+        senses -- at every rung the threshold VALUE is the rung below, and
+        firing needs an age STRICTLY past it. `BOUND_S` carries a margin of one
+        tick interval for exactly that reason (brief 275's 15:35Z amendment):
+        the landed 108.604 s WAS the maximum qualifying self-heal, the same
+        double bit for bit, so the boundary rested on a float equality holding.
+        `test_the_bound_is_driven_from_both_sides_through_the_production_path`
+        drives both sides of it, and
+        `test_the_bound_is_strictly_above_the_census_maximum_and_the_rule_sentence_travels`
+        reds if a re-derivation ever sets the two equal again.
         """
         for rung in (RUNG_APP_WAY_BACK, RUNG_DAEMON_RESTART):
             if rung in self._rungs_done or rung in self._blocked:
@@ -1135,8 +1215,8 @@ class CameraRecoveryLadder:
         `consider`'s own rule and the reason it is written there.
 
         THE WINDOW IS 67 ms AT 15 Hz AND IT IS STILL HONOURED, because the
-        bound exists so that 11 of 11 self-healed outages are not restarted and
-        restarting a camera that came back inside the split is that same error
+        bound exists so that no qualifying self-heal in the record is restarted
+        and restarting a camera that came back inside the split is that same error
         at a smaller scale. NO ROW on the abandon: nothing was issued, nothing
         was decided that is not already rowed, and perception writes
         `camera_recovered` for the return itself -- a `camera_recovery` row

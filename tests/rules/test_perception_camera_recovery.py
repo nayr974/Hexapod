@@ -352,27 +352,92 @@ def _iso(epoch: float) -> str:
 # 1. the numbers: the bound, the budgets, the rate invariant
 # =====================================================================
 
+#: THE MAXIMUM QUALIFYING MERGED EPISODE, AND IT IS A NAMED CONSTANT HERE SO
+#: THAT A RE-DERIVATION CANNOT QUIETLY SET THE BOUND EQUAL TO IT AGAIN.
+#: Brief 275's 2026-10-25 15:35Z amendment derives the bound over MERGED
+#: episodes, because the quantity the ladder compares is `health.fault_s` --
+#: anchored at the first fault and cleared only by a fresh frame, so a fragment
+#: and its successor are ONE episode to it (`ingest_head._recompute`'s
+#: `was == CAMERA_OK` re-anchor guard). Its 16:12Z amendment then excludes the
+#: one 267.947 s episode on the COLD-START ground: that span opens 8 ms after
+#: the `tick_started` that ends a seven-hour perception outage, so it is a cold
+#: start finding no frames rather than a camera stalling under watch, and the
+#: latter is the population this bound protects.
+MAX_QUALIFYING_MERGED_S = 205.663
 
-def test_the_bound_is_the_census_maximum_and_the_rule_sentence_travels_with_it():
-    """BRIEF 275 STEP 1. The bound is 108.604 s because that is the MAXIMUM
-    time-to-close over the 11 outages that closed on a genuinely fresh frame
-    with no evidenced human intervention -- so 11 of 11 self-healed outages are
-    not restarted. The eleven, from the census of 2026-10-25 over the 47
-    distinct `camera_fault.$.since` all-time.
+#: THE MARGIN'S UNIT, AND IT IS A SAMPLING INTERVAL AND NOT A SAFETY MARGIN.
+#: `Config.period_s` is `1.0 / pull_hz` and the live `pull_hz` is 14.0, so the
+#: ladder reads `health.fault_s` once every 0.0714285714... s; that is the
+#: granularity at which a threshold crossing can be observed at all, which is
+#: what makes "the maximum is rung 0 and the bound is strictly above it" a
+#: well-defined statement. THE MEASURED ACTUAL TICK PERIOD IS 0.088 s (mean
+#: over 1,279 healthy-camera `tick_summary` windows in the 24 h to 2026-10-25,
+#: relayed from the 275 merged-bound record), so this interval is SHORTER than
+#: one real tick and nobody may read the margin as one real tick of slack.
+#: Brief 275's 15:37Z amendment in its own words: "no physical safety margin is
+#: intended".
+TICK_INTERVAL_S = 1.0 / 14.0
+MEASURED_TICK_PERIOD_S = 0.088
+
+
+def test_the_bound_is_strictly_above_the_census_maximum_and_the_rule_sentence_travels():
+    """BRIEF 275 STEP 1 UNDER THE 2026-10-25 15:35Z AND 16:12Z AMENDMENTS.
+
+    THE BOUND IS STRICTLY ABOVE THE MAXIMUM, AND THAT IS THE WHOLE POINT OF
+    THE MARGIN. The landed 108.604 s WAS the maximum, bit for bit -- the same
+    IEEE double `0x405b26a7ef9db22d` as the episode that set it -- so "the
+    maximum is rung 0" rested on `_next_rung`'s `<=` and on a float equality
+    holding. One tick interval of margin makes it an inequality instead, and
+    THIS ARM IS WHAT A FUTURE RE-DERIVATION THAT SETS THEM EQUAL REDS AGAINST.
+
+    FLOAT IS SAFE HERE AND THAT IS NOT LEFT AS AN ASSUMPTION, because the
+    defect being fixed is precisely a bit-identity: the margin is 0.071 s
+    against an ulp of ~5.7e-14 at this magnitude, twelve orders of magnitude of
+    room, so no `Decimal` is needed to tell 205.734 from 205.663.
+
+    The figures are relayed from results 275 part 1 (the census, the bound) and
+    the 275 merged-bound record; this file is not where they are derived.
     """
-    self_heals = [29.416, 30.179, 30.682, 36.293, 36.409, 40.835,
-                  46.808, 48.543, 48.787, 49.325, 108.604]
-    assert len(self_heals) == 11
-    assert BOUND_S == max(self_heals)
-    #: THE ARM THAT PROTECTS THE ELEVEN, as arithmetic: none of them is past
-    #: the bound, so none of them would have been touched.
-    assert [d for d in self_heals if d > BOUND_S] == []
-    #: and the two rejected alternatives each restart one of the eleven
-    assert len([d for d in self_heals if d > 49.325]) == 1
-    assert len([d for d in self_heals if d > 60.348]) == 1
-    #: the rule sentence is one string and it is on every row
+    #: THE QUALIFYING MERGED SELF-HEALS, in the population the bound protects:
+    #: a fresh close with a new salt and no evidenced intervention inside the
+    #: merged span.
+    qualifying = [30.179, 36.293, 36.409, 40.835, 48.543, 48.787,
+                  107.173, 108.604, MAX_QUALIFYING_MERGED_S]
+    assert len(qualifying) == 9
+    assert max(qualifying) == MAX_QUALIFYING_MERGED_S
+
+    #: THE TWO CANDIDATES THAT ARE NOT IN THAT LIST, each for its own named
+    #: reason, because a population with silent exclusions is not a population:
+    #:  * 267.947 s is out of the POPULATION (16:12Z) -- a cold start 8 ms
+    #:    after the `tick_started` that ended a seven-hour perception outage.
+    #:    It is NOT excluded on its frame-identity reading, because that
+    #:    reading would also invalidate the 108.604 s episode which set the
+    #:    landed bound and still qualifies here.
+    #:  * 169.929 s FAILS qualification -- an `app_restart_requested` row sits
+    #:    0.108 s inside the predecessor's half of the merged span, so that
+    #:    camera's return followed an intervention and was never a self-heal.
+    #:    Immaterial to the maximum, recorded because the old census called it
+    #:    a self-heal.
+    assert 267.947 not in qualifying and 169.929 not in qualifying
+
+    #: THE INEQUALITY, STRICTLY. This is the arm the ruling asks for.
+    assert BOUND_S > max(qualifying), (
+        f"BOUND_S {BOUND_S} is not STRICTLY above the maximum qualifying merged "
+        f"episode {max(qualifying)}. A bound EQUAL to the maximum is the defect "
+        f"brief 275's 15:35Z amendment removed: 108.604 and its own episode were "
+        f"the same double, bit for bit, so the boundary rested on a float equality")
+    assert BOUND_S == round(MAX_QUALIFYING_MERGED_S + TICK_INTERVAL_S, 3)
+    assert BOUND_S - max(qualifying) == pytest.approx(0.071, abs=5e-4)
+    #: AND THE MARGIN IS SHORTER THAN ONE REAL TICK, so it cannot be mistaken
+    #: for slack: it buys a well-defined comparison and nothing else.
+    assert 0.0 < BOUND_S - max(qualifying) < MEASURED_TICK_PERIOD_S
+    #: THE ARM THAT PROTECTS THEM ALL, as arithmetic: `_next_rung` fires only on
+    #: an age STRICTLY past the threshold, so not one of these is touched.
+    assert [d for d in qualifying if d > BOUND_S] == []
+    #: the rule sentence is one string, it carries no figure, and it is on every
+    #: row
     assert "MAXIMUM time-to-close" in cr.BOUND_RULE
-    assert "11 of 11" in cr.BOUND_RULE
+    assert "MERGED" in cr.BOUND_RULE
 
 
 def test_the_rung_budgets_are_the_hand_tools_own_ceilings():
@@ -393,10 +458,19 @@ def test_the_rung_budgets_are_the_hand_tools_own_ceilings():
     #: measurement lands in one place.
     assert "DAEMON_CEILING_S" in cr.__all__
     assert cr.RUNG2_BUDGET_S == cr.DAEMON_CEILING_S + cr.CAMERA_CEILING_S == 150.0
-    #: and each rung waits for the one below to have had its whole budget
-    assert RUNG1_AFTER_S == BOUND_S == 108.604
-    assert RUNG2_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S == 318.604
-    assert RUNG3_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S + cr.RUNG2_BUDGET_S == 468.604
+    #: and each rung waits for the one below to have had its whole budget.
+    #: `pytest.approx` ON THE TWO DERIVED THRESHOLDS AND NOT ON THE BOUND, and
+    #: the asymmetry is a reading and not a convenience: `BOUND_S` is a 3-dp
+    #: literal and is exact, while `205.734 + 210.0` is the double
+    #: 415.73400000000004, so the 415.734 / 565.734 the 16:12Z amendment names
+    #: are the DECIMAL values of the sums and not the doubles. Both halves are
+    #: asserted -- the derivation exactly, the figure to 1e-6 -- so neither a
+    #: changed offset nor a changed bound can pass here.
+    assert RUNG1_AFTER_S == BOUND_S == 205.734
+    assert RUNG2_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S
+    assert RUNG2_AFTER_S == pytest.approx(415.734)
+    assert RUNG3_AFTER_S == BOUND_S + cr.RUNG1_BUDGET_S + cr.RUNG2_BUDGET_S
+    assert RUNG3_AFTER_S == pytest.approx(565.734)
 
 
 def test_the_floor_and_the_cap_leave_the_ceiling_reachable():
@@ -416,7 +490,10 @@ def test_the_floor_and_the_cap_leave_the_ceiling_reachable():
         f"oldest attempt leaves the rolling window before the cap is reached")
     #: AND THE FLOOR IS STRICTLY BELOW THE LADDER'S OWN ESCALATION GAP, or it
     #: would refuse rung 2 on a near miss of a few milliseconds for ever.
-    assert MIN_ATTEMPT_GAP_S < RUNG2_AFTER_S - RUNG1_AFTER_S == cr.RUNG1_BUDGET_S
+    assert MIN_ATTEMPT_GAP_S < RUNG2_AFTER_S - RUNG1_AFTER_S
+    #: approx on the DIFFERENCE for the same reason the thresholds carry it:
+    #: 415.73400000000004 - 205.734 is 210.00000000000003
+    assert RUNG2_AFTER_S - RUNG1_AFTER_S == pytest.approx(cr.RUNG1_BUDGET_S)
     #: neither number is `camera_heal`'s: the STRUCTURE is ported, the numbers
     #: are this census's
     from brain.body import camera_heal as ch
@@ -570,7 +647,7 @@ def test_the_health_stand_in_carries_what_the_real_one_does():
 def test_an_outage_below_the_bound_is_never_touched(monkeypatch, pi):
     """THE ARM THAT PROTECTS THE ELEVEN SELF-HEALS, by the production path.
 
-    The longest self-heal in the record ran 108.604 s. This drives the stall
+    The longest qualifying merged self-heal ran 205.663 s. This drives the stall
     fixture for 100 s of outage -- inside the bound, past `dark_after_s`, with
     `camera_fault` rows already flowing -- and asserts the ladder issued
     nothing and wrote nothing. A ladder that fires here restarts a camera that
@@ -597,11 +674,66 @@ def test_an_outage_below_the_bound_is_never_touched(monkeypatch, pi):
     assert tick.counters.recovery_rows == 0
 
 
+def test_the_bound_is_driven_from_both_sides_through_the_production_path(pi):
+    """THE BOUNDARY, FROM BOTH SIDES, THROUGH `consider` AND NOT `_next_rung`.
+
+    Brief 275's 2026-10-25 15:35Z amendment: "an arm drives the boundary from
+    both sides (the maximum itself is rung 0; maximum plus two ticks fires)".
+    It is driven through the public call `tick.py` makes once per tick, so what
+    is pinned is the BEHAVIOUR and not `_next_rung`'s shape, and the robot is
+    `FakeRobot` on loopback -- its own call list is the instrument for "did the
+    ladder touch it", and it cannot be the real Pi.
+
+    THE TWO COMPARISONS IN `_next_rung` ARE ONE SENSE, and this arm is where
+    that is visible rather than discovered. Rungs 1 and 2 return None while
+    `fault_s <= RUNG_AFTER_S[rung]`; rung 3 is offered while
+    `fault_s > RUNG_AFTER_S[RUNG_GIVE_UP]`. Those are complements, so at all
+    three the threshold VALUE is the rung below and firing needs a strictly
+    greater age. The margin is what makes that boundary well defined: no
+    recorded episode's duration lands on it.
+    """
+    bot = pi()
+    clock = FakeClock()
+    ladder, _cfg = _ladder(bot, clock, run_ssh=SshRecorder())
+
+    #: SIDE ONE, THE MAXIMUM QUALIFYING EPISODE ITSELF: RUNG 0, AND THE ROBOT
+    #: IS NOT TOUCHED. 205.663 s is the merged 2026-09-14T05:23:10.690Z episode
+    #: whose camera came back on a fresh frame with nothing done to it.
+    assert ladder.consider(_FaultedHealth(CAMERA_ERROR, MAX_QUALIFYING_MERGED_S),
+                           None) is None
+    #: SIDE ONE AGAIN, THE BOUND ITSELF: also rung 0. The `<=` is load-bearing
+    #: and it is pinned here instead of left to a reader of `_next_rung`.
+    assert ladder.consider(_FaultedHealth(CAMERA_ERROR, BOUND_S), None) is None
+    assert ladder.attempts == 0 and ladder.rows == 0, (
+        f"the ladder acted at or below the bound: attempts {ladder.attempts}, "
+        f"rows {ladder.rows}")
+    assert bot.calls == [], f"the ladder touched the robot at the bound: {bot.calls}"
+    assert bot.stops == 0 and bot.started == []
+
+    #: SIDE TWO, THE MAXIMUM PLUS TWO TICK INTERVALS: IT FIRES. Two and not one
+    #: because the ruling asks for two -- one interval is also strictly above
+    #: the 3-dp bound (205.663 + 1/14 = 205.73442... > 205.734), so two is the
+    #: side that holds under either rounding.
+    fires_at = round(MAX_QUALIFYING_MERGED_S + 2.0 * TICK_INTERVAL_S, 3)
+    assert fires_at == 205.806 and fires_at > BOUND_S
+    health = _FaultedHealth(CAMERA_ERROR, fires_at)
+    #: the firing tick is the APP READ and writes no row -- one request per
+    #: tick, the stop is its own phase -- so there is no POST on it.
+    assert ladder.consider(health, None) is None
+    #: and the next tick posts the stop, which is the actuation itself
+    assert ladder.consider(health, None) is None
+    assert ladder.attempts == 1, (
+        f"the ladder did not fire two tick intervals past the maximum "
+        f"({fires_at} s against a bound of {BOUND_S} s)")
+    assert bot.stops == 1, f"rung 1 did not post the stop: {bot.calls}"
+    assert [p for m, p in bot.calls if m == "POST"] == [STOP_PATH], bot.calls
+
+
 def test_the_2026_10_23_stall_reaches_rung_1_at_the_bound_and_walks_the_way_back(
         monkeypatch, pi):
     """THE BRIEF'S OWN FIXTURE, AND THE WHOLE POINT OF 275.
 
-    A frozen camera, then a refused fetch, driven past 108.604 s: rung 1 reads
+    A frozen camera, then a refused fetch, driven past `BOUND_S`: rung 1 reads
     the app off `/status`, posts the stop, polls `current-app-status` until the
     app is neither the shell nor error, posts `start-app/<the app that was
     running>`, polls until running, and then waits for a FRESH FRAME. The
@@ -621,7 +753,7 @@ def test_the_2026_10_23_stall_reaches_rung_1_at_the_bound_and_walks_the_way_back
     #: own reap moves it on, exactly as the daemon's does; `_drive` is that
     #: reap, and without it the walk sits on `stopping` for the whole 60 s
     #: ceiling, which is the WEDGE.
-    _drive(tick, clock, bot, 60.0)
+    _drive(tick, clock, bot, BOUND_S - tick.ingest.health.fault_s + 5.0)
     assert bot.stops == 1, f"rung 1 did not post the stop: calls {bot.calls}"
     assert ladder.attempts == 1
     _drive(tick, clock, bot, 10.0)
@@ -691,7 +823,7 @@ def test_a_fresh_status_code_is_not_a_fresh_frame(monkeypatch, pi):
     ladder, cfg = _ladder(bot, clock, run_ssh=SshRecorder())
     tick = _tick_with(ladder, cfg, clock, ledger, stage)
     _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
-    _drive(tick, clock, bot, 70.0)
+    _drive(tick, clock, bot, BOUND_S - tick.ingest.health.fault_s + 16.0)
     assert bot.started == ["body"]
     #: the camera answers 304 for the same frame it froze on, for ever
     stale = [not_modified(1) for _ in range(4000)]
@@ -721,7 +853,9 @@ def _to_rung_2(monkeypatch, robot_factory, *, env, run_ssh, query=_no_heal):
     ladder, cfg = _ladder(bot, clock, env=env, run_ssh=run_ssh, query=query)
     tick = _tick_with(ladder, cfg, clock, ledger, stage)
     _frozen_then_refused(monkeypatch, clock, ledger, stage, tick)
-    _run(tick, clock, 60.0)             # past rung 1's threshold
+    #: past rung 1's threshold, measured off the OUTAGE'S OWN AGE and not as a
+    #: number of seconds: a literal here is a silent passenger of `BOUND_S`.
+    _run(tick, clock, BOUND_S - tick.ingest.health.fault_s + 5.0)
     assert bot.stops == 0, "rung 1 posted a stop with no app name to start back"
     rows = _rows(ledger)
     assert [r["rung"] for r in rows] == [RUNG_APP_WAY_BACK]
@@ -1247,7 +1381,7 @@ def test_the_rate_ceiling_blocks_actuation_and_not_the_give_up_record():
 
     Rung 3 actuates nothing -- it is the record that this camera needs a
     person, and a box that has already spent its hourly ceiling on a camera
-    still blind past 468.604 s is exactly the box that needs to say so. The
+    still blind past `RUNG3_AFTER_S` is exactly the box that needs to say so. The
     give-up's sentence is built from what the climb really did, so a ceiling
     that held both actuating rungs reads as "never ran" and not as "spent".
     """
