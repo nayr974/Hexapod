@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 19:34Z: decision 112 ANSWERED ("I'd like to try granite as the second term live"): brief 285, gx10-2 after 246, ahead of 284/247: Granite as a persistent keyed unit on the speech box, the brain's model field a knob, deadline 1000 ms (his word: "lets up that to a second of latency"; 500 first set), fail-open unchanged; gx10-1 publishes after Ryan writes three brain.env lines; his plain word after a day is the read. 279's KEEP overruled, not rewritten. OPEN ON RYAN: the 113 delete (run or approve), the three brain.env lines when 285 lands, the blindness trade (optional), the standing five.
+
 ## 2026-10-25 19:20Z: CORRECTION to the 113 record: the 25 rows are NOT removed. gx10-1's permission classifier refused the delete; it did not route around it or ask a peer (right). Archive and named-key delete prepared, unexecuted; the write is Ryan's to approve or run. 282 built (c4d6a634), FULL receipt next. OPEN ON RYAN: run or approve the 113 delete, the blindness trade (optional), 112 (d), the standing five.
 
 ## 2026-10-25 19:04Z: decision 113 ANSWERED ("clear the old 25 rows"): gx10-1 removes the 25 pre-277 object curiosity rows ahead of 282, archive first, dry run and live count asserted equal, keys named; the 7 activity rows stay. OPEN ON RYAN: the blindness trade (optional), 112 (d), the standing five.

@@ -11,7 +11,9 @@ each section.
 
 ## Open
 
-### 112. The transcriber's next lever: a correction layer, a slower turn, or leave it (asked 2026-10-24 22:54Z; results 279)
+## Answered
+
+### 112. The transcriber's next lever: a correction layer, a slower turn, or leave it (asked 2026-10-24 22:54Z; ANSWERED 2026-10-25 19:34Z, his own session)
 
 You asked what improvements can be made to the transcriber. The trial (results 279) says the bigger second-pass model, Granite Speech 4.1 2B, hears your words about two and a half times better on the test set (WER 0.0250 against 0.0679) but cannot be told the house words at all, takes about 0.9 s on a long sentence where the deadline is 0.25 s, and the two words still wrong (Nemotron, tripod gait) are wrong in BOTH models. Three ways forward, your call: (a) a correction layer over the transcript, a small text model fixing known house words after the fact, gated on the recogniser's confidence so it cannot invent words (the research file argued for exactly this gating); (b) accept a slower turn, raising the second-pass deadline toward 0.9 s so the better model is used, every turn then waiting that long before the robot answers; (c) keep what is there and stop here. The planning session recommends (a), briefed on gx10-2 as a stand-in first.
 
@@ -35,7 +37,7 @@ now"). Nothing runs on either box; the robot keeps what it has. Entries 20
 and 21 are the two that matter while stood down: the robot is muted by the
 phantom tap and one console click clears it.**
 
-## Answered
+**His words:** "I'd like to try granite as the second term live" **Effect:** Granite Speech 4.1 2B becomes the live second pass, brief 285 (gx10-2 stands it up and adds the model knob; gx10-1 publishes after he writes three `brain.env` lines), inside a raised deadline of 1000 ms (his word, 2026-10-25 19:39Z: "lets up that to a second of latency"; the planning session had set 500); longer turns fall open to the streaming text as today; 279's KEEP is overruled by his word and stays in its file. (d) the scripted read is closed; his plain word on names after a day is the read.
 
 ### 113. The 25 old object curiosities in the console: clear them or leave them (asked 2026-10-25 18:54Z; ANSWERED 2026-10-25 19:04Z, his own session)
 

@@ -468,7 +468,9 @@ decision service):
    uncollected module). 248 step 3 (first live run of each subcommand) is
    gx10-1's. A stray 262 MB worktree venv (born 11:36Z, the 2026-10-13 fault's
    shape) was moved to `~/.cache/stray-wt269-venv-20261025T1836Z`, ruled
-   deletable. 275 published 18:20Z, so NOW 246, then 284 (an object seen
+   deletable. 275 published 18:20Z, so NOW 246, then 285 (Granite Speech as the
+   live second pass, Ryan's word, decision 112 answered; deadline 1000 ms, his word; three
+   brain.env lines are his), then 284 (an object seen
    before a restart is not new; the console marks view arms and sorts by arm
    age; Ryan's ask), then 247 (a tools landing is in force on a box only once
    it fast-forwards).
