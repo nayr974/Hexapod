@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-25 05:14Z: gx10-1 RECEIPTING 274 step 0a (gates274a, tree e1b55138, LIGHT, due 06:37:52Z). Ruled: its deviation stands, `docker logs --since` is blind on this container (every form capped at the power cut), so the serve wait bounds by `--tail` with coverage asserted against `StartedAt`; the defect is CURRENT (a FULL arm today would sit on rc 5 with the restore guard armed). `tools/window_receipt.sh` joins SHARED_INFRA and twelve stale citations move, both in 274 step 6 (FULL anyway). OPEN ON RYAN: 112 (d), the standing five.
+
 ## 2026-10-25 04:52Z: gx10-1 DONE 273 (code 07642dce, results a770f3fb, LIGHT): ref outlasts the unit; currency check caught its author's stale base first use; clause 2 bounds on `StartedAt` when the serve line is absent (results 273's 6 and 7 parts, repair 4 deliberately not the single window); the soul-override test fix (its 8 part). The brain restart was DROPPED on Ryan's word in gx10-1's session ("skip the restart then"); 272's console line and 277's narrowing wait for 274's restart. gx10-1 NOW 274 step 0a; gx10-2 on 269 step 2. OPEN ON RYAN: 112 (d), the standing five.
 
 ## 2026-10-24 23:12Z: Ryan on 112, his own session: "it's still acceptable overall, if we're going to add a second or more latency that's probably too much". (b) CLOSED: a transcriber change stays inside the 250 ms deadline. OPEN ON RYAN: 112 (d), the standing five.
