@@ -234,8 +234,15 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    tallied there. Still open before results: outage #8's rung projection
    (28/6/0/13 in results 1.7 and the landed `camera_recovery.py` comment
    against 29/5/0/13 fresh, one upstream source; UNDETERMINED carries the
-   interval; a wrong comment gets its own commit and receipt). NOW that
-   adjudication, then results parts 2-5 and row 2.1, then 249's data half, 282, 280, 283 (the push
+   interval; a wrong comment gets its own commit and receipt). Settled 15:4xZ: #8 is rung 0. BOUND RE-DERIVED on merged
+   episodes (47 outages are 39; the `was == CAMERA_OK` guard does not re-anchor
+   `frozen`->`error` either): episode 1 excluded as a perception cold start after a
+   seven-hour outage, not a camera stalling under watch; one old self-heal
+   failed on an `app_restart_requested` row inside its span. `BOUND_S` 205.734
+   s (205.663 + 1/`pull_hz`), strict `<`, census 25/1/0/13 over 39, +97.130 s
+   blind on each of 13 give-up stalls (Ryan can move it). The code comment
+   carries no census. NOW that FULL commit (strict comparison, bound, two
+   comments), results parts 2-5 pushed docs-only, row 2.1, then 249's data half, 282, 280, 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
