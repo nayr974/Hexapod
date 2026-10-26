@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-26 07:40Z: gx10-1 DONE 290 steps 1-2 and stopped (paused): the read-only walk shows a track's `Play Now` at level 3 where `play_key` expects it, and an album still a list after two descents, so Ryan's album plays refused correctly and the album's action level is still unread (a two-line probe change). The storm is the brain's own client (1,002 cycles while the probe saw 0 on the same core). 293 builds the one-call play from these pages, 292 fixes the leak, both at resume. Both boxes idle, clean. OPEN ON RYAN: resume; the 113 delete; the standing five.
+
 ## 2026-10-26 07:39Z: gx10-2 DONE 247 (959d4d1c; FULL green): `make precheck` runs every gate the receipt runs and the receipt scripts refuse to arm without its green marker (exit 98; one logged override); union_check's read walker gains a string-constant matcher. CLAUDE.md line added here as 247's results asked. gx10-2 PAUSED, clean, nothing armed. gx10-1's 290 record push at 07:53Z is the last item in hand. OPEN ON RYAN: resume; the 113 delete; the standing five.
 
 ## 2026-10-26 07:22Z: PAUSED on Ryan's word after the work in hand (gx10-1: 290 step 2b's record push; gx10-2: 247). The Roon storm returned 22.6 min after the 06:44Z restart (21 cycles at +30), so the leak fix 292 goes first on gx10-2 at resume, ahead of the one-call play; no restart is taken for it. Pause block at the top of CURRENT with the resume order. OPEN ON RYAN: resume; the 113 delete; the standing five.
