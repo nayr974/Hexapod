@@ -12,8 +12,12 @@
 #     gate 1 on a --collect unit, which reads as "still starting" over an empty
 #     directory); --grid-at <stamp> reads the grid as of a caller-supplied
 #     instant (dry runs and tests), printed as such.
+#     --no-precheck <reason> (247) is the ONE override on the pre-check gate:
+#     without it this script refuses at exit 98 unless `make precheck` has
+#     written `.precheck/<tree-id>` for the tree it is about to certify.
 #   tools/four_gates.sh --nvrm-window <since> [<until>] [<label>]  print one NVRM reading
 #   tools/four_gates.sh --nvrm-self-test              drive the detector both ways
+#   tools/four_gates.sh --precheck-self-test [reason] drive the pre-check gate alone
 #
 # <until> IS OPTIONAL AND POSITIONAL BEFORE <label>, AND IS TOLD FROM A LABEL BY SHAPE:
 # an argument is an <until> only if it is `@<digits>` or starts `YYYY-MM-DD` (optionally
@@ -480,6 +484,104 @@ PYINFRA
   return 94
 }
 
+#: ============================================================ BRIEF 247
+#: **A RECEIPT IS NOT ARMED ON A TREE NOBODY PRE-CHECKED.**
+#:
+#: CLAUDE.md has carried "a pre-check runs EVERY gate the receipt runs" since
+#: gates207 and NOTHING ENFORCED IT. gates246's first receipt spent a whole FULL
+#: window -- about eighty minutes, Tier A down -- to report 40 failures in two
+#: files its span did not name (34 in `tests/test_window_receipt.py`, 6 in
+#: `tests/test_nightly_receipt.py`), because the span changed those two TOOLS and
+#: not their tests. gates207, gates242, gates176 were each re-run on a red a
+#: short run would have caught; gates183 three times.
+#:
+#: `tools/precheck.sh` (`make precheck`) runs `make lint` and one pytest over the
+#: span's own test files and, ON GREEN ONLY, writes `.precheck/<tree-id>`. This
+#: reads that marker for the tree it is about to certify.
+#:
+#: **KEYED ON THE TREE, NOT ON HEAD.** A message amend churns the commit hash and
+#: changes nothing that was tested, and the tree is what the gates certify --
+#: which is why this file prints `TREE` beside `HEAD` at all (CLAUDE.md,
+#: 2026-10-03).
+#:
+#: **FOUR STATES AND NOT TWO, because "clean", "unreadable" and "not asked" are
+#: not one answer** (the shape under all five of gates246's faults: a reading
+#: taken without establishing that its subject was observable):
+#:
+#:   CERTIFIED     a marker for THIS tree exists and its own first line agrees.
+#:   NOT CERTIFIED the directory is READABLE and holds no marker for this tree.
+#:                 The count of markers it DOES hold is printed, because "no
+#:                 marker at all" and "markers for three other trees" are
+#:                 different stories and only the second means "you pre-checked,
+#:                 then committed again".
+#:   UNREADABLE    the tree id, the directory or the marker could not be READ.
+#:                 Not an absence. Refuses on its own line with its own sentence.
+#:   MISMATCH      a marker exists at this tree's name and its contents name
+#:                 ANOTHER tree -- a file copied between trees. Caught by its
+#:                 contents and not only by its name, because a name is a claim
+#:                 and the first line is the evidence.
+#:
+#: Every one of them that is not CERTIFIED refuses at **exit 98** unless
+#: `--no-precheck '<reason>'` was given, which is LOGGED with its reason exactly
+#: as `--allow-stale-infra` and `--cross-hold` are: an override with no reason is
+#: a silent override, and the value of the flag is the record.
+precheck_gate() {
+  local override="$1"
+  local state detail tree marker dir nmark first
+  tree=$(git -C "$REPO" rev-parse "HEAD^{tree}" 2>/dev/null)
+  dir="$REPO/.precheck"
+  if [ -z "$tree" ]; then
+    state=UNREADABLE
+    detail="git rev-parse HEAD^{tree} gave nothing in $REPO, so there is no tree id to ask about. An unreadable id is not an absent marker."
+  elif [ ! -e "$dir" ]; then
+    state="NOT CERTIFIED"
+    detail="$dir does not exist: \`make precheck\` has never run green in this tree. 0 marker(s)."
+  elif [ ! -d "$dir" ] || [ ! -r "$dir" ] || [ ! -x "$dir" ]; then
+    state=UNREADABLE
+    detail="$dir exists and cannot be listed ($(ls -ld -- "$dir" 2>&1 | head -1)). Nothing was read; nothing is claimed."
+  else
+    #: THE DENOMINATOR BEFORE THE VERDICT. `find -maxdepth 1 -type f` and not
+    #: `ls | wc -l`: a count read through a pipe whose first command died is the
+    #: pipe's to lose, and this count is the evidence for the sentence beside it.
+    nmark=$(find "$dir" -maxdepth 1 -type f -printf 'x\n' 2>/dev/null | grep -c .)
+    marker="$dir/$tree"
+    if [ ! -e "$marker" ]; then
+      state="NOT CERTIFIED"
+      detail="no $marker. The directory holds $nmark marker(s) for OTHER trees -- so the pre-check has run here, and not on this commit."
+    elif [ ! -r "$marker" ]; then
+      state=UNREADABLE
+      detail="$marker exists and cannot be read ($(ls -l -- "$marker" 2>&1 | head -1))."
+    else
+      first=$(head -1 "$marker" 2>/dev/null)
+      if [ "$first" != "tree $tree" ]; then
+        state=MISMATCH
+        detail="$marker's first line is '${first:-<empty>}' and not 'tree $tree' -- a marker copied from another tree, or a truncated write."
+      else
+        state=CERTIFIED
+        detail="$marker"
+      fi
+    fi
+  fi
+  if [ "$state" = CERTIFIED ]; then
+    echo "  precheck CERTIFIED tree $tree -- $detail"
+    sed -n '2,8p' "$marker" 2>/dev/null | sed 's/^/  precheck marker /'
+    return 0
+  fi
+  if [ -n "$override" ]; then
+    echo "  precheck OVERRIDDEN: the state was $state and --no-precheck was given"
+    echo "  precheck state: $detail"
+    echo "  precheck override reason: $override"
+    return 0
+  fi
+  echo "  precheck REFUSED (exit 98): $state"
+  echo "  precheck state: $detail"
+  echo "  This receipt would spend its whole window on a tree nobody linted or ran a"
+  echo "  test against. gates246 paid about eighty minutes for exactly that and came"
+  echo "  back with 40 failures in two files its span did not name."
+  echo "  DO THIS INSTEAD: run \`make precheck\` in $REPO, or pass --no-precheck '<reason>'."
+  return 98
+}
+
 #: EXIT CODES OF THIS SCRIPT: 0 green, 1 a red gate, 95 a GRID REFUSAL (task 180: a
 #: scheduled model call falls inside the window the caller declared an outage for; a
 #: refusal is neither a red nor a void -- no gate ran at all), 97 a census VOID (including a census
@@ -487,7 +589,10 @@ PYINFRA
 #: overlap does). 94 a SHARED-INFRASTRUCTURE REFUSAL (246 step 1: a path in
 #: `receipt_mode.SHARED_INFRA` differs from `origin/main`, so this receipt would
 #: certify a tree whose own gate configuration is not the published one -- also
-#: neither a red nor a void, because no gate ran). 96 is the caller's stale-pin refusal and is never emitted here (it has
+#: neither a red nor a void, because no gate ran). 98 a PRE-CHECK REFUSAL (247:
+#: no `.precheck/<tree-id>` for the tree being certified, or one that cannot be
+#: read, or one naming another tree -- again neither a red nor a void, because
+#: no gate ran). 96 is the caller's stale-pin refusal and is never emitted here (it has
 #: no occurrence in this file; `~/bench-archive/receipt-template.sh:94` is where it
 #: lives). **A VOID IS NOT A RED**: it says the measurement is void, not that the code
 #: failed, which is why it is its own code and why `$rcs` is not involved.
@@ -748,7 +853,14 @@ case "${1:-}" in
   #: around its own argument parsing is the empty-bound trap (CLAUDE.md). Takes the
   #: override reason as its optional argument, exactly as the receipt path passes it.
   --infra-self-test) shift; infra_preflight "${1:-}"; exit $? ;;
-  "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--grid-at STAMP] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test | --infra-self-test [reason]"; exit 2 ;;
+  #: ON `--infra-self-test`'s SHAPE (246 step 1): the pre-check gate is
+  #: reachable on its own so an arm drives THE GATE rather than its internals.
+  #: The reason is positional and optional here exactly as it is there -- an
+  #: ABSENT argument is no override, and an argument that is the EMPTY STRING is
+  #: no override either, which is the one case `${1:-}` cannot distinguish and
+  #: `precheck_gate` therefore tests for with `-n` on its own line.
+  --precheck-self-test) shift; precheck_gate "${1:-}"; exit $? ;;
+  "" ) echo "usage: $0 [--window-minutes T] [--engine-outage NAME] [--force-window REASON] [--no-precheck REASON] [--grid-at STAMP] <output-dir> | --nvrm-window <since> [<until>] [label] | --nvrm-self-test | --infra-self-test [reason] | --precheck-self-test [reason]"; exit 2 ;;
 esac
 
 #: ---------------------------------------------------------------- the grid flags
@@ -777,6 +889,7 @@ GRID_AT=""
 FORCE_REASON=""
 OUTAGES=""
 ALLOW_STALE_INFRA=""
+NO_PRECHECK=""
 while :; do
   case "${1:-}" in
     --window-minutes)
@@ -808,6 +921,17 @@ while :; do
       shift; ALLOW_STALE_INFRA="${1:-}"
       test -n "$ALLOW_STALE_INFRA" || {
         echo "usage: --allow-stale-infra <reason>  (a silent override is not one)"; exit 2; }
+      shift ;;
+    --no-precheck)
+      #: THE ONE OVERRIDE ON THE PRE-CHECK (247 step 2), AND IT TAKES A REASON on
+      #: `--allow-stale-infra`'s and `--cross-hold`'s shape. An EMPTY reason is
+      #: refused and not read as "no override": `${1:-}` makes the two spellings
+      #: of "nothing here" look alike, so the emptiness is tested for on its own
+      #: line -- the same discrimination gates246's nightly probe lost when
+      #: `-n "${VAR-}"` read an injected empty string as an absent one.
+      shift; NO_PRECHECK="${1:-}"
+      test -n "$NO_PRECHECK" || {
+        echo "usage: --no-precheck <reason>  (a silent override is not one)"; exit 2; }
       shift ;;
     --grid-at)
       shift; GRID_AT="${1:-}"
@@ -1189,6 +1313,19 @@ fi
   if ! infra_preflight "$ALLOW_STALE_INFRA"; then
     echo "RECEIPT void $(date -u +%FT%TZ) exit 94 (shared infrastructure differs from origin/main; no gate ran)"
     exit 94
+  fi
+  #: ---- AND THE PRE-CHECK, STILL BEFORE ANY GATE (247 step 2)
+  #: In the header for the same reason the infra pre-flight is: its verdict is
+  #: in the receipt a reader quotes. AFTER the infra read and before everything
+  #: else, because the two refusals are about different things and the cheaper,
+  #: more fundamental question -- "are these gates the published ones" -- is
+  #: worth answering first. NAMED LINE: `precheck_gate` is called here and in
+  #: the `--precheck-self-test` dispatch and nowhere else;
+  #: `tests/test_four_gates.py` asserts the call site exists, on the
+  #: `box_census.sh` no-caller shape.
+  if ! precheck_gate "$NO_PRECHECK"; then
+    echo "RECEIPT void $(date -u +%FT%TZ) exit 98 (no pre-check certifies this tree; no gate ran)"
+    exit 98
   fi
   dirty_lines before
   #: ------------------------------------------------------------- THE GRID READ

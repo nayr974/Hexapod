@@ -707,6 +707,31 @@ def test_THE_RECEIPT_PATH_IS_DRIVEN_with_a_stubbed_make(tmp_path):
 #: bare directory is refused by design), carries the two files the script
 #: asserts (`pyproject.toml`, `Makefile`), and holds the script beside the
 #: stub at the path `$REPO/tools/box_census.sh` resolves to.
+def _precheck_marker(root: pathlib.Path, tree: str | None = None) -> pathlib.Path:
+    """Write `<root>/.precheck/<tree-id>` the way `tools/precheck.sh` writes it.
+
+    **EVERY ARM THAT DRIVES THE SCRIPT NEEDS ONE** (247 step 2), for the reason
+    `_mode_tool` exists one function along: without it the gate refuses at exit
+    98 and 140-odd arms become a test of the refusal. Built here, in the
+    sandbox, so these arms never read the REAL repo's `.precheck/` -- the
+    coupling results 246 part 4 fault 3 named, where three arms went green at
+    23:12Z and red at 23:27Z with nothing changed but the other box pushing.
+
+    `tree=None` means this sandbox's own tree, which is the certified case.
+    A tree id passed explicitly is how the MISMATCH arm plants a marker whose
+    name says one tree and whose first line says another.
+    """
+    own = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD^{tree}"],
+                         capture_output=True, text=True, check=True).stdout.strip()
+    d = root / ".precheck"
+    d.mkdir(exist_ok=True)
+    marker = d / own
+    marker.write_text(f"tree {tree if tree is not None else own}{NL}"
+                      f"head deadbeef{NL}stamp 2026-10-26T00:00:00Z{NL}"
+                      f"repo {root}{NL}lint 0{NL}tests 0 file(s) selected{NL}")
+    return marker
+
+
 def _sandbox(tmp_path, *, census=None, tracked=()):
     """A copy of `four_gates.sh` in its own git root, beside a stub census.
 
@@ -795,10 +820,18 @@ def _sandbox(tmp_path, *, census=None, tracked=()):
     stub.write_text(NL.join(body) + NL)
     stub.chmod(0o755)
 
+    #: 247: THE MARKER DIRECTORY IS IGNORED IN THE SANDBOX AS IT IS IN THE REPO,
+    #: and that is load-bearing rather than tidy: several arms here assert
+    #: `dirty-lines-before 0` on the tree the receipt certifies, and an untracked
+    #: `.precheck/` would make the pre-check the thing that dirties the tree --
+    #: the same shape as the `tools/__pycache__/` the infra pre-flight created
+    #: before it was given `-B` (246 step 1).
+    (root / ".gitignore").write_text(".precheck/" + NL)
     subprocess.run(["git", "init", "-q", "."], cwd=root, check=True)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True)
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t",
                     "commit", "-qm", "sandbox"], cwd=root, check=True)
+    _precheck_marker(root)
     return root / "tools" / "four_gates.sh", root
 
 
@@ -1390,12 +1423,24 @@ def _plant_census_repo(tmp_path, census_body):
     census.chmod(0o755)
     git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
     subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True)
+    #: 247: IGNORED AND TRACKED, BOTH. Ignored so the marker this fixture writes
+    #: below is not a new `git status --porcelain` line in a tree whose
+    #: dirty-lines these arms read; TRACKED so the `.gitignore` itself is not a
+    #: new line either. Adding one and not the other moves the count by one in
+    #: the same direction.
+    (root / ".gitignore").write_text(".precheck/\n")
     #: By name, never `git add -A` (CLAUDE.md), even in a throwaway repo: the habit is
     #: the rule.
-    subprocess.run([*git, "add", "pyproject.toml", "Makefile"], check=True,
+    subprocess.run([*git, "add", "pyproject.toml", "Makefile", ".gitignore"], check=True,
                    capture_output=True)
     subprocess.run([*git, "commit", "-q", "-m", "planted"], check=True,
                    capture_output=True)
+    #: 247 step 2: the pre-check gate refuses at exit 98 without a marker for the
+    #: tree it is handed, and these arms are about the CENSUS. Written here, in
+    #: the planted tree, for the reason `_mode_tool` is pinned per arm: a census
+    #: arm's verdict must not be a function of whether somebody ran `make
+    #: precheck` in the real repo this hour.
+    _precheck_marker(root)
     return planted
 
 
@@ -1892,7 +1937,8 @@ def test_THE_MID_GATE_CENSUS_PASSES_WITH_A_REAL_PYTEST_ALIVE_DURING_THE_GATE(tmp
     env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}",
            "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path)}
     try:
-        got = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM, str(out)],
+        got = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM,
+                              *_NOT_A_PRECHECK_ARM, str(out)],
                              capture_output=True, text=True, cwd=tmp_path, env=env)
         assert got.returncode == 0, got.stdout + got.stderr
         text = (out / "receipt.txt").read_text()
@@ -2701,6 +2747,17 @@ def test_EVERY_ARM_THAT_DRIVES_THE_SCRIPT_PINS_ITS_MODE(tmp_path):
 _NOT_AN_INFRA_ARM = ["--allow-stale-infra",
                      "this arm drives the census/grid, not the infra check"]
 
+#: ---- AND THE SAME ARGUMENT ONE GATE ALONG (247). The pre-check gate refuses
+#: unless `make precheck` has written `.precheck/<tree-id>` for the tree being
+#: certified, and these three arms drive the tracked script against the REAL
+#: repo -- so without this they would be arms about whether somebody ran the
+#: pre-check in this worktree in the last few minutes, which is a fact about the
+#: session and not about the census. A SECOND CONSTANT AND NOT AN ENTRY IN THE
+#: FIRST: they are two decisions about two different questions, and a reader who
+#: deletes one must not silently lose the other.
+_NOT_A_PRECHECK_ARM = ["--no-precheck",
+                       "this arm drives the census/grid, not the pre-check gate"]
+
 
 def _a_foreign_pytest(tmp_path):
     """Start a real pytest in ITS OWN CGROUP and return `(unit, pid)`.
@@ -2812,7 +2869,8 @@ def test_A_SECOND_PYTEST_ON_THE_BOX_DOES_NOT_CHANGE_THE_ARMS_VERDICT(tmp_path):
         #: `make` is still stubbed, so no gate of this repo can run; what is
         #: being driven is the census, not the suite.
         pre = tmp_path / "before"
-        was = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM, str(pre)],
+        was = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM,
+                              *_NOT_A_PRECHECK_ARM, str(pre)],
                              capture_output=True, text=True, cwd=REPO,
                              env=_stub_make(tmp_path))
         before = (pre / "receipt.txt").read_text()
@@ -3404,7 +3462,7 @@ def _run_gates(tmp_path, stubdir, args, *, mode="FULL"):
     (stubdir / "make").chmod(0o755)
     env = {**os.environ, "PATH": f"{stubdir}:{os.environ['PATH']}",
            "FOUR_GATES_MODE_TOOL": _mode_tool(tmp_path, mode)}
-    out = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM, *args,
+    out = subprocess.run(["bash", str(SCRIPT), *_NOT_AN_INFRA_ARM, *_NOT_A_PRECHECK_ARM, *args,
                           str(tmp_path / "out")],
                          capture_output=True, text=True, env=env, cwd=str(REPO))
     out.make_calls = calls.read_text().splitlines() if calls.exists() else []
@@ -4973,3 +5031,264 @@ def test_BOTH_COPIES_OF_THE_PREFLIGHT_USE_THE_SAME_PREDICATE():
     for path in ("tools/four_gates.sh", "tools/window_receipt.sh"):
         src = (REPO / path).read_text()
         assert "merge-base --is-ancestor origin/main HEAD" in src, path
+
+
+# --------------------------------------------------------------------------
+# 247: a pre-check runs before any receipt is armed.
+#
+# **THE RULE EXISTED AND NOTHING ENFORCED IT.** CLAUDE.md has carried "a
+# pre-check runs EVERY gate the receipt runs" since gates207, and a receipt
+# could still be armed on a tree nobody had linted. gates246's first receipt
+# spent about eighty minutes of FULL window to report 40 failures in two files
+# its span did not name. These arms are the enforcement, driven rather than
+# read: every one of them runs the SANDBOXED script, and the sandbox's own
+# marker (`_precheck_marker`) is what keeps the other 140 arms in this file off
+# the real repo's `.precheck/`.
+# --------------------------------------------------------------------------
+
+
+def _receipt_text(out: pathlib.Path) -> str:
+    """The header block's own output.
+
+    **IT IS NOT ON STDOUT.** `four_gates.sh` closes the header-and-gates block
+    with `} > "$DIR/receipt.txt" 2>&1`, so every `infra` and `precheck` line a
+    reader quotes lives in that file and the process prints only the three lines
+    above the block. An arm asserting on `got.stdout` here passes on a script
+    that printed nothing at all, which is the silent half of every blind-zero
+    fault in this file -- found by writing these arms against stdout first.
+    """
+    f = out / "receipt.txt"
+    assert f.is_file(), sorted(p.name for p in out.iterdir()) if out.is_dir() else out
+    return f.read_text()
+
+
+def _no_gate_ran(out: pathlib.Path, text: str) -> None:
+    """A refusal that costs nothing is a refusal that ran no gate.
+
+    ASSERTED ON THE EFFECT and not on the exit code: a guard arm that checks the
+    status and not the state is green under a subject that cannot fail
+    (`tests/test_window_receipt.py`'s own rule). `lint.log` is the FIRST thing
+    the gate loop writes, so its absence is the discriminator.
+    """
+    assert not (out / "lint.log").exists(), sorted(p.name for p in out.iterdir())
+    assert "GATE " not in text, text
+
+
+def test_A_RECEIPT_REFUSES_AT_98_WHEN_NO_PRECHECK_CERTIFIES_THIS_TREE(tmp_path):
+    """The whole point of 247, driven end to end on the real script.
+
+    **AND THE REFUSAL NAMES ITS DENOMINATOR**: an absent `.precheck/` is "0
+    marker(s)" and not a bare "not certified", because a reader who cannot tell
+    "the pre-check has never run here" from "it ran and you committed again" is
+    the reader who passes the override without reading it.
+    """
+    script, root = _sandbox(tmp_path)
+    shutil.rmtree(root / ".precheck")
+    got, out = _receipt(tmp_path)
+    assert got.returncode == 98, got.stdout + got.stderr
+    text = _receipt_text(out)
+    assert "precheck REFUSED (exit 98): NOT CERTIFIED" in text, text
+    assert "0 marker(s)" in text, text
+    assert "exit 98 (no pre-check certifies this tree; no gate ran)" in text
+    _no_gate_ran(out, text)
+
+
+def test_A_MARKER_FOR_ANOTHER_TREE_IS_NOT_A_CERTIFICATION_AND_THE_COUNT_SAYS_SO(tmp_path):
+    """**"NO MARKER AT ALL" AND "MARKERS FOR THREE OTHER TREES" ARE DIFFERENT
+    STORIES**, and only the second means "you pre-checked, then committed
+    again". One sentence over both would be the `UNREADABLE (no docker, or no
+    such container)` conflation task 252 split, rebuilt one tool along.
+    """
+    script, root = _sandbox(tmp_path)
+    shutil.rmtree(root / ".precheck")
+    (root / ".precheck").mkdir()
+    for other in ("a" * 40, "b" * 40, "c" * 40):
+        (root / ".precheck" / other).write_text(f"tree {other}{NL}")
+    got, out = _receipt(tmp_path)
+    assert got.returncode == 98, got.stdout + got.stderr
+    text = _receipt_text(out)
+    assert "NOT CERTIFIED" in text, text
+    assert "holds 3 marker(s) for OTHER trees" in text, text
+    _no_gate_ran(out, text)
+
+
+def test_A_MARKER_WHOSE_OWN_FIRST_LINE_NAMES_ANOTHER_TREE_IS_A_MISMATCH(tmp_path):
+    """A NAME IS A CLAIM AND THE FIRST LINE IS THE EVIDENCE. A marker copied
+    between trees -- an `rsync` of a worktree, a `cp -a` of a checkout -- keeps
+    the source's contents under the destination's filename, and a gate that
+    stat'ed the name alone would read it as a certification of work that never
+    ran here."""
+    script, root = _sandbox(tmp_path)
+    shutil.rmtree(root / ".precheck")
+    _precheck_marker(root, tree="f" * 40)
+    got, out = _receipt(tmp_path)
+    assert got.returncode == 98, got.stdout + got.stderr
+    text = _receipt_text(out)
+    assert "precheck REFUSED (exit 98): MISMATCH" in text, text
+    assert "f" * 40 in text, text
+    _no_gate_ran(out, text)
+
+
+def test_AN_UNREADABLE_MARKER_DIRECTORY_IS_NOT_AN_ABSENT_ONE(tmp_path):
+    """**THE THIRD STATE, AND IT IS THE ONE THIS REPO KEEPS LOSING.** Every
+    fault in gates246's red receipt was a reading taken without establishing
+    that its subject was observable (results 246 part 4). A `.precheck/` that
+    cannot be listed answers nothing about whether this tree was pre-checked, so
+    it gets its own word and its own sentence -- `ls -ld` in the line, so the
+    evidence for the reading is in the line a reader quotes.
+    """
+    if os.geteuid() == 0:
+        pytest.skip("root reads a 0o000 directory, so this arm's subject cannot "
+                    "exist for it; the branch is driven as the repo's own user")
+    script, root = _sandbox(tmp_path)
+    d = root / ".precheck"
+    d.chmod(0o000)
+    try:
+        got, out = _receipt(tmp_path)
+    finally:
+        d.chmod(0o755)
+    assert got.returncode == 98, got.stdout + got.stderr
+    text = _receipt_text(out)
+    assert "precheck REFUSED (exit 98): UNREADABLE" in text, text
+    assert "cannot be listed" in text, text
+    #: AND IT DOES NOT CLAIM AN ABSENCE. "0 marker(s)" over a directory nobody
+    #: could read is the convincing zero this whole file is written against.
+    assert "0 marker(s)" not in text, text
+    _no_gate_ran(out, text)
+
+
+def test_THE_OVERRIDE_IS_LOGGED_WITH_THE_STATE_IT_OVERRODE_AND_ITS_REASON(tmp_path):
+    """`--no-precheck` on `--allow-stale-infra`'s and `--cross-hold`'s shape: an
+    override with no record is a silent override, and the receipt's own header
+    is where the record has to be. It prints the STATE as well as the reason --
+    overriding a MISMATCH and overriding an absent directory are different acts.
+    """
+    script, root = _sandbox(tmp_path)
+    shutil.rmtree(root / ".precheck")
+    got, out = _receipt(tmp_path, "--no-precheck",
+                        "gates247a: the pre-check ran on the parent commit")
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = _receipt_text(out)
+    assert "precheck OVERRIDDEN: the state was NOT CERTIFIED" in text, text
+    assert "gates247a: the pre-check ran on the parent commit" in text
+    #: AND THE RECEIPT THEN RUNS. An override that refused anyway would be a
+    #: flag that reads like an escape hatch and is not one.
+    assert (out / "lint.log").exists(), sorted(p.name for p in out.iterdir())
+
+
+def test_AN_EMPTY_REASON_IS_NOT_AN_OVERRIDE_AND_NOT_AN_ABSENT_ONE(tmp_path):
+    """**AN INJECTED EMPTY VALUE MUST BE DISTINGUISHABLE FROM AN ABSENT ONE**
+    (results 246 part 4, fault 2: `-n "${NIGHTLY_GATES_PROBE-}"` read an empty
+    override as no override, and inside a FULL receipt the live read then found
+    the receipt). Here the two spellings mean opposite things: no flag is "check
+    me", and `--no-precheck ''` is somebody reaching for the override with
+    nothing to record. It refuses at usage, before anything is created.
+    """
+    script, root = _sandbox(tmp_path)
+    got, out = _receipt(tmp_path, "--no-precheck", "")
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "a silent override is not one" in got.stdout, got.stdout
+    assert not out.exists() or not (out / "lint.log").exists()
+
+
+def test_THE_GATE_IS_KEYED_ON_THE_TREE_AND_NOT_ON_HEAD(tmp_path):
+    """**A MESSAGE AMEND CHURNS THE COMMIT HASH AND CHANGES NOTHING THAT WAS
+    TESTED** (CLAUDE.md, 2026-10-03, which is why this script prints TREE beside
+    HEAD at all). A marker keyed on HEAD would be invalidated by `git commit
+    --amend -m`, and the operator would re-run eighty minutes of gates over a
+    tree byte-identical to the one already certified.
+
+    Driven: the marker is written, the message is amended, HEAD is asserted to
+    have MOVED and the tree asserted NOT to have, and the receipt still runs.
+    """
+    script, root = _sandbox(tmp_path)
+    env0 = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+
+    def rev(what):
+        return subprocess.run(["git", "-C", str(root), "rev-parse", what],
+                              capture_output=True, text=True, check=True,
+                              env=env0).stdout.strip()
+
+    head_before, tree_before = rev("HEAD"), rev("HEAD^{tree}")
+    subprocess.run(["git", "-C", str(root), "commit", "--amend", "-qm", "amended"],
+                   check=True, env=env0)
+    assert rev("HEAD") != head_before, "the amend did not move HEAD"
+    assert rev("HEAD^{tree}") == tree_before, "the amend changed the tree"
+    got, out = _receipt(tmp_path)
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = _receipt_text(out)
+    assert f"precheck CERTIFIED tree {tree_before}" in text, text
+
+
+def test_THE_SELF_TEST_ENTRY_POINT_DRIVES_THE_GATE_AND_NOT_ITS_INTERNALS(tmp_path):
+    """On `--infra-self-test`'s shape (246 step 1): the arms above drive the gate
+    through a whole receipt, and this one drives the gate ALONE, in both
+    directions, so a refactor that moved the call site would not take the gate's
+    own arms with it."""
+    script, root = _sandbox(tmp_path)
+    ok = subprocess.run(["bash", str(script), "--precheck-self-test"],
+                        capture_output=True, text=True, cwd=root)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    assert "precheck CERTIFIED" in ok.stdout, ok.stdout
+    shutil.rmtree(root / ".precheck")
+    bad = subprocess.run(["bash", str(script), "--precheck-self-test"],
+                         capture_output=True, text=True, cwd=root)
+    assert bad.returncode == 98, bad.stdout + bad.stderr
+    assert "NOT CERTIFIED" in bad.stdout, bad.stdout
+    #: AND THE POSITIONAL REASON IS THE OVERRIDE HERE TOO, so the self-test
+    #: cannot drift from the flag it stands in for.
+    over = subprocess.run(["bash", str(script), "--precheck-self-test", "a reason"],
+                          capture_output=True, text=True, cwd=root)
+    assert over.returncode == 0, over.stdout + over.stderr
+    assert "precheck OVERRIDDEN" in over.stdout and "a reason" in over.stdout
+
+
+def test_THE_PRECHECK_GATE_IS_CALLED_ON_THE_RECEIPT_PATH_EXACTLY_ONCE():
+    """The `box_census.sh` no-caller shape again: the census rule lasted ten days
+    as prose because nothing called the tool. Asserts the CALL."""
+    src = (REPO / "tools" / "four_gates.sh").read_text()
+    calls = [ln for ln in src.splitlines()
+             if "precheck_gate" in ln and not ln.lstrip().startswith("#")]
+    #: the definition, the self-test dispatch, and the receipt-path call
+    assert len(calls) == 3, calls
+    assert any('if ! precheck_gate "$NO_PRECHECK"' in ln for ln in calls), calls
+
+
+def test_THE_WRAPPER_READS_THE_PRECHECK_ITSELF_BEFORE_IT_ARMS_ANYTHING():
+    """**A REFUSAL THAT ARRIVES AFTER THE STOP HAS COST THE OUTAGE IT EXISTS TO
+    SAVE.** `four_gates.sh` runs its own copy, and by then the wrapper has armed
+    the restore timer and taken the engine down -- the same argument that put the
+    infra pre-flight in both files (246 step 1), one consequence further on,
+    because this one is measured in minutes of the robot being off the air.
+    """
+    wrapper = (REPO / "tools" / "window_receipt.sh").read_text()
+    assert "_wr_precheck_gate" in wrapper
+    assert "if ! _wr_precheck_gate; then exit 98; fi" in wrapper
+    #: AND IT ASKS ABOUT `$W`, THE TREE UNDER RECEIPT, not about its own.
+    body = wrapper[wrapper.index("_wr_precheck_gate() {"):]
+    body = body[:body.index(NL + "}")]
+    assert 'git -C "$W" rev-parse "HEAD^{tree}"' in body, body[:400]
+    assert '$SELF_REPO' not in body, "the wrapper asks about its own tree, not $W's"
+
+
+def test_BOTH_COPIES_OF_THE_PRECHECK_GATE_KNOW_THE_SAME_FOUR_STATES():
+    """Two readers of one question must not disagree about what they are reading.
+    A copy with three states would report an unreadable directory as an absence,
+    which is the fault family all five of gates246's reds belong to.
+
+    **READ OFF THE ASSIGNMENTS, NOT OFF THE PROSE.** Both files explain the four
+    states in comments, so a substring search would match the paragraph
+    describing a state the code no longer sets -- the pin matching its own
+    docstring, which this file has paid for twice.
+    """
+    want = {"CERTIFIED", "NOT CERTIFIED", "UNREADABLE", "MISMATCH"}
+    for path in ("tools/four_gates.sh", "tools/window_receipt.sh"):
+        code = [ln for ln in (REPO / path).read_text().splitlines()
+                if not ln.lstrip().startswith("#")]
+        assigned = set()
+        for line in code:
+            m = re.search(r'^\s*state=(?:"([^"]+)"|(\S+))\s*$', line)
+            if m:
+                assigned.add(m.group(1) or m.group(2))
+        assert assigned == want, (path, sorted(assigned))

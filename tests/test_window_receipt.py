@@ -220,6 +220,27 @@ def _assert_stubs_first(bindir: Path, path: str) -> None:
     assert shutil.which("docker", path=path) != "/usr/bin/docker"
 
 
+def _precheck_marker(w: Path, tree: str | None = None) -> Path:
+    """Write `<w>/.precheck/<tree-id>` the way `tools/precheck.sh` writes it.
+
+    `tree=None` certifies this tree, which is what every arm but the refusal
+    ones wants. A tree id passed explicitly plants the MISMATCH case: a marker
+    whose NAME says one tree and whose first line says another, which is what an
+    `rsync` or a `cp -a` of a checkout produces.
+    """
+    own = subprocess.run(["git", "-C", str(w), "rev-parse", "HEAD^{tree}"],
+                         capture_output=True, text=True, check=True,
+                         env={**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null",
+                              "GIT_CONFIG_SYSTEM": "/dev/null"}).stdout.strip()
+    d = w / ".precheck"
+    d.mkdir(exist_ok=True)
+    marker = d / own
+    marker.write_text(f"tree {tree if tree is not None else own}\n"
+                      f"head deadbeef\nstamp 2026-10-26T00:00:00Z\n"
+                      f"repo {w}\nlint 0\ntests 0 file(s) selected\n")
+    return marker
+
+
 @pytest.fixture
 def box(tmp_path: Path):
     """A stub `PATH`, a fake worktree, and a runner returning (rc, out)."""
@@ -247,12 +268,23 @@ def box(tmp_path: Path):
     cost = w / "tools/window_cost.py"
     cost.write_text(COST_STUB)
     cost.chmod(0o755)
+    #: 247: `.precheck/` is IGNORED here as it is in the repo, because the
+    #: wrapper's gate reads a marker out of that directory and an untracked one
+    #: would put a line in `git status` for a tree several arms read as clean.
+    (w / ".gitignore").write_text(".precheck/\n")
     env0 = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_SYSTEM": "/dev/null"}
     subprocess.run(["git", "init", "-q", "-b", "main", str(w)], check=True, env=env0)
     subprocess.run(["git", "-C", str(w), "add", "-A"], check=True, env=env0)
     subprocess.run(["git", "-C", str(w), "-c", "user.email=t@t", "-c", "user.name=t",
                     "commit", "-qm", "stub tree"], check=True, env=env0)
+    #: **AND THE PRE-CHECK MARKER FOR THAT TREE** (247 step 2). Without it the
+    #: wrapper refuses at exit 98 before it arms anything, and every arm in this
+    #: file becomes a test of that refusal. Written against `$W` -- the tree
+    #: under receipt -- so no arm here reads the REAL repo's `.precheck/`: that
+    #: coupling is results 246 part 4 fault 3, where three arms went green at
+    #: 23:12Z and red at 23:27Z with nothing changed but the other box pushing.
+    _precheck_marker(w)
 
     mode_tool = tmp_path / "receipt_mode_stub.py"
     mode_tool.write_text(MODE_STUB)
@@ -1646,3 +1678,142 @@ def test_280_THE_SUITE_AND_THE_REPLAY_GATE_NAME_THEIR_SKIPS(tmp_path: Path):
                      got.stdout[-3000:])
     #: THE REASON, not only the name: "and why" is half the rule.
     assert any("opencv-python-headless" in ln for ln in skipped), skipped
+
+
+# ---------------------------------------------------------------- 247
+# A PRE-CHECK RUNS BEFORE ANY RECEIPT IS ARMED.
+#
+# The wrapper asks the same question `four_gates.sh` asks, and asks it HERE --
+# before `arm_guard` and before `docker stop -t 30 qwen38-flash`. A refusal
+# that arrives at the gates has already cost the outage it exists to save:
+# gates246's first receipt spent about eighty minutes of FULL window, Tier A
+# down, to report 40 failures in two files its span did not name.
+#
+# **EVERY ARM BELOW ASSERTS THE EFFECT AND NOT ONLY THE STATUS** -- `docker
+# stop` and `systemd-run` ABSENT from the recorded calls -- because a refusal
+# arm that checks the exit code is green under a subject that cannot fail, which
+# is this file's own opening rule.
+
+
+def test_THE_WRAPPER_REFUSES_AT_98_BEFORE_IT_ARMS_OR_STOPS_ANYTHING(box):
+    """The 62-hour shape's whole argument, one gate earlier: the guard and the
+    stop are what this script spends, so the cheap question is asked first."""
+    shutil.rmtree(box.worktree / ".precheck")
+    rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 98, out
+    assert "REFUSING (exit 98): NOT CERTIFIED" in out, out
+    assert "0 marker(s)" in out, out
+    #: THE EFFECT. Nothing armed, nothing stopped, and the gates never called.
+    assert _calls(box.calls(), "systemd-run") == [], box.calls()
+    assert _calls(box.calls(), "docker stop") == [], box.calls()
+    assert _calls(box.calls(), "four_gates.sh") == [], box.calls()
+    assert "NOTHING HAS BEEN ARMED, STOPPED OR CREATED" in _flat(out), out
+
+
+def test_A_MARKER_NAMING_ANOTHER_TREE_IS_NOT_A_CERTIFICATION(box):
+    """A NAME IS A CLAIM, THE FIRST LINE IS THE EVIDENCE. A worktree copied with
+    `cp -a` carries the source's markers under the source's filenames; one of
+    those filenames is this tree's id only by coincidence, and a gate that
+    stat'ed the name alone would read it as work that never ran here."""
+    shutil.rmtree(box.worktree / ".precheck")
+    _precheck_marker(box.worktree, tree="e" * 40)
+    rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 98, out
+    assert "REFUSING (exit 98): MISMATCH" in out, out
+    assert "e" * 40 in out, out
+    assert _calls(box.calls(), "docker stop") == [], box.calls()
+
+
+def test_AN_UNREADABLE_PRECHECK_DIRECTORY_IS_NOT_AN_ABSENT_ONE(box):
+    """**THE THIRD STATE.** Every fault in gates246's red receipt was a reading
+    taken without establishing its subject was observable. A `.precheck/` that
+    cannot be listed says nothing about whether this tree was pre-checked, so it
+    gets its own word -- and it must NOT print the "0 marker(s)" denominator,
+    because a count nobody could take is the convincing zero itself."""
+    if os.geteuid() == 0:
+        pytest.skip("root reads a 0o000 directory, so this arm's subject cannot "
+                    "exist for it; the branch is driven as the repo's own user")
+    d = box.worktree / ".precheck"
+    d.chmod(0o000)
+    try:
+        rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1")
+    finally:
+        d.chmod(0o755)
+    assert rc == 98, out
+    assert "REFUSING (exit 98): UNREADABLE" in out, out
+    assert "0 marker(s)" not in out, out
+    assert _calls(box.calls(), "docker stop") == [], box.calls()
+
+
+def test_AN_EMPTY_WR_NO_PRECHECK_IS_REFUSED_AND_NEVER_READ_AS_ABSENT(box):
+    """**AN INJECTED EMPTY VALUE MUST BE DISTINGUISHABLE FROM AN ABSENT ONE.**
+
+    This is results 246 part 4 fault 2 by name: `_gates_probe` tested
+    `-n "${NIGHTLY_GATES_PROBE-}"`, which cannot tell an EMPTY override from NO
+    override, so the negative control passed `""` meaning "idle" and silently
+    got the live `systemctl` read -- and inside a FULL receipt that read finds
+    the receipt. Here the subject is `WR_NO_PRECHECK`, the test is `+x`
+    (SET-ness, which is the question), and an empty value is its OWN refusal:
+    unset means "check me", empty means somebody reached for the override with
+    nothing to record, and neither is the other.
+    """
+    rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_NO_PRECHECK="")
+    assert rc == 2, out
+    assert "SET and EMPTY" in out, out
+    assert _calls(box.calls(), "systemd-run") == [], box.calls()
+    assert _calls(box.calls(), "docker stop") == [], box.calls()
+
+
+def test_THE_OVERRIDE_WITH_A_REASON_IS_LOGGED_AND_THE_RUN_PROCEEDS(box):
+    """An override that refused anyway would be a flag that reads like an escape
+    hatch and is not one. Driven POSITIVE: the marker is gone, the override is
+    set, and the engine really is stopped afterwards."""
+    shutil.rmtree(box.worktree / ".precheck")
+    rc, out = box("--window-minutes", "70", WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_NO_PRECHECK="gates247a: pre-checked at the parent commit")
+    assert rc == 0, out
+    assert "precheck OVERRIDDEN in the wrapper" in out, out
+    assert "gates247a: pre-checked at the parent commit" in out, out
+    assert _calls(box.calls(), "docker stop") != [], box.calls()
+
+
+def test_A_FORWARDED_no_precheck_IS_HONOURED_AND_LEFT_IN_THE_GATES_ARGV(box):
+    """**CONSUMED HERE AND THE GATES WOULD REFUSE WITH THE ENGINE ALREADY
+    DOWN.** The flag is read out of the forwarded arguments and deliberately NOT
+    removed from them, which is the opposite of the `--engine-outage` filter one
+    block up -- there the gates REFUSE the flag under LIGHT, here they NEED it.
+    A wrapper that rewrote its caller's argv in the wrong direction is the
+    62-hour shape with a different cause.
+    """
+    shutil.rmtree(box.worktree / ".precheck")
+    rc, out = box("--window-minutes", "70", "--no-precheck", "a recorded reason",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    assert "a recorded reason" in out, out
+    argv = gates_argv(box)
+    assert "--no-precheck" in argv, argv
+
+
+def test_A_FORWARDED_no_precheck_WITH_NO_REASON_REFUSES_BEFORE_THE_STOP(box):
+    """The gates refuse the same spelling at exit 2 -- and they would do it with
+    Tier A already down and an empty output directory that `is-active` reads as
+    `inactive`, indistinguishable from "still starting". Ten seconds here."""
+    rc, out = box("--window-minutes", "70", "--no-precheck",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 2, out
+    assert "forwarded with no reason" in out, out
+    assert _calls(box.calls(), "docker stop") == [], box.calls()
+
+
+def test_LIGHT_IS_PRE_CHECKED_TOO(box):
+    """**A LIGHT RECEIPT STOPS NOTHING AND IS STILL A RECEIPT.** gates207,
+    gates242 and gates176 were each re-run on a red a short run would have
+    caught, and nothing about that is a property of the mode. The gate is above
+    the mode branch on purpose, so this arm pins that it is not quietly scoped
+    to FULL."""
+    shutil.rmtree(box.worktree / ".precheck")
+    rc, out = box(WR_MODE="LIGHT", WR_MODE_RC="0")
+    assert rc == 98, out
+    assert "NOT CERTIFIED" in out, out
+    assert _calls(box.calls(), "four_gates.sh") == [], box.calls()

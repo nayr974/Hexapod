@@ -110,3 +110,9 @@ bench/58/gx10-1/B-first-boot-*.log
 # artefact of a push, never a record -- a live writer-s file does not live in
 # the worktree (task 130 s4.3).
 .union-test.log
+
+# Brief 247: `make precheck` writes one file per tree id it certified, and
+# `tools/four_gates.sh` / `tools/window_receipt.sh` refuse to arm without one.
+# A marker is a fact about THIS box having run the pre-check, never a record
+# anybody else reads, so it is ignored like `.union-test.log` above.
+.precheck/

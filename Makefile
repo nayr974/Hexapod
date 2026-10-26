@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-overlay test-orders test-clock lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help precheck test test-overlay test-orders test-clock lint shadow shadow-list row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -31,6 +31,34 @@ help:  ## this list
 	@echo "Hexapod make targets:"
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
 	    | sed 's/:.*## /\t/' | awk -F'\t' '{printf "  %-18s %s\n", $$1, $$2}'
+
+# THE PRE-CHECK (brief 247). `make lint`, then ONE pytest over the span's own
+# test files -- the ones it changed, the ones importing a module it changed, and
+# the ones NAMING a path it changed (`tools/span_tests.py` picks them and prints
+# which of the three matchers chose each). On green it writes
+# `.precheck/<tree-id>`, and `tools/four_gates.sh` and `tools/window_receipt.sh`
+# REFUSE TO ARM without a marker for the tree they are handed (exit 98).
+#
+# THE RULE WAS ALREADY IN CLAUDE.md AND NOTHING ENFORCED IT: "a pre-check runs
+# EVERY gate the receipt runs", written after gates207, and a receipt could
+# still be armed on a tree nobody had linted. What that cost is in the tool's
+# own header -- gates246 spent a FULL window (about eighty minutes, Tier A down)
+# to report 40 failures in two files its span did not name.
+#
+# `--repo $(CURDIR)` IS NOT DECORATION: the script derives its own root from
+# `BASH_SOURCE`, prints RESOLVED beside HANDED and refuses when they differ, so
+# a `make` run from one tree against another tree's tools dies here instead of
+# certifying a tree id nobody tested (CLAUDE.md: a tool takes the place it acts
+# on as an argument).
+# **THE DISCRIMINATING EXIT CODE IS THE SCRIPT'S, NOT THIS TARGET'S**, and that
+# is a fact about `make` rather than a choice: a failed recipe exits 2 whatever
+# the recipe returned, so `make precheck` tells a caller GREEN from NOT-GREEN and
+# nothing finer. `tools/precheck.sh` carries the five (0 green, 1 a red gate,
+# 2 refused, 4 an empty set over a code span, 5 a dirty tree); call it directly
+# when a chain has to tell them apart, and `tests/test_precheck.py` drives the
+# script, never this target, for exactly that reason.
+precheck:  ## lint + the span's own tests, then certify this tree for a receipt (247)
+	tools/precheck.sh --repo $(CURDIR) $(if $(BASE),--base $(BASE),)
 
 # THE ROW-KEYS LINT RUNS FIRST (task 36 Part J.2). It is an AST pass over
 # fourteen registered files -- 0.12 s measured on gx10-1, 2026-09-14 -- and it

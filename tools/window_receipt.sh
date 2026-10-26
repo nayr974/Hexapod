@@ -27,6 +27,13 @@
 #
 # Usage: tools/window_receipt.sh <worktree> <archive-dir> <guard-min> [grid flags]
 #
+# 2026-10-26, BRIEF 247: THIS SCRIPT REFUSES AT EXIT 98 unless `make precheck`
+# has written `.precheck/<tree-id>` in <worktree> for the tree it is about to
+# certify -- read HERE, before the guard is armed and before `docker stop`,
+# because a refusal that arrives after the stop has cost the outage it exists
+# to save. `WR_NO_PRECHECK='<reason>'`, or a `--no-precheck '<reason>'` in the
+# forwarded grid flags, is the one override and is logged with its reason.
+#
 # 2026-10-19, BRIEF 235: THIS FILE IS NOW TRACKED, AND THAT IS THE POINT. It
 # lived in `~/bench-archive/` for its whole life -- on origin ZERO times and
 # never once (`git log --all --diff-filter=ADR -- '*window_receipt*'` was empty),
@@ -491,6 +498,111 @@ fi
 #: immediately above the call, where nothing can come between the two.
 log "  forwarded to four_gates.sh (AS GIVEN by the caller): ${GRID_ARGS[*]:-<none>}"
 
+#: ======================= THE PRE-CHECK GATE, BEFORE ANYTHING IS ARMED (247)
+#:
+#: **THE WRAPPER READS IT ITSELF, FOR THE REASON IT READS THE INFRA QUESTION
+#: ITSELF.** `four_gates.sh` has the same gate, and that copy is the right one
+#: for a direct call -- but by the time the gates run, THIS script has already
+#: armed a restore timer and taken the robot's engine down. A refusal that
+#: arrives after the stop has cost the outage it exists to save. So the question
+#: is asked here, before `arm_guard` and before `docker stop`, and again by the
+#: gates; the two answers are expected to agree.
+#:
+#: **AND IT IS ASKED OF `$W`, NOT OF `$SELF_REPO`.** The tree under receipt is
+#: the tree that must have been pre-checked; this script's own location only
+#: decides whether it may run at all (the paths block above). That also keeps
+#: these arms off the real repo's state -- the coupling results 246 part 4 fault
+#: 3 named, where three arms went green at 23:12Z and red at 23:27Z with nothing
+#: changed but the other box pushing.
+#:
+#: THE OVERRIDE IS `WR_NO_PRECHECK` OR a `--no-precheck <reason>` in the
+#: forwarded arguments, and the forwarded one is LEFT IN PLACE so the gates see
+#: it too -- a wrapper that consumed it would pass its own check and be refused
+#: at exit 98 with the engine already down.
+#:
+#: **SET-NESS, NOT EMPTINESS.** `${WR_NO_PRECHECK:-}` cannot tell an exported
+#: empty string from an unset variable, and reading an injected empty override
+#: as "no override" is precisely how gates246's nightly probe fell through to
+#: the live box. An EMPTY override is refused by name here: it is neither an
+#: override (there is no reason to record) nor an absence (somebody set it).
+WR_PRECHECK_REASON=""
+if [ -n "${WR_NO_PRECHECK+x}" ]; then
+  if [ -z "$WR_NO_PRECHECK" ]; then
+    log "REFUSING: WR_NO_PRECHECK is SET and EMPTY. An override with no reason is not an"
+    log "  override, and an empty one is not an absent one -- the two were conflated once"
+    log "  already (results 246 part 4, fault 2). NOTHING HAS BEEN ARMED OR STOPPED."
+    exit 2
+  fi
+  WR_PRECHECK_REASON="$WR_NO_PRECHECK"
+fi
+_i=0
+while [ "$_i" -lt ${#GRID_ARGS[@]} ]; do
+  if [ "${GRID_ARGS[$_i]}" = "--no-precheck" ]; then
+    WR_PRECHECK_REASON="${GRID_ARGS[$((_i+1))]:-}"
+    if [ -z "$WR_PRECHECK_REASON" ]; then
+      log "REFUSING: --no-precheck was forwarded with no reason. The gates refuse the same"
+      log "  spelling at exit 2, and they would do it with the engine already down."
+      log "  NOTHING HAS BEEN ARMED OR STOPPED."
+      exit 2
+    fi
+    break
+  fi
+  _i=$((_i + 1))
+done
+_wr_precheck_gate() {
+  local tree dir marker nmark first state detail
+  tree=$(git -C "$W" rev-parse "HEAD^{tree}" 2>/dev/null)
+  dir="$W/.precheck"
+  if [ -z "$tree" ]; then
+    state=UNREADABLE
+    detail="git rev-parse HEAD^{tree} gave nothing in $W: no tree id to ask about, which is not an absent marker"
+  elif [ ! -e "$dir" ]; then
+    state="NOT CERTIFIED"
+    detail="$dir does not exist -- \`make precheck\` has never run green in that tree. 0 marker(s)"
+  elif [ ! -d "$dir" ] || [ ! -r "$dir" ] || [ ! -x "$dir" ]; then
+    state=UNREADABLE
+    detail="$dir exists and cannot be listed: $(ls -ld -- "$dir" 2>&1 | head -1)"
+  else
+    nmark=$(find "$dir" -maxdepth 1 -type f -printf 'x\n' 2>/dev/null | grep -c .)
+    marker="$dir/$tree"
+    if [ ! -e "$marker" ]; then
+      state="NOT CERTIFIED"
+      detail="no $marker; the directory holds $nmark marker(s) for OTHER trees, so the pre-check ran there and not on this commit"
+    elif [ ! -r "$marker" ]; then
+      state=UNREADABLE
+      detail="$marker exists and cannot be read: $(ls -l -- "$marker" 2>&1 | head -1)"
+    else
+      first=$(head -1 "$marker" 2>/dev/null)
+      if [ "$first" != "tree $tree" ]; then
+        state=MISMATCH
+        detail="$marker's first line is '${first:-<empty>}', not 'tree $tree' -- copied from another tree, or a truncated write"
+      else
+        state=CERTIFIED
+        detail="$marker"
+      fi
+    fi
+  fi
+  if [ "$state" = CERTIFIED ]; then
+    log "  precheck CERTIFIED (wrapper's own read) tree $tree -- $detail"
+    sed -n '2,8p' "$marker" 2>/dev/null | while IFS= read -r _l; do log "    marker $_l"; done
+    return 0
+  fi
+  if [ -n "$WR_PRECHECK_REASON" ]; then
+    log "  precheck OVERRIDDEN in the wrapper: the state was $state"
+    log "  precheck state: $detail"
+    log "  precheck override reason: $WR_PRECHECK_REASON"
+    return 0
+  fi
+  log "REFUSING (exit 98): $state -- no pre-check certifies the tree under receipt."
+  log "  precheck state: $detail"
+  log "  NOTHING HAS BEEN ARMED, STOPPED OR CREATED beyond this run's output directory."
+  log "  gates246 spent about eighty minutes of Tier A outage discovering 40 failures in"
+  log "  two files its span did not name. Run \`make precheck\` in $W, or set"
+  log "  WR_NO_PRECHECK='<reason>' / forward --no-precheck '<reason>'."
+  return 98
+}
+if ! _wr_precheck_gate; then exit 98; fi
+
 arm_guard() {
   systemctl --user reset-failed "$GUARD.service" 2>/dev/null
   systemctl --user stop "$GUARD.timer" 2>/dev/null
@@ -901,7 +1013,7 @@ FRC=$?
 #: to `sum-of-exits`: the line is printed from `$rcs` and the status computed
 #: from it, so they are one instrument with two spellings. The line stays the
 #: record because it NAMES THE GATE.
-log "  four_gates.sh exited $FRC  (0 green, 1 a red gate, 97 a census VOID; the per-gate record is the sum-of-exits line)"
+log "  four_gates.sh exited $FRC  (0 green, 1 a red gate, 94 a stale-infra refusal, 97 a census VOID, 98 a pre-check refusal; the per-gate record is the sum-of-exits line)"
 if [ "$FRC" -eq 97 ]; then
   log "######## RECEIPT VOID (census, exit 97)"
   log "  another pytest tree was on the box; NOTHING PUBLISHES. Re-run on a still"
