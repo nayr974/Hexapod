@@ -489,11 +489,375 @@ def test_A_CORE_THAT_DOES_NOT_ANSWER_IS_A_TIMEOUT_AND_NOT_AN_EMPTY_LIBRARY():
     `_load` was `(api.browse_load(opts) or {}).get("items") or []`, so None
     and a genuine empty page both became `[]` and one value stood for "the
     core said nothing" and "the core said nothing was there".
+
+    **287 MOVED THE BOUNDARY AND THIS ARM MOVED WITH IT**: it scripted ONE
+    `None` and that is now a RETRY, not a timeout. Two are the timeout. The
+    arm is kept pointed at the same distinction and the recovery it now
+    shadows is its own arm below -- the pair is the point, because an arm
+    that only showed the ceiling could not show that the ceiling moved.
     """
-    api = GeneratedRoonApi(loads=[None])
+    api = GeneratedRoonApi(loads=[None, None])
 
     with pytest.raises(roon.BrowseTimeoutError):
         adapter(api).search("Kitchen", "anything", "track", 5)
+
+
+# ------------------------------------------------- 287, the second reading
+
+
+def test_A_SEARCH_THE_CORE_IS_STILL_ANSWERING_IS_RE_READ_AND_SUCCEEDS():
+    """**THE WHOLE OF 287 IN ONE ARM.** The library abandons its poll on the
+    first reading of the category page, the adapter asks AGAIN, the core
+    answers, and the search returns his library instead of a `timeout`.
+
+    The fixture is gx10-1's own measurement in shape: `no_results` at
+    2,628 ms then `ok` at 1,711 ms for the same query, 3 min 46 s apart
+    (results 286 section 3.6).
+    """
+    marks = roon.BrowseMarks()
+    api = GeneratedRoonApi(loads=[
+        None,                                   # the abandoned poll
+        CATEGORIES,                             # the second reading
+        _items({"title": "Harvest", "item_key": "k1"})])
+
+    got = adapter(api).search("Kitchen", "harvest", "album", 5, marks=marks)
+
+    assert got == [{"key": "search:1:k1", "title": "Harvest", "subtitle": ""}]
+    #: THE THREE STATES, AND THIS IS THE MIDDLE ONE.
+    assert marks.state == roon.BROWSE_RETRIED
+    assert marks.retries == 1 and marks.abandoned == 0
+    assert marks.row()[roon.BROWSE_RETRIED_KEY] is True
+    #: ONE re-read, not a second search: four library calls were PLANNED
+    #: (browse, load, browse, load) and the retry makes five, never six.
+    assert marks.attempts == 5
+    assert len(marks.ms) == 5, "every attempt's duration is on the record"
+
+
+def test_THE_RE_READ_SENDS_THE_SAME_REQUEST_AND_THE_WALK_STAYS_WHERE_IT_WAS():
+    """**A RETRY IS A SECOND READING, NOT A DIFFERENT QUESTION.**
+
+    `multi_session_key` and `item_key` are not recomputed between the two
+    attempts: if the retry moved the session or advanced the walk it would be
+    a second browse of somewhere else, and a page from somewhere else read as
+    the answer is 286 section 1.4 all over again.
+    """
+    api = GeneratedRoonApi(loads=[
+        None, CATEGORIES,
+        None, _items({"title": "Harvest", "item_key": "k1"})])
+
+    adapter(api).search("Kitchen", "harvest", "album", 5)
+
+    loads = [o for n, o in api.calls if n == "browse_load"]
+    assert len(loads) == 4, [n for n, _ in api.calls]
+    #: The pairs are IDENTICAL dicts, field for field.
+    assert loads[0] == loads[1], "the category page was re-read as something else"
+    assert loads[2] == loads[3], "the item page was re-read as something else"
+    assert loads[0]["multi_session_key"] == loads[1]["multi_session_key"] == "z1"
+    assert "item_key" not in loads[0] and "item_key" not in loads[1]
+
+
+def test_THE_BROWSE_THE_SEARCH_ISSUES_IS_RE_READ_TOO_AND_ITS_NONE_WAS_INVISIBLE():
+    """**286 SECTION 1.4's FAULT, PINNED.** `search` did
+    `api.browse_browse(opts)` and dropped the answer, so an abandoned poll
+    passed unseen and the `browse_load` after it read whatever level was
+    still on the stack -- a true figure about a page and a false one about
+    the call. The answer is now read, re-read once, and a second `None` is
+    the timeout it always was.
+    """
+    api = GeneratedRoonApi(script=[None, {"list": {"count": 3}}],
+                           loads=[CATEGORIES,
+                                  _items({"title": "Harvest", "item_key": "k1"})])
+    marks = roon.BrowseMarks()
+    assert adapter(api).search("Kitchen", "harvest", "album", 5, marks=marks)
+    assert marks.retries == 1
+
+    #: And twice is the timeout, which the pre-287 code could not reach at
+    #: all: it never looked at this call's answer.
+    twice = GeneratedRoonApi(script=[None, None], loads=[CATEGORIES])
+    with pytest.raises(roon.BrowseTimeoutError):
+        adapter(twice).search("Kitchen", "harvest", "album", 5)
+
+
+def test_THE_THREE_STATES_ARE_THREE_AND_NOT_ONE():
+    """**THE FAULT FAMILY THIS BRIEF EXISTS TO CLOSE.** "the core said
+    nothing matched", "the core was still working" and "we stopped
+    listening" were one `library` refusal before 256, two after it, and the
+    middle one did not exist until 287. All three are driven here, in one
+    arm, and asserted DIFFERENT -- because the way they collapse is that
+    nobody ever compares them side by side.
+    """
+    nothing = GeneratedRoonApi(loads=[_items({"title": "No Results",
+                                              "item_key": "cat-none"})])
+    still_working = GeneratedRoonApi(loads=[None, CATEGORIES,
+                                            _items({"title": "Harvest",
+                                                    "item_key": "k1"})])
+    stopped = GeneratedRoonApi(loads=[None, None])
+
+    with pytest.raises(roon.NoResultsError):
+        adapter(nothing).search("Kitchen", "q", "track", 5)
+
+    working_marks = roon.BrowseMarks()
+    assert adapter(still_working).search("Kitchen", "q", "album", 5,
+                                         marks=working_marks)
+    assert working_marks.state == roon.BROWSE_RETRIED
+
+    stopped_marks = roon.BrowseMarks()
+    with pytest.raises(roon.BrowseTimeoutError):
+        adapter(stopped).search("Kitchen", "q", "track", 5, marks=stopped_marks)
+    assert stopped_marks.state == roon.BROWSE_ABANDONED
+
+    #: The slugs the three answer with are three slugs, and the states are
+    #: three states. A set of size 3 is the assertion; naming them is not.
+    assert len({roon._refusal(roon.NoResultsError("a"))["reason"],
+                roon._refusal(roon.BrowseTimeoutError("b"))["reason"],
+                roon.BROWSE_RETRIED}) == 3
+    assert len(set(roon.BROWSE_STATES)) == 3
+
+
+def test_THE_CEILING_IS_TWO_READINGS_AND_IT_IS_DERIVED_FROM_THE_LIBRARYS_POLL():
+    """A timeout literal is a number that must be justified by a
+    measurement, and this one is the library's own constant times the
+    attempts. Read here so a change to either end is a red line."""
+    assert roon.BROWSE_ATTEMPTS == 2
+    assert roon.BROWSE_CEILING_S == roon.BROWSE_ATTEMPTS * roon.BROWSE_POLL_S
+    #: The poll this is derived from, read from the INSTALLED library rather
+    #: than trusted: `_request` is `retries = 50` and `time.sleep(0.05)`.
+    import inspect
+
+    from roonapi import RoonApi as _Real
+
+    source = inspect.getsource(_Real._request)
+    assert "retries = 50" in source and "time.sleep(0.05)" in source, (
+        "roonapi's poll changed; BROWSE_POLL_S is derived from it and the "
+        "ceiling must be re-read, not left at a number that was true once")
+
+
+def test_A_RE_READ_IS_NEVER_HANDED_AN_ACTION_TO_RE_ISSUE():
+    """**THE ONE PLACE A RETRY WOULD BE DANGEROUS, AND IT IS NOT ROUTED
+    THROUGH ONE.** Browsing an item whose hint is `action` IS the play. If
+    the first attempt reached the core and only the ANSWER was lost, a retry
+    would play the track twice -- the failure 221 built the stale-key refusal
+    to prevent. `play_key`'s browses are left bare on purpose.
+    """
+    api = GeneratedRoonApi(loads=[
+        CATEGORIES,
+        _items({"title": "Harvest", "item_key": "k1"}),
+        _items({"title": "Play Now", "hint": "action", "item_key": "now"})])
+    a = adapter(api)
+    (found,) = a.search("Kitchen", "harvest", "album", 1)
+    assert a.play_key("Kitchen", found["key"]) is True
+
+    #: THE DETECTOR IS THE SOURCE, not a count: `play_key` must contain no
+    #: call to the re-reader at all, so no later edit can route its action
+    #: browse through one without this going red.
+    import inspect
+
+    body = inspect.getsource(roon.RoonAdapter.play_key)
+    assert "read_twice" not in body, (
+        "play_key's browses walk an action; re-issuing one is a second play")
+    assert "api.browse_browse(" in body or "browse_browse({" in body
+
+
+# ------------------------------------------- 287, the read tool that walks
+
+
+LIBRARY = _items({"title": "Library", "item_key": "lib", "hint": "list"},
+                 {"title": "My Live Radio", "item_key": "radio", "hint": "list"})
+ARTISTS = _items({"title": "Artists", "item_key": "art", "hint": "list"},
+                 {"title": "Albums", "item_key": "alb", "hint": "list"})
+TWO_ARTISTS = _items(
+    {"title": "Neil Young", "subtitle": "41 Albums", "item_key": "ny",
+     "hint": "list"},
+    {"title": "Ninajirachi", "subtitle": "2 Albums", "item_key": "nj",
+     "hint": "list"})
+
+
+def test_browse_path_WALKS_AND_LISTS_AND_ITS_KEYS_ARE_KEYS_roon_play_TAKES():
+    """**THE TOOL THE ROBOT REACHED FOR AND DID NOT HAVE** (results 286
+    section 3.8). The walk is `play_media`'s, pointed at listing instead of
+    playing, and the keys it hands back are `browse:<gen>:<item_key>` --
+    which is what `_split_key` accepts, so looking and then playing is two
+    tools and not one path handed to the play tool.
+    """
+    api = GeneratedRoonApi(loads=[LIBRARY, ARTISTS, TWO_ARTISTS])
+    got = adapter(api).browse_path("Kitchen", ["Library", "Artists"])
+
+    assert got["path"] == ["Library", "Artists"]
+    assert [r["title"] for r in got["items"]] == ["Neil Young", "Ninajirachi"]
+    assert [r["subtitle"] for r in got["items"]] == ["41 Albums", "2 Albums"]
+    assert got["items"][1]["key"] == "browse:1:nj"
+    #: THE KEY ROUND-TRIPS THROUGH THE PLAY TOOL'S OWN PARSER, which is the
+    #: only thing that makes "roon_play accepts it" a fact and not a hope.
+    assert roon.RoonAdapter._split_key(got["items"][1]["key"]) == ("browse", 1, "nj")
+
+    #: Every browse it made is in the `browse` hierarchy and one Roon
+    #: documents -- the root with `pop_all`, then one per path element.
+    browsed = api.browsed()
+    assert len(browsed) == 3
+    assert [o["hierarchy"] for o in browsed] == ["browse"] * 3
+    assert browsed[0]["pop_all"] is True
+    assert [o.get("item_key") for o in browsed[1:]] == ["lib", "art"]
+
+
+def test_browse_path_NEVER_PLAYS_AND_THE_ADAPTER_REFUSES_TO_ENTER_AN_ACTION():
+    """**READ-ONLY IS A PROPERTY OF THE CODE HERE, NOT OF THE DESCRIPTION.**
+
+    Browsing an item whose hint is `action` IS the play. A model that wrote
+    `["Library", "Artists", "Neil Young", "Play Now"]` would otherwise start
+    music through the tool whose whole promise is that it does not.
+    """
+    api = GeneratedRoonApi(loads=[
+        LIBRARY, ARTISTS, TWO_ARTISTS,
+        _items({"title": "Play Now", "hint": "action", "item_key": "now"},
+               {"title": "Queue", "hint": "action", "item_key": "q"})])
+
+    with pytest.raises(roon.ReadOnlyBrowseError) as caught:
+        adapter(api).browse_path(
+            "Kitchen", ["Library", "Artists", "Neil Young", "Play Now"])
+
+    assert "'action'" in str(caught.value)
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_WOULD_PLAY
+    #: AND NOTHING WAS BROWSED PAST THE REFUSAL. The action's own key never
+    #: reached `browse_browse`, which is the call that would have played it.
+    assert "now" not in [o.get("item_key") for o in api.browsed()]
+    assert [n for n, _ in api.calls].count("play_media") == 0
+
+
+def test_browse_path_ENTERS_NO_ACTION_LIST_EITHER():
+    """One level above the action is still one browse away from playing."""
+    api = GeneratedRoonApi(loads=[
+        LIBRARY,
+        _items({"title": "Shuffle", "hint": "action_list", "item_key": "s"})])
+
+    with pytest.raises(roon.ReadOnlyBrowseError):
+        adapter(api).browse_path("Kitchen", ["Library", "Shuffle"])
+
+
+def test_AN_EMPTY_LEVEL_IS_AN_ANSWER_AND_NOT_A_FAULT():
+    """The complement of the timeout, at the listing end: a level the core
+    answered with nothing is `ok` with a count of 0, because "there is
+    nothing here" is a thing the robot can say and a refusal is not."""
+    api = GeneratedRoonApi(script=[{"list": {"count": 1}}, {"list": {"count": 0}}],
+                           loads=[LIBRARY, _items()])
+    got = adapter(api).browse_path("Kitchen", ["Library"])
+
+    assert got["items"] == [] and got["shown"] == 0
+    assert got["count"] == 0 and got["count_from"] == "core"
+
+
+def test_A_PATH_THE_CORE_LACKS_NAMES_WHAT_IT_DID_OFFER():
+    """`heading_missing`, with the evidence a reader needs to correct the
+    path -- the same discipline 256 put on the search's absent category."""
+    api = GeneratedRoonApi(loads=[LIBRARY])
+
+    with pytest.raises(roon.HeadingMissingError) as caught:
+        adapter(api).browse_path("Kitchen", ["Lirbary"])
+
+    message = str(caught.value)
+    assert "'Lirbary'" in message and "Library, My Live Radio" in message
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_HEADING_MISSING
+
+
+def test_THE_OFFERED_LIST_IS_BOUNDED_AND_SAYS_HOW_MANY_IT_DID_NOT_NAME():
+    """A level of 4,000 artists must not put 4,000 titles in one error
+    string, and a truncated list that does not say it was truncated is
+    evidence a reader will correct a path against wrongly."""
+    many = _items(*[{"title": f"Artist {i:03d}", "item_key": f"a{i}"}
+                    for i in range(60)])
+    api = GeneratedRoonApi(script=[{"list": {"count": 60}}], loads=[many])
+
+    with pytest.raises(roon.HeadingMissingError) as caught:
+        adapter(api).browse_path("Kitchen", ["nobody"])
+
+    message = str(caught.value)
+    assert message.count("Artist ") == roon.BROWSE_OFFERED_MAX
+    assert f"and {60 - roon.BROWSE_OFFERED_MAX} more" in message
+
+
+def test_browse_path_PAGES_THE_WAY_play_media_PAGES_AND_THE_BOUND_IS_THE_CORES():
+    """**A READ TOOL THAT FOUND FEWER PATHS THAN THE PLAY TOOL WOULD SEND
+    THE MODEL BACK TO THE PLAY TOOL**, which is the defect 287 closes.
+    `play_media` walks `PAGE_SIZE` at a time against the level's own
+    `list.count`; so does this, and the page bound is that count and not a
+    number chosen here.
+    """
+    page_one = _items(*[{"title": f"A{i}", "item_key": f"a{i}"}
+                        for i in range(roon.BROWSE_PAGE)])
+    page_two = _items({"title": "Ninajirachi", "item_key": "nj"})
+    api = GeneratedRoonApi(
+        script=[{"list": {"count": roon.BROWSE_PAGE + 1}}],
+        loads=[page_one, page_two, _items({"title": "Girl EDM", "item_key": "g"})])
+
+    got = adapter(api).browse_path("Kitchen", ["Ninajirachi"])
+
+    assert [r["title"] for r in got["items"]] == ["Girl EDM"]
+    offsets = [o["offset"] for n, o in api.calls if n == "browse_load"]
+    assert offsets == [0, roon.BROWSE_PAGE, 0], offsets
+
+
+def test_A_LEVEL_WHOSE_COUNT_THE_CORE_WITHHELD_IS_READ_ONCE_AND_SAYS_SO():
+    """`None` and `0` are not one: the core not saying how big a level is is
+    not the core calling it empty. With no count there is no ground for a
+    second page, and the answer says the number came from us."""
+    #: The ROOT's browse carries a count; the browse INTO `Library` does
+    #: not, so the level being listed is the one the core said nothing about.
+    api = GeneratedRoonApi(script=[{"list": {"count": 2}}, {"no list here": True}],
+                           loads=[LIBRARY, ARTISTS])
+    got = adapter(api).browse_path("Kitchen", ["Library"])
+
+    assert got["count_from"] == "us" and got["count"] == 2
+    offsets = [o["offset"] for n, o in api.calls if n == "browse_load"]
+    assert offsets == [0, 0], "a withheld count must not drive a second page"
+
+
+def test_browse_path_RE_READS_AND_A_SECOND_SILENCE_IS_A_TIMEOUT():
+    """The retry is the walk's too, and the ceiling is the same two
+    readings. Both halves driven: recovered, then abandoned."""
+    marks = roon.BrowseMarks()
+    recovered = GeneratedRoonApi(loads=[None, LIBRARY, ARTISTS])
+    got = adapter(recovered).browse_path("Kitchen", ["Library"], marks=marks)
+    assert got["shown"] == 2 and marks.state == roon.BROWSE_RETRIED
+
+    gone = GeneratedRoonApi(script=[None, None])
+    stopped = roon.BrowseMarks()
+    with pytest.raises(roon.BrowseTimeoutError):
+        adapter(gone).browse_path("Kitchen", ["Library"], marks=stopped)
+    assert stopped.state == roon.BROWSE_ABANDONED
+    assert stopped.attempts == roon.BROWSE_ATTEMPTS
+
+
+def test_A_LOOK_INVALIDATES_THE_KEYS_FROM_THE_SEARCH_BEFORE_IT():
+    """**THE SIDE EFFECT, ASSERTED RATHER THAN LEFT TO BE DISCOVERED.**
+
+    The walk sends `pop_all` under the zone's `multi_session_key`, so a key
+    handed out before it may no longer address what the model was shown.
+    221's rule is that such a key is REFUSED, never browsed -- the failure it
+    exists to prevent is music starting that nobody asked for -- so one
+    generation covers both hierarchies and the refusal is the safe
+    direction.
+    """
+    api = GeneratedRoonApi(loads=[
+        CATEGORIES, _items({"title": "Harvest", "item_key": "k1"}),
+        LIBRARY, ARTISTS])
+    a = adapter(api)
+    (found,) = a.search("Kitchen", "harvest", "album", 1)
+    assert found["key"] == "search:1:k1"
+
+    a.browse_path("Kitchen", ["Library"])
+
+    with pytest.raises(roon.StaleKeyError):
+        a.play_key("Kitchen", found["key"])
+
+
+def test_EVERY_BROWSE_browse_path_MAKES_PASSES_THE_DOUBLES_CHECK():
+    """The new walk is held to the same documented request set as the old
+    one: `check_browse_request` runs before the double records anything, so
+    an undocumented field could not reach `calls` at all."""
+    api = GeneratedRoonApi(loads=[LIBRARY, ARTISTS, TWO_ARTISTS])
+    adapter(api).browse_path("Kitchen", ["Library", "Artists"])
+    for opts in api.browsed():
+        assert set(opts) <= BROWSE_REQUEST_FIELDS, sorted(set(opts))
+        assert opts["hierarchy"] in BROWSE_HIERARCHIES
 
 
 def test_AN_ANSWERED_EMPTY_PAGE_IS_NOT_A_TIMEOUT():

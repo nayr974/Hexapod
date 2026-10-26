@@ -103,6 +103,43 @@ async def test_A_CALL_THAT_WORKED_WRITES_ONE_ROW_WITH_ITS_FAMILY_AND_MS():
 
 
 @pytest.mark.asyncio
+async def test_THE_ROW_SAYS_WHETHER_THE_EXECUTOR_HAD_TO_READ_ITS_SERVICE_TWICE():
+    """**287: `ms` AND `ok` CANNOT ANSWER THIS AND IT IS THE QUESTION.**
+
+    `roonapi` 0.1.6 abandons a browse at 2.5 s, and 287 re-issues it once. A
+    call that answered only on the second reading looks exactly like a slow
+    call that answered on the first: same `ok`, a `ms` the retry explains and
+    nothing says so. This row is the census surface for "how often the
+    ceiling is being approached" -- countable BEFORE it is reached, which is
+    the whole reason a retry is worth watching.
+
+    Three arms, because a flag that is always one value counts nothing: set,
+    unset, and a tool that answered something that is not a boolean.
+    """
+    async def retried(args, ctx):
+        del args, ctx
+        return {"ok": True, rk.TOOL_CALL_BROWSE_RETRIED: True}
+
+    async def fibbed(args, ctx):
+        del args, ctx
+        #: A TRUTHY VALUE OF ANOTHER TYPE IS NOT THE FLAG. `is True` and not
+        #: truth, or a count arriving under this name would be recorded as a
+        #: retry that may not have happened.
+        return {"ok": True, rk.TOOL_CALL_BROWSE_RETRIED: "yes"}
+
+    rows = []
+    for name, fn in (("plain", None), ("retried", retried), ("fibbed", fibbed)):
+        store = Store()
+        reg = ToolRegistry([tool(name=name, fn=fn)])
+        await run(reg, name, "{}", store=store)
+        (row,) = store.tool_calls()
+        rows.append(row[rk.TOOL_CALL_BROWSE_RETRIED])
+
+    assert rows == [False, True, False], rows
+    assert all(isinstance(v, bool) for v in rows)
+
+
+@pytest.mark.asyncio
 async def test_THE_ARGUMENT_KEYS_TRAVEL_AND_THE_VALUES_NEVER_DO():
     """**HIS WORDS ARE NOT A SERVICE RECORD.** A search query is what Ryan
     asked for; the ledger carries the SHAPE of the call. Same rule as the TTS

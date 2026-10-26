@@ -31,13 +31,16 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
 import os
 import pathlib
 import stat
+import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .. import row_keys as rk
 from ..tools import Tool, ToolContext
 from .base import PROBE_TIMEOUT_S, Integration, IntegrationStatus, ProbeOutcome, sanitize_error
 from .secrets import IntegrationEnv
@@ -330,6 +333,85 @@ BROWSE_PAGE = 100
 SEARCH_LIMIT_DEFAULT = 5
 SEARCH_LIMIT_MAX = 20
 
+#: ==========================================================================
+#: TASK 287: A SEARCH THE CORE IS STILL ANSWERING IS NOT A FAILURE.
+#: ==========================================================================
+#:
+#: **THE MEASUREMENT THIS NUMBER COMES FROM, AND IT IS NOT A ROUND GUESS.**
+#: `roonapi` 0.1.6's `_request` polls 50 x 0.05 s = 2.5 s and then returns
+#: `None` (`roonapi/roonapi.py` `_request`, installed package; it also
+#: `del`etes the pending entry, so the abandoned answer is DISCARDED and a
+#: second reading is a second REQUEST, never a longer wait on the first). The
+#: poll is not an argument at the call site.
+#:
+#: gx10-1 measured, against Ryan's live core (results 286 sections 1.8 and
+#: 3.6): a first `input` browse abandoned at **2,509.1 ms**, another answering
+#: at **1,458.8 ms**, and the same search warm at **352.2 ms**; through the
+#: live tool path, one `artist` ask at 2,628 ms answering `no_results` (one
+#: abandoned poll plus a ~119 ms load) and the SAME query 3 min 46 s later
+#: answering `ok` at 1,711 ms, with a later replicate at 5,032 and 5,018 ms
+#: (two polls each). So the first reading of a cold search loses to the poll
+#: about half the time and the second reading, with the search warm in the
+#: core, is inside it.
+#:
+#: **TWO READINGS AND NOT THREE**, which is the planning session's ceiling
+#: (brief 287): 2 x 2.5 s = 5.0 s per library call, which is what the three
+#: `timeout` rows in the record already cost Ryan, so the ceiling buys the
+#: recovery without making the worst case worse than it is today.
+BROWSE_ATTEMPTS = 2
+#: The library's own poll, spelled here because the ceiling below is derived
+#: from it and a reader must be able to check the arithmetic. Not imported:
+#: it is a local in `_request`, not an API.
+BROWSE_POLL_S = 2.5
+BROWSE_CEILING_S = BROWSE_ATTEMPTS * BROWSE_POLL_S
+
+#: **THREE STATES, AND THEY WERE ONE.** A `None` from the library is the
+#: READER giving up, not the core answering; folding it into "no results" is
+#: the fault family that has cost this repository a red receipt more than
+#: once (256 step 3b, 286 section 1.4). With one retry there are three
+#: readings of a browse and they want three different answers from the robot:
+#:
+#:   `answered`   the core replied inside the first poll. Nothing to say.
+#:   `retried`    it did not, we asked AGAIN, and the second reading answered.
+#:                THE CORE WAS STILL WORKING. The result is good and the row
+#:                says the ceiling was approached.
+#:   `abandoned`  both readings expired. We stopped listening; this is
+#:                `BrowseTimeoutError` and `timeout`, exactly as today.
+#:
+#: None of the three is "the core said nothing matched" -- that is an ANSWERED
+#: page, and it is `NoResultsError`. Four readings, four answers, and the
+#: instrument proves it saw something before any of them is believed.
+BROWSE_ANSWERED = "answered"
+BROWSE_RETRIED = "retried"
+BROWSE_ABANDONED = "abandoned"
+BROWSE_STATES = (BROWSE_ANSWERED, BROWSE_RETRIED, BROWSE_ABANDONED)
+
+#: What a tool answer carries so a census can count the ceiling. The boolean
+#: is `brain/row_keys.py`'s constant and not a second spelling of it: the
+#: registry writes that same name onto every `tool_call` row.
+BROWSE_RETRIED_KEY = rk.TOOL_CALL_BROWSE_RETRIED
+BROWSE_STATE_KEY = "browse_state"
+BROWSE_CALLS_KEY = "browse_calls"
+BROWSE_MS_KEY = "browse_ms"
+
+#: The hierarchy `roon_browse` and `play_media` walk, as against `search`'s.
+BROWSE_HIERARCHY = "browse"
+#: A level `roon_browse` lists: 20 rows by default, one page at most, because
+#: a second page is a second `browse_load` and the count beside the rows is
+#: what tells the model there are more.
+BROWSE_LIST_DEFAULT = 20
+BROWSE_LIST_MAX = BROWSE_PAGE
+#: How many titles a "that level has no such thing" refusal names. The
+#: evidence has to be readable: a level with 4,000 artists would otherwise
+#: put 4,000 of Ryan's titles in one error string.
+BROWSE_OFFERED_MAX = 20
+#: **THE TWO HINTS A READ-ONLY WALK MUST NEVER BROWSE.** Browsing an `action`
+#: IS the play -- it is the last step `play_key` takes -- and an `action_list`
+#: is one level above it. `roon_browse` refuses both rather than entering
+#: them, which is what makes "read-only" a property of the code and not of the
+#: tool's description.
+PLAYING_HINTS = frozenset({"action", "action_list"})
+
 #: The third status, beside reachable and unreachable. The core answers and
 #: the extension is not enabled, which is neither "working" nor "down" and
 #: reads as a fault if it has to be one of the two.
@@ -570,6 +652,113 @@ def install_keepalive_fix(roonapi_mod: Any = None) -> type | None:
         return None
 
 
+@dataclasses.dataclass
+class BrowseMarks:
+    """What the library's poll did during ONE tool call. Task 287.
+
+    **ONE PER CALL, HANDED DOWN, NEVER AN ATTRIBUTE ON THE ADAPTER.** The
+    adapter is built once and every tool executor runs its blocking calls in
+    a thread (`asyncio.to_thread`), so two overlapping searches would share
+    any instance attribute and the second would read the first's retries. A
+    fresh instance created by the executor and passed into the adapter cannot
+    race: the only writer is the thread that owns it.
+
+    `attempts` counts library calls ISSUED, re-reads included; `retries`
+    counts calls whose first reading expired; `abandoned` counts calls whose
+    SECOND reading expired too. `ms` is every attempt in order, so the pair
+    of durations behind a retry is on the record and not just the fact of it.
+    """
+
+    attempts: int = 0
+    retries: int = 0
+    abandoned: int = 0
+    ms: list[int] = dataclasses.field(default_factory=list)
+
+    @property
+    def state(self) -> str:
+        """One of `BROWSE_STATES`. **ABANDONED WINS**: a call that was
+        re-read and still expired is not a recovery, and reporting it as one
+        is how "we stopped listening" gets filed as a success."""
+        if self.abandoned:
+            return BROWSE_ABANDONED
+        return BROWSE_RETRIED if self.retries else BROWSE_ANSWERED
+
+    def row(self) -> dict[str, Any]:
+        """The fields every Roon tool answer carries, success or refusal.
+
+        On a refusal too, deliberately: a `timeout` whose marks say one
+        attempt is a different fault from one whose marks say four, and the
+        row that only appeared on success could not tell them apart.
+        """
+        return {BROWSE_RETRIED_KEY: bool(self.retries),
+                BROWSE_STATE_KEY: self.state,
+                BROWSE_CALLS_KEY: self.attempts,
+                BROWSE_MS_KEY: list(self.ms)}
+
+
+def read_twice(call: Any, opts: Mapping[str, Any],
+               marks: BrowseMarks) -> Mapping[str, Any] | None:
+    """One library call, read a SECOND TIME if the first reading expired. 287.
+
+    **A RETRY IS A SECOND READING, NOT A LOUDER ONE.** `roonapi`'s `_request`
+    deletes its pending entry when the poll expires, so there is nothing left
+    to wait longer for: the recovery is a new request, and the second one
+    finds the work the first one started already done in the core (results
+    286 section 3.6 measured exactly that -- `no_results` at 2,628 ms, `ok` at
+    1,711 ms, same query).
+
+    **THE SAME `opts`, FIELD FOR FIELD.** `multi_session_key` and `item_key`
+    are not recomputed and not advanced: the walk stays where it was, so the
+    second reading asks the question the first one asked. A copy goes to the
+    library on each attempt so a library that mutated its argument could not
+    change what the retry sends.
+
+    **AND IT IS NEVER GIVEN AN ACTION TO RE-ISSUE.** Every call routed
+    through here is a read -- a `pop_all` search, a browse into a LIST, or a
+    `browse_load`. `play_key`'s action browse is deliberately NOT routed
+    here: re-issuing a browse whose first attempt may already have reached
+    the core would be a second play, which is the one failure 221 built the
+    stale-key refusal to prevent.
+
+    Returns the mapping the core sent, or `None` when both readings expired.
+    """
+    for attempt in range(1, BROWSE_ATTEMPTS + 1):
+        started = time.monotonic()
+        answer = call(dict(opts))
+        marks.attempts += 1
+        marks.ms.append(int(round((time.monotonic() - started) * 1000)))
+        if isinstance(answer, Mapping):
+            return answer
+        if attempt < BROWSE_ATTEMPTS:
+            marks.retries += 1
+    marks.abandoned += 1
+    return None
+
+
+def _level_count(answer: Mapping[str, Any] | None) -> int | None:
+    """`list.count` off a browse answer, or None when the core did not say.
+
+    None and 0 are kept apart on purpose: `0` is the core calling the level
+    empty and `None` is the core not having told us, and a walk that treats
+    the second as the first stops looking after one page for no reason.
+    """
+    if not isinstance(answer, Mapping):
+        return None
+    level = answer.get("list")
+    value = level.get("count") if isinstance(level, Mapping) else None
+    return int(value) if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+class ReadOnlyBrowseError(LookupError):
+    """`roon_browse` was asked to walk into something that would PLAY. 287.
+
+    Browsing an item whose hint is `action` IS the play (it is `play_key`'s
+    last step) and an `action_list` is one level above it. The read tool
+    refuses rather than entering, so "read-only" is a property of this code
+    and not a sentence in a tool description.
+    """
+
+
 class RoonAdapter:
     """THE ONE SEAM over `roonapi`, so every test fakes this and not a library.
 
@@ -649,8 +838,8 @@ class RoonAdapter:
     #: exist cannot be called green.
     #: ====================================================================
 
-    def search(self, zone: str, query: str, kind: str,
-               limit: int) -> list[dict[str, str]]:
+    def search(self, zone: str, query: str, kind: str, limit: int,
+               *, marks: BrowseMarks | None = None) -> list[dict[str, str]]:
         """The core's own search, in the zone named, as `{key, title, subtitle}`.
 
         **THE ZONE IS RESOLVED BY NAME.** The pre-221 code took
@@ -659,7 +848,12 @@ class RoonAdapter:
         pid of every listening socket). Which zone a search runs in decides
         which outputs its play actions offer, so an arbitrary one is a silent
         wrong answer, not a convenience.
+
+        **287: EVERY CALL IT MAKES IS READ TWICE BEFORE IT IS GIVEN UP ON**,
+        and `marks` is where that record lands. The caller owns the instance
+        so two concurrent searches cannot share one.
         """
+        marks = BrowseMarks() if marks is None else marks
         api = self.connect()
         zid = self._require_zone(api, zone)
         gen = self._search_gen.get(str(zid), 0) + 1
@@ -683,13 +877,25 @@ class RoonAdapter:
         opts = {"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
                 "multi_session_key": str(zid),
                 "input": query, "pop_all": True}
-        api.browse_browse(opts)
+        #: **287: THIS CALL'S ANSWER WAS THROWN AWAY AND THAT WAS THE SECOND
+        #: FAULT OF 286.** It was `api.browse_browse(opts)`, so a `None` --
+        #: the library abandoning its poll -- passed unseen and the
+        #: `browse_load` below then read whatever level was still on the
+        #: stack: a true figure about a page and a false one about the call
+        #: (results 286 section 1.4, where it reported `No Results` over the
+        #: previous call's root). The reading is now taken twice and
+        #: `None` from both is the timeout it always was.
+        if read_twice(api.browse_browse, opts, marks) is None:
+            raise BrowseTimeoutError(
+                f"the core did not answer the search for {kind!r} in "
+                f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s); "
+                f"roonapi returns None after its poll expires")
         #: 256 step 3b: the PAGE and not just its items, so a core that did
         #: not answer is distinguishable from one that answered emptily.
         categories, answered = self._load_page(
             api, {"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
                   "multi_session_key": str(zid), "offset": 0,
-                  "count": BROWSE_PAGE})
+                  "count": BROWSE_PAGE}, marks)
         want = SEARCH_CATEGORY[kind]
         chosen = self._category(categories, want)
         #: **AN ABSENT CATEGORY NAMES WHAT THE CORE DID OFFER, rather than
@@ -734,9 +940,16 @@ class RoonAdapter:
                     f"it offered: {offered}")
             raise HeadingMissingError(
                 f"the core's search offered no {want!r} heading; it offered: {offered}")
-        api.browse_browse({"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
-                           "multi_session_key": str(zid), "item_key": chosen})
-        rows = self._load(api, zid, count=max(1, int(limit)))
+        #: The category heading is a LIST, never an action, so re-reading it
+        #: cannot play anything -- see `read_twice`'s last paragraph.
+        if read_twice(api.browse_browse,
+                      {"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
+                       "multi_session_key": str(zid), "item_key": chosen},
+                      marks) is None:
+            raise BrowseTimeoutError(
+                f"the core did not answer the browse into {want!r} in "
+                f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+        rows = self._load(api, zid, count=max(1, int(limit)), marks=marks)
         out: list[dict[str, str]] = []
         for item in rows[:max(1, int(limit))]:
             key = item.get("item_key")
@@ -746,6 +959,158 @@ class RoonAdapter:
                         "title": str(item.get("title") or ""),
                         "subtitle": str(item.get("subtitle") or "")})
         return out
+
+    def browse_path(self, zone: str, path: Sequence[str],
+                    limit: int = BROWSE_LIST_DEFAULT,
+                    *, marks: BrowseMarks | None = None) -> dict[str, Any]:
+        """**LOOK, WITHOUT PLAYING.** Task 287, and it is the tool that was missing.
+
+        On 2026-10-26 the robot's `artist` search timed out twice, it said
+        "Trying the library path direct instead", and it called `roon_play`
+        with `["Library", "Artists", "Ninajirachi"]` -- because `roon_play`
+        was the only tool in the tree that WALKS a library path. The core
+        refused it and nothing played (results 286 section 3.8, row 1013).
+        **It used the play tool as a read tool because it had no read tool**,
+        and the only thing between a failed search and his speakers was the
+        core's own refusal.
+
+        `path` is the same shape `roon_play` accepts, from the root, and an
+        empty path is the root itself. The answer is the titles and subtitles
+        at that level, the core's own count for it, and a key per row --
+        `browse:<generation>:<item_key>`, which `roon_play` accepts, so
+        looking and then playing is two tools and not one.
+
+        **IT CANNOT PLAY, AND THAT IS ENFORCED HERE AND NOT PROMISED.** The
+        walk refuses any element whose hint is in `PLAYING_HINTS`
+        (`ReadOnlyBrowseError`); it never calls `play_media`,
+        `playback_control` or `change_volume_percent`; and the last level is
+        LISTED, never entered.
+
+        **IT BUMPS THE SEARCH GENERATION, WHICH LOOKS LIKE A SIDE EFFECT AND
+        IS THE SAFE DIRECTION.** The walk sends `pop_all` under this zone's
+        `multi_session_key`, so keys handed out before it may no longer
+        address what the model was shown. 221's rule is that a key whose
+        session was reset is REFUSED rather than browsed, and the failure it
+        exists to prevent is music starting that nobody asked for -- so one
+        generation counter covers both hierarchies and a look invalidates the
+        keys from the search before it. Searching again is free; playing the
+        wrong track is not.
+        """
+        marks = BrowseMarks() if marks is None else marks
+        api = self.connect()
+        zid = self._require_zone(api, zone)
+        gen = self._search_gen.get(str(zid), 0) + 1
+        self._search_gen[str(zid)] = gen
+        session = str(zid)
+        base = {"hierarchy": BROWSE_HIERARCHY, "zone_or_output_id": zid,
+                "multi_session_key": session}
+        answer = read_twice(api.browse_browse, {**base, "pop_all": True}, marks)
+        if answer is None:
+            raise BrowseTimeoutError(
+                f"the core did not answer the browse root in "
+                f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+        total = _level_count(answer)
+        for element in path:
+            found, offered = self._find_on_level(api, base, element, total, marks)
+            if found is None:
+                raise HeadingMissingError(
+                    f"the core's library has nothing called {str(element)!r} "
+                    f"at that level; it offered: {offered}")
+            hint = str(found.get("hint") or "")
+            if hint in PLAYING_HINTS:
+                raise ReadOnlyBrowseError(
+                    f"{str(element)!r} is a {hint!r}, which would play rather "
+                    f"than list; roon_browse does not enter one -- use "
+                    f"roon_play with the key beside it if that is the intent")
+            answer = read_twice(api.browse_browse,
+                                {**base, "item_key": found.get("item_key")}, marks)
+            if answer is None:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the browse into "
+                    f"{str(element)!r} in {BROWSE_ATTEMPTS} readings "
+                    f"({BROWSE_CEILING_S:g} s)")
+            total = _level_count(answer)
+        items, answered = self._load_page(
+            api, {**base, "offset": 0, "count": BROWSE_PAGE}, marks)
+        if not answered:
+            raise BrowseTimeoutError(
+                f"the core did not answer the listing of that level in "
+                f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+        rows: list[dict[str, str]] = []
+        for item in items[:max(1, int(limit))]:
+            key = item.get("item_key")
+            if not key:
+                continue
+            rows.append({"key": f"{BROWSE_HIERARCHY}:{gen}:{key}",
+                         "title": str(item.get("title") or ""),
+                         "subtitle": str(item.get("subtitle") or ""),
+                         "hint": str(item.get("hint") or "")})
+        #: **`count` IS THE CORE'S, `shown` IS OURS, AND THEY ARE NOT ONE
+        #: NUMBER.** "20" beside a level of 4,312 artists and "20" beside a
+        #: level of 20 read identically if only one is published, and the
+        #: model would answer "that is all of them" for the first.
+        return {"path": [str(x) for x in path],
+                "count": len(items) if total is None else total,
+                "count_from": "us" if total is None else "core",
+                "shown": len(rows), "items": rows}
+
+    @classmethod
+    def _find_on_level(cls, api: Any, base: Mapping[str, Any], element: Any,
+                       total: int | None,
+                       marks: BrowseMarks) -> tuple[Mapping[str, Any] | None, str]:
+        """The item on the CURRENT level whose title is `element`, paging.
+
+        **IT PAGES BECAUSE `play_media` PAGES** (`roonapi/roonapi.py`
+        `play_media`, which walks `PAGE_SIZE` at a time against the level's
+        own `list.count`). A read tool that found fewer paths than the play
+        tool would send the model straight back to `roon_play`, which is the
+        defect 287 exists to close.
+
+        **THE BOUND COMES FROM THE DATA, NOT FROM A NUMBER CHOSEN HERE**: the
+        core's own count for the level decides how many pages there can be,
+        and a short page ends the walk whatever the count said. A level whose
+        count the core withheld is read once -- there is no ground for a
+        second request and a guess would be an unbounded loop.
+
+        Returns the item (or None) and the titles it saw, bounded for
+        readability by `BROWSE_OFFERED_MAX`.
+        """
+        wanted = str(element).strip().lower()
+        seen: list[str] = []
+        offset = 0
+        pages = 1 if total is None else max(
+            1, (int(total) + BROWSE_PAGE - 1) // BROWSE_PAGE)
+        for _ in range(pages):
+            items, answered = cls._load_page(
+                api, {**base, "offset": offset, "count": BROWSE_PAGE}, marks)
+            if not answered:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the level holding "
+                    f"{str(element)!r} in {BROWSE_ATTEMPTS} readings "
+                    f"({BROWSE_CEILING_S:g} s)")
+            for item in items:
+                title = str(item.get("title") or "")
+                seen.append(title)
+                if title.strip().lower() == wanted:
+                    return item, cls._offered(seen)
+            if len(items) < BROWSE_PAGE:
+                break
+            offset += BROWSE_PAGE
+        return None, cls._offered(seen)
+
+    @staticmethod
+    def _offered(titles: Sequence[str]) -> str:
+        """What the level did hold, bounded, with the remainder COUNTED.
+
+        "(nothing)" and "the first twenty of 4,312" are different evidence
+        and the sentence has to say which it is, or a reader corrects a path
+        against a list that was silently truncated.
+        """
+        named = [t for t in titles if t][:BROWSE_OFFERED_MAX]
+        if not named:
+            return "(nothing)"
+        rest = len([t for t in titles if t]) - len(named)
+        return ", ".join(named) + (f", and {rest} more" if rest > 0 else "")
 
     def play_key(self, zone: str, key: str) -> bool:
         """Play one item a search returned, by the key it handed back.
@@ -859,17 +1224,20 @@ class RoonAdapter:
     @classmethod
     def _load(cls, api: Any, zid: Any, *, hierarchy: str = SEARCH_HIERARCHY,
               count: int = BROWSE_PAGE, item_key: Any = None,
-              session: Any = None) -> list[dict[str, Any]]:
+              session: Any = None,
+              marks: BrowseMarks | None = None) -> list[dict[str, Any]]:
         opts: dict[str, Any] = {"hierarchy": hierarchy, "zone_or_output_id": zid,
                                 "multi_session_key": str(session if session is not None
                                                          else zid),
                                 "offset": 0, "count": int(count)}
         if item_key is not None:
             opts["item_key"] = item_key
-        return cls._load_page(api, opts)[0]
+        return cls._load_page(api, opts, marks)[0]
 
     @staticmethod
-    def _load_page(api: Any, opts: Mapping[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    def _load_page(api: Any, opts: Mapping[str, Any],
+                   marks: BrowseMarks | None = None,
+                   ) -> tuple[list[dict[str, Any]], bool]:
         """The items, AND whether the core answered at all. 256 step 3b.
 
         **`_load` COLLAPSED THOSE TWO AND THAT IS WHY A TIMEOUT WAS
@@ -885,9 +1253,16 @@ class RoonAdapter:
         ask whether the mapping had items -- an answered empty page is a real
         and different reading, and conflating it back in here would undo the
         split one line below where it was made.
+
+        **287: AND IT IS NOW READ TWICE BEFORE `answered` IS FALSE.** A load
+        is a pure read of the level the session already stands on, so a
+        re-read cannot move the walk or start anything; `marks` defaults to a
+        throwaway so a caller that does not want the record still gets the
+        retry (`play_key`'s loads among them).
         """
-        page = api.browse_load(dict(opts))
-        if not isinstance(page, Mapping):
+        page = read_twice(api.browse_load, opts,
+                          BrowseMarks() if marks is None else marks)
+        if page is None:
             return [], False
         return list(page.get("items") or []), True
 
@@ -1065,11 +1440,17 @@ REASON_LIBRARY = "library"
 REASON_NO_RESULTS = "no_results"
 REASON_TIMEOUT = "timeout"
 REASON_HEADING_MISSING = "heading_missing"
+#: 287: `roon_browse` was pointed at something that would play. Its own slug
+#: because a census must be able to see the read tool being used as a play
+#: tool -- which is the shape of the fault that produced this tool (286
+#: section 3.8) -- rather than reading it as a library error.
+REASON_WOULD_PLAY = "would_play"
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
     REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
     REASON_CORE_REFUSED, REASON_LIBRARY,
     REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
+    REASON_WOULD_PLAY,
 })
 
 
@@ -1080,6 +1461,8 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
             #: `LookupError`, so `isinstance` against the base would swallow
             #: all four. 256 step 3b.
             "reason": (REASON_STALE_KEY if isinstance(exc, StaleKeyError)
+                       else REASON_WOULD_PLAY
+                       if isinstance(exc, ReadOnlyBrowseError)
                        else REASON_NO_RESULTS if isinstance(exc, NoResultsError)
                        else REASON_TIMEOUT if isinstance(exc, BrowseTimeoutError)
                        else REASON_HEADING_MISSING
@@ -1090,7 +1473,7 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
 
 def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                     *, volume_cap: int = VOLUME_CAP_DEFAULT) -> list[Tool]:
-    """The six transport tools, every schema CLOSED.
+    """The seven transport tools, every schema CLOSED. (Six until 287.)
 
     Each executor runs the adapter's blocking call in a thread -- `roonapi` is
     a synchronous WebSocket client and the tool loop is the event loop the
@@ -1098,8 +1481,8 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
     failure, so a Roon outage costs a refusal and never the turn.
     """
 
-    async def _call(fn: Any, *args: Any) -> Any:
-        return await asyncio.to_thread(fn, *args)
+    async def _call(fn: Any, *args: Any, **kwargs: Any) -> Any:
+        return await asyncio.to_thread(fn, *args, **kwargs)
 
     async def _zone_for(name: str) -> tuple[str | None, dict[str, Any] | None]:
         names = await _call(adapter.zone_names)
@@ -1128,9 +1511,16 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
     async def roon_search(args: Mapping[str, Any], ctx: ToolContext) -> Any:
         del ctx
         kind = str(args.get("type") or "")
+        #: **287: THE MARKS ARE BUILT BEFORE THE FIRST CALL AND RIDE ON EVERY
+        #: ANSWER THIS EXECUTOR GIVES**, the refusals included, so a census
+        #: can tell a `timeout` that cost one reading from one that cost
+        #: four, and an `ok` that needed a second reading from one that did
+        #: not. One instance per call: see `BrowseMarks`.
+        marks = BrowseMarks()
         if kind not in SEARCH_TYPES:
             return {"ok": False, "reason": REASON_BAD_TYPE,
-                    "error": f"type must be one of {', '.join(SEARCH_TYPES)}"}
+                    "error": f"type must be one of {', '.join(SEARCH_TYPES)}",
+                    **marks.row()}
         try:
             limit = max(1, min(int(args.get("limit") or SEARCH_LIMIT_DEFAULT),
                                SEARCH_LIMIT_MAX))
@@ -1140,12 +1530,45 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
             #: than a pattern.
             zone, bad = await _zone_for(str(args.get("zone") or ""))
             if bad:
-                return bad
+                return {**bad, **marks.row()}
             found = await _call(adapter.search, zone, str(args.get("query") or ""),
-                                kind, limit)
-            return {"ok": True, "zone": zone, "type": kind, "results": found}
+                                kind, limit, marks=marks)
+            return {"ok": True, "zone": zone, "type": kind, "results": found,
+                    **marks.row()}
         except Exception as exc:  # noqa: BLE001
-            return _refusal(exc)
+            return {**_refusal(exc), **marks.row()}
+
+    async def roon_browse(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        """**LOOK AT THE LIBRARY WITHOUT PLAYING IT.** Task 287.
+
+        The tool the robot did not have on 2026-10-26, when two timed-out
+        artist searches left `roon_play` as the only thing in the tree that
+        walks a library path and it reached for that (results 286 section
+        3.8). Read-only at the registry AND in the adapter: the walk refuses
+        to enter anything whose hint would play.
+        """
+        del ctx
+        marks = BrowseMarks()
+        raw = args.get("path")
+        if raw is None:
+            raw = []
+        if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
+            return {"ok": False, "reason": REASON_BAD_PATH,
+                    "error": "path must be a list of strings, or absent for "
+                             "the top of the library",
+                    **marks.row()}
+        steps = [str(x) for x in raw]
+        try:
+            limit = max(1, min(int(args.get("limit") or BROWSE_LIST_DEFAULT),
+                               BROWSE_LIST_MAX))
+            zone, bad = await _zone_for(str(args.get("zone") or ""))
+            if bad:
+                return {**bad, **marks.row()}
+            level = await _call(adapter.browse_path, zone, steps, limit,
+                                marks=marks)
+            return {"ok": True, "zone": zone, **level, **marks.row()}
+        except Exception as exc:  # noqa: BLE001 - a refusal, never the turn
+            return {**_refusal(exc), **marks.row()}
 
     async def roon_play(args: Mapping[str, Any], ctx: ToolContext) -> Any:
         """Play a KEY from `roon_search`, or a genuine browse path from the root.
@@ -1252,15 +1675,40 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                "limit": {"type": "integer", "minimum": 1,
                          "maximum": SEARCH_LIMIT_MAX}},
               ["zone", "query", "type"], roon_search, read_only=True),
+        #: **287: THE READ TOOL, DECLARED BESIDE THE PLAY.** Its description
+        #: is the one the model reads when a search fails, which is the
+        #: moment it reached for `roon_play` instead (286 section 3.8), so it
+        #: says what it is for in that moment and says plainly that it plays
+        #: nothing.
+        _tool("roon_browse",
+              "Look through the music library WITHOUT playing anything. "
+              "Give a browse path from the top, e.g. [\"Library\", "
+              "\"Artists\"] or [\"Library\", \"Artists\", \"Neil Young\"]; "
+              "leave path out for the top level. Returns the titles and "
+              "subtitles at that level, how many there are in all, and a key "
+              "per row that roon_play will accept. Use this to find your way "
+              "when a search comes back empty or times out -- it cannot "
+              "play, queue or change anything.",
+              {"zone": zone_arg,
+               "path": {"type": "array", "items": {"type": "string"},
+                        "description": "A browse path from the top of the "
+                                       "library. Absent or empty is the top."},
+               "limit": {"type": "integer", "minimum": 1,
+                         "maximum": BROWSE_LIST_MAX}},
+              ["zone"], roon_browse, read_only=True),
         _tool("roon_play",
-              "Play a result from roon_search in a zone now, by its key.",
+              "Play a result from roon_search in a zone now, by its key. "
+              "Look first with roon_browse if you are not sure what is "
+              "there: a path given here PLAYS, it does not list.",
               {"zone": zone_arg,
                "key": {"type": "string",
-                       "description": "A key from roon_search."},
+                       "description": "A key from roon_search or roon_browse."},
                "path": {"type": "array", "items": {"type": "string"},
                         "description": "Instead of a key: a browse path from "
                                        "the root, e.g. [\"Library\", "
-                                       "\"Artists\", \"Neil Young\"]."}},
+                                       "\"Artists\", \"Neil Young\"]. This "
+                                       "PLAYS what it finds; roon_browse is "
+                                       "the way to look at the same path."}},
               ["zone"], roon_play, read_only=False),
         _tool("roon_transport", "Pause, resume, stop or skip in a zone.",
               {"zone": zone_arg,
@@ -1392,6 +1840,19 @@ def _volume_cap(env: IntegrationEnv | None) -> int:
 
 
 __all__ = [
+    "BROWSE_ABANDONED",
+    "BROWSE_ANSWERED",
+    "BROWSE_ATTEMPTS",
+    "BROWSE_CEILING_S",
+    "BROWSE_LIST_DEFAULT",
+    "BROWSE_LIST_MAX",
+    "BROWSE_POLL_S",
+    "BROWSE_RETRIED",
+    "BROWSE_STATES",
+    "BrowseMarks",
+    "PLAYING_HINTS",
+    "ReadOnlyBrowseError",
+    "read_twice",
     "now_playing_source",
     "write_token",
     "token_path",

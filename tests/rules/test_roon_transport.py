@@ -38,10 +38,11 @@ ZONES = [
 class FakeAdapter:
     """The seam, faked. Records what it was asked, refuses what it should."""
 
-    def __init__(self, *, zones=None, fail: str = "") -> None:
+    def __init__(self, *, zones=None, fail: str = "", retried: bool = False) -> None:
         self._zones = list(ZONES if zones is None else zones)
         self.calls: list[tuple] = []
         self.fail = fail
+        self.retried = retried
 
     def _maybe_fail(self, what: str) -> None:
         if self.fail == what:
@@ -70,10 +71,30 @@ class FakeAdapter:
     #: `test_THE_FAKE_ADAPTER_CARRIES_EVERY_METHOD_THE_TOOLS_CALL` below, and
     #: whether the real adapter's calls into `roonapi` exist is a different
     #: question answered in `test_roon_adapter_against_the_library.py`.
-    def search(self, zone, query, kind, limit):
+    #: 287: `marks` is keyword-only on the real adapter and the executor
+    #: passes one on every call, so the fake takes it the same way. It also
+    #: WRITES to it on demand (`retries`), because an arm that asserts the
+    #: tool answer carries the retry needs a seam that can produce one
+    #: without a library.
+    def search(self, zone, query, kind, limit, *, marks=None):
         self.calls.append(("search", zone, query, kind, limit))
+        self._mark(marks)
         return [{"key": f"search:k{i}", "title": f"{query} {i}", "subtitle": ""}
                 for i in range(limit)]
+
+    def browse_path(self, zone, path, limit=roon.BROWSE_LIST_DEFAULT, *, marks=None):
+        self.calls.append(("browse_path", zone, list(path), limit))
+        self._mark(marks)
+        rows = [{"key": f"browse:1:b{i}", "title": f"level {i}",
+                 "subtitle": "", "hint": "list"} for i in range(min(limit, 3))]
+        return {"path": [str(x) for x in path], "count": 3,
+                "count_from": "core", "shown": len(rows), "items": rows}
+
+    def _mark(self, marks):
+        if marks is not None and self.retried:
+            marks.attempts += 2
+            marks.retries += 1
+            marks.ms.extend([2500, 400])
 
     def play_key(self, zone, key):
         self.calls.append(("play_key", zone, key))
@@ -127,6 +148,8 @@ def test_THE_HAPPY_PATH_OF_EACH_TOOL():
     assert got["ok"] and got["playing"]["title"] == "Teardrop"
     assert call(t["roon_search"], zone="Kitchen", query="Kendrick",
                 type="artist")["ok"]
+    assert call(t["roon_browse"], zone="Kitchen",
+                path=["Library", "Artists"])["ok"]
     assert call(t["roon_play"], zone="Kitchen", key="search:k0")["ok"]
     assert call(t["roon_play"], zone="Kitchen",
                 path=["Library", "Artists", "Neil Young"])["ok"]
@@ -190,6 +213,95 @@ def test_A_CORE_THAT_DROPS_THE_CALL_IS_A_REFUSAL_AND_NEVER_A_RAISE():
     assert got["ok"] is False and "RuntimeError" in got["error"]
 
 
+# ------------------------------------------------------------- 287, the tools
+
+
+def test_roon_browse_IS_READ_ONLY_AT_THE_REGISTRY_AND_roon_play_IS_NOT():
+    """**THE FLAG THE REGISTRY ENFORCES, not the description's promise.**
+
+    `read_only` is what `ToolRegistry` refuses a write on (177, live since
+    2026-10-17), so the read tool declaring it is the enforcement and the
+    sentence in its description is only the explanation.
+    """
+    t = tools()
+    assert t["roon_browse"].read_only is True
+    assert t["roon_play"].read_only is False
+    assert t["roon_transport"].read_only is False and t["roon_volume"].read_only is False
+    #: The family is the same, so the pairing gate that offers one offers both.
+    assert t["roon_browse"].family == roon.FAMILY
+
+
+def test_roon_browse_TELLS_THE_MODEL_IT_IS_THE_WAY_TO_LOOK_AND_roon_play_POINTS_AT_IT():
+    """**286 SECTION 3.8 IS A DESCRIPTION PROBLEM AS WELL AS A MISSING TOOL.**
+
+    The robot said "Trying the library path direct instead" and called
+    `roon_play` with a path, because `roon_play`'s description was the only
+    one in the family that mentioned a path at all. Both descriptions now
+    name the other, so the moment a search fails the model is reading a
+    sentence that points at the read tool.
+    """
+    t = tools()
+    assert "roon_browse" in t["roon_play"].description, (
+        "the play tool's description must send the model to the read tool; "
+        "it was the only path-walking tool in the family and it got used as one")
+    browse = t["roon_browse"].description.lower()
+    assert "without playing" in browse and "cannot" in browse
+    assert "roon_play" in t["roon_browse"].description
+
+
+def test_THE_BROWSE_PATH_IS_CHECKED_BEFORE_THE_ZONE_IS_EVEN_RESOLVED():
+    """A path that is not a list is `bad_path`, like `roon_play`'s, and the
+    adapter is never reached: an argument this wrong is ours to refuse."""
+    a = FakeAdapter()
+    got = call(tools(a)["roon_browse"], zone="Kitchen", path="Library")
+    assert got["ok"] is False and got["reason"] == roon.REASON_BAD_PATH
+    assert a.calls == [], "the adapter was called with a refused path"
+
+
+def test_AN_ABSENT_PATH_IS_THE_TOP_OF_THE_LIBRARY_AND_NOT_A_REFUSAL():
+    """The root is the one level a model can ask for without knowing
+    anything, which is exactly the state it is in when a search failed."""
+    a = FakeAdapter()
+    got = call(tools(a)["roon_browse"], zone="Kitchen")
+    assert got["ok"] is True and got["path"] == []
+    assert ("browse_path", "Kitchen", [], roon.BROWSE_LIST_DEFAULT) in a.calls
+
+
+def test_THE_RETRY_RIDES_ON_THE_TOOL_ANSWER_OF_BOTH_READ_TOOLS():
+    """**287: `browse_retried` IS THE CENSUS SURFACE AND IT IS A BOOLEAN.**
+
+    The registry copies it onto the `tool_call` ledger row
+    (`tests/rules/test_tool_call_row.py`), so a count of "how often the
+    ceiling was approached" is one query. Driven on BOTH read tools and on
+    the un-retried control, because a flag that is always True counts
+    nothing.
+    """
+    calm, slow = FakeAdapter(), FakeAdapter(retried=True)
+    for name, args in (("roon_search", {"query": "x", "type": "album"}),
+                       ("roon_browse", {"path": ["Library"]})):
+        quiet = call(tools(calm)[name], zone="Kitchen", **args)
+        assert quiet[roon.BROWSE_RETRIED_KEY] is False
+        assert quiet[roon.BROWSE_STATE_KEY] == roon.BROWSE_ANSWERED
+
+        again = call(tools(slow)[name], zone="Kitchen", **args)
+        assert again["ok"] is True, "a retry that recovered is not a failure"
+        assert again[roon.BROWSE_RETRIED_KEY] is True
+        assert again[roon.BROWSE_STATE_KEY] == roon.BROWSE_RETRIED
+        #: BOTH durations, which is what says the first reading was abandoned
+        #: at the poll and the second answered inside it.
+        assert again[roon.BROWSE_MS_KEY] == [2500, 400]
+
+
+def test_A_REFUSAL_CARRIES_THE_MARKS_TOO_SO_A_TIMEOUT_HAS_A_COST():
+    """A `timeout` that cost one reading and one that cost four are
+    different faults; a marks block that appeared only on success could not
+    tell them apart, and the refusal is the row worth counting."""
+    t = tools(FakeAdapter(retried=True))
+    got = call(t["roon_search"], zone="nowhere at all", query="x", type="album")
+    assert got["ok"] is False and got["reason"] == roon.REASON_BAD_ZONE
+    assert roon.BROWSE_RETRIED_KEY in got and roon.BROWSE_STATE_KEY in got
+
+
 # ------------------------------------------------------------------ arm (b)
 
 
@@ -236,10 +348,14 @@ def test_PAIRED_OFFERS_THE_TRANSPORT_AND_THE_TOKEN_IS_READ_PER_BUILD(tmp_path):
 
     roon.write_token(path, FIXTURE_TOKEN)
     names = [t.name for t in integration.families[roon.FAMILY]()]
-    assert "roon_play" in names and "roon_volume" in names and len(names) == 6, names
+    #: SEVEN since 287: `roon_browse` joined the six. The count is asserted
+    #: rather than only the membership so a tool arriving or leaving is a red
+    #: line here and not a silent change to what the robot is offered.
+    assert "roon_play" in names and "roon_volume" in names and len(names) == 7, names
+    assert "roon_browse" in names, names
     assert "roon_status" not in names, (
         "the status tool says transport is unavailable; offering it beside the "
-        "transport would contradict six working tools")
+        "transport would contradict seven working tools")
 
 
 def test_THE_TOKEN_FILE_IS_WRITTEN_0600_AND_THE_MODE_IS_READ_BACK(tmp_path):

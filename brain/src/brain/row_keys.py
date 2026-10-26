@@ -3596,13 +3596,32 @@ TOOL_CALL_REASON_RE = r"\A[a-z][a-z0-9_]{0,39}\Z"
 TOOL_CALL_MS = "ms"
 TOOL_CALL_ARG_KEYS = "arg_keys"
 TOOL_CALL_RUN_ID = "run_id"
+#: **TASK 287: DID THE EXECUTOR HAVE TO READ ITS SERVICE TWICE?** `ms` says
+#: how long the call took and `ok` says whether it worked; neither can tell a
+#: call that answered first time from one that answered only because the
+#: executor re-issued it after its library abandoned a poll. Those are two
+#: different healths of the same service, and the second is the one that tells
+#: a census the ceiling is being approached before it is reached.
+#:
+#: BOOLEAN, AND READ AS `is True` RATHER THAN FOR TRUTH: the writer takes it
+#: from the executor's own answer body, and a truthy string or a count arriving
+#: under this name would be recorded as a retry that may not have happened.
+#: `False` on a tool that re-issues nothing is the honest reading and not a
+#: missing value -- every call in this population either re-read its service or
+#: did not.
+#:
+#: The name is Roon's word (`roon_search` and `roon_browse` are the only
+#: executors that re-read anything today, `brain/integrations/roon.py`
+#: `BrowseMarks`), and it is declared HERE so the reader and the writer share
+#: ONE constant rather than agreeing by spelling.
+TOOL_CALL_BROWSE_RETRIED = "browse_retried"
 
 #: Every key the registry's run site writes, so a reader names one of these or
 #: it names nothing.
 TOOL_CALL_WRITES: frozenset[str] = frozenset({
     "event", TOOL_CALL_FAMILY, TOOL_CALL_NAME, TOOL_CALL_OK,
     TOOL_CALL_ERROR_CLASS, TOOL_CALL_REASON, TOOL_CALL_MS, TOOL_CALL_ARG_KEYS,
-    TOOL_CALL_RUN_ID, "session_id",
+    TOOL_CALL_RUN_ID, "session_id", TOOL_CALL_BROWSE_RETRIED,
 })
 
 #: BRAIN-ONLY, for the reason `TOOL_LOOP_REFUSED_READ_ONLY` gives above:

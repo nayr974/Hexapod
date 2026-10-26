@@ -172,6 +172,18 @@ def _body_reason(result: Any) -> str:
         rk.TOOL_CALL_REASON_RE, value) else ""
 
 
+def _body_flag(result: Any, key: str) -> bool:
+    """A BOOLEAN the executor set under `key`, and nothing else. 287.
+
+    `is True` and not truth: an executor that answered `"yes"`, `1` or a
+    COUNT under this name would otherwise be recorded as a flag it never
+    set, which is the second-speller fault with the row as the second
+    speller. A tool that sets nothing reads `False`, which is the honest
+    answer and not a missing value.
+    """
+    return isinstance(result, Mapping) and result.get(key) is True
+
+
 def _record_tool_call(ctx: ToolContext, tool: Tool, res: ToolResult) -> None:
     """One `ledger` row for this call. Never raises into the turn.
 
@@ -211,6 +223,13 @@ def _record_tool_call(ctx: ToolContext, tool: Tool, res: ToolResult) -> None:
                 rk.TOOL_CALL_ARG_KEYS: sorted(str(k) for k in args),
                 rk.TOOL_CALL_RUN_ID: str(getattr(ctx, "run_id", "") or ""),
                 "session_id": str(getattr(ctx, "session_id", "") or ""),
+                #: 287: whether the executor had to read its service a second
+                #: time. A `ms` of 2,900 is a slow call; a `ms` of 2,900 with
+                #: this True is a call that was ABANDONED at 2.5 s and only
+                #: answered on the re-read, which is the ceiling being
+                #: approached and is countable before it is reached.
+                rk.TOOL_CALL_BROWSE_RETRIED: _body_flag(
+                    res.result, rk.TOOL_CALL_BROWSE_RETRIED),
             },
         },
         #: **256 STEP 3a: THIS KEYWORD WAS MISSING AND EVERY ROW WAS LOST.**
