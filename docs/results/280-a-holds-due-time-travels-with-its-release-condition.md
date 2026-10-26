@@ -181,6 +181,32 @@ not the fixture. Post-fix the three outputs are asserted to be three DIFFERENT
 strings, not merely non-empty: three sentences that all said "something
 happened" would be the same defect with more words.
 
+### 1.4 The tiebreak keys on two GREEN receipts, and tonight's case was two OPEN windows
+
+**MEASURED WHILE 280'S OWN RECEIPT RAN** (03:56:16Z,
+`git ls-remote origin 'refs/push-take/*'`):
+
+    c45506569e0835ecd7bbeb9a36d1ea41e5a2dd65  refs/push-take/receipt-gx10-1-1792992980
+    9a9c6f4f260cd1b061ccae52f8845f9fce84ccb7  refs/push-take/receipt-gx10-2-1792993006
+
+Two receipts holding each other, on the night 280 landed the sentence about it.
+And the sentence did NOT print, correctly: the amendment's clause is
+"**if both green**", so `--takes` counts DONE-refs and prints the tiebreak
+beside two of them. These were two RUNNING windows, neither green yet, so
+`dones` was 0 and no tiebreak line fired.
+
+**THE RESOLUTION CAME FROM THE QUEUE AND A MESSAGE, NOT FROM THE PRINTED LINE.**
+gx10-2 ceded the order in words -- relayed to this agent, not measured here:
+"280 pushes first per your ordering and gx10-2 re-receipts on the union if the
+ancestor test fails" -- which is exactly the resolution the hold line now
+carries, arrived at by hand because the printed form had no subject yet.
+
+Recorded rather than fixed: widening the line to two OPEN windows would make it
+print on every ordinary concurrent pair, where there is nothing yet to resolve
+(either receipt may still go red). The gap is that a box deciding order between
+two OPEN windows has only `docs/CURRENT.md`'s queue to read, and the queue is
+not in the hold line. One line of evidence for the next brief that wants it.
+
 ### 2.8 Two boxes in one journal, and a box name that contains a dash
 
 The verdict reads the last transition PER BOX, so it splits a ref name into box
@@ -197,7 +223,26 @@ the two full names. The read count in that line is the journal's 7 PLUS THIS
 READ -- `takes_note` runs before the verdict -- which the arm pins at 8 rather
 than leaving it to be rediscovered as an off-by-one.
 
-### 2.6 The one verdict whose evidence can be a gap in this box's reads
+### 2.9 A positive control, and an imprecision in my own wording
+
+At 06:00:49Z, both windows gone and origin's take refs EMPTY (measured here),
+the verdict read RELEASED ON ITS OWN PUSH **for both boxes**, each with its ref,
+its sha and its stamps. One of the two is a POSITIVE CONTROL rather than a
+reading: gx10-1's done-ref was released by MY OWN push at 05:08:2xZ, which the
+gate printed at the time (`WINDOW RELEASED refs/push-take/receipt-done-gx10-1-
+1792992980`), so the instrument's verdict is checkable against ground truth
+this box already held -- and it agrees.
+
+**AND THE CHECK FOUND A FAULT IN MY OWN LINE.** It reads "the hold ... was
+deleted at 2026-10-26T05:25:06Z", and 05:25:06Z is when this box FIRST READ the
+absence, not when the ref was deleted: the true deletion was 05:08:2xZ, 17
+minutes earlier. The stamp is an observation presented as the event -- the
+family this whole brief is about, in a sentence written for it. The cure is one
+word, "absent by" instead of "deleted at", plus the previous read's stamp as the
+lower bound; it is NOT applied here because this landing's receipt is spent and
+the fix belongs in the next brief that opens `push_gate.sh`. The verdict's
+DIRECTION is unaffected: gone before its own expiry still means a push released
+it, whenever inside that interval it happened.
 
 Found while reading the new code against a real cross-box window (2.7), not by
 a test. A green receipt re-stamps its window to `receipt-done-<box>-<expiry>`
@@ -456,6 +501,22 @@ in a sentence about either:
 
 Before this landing every one of those lines was absent from every receipt this
 box has ever taken, and the record carried the number 16 alone.
+
+### 5.1a And here they are inside gates280's own test gate, which is the point
+
+`grep -c '^SKIPPED' gates280/gates/test.log` reads **17** (measured here,
+03:57Z, from the running receipt's own gate log): the main suite's 15 entries
+for its 16 skips, PLUS TWO FROM THE REPLAY INVOCATION -- the gate `make test`
+runs alone after the suite, whose skip reasons had never appeared in any
+receipt. One of them is a whole finding in a line:
+
+    SKIPPED [1] tests/replay/test_perception_gate.py:508: 34-c3-one-person
+      carries no attentive episode even at ATTENTION_AWAY_MIN_S 0.0 (flips 0,
+      keys 0), so there is nothing for the debounce to merge; the counts are
+      printed above
+
+gates274 recorded "2" for that. The perception rule asks that a receipt NAME
+its skipped gates and why; from this receipt on, it does.
 
 ### 5.2 `printf: write error: Broken pipe` in the certifying log
 
@@ -717,15 +778,161 @@ import from inside it:
 
 ### 3.3 The window, the hold line, and the first announcement to carry the clause
 
-PENDING -- filled at the arm.
+Armed 2026-10-26T03:34:20Z (the unit's own `ExecMainStartTimestamp`), one
+chained statement so nothing could happen between the checks and the arm:
 
-### 3.4 The gates
+    no_competing_pytest.sh && push_gate.sh --prepare && arm_watcher.sh \
+      --task 280 --unit gates280 --ceiling 7200 \
+      --log ~/bench-archive/280/gates280.log \
+      -- tools/window_receipt.sh /home/ryan/b280/wt \
+         ~/bench-archive/280/gates280 90 --window-minutes 70 \
+         --engine-outage tier-a
 
-PENDING.
+The competing-pytest precondition read **0**, with its pattern in a FILE and
+naming an entry point (`" -m pytest "`) so the check cannot count itself; the
+timer grid read `CLEAR: 0 of 2 in-scope timer(s) elapse inside the 7200s
+ceiling (enumerated 23)`, which it did NOT do an hour earlier --
+`hexapod-logrotate.timer` was due at 03:31:51Z and the arm waited for it rather
+than shortening a FULL ceiling below 19 minutes.
+
+`--prepare` rebased onto origin/main `60347906`, which had moved TWICE since
+this work started (`2244125e` -> `b271ebba` -> `fbc0bf62` -> `60347906`): 40
+incoming paths, **16 of them code**, so the incoming verdict was 3 (CODE
+ARRIVED, the docs-only route off, receipt AFTER the rebase). RECEIPT-TREE
+`7ebfaeaa6a0275fa4bb441adbab42b329480abcd`, RECEIPT-HEAD `c45506569e0835ecd7bbeb9a36d1ea41e5a2dd65`.
+
+**AND THIS IS THE FIRST ANNOUNCEMENT THAT CARRIED THE CLAUSE** (step 3's own
+ask). Printed by the arm, from `push_gate.sh --hold-line`, verbatim:
+
+    receipt running on tree 7ebfaeaa6a0275fa4bb441adbab42b329480abcd, due
+    2026-10-26T05:34:20Z (released on this box's push, or at
+    2026-10-26T05:34:20Z if none), OWNS gx10-1: Tier A, the store, the Pi link
+    if both green: the push that unblocks held work goes first, the other
+    re-receipts on the union
+
+Sent to both other sessions at 03:34:5xZ by bridge id. **The route reported
+"accepted by the server, delivery not confirmed, not confirmed read"** for both
+-- so the ANNOUNCEMENT is a courtesy that may not have arrived, and the thing
+that actually holds origin is the ref: `refs/push-take/receipt-gx10-1-1792992980`,
+expiring 05:36:20Z, which is the unit deadline plus 273's 120 s stop-phase
+margin. The two numbers no longer disagree about the unit and the line names
+which one is the due time.
+
+### 3.4 A correction of mine, inside the window I was certifying
+
+**I EDITED A TRACKED FILE IN THE WORKTREE UNDER RECEIPT WHILE THE GATES WERE
+RUNNING.** At about 03:35:05Z, one minute after arming, I wrote section 3.3 into
+`docs/results/280-...md` -- a file inside the tree the receipt certifies and an
+input to `make lint` since 179. Noticed on the next read, restored to the
+committed content at 03:35:43Z, and the edit held outside the tree from then on.
+This is the rule in CLAUDE.md I had just been quoting: while an agent runs,
+nothing in its scope is committed or measured from that tree.
+
+**THE EXPOSURE IS BOUNDED BY MEASUREMENT, NOT BY ARGUMENT**, and the discriminator
+is the gate files' own mtimes:
+
+| reading | stamp |
+| --- | --- |
+| receipt's own dirty check | `tree 7ebfaeaa HEAD c4550656 dirty 0` at 03:34:24.572Z |
+| gate 1 `lint.log` written | **03:34:34** |
+| the edit existed | ~03:35:05Z to 03:35:43Z |
+| gate 2 `test` mid-gate census | 03:34:38, still running at 03:36:26 |
+
+So the ONE gate whose subject includes that file -- the lint gate, where
+`record_check.py` reads it from disk -- had finished **31 seconds before the
+edit existed**. The `test` gate was running inside the window, and no test in
+the suite reads the real `docs/results` tree: `git grep` over `tests/` for a
+read of it returns nothing, and `tests/test_record_check.py` repoints
+`record_check.REPO` at `tmp_path` for every arm. The three remaining FULL gates
+start later, with the tree already restored.
+
+**The receipt therefore stands, and it stands on a reading rather than on my
+word.** Had `lint.log` been one minute younger, the honest answer would have
+been to re-arm, because a hand-run `make lint` afterwards is a diagnostic and
+never an assertion inside a gate.
+
+### 3.5 The gates: gates280, FULL, five at zero
+
+    RECEIPT end 2026-10-26T04:57:55Z sum-of-exits 0 over 5 gates:
+      lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+    ######## DONE (mode=FULL four_gates=0 engine=0)   05:06:57.483Z
+
+| gate | reading |
+| --- | --- |
+| lint | anchored-FAILED 0, anchored-ERROR 0 |
+| test | **10,554 passed, 16 skipped, 17 deselected, 1 xfailed in 666.28 s**; then the replay gate ALONE, **5 passed, 2 skipped, 10,581 deselected in 71.79 s** |
+| test-overlay | 34 passed in 26.87 s (the cv2 arms a column-0 `importorskip` keeps out of `make test`) |
+| test-orders | 0 |
+| test-clock | `OK: the 5 known artefacts, each with its property re-derived from this run, and nothing else` at **+30, +180 and +400**, and `test-clock: no literal in tests/ is inside a window the clock is walking towards, out to 400 days` |
+
+The module-skip census beside the test gate: `1 of 3 declared file(s) stop
+collection here: 34 test(s) uncollected, 17 collected, of 378 test_*.py
+scanned`. The per-file step ran all 13 test files in the span in their own
+invocations, including this task's five: `test_push_gate.py` 115 passed,
+`test_arm_watcher.py` 88, `test_window_receipt.py` 42, `test_record_check.py`
+20, `test_clock_shift.py` 18.
+
+**THE SUITE COUNT, RECONCILED RATHER THAN QUOTED.** The pre-check read 10,513
+and the gate read 10,554, which is +41: **one** is this task's two-box verdict
+arm, added after the pre-check (2.8), and the remaining **40** arrived with the
+rebase onto `60347906` -- 284's and 285's test files. That split is by
+subtraction against the pre-check, not a per-file measurement, and is marked as
+such.
+
+**THE ENGINE, BOTH ENDS.** Outage start 03:34:24.600Z (`docker stop` rc=0,
+TierA=000 as expected); end 05:06:57.360Z, `TierA 200 after ~546s` with the
+serve line at 05:06:56.590Z **newer than this start** 04:57:55.290Z, over a read
+whose coverage is printed in the verdict sentence: 3,000 entries spanning
+02:01:40.617Z..05:06:57.274Z. The guard disarmed on a clean finish.
+
+**AND TWO OF 280'S OWN STEPS ARE VISIBLE IN THAT ONE LINE.** The `covering
+<oldest>..<newest>` field is produced by step 5's repaired first-line read --
+the pipe is gone -- and `grep -c 'write error\|Broken pipe'` over BOTH the
+arm-watcher log and the receipt's own `receipt.txt` reads **0**. The instrument
+wrote no noise into the log that certifies it, which is the whole of 5.2.
+
+**240 (c) IS VISIBLE TOO.** At DONE the window was re-stamped and the line read
+`WINDOW HELD TO ITS CEILING refs/push-take/receipt-done-gx10-1-1792992980
+(green receipt; the ceiling 05:36:20Z already outlasts done plus 900s at
+05:21:57Z, so the hold is LEFT where the arm put it and is NOT shortened)` --
+the lengthening-sentence-over-a-shortening fault, not firing.
 
 ### 3.5 The push
 
 PENDING.
+
+### 3.7 The push, and the two green receipts resolved by the printed line
+
+Pushed 05:08:20Z by `--push 7ebfaeaa...`, verified at origin by
+`git merge-base --is-ancestor c4550656 origin/main` at 05:08:38Z (rc 0, run
+here, after a fetch). The announce line the route printed carried 37 paths,
+base `60347906` and this box's OWNS list.
+
+**AND THE AMENDMENT'S CASE WAS LIVE AT THE MOMENT OF THE PUSH.** Measured at
+05:07:47Z, both receipts green and both holding origin:
+
+    LIVE DONE+900 refs/push-take/receipt-done-gx10-1-1792992980 ... c4550656
+    LIVE DONE+900 refs/push-take/receipt-done-gx10-2-1792993006 ... 9a9c6f4f
+    TWO GREEN RECEIPTS HOLD ORIGIN (2 done-refs live above).
+      if both green: the push that unblocks held work goes first, the other
+      re-receipts on the union
+
+So the sentence 280 landed printed itself, unprompted, beside the two refs it is
+about, 94 minutes after it was written. The resolution was then applied with
+`--cross-hold`, whose reason line names gx10-2's ceded order **verbatim and as
+RELAYED, not measured here** ("280 pushes first per your ordering and gx10-2
+re-receipts on the union if the ancestor test fails"), the queue position that
+backs it, and the fact that two green receipts are not resolved by expiry. The
+crossing is counted in `~/.local/state/hexapod/push-hold-crossings.log`, never
+only spoken.
+
+Three things that went right by construction: `assert_no_take` handled
+`mine_done` BEFORE the cross-hold branch, so the crossing skipped only THEIR
+ref and my own done-ref was still released by the push it was held for
+(`WINDOW RELEASED refs/push-take/receipt-done-gx10-1-1792992980`); the push take
+was taken and released around the push; and origin had not moved under the
+receipt (`60347906` at the arm and at the push), so the receipt certified the
+union the push created.
 
 ### 3.6 In force, or not -- and the baseline read BEFORE the push
 
@@ -754,4 +961,40 @@ which they do not need. Step 5's `Makefile`, steps 1/2's `push_gate.sh` and
 next invocation, so **ON ORIGIN is IN FORCE for them**, and the first receipt
 and the first push after this landing are their own proof.
 
-PENDING -- the post-push reading.
+**THE POST-PUSH READING.** Measured on the live tree at 05:09:14Z, after 280
+landed: 23 code paths behind origin, of which **15 are `.py` in the units'
+import set**. An AST instrument settles the question instead of my word
+(`scratchpad/280/ast_inert.py`: parse each file at `60347906` and at
+`c4550656`, strip every docstring, compare `ast.dump`):
+
+    15 of 15 inert (AST identical with docstrings stripped); 0 with an
+    executable change
+
+So every one of 280's changes inside the units is a comment or a docstring, and
+46 changed lines that are not `#`-prefixed are all docstring prose. The other
+8 code paths the live tree lacks are gx10-2's 284/285 work
+(`gateway_voice/{config,marks,second_pass,session}.py`, `social/moment.py`,
+`console/{index.html,domain_views.py}`, `brain/row_keys.py` in part), whose
+publish is theirs and, for 285, owed to Ryan's three `brain.env` lines.
+
+**ON ORIGIN:** everything in this landing, at `c45506569e0835ecd7bbeb9a36d1ea41e5a2dd65`
+(tree `7ebfaeaa`), pushed 05:08:20Z and verified by
+`git merge-base --is-ancestor` at 05:08:38Z.
+
+**THE DEPLOY OF THIS SPAN IS NOT 280'S, AND NOTHING HERE TOUCHED THE LIVE
+TREE.** Ruled by the planning session at 05:1xZ and relayed: the whole span --
+280 plus gx10-2's 284 and 285 code -- is the 285 publish agent's, because two
+agents running the quiet gate and a brain restart on one box is a collision and
+the first to restart silently takes the other's in-force reads. Stated plainly
+for that agent, since nobody else can: **gx10-1's live tree was NOT
+fast-forwarded and NO unit was restarted by 280.** The live tree is at
+`d71f9e91` and the baseline above is its state at 05:09:14Z.
+
+**IN FORCE:** the tools, immediately and by construction -- `push_gate.sh`,
+`arm_watcher.sh`, `window_receipt.sh`, the `Makefile`, `record_check.py` and
+`pytest_clock_shift.py` are read fresh by every invocation, and gates280 itself
+already ran under step 5's `-rs`, step 5's repaired serve-line read and step 7's
+new clock verdict. **NOT in force, and not owed:** the comment and docstring
+changes inside the brain's and perception's running children, which are correct
+on origin and take effect at whatever restart comes next for its own reasons.
+280 orders none.
