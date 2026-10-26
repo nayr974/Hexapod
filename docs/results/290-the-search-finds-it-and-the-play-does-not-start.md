@@ -2,11 +2,15 @@
 
 Brief: `docs/tasks/290-the-search-finds-it-and-the-play-does-not-start.md`.
 Serves `docs/architecture/personality.md` section 9 (the hands: the Roon tools).
-Box: gx10-1, steps 1 and 2, 2026-10-26, this box's clock (`Etc/UTC`).
+Box: gx10-1, steps 1, 2 and 2b, 2026-10-26, this box's clock (`Etc/UTC`).
 
 no-row-moved: a read and a record only; no faculty or output of the robot
 changed, and section 9's Roon row already reads LIVE for the SEARCH, which is
 what 286 landed. The play is a separate claim and no row has ever asserted it.
+Step 2b (sections 1.2a, 1.2b and 2b) holds to that too: it took a RULED
+exception on the quiet gate's clause 2 and restarted the brain, which put
+287 in force; no faculty changed, and the flap it was aimed at came back.
+Section 2.12 asks who took that restart: section 2b.6 is the answer.
 
 Provenance: every figure below is MEASURED BY THIS AGENT on gx10-1 unless the
 sentence says otherwise. The store was read read-only
@@ -176,6 +180,176 @@ sockets, the keepalive fix of task 222 regressing, or the core dropping us, is
 NOT measured here and is a brief of its own. What IS measured is that the
 socket is down about as often as it is up, and that every one of Ryan's
 failures is one of those down windows.
+
+### 1.2a STEP 2b: THE FLAP'S SHAPE BEFORE THE RESTART, AND THE ROOT CAUSE
+
+The planning session's step 2b (2026-10-26 06:2xZ) asks for the shape FIRST,
+because the restart is also the instrument that destroys it. Every figure in
+this section is MEASURED BY THIS AGENT on gx10-1, from
+`~/.local/state/hexapod/log/brain.log`, **from the LOG and not from the
+process**, by `bench/290/gx10-1/flap_shape.py` and
+`bench/290/gx10-1/watchers.py` (run from this agent's own scratch dir, marker
+line in each; copied into `bench/` unedited, see 2b.5).
+
+**THE DE-DUP SELECTOR, BECAUSE EVERY roonapi LINE IS WRITTEN TWICE.** The
+brain's logging emits each roonapi record under two handlers -- a
+`WARNING  roonapisocket -- ...` form and a `WARNING roonapi: ... ` form -- so a
+naive pattern doubles every count. The three patterns below all select the
+`roonapi: ` form, one line per event, and the script prints its own complement:
+the ONLY other `roonapi: ` lines in the whole 5,8xx,xxx-byte file are the 8
+`Connection is not (yet) ready!` of section 1.2, one `Error while parsing
+message`, one `on_error [Errno 104] Connection reset by peer` and one
+`Exception trying to play media`. Nothing in the complement is a cycle line.
+
+**THE COUNTS**, read at 06:32:22.034Z (last event in the file; wall
+06:32:28.979Z, this box's clock, `Etc/UTC`), bounded at the 05:15:34Z brain
+start, with the unbounded control beside each:
+
+| pattern (the `roonapi: ` form) | since 05:15:34Z | all-time in this file |
+| --- | --- | --- |
+| `on_error Connection to remote host was lost.` | 717 | 5,149 |
+| `Session unexpectedly disconnected!` | **717** | 5,150 |
+| `Socket connection lost! Will try to reconnect in 20s` | 717 | 5,150 |
+
+All three are equal, which is what one complete cycle per socket death looks
+like. Section 1.2 read **364** at 06:13:10.972Z; this read is **717** at
+06:32:22.034Z. **+353 cycles in 19.2 minutes, so it is still running and it is
+not decaying.** The file opens at 03:31:56.413Z, so the all-time column is the
+PREVIOUS child's flap plus this one, not a wider window on this child.
+
+**THE LAST 60 SECONDS OF CYCLE LINES**, window
+`[06:31:22.034Z, 06:32:22.034Z]`: **23, 23 and 23** of the three lines -- so
+**23 cycles per minute**. The consecutive gaps between `Session unexpectedly
+disconnected!` events inside that window, in seconds:
+
+```
+3.027 1.999 1.748 0.589 0.773 4.689 6.122 3.615 2.447 3.025 0.005 1.741
+0.590 4.775 6.682 2.125 3.618 2.442 1.030 0.001 1.742 4.584
+```
+
+**That is not one 3.3 s cadence**, which is how section 1.2 and
+`docs/CURRENT.md`'s queue item 4 both read it (18/min, "one every 3.33 s").
+Two gaps are under 5 ms and two are over 6.6 s. The series is the
+INTERLEAVING of several independent reconnect loops, and the mean gap is an
+artefact of how many there are.
+
+**THE RECONNECT INTERVAL IS 21.02 s PER SOCKET, NOT THE 20 s THE MESSAGE
+CLAIMS.** Pairing each `Will try to reconnect in 20s` at T with the first
+`Session unexpectedly disconnected!` at or after T+20.5 s, over the last 30
+pairs: min **21.014 s**, median **21.018 s**, max **21.037 s**. The library's
+own loop is `while ... count < 21: count += 1; time.sleep(1)` and only then
+`_server_setup` (`roonapi/roonapi.py:1003-1013`, installed roonapi **0.1.6**,
+sha256 `d2a280c0...`), so the 21 s IS THE SLEEP and **the socket built after it
+lives 14 to 37 ms**: every reconnect attempt dies almost instantly. A 23 ms
+spread over 30 pairs is also what says the pairing is self-pairing rather than
+a cross-loop coincidence -- with 8 loops at a 2.6 s mean spacing, a random
+"next event after T+20.5" would scatter across `[20.5, 23.3]`, not cluster in
+a 23 ms band.
+
+**HOW MANY SOCKETS ARE RECONNECTING AT ONCE: EIGHT.** The instrument is exact
+rather than a rate, and it is the library's own shape:
+`RoonApi._socket_watcher` logs `Will try to reconnect in 20s` **exactly once
+per cycle**, so the number of those lines inside ONE 21.0 s period IS the
+number of live reconnect loops. Sampled every 300 s from the first cycle
+(`bench/290/gx10-1/watchers.py`, n=743 lines since the boot at the 06:33:37Z
+read):
+
+```
+05:30:00Z 1   05:35:00Z 1   05:40:00Z 2   05:45:00Z 2   05:50:00Z 3
+05:55:00Z 2   06:00:00Z 5   06:05:00Z 5   06:10:00Z 6   06:15:00Z 6
+06:20:00Z 7   06:25:00Z 7   06:30:00Z 8   last full period 06:33:37.308Z: 8
+```
+
+**One at 05:30, eight at 06:33: about one new loop every eight minutes, and
+none has ever gone away.** 23 cycles/min divided by (60 / 21.02 s) is 8.1,
+which is the same figure by a second route. The maximum over the whole file is
+**21 loops at 05:09:43.864Z** -- the PREVIOUS child, 6 minutes before the
+05:15:34Z restart, so this is not a new shape: it is the same leak further
+along, and the restart of 05:15:34Z reset the count to zero and nothing else.
+(A 300 s sample whose 21 s window runs past the end of the file reads LOW; the
+`06:30:00Z 8` row is a full window and the "last full period" row is computed
+backwards from the last event for that reason.)
+
+**THE ROOT CAUSE, FOUND HERE AND NOT FIXED HERE** (the planning session routed
+it to a brief of its own; nothing in the Roon integration was changed by this
+step). It is a leak of clients, not a sick socket:
+
+1. `roonapi.RoonApi.__init__` starts **one** `_socket_watcher` thread per
+   client (`roonapi/roonapi.py:816-818`, `daemon = True`) and **nothing ever
+   stops it**: `_exit` is set only by `RoonApi.stop()`, and no caller under
+   `brain/` calls `stop()` (searched by symbol across `brain/src`). A client
+   that is dropped on the floor keeps reconnecting for the life of the process.
+2. `brain/src/brain/integrations/roon.py` builds a **NEW `RoonAdapter` on every
+   call** at both of its construction sites -- `_family()`, the integration's
+   family builder, whose own docstring says "the family builder runs on every
+   probe", and the scrobbler's `source()` -- each `built = adapter or
+   RoonAdapter(host, port, token)`. Cited BY SYMBOL because the file is under
+   concurrent edit; the live child is running blob `d7901426`.
+   `RoonAdapter.connect()` then builds that adapter's own `RoonApi`.
+3. So **the cycle rate is a COUNT of how many `RoonAdapter`s this child has
+   ever built.** 1 at 05:30, 8 at 06:33.
+
+**CORRECTION TO SECTION 1.2, WHICH IS MINE TO MAKE AND IS NOT A RE-READING.**
+That section says: "The brain builds ONE client and caches it
+(`RoonAdapter.connect`, by symbol ...), so the growing rate is not new clients
+from our side." **REFUTED.** `connect()` caches per-ADAPTER, and the ADAPTER is
+what is rebuilt per call; the sentence read the right line and drew a
+conclusion about the wrong scope. The growing rate IS new clients from our
+side, and the growth curve above is the evidence the earlier read did not have.
+
+**AND 287 DOES NOT TOUCH IT.** `git diff c4550656 4b5b99ea --
+brain/src/brain/integrations/roon.py` is 484 insertions and 23 deletions, and
+both construction sites survive it unchanged (`built = adapter or
+RoonAdapter(host, port, token)` at `4b5b99ea:...roon.py:1336` and `:1814`).
+**Publishing 287 therefore cannot stop this flap**, which is the one thing a
+reader of this file would most want to assume.
+
+**ONE THING THIS SECTION DOES NOT RESOLVE, NAMED RATHER THAN SMOOTHED.** Every
+reconnect measured here dies in under 40 ms, yet row 1032 was answered by the
+core in 718 ms at 05:59:00Z. So at least one socket was genuinely connected
+then. Whether a freshly built adapter gets one good connection before it joins
+the flap is UNMEASURED here -- `on_open` and `Connection with roon websockets
+(re)created.` are both `DEBUG` in the installed library and this box logs at
+INFO, so the log cannot answer it. It goes to the root-cause brief.
+
+### 1.2b THE KEEPALIVE FIX'S CLASS **IS** THE INSTALLED ONE, AND IT IS THE WRONG FAULT FAMILY FOR TONIGHT
+
+The planning session asked this as a question about the installed code, so it
+is answered from the installed code and the blobs are named.
+
+**THE SEAM IS CORRECT, CHECKED AT THE LIBRARY RATHER THAN AT OUR COMMENT.**
+`install_keepalive_fix` (by symbol, `brain/src/brain/integrations/roon.py`,
+live blob **`d7901426`** = the code the 05:15:34Z child is running) rebinds the
+MODULE attribute `roonapi.roonapi.RoonApiWebSocket`. The installed library binds
+that name at `roonapi/roonapi.py:15` (`from .roonapisocket import
+RoonApiWebSocket`) and resolves it at CALL time inside `_server_setup`
+(`self._roonsocket = RoonApiWebSocket(ws_address)`, `:842`) -- the same
+`_server_setup` the reconnect loop calls. So every socket the reconnect path
+builds is `KeepaliveSafeRoonSocket`, which is exactly what 222's docstring
+claims and what the instance-level fix would not have done. Installed versions
+are **roonapi 0.1.6** (sha256 `d2a280c0...` for `roonapi.py`, `d521937b...` for
+`roonapisocket.py`) and **websocket-client 1.9.2**, which are the two values
+`ROON_API_MEASURED` and `ROON_WS_CLIENT_MEASURED` declare MEASURED in our own
+file -- so the version range the fix was derived for is the one on disk. The
+0.49 shim the subclass exists to remove is still present at
+`roonapi/roonapisocket.py:122-126` (`if not message: message = w_socket`), so
+the override still has a line to override.
+
+**AND IT WAS INSTALLED, BY THE ONLY NEGATIVE CONTROL THERE IS.** The installer
+emits `roon: no RoonApiWebSocket to wrap; keepalive fix NOT installed` or
+`roon: the keepalive fix could not be installed:` on every failure path and
+never raises. **0 of 30,500 roonapi-bearing lines** in this file carry either
+string. That zero is a reading and not a blind one: the same file holds 5,150
+other roonapi lines, so the subject is provably alive in it.
+
+**BUT THE CLASS INSTALLED IS NOT THE CLASS OF FAULT THAT IS FLAPPING.** 222's
+fault signature is `AttributeError: 'WebSocketApp' object has no attribute
+'decode'` on an empty frame. **0 of 30,500** such lines, all-time in this file.
+Tonight's cycle is `on_error Connection to remote host was lost.` --
+`run_forever` returning because the REMOTE end closed, which is a different
+mechanism at a different layer. **222's fix is in force and irrelevant to this
+flap**, and the recurrence in `docs/CURRENT.md`'s queue item 4 is the leak of
+section 1.2a, not a regression of 222.
 
 ### 1.3 `library` AND `no_results` ARE THE WRONG NAMES, AT A SITE 256 NEVER REACHED
 
@@ -755,6 +929,461 @@ child B as measured. The fault is recurrent and restart-cleared, so the walk fix
 must be correct on a socket that drops every 20 seconds -- which is the
 `_load_page`/`answered` repair of section 1.3, not a hope that the socket is up.
 
+## gx10-1, step 2b: the gate refused, the ruling was checked, and the restart was taken
+
+**THIS HEADING WAS CORRECTED RATHER THAN KEPT.** It read "THE GATE IS SHUT
+AND NO RESTART WAS TAKEN", true at 06:31:34Z and not the state of the
+world: 2b.1 to 2b.4 are that refusal, 2b.6 the ruled exception and the
+restart, 2b.7 the after-read. A heading is the first thing a reader
+believes, so this one names the whole arc.
+
+### 2b.1 The publish was armed and the gate refused it, in that order
+
+`git diff --name-only HEAD origin/main` over the live tree, by top two path
+elements, decided that an ff WAS owed before any restart: `3 brain/src`,
+`3 tests/rules`, plus docs and `bench/`. So the live tree was fast-forwarded
+first -- **`git pull --ff-only`, `c4550656` -> `4b5b99ea`, 19 files, clean
+before and after (`git status --porcelain` 0 lines both times)** -- and the
+`.pth` instrument is **5 of 5 identical** before and after
+(`_editable_impl_body/brain/mind/perception.pth` and `_virtualenv.pth`; no
+`uv run` was issued by this step, so nothing could have moved them, and the
+count is printed rather than assumed). `make units-install` is a NO-OP for
+this span: no `deploy/` path moved.
+
+**THE SPAN AND THE NAMES, which is what the step line owes.** `c4550656..4b5b99ea`,
+**three code paths, all 287's**:
+
+- `brain/src/brain/integrations/roon.py` (+484/-23): `read_twice` inside
+  `_load_page` -- one retry on roonapi's abandoned poll, kept OFF `play_key`'s
+  action browse -- and `roon_browse`, the seventh tool, read-only.
+- `brain/src/brain/row_keys.py` and `brain/src/brain/tools/registry.py`: the
+  new tool's row key and its registration.
+
+**THE GATE, AND THE RESTART CHAINED TO IT IN ONE STATEMENT**, run from the
+live tree at `4b5b99ea` with `git status` in the same call, as CLAUDE.md
+requires whenever an agent is live in the tree
+(`bench/290/gx10-1/gate_restart_gx10-1.txt` is the whole output):
+
+```
+test -z "$(git status --porcelain)" \
+  && .venv/bin/python3 tools/quiet_gate.py --window-seconds 900 \
+  && systemctl --user restart brain.service
+```
+
+Taken **2026-10-26T06:31:34.144Z**. Chained exit **1**. The gate's own last
+line is `GATE SHUT   (exit 1)`, so `systemctl` was never reached: the verdict
+and the action are the same statement, and the action did not happen.
+
+**THE SHUT CLAUSE, verbatim in its own words:**
+
+```
+CLAUSE 2  SHUT    no engine-side ERROR run since the engine last began serving
+            serve line: ABSENT (bounded on StartedAt)  [docker logs qwen38-flash]
+            bound       2026-10-26T04:57:55.290Z  (StartedAt (serve line ABSENT); ...)
+            engine-side ERROR runs since serve: 2  (ERROR rows since serve 2 of 246 all-time)
+            breakdown (class names and counts, never the text): {'ENGINE-SIDE TierUnavailable (tier a)': 2}
+```
+
+Clauses 1, 3, 4 and 5 were OPEN: 0 non-terminal runs in the 900 s window (0 of
+16,889 `runs` rows all-time fell in it), Tier A answered `/v1/models` **200**
+at `127.0.0.1:18300` read from its own argv, STT and TTS both answered **401**
+(keyed, which is the pass), and clause 5 printed **COURTESY WAIVED (0 s)** with
+his quiet **1,989.4 s** measured beside it -- his standing ruling of
+2026-10-03, working exactly as it should: the gate measured his conversation
+and did not wait on it.
+
+**NO RESTART WAS TAKEN AND NONE WAS ATTEMPTED BY ANY OTHER ROUTE.** The brain
+unit is untouched: `ExecMainStartTimestamp=Mon 2026-10-26 05:15:34 UTC` and
+child pid **1002345** are the same before the gate and after it (read at
+06:32:14.548Z). The instruction this step was given is explicit -- a SHUT gate
+is reported and not restarted past -- and the gate was not re-run with a
+different bound to look for a greener answer, which would be shopping for a
+verdict rather than reading one.
+
+### 2b.2 What the two ERROR runs are, read because the report is owed a cause
+
+Read-only from the store (`mode=ro`), the clause's own SQL with its own bound:
+
+| id | ts (Z) | run_id | error |
+| --- | --- | --- | --- |
+| 16872 | 05:05:53.632 | `r0b1f05db9d85` | `TierUnavailable: tier a is not answering: ConnectError('All connection attempts failed')` |
+| 16874 | 05:05:54.211 | `re6c3d352e49c` | same |
+
+**Both are 05:05Z, which is 9 m 41 s BEFORE the 05:15:34Z brain start and
+85 minutes before the gate.** The container's `StartedAt` is 04:57:55.290Z and
+a vLLM load on this box takes minutes, so these two are the engine's own
+startup window -- Tier A was not up yet. Clause 3 in the SAME call says the
+engine answers 200 now.
+
+**THE CLAUSE IS RIGHT TO BE SHUT ANYWAY, AND THIS IS NOT A WAVE-OFF.** The
+clause's bound is `StartedAt` only because the serve line is ABSENT, and the
+gate says in its own output why that is not a quiet engine: *"`--since` IS
+CONTRADICTED on this container (0 entries over a window the tail read entries
+inside), so an ABSENT serve line here is UNMEASURED, not a quiet engine"*. An
+UNMEASURED serve line is what widens the bound back past the brain's own boot;
+with a serve line the bound would start after the load and these two rows
+would fall outside it. **A receipt may wave off its own DIAGNOSTIC and never
+an ASSERTION INSIDE A GATE** (CLAUDE.md), so this agent records the reading and
+stops. Deciding whether clause 2 should fall back to the brain's own start, or
+whether `docker logs --since` on `qwen38-flash` is itself the defect, is the
+planning session's and not a worker's -- and either way it is a second brief,
+not a line in this one.
+
+### 2b.3 THE LIVE CONDITION AS OF THE 06:31:34Z REFUSAL -- **SUPERSEDED BY 2b.6**
+
+Kept as written because it was true of the 06:31:34Z reading and the
+reading happened; the planning session ruled clause 2 an explained
+exception at 06:4xZ and the restart WAS then taken, which section 2b.6
+records. Every "not in force" and "unreachable" below is answered there.
+
+- **287 is on disk in the live tree and NOT in force.** The in-force
+  instrument: `brain/src/brain/integrations/roon.py` source mtime is now
+  **2026-10-26 06:31:12.498Z** (the pull) while its
+  `__pycache__/roon.cpython-312.pyc` is **01:43:26.525Z** -- the `.pyc` is now
+  OLDER than its source, and older than the 05:15:34Z child, so the child is
+  running the pre-pull bytes. That those bytes are blob `d7901426` is a fact
+  about the tree and not an inference: the live tree was clean at `c4550656`
+  in the call before the pull, and the pull is the only thing that has
+  rewritten that file since.
+- **THE CONSEQUENCE, WHICH IS A HAZARD AND NOT A DETAIL: the next brain start
+  by ANY route now carries 287.** `brain.service` is `Restart=always`, and
+  THE PULL IS THE PUBLISH (CLAUDE.md) -- the restart is only the trigger. A
+  crash, a reboot, or another session's gated restart will put 287 live
+  without 287's own publish read. Whoever takes the next brain restart on
+  gx10-1 owns 287's step line.
+- **The flap is still running and the restart that would have cleared it did
+  not happen.** 743 cycles and 8 reconnect loops at 06:33:37Z.
+- **Step 3 of step 2b is NOT OWED-BUT-MISSING, it is UNREACHABLE:** the +15
+  and +30 minute cycle counts after the restart cannot exist, because there is
+  no new boot to count them from. They are ABSENT, not zero. The 05:15Z boot's
+  own figures that they were to be printed against are **2 cycles by +15:00**
+  (the first was 05:30:00.027Z, +14.43 min, so two fall inside the first
+  fifteen minutes -- section 2b.7 corrects the "0" this line first carried),
+  60 by +30:00, then 364 by 06:13Z and 717 by 06:32Z.
+
+### 2b.4 What step 2b owed at the refusal -- **SUPERSEDED BY 2b.6 AND 2b.7**
+
+1. **A ruling on clause 2** from the planning session, or an engine restart
+   that moves `StartedAt` past 05:05Z, before the brain restart can be taken
+   behind a green gate. Nothing else blocks it.
+2. **The root-cause brief for the client leak** (section 1.2a): a `RoonApi`
+   per family build, never stopped. A restart only resets the counter, which
+   is what 05:15:34Z did and why queue item 4 came back.
+3. **"Hexapod probe" is still off in Roon Settings -> Extensions**, so step 2's
+   walk is still blocked exactly as section 2.3 left it -- one click and the
+   command in section 2.4 runs as committed. Nothing in step 2b changed that.
+
+### 2b.5 Gates, mode, route and push
+
+`tools/receipt_mode.py --paths` over this step's four paths
+(`bench/290/gx10-1/flap_shape.py`, `bench/290/gx10-1/watchers.py`,
+`bench/290/gx10-1/gate_restart_gx10-1.txt`,
+`docs/results/290-the-search-finds-it-and-the-play-does-not-start.md`) printed
+its reason line verbatim into the commit; **the commit is DOCS-ONLY by its
+paths** -- every one is under `bench/` or `docs/` -- so CLAUDE.md's docs-only
+route governs: `make lint` on the union plus `tools/union_check.py` exiting
+zero, which `tools/push_gate.sh --push-docs` runs and chains the push on. **No
+code, no `tools/`, no `tests/` path is in this span**, which matters tonight:
+gx10-2 has receipt `gates247` open on tree `af689493` due 07:51:36Z, and a
+docs-only move of origin is absorbable by their `--push-docs-union` with no
+re-arm.
+
+`make lint` is **3 of 3 clean** from the worktree `/home/ryan/b290b/wt`
+(created at `4b5b99ea` for this step), run after the commit so the new files
+were in the tracked population and with `UV_PROJECT_ENVIRONMENT` set to the
+live venv and `UV_NO_SYNC=1`: `ruff check .` all passed; shadow-lint **681**
+tracked files clean, 2 lines carrying an ignore (unchanged by this commit,
+which is the expected reading -- see below); record-check clean over 115
+briefs and 106 results files numbered 176+, 50 audit rows. Bare exit **0**.
+`tools/push_gate.sh --prepare` printed `incoming paths (0)` with origin/main
+at `4b5b99ea` and the merge-base equal to it, and the outgoing span is this
+one commit.
+
+**THE PUSH: REFUSED TWICE BY THE HOLD, THEN TAKEN WHEN THE HOLD CLEARED.**
+The sequence, because a push that waited is a fact about the protocol working:
+
+1. **06:4xZ, exit 14.** `refs/push-take/receipt-gx10-2-1793001216` on tree
+   `af689493`, expiring 07:53:36Z. Held, not crossed.
+2. **07:34:47Z**, told the hold had released, this agent **re-read the refs at
+   origin itself** rather than taking the relay's word: TWO refs present, not
+   zero -- `gx10-2-1793000984` and `receipt-done-gx10-2-1793001216` -- against
+   a 9-ref control, so an empty list would not have been a broken query.
+3. **07:35:0xZ, exit 14 again**, and the gate named a THIRD ref,
+   `gx10-2-1793000998`, absent from the read 20 seconds earlier: the take ref
+   was MOVING, which is what a live peer push sequence looks like. Still not
+   crossed. **A peer's or a coordinator's assertion that a hold has lifted is
+   not evidence; the ref at origin is, and the tracked gate reads it.**
+4. **07:35:41Z** the take list is EMPTY and `refs/heads/main` has moved
+   `4b5b99ea` -> `959d4d1c`: gx10-2 landed 247 and released. `--prepare` then
+   rebased this commit onto it, reporting **11 incoming paths, 10 of them
+   CODE** (`tools/four_gates.sh`, `tools/window_receipt.sh`, `Makefile`,
+   four `tests/`, `tools/precheck.sh`, `tools/span_tests.py`, `.gitignore`).
+   That turns off the docs-only route for an INCOMING span under a receipt;
+   this step holds no receipt, and `--push-docs` tests the OUTGOING span,
+   which is still four paths under `bench/` and `docs/`. Nothing this file
+   cites by `file:line` is in the incoming span (the two `roon.py` citations
+   are pinned to the `4b5b99ea` blob and `brain/` did not move), so the
+   rebase-onto-the-cited-file trap does not fire here -- checked rather than
+   assumed.
+
+The landing itself is `git merge-base --is-ancestor HEAD origin/main` after a
+fresh fetch, run by the push, and it is reported in this step's DONE line with
+the post-rebase hash. **This paragraph does not assert that the push landed**;
+a commit cannot witness its own arrival.
+
+**THE SUPERSEDED HOLD NOTE, kept because it was the reading at the time.** `tools/push_gate.sh --push-docs` exited
+**14**, `REFUSING: the other box's RECEIPT WINDOW is open`: take
+`refs/push-take/receipt-gx10-2-1793001216` on tree `af689493`, expiring
+**2026-10-26T07:53:36Z** (4,504 s out at the attempt). The take ref was then
+read **at origin** rather than from this box's hold record
+(`git ls-remote origin 'refs/push-take/*'` at 06:39:09Z returns that one ref),
+so the hold is the other box's live window and not a stale local note. The
+gate's own words are that *"a docs push yields to a receipted one, because a
+docs push can be retaken for nothing and a receipted one cannot"*, and
+CLAUDE.md's receipt hold is ANY push that moves origin and not only a code
+push. **`--cross-hold` was NOT used**: its stated case is "the other box said
+done by voice and the record was not cleared", which is not this case. So this
+step stops at a commit, per CLAUDE.md -- do every part that can be done,
+record what was blocked and why, stop. The record is held on branch
+**`b290b-step2b-held`** in `/home/ryan/b290b/wt`, so it is a reffed commit and
+not an unreffed object with a clock on it; its commit id and receipt tree are
+in this step's DONE text, because a commit cannot carry its own hash.
+**Nothing in this file is on origin until that push lands**, and whether to
+wait for 07:53:36Z or to cross is the planning session's call.
+
+**THE TWO SCRIPTS ARE COMMITTED EXACTLY AS THEY RAN, AND THEY ARE NOT
+LINT-CLEAN.** `ruff check bench/290/gx10-1/flap_shape.py
+bench/290/gx10-1/watchers.py`, which overrides `bench/`'s
+`extend-exclude` by naming the paths, prints **21 errors** (`E401`, `I001`,
+`UP017`, `E702`, `E501`). They are not fixed: `bench/` is excluded as "other
+tasks' scripts frozen as they ran", `make lint`'s subject therefore does not
+include them, and **editing the instrument that produced a published figure to
+satisfy a lint the repo never applies is editing the evidence**. The real gate
+on these two files is that their output is reproducible from the log, which
+the sections above cite line by line; they are linted here to LOOK, and the
+21 is recorded rather than quieted.
+
+### 2b.6 THE RULED EXCEPTION, THE PREMISE CHECKED, AND THE RESTART
+
+**THE RULING, relayed by the planning session at 06:4xZ:** clause 2 is an
+explained exception -- the two TierUnavailable runs "fell inside 280's
+FULL-receipt engine outage (Tier A stopped for the window, back by 05:1xZ) and
+are that outage's cost, not a live engine fault". **This agent was told to
+verify the premise before acting, and did, because a restart past a red gate
+is the one thing this project refuses by default.** Three checks, each one a
+stop if it failed:
+
+**(1) THE TWO RUNS ARE INSIDE 280's WINDOW, READ FROM gates280's OWN LOG AND
+NOT ASSUMED.** `~/bench-archive/280/gates280.log`, which is the receipt's own
+record:
+
+```
+2026-10-26T03:34:24.600Z ######## TIER A OUTAGE START
+2026-10-26T03:34:26.435Z   stop at 2026-10-26T03:34:24; state exited (... docker stop rc=0 ...); TierA=000 (expect 000)
+2026-10-26T04:57:55.266Z docker start qwen38-flash
+2026-10-26T05:06:57.356Z   TierA 200 after ~546s; ... last serve line 2026-10-26T05:06:56.590556448Z; this start 2026-10-26T04:57:55.290192328Z
+2026-10-26T05:06:57.360Z ######## TIER A OUTAGE END (start_engine rc=0)
+2026-10-26T05:06:57.398Z   window [2026-10-26T03:34:24, 2026-10-26T05:06:56]
+```
+
+The runs are **05:05:53.632Z** and **05:05:54.211Z**. The window is
+`[03:34:24, 05:06:56]`. Both are inside it, **63 seconds before the serve
+line**, during the engine's own 546 s load. `docker inspect qwen38-flash`
+agrees independently: `FinishedAt=2026-10-26T03:34:26.334Z`,
+`StartedAt=2026-10-26T04:57:55.290Z`, `RestartCount=0`.
+
+**AND A SECOND ROUTE SAYS THE SAME THING WITHOUT THE RULING AT ALL**, which is
+what makes this an explained exception rather than a waiver. The clause bounds
+on the container's `StartedAt` **only because the serve line is UNMEASURED** --
+the gate says so in its own output. The serve line EXISTS and gates280 read it
+with `--tail 3000`: **05:06:56.590Z**. Bounded there, both rows fall OUTSIDE
+and clause 2 is OPEN. So the clause is not reporting an engine fault; it is
+reporting the gate's inability to read a line another tool read 100 minutes
+earlier. The ruling's premise is correct, and its correction (the ruling said
+"back by 05:1xZ"; the serve line is 05:06:56.590Z) does not change the
+conclusion.
+
+**(2) CLAUSE 2 IS THE ONLY SHUT CLAUSE**, asserted mechanically in the restart's
+own call rather than read by eye: `SHUT=1`, `OPEN=4` over the five clauses,
+counted from the gate's verdict lines and with all five printed beside the
+count. The one SHUT line is CLAUSE 2.
+
+**(3) NO THIRD TierUnavailable RUN.** `SELECT count(*) FROM runs WHERE
+state='ERROR' AND ts > '2026-10-26T06:31:34.144Z'` is **0**, the all-time
+control is **246** (unmoved from the 06:31:34Z reading, so the denominator did
+not shift either), and the id list is asserted EQUAL to `16872,16874` inside
+the chain. The gate's own breakdown string
+`{'ENGINE-SIDE TierUnavailable (tier a)': 2}` was asserted character for
+character too, so a third run of a different class could not have passed as
+these two.
+
+**THE RESTART, AND THE STEP LINE.** The gate was re-run **immediately before**
+the restart in one statement, so the verdict quoted is the live one and not the
+06:31:34Z one: gate taken **2026-10-26T06:44:54.131Z**, exit **1**, the five
+clause lines `OPEN SHUT OPEN OPEN OPEN`. Clause 2's verdict line, verbatim from
+that live read:
+
+```
+CLAUSE 2  SHUT    no engine-side ERROR run since the engine last began serving
+            serve line: ABSENT (bounded on StartedAt)  [docker logs qwen38-flash]
+            bound       2026-10-26T04:57:55.290Z  (StartedAt (serve line ABSENT); clause 3 answered 200, so the engine IS serving and a run older than the container cannot be evidence about it)
+            engine-side ERROR runs since serve: 2  (ERROR rows since serve 2 of 246 all-time)
+            breakdown (class names and counts, never the text): {'ENGINE-SIDE TierUnavailable (tier a)': 2}
+```
+
+**THE STEP LINE.** `systemctl --user restart brain.service`, ONE unit (no
+`perception/` path moved), issued **2026-10-26T06:44:55.545Z** and returned
+**06:44:55.894Z**, on live tree **`4b5b99ea`**, span
+**`c4550656..4b5b99ea`**, `git status --porcelain` empty asserted in the same
+call, `make units-install` a no-op. **This is a RULED EXCEPTION on CLAUSE 2
+ONLY**, on run_ids **`r0b1f05db9d85`** (id 16872) and **`re6c3d352e49c`**
+(id 16874), both inside 280's Tier A outage window
+**`[2026-10-26T03:34:24, 2026-10-26T05:06:56]`** -- a reasoned crossing, and
+the reason is in this file and in the chain's own printed assertions, not only
+in a message.
+
+**THE THREE CODE PATHS WENT LIVE, AND 287 IS IN FORCE BY ITS OWN EFFECT, NOT
+BY ITS DIFF.**
+
+- New child **1139568** (was 1002345), `ExecMainStartTimestamp=Mon 2026-10-26
+  06:44:55 UTC`, `brain_started` ledger id 3134429 at **06:44:57.126Z** (1 of 1
+  since the restart).
+- The in-force instrument, all three of 287's paths: source mtime
+  **06:31:12.498Z** (the pull) and `__pycache__` `.pyc` mtimes
+  **06:44:55.948Z** (`row_keys`), **06:44:56.094Z** (`tools/registry`) and
+  **06:44:56.178Z** (`integrations/roon`) -- each newer than its SOURCE and
+  newer than the child's start, which is the pair the rule asks for.
+- **The positive read, from the RUNNING CHILD rather than the tree:**
+  `/health` on the brain's own port reports `tools.count` **21** with seven
+  `roon_*` names, **`roon_browse` among them** -- 287's new read-only tool,
+  which did not exist in the 05:15Z child. `integrations.integrations[roon]`
+  reads `reachable: true, registered: true, probes: 1, failures: 0,
+  next_probe_s: 600.0, since 2026-10-26T06:44:59.801Z`. (The core's address is
+  in that row's `detail` field and is NOT quoted here or anywhere.)
+- **AND THAT `next_probe_s: 600.0` IS THE LEAK'S CLOCK, from the child's own
+  field:** one integration probe every 600 s, one `_family()` build per probe,
+  one `RoonAdapter` and one never-stopped `RoonApi` per build -- which predicts
+  a new reconnect loop every 10 minutes against the ~8 minutes section 1.2a
+  measured from the log. Independent corroboration of 1.2a's cause, and it is
+  brief **292**'s to fix on gx10-2, not this step's.
+
+**THE BOOT'S OWN FIRST ROWS**, bounded by the next `brain_started` (none), the
+child's first minute `[06:44:55, 06:45:55)`: **310 stamped lines, 6 WARNING,
+0 ERROR, 0 CRITICAL** -- counts, never lines. The six warnings, chased rather
+than noted: 2 x `engine verification: engine boot verification unavailable`
+and 1 x `boot probes: engine_boot did not land at boot; re-attempting every
+120 s` (that is brief **288**, already open and not new), 1 x `mind_propose is
+not registered either`, and 2 x the gaze relay stale at **975 ms** against a
+400 ms horizon in the first second of the boot, which is perception not having
+been restarted (correctly -- one unit).
+
+**A CONFOUND NAMED, AND THEN MEASURED AWAY RATHER THAN ASSUMED.**
+`hexapod-290-probe2.service` -- the planning session's step-2 walk, not this
+agent's -- was **active and running** as a SECOND Roon client when the restart
+was taken: `ExecMainStartTimestamp=Mon 2026-10-26 06:43:40 UTC`, pid 1138870,
+`--wait-seconds 420`. **The first thing this agent wrote was that it therefore
+overlapped the new child's first 2 to 6 minutes, computed from that
+`--wait-seconds` CEILING. That was an inference from a budget, not a reading of
+an end, and it was wrong.** Its own record ends it:
+`~/bench-archive/290/probe_play_walk.json` mtime **06:44:39.213Z** (47,895
+bytes), and the unit read `ActiveState=inactive SubState=dead` at 06:48:38Z.
+So probe2 ran **06:43:40Z to 06:44:39Z** and finished **16 seconds BEFORE the
+restart at 06:44:55.545Z**: it overlaps **none** of the new child's life, and
+the +15 and +30 figures below carry no second-client confound. A ceiling is
+what a job may take, never what it took.
+
+**AND THE PROBE IS NOW ENABLED, WHICH WITHDRAWS A LINE THIS FILE ALREADY
+PUBLISHED.** Section 2.3 and section 2b.4 both say "Hexapod probe" is off and
+that one click unblocks step 2. `~/bench-archive/290/probe_play_walk.json`
+(48,006 bytes, mtime 06:43:33Z, against the 561-byte record section 2.3
+quotes) reads `registered: true`, `enabled_wait_s: 157.06`,
+`utc_started: 2026-10-26T06:40:48Z`, `utc_finished: 2026-10-26T06:43:30Z`,
+`browses_issued: 8`, `action_items_browsed: 0`, 2 walks, 7 calls, 0 refusals.
+**Ryan clicked Enable and step 2's walk RAN.** Reading that record is the
+planning session's step, not this one's; what step 2b owes is only the
+withdrawal of its own stale sentence, which this paragraph is.
+
+### 2b.7 THE AFTER-READ: **THE FLAP IS NOT CLEARED. IT CAME BACK AT +22.6 MINUTES**
+
+The watch was bounded, detached and read from its own log, never
+`systemctl show`: `systemd-run --user --unit=hexapod-290-flapwatch --collect
+--property=WorkingDirectory=/home/ryan`, cgroup asserted
+`.../app.slice/hexapod-290-flapwatch.service`, output
+`bench/290/gx10-1/flapwatch.sh` writing to this agent's scratch dir and copied
+here. It exits on EVERY terminal state -- both marks read, or
+`brain.service` leaving `active`, or a hard ceiling at boot+2100 s -- and it
+sleeps 20 s between polls rather than spinning. Its terminal line is
+`WATCH FINAL (both marks read)`; nothing was redirected to `/dev/null`.
+
+**THE TWO BOOTS SIDE BY SIDE** (`bench/290/gx10-1/baseline_marks.py`, one pass
+over `brain.log`, 32,776 roonapi-bearing lines scanned as the control, read at
+07:15:23Z; each boot's window closed at the next boot so neither can borrow the
+other's lines):
+
+| | +15 min | +30 min | loops at +30 | first cycle |
+| --- | --- | --- | --- | --- |
+| **05:15:34Z boot** | 2 | **60** | 2 | **+14.43 min** (05:30:00.027Z) |
+| **06:44:55Z boot** | **0** | **21** | 1 | **+22.61 min** (07:07:31.729Z) |
+
+**SO THE RESTART DID NOT FIX THE FLAP AND THIS SECTION DOES NOT CLAIM IT DID.**
+It reset the counter, which is exactly what the 05:15:34Z restart did and what
+section 1.2a predicted it would do. The flap is **running again** at the +30
+read, with 1 reconnect loop alive.
+
+**AND IT IS LATER AND SMALLER SO FAR, WHICH IS NOT THE SAME CLAIM AS BETTER.**
+0 cycles at +15 against 2, first cycle at +22.61 min against +14.43 min, 21 at
++30 against 60. Those gaps are real and measured, but the 05:15Z boot's own
+curve went 1 loop to 8 over its next 78 minutes, so a lower figure 30 minutes
+in is a point on the same shape and not a different shape. **Whether this child
+ends up where the last one did is a question for a later read, not something
+this section is entitled to answer.** What would settle it is the loop count at
++90 min against the previous child's 8.
+
+**A FIGURE CORRECTED AGAINST ITS OWN WINDOW, because two right numbers
+disagree.** The watcher's +30 mark, taken at 07:15:08.461Z, prints **22**
+cycles since the boot; the table above prints **21**. Both are correct about
+different windows: 21 is the count inside `[06:44:55, 07:14:55)`, which is what
+"+30 min" means, and 22 is the count at 07:15:08, which is 13 s past the mark
+and includes one more cycle. The +30 figure of record is **21**, and the
+watcher's own 22 is left in its log rather than quietly reconciled.
+
+**AND THE EARLIER "+30 = 0" THIS AGENT COMPUTED AT 07:00Z WAS NOT A READING.**
+The first version of `baseline_marks.py` clamped its window only at the next
+boot, so asking it for "+30 min" at 07:00Z -- fourteen minutes before that
+window closed -- returned **0** with no mark on it. A window that has not
+elapsed reads zero by construction, which is ABSENT and not a quiet subject,
+and that zero would have published "the flap is cleared" fifteen minutes before
+the flap came back. It was caught before it reached this file; the committed
+script now clamps to `NOW` as well and prints
+`[NOT YET ELAPSED: X of N min -- ABSENT, not zero]` **in the line**, not beside
+it. This is the same fault family as section 1.2a's blind-control rule, one
+layer up: the denominator there was rows, here it is TIME.
+
+**THE BASELINE SENTENCE THIS AGENT HAD BEEN REPEATING WAS ALSO WRONG, AND IT
+WAS ITS OWN.** Step 2b's own earlier text, and the DONE text of its first leg,
+said the 05:15Z boot had "0 cycles in its first 15 minutes". The exact figure
+at +15:00 is **2**: section 1.2 says the first cycle is at 05:30:00.027Z, which
+is +14.43 min, so two cycles fall inside the first fifteen minutes and 1.2's
+own sentence ("no cycle between the 05:15:34Z start and 05:30:00Z") is a
+statement about a window ending at 05:30:00Z, not at +15:00. A comparison
+figure quoted from memory of a prose sentence is not the figure; this one was
+re-derived from the log before the table above was written.
+
+**THE LEAK'S CLOCK, CONFIRMED A SECOND TIME FROM THE RUNNING CHILD.** `/health`
+read at 07:15:23Z: the roon integration row is `probes: 4, failures: 0,
+next_probe_s: 600.0, since 2026-10-26T06:44:59.801Z`. Four probes in 30.5
+minutes is the 600 s cadence, so **four `RoonAdapter`s and four `RoonApi`
+clients have been built in this child** and only **one** reconnect loop is
+flapping. That is a useful discrimination the previous child's data could not
+give: the leak builds a client every probe, and whether a given leaked client
+starts flapping is the CORE's doing, not ours. Both halves belong to brief
+**292** (gx10-2's), and neither was touched here.
+
+**STATE AT THE CLOSE.** Brain `ExecMainStartTimestamp=Mon 2026-10-26 06:44:55
+UTC`, `MainPID=1139542`, child **1139568**, `ActiveState=active` -- the same
+child throughout the watch, so no figure above spans a boot. 287 in force
+(2b.6). Nothing in the Roon integration was changed by this step.
+
 ## 3. Faults of my own, in these two steps
 
 1. **A blind control reported as a zero.** Section 1.6: `source='body'` holds
@@ -824,3 +1453,73 @@ must be correct on a socket that drops every 20 seconds -- which is the
    past, and it is recorded as a choice rather than left for a reader to notice:
    sections 2.1 to 2.5 describe a refusal that was real at 06:12Z and is no
    longer the state of the world.
+### 3.4 Faults of my own in step 2b
+
+8. **I armed the publish before I knew the gate would open.** The ff was taken
+   in the call before the gate, on the reasoning that the diff check decides
+   whether an ff is owed BEFORE a restart -- which it does -- but the result is
+   a live tree carrying code the running child does not have, and
+   `Restart=always` turns any later crash into an unannounced publish of 287
+   (section 2b.3). The order that would not have done this is gate first, ff
+   second, restart third, all in one chain. The tree was NOT reverted, because
+   reaching backwards into the live tree is a worse act than the hazard; the
+   hazard is reported instead, which is why it is in the DONE text and not
+   only here.
+9. **My first instinct on reading the shut clause was that it was stale and
+   therefore waivable.** It is stale -- both rows predate the brain's own boot
+   by ten minutes (section 2b.2) -- and that is still not a reason to restart,
+   because the thing that made the bound wide (an UNMEASURED serve line) is
+   exactly the kind of blindness a gate exists to refuse to guess past. The
+   rule that caught it is CLAUDE.md's: a receipt may wave off its own
+   diagnostic, never an assertion inside a gate.
+10. **Section 1.2's "the brain builds ONE client" was read as settled and
+   quoted forward before I checked it.** It is refuted in section 1.2a. The
+   earlier sentence cited the right symbol (`RoonAdapter.connect`) and reasoned
+   about the wrong scope, and a growth curve -- which costs one more pass over
+   the same log -- is what tells a cached client from a leaked one. Preferring
+   a written line to a fresh measurement is usually right and was wrong here,
+   because the written line's own subject had never been counted.
+
+### 3.5 Faults of my own in step 2b after the ruling
+
+11. **I printed the Roon core's address to my own session output.** Chasing
+   287's liveness I read `/health`'s `integrations.integrations[roon]` row and
+   asked for its `detail` field, which is the core's host and port. The rule is
+   that the core's address is never printed, and "never printed" includes an
+   agent's own scratch output, because that is where a record's sentences are
+   drafted. It reached **no file, no commit and no message** -- section 2b.6
+   names the field and withholds the value -- and the cure is the one the
+   probe script already applies to itself: ask for the keys you need by name
+   and never the whole row.
+12. **I computed the probe2 confound's end from its `--wait-seconds` ceiling and
+   published the overlap before reading its record.** The first draft of
+   section 2b.6 said probe2 overlapped the new child's first 2 to 6 minutes; it
+   had in fact finished 16 seconds BEFORE the restart. A budget is not a
+   duration, and the thing that settled it -- the artefact's own mtime plus the
+   unit's `ActiveState` -- cost one call. Corrected in place with the wrong
+   reasoning left visible, because the next agent's temptation is the same one.
+13. **My DONE text on the first leg said "Hexapod probe is still off, one click
+   unblocks step 2" and by then Ryan had clicked it.** The probe record was
+   rewritten at 06:43:33Z with 48,006 bytes against the 561 my section 2.3
+   quotes, and I reported the old state because I re-read the sentence I had
+   written rather than the artefact it was about. An owed-item line is a claim
+   about the present tense and is re-read at the moment it is sent.
+
+### 3.6 Faults of my own in step 2b's after-read
+
+14. **I asked an instrument for a window that had not elapsed and it answered
+    `0`.** At 07:00Z `baseline_marks.py` printed "+30 min: cycles=0" for a
+    child 16 minutes old, because the clamp was written against the next boot
+    and not against `NOW`. Fifteen minutes later the true +30 figure was 21.
+    Caught before publication and fixed in the committed script, which now
+    prints `[NOT YET ELAPSED: X of N min -- ABSENT, not zero]` inside the
+    line. A zero whose window is still open is the time-axis version of the
+    blind control in section 1.6, and I wrote the blind-control correction in
+    this same file.
+15. **I quoted the baseline "0 cycles in its first 15 minutes" three times,
+    including in a DONE text, from a prose sentence rather than the log.**
+    Section 1.2's sentence bounds at 05:30:00Z, not at +15:00; the figure at
+    +15:00 is 2. The comparison the whole after-read turns on was therefore
+    carried at the wrong value until it was re-derived. A figure a verdict
+    rests on is read from its source in the hour it is used, even -- especially
+    -- when the source is my own earlier paragraph.
