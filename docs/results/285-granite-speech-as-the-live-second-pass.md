@@ -595,3 +595,51 @@ Raw, under `bench/285/gx10-2/`: `THRESHOLDS.md`, `b1_drive.py`, `b2_arms.py`,
    `/home/ryan/repos/Hexapod/deploy/gx10-2/stt-granite.service` follows this
    push and the live tree's `git pull`, by `disable`, `link`, `enable`, with
    the unit's bytes unchanged; it is recorded in section 10 below.
+
+---
+
+## 10. The canonical link, after the push
+
+Landed: `2c92edd66295f62f6dcfff5a44a951187b95b47c`, tree
+`99d3384eaf9ff8d36c7b0446f54f2b133ead1bbb`, confirmed by
+`git merge-base --is-ancestor <hash> origin/main` after a fetch. Receipt
+`gates285a`: **LIGHT** by the classifier ("no perception path, no
+replay-marked test, no shared test infrastructure, and nothing collected
+only by test-overlay"), `sum-of-exits 0 over 2 gates: lint 0 test 0`,
+**10,505 passed, 15 skipped, 17 deselected, 1 xfailed**, dirty-lines 0 at
+both ends, the live set (17, with the replay-marked tests) out of scope by
+`-m "not replay and not live"`, and `tests/rules/test_second_pass.py` re-run
+alone per-file: 28 passed.
+
+The live tree pulled that commit and the unit was relinked to it, closing
+part 8's deviation 1:
+
+```
+Removed  "/home/ryan/.config/systemd/user/stt-granite.service"      (the worktree link)
+Created  ~/.config/systemd/user/stt-granite.service
+           -> /home/ryan/repos/Hexapod/deploy/gx10-2/stt-granite.service
+Created  ~/.config/systemd/user/default.target.wants/stt-granite.service -> the same
+LoadState=loaded  ActiveState=active  SubState=running  UnitFileState=enabled
+MainPID=3610085   (unchanged across the relink -- the bytes are identical, so nothing restarted)
+```
+
+`diff` of the live tree's copy against the worktree's: identical. The unit
+is **enabled**, so it comes back with the box; it serves nobody until the
+three lines in part 7 are written.
+
+Driven once more after the relink, through production's `transcribe()`: 401
+unkeyed, 200 keyed, `source=second_pass`, **104.3 ms**,
+`model_on_result=granite-speech-4.1-2b`
+(`~/bench-archive/285/b1-drive-canonical.json`). The live units at this
+moment: `stt-nemo-speech`, `stt-second-pass`, `tts-qwen3-vc`,
+`tier-b-qwen36-a3b` and `stt-granite` all active; MemAvailable 26,421,748 kB
+(25.20 GiB); disk 147 GB free of 917 G, 1 GB less than at the start and none
+of it this task's (no model or image was downloaded).
+
+The 1 Hz record was stopped at the close: **2,488 samples**,
+2026-10-26T01:50:05Z to 02:32Z, spanning both loads, both stops and the
+relink. The watchdog never fired at its 16 GiB floor.
+
+**This section is the one thing in this file written after its receipt**, as
+a docs-only commit, because the canonical link cannot exist until the push
+it follows.
