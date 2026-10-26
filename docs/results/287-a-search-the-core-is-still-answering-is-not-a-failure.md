@@ -513,9 +513,63 @@ whole suite was run in this worktree over the four src dirs
 (`10559 passed, 32 skipped, 1 xfailed in 653.65s`) as a pre-check. The receipt
 is what certifies the tree.
 
-### 8.1 The receipt
+### 8.1 The receipts -- TWO, the first VOID by a rebase that brought code
 
-Filled from the receipt itself.
+**`gates287a` WAS GREEN AND IS NOT THE RECEIPT THIS LANDED ON.** It ran
+03:55:14Z -> 04:06:23Z on HEAD `9a9c6f4f`, tree `201b10aa`, `sum-of-exits 0
+over 2 gates: lint 0 test 0`, `10559 passed, 15 skipped, 17 deselected, 1
+xfailed in 656.20s`, `dirty-lines` 0 at both ends. Its push was refused
+(exit 14) by gx10-1's open receipt window; 280 then landed at `c4550656`
+bringing code under `brain/`, `perception/`, `body/`, the `Makefile` and
+three `tools/*.sh`, including `brain/src/brain/row_keys.py`, which this span
+also edits. **A rebase after a receipt that brings code VOIDS it**, so the
+tree was rebased onto the union and re-receipted. `gates287a`'s log and
+archive are kept; its figures are above so the pair can be compared, and its
+window ref was released by hand after the landing.
+
+**`gates287b` IS THE RECEIPT**, on the union:
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 8 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-26T05:09:17Z
+HEAD 22e3ce0f2b2afcb0f1b572cb492a3b0978942b8b
+TREE 6042cbd6117b312ce34b456553c41805b964879d
+  infra CLEAR: 6 file(s) over 6 prefix(es) checked; none is behind origin/main
+dirty-lines-before 0
+GATE lint exit 0  2026-10-26T05:09:19Z -> 2026-10-26T05:09:24Z
+GATE test exit 0  2026-10-26T05:09:24Z -> 2026-10-26T05:20:27Z
+  10579 passed, 15 skipped, 17 deselected, 1 xfailed, 252 warnings in 659.88s
+dirty-lines-after 0
+RECEIPT end 2026-10-26T05:20:29Z sum-of-exits 0 over 2 gates: lint 0 test 0
+```
+
+`import-site: 4 of 4 resolved inside /home/ryan/build/wt-269, 4 expected`.
+The six shared-infrastructure files were re-hashed against origin after the
+rebase and all six read `infra same` -- `Makefile c052bab2bb39b318`,
+`tools/window_receipt.sh 541318a9f79b933c` and
+`tools/pytest_clock_shift.py f0a71f2ad363d927` are 280's new hashes, which
+is the staleness check agreeing rather than being waved: **no
+`--allow-stale-infra` was used at any point.** `MIDGATE PASS test:
+own-cgroup=2 on attempt 2 of 20`, so the bracketing zeros are readings;
+`foreign=0` at every census. NVRM 0 in-window against 2,272 kernel lines
+since boot by the same `--since` form, so the zero is bounded and not an
+unread instrument. The three files of the span each ran again in their own
+invocation: **57, 30 and 22 passed.**
+
+**THE REPLAY GATE IS NOT IN THIS RECEIPT AND THAT IS CORRECT**: LIGHT runs
+`make lint` and one `make test`. The replay arm pins an ARCHIVE under
+`~/bench-archive/31` that exists only on gx10-1 and skips everywhere else; it
+is out of scope for a LIGHT receipt by mode, not by box.
+
+**ON ORIGIN `22e3ce0f2b2afcb0f1b572cb492a3b0978942b8b`**, tree
+`6042cbd6117b312ce34b456553c41805b964879d`, pushed 2026-10-26T05:20:56Z by
+`tools/push_gate.sh --push <TREE>` with the tree id read from **this**
+receipt's own TREE line and not from the one noted before the rebase.
+Verified by `git merge-base --is-ancestor 22e3ce0f origin/main` after a fetch,
+run in the same call as this sentence's source. Both of this box's window refs
+were released afterwards, so origin is held by nothing of gx10-2's.
 
 ---
 
@@ -558,7 +612,20 @@ prose and a worker moves rows.
    which is exactly the arrangement under which two of them can quietly mean
    the same thing; they are one arm now, comparing the three outcomes in one
    place.
-5. **Nothing here touched the live core, and nothing could.** No browse, no
+5. **MY BOUNDED WAITER MATCHED THE WRONG REF NAME AND REPORTED AN ABSENCE
+   THAT WAS A RENAME.** It polled
+   `refs/push-take/receipt-gx10-1-*` and exited "REF ABSENT" at 05:07:06Z --
+   but gx10-1's green receipt had RENAMED its ref to
+   `receipt-done-gx10-1-...`, which that glob does not match. The hold was
+   still on, and the push that followed was correctly refused by
+   `push_gate.sh` with the real state printed. **The instrument said
+   "gone" where the truth was "renamed", which is this repository's absence
+   fault wearing a shell glob**: an absence check cannot tell "removed" from
+   "never there", and here it could not tell it from "called something
+   else". The second waiter matched `*gx10-1*` and also watched origin's own
+   head, so it had two independent exits and one of them did not depend on a
+   name. The gate caught it; the waiter should have.
+6. **Nothing here touched the live core, and nothing could.** No browse, no
    probe, no token read: this box has no Roon core, no store and no
    `hexapod.db`, and the whole landing is driven against the generated double
    and the fake adapter. The robot's live session is Ryan's and no turn of
