@@ -1,0 +1,22 @@
+core: set (address redacted); port_is_default=True
+brain imported from /home/ryan/b290/wt/brain/src/brain/__init__.py
+waiting up to 420 s for Enable on 'Hexapod probe' in Roon Settings -> Extensions
+2026-10-26 06:12:16,271 INFO   roonapi -- The application should be approved within Roon's settings.
+  not enabled yet, 30 s elapsed
+  not enabled yet, 60 s elapsed
+  not enabled yet, 90 s elapsed
+  not enabled yet, 120 s elapsed
+  not enabled yet, 150 s elapsed
+  not enabled yet, 180 s elapsed
+  not enabled yet, 210 s elapsed
+  not enabled yet, 240 s elapsed
+  not enabled yet, 270 s elapsed
+  not enabled yet, 300 s elapsed
+  not enabled yet, 330 s elapsed
+  not enabled yet, 360 s elapsed
+  not enabled yet, 390 s elapsed
+  not enabled yet, 420 s elapsed
+NOT ENABLED after 420 s: the probe extension is the boundary and nothing is routed around it
+wrote /home/ryan/bench-archive/290/probe_play_walk.json (561 bytes)
+browses issued 0, refused 0
+EXIT=3
