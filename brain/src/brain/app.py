@@ -1166,7 +1166,7 @@ class Config:
     #: one restarts the robot's app by itself, which is the single most
     #: disruptive thing this process can do unasked, and the retired
     #: `AppRestarter` it replaces was gated the same way
-    #: (`perception/ingest_head.py:198-200`, `PERCEPTION_ALLOW_APP_RESTART`).
+    #: (`perception/src/perception/ingest_head.py`'s `ARM_ENV` (`PERCEPTION_ALLOW_APP_RESTART`)).
     #: With HEAL on and ARM off the watcher still writes the dated row saying
     #: "this is where a heal would have fired", which is evidence the Pi's own
     #: journal does not keep -- it reached back about a day and a half when

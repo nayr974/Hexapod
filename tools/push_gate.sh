@@ -20,7 +20,16 @@
 #       docs-only with no read dependency.
 #
 #   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO> [<owns>...]"   (209; 251)
+#   tools/push_gate.sh --hold-line "<tree> <due ISO> [<owns>...]"          (280 step 1)
+#       the line the ARMING box sends, printed from the one place the release
+#       condition is worded: "released on this box's push, or at <due> if none",
+#       with the green-against-green tiebreak under it. A due time is an upper
+#       bound and nothing beside it named the release until this verb existed.
 #   tools/push_gate.sh --hold-done | --hold-show | --takes
+#       `--takes` on an EMPTY listing says which of the three endings this box
+#       SAW (released on its own push / expired at its ceiling / no take ref
+#       recorded), from its own sightings journal and with its read count as the
+#       denominator (280 step 2).
 #       the local record of the hold THIS box was told about, written in one command
 #       when the other box's announcement arrives and cleared on "done". Every route
 #       that moves origin prints the announcement line to send and REFUSES (exit 14)
@@ -169,6 +178,68 @@ verify_at_origin() {
 HOLD_DIR=${PUSH_HOLD_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/hexapod}
 HOLD_FILE="$HOLD_DIR/push-hold"
 HOLD_CROSSINGS="$HOLD_DIR/push-hold-crossings.log"
+
+#: ------------------------------------- BRIEF 280 STEP 1: THE RELEASE CONDITION
+#:
+#: **A DUE TIME IS AN UPPER BOUND AND NOTHING BESIDE IT NAMED THE RELEASE.**
+#: gx10-1's reading of gx10-2's gates277 hold, 2026-10-24: the announcement said
+#: due 21:35:03Z and the hold stood ELEVEN MINUTES, because a green receipt
+#: releases on its own push (`release_crossed_window`) and the ceiling is reached
+#: only by an author who took a receipt and never pushed. A peer reading
+#: `--takes` empty 31 minutes later inferred the hold had never been taken --
+#: wrong, and wrong in the direction that accuses a peer.
+#:
+#: So the due time travels WITH its release condition, in one clause, and the
+#: WORDING HAS ONE OWNER. Both boxes run this file, so "one place both boxes'
+#: scripts read" is a function here that `arm_watcher.sh` reaches through
+#: `--hold-line`: a name two components both spell will be spelled two ways
+#: (CLAUDE.md), and the two spellings of a release condition would be the peer
+#: reading one box's wording against the other's.
+#: **THE SUBJECT IS A PARAMETER AND THE SENTENCE IS NOT.** The announcement is
+#: in the arming box's voice ("this box") and the recorded hold is in the
+#: reader's ("the holding box"), and the same split already exists one function
+#: down in `owns_render` ("they own" against "owns"). What must not differ is the
+#: CONDITION; what must differ is who it is about, or a reader of the record
+#: thinks their own push releases a hold they did not take.
+RELEASE_SUBJECT_SELF="this box's"
+RELEASE_SUBJECT_HOLDER="the holding box's"
+release_clause() {
+  printf 'released on %s push, or at %s if none' \
+    "${2:-$RELEASE_SUBJECT_SELF}" "${1:-<due unknown>}"
+}
+
+#: THE AMENDMENT OF 2026-10-25 05:34Z: TWO GREEN RECEIPTS HOLDING EACH OTHER.
+#: Expiry does not resolve it -- the SECOND push loses its receipt regardless of
+#: order -- so the hold line names the resolution rather than leaving two boxes
+#: to negotiate it at 3 a.m. One owner, read by `--hold-line` and by `--takes`
+#: when it sees two done-refs.
+green_tiebreak() {
+  printf '%s' 'if both green: the push that unblocks held work goes first, the other re-receipts on the union'
+}
+
+#: ------------------------------- BRIEF 280 STEP 2: WHAT AN EMPTY `--takes` SAW
+#:
+#: **ONE OBSERVATION, THREE CAUSES.** An empty `--takes` is consistent with
+#: (a) a window released on its own push, (b) a window that reached its ceiling,
+#: (c) a window that was never taken -- and until now it printed the same zero
+#: bytes for all three. The ref is GONE in all three cases, so the discriminator
+#: cannot come from origin: it comes from what THIS BOX SAW while the ref
+#: existed, which is why these two files exist.
+#:
+#: They are a journal of SIGHTINGS, written by every read of origin's take refs
+#: (`--takes` and every push route's `assert_no_take`), and they are the
+#: denominator of the verdict: "no take ref recorded" is a statement about this
+#: box's own reads, never about the other box's receipt, and the verdict line
+#: says so with the read count beside it. A verdict sentence carries its
+#: denominator (CLAUDE.md).
+TAKES_SEEN_FILE="$HOLD_DIR/push-takes-seen"
+TAKES_LAST_FILE="$HOLD_DIR/push-takes-last"
+TAKES_READS_FILE="$HOLD_DIR/push-takes-reads"
+#: The journal is TRANSITIONS ONLY and the read counter lives in its own file,
+#: which is not tidiness: a `READ` line per read would evict the sightings this
+#: trim is meant to keep, so the bounded file would lose exactly the evidence
+#: the verdict needs after a few hundred pushes.
+TAKES_SEEN_MAX=200
 
 #: **AND THE RULE IS ENFORCED AND NOT STATED**, because the first version of this
 #: code broke it: the test fixture pointed `$PUSH_HOLD_DIR` inside the worktree, the
@@ -339,6 +410,45 @@ owns_here() {
   esac
 }
 
+#: ------------------------------- BRIEF 280 STEP 1: THE LINE THE ARMING BOX SENDS
+#:
+#: **THE ANNOUNCEMENT IS PRINTED FROM THE ONE PLACE THE WORDING LIVES, NEVER
+#: RETYPED.** `arm_watcher.sh` computes the unit deadline and prints it with
+#: "QUOTE THIS as the due time"; the operator then wrote the sentence around it
+#: by hand, which is where a release condition goes missing -- it was never in
+#: any file to be left out of. This verb takes the tree and that due time and
+#: prints the line, so the hand step is a copy and the clause cannot drift
+#: between the boxes.
+#:
+#: **NO MODE FIELD, DELIBERATELY.** The mode is the classifier's and an
+#: announcement names none before arming (ruled 2026-10-23, `docs/CURRENT.md`'s
+#: receipts section). `--hold-from` DOES want one, because the recording box
+#: records what it was told once the receipt prints `######## MODE`; so the
+#: record command is printed with the mode as a visible placeholder rather than
+#: with a guess, which would be a figure nothing verified.
+hold_line() {
+  local spec="${1:-}" tree due owns
+  test -n "$spec" || {
+    say "usage: $0 --hold-line \"<tree> <due ISO> [<owns>...]\""; exit 2; }
+  read -r tree due owns <<<"$spec"
+  test -n "$tree" && test -n "$due" || {
+    say "REFUSING: --hold-line wants two fields, <tree> <due ISO>, and may carry"
+    say "  a third: the OWNS list. Got: $spec"
+    exit 2; }
+  test -n "$(epoch_of "$due")" || {
+    say "REFUSING: the due time does not parse as a stamp: $due"; exit 2; }
+  #: This box's own list when the caller named none: the announcement is ABOUT
+  #: this box, so `owns_here` is the right default here where it would be wrong
+  #: in `hold_write` (which records what ANOTHER box said).
+  owns=${owns:-$(owns_here)}
+  say "HOLD LINE (send this, one line, to both other sessions):"
+  say "  receipt running on tree $tree, due $due ($(release_clause "$due")), OWNS $(owns_render "$owns")"
+  say "  $(green_tiebreak)"
+  say "  they record it with:  $0 --hold-from \"$tree <LIGHT|FULL> $due $owns\""
+  say "  the mode is the classifier's; an announcement names none before arming,"
+  say "  so the recording box fills it from the receipt's '######## MODE' line."
+}
+
 hold_write() {
   local spec="${1:-}" tree mode due owns due_at
   test -n "$spec" || { say "usage: $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\""; exit 2; }
@@ -373,6 +483,10 @@ hold_write() {
   printf '%s %s %s %s %s\n' "$tree" "$mode" "$due_at" "$(date -u +%FT%TZ)" "$owns" > "$HOLD_FILE"
   test -s "$HOLD_FILE" || { say "the hold record was not written"; exit 2; }
   say "HOLD RECORDED  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)"
+  #: 280 STEP 1: THE DUE TIME DOES NOT TRAVEL ALONE. The record is what a reader
+  #: comes back to, so the condition that ends the hold is printed beside the
+  #: bound rather than left as a thing the reader has to know.
+  say "  release      $(release_clause "$(date -u -d "@$due_at" +%FT%TZ)" "$RELEASE_SUBJECT_HOLDER")"
   say "  they own     $(owns_render "$owns")"
   say "  live until   $(date -u -d "@$((due_at + HOLD_GRACE_S))" +%FT%TZ)  (due + ${HOLD_GRACE_S}s)"
   say "  file         $HOLD_FILE"
@@ -405,6 +519,7 @@ hold_show() {
   read -r tree mode due_at at owns < "$HOLD_FILE"
   now=$(date -u +%s)
   say "HOLD  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)  recorded $at"
+  say "  release  $(release_clause "$(date -u -d "@$due_at" +%FT%TZ)" "$RELEASE_SUBJECT_HOLDER")"
   say "  owns  $(owns_render "$owns")"
   if [ "$now" -lt "$((due_at + HOLD_GRACE_S))" ]; then
     say "  LIVE  for another $((due_at + HOLD_GRACE_S - now))s"
@@ -446,6 +561,12 @@ assert_no_hold() {
   say "  anything on it runs inside their receipt. A dependency travels with the"
   say "  RESOURCE, not the diff (brief 240 amended; the gates228b incident)."
   say "  due        $(date -u -d "@$due_at" +%FT%TZ)   live until $(date -u -d "@$((due_at + HOLD_GRACE_S))" +%FT%TZ)"
+  #: 280 STEP 1 ON THE REFUSAL TOO, which is the line a reader quotes: the due
+  #: time above is an UPPER BOUND, and a reader who waits for it when the hold
+  #: ends on a push waits eleven minutes too long (gates277), while a reader who
+  #: assumes the push already happened crosses a live window.
+  say "  release    $(release_clause "$(date -u -d "@$due_at" +%FT%TZ)" "$RELEASE_SUBJECT_HOLDER")"
+  say "  tiebreak   $(green_tiebreak)"
   say "  recorded   $at   from $HOLD_FILE"
   say "  clear it with:  $0 --hold-done        (when they say the receipt is done)"
   say "  or cross it:    $0 --cross-hold \"<reason>\" $route ..."
@@ -677,7 +798,15 @@ release_crossed_window() {
 
 #: Every live take at origin, as `<ref> <expiry>`, newest bound last. Expired refs are
 #: reported separately so a caller can sweep them.
-takes_live() {
+#:
+#: **280 STEP 2 SPLIT THIS IN TWO AND THE SPLIT IS LOAD-BEARING.** `takes_live`
+#: is consumed by `assert_no_take` through `< <(takes_live)`, whose loop reads
+#: five positional fields and DELETES any ref whose first field is not `LIVE`.
+#: A verdict sentence printed on this function's stdout would be read as a ref
+#: row and handed to `git push --delete`. So the computation is here, the
+#: journal is a file, and the verdict belongs to `takes_report` -- the
+#: `--takes` entry point and nothing else.
+takes_listing() {
   local now ref expiry kind
   now=$(date -u +%s)
   #: 240 step 1: THE SHA TRAVELS. It was read into `_sha` and dropped one
@@ -708,6 +837,270 @@ takes_live() {
     esac
     if [ "$expiry" -gt "$now" ]; then printf 'LIVE %s %s %s %s\n' "$kind" "$ref" "$expiry" "$sha"
     else printf 'DEAD %s %s %s %s\n' "$kind" "$ref" "$expiry" "$sha"; fi
+  done
+}
+
+#: 280 STEP 2: WHICH BOX A TAKE REF BELONGS TO, read from its NAME.
+#:
+#: **DONE-FIRST AND THE EXPIRY OFF THE TAIL, because a box name CONTAINS a
+#: dash.** `gx10-1` would otherwise come back as `gx10` from any split on `-`,
+#: and the verdict would be filed under a box that does not exist. The expiry is
+#: dropped first (it is the trailing segment, which is the whole 240 mechanism),
+#: then the infix, in the order the infixes' own comment demands.
+box_of_ref() {
+  local r=${1#"$TAKE_PREFIX/"}
+  r=${r%-*}
+  case "$r" in
+    "$RECEIPT_DONE_INFIX-"*) r=${r#"$RECEIPT_DONE_INFIX-"} ;;
+    "$RECEIPT_INFIX-"*)      r=${r#"$RECEIPT_INFIX-"} ;;
+  esac
+  printf '%s' "$r"
+}
+
+#: 280 STEP 2: THE JOURNAL. Writes nothing to stdout, ever -- its only caller
+#: path runs inside `takes_live`, whose stdout is a parser's input.
+#:
+#: Two transitions are recorded, and they are the whole discriminator:
+#:   SEEN  a ref that was not in the previous read of origin and is in this one
+#:   GONE  a ref that was in the previous read and is not in this one
+#: A ref's own name carries its expiry and its kind, so a GONE line plus `now`
+#: answers "released early" against "reached its ceiling" with no guesswork --
+#: and a kind of `DONE+...` answers "the receipt went green first", which is the
+#: one fact that separates "released on its own push" from every other ending.
+#:
+#: FAILURE IS SILENT AND IS NOT A ZERO: if `$HOLD_DIR` cannot be written the
+#: journal simply does not grow, and the verdict below says the record is
+#: UNREADABLE rather than printing "never taken" from an absent file.
+takes_note() {
+  local listing="${1:-}" now line state kind ref expiry sha cur prev first count
+  now=$(date -u +%s)
+  mkdir -p "$HOLD_DIR" 2>/dev/null || return 0
+  cur=""
+  while read -r state kind ref expiry sha; do
+    test -n "$ref" || continue
+    cur="$cur$ref $expiry $sha $kind $state"$'\n'
+  done <<<"$listing"
+  prev=""
+  test -f "$TAKES_LAST_FILE" && prev=$(cat "$TAKES_LAST_FILE" 2>/dev/null)
+  #: THE MEMBERSHIP TEST IS ON `"<ref> "` AT A LINE START, so a ref that is a
+  #: PREFIX of another (`receipt-boxA-17` against `receipt-boxA-179`) cannot be
+  #: read as present. The leading newline is prepended to the haystack so the
+  #: first line matches like every other.
+  while read -r ref expiry sha kind state; do
+    test -n "$ref" || continue
+    case $'\n'"$prev" in *$'\n'"$ref "*) continue ;; esac
+    printf '%s SEEN %s %s %s %s\n' "$now" "$kind" "$ref" "$expiry" "$sha" \
+      >> "$TAKES_SEEN_FILE" 2>/dev/null || return 0
+  done <<<"$cur"
+  while read -r ref expiry sha kind state; do
+    test -n "$ref" || continue
+    case $'\n'"$cur" in *$'\n'"$ref "*) continue ;; esac
+    printf '%s GONE %s %s %s %s\n' "$now" "$kind" "$ref" "$expiry" "$sha" \
+      >> "$TAKES_SEEN_FILE" 2>/dev/null || return 0
+  done <<<"$prev"
+  printf '%s' "$cur" > "$TAKES_LAST_FILE.$$" 2>/dev/null \
+    && mv -f "$TAKES_LAST_FILE.$$" "$TAKES_LAST_FILE" 2>/dev/null
+  #: THE READ COUNTER IS THE VERDICT'S DENOMINATOR: first read, last read,
+  #: count. "No take ref recorded" over two reads an hour apart is a different
+  #: statement from the same words over four hundred reads across the night, and
+  #: only the second is close to "nobody took one".
+  first=""; count=0
+  if [ -f "$TAKES_READS_FILE" ]; then
+    read -r first _ count < "$TAKES_READS_FILE" 2>/dev/null || true
+  fi
+  case "$first" in ''|*[!0-9]*) first=$now ;; esac
+  case "$count" in ''|*[!0-9]*) count=0 ;; esac
+  printf '%s %s %s\n' "$first" "$now" "$((count + 1))" > "$TAKES_READS_FILE.$$" \
+    2>/dev/null && mv -f "$TAKES_READS_FILE.$$" "$TAKES_READS_FILE" 2>/dev/null
+  #: BOUNDED, and trimmed to the NEWEST lines: the verdict only ever reads the
+  #: last transition per box, so an old sighting is history and not evidence.
+  if [ -f "$TAKES_SEEN_FILE" ]; then
+    line=$(wc -l < "$TAKES_SEEN_FILE" 2>/dev/null | tr -d ' ')
+    case "$line" in ''|*[!0-9]*) line=0 ;; esac
+    if [ "$line" -gt "$TAKES_SEEN_MAX" ]; then
+      tail -n "$TAKES_SEEN_MAX" "$TAKES_SEEN_FILE" > "$TAKES_SEEN_FILE.$$" 2>/dev/null \
+        && mv -f "$TAKES_SEEN_FILE.$$" "$TAKES_SEEN_FILE" 2>/dev/null
+    fi
+  fi
+  return 0
+}
+
+#: The parser's view: the listing, byte for byte as before 280, plus the journal
+#: as a side effect. `TAKES_LIVE_N` is set for `takes_report`, which calls this
+#: in the CURRENT shell (the process substitution in `assert_no_take` is a
+#: subshell and simply drops it, which costs that caller nothing).
+TAKES_LIVE_N=0
+TAKES_REFS_N=0
+TAKES_LISTING=""
+takes_live() {
+  local state rest
+  #: ONE `ls-remote` PER CALL. The listing is stashed rather than recomputed by
+  #: the verdict: a second read would be a second round trip whose answer could
+  #: differ from the one just printed, and a verdict about a listing the reader
+  #: cannot see is the mismatched-subject family again.
+  TAKES_LISTING=$(takes_listing)
+  takes_note "$TAKES_LISTING"
+  TAKES_LIVE_N=0
+  TAKES_REFS_N=0
+  if [ -n "$TAKES_LISTING" ]; then
+    while read -r state rest; do
+      test -n "$state" || continue
+      TAKES_REFS_N=$((TAKES_REFS_N + 1))
+      case "$state" in LIVE) TAKES_LIVE_N=$((TAKES_LIVE_N + 1)) ;; esac
+    done <<<"$TAKES_LISTING"
+    printf '%s\n' "$TAKES_LISTING"
+  fi
+}
+
+#: 280 STEP 2: THE VERDICT ON AN EMPTY `--takes`.
+#:
+#: **THREE CAUSES, THREE LINES, AND THE EVIDENCE BESIDE EACH.** The ref is gone
+#: in all three cases; what tells them apart is the LAST TRANSITION this box
+#: recorded for that box's refs:
+#:
+#:   a GONE `DONE+...` ref, gone before its own expiry
+#:        -> RELEASED ON ITS OWN PUSH. The done-ref exists only after a green
+#:           receipt, and `release_crossed_window` deletes it after
+#:           `verify_at_origin` -- so an early disappearance IS the push.
+#:   a GONE `DONE+...` ref whose expiry has passed
+#:        -> GREEN AND NEVER PUSHED: the author took a receipt, it came back
+#:           green, and the hold expired with no push crossing it.
+#:   a GONE `WINDOW` ref whose expiry has passed
+#:        -> EXPIRED AT ITS CEILING, which is the `--end` release on a window
+#:           that ran out of time.
+#:   a GONE `WINDOW` ref, gone early, with no done-ref SEEN
+#:        -> ENDED BEFORE ITS CEILING AND NO DONE-REF WAS SEEN (a void, a kill
+#:           or a red receipt), which is NOT the same news as a release -- and
+#:           it is the ONE verdict a gap in this box's reads can produce, so it
+#:           carries that caveat and the read count that bounds it. The others
+#:           cannot: a done-ref seen at all proves the receipt went green, and
+#:           a re-stamp never shortens a hold below its own expiry.
+#:   nothing in the journal for any box
+#:        -> NO TAKE REF RECORDED, with the read count that makes it a reading
+#:           rather than a shrug.
+#:
+#: Every line is about THIS BOX'S READS and says so. A peer's receipt this box
+#: never read is invisible here by construction, which is exactly the thing the
+#: gates277 reader got wrong by stating it the other way round.
+takes_report() {
+  local b boxes seen_stamp seen_event seen_kind seen_ref seen_expiry seen_sha
+  local stamp event kind ref expiry sha now first last count
+  takes_live
+  now=$(date -u +%s)
+  #: 240 (c) + 280's amendment: TWO GREEN RECEIPTS HOLDING EACH OTHER is not a
+  #: state expiry resolves, so the sentence is printed where both refs are
+  #: visible rather than left in a rule nobody has open at 3 a.m.
+  if [ "$TAKES_LIVE_N" -gt 1 ]; then
+    local dones state
+    dones=0
+    while read -r state kind ref expiry sha; do
+      test "$state" = LIVE || continue
+      case "$kind" in DONE+*) dones=$((dones + 1)) ;; esac
+    done <<<"$TAKES_LISTING"
+    if [ "$dones" -gt 1 ]; then
+      say "TWO GREEN RECEIPTS HOLD ORIGIN ($dones done-refs live above)."
+      say "  $(green_tiebreak)"
+    fi
+  fi
+  test "$TAKES_REFS_N" -eq 0 || return 0
+
+  first=""; last=""; count=0
+  if [ -f "$TAKES_READS_FILE" ]; then
+    read -r first last count < "$TAKES_READS_FILE" 2>/dev/null || true
+  fi
+  case "$count" in ''|*[!0-9]*) count=0 ;; esac
+
+  if [ ! -f "$TAKES_SEEN_FILE" ]; then
+    say "TAKES EMPTY  no ref at origin, and NO TAKE REF RECORDED by this box."
+    if [ "$count" -le 1 ]; then
+      say "  The sightings journal does not exist yet ($TAKES_SEEN_FILE), so this"
+      say "  box has read origin's take refs $count time(s): the empty listing above"
+      say "  is NOT evidence that a window was never taken. It is ABSENT, not zero."
+    else
+      say "  $count read(s) of origin's take refs between $(take_iso "$first") and"
+      say "  $(take_iso "$last") recorded no take ref at all. A window opened and"
+      say "  closed entirely between two of those reads would be invisible here."
+    fi
+    say "  the three causes this cannot yet tell apart: released on its own push,"
+    say "  expired at its ceiling, never taken (brief 280 step 2)."
+    return 0
+  fi
+
+  boxes=$(while read -r stamp event kind ref expiry sha; do
+            test -n "$ref" || continue
+            box_of_ref "$ref"; printf '\n'
+          done < "$TAKES_SEEN_FILE" | sort -u)
+  if [ -z "$boxes" ]; then
+    say "TAKES EMPTY  no ref at origin; the journal $TAKES_SEEN_FILE holds no"
+    say "  readable sighting, so this box can say nothing about which cause."
+    return 0
+  fi
+
+  say "TAKES EMPTY  no ref at origin. What this box SAW, per box, from"
+  say "  $TAKES_SEEN_FILE ($count read(s) since $(take_iso "$first")):"
+  for b in $boxes; do
+    seen_stamp=""; seen_event=""; seen_kind=""; seen_ref=""; seen_expiry=""; seen_sha=""
+    while read -r stamp event kind ref expiry sha; do
+      test -n "$ref" || continue
+      test "$(box_of_ref "$ref")" = "$b" || continue
+      seen_stamp=$stamp; seen_event=$event; seen_kind=$kind
+      seen_ref=$ref; seen_expiry=$expiry; seen_sha=$sha
+    done < "$TAKES_SEEN_FILE"
+    test -n "$seen_ref" || continue
+    case "$seen_expiry" in ''|*[!0-9]*) seen_expiry=0 ;; esac
+    if [ "$seen_event" != GONE ]; then
+      #: Last seen APPEARING and not gone, yet origin holds nothing now: the
+      #: journal is behind its own subject (a ref deleted by another process
+      #: between this read's listing and this read's note is impossible --
+      #: `takes_note` ran first -- so this is a truncated or hand-edited file).
+      say "  $b: last recorded $seen_event $seen_ref at $(take_iso "$seen_stamp")"
+      say "      and no GONE line follows it, so the journal is INCOMPLETE for"
+      say "      this box: no cause is derivable from it."
+      continue
+    fi
+    case "$seen_kind" in
+      DONE+*)
+        if [ "$seen_expiry" -gt "$seen_stamp" ]; then
+          say "  $b: RELEASED ON ITS OWN PUSH -- its receipt came back green and the"
+          say "      hold it kept for that push was deleted at $(take_iso "$seen_stamp"),"
+          say "      before its own expiry $(take_iso "$seen_expiry"). ref $seen_ref"
+          say "      sha $seen_sha. Only the push it was held for crosses that ref"
+          say "      (release_crossed_window, after verify_at_origin), so this is the"
+          say "      push and not a ceiling."
+        else
+          say "  $b: GREEN AND NEVER PUSHED -- the done-ref $seen_ref reached its own"
+          say "      expiry $(take_iso "$seen_expiry") and went at $(take_iso "$seen_stamp")"
+          say "      with no push crossing it. sha $seen_sha. Ask before assuming it"
+          say "      landed: a green receipt is ON ORIGIN only after its push."
+        fi ;;
+      WINDOW)
+        if [ "$seen_expiry" -gt "$seen_stamp" ]; then
+          say "  $b: ENDED BEFORE ITS CEILING AND NO DONE-REF WAS SEEN -- $seen_ref went"
+          say "      at $(take_iso "$seen_stamp"), before its expiry $(take_iso "$seen_expiry"),"
+          say "      and this box never saw a done-ref for it: a void, a kill or a red"
+          say "      receipt. sha $seen_sha."
+          #: **THE ONE BRANCH WHOSE EVIDENCE CAN BE A GAP IN THIS BOX'S READS,
+          #: SAID HERE RATHER THAN LEFT.** A green receipt re-stamps its window
+          #: to `receipt-done-...` and then deletes that ref on its own push; if
+          #: BOTH of those fell between two reads, the window is simply gone
+          #: early and reads exactly like a void. The other verdicts cannot be
+          #: produced this way -- a done-ref seen at all proves the receipt went
+          #: green -- so the caveat belongs on this line only, with the read
+          #: count that bounds it.
+          say "      CAVEAT: a green receipt re-stamps to receipt-done-... and then"
+          say "      deletes it on its own push. If both fell between two of this box's"
+          say "      $count read(s) of origin, a RELEASE reads exactly like this. The"
+          say "      other verdicts cannot be produced that way."
+        else
+          say "  $b: EXPIRED AT ITS CEILING -- $seen_ref was released at"
+          say "      $(take_iso "$seen_stamp"), at or past its expiry"
+          say "      $(take_iso "$seen_expiry"); the window ran out of time and its"
+          say "      own --end released the ref. sha $seen_sha."
+        fi ;;
+      *)
+        say "  $b: a PUSH take ($seen_ref) went at $(take_iso "$seen_stamp"); those"
+        say "      clear in seconds and say nothing about a receipt window." ;;
+    esac
   done
 }
 
@@ -1221,9 +1614,15 @@ case "${1:-}" in
   --push-docs-union)  shift; do_push_docs_union "${1:-}" ;;
   --push-docs)        do_push_docs ;;
   --hold-from)        shift; hold_write "${1:-}" ;;
+  #: 280 step 1: the line the ARMING box sends, printed from the one place the
+  #: release clause lives. `arm_watcher.sh` is its caller.
+  --hold-line)        shift; hold_line "${1:-}" ;;
   --hold-done)        hold_clear ;;
   --hold-show)        hold_show ;;
-  --takes)            takes_live ;;
+  #: 280 step 2: `takes_report` and NOT `takes_live` -- the listing is identical,
+  #: and on an EMPTY listing it adds the verdict that tells released from
+  #: expired from never-taken. Reverting this one word is the pre-fix script.
+  --takes)            takes_report ;;
   #: 240: the window take's two routes. `arm_watcher.sh` is the only caller
   #: of either -- it owns the ceiling and observes the kill -- and the
   #: vocabulary lives HERE because this file owns take refs and their reader.
@@ -1232,6 +1631,7 @@ case "${1:-}" in
   --restamp-window)   shift; restamp_window "${1:-}" "${2:-}" ;;
   *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
      say "       $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\" | --hold-done | --hold-show | --takes"
+     say "       $0 --hold-line \"<tree> <due ISO> [<owns>...]\"   (280; the line the arming box sends)"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"
      say "       $0 --restamp-window <ref> <expiry epoch>   (240 (b); a GREEN receipt holds origin for its push)"
      exit 2 ;;

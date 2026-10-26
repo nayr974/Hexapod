@@ -57,6 +57,12 @@ it fails on anything else. It ALSO fails when an artefact stops failing, because
 that means the class has changed and the list is stale -- an allowlist nobody
 re-derives is how a real regression hides inside an expected failure.
 
+AND SINCE BRIEF 280 EACH ENTRY CARRIES THE PROPERTY THAT EARNED IT, re-derived
+from the run's own output: an id allowlist cannot see a test that KEEPS its id
+while acquiring a genuine calendar literal. Every entry's failure must print the
+age of a file the test made (`age_s <big number>`), counted PER FILE so one
+aged entry cannot exempt its two neighbours. See `AGE_EVIDENCE`.
+
 That matters because the first version of `make test-clock` exited 1 on every
 run, artefacts and all. A gate that always fails trains the push past it, which
 is this repo's own rule about a test that fails on the clock, one level up.
@@ -158,36 +164,95 @@ def install(time_mod=time, datetime_mod=_dt, *, offset_s: float | None = None,
 install()
 
 
-#: The artefact failures, by exact test id. Each asserts the age of a file the
-#: test itself created, so the shift moves the clock out from under a reference
-#: that would have moved with it in reality.
-ARTEFACTS = frozenset({
+#: ============ BRIEF 280 STEP 7: THE EXEMPTION IS RE-DERIVED, NOT DECLARED ONCE
+#:
+#: **THE LIST WAS AN EXACT-ID ALLOWLIST AND THE IDS WERE THE WHOLE TEST.** An
+#: unknown failing id is a finding and a missing artefact is its own red, so the
+#: filter cannot miss a literal in a NEW file. The hole is the mirror: a test
+#: that KEEPS its id while acquiring a genuine calendar literal stays inside the
+#: list and the gate reads OK. Nothing tied an entry to the PROPERTY that earned
+#: it -- an age of a file the test itself made.
+#:
+#: So each entry carries that property AND the EVIDENCE the run's own output
+#: must show for the exemption to stand. The evidence is `age_s <big number>`,
+#: and all five print it in the same spelling on purpose: one pattern, not five.
+#: Three of the five were made to print it by 280 (measured 2026-10-26 on this
+#: box at +30: two already carried the route's `"age_s":2592000.005` through
+#: `, r.text`; one printed `assert 503 == 200` alone; one printed two bare
+#: floats; one printed "got []"). A property no output names is a property no
+#: gate can check, which is how the allowlist came to be checked by id alone.
+#:
+#: **SIX DIGITS IS THE FLOOR AND IT IS NOT ARBITRARY.** The smallest offset
+#: `make test-clock` runs is +30 days = 2,592,000 s, seven digits; six digits is
+#: 11.6 days, which is an order of magnitude beyond any age a test's own file
+#: can genuinely reach inside a run. So the pattern cannot be satisfied by a
+#: real, unshifted age -- and the gate runs ONLY under a shift.
+AGE_EVIDENCE = r"age_s\D{0,3}\d{6,}"
+
+#: `{id: (property, evidence regex)}`. A dict and not a set: `sorted()`,
+#: `len()` and `in` read the same, and the table is what makes the exemption
+#: re-derivable instead of asserted.
+ARTEFACTS = {
     "tests/contract/test_console_perception_views.py::"
-    "test_the_thumbnail_is_served_with_its_size_and_age",
+    "test_the_thumbnail_is_served_with_its_size_and_age":
+        ("the route ages the thumbnail this test wrote, by its mtime",
+         AGE_EVIDENCE),
     "tests/contract/test_console_perception_views.py::"
-    "test_the_thumbnail_is_refused_when_it_is_larger_than_the_faces_frame",
+    "test_the_thumbnail_is_refused_when_it_is_larger_than_the_faces_frame":
+        ("the same route, over a frame this test wrote", AGE_EVIDENCE),
     "tests/contract/test_console_perception_views.py::"
-    "test_the_bound_falls_back_and_says_so_when_the_faces_feed_is_gone",
+    "test_the_bound_falls_back_and_says_so_when_the_faces_feed_is_gone":
+        ("the same route's staleness refusal, over a frame this test wrote",
+         AGE_EVIDENCE),
     "tests/rules/test_perception_frame_snapshot.py::"
-    "test_the_mtime_is_the_freshness_the_route_reads",
+    "test_the_mtime_is_the_freshness_the_route_reads":
+        ("the mtime of a file this test wrote, against its own `before`",
+         AGE_EVIDENCE),
     "tests/rules/test_perception_part_d_sev.py::"
-    "test_an_emitting_describe_writes_its_keyframe_under_tmp_path",
-})
+    "test_an_emitting_describe_writes_its_keyframe_under_tmp_path":
+        ("`write_keyframe` prunes by mtime, so the shift deletes the keyframe "
+         "the production path just wrote", AGE_EVIDENCE),
+}
+
+
+#: 280 step 7: the one-line-per-failure block `--tb=line` writes, keyed by the
+#: FILE it names. `<path>:<lineno>: <message>`, where the path is absolute in a
+#: real run and relative in a fixture, so the test file's repo-root spelling is
+#: matched as a path SUFFIX and never as a bare basename (four `replay.py`, two
+#: `row_keys.py`: a bare name resolves against the wrong one -- CLAUDE.md).
+def _tb_lines(log_text: str, path: str) -> list[str]:
+    import re
+
+    want = re.compile(r"(?:^|/)" + re.escape(path) + r":\d+: ")
+    return [line for line in log_text.splitlines() if want.search(line)]
 
 
 def check(log_text: str) -> tuple[int, list[str]]:
     """The verdict for one offset's pytest log: (exit code, lines to print).
 
-    OK is "the failures are EXACTLY the artefacts". Anything else is a calendar
+    OK is "the failures are EXACTLY the artefacts AND each one's exemption was
+    re-derived from this run's own output". Anything else is a calendar
     finding, and an artefact that STOPPED failing is a stale list -- an
     allowlist nobody re-derives is how a real regression hides inside an
     expected failure.
+
+    **THE RE-DERIVATION IS COUNTED PER FILE, which is what makes it an
+    instrument rather than a search** (280 step 7). Three of the five artefacts
+    live in one file, and asking "does this log contain the age pattern
+    anywhere" would let one of the three satisfy the exemption for all three.
+    So the failing artefacts are grouped by (file, evidence) and the group's
+    SIZE is the denominator: three failing artefacts in one file need three
+    evidence-bearing `--tb=line` entries in that file. A test that keeps its id
+    and acquires a calendar literal fails with a different message, the count
+    comes up short, and the group is reported as a finding.
     """
+    import re
+
     failed = {line.split(" ", 1)[1].split(" ")[0].strip()
               for line in log_text.splitlines()
               if line.startswith(("FAILED ", "ERROR "))}
-    unexpected = sorted(failed - ARTEFACTS)
-    missing = sorted(ARTEFACTS - failed)
+    unexpected = sorted(failed - set(ARTEFACTS))
+    missing = sorted(set(ARTEFACTS) - failed)
     out = [f"  {name}" for name in unexpected]
     if unexpected:
         out.append(f"  {len(unexpected)} CALENDAR FINDING(S): a literal the "
@@ -196,9 +261,39 @@ def check(log_text: str) -> tuple[int, list[str]]:
         out.append(f"  {len(missing)} artefact(s) no longer fail, so the list "
                    f"in tools/pytest_clock_shift.py is stale:")
         out += [f"    {name}" for name in missing]
-    if not unexpected and not missing:
-        out.append(f"  OK: the {len(ARTEFACTS)} known artefacts and nothing else")
-    return (1 if unexpected or missing else 0), out
+
+    #: ---- the property, re-derived for every artefact that DID fail
+    groups: dict[tuple[str, str], list[str]] = {}
+    for name in sorted(ARTEFACTS):
+        if name not in failed:
+            continue
+        path = name.split("::", 1)[0]
+        groups.setdefault((path, ARTEFACTS[name][1]), []).append(name)
+    not_derived = []
+    for (path, evidence), names in sorted(groups.items()):
+        lines = _tb_lines(log_text, path)
+        shown = [line for line in lines if re.search(evidence, line)]
+        if len(shown) >= len(names):
+            continue
+        not_derived.append(
+            f"  {len(names) - len(shown)} of {len(names)} artefact(s) in {path} "
+            f"did NOT re-derive their exemption: {len(shown)} of the "
+            f"{len(lines)} `--tb=line` entries for that file match "
+            f"/{evidence}/, the age of a file the test itself made")
+        not_derived += [f"    {n}  ({ARTEFACTS[n][0]})" for n in names]
+    if not_derived:
+        out += not_derived
+        out.append("  AN ARTEFACT WITHOUT ITS PROPERTY IS A CALENDAR FINDING: "
+                   "the entry is allowed because the reference is a file the "
+                   "test made, and this run does not show that. If the log has "
+                   "no `--tb=line` block at all, the sweep was run without "
+                   "`--tb=line` and NOTHING was re-derived -- that is the "
+                   "instrument, not the tree.")
+
+    if not unexpected and not missing and not not_derived:
+        out.append(f"  OK: the {len(ARTEFACTS)} known artefacts, each with its "
+                   f"property re-derived from this run, and nothing else")
+    return (1 if unexpected or missing or not_derived else 0), out
 
 
 def _main() -> int:

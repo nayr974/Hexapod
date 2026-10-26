@@ -2476,3 +2476,343 @@ def test_240c_E_AN_UNREADABLE_CEILING_LEAVES_THE_GRACE_STANDING(work, gate_now):
 
     assert got.returncode == 0, got.stdout
     assert f"refs/push-take/receipt-done-boxA-{done_at}" in take_refs(work)
+
+
+# ================================================== BRIEF 280: THE HOLD LINE
+#
+# **A DUE TIME IS AN UPPER BOUND AND NOTHING BESIDE IT NAMED THE RELEASE.**
+# gx10-2's gates277 announcement said due 21:35:03Z and the hold stood eleven
+# minutes, because a green receipt releases on its own push and the ceiling is
+# reached only by an author who took a receipt and never pushed. A peer reading
+# `--takes` empty 31 minutes later inferred the hold had never been taken --
+# wrong, and wrong in the direction that accuses a peer.
+#
+# One observation, three causes. Step 1 puts the condition in the line; step 2
+# makes the empty listing say which of the three this box SAW.
+
+
+def pre_280_takes(tmp: pathlib.Path) -> pathlib.Path:
+    """A COPY of the gate with step 2's dispatch reverse-applied.
+
+    The real file is never written: a harness that mutates in place and
+    restores can un-write work landed since its snapshot (CLAUDE.md). The
+    anchor is asserted unique before the mutant is written -- a harness whose
+    anchor matches twice mutates the wrong site and scores a hole that is
+    another line's silence (task 134).
+    """
+    text = SCRIPT.read_text()
+    anchor = "  --takes)            takes_report ;;"
+    assert text.count(anchor) == 1, text.count(anchor)
+    out = tmp / "push_gate_pre280.sh"
+    out.write_text(text.replace(anchor, "  --takes)            takes_live ;;"))
+    return out
+
+
+def gate_script(work: pathlib.Path, script: pathlib.Path, *args: str,
+                hold: pathlib.Path | None = None) -> subprocess.CompletedProcess:
+    """`gate()` against a NAMED script and an optional named hold directory.
+
+    The hold directory is a parameter because step 2's journal lives there:
+    the "never taken" arm needs a directory no earlier arm has read origin
+    from, and the three-cause arms need one that persists ACROSS calls.
+    """
+    import os
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env["PUSH_HOLD_DIR"] = str(hold if hold is not None else work.parent / "hold")
+    env["PUSH_BOX"] = "boxA"
+    return subprocess.run(
+        ["bash", str(script), *args], capture_output=True, text=True,
+        cwd=work, env={**env, "PUSH_GATE_REPO": str(work), "PYTHONPATH": ""})
+
+
+def drop_ref(work: pathlib.Path, ref: str) -> None:
+    git(work, "push", "-q", "origin", "--delete", ref)
+
+
+# ------------------------------------------- step 1: the line carries the clause
+
+
+def test_280_THE_HOLD_LINE_CARRIES_ITS_DUE_TIME_AND_ITS_RELEASE_CONDITION(
+        work, gate_iso):
+    """The clause, in the arming box's own voice, from the gate's own file."""
+    due = gate_iso(3600)
+    got = gate(work, "--hold-line", f"99d3384e {due}")
+
+    assert got.returncode == 0, got.stdout
+    assert f"receipt running on tree 99d3384e, due {due}" in got.stdout, got.stdout
+    assert f"released on this box's push, or at {due} if none" in got.stdout, got.stdout
+    #: THE AMENDMENT OF 2026-10-25 05:34Z, in the line both boxes read.
+    assert ("if both green: the push that unblocks held work goes first, the "
+            "other re-receipts on the union") in got.stdout, got.stdout
+    #: And it names what this box serves, so the line is already 251's
+    #: four-field announcement.
+    assert "gx10-1" not in got.stdout, "the box table was read for the wrong box"
+    assert "OWNS" in got.stdout
+
+
+def test_280_A_HOLD_LINE_WITH_AN_UNPARSEABLE_DUE_IS_REFUSED(work):
+    """A due time that does not parse is a refusal and not a line that reads
+    as if it carried one: `release_clause` would print the junk back."""
+    got = gate(work, "--hold-line", "99d3384e not-a-stamp")
+    assert got.returncode == 2, got.stdout
+    assert "does not parse as a stamp" in got.stdout
+
+
+def test_280_THE_RELEASE_WORDING_HAS_EXACTLY_ONE_OWNER_IN_THE_TOOLS(work, gate_iso):
+    """**THE BRIEF'S OWN REQUIREMENT: the wording lives in ONE place both
+    boxes' scripts read, not retyped.**
+
+    Both boxes run these same files, so "both boxes' scripts" is this pair.
+    `arm_watcher.sh` prints the announcement at the arm and must reach the
+    sentence through `push_gate.sh --hold-line`, because a name two components
+    both spell will be spelled two ways (CLAUDE.md) -- and two spellings of a
+    release condition is a peer reading one box's wording against the other's.
+    """
+    gate_text = SCRIPT.read_text()
+    watcher = (REPO / "tools" / "arm_watcher.sh").read_text()
+
+    def code_only(text: str) -> str:
+        """**THE SUBJECT IS THE CODE, NOT THE PROSE ABOUT IT.** Both files
+        document the clause in a comment, as they document everything else
+        here, and a grep wider than its subject counts a pool and calls it a
+        population (CLAUDE.md). The denominators are printed by the asserts
+        below rather than left to a reader of a bare `not in`."""
+        return "\n".join(ln for ln in text.splitlines()
+                         if not ln.lstrip().startswith(("#:", "#")))
+
+    gate_code = code_only(gate_text)
+    watcher_code = code_only(watcher)
+
+    #: ONE printf of the sentence, in `release_clause`, and nowhere else.
+    assert gate_code.count("released on %s push, or at %s if none") == 1
+    assert "released on this box's push" not in gate_code, (
+        "the sentence is spelled a second time as a literal in executable code",
+        [ln for ln in gate_code.splitlines() if "released on this box" in ln])
+    assert "released on" not in watcher_code, (
+        "arm_watcher.sh spells the release condition itself instead of asking "
+        "the one owner for it",
+        [ln for ln in watcher_code.splitlines() if "released on" in ln])
+    assert "--hold-line" in watcher_code, (
+        "arm_watcher.sh does not call the verb that owns the wording")
+    assert "re-receipts on the union" not in watcher_code
+
+
+def test_280_THE_RECORD_AND_THE_REFUSAL_CARRY_THE_CONDITION_IN_THE_READERS_VOICE(
+        work, gate_iso):
+    """**THE SUBJECT IS A PARAMETER AND THE SENTENCE IS NOT.** A reader of the
+    RECORD must not be told that their own push releases a hold they did not
+    take, so the record and the refusal say "the holding box's" where the
+    announcement says "this box's" -- the same split `owns_render` already
+    makes between "they own" and "owns"."""
+    due = gate_iso(600)
+    recorded = gate(work, "--hold-from", f"deadbeef FULL {due}")
+    assert recorded.returncode == 0, recorded.stdout
+    assert f"released on the holding box's push, or at {due} if none" \
+        in recorded.stdout, recorded.stdout
+
+    shown = gate(work, "--hold-show")
+    assert shown.returncode == 14, shown.stdout
+    assert "released on the holding box's push" in shown.stdout, shown.stdout
+
+    #: THE REFUSAL IS THE LINE A READER QUOTES, so it carries both halves.
+    refused = gate(work, "--push-docs")
+    assert refused.returncode == 14, refused.stdout
+    assert "released on the holding box's push" in refused.stdout, refused.stdout
+    assert "re-receipts on the union" in refused.stdout, refused.stdout
+
+
+# -------------------------------- step 2: an empty `--takes` says which cause
+
+
+def test_280_TWO_GREEN_RECEIPTS_HOLDING_EACH_OTHER_PRINT_THE_TIEBREAK(
+        work, gate_now):
+    """The amendment's own case: expiry does not resolve it, because the
+    second push loses its receipt regardless of order. One done-ref is not the
+    case and must not print the sentence."""
+    expiry = gate_now() + 900
+    git(work, "push", "-q", "origin",
+        f"HEAD:refs/push-take/receipt-done-boxB-{expiry}")
+    one = gate(work, "--takes")
+    assert "TWO GREEN RECEIPTS" not in one.stdout, one.stdout
+
+    git(work, "push", "-q", "origin",
+        f"HEAD:refs/push-take/receipt-done-boxC-{expiry}")
+    two = gate(work, "--takes")
+    assert "TWO GREEN RECEIPTS HOLD ORIGIN (2 done-refs live above)" in two.stdout, \
+        two.stdout
+    assert "re-receipts on the union" in two.stdout, two.stdout
+
+
+def test_280_AN_EMPTY_TAKES_TELLS_RELEASED_FROM_EXPIRED_FROM_NEVER_TAKEN(
+        work, tmp_path, gate_now):
+    """**THE WHOLE OF STEP 2, AND THE PRE-FIX CONTROL IS THE HALF THAT PROVES
+    IT HAD A SUBJECT.**
+
+    Three causes drive the same observation -- `git ls-remote` returns nothing
+    -- and the pre-fix gate printed ZERO BYTES for all three, which is one
+    output for three questions. The three post-fix verdicts are asserted
+    DIFFERENT from each other, not merely non-empty: three lines that all said
+    "something happened" would be the same defect with more words.
+
+    The journal is this box's own sightings, so each arm gets its own hold
+    directory: a shared one would let the arm before it answer this arm's
+    question (CLAUDE.md, the shared-scratch-path family).
+    """
+    pre = pre_280_takes(tmp_path)
+
+    #: ---- CAUSE A: a green receipt's hold, deleted by the push it was held for.
+    released_dir = tmp_path / "hold-released"
+    expiry = gate_now() + 900
+    done_ref = f"refs/push-take/receipt-done-boxB-{expiry}"
+    git(work, "push", "-q", "origin", f"HEAD:{done_ref}")
+    seen = gate_script(work, SCRIPT, "--takes", hold=released_dir)
+    assert f"LIVE DONE+900 {done_ref}" in seen.stdout, seen.stdout
+    drop_ref(work, done_ref)
+    released = gate_script(work, SCRIPT, "--takes", hold=released_dir)
+
+    assert released.returncode == 0, released.stdout
+    assert "RELEASED ON ITS OWN PUSH" in released.stdout, released.stdout
+    assert done_ref in released.stdout
+    #: THE HASH AND THE STAMP the brief asks for, both on the lines.
+    assert git(work, "rev-parse", "HEAD") in released.stdout, released.stdout
+    assert "EXPIRED AT ITS CEILING" not in released.stdout
+
+    #: ---- CAUSE B: a window that reached its ceiling; its `--end` released it.
+    expired_dir = tmp_path / "hold-expired"
+    past = gate_now() - 10
+    window_ref = f"refs/push-take/receipt-boxB-{past}"
+    git(work, "push", "-q", "origin", f"HEAD:{window_ref}")
+    seen = gate_script(work, SCRIPT, "--takes", hold=expired_dir)
+    assert f"DEAD WINDOW {window_ref}" in seen.stdout, seen.stdout
+    drop_ref(work, window_ref)
+    expired = gate_script(work, SCRIPT, "--takes", hold=expired_dir)
+
+    assert "EXPIRED AT ITS CEILING" in expired.stdout, expired.stdout
+    assert "RELEASED ON ITS OWN PUSH" not in expired.stdout
+
+    #: ---- CAUSE C: never taken, from a directory that has read origin once.
+    never_dir = tmp_path / "hold-never"
+    never = gate_script(work, SCRIPT, "--takes", hold=never_dir)
+    assert "NO TAKE REF RECORDED" in never.stdout, never.stdout
+    #: **AND IT IS ABSENT, NOT ZERO**: the line is about this box's reads and
+    #: carries their count, because a blind control means ABSENT (CLAUDE.md).
+    assert "ABSENT, not zero" in never.stdout, never.stdout
+    assert "read origin's take refs 1 time(s)" in never.stdout, never.stdout
+
+    #: ---- THE THREE ARE DIFFERENT SENTENCES, which is the brief's wording.
+    three = {released.stdout, expired.stdout, never.stdout}
+    assert len(three) == 3, "two causes print the same verdict"
+
+    #: ---- THE PRE-FIX CONTROL: one output -- zero bytes -- for all three.
+    pre_out = []
+    for hold_dir, ref, expires in (
+            (tmp_path / "pre-released", "refs/push-take/receipt-done-boxB-", expiry),
+            (tmp_path / "pre-expired", "refs/push-take/receipt-boxB-", past),
+            (tmp_path / "pre-never", None, None)):
+        if ref is not None:
+            git(work, "push", "-q", "origin", f"HEAD:{ref}{expires}")
+            gate_script(work, pre, "--takes", hold=hold_dir)
+            drop_ref(work, f"{ref}{expires}")
+        got = gate_script(work, pre, "--takes", hold=hold_dir)
+        assert got.returncode == 0, got.stdout
+        pre_out.append(got.stdout)
+    assert pre_out == ["", "", ""], (
+        "the pre-fix gate did not print one output for all three causes, so "
+        "this arm is measuring the fixture", pre_out)
+
+    #: AND THE REAL FILE IS UNTOUCHED -- bytes against the file on disk, never
+    #: `git diff --quiet`, which reads a dirty baseline as a failed restore.
+    assert "takes_report" in SCRIPT.read_text()
+
+
+def test_280_THE_VERDICT_NEVER_REACHES_THE_PARSER_THAT_DELETES_REFS(work, gate_now):
+    """**THE SPLIT IS LOAD-BEARING AND THIS IS WHY.**
+
+    `assert_no_take` consumes `takes_live` through `< <(...)` and its loop
+    DELETES any ref whose first field is not `LIVE`. A verdict sentence on
+    that stdout would be read as a ref row and handed to `git push --delete`.
+    So the verdict belongs to `takes_report`, the `--takes` entry point, and
+    the routes must still refuse exactly as they did: driven here, with a
+    live window on another box, rather than read out of the source.
+    """
+    expiry = gate_now() + 900
+    ref = f"refs/push-take/receipt-boxB-{expiry}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 14, got.stdout
+    assert "the other box's RECEIPT WINDOW is open" in got.stdout
+    #: THE REF IS STILL THERE: nothing in the refusal path deleted a live take.
+    assert ref in take_refs(work), "the refusal deleted the ref it refused on"
+    #: And the machine listing is unchanged in shape for that parser.
+    listed = gate(work, "--takes").stdout
+    assert f"LIVE WINDOW {ref}" in listed, listed
+    assert listed.splitlines()[0].startswith("LIVE "), listed
+
+
+def test_280_THE_JOURNAL_LIVES_OUTSIDE_THE_WORKTREE_AND_IS_BOUNDED(work, gate_now):
+    """A live writer's file inside the tree is `git add`ed mid-write and then
+    blocks the next checkout (task 130 s4.3), and an unbounded journal is a
+    file nobody ever reads the end of. Both are properties of the paths, so
+    both are asserted against the script rather than described."""
+    text = SCRIPT.read_text()
+    assert 'TAKES_SEEN_FILE="$HOLD_DIR/push-takes-seen"' in text
+    assert "TAKES_SEEN_MAX=200" in text
+    assert 'tail -n "$TAKES_SEEN_MAX" "$TAKES_SEEN_FILE"' in text
+    #: DRIVEN: the files land in the hold directory the arm named, which the
+    #: gate already refuses to place inside the repo.
+    gate(work, "--takes")
+    hold = work.parent / "hold"
+    assert (hold / "push-takes-reads").is_file()
+    assert not (work / "push-takes-seen").exists()
+
+
+def test_280_THE_VERDICT_IS_PER_BOX_AND_A_BOX_NAME_CONTAINS_A_DASH(
+        work, tmp_path, gate_now):
+    """**TWO BOXES IN ONE JOURNAL, AND THE REAL BOX NAMES.**
+
+    The verdict reads the LAST transition per box, so it has to split a ref
+    name into box and expiry -- and `gx10-1` CONTAINS A DASH, so any split on
+    `-` files the verdict under a box that does not exist. The expiry comes off
+    the tail first (it is the trailing segment, which is 240's whole
+    mechanism), then the infix, done-first.
+
+    Driven through the entry point with a planted journal rather than through
+    two receipts, because the subject here is the READER: the three arms above
+    drive the writer.
+    """
+    hold = tmp_path / "hold-twobox"
+    hold.mkdir()
+    now = gate_now()
+    gone_window = f"refs/push-take/receipt-gx10-2-{now - 1000}"
+    gone_done = f"refs/push-take/receipt-done-gx10-1-{now + 900}"
+    (hold / "push-takes-seen").write_text(NL.join([
+        f"{now - 3000} SEEN WINDOW {gone_window} {now - 1000} aaaaaaaa",
+        f"{now - 900} GONE WINDOW {gone_window} {now - 1000} aaaaaaaa",
+        f"{now - 800} SEEN DONE+900 {gone_done} {now + 900} bbbbbbbb",
+        f"{now - 700} GONE DONE+900 {gone_done} {now + 900} bbbbbbbb",
+    ]) + NL)
+    (hold / "push-takes-reads").write_text(f"{now - 3000} {now} 7" + NL)
+    (hold / "push-takes-last").write_text("")
+
+    got = gate_script(work, SCRIPT, "--takes", hold=hold)
+    assert got.returncode == 0, got.stdout
+    out = got.stdout
+
+    #: BOTH BOXES, under their own names, with the dash intact.
+    assert "  gx10-2: EXPIRED AT ITS CEILING" in out, out
+    assert "  gx10-1: RELEASED ON ITS OWN PUSH" in out, out
+    assert "gx10" not in out.replace("gx10-1", "").replace("gx10-2", ""), (
+        "a box name was split on its dash", out)
+    #: EACH VERDICT CARRIES ITS OWN REF, SHA AND STAMP, not the other's.
+    assert f"{gone_window}" in out and "aaaaaaaa" in out, out
+    assert f"{gone_done}" in out and "bbbbbbbb" in out, out
+    #: AND THE DENOMINATOR: the 7 reads the journal carried PLUS THIS ONE.
+    #: `takes_note` runs before the verdict, so the count a reader is given
+    #: includes the read they are looking at -- which is the honest figure and
+    #: is asserted here rather than left to be rediscovered as an off-by-one.
+    assert "8 read(s)" in out, out
+    #: THE CAVEAT BELONGS TO ONE BRANCH ONLY and neither of these is it.
+    assert "CAVEAT" not in out, out

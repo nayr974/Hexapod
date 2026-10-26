@@ -42,7 +42,7 @@ from . import mixer as mixermod
 DEFAULT_ENV_FILE = "/venvs/apps_venv/lib/python3.12/.env"
 
 #: results 37 B.1.5: free the moment the old app stops, and taking it means
-#: perception's `DEFAULT_CAMERA_URL` (`perception/ingest_head.py:105`,
+#: perception's `DEFAULT_CAMERA_URL` (`perception/src/perception/ingest_head.py`,
 #: `http://192.168.88.2:8765/camera/latest.jpg`) needs no change.
 DEFAULT_HTTP_PORT = 8765
 

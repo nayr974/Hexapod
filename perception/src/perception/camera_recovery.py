@@ -133,7 +133,8 @@ log = logging.getLogger(__name__)
 #: amendment's own words are "no physical safety margin is intended". `T` is
 #: the cadence at which this ladder SAMPLES `fault_s`: `Config.period_s` is
 #: `1.0 / pull_hz` (`ingest_head.py:405-406`, blob f8d9b8ad) and `tick()` calls
-#: `consider` once per tick (`tick.py:1388`, blob 5f9c49a3). The margin exists
+#: `consider` once per tick (`perception/src/perception/tick.py`'s
+#: `PerceptionTick._publish`, blob 5f9c49a3). The margin exists
 #: so that "the maximum is rung 0" is a STRICT inequality instead of a float
 #: equality, and for nothing else: a false rung-0/rung-1 boundary costs one way
 #: back on a camera that was about to heal. THE MEASURED ACTUAL TICK PERIOD IS

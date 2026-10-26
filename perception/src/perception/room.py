@@ -61,7 +61,8 @@ CAVEAT 8, AT THE LAST SEAM
 --------------------------------------------------------------------------
 
 `camera_ok` is `ingest_head.CameraHealth.camera_ok`, which is false for a
-**frozen** camera as well as a dark one (`ingest_head.py:765-775`, re-derived
+**frozen** camera as well as a dark one (`perception/src/perception/ingest_head.py`'s
+`CameraHealth.camera_ok`, re-derived
 from RRRobot's fetch-failure-only `dark_s < 15`). `room_now.camera` says which
 of `ok | frozen | dark | error` it is, so a reader is never left to infer a
 freeze from a healthy-looking `camera_ok`. A room model that reports a full
@@ -252,7 +253,8 @@ UNCERTAIN_CONFIDENCE = 0.5
 #: tick summary". `tick.PerceptionTick.summary_row`'s `stages` block is
 #: `StageRing.summary()` -- p50/p95/max/mean/n per stage, nothing else -- and
 #: no stage counter reaches a live row anywhere: `RoomStage.describe()` and
-#: `PersonsStage.describe()` are read by `tick.py:1288-1293`, which is inside
+#: `PersonsStage.describe()` are read by `tick.py`'s
+#: `PerceptionTick.stage_counters()`, which is inside
 #: `_replay`. That is exactly how task 35 Part G's `wakes_withheld_labelled`
 #: became a counter nobody can see (results 35 G.6: `SELECT COUNT(*) FROM
 #: ledger WHERE source='perception' AND json LIKE '%wakes_withheld_labelled%'`

@@ -1978,6 +1978,58 @@ def test_273_THE_ANNOUNCEMENT_PRINTS_BOTH_INSTANTS_AND_NAMES_THE_DUE_TIME(box, g
             "field=ExecMainStartTimestamp") in log, log
 
 
+def test_280_THE_ARM_ASKS_THE_ONE_OWNER_FOR_THE_HOLD_LINE(box, gate_now):
+    """**280 step 1: THE LINE, NOT JUST THE NUMBER IN IT.**
+
+    The deadline above has carried "QUOTE THIS" since 273 and the operator
+    then wrote the sentence around it by hand -- which is why gates277's
+    announcement had a due time and no release condition: the condition was in
+    nobody's file. `push_gate.sh` owns the take refs, the hold record and the
+    wording; this asserts the CALL, with the deadline as the due time and the
+    TREE id (not the commit) as the subject, because that is the unit of
+    account `--push` and `--hold-from` take.
+
+    The call is asserted and not the text: the gate here is the file's own
+    stub, so a text assertion would be about the stub (CLAUDE.md -- a test of
+    a window script must not be able to start one: stub the work, assert the
+    call). `tests/test_push_gate.py` drives the real wording.
+    """
+    start = gate_now() + 5
+    box.set_unit_show("u280", ExecMainStartTimestamp=_systemd_stamp(start),
+                      InactiveExitTimestamp="", LoadState="loaded")
+
+    rc, out = box("--task", "999", "--unit", "u280", "--ceiling", "600",
+                  "--", "/bin/true")
+    assert rc == 0, out
+
+    import datetime as dt
+
+    deadline = dt.datetime.fromtimestamp(start + 600, dt.UTC).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    argv = box.gate_argv().splitlines()
+    assert "--hold-line" in argv, argv
+    spec = argv[argv.index("--hold-line") + 1]
+    #: ONE ARGUMENT, `<tree> <due ISO>`, which is the verb's shape.
+    want = re.fullmatch(r"([0-9a-f]{40}) (\S+)", spec)
+    assert want is not None, spec
+    assert want.group(2) == deadline, (spec, deadline)
+    #: **THE TREE AND NOT THE COMMIT.** `--take-window` is handed `$TREE_HEAD`,
+    #: a commit, because that is what a ref points at; the announcement names
+    #: the TREE, because that is what `--push` and `--hold-from` take. The two
+    #: are asserted DIFFERENT here rather than each being read as a sha: a
+    #: 40-hex field is the same shape for both, which is how one would be
+    #: handed for the other without anything noticing.
+    commit = argv[argv.index("--take-window") + 1]
+    assert want.group(1) != commit, (
+        "the hold line was handed the COMMIT, not the receipted tree", spec)
+    #: AND IT IS THE DEADLINE AND NOT THE REF'S EXPIRY: the two differ by the
+    #: stop-phase margin, and 273's whole point is that only one of them is
+    #: the due time a message quotes.
+    ref_expiry = dt.datetime.fromtimestamp(start + 720, dt.UTC).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+    assert want.group(2) != ref_expiry, spec
+
+
 def test_273_AN_EMPTY_START_STAMP_REFUSES_AND_NAMES_BOTH_CAUSES(box):
     """**AN ASSERTION AND NOT A DEFAULT, because one reading covers two causes.**
 

@@ -100,10 +100,45 @@ def cited_sections(text: str) -> list[str]:
     return out
 SERVES_NONE = re.compile(r"Serves:?\s*\*{0,2}none\*{0,2}[ ,.:;-]*([^\n]*)", re.I)
 AUDIT_DATE = re.compile(r"^Dated\s+(\d{4}-\d{2}-\d{2})", re.M)
-#: A results file that states it moved NOTHING. Written as a phrase and not a
-#: word so "no row moved" cannot be produced by accident in a file that did.
-NO_ROW_MOVED = re.compile(r"no\s+(?:audit\s+)?row\s+(?:of\s+\S+\s+)?(?:moved|changed)",
-                          re.I)
+
+#: ===================== BRIEF 280 STEP 6: THE EXEMPTION IS A DECLARED FIELD
+#:
+#: **A SENTENCE ANYWHERE IN THE FILE USED TO EXEMPT THE WHOLE FILE, AND THAT
+#: COST A HAND-EDITED AUDIT DATE.** The clause below skips a results file that
+#: says it moved no row; it used to decide that by searching the WHOLE BODY for
+#: the phrase. Results 274's step 0a part contains exactly such a sentence --
+#: true about step 0a and not about the file, whose landing DOES move row 2.1 --
+#: so the file was exempt, the audit's `Dated` line was re-dated by hand
+#: instead, and QUOTING THE SENTENCE IN A CORRECTION RE-ARMED THE EXEMPTION.
+#: A body match is a check whose subject is "somewhere in 1,000 lines", which
+#: is not a subject.
+#:
+#: So the exemption is DECLARED, in the file's HEADER, and read ONCE:
+#:
+#:     no-row-moved: tooling only; no faculty or output of the robot changed
+#:
+#: THE HEADER IS EVERYTHING BEFORE THE FIRST `## ` SECTION, which is where these
+#: files already put their title, their brief pointer and their `Serves` line. A
+#: field inside a section would be a body match with extra steps: a correction
+#: appended in section 9 could exempt a file whose step 1 moved a row.
+#:
+#: **WHAT THIS CHANGES FOR FILES THAT ALREADY SAY IT IN PROSE, measured rather
+#: than assumed** (2026-10-26, this box, against `docs/architecture/
+#: personality.md`'s `Dated 2026-10-26`): of 101 results files numbered 176+,
+#: 24 carry the prose sentence and ZERO of the 24 carry a landing-line date
+#: later than the audit's own, so none of them reds on this landing. The
+#: exemption only ever mattered where a file's landing date runs ahead of the
+#: audit's; when one of those files next acquires such a date, the remedy is the
+#: one line above in its header, and the red below names it. That is the right
+#: direction: the declaration is made by the file's owner, at the moment it is
+#: load-bearing, instead of being inferred from a sentence written for another
+#: purpose.
+NO_ROW_MOVED_FIELD = re.compile(r"^no-row-moved:[ \t]*(.*)$", re.M)
+#: The PROSE form, kept for ONE job: telling a reader of the red that the file
+#: says so in words and that words are no longer the declaration. It is never
+#: the exemption.
+NO_ROW_MOVED_PROSE = re.compile(
+    r"no\s+(?:audit\s+)?row\s+(?:of\s+\S+\s+)?(?:moved|changed)", re.I)
 #: A line that is about a landing or a row move, which is where a date that
 #: bounds this clause lives.
 LANDING_LINE = re.compile(r"\b(?:moved?|moves|landed|landing|Dated|audit)\b", re.I)
@@ -144,6 +179,30 @@ def numbered_from(paths: list[str], floor: int) -> list[str]:
 
 def read(path: str) -> str:
     return (REPO / path).read_text(encoding="utf-8")
+
+
+#: 280 step 6: the header, which is everything before the first `## ` section.
+#: A file with no sections is all header, which is correct for a stub.
+def header_of(text: str) -> str:
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            return "\n".join(lines[:i])
+    return text
+
+
+def declared_no_row_moved(text: str) -> tuple[bool, str]:
+    """`(declared, reason)` from the HEADER's field, read once.
+
+    A bare `no-row-moved:` with no reason is NOT a declaration -- the same rule
+    `Serves: none` already carries ("the statement is accepted, a bare `none`
+    is not"), for the same reason: a field somebody added to get past a gate
+    says nothing a later reader can check.
+    """
+    m = NO_ROW_MOVED_FIELD.search(header_of(text))
+    if not m:
+        return False, ""
+    return True, m.group(1).strip()
 
 
 def sections_in(doc: str) -> set[str]:
@@ -276,7 +335,16 @@ def check_audit_date_is_not_stale(doc: str, results: list[str]) -> list[str]:
         #: ADDRESS the document; this one is about a landing that moved a row
         #: and left the audit's date behind (found 2026-10-14 by pointing this
         #: tool at the next results file, the second hole found that way).
-        if NO_ROW_MOVED.search(text):
+        #: **280 STEP 6: THE DECLARATION, READ ONCE, FROM THE HEADER.** The body
+        #: match this replaces exempted results 274 on a sentence about its own
+        #: step 0a; see `NO_ROW_MOVED_FIELD` for the mechanism and the census.
+        declared, reason = declared_no_row_moved(text)
+        if declared and len(reason) >= 8:
+            continue
+        if declared:
+            bad.append(f"{path}: carries a bare `no-row-moved:` with no reason "
+                       f"(got {reason!r}); the statement is accepted, a bare "
+                       f"field is not -- say what landed and why no row moved")
             continue
         #: AND THE DATES COME FROM LINES ABOUT A LANDING, not from every date
         #: in the prose. Results 180 carries `2027-03-01` as the upper bound of
@@ -293,9 +361,21 @@ def check_audit_date_is_not_stale(doc: str, results: list[str]) -> list[str]:
         }
         for stamp in sorted(stamps):
             if stamp > dated:
+                #: THE RED NAMES BOTH REMEDIES, because there are two and only
+                #: the file's owner knows which: the audit's date is behind a
+                #: landing that moved a row, OR no row moved and the header
+                #: must say so. A red that names one remedy for two causes is
+                #: how the hand-edited `Dated` line happened (280 step 6).
+                extra = ""
+                if NO_ROW_MOVED_PROSE.search(text):
+                    extra = (" (it says in PROSE that no row moved, which is "
+                             "no longer the exemption: declare "
+                             "`no-row-moved: <reason>` in the header)")
                 bad.append(f"{path} says an audit row moved and carries the "
                            f"date {stamp}, later than {DOC}'s `Dated {dated}` "
-                           f"-- re-date the audit line in the same push")
+                           f"-- re-date the audit line in the same push, or "
+                           f"declare `no-row-moved: <reason>` in this file's "
+                           f"header if nothing moved{extra}")
                 break
     return bad
 

@@ -664,7 +664,7 @@ def test_a_heal_that_does_not_unfreeze_writes_the_row_that_says_so(robot):
 
     The retired `AppRestarter`'s whole operational history is one
     `app_restart_requested` row with `status: None`, from which whether the
-    camera healed cannot be derived (`perception/ingest_head.py:1281-1289`).
+    camera healed cannot be derived (`perception/src/perception/ingest_head.py`'s `CameraHealth`).
     This test never looks at whether a POST was made.
     """
     bot = robot(heals_camera=False)

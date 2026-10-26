@@ -64,11 +64,23 @@ help:  ## this list
 # `make test-live` is how the set is run on purpose, with the engine up, which
 # is what 162 ruled: "a landing that touches a live test's subject runs the
 # `live` set by hand with the engine UP in the publish step line".
+# **`-rs` ON BOTH INVOCATIONS (brief 280 step 5, 2026-10-25).** The perception
+# rule says "a receipt NAMES skipped gates and why"; gates274 ran both of these
+# under `-q` with no `-rs`, so the skip COUNTS (16 and 2) went into the record
+# and the skip NAMES did not -- the rule met by count only, which is the
+# figure-without-its-subject shape. A hand `--collect-only` afterwards is
+# another process and not the gate. Measured here 2026-10-26: under one `-q`,
+# `-rs` adds one `SKIPPED [n] <file>:<line>: <reason>` line per skip reason,
+# including the single entry a column-0 `importorskip` leaves for a file that
+# collected NOTHING -- which is the only line an uncollected file ever prints.
+# It costs nothing and no instrument reads it: `tools/four_gates.sh` anchors on
+# `^FAILED `, `^ERROR `, `N deselected` and the summary line, none of which
+# `SKIPPED [` can match.
 test:  ## the row-keys lint, then the suite, then the replay gate ALONE
 	$(UV) run python tools/row_keys_lint.py
-	$(UV) run pytest -q -m "not replay and not live"
+	$(UV) run pytest -q -rs -m "not replay and not live"
 	@echo "--- the replay gate, alone: nothing else in the suite is live ---"
-	$(UV) run pytest -q -m replay
+	$(UV) run pytest -q -rs -m replay
 
 test-live:  ## the `live` set, ON PURPOSE, with the engine up (task 204 / 162)
 	@echo "--- the live set: these SEND REQUESTS to the serving engine ---"

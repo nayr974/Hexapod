@@ -205,9 +205,11 @@ class StoreServer:
         that had exited, which is what every client here has always had to
         survive: until tonight the only way this service ever stopped was
         SIGKILL. Checked rather than assumed -- perception does NOT use the
-        `StoreClient` below, it has its own (`perception/tick.py:268-341`),
+        `StoreClient` below, it has its own (`perception/src/perception/tick.py`'s
+        `LedgerSink`, `StoreNotYet` and `LogLedger`),
         and its `_write_call` retries once, closing and reconnecting on
-        `OSError` (`tick.py:292-309`), while a read raises on purpose so
+        `OSError` (`perception/src/perception/tick.py`'s `StoreNotYet`), while a read
+        raises on purpose so
         `StoreIdleProbe` never guesses. So a write across a brain stop costs
         one retry, and this fix does not change that; it changes only when
         the close happens, from 30 s late to immediately.

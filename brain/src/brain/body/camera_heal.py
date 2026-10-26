@@ -114,7 +114,7 @@ argument instead of rediscovering it.
    is that fault's monument: its entire operational history is one
    `app_restart_requested` row at 2026-09-14T17:59:54.085Z with
    `status: None, error: TimeoutError`, and whether the camera healed is not
-   derivable from it (`perception/ingest_head.py:1281-1289`: "A self-heal that
+   derivable from it (`perception/src/perception/ingest_head.py`'s `CameraHealth`: "A self-heal that
    cannot tell whether it healed is not a safety net"). So a DECIDED row says
    a heal was chosen or refused and why, and a separate OUTCOME row carries
    what it ACHIEVED: the age before and after, whether the sha changed, the
@@ -221,7 +221,8 @@ from . import v2
 log = logging.getLogger(__name__)
 
 #: The shell's camera route, the same default perception carries
-#: (`perception/ingest_head.py:154`). One GET, one JPEG, the headers in
+#: (`perception/src/perception/ingest_head.py`'s
+#: `DEFAULT_CAMERA_URL`). One GET, one JPEG, the headers in
 #: `body/src/body/shell/httpapi.py:17-27`.
 DEFAULT_CAMERA_URL = "http://192.168.88.2:8765/camera/latest.jpg"
 
@@ -237,7 +238,7 @@ DEFAULT_CAMERA_URL = "http://192.168.88.2:8765/camera/latest.jpg"
 #: settle on this link is three orders of magnitude long; the link's own RTT
 #: p50 is 21 ms with one 1.04 s outlier in 1,800 requests (results 15 E.2).
 #: It is also the figure the original brief already chose for the same robot
-#: and the same route (`perception/ingest_head.py:193-195`,
+#: and the same route (`perception/src/perception/ingest_head.py`'s `FROZEN_AFTER_S`,
 #: `RESTART_AFTER_DARK_S = 120.0`), so the two detectors agree on what "long
 #: enough to act on" means.
 #:
@@ -336,7 +337,8 @@ HOUR_S = 3600.0
 WATCH_PERIOD_S = 30.0
 
 #: Per-request timeout. Perception's own figure for the same route and for its
-#: reason (`perception/ingest_head.py:173-176`): RTT p50 21 ms, one 1.04 s
+#: reason (`perception/src/perception/ingest_head.py`'s
+#: `DEFAULT_TIMEOUT_S`): RTT p50 21 ms, one 1.04 s
 #: outlier in 1,800 requests, 3 s is far past the tail.
 FETCH_TIMEOUT_S = 3.0
 

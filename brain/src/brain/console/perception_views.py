@@ -212,8 +212,9 @@ FAULT_EVENT = CAMERA_FAULT
 # ALL 2,160 FAULT ROWS OF THE 2026-10-23/24 STALL CARRY `state='frozen'` with
 # `dark_s` exactly 0.0 (min equals max) -- the RARE state, 4 of 47 -- and
 # perception's self-heal is gated `if health.state != CAMERA_DARK: return None`
-# (`perception/ingest_head.py:1820-1821`, re-read in this worktree
-# 2026-10-24), so NOTHING AUTOMATIC COULD HAVE FIRED for six hours. A console
+# (`perception/src/perception/ingest_head.py`'s
+# `AppRestarter.consider`, re-read in this worktree 2026-10-24), so NOTHING
+# AUTOMATIC COULD HAVE FIRED for six hours. A console
 # rule that filtered to one state, or that spoke of a dark camera, would have
 # been silent for the whole outage this brief exists for.
 #
@@ -248,7 +249,8 @@ FAULT_EVENT = CAMERA_FAULT
 #:   -- 21715.561 / 2159 = 10.058
 #:
 #: It is written here as the MEASUREMENT and not as perception's configured
-#: `FAULT_REPORT_EVERY_S`, which is 10.0 (`perception/ingest_head.py:206`,
+#: `FAULT_REPORT_EVERY_S`, which is 10.0
+#: (`perception/src/perception/ingest_head.py`'s `FAULT_REPORT_EVERY_S`,
 #: overridable by `PERCEPTION_FAULT_REPORT_EVERY_S`). The two agreeing to
 #: 0.6% is the corroboration that the knob is live and the cadence is real;
 #: the brain must not import perception, so the configured value cannot be

@@ -44,9 +44,18 @@ def _log(*ids: str) -> str:
 
 
 def test_exactly_the_artefacts_is_ok():
-    code, lines = SHIFT.check(_log(*sorted(SHIFT.ARTEFACTS)))
+    """**280 STEP 7 ADDED THE SECOND HALF OF "OK".** The ids being exactly the
+    allowlist was the whole verdict; it is now the ids AND each entry's
+    property re-derived from the run's own output, so the log this arm drives
+    carries the `--tb=line` evidence a real sweep writes (`_all_five_aged()`,
+    the shape measured on gx10-1 at +30 on 2026-10-26). The ids-only log is
+    still driven, by
+    `test_280_A_LOG_WITH_NO_TB_BLOCK_RE_DERIVES_NOTHING_AND_SAYS_SO`, where it
+    is the instrument's own absence rather than a pass."""
+    code, lines = SHIFT.check(_log_with_tb(_all_five_aged(),
+                                           sorted(SHIFT.ARTEFACTS)))
     assert code == 0, lines
-    assert any("known artefacts and nothing else" in line for line in lines)
+    assert any("known artefacts" in line for line in lines)
 
 
 def test_an_extra_failure_is_a_calendar_finding():
@@ -199,11 +208,21 @@ def _tb_line_log(*ids: str) -> str:
 
 
 def test_a_tb_line_log_still_reads_as_exactly_the_artefacts():
-    """`make test-clock` runs `--tb=line` (legibility only; the gate is green and
-    five failures per offset are expected). The flag must not reach the verdict."""
-    code, lines = SHIFT.check(_tb_line_log(*sorted(SHIFT.ARTEFACTS)))
+    """`make test-clock` runs `--tb=line`. The flag must not reach the verdict
+    as a PARSER input -- a `path:lineno:` line is not a test id.
+
+    **280 STEP 7 MADE THAT BLOCK AN INPUT ON PURPOSE**, so this arm now drives
+    the real +30 shape (measured on gx10-1, 2026-10-26) rather than the
+    2026-10-03 capture below, which predates the age evidence and is kept for
+    the injection arm it was written for. The two properties are still
+    separate: the tb lines feed the DERIVATION and never the id parser, which
+    the next arm pins on the adversarial fixture.
+    """
+    code, lines = SHIFT.check(_log_with_tb(_all_five_aged(),
+                                           sorted(SHIFT.ARTEFACTS)))
     assert code == 0, lines
-    assert lines == [f"  OK: the {len(SHIFT.ARTEFACTS)} known artefacts and nothing else"]
+    assert len(lines) == 1, lines
+    assert lines[0].startswith(f"  OK: the {len(SHIFT.ARTEFACTS)} known artefacts")
 
 
 def test_a_test_id_quoted_inside_a_traceback_is_not_read_as_a_failure():
@@ -212,9 +231,18 @@ def test_a_test_id_quoted_inside_a_traceback_is_not_read_as_a_failure():
     this ever fails, `--tb=line` has become a parser input and `check()` needs an
     anchor that is not `startswith`."""
     code, lines = SHIFT.check(_tb_line_log(*sorted(SHIFT.ARTEFACTS)))
-    assert code == 0
-    assert "injected" not in "\n".join(lines)
-    assert "tests/injected.py::test_injected" not in "\n".join(lines)
+    joined = "\n".join(lines)
+    #: **THE ASSERTION IS THE INJECTION'S ABSENCE, NOT THE EXIT CODE** (280
+    #: step 7). This 2026-10-03 capture predates the age evidence, so the
+    #: verdict is now 1 -- not for a phantom id, which is this arm's subject,
+    #: but because an artefact whose property no line shows is a finding. Both
+    #: halves are asserted: no injected id anywhere, and the one reason named.
+    assert "injected" not in joined, joined
+    assert "tests/injected.py::test_injected" not in joined, joined
+    assert code == 1, lines
+    assert "CALENDAR FINDING(S): a literal the clock has walked past" not in joined, (
+        "a traceback line was read as a failing test id", joined)
+    assert "did NOT re-derive their exemption" in joined, joined
 
 
 def test_a_real_finding_still_surfaces_through_a_tb_line_log():
@@ -300,3 +328,162 @@ def test_THE_SHELL_TOOLS_CLOCK_HAS_EXACTLY_ONE_OWNER():
     assert owned <= defined, (
         f"tests/conftest.py no longer defines {sorted(owned - defined)}; "
         "the pin above would then be green over a clock nobody reads")
+
+
+# ================ BRIEF 280 STEP 7: THE EXEMPTION IS RE-DERIVED, NOT ASSERTED
+#
+# The id allowlist catches a literal in a NEW file (an unknown failing id is a
+# finding) and a rewritten artefact (a missing one is its own red). The hole is
+# the mirror: a test that KEEPS its id while acquiring a genuine calendar
+# literal stays inside the list and the gate reads OK. Nothing tied an entry to
+# the property that earned it -- an age of a file the test itself made.
+
+#: A `--tb=line` entry carrying the age, in the spelling all five artefacts
+#: print since 280. The paths are the real ones because the re-derivation is
+#: keyed per FILE and three of the five share one file.
+VIEWS = "tests/contract/test_console_perception_views.py"
+SNAPSHOT = "tests/rules/test_perception_frame_snapshot.py"
+SEV = "tests/rules/test_perception_part_d_sev.py"
+
+
+def _aged(path: str, lineno: int) -> str:
+    return (f"/home/ryan/b280/wt/{path}:{lineno}: AssertionError: "
+            '{"error":{"code":503,"message":"the camera thumbnail is stale",'
+            '"detail":{"age_s":2592000.005,"stale_s":30.0}}}')
+
+
+def _literal(path: str, lineno: int) -> str:
+    """The failure a PLANTED CALENDAR LITERAL produces: a date the clock walked
+    past, and not one word about a file age."""
+    return (f"/home/ryan/b280/wt/{path}:{lineno}: AssertionError: "
+            "assert '2026-11-01' > '2026-11-30'")
+
+
+def _log_with_tb(tb: list[str], ids: list[str]) -> str:
+    return ("=================================== FAILURES ====================\n"
+            + "\n".join(tb) + "\n"
+            + "=========================== short test summary info ============\n"
+            + "\n".join(f"FAILED {name}" for name in ids) + "\n")
+
+
+def _all_five_aged() -> list[str]:
+    return [_aged(VIEWS, 1094), _aged(VIEWS, 1121), _aged(VIEWS, 1154),
+            f"/home/ryan/b280/wt/{SNAPSHOT}:249: AssertionError: age_s 2592000 "
+            "of a file this test just wrote",
+            f"/home/ryan/b280/wt/{SEV}:1294: AssertionError: expected one "
+            "keyframe under tmp_path, got []; a file written now reads age_s "
+            "2592000 to the clock write_keyframe prunes by"]
+
+
+def pre_280_check(tmp_path) -> object:
+    """A COPY of the plugin with step 7's re-derivation reverse-applied.
+
+    The real file is never written (CLAUDE.md: a harness that mutates in place
+    and restores can un-write work landed since its snapshot), and the anchors
+    are asserted unique before the mutant is written (task 134).
+    """
+    text = TOOL_PATH.read_text(encoding="utf-8")
+    start = "    #: ---- the property, re-derived for every artefact that DID fail\n"
+    end = "    if not unexpected and not missing and not not_derived:\n"
+    assert text.count(start) == 1, text.count(start)
+    assert text.count(end) == 1, text.count(end)
+    head, rest = text.split(start, 1)
+    _block, tail = rest.split(end, 1)
+    out = tmp_path / "pytest_clock_shift_pre280.py"
+    out.write_text(head + "    not_derived = []\n" + end + tail,
+                   encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("clock_shift_pre_280", out)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_280_EVERY_ENTRY_CARRIES_ITS_PROPERTY_AND_ITS_EVIDENCE():
+    """The table is the fix: an id alone cannot be re-derived."""
+    assert len(SHIFT.ARTEFACTS) == 5
+    for name, entry in SHIFT.ARTEFACTS.items():
+        prop, evidence = entry
+        assert len(prop) > 20, (name, prop)
+        assert evidence == SHIFT.AGE_EVIDENCE, (name, evidence)
+    #: SIX DIGITS IS THE FLOOR: the smallest offset the make target runs is
+    #: +30 days = 2,592,000 s, so the pattern cannot be met by a real age.
+    import re
+    assert re.search(SHIFT.AGE_EVIDENCE, '"age_s":2592000.005')
+    assert re.search(SHIFT.AGE_EVIDENCE, "age_s 2592000 of a file")
+    assert not re.search(SHIFT.AGE_EVIDENCE, "age_s 4.2 seconds"), (
+        "a genuine, unshifted age satisfies the evidence pattern")
+
+
+def test_280_THE_FIVE_CURRENT_ENTRIES_ARE_DRIVEN_THROUGH_THE_DERIVATION():
+    """The brief's own acceptance: the five entries pass the new filter, in the
+    shape a real run produces (measured on this box 2026-10-26 at +30)."""
+    code, lines = SHIFT.check(_log_with_tb(_all_five_aged(),
+                                           sorted(SHIFT.ARTEFACTS)))
+    assert code == 0, lines
+    assert any("property re-derived from this run" in ln for ln in lines), lines
+
+
+def test_280_A_LITERAL_PLANTED_IN_AN_ARTEFACT_NAMED_TEST_IS_A_FINDING(tmp_path):
+    """**THE HOLE, DRIVEN: the pre-fix check PASSES and the post-fix check REDS.**
+
+    One of the three artefacts in `test_console_perception_views.py` keeps its
+    id and fails on a date comparison instead of a file age -- which is exactly
+    what acquiring a calendar literal looks like. The id set is unchanged, so
+    the id allowlist is satisfied; the per-file COUNT is not (two of three
+    entries carry the age).
+    """
+    tb = [_aged(VIEWS, 1094), _aged(VIEWS, 1121), _literal(VIEWS, 1154)] \
+        + _all_five_aged()[3:]
+    log = _log_with_tb(tb, sorted(SHIFT.ARTEFACTS))
+
+    pre = pre_280_check(tmp_path)
+    pre_code, pre_lines = pre.check(log)
+    assert pre_code == 0, (
+        "the reverted copy is broken, not lenient -- the pre-fix check must "
+        "read this log as a clean sweep", pre_lines)
+
+    code, lines = SHIFT.check(log)
+    assert code == 1, lines
+    joined = "\n".join(lines)
+    assert "1 of 3 artefact(s) in " + VIEWS in joined, joined
+    assert "did NOT re-derive their exemption" in joined, joined
+    assert "2 of the 3 `--tb=line` entries" in joined, joined
+    assert "AN ARTEFACT WITHOUT ITS PROPERTY IS A CALENDAR FINDING" in joined, joined
+    #: THE OTHER TWO FILES ARE NOT DRAGGED IN: a finding names its own subject.
+    assert SNAPSHOT not in joined, joined
+    assert SEV not in joined, joined
+
+    #: AND THE REAL FILE IS UNTOUCHED.
+    assert "not_derived.append(" in TOOL_PATH.read_text(encoding="utf-8")
+
+
+def test_280_ONE_AGED_ENTRY_CANNOT_EXEMPT_THREE_IN_ONE_FILE(tmp_path):
+    """**THE COUNT IS THE INSTRUMENT.** Three of the five artefacts live in one
+    file, so "does the log contain the pattern anywhere in this file" would let
+    one of the three satisfy the exemption for all three -- a denominator read
+    as a verdict, which is this repo's oldest fault family."""
+    tb = [_aged(VIEWS, 1094), _literal(VIEWS, 1121), _literal(VIEWS, 1154)] \
+        + _all_five_aged()[3:]
+    code, lines = SHIFT.check(_log_with_tb(tb, sorted(SHIFT.ARTEFACTS)))
+    assert code == 1
+    joined = "\n".join(lines)
+    assert "2 of 3 artefact(s) in " + VIEWS in joined, joined
+    assert "1 of the 3 `--tb=line` entries" in joined, joined
+
+
+def test_280_A_LOG_WITH_NO_TB_BLOCK_RE_DERIVES_NOTHING_AND_SAYS_SO(tmp_path):
+    """**AN EMPTY INSTRUMENT MUST NOT EXIT 0** (CLAUDE.md). A sweep run without
+    `--tb=line` has no evidence in it at all, so NOTHING can be re-derived --
+    and the verdict says the finding is about the instrument, not the tree.
+    `make test-clock` always passes `--tb=line`, which is asserted in
+    `tests/test_four_gates.py`'s recipe arms and here on the Makefile."""
+    code, lines = SHIFT.check(_log(*sorted(SHIFT.ARTEFACTS)))
+    assert code == 1, lines
+    joined = "\n".join(lines)
+    assert "did NOT re-derive their exemption" in joined, joined
+    assert "the sweep was run without `--tb=line`" in joined, joined
+    #: THE RECIPE STILL CARRIES THE FLAG, so the gate's own input has evidence.
+    recipes = (TOOL_PATH.parents[1] / "Makefile").read_text(encoding="utf-8")
+    i = recipes.index("\ntest-clock:")
+    assert "--tb=line" in recipes[i:recipes.index("\n\n", i)]

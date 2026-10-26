@@ -240,5 +240,13 @@ def test_the_mtime_is_the_freshness_the_route_reads(tmp_path: Path) -> None:
     path = tmp_path / "frame.jpg"
     before = time.time()
     write_jpeg(path, b"\xff\xd8\xff\xd9")
-    assert path.stat().st_mtime >= before - 1.0
+    #: THE MESSAGE NAMES THE AGE (280 step 7). This test is one of the five
+    #: declared clock-shift ARTEFACTS, exempt because the reference is the mtime
+    #: of a file IT WROTE -- and under `--tb=line` the failure printed two bare
+    #: floats, so the property that earns the exemption was nowhere in the gate's
+    #: input. `age_s` is the spelling the other four artefacts print, kept
+    #: identical on purpose: one evidence pattern, not five.
+    assert path.stat().st_mtime >= before - 1.0, (
+        f"age_s {before - path.stat().st_mtime:.0f} of a file this test just "
+        f"wrote: the clock has moved out from under its mtime")
     assert path.read_bytes() == b"\xff\xd8\xff\xd9"

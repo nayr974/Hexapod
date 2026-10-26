@@ -692,7 +692,7 @@ def test_the_recorded_sequences_carry_the_head_fetch_counter(
     #:
     #: `_replay` calls `tick.run(...)`, whose `finally` writes the last summary
     #: and then replaces `WindowCounters`; the report's `"summary":
-    #: tick.summary_row()` at `tick.py:2219` is called AFTER that. So every
+    #: tick.summary_row()` in `tick.py`'s `_replay` is called AFTER that. So every
     #: window-scoped field on it reads empty -- measured on a 559-tick replay:
     #: `ticks` 0, `frames_in` 0, `window_s` 0.0, `stages` {}. That has been
     #: true since the report existed and is not a 229 defect.

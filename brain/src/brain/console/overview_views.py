@@ -65,7 +65,10 @@ STATE_KEYS = (
 LEDGER_SOURCE = "perception"
 #: The event names inside that source's payloads that a badge reads.
 #: TASK 112 B.5: `"describe"` IS NOT AN EVENT NAME. The only `describe` in the
-#: perception tree is a METHOD on its stages (`tick.py:768`, `gaze.py:935`), and
+#: perception tree is a METHOD on its stages -- 32 of them, in 21 files
+#: (`grep -c '^    def describe(self)' perception/src/perception/*.py`,
+#: measured 2026-10-26); `perception/src/perception/room.py`'s `RoomStage` and
+#: `perception/src/perception/gaze.py`'s stages are three of them -- and
 #: nothing writes a ledger row under that event -- so `describes_per_min` counted
 #: a name that cannot occur and published 0.0 as a rate. SEV's describe writes
 #: `sev_call` (results 106's per-describe row), which is already in this list, so

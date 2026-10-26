@@ -1144,7 +1144,14 @@ def test_the_bound_falls_back_and_says_so_when_the_faces_feed_is_gone(
 
     api.frame_path.write_bytes(_jpeg(640, 360))
     r = client.get("/api/perception/frame", headers=auth())
-    assert r.status_code == 200
+    #: `, r.text` AND NOT A BARE COMPARE (280 step 7). This test is one of the
+    #: five declared clock-shift ARTEFACTS, exempt because it reads the age of a
+    #: file IT CREATED -- and under `--tb=line` its failure printed
+    #: `assert 503 == 200` and nothing else, so the property that earns the
+    #: exemption was invisible to the gate that grants it. The body carries
+    #: `age_s`, which is that property; an exemption whose evidence is in
+    #: nobody's output is an allowlist entry nobody can re-derive.
+    assert r.status_code == 200, r.text
     assert r.headers["X-Frame-Bound"] == "1920x1080 (fallback)"
     assert FRAME_BOUND_FALLBACK == (1920, 1080)
 

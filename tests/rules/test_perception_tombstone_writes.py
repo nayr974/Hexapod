@@ -39,7 +39,7 @@ WHAT THIS FILE PINS.
   3. The redirect is COUNTED and the count is published into the ledger on the
      tick summary's own cadence -- live, not only in the replay report. Task 35
      Part G added `wakes_withheld_labelled` and it reached the replay report
-     only (`tick.py:1293`, inside `_replay`); `SELECT COUNT(*) FROM ledger
+     only (`tick.py`'s `_replay`); `SELECT COUNT(*) FROM ledger
      WHERE source='perception' AND json LIKE '%wakes_withheld_labelled%'` -> 0.
      That is the mistake this counter must not repeat.
   4. THE REPAIR FIXTURE, the `450ed9` case exactly: a bank under the canonical
@@ -423,7 +423,7 @@ def test_no_gallery_means_no_redirect_and_no_crash():
 def test_the_redirect_is_published_to_the_ledger_on_the_summary_cadence():
     """Task 35 Part G.6's finding, not repeated: `wakes_withheld_labelled`
     lives on `AnonLedger.describe()`, `PersonsStage.describe()` carries it, and
-    the only caller is `tick.py:1293` inside `_replay` -- so it reached the
+    the only caller is `tick.py`'s `_replay` -- so it reached the
     replay report and never a row. `RoomCounters` is in exactly the same
     position (`tick.summary_row`'s `stages` block is the timing ring's
     p50/p95/max/mean/n and carries no stage counter at all), so the room

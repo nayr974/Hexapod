@@ -29,7 +29,8 @@ THE SEQUENCE, AND WHY IT IS NOT A TIMESTAMP
   perception reads the ETag, not the body: `parse_etag` splits
   `"<salt>-j<seq>"` into a per-boot salt and the capture counter, uses it for
   `If-None-Match`, and treats an unchanged ETag as an unchanged frame
-  (`perception/ingest_head.py:458-476, 520-576`). A salt change tells it the
+  (`perception/src/perception/ingest_head.py`'s `parse_etag` and
+  `HeadIngest.fetch`). A salt change tells it the
   app restarted underneath it. The shell keeps that shape exactly, so
   perception needs no change to poll the new app.
 
@@ -290,7 +291,7 @@ class FrameStore:
         self.source = source
         self.clock = clock
         #: "salted per boot of the Pi app, so a salt change is the app having
-        #: restarted underneath us" -- perception/ingest_head.py:458-464.
+        #: restarted underneath us" -- `perception/src/perception/ingest_head.py`'s `parse_etag`.
         self.salt = salt or secrets.token_hex(4)
         self._lock = threading.Lock()
         self._latest: Frame | None = None
@@ -394,8 +395,9 @@ class FrameStore:
 class FramePoller(threading.Thread):
     """Polls the source so the observation instant is close to the capture.
 
-    20 Hz by default: above perception's 8 Hz pull (`MAX_PULL_HZ`,
-    `perception/ingest_head.py:13`) so the poll is never the thing that makes
+    20 Hz by default: above perception's 8 Hz pull
+    (`perception/src/perception/ingest_head.py`'s `MAX_PULL_HZ`) so the poll is
+    never the thing that makes
     a frame look old, and cheap enough to be two syscalls a tick when the
     source is a file. With `NullSource` it does nothing at all.
     """

@@ -1231,7 +1231,8 @@ FACES_EPISODE_S = "episode_s"
 
 #: THE FRAME'S IDENTITY, shared by both rows so one can be joined to the
 #: other. Not a new quantity: `FrameSlot.fresh` is "a new ETag arrived and was
-#: decoded THIS tick" (`ingest_head.py:1255`), so the ETag is already what the
+#: decoded THIS tick" (`perception/src/perception/ingest_head.py`'s
+#: `HeadIngest.last_etag`), so the ETag is already what the
 #: pipeline means by a distinct frame.
 FACES_ETAG = "etag"
 FACES_SEQ = "seq"
@@ -1969,7 +1970,8 @@ TICK_STORE = "store"
 # Task 227 put a distribution at `tick_summary.stage_counters.persons` because
 # `stage_counters` walks `describe()` on everything in `PerceptionTick.stages`
 # and collects SCALARS ONLY. **That route is not available here and the reason
-# is structural, not a preference:** the ingest is NOT a stage. `tick.py:886`
+# is structural, not a preference:** the ingest is NOT a stage.
+# `perception/src/perception/tick.py`'s `PerceptionTick.tick()`
 # calls `self.ingest.poll()` directly, BEFORE the `for stage in self.stages`
 # loop, so the walk cannot see it however its counters are shaped. The tick
 # holds the ingest BY NAME, which is why `camera`, `camera_ok`, `decoder`,

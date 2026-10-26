@@ -2043,7 +2043,7 @@ def test_the_backoff_is_a_skipped_tick_and_the_other_stages_keep_ticking(
         raising_http):
     """THE ARM FOR THE CONSTRAINT THE BRIEF DOES NOT STATE.
 
-    `HeadIngest.poll()` is called from `tick.py:1207` inside the
+    `HeadIngest.poll()` is called from `PerceptionTick.tick()` inside the
     single-threaded tick, BEFORE the `for stage in self.stages` loop, and the
     loop already paces itself. So the backoff must be a DECISION NOT TO
     ATTEMPT, taken before the fetch; implemented as a sleep, a longer
@@ -2261,7 +2261,7 @@ def test_the_schedule_survives_an_outage_longer_than_a_float_exponent():
 
     AND IT WOULD NOT HAVE LOOKED LIKE A CAMERA FAULT. `_note_failure` runs
     inside `fetch()`'s `except`, whose contract is that the caller never sees
-    the failure, so the raise escapes into `poll()` and into `tick.py:1207` --
+    the failure, so the raise escapes into `poll()` and into `PerceptionTick.tick()` --
     outside the `for stage in self.stages` try/except -- and takes the whole
     tick loop down with the camera as the apparent cause.
 
@@ -2363,7 +2363,7 @@ def test_the_counter_survives_a_summary_row_being_read_twice(raising_http):
     """THE ARM WHOSE ABSENCE PUBLISHED ZEROS INTO EVERY REPLAY REPORT.
 
     `summary_row()` is a pure read with TWO callers: `write_summary()` and the
-    replay's report assembly (`tick.py:2684`), and `run()`'s `finally` reaches
+    replay's report assembly (`tick.py`'s `_replay`), and `run()`'s `finally` reaches
     the first before the second. The first cut of this counter RESET inside
     `summary_row()`, so the replay's published report carried `attempts: 0,
     skipped: 0` over a run that attempted on every one of 370 and 682 ticks --

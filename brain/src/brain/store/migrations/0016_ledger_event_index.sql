@@ -77,7 +77,8 @@
 -- ONLY THE BRAIN OPENS THE FILE, and a draft of this note said perception did
 -- too. It does not: perception reaches the store over the socket
 -- (`brain/store/server.py`; `perception/body_pose.py:12` says so, and
--- `tick.py:1362` builds a `LedgerStore` sink, not a `Store`). `Store.open`'s only
+-- `perception/src/perception/tick.py`'s `build_stages()` builds a
+-- `LedgerStore` sink, not a `Store`). `Store.open`'s only
 -- callers outside tests and benches are `brain/store/__init__.py`'s docstring
 -- example and `brain/scheduler/nightly.py`. So the unit whose restart applies
 -- this is the brain's, and no other.
@@ -91,7 +92,8 @@
 -- ONLY THE BRAIN OPENS THE FILE, and an earlier draft of this note said
 -- perception did. It does not: perception reaches the store over the socket
 -- (`brain/store/server.py`; `perception/body_pose.py:12` says so, and
--- `tick.py:1362` builds a `LedgerStore` sink, not a `Store`). `Store.open`'s only
+-- `perception/src/perception/tick.py`'s `build_stages()` builds a
+-- `LedgerStore` sink, not a `Store`). `Store.open`'s only
 -- callers outside tests and benches are `brain/store/__init__.py`'s docstring and
 -- `brain/scheduler/nightly.py`. So the unit whose restart applies this is the
 -- brain's, and no other.

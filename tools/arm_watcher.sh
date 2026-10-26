@@ -1008,6 +1008,12 @@ _unit_start_reading() {
 #: hashes and the COUNT behind, because "behind" without a number is the sentence
 #: a reader cannot act on.
 TREE_HEAD=""
+#: 280 step 1: THE TREE ID, because that is the announcement's and the push
+#: gate's unit of account (`--push <TREE ID>`, `--hold-from "<tree> ..."`,
+#: `window_receipt.sh`'s `######## TREE` line) while `$TREE_HEAD` is a COMMIT.
+#: Read in the same call as the HEAD above so the two cannot name different
+#: states, and left EMPTY rather than defaulted when it cannot be read.
+TREE_ID=""
 _assert_tree_is_current() {
   local head ref behind
   if ! git -C "$REPO" fetch --quiet origin; then
@@ -1049,6 +1055,7 @@ _assert_tree_is_current() {
   touched. Rebase or pull onto origin/main, then arm again." "$STALE_TREE_RC"
   fi
   TREE_HEAD=$head
+  TREE_ID=$(git -C "$REPO" rev-parse "HEAD^{tree}" 2>/dev/null) || TREE_ID=""
   say "tree     CURRENT: origin/main $ref is an ancestor of HEAD $head (fetched in this call; 0 behind)"
 }
 
@@ -1661,6 +1668,18 @@ if [ -n "$TAKE_REF" ]; then
     say "window   $TAKE_REF"
     say "         ref expires   $(_window_iso "${TAKE_REF##*-}")  (the name's own trailing segment)"
     say "         unit deadline $(_window_iso "$unit_deadline")  <-- QUOTE THIS as the due time"
+    #: **280 STEP 1: THE LINE ITSELF, NOT JUST THE NUMBER IN IT.** The deadline
+    #: above has been printed with "QUOTE THIS" since 273, and the operator then
+    #: wrote the sentence around it by hand -- which is why gx10-2's gates277
+    #: announcement carried a due time and no release condition: the condition
+    #: was in nobody's file. `push_gate.sh` owns the take refs, the hold record
+    #: and now the wording, and this calls it rather than retyping it, because a
+    #: name two components both spell will be spelled two ways (CLAUDE.md).
+    #: Non-fatal: a failure here costs the operator a hand-typed line, and
+    #: refusing an armed receipt over an unprintable courtesy would be the worse
+    #: trade in exactly the direction this file takes everywhere else.
+    "$PUSH_GATE" --hold-line "${TREE_ID:-$TREE_HEAD} $(_window_iso "$unit_deadline")" 2>&1 \
+      | sed 's/^/         /' || true
     say "                       = $field $(_window_iso "$unit_start") + ceiling ${CEILING}s"
     say "                         (+ a ${WINDOW_DEADLINE_MARGIN_S}s margin on the ref for the stop phase; LoadState=$load)"
     printf 'ARM_WATCHER WINDOW ref=%s ref_expiry=%s unit_deadline=%s unit_start=%s field=%s ceiling=%s margin=%s\n' \

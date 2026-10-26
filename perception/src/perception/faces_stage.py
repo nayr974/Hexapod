@@ -534,7 +534,8 @@ class FaceStage:
             #
             # `FaceStage.counters()` was NOT an instrument about the live robot
             # before this line: its one consumer in the tree is
-            # `tick.py:2543`, the replay guard that refuses a replay whose
+            # `perception/src/perception/tick.py`'s `_replay` detector
+            # guard that refuses a replay whose
             # detector never ran.
             #
             # NO DOT IN THE PATH. `_stage_path` turns `FaceStage` into `faces`,

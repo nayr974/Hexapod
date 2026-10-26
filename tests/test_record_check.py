@@ -189,26 +189,99 @@ def test_A_RESULTS_FILE_NEWER_THAN_THE_AUDIT_DATE_IS_RED(planted):
     assert rc.check_audit_date_is_not_stale(DOC, ["docs/results/177-early.md"]) == []
 
 
-def test_A_RESULTS_FILE_THAT_SAYS_NO_ROW_MOVED_IS_NOT_A_ROW_MOVE(planted):
-    """TASK 180 found this by being the next file through the gate.
+def test_A_RESULTS_FILE_THAT_DECLARES_NO_ROW_MOVED_IS_NOT_A_ROW_MOVE(planted):
+    """TASK 180 found this by being the next file through the gate; BRIEF 280
+    STEP 6 moved the exemption out of the prose and into a DECLARED FIELD.
 
     Results 180 is tooling: its first paragraph says "No row of
     `personality.md` moved and none should" -- and the trigger matched it on
     the very words it used to say so, then read a timezone bound in a test
     description (`2027-03-01`) as a landing date. Two narrowings, each with
     its red beside it.
+
+    **AND THE FIRST NARROWING'S SUBJECT WAS THE WHOLE FILE, WHICH IS NOT A
+    SUBJECT** (280 step 6). The declaration is now a header field, so this arm
+    plants the field rather than the sentence; the sentence's new status is the
+    arm below.
     """
     (planted / "docs/results/176-none.md").write_text(
-        "# Results\n\nNo audit row of `personality.md` moved: this is tooling.\n"
-        "The zone assertion runs to 2027-03-01.\n")
+        "# Results\n\nno-row-moved: this is tooling and `personality.md` is "
+        "untouched.\nThe zone assertion runs to 2027-03-01.\n")
     assert rc.check_audit_date_is_not_stale(DOC, ["docs/results/176-none.md"]) == []
 
     #: THE CONTROL: the same future date in a file that DOES claim a move is
-    #: still red, so the exemption is the sentence and not the date.
+    #: still red, so the exemption is the declaration and not the date.
     (planted / "docs/results/177-moved.md").write_text(
         "# Results\n\nThe audit row moved on 2027-03-01.\n")
     bad = rc.check_audit_date_is_not_stale(DOC, ["docs/results/177-moved.md"])
     assert len(bad) == 1 and "2027-03-01" in bad[0], bad
+
+
+def test_280_A_SENTENCE_IN_THE_BODY_NO_LONGER_EXEMPTS_THE_WHOLE_FILE(planted):
+    """**280 STEP 6, WITH THE PRE-FIX CONDITION DRIVEN BESIDE THE POST-FIX ONE.**
+
+    Results 274's step 0a part says, truly about step 0a, that no row moved;
+    274's landing DOES move row 2.1. The pre-fix clause searched the whole body
+    for that phrase, so the file was exempt, the audit's `Dated` line was
+    re-dated BY HAND instead, and quoting the sentence in a correction re-armed
+    the exemption.
+
+    **THE PRE-FIX CONDITION IS THE REGEX THE MODULE STILL CARRIES**, so no
+    mutated copy is needed to show the defect: `NO_ROW_MOVED_PROSE.search(text)`
+    WAS the whole of it, and it is asserted truthy here on the planted body
+    before the post-fix check is asked for its verdict. The regex survives only
+    to tell a reader of the red that words are no longer the declaration.
+    """
+    path = "docs/results/176-two-tenses.md"
+    text = ("# Results 176\n\nBrief: a thing.\nServes `personality.md` section 3.\n"
+            "\n## 0a. the sub-step\n\nNo audit row moved for step 0a.\n"
+            "\n## 1. the landing\n\nThe audit row moved on 2027-03-01.\n")
+    (planted / path).write_text(text)
+
+    #: THE PRE-FIX EXEMPTION, FIRING: one sentence, anywhere, and the file was
+    #: skipped whole.
+    assert rc.NO_ROW_MOVED_PROSE.search(text) is not None
+    #: AND THE HEADER DOES NOT DECLARE IT: the sentence is in a section.
+    assert rc.declared_no_row_moved(text) == (False, "")
+
+    #: THE POST-FIX CHECK READS THE FILE AND REDS IT, and the red names BOTH
+    #: remedies plus the fact that the prose is not one of them.
+    bad = rc.check_audit_date_is_not_stale(DOC, [path])
+    assert len(bad) == 1, bad
+    assert "2027-03-01" in bad[0], bad
+    assert "no-row-moved: <reason>" in bad[0], bad
+    assert "says in PROSE" in bad[0], bad
+
+    #: AND THE DECLARATION IN THE HEADER EXEMPTS THE SAME FILE.
+    (planted / path).write_text(
+        text.replace("Brief: a thing.",
+                     "Brief: a thing.\nno-row-moved: tooling only, no faculty moved."))
+    assert rc.check_audit_date_is_not_stale(DOC, [path]) == []
+
+
+def test_280_A_FIELD_INSIDE_A_SECTION_IS_NOT_A_HEADER_DECLARATION(planted):
+    """The field is read ONCE, from the header, and a correction appended in
+    section 9 must not exempt a file whose step 1 moved a row -- that would be
+    a body match with extra steps."""
+    body_field = ("# Results 176\n\nServes `personality.md` section 3.\n"
+                  "\n## 9. a later correction\n\nno-row-moved: appended here.\n"
+                  "\n## 1. the landing\n\nThe audit row moved on 2027-03-01.\n")
+    (planted / "docs/results/176-late-field.md").write_text(body_field)
+    assert rc.declared_no_row_moved(body_field) == (False, "")
+    bad = rc.check_audit_date_is_not_stale(DOC, ["docs/results/176-late-field.md"])
+    assert len(bad) == 1, bad
+
+
+def test_280_A_BARE_NO_ROW_MOVED_FIELD_IS_NOT_A_DECLARATION(planted):
+    """The `Serves: none` rule, applied to this field for its reason: a field
+    somebody added to get past a gate says nothing a later reader can check.
+    The statement is accepted, a bare field is not."""
+    bare = ("# Results 176\n\nno-row-moved:\n"
+            "\n## 1. the landing\n\nThe audit row moved on 2027-03-01.\n")
+    (planted / "docs/results/176-bare.md").write_text(bare)
+    assert rc.declared_no_row_moved(bare) == (True, "")
+    bad = rc.check_audit_date_is_not_stale(DOC, ["docs/results/176-bare.md"])
+    assert len(bad) == 1 and "no reason" in bad[0], bad
 
 
 def test_A_DATE_IN_PROSE_THAT_IS_NOT_ABOUT_A_LANDING_IS_NOT_A_LANDING_DATE(planted):

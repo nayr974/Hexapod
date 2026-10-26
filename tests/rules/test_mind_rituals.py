@@ -337,7 +337,9 @@ def test_the_spool_guard_blocks_the_claim(store):
 
 def test_quiet_hours_stop_the_claim_unless_forced(store):
     """[s5] "skipped in quiet hours and on `--force`"
-    (`proactive-tick.py:427-429`); the window is `mind/common.quiet_hours`."""
+    (brief 137's `[s5]`; `proactive-tick.py` names no file in this tree,
+    measured 2026-10-26 against `git ls-files`). The window is
+    `mind/src/mind/common.py`'s `quiet_hours`."""
     assert rituals.claim(store, now=at(2), present=["ryan"]) is None
     assert rituals.claim(store, now=at(2), present=["ryan"], force=True) is None  # no window
     state = rituals.load(store, date=DAY.isoformat())

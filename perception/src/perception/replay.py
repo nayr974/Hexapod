@@ -445,7 +445,7 @@ class ReplayFetcher:
 
         IT WAS A TAKE, AND THIS PATH IS WHERE THAT SHOWED. `summary_row()` has
         two callers and `run()`'s `finally` reaches the first before
-        `tick.py:2219` builds the report, so a take here published
+        `tick.py`'s `_replay` builds the report, so a take here published
         `attempts: 0, skipped: 0` into every replay report over a run that
         attempted on all 370 or 682 ticks. The reset is
         `reset_window_counts()`, called from `write_summary()`.

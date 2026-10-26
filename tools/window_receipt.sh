@@ -546,7 +546,27 @@ start_engine() {
       #: one empty line, so `wc` would report 1 entry over a read that returned
       #: nothing -- a zero printed as a reading.
       nlog=$(printf '%s\n' "$logs" | grep -c .)
-      oldest=$(printf '%s\n' "$logs" | grep -m1 . | awk '{print $1}')
+      #: **280 STEP 5: THE INSTRUMENT WROTE NOISE INTO THE LOG IT CERTIFIES.**
+      #: This was `printf '%s\n' "$logs" | grep -m1 . | awk '{print $1}'`.
+      #: `grep -m1` exits on its first match and closes the pipe under a
+      #: `printf` still writing up to `$SERVE_LOG_TAIL_N` (3,000) lines, so the
+      #: shell took EPIPE and wrote `printf: write error: Broken pipe` into the
+      #: certifying log -- a line that reads like a failure in the thing being
+      #: measured and is a property of the reader. The cure is to do the read in
+      #: the shell with no pipe at all: no writer, no broken pipe, and no
+      #: subprocess for a first line.
+      #:
+      #: `read -r` AND NOT `${line%% *}`, because `awk '{print $1}'` skips
+      #: leading whitespace and splits on runs of it; a parameter expansion
+      #: would answer the empty string on an indented line. The non-empty test
+      #: is `-n`, matching `grep .` exactly (a line of one space IS non-empty
+      #: to both).
+      oldest=""
+      while IFS= read -r _line; do
+        test -n "$_line" || continue
+        read -r oldest _rest <<<"$_line"
+        break
+      done <<<"$logs"
       newest=$(printf '%s\n' "$logs" | grep . | tail -1 | awk '{print $1}')
       last=$(printf '%s\n' "$logs" | grep 'Application startup complete' | tail -1 | awk '{print $1}')
       log "  TierA 200 after ~$((i*6))s; serve-line read: --tail $SERVE_LOG_TAIL_N returned $nlog entries covering ${oldest:-<none>}..${newest:-<none>}; last serve line ${last:-<none>}; this start $started"

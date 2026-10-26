@@ -34,7 +34,8 @@ WHAT PART A CHANGED, AND IT CHANGED THE SHAPE OF THE BUFFER.
 
 THE BUFFER'S SIZE IS THE DESIGN, AND IT IS ARITHMETIC, NOT TASTE. At the pull
 rate (14.7 Hz, ~235 KB per JPEG -- results 38 window 4, quoted in
-`ingest_head.py:27-29`) an 8 s window costs:
+`perception/src/perception/ingest_head.py`'s pull-rate docstring, the
+15.0 entry) an 8 s window costs:
 
     decoded RGB 1920x1080, 5.93 MiB x 14.7 Hz x 8 s   697 MiB   REFUSED
     raw JPEG at the pull rate, 235 KB x 14.7 Hz x 8 s  27.6 MB   refused
@@ -168,7 +169,7 @@ LOWFIRE_NEEDS_PRESENCE = True
 
 #: THE SETTING, and it is named HERE rather than in `tick.py` beside
 #: `PERCEPTION_SEV` because results 42 Part D's finding about the trigger
-#: constants was that they were "constructor kwargs, but `tick.py:1227-1229`
+#: constants was that they were "constructor kwargs, but `tick.py`'s `PerceptionTick.__init__`
 #: passes no trigger arguments and no env key exists -- changing either is a
 #: code edit and a restart, not a config line". The knob and its default live
 #: with the code that obeys them; `tick.py` reads this name and passes the

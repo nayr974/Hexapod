@@ -224,10 +224,10 @@ RESTART_COOLDOWN_S = 3600.0
 # carry no information after the first.
 #
 # **WHY IT MUST BE A SKIPPED TICK.** `HeadIngest.poll()` is called from
-# `tick.py:1207` INSIDE THE SINGLE-THREADED TICK, before the `for stage in
+# `PerceptionTick.tick()` INSIDE THE SINGLE-THREADED TICK, before the `for stage in
 # self.stages` loop that runs pose, detect, identify, assign, update, objects,
 # gist, sev, room, gaze, faces_feed and snapshot; and the loop already paces
-# itself (`tick.py:1703-1710`: tick, `next_at += period`, an overrun counter
+# itself (`PerceptionTick.run()`: tick, resync when behind, an overrun counter
 # with catch-up, then sleep to the deadline). So a backoff implemented as a
 # sleep, a longer `timeout_s`, or anything that blocks inside `fetch()` stalls
 # ELEVEN OTHER STAGES behind a dead camera -- and caveat 8's whole rule is that
@@ -319,7 +319,7 @@ def head_backoff_ceiling(fail_class: str) -> float:
 #: AND IT WOULD NOT HAVE BEEN A CAMERA FAULT, IT WOULD HAVE BEEN A DEAD TICK.
 #: `_note_failure` is called from inside `fetch()`'s `except`, whose whole
 #: contract is that the caller never sees the failure; a raise there escapes
-#: `fetch()` into `poll()` and into `tick.py:1207`, which sits OUTSIDE the `for
+#: `fetch()` into `poll()` and into `PerceptionTick.tick()`, which sits OUTSIDE the `for
 #: stage in self.stages` try/except, so it takes the loop down. Perception
 #: would have stopped ticking overnight with the camera as the apparent cause.
 #:
@@ -906,7 +906,7 @@ class HeadFetcher:
         against a tree whose unit arms were all green. `summary_row()` is a
         pure read of `WindowCounters` and has TWO callers --
         `write_summary()` and the replay's report assembly
-        (`tick.py:2684`) -- and `run()`'s `finally` calls the first before the
+        (`tick.py`'s `_replay`) -- and `run()`'s `finally` calls the first before the
         second. So a take inside `summary_row()` meant the replay's published
         report row read `attempts: 0, skipped: 0` over a run that attempted on
         every one of 370 and 682 ticks: the row lying about the replay in
@@ -1814,11 +1814,21 @@ class AppRestarter:
     every `FAULT_REPORT_EVERY_S`, and the state still reaches `/health` and
     the console. Retiring the actuator does not retire the alarm.
 
-    `consider()` also still runs and still records its suppressions, which is
-    deliberate and not an oversight: a row saying "this is where a restart
-    would have fired" is dated evidence, and it is evidence the Pi does not
-    keep -- when this was written the daemon journal's oldest entry was
-    2026-09-15T17:23:01+01:00, about a day and a half.
+    `consider()` also still runs, and it records its suppressions FOR A DARK
+    CAMERA ONLY, which is deliberate and not an oversight: a row saying "this
+    is where a restart would have fired" is dated evidence, and it is evidence
+    the Pi does not keep -- when this was written the daemon journal's oldest
+    entry was 2026-09-15T17:23:01+01:00, about a day and a half.
+
+    **AND THE SENTENCE USED TO SAY MORE THAN THE METHOD DOES** (brief 280's
+    amendment of 2026-10-25 11:02Z; corrected here). It read "still records its
+    suppressions" with no scope word, which reads as "on any fault". The first
+    thing `consider()` does is `if health.state != CAMERA_DARK: return None` --
+    before any suppression is recorded -- so a FROZEN or ERROR fault produces no
+    row from this class at all, and a reader who went looking for dated evidence
+    of a frozen camera here found nothing and had no way to tell that from
+    "nothing happened". The frozen and error paths are brief 275's camera ladder
+    (`camera_recovery.py`), which fills that hole; this class is the dark one.
 
     NOTHING IN THE CODE PATH CHANGES for this decision, because the POST has
     never been on by default: `ARM_ENV` must say yes, `under_test()` refuses

@@ -1432,7 +1432,8 @@ FACES_EPISODE_S = "episode_s"
 
 #: THE FRAME'S IDENTITY, shared by both rows so one can be joined to the
 #: other. Not a new quantity: `FrameSlot.fresh` is "a new ETag arrived and was
-#: decoded THIS tick" (`ingest_head.py:1255`), so the ETag is already what the
+#: decoded THIS tick" (`perception/src/perception/ingest_head.py`'s
+#: `HeadIngest.last_etag`), so the ETag is already what the
 #: pipeline means by a distinct frame.
 FACES_ETAG = "etag"
 FACES_SEQ = "seq"
@@ -2088,7 +2089,8 @@ TICK_STORE = "store"
 # ----------------------------------------------------------------- task 229
 # THE HEAD FETCH'S COUNTER, MIRRORED. A TOP-LEVEL `tick_summary` key and not a
 # stage counter, and the reason is structural: the ingest is NOT in
-# `PerceptionTick.stages` (`tick.py:886` calls `self.ingest.poll()` directly,
+# `PerceptionTick.stages` (`perception/src/perception/tick.py`'s
+# `PerceptionTick.tick()` calls `self.ingest.poll()` directly,
 # before the stage loop), so the `stage_counters` walk cannot see it however
 # its counters are shaped. The tick holds the ingest by name, which is why
 # `camera`, `camera_ok`, `decoder`, `connection` and `store` are already
@@ -3131,7 +3133,7 @@ BODY_REST_EVENT = "body.rest"
 #: `AppRestarter` is its monument: its whole operational history is one
 #: `app_restart_requested` row with `status: None, error: TimeoutError`, from
 #: which whether the camera healed cannot be derived
-#: (`perception/ingest_head.py:1281-1289`). Two names mean the question "did a
+#: (`perception/src/perception/ingest_head.py`'s `CameraHealth`). Two names mean the question "did a
 #: heal ever WORK" is one `event =` predicate with a denominator, rather than
 #: one predicate plus a filter on a field that a writer can forget to set.
 #: A `decided` row with `healing: true` and no matching `outcome` row is then

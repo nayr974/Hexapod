@@ -31,6 +31,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -1505,3 +1506,143 @@ def test_THE_RECEIPT_THIS_RUN_WROTE_IS_STILL_QUOTED_WHOLE(box):
     assert "sum-of-exits 0" in out, out
     assert f"TREE {_tree(box.worktree)}" in out, out
     assert "mode agrees: this wrapper and the receipt header both say FULL" in out, out
+
+
+# ============================== BRIEF 280 STEP 5: THE INSTRUMENT'S OWN NOISE
+#
+# `printf '%s\n' "$logs" | grep -m1 . | awk '{print $1}'` read the OLDEST entry
+# of a `--tail 3000` docker-logs capture. `grep -m1` exits on its first match
+# and closes the pipe under a `printf` still writing, so the shell took EPIPE
+# and wrote `printf: write error: Broken pipe` into the log that certifies the
+# receipt -- a line that reads like a failure in the engine and is a property of
+# the reader.
+#
+# **IT IS REACHABLE ONLY WHERE SIGPIPE IS IGNORED, WHICH IS WHY NOBODY
+# REPRODUCED IT BY HAND.** Measured on this box 2026-10-26: with the default
+# disposition the writing subshell is killed by SIGPIPE and says nothing (3.7 MB
+# of input, GNU grep 3.11, silent). systemd's `IgnoreSIGPIPE=yes` is the DEFAULT
+# for units, and the receipt runs under a transient `systemd-run --user` unit, so
+# in the only environment that matters the write returns EPIPE and bash's
+# builtin printf reports it. An interactive shell on the same box cannot see the
+# defect at all.
+
+
+def _idiom(source: str, anchor: str, end: str) -> str:
+    """One block of the subject's own shell, by anchors asserted unique.
+
+    **THE LIMIT, STATED: this arm drives the IDIOM and not `start_engine`.**
+    The harness above cannot reproduce the defect, because reproducing it needs
+    SIGPIPE IGNORED in the subject's process and the harness gives it the
+    default disposition. So the block is lifted verbatim -- never retyped --
+    and run under `trap '' PIPE`, which is what the unit does to it. A retyped
+    block would be a test about the test (CLAUDE.md: a test double is a second
+    speller).
+    """
+    assert source.count(anchor) == 1, (anchor, source.count(anchor))
+    assert source.count(end) == 1, (end, source.count(end))
+    body = source.split(anchor, 1)[1]
+    return anchor + body.split(end, 1)[0]
+
+
+def test_280_THE_OLDEST_ENTRY_READ_WRITES_NO_NOISE_INTO_THE_CERTIFYING_LOG(
+        tmp_path: Path):
+    """The post-fix read, and the pre-fix one SEEN TO FAIL beside it.
+
+    Both forms answer the same first field -- that is the control that says the
+    repair is a repair and not a behaviour change -- and only one of them
+    writes a line about the reader into the record.
+    """
+    source = TOOL.read_text()
+    #: THE REPAIRED BLOCK, LIFTED FROM THE SUBJECT.
+    new = _idiom(source, "      oldest=\"\"\n", "      done <<<\"$logs\"\n") \
+        + "      done <<<\"$logs\"\n"
+    #: THE PRE-FIX ONE-LINER, as `git log` has it for this file before 280.
+    old = '      oldest=$(printf \'%s\\n\' "$logs" | grep -m1 . | awk \'{print $1}\')\n'
+
+    harness = (
+        "trap '' PIPE\n"               # systemd's IgnoreSIGPIPE=yes default
+        "set -uo pipefail\n"
+        'logs=$(seq 1 3000 | sed "s|^|2026-10-19T11:59:00.000000000Z a docker '
+        'log line with enough length that the pipe buffer fills |")\n"'
+        "\n")
+    probes = {}
+    for name, block in (("new", new), ("old", old)):
+        script = tmp_path / f"oldest_{name}.sh"
+        script.write_text(harness.replace('\n"\n', "\n") + block
+                          + 'printf "OLDEST=[%s]\\n" "$oldest"\n')
+        got = subprocess.run(["bash", str(script)], capture_output=True, text=True)
+        probes[name] = got
+
+    #: SAME ANSWER, so the repair is not a behaviour change.
+    assert "OLDEST=[2026-10-19T11:59:00.000000000Z]" in probes["new"].stdout, \
+        probes["new"]
+    assert "OLDEST=[2026-10-19T11:59:00.000000000Z]" in probes["old"].stdout, \
+        probes["old"]
+    #: THE DEFECT, SEEN: the pre-fix form writes the noise, the new one does not.
+    old_all = probes["old"].stdout + probes["old"].stderr
+    assert "Broken pipe" in old_all, (
+        "the pre-fix idiom printed no write error, so this arm is measuring "
+        "the harness and not the defect", old_all)
+    new_all = probes["new"].stdout + probes["new"].stderr
+    assert "Broken pipe" not in new_all, new_all
+    assert "write error" not in new_all, new_all
+
+    #: AND THE PIPE IS GONE FROM THE SUBJECT, which is the property the arm
+    #: above cannot see (a future rewrite could reintroduce it one line down).
+    #: **EXECUTABLE LINES ONLY, AND THE DENOMINATOR IS PRINTED.** The repair's
+    #: own comment quotes the pre-fix line, as every comment in this tool
+    #: quotes what it replaced, and a grep wider than its subject counts a pool
+    #: and calls it a population (CLAUDE.md). The two surviving `grep -m1` in
+    #: this file read a FILE (`"$R"`) and not a pipe, so they cannot take EPIPE;
+    #: the pattern here is the piped form's.
+    code = [ln for ln in source.splitlines() if not ln.lstrip().startswith("#")]
+    #: THE HAZARD IS `grep -m1` AS A PIPE'S CONSUMER, which is `| grep -m1`.
+    #: The other two have a FILE as stdin and pipe their OUTPUT onward, where
+    #: the downstream reader drains to EOF, so no writer can take EPIPE.
+    piped = [ln for ln in code if "| grep -m1" in ln]
+    assert piped == [], piped
+    assert len([ln for ln in code if "grep -m1" in ln]) == 2, (
+        "the count of `grep -m1` readers moved; each one is checked for "
+        "whether its input is a file or a pipe",
+        [ln for ln in code if "grep -m1" in ln])
+
+
+def test_280_THE_SUITE_AND_THE_REPLAY_GATE_NAME_THEIR_SKIPS(tmp_path: Path):
+    """**280 step 5: `-rs` ON BOTH INVOCATIONS, and the names in the gate log.**
+
+    The perception rule is "a receipt NAMES skipped gates and why"; gates274
+    ran both pytests under `-q` with no `-rs`, so the COUNTS (16 and 2) are in
+    the record and the NAMES are not -- the rule met by count only. A hand
+    `--collect-only` afterwards is another process and not the gate.
+
+    Read out of the Makefile and then DRIVEN: the recipe is what the receipt
+    runs (`four_gates.sh` invokes `make test`), so a stubbed run's argv would
+    be an assertion about the stub -- the same reason
+    `tests/test_four_gates.py`'s selector arm reads the recipe. The drive is
+    one real pytest over a file with a known skip, with the recipe's own flags.
+    """
+    recipes = (REPO / "Makefile").read_text()
+    i = recipes.index("\ntest:")
+    body = recipes[i:recipes.index("\n\n", i)]
+    invocations = [ln for ln in body.splitlines() if "pytest" in ln]
+    assert len(invocations) == 2, invocations
+    for ln in invocations:
+        assert " -rs " in ln or ln.endswith(" -rs"), ln
+
+    #: DRIVEN, with the recipe's own flags, over a file whose skip reason is
+    #: known: the one-line entry a column-0 `importorskip` leaves is the ONLY
+    #: line an uncollected file ever prints (CLAUDE.md, the 34 dead arms).
+    target = "tests/rules/test_perception_sev.py"
+    assert (REPO / target).is_file()
+    got = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-rs", "-m",
+         "not replay and not live", target, "-p", "no:randomly"],
+        cwd=str(REPO), capture_output=True, text=True,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+    assert "short test summary info" in got.stdout, got.stdout[-3000:]
+    skipped = [ln for ln in got.stdout.splitlines() if ln.startswith("SKIPPED")]
+    assert skipped, ("`-rs` printed no SKIPPED line over a file known to skip, "
+                     "so the flag does not carry the names on this pytest",
+                     got.stdout[-3000:])
+    #: THE REASON, not only the name: "and why" is half the rule.
+    assert any("opencv-python-headless" in ln for ln in skipped), skipped

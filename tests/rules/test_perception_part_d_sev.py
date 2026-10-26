@@ -1251,6 +1251,32 @@ def test_the_factory_points_every_stage_at_its_own_tmp_path(tmp_path):
     assert tmp_path in where.parents
 
 
+def _keyframe_age_note(tmp_path, written) -> str:
+    """The failure message for the arm below, NAMING THE AGE (280 step 7).
+
+    This test is one of the five declared clock-shift ARTEFACTS, and the
+    property that earns the exemption is a FILE AGE: `write_keyframe` writes the
+    keyframe and then prunes the directory by mtime against `time.time()`
+    (`keep_s = KEYFRAME_KEEP_S`), so under a shifted clock the production code
+    deletes the file it just created and the test finds an empty directory. The
+    old message said only "got []", which is the EFFECT -- an exemption whose
+    evidence is in nobody's output is an allowlist entry nobody can re-derive.
+
+    The probe file is written HERE and not in the arm, so a green run writes
+    nothing: an assert's message expression is evaluated only when it fails.
+    `age_s` is the spelling the other four artefacts print, kept identical on
+    purpose: one evidence pattern, not five.
+    """
+    import time
+
+    probe = tmp_path / "age-probe"
+    probe.write_bytes(b"x")
+    return (f"expected one keyframe under tmp_path, got {written}; a file "
+            f"written now reads age_s {time.time() - probe.stat().st_mtime:.0f} "
+            f"to the clock write_keyframe prunes by (KEYFRAME_KEEP_S="
+            f"{sev_module.KEYFRAME_KEEP_S})")
+
+
 def test_an_emitting_describe_writes_its_keyframe_under_tmp_path(tmp_path):
     """The end-to-end half: one real describe, and the file lands HERE.
 
@@ -1265,7 +1291,7 @@ def test_an_emitting_describe_writes_its_keyframe_under_tmp_path(tmp_path):
     stage._drain_rows()
     assert store.rows(SEV_EVENT), "no event row: the describe did not emit"
     written = sorted((tmp_path / "kf").glob("*.jpg"))
-    assert len(written) == 1, f"expected one keyframe under tmp_path, got {written}"
+    assert len(written) == 1, _keyframe_age_note(tmp_path, written)
 
 
 def test_the_tripwire_is_seen_to_fail_against_the_old_factory(
