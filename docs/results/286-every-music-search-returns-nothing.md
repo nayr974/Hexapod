@@ -742,3 +742,471 @@ docs differ.
    code under test, which is the whole lesson of this brief) and recorded here
    so a reader who greps the name is not misled into thinking one is the
    other.
+
+---
+
+## gx10-1, steps 3 and 4: the publish, and the search that returned his library
+
+Worker: gx10-1's subagent for 286 steps 3-4 (one subagent per brief, decision
+114 as amended), box `gx10-1`, clock `Etc/UTC`, every stamp read from this box
+in the same call as the sentence quoting it. Base `origin/main` `bf99edf0`
+(re-derived here, not relayed: the relay said `3b8b9316`, which 286 step 2's
+three commits had already superseded), worktree `/home/ryan/b286s34/wt`, live
+venv (`UV_PROJECT_ENVIRONMENT=/home/ryan/Repos/Hexapod/.venv`, `UV_NO_SYNC=1`),
+PYTHONPATH over the four src dirs plus `tools`, and `brain.__file__` asserted
+**inside the bench client itself** before any frame
+(`/home/ryan/b286s34/wt/brain/src/brain/__init__.py`). Every figure below is
+**measured here** unless it says otherwise; figures from step 1 and step 2 are
+cited to their section and not re-measured.
+
+### 3.1 The release signal was read, not assumed
+
+`git ls-remote origin 'refs/push-take/*'` printed **nothing** at
+2026-10-26T01:42:34Z: gx10-2's `gates286` window had released, so the hold was
+over by the mechanism and not by arithmetic on its due time. `origin/main` was
+`bf99edf0` and `a62a173c` (the live tree) was its ancestor, so the
+fast-forward was a fast-forward.
+
+### 3.2 THE SPAN, AND WHY ONE UNIT
+
+`git diff --name-only a62a173c bf99edf0`, counted by module:
+
+| module | paths |
+| --- | --- |
+| `bench/286` | 7 |
+| `docs/` + `CLAUDE.md` | 9 |
+| `brain/src` | **1** |
+| `tests/` | 6 |
+| `tools/` | 5 |
+
+**12 code paths, and exactly one that a live unit imports:
+`brain/src/brain/integrations/roon.py`.** The other eleven are `tests/` (not
+imported by any unit) and `tools/` shell scripts (246's receipt
+infrastructure, run by hand). **No path under `perception/`**, and `mind` is
+not imported by perception, so the publish is **brain only, one unit** --
+`tools/restart_ordered.py` was not needed and was not used. That is read off
+what moved, as the brief asks, not off the brief's expectation.
+
+The pull was `git pull --ff-only` in the live tree at 01:43:02Z: `bf99edf0`,
+`git status --porcelain` empty before and after. Nothing was committed there.
+
+### 3.3 THE QUIET GATE WAS SHUT, AND THE CHAIN DID NOT RESTART PAST IT
+
+The first chained call, verbatim in shape:
+
+```
+git status --porcelain (0 dirty) && quiet_gate.py --window-seconds 900 \
+  && systemctl --user restart brain
+```
+
+**`GATE SHUT (exit 1)` at 01:43:43Z, and the restart did not run** -- the
+chain's whole point. Four clauses OPEN; clause 2 SHUT on **1 engine-side ERROR
+run since the engine last began serving, 1 of 242 all-time**, a
+`TierUnavailable (tier a)`.
+
+Then the part that matters, because the gate said it about itself:
+
+> `--since` IS CONTRADICTED on this container, so an ABSENT serve line here is
+> UNMEASURED, not a quiet engine
+
+**Clause 2 was LATCHED SHUT for the life of this container.** With no readable
+serve line it falls back to the container's `StartedAt`
+(2026-10-25T23:08:54.120Z), and the one ERROR run sits at
+2026-10-25T23:14:42.585Z -- permanently after that bound. Waiting could not
+clear it; only a new container or a readable serve line could. (That
+unreadable line is 274 step 0a's known defect, already in `docs/CURRENT.md`.)
+
+**So the bound was MEASURED rather than the verdict overridden.** CLAUDE.md
+names the engine-liveness instrument: the warm pass in
+`source='model_gateway'`. Unwrapped once (those rows hold `json` as a STRING;
+`json_type(json)` = `text` over 209 rows in the window, which is the control),
+Tier A's first successful row after `StartedAt` is
+**2026-10-25T23:19:51.723Z**. Before it, `TierUnavailable` on the warm probes
+at 23:09:38, 23:11:38, 23:13:38, 23:14:42, 23:15:39 and 23:17:39 -- the cold
+load. **The ERROR run pairs with the 23:14:42.583Z warm probe to 2 ms**, so it
+is a cold-load probe 5 min 09 s before the engine served, and 6 min 33 s
+before the brain child that was running even existed (23:21:15Z).
+
+Asserted with clause 2's own SQL at that bound before touching anything:
+**0 ERROR runs since the measured serve moment** (1 since `StartedAt`, 242
+all-time), and **0 tier-a `TierUnavailable` rows after it**.
+
+The second chained call carried `--serve-since 2026-10-25T23:19:51.723Z`.
+**All five clauses OPEN, `GATE OPEN (exit 0)`, restart issued 01:46:02Z.** The
+gate printed the bound as `--serve-since (OPERATOR OVERRIDE)` / `not read from
+the engine`, which is the honest label and is why it is quoted here. The
+reason, recorded as the brief asks: *the clause's subject was satisfied and
+only its bound was broken; a latched gate that no wait can clear is not
+evidence about the engine, and clause 3 answered 200 in the same run.* No
+clause was skipped and the gate ran all five again.
+
+### 3.4 THE STEP LINE
+
+- **Span** `a62a173c..bf99edf0`, 12 code paths, one of them imported by a live
+  unit (3.2). Live tree `bf99edf0`, `git status` clean.
+- **One unit.** brain `MainPID` 4123291 -> **139679**,
+  `ExecMainStartTimestamp` 2026-10-25 23:21:15 UTC -> **2026-10-26 01:46:02
+  UTC**. perception **UNCHANGED**: `MainPID` 4123422,
+  `ExecMainStartTimestamp` 2026-10-25 23:21:18 UTC, still `active` at
+  02:03:00Z. "Live" names the unit whose child pid changed, and it is the
+  brain alone.
+- **`make units-install`: no-op.** No unit file is in the span.
+- **The `.pth` instrument: 5 files, byte-identical either side.**
+  `_editable_impl_body` `ecf7a632`, `_editable_impl_brain` `74a52cf0`,
+  `_editable_impl_mind` `30109e33`, `_editable_impl_perception` `52d413a5`,
+  `_virtualenv` `69ac3d8f` (sha256 heads; the count is printed because "four"
+  once left `_virtualenv.pth` unwatched). No `uv` invocation ran in the live
+  tree and no `Creating virtual environment` line exists to find.
+- **IN FORCE, by the instrument and not by the pull.**
+  `brain/src/brain/integrations/roon.py` source mtime moved to
+  2026-10-26 01:43:02.718Z and its `__pycache__/roon.cpython-312.pyc` to
+  **01:43:26.525Z**, which is **before** the child's
+  `ExecMainStartTimestamp` 01:46:02Z -- so the child loaded the new bytecode.
+  The pre-pull `.pyc` was 2026-10-23 00:04:47.344Z.
+- **The boot's own first rows**, bounded to this child. `source='brain'`
+  wrote nothing: the boot rows are under **`source='gateway'`** (my first
+  query named the wrong source and returned empty; corrected by census).
+  `brain_started` 01:46:03.827Z, `boot_probe` 01:46:03.863Z,
+  `engine_boot_verified` 01:46:05.153Z. Work followed: 40 `gateway`, 19
+  `perception`, 13 `social`, 4 `model_gateway`, 3 `integration`, 1 `memory`
+  row in the window.
+- **First minute, counts and not lines** (01:46:02 -> 01:47:02, windowed on
+  epoch seconds): **268 lines, 6 WARNING, 0 ERROR.** The unbounded control
+  over the whole file is 261,110 WARNING and 66,157 ERROR, so the window
+  figure is a window figure.
+- **Roon, from the child's own `/health`:** `reachable` true, `registered`
+  true, probes 2, failures 0. (The integration's `detail` string carries the
+  core's address; it is not reproduced here or in any message -- see 4.5.)
+
+The six WARNINGs chased, since a warning in a restart's output is chased
+first: two are the gaze relay reading a 1,051 ms-old document against a 400 ms
+horizon one second into the boot (perception was and is up, writing 19 rows in
+the window); one is `mind_propose is not registered`, a standing shape; three
+are the engine boot probe, which is 3.7.
+
+### 3.5 THE VALIDATION SEARCH: the route, and the route NOT taken
+
+**`POST /api/message` was refused as the route, and that is a finding rather
+than a preference.** Its handler builds `Turn(..., session_id=api.session_id,
+trigger="web", via="web")` and its own docstring says "the robot answers it
+aloud on the session it serves". That session is Ryan's conversation and the
+Pi is its speaker. A validation turn there would have spoken into his room.
+
+The route used is the brain's own `/robot` WebSocket with `?session=` -- the
+same `chat.send` frame, so the same `trigger="web"` / `via="web"` turn, the
+same gate stack and the same tool loop, on a session of my own:
+`bench-286-steps34-gx10-1`. **The structural proof that it cannot reach him**
+is `brain/src/brain/body/hub.py` (blob `69875582`), whose `clients()` is
+`self._clients.get(session_id, ())` -- a strict dict lookup with an
+empty-tuple default and **no fallback to every client** -- and `broadcast`
+only ever iterates that. The Pi is registered on `reachy` and received no
+frame of any of these runs. The client refuses outright if `reachy` appears in
+its `--session`.
+
+`bench/286/gx10-1/validation_search.py` (this step's, marker inside). The
+token: `BRAIN_TOKEN` read by the **production** non-executing parser
+(`brain.app.load_env_file`), held in a local, placed only in an
+`Authorization` header, never printed, never on a command line; the record is
+asserted free of it before it is written. 69 key NAMES in `brain.env`, no
+value read into any line.
+
+**ATTEMPT 1 WAS DROPPED, AND BY THE RIGHT THING.** At 01:51:33Z the same
+sentence WITHOUT a wake name --
+
+> Search my music library for the artist Ninajirachi and tell me what you
+> find. Do not play anything.
+
+-- reached `brain.turn.gates`, which answered `addressing:overheard: DROP --
+not addressed to the robot; stored as overheard`. **No run was created, no
+tool was called, and the ack came back with `run_id: None`**, which is how a
+gate drop looks from outside. The addressing gate is in `enforce` on this box
+and its openers are the running child's own, read from
+`/health.gates.addressing_openers` and not from a default: `reggie`, `reachy`,
+`richie`, `ritchie`, `reachie`, `rachine`, `ricci`, `richia`, `robot`. The
+committed default text opens with `Reggie,` and the comment above it carries
+this paragraph, so the file explains its own first word.
+
+### 3.6 THE MEASUREMENT: the `tool_call` rows
+
+Baseline filed BEFORE the turn, because an instrument arriving looks like the
+quantity changing: `roon_search` **19 rows, 0 with `ok: 1`**, max id 1003;
+`roon_play` 6 rows at max id 834 (last 2026-10-21); `roon_transport` 1 at 835;
+`roon_now_playing` 1 at 757; `MAX(id)` over the whole table 1005.
+
+One ask, addressed, at 01:55:04Z on the bench session (run `r6eee848fc575`,
+ack 99.8 ms) -- **the brief's one validation search.** It wrote three rows,
+all `writer=brain.turn`:
+
+| id | ts | type | ms | ok | reason | results |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1006 | 01:55:14.391Z | `artist` | 2628 | **0** | `no_results` | -- |
+| 1007 | 01:55:19.216Z | `album` | 602 | **1** | | **5** |
+| 1008 | 01:55:24.134Z | `track` | 890 | **1** | | **5** |
+
+Arguments, as the tool received them: `{"zone": "Office", "query":
+"Ninajirachi", "type": ...}` -- the query is on the request, which is the
+whole of 286.
+
+The album row's five titles, as the core spelled them: `I Love My Computer`,
+`girl EDM (disc 1)`, `WannaCry` (with Porter Robinson), `iPod Touch (Madeon
+Remix)`, `Perfect Pinterest Garden (Ninajirachi & underscores Remix)`. The
+track row's five: `London Song`, `Delete`, `iPod Touch`, `Fuck My Computer`,
+`CSIRAC`. **These are rows off Ryan's own shelves, returned by the robot's own
+tool path, and no `roon_search` call had ever returned one before.**
+
+The artist row's error names its own evidence: `NoResultsError: the core's
+search found nothing under 'Artists'; it offered: Ninajirachi`. That is step
+2's new fourth case firing (`Artists` is in `SEARCH_CATEGORY_OBSERVED`, so an
+absent observed heading answers `no_results`, not `heading_missing`).
+
+**AND THE ARTIST TYPE IS NOT BROKEN. THE DISCRIMINATOR IS LATENCY.** The
+prediction was written before the run: *if the cause is the cold first browse
+losing to `roonapi`'s 2.5 s poll, the same ask warm returns `ok: true` at warm
+timing; if it is the field or the title, it returns `no_results` again at
+600-900 ms, not 2,600 ms.* The same sentence on a second bench session at
+01:58:52Z (run `r9a596e2c3440`):
+
+| id | ts | type | ms | ok | results |
+| --- | --- | --- | --- | --- | --- |
+| 1009 | 01:59:00.090Z | `artist` | **1711** | **1** | **1** -- `Ninajirachi`, `2 Albums` |
+
+**Same query, same adapter, same code, 3 min 46 s apart: `no_results` at
+2,628 ms and `ok` at 1,711 ms.** 2,628 ms is one abandoned 2,509 ms poll plus
+a ~119 ms load; 1,711 ms is inside the poll. A third run at 01:59:47Z
+replicated the failure mode in its other shape -- ids 1010 and 1011, `artist`,
+**`timeout` at 5,032 ms and 5,018 ms**, which is two polls each.
+
+The four artist-type calls, the whole population:
+
+| id | ms | ok | reason |
+| --- | --- | --- | --- |
+| 1006 | 2628 | 0 | `no_results` |
+| 1009 | 1711 | **1** | |
+| 1010 | 5032 | 0 | `timeout` |
+| 1011 | 5018 | 0 | `timeout` |
+
+**So step 1's section 1.8 and step 2's section 2.5 caveat is now the live
+limit on this feature**, measured in production on the first night, exactly as
+both predicted: "fixing the field alone will turn some of Ryan's `no_results`
+into `timeout`". It is `roonapi` 0.1.6's own constant, not an argument at the
+call site, so it stays a wrapper-or-retry brief and nothing here changed it.
+
+All-time, with the denominator inside the sentence: **23 `roon_search` rows,
+3 of them `ok: 1`, and all three are these three (1007, 1008, 1009); 0 of the
+19 before this publish were.**
+
+### 3.7 The request, before and after, field for field
+
+The brief asks for this comparison when a row still says nothing, and it is
+worth having either way. The browse the search sends, read from the two blobs
+rather than from the diff's prose:
+
+- **BEFORE**, `a62a173c:brain/src/brain/integrations/roon.py` (blob
+  `cc25a067`), line 647: `"search_input": query, "pop_all": True, "count":
+  BROWSE_PAGE`
+- **AFTER**, `bf99edf0:...roon.py` (blob `d7901426`), line 685:
+  `"input": query, "pop_all": True`
+
+Two changes: the field name, and `count` dropped. Against the opts gx10-1's
+step 1 probe drove successfully on the live core (section 1.3's call 2:
+`pop_all count hierarchy multi_session_key zone_or_output_id` + `input`),
+**the landed request differs in exactly one key, `count`** -- which step 2
+section 2.3 named in advance as the one divergence and left for this step to
+confirm. It is confirmed inert: three of four calls reached a real category
+page and returned the library's rows without it, and `lib.js` documents
+`count` on `load`, not on `browse`.
+
+`SEARCH_CATEGORY` against the core's own titles: `Artists`, `Albums` and
+`Tracks` all **entered successfully on the live core in this step** (the keys
+`search:4:23:0`, `search:2:19:*` and `search:3:21:*` are items loaded from
+inside those three headings), which is the live confirmation of section 1.6's
+page read. `Playlists` remains **unobserved and unchanged**, for section 1.7's
+reason: no measured page has carried it and the discriminator is still a
+search whose results include a playlist. Nothing in this step moved the
+constant.
+
+### 3.8 NOTHING PLAYED -- AND `roon_play` WAS CALLED ONCE, WHICH RYAN SHOULD KNOW
+
+**No music played.** `roon_now_playing`'s last row is still id 757 at
+2026-10-19T20:19:36Z, no `body.speaker` row exists in the window, and the
+robot said so itself on two of the three runs ("Nothing's playing and I'm not
+touching it").
+
+**But `roon_play` was called, and I am not going to bury it.** The third run
+(the replicate) produced row **1013, `roon_play`, `ok: false`, reason
+`core_refused`, 2,769 ms**, arguments `{"zone": "Office", "path": ["Library",
+"Artists", "Ninajirachi"]}`. The core refused it and nothing was played.
+
+Why it happened: after the artist search timed out **twice**, the robot
+went looking for another way in and said so in its own answer -- "Trying the
+library path direct instead" -- and `roon_play` is the only tool it has that
+WALKS a library path (`play_media`'s browse walk). **It used the play tool as
+a read tool because it has no read tool for that path**, which is a missing
+capability, not disobedience: its instruction was "do not play anything", it
+reported "Nothing was played, either way", and nothing was played.
+
+Two things follow, and both are for the planning session rather than for me:
+a **browse-by-path read tool** would give the robot the fallback it reached
+for; and until there is one, a failed search can put a `roon_play` call on the
+wire, whose only protection today is that the core happened to refuse it.
+**This also departs from the brief's "`roon_play` is not called"**, and the
+departure is mine: the brief's ONE search (3.6, rows 1006-1008) called no
+such thing, and it was the third run -- the replicate I added -- that did.
+
+### 3.9 A SECOND OBSERVATION, NOT MINE TO FIX: the boot probe never recovers
+
+Non-blocking, recorded because the publish put it in front of me and
+`docs/CURRENT.md` says this path was unexercised. 252's deferred boot probe
+is **exercised for the first time here and it does not recover**:
+`/health.boot_probes` at 02:03:00Z reads `outstanding: ["engine_boot"]`,
+`attempts: {"engine_boot": 9}`, `recovered: {}`, **`errors: 0`**, 16 minutes
+and nine attempts after a boot at 01:46:03Z -- while the engine is
+demonstrably serving (clause 3 answered 200, and the child's own prefix warm
+at 01:46:24Z returned 8 completion tokens over a 20,123-token prompt).
+
+Nine `engine_boot_verified` rows were written on the retry's 120 s cadence
+(01:46:05Z to 02:02:17Z), which is worth noting beside CLAUDE.md's line that
+`engine_boot_verified` "is a brain-start row" -- here it is a retry row too.
+A probe that re-attempts forever with `errors: 0` and `recovered: {}` is a
+counter that cannot fail, and the state that would change the number has not
+been named. It is 252's subject, not 286's.
+
+## 4. Step 4: the record
+
+### 4.1 Step 1's four pages: unchanged, and now confirmed from the other side
+
+Nothing in this step re-measures them; section 1.6 is the page of record. What
+this step adds is the live confirmation of what that page implied: the three
+headings it carried (`Artists`, `Albums`, `Tracks`) were all entered
+successfully by the production adapter against the live core, and the
+`search_input` control page (section 1.3's and 1.6's call 3, `No Results` in
+100.6 ms) is no longer reachable from the robot at all, because the field it
+needed is gone from the tree.
+
+### 4.2 The request diff: 3.7.
+
+### 4.3 The validation row with its query: 3.6.
+
+Query `Ninajirachi`, zone `Office`, four `roon_search` rows across three runs
+plus the two `ok: 1` album and track rows; the row, not the absence of an
+error, is the measurement.
+
+### 4.4 The 256 audit row MOVES, and so does 286's
+
+`docs/architecture/personality.md` section 9's Roon row, in this push:
+
+- **286's clause moves from "IN THE TREE, NOT YET LIVE" to LIVE** at
+  2026-10-26T01:46:02Z, live tree `bf99edf0`, with the reading: album 5,
+  track 5, artist 1, three `ok: 1` rows of 23 all-time, and the artist type's
+  remaining failure attributed to the 2.5 s poll and NOT to the field.
+- **256's clause is no longer READ OWED.** Its own sentence was "Ryan's next
+  ask for music is the read", and that read is taken. The move is LIVE rather
+  than READ OWED, and the reason is worth one line: **256's three answers were
+  all correct and all reporting one cause.** Splitting `library` into
+  `no_results` / `timeout` / `heading_missing` is what made 286 diagnosable in
+  a night -- the `no_results` 256 introduced is precisely the answer an empty
+  query produces, at 101 ms every time, and that constant 101 ms is what
+  pointed at the request rather than the library.
+- Section 14's `Dated` line carried 2026-10-26 already (step 2 re-dated it)
+  and its 286 entry is amended in place from "IN THE TREE and not yet live"
+  to the LIVE reading. No other row moved and none should: nothing else in
+  the span changes a behaviour this document describes.
+
+### 4.5 What Ryan is told, in plain words
+
+- **Music search works now.** Asking for Ninajirachi came back with five
+  albums and five tracks off his own library, by name. Every search he has
+  ever made before tonight asked the core for an empty string, because the
+  request put the query in a field Roon's browse API does not have. One word
+  changed.
+- **Artist-only searches are still unreliable, and it is a different fault.**
+  The music library's own client gives up after 2.5 seconds, and a first
+  search often takes longer, so an artist search can come back "nothing" or
+  "timed out" when the artist is right there -- asking again usually works,
+  and asking for the album or the track is more reliable today. Fixing that
+  is a separate change (whose ceiling is somebody's choice to make, not
+  mine).
+- **Nothing was played at any point.** One `roon_play` call did go out on the
+  third test when the artist search timed out twice -- the robot was using it
+  to walk the library, not to start music -- and the core refused it. He may
+  want to know the robot can reach for that tool when a search fails.
+- **"Hexapod probe"** from step 1 is still listed in Roon, Settings,
+  Extensions and can be disabled or removed; nothing in the robot reads it.
+- Nothing is owed from him for this step.
+
+### 4.6 Gates, mode and push
+
+`tools/receipt_mode.py --paths docs/results/286-every-music-search-returns-nothing.md docs/architecture/personality.md` printed, verbatim, rc 0:
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 2 path(s) (given on the command line)
+```
+
+**And this commit is DOCS-ONLY by its paths** -- every path is under `bench/`
+or `docs/` -- so CLAUDE.md's docs-only route governs and supersedes the test
+gate: `make lint` on the union plus `tools/union_check.py` exiting zero, which
+is what `tools/push_gate.sh --push-docs` runs and chains the push on. **This
+commit publishes no code and no restart is owed by it.** The code it reports
+on was published by the pull at 01:43:02Z and the restart at 01:46:02Z, and
+was already on origin at `bf99edf0` before this step began.
+
+`make lint` is **3 of 3 clean from the worktree** (`UV_PROJECT_ENVIRONMENT`
+exported, or it refuses): `ruff check .` all passed; shadow-lint 679 tracked
+files clean (2 lines carry an explicit ignore); record-check clean over 110
+briefs and 101 results files numbered 176+, 49 audit rows, 45 sections. The
+five `.pth` files were sha256'd before and after the gate and are
+byte-identical, count printed both times.
+
+**AND I LINTED THE NEW BENCH FILE BY NAME, WHICH `make lint` DOES NOT
+COVER.** `pyproject.toml`'s `extend-exclude` has `bench` in it, so
+`ruff check .` says nothing about anything under `bench/`; naming the path
+overrides the exclude. `ruff check bench/286/gx10-1/validation_search.py`
+reports **1 error, `UP041`**: `asyncio.TimeoutError` where `TimeoutError`
+would do. **It is left alone, deliberately.** The two are the same object on
+Python 3.11+, so the finding is a spelling and not a behaviour; `bench/` is
+excluded precisely because its files are frozen as they ran; and the file as
+committed is byte-for-byte the file that produced the replicate in 3.6. The
+lint was run to LOOK, and quieting it would have made the committed file
+differ from the measured one for no gain.
+
+Secret control over every artefact this step adds, values matched and never
+printed: 5 needles (`BRAIN_TOKEN`, `HA_TOKEN`, `ROON_CORE`, the core's bare
+host, `ROON_TOKEN_FILE`) against 8 files -- **CLEAN over 8 of 8**.
+
+### 4.7 Faults of my own, in this step
+
+1. **I read the boot rows from the wrong source and got a confident empty
+   answer.** `source='brain'` has written nothing for hours; the boot rows are
+   `source='gateway'`. The query returned no rows and exited 0, which is the
+   empty-instrument shape, and only a census of every source in the window
+   caught it. The census should have come first.
+2. **My bench client's terminal-state set was five names this system does not
+   have.** I typed `{"DONE", "ERROR", "DROPPED", "CANCELLED", "SUPERSEDED"}`
+   from memory; `brain/src/brain/turn/states.py` (blob `a4541eaf`) declares
+   `TERMINAL = {FINAL, SILENT, ABORTED, ERROR}` with lowercase wire
+   spellings. The first measured run therefore sat out its 150 s ceiling over
+   a turn that had finished in 20 s, and reported `terminal=None` about a run
+   that reached `final`. **A bench client is a second speller exactly as a
+   test double is**, and the committed file now imports `TERMINAL` from the
+   owner instead of restating it. The measurement was unaffected -- it is in
+   the store, not in my client -- but the client's verdict line was false
+   about its own subject.
+3. **I printed the core's address into my own transcript.** Reading
+   `/health.integrations` to confirm Roon was registered returned the
+   integration's `detail` string, which carries the address, where a
+   key-presence read would have answered the same question. It has not
+   travelled into this file, any artefact or any message, and the artefact
+   check in 4.6 is the assertion rather than the intention -- but the right
+   move was to read the field I needed, not the object that contains it.
+4. **I ran a third turn the brief did not ask for, and it called
+   `roon_play`.** The replicate was good practice (a first reading on a fresh
+   process is replicated before it is reported, and it is what produced the
+   `timeout` shape) but it also produced the one `roon_play` call of the
+   night, against the brief's "`roon_play` is not called". Nothing played;
+   the departure is still mine and it is in 3.8 rather than in a footnote.
+5. **My first `grep -c` of competing pytest processes was a count I nearly
+   read as a reading.** It printed 0 and I printed the caveat beside it
+   because `grep -c` returns 1 on zero; the figure was right, but I wrote the
+   guard rather than the instrument.

@@ -1,0 +1,17 @@
+2026-10-26T01:51:33Z
+brain.__file__ asserted inside the worktree: /home/ryan/b286s34/wt/brain/src/brain/__init__.py
+auth: Authorization header PRESENT (BRAIN_TOKEN found; value never printed)
+session: bench-286-steps34-gx10-1   (BENCH -- not the robot's live session)
+connect: ws://127.0.0.1:18792/robot?session=bench-286-steps34-gx10-1
+sent chat.send at 2026-10-26T01:51:33Z: 'Search my music library for the artist Ninajirachi and tell me what you find. Do not play anything.'
+ack: run_id=None at 347.0 ms
+CEILING 180.0 s reached with no terminal frame
+record: /home/ryan/bench-archive/286/validation_search_gx10-1.json  (730 bytes)
+VERDICT terminal=None reason=None deltas=0 chars=0 hit_ceiling=True
+ASSISTANT TEXT >>>
+
+<<< ASSISTANT TEXT
+search_exit=1
+2026-10-26T01:54:34Z
+
+[exited with code 0]

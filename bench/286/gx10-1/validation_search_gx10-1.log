@@ -1,0 +1,23 @@
+brain.__file__ asserted inside the worktree: /home/ryan/b286s34/wt/brain/src/brain/__init__.py
+auth: Authorization header PRESENT (BRAIN_TOKEN found; value never printed)
+session: bench-286-steps34-gx10-1   (BENCH -- not the robot's live session)
+connect: ws://127.0.0.1:18792/robot?session=bench-286-steps34-gx10-1
+sent chat.send at 2026-10-26T01:55:04Z: 'Reggie, search my music library for the artist Ninajirachi and tell me what you find. Do not play anything.'
+ack: run_id=r6eee848fc575 at 99.8 ms
+run_state: final  (run r6eee848fc575)
+CEILING 150.0 s reached with no terminal frame
+record: /home/ryan/bench-archive/286/validation_search_gx10-1.json  (1420 bytes)
+VERDICT terminal=None reason=None deltas=118 chars=528 hit_ceiling=True
+ASSISTANT TEXT >>>
+[EMOTION:curious] Let me look.
+
+[EMOTION:thinking] Nothing under Artists. Let me check the other kinds.
+
+[EMOTION:curious] One more pass.
+
+[EMOTION:thinking] They're in your library, but not filed as an artist — that's why the artist search came up empty.
+
+Five albums: I Love My Computer, girl EDM disc 1, WannaCry with Porter Robinson, iPod Touch (Madeon Remix), and Perfect Pinterest Garden. Five tracks too: London Song, Delete, iPod Touch with Darcy Baylis, Fuck My Computer, and CSIRAC.
+
+Nothing's playing, like you asked.
+<<< ASSISTANT TEXT

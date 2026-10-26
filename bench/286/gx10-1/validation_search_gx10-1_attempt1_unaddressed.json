@@ -1,0 +1,28 @@
+{
+  "ack_ms": 347.0,
+  "assistant_text": "",
+  "brain_file": "/home/ryan/b286s34/wt/brain/src/brain/__init__.py",
+  "ceiling_s": 180.0,
+  "chars": 0,
+  "client_msg_id": "b286s34-1792979493",
+  "deltas": 0,
+  "first_delta_ms": null,
+  "frames_by_type": {
+    "beeps": 1,
+    "hello": 1,
+    "mood": 1,
+    "mute": 1,
+    "rest": 1,
+    "user_message_ack": 1,
+    "volume": 1
+  },
+  "hit_ceiling": true,
+  "marker": "286-steps34 subagent, gx10-1",
+  "run_id": null,
+  "session": "bench-286-steps34-gx10-1",
+  "t_submit_utc": "2026-10-26T01:51:33Z",
+  "terminal": null,
+  "terminal_ms": null,
+  "terminal_reason": null,
+  "text": "Search my music library for the artist Ninajirachi and tell me what you find. Do not play anything."
+}
