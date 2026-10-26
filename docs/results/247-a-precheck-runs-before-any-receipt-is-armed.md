@@ -1,8 +1,13 @@
 # 247: a pre-check runs before any receipt is armed
 
 Box: gx10-2, 2026-10-26. Built on `wt/281-names` in `/home/ryan/build/wt-269`,
-rebased onto `origin/main` `25bf25c8` before the first edit, as the brief's
-2026-10-25 amendment requires. Every path is spelled from the repo root; every
+rebased onto `origin/main` before the first edit, as the brief's 2026-10-25
+amendment requires, and twice more before the arm (section 3.1).
+
+no-row-moved: an operational tool only -- `make precheck` and the gate that
+refuses an un-pre-checked tree. No faculty, output, expression or console
+surface of the robot moved, so no audit row of `docs/architecture/personality.md`
+moves with this landing and none should. Every path is spelled from the repo root; every
 citation into `tools/four_gates.sh` and `tools/window_receipt.sh` is by SYMBOL,
 because both are under concurrent edit on the other box.
 
@@ -275,7 +280,31 @@ only reading.
 
 ## 3. Wall time: what the pre-check costs against what it saves
 
-PENDING -- filled after the receipt, with this span's own figure.
+**THIS SPAN, measured three times on this box** (`make precheck`, gx10-2,
+2026-10-26, each run on a differently-rebased tree, same span):
+
+| run | tree | lint | selection | pytest | total |
+|---|---|---|---|---|---|
+| 1 | `9cf70319` | 5 s | 18 files, 876 collected | 173.95 s | **3 m 02 s** |
+| 2 | `c1dd6173` | 5 s | 18 files, 876 collected | 172.80 s | **2 m 54 s** |
+| 3 | `af689493` | 5 s | 18 files, 876 collected | 174.20 s | **2 m 54 s** |
+
+Against **gates247's own FULL receipt: 4,628 s** (06:12:04Z -> 07:33:12Z, five
+gates). **The pre-check is 3.8% of the receipt it stands in front of**, and
+869 of the 876 passed in all three runs with 2 skipped and 5 deselected.
+
+The selection is the thing worth reading. The span changes `Makefile`,
+`tools/four_gates.sh`, `tools/window_receipt.sh`, `.gitignore` and two new
+tools, and it changes four test files; `tools/span_tests.py` picked **eighteen**
+-- the four in the span plus fourteen more, every one of them by the `named`
+matcher, `tests/test_arm_watcher.py`, `tests/test_push_gate.py`,
+`tests/test_receipt_mode.py`, `tests/test_nightly_receipt.py`,
+`tests/test_box_census.py`, `tests/test_job_grid.py`,
+`tests/test_clock_shift.py`, `tests/test_shadow_lint.py` and the four
+`tests/deploy/` files among them. **That is the gates246 fault, caught in
+advance on the landing that fixes it:** fourteen files this span does not name,
+run by hand in under three minutes, where gates246 found two of them after
+eighty.
 
 **A LIGHT span, measured at this tree.** 287's code span
 (`22e3ce0f2^..22e3ce0f2`: `brain/src/brain/integrations/roon.py`,
@@ -295,8 +324,105 @@ above is one span's, not a constant.
 
 ## 4. The receipt
 
-PENDING -- the mode in the classifier's words, the window, the announcement, the
-gates and the push, filled at the arm.
+### 4.1 The mode, in the classifier's words
+
+Quoted whole from the receipt's own first lines, the classifier's and not this
+box's:
+
+    mode: FULL
+    reason: FULL: Makefile is shared test infrastructure (Makefile), which
+      reaches tests this span does not name
+    reason: FULL: tools/four_gates.sh is shared test infrastructure
+      (tools/four_gates.sh), which reaches tests this span does not name
+    reason: FULL: tools/window_receipt.sh is shared test infrastructure
+      (tools/window_receipt.sh), which reaches tests this span does not name
+
+Three triggers, all of them rule 3. No perception path, no replay-marked test,
+nothing collected only by `test-overlay`.
+
+### 4.2 The window, and the three rebases it took to open
+
+Armed 2026-10-26T06:11:59Z: `tools/arm_watcher.sh --task 247 --unit gates247
+--ceiling derive --workdir /home/ryan/build/wt-269 -- tools/window_receipt.sh
+/home/ryan/build/wt-269 /home/ryan/bench-archive/247/gates247a 90`. The ceiling
+DERIVED to **5,977 s** from this box's last three FULL receipts (4,782, 4,695,
+4,214 s: 25% over the longest, trailing 7). Announced in one line to both
+sessions by bridge id: tree `af689493`, due 2026-10-26T07:51:36Z, OWNS gx10-2:
+the decision service, STT, TTS.
+
+**`origin/main` MOVED THREE TIMES BETWEEN THE FIRST PRE-CHECK AND THE ARM** --
+`6a59269a`, then `8c6c16e5` through two more pushes -- every move docs-only, and
+each one cost a rebase AND a re-certification, because the marker is keyed on the
+tree and a rebase makes a new tree even when it brings no code. Three pre-checks
+for one arm, nine minutes. **That is a real cost of this design and it is stated
+rather than smoothed over**: a cheaper marker keyed on the code subtree alone
+would have survived all three, and this landing does not build one -- the brief
+asks for a tree id, a tree id is what a receipt certifies, and a marker that
+certified "the code part of a tree" would be a second definition of what a
+receipt covers. What it argues for is the hold, not a different key: after the
+one-line ordering message asking both sessions to hold, the third rebase held
+long enough to arm. The record already said this (`a receipt was armed and
+refused at the gate because origin had moved between the operator's fetch and
+the arm`); the pre-check moves that cost from after the eighty minutes to
+before them, which is the whole point, but it does not make it zero.
+
+### 4.3 The gates
+
+`gates247a` -- FULL, five gates, **tree `af6894937fa2127a24d3e21c19f95f1287de44e8`**,
+HEAD `2844742e`, over `origin/main` `8c6c16e5`, 06:12:04Z -> 07:33:12Z (4,628 s
+against the 5,977 s ceiling). **sum-of-exits 0 over 5 gates: lint 0 test 0
+test-overlay 0 test-orders 0 test-clock 0.**
+
+* `test` **10,633 passed, 15 skipped, 17 deselected, 1 xfailed** in 670.6 s
+* `test-overlay` 34 passed
+* `test-orders` three invocations, 10,633 each (675.7, 673.0, 676.2 s)
+* `test-clock` OK at +30, +180 and +400: "the 5 known artefacts, each with its
+  property re-derived from this run, and nothing else"
+* `dirty-lines-before 0`, `dirty-lines-after 0`
+* per-file, from 246 step 6: `test_four_gates.py` 153, `test_precheck.py` 15,
+  `test_span_tests.py` 20, `test_window_receipt.py` 50
+* the replay gate SKIPPED by name, as it does on every receipt here: its
+  `ARCHIVE` under `~/bench-archive/31` exists only on gx10-1.
+
+**And the receipt carries this task's own gate, green, in the header it is read
+from:**
+
+    precheck CERTIFIED tree af6894937fa2127a24d3e21c19f95f1287de44e8
+    precheck marker head 2844742e5da2312abf18c07e394408b9eebeaa2d
+    precheck marker stamp 2026-10-26T06:11:37Z
+    precheck marker base origin/main 8c6c16e59
+    precheck marker lint 0
+    precheck marker tests 18 file(s) selected; 876 tests collected; pytest 0 over 876
+
+### 4.4 The push, and the guard
+
+**`--push` REFUSED and was right to**: `origin/main` moved inside the window to
+`4b5b99ea`, four paths -- `bench/290/gx10-1/probe_play_walk.{json,py}`, that
+probe's log and `docs/results/290-...`. All four are docs-only by
+`union_check.is_docs_only` (`bench/` is in `DOCS_PREFIXES`), so
+**`--push-docs-union` is the mechanism** and it landed: incoming verdict 0,
+twelve certified subtrees byte-identical to the receipted tree, union lint 0,
+union test SKIPPED because the span classifies FULL and five gates had already
+run. **ON ORIGIN `959d4d1c52f0119cf91b9ffab59ee6b1ae80e205`** at
+2026-10-26T07:35:14Z, confirmed by `git merge-base --is-ancestor` after a fetch.
+The window take `refs/push-take/receipt-done-gx10-2-1793001216` was released by
+the push.
+
+**THE RESTORE GUARD WAS LEFT ARMED, CORRECTLY, AND WAS THEN STOPPED BY NAME.**
+`hexapod-tier-a-restore.timer` fires `docker start qwen38-flash`; on this box
+that container does not exist, so `start_engine` returned rc 3 and the wrapper
+left the timer armed on purpose ("the engine is not confirmed up"), which is the
+right rule and the wrong outcome on a box with no engine. It was stopped by UNIT
+NAME, never by pattern, and its absence confirmed by a listing in the same call:
+`systemctl --user list-timers --all` greps 0, `list-units --all
+'hexapod-tier-a-restore*'` empty. `gates247` itself is `inactive` and not
+`failed`, reaped by `--collect`.
+
+**A stated limit of the wrapper, not fixed here.** On a box with no Tier A, a
+FULL receipt always ends `start_engine rc=3` and always leaves a timer armed for
+the operator to clear. That is a real paper cut on gx10-2 and it belongs to
+whichever brief next opens `tools/window_receipt.sh`; 247 does not widen its span
+for it.
 
 ## 5. What this landing did NOT do, and who owns it
 
@@ -323,6 +449,12 @@ still runs `make lint` and the whole suite, `tests/test_precheck.py` and
 `tests/test_span_tests.py` among them. The pre-check is upstream of the gates and
 changes none of them. THE MODE IS THE CLASSIFIER'S, so the question goes to the
 planning session rather than being settled by a worker's edit to the classifier.
+
+**`tools/push_gate.sh` is untouched**, so the take-sightings imprecision gx10-1
+raised mid-task (results 280 section 2.9: a released window's stamp is when the
+reading box first observed the ref's absence, not when it was deleted) is left
+exactly where they filed it. 247 does not enter that function and the span was
+not widened for it.
 
 **The nightly is untouched.** `tools/nightly_receipt.sh` invokes neither entry
 point (`grep -n 'four_gates\|window_receipt\|arm_watcher'` is empty), so it
