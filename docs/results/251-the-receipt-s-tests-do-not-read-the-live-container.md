@@ -3042,3 +3042,7 @@ still unarmed.
 
 **No row of `docs/architecture/personality.md` moves for section 18.** The
 subject is the arming harness; nothing the robot does or says is touched.
+
+## SUPERSEDED 2026-10-26 05:10Z (planning session; brief 280 step 4, results 280's 4.5 part)
+
+This file's `:2175` citation of `tools/push_gate.sh:896-921` for `do_push_docs_union`, and the six citations in the table at `:2180-2184` (`:910-913`, `:914`, `:916`, `:918`, `:919-920`), are stale: landing c4550656 (280) moved `push_gate.sh` by more than 400 lines. The targets are `do_push_docs_union` and, in order, its incoming-span assertion, its rebase, its code-subtree comparison, its union lint and its push-and-verify; cited by SYMBOL from here on. `:2166`'s `push_gate.sh:13-16` resolved when 274 read it and names a header sentence 280 did not move. Nothing above is rewritten.
