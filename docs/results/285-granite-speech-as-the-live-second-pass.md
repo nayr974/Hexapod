@@ -643,3 +643,379 @@ relink. The watchdog never fired at its 16 GiB floor.
 **This section is the one thing in this file written after its receipt**, as
 a docs-only commit, because the canonical link cannot exist until the push
 it follows.
+
+---
+
+## 11. The publish on gx10-1: part 7 carried out, and the row it waits on
+
+gx10-1, 2026-10-26, all figures below **measured here** unless marked. Part 7
+named four things gx10-1 owed once Ryan had written the three lines: a
+name-only parse, the quiet gate, the restart, and a step line reading the
+three names from the child's environ beside the first `stt_source` row. The
+first three are done and the fourth is done but for the row, which has not
+occurred yet and is reported ABSENT rather than as a zero.
+
+**IN FORCE on gx10-1 as of 2026-10-26T05:15:37Z**: tree `7ebfaeaa` at commit
+`c4550656`, brought in by one `git pull --ff-only` from `d71f9e91` — so this
+publish is not 285's alone. **ON ORIGIN and now in force together**: 285's
+client (gx10-2's `2c92edd6`), 284 (`dfe9c009`), gx10-1's 280 (`c4550656`),
+286's records, and briefs 287/288/289. **Granite is the live second pass**:
+the production parser, driven with the live brain child's own environ, reads
+the engine as `granite-speech-4.1-2b` at the `:18806` URL with a 1,000 ms
+deadline, and that engine answers this box 401 unkeyed then 200 keyed.
+
+**ON ORIGIN AND NOT IN FORCE, measured after this restart rather than
+assumed**: origin moved to `25bf25c8` at about **05:2xZ**, which is **after**
+the 05:15:37Z restart, carrying gx10-2's **287** (`brain/integrations/
+roon.py`, `brain/row_keys.py`, `brain/tools/registry.py`) and gx10-1's 280
+records. Those three brain paths are therefore **on origin and not in the
+live brain**: 287's publish is its own gated restart with its own step line
+and its own first-search read, and this task did not take it. The live tree
+is at `c4550656` and the fast-forward to `25bf25c8` belongs to that publish.
+The take refs at origin were **EMPTY** when read at 05:25:06Z
+(`tools/push_gate.sh --takes`: both boxes released on their own pushes), so
+the gates287b hold that this record's push was waiting on is gone.
+
+### 11.1 The three names, and no value anywhere
+
+`~/.config/hexapod/brain.env`, mtime **2026-10-26T02:50:42Z** (Ryan's own
+write; this box cannot write that file — `[Secret-Store Writes]`), 26,961
+bytes, 460 lines as the quiet gate's own clause 4 counts them. Read by a **non-executing parser, ONE NAME per invocation**, printing
+the name and a boolean and nothing else. The file was never `cat`ed, sourced,
+grepped or echoed, and no value was read into any printable place.
+
+```
+BRAIN_VOICE_SECOND_PASS_URL:          present=True
+BRAIN_VOICE_SECOND_PASS_MODEL:        present=True
+BRAIN_VOICE_SECOND_PASS_DEADLINE_MS:  present=True
+BRAIN_VOICE_SECOND_PASS_NOT_A_KNOB_285: present=False   <- CONTROL
+```
+
+The control is there because an instrument that cannot answer False is not an
+instrument. Two more names were read for the same reason, and they decide
+whether the keyed call can work at all:
+`BRAIN_VOICE_SECOND_PASS_KEY: present=False`,
+`BRAIN_VOICE_STT_KEY: present=True` — which is the fallback part 7 says the
+gateway takes, and 11.5 confirms it took it. `BRAIN_VOICE_SECOND_PASS:
+present=True`, and **that is all a name can say about it**: see 11.5.
+
+### 11.2 One fast-forward, several tasks
+
+The live tree was **behind origin**, so the span is wider than this task.
+**78 paths, 51 of them outside `docs/` and `bench/`**, over 8 commits. The
+census publishes its command rather than a description of its population:
+
+```
+git diff --name-only d71f9e91 c4550656 | awk -F/ '{print $1}' | sort | uniq -c
+     18 bench      2 body      13 brain      1 console      1 deploy
+      9 docs       1 Makefile   7 perception 20 tests       6 tools
+```
+
+| module | paths | in force on gx10-1 by this restart |
+|---|---|---|
+| `brain/src` | 13 | YES (11.4) |
+| `perception/src` | 7 | YES (11.4) |
+| `tests/` | 20 | n/a (not imported by a unit) |
+| `tools/` | 6 | by the fast-forward itself (247's rule) |
+| `Makefile`, `console/index.html` | 2 | by the fast-forward; the console is served from the tree |
+| `body/src` | 2 | **NO** — see 11.9 |
+| `deploy/gx10-2` | 1 | not this box's |
+| `docs/` | 9 | records (CURRENT, handoff, `personality.md`, results 280/284/285, briefs 287/288/289) |
+| `bench/285` | 18 | gx10-2's raw material |
+
+**`make units-install` is a NO-OP for this publish, and it was checked rather
+than assumed**: 1 of 1 `deploy/` path in the span is
+`deploy/gx10-2/stt-granite.service`, and gx10-1's own units are copies that
+`make units-install` makes from **top-level** `deploy/*.service`, of which
+**none changed in the span**.
+
+**The `uv run` in the live tree after the pull is itself a small publish**, so
+all **five** `.pth` files in `.venv/lib/python3.12/site-packages` were
+sha256'd before the pull and after the restart: `_editable_impl_body`,
+`_editable_impl_brain`, `_editable_impl_mind`, `_editable_impl_perception`,
+`_virtualenv`. **5 of 5 identical.** No dependency was edited in the span
+(no `pyproject.toml`, no `uv.lock`), which is what the identity confirms
+rather than assumes.
+
+### 11.3 The quiet gate and the ordered restart, as ONE chained statement
+
+`perception/` moved in the span, so a brain-only restart would have left
+perception on the old code behind a new brain; **`tools/restart_ordered.py`**
+is the command, not `systemctl --user restart brain`. The whole thing ran as
+one chained list — `git status` empty, then the gate, then the restart — so
+the verdict that gated the action is the verdict the action ran on, and the
+chain's own exit was printed (`CHAIN RC=0`):
+
+```
+git status lines at the restart: 0
+quiet gate at 2026-10-26T05:15:30.289Z   window 900 s
+  CLAUSE 1 OPEN  no non-terminal run in the window (0; 4 runs rows of 16,874 all-time)
+  CLAUSE 2 OPEN  0 engine-side ERROR runs since the serve line 05:06:56.590Z (0 of 246 all-time)
+  CLAUSE 3 OPEN  Tier A /v1/models 200 at :18300, port read from the live argv
+  CLAUSE 4 OPEN  STT ws://192.168.88.3:18801 -> 401, TTS :8013 -> 401
+  CLAUSE 5 OPEN  COURTESY WAIVED (0 s); his quiet 11,742.2 s, measured and printed
+GATE OPEN (exit 0)
+05:15:31.569Z  ordered restart: brain -> store socket -> perception (ceiling 180 s)
+05:15:34.103Z  brain.service restart exited 0
+05:15:36.298Z  the store socket ANSWERED after 2.195 s (3 probes)
+05:15:37.389Z  perception.service restart exited 0
+CHAIN RC=0
+```
+
+Children: brain **139679/139683 -> 1002342/1002345**, `ExecMainStartTimestamp`
+**05:15:34Z** (was 01:46:02Z, the 286 publish); perception **4123422 ->
+1002443**, child **1002481**, start **05:15:37Z** (was 2026-10-25T23:21:18Z,
+the 282 publish). Perception's restart is done by its new child's own row:
+`tick_stopped` 05:15:36.362Z, `tick_started` **05:15:41.188Z**.
+
+### 11.4 In force, measured three ways and not argued from the pull
+
+1. **The `.pyc` against its own unit's child.** Brain: **12 of 13** changed
+   `brain/src` paths carry a `__pycache__` `.pyc` at or after the child's
+   start (+0.2 s to +2.2 s), each of them 38.6 s to 40.7 s newer than its own
+   source. The 13th is
+   `brain/src/brain/store/migrations/0016_ledger_event_index.sql`, which has
+   no `.pyc` because it is not Python — and its diff in this span is
+   **comment-only** (a `tick.py:1362` citation replaced by a symbol), so
+   there is nothing in it to be in force: `schema_migrations`'s newest row is
+   still 21 `turns_source_internal_paths` 2026-10-14, unchanged by this
+   restart. Perception: **7 of 7** changed paths, +0.8 s to +0.9 s after its
+   child's start.
+2. **The row's own shape, which is the instrument the `.pyc` only predicts.**
+   285 adds `second_pass_model` to the `turn_marks` block. Counted over
+   `source='gateway'`, `$.event='turn_marks'`, `ts >= 2026-10-25T00:00:00Z`,
+   with key presence tested by `json_each` rather than by a `json_extract`
+   NULL (which cannot tell absent from null): **the key is present on 1 of 1
+   rows written after the restart and on 0 of 481 rows written before it.**
+3. **The parser's verdict**, 11.5, which is the only one of the three whose
+   subject is what the second pass will DO.
+
+### 11.5 A NAME IS NOT A VALUE: what the environ says, and what the parser says
+
+The three names, read from the **live brain child 1002345**'s
+`/proc/<pid>/environ`, ONE NAME per invocation, printing the name and a
+boolean — never a value, and never the key sitting beside them:
+
+```
+pid 1002345: BRAIN_VOICE_SECOND_PASS_URL:          present=True
+pid 1002345: BRAIN_VOICE_SECOND_PASS_MODEL:        present=True
+pid 1002345: BRAIN_VOICE_SECOND_PASS_DEADLINE_MS:  present=True
+pid 1002345: BRAIN_VOICE_SECOND_PASS_NOT_A_KNOB_285: present=False   <- CONTROL
+```
+
+**That reading cannot tell `=1` from `=0`, and the brief's claim is that the
+second pass will ACT.** A names-only read is about the adjacent question, so
+it is not allowed to stand for this one. The instrument whose subject IS the
+claim is **the production parser driven with the child's real values**:
+`brain.gateway_voice.config.VoiceConfig.from_env` — asserted by `__file__` to
+be the live tree's own copy — handed a dict built from pid 1002345's environ,
+printing only derived booleans:
+
+```
+parser read from /home/ryan/Repos/Hexapod/brain/src/brain/gateway_voice/config.py
+names taken from pid 1002345: ['BRAIN_VOICE_SECOND_PASS',
+  'BRAIN_VOICE_SECOND_PASS_DEADLINE_MS', 'BRAIN_VOICE_SECOND_PASS_MODEL',
+  'BRAIN_VOICE_SECOND_PASS_URL', 'BRAIN_VOICE_STT_KEY']
+second_pass ENABLED (the parser's bool)             = True
+second_pass_url == the brief's :18806 URL           = True
+second_pass_model == 'granite-speech-4.1-2b'        = True
+second_pass_model == the old literal 'parakeet-tdt' = False   <- CONTROL
+second_pass_deadline_ms == 1000.0                   = True
+second_pass_deadline_ms == the default 250.0        = False   <- CONTROL
+second_pass_key non-empty                           = True
+second_pass_key came from BRAIN_VOICE_STT_KEY       = True
+```
+
+Every value is **matched, never printed**. The two controls are there so the
+eight Trues are not a row of defaults: a parser that answered True to both
+`granite-speech-4.1-2b` and `parakeet-tdt` would be reporting nothing. So the
+measured answer is **the parser's verdict, not presence**, and both are given
+above with the difference between them named.
+
+### 11.6 The engine answers the brain's own box
+
+gx10-2 drove `transcribe()` against the unit from gx10-2. Nothing had yet
+dialled it **from the box that will**. Two GETs of `/v1/models` — the same
+kind of call the quiet gate's clause 4 makes against this box's STT and TTS,
+no audio, no transcription, no load — with the key read by the non-executing
+parser into memory only, never into an argv, a log or this file:
+
+```
+unkeyed GET http://192.168.88.3:18806/v1/models -> 401
+key read by the non-executing parser: non-empty=True (the value is never printed)
+keyed   GET http://192.168.88.3:18806/v1/models -> 200
+served model ids: ['granite-speech-4.1-2b']
+```
+
+401 before 200, in that order, as part 7's barrier has it. The key the brain
+will send is the key the engine serves under.
+
+### 11.7 The boot's first minute
+
+**314 ledger-stamped log records, 7 WARNING, 0 ERROR**, bounded
+05:15:34Z..05:16:34Z on the brain's own log
+(`~/.local/state/hexapod/log/brain.log`, records matched on an anchored
+`^2026-NN-NN NN:NN:NN,` stamp). The boot's own first rows, by name:
+`brain_started` 05:15:36.210Z, `boot_probe` 05:15:36.296Z,
+`engine_boot_verified` x2 05:15:37.6Z, and perception's `tick_started`
+05:15:41.188Z — bounded by the next `brain_started`, of which there is none.
+
+**None of the 7 warnings is new to this publish**, and that is a control
+read, not an impression. From the rotated `brain.log.1`:
+
+| window | records | WARNING | shapes |
+|---|---|---|---|
+| this publish, 05:15:34Z +60 s | 314 | 7 | all six below plus `seq went backwards` |
+| 286's brain-only restart, 01:46:02Z +60 s | 285 | 6 | `mind_propose is not registered`, `gaze feed: stale`, `gaze relay: stale`, `engine_boot did not land at boot`, `engine boot verification unavailable` x2 |
+| 282's **ordered** restart, 2026-10-25T23:21:18Z +60 s | 188 | 3 | `engine boot verification unavailable` x2, **`gaze relay: the document seq went backwards ... perception restarted`** |
+
+The one shape this publish adds over 286's is the `seq went backwards` line,
+and the 282 control shows it is what an **ordered** restart produces when
+perception's document begins again at seq 1. `engine_boot did not land at
+boot` is brief 288's subject, already filed. 0 ERROR.
+
+### 11.7a `0 ERROR` is bounded at one minute, and the longer window says why
+
+The first minute's 0 ERROR is true of the first minute. Read again at
+**05:57:27Z** over 05:15:34Z onward, the same log carries **147 ERROR
+records, all one line**: `websocket: Connection to remote host was lost. -
+goodbye`, first at 05:30:00Z — **14.5 minutes after the boot, not at it**.
+
+**It is pre-existing, and this restart made it 37x quieter rather than
+worse.** Counted with the same anchored filter, same file, same shape:
+
+| window | duration | occurrences | records in window |
+|---|---|---|---|
+| BEFORE this restart, 03:31:55Z..05:15:33Z | 103 min | **13,296** | 46,799 |
+| AFTER this restart, 05:15:34Z..05:57:34Z | 42 min | **147** | — |
+| `brain.log.1`, 2026-10-25T03:32Z..2026-10-26T03:31Z | 24 h | **198,417** | — |
+
+~129 per minute before against ~3.5 per minute after. It is the roonapi
+reconnect flap `docs/CURRENT.md` already records (383 cycles 03:31Z to 03:52Z
+on 2026-10-24, `brain.log.1` rotated at 186 MB), it is in the `websocket`
+library's own logger and not in ours, and brief **287** — on origin as of
+05:2xZ and not yet in force here — owns roonapi's poll. **Chased, not
+waved**: nothing about it is new to this publish, and the 0 ERROR sentence in
+11.7 keeps its one-minute bound rather than being widened to cover it.
+
+### 11.8 The first `stt_source` row: ABSENT, and it waits on a PERSON
+
+**There is no `stt_source` row yet, and that is reported as ABSENT rather
+than as a zero or as "no errors".** Read at **2026-10-26T05:57:27Z**, 41
+minutes after the restart:
+
+```
+turn_marks rows since 2026-10-26T05:15:34Z : 2
+  of those, driven=1                        : 2
+  of those, transcript_chars=0              : 2
+  of those, stt_source NOT NULL             : 0
+```
+
+**Why those two rows are silent by construction and prove nothing either
+way.** The block is written in `VoiceSession._maybe_second_pass`, which is
+reached only from `_emit_final`, which the endpointer calls only for a turn
+that produced a FINAL. Both rows are driven turns that recognised nothing
+(`transcript_chars` 0 with `pcm_bytes` 341,760 on the first), so
+`_emit_final` never ran and `_take_stt_source` had nothing to take — which is
+exactly the `stt_source is None` case `gateway_voice/marks.py` documents as
+"no second pass on this turn", not "the second pass declined".
+
+**The dependency is Ryan, not a process.** His last turn is
+**2026-10-26T01:59:48.084Z** — the quiet gate measured his quiet at
+**11,742.2 s** at 05:15:30Z and it is longer now. The control says a row is
+not expected at this hour either: `turn_marks` in the 00Z–05Z band, by day,
+with the non-null `stt_source` count beside it — **2026-10-23: 21 of 37;
+2026-10-24: 16 of 25; 2026-10-25: 0 of 1; 2026-10-26: 0 of 6.** Two of four
+days have none at all in this band.
+
+So the watcher that was holding for the row (ceiling 06:44Z) was **stopped at
+05:57Z rather than left open overnight**: an absent row named as absent with
+its denominator is a result; an indefinite wait on a sleeping person is not.
+**The row is OWED, and what it waits on is one real speech turn that commits
+a final.**
+
+**What stands in its place, and precisely what it does and does not show.**
+11.5's parser verdict says the live child WILL send to Granite at 1,000 ms,
+and 11.6 says that engine answers this box 401-then-200 under the key the
+brain sends. Neither is the row: **neither shows a turn having gone through
+`transcribe()` on the live robot**, which is the only thing the row shows.
+What the two post-restart rows do settle is 11.4's point — the
+`second_pass_model` key is on both of them, so 285's writer is in force and
+waiting for a source to name.
+
+### 11.9 What is owed, what was refused, and what is Ryan's
+
+1. **THE FIRST `stt_source` ROW IS OWED** (11.8), and what it waits on is
+   one real speech turn with a committed final — Ryan, not a process. It is
+   the first thing to read when he next speaks to the robot, before the
+   day-after read below.
+2. **The day-after read is still owed** (part 7, brief's "The read"): the
+   `stt_source` split by `second_pass_model`, second-pass latency p50/p95 and
+   the differ rate over his turns (`source IN ('voice','web')`, bench
+   sessions excluded, queries attached), with the same window the day before
+   as the control. **His word on whether names come through is the
+   measurement that matters** and he is asked for it in plain words.
+3. **`body/src` is ON ORIGIN AND NOT IN FORCE.** Two paths in this span,
+   `body/shell/config.py` and `body/shell/framesource.py`, belong to the app
+   running **on the Pi**, which is a built wheel installed by the head-link
+   route and not by a `git pull` on gx10-1. The live app is read from the
+   robot at `http://192.168.88.2:8765/status`; nothing in this publish
+   changed it. Not this task's to deploy, and recorded so that "the span is
+   in force" is not read wider than it is.
+4. **287 is owed a publish, and it is not this one.** See the second
+   paragraph of this section's opening: three `brain/src` paths landed on
+   origin after this restart. A brain-only gated restart carries them; no
+   `perception/` path is in that span.
+5. **Nothing was refused at a permission boundary in this publish.** The one
+   write this task needed on `~/.config/hexapod/` was Ryan's and he made it;
+   decision 113(a)'s delete is still blocked on him, unchanged by this.
+6. **The way back, re-stated from part 7 and MEASURED here rather than
+   carried**: the three lines reverted — and the endpoint reverting points
+   back at was driven from this box at 05:2xZ, 401 unkeyed then 200 keyed,
+   serving `['parakeet-tdt-0.6b-v3.oss-align.q8_0']`, so part 7's "the
+   Parakeet unit stays up on :18804" is true on gx10-1's own reading and not
+   only on gx10-2's. (That served id is also why the old literal
+   `parakeet-tdt` worked: the engine accepts the short name.) The other way
+   back is `BRAIN_VOICE_SECOND_PASS=0` — a name that is already present
+   in the file, so the way back is an edit of an existing line and not a new
+   one. Either way it needs a brain restart to take, and either way it is
+   Ryan's file to write.
+
+### 11.10 Faults of mine in this section
+
+1. **A BLIND CONTROL READ AS A ZERO, caught only by printing its
+   denominator.** My first control for 11.7 read the 282 ordered restart's
+   window out of the LIVE `brain.log` and got **0 WARNING** — which I nearly
+   published as "a clean control". The live log had been **rotated at
+   2026-10-26T03:31:55Z**, so that window held **0 RECORDS**: the reading was
+   ABSENT, not zero, and it would have made tonight's 7 warnings look like a
+   regression against a quiet past. It was caught because the record count
+   was printed beside the WARNING count, and the controls in 11.7 are
+   re-taken from `brain.log.1`, whose span (2026-10-25T03:32:55Z to
+   2026-10-26T03:31:55Z) covers both control windows and is stated.
+2. **A string compare used as a time filter.** The same first read bounded
+   the window with `$0 >= "2026-10-26 05:15:34"` over whole log lines, which
+   is a lexical compare that also counts continuation lines and depends on
+   every record beginning with a stamp. Replaced by a filter anchored on
+   `^2026-NN-NN NN:NN:NN,`; the counts agreed (7 WARNING, 0 ERROR), so
+   nothing published rests on the bad filter — but it is the fault, not the
+   agreement, that is the record here.
+3. **`json_type(j.value)` errored "malformed JSON"** on the `turn_marks`
+   row's key census, as results 259 says it does on every string member; the
+   census in 11.4 uses `j.type`. A failed command is not a reading, so the
+   first attempt is named rather than quietly replaced.
+4. **I HELD AN OPEN WATCHER ON A DEPENDENCY THAT IS A PERSON.** For 38
+   minutes this agent waited on the 11.8 row behind a bounded watcher
+   (ceiling 06:44Z) instead of recording the absence. The ceiling was real
+   and the watcher printed a terminal line on both outcomes, so it was not an
+   unbounded wait — but the bound was the wrong instrument for the subject:
+   the row needs Ryan to speak, and no ceiling makes a sleeping person
+   arrive. Stopped at 05:57Z and written up as 11.8. The rule the deviation
+   earns: **when a measurement's precondition is a person's action, the
+   result is ABSENT with its denominator at once, not a watcher** — a
+   process can be waited on, a person is reported.
+5. **The second ERROR reading, not the first, is the one with a denominator.**
+   At 05:26Z this section would have published `0 ERROR since the restart`,
+   true at the time and about to stop being true at 05:30:00Z. 11.7a exists
+   because the count was re-read before the file was finalised, and the 0 in
+   11.7 now carries the one-minute bound it was always only true inside.
