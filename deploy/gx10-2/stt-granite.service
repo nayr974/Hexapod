@@ -1,0 +1,131 @@
+# STT second pass: Granite Speech 4.1 2b on vLLM 0.28.0, gx10-2 LAN overlay.
+#
+# TASK 285, on Ryan's word (decision 112, 2026-10-25 19:34Z: "I'd like to try
+# granite as the second term live"). Results 279 measured this model against
+# the live Parakeet second pass and recommended KEEP; he ruled otherwise, so
+# this unit exists and 279's recommendation stands in its own file,
+# overruled rather than rewritten.
+#
+# WHAT THIS UNIT IS NOT. It is not live until Ryan writes three lines in
+# gx10-1's `~/.config/hexapod/brain.env`:
+#
+#     BRAIN_VOICE_SECOND_PASS_URL=http://192.168.88.3:18806/v1/audio/transcriptions
+#     BRAIN_VOICE_SECOND_PASS_MODEL=granite-speech-4.1-2b
+#     BRAIN_VOICE_SECOND_PASS_DEADLINE_MS=1000
+#
+# Until then the brain keeps dialling `stt-second-pass.service` on :18804 and
+# this engine serves nobody. The way back is those three lines reverted --
+# Parakeet's unit is never stopped by this one -- or
+# `BRAIN_VOICE_SECOND_PASS=0`.
+#
+# ONE ADDRESS, NEVER 0.0.0.0. `--network host` with vLLM's own `--host
+# ${HEXAPOD_BIND_ADDR}` binds the single address `box.env` names, which is
+# the same mechanism `tier-b-qwen36-a3b.service` uses and the same rule
+# (CLAUDE.md: "a server binds to its consumer's one address"). Publishing a
+# container port would have gone through docker-proxy and the nftables chains
+# this box's README warns about.
+#
+# THE KEY NEVER REACHES AN ARGV. `STT_API_KEY` comes from
+# `~/.config/hexapod/speech-box.env` (mode 600, gitignored, read by systemd's
+# own EnvironmentFile parser, which does not execute it) and is the SAME
+# value as the `api-key:` in `~/.config/hexapod/stt-api-key.yaml` that
+# `stt-nemo-speech` and `stt-second-pass` serve under -- asserted by name in
+# results 285 part 1, never printed. It is copied to `VLLM_API_KEY` INSIDE
+# the shell, so vLLM reads it from the environment; `docker run -e
+# VLLM_API_KEY` is bare and forwards the value, never the literal. Every `$`
+# below is written `$$` so SYSTEMD does not expand it into the `sh -c` argv:
+# `$STT_API_KEY` unescaped would have put the key in `/proc/PID/cmdline`,
+# which is the fault this comment exists to prevent.
+#
+# THE BARRIER IS 401 THEN 200, IN THAT ORDER. An ASR engine on the LAN that
+# answers an unauthenticated request is the thing a reader should doubt, so
+# the unkeyed 401 is asserted FIRST and the keyed 200 only after it. A
+# readiness barrier is a BOUND: past it the unit fails and `Restart=always`
+# brings it back (CLAUDE.md, task 108). The keyed probe hands curl its header
+# on STDIN through `-K -`, because `-H "Authorization: Bearer ..."` would put
+# the key on curl's command line.
+#
+# THE IMAGE IS DERIVED, NOT STOCK. `vllm/vllm-openai:v0.28.0` registers
+# `/v1/audio/transcriptions` and then refuses every file with "Please install
+# vllm[audio] for audio support"; `bench/279/gx10-2/Dockerfile.audio` adds
+# `soundfile` and `librosa` and nothing else, so the engine is still stock
+# v0.28.0. Results 279 part 1.1.
+#
+# `--gpus all` AND NOT `--runtime nvidia`: that runtime name is not
+# registered on this box and the daemon refuses it. Read off the live
+# `tier-b-qwen36-a3b` container with `docker inspect` (Runtime `runc`, a GPU
+# DeviceRequest), not assumed.
+#
+# `--quantization fp8` IS THE MEASURED ARM, not a default anyone liked the
+# sound of. Ryan asked (2026-10-25 19:40Z) whether Granite could be sped up;
+# results 285 part 5 ran it as an interleaved arm against the stock recipe on
+# results 103's ten clips and on 279's length ladder, with WER re-scored on
+# the same set because a quantised decoder can lose accuracy. It did not:
+# WER 0.0250 in both arms, nine of ten transcripts byte-identical and the
+# tenth differing by a trailing full stop. It halved the latency -- p50
+# 226.9 -> 122.1 ms on the clips, 878.3 -> 466.1 ms at his p95 turn length
+# of 187 characters, 1,615.8 -> 907.9 ms at 627 -- so the whole measured
+# ladder fits inside the 1,000 ms deadline, which the stock recipe left from
+# 309 characters onward. ms per output token fell 23.23 -> 12.63, confirming
+# the weight-bandwidth reading rather than assuming it. Online fp8, no new
+# checkpoint: the engine logs `Selected CutlassFP8ScaledMMLinearKernel for
+# Fp8PerTensorOnlineLinearMethod`. The way back is this one flag removed.
+
+[Unit]
+Description=STT second pass: Granite Speech 4.1 2b on vLLM 0.28.0 (container), gx10-2 LAN overlay (Hexapod task 285)
+Documentation=file:///home/ryan/repos/Hexapod/docs/results/285-granite-speech-as-the-live-second-pass.md
+After=network.target docker.service
+Wants=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/ryan
+EnvironmentFile=/home/ryan/repos/Hexapod/deploy/gx10-2/box.env
+EnvironmentFile=-/home/ryan/.config/hexapod/speech-box.env
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/home/ryan/.cache/huggingface
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+ExecStartPre=-/usr/bin/docker rm -f stt-granite
+# `--memory 40g` is a GUARD, not a measurement: results 279 part 2 measured
+# the host cost at ~17.6 GiB (MemAvailable delta) and the per-process GPU
+# figure at 13,087 MiB, so 40 GiB is a 2.3x ceiling that stops this engine
+# displacing Tier B (39.9 GiB) or the two live STT units if a future
+# `--max-model-len` lands here unread. Tier B's own unit caps at 60g.
+ExecStart=/bin/sh -c 'VLLM_API_KEY=$$STT_API_KEY; export VLLM_API_KEY; \
+    [ -n "$$VLLM_API_KEY" ] || { echo "stt-granite: STT_API_KEY is empty; refusing to serve an ASR engine on the LAN with no key" >&2; exit 1; }; \
+    exec /usr/bin/docker run --rm --restart no \
+    --name stt-granite \
+    --gpus all --network host --ipc host \
+    --memory 40g --memory-swap 40g \
+    -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 \
+    -e VLLM_API_KEY \
+    -e HF_HOME=/root/.cache/huggingface \
+    -v /home/ryan/.cache/huggingface:/root/.cache/huggingface \
+    -v /home/ryan/.cache/vllm:/root/.cache/vllm \
+    hexapod-vllm-audio:v0.28.0 \
+    --model ibm-granite/granite-speech-4.1-2b \
+    --revision de575db64086f84fdc79da4932d1076e965bc546 \
+    --served-model-name granite-speech-4.1-2b \
+    --host ${HEXAPOD_BIND_ADDR} \
+    --port 18806 \
+    --gpu-memory-utilization 0.12 \
+    --max-model-len 4096 \
+    --quantization fp8'
+ExecStartPost=/bin/sh -c 'u=http://${HEXAPOD_BIND_ADDR}:18806/v1/models; c=000; \
+    i=0; while [ $$i -lt 300 ]; do \
+      c=$$(curl -s -o /dev/null -w "%%{http_code}" --max-time 3 "$$u" || true); \
+      [ "$$c" = "401" ] && break; \
+      i=$$((i+1)); sleep 2; \
+    done; \
+    [ "$$c" = "401" ] || { echo "stt-granite: unkeyed $$u did not answer 401 within 600 s (last $$c)" >&2; exit 1; }; \
+    k=$$(printf "header = \\"Authorization: Bearer %%s\\"\\n" "$$STT_API_KEY" | curl -K - -s -o /dev/null -w "%%{http_code}" --max-time 10 "$$u" || true); \
+    [ "$$k" = "200" ] || { echo "stt-granite: unkeyed 401 but keyed $$k on $$u; the engine is up and the key is wrong" >&2; exit 1; }; \
+    echo "stt-granite: ready on $$u -- 401 unkeyed, then 200 keyed"'
+ExecStop=-/usr/bin/docker stop -t 30 stt-granite
+Restart=always
+RestartSec=5
+TimeoutStartSec=900
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

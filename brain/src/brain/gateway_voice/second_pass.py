@@ -28,6 +28,25 @@ off.
 
 **No text is ever logged or put on a row.** The marks row carries the source,
 the latency, both char counts and whether they differ -- never either string.
+
+**WHICH ENGINE IS A KNOB SINCE TASK 285.** Ryan ruled on 2026-10-25 (decision
+112) that Granite Speech 4.1 2b should take this path live, over results
+279's recommendation to keep Parakeet. The model name moved out of `_post`'s
+multipart body into `MODEL` / `BRAIN_VOICE_SECOND_PASS_MODEL`, the row gained
+`second_pass_model` so a census spanning the swap can be split by engine, and
+the deadline he set is 1000 ms ("lets up that to a second of latency"), which
+`BRAIN_VOICE_SECOND_PASS_DEADLINE_MS` already carried. The defaults here are
+unchanged, so a brain that sets neither behaves exactly as it did: the swap
+is three lines in gx10-1's `brain.env` and a restart, and reverting those
+three lines is the way back.
+
+**THE 250 ms BELOW IS THE DEFAULT, NOT THE LIVE VALUE AFTER THAT SWAP.** With
+Granite at 1000 ms the deadline stops being "above the cold maximum" and
+becomes a real budget: measured on this box (results 285), fp8 Granite is
+466 ms at Ryan's p95 turn length of 187 characters and 908 ms at 627, so a
+turn longer than that falls open to the streaming text exactly as a miss does
+today. Nothing about the fail-open contract changes; what changes is that
+missing becomes a length outcome rather than a fault.
 """
 
 from __future__ import annotations
@@ -44,6 +63,21 @@ log = logging.getLogger(__name__)
 
 #: Above the measured cold max of 180 ms (results 103 stage 1(a)).
 DEADLINE_MS = 250.0
+
+#: THE ENGINE'S MODEL FIELD, AND IT IS NOW A KNOB (task 285). It was the
+#: literal `"parakeet-tdt"` inside `_post`, which is the live
+#: `stt-second-pass.service`'s short name -- and NOT the server's own catalogue
+#: id (`parakeet-tdt-0.6b-v3.oss-align.q8_0`, read from `/v1/models` on
+#: 2026-10-24); that engine accepts the short name, and what the gateway sends
+#: is what matters here.
+#:
+#: The DEFAULT IS THE OLD LITERAL, so a brain that does not set
+#: `BRAIN_VOICE_SECOND_PASS_MODEL` sends exactly the bytes it sent before this
+#: change. Ryan ruled on 2026-10-25 (decision 112) that Granite Speech 4.1 2b
+#: should take this path live; the swap is three lines in gx10-1's
+#: `brain.env` and a restart, not a landing, which is why the knob exists
+#: rather than a second literal.
+MODEL = "parakeet-tdt"
 
 #: `stt_source` values. A reader can count them without parsing prose.
 SOURCE_STREAMING = "streaming"
@@ -121,6 +155,14 @@ class SecondPassResult:
     #: was never the problem. The status is not a secret; the key is, and no
     #: key, text or body goes on the row or in the log.
     http_status: int | None = None
+    #: TASK 285. The model name the request CARRIED, so a `stt_source` census
+    #: can be split by engine without joining to a restart's step line. It is
+    #: `None` only when no request was made (no audio), which is the same
+    #: case that reads `streaming` with a `None` latency -- a request that
+    #: timed out or errored still names the engine it was sent to, because
+    #: "Granite missed the deadline" and "Parakeet missed the deadline" are
+    #: the two facts a reader of the swap most needs to tell apart.
+    model: str | None = None
 
     @property
     def used_second_pass(self) -> bool:
@@ -134,10 +176,23 @@ def _wav(pcm: bytes, rate: int = SAMPLE_RATE) -> bytes:
             b"data" + struct.pack("<I", len(pcm)) + pcm)
 
 
-def _post(url: str, pcm: bytes, key: str | None, timeout_s: float) -> str:
+def _post(url: str, pcm: bytes, key: str | None, timeout_s: float,
+          model: str) -> str:
+    """One transcription. `model` is REQUIRED and positional on purpose.
+
+    TASK 285. It could have been given a default equal to `MODEL`, and then a
+    test double written against the four-argument signature would keep
+    passing while production sent a field the double never saw. This tree has
+    had that exact fault: a two-positional store double let the `tool_call`
+    row never be written once in production, the `TypeError` swallowed by a
+    fail-open handler (CLAUDE.md, 256). A required parameter makes a stale
+    double fail loudly in the suite instead of quietly on the robot; the
+    signature itself is pinned by
+    `test_a_post_double_carries_production_s_signature`.
+    """
     b = "----hexapod-second-pass"
     body = (f"--{b}\r\nContent-Disposition: form-data; "
-            f"name=\"model\"\r\n\r\nparakeet-tdt\r\n").encode()
+            f"name=\"model\"\r\n\r\n{model}\r\n").encode()
     body += (f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; "
              f"filename=\"utterance.wav\"\r\nContent-Type: audio/wav\r\n\r\n").encode()
     body += _wav(pcm) + b"\r\n" + f"--{b}--\r\n".encode()
@@ -156,6 +211,7 @@ async def transcribe(
     url: str,
     api_key: str | None = None,
     deadline_ms: float = DEADLINE_MS,
+    model: str = MODEL,
     post=_post,
 ) -> SecondPassResult:
     """Re-read `pcm`; return the text the gateway should act on, and why.
@@ -165,13 +221,17 @@ async def transcribe(
     """
     n_stream = len(streaming_text or "")
     if not pcm:
+        #: NO REQUEST WAS MADE, so no engine is named: `model` stays None
+        #: here and nowhere else. Every branch below sends to `model` and
+        #: records it, including the ones that fail.
         return SecondPassResult(SOURCE_STREAMING, streaming_text, None,
                                 n_stream, None, None)
     t0 = time.monotonic()
     budget = max(0.001, float(deadline_ms) / 1000.0)
     try:
         text = await asyncio.wait_for(
-            asyncio.to_thread(post, url, pcm, api_key, budget), timeout=budget)
+            asyncio.to_thread(post, url, pcm, api_key, budget, model),
+            timeout=budget)
     except TimeoutError:
         # A LATE REPLY IS DISCARDED, NOT CARRIED. `wait_for` cancels the wait;
         # the thread may still finish, and its answer belongs to a turn that
@@ -181,7 +241,7 @@ async def transcribe(
         log.info("voice: second pass missed its %.0f ms deadline (%.0f ms)",
                  deadline_ms, ms)
         return SecondPassResult(SOURCE_TIMEOUT, streaming_text, round(ms, 1),
-                                n_stream, None, None)
+                                n_stream, None, None, model=model)
     except (urllib.error.URLError, OSError, ValueError, json.JSONDecodeError) as e:
         ms = (time.monotonic() - t0) * 1000.0
         #: `HTTPError` subclasses `URLError`, so an auth failure already lands
@@ -192,15 +252,17 @@ async def transcribe(
                  type(e).__name__, f" {status}" if status else "")
         return SecondPassResult(SOURCE_ERROR, streaming_text, round(ms, 1),
                                 n_stream, None, None,
-                                http_status=int(status) if status else None)
+                                http_status=int(status) if status else None,
+                                model=model)
     ms = (time.monotonic() - t0) * 1000.0
     if not (text or "").strip():
         #: An empty transcript is not an improvement on a final that has words.
         return SecondPassResult(SOURCE_ERROR, streaming_text, round(ms, 1),
-                                n_stream, 0, None)
+                                n_stream, 0, None, model=model)
     return SecondPassResult(
         SOURCE_SECOND_PASS, text, round(ms, 1), n_stream, len(text),
         #: Compared on the normalised strings, so casing and trailing
         #: punctuation do not read as a disagreement about the words.
         (text or "").strip().lower() != (streaming_text or "").strip().lower(),
+        model=model,
     )

@@ -1,0 +1,23 @@
+{
+ "t_unix": 1792980910.328,
+ "t_iso": "2026-10-26T02:15:10Z",
+ "base": "http://192.168.88.3:18806",
+ "model_sent": "granite-speech-4.1-2b",
+ "deadline_ms": 1000.0,
+ "clip": "n01",
+ "clip_duration_s": 3.12,
+ "unkeyed_status": 401,
+ "keyed_status": 200,
+ "served": [
+  "granite-speech-4.1-2b"
+ ],
+ "source": "second_pass",
+ "latency_ms": 200.1,
+ "streaming_chars": 44,
+ "second_pass_chars": 43,
+ "differs": true,
+ "http_status": null,
+ "model_on_result": "granite-speech-4.1-2b",
+ "reference": "Sortformer tagged two speakers in that turn.",
+ "text": "sortformer tagged two speakers in that turn"
+}

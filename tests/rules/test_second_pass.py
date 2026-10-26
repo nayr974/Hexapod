@@ -15,6 +15,7 @@ import asyncio
 import pytest
 from brain.gateway_voice.second_pass import (
     MAX_BUFFER_BYTES,
+    MODEL,
     SOURCE_ERROR,
     SOURCE_SECOND_PASS,
     SOURCE_STREAMING,
@@ -47,7 +48,7 @@ def run(**kw):
 
 
 def test_a_second_pass_inside_the_deadline_is_the_text_the_brain_acts_on():
-    def fast(url, pcm, key, timeout):
+    def fast(url, pcm, key, timeout, model):
         return BETTER
 
     r = run(post=fast, deadline_ms=250)
@@ -64,7 +65,7 @@ def test_two_texts_that_agree_are_not_reported_as_differing():
     """`differs` is the field a reader counts to ask whether the second pass is
     earning its place; casing and trailing punctuation are not a disagreement
     about the words."""
-    def same(url, pcm, key, timeout):
+    def same(url, pcm, key, timeout, model):
         return STREAM.upper()
 
     r = run(post=same)
@@ -79,7 +80,7 @@ def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
     """And the late reply must not reach the NEXT turn. A stamp applied to the
     turn after the one it belongs to is the exact fault results 95 spent two
     rounds removing from the first-sound instrument."""
-    def slow(url, pcm, key, timeout):
+    def slow(url, pcm, key, timeout, model):
         import time
         time.sleep(0.40)
         return BETTER
@@ -93,7 +94,7 @@ def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
 
     #: The next turn is unaffected: a fresh call with a fast responder gets its
     #: own answer and not the late one.
-    def fast(url, pcm, key, timeout):
+    def fast(url, pcm, key, timeout, model):
         return BETTER
 
     nxt = run(post=fast, deadline_ms=250)
@@ -108,7 +109,7 @@ def test_a_late_second_pass_is_discarded_and_the_streaming_final_is_used():
     ValueError("not json"),
 ])
 def test_an_error_keeps_the_streaming_final_and_names_itself(boom):
-    def bad(url, pcm, key, timeout):
+    def bad(url, pcm, key, timeout, model):
         raise boom
 
     r = run(post=bad)
@@ -118,7 +119,7 @@ def test_an_error_keeps_the_streaming_final_and_names_itself(boom):
 
 
 def test_an_empty_transcript_is_not_an_improvement_on_a_final_with_words():
-    def empty(url, pcm, key, timeout):
+    def empty(url, pcm, key, timeout, model):
         return "   "
 
     r = run(post=empty)
@@ -129,7 +130,7 @@ def test_an_empty_transcript_is_not_an_improvement_on_a_final_with_words():
 def test_no_audio_means_no_request_at_all():
     called = []
 
-    def never(url, pcm, key, timeout):
+    def never(url, pcm, key, timeout, model):
         called.append(url)
         return BETTER
 
@@ -224,7 +225,10 @@ def test_the_declared_keys_and_the_written_keys_agree():
     from brain.row_keys import TURN_MARKS_WRITES
 
     for name in ("stt_source", "second_pass_ms", "streaming_chars",
-                 "second_pass_chars", "texts_differ", "second_pass_truncated"):
+                 "second_pass_chars", "texts_differ", "second_pass_truncated",
+                 #: TASK 285's seventh, so a `stt_source` census the day
+                 #: after the Granite swap can be split by engine.
+                 "second_pass_model"):
         assert name in TURN_MARKS_WRITES, name
 
 
@@ -241,7 +245,7 @@ def test_a_401_reads_as_an_error_with_its_status_not_as_a_timeout():
     """
     import urllib.error
 
-    def unauthorised(url, pcm, key, timeout):
+    def unauthorised(url, pcm, key, timeout, model):
         raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
 
     r = run(post=unauthorised, deadline_ms=250)
@@ -251,7 +255,7 @@ def test_a_401_reads_as_an_error_with_its_status_not_as_a_timeout():
 
 
 def test_a_transport_failure_has_no_status_rather_than_a_made_up_one():
-    def refused(url, pcm, key, timeout):
+    def refused(url, pcm, key, timeout, model):
         raise OSError("connection refused")
 
     r = run(post=refused)
@@ -260,7 +264,7 @@ def test_a_transport_failure_has_no_status_rather_than_a_made_up_one():
 
 
 def test_a_timeout_carries_no_status_either():
-    def slow(url, pcm, key, timeout):
+    def slow(url, pcm, key, timeout, model):
         import time
         time.sleep(0.30)
         return BETTER
@@ -342,5 +346,241 @@ def test_a_turn_that_ran_no_second_pass_carries_NULL_not_the_last_turn_s():
         stt_source=s._take_stt_source())
     for field in ("stt_source", "second_pass_ms", "streaming_chars",
                   "second_pass_chars", "texts_differ", "second_pass_truncated",
-                  "second_pass_status"):
+                  "second_pass_status", "second_pass_model"):
         assert row2[field] is None, f"{field} carried forward from the voice turn"
+
+
+# ===================================================================
+# TASK 285: THE MODEL IS A KNOB, AND THE ROW NAMES THE ENGINE
+# ===================================================================
+#
+# Ryan, decision 112, 2026-10-25: "I'd like to try granite as the second term
+# live". Results 279 recommended KEEP and he ruled otherwise, so the swap is
+# three lines in gx10-1's `brain.env` and a restart. Everything below exists
+# because a swap made by configuration has to be (a) inert until the
+# configuration says otherwise and (b) visible on the row afterwards.
+
+
+def test_the_model_knob_defaults_to_the_literal_the_gateway_already_sent():
+    """NOTHING CHANGES UNTIL THE ENV SAYS SO.
+
+    `_post` carried the literal `parakeet-tdt`; the default must be that same
+    string by IDENTITY with the module constant, not a second spelling of it,
+    or the default drifts the first time one of the two is edited.
+    """
+    from brain.gateway_voice.config import VoiceConfig
+
+    assert MODEL == "parakeet-tdt"
+    assert VoiceConfig().second_pass_model == MODEL
+    assert VoiceConfig.from_env({}).second_pass_model == MODEL
+
+
+def test_the_model_knob_is_read_and_an_empty_one_is_not_an_empty_field():
+    from brain.gateway_voice.config import VoiceConfig
+
+    cfg = VoiceConfig.from_env(
+        {"BRAIN_VOICE_SECOND_PASS_MODEL": "granite-speech-4.1-2b"})
+    assert cfg.second_pass_model == "granite-speech-4.1-2b"
+    #: An operator who clears the knob gets the default, not a request with
+    #: no model in it: the engine would 400 or silently pick its only model,
+    #: and "cleared" must not be a way to send a malformed field.
+    assert VoiceConfig.from_env(
+        {"BRAIN_VOICE_SECOND_PASS_MODEL": "   "}).second_pass_model == MODEL
+
+
+def test_the_deadline_knob_is_read_and_1000_is_reachable():
+    """Ryan, 2026-10-25 19:39Z: "lets up that to a second of latency".
+
+    The knob existed before task 285; what is pinned here is that the value
+    he is going to write reaches the config as a float, because the deadline
+    and the model are written in the same three lines and a task that only
+    proved one of them would have proved the swap half-way.
+    """
+    from brain.gateway_voice.config import VoiceConfig
+    from brain.gateway_voice.second_pass import DEADLINE_MS
+
+    assert VoiceConfig.from_env({}).second_pass_deadline_ms == DEADLINE_MS
+    cfg = VoiceConfig.from_env({"BRAIN_VOICE_SECOND_PASS_DEADLINE_MS": "1000"})
+    assert cfg.second_pass_deadline_ms == 1000.0
+
+
+def test_the_model_the_caller_names_is_the_model_the_request_carries():
+    """Through `transcribe` to the double, and on to the result."""
+    seen = {}
+
+    def capture(url, pcm, key, timeout, model):
+        seen["model"] = model
+        return BETTER
+
+    r = run(post=capture, model="granite-speech-4.1-2b")
+    assert seen["model"] == "granite-speech-4.1-2b"
+    assert r.model == "granite-speech-4.1-2b"
+
+
+def test_the_multipart_body_carries_the_model_part():
+    """THE WIRE, NOT THE ARGUMENT.
+
+    `transcribe` passing `model` along proves nothing about the bytes: the
+    name has to land in the `model` form field, which is where the engine
+    reads it. `urlopen` is swapped for a capture so the real `_post` builds
+    the real body.
+    """
+    import urllib.request
+
+    from brain.gateway_voice import second_pass as sp
+
+    captured = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b'{"text": "ok"}'
+
+    def fake_urlopen(req, timeout=None):
+        captured["body"] = req.data
+        captured["headers"] = dict(req.header_items())
+        return _Resp()
+
+    real = urllib.request.urlopen
+    urllib.request.urlopen = fake_urlopen
+    try:
+        out = sp._post("http://192.0.2.1:18806/v1/audio/transcriptions",
+                       PCM, "k", 1.0, "granite-speech-4.1-2b")
+    finally:
+        urllib.request.urlopen = real
+
+    assert out == "ok"
+    body = captured["body"]
+    assert (b'Content-Disposition: form-data; name="model"\r\n\r\n'
+            b'granite-speech-4.1-2b\r\n') in body
+    assert b"parakeet-tdt" not in body
+    #: and the key is a header, never a form field or a query string
+    assert b"k" not in body.split(b"RIFF")[0].replace(b"----hexapod", b"")
+
+
+def test_a_post_double_carries_production_s_signature():
+    """A STALE DOUBLE MUST FAIL LOUDLY, NOT SILENTLY.
+
+    CLAUDE.md, incident 256: a two-positional store double let the
+    `tool_call` row never be written once in production, the `TypeError`
+    swallowed by a fail-open handler. `transcribe`'s fail-open is the same
+    shape -- a `TypeError` from `post` lands in the error branch and returns
+    the streaming text -- so a double that is one parameter behind
+    production would read as "the engine declined" forever. `model` is
+    therefore REQUIRED on `_post`, and this asserts the arity every double in
+    this file is written against.
+    """
+    import inspect
+
+    from brain.gateway_voice import second_pass as sp
+
+    params = list(inspect.signature(sp._post).parameters)
+    assert params == ["url", "pcm", "key", "timeout_s", "model"]
+    assert all(
+        p.default is inspect.Parameter.empty
+        for p in inspect.signature(sp._post).parameters.values()), (
+        "every parameter is required, so a stale double raises TypeError")
+
+
+def test_a_miss_names_the_engine_it_missed_on():
+    """The timeout and error rows carry the model, and that is the point.
+
+    "Granite missed the deadline" and "Parakeet missed the deadline" are the
+    two facts the day after the swap most needs to tell apart, and
+    `stt_source` alone says neither.
+    """
+    import time
+    import urllib.error
+
+    def slow(url, pcm, key, timeout, model):
+        time.sleep(0.30)
+        return BETTER
+
+    r = run(post=slow, deadline_ms=50, model="granite-speech-4.1-2b")
+    assert r.source == SOURCE_TIMEOUT
+    assert r.text == STREAM, "a miss still returns the streaming text"
+    assert r.model == "granite-speech-4.1-2b"
+
+    def unauthorised(url, pcm, key, timeout, model):
+        raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+
+    e = run(post=unauthorised, model="granite-speech-4.1-2b")
+    assert e.source == SOURCE_ERROR
+    assert e.model == "granite-speech-4.1-2b"
+    assert e.http_status == 401
+
+
+def test_no_request_means_no_engine_is_named():
+    """`model` is None in exactly one case: nothing was sent."""
+    r = asyncio.run(transcribe(b"", STREAM, url=FAKE_URL,
+                               model="granite-speech-4.1-2b"))
+    assert r.source == SOURCE_STREAMING
+    assert r.model is None
+
+
+def test_the_row_carries_the_engine_the_turn_was_sent_to():
+    from brain.gateway_voice.marks import build_turn_marks_row
+
+    row = build_turn_marks_row(
+        {"speech_end": 10.0, "final": 10.5},
+        session_id="reachy", socket_id="s1", run_id="r1",
+        now_monotonic=100.0, now_wall=1_700_000_000.0,
+        stt_source={"stt_source": SOURCE_SECOND_PASS, "second_pass_ms": 236.0,
+                    "streaming_chars": 44, "second_pass_chars": 44,
+                    "texts_differ": False, "second_pass_truncated": False,
+                    "second_pass_status": None,
+                    "second_pass_model": "granite-speech-4.1-2b"})
+    assert row["second_pass_model"] == "granite-speech-4.1-2b"
+
+
+def test_the_session_sends_the_configured_model_and_records_what_it_sent():
+    """The wiring, driven through the session rather than argued from it.
+
+    CLAUDE.md: "a plan's dependency arrow is not a wiring". `_maybe_second_pass`
+    is the only caller of `transcribe` in production, so this drives it with
+    the flag on and a config naming Granite, and asserts both that the
+    request carried that name and that the block the row is built from does.
+    """
+    from brain.gateway_voice import second_pass as sp
+    from brain.gateway_voice.config import VoiceConfig
+    from brain.gateway_voice.session import VoiceSession
+
+    async def _json(frame):
+        return None
+
+    async def _bytes(data):
+        return None
+
+    cfg = VoiceConfig.from_env({
+        "BRAIN_VOICE_SECOND_PASS": "1",
+        "BRAIN_VOICE_SECOND_PASS_MODEL": "granite-speech-4.1-2b",
+        "BRAIN_VOICE_SECOND_PASS_DEADLINE_MS": "1000",
+    })
+    s = VoiceSession(send_json=_json, send_bytes=_bytes, config=cfg,
+                     stt_engine=None, tts_engine=None, ledger=[].append)
+    s._second_pass_audio.add(PCM)
+
+    seen = {}
+
+    async def fake_transcribe(pcm, text, **kw):
+        seen.update(kw)
+        return sp.SecondPassResult(SOURCE_SECOND_PASS, BETTER, 236.0,
+                                   len(text), len(BETTER), True,
+                                   model=kw["model"])
+
+    real = sp.transcribe
+    sp.transcribe = fake_transcribe
+    try:
+        out = asyncio.run(s._maybe_second_pass(STREAM))
+    finally:
+        sp.transcribe = real
+
+    assert out == BETTER
+    assert seen["model"] == "granite-speech-4.1-2b"
+    assert seen["deadline_ms"] == 1000.0
+    assert s._stt_source["second_pass_model"] == "granite-speech-4.1-2b"

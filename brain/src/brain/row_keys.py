@@ -466,6 +466,7 @@ __all__ = [
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
     "MARKS_SECOND_PASS_CHARS",
+    "MARKS_SECOND_PASS_MODEL",
     "MARKS_SECOND_PASS_MS",
     "MARKS_SECOND_PASS_STATUS",
     "MARKS_SECOND_PASS_TRUNCATED",
@@ -2772,6 +2773,17 @@ MARKS_SECOND_PASS_TRUNCATED = "second_pass_truncated"
 #: log: an auth failure that reads only as "error" sends an operator to tune a
 #: deadline that was never the problem. The status is not a secret.
 MARKS_SECOND_PASS_STATUS = "second_pass_status"
+#: TASK 285: THE ENGINE THE REQUEST NAMED, so a `stt_source` census can be
+#: split by engine. Ryan ruled (decision 112, 2026-10-25) that Granite Speech
+#: takes this path live; the swap is three `brain.env` lines and a restart,
+#: so the day after it there will be rows from both engines inside one window
+#: and nothing on the row would say which. The model name is what the gateway
+#: SENT, read from `BRAIN_VOICE_SECOND_PASS_MODEL`, not what the engine's
+#: catalogue calls itself. `None` when no request was made; present on a
+#: timeout and on an error, because "Granite missed the deadline" and
+#: "Parakeet missed the deadline" are the two facts the swap's reader most
+#: needs to tell apart.
+MARKS_SECOND_PASS_MODEL = "second_pass_model"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -2846,6 +2858,7 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_STREAMING_CHARS,
     MARKS_SECOND_PASS_CHARS, MARKS_TEXTS_DIFFER,
     MARKS_SECOND_PASS_TRUNCATED, MARKS_SECOND_PASS_STATUS,
+    MARKS_SECOND_PASS_MODEL,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and
@@ -2866,6 +2879,8 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     MARKS_SPEECH_END_TO_FIRST_HEARD, MARKS_FIRST_HEARD_ANCHOR,
     #: Task 108 Part C reads the distribution and the differ rate.
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_TEXTS_DIFFER,
+    #: Task 285's day-after read splits all three by engine.
+    MARKS_SECOND_PASS_MODEL,
     #: and `played_ms_pi` is not read off this row either (2026-10-03). The
     #: console's turn panel still shows the figure beside `speech_outcome`;
     #: it takes it from the `body.speaker` row, joined on `run_id`

@@ -163,6 +163,22 @@ class VoiceConfig:
     #: (results 103 stage 1(a)), so a miss is a fault and not merely a long
     #: utterance.
     second_pass_deadline_ms: float = second_pass_mod.DEADLINE_MS
+    #: TASK 285: the `model` field of the multipart request, beside the URL
+    #: and the deadline because the three move together. The default is
+    #: `second_pass.MODEL`, the literal `_post` carried before this knob
+    #: existed, so a brain that does not set
+    #: `BRAIN_VOICE_SECOND_PASS_MODEL` sends exactly the bytes it sent
+    #: before. Ryan, decision 112, 2026-10-25: "I'd like to try granite as
+    #: the second term live" -- `granite-speech-4.1-2b` on
+    #: `192.168.88.3:18806` is the value he writes in `brain.env`, with the
+    #: URL and `BRAIN_VOICE_SECOND_PASS_DEADLINE_MS=1000` beside it; the way
+    #: back is the three lines reverted, Parakeet's unit never having been
+    #: stopped.
+    #:
+    #: EMPTY READS AS THE DEFAULT, not as an empty field: the engine would
+    #: 400 or silently pick its only model, and "the operator cleared the
+    #: knob" must not be a way to send a request with no model in it.
+    second_pass_model: str = second_pass_mod.MODEL
     #: Read from the environment like the other engine keys; the second-pass
     #: unit is keyed exactly as the streaming one is.
     second_pass_key: str = ""
@@ -239,6 +255,8 @@ class VoiceConfig:
             second_pass_deadline_ms=float(get(
                 "BRAIN_VOICE_SECOND_PASS_DEADLINE_MS",
                 second_pass_mod.DEADLINE_MS)),
+            second_pass_model=(get("BRAIN_VOICE_SECOND_PASS_MODEL", "").strip()
+                               or second_pass_mod.MODEL),
             second_pass_key=(get("BRAIN_VOICE_SECOND_PASS_KEY", "")
                              or get("BRAIN_VOICE_STT_KEY", "")),
             tts_url=get("BRAIN_VOICE_TTS_URL", "http://127.0.0.1:8013"),

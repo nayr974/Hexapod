@@ -1,0 +1,10 @@
+2026-10-26T01:50:16Z
+pid, used_gpu_memory [MiB]
+4366, 39862 MiB
+51728, 1494 MiB
+51820, 451 MiB
+55726, 9289 MiB
+55814, 6047 MiB
+56432, 1300 MiB
+MemAvailable:   45860972 kB
+some avg10=0.00 avg60=0.00 avg300=0.00 total=2244459

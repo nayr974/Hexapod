@@ -1,0 +1,448 @@
+{
+ "runs": [
+  {
+   "path": "/home/ryan/bench-archive/285/armF-clips.json",
+   "n_records": 200
+  }
+ ],
+ "determinism_R1": {
+  "deterministic": true,
+  "detail": [
+   {
+    "engine": "granite",
+    "clip": "c01",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "the battery level is currently 17"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "c02",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "turn around and walk towards the doorway"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "h01",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "write the right value to the log"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "h02",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "they left their charger over there by the door"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "n01",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "sortformer tagged 2 speakers in that turn"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "n02",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "ask nematron to transcribe the last utterance again"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "n03",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "the parakeet model runs on the second box"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "n04",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "move the coxa joint before the femur and the tibia"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "n05",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "hexapod stand up and hold the tripod gate"
+    ]
+   },
+   {
+    "engine": "granite",
+    "clip": "n06",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "send the gist to tier b and wait for the reply"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "c01",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "the battery level is currently 17"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "c02",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "turn around and walk towards the doorway"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "h01",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "write the right value to the log"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "h02",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "they left their charger over there by the door"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "n01",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "sort former tag 2 speakers in that turn"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "n02",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "ask nematron to transcribe the last utterance again"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "n03",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "the parakeet model runs on the second box"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "n04",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "move the coxa joint before the femur and the tibia"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "n05",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "hexapod stand up and hold the tripod gate"
+    ]
+   },
+   {
+    "engine": "parakeet",
+    "clip": "n06",
+    "n": 10,
+    "distinct": 1,
+    "texts": [
+     "send the gist to tier b and wait for the reply"
+    ]
+   }
+  ]
+ },
+ "wer": {
+  "granite": {
+   "per_clip": {
+    "c01": {
+     "wer": 0.0,
+     "shape": "cut",
+     "reference": "The battery level is currently seventeen.",
+     "hypothesis": "the battery level is currently seventeen."
+    },
+    "c02": {
+     "wer": 0.0,
+     "shape": "cut",
+     "reference": "Turn around and walk towards the doorway.",
+     "hypothesis": "turn around and walk towards the doorway."
+    },
+    "h01": {
+     "wer": 0.0,
+     "shape": "homo",
+     "reference": "Write the right value to the log.",
+     "hypothesis": "write the right value to the log"
+    },
+    "h02": {
+     "wer": 0.0,
+     "shape": "homo",
+     "reference": "They left their charger over there by the door.",
+     "hypothesis": "they left their charger over there by the door."
+    },
+    "n01": {
+     "wer": 0.0,
+     "shape": "names",
+     "reference": "Sortformer tagged two speakers in that turn.",
+     "hypothesis": "sortformer tagged two speakers in that turn"
+    },
+    "n02": {
+     "wer": 0.125,
+     "shape": "names",
+     "reference": "Ask Nemotron to transcribe the last utterance again.",
+     "hypothesis": "ask nematron to transcribe the last utterance again"
+    },
+    "n03": {
+     "wer": 0.0,
+     "shape": "names",
+     "reference": "The Parakeet model runs on the second box.",
+     "hypothesis": "the parakeet model runs on the second box"
+    },
+    "n04": {
+     "wer": 0.0,
+     "shape": "names",
+     "reference": "Move the coxa joint before the femur and the tibia.",
+     "hypothesis": "move the coxa joint before the femur and the tibia"
+    },
+    "n05": {
+     "wer": 0.125,
+     "shape": "names",
+     "reference": "Hexapod, stand up and hold the tripod gait.",
+     "hypothesis": "hexapod stand up and hold the tripod gate"
+    },
+    "n06": {
+     "wer": 0.0,
+     "shape": "names",
+     "reference": "Send the gist to Tier B and wait for the reply.",
+     "hypothesis": "send the gist to tier b and wait for the reply."
+    }
+   },
+   "by_shape": {
+    "cut": {
+     "n": 2,
+     "wer": 0.0
+    },
+    "homo": {
+     "n": 2,
+     "wer": 0.0
+    },
+    "names": {
+     "n": 6,
+     "wer": 0.0417
+    }
+   },
+   "overall": 0.025,
+   "n": 10
+  },
+  "parakeet": {
+   "per_clip": {
+    "c01": {
+     "wer": 0.0,
+     "shape": "cut",
+     "reference": "The battery level is currently seventeen.",
+     "hypothesis": "The battery level is currently 17."
+    },
+    "c02": {
+     "wer": 0.0,
+     "shape": "cut",
+     "reference": "Turn around and walk towards the doorway.",
+     "hypothesis": "Turn around and walk towards the doorway."
+    },
+    "h01": {
+     "wer": 0.0,
+     "shape": "homo",
+     "reference": "Write the right value to the log.",
+     "hypothesis": "Write the right value to the log."
+    },
+    "h02": {
+     "wer": 0.0,
+     "shape": "homo",
+     "reference": "They left their charger over there by the door.",
+     "hypothesis": "They left their charger over there by the door."
+    },
+    "n01": {
+     "wer": 0.4286,
+     "shape": "names",
+     "reference": "Sortformer tagged two speakers in that turn.",
+     "hypothesis": "Sort Former tag two speakers in that turn."
+    },
+    "n02": {
+     "wer": 0.125,
+     "shape": "names",
+     "reference": "Ask Nemotron to transcribe the last utterance again.",
+     "hypothesis": "Ask Nematron to transcribe the last utterance again."
+    },
+    "n03": {
+     "wer": 0.0,
+     "shape": "names",
+     "reference": "The Parakeet model runs on the second box.",
+     "hypothesis": "The Parakeet model runs on the second box."
+    },
+    "n04": {
+     "wer": 0.0,
+     "shape": "names",
+     "reference": "Move the coxa joint before the femur and the tibia.",
+     "hypothesis": "Move the coxa joint before the femur and the tibia."
+    },
+    "n05": {
+     "wer": 0.125,
+     "shape": "names",
+     "reference": "Hexapod, stand up and hold the tripod gait.",
+     "hypothesis": "Hexapod. Stand up and hold the tripod gate."
+    },
+    "n06": {
+     "wer": 0.0,
+     "shape": "names",
+     "reference": "Send the gist to Tier B and wait for the reply.",
+     "hypothesis": "Send the gist to tier B and wait for the reply."
+    }
+   },
+   "by_shape": {
+    "cut": {
+     "n": 2,
+     "wer": 0.0
+    },
+    "homo": {
+     "n": 2,
+     "wer": 0.0
+    },
+    "names": {
+     "n": 6,
+     "wer": 0.1131
+    }
+   },
+   "overall": 0.0679,
+   "n": 10
+  }
+ },
+ "house_words_K1": [
+  {
+   "phrase": "Sortformer",
+   "streaming_error": "sort former",
+   "clip": "n01",
+   "granite": {
+    "n": 10,
+    "fixed_all": true,
+    "fixed_any": true,
+    "distinct_transcripts": [
+     "sortformer tagged 2 speakers in that turn"
+    ]
+   },
+   "parakeet": {
+    "n": 10,
+    "fixed_all": false,
+    "fixed_any": false,
+    "distinct_transcripts": [
+     "sort former tag 2 speakers in that turn"
+    ]
+   }
+  },
+  {
+   "phrase": "Nemotron",
+   "streaming_error": "nematron",
+   "clip": "n02",
+   "granite": {
+    "n": 10,
+    "fixed_all": false,
+    "fixed_any": false,
+    "distinct_transcripts": [
+     "ask nematron to transcribe the last utterance again"
+    ]
+   },
+   "parakeet": {
+    "n": 10,
+    "fixed_all": false,
+    "fixed_any": false,
+    "distinct_transcripts": [
+     "ask nematron to transcribe the last utterance again"
+    ]
+   }
+  },
+  {
+   "phrase": "coxa",
+   "streaming_error": "cocca",
+   "clip": "n04",
+   "granite": {
+    "n": 10,
+    "fixed_all": true,
+    "fixed_any": true,
+    "distinct_transcripts": [
+     "move the coxa joint before the femur and the tibia"
+    ]
+   },
+   "parakeet": {
+    "n": 10,
+    "fixed_all": true,
+    "fixed_any": true,
+    "distinct_transcripts": [
+     "move the coxa joint before the femur and the tibia"
+    ]
+   }
+  },
+  {
+   "phrase": "tripod gait",
+   "streaming_error": "tripod gate",
+   "clip": "n05",
+   "granite": {
+    "n": 10,
+    "fixed_all": false,
+    "fixed_any": false,
+    "distinct_transcripts": [
+     "hexapod stand up and hold the tripod gate"
+    ]
+   },
+   "parakeet": {
+    "n": 10,
+    "fixed_all": false,
+    "fixed_any": false,
+    "distinct_transcripts": [
+     "hexapod stand up and hold the tripod gate"
+    ]
+   }
+  }
+ ],
+ "baseline_103": {
+  "overall_parakeet": 0.0679,
+  "overall_streaming": 0.0779,
+  "names": 0.113,
+  "homophones": 0.0,
+  "cut": 0.0
+ }
+}

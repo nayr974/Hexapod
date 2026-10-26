@@ -68,6 +68,7 @@ from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_SECOND_PASS_CHARS,
+    MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
@@ -3234,6 +3235,7 @@ class VoiceSession:
             url=self.config.second_pass_url,
             api_key=self.config.second_pass_key or None,
             deadline_ms=self.config.second_pass_deadline_ms,
+            model=self.config.second_pass_model,
         )
         self._stt_source = {
             MARKS_STT_SOURCE: result.source,
@@ -3246,6 +3248,10 @@ class VoiceSession:
             MARKS_SECOND_PASS_TRUNCATED: bool(truncated),
             #: A 401 here is a wrong key, not a slow engine.
             MARKS_SECOND_PASS_STATUS: result.http_status,
+            #: TASK 285: which engine this turn was sent to, taken from the
+            #: RESULT rather than the config, so the row names what the
+            #: request carried and not what the config says it would carry.
+            MARKS_SECOND_PASS_MODEL: result.model,
         }
         if result.used_second_pass and result.differs:
             log.info("voice: second pass replaced the final (%d -> %d chars, "

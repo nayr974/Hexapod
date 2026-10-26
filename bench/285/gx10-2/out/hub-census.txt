@@ -1,0 +1,8 @@
+models matching search=granite-speech: 154
+4-bit-ish hits: 6
+  nicknochnack/granite-speech-3.3-8b-4bit | safetensors/other | ['4-bit']
+  mlx-community/granite-4.0-1b-speech-4bit | MLX | ['4-bit']
+  mlx-community/granite-4.0-1b-speech-mxfp4 | MLX | ['4-bit']
+  qwertz92/ibm-granite-speech-4.1-2b-nar-q4-rtn-onnx | ONNX | ['int4']
+  divydeep/granite-speech-4.1-2b-mlx-4bit | MLX | ['4-bit']
+  youknowwho123/granite-speech-4.1-2b-nar-cuda | ONNX | ['int4']

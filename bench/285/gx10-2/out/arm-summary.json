@@ -1,0 +1,198 @@
+{
+ "armS-clips": {
+  "n": 204,
+  "sha_source": "/home/ryan/bench-archive/285/armS-clips.json",
+  "granite": {
+   "n": 100,
+   "p50": 226.9,
+   "p95": 284.33,
+   "max": 326.5,
+   "ms_per_token": 23.23
+  },
+  "parakeet": {
+   "n": 100,
+   "p50": 10.76,
+   "p95": 14.84,
+   "max": 64.48,
+   "ms_per_token": null
+  }
+ },
+ "armS-rungs": {
+  "n": 60,
+  "sha_source": "/home/ryan/bench-archive/285/armS-rungs.json",
+  "granite": {
+   "1": {
+    "chars": 44,
+    "audio_s": 3.12,
+    "median_ms": 205.8,
+    "spread_ms": 2.1
+   },
+   "2": {
+    "chars": 94,
+    "audio_s": 6.48,
+    "median_ms": 426.3,
+    "spread_ms": 63.7
+   },
+   "4": {
+    "chars": 187,
+    "audio_s": 12.96,
+    "median_ms": 878.3,
+    "spread_ms": 45.4
+   },
+   "7": {
+    "chars": 309,
+    "audio_s": 23.12,
+    "median_ms": 1454.3,
+    "spread_ms": 54.2
+   },
+   "10": {
+    "chars": 441,
+    "audio_s": 32.16,
+    "median_ms": 1757.6,
+    "spread_ms": 154.9
+   },
+   "14": {
+    "chars": 627,
+    "audio_s": 45.12,
+    "median_ms": 1615.8,
+    "spread_ms": 186.7
+   }
+  },
+  "parakeet": {
+   "1": {
+    "chars": 42,
+    "audio_s": 3.12,
+    "median_ms": 10.2,
+    "spread_ms": 1.6
+   },
+   "2": {
+    "chars": 95,
+    "audio_s": 6.48,
+    "median_ms": 19.6,
+    "spread_ms": 4.1
+   },
+   "4": {
+    "chars": 189,
+    "audio_s": 12.96,
+    "median_ms": 31.4,
+    "spread_ms": 4.7
+   },
+   "7": {
+    "chars": 315,
+    "audio_s": 23.12,
+    "median_ms": 50.4,
+    "spread_ms": 6.0
+   },
+   "10": {
+    "chars": 440,
+    "audio_s": 32.16,
+    "median_ms": 72.2,
+    "spread_ms": 336.8
+   },
+   "14": {
+    "chars": 630,
+    "audio_s": 45.12,
+    "median_ms": 107.6,
+    "spread_ms": 7.5
+   }
+  }
+ },
+ "armF-clips": {
+  "n": 204,
+  "sha_source": "/home/ryan/bench-archive/285/armF-clips.json",
+  "granite": {
+   "n": 100,
+   "p50": 122.12,
+   "p95": 152.21,
+   "max": 175.22,
+   "ms_per_token": 12.63
+  },
+  "parakeet": {
+   "n": 100,
+   "p50": 10.72,
+   "p95": 13.59,
+   "max": 16.96,
+   "ms_per_token": null
+  }
+ },
+ "armF-rungs": {
+  "n": 60,
+  "sha_source": "/home/ryan/bench-archive/285/armF-rungs.json",
+  "granite": {
+   "1": {
+    "chars": 43,
+    "audio_s": 3.12,
+    "median_ms": 101.7,
+    "spread_ms": 1.5
+   },
+   "2": {
+    "chars": 94,
+    "audio_s": 6.48,
+    "median_ms": 222.2,
+    "spread_ms": 43.0
+   },
+   "4": {
+    "chars": 187,
+    "audio_s": 12.96,
+    "median_ms": 466.1,
+    "spread_ms": 108.6
+   },
+   "7": {
+    "chars": 309,
+    "audio_s": 23.12,
+    "median_ms": 745.0,
+    "spread_ms": 64.6
+   },
+   "10": {
+    "chars": 441,
+    "audio_s": 32.16,
+    "median_ms": 916.4,
+    "spread_ms": 136.3
+   },
+   "14": {
+    "chars": 627,
+    "audio_s": 45.12,
+    "median_ms": 907.9,
+    "spread_ms": 67.1
+   }
+  },
+  "parakeet": {
+   "1": {
+    "chars": 42,
+    "audio_s": 3.12,
+    "median_ms": 10.6,
+    "spread_ms": 1.3
+   },
+   "2": {
+    "chars": 95,
+    "audio_s": 6.48,
+    "median_ms": 17.6,
+    "spread_ms": 3.2
+   },
+   "4": {
+    "chars": 189,
+    "audio_s": 12.96,
+    "median_ms": 31.1,
+    "spread_ms": 181.5
+   },
+   "7": {
+    "chars": 315,
+    "audio_s": 23.12,
+    "median_ms": 49.1,
+    "spread_ms": 5.4
+   },
+   "10": {
+    "chars": 440,
+    "audio_s": 32.16,
+    "median_ms": 70.9,
+    "spread_ms": 8.0
+   },
+   "14": {
+    "chars": 630,
+    "audio_s": 45.12,
+    "median_ms": 104.2,
+    "spread_ms": 6.0
+   }
+  }
+ }
+}

@@ -1,0 +1,12 @@
+2026-10-26T01:53:10Z
+--- compute-apps AFTER ---
+pid, used_gpu_memory [MiB]
+4366, 39862 MiB
+51728, 1494 MiB
+51820, 451 MiB
+55726, 9289 MiB
+55814, 6047 MiB
+56432, 1300 MiB
+3596925, 13719 MiB
+MemAvailable:   25607160 kB
+some avg10=0.24 avg60=0.38 avg300=0.14 total=2867321

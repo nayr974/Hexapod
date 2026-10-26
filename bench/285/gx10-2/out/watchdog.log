@@ -1,0 +1,32 @@
+2026-10-26T01:50:05.961Z  ========================================================================
+2026-10-26T01:50:05.962Z  watchdog START  self_pid=3596100  guarding unit=stt-granite.service (awaiting MainPID)
+2026-10-26T01:50:05.963Z    THRESHOLD MemAvailable        < 16.00 GiB   -> SIGKILL
+2026-10-26T01:50:05.963Z    THRESHOLD pressure_some_avg10 > 20.00       -> SIGKILL
+2026-10-26T01:50:05.963Z    poll interval 0.250 s   log /home/ryan/bench-archive/285/watchdog.log
+2026-10-26T01:50:05.972Z  mlockall OK -- watchdog pages are pinned, it will not be swapped out
+2026-10-26T01:50:05.972Z  awaiting MainPID of stt-granite.service (up to 900 s). The guard is up; the load may now start.
+2026-10-26T01:50:22.388Z  resolved stt-granite.service MainPID=3596475 after 16.4 s -- now guarding it
+2026-10-26T01:50:22.390Z    guarding CONTAINER stt-granite -- kill is `docker kill`, not os.kill
+2026-10-26T01:50:22.390Z    dwell 3 consecutive samples (0.75 s) before acting
+2026-10-26T01:58:39.995Z  guarded pid 3596475 exited on its own after 1988 samples / 497.6 s -- no action taken
+2026-10-26T01:58:40.002Z  watchdog DONE (clean). worst MemAvailable 24.30 GiB, worst pressure 2.17
+2026-10-26T01:58:51.151Z  ========================================================================
+2026-10-26T01:58:51.152Z  watchdog START  self_pid=3601756  guarding pid=3601583
+2026-10-26T01:58:51.152Z    THRESHOLD MemAvailable        < 16.00 GiB   -> SIGKILL
+2026-10-26T01:58:51.152Z    THRESHOLD pressure_some_avg10 > 20.00       -> SIGKILL
+2026-10-26T01:58:51.153Z    poll interval 0.250 s   log /home/ryan/bench-archive/285/watchdog.log
+2026-10-26T01:58:51.155Z  mlockall OK -- watchdog pages are pinned, it will not be swapped out
+2026-10-26T01:58:51.155Z    guarding CONTAINER hexapod-285-granite-F -- kill is `docker kill`, not os.kill
+2026-10-26T01:58:51.156Z    dwell 3 consecutive samples (0.75 s) before acting
+2026-10-26T02:12:02.796Z  guarded pid 3601583 exited on its own after 3161 samples / 791.6 s -- no action taken
+2026-10-26T02:12:02.798Z  watchdog DONE (clean). worst MemAvailable 24.41 GiB, worst pressure 0.80
+2026-10-26T02:12:24.970Z  ========================================================================
+2026-10-26T02:12:24.992Z  watchdog START  self_pid=3610062  guarding unit=stt-granite.service (awaiting MainPID)
+2026-10-26T02:12:24.993Z    THRESHOLD MemAvailable        < 16.00 GiB   -> SIGKILL
+2026-10-26T02:12:24.993Z    THRESHOLD pressure_some_avg10 > 20.00       -> SIGKILL
+2026-10-26T02:12:24.993Z    poll interval 0.250 s   log /home/ryan/bench-archive/285/watchdog.log
+2026-10-26T02:12:24.995Z  mlockall OK -- watchdog pages are pinned, it will not be swapped out
+2026-10-26T02:12:24.996Z  awaiting MainPID of stt-granite.service (up to 900 s). The guard is up; the load may now start.
+2026-10-26T02:12:25.347Z  resolved stt-granite.service MainPID=3610085 after 0.4 s -- now guarding it
+2026-10-26T02:12:25.347Z    guarding CONTAINER stt-granite -- kill is `docker kill`, not os.kill
+2026-10-26T02:12:25.347Z    dwell 3 consecutive samples (0.75 s) before acting

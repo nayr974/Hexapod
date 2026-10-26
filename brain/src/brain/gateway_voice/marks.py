@@ -63,6 +63,7 @@ from ..row_keys import (
     MARKS_FIRST_HEARD_ANCHOR,
     MARKS_MIC,
     MARKS_SECOND_PASS_CHARS,
+    MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
@@ -427,7 +428,7 @@ def build_turn_marks_row(
            for k in (MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS,
                      MARKS_STREAMING_CHARS, MARKS_SECOND_PASS_CHARS,
                      MARKS_TEXTS_DIFFER, MARKS_SECOND_PASS_TRUNCATED,
-                     MARKS_SECOND_PASS_STATUS)},
+                     MARKS_SECOND_PASS_STATUS, MARKS_SECOND_PASS_MODEL)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },
