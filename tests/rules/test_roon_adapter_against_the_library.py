@@ -38,6 +38,73 @@ from roonapi import RoonApi
 
 REAL = {n for n, _ in inspect.getmembers(RoonApi) if not n.startswith("_")}
 
+#: ==========================================================================
+#: 286: THE DOUBLE IS A SECOND SPELLER, AND THIS ONE AGREED WITH THE CODE
+#: AGAINST THE CORE.
+#: ==========================================================================
+#:
+#: `search` sent `"search_input": query` and the arm below asserted
+#: `first["search_input"] == "harvest"`, so the suite certified the
+#: misspelling instead of catching it, and every music search Ryan made for
+#: eight days searched for the empty string. The double accepted the key
+#: because it accepted ANY key: `self.calls.append(("browse_browse",
+#: dict(opts)))` records a request without ever asking whether it is one Roon
+#: would understand. A double that accepts anything cannot refute anything.
+#:
+#: **THE SOURCE.** `roonapi` 0.1.6 is a pass-through here -- `browse_browse`
+#: is `return self._request(SERVICE_BROWSE + "/browse", opts)` and the string
+#: `input` does not appear anywhere in the installed package's six modules --
+#: so the field set is not the library's to document and the library names its
+#: reference in that method's own docstring:
+#: https://github.com/RoonLabs/node-roon-api-browse/blob/master/lib.js
+#: (read 2026-10-26, 9,944 bytes, sha256
+#: d2d73296ae019eb35c1edf100291f97f9d0f7f478d2d6ae04f6fa09bebd06c64). The
+#: `@param` lines of `RoonApiBrowse.prototype.browse` are these nine and no
+#: others; `input` is "Input from the input box"; `count` belongs to
+#: `prototype.load` ("Number of items to load. Defaults to 100.") and is NOT a
+#: browse field, which is why 286 dropped it from the search request rather
+#: than writing an exception into this set. An exception here is how the next
+#: `search_input` gets in.
+BROWSE_REQUEST_FIELDS = frozenset({
+    "hierarchy", "multi_session_key", "item_key", "input",
+    "zone_or_output_id", "pop_all", "pop_levels", "refresh_list",
+    "set_display_offset"})
+
+#: The `opts.hierarchy` values the same comment block lists.
+BROWSE_HIERARCHIES = frozenset({
+    "browse", "playlists", "settings", "internet_radio", "albums", "artists",
+    "genres", "composers", "search"})
+
+
+class UndocumentedBrowseRequest(AssertionError):
+    """A browse request Roon's own API description does not describe."""
+
+
+def check_browse_request(opts):
+    """Refuse a browse request Roon would not understand. 286 step 2.
+
+    Its own module-level function so an arm can drive it with a bad request
+    directly: an instrument is seen to fail before it is trusted, and the
+    instrument here is the refusal, not the adapter.
+    """
+    unknown = sorted(set(opts) - BROWSE_REQUEST_FIELDS)
+    if unknown:
+        raise UndocumentedBrowseRequest(
+            f"browse opts carry {unknown} -- not fields of Roon's browse "
+            f"request; it documents {sorted(BROWSE_REQUEST_FIELDS)}. A core "
+            f"IGNORES an unknown field, so this is a silent wrong answer in "
+            f"production (286: `search_input` searched for nothing)")
+    if "hierarchy" not in opts:
+        raise UndocumentedBrowseRequest("browse opts carry no `hierarchy`")
+    if opts["hierarchy"] not in BROWSE_HIERARCHIES:
+        raise UndocumentedBrowseRequest(
+            f"hierarchy {opts['hierarchy']!r} is not one Roon documents")
+    #: lib.js, verbatim: "It is not valid to provide `pop_all` and `item_key`
+    #: at the same time".
+    if opts.get("pop_all") and "item_key" in opts:
+        raise UndocumentedBrowseRequest(
+            "`pop_all` and `item_key` in one browse request")
+
 
 class GeneratedRoonApi:
     """Only what the installed `RoonApi` has, answering from a script."""
@@ -66,6 +133,10 @@ class GeneratedRoonApi:
     # -- the three the adapter is allowed to use, each recorded ---------------
 
     def browse_browse(self, opts):
+        #: **BEFORE THE CALL IS RECORDED, NOT AFTER.** A refused request must
+        #: not reach `calls`, or an arm counting browses would count one the
+        #: core would have thrown away.
+        check_browse_request(dict(opts))
         self.calls.append(("browse_browse", dict(opts)))
         return self._script.pop(0) if self._script else {"list": {"count": 1}}
 
@@ -123,6 +194,65 @@ def test_search_media_IS_NOT_ON_THE_INSTALLED_LIBRARY_AT_ALL():
         "_first_zone_id is a positional pick out of a listing and 221 removed it")
 
 
+def test_THE_DOUBLE_REFUSES_THE_FIELD_THAT_SURVIVED_EIGHT_DAYS_OF_GREEN():
+    """**286, AND THE REFUSAL IS DRIVEN BEFORE ANYTHING IS BUILT ON IT.**
+
+    The request the adapter sent until 2026-10-26, handed straight to the
+    check. If this passes silently the rest of this file is decoration again:
+    a double that accepts any key is exactly how `search_input` reached
+    production and stayed there under nineteen green arms.
+    """
+    sent_until_286 = {"hierarchy": "search", "zone_or_output_id": "z1",
+                      "multi_session_key": "z1", "search_input": "harvest",
+                      "pop_all": True, "count": 100}
+    with pytest.raises(UndocumentedBrowseRequest) as caught:
+        check_browse_request(sent_until_286)
+    #: BOTH undocumented keys named, so the message is the correction.
+    assert "'count'" in str(caught.value) and "'search_input'" in str(caught.value)
+
+    #: And the same request with the one field corrected still fails on
+    #: `count`, which is a `load` field: the set has no exception in it.
+    with pytest.raises(UndocumentedBrowseRequest):
+        check_browse_request({**{k: v for k, v in sent_until_286.items()
+                                 if k != "search_input"}, "input": "harvest"})
+
+    #: The positive control: what the adapter sends now.
+    check_browse_request({"hierarchy": "search", "zone_or_output_id": "z1",
+                          "multi_session_key": "z1", "input": "harvest",
+                          "pop_all": True})
+
+
+def test_THE_DOUBLE_REFUSES_THE_TWO_OTHER_THINGS_lib_js_DECLARES_INVALID():
+    """A missing or unknown `hierarchy`, and lib.js's one stated conflict:
+    "It is not valid to provide `pop_all` and `item_key` at the same time"."""
+    with pytest.raises(UndocumentedBrowseRequest):
+        check_browse_request({"input": "x"})
+    with pytest.raises(UndocumentedBrowseRequest):
+        check_browse_request({"hierarchy": "libary"})
+    with pytest.raises(UndocumentedBrowseRequest):
+        check_browse_request({"hierarchy": "search", "pop_all": True,
+                              "item_key": "k1"})
+
+
+def test_EVERY_BROWSE_THE_ADAPTER_MAKES_PASSES_THE_DOUBLES_CHECK():
+    """The check is not an unreached branch: a whole search-and-play walk is
+    driven through it and every request it issues is one Roon documents."""
+    api = GeneratedRoonApi(loads=[
+        CATEGORIES,
+        _items({"title": "Harvest", "item_key": "k1"}),
+        _items({"title": "Play Now", "hint": "action", "item_key": "now"})])
+    a = adapter(api)
+    (found,) = a.search("Kitchen", "harvest", "album", 1)
+    assert a.play_key("Kitchen", found["key"]) is True
+    browsed = api.browsed()
+    #: The search, the category entered, the item, the action: four, and the
+    #: count is asserted so a walk that stopped early cannot pass this arm by
+    #: checking nothing.
+    assert len(browsed) == 4
+    for opts in browsed:
+        assert set(opts) <= BROWSE_REQUEST_FIELDS, sorted(set(opts))
+
+
 # ----------------------------------------------------------------- searching
 
 
@@ -144,7 +274,12 @@ def test_SEARCH_BROWSES_THE_NAMED_ZONE_AND_RETURNS_KEYS_THAT_NAME_THEIR_HIERARCH
     #: session -- a browse session is stateful and an unreset one is the
     #: cross-call contamination this adapter would otherwise carry.
     assert first["hierarchy"] == "search" and first["pop_all"] is True
-    assert first["search_input"] == "harvest"
+    #: **THE FIELD THE LIBRARY'S OWN REFERENCE SPELLS** (286). This line read
+    #: `first["search_input"] == "harvest"` until 2026-10-26 and was green for
+    #: eight days over a request that searched for nothing.
+    assert first["input"] == "harvest"
+    assert "search_input" not in first, (
+        "the query went back into a field Roon's browse request does not have")
     #: THE ZONE, RESOLVED BY NAME, on every call. Not the first in the listing.
     assert first["zone_or_output_id"] == "z1"
     #: AND THE SECOND BROWSE ENTERS THE CATEGORY FOR THE KIND ASKED FOR.
@@ -177,7 +312,9 @@ def test_A_MISSING_CATEGORY_NAMES_WHAT_THE_CORE_DID_OFFER():
     The category headings are Roon's, not ours, and gx10-2 has no core to check
     them against. An empty list would read identically to "no matches" and the
     mistake would be unfalsifiable afterwards; naming what the core offered
-    makes the FIRST live call diagnostic.
+    makes the FIRST live call diagnostic. **286 changed which refusal this
+    lands on** -- `Albums` is now an observed title, so an absence is
+    `NoResultsError` -- and NOT what it carries, which is the point of the arm.
     """
     api = GeneratedRoonApi(loads=[_items({"title": "Composers", "item_key": "c"})])
     with pytest.raises(LookupError) as exc:
@@ -372,24 +509,112 @@ def test_AN_ANSWERED_EMPTY_PAGE_IS_NOT_A_TIMEOUT():
 
 def test_A_MISSING_HEADING_STILL_NAMES_WHAT_THE_CORE_DID_OFFER():
     """The only one of the three that is evidence about `SEARCH_CATEGORY`,
-    and no call in the record has ever produced it -- none got this far."""
+    and no call in the record has ever produced it -- none got this far.
+
+    **286 narrowed it to the UNOBSERVED title.** The kind asked for is
+    `playlist` now rather than `track`, because `Tracks` is a word the core
+    has since said to us and its absence can no longer be evidence about our
+    spelling; `Playlists` is the one that still can be.
+    """
     api = GeneratedRoonApi(loads=[_items({"title": "Songs", "item_key": "c1"},
                                          {"title": "Records", "item_key": "c2"})])
 
     with pytest.raises(roon.HeadingMissingError) as caught:
-        adapter(api).search("Kitchen", "anything", "track", 5)
+        adapter(api).search("Kitchen", "anything", "playlist", 5)
 
     assert "Records, Songs" in str(caught.value), "what the core offered, sorted"
-    assert "'Tracks'" in str(caught.value), "and what was asked for"
+    assert "'Playlists'" in str(caught.value), "and what was asked for"
 
 
-def test_THE_FOUR_CATEGORY_TITLES_ARE_STILL_UNOBSERVED_AND_UNCHANGED():
-    """**3b DOES NOT GUESS.** There is no successful search page anywhere in
-    the record, so the core has never told us what it calls these headings.
-    `SEARCH_CATEGORY` is neither confirmed nor refuted and is left exactly as
-    221 wrote it; what 3b fixes is the reporting, not the titles."""
+def test_THREE_OF_THE_FOUR_TITLES_ARE_NOW_THE_CORES_OWN_WORDS_AND_NONE_CHANGED():
+    """**286 STEP 1 OBSERVED THE PAGE 256 COULD NOT, AND THE GUESS WAS RIGHT.**
+
+    gx10-1's probe browsed hierarchy `search` with `input: "Ninajirachi"`
+    against Ryan's live core at 00:32Z on 2026-10-26 and read six items:
+    `Ninajirachi` (2 Albums), `Artists`, `Albums`, `Composers`, `Tracks`,
+    `Works` (results 286 section 1.6). `Tracks`, `Albums` and `Artists` match
+    letter for letter, so no value here changes; `Playlists` was not on the
+    page and section 1.7 is why that is NOT evidence it is misspelled -- the
+    page carries only categories that have hits.
+    """
     assert roon.SEARCH_CATEGORY == {"track": "Tracks", "album": "Albums",
                                     "artist": "Artists", "playlist": "Playlists"}
+    assert roon.SEARCH_CATEGORY_OBSERVED == {"Tracks", "Albums", "Artists"}
+    #: **AN ENTRY HERE IS A MEASUREMENT AND NOT A GUESS.** Every observed
+    #: title is one of ours, and the unobserved one is named rather than
+    #: quietly promoted; `Playlists` joins the set when a page carrying it is
+    #: read, which no step has read.
+    assert roon.SEARCH_CATEGORY_OBSERVED <= set(roon.SEARCH_CATEGORY.values())
+    assert "Playlists" not in roon.SEARCH_CATEGORY_OBSERVED
+
+
+#: 286, section 1.7's fourth case: a search page lists only the categories
+#: that HAVE hits, so once the request carried a real query an absent heading
+#: stopped meaning what `heading_missing` says it means.
+
+A_REAL_PAGE = _items({"title": "Ninajirachi", "subtitle": "2 Albums"},
+                     {"title": "Artists", "subtitle": "1 Result",
+                      "item_key": "cat-artist"},
+                     {"title": "Albums", "subtitle": "43 Results",
+                      "item_key": "cat-album"},
+                     {"title": "Composers", "subtitle": "1 Result",
+                      "item_key": "cat-composer"},
+                     {"title": "Tracks", "subtitle": "43 Results",
+                      "item_key": "cat-track"},
+                     {"title": "Works", "subtitle": "20 Results",
+                      "item_key": "cat-work"})
+
+
+def test_AN_OBSERVED_CATEGORY_MISSING_FROM_A_REAL_PAGE_IS_NO_RESULTS():
+    """**THE FOURTH CASE, AND IT IS 256's CONFLATION IN A NEW SHAPE.**
+
+    The page is gx10-1's measured one with `Albums` taken off it -- his
+    library having no matching album. Before this the answer was
+    `heading_missing`, "the core offered no 'Albums' heading", which says our
+    constant is wrong when the constant is the core's own word. `Albums` is in
+    `SEARCH_CATEGORY_OBSERVED`, so the absence can only be "nothing matched".
+    """
+    page = _items(*[i for i in A_REAL_PAGE["items"] if i["title"] != "Albums"])
+    api = GeneratedRoonApi(loads=[page])
+
+    with pytest.raises(roon.NoResultsError) as caught:
+        adapter(api).search("Kitchen", "Ninajirachi", "album", 5)
+
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_NO_RESULTS
+    #: **THE EVIDENCE RIDES ALONG ANYWAY**, so a title that really did go
+    #: stale is still correctable from the refusal.
+    assert "'Albums'" in str(caught.value) and "Composers" in str(caught.value)
+
+
+def test_AN_UNOBSERVED_CATEGORY_MISSING_FROM_THE_SAME_PAGE_IS_STILL_HEADING_MISSING():
+    """The complement, and the reason the split is a SET and not a date.
+
+    `Playlists` is a word no core has ever printed for us, so its absence is
+    "no playlists matched" OR "we spell it wrong" and nothing on the page
+    tells them apart. Saying `no_results` here would be asserting a title we
+    have never read; `heading_missing` keeps it falsifiable, and the
+    discriminator is a search whose results DO include a playlist.
+    """
+    api = GeneratedRoonApi(loads=[A_REAL_PAGE])
+
+    with pytest.raises(roon.HeadingMissingError) as caught:
+        adapter(api).search("Kitchen", "Ninajirachi", "playlist", 5)
+
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_HEADING_MISSING
+    assert "'Playlists'" in str(caught.value)
+
+
+def test_AN_OBSERVED_CATEGORY_THAT_IS_ON_THE_PAGE_IS_STILL_ENTERED():
+    """The positive control the two above need: the new branch must not have
+    turned a page that HAS the heading into a refusal."""
+    api = GeneratedRoonApi(loads=[
+        A_REAL_PAGE,
+        _items({"title": "Ninajirachi", "subtitle": "2 Albums",
+                "item_key": "k1"})])
+    got = adapter(api).search("Kitchen", "Ninajirachi", "artist", 5)
+    assert got == [{"key": "search:1:k1", "title": "Ninajirachi",
+                    "subtitle": "2 Albums"}]
+    assert api.browsed()[1]["item_key"] == "cat-artist"
 
 
 @pytest.mark.parametrize(("exc", "slug"), [

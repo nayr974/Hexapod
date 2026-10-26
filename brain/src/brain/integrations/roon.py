@@ -269,8 +269,30 @@ SEARCH_TYPES = ("track", "album", "artist", "playlist")
 #: "the core said there were no matches" were one refusal, so Ryan heard that
 #: searching was broken when at least half the time his library simply had
 #: nothing.
+#:
+#: **286 STEP 1 (2026-10-26): THREE OF THE FOUR ARE NOW THE CORE'S OWN WORDS
+#: AND NOTHING HERE CHANGED.** gx10-1's probe browsed hierarchy `search` with
+#: `input: "Ninajirachi"` against Ryan's live core and read a six-item page
+#: (results 286 section 1.6): `Ninajirachi` (2 Albums), `Artists`, `Albums`,
+#: `Composers`, `Tracks`, `Works`. `Tracks`, `Albums` and `Artists` match
+#: letter for letter, so the guess was right and the values stand unedited.
 SEARCH_CATEGORY = {"track": "Tracks", "album": "Albums",
                    "artist": "Artists", "playlist": "Playlists"}
+#: **WHICH OF THEM THE CORE HAS ACTUALLY SAID, AND IT IS A DISCRIMINATOR AND
+#: NOT A DECORATION** (286 step 2, from results 286 sections 1.6 and 1.7).
+#:
+#: The page above lists only categories that HAVE hits -- every heading on it
+#: carried a non-zero count in its subtitle and not one carried a zero -- so a
+#: heading's ABSENCE means "nothing in that category matched", not "we spell it
+#: wrong". For a title the core has said to us, those two readings are no
+#: longer tied: `Albums` missing from a page that answered is his library
+#: having no matching album, which is `no_results` and not a fault. For a title
+#: it has never said -- `Playlists`, which no measured page has carried -- the
+#: two are still tied and `heading_missing` is the honest answer, because the
+#: one query measured cannot tell them apart and the discriminator is a search
+#: whose results DO include a playlist. Adding a title here is a MEASUREMENT:
+#: it says the core printed that word on a page we read.
+SEARCH_CATEGORY_OBSERVED = frozenset({"Tracks", "Albums", "Artists"})
 #: **THE ONE CORE TITLE THE RECORD DOES CONTAIN**, unlike the four above:
 #: `No Results` came back in 3 of 6 post-221 calls at ~101 ms, which is the
 #: core answering promptly that it found nothing. Matched case-insensitively
@@ -642,9 +664,25 @@ class RoonAdapter:
         zid = self._require_zone(api, zone)
         gen = self._search_gen.get(str(zid), 0) + 1
         self._search_gen[str(zid)] = gen
+        #: **286: THE QUERY TRAVELS AS `input`, AND IT USED TO TRAVEL AS
+        #: `search_input`, WHICH ROON'S BROWSE REQUEST DOES NOT HAVE.**
+        #: node-roon-api-browse's `lib.js` -- the reference `roonapi`'s own
+        #: `browse_browse` docstring names -- documents nine `opts` fields and
+        #: `input` ("Input from the input box") is the only one that carries a
+        #: user string; `count` is a `load` field, not a `browse` one, and is
+        #: gone with the misspelling. A core handed an unknown field does not
+        #: refuse it, it IGNORES it, so every search Ryan ever made was a
+        #: search for the empty string: measured on his own core at 00:32Z on
+        #: 2026-10-26, `search_input` answering a one-item `No Results` page in
+        #: 100.6 ms -- identical to the search root browsed with no input at
+        #: all -- where `input`, one query and 100 ms away, answered with six
+        #: real categories over his library (results 286 sections 1.3 to 1.6).
+        #: The test double spelled it wrong too, which is why a suite of
+        #: nineteen arms was green over it; `GeneratedRoonApi.browse_browse`
+        #: now refuses any field outside Roon's documented set.
         opts = {"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
                 "multi_session_key": str(zid),
-                "search_input": query, "pop_all": True, "count": BROWSE_PAGE}
+                "input": query, "pop_all": True}
         api.browse_browse(opts)
         #: 256 step 3b: the PAGE and not just its items, so a core that did
         #: not answer is distinguishable from one that answered emptily.
@@ -677,6 +715,23 @@ class RoonAdapter:
                 #: relay: he asked for something his library does not have.
                 raise NoResultsError(
                     f"the core found nothing matching that {kind}")
+            #: **286: A CATEGORY THE CORE HAS NAMED TO US IS ABSENT BECAUSE IT
+            #: HAD NO HITS, NOT BECAUSE WE SPELL IT WRONG** (results 286
+            #: section 1.7, written for this step). The search page carries
+            #: only categories WITH results, so once `input` landed, asking for
+            #: an album the library does not have would have raised
+            #: `heading_missing` -- "the core offered no 'Albums' heading" --
+            #: which is 256's conflation back again in a new shape and reads to
+            #: Ryan as a broken search. The offered list rides along either
+            #: way, so neither answer loses the evidence that would correct it.
+            #: `titles` must be non-empty: an answered page with NO headings
+            #: at all is a shape nothing has explained, and it is neither "his
+            #: library has no album" nor "our title is wrong". It keeps 256's
+            #: answer unchanged rather than gaining a claim from this step.
+            if titles and want in SEARCH_CATEGORY_OBSERVED:
+                raise NoResultsError(
+                    f"the core's search found nothing under {want!r}; "
+                    f"it offered: {offered}")
             raise HeadingMissingError(
                 f"the core's search offered no {want!r} heading; it offered: {offered}")
         api.browse_browse({"hierarchy": SEARCH_HIERARCHY, "zone_or_output_id": zid,
@@ -956,6 +1011,15 @@ class HeadingMissingError(LookupError):
     `SEARCH_CATEGORY`.** Its message carries what the core DID offer, which
     is what a later reader needs to correct the four titles -- and which no
     call in the record has ever produced, because none got this far.
+
+    **286 NARROWED IT TO THE TITLES THE CORE HAS NEVER SAID.** A search page
+    lists only the categories that have hits (results 286 section 1.7), so an
+    absent heading is ambiguous exactly once: when we have never read that word
+    off a page of the core's. For the three in `SEARCH_CATEGORY_OBSERVED` the
+    ambiguity is gone and the answer is `NoResultsError`; this class now means
+    "the title we asked for is unconfirmed AND absent", which today is
+    `Playlists` alone, and the discriminator that would settle it is a search
+    whose results include a playlist.
     """
 
 

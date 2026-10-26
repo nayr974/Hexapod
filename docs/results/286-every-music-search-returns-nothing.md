@@ -434,3 +434,260 @@ the only thing entered was a category listing.
    contains the word; the real reading was 0 pytest processes out of 1 hit.
    The answer was right and the instrument was not.
 
+---
+
+## gx10-2, step 2: the field, verified at the source, and the double corrected
+
+Worker: gx10-2's subagent for 286 step 2 (one subagent per brief, decision 114
+as amended), box `gx10-2`, clock `America/Vancouver`, every stamp below written
+as UTC read from this box in the same call as the sentence quoting it. Base
+`origin/main` `f1d92ce0` after `git fetch && git rebase`, worktree
+`/home/ryan/build/wt-269`, branch `wt/281-names`, live venv
+(`UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv`, `UV_NO_SYNC=1`),
+PYTHONPATH over the four src dirs, `brain.__file__` asserted inside the
+worktree before the first run
+(`/home/ryan/build/wt-269/brain/src/brain/__init__.py`). Premises re-read
+against origin at that base: the brief at `a62a173c` (unchanged at `f1d92ce0`),
+gx10-1's step 1 section 1.7, `CLAUDE.md`, `docs/CURRENT.md`.
+
+Figures gx10-1 measured against Ryan's live core are cited to their section and
+are NOT re-measured here: gx10-2 has no Roon core and never will. Everything
+else below is measured on this box.
+
+### 2.1 The brief's step 1 cannot be done as written, and the answer is better than the question
+
+The brief asks me to "read `roonapi`'s installed source ... for every place it
+fills a browse request from a user string (`play_media`, `browse_by_path`,
+their helpers) and record the field NAME it uses".
+
+**THERE IS NO SUCH PLACE. THE STRING `input` DOES NOT OCCUR ANYWHERE IN THE
+INSTALLED PACKAGE.** The command and its denominator, both printed:
+
+```
+$ P=/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/roonapi
+$ ls $P/*.py | wc -l            -> 6   (constants, discovery, __init__,
+                                        roonapi, roonapisocket, soodmessage)
+$ grep -n "input" $P/*.py       -> exit 1, no lines
+$ grep -n "def browse_by_path" $P/roonapi.py   -> no match
+```
+
+`roonapi` 0.1.6 (version from the venv's own `roonapi-0.1.6.dist-info`;
+`roonapi/roonapi.py` blob `484136d5`) is a PASS-THROUGH at this boundary.
+`RoonApi.browse_browse` is two lines, `return self._request(SERVICE_BROWSE +
+"/browse", opts)`, and the dict we build is the dict the core receives.
+`browse_by_path` does not exist in this version at all. The one place the
+library turns a user string into anything is `play_media`, and it does it by
+WALKING: it browses the `browse` hierarchy from the root and compares
+`item["title"] == element` page by page -- no search field, no query, which is
+exactly why 221 could not use it for a search and gave it its own
+`play_path` argument.
+
+So the library cannot answer "what is the field called", and it does not try
+to: it names its reference in `browse_browse`'s own docstring, twice, and
+**that is the source this step uses**:
+`https://github.com/RoonLabs/node-roon-api-browse/blob/master/lib.js`,
+fetched 2026-10-26, 9,944 bytes, sha256
+`d2d73296ae019eb35c1edf100291f97f9d0f7f478d2d6ae04f6fa09bebd06c64`. The
+`@param` lines of `RoonApiBrowse.prototype.browse` are exactly nine:
+
+| field | the file's own words |
+| --- | --- |
+| `hierarchy` (required) | "The hierarchy is being browsed", one of nine values, `search` among them |
+| `multi_session_key` | several simultaneous browses of one hierarchy |
+| `item_key` | "The key from an `Item`" |
+| **`input`** | **"Input from the input box"** |
+| `zone_or_output_id` | "Zone ID. This is required for any playback-related functionality to work." |
+| `pop_all` | "True to pop all levels but the first" |
+| `pop_levels` | "If set, pop n levels" |
+| `refresh_list` | "If set, refresh the list contents" |
+| `set_display_offset` | update the display offset before the browse |
+
+`search_input` is not among them, and neither is `count`, which belongs to
+`prototype.load` ("Number of items to load. Defaults to 100."). **Both say
+`input`, so the brief's condition is met and `search` sends `input`** --
+and gx10-1 had already proved it on the core three hours earlier, which is
+stronger evidence than any README: `input` six categories, `search_input` the
+empty-query page, 100 ms apart (section 1.6).
+
+**THE BRIEF'S SENTENCE THAT I COULD NOT CONFIRM, AND IT DOES NOT MATTER.** It
+glosses `input` as "used wherever an item carries `input_prompt`". `lib.js`
+documents `input_prompt` on `Item` and says "If loading this item requires
+user input, then input_prompt will be populated" -- it never ties `input` to
+it, and gx10-1 measured every item on every page carrying `input_prompt:
+null` while `input` worked anyway (section 1.3, reading 3). The field is right;
+the reason given for it is not. Recorded, not acted on.
+
+### 2.2 What changed in `brain/src/brain/integrations/roon.py`
+
+Cited by SYMBOL, not line: that file moved under this edit.
+
+1. **`RoonAdapter.search`'s first browse carries `"input": query`.** It carried
+   `"search_input": query`.
+2. **`count` is gone from that same browse.** It is a `load` field (2.1), the
+   core ignores it exactly as it ignored `search_input`, and the `browse_load`
+   that follows already carries `count=BROWSE_PAGE`. It is dropped rather than
+   written into the double's allowed set, because an exception in a refusal
+   set is how the next `search_input` gets in. **This is the one way the
+   landed request differs from the opts gx10-1 measured working** (its call 2
+   carried `count`); the request is otherwise identical and gx10-1's step 3 is
+   the live confirmation.
+3. **`SEARCH_CATEGORY_OBSERVED`, a new frozenset: `{"Tracks", "Albums",
+   "Artists"}`.** See 2.4. `SEARCH_CATEGORY`'s four values are UNCHANGED.
+4. **`search`'s missing-heading branch** answers `NoResultsError` instead of
+   `HeadingMissingError` when the wanted title is observed AND the core
+   offered at least one heading. See 2.4.
+5. Comment blocks: the 256 block above `SEARCH_CATEGORY` gains a dated 286
+   paragraph (nothing rewritten, per the brief), `HeadingMissingError`'s
+   docstring says what it now means, and the browse site carries why.
+
+### 2.3 The double refuses, and the pre-fix code was SEEN to fail it
+
+`tests/rules/test_roon_adapter_against_the_library.py`. The brief's reading of
+why this survived is exact and worth keeping in one sentence: the pin asserted
+`first["search_input"] == "harvest"` and `GeneratedRoonApi.browse_browse` was
+`self.calls.append(("browse_browse", dict(opts)))` -- **it recorded any key
+handed to it**, so the double and the code agreed with each other against the
+core and nineteen arms were green over a request that searched for nothing.
+
+Added: `BROWSE_REQUEST_FIELDS` (the nine, with the URL, the date, the byte
+count and the sha256 in the comment above it), `BROWSE_HIERARCHIES` (the nine
+documented values), `UndocumentedBrowseRequest`, and
+`check_browse_request(opts)` -- a module-level function so an arm can drive the
+refusal directly rather than only through the adapter. `browse_browse` calls it
+BEFORE appending to `calls`, so a refused request cannot be counted as one the
+core received. It refuses three things, all from `lib.js`: a key outside the
+nine, a missing or unknown `hierarchy`, and `pop_all` together with `item_key`
+("It is not valid to provide `pop_all` and `item_key` at the same time").
+
+**THE INSTRUMENT WAS SEEN TO FAIL FIRST.** The fixed `roon.py` was copied aside
+and the file restored to origin's (`git checkout -- brain/src/.../roon.py`,
+`git diff --stat` printed to prove only the test file differed), and the new
+test file run against the PRE-FIX adapter:
+
+```
+18 failed, 22 passed in 0.49s
+UndocumentedBrowseRequest: browse opts carry ['count', 'search_input'] --
+not fields of Roon's browse request; it documents ['hierarchy', 'input',
+'item_key', 'multi_session_key', 'pop_all', 'pop_levels', 'refresh_list',
+'set_display_offset', 'zone_or_output_id'] ...
+```
+
+Every search and play arm in the file reds on the pre-fix request, which is
+the defect reproduced on the pre-fix code and not merely a new arm added
+green. With the fix restored: **40 passed**, and with
+`tests/rules/test_roon_transport.py` beside it, 64 passed.
+
+New arms: the pre-fix request handed to `check_browse_request` and refused
+with BOTH undocumented keys named; the same request with only the field name
+corrected, still refused on `count` (the set has no exception in it); the
+request as it now stands, accepted, as the positive control; the three
+`lib.js` invalidities; a whole search-and-play walk asserting all FOUR of its
+browses are subsets of the documented nine; and the pin, now
+`first["input"] == "harvest"` plus `"search_input" not in first`.
+
+**AND A SECOND SPELLER THIS STEP DID NOT FIX, NAMED RATHER THAN LEFT.**
+`RoonAdapter._load`'s `browse_load` opts carry `zone_or_output_id` and
+`item_key`, and `prototype.load` documents NEITHER (its six are
+`set_display_offset`, `level`, `offset`, `count`, `hierarchy`,
+`multi_session_key`). They are the same class of fault as `count` on a browse.
+They are left alone and no load-side check is added, because gx10-1's probe
+drove exactly those load opts against the live core five times and got real
+pages back (section 1.6), so removing them is a change no measurement here
+supports and one this box cannot test. It is a brief's worth of work, not a
+passenger on this one.
+
+### 2.4 Section 1.7's fourth case, which is the one piece of real design here
+
+Step 1 handed this step a case and it is 256's conflation in a new shape. The
+search page lists only categories that HAVE hits -- every heading on gx10-1's
+six-item page carried a non-zero count and not one carried a zero -- so once
+the request carried a real query, `roon_search(type="album")` for an album the
+library lacks would raise `HeadingMissingError`: "the core's search offered no
+'Albums' heading". That sentence says our constant is wrong about a word that
+is the core's own, and Ryan hears "the search is broken" for "you don't own
+it", which is exactly what 256 step 3b split apart.
+
+The discriminator is whether the core has ever SAID the word to us.
+`SEARCH_CATEGORY_OBSERVED` holds the three it has (`Tracks`, `Albums`,
+`Artists`, read off the page in section 1.6 by exact match), and an entry there
+is a measurement, not a guess -- an arm asserts the set is a subset of
+`SEARCH_CATEGORY`'s values and that `Playlists` is NOT in it.
+
+- wanted title observed, page offered other headings -> `NoResultsError`
+  (`no_results`): nothing in that category matched.
+- wanted title NOT observed (today `Playlists` alone) -> `HeadingMissingError`
+  unchanged: the two readings are still tied, and section 1.7's discriminator
+  is a search whose results DO include a playlist, which no step has run.
+- the `No Results` prompt page -> `NoResultsError`, unchanged, and it is tested
+  first so it keeps precedence.
+- an ANSWERED page with no headings at all -> `HeadingMissingError`, unchanged.
+  That shape is unexplained and is neither "his library has none" nor "our
+  title is wrong"; it keeps 256's answer rather than gaining a claim from this
+  step. The guard is `if titles and want in SEARCH_CATEGORY_OBSERVED`.
+
+The offered list rides on BOTH messages, so neither answer loses the evidence
+that would correct a title that really did go stale. Three arms drive it on
+gx10-1's own measured page as the fixture (`A_REAL_PAGE`): `Albums` removed ->
+`no_results` with `'Albums'` and `Composers` in the message; `playlist` asked
+of the full page -> `heading_missing`; and the positive control, `artist`
+asked of the full page -> the `Artists` category entered and the row returned,
+so the new branch did not turn a page that HAS the heading into a refusal.
+
+Two existing arms moved with it and both are annotated in place:
+`test_A_MISSING_HEADING_STILL_NAMES_WHAT_THE_CORE_DID_OFFER` now asks for
+`playlist` (its old `track` lands on `no_results` now, and the arm is about
+heading evidence), and `test_A_MISSING_CATEGORY_NAMES_WHAT_THE_CORE_DID_OFFER`
+still passes unchanged, its refusal class having moved under it.
+`test_THE_FOUR_CATEGORY_TITLES_ARE_STILL_UNOBSERVED_AND_UNCHANGED` is renamed:
+its name was false the moment step 1 landed.
+
+### 2.5 The caveat step 1 told me to carry, whether or not I address it
+
+**FIXING THE FIELD WILL TURN SOME `no_results` INTO `timeout`, AND THIS STEP
+DOES NOT ADDRESS IT.** `roonapi` 0.1.6's `_request` polls 50 x 0.05 s = 2.5 s
+and returns `None`; gx10-1 measured 1 of the 2 first-`input` browses abandoned
+at 2,509.1 ms, the other answering at 1,458.8 ms and a warm re-take at 352.2 ms
+(section 1.8). A request that actually searches costs the core real work where
+a request for nothing cost it none. Three of the 19 `roon_search` rows already
+answer `timeout` at ~5,030 ms. The ceiling is not an argument at the call site
+-- it is `roonapi`'s own constant -- so it is a wrapper or a retry, which is a
+brief and a ceiling the planning session chooses, not a number I pick inside
+this one. Nothing here changes it, and `roon_search` answering `timeout` after
+the publish is this, not a regression.
+
+### 2.6 The record of record
+
+`docs/architecture/personality.md` section 9's **Roon row MOVED** (and section
+14's `Dated` line re-dated 2026-10-25 -> 2026-10-26 in the same edit, which
+`tools/record_check.py`'s staleness check requires): the row gains a dated 286
+clause marked **IN THE TREE, NOT YET LIVE**, carrying the field, the double's
+refusal, the fourth refusal case, the three observed titles and the poll
+caveat. It goes LIVE on gx10-1's step 4 after its publish and validation
+search, which the clause says. Row 9 is the row 221, 222 and 256 all moved the
+same way, and the brief's own header assigns the LIVE move to step 4.
+
+### 2.7 Gates, mode, receipt and push
+
+RECEIPT_BLOCK
+
+### 2.8 Faults of my own, in this step
+
+1. **I asserted a browse count I had not counted.** The walk arm said
+   `len(browsed) == 3` and the walk makes four (search, category, item,
+   action); it red on the first post-fix run. Caught by the arm itself in the
+   second it existed, which is the only reason to assert a count rather than
+   iterate -- but I wrote the number from memory of the walk instead of from
+   the walk.
+2. **I followed the brief's first instruction to a place it does not lead and
+   had to say so rather than answer it.** There is no field name in the
+   installed library to record; the honest answer was the library's own
+   reference and the denominator of the grep that shows the absence (2.1). A
+   "verified at the source" that quietly substituted a different source would
+   have been the worse failure.
+3. **The constant `BROWSE_HIERARCHIES` in the test file shares a name with
+   `roon.BROWSE_HIERARCHIES` in the adapter and they are DIFFERENT SETS** --
+   ours is the two hierarchies a play key may name, `lib.js`'s is the nine the
+   API documents. Deliberate (the double must not import its spelling from the
+   code under test, which is the whole lesson of this brief) and recorded here
+   so a reader who greps the name is not misled into thinking one is the
+   other.
