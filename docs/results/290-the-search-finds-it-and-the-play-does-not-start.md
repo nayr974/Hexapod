@@ -302,7 +302,16 @@ the sentence, and the rule that names this exact shape -- a blind control means
 ABSENT, not zero -- is in my own instructions. The sentence above is built from
 `roon_now_playing`, `roon_transport` and the core's own zone states instead.
 
-## gx10-1, step 2: the read-only walk -- BLOCKED AT THE PROBE EXTENSION
+## gx10-1, step 2: the read-only walk
+
+**UNBLOCKED 2026-10-26 06:43Z AND THE WALK HAS RUN THREE TIMES.** Sections 2.1
+to 2.5 below are kept exactly as they were measured and pushed at 06:22:29Z
+(commit `4b5b99ea`), because the 06:12Z run's refusal is itself a reading and a
+record is not rewritten when a later landing moves past it. Ryan enabled
+"Hexapod probe" himself at about 06:43:25Z; **sections 2.6 to 2.10 hold the
+walk, the level shape, and the verdict on `play_key`'s expectation, and they
+are what step 3 builds from.** The heading's old word, BLOCKED, was true of the
+06:12Z attempt and of nothing after it.
 
 ### 2.1 The walk, committed, and driven offline before it was pointed at a core
 
@@ -466,6 +475,242 @@ there. `ruff check bench/290/gx10-1/probe_play_walk.py`, which overrides the
 exclude by naming the path, printed `All checks passed!`. The real gate on that
 file is the dry run in section 2.1.
 
+### 2.6 THE WALK RAN THREE TIMES, AND ONE RUN'S FILE WAS DESTROYED BY THE NEXT
+
+**PROVENANCE, AND IT MATTERS HERE MORE THAN USUAL: the three runs were started
+by the gx10-1 worker session (this agent's caller), not by this agent.** This
+agent wrote the script, drove the dry run, and read every artefact below; it did
+not launch these units. Each ran the exact `systemd-run` line from section 2.4
+with `--wait-seconds 420` and the committed `bench/290/gx10-1/probe_play_walk.py`
+(`brain` asserted imported from `/home/ryan/b290/wt/...` in all three journals).
+
+| run | unit | started | registered | browses | artefact |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `hexapod-290-probe` | 06:12:16Z | **never** (420.172 s, exit 3) | 0 | `bench/290/gx10-1/probe_play_walk.json`, 561 B |
+| 1 | `hexapod-290-probe` | 06:40:48Z | 157.1 s | **8** (one retry) | **JSON DESTROYED**; journal only |
+| 2 | `hexapod-290-probe2` | 06:43:40Z | 54.0 s | 7 | `probe_play_walk_run2.json`, 47,895 B |
+| 3 | `hexapod-290-probe3` | 06:45:14Z | 45.0 s | 7 | **`probe_play_walk_run3_clean.json`, 47,894 B** |
+
+**RUN 1's JSON IS GONE AND THE CAUSE IS A SHARED GENERIC FILENAME.** All of runs
+1-3 were given the same `--out /home/ryan/bench-archive/290`, so each wrote
+`probe_play_walk.json` at that one path: run 1 wrote 48,006 bytes at 06:43:33Z
+and **run 2 overwrote it with 47,895 bytes at 06:44:39Z**. Run 1's per-level
+lines survive in `journalctl --user -u hexapod-290-probe` and nothing of its
+MEASUREMENT is lost -- every heading, item, hint and timing is in those lines,
+and they are preserved here in
+`bench/290/gx10-1/probe_play_walk_runs1-3_journal.log` (16,527 bytes, all three
+units, read at 06:47Z). What is lost is the file. The three surviving artefacts
+are committed under three distinct names and **run 0's 561-byte record is NOT
+overwritten** -- it is still `probe_play_walk.json` at `4b5b99ea`.
+
+**THREE RELAYED FIGURES WERE WRONG AND ARE CORRECTED FROM THE ARTEFACTS**, named
+because a record settles against what it read and not against what it was told:
+
+1. "Browses issued 8 ... Output: `probe_play_walk.json`, 48,006 bytes" -- the 8
+   belongs to run 1, whose file no longer exists. **The file at that path is run
+   2's: 47,895 bytes, `browses_issued: 7`.** The 8 must not be attributed to it.
+2. "a second probe ... never became ready and issued no browses". **Run 2
+   registered after 54.0 s and issued 7 browses**, and it is its file on disk.
+   No `Stopping`/`Stopped`/`Killed` entry exists in its journal: it ran to
+   completion and exited on its own at 06:44:39Z.
+3. "`hexapod-290-probe3` ... printed 'not enabled yet, 30 s elapsed' ... I
+   stopped it ... `clean-run/` is empty". **Run 3 registered 15 s after that
+   line, walked all seven calls, and wrote 47,894 bytes to
+   `/home/ryan/bench-archive/290/clean-run/probe_play_walk.json` at 06:46:03Z**
+   (sha256 `d3c7c6a4...`). The directory is not empty, and run 3 is the clean
+   single-run artefact the relay believed did not exist. **It is the primary
+   source for everything in 2.7 and 2.8**, with runs 1 and 2 as replicates.
+4. And the premise under 3 is refuted too: "Roon does not carry the approval to
+   a new process". **It does.** Ryan clicked once, for run 1; runs 2 and 3
+   registered with **no further click**, in 54.0 s and 45.0 s, both
+   `token_source: "pairing (no token)"`. The 45-157 s is the core's own
+   handshake latency, not a click. **No further click is needed while the
+   extension stays enabled in Roon Settings.**
+
+Run 3's own figures, verified by this agent from the bytes: `registered: true`,
+`enabled_wait_s: 45.02`, 06:45:14Z to 06:46:00Z, **7 calls, 0 retries,
+`browse_answered` and `load_answered` true on 7 of 7, `browses_refused: []`,
+`action_items_browsed: 0`**, zone wanted `Office` resolved `Office` out of the
+four the core offered.
+
+**NOTHING PLAYED, AND THIS TIME THE CONTROL IS THE CORE'S OWN.**
+`zones_before == zones_after` in all three records, read from the core's zone
+feed at both ends of each walk: `Office` **stopped**, `Claire De Lune`;
+`Bedroom` paused; `Living Room` paused; `HD800` stopped. **0 items with hint
+`action` were browsed in 22 browses across the three runs** (8 + 7 + 7), and 0
+refusals -- the guard never had to fire, because the walk never arrived at an
+`action` item by the route it takes.
+
+### 2.7 THE LEVEL SHAPE, WHICH IS WHAT STEP 2 OWED
+
+Verified by this agent from `probe_play_walk_run3_clean.json` and corroborated
+line for line by runs 1 and 2 in the journal. All three agree item for item.
+
+**The search page** (`input: "Ninajirachi"`, `pop_all`), level 0, count 6, **6
+of 6 items hint `list`**: `Ninajirachi`, `Artists`, `Albums`, `Composers`,
+`Tracks`, `Works`. (286 section 1.6 read the same six titles and did not record
+their hints; it does now.)
+
+**The `Albums` heading** -- title `Albums`, subtitle `43 Results`, hint `list`
+-- entered, level 1, count 43, **43 of 43 items hint `list`**, first three
+`I Love My Computer` / `girl EDM (disc 1)` / `WannaCry`.
+
+**The first album item**, `I Love My Computer` (subtitle `Ninajirachi`, hint
+`list`), browsed, **level 2, `list.title` = `I Love My Computer`, `count` 1,
+`list.hint` empty, and the ONE item is the album again**:
+`{title: "I Love My Computer", subtitle: "Ninajirachi", hint: "list"}`.
+**There are no actions at that level.** The walk stopped there by design: a
+`list` is read-only navigation and the brief's walk descends only an
+`action_list`.
+
+**The `Tracks` heading** -- title `Tracks`, subtitle `43 Results`, hint `list`
+-- entered, level 1, count 43, **43 of 43 items hint `action_list`**, first
+three `London Song` / `Delete` / `iPod Touch`.
+
+**The first track item**, `London Song` (subtitle `Ninajirachi`, hint
+`action_list`), browsed, **level 2, count 1, and the ONE item is the track
+again** with hint `action_list`. That item browsed in turn gives **level 3,
+`list.hint` = `action_list`, count 4, and 4 of 4 items hint `action`**:
+
+| # | title | hint | subtitle |
+| --- | --- | --- | --- |
+| 0 | **`Play Now`** | `action` | null |
+| 1 | `Add Next` | `action` | null |
+| 2 | `Queue` | `action` | null |
+| 3 | `Start Radio` | `action` | null |
+
+**None of those four was browsed.** They are the record of what the core offers,
+and taking any of them is the play.
+
+**TWO SHAPES, AND THE HINT IS A PROPERTY OF THE CATEGORY, NOT THE ITEM.** 43 of
+43 under `Albums` are `list` and 43 of 43 under `Tracks` are `action_list`, in
+all three runs. **And entering a search result costs ONE EXTRA LEVEL that no
+design read predicted**: the level-2 page repeats the item you just entered
+rather than showing its contents, so the actions live at level 3 for a track,
+and an album is still a `list` when the walk has already descended twice.
+
+### 2.8 THE VERDICT: `play_key`'S EXPECTATION MATCHES THE TRACK SHAPE AND NOT THE ALBUM SHAPE
+
+Section 2.4 said the hint test could not be judged until the shape was known.
+It is known. Reading `RoonAdapter.play_key` (by symbol,
+`brain/src/brain/integrations/roon.py`, live blob `d7901426`, byte-identical in
+`origin/main`'s `2b4812c0`) against the three runs, level by level:
+
+**A TRACK KEY: THE EXPECTATION IS CORRECT, AND IT WOULD PLAY.** `play_key`
+browses the key, loads, and takes `first` = the repeated track item, hint
+`action_list`. Its `action_list` branch then browses that item and loads, and
+`first` is `Play Now` with hint `action`, so the final
+`api.browse_browse({**opts, "item_key": first["item_key"]})` lands exactly on
+`Play Now`. The extra level 2.7 found is absorbed by that branch without a
+change. **UNVERIFIED IN PRODUCTION, and the denominator says why: 0 of 10
+`roon_play` rows all-time (section 1.4) ever reached the hint test at all.** The
+claim here is "the levels line up", read off three recorded pages -- not "it
+plays", which only a real `roon_play` on a track key can say.
+
+**AN ALBUM KEY: THE EXPECTATION DOES NOT MATCH, AND THIS IS RYAN'S CASE.**
+`first` is the repeated album item with hint **`list`**, which is neither
+`action_list` nor `action`, so `play_key` falls to its last guard and raises
+
+```
+LookupError: 'search:4:29:0' is not playable here: the core offered
+             'I Love My Computer' with hint 'list'
+```
+
+**That is the brief's second candidate, "not playable here", and his two key
+calls were album keys** -- rows 1033 and 1034, `search:4:29:0` and
+`search:4:29:1`, off row 1032's `type: "album"` answer (section 1.1). **So on a
+healthy socket he would still have got no music tonight**, with a different and
+much more legible refusal. The socket fault (section 1.2) masked the album
+fault by failing one level earlier, and **both are load-bearing**: fixing only
+the socket leaves album keys unplayable, and fixing only the walk leaves every
+call in a down window answering `library`.
+
+**AND THE REFUSAL IS CORRECT BEHAVIOUR, WHICH IS WHY THE FIX IS NOT TO RELAX
+IT.** `play_key`'s own comment says an unexpected hint is "a LIST, and browsing
+it would silently navigate instead of playing". It is right: browsing
+`I Love My Computer` navigates, as 2.7 measured. What is missing is not a
+looser hint test but **one more descent for the album shape**, and that level
+is ABSENT from this record (2.10).
+
+For step 3's "actions chosen by TITLE, `Play Now` first": the titles are
+`Play Now`, `Add Next`, `Queue`, `Start Radio`, and `Play Now` is at index 0 in
+all three runs -- so the position would work today and the title is still the
+thing to match, because a position that happens to be right is the fault 221
+removed from the zone pick.
+
+### 2.9 THE PROBE IS NOW A REAL CONTROL, AND THE FLAP IS THE BRAIN'S OWN CLIENT
+
+The walk gives the control section 1.2 could not have. Same box, same core, same
+minutes, same `roonapi` 0.1.6 under the same `install_keepalive_fix` patched
+socket class, two different long-lived clients:
+
+- **The brain**, 06:40:48Z to 06:44:39Z: **91 `Session unexpectedly
+  disconnected!` cycles** (~23.6/min).
+- **The probes**, same window, runs 1 and 2 inside it: **0 flap or not-ready
+  lines out of 38 journal lines** (21 + 17), and `browse_answered` /
+  `load_answered` true on every call of runs 2 and 3.
+
+A subject provably alive beside a zero: the probes were doing real browses on
+the same core at 50 ms a page while the brain's socket was dropping every ~2.5 s.
+**So the flap is not Ryan's core and not the network; it is the brain's
+long-lived client.** The brain's count re-read at 06:46:44Z is **1,002 cycles
+since the 05:15:34Z start**, up from 364 at 06:13:14Z -- **638 more in 33.5
+minutes, ~19/min, still accelerating.** That is a live and worsening fault on
+the robot's music link, it is 33.5 minutes worse than when section 1.2 was
+written, and no restart was taken by this task.
+
+### 2.10 WHAT IS STILL ABSENT, AND EXACTLY WHAT A FURTHER READ MUST CAPTURE
+
+**ABSENT, not zero and not empty: everything below an album's level-2 `list`.**
+The walk descends only an `action_list`, so when `album_2_first_item` came back
+`hint: "list"` it stopped, in all three runs, by design and by the hard line.
+`action_titles` and `action_hints` are therefore `null` on the album walk -- the
+core was never asked.
+
+**The two sources the relay offered are SUFFICIENT for the verdict in 2.8 and a
+fourth run is not needed for it**: three independent registrations agree item
+for item, one of them (run 3) is a clean single run with 0 retries and every
+browse and load answered. Nothing about the album-versus-track verdict rests on
+the destroyed file.
+
+**What a further read must capture, if the planning session wants albums
+playable** -- one click is already spent and the extension stays enabled (2.6),
+so this is cheap:
+
+1. Browse the album's level-2 repeated item (`I Love My Computer`, hint `list`)
+   and load **level 3**: every item's title, subtitle and hint. The question is
+   whether level 3 holds the album's tracks, an `action_list`, or both.
+2. If an `action_list` appears at level 3, browse it and load **level 4**: the
+   action titles and hints. **Stop there.** Same hard line, same
+   `_browse_guard`: no item with hint `action` is browsed.
+3. If level 3 is tracks only, record the first track's hint, because an album
+   may be playable only through a track, which is a design answer and not a
+   walk fix.
+
+That is a two-line change to `do_walk` in the committed probe (descend a `list`
+once more under the album arm) and it is a read, not a build.
+
+### 2.11 Gates, mode and route for the walk's own commit
+
+`tools/receipt_mode.py` over this commit's four paths printed, verbatim:
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 4 path(s) (given on the command line)
+```
+
+**DOCS-ONLY AGAIN, BY THE COMMIT'S PATHS**: one file under `docs/results/` and
+three under `bench/290/gx10-1/`. No code, no `tools/`, no `tests/`, no shared
+infrastructure, and `bench/290/gx10-1/probe_play_walk.py` is UNCHANGED from
+`4b5b99ea` -- the fix named in fault 4 is deliberately not in this span. So
+gx10-2 can absorb this move of origin with `--push-docs-union` inside their
+open `gates247` window rather than re-arming.
+
+`make lint` 3 of 3 clean from the worktree after staging; the three new
+`bench/` artefacts are outside both lints' population for the reason given in
+section 2.5, and they are data rather than code.
+
 ## 3. Faults of my own, in these two steps
 
 1. **A blind control reported as a zero.** Section 1.6: `source='body'` holds
@@ -483,3 +728,45 @@ file is the dry run in section 2.1.
    sentence rather than in a footnote. The row that proves it is one with
    `_load_page`'s `answered` flag reaching the refusal, and that row does not
    exist yet.
+4. **MY PROBE WRITES A CONSTANT FILENAME INSIDE `--out`, AND THAT IS WHAT
+   DESTROYED RUN 1's RECORD** (section 2.6). The script takes an output
+   DIRECTORY and then writes `probe_play_walk.json` into it unconditionally, so
+   three runs pointed at one directory left one file, and the 48,006-byte
+   artefact of the only 8-browse run is gone. The relay pointed all three at the
+   same directory, but **the destroying line is mine**: a bench writer that
+   cannot be run twice without losing the first answer is the shared-generic-
+   filename fault with a clock on it, and the rule against it is one I carry.
+   The cure is in the writer, not in the operator's care: the basename should
+   carry the run's own stamp or pid, or the write should refuse an existing path
+   -- `open(..., "x")` -- so a second run fails loudly instead of succeeding
+   quietly over the first. **Not changed in this commit**, because the span is
+   docs-only by instruction and `bench/290/gx10-1/probe_play_walk.py` is already
+   on origin as the file that produced these three runs; it is named here so the
+   next probe inherits the fix rather than the fault.
+5. **MY BOUNDED WAITER ON THE PUSH HOLD READ A RENAME AS AN ABSENCE, WHICH IS
+   RESULTS 287's FAULT 5 REPEATED ON THIS BOX WITHIN A DAY.** It polled
+   `refs/push-take/receipt-gx10-2-` and printed **`TAKE CLEARED at
+   2026-10-26T07:33:29Z`** -- but gx10-2's receipt had come back green and
+   RENAMED its ref to `refs/push-take/receipt-done-gx10-2-1793001216`, which
+   that pattern does not match. **The hold was still on**, for 1,172 s more to
+   07:53:36Z, and `tools/push_gate.sh --push-docs` refused with exit 14 and the
+   real state printed: "the other box's receipt came back GREEN and holds origin
+   for its push". **The gate caught it; the instrument should have.** Results
+   287 section 8.1 fault 5 is the identical fault with the box names reversed --
+   gx10-2's waiter matched `receipt-gx10-1-*` and missed `receipt-done-gx10-1-`
+   on 2026-10-26 at 05:07Z -- and that entry already names the cure, "an exit
+   that does not depend on a name". **My first waiter had the cure available in
+   the record and did not use it**, which is worse than inventing the fault. The
+   re-armed one matches `refs/push-take/` and requires the count to be ZERO, so
+   no rename under that namespace can satisfy it. And the decision after the
+   refusal was to WAIT rather than cross: a docs push can be retaken for
+   nothing and a green receipt cannot, which is the gate's own printed reason,
+   and the earlier crossing (section 2.5) was against an ARMED receipt under
+   gx10-2's own unblocks-held-work clause, not against a green one holding for
+   its push.
+6. **I kept a heading that had become false rather than correcting it in
+   place**, and said so in the first line under it (the UNBLOCKED note at the
+   step 2 heading). That is the convention for a record a later landing moves
+   past, and it is recorded as a choice rather than left for a reader to notice:
+   sections 2.1 to 2.5 describe a refusal that was real at 06:12Z and is no
+   longer the state of the world.

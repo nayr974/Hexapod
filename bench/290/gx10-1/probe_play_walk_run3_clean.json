@@ -1,0 +1,1664 @@
+{
+  "action_items_browsed": 0,
+  "agent": "task-290 subagent (claude opus 5), gx10-1",
+  "box": "gx10-1",
+  "browse_safe_hints": [
+    "",
+    "action_list",
+    "list"
+  ],
+  "browses_issued": 7,
+  "browses_refused": [],
+  "calls": [
+    {
+      "browse_action": "list",
+      "browse_answered": true,
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 6,
+      "browse_list_hint": "",
+      "browse_list_level": 0,
+      "browse_list_subtitle": "Ninajirachi",
+      "browse_list_title": "Search",
+      "browse_ms": 402.3,
+      "browse_opts_keys": [
+        "count",
+        "hierarchy",
+        "input",
+        "multi_session_key",
+        "pop_all",
+        "zone_or_output_id"
+      ],
+      "call": "album_0_search_page",
+      "items": [
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "2 Albums",
+          "title": "Ninajirachi"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Artists"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Albums"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Composers"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Tracks"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "20 Results",
+          "title": "Works"
+        }
+      ],
+      "load_answered": true,
+      "load_hit_poll_budget": false,
+      "load_items_returned": 6,
+      "load_list_count": 6,
+      "load_list_hint": "",
+      "load_list_level": 0,
+      "load_list_title": "Search",
+      "load_ms": 50.4
+    },
+    {
+      "browse_action": "list",
+      "browse_answered": true,
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 43,
+      "browse_list_hint": "",
+      "browse_list_level": 1,
+      "browse_list_subtitle": "43 Results",
+      "browse_list_title": "Albums",
+      "browse_ms": 50.5,
+      "browse_opts_keys": [
+        "hierarchy",
+        "item_key",
+        "multi_session_key",
+        "zone_or_output_id"
+      ],
+      "call": "album_1_heading",
+      "items": [
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "I Love My Computer"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "girl EDM (disc 1)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[1300602|Porter Robinson]]",
+          "title": "WannaCry"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "iPod Touch (Madeon Remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[1300602|Porter Robinson]]",
+          "title": "Perfect Pinterest Garden (Ninajirachi & underscores Remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Second Nature"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "girl EDM"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+          "title": "True North (Deluxe)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]], [[11741818|daine]] & [[38199162|underscores]]",
+          "title": "It's You (underscores' \"It\u2019s U\" Remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "4x4"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Lapland"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[46540410|Ravenna Golden]]",
+          "title": "1x1"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] / [[53638778|Satellite Mode]]",
+          "title": "Warm Fire Lightning (Flip)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[46488698|Frost Children]] & [[52809850|Ninajirachi]]",
+          "title": "Sisters"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "All I Am"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "iPod Touch"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] feat. [[43445598|Freya Staer]]",
+          "title": "Pure Luck"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Delete (horsegiirL Remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[43443550|Izzy Camina]]",
+          "title": "Ninacamina"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Blumiere"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Fuck My Computer"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Infohazard"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Start Small"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "girl EDM (remixes)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] \u00d7 [[43443294|YATES]]",
+          "title": "Same World"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[43443038|Kenta204]]",
+          "title": "X33 (Angel\u2606Type!)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Fuck My Computer (Frost Children Remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Undo U"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] / [[40478842|Kota Banks]]",
+          "title": "Ice u out (dj something remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+          "title": "Crush Me"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[37934942|LUCIANBLOMKAMP]] & [[52809850|Ninajirachi]]",
+          "title": "Pray4u"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Water Gun / Stingray"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Petroleum / Hidden Land"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Start Small (Lamorn Remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Second Nature (Remixes)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Dracodraco"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Undo U (4x4 Mix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "Undo U (Himera Remix)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[43453278|1NN3R53LF]] feat. [[37661534|thatboykwame]] & [[52809850|Ninajirachi]]",
+          "title": "DANCE FOREVER (feat. thatboykwame & Ninajirachi)"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+          "title": "Holy Water"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] / [[40478842|Kota Banks]]",
+          "title": "True North"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+          "title": "Secretive!"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "[[52809850|Ninajirachi]]",
+          "title": "CSIRAC (Dylan Brady Remix)"
+        }
+      ],
+      "load_answered": true,
+      "load_hit_poll_budget": false,
+      "load_items_returned": 43,
+      "load_list_count": 43,
+      "load_list_hint": "",
+      "load_list_level": 1,
+      "load_list_title": "Albums",
+      "load_ms": 50.4
+    },
+    {
+      "browse_action": "list",
+      "browse_answered": true,
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 1,
+      "browse_list_hint": "",
+      "browse_list_level": 2,
+      "browse_list_subtitle": "Ninajirachi",
+      "browse_list_title": "I Love My Computer",
+      "browse_ms": 50.3,
+      "browse_opts_keys": [
+        "hierarchy",
+        "item_key",
+        "multi_session_key",
+        "zone_or_output_id"
+      ],
+      "call": "album_2_first_item",
+      "items": [
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "I Love My Computer"
+        }
+      ],
+      "load_answered": true,
+      "load_hit_poll_budget": false,
+      "load_items_returned": 1,
+      "load_list_count": 1,
+      "load_list_hint": "",
+      "load_list_level": 2,
+      "load_list_title": "I Love My Computer",
+      "load_ms": 50.3
+    },
+    {
+      "browse_action": "list",
+      "browse_answered": true,
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 6,
+      "browse_list_hint": "",
+      "browse_list_level": 0,
+      "browse_list_subtitle": "Ninajirachi",
+      "browse_list_title": "Search",
+      "browse_ms": 401.2,
+      "browse_opts_keys": [
+        "count",
+        "hierarchy",
+        "input",
+        "multi_session_key",
+        "pop_all",
+        "zone_or_output_id"
+      ],
+      "call": "track_0_search_page",
+      "items": [
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "2 Albums",
+          "title": "Ninajirachi"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Artists"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Albums"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Composers"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Tracks"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "20 Results",
+          "title": "Works"
+        }
+      ],
+      "load_answered": true,
+      "load_hit_poll_budget": false,
+      "load_items_returned": 6,
+      "load_list_count": 6,
+      "load_list_hint": "",
+      "load_list_level": 0,
+      "load_list_title": "Search",
+      "load_ms": 50.4
+    },
+    {
+      "browse_action": "list",
+      "browse_answered": true,
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 43,
+      "browse_list_hint": "",
+      "browse_list_level": 1,
+      "browse_list_subtitle": "43 Results",
+      "browse_list_title": "Tracks",
+      "browse_ms": 50.3,
+      "browse_opts_keys": [
+        "hierarchy",
+        "item_key",
+        "multi_session_key",
+        "zone_or_output_id"
+      ],
+      "call": "track_1_heading",
+      "items": [
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "London Song"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Delete"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Darcy Baylis",
+          "title": "iPod Touch"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Fuck My Computer"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "CSIRAC"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Darcy Baylis",
+          "title": "Infohazard"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Kota Banks",
+          "title": "Kota on the plane"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Ben Lee, Alex Greenwald, Maz Devita, Hevenshe, Marie Louise Gloria Devita",
+          "title": "All I Am"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, daine, Darcy Baylis",
+          "title": "It's You"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Jack Laboz",
+          "title": "Undo U"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Ginger Scott",
+          "title": "Battery Death"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Ben Lee, Alex Greenwald, Maz Devita, Hevenshe, Marie Louise Gloria Devita",
+          "title": "\u0e05^\u2022\ufecc\u2022^\u0e05"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Ravenna Golden",
+          "title": "1x1"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Kenta204",
+          "title": "All At Once"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Jack Laboz",
+          "title": "Wayside"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Sing Good"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Jack Laboz",
+          "title": "Undo U (4x4 Mix)"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, MGNA Crrrta",
+          "title": "Angel Music"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Porter Robinson, Ninajirachi, underscores",
+          "title": "Perfect Pinterest Garden (Ninajirachi & underscores Remix)"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Porter Robinson, Ninajirachi",
+          "title": "WannaCry"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Darcy Baylis, Hugo Pierre Leclercq",
+          "title": "iPod Touch (Madeon Remix)"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, horsegiirL",
+          "title": "Delete (horsegiirL Remix)"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Izzy Camina, Ninajirachi",
+          "title": "Ninacamina"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "girl EDM"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Fuck My Computer (Frost Children Remix)"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Kota Banks, Ninajirachi",
+          "title": "Secretive!"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Kota Banks, Ninajirachi",
+          "title": "Ice u out"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Hand on my heart"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Satellite Mode",
+          "title": "Warm Fire Lightning (Flip)"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Voss"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Kota Banks, Ninajirachi, DNA",
+          "title": "Nice Girls Finish Last"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Start Small"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Kota Banks, Ninajirachi",
+          "title": "Slytherin"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Oh Boy",
+          "title": "Gardenia Pt. I"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Kenta204, Ninajirachi",
+          "title": "X33 (Angel\u2606Type!)"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Kota Banks, Ninajirachi",
+          "title": "True North"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Freya Staer",
+          "title": "Human"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Sequel",
+          "title": "Glass"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, YATES, Ben Yates, Nikolai Potthoff",
+          "title": "Same World"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi, Kota Banks",
+          "title": "Crush Me"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "Tiankeng"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Kota Banks, Ninajirachi",
+          "title": "Opus"
+        },
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Frost Children, Ninajirachi, Lulu Prost, Angel Prost, Avery Tucker",
+          "title": "Sisters"
+        }
+      ],
+      "load_answered": true,
+      "load_hit_poll_budget": false,
+      "load_items_returned": 43,
+      "load_list_count": 43,
+      "load_list_hint": "",
+      "load_list_level": 1,
+      "load_list_title": "Tracks",
+      "load_ms": 50.3
+    },
+    {
+      "browse_action": "list",
+      "browse_answered": true,
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 1,
+      "browse_list_hint": "",
+      "browse_list_level": 2,
+      "browse_list_subtitle": "Ninajirachi",
+      "browse_list_title": "London Song",
+      "browse_ms": 50.3,
+      "browse_opts_keys": [
+        "hierarchy",
+        "item_key",
+        "multi_session_key",
+        "zone_or_output_id"
+      ],
+      "call": "track_2_first_item",
+      "items": [
+        {
+          "hint": "action_list",
+          "input_prompt": null,
+          "subtitle": "Ninajirachi",
+          "title": "London Song"
+        }
+      ],
+      "load_answered": true,
+      "load_hit_poll_budget": false,
+      "load_items_returned": 1,
+      "load_list_count": 1,
+      "load_list_hint": "",
+      "load_list_level": 2,
+      "load_list_title": "London Song",
+      "load_ms": 50.5
+    },
+    {
+      "browse_action": "list",
+      "browse_answered": true,
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 4,
+      "browse_list_hint": "action_list",
+      "browse_list_level": 3,
+      "browse_list_subtitle": "Ninajirachi",
+      "browse_list_title": "London Song",
+      "browse_ms": 50.3,
+      "browse_opts_keys": [
+        "hierarchy",
+        "item_key",
+        "multi_session_key",
+        "zone_or_output_id"
+      ],
+      "call": "track_3_action_list",
+      "items": [
+        {
+          "hint": "action",
+          "input_prompt": null,
+          "subtitle": null,
+          "title": "Play Now"
+        },
+        {
+          "hint": "action",
+          "input_prompt": null,
+          "subtitle": null,
+          "title": "Add Next"
+        },
+        {
+          "hint": "action",
+          "input_prompt": null,
+          "subtitle": null,
+          "title": "Queue"
+        },
+        {
+          "hint": "action",
+          "input_prompt": null,
+          "subtitle": null,
+          "title": "Start Radio"
+        }
+      ],
+      "load_answered": true,
+      "load_hit_poll_budget": false,
+      "load_items_returned": 4,
+      "load_list_count": 4,
+      "load_list_hint": "action_list",
+      "load_list_level": 3,
+      "load_list_title": "London Song",
+      "load_ms": 50.3
+    }
+  ],
+  "display_name": "Hexapod probe",
+  "enabled_wait_s": 45.02,
+  "extension_id": "ca.ctrlaltdelight.hexapod-probe",
+  "nothing_played": true,
+  "poll_budget_s": 2.5,
+  "query": "Ninajirachi",
+  "registered": true,
+  "task": "290 step 2",
+  "token_source": "pairing (no token)",
+  "utc_finished": "2026-10-26T06:46:00Z",
+  "utc_started": "2026-10-26T06:45:14Z",
+  "walks": [
+    {
+      "first_item": {
+        "hint": "list",
+        "input_prompt": null,
+        "subtitle": "Ninajirachi",
+        "title": "I Love My Computer"
+      },
+      "first_item_first_hint": "list",
+      "first_item_page": {
+        "browse_action": "list",
+        "browse_answered": true,
+        "browse_hit_poll_budget": false,
+        "browse_list_count": 1,
+        "browse_list_hint": "",
+        "browse_list_level": 2,
+        "browse_list_subtitle": "Ninajirachi",
+        "browse_list_title": "I Love My Computer",
+        "browse_ms": 50.3,
+        "browse_opts_keys": [
+          "hierarchy",
+          "item_key",
+          "multi_session_key",
+          "zone_or_output_id"
+        ],
+        "call": "album_2_first_item",
+        "items": [
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "I Love My Computer"
+          }
+        ],
+        "load_answered": true,
+        "load_hit_poll_budget": false,
+        "load_items_returned": 1,
+        "load_list_count": 1,
+        "load_list_hint": "",
+        "load_list_level": 2,
+        "load_list_title": "I Love My Computer",
+        "load_ms": 50.3
+      },
+      "heading_found": true,
+      "heading_hint": "list",
+      "heading_page": {
+        "browse_action": "list",
+        "browse_answered": true,
+        "browse_hit_poll_budget": false,
+        "browse_list_count": 43,
+        "browse_list_hint": "",
+        "browse_list_level": 1,
+        "browse_list_subtitle": "43 Results",
+        "browse_list_title": "Albums",
+        "browse_ms": 50.5,
+        "browse_opts_keys": [
+          "hierarchy",
+          "item_key",
+          "multi_session_key",
+          "zone_or_output_id"
+        ],
+        "call": "album_1_heading",
+        "items": [
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "I Love My Computer"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "girl EDM (disc 1)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[1300602|Porter Robinson]]",
+            "title": "WannaCry"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "iPod Touch (Madeon Remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[1300602|Porter Robinson]]",
+            "title": "Perfect Pinterest Garden (Ninajirachi & underscores Remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Second Nature"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "girl EDM"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+            "title": "True North (Deluxe)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]], [[11741818|daine]] & [[38199162|underscores]]",
+            "title": "It's You (underscores' \"It\u2019s U\" Remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "4x4"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Lapland"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[46540410|Ravenna Golden]]",
+            "title": "1x1"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] / [[53638778|Satellite Mode]]",
+            "title": "Warm Fire Lightning (Flip)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[46488698|Frost Children]] & [[52809850|Ninajirachi]]",
+            "title": "Sisters"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "All I Am"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "iPod Touch"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] feat. [[43445598|Freya Staer]]",
+            "title": "Pure Luck"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Delete (horsegiirL Remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[43443550|Izzy Camina]]",
+            "title": "Ninacamina"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Blumiere"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Fuck My Computer"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Infohazard"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Start Small"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "girl EDM (remixes)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] \u00d7 [[43443294|YATES]]",
+            "title": "Same World"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[43443038|Kenta204]]",
+            "title": "X33 (Angel\u2606Type!)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Fuck My Computer (Frost Children Remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Undo U"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] / [[40478842|Kota Banks]]",
+            "title": "Ice u out (dj something remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+            "title": "Crush Me"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[37934942|LUCIANBLOMKAMP]] & [[52809850|Ninajirachi]]",
+            "title": "Pray4u"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Water Gun / Stingray"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Petroleum / Hidden Land"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Start Small (Lamorn Remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Second Nature (Remixes)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Dracodraco"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Undo U (4x4 Mix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "Undo U (Himera Remix)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[43453278|1NN3R53LF]] feat. [[37661534|thatboykwame]] & [[52809850|Ninajirachi]]",
+            "title": "DANCE FOREVER (feat. thatboykwame & Ninajirachi)"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+            "title": "Holy Water"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] / [[40478842|Kota Banks]]",
+            "title": "True North"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]] & [[40478842|Kota Banks]]",
+            "title": "Secretive!"
+          },
+          {
+            "hint": "list",
+            "input_prompt": null,
+            "subtitle": "[[52809850|Ninajirachi]]",
+            "title": "CSIRAC (Dylan Brady Remix)"
+          }
+        ],
+        "load_answered": true,
+        "load_hit_poll_budget": false,
+        "load_items_returned": 43,
+        "load_list_count": 43,
+        "load_list_hint": "",
+        "load_list_level": 1,
+        "load_list_title": "Albums",
+        "load_ms": 50.4
+      },
+      "heading_subtitle": "43 Results",
+      "heading_title": "Albums",
+      "heading_wanted": "Albums",
+      "kind": "album",
+      "search_page_titles": [
+        "Ninajirachi",
+        "Artists",
+        "Albums",
+        "Composers",
+        "Tracks",
+        "Works"
+      ],
+      "stopped_before": "any item with hint 'action'"
+    },
+    {
+      "action_hints": [
+        "action",
+        "action",
+        "action",
+        "action"
+      ],
+      "action_list_page": {
+        "browse_action": "list",
+        "browse_answered": true,
+        "browse_hit_poll_budget": false,
+        "browse_list_count": 4,
+        "browse_list_hint": "action_list",
+        "browse_list_level": 3,
+        "browse_list_subtitle": "Ninajirachi",
+        "browse_list_title": "London Song",
+        "browse_ms": 50.3,
+        "browse_opts_keys": [
+          "hierarchy",
+          "item_key",
+          "multi_session_key",
+          "zone_or_output_id"
+        ],
+        "call": "track_3_action_list",
+        "items": [
+          {
+            "hint": "action",
+            "input_prompt": null,
+            "subtitle": null,
+            "title": "Play Now"
+          },
+          {
+            "hint": "action",
+            "input_prompt": null,
+            "subtitle": null,
+            "title": "Add Next"
+          },
+          {
+            "hint": "action",
+            "input_prompt": null,
+            "subtitle": null,
+            "title": "Queue"
+          },
+          {
+            "hint": "action",
+            "input_prompt": null,
+            "subtitle": null,
+            "title": "Start Radio"
+          }
+        ],
+        "load_answered": true,
+        "load_hit_poll_budget": false,
+        "load_items_returned": 4,
+        "load_list_count": 4,
+        "load_list_hint": "action_list",
+        "load_list_level": 3,
+        "load_list_title": "London Song",
+        "load_ms": 50.3
+      },
+      "action_titles": [
+        "Play Now",
+        "Add Next",
+        "Queue",
+        "Start Radio"
+      ],
+      "first_item": {
+        "hint": "action_list",
+        "input_prompt": null,
+        "subtitle": "Ninajirachi",
+        "title": "London Song"
+      },
+      "first_item_first_hint": "action_list",
+      "first_item_page": {
+        "browse_action": "list",
+        "browse_answered": true,
+        "browse_hit_poll_budget": false,
+        "browse_list_count": 1,
+        "browse_list_hint": "",
+        "browse_list_level": 2,
+        "browse_list_subtitle": "Ninajirachi",
+        "browse_list_title": "London Song",
+        "browse_ms": 50.3,
+        "browse_opts_keys": [
+          "hierarchy",
+          "item_key",
+          "multi_session_key",
+          "zone_or_output_id"
+        ],
+        "call": "track_2_first_item",
+        "items": [
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "London Song"
+          }
+        ],
+        "load_answered": true,
+        "load_hit_poll_budget": false,
+        "load_items_returned": 1,
+        "load_list_count": 1,
+        "load_list_hint": "",
+        "load_list_level": 2,
+        "load_list_title": "London Song",
+        "load_ms": 50.5
+      },
+      "heading_found": true,
+      "heading_hint": "list",
+      "heading_page": {
+        "browse_action": "list",
+        "browse_answered": true,
+        "browse_hit_poll_budget": false,
+        "browse_list_count": 43,
+        "browse_list_hint": "",
+        "browse_list_level": 1,
+        "browse_list_subtitle": "43 Results",
+        "browse_list_title": "Tracks",
+        "browse_ms": 50.3,
+        "browse_opts_keys": [
+          "hierarchy",
+          "item_key",
+          "multi_session_key",
+          "zone_or_output_id"
+        ],
+        "call": "track_1_heading",
+        "items": [
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "London Song"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Delete"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Darcy Baylis",
+            "title": "iPod Touch"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Fuck My Computer"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "CSIRAC"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Darcy Baylis",
+            "title": "Infohazard"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Kota Banks",
+            "title": "Kota on the plane"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Ben Lee, Alex Greenwald, Maz Devita, Hevenshe, Marie Louise Gloria Devita",
+            "title": "All I Am"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, daine, Darcy Baylis",
+            "title": "It's You"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Jack Laboz",
+            "title": "Undo U"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Ginger Scott",
+            "title": "Battery Death"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Ben Lee, Alex Greenwald, Maz Devita, Hevenshe, Marie Louise Gloria Devita",
+            "title": "\u0e05^\u2022\ufecc\u2022^\u0e05"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Ravenna Golden",
+            "title": "1x1"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Kenta204",
+            "title": "All At Once"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Jack Laboz",
+            "title": "Wayside"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Sing Good"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Jack Laboz",
+            "title": "Undo U (4x4 Mix)"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, MGNA Crrrta",
+            "title": "Angel Music"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Porter Robinson, Ninajirachi, underscores",
+            "title": "Perfect Pinterest Garden (Ninajirachi & underscores Remix)"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Porter Robinson, Ninajirachi",
+            "title": "WannaCry"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Darcy Baylis, Hugo Pierre Leclercq",
+            "title": "iPod Touch (Madeon Remix)"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, horsegiirL",
+            "title": "Delete (horsegiirL Remix)"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Izzy Camina, Ninajirachi",
+            "title": "Ninacamina"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "girl EDM"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Fuck My Computer (Frost Children Remix)"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Kota Banks, Ninajirachi",
+            "title": "Secretive!"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Kota Banks, Ninajirachi",
+            "title": "Ice u out"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Hand on my heart"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Satellite Mode",
+            "title": "Warm Fire Lightning (Flip)"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Voss"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Kota Banks, Ninajirachi, DNA",
+            "title": "Nice Girls Finish Last"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Start Small"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Kota Banks, Ninajirachi",
+            "title": "Slytherin"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Oh Boy",
+            "title": "Gardenia Pt. I"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Kenta204, Ninajirachi",
+            "title": "X33 (Angel\u2606Type!)"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Kota Banks, Ninajirachi",
+            "title": "True North"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Freya Staer",
+            "title": "Human"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Sequel",
+            "title": "Glass"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, YATES, Ben Yates, Nikolai Potthoff",
+            "title": "Same World"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi, Kota Banks",
+            "title": "Crush Me"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Ninajirachi",
+            "title": "Tiankeng"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Kota Banks, Ninajirachi",
+            "title": "Opus"
+          },
+          {
+            "hint": "action_list",
+            "input_prompt": null,
+            "subtitle": "Frost Children, Ninajirachi, Lulu Prost, Angel Prost, Avery Tucker",
+            "title": "Sisters"
+          }
+        ],
+        "load_answered": true,
+        "load_hit_poll_budget": false,
+        "load_items_returned": 43,
+        "load_list_count": 43,
+        "load_list_hint": "",
+        "load_list_level": 1,
+        "load_list_title": "Tracks",
+        "load_ms": 50.3
+      },
+      "heading_subtitle": "43 Results",
+      "heading_title": "Tracks",
+      "heading_wanted": "Tracks",
+      "kind": "track",
+      "search_page_titles": [
+        "Ninajirachi",
+        "Artists",
+        "Albums",
+        "Composers",
+        "Tracks",
+        "Works"
+      ],
+      "stopped_before": "any item with hint 'action'"
+    }
+  ],
+  "zone_error": "",
+  "zone_resolved": "Office",
+  "zone_wanted": "Office",
+  "zones_after": [
+    {
+      "artist": "Ed O\u2019Brien / Tallinn Chamber Orchestra",
+      "state": "paused",
+      "title": "Sweet Spot",
+      "zone": "Bedroom"
+    },
+    {
+      "artist": "",
+      "state": "stopped",
+      "title": "",
+      "zone": "HD800"
+    },
+    {
+      "artist": "Saja Boys / Andrew Choi / Neckwav / Danny Chung / KEVIN / samUIL / KPop Demon Hunters Cast / Ian Eisendrath",
+      "state": "paused",
+      "title": "Soda Pop",
+      "zone": "Living Room"
+    },
+    {
+      "artist": "",
+      "state": "stopped",
+      "title": "Claire De Lune",
+      "zone": "Office"
+    }
+  ],
+  "zones_before": [
+    {
+      "artist": "Ed O\u2019Brien / Tallinn Chamber Orchestra",
+      "state": "paused",
+      "title": "Sweet Spot",
+      "zone": "Bedroom"
+    },
+    {
+      "artist": "",
+      "state": "stopped",
+      "title": "",
+      "zone": "HD800"
+    },
+    {
+      "artist": "Saja Boys / Andrew Choi / Neckwav / Danny Chung / KEVIN / samUIL / KPop Demon Hunters Cast / Ian Eisendrath",
+      "state": "paused",
+      "title": "Soda Pop",
+      "zone": "Living Room"
+    },
+    {
+      "artist": "",
+      "state": "stopped",
+      "title": "Claire De Lune",
+      "zone": "Office"
+    }
+  ],
+  "zones_offered": [
+    "Bedroom",
+    "HD800",
+    "Living Room",
+    "Office"
+  ]
+}
