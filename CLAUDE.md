@@ -788,8 +788,11 @@ appended there and the rule line here added or amended. Compacted
   does. A pre-check runs EVERY gate the receipt runs. AN UNPINNED FIX IS A
   GAP; A FIX PUBLISHED AS PINNED IS A GAP WITH A FALSE RECEIPT: "pinned"
   names the test and the arm driving the fixed branch; the detector is to
-  COUNT the surface's call sites and read which branch each drives.
-  (incidents: 142 Part 3; 228, 2026-10-23)
+  COUNT the surface's call sites and read which branch each drives. The
+  pre-check is enforced by `make precheck` (247): it writes `.precheck/<tree-id>`
+  on green only, `tools/four_gates.sh` and `tools/window_receipt.sh` refuse to
+  arm at exit 98 without one, and `--no-precheck '<reason>'` is the one
+  override, logged. (incidents: 142 Part 3; 228, 2026-10-23; 247, 2026-10-26)
 - A citation to our own results is as checkable as one to source; a test
   double is a second speller (`GazeRelay.snapshot()` has no yaw key).
   `tools/four_gates.sh` exits 1 on any non-zero gate, never `exit $rcs`, the `sum-of-exits`

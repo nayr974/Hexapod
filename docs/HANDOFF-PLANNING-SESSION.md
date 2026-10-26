@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-26 07:39Z: gx10-2 DONE 247 (959d4d1c; FULL green): `make precheck` runs every gate the receipt runs and the receipt scripts refuse to arm without its green marker (exit 98; one logged override); union_check's read walker gains a string-constant matcher. CLAUDE.md line added here as 247's results asked. gx10-2 PAUSED, clean, nothing armed. gx10-1's 290 record push at 07:53Z is the last item in hand. OPEN ON RYAN: resume; the 113 delete; the standing five.
+
 ## 2026-10-26 07:22Z: PAUSED on Ryan's word after the work in hand (gx10-1: 290 step 2b's record push; gx10-2: 247). The Roon storm returned 22.6 min after the 06:44Z restart (21 cycles at +30), so the leak fix 292 goes first on gx10-2 at resume, ahead of the one-call play; no restart is taken for it. Pause block at the top of CURRENT with the resume order. OPEN ON RYAN: resume; the 113 delete; the standing five.
 
 ## 2026-10-26 07:13Z: Ryan (via gx10-1, verbatim): the robot churns through trial-and-error API calls to play music; RRRobot had a skill that played in one call; "we were supposed to copy features from RRRobot so I'm not sure why you built it this way". Answer in the record: 215 named that surface; 221's two-tool redesign (the planning session's) put the browse loop in the model and lost it. Brief 293: one-call play, browse filter, the music procedure in prompts. 290 step 2b: restart 06:44:55Z on verified evidence, storm cleared (0 at +15), 287 live; cause a leaked RoonApi per 600 s probe (292 amended). OPEN ON RYAN: ask the robot to play when 293 publishes; the 113 delete; the standing five.
