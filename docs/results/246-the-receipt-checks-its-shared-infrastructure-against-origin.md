@@ -345,3 +345,87 @@ every offset and is counted at each. **A clock-gate count is only a calendar
 reading when the suite is green at +0**, which is the denominator this receipt
 did not have. Read the other way it would have sent this task hunting date
 literals in two files that hold none.
+
+### Fault 3: the pre-flight coupled three arms to origin's state, mid-session
+
+Three arms in `tests/test_four_gates.py` drive the TRACKED `four_gates.sh`
+against the REAL repo -- deliberately, because what they test is the census and
+the grid, and a sandboxed copy would be a test of the copy. The pre-flight now
+runs on that real repo, and this worktree is divergent from `origin/main` for
+as long as 246 is unlanded. They went red on exit 94 before reaching the thing
+they test, and they did it MID-SESSION: they were green at 23:12Z and red at
+23:27Z, with nothing changed in between but the other box pushing.
+
+That is the shape worth naming. **A gate that reads the repo's relation to
+origin makes every arm that runs it a hostage to what another box does while
+the suite runs.** They now pass `--allow-stale-infra` with a reason, through a
+single named constant so the three sites read as one decision; the pre-flight
+itself is still driven by the `--infra-self-test` arms against a sandbox whose
+origin is real, so nothing here is its only reading.
+
+### The receipt, second run
+
+`gates246` (FULL, tree `6d7894d9`, HEAD `0ca83b96`, over `origin/main`
+`1d225b34`, 23:30:17Z -> 00:49:59Z, ceiling 5867s derived from the last three
+FULL receipts) -- **sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0
+test-orders 0 test-clock 0**. 10489 passed, 15 skipped, 17 deselected, 1
+xfailed; `test-overlay` 34 passed; `test-orders` three invocations all 10489;
+`test-clock` OK at +30, +180 and +400 -- "the 5 known artefacts and nothing
+else". `dirty-lines-before 0`, `dirty-lines-after 0`. The mid-gate census saw
+this receipt's own pytest on attempt 2, so its zeros are readings. Per file:
+`test_arm_watcher.py` 87, `test_box_census.py` 32, `test_four_gates.py` 142,
+`test_nightly_receipt.py` 16, `test_window_receipt.py` 40 -- the last of these
+is in the span for the first time, because the fix for fault 1 put it there.
+
+The pre-flight's own first green reading, which is the step this task is for:
+
+```
+  infra base: origin/main IS an ancestor of HEAD -- a difference below is this span's
+  infra same   tests/conftest.py  6ef1b0584563c69b
+  infra same   tools/pytest_clock_shift.py  3f8b6cdd5abf49e6
+  infra same   pyproject.toml  c857d083a23a7c2f
+  infra same   Makefile  4a2a63941a32677c
+  infra AHEAD  tools/four_gates.sh  tree e8b4b110b7e15545  origin 88e98a68713e15d6 -- this span changes it
+  infra AHEAD  tools/window_receipt.sh  tree aee11d1f5c3810b1  origin 013ef97a5c428a99 -- this span changes it
+  infra CLEAR: 6 file(s) over 6 prefix(es) checked; none is behind origin/main
+```
+
+### The one shape under all five faults of this hour
+
+gx10-1 hit two of their own in the same hour (results 282 section 13.6): a
+precondition census whose `grep` pattern matched the shell that ran it, so it
+counted its own subshells and refused to arm on a precondition that was clean;
+and a positive control whose subject had already exited, so it read 0 and the 0
+meant ABSENT rather than CLEAN.
+
+Those two and the three above are one fault. **Every one of them is a reading
+taken without establishing that its subject was observable, and every one
+returned a number that was about the instrument.** A failed fetch is not a
+reading about the baseline. An empty override is not the absence of an
+override. A clock-gate count is not a calendar reading when the suite is red at
++0. A pattern that can match the searcher counts a pool and calls it a
+population. A control that cannot see its own subject agrees with every
+verdict. The cure is the same in all five: name the denominator, and make the
+instrument prove it saw something before any zero it prints is believed --
+which is exactly what the mid-gate census's `MIDGATE PASS` line already does,
+and why that line exists.
+
+### Two more process faults of this session
+
+**I announced a tree id I had not read.** The re-arm announcement to gx10-1
+quoted `94e86ba3`; the tree is `6d7894d9`, which the receipt's own `TREE` line
+and `git rev-parse HEAD^{tree}` both say. Corrected in one line to the same
+session within the minute. This is the SECOND time in this session that an id
+was quoted from memory rather than from the receipt -- the first refused a push
+earlier in the night. The rule already existed and I broke it in the other
+direction: it is not only the push that must read the receipt's own `TREE`
+line, it is every sentence that names a tree.
+
+**The second green receipt could not be pushed with `--push`, and that was
+avoidable.** `origin/main` moved during the 80-minute window -- three docs
+paths, `docs/CURRENT.md`, the handoff and the 286 brief -- so the ancestor test
+failed and `--push` refused, correctly. `--push-docs-union` landed it: eleven
+certified subtrees byte-identical to the receipted tree, union lint 0, union
+test skipped because the span classifies FULL and five gates had already run.
+Worth recording that the mechanism exists and did its job, and worth recording
+that a hold which covers docs would have made it unnecessary.

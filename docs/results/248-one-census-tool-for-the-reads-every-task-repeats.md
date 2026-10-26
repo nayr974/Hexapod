@@ -321,3 +321,16 @@ tree could change under the gate):
 The verdict is `--check`'s own line, never a `grep -c '^FAILED '`: an anchored
 FAILED count reads 5 both when the five known artefacts fail and when five
 OTHER tests do.
+
+**Confirmed independently on the other box, which is the reading that matters
+for a calendar fix.** gx10-1 ran `tests/test_census.py` in their own rebased
+tree at +0, +30 and +400 days and got 17 passed at each, with the clock plugin
+asserted as importing from their worktree and not from a stale copy. The fuse
+was measured on both boxes before the fix (red on plain `make test` from
+2026-11-01, six days out) and the fix is now measured on both boxes after it.
+A date fix verified on one box proves only that one box's clock was shifted.
+
+Carried from 246's second receipt, where the same file ran four more times
+under the clock gate: `test-clock` OK at +30, +180 and +400 -- "the 5 known
+artefacts and nothing else" -- against the landed fix rather than a worktree
+copy of it.
