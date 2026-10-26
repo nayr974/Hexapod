@@ -5104,3 +5104,7 @@ Brief 275 (planning session, from gx10-1's earlier reading) said the kernel's NV
 ## 2026-10-25 21:0xZ: context re-read was 85% of a worker's day
 
 Ryan asked both boxes to review their token usage. gx10-1, from its transcript: 1,223 turns at a mean 195k context, context re-read 235.7M of 276.6M tokens (85%), subagents 36.1M (13%, 26 launched by it), everything written 1.76M (0.6%), all 104 cross-box message bodies 72k (0.03%). gx10-2: Bash command text 39%, tool results read back 31%, messages 9% over 1,819 sends. The message shape rule saves little; the session length is the cost. Ryan ruled a fresh session per task, the planning session carrying the long context; workers batch reads into one call and bound every command's output.
+
+## 2026-10-26 00:08Z: the fresh-session rule needed Ryan's hand at every DONE
+
+Decision 114 (21:22Z) ended a worker session at DONE and had Ryan open the next. He asked at 2026-10-26 00:08Z why the sessions could not clear themselves; they cannot (`/clear` is not a model action, and compaction is the re-read cost itself). Amended on his word ("yes let's do that, I don't want to manually start sessions"): the worker session stays, and each brief runs in one subagent with a fresh context; the parent only relays the DONE text. Rule line replaced in CLAUDE.md.

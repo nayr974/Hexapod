@@ -267,7 +267,7 @@ gx10-1 (the brain's box; publishes; runs the store reads):
    clock gate's exact-id `ARTEFACTS` allowlist, unchanged; the file 282 touched
    was MODIFIED, not created. CLAUDE.md line added (a date literal in a test is
    a fuse; a LIGHT green is absent about the calendar); 280 gains step 7
-   (artefacts re-derived by property). 282 DONE (d83a8e42, gates282b FULL, 10,451 passed, replay 5+2 skipped, test-clock OK at +30/+180/+400; live 23:21Z by `restart_ordered`, perception's first minute 0 WARNING 0 ERROR; the late-close path has never fired here, owed; row 2.1 moved by the planning session). gx10-1's session ENDED (decision 114): a fresh session opens on 286 (Ryan's ask, 2026-10-25 23:43Z: every music search returns nothing; the request sends `search_input`, a field Roon's browse API does not have, so the core searched for nothing; step 1 observes one real search page for `Ninajirachi` as its own probe extension, steps 3-4 publish and validate after gx10-2's fix), then 280, then 283, 249's data half, 248 step 3, 285 publish, 284 publish. 283 (the push
+   (artefacts re-derived by property). 282 DONE (d83a8e42, gates282b FULL, 10,451 passed, replay 5+2 skipped, test-clock OK at +30/+180/+400; live 23:21Z by `restart_ordered`, perception's first minute 0 WARNING 0 ERROR; the late-close path has never fired here, owed; row 2.1 moved by the planning session). Decision 114 AMENDED 00:08Z: no session ends; gx10-1 runs 286 in one subagent (Ryan's ask, 2026-10-25 23:43Z: every music search returns nothing; the request sends `search_input`, a field Roon's browse API does not have, so the core searched for nothing; step 1 observes one real search page for `Ninajirachi` as its own probe extension, steps 3-4 publish and validate after gx10-2's fix), then 280, then 283, 249's data half, 248 step 3, 285 publish, 284 publish. 283 (the push
    gate remembers its pre-rebase base; `union_check` refuses an empty incoming
    set when origin moved). Step 0a was: `window_receipt.sh`'s serve wait
    reads the whole engine log and calls the 18:21Z container's line stale; a
@@ -508,13 +508,12 @@ Waiting on his time: the coherence read at 194 stage 4 (no hurry); a read of
 after its day of yaw-ratio data; the mute after 228's first week. His first
 ask for music was made and FAILED (brief 256). Details and his answers: `docs/RYAN-DECISIONS.md`.
 
-## The sessions' addresses (2026-10-22 17:0xZ; FRESH SESSION PER TASK since 2026-10-25 21:22Z)
+## The sessions' addresses (2026-10-22 17:0xZ; ONE SUBAGENT PER BRIEF since 2026-10-25 00:08Z)
 
-A worker session ends at its DONE and Ryan opens a new one per brief; the new
-session's FIRST message to the planning session (whose id below is stable)
-names its box, its bridge id and the brief it starts, and the planning session
-rewrites the two worker ids below. Until a fresh session reports, the id below
-is the last known one.
+Decision 114 as amended: a worker session is a long-lived thin loop that runs
+each brief in ONE fresh-context subagent and relays its DONE text; nobody opens
+sessions, so the three ids below are stable. (The 21:22Z fresh-session protocol
+is withdrawn; it needed Ryan's hand at every DONE.)
 
 A session's LISTED NAME IS PER VIEWER (three machines, three disjoint name
 sets) and its from-name rotates per message, so no name is written here as an

@@ -52,16 +52,19 @@ appended there and the rule line here added or amended. Compacted
 
 ## Rules for the GX10 session
 
-- A FRESH SESSION PER TASK (Ryan, 2026-10-25: "let's do a fresh session rule
-  per task, you are the coordinating agent and can carry longer session
-  context"). A worker session ends at its DONE message and Ryan opens a new
-  one for the next brief; the new session reads `docs/CURRENT.md` and its
-  brief, messages the planning session ONE line (box, its bridge id, the
-  brief it starts) so the address list is updated, and relies on nothing the
-  old session remembered: what is not in the record does not exist. The
-  planning session carries the long context. Measured cause: gx10-1's
-  context re-read was 85% of 276.6M tokens in one day at 195k per turn;
-  message bodies were 0.03%. (incidents: 2026-10-25)
+- ONE SUBAGENT PER BRIEF (Ryan, 2026-10-25, decision 114 as amended: "I
+  don't want to manually start sessions"). A worker session is a thin loop
+  that never does a brief itself: for each brief it launches ONE subagent
+  (fresh context) whose prompt is the brief's path, `docs/CURRENT.md`, this
+  file and the constraints, and which does the whole task, pushes, and
+  returns the DONE text; the parent relays that text to the planning session
+  unchanged and launches the next. The parent reads no results files, runs
+  no gates and keeps no task state; what is not in the record does not
+  exist. The subagent is the brief's named agent, so "no exploratory agent
+  unless the brief names one" counts agents the subagent launches. The
+  worker's bridge id is stable again. Measured cause: gx10-1's context
+  re-read was 85% of 276.6M tokens in one day at 195k per turn; message
+  bodies were 0.03%. (incidents: 2026-10-25)
 - REPORT ONCE, AT DONE (Ryan, 2026-10-03). A worker decides every choice
   inside its brief and records it in results; it messages mid-task only for
   a cross-box ordering, a Ryan-only choice, or a stop. (incidents:
