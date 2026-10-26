@@ -478,7 +478,7 @@ decision service):
    uncollected module). 248 step 3 (first live run of each subcommand) is
    gx10-1's. A stray 262 MB worktree venv (born 11:36Z, the 2026-10-13 fault's
    shape) was moved to `~/.cache/stray-wt269-venv-20261025T1836Z`, ruled
-   deletable. 275 published 18:20Z, so NOW 246, then 286 step 2 (Ryan's ask: the search request's field is `input`, verified at roonapi's source; the double refuses unknown fields), then 285 (Granite Speech as the
+   deletable. 246 DONE (code 3d41afef, results 44fbbe8a; gates246 FULL on the second receipt, 10,489 passed / 15 skipped / 1 xfailed, test-clock OK at three offsets; landed by `--push-docs-union` because origin moved by docs paths inside the window; two findings in results 246's 4 part: the pre-flight read a failed fetch as no baseline, now a labelled STALE BASELINE fallback, and an arm driving the tracked wrapper is coupled to the other box's mid-suite pushes). NOW 286 step 2 (Ryan's ask: the search request's field is `input`, verified at roonapi's source; the double refuses unknown fields), then 285 (Granite Speech as the
    live second pass, Ryan's word, decision 112 answered; deadline 1000 ms, his word; three
    brain.env lines are his), then 284 (an object seen
    before a restart is not new; the console marks view arms and sorts by arm
