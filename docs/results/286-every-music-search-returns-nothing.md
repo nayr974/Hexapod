@@ -668,7 +668,58 @@ same way, and the brief's own header assigns the LIVE move to step 4.
 
 ### 2.7 Gates, mode, receipt and push
 
-RECEIPT_BLOCK
+**Mode LIGHT, and it is the CLASSIFIER'S** (`tools/receipt_mode.py`, rc 0),
+reason line quoted verbatim as the brief asks:
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 4 path(s) (origin/main..HEAD)
+```
+
+`gates286` (`tools/arm_watcher.sh --task 286 --unit gates286 --ceiling derive
+--workdir /home/ryan/build/wt-269 -- tools/window_receipt.sh ...
+~/bench-archive/286/gates286a 90`), armed 2026-10-26T01:06:35Z, ceiling 5,977 s
+DERIVED from the three longest FULL receipts on this box (4,782, 4,695, 4,214),
+unit deadline 2026-10-26T02:46:12Z, window ref
+`refs/push-take/receipt-gx10-2-1792982892` taken on origin for the run and
+announced in one line to both other sessions by bridge id before anything ran.
+
+```
+RECEIPT start 2026-10-26T01:06:40Z
+HEAD be75ceb7c24b71d181a06d007e03613774d7c88c
+TREE 7ba4a605bed2a08093935893f5af8e5e0c043fed
+GATE lint exit 0  2026-10-26T01:06:41Z -> 2026-10-26T01:06:46Z
+GATE test exit 0  2026-10-26T01:06:46Z -> 2026-10-26T01:17:51Z
+RECEIPT end 2026-10-26T01:17:53Z sum-of-exits 0 over 2 gates: lint 0 test 0
+```
+
+**10,495 passed, 15 skipped, 17 deselected, 1 xfailed in 660.48 s**, plus the
+replay invocation's **7 skipped, 10,521 deselected** -- on gx10-2 the replay
+archive does not exist, so no receipt taken here can ever catch a replay
+SIGSEGV (correction `fdce8cf2`, results 248), and every skip count quoted from
+this box carries one uncollected module. The dirty-line count is 0 at both
+ends, the midgate census saw this receipt's OWN pytest (`own-cgroup=2`,
+`foreign=0` throughout), so the bracket zeros are readings and not arithmetic,
+and no other pytest ran against the tree. No Tier A outage: a LIGHT span takes
+none, so the window cost is NOT MEASURED rather than zero.
+
+**AN ARMING REFUSED FIRST, AND THE REFUSAL WAS RIGHT.** The first arm at
+01:05Z exited 11: origin had moved to `3b8b9316` (gx10-1's own 286 step 1 DONE
+push) while this step was being written, `origin/main` was not an ancestor of
+HEAD, and nothing was armed, no ref taken, no log touched. Rebased -- the
+incoming span is `docs/CURRENT.md` and `docs/HANDOFF-PLANNING-SESSION.md`, docs
+only, no code -- and re-armed on `be75ceb7`.
+
+The push is `tools/push_gate.sh --push-docs-union <TREE>` with the TREE read
+from the receipt's own `TREE` line above and never from a value noted before
+the rebase. `--push` is refused BY CONSTRUCTION here and not by accident: it
+asserts `HEAD^{tree}` still equals the receipted tree, and this very section --
+the receipt's own figures -- is a docs commit written after the receipt ran, so
+the tree it certifies is one commit behind the tree that lands. The union route
+is the one that survives that: it asserts every CODE SUBTREE byte-identical to
+the receipted tree, which is the claim the receipt actually makes, and lets the
+docs differ.
 
 ### 2.8 Faults of my own, in this step
 
