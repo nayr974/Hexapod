@@ -285,7 +285,68 @@ the 248 correction (`fdce8cf2`).
 
 ### 6.1 The receipt
 
-<!-- filled from the receipt's own output; see section 6.2 for the raw figures -->
+`gates284a`, armed by
+`tools/arm_watcher.sh --task 284 --unit gates284 --ceiling derive --workdir
+/home/ryan/build/wt-269 -- tools/window_receipt.sh /home/ryan/build/wt-269
+~/bench-archive/284/gates284a 90`. Archive
+`~/bench-archive/284/gates284a/gates/` (receipt.txt, lint.log, test.log,
+midgate-census.txt); the watcher's own log is
+`~/bench-archive/284/gates284.log`.
+
+```
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test
+        infrastructure, and nothing collected only by test-overlay
+span: 11 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-26T03:07:16Z
+HEAD dfe9c0094d5f5e0ee69d27c6db00e257936b1e50
+TREE 5748a713323f8b3e95069547f53575742b3c8a02
+RECEIPT end   2026-10-26T03:18:30Z sum-of-exits 0 over 2 gates: lint 0 test 0
+```
+
+- **Counts:** `10535 passed, 15 skipped, 17 deselected, 1 xfailed` in 658.07 s.
+  The replay invocation, alone, after the suite: **7 skipped, 10561
+  deselected** — correct on this box and NOT a finding; the archive it pins
+  lives under `~/bench-archive/31` on gx10-1.
+- `dirty-lines-before 0`, `dirty-lines-after 0`; `import-site: 4 of 4 resolved
+  inside /home/ryan/build/wt-269`; `census before/after` each gate
+  `foreign=0 matched=0`.
+- **The mid-gate census SAW this receipt's own pytest**
+  (`MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s`), which is
+  what makes the bracketing zeros readings rather than arithmetic — the
+  lesson this landing was told to inherit, here supplied by the instrument
+  itself.
+- **Per-file, after the suite**, the six files in the span:
+  `test_284_the_console_marks_a_glance_and_orders_by_arm_age.py` 9 passed;
+  `test_console_curiosity_items.py` 14; `test_console_spa.py` 81;
+  `test_277_an_object_earns_a_curiosity_only_when_it_is_new.py` 17;
+  `test_284_an_object_the_robot_saw_before_its_restart_is_not_new.py` 21;
+  `test_social_explore_restlessness.py` 20.
+- `nvrm-in-window 0` against 2 kernel lines in-window and 2,270 since boot by
+  the same `--since` mechanism, so the zero has a working denominator.
+- **A pre-check ran every gate the receipt runs**, before the commit and on
+  the same tree's content: `10535 passed, 15 skipped, 17 deselected, 1
+  xfailed in 654.02s`, `ruff` clean, `shadow_lint` 681 files clean,
+  `record_check` clean.
+
+**The landing.** The first arm at 03:06:47Z was REFUSED by the wrapper —
+`origin/main is NOT an ancestor of HEAD`, 1 commit behind (`b271ebba`, two
+docs paths) — and nothing was armed, stopped or created. Rebased, re-armed at
+03:07:07Z, and the receipt above is the one that ran. Pushed with
+`tools/push_gate.sh --push 5748a713323f8b3e95069547f53575742b3c8a02`, the
+tree id read from the receipt's own TREE line: **ON ORIGIN
+`dfe9c0094d5f5e0ee69d27c6db00e257936b1e50` at 2026-10-26T03:19:05Z**,
+confirmed afterwards by `git merge-base --is-ancestor` against a fresh fetch.
+
+The receipt was announced to both other sessions by bridge id before the
+window opened, one line each, naming the tree, the due time
+(2026-10-26T04:46:48Z) and what this box serves; the window's take ref on
+origin was `refs/push-take/receipt-gx10-2-1792990128`, released by the push.
+No hold from the other box was live (`--hold-show`: NO HOLD).
+
+**This section lands in a docs-only follow-up commit**, because a receipt's
+own figures cannot be inside the tree it certifies. The code commit above is
+the receipted one.
 
 ---
 
