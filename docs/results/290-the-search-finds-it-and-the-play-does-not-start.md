@@ -711,6 +711,50 @@ open `gates247` window rather than re-arming.
 `bench/` artefacts are outside both lints' population for the reason given in
 section 2.5, and they are data rather than code.
 
+### 2.12 CORRECTION, 07:37Z: THE BRAIN RESTARTED AT 06:44:57Z AND THE FLAP RAMP RESET
+
+Appended after `4673c33a` landed, because the correction is to a window I
+published rather than to a value.
+
+**THERE ARE TWO `brain_started` ROWS TODAY, NOT ONE**, and section 1.2's census
+named only the first: ledger ids 3117334 at **05:15:36.210Z** and 3134429 at
+**06:44:57.126Z** (`source='gateway'`, `$.event='brain_started'`, 2 of 2 since
+05:00Z). I read "1 of 1 such row since 05:00Z" at 06:05Z and did not re-read it
+before quoting a window that had since grown a second child. Not caused by this
+task: no restart was taken here, and who took it is not measured.
+
+So **section 2.9's "1,002 cycles since the 05:15:34Z start", re-read at
+06:46:44Z, spans a restart.** Split at the boundary:
+
+| child | window | cycles | first flap | cadence |
+| --- | --- | --- | --- | --- |
+| A | 05:15:36Z to 06:44:57Z (89 min) | **1,002** | 05:30:00.027 (14 m 26 s in) | 3/min ramping to ~24/min; last 06:44:52.278, 5 s before the restart |
+| B | 06:44:57Z to 07:37:14Z (52 min) | **83** | **07:07:31.729 (22 m 35 s in)** | flat **3/min** for the last 12 minutes |
+
+**THE VALUE 1,002 SURVIVES AND IS ENTIRELY CHILD A's**, which is luck rather
+than care and is said so here: child B's FIRST flap is 07:07:31.729Z, so there
+were zero in child B before the 06:46:44Z read. Section 2.9's figure is right
+about the number and was wrong about its subject being one child; the 91-vs-0
+probe control in 2.9 is unaffected, because its window (06:40:48Z to 06:44:39Z)
+closed 18 s before the restart.
+
+**AND THE RESTART IS THE MITIGATION, WHICH THE RECORD ALREADY SAID.** A fresh
+child flaps not at all for 14 to 22 minutes, then settles at 3 per minute --
+one per `roonapi`'s own "reconnect in 20s" -- and then accumulates, reaching
+~24/min after 89 minutes. `docs/CURRENT.md` records the same shape on
+2026-10-24: flapping at 3.3 s intervals, "0 flaps in the first 7 minutes after"
+the restart. **So this is a leak that a restart empties and that refills**, and
+the growth is sockets accumulating rather than a worsening core. Child B at
+3/min is the base rate, not health: 3 reconnects a minute still means a browse
+landing in a down window costs two abandoned 2.5 s polls, which is section
+1.2's mechanism at a lower duty cycle.
+
+**WHAT THIS CHANGES FOR STEP 3:** nothing in the verdict of 2.8, and one thing
+in the framing. "Still accelerating" was true of child A and is NOT true of
+child B as measured. The fault is recurrent and restart-cleared, so the walk fix
+must be correct on a socket that drops every 20 seconds -- which is the
+`_load_page`/`answered` repair of section 1.3, not a hope that the socket is up.
+
 ## 3. Faults of my own, in these two steps
 
 1. **A blind control reported as a zero.** Section 1.6: `source='body'` holds
@@ -764,7 +808,17 @@ section 2.5, and they are data rather than code.
    and the earlier crossing (section 2.5) was against an ARMED receipt under
    gx10-2's own unblocks-held-work clause, not against a green one holding for
    its push.
-6. **I kept a heading that had become false rather than correcting it in
+6. **I QUOTED A WINDOW WHOSE BOUNDARY HAD MOVED SINCE I CENSUSED IT** (section
+   2.12). At 06:05Z I read "1 of 1 `brain_started` row since 05:00Z" and then,
+   41 minutes later, published "1,002 cycles since the 05:15:34Z start" -- by
+   which time a second `brain_started` existed at 06:44:57Z and the window
+   spanned two children. The value happened to be child A's entire total,
+   because child B's first flap came at 07:07:31Z, so the number was right by
+   luck and the sentence was wrong about its subject. **A count's window is
+   re-derived at the moment of quoting it, not when it was first bounded** --
+   and a per-boot question is bounded on BOTH sides, which this one was not.
+   Caught by re-reading `brain_started` before putting the figure in a hand-back.
+7. **I kept a heading that had become false rather than correcting it in
    place**, and said so in the first line under it (the UNBLOCKED note at the
    step 2 heading). That is the convention for a record a later landing moves
    past, and it is recorded as a choice rather than left for a reader to notice:
