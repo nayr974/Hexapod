@@ -23,3 +23,7 @@ At 222's seam (`install_keepalive_fix` installs our subclass before `RoonApi` is
 The gated restart, then the cycle count in the first 15, 30 and 60 minutes, and the storm row's count over the next day (0 expected and read as a ZERO AGAINST ITS BASE RATE: the two storms so far both began within 15 minutes of a boot, so a day with no storm is one observation, stated as such).
 
 Constraints: the Roon token and the core's address never printed; no `docker exec`; `-m "not live"` on gx10-1; nobody plays music; report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-26 07:13Z: THE CAUSE IS MEASURED (gx10-1, results 290's 1.2a part), STEP 2's HYPOTHESIS IS REPLACED
+
+The storm is 23 cycles per minute, 21.02 s per socket, 9 reconnect loops at once; its cause is a LEAKED `RoonApi` per integration family build: the integration probe runs every 600 s (`next_probe_s 600`, read from the child), each probe builds the family again through `_family` and `RoonAdapter(host, port, token)`, and the previous client's socket thread is never closed, so clients accumulate until the core and the reconnect timers fight. Step 2 reads the build path for that, not the library's reconnect path; step 3's fix is ONE adapter per integration, built once and reused across probes, the old client closed on any rebuild, with the detector as written. The 06:44:55Z restart (ruling: the two 05:05Z runs were 280's outage edge, verified from the gate log) cleared it: 0 cycles at +15 min against the 05:15Z boot's 2.
