@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-26 05:23Z: gx10-2 DONE 287 (22e3ce0f, LIGHT green): a search browse the core is still answering is re-issued once (the library discards the abandoned answer, so a longer wait was never available), never on a play action; the robot gains a read-only `roon_browse` so it can look at the library without reaching for play. Publish rides gx10-1's next restart. gx10-2 NOW 247, then 289. OPEN ON RYAN: the 113 delete; the standing five.
+
 ## 2026-10-26 05:10Z: gx10-1 DONE 280 (c4550656; FULL, five gates 0, 10,554 passed): the hold line both boxes print carries the due time with its release condition; an empty take list says which of released, expired or never taken; the receipt names its skips; record_check's exemption is a header field; clock-gate artefacts by property. Comments-only code change, no restart. Results 251's six stale push_gate citations get the SUPERSEDED note by symbol; results 274's 6 part stays pending. gx10-1 told to publish 285 now. OPEN ON RYAN: the 113 delete; the standing five.
 
 ## 2026-10-26 03:22Z: gx10-2 DONE 284 (dfe9c009, results fbc0bf62, LIGHT green): an object the robot saw before its restart is seeded as seen, the `mouse` false arm reproduced then silent, `lamp_base` still arms; the console shows view arms with their kind and arm age. Publish rides gx10-1's next restart (285's). Finding: the robot's own glances have been counted against the durable curiosity cap beside Ryan's questions; ruled a glance is an arm, brief 289 (gx10-2, after 287 and 247). OPEN ON RYAN: the 113 delete; the standing five.
