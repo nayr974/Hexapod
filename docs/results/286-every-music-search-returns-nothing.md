@@ -991,9 +991,14 @@ both predicted: "fixing the field alone will turn some of Ryan's `no_results`
 into `timeout`". It is `roonapi` 0.1.6's own constant, not an argument at the
 call site, so it stays a wrapper-or-retry brief and nothing here changed it.
 
-All-time, with the denominator inside the sentence: **23 `roon_search` rows,
-3 of them `ok: 1`, and all three are these three (1007, 1008, 1009); 0 of the
-19 before this publish were.**
+All-time, with the denominator inside the sentence and the breakdown beside it
+so it cannot go stale again: **25 `roon_search` rows, 3 of them `ok: 1`, and
+all three are these three (1007, 1008, 1009); 0 of the 19 before this publish
+were.** 19 before + 6 written by this step (1006-1011) = 25, re-derived at
+02:10:07Z. **The first version of this sentence said 23**, because I read the
+denominator at 01:59:28Z -- before the replicate's own rows 1010 and 1011
+existed -- and then published a figure that excluded two rows this very
+section tabulates four paragraphs above. Corrected in 4.7.
 
 ### 3.7 The request, before and after, field for field
 
@@ -1097,7 +1102,7 @@ error, is the measurement.
 
 - **286's clause moves from "IN THE TREE, NOT YET LIVE" to LIVE** at
   2026-10-26T01:46:02Z, live tree `bf99edf0`, with the reading: album 5,
-  track 5, artist 1, three `ok: 1` rows of 23 all-time, and the artist type's
+  track 5, artist 1, three `ok: 1` rows of 25 all-time, and the artist type's
   remaining failure attributed to the 2.5 s poll and NOT to the field.
 - **256's clause is no longer READ OWED.** Its own sentence was "Ryan's next
   ask for music is the read", and that read is taken. The move is LIVE rather
@@ -1206,7 +1211,19 @@ host, `ROON_TOKEN_FILE`) against 8 files -- **CLEAN over 8 of 8**.
    `timeout` shape) but it also produced the one `roon_play` call of the
    night, against the brief's "`roon_play` is not called". Nothing played;
    the departure is still mine and it is in 3.8 rather than in a footnote.
-5. **My first `grep -c` of competing pytest processes was a count I nearly
+5. **I PUBLISHED A DENOMINATOR THAT EXCLUDED TWO ROWS THE SAME SECTION
+   TABULATES.** `6da9bae8` went to origin saying "**23 `roon_search` rows, 3
+   of them `ok: 1`**" in both this file and section 9's row. The true figure
+   is **25**: I read the count at 01:59:28Z, the replicate then wrote rows
+   1010 and 1011 at 01:59:58Z and 02:00:09Z, and I never re-derived it before
+   the push -- while reporting those two rows by id in the table four
+   paragraphs earlier. A figure is re-read in the file it is cited from at the
+   hour it is cited, and this one was not. Caught by a closing state check
+   that printed 25 where I expected 23, and corrected in a second commit.
+   **The 3 `ok: 1` and the "0 of the 19 before" were never wrong**; only the
+   denominator was, and only downward, which is the direction that flatters
+   the result.
+6. **My first `grep -c` of competing pytest processes was a count I nearly
    read as a reading.** It printed 0 and I printed the caveat beside it
    because `grep -c` returns 1 on zero; the figure was right, but I wrote the
    guard rather than the instrument.
