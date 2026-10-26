@@ -280,8 +280,13 @@ def test_the_view_filter_TAKES_NO_HEAD_POSE():
     #: subtracted from a `head_camera` bearing. The set is pinned EXACTLY --
     #: not merely checked for yaw -- so the next parameter is argued for
     #: here too rather than slipped in.
-    assert params == {"room", "previous", "label_last_seen", "now",
-                      "new_after_s"}, (
+    #: 284 STEP 2 ADDED `activity_last_seen`, and it is argued for here as
+    #: this comment asks: the activity now meets the same "not seen lately"
+    #: predicate as an object, against its OWN vocabulary, because one map
+    #: holding both would let an object named `idle` answer the gist's
+    #: question. It is not a head pose either.
+    assert params == {"room", "previous", "label_last_seen",
+                      "activity_last_seen", "now", "new_after_s"}, (
         f"interesting_view grew a parameter: {sorted(params)}. If a head pose is "
         "wanted here it must be reconciled with the head_camera frame first, not "
         "subtracted from a bearing already measured in it.")
@@ -299,15 +304,21 @@ def test_an_ACTIVITY_change_is_room_wide_because_the_gist_carries_no_bearing():
     """
     was = {"gist": {"activity": "desk"}, "objects": []}
     now = {"gist": {"activity": "cooking"}, "objects": []}
+    #: 284: an EMPTY activity memory is passed, deliberately -- "cooking" has
+    #: never been seen, so it is new on any bound and the DIRECTION of the
+    #: filter is the only thing these two arms can be testing, which is what
+    #: this test is for. Omitting it would make them pass for the new
+    #: predicate's reason instead of this one's.
     assert moment_mod.interesting_view(
-        room=now, previous=was, label_last_seen={}, now=1_000_000.0) == (
-        True, "activity", "cooking")
+        room=now, previous=was, label_last_seen={}, activity_last_seen={},
+        now=1_000_000.0) == (True, "activity", "cooking")
     #: And it holds even with every object out of view, which is the case that
     #: would have been lost to a direction filter applied to the activity.
     out_of_view = dict(now, objects=[{"key": "o9", "label": "a lamp",
                                       "bearing_deg": 85.0}])
-    assert moment_mod.interesting_view(room=out_of_view, previous=was) == (
-        True, "activity", "cooking")
+    assert moment_mod.interesting_view(
+        room=out_of_view, previous=was, activity_last_seen={},
+        now=1_000_000.0) == (True, "activity", "cooking")
 
 
 def test_the_FIRST_tick_has_no_edge_because_a_change_needs_a_before():
@@ -524,19 +535,30 @@ def test_the_dwell_window_CLOSES_on_its_own_bound_and_frees_the_next_note(store)
     assert relay.policies[-1].period_s == (16.0, 40.0), (
         "the relay is still being pushed the dwelled band")
 
-    #: And changes are notable again now, which they were not while the window
-    #: was open: ONE PER CHANGE -- not one per tick, and not one ever. Two
-    #: further changes here (cooking -> desk, desk -> cooking), so two further
-    #: notes. My first version asserted 2 total and went red at 3, having
-    #: forgotten that the return to `desk` is itself a change; the count is
-    #: right and the expectation was not.
+    #: **284 STEP 2 CHANGED THE SECOND HALF OF THIS ARM, AND THE COMMENT THAT
+    #: STOOD HERE IS THE REASON IT HAD TO.** It read "Two further changes here
+    #: (cooking -> desk, desk -> cooking), so two further notes ... the return
+    #: to `desk` is itself a change" -- and it was, which is how `idle` armed
+    #: 451 times and `desk` 332 on the live robot. An activity now meets the
+    #: same predicate an object does: a CHANGE is still required, and the
+    #: thing changed TO must also be something the room has not held inside
+    #: `VIEW_NEW_AFTER_S`. Both of these flips are back to an activity seen
+    #: seconds ago, so neither notes anything.
     room(store, activity="desk")
     now[0] += 1.0
     m.tick(present=[])
-    assert m.curiosities_noted == 2, "the return to desk is itself a change"
+    assert m.curiosities_noted == 1, "the return to desk is a RETURN, not news"
     now[0] += bound + 1.0
     m.tick(present=[])
     room(store, activity="cooking")
     now[0] += 1.0
     m.tick(present=[])
-    assert m.curiosities_noted == 3
+    assert m.curiosities_noted == 1
+
+    #: And the dwell still frees the SUBJECT: past the bound the same change
+    #: is notable again once the room has genuinely been without it, which is
+    #: the half of this test 284 does not touch.
+    now[0] += moment_mod.VIEW_NEW_AFTER_S + 1.0
+    room(store, activity="desk")
+    m.tick(present=[])
+    assert m.curiosities_noted == 2

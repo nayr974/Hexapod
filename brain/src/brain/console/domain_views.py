@@ -861,26 +861,53 @@ DAY_S = 86400.0
 #: zero times, so those two buckets report `n: null` and the reason -- a badge
 #: reading 0 because nobody writes the number is worse than one reading
 #: nothing, because 0 is a reading.
+#: **BRIEF 284 ADDS THE TWO VIEW FAMILIES, AND THEY ARE NOT WRITTEN BY `mind`.**
+#: `residents.ARM_PREFIXES` is the MIND's list and still holds three; the glance
+#: arms come from the brain's social layer, `brain/social/moment.py`'s
+#: `_note_view`, which builds `arm_id = f"view.{why}.{slug}"` and calls
+#: `residents.arm_curiosity` with `faculty = WRITER` (`"brain.social.moment"`)
+#: and `origin = VIEW_ORIGIN`. Read from THAT call site, as this table's rule
+#: requires, and not from a census: before 277 narrowed the writer they were
+#: 5,020 of the arming events in the ledger and they fell into `plain` here,
+#: which is why Ryan could see "a bunch of object curiosities" in a list whose
+#: own counts named no such kind.
+#:
+#: The key bodies are the only ones in the family carrying a DOT:
+#: `residents.curiosity_key` slugifies through `common.slug`, which maps every
+#: non-alphanumeric to a space and joins on hyphens, so no question he asks can
+#: produce a `view.object.`-prefixed key.
 CURIOSITY_BUCKETS: tuple[dict[str, Any], ...] = (
-    {"bucket": "plain", "prefix": None, "faculty": "mind.curiosity",
+    {"bucket": "plain", "prefix": None, "kind": "free-text",
+     "faculty": "mind.curiosity",
      "writes": "curiosity.py:228 -> residents._write, via curiosity_key(question)",
      "what": "a curiosity the live path noticed, keyed by its own slug"},
-    {"bucket": "loom", "prefix": "loom-", "faculty": "mind.loom",
+    {"bucket": "view.object", "prefix": "view.object.", "kind": "view.object",
+     "faculty": "brain.social.moment",
+     "writes": "moment.py:_note_view -> residents.arm_curiosity, "
+               "arm_id `view.object.<label>`",
+     "what": "a glance: an object in view the room had not held lately"},
+    {"bucket": "view.activity", "prefix": "view.activity.",
+     "kind": "view.activity", "faculty": "brain.social.moment",
+     "writes": "moment.py:_note_view -> residents.arm_curiosity, "
+               "arm_id `view.activity.<activity>`",
+     "what": "a glance: the gist's activity changed to one not seen lately"},
+    {"bucket": "loom", "prefix": "loom-", "kind": "loom", "faculty": "mind.loom",
      "writes": "loom.py:201 (apply, LOOM spec) -> residents.arm_curiosity",
      "what": "a reflective arm the loom opened"},
-    {"bucket": "reverie", "prefix": "reverie-", "faculty": "mind.reverie",
+    {"bucket": "reverie", "prefix": "reverie-", "kind": "reverie",
+     "faculty": "mind.reverie",
      "writes": "reverie.py:81 -> loom.apply(REVERIE) -> residents.arm_curiosity",
      "what": "a reflective arm reverie opened while idle"},
     {"bucket": "preoccupation", "prefix": "preoccupation-",
-     "faculty": "mind.preoccupation",
+     "kind": "preoccupation", "faculty": "mind.preoccupation",
      "writes": "preoccupation.py:515 -> residents.arm_curiosity",
      "what": "an arm a live concern opened"},
-    {"bucket": "belief", "prefix": "belief-", "faculty": None,
+    {"bucket": "belief", "prefix": "belief-", "kind": "belief", "faculty": None,
      "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` holds "
                "three and its comment says belief never arms a curiosity; "
                "`belief.py` calls `arm_curiosity` zero times",
      "what": "what belief would arm, if it armed anything"},
-    {"bucket": "replay", "prefix": "replay-", "faculty": None,
+    {"bucket": "replay", "prefix": "replay-", "kind": "replay", "faculty": None,
      "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` holds "
                "three and its comment says replay never arms a curiosity; "
                "`replay.py` calls `arm_curiosity` zero times",
@@ -910,13 +937,29 @@ CURIOSITY_ITEMS_DEFAULT = 50
 CURIOSITY_ITEMS_MAX = 500
 
 
-def _bucket_of(body: str) -> str:
-    """Which bucket a key's body belongs to. `body` is never returned."""
+def _spec_of(body: str) -> dict[str, Any]:
+    """Which bucket spec a key's body belongs to. `body` is never returned."""
     for spec in CURIOSITY_BUCKETS:
         prefix = spec["prefix"]
         if prefix and body.startswith(prefix):
-            return str(spec["bucket"])
-    return "plain"
+            return spec
+    return CURIOSITY_BUCKETS[0]
+
+
+def _bucket_of(body: str) -> str:
+    """Which bucket a key's body belongs to. `body` is never returned."""
+    return str(_spec_of(body)["bucket"])
+
+
+def _kind_of(body: str) -> str:
+    """The KIND marker a listed item carries (brief 284 step 3).
+
+    Off the same table as the bucket and never a second classifier: Ryan reads
+    the list and the census on one card, and a row the list calls a glance
+    while the census counts it as free text is the fault this project keeps
+    finding under the name "a second speller".
+    """
+    return str(_spec_of(body)["kind"])
 
 
 class _Tally:
@@ -955,6 +998,45 @@ class _Tally:
                 "row_writers": sorted(self.writers)}
 
 
+#: **THE ARM'S OWN STAMP, IN PREFERENCE ORDER** (brief 284 step 3). The list
+#: sorted on `updated_at`, which is the STORE's column and is rewritten for
+#: every open row every 300 s by `mind.curiosity.decay_curiosities`
+#: (`curiosity.py`'s decay pass writes `last_decay_ts` and calls `_write_row`
+#: on each live row), so the newest row on his page was whichever one the
+#: decay happened to touch last and "age" on that page was not arm age.
+#:
+#: Every field below is written by the ARM'S OWN WRITER at the moment it armed
+#: and by nothing else:
+#:
+#:   `last_touched_ts`  float, `residents.arm_curiosity` (the arms) and
+#:                      `curiosity.py`'s note, spike and two status writes
+#:                      (the free-text rows). The decay pass READS it to
+#:                      judge staleness and never writes it -- which is the
+#:                      property that makes it the right stamp here.
+#:   `last_seen`        ISO, the arms' own "this is when it last armed".
+#:   `created_at`       ISO, a free-text curiosity's first note.
+#:   `first_seen`       ISO, an arm's first arming.
+#:
+#: A row carrying none of them falls back to the store's column, and the item
+#: SAYS which stamp it got (`arm_stamp_from`), because an age whose source is
+#: invisible is the thing this card was already wrong about.
+ARM_STAMP_FIELDS = ("last_seen", "created_at", "first_seen")
+ARM_STAMP_FALLBACK = "row.updated_at"
+
+
+def _arm_stamp(body: Mapping[str, Any],
+               row: Mapping[str, Any]) -> tuple[float | None, str]:
+    """When the WRITER last armed this question, and which field said so."""
+    touched = body.get("last_touched_ts")
+    if isinstance(touched, (int, float)) and not isinstance(touched, bool):
+        return float(touched), "last_touched_ts"
+    for name in ARM_STAMP_FIELDS:
+        when = _epoch(body.get(name))
+        if when is not None:
+            return when, name
+    return (_epoch(row.get("updated_at") or row.get("ts")), ARM_STAMP_FALLBACK)
+
+
 def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
                     offset: int = 0, now: float | None = None,
                     prefix: str = CURIOSITY_PREFIX) -> dict[str, Any]:
@@ -966,13 +1048,17 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
     asked directly, *"the console may list my curiosities and the other
     items"*. So this route returns the rows.
 
-    **NEWEST FIRST BY THE ROW'S OWN COLUMN**, `updated_at` falling back to
-    `ts`, which is the same stamp the census ages everything against and is
-    stamped by the store on every write -- so no writer can backdate one and
-    the order cannot be forged from a payload field. A row with NO stamp
-    sorts last rather than first: an unknown age is not a fresh one, which is
-    this layer's rule everywhere else and is the direction that keeps an
-    undated row from taking the top of his list for ever.
+    **NEWEST FIRST BY THE ARM'S OWN STAMP** (brief 284 step 3). It was the
+    row's `updated_at`, on the ground that the store stamps it on every write
+    and no writer can backdate it -- true, and the wrong property: the 300 s
+    `decay_curiosities` pass rewrites EVERY open row, so that column dates the
+    decay and not the arming, and the top of his list was whichever row the
+    pass touched last. `ARM_STAMP_FIELDS` says which fields are the writer's
+    own and why; `arm_stamp_from` on each item names the one it got. A row
+    with NO readable stamp sorts last rather than first: an unknown age is not
+    a fresh one, which is this layer's rule everywhere else and is the
+    direction that keeps an undated row from taking the top of his list for
+    ever.
 
     **THE SLUG IS RETURNED AND IT IS THE POINT.** `curiosity.<slug>` is
     slugified from what he said, which is exactly why the census withheld it
@@ -1024,19 +1110,29 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
         if not isinstance(key, str) or not key.startswith(CURIOSITY_PREFIX):
             continue
         slug = key[len(CURIOSITY_PREFIX):]
-        stamp = _epoch(row.get("updated_at") or row.get("ts"))
+        row_stamp = _epoch(row.get("updated_at") or row.get("ts"))
         body = _payload(row)
+        stamp, stamp_from = _arm_stamp(body, row)
         item = _text_shape(body, now, row)
         item.update({
             "key": key,
             "slug": slug,
             "bucket": _bucket_of(slug),
+            #: 284 STEP 3: the kind, on the item, off the bucket table.
+            "kind": _kind_of(slug),
             "writer": row.get("writer"),
+            #: THE ARM'S AGE, which is what the list is ordered on and what
+            #: the page draws. `arm_stamp_from` names the field it came from,
+            #: so a row that could only be dated by the store's column is
+            #: visibly that rather than quietly mixed in with the rest.
+            "arm_age_s": None if stamp is None else round(max(0.0, now - stamp), 1),
+            "arm_stamp_from": stamp_from,
             #: THE ROW'S AGE, from the column and never from the payload --
             #: `_text_shape`'s `age_s` reads the payload's own `ts` and the two
             #: are different questions ("when was this last written" against
             #: "when did the writer say this happened").
-            "row_age_s": None if stamp is None else round(max(0.0, now - stamp), 1),
+            "row_age_s": (None if row_stamp is None
+                          else round(max(0.0, now - row_stamp), 1)),
         })
         dated.append((stamp, item))
 
@@ -1045,6 +1141,9 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
     #: same second keep the scan's key order rather than shuffling between two
     #: reads of the same page.
     #: `None` here means UNREADABLE, not undated -- see the `order` note.
+    #: **284: THE KEY IS THE ARM'S STAMP AND NOT THE ROW'S.** See
+    #: `ARM_STAMP_FIELDS`: the 300 s decay pass rewrites every open row, so an
+    #: order taken from `updated_at` ranked them by when the decay last ran.
     dated.sort(key=lambda pair: -math.inf if pair[0] is None else pair[0],
                reverse=True)
     ordered = [item for _stamp, item in dated]
@@ -1074,16 +1173,24 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
         #: `state.updated_at` is `NOT NULL` in the schema and `Store.set`
         #: writes it from `utcnow()` on EVERY write, discarding any value a
         #: caller puts in the payload -- so nothing written through the store
-        #: can reach this view undated. The `-math.inf` branch below is a
-        #: guard against a stamp this module cannot PARSE, which is a
-        #: different claim and a rarer row, and it is now described as one.
-        #: 262's own arm for it seeded a payload with no `ts` and never
-        #: touched the branch; it passed on a write-clock tie and failed the
-        #: first time the suite ran it under load. gx10-1's live reading
-        #: (`absent` empty over 351 rows) was the same fact from outside.
-        "order": "newest first by the state row's `updated_at` column (its "
-                 "last write), falling back to `ts`; a row whose stamp "
-                 "cannot be read sorts last",
+        #: can reach this view undated. The `-math.inf` branch above is a
+        #: guard against a row this module can date by NEITHER the payload nor
+        #: the column, which is a different claim and a rarer row, and it is
+        #: now described as one. 262's own arm for it seeded a payload with no
+        #: `ts` and never touched the branch; it passed on a write-clock tie
+        #: and failed the first time the suite ran it under load. gx10-1's
+        #: live reading (`absent` empty over 351 rows) was the same fact from
+        #: outside.
+        #: **284 CHANGED WHAT THIS SENTENCE DESCRIBES**, so the sentence
+        #: changed with it: it said "the state row's `updated_at` column"
+        #: while the 300 s decay pass rewrites every open row.
+        "order": "newest first by the ARM's own stamp -- `last_touched_ts`, "
+                 "else `last_seen`/`created_at`/`first_seen` -- and never by "
+                 "`updated_at`, which the 300 s curiosity decay bumps on "
+                 "every open row; `arm_stamp_from` on each item names the "
+                 "field it was dated by, and a row datable by none of them "
+                 "falls back to the column and sorts last if even that "
+                 "cannot be read",
     }
 
 

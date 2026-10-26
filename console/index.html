@@ -578,21 +578,35 @@ const card = (title, ...kids) => el("section", { class: "card" }, el("h2", null,
 //: A route that pages answers `more` and this walks it by `offset`; one that
 //: does not (the domain route) answers `truncated` and `cap`, and the note
 //: names the bound by name and value instead of a button that cannot exist.
+//: **284 STEP 3: THE KIND COLUMN AND WHICH AGE IS DRAWN ARE THE CALLER'S.**
+//: `kind: true` adds the marker column, and `ageField`/`ageName` say which
+//: stamp this list is about. They travel TOGETHER because the curiosity card
+//: needs both and nothing else needs either: its rows are six different kinds
+//: of thing under one prefix, and its `age` was the row's last write, which
+//: the 300 s decay pass bumps on every open row -- so the column was not arm
+//: age and the note under the card said so instead of the page being right.
 function itemsList(route, opts) {
   opts = opts || {};
   const limit = opts.limit || 50;
+  const ageField = opts.ageField || "row_age_s";
+  const ageName = opts.ageName || "age";
+  const cols = opts.kind
+    ? ["what it says", "kind", "slug", ageName, "length"]
+    : ["what it says", "slug", ageName, "length"];
   const box = el("div", null);
   const rows = [];
   let offset = 0, more = false, total = null, seen = false, cap = null, trunc = null;
   const draw = () => {
     box.textContent = "";
-    box.appendChild(table(["what it says", "slug", "age", "length"], rows, (it, c) => {
+    box.appendChild(table(cols, rows, (it, c) => {
       if (c === "what it says") return el("td", { class: "wrap" },
         it.text ? it.text : el("span", { class: "dim2" }, "no text on this row"));
+      if (c === "kind") return el("td", { class: "mono dim" },
+        el("code", null, it.kind || "—"));
       if (c === "slug") return el("td", { class: "mono dim" },
         el("code", null, it.slug || it.key || "—"));
-      if (c === "age") return el("td", { class: "dim" },
-        it.row_age_s === null || it.row_age_s === undefined ? "—" : agoS(it.row_age_s));
+      if (c === ageName) return el("td", { class: "dim" },
+        it[ageField] === null || it[ageField] === undefined ? "—" : agoS(it[ageField]));
       return el("td", { class: "mono" }, it.chars === undefined ? "—" : String(it.chars));
     }));
     //: NEWEST N OF M, with M the population and never `rows.length`. A route
@@ -3162,7 +3176,8 @@ const DOMAINS = [
             //: of each kind and how stale", which a list of 170 rows does
             //: not, and the bucket counts are what a results file quotes.
             el("h3", null, "the curiosities themselves"),
-            itemsList("/api/mind/curiosities/items", { limit: 50 }),
+            itemsList("/api/mind/curiosities/items",
+              { limit: 50, kind: true, ageField: "arm_age_s", ageName: "armed" }),
             //: THE NOTE THAT STOOD HERE DENIED THIS CARD COULD LIST A
             //: CURIOSITY AT ALL. It can (Ryan, 2026-10-23: "the console may
             //: list my curiosities and the other items"). The phrase itself
@@ -3170,8 +3185,9 @@ const DOMAINS = [
             //: it, so quoting it in a comment would fail the reversal's own
             //: pin for the wrong reason.
             el("p", { class: "note dim2" },
-              "Ages are the row's last write, not when the question was first "
-              + "asked. ",
+              "Armed is when the writer last armed the question (284); it is "
+              + "not the row's last write, which the 300 s curiosity decay "
+              + "bumps on every open row. ",
               el("code", null, "no writer"),
               " is not zero: nothing in the mind arms that prefix \u2014 hover "
               + "for the reason."),

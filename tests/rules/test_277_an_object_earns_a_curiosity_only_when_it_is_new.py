@@ -142,12 +142,28 @@ def test_with_no_map_the_reader_refuses_rather_than_admits() -> None:
         == (False, None, None)
 
 
-def test_an_activity_change_is_untouched_by_any_of_this() -> None:
-    """Brief 277: "Activity views are unchanged"."""
-    verdict = interesting_view(room=room(activity="cooking"),
-                               previous=room(activity="reading"),
-                               label_last_seen={}, now=T0)
-    assert verdict == (True, "activity", "cooking")
+def test_an_activity_change_needs_its_own_memory_since_284() -> None:
+    """**284 STEP 2 SUPERSEDED THIS ARM AND IT IS AMENDED, NOT DELETED.**
+
+    It read `test_an_activity_change_is_untouched_by_any_of_this` and
+    asserted `(True, "activity", "cooking")` from an object map alone, on
+    277's own scope line ("Activity views are unchanged"). That scope was the
+    defect 284 found: the 7 `view.activity` arms never met `new_to_the_room`,
+    so an activity that flipped back re-armed every time. The activity now
+    takes the same predicate against its own map, and the direction of the
+    missing-map fallback is the object path's -- refuse.
+
+    Both halves are kept here so the change of mind is visible at the site:
+    with no activity memory nothing arms, and with an empty one -- "cooking"
+    never seen -- the arm is exactly what 277 asserted.
+    """
+    assert interesting_view(room=room(activity="cooking"),
+                            previous=room(activity="reading"),
+                            label_last_seen={}, now=T0) == (False, None, None)
+    assert interesting_view(room=room(activity="cooking"),
+                            previous=room(activity="reading"),
+                            label_last_seen={}, activity_last_seen={},
+                            now=T0) == (True, "activity", "cooking")
 
 
 # ----------------------------------------------------------------- the labels
@@ -185,10 +201,16 @@ def rig(monkeypatch) -> Rig:
     from brain.social import moment as moment_mod
 
     made = moment_mod.Moment.__new__(moment_mod.Moment)
+    #: 284: a store with no `query`, so the boot seed finds nothing and these
+    #: arms stay about the FIRST PAYLOAD, which is what 277 built. The seed's
+    #: own arms are in `tests/rules/test_284_*`.
     made._store = object()                        # noqa: SLF001
     made._room_seen = None                        # noqa: SLF001
     made._label_last_seen = {}                    # noqa: SLF001
+    made._activity_last_seen = {}                 # noqa: SLF001
     made._labels_seeded = False                   # noqa: SLF001
+    made._store_seeded = False                    # noqa: SLF001
+    made.view_seed = None
     harness = Rig(made)
     monkeypatch.setattr("brain.turn.gates.read_room", lambda _store: harness.payload)
     return harness

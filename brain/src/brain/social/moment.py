@@ -688,9 +688,114 @@ def seen_labels(room: Any) -> set[str]:
     return out
 
 
+#: `entities.kind` for the object rows the boot seed reads. Perception's own
+#: spelling is `perception/objects.py`'s `ENTITY_KIND`; it is not imported
+#: because `brain/` does not import `perception/` anywhere, and the value is a
+#: column in `docs/contracts/store.md` rather than that module's private
+#: choice. `tests/rules/test_284_*` drives the WRITER and asserts the seed sees
+#: its rows, so a divergence is a red test and not a silent zero.
+VIEW_SEED_KIND = "object"
+
+#: How many `entities` object rows the seed reads, newest first. The read is
+#: `last_seen desc`, so the FIRST row carrying a label is that label's newest
+#: sighting and the cap can only lose labels whose every row is older than the
+#: 1,000th -- which are, by that ordering, the ones most likely to be past
+#: `VIEW_NEW_AFTER_S` anyway. gx10-1's table held 662 object rows over 26
+#: labels on 2026-09-13 (`perception/objects.py:_rehydrate_once`'s own count),
+#: so this is above the measured population and `capped` says so when it is
+#: not.
+VIEW_SEED_SCAN = 1000
+
+
+def seed_label_last_seen(
+    store: Any, *, wall_now: float, scan: int = VIEW_SEED_SCAN,
+) -> tuple[dict[str, float], dict[str, Any]]:
+    """What this process already knew about the room before it started.
+
+    **BRIEF 284, AND IT IS `perception/tick.py`'s `identity_seed` ONE TABLE
+    OVER.** `_label_last_seen` is process memory, so a fresh brain cannot tell
+    "never seen" from "seen four minutes ago" and `new_to_the_room` takes the
+    absent entry as an absence of unbounded length. Measured: the `mouse` arm
+    of 2026-10-25T18:20:08Z fired 8.46 s after the brain restarted, through the
+    `last is None` branch, for a label that had been in the room until
+    18:16:32Z -- a 216 s gap against a bound of 10,578.2 s. 277's first-payload
+    seed cannot reach it, because the label was not in the room at boot.
+
+    **THE STAMP, NAMED.** `entities` rows of kind `object` are written by
+    `perception.objects.ObjectsStage._write_entities` out of `entity_rows()`,
+    whose `last_seen` column is `_iso(wall - (now - entity.last_seen))` -- the
+    wall instant of that entity's last SIGHTING, not of the write. One row per
+    tracker KEY and the map's unit is the LABEL, so the fold is a max per
+    label, which the `last_seen desc` ordering makes the first hit.
+
+    **EVERY OBJECT ROW COUNTS, MERGED AND RETIRED INCLUDED.** `_rehydrate_once`
+    refuses those two because re-adopting a retired ENTITY would undo the
+    consolidation that retired it; this asks a different question -- "when was
+    something of this label last in the room" -- and a merged key's sighting
+    was a sighting. The direction is also the safe one: a seeded label can only
+    SUPPRESS an arm, never create one.
+
+    A stamp in the FUTURE is skipped rather than trusted (`people.py`'s
+    `seed_identity_last_seen` again: this box has had a 5 h 21 m NTP jump), an
+    unreadable one is skipped, and both are counted, so a seed that silently
+    did nothing is visible rather than assumed. A store with no `query` -- the
+    log fallback, a double, a socket that is down -- seeds nothing and SAYS
+    which, which is the state the robot ran in before this function existed.
+    """
+    #: ONE SHAPE ON EVERY PATH, including the two that return early: a reader
+    #: of this record must not have to know which branch produced it, and a
+    #: `KeyError` on `labels` is how a boot line stops printing on exactly the
+    #: run worth reading.
+    record: dict[str, Any] = {
+        "seeded": 0, "scanned": 0, "capped": False, "error": None,
+        "labels": [],
+        "skipped": {"unparseable": 0, "in_the_future": 0, "no_label": 0},
+        "why": ("entities.last_seen on the kind='object' rows, so the first "
+                "sighting after a restart is a return and not a novelty"),
+    }
+    query = getattr(store, "query", None)
+    if not callable(query):
+        record["error"] = ("the store has no query: the view memory starts "
+                           "empty and every label in the room can arm once")
+        return {}, record
+    try:
+        rows = list(query("entities", where={"kind": VIEW_SEED_KIND},
+                          order="last_seen desc", limit=int(scan) + 1))
+    except Exception as exc:  # noqa: BLE001 -- a read that fails costs an arm, not the tick
+        record["error"] = f"{type(exc).__name__}: {exc}"
+        log.warning("moment: the view memory could not be seeded", exc_info=True)
+        return {}, record
+    record["capped"] = len(rows) > int(scan)
+    rows = rows[:int(scan)]
+    record["scanned"] = len(rows)
+    seeded: dict[str, float] = {}
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        label = row.get("label")
+        if not isinstance(label, str) or not label:
+            record["skipped"]["no_label"] += 1
+            continue
+        when = _stamp(row.get("last_seen"))
+        if when is None:
+            record["skipped"]["unparseable"] += 1
+            continue
+        if when > wall_now:
+            record["skipped"]["in_the_future"] += 1
+            continue
+        #: `max` and not "first wins": the ORDER is the store's promise and
+        #: this is the assertion that does not depend on it being kept.
+        if label not in seeded or when > seeded[label]:
+            seeded[label] = when
+    record["seeded"] = len(seeded)
+    record["labels"] = sorted(seeded)
+    return seeded, record
+
+
 def interesting_view(
     *, room: Any, previous: Any,
     label_last_seen: Mapping[str, float] | None = None,
+    activity_last_seen: Mapping[str, float] | None = None,
     now: float | None = None,
     new_after_s: float = VIEW_NEW_AFTER_S,
 ) -> tuple[bool, str | None, str | None]:
@@ -723,8 +828,38 @@ def interesting_view(
     was = previous
     was_gist = was.get("gist") if isinstance(was.get("gist"), dict) else {}
 
+    def new_to_the_room(seen: Mapping[str, float] | None, name: str) -> bool:
+        """BRIEF 277: new means new TO THE ROOM, not new to the tracker.
+
+        A name absent from the map has not been seen since the map was
+        seeded, so it is new. A name the map holds is new only if it has
+        been gone at least the bound -- which is what makes a re-keyed shelf
+        stop earning a question, since its last sighting is this tick or the
+        one before.
+
+        With no map or no clock this falls back to REFUSING, not admitting:
+        an unbuilt memory must not re-open the thing it was built to close.
+
+        **BRIEF 284 STEP 2 GAVE THE ACTIVITY THE SAME PREDICATE**, which is
+        why this takes its map as an argument instead of closing over the one
+        object map. 277 scoped the rule to the object loop, so the 7
+        `view.activity` arms never met it and an activity that oscillates
+        (gx10-1's census: `idle` armed 451 times, `desk` 332, and `unknown`
+        -- the gist's own "could not tell" -- 114) re-armed on every flip
+        back. A change is still required first; this adds that the thing
+        changed TO must also be something the room has not held lately.
+        """
+        if seen is None or now is None:
+            return False
+        last = seen.get(name)
+        if last is None:
+            return True
+        return (now - float(last)) >= float(new_after_s)
+
     activity = gist.get("activity")
-    if activity and was_gist.get("activity") and activity != was_gist.get("activity"):
+    if (activity and was_gist.get("activity")
+            and activity != was_gist.get("activity")
+            and new_to_the_room(activity_last_seen, str(activity))):
         return (True, "activity", str(activity))
 
     def near(entry: Any) -> bool:
@@ -740,25 +875,6 @@ def interesting_view(
             return False
         return abs(float(at)) <= VIEW_NEAR_DEG
 
-    def new_to_the_room(label: str) -> bool:
-        """BRIEF 277: new means new TO THE ROOM, not new to the tracker.
-
-        A label absent from the map has not been seen since the map was
-        seeded, so it is new. A label the map holds is new only if it has
-        been gone at least the bound -- which is what makes a re-keyed shelf
-        stop earning a question, since its last sighting is this tick or the
-        one before.
-
-        With no map or no clock this falls back to REFUSING, not admitting:
-        an unbuilt memory must not re-open the thing it was built to close.
-        """
-        if label_last_seen is None or now is None:
-            return False
-        last = label_last_seen.get(label)
-        if last is None:
-            return True
-        return (now - float(last)) >= float(new_after_s)
-
     objects = [o for o in (room.get("objects") or []) if isinstance(o, dict)]
     #: THE KEY COMPARISON IS GONE. It was `key not in before`, and a new key
     #: is not a new object: `perception/objects.py` re-mints a key for a
@@ -767,7 +883,7 @@ def interesting_view(
     #: re-asked the same question for ever.
     for entry in objects:
         label = str(entry.get("label") or entry.get("key"))
-        if near(entry) and new_to_the_room(label):
+        if near(entry) and new_to_the_room(label_last_seen, label):
             return (True, "object", label)
     return (False, None, None)
 
@@ -949,6 +1065,25 @@ def focus_row(*, ts: str, who: str, f: float, from_band: str | None,
             "raised_by": raised_by}
 
 
+def _stamp(ts: Any) -> float | None:
+    """An ISO stamp as epoch seconds, or None when it cannot be read.
+
+    **THE SAME PARSE AS `_epoch`, WITH THE UNREADABLE CASE STILL VISIBLE.**
+    `_epoch` answers 0.0, which every one of its callers wants: an undatable
+    row decays to nothing. The boot seed (brief 284) wants the opposite --
+    seeding a label at the epoch would make it 56 years absent and therefore
+    NEW, which is the noise the seed exists to end -- so it needs to tell
+    "1970" from "I cannot read this" and count the second. One parser, two
+    endings, rather than a second spelling of `fromisoformat`.
+    """
+    if not isinstance(ts, str) or not ts:
+        return None
+    try:
+        return _dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 def _epoch(ts: Any) -> float:
     """An ISO stamp as epoch seconds, or 0.0 when it cannot be read.
 
@@ -957,12 +1092,8 @@ def _epoch(ts: Any) -> float:
     forgets rather than inventing an engagement or extending a withdrawal it
     cannot date.
     """
-    if not isinstance(ts, str) or not ts:
-        return 0.0
-    try:
-        return _dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
-    except ValueError:
-        return 0.0
+    value = _stamp(ts)
+    return 0.0 if value is None else value
 
 
 def _iso(epoch: float) -> str:
@@ -1127,6 +1258,24 @@ class Moment:
         #: first payload after boot -- see `_interesting_view`.
         self._label_last_seen: dict[str, float] = {}
         self._labels_seeded = False
+        #: BRIEF 284 STEP 2: the same memory for the gist's ACTIVITY, keyed by
+        #: the activity string. A SECOND map and not a second namespace in the
+        #: first, because the two vocabularies are different populations --
+        #: `seen_labels` reads object labels and nothing else -- and one map
+        #: holding both would let an object called `idle` answer the activity's
+        #: question. Seeded from the first payload only; see `_interesting_view`.
+        self._activity_last_seen: dict[str, float] = {}
+        #: BRIEF 284 STEP 1: has the boot seed been taken out of `entities`
+        #: yet? Separate from `_labels_seeded`, which is the FIRST PAYLOAD's
+        #: flag: the store read must happen on the first tick whether or not
+        #: `state.room_now` could be read, and a tick that found no room
+        #: payload must not leave the memory unseeded for the life of the
+        #: process.
+        self._store_seeded = False
+        #: What that read found, for the boot line and for a reader asking
+        #: afterwards whether it saw anything: `perception/tick.py`'s
+        #: `identity_seed` record, one table over. `None` until the first tick.
+        self.view_seed: dict[str, Any] | None = None
         #: The subject of the curiosity already noted for the CURRENT interesting
         #: view, so a thing it is still staring at is not re-noted every tick.
         #: "one curiosity is noted, not one per tick" is the brief's own
@@ -1594,6 +1743,23 @@ class Moment:
         from ..turn.gates import read_room
         room = read_room(self._store)
         now = self._wall()
+        #: **WHAT THE ROOM HELD BEFORE THIS PROCESS STARTED** (brief 284 step
+        #: 1). Taken once, on the first tick, BEFORE the first-payload seed
+        #: below, so a label that is in the room right now is stamped `now` by
+        #: that branch and a label that is NOT -- the `mouse` case, out of the
+        #: room 216 s when the brain restarted -- keeps its own last sighting
+        #: instead of being absent and therefore new. Independent of whether
+        #: there is a payload at all, because the store read does not need one.
+        if not self._store_seeded:
+            self._store_seeded = True
+            seeded, record = seed_label_last_seen(self._store, wall_now=now)
+            self._label_last_seen.update(seeded)
+            self.view_seed = record
+            log.info(
+                "moment: the view memory seeded %d object labels from "
+                "entities (scanned %d, capped %s, skipped %s, error %s)",
+                record["seeded"], record["scanned"], record["capped"],
+                record["skipped"], record["error"])
         #: **THE FIRST PAYLOAD AFTER BOOT SEEDS THE MAP AND IS NOT AN EDGE**
         #: (planning's ruling, 277 amendment 2). Without this a restart finds
         #: an empty map, every label in the room is "never seen", and the
@@ -1603,21 +1769,33 @@ class Moment:
         #: the seed happens even when that branch would have returned early.
         if isinstance(room, dict) and not self._labels_seeded:
             self._labels_seeded = True
-            for label in seen_labels(room):
-                self._label_last_seen[label] = now
-            self._room_seen = room
+            self._stamp_seen(room, now)
             return (False, None, None)
         verdict = interesting_view(
             room=room, previous=self._room_seen,
-            label_last_seen=self._label_last_seen, now=now)
+            label_last_seen=self._label_last_seen,
+            activity_last_seen=self._activity_last_seen, now=now)
         #: STAMPED AFTER THE VERDICT, never before: the comparison is against
         #: the PREVIOUS sighting, so stamping first would make every label
         #: zero seconds old and nothing would ever be new.
         if isinstance(room, dict):
-            for label in seen_labels(room):
-                self._label_last_seen[label] = now
-            self._room_seen = room
+            self._stamp_seen(room, now)
         return verdict
+
+    def _stamp_seen(self, room: dict[str, Any], now: float) -> None:
+        """This payload's labels and activity are in the room AT `now`.
+
+        One writer for both maps and for `_room_seen`, called from the seeding
+        branch and from the post-verdict stamp: three sites stamping two maps
+        by hand is how one of them ends up a tick behind the other.
+        """
+        for label in seen_labels(room):
+            self._label_last_seen[label] = now
+        gist = room.get("gist")
+        activity = gist.get("activity") if isinstance(gist, dict) else None
+        if isinstance(activity, str) and activity:
+            self._activity_last_seen[activity] = now
+        self._room_seen = room
 
     def _note_view(self, *, why: str, subject: str | None) -> None:
         """ONE curiosity for this view, through the existing `note_curiosity`.

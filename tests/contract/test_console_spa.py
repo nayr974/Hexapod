@@ -1039,9 +1039,19 @@ def test_262_THE_TWO_C6_CARDS_LIST_THE_ITEMS_AND_KEEP_THEIR_COUNTS(
     #: list cannot answer.
     assert 'table(["prefix", "what", "n", "newest", "oldest", "today"]' in cards
     assert "no writer" in cards and "is not zero" in cards
-    #: Ages are the row's last write, which is not when the question was asked,
-    #: and the card says which so nobody reads "3d ago" as the question's age.
-    assert "not when the question" in cards
+    #: **284 REPLACED THE AGE THIS CARD DRAWS.** It read the row's last
+    #: write, and said so in a note -- which was honest about a column that
+    #: `mind.curiosity`'s 300 s decay pass rewrites on every open row, so the
+    #: number was the decay's age and not the arm's. The card now asks the
+    #: route for `arm_age_s` under the heading "armed", and the note says
+    #: which stamp that is. Pinned as the pair, because a heading that says
+    #: "armed" over `row_age_s` would be worse than the sentence it replaced.
+    assert 'ageField: "arm_age_s"' in cards and 'ageName: "armed"' in cards
+    assert "not the row's last write" in cards
+    #: AND THE KIND IS ON EVERY ROW (284 step 3): six kinds live under one
+    #: prefix and he could not tell a glance from a question he had asked.
+    assert "kind: true" in cards
+    assert 'if (c === "kind")' in script, "itemsList draws no kind column"
 
 
 def test_the_reverie_card_names_the_writer_it_was_told_did_not_exist(

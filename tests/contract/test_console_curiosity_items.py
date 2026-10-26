@@ -109,8 +109,15 @@ def _row(slug: str, updated_at, question: str = "q"):
             "json": {"question": question}}
 
 
-def test_262c_NEWEST_FIRST_BY_THE_ROWS_OWN_COLUMN():
+def test_262c_AND_284_THE_COLUMN_ORDERS_A_ROW_NO_PAYLOAD_FIELD_CAN_DATE():
     """Deterministic, because the stamps are given rather than raced for.
+
+    **284 NARROWED WHAT THIS ARM COVERS AND THE NAME MOVED WITH IT.** It was
+    `test_262c_NEWEST_FIRST_BY_THE_ROWS_OWN_COLUMN`, and the column is no
+    longer the order: `decay_curiosities` rewrites every open row every
+    300 s, so `updated_at` dated the decay. These payloads carry none of the
+    writers' own stamps, so they fall back to the column -- which is exactly
+    the branch this now pins, and the order it asserts is unchanged.
 
     **THE ARM THIS REPLACES WAS FLAKY AND SAID SO ONLY UNDER LOAD.** It wrote
     two rows through the writer and asserted which was newer; both landed in
@@ -128,7 +135,9 @@ def test_262c_NEWEST_FIRST_BY_THE_ROWS_OWN_COLUMN():
 
 def test_262c_A_STAMP_THAT_CANNOT_BE_READ_SORTS_LAST():
     """**UNREADABLE, NOT UNDATED** -- and 262's original arm for this tested
-    neither. It seeded a payload with no `ts`, which does nothing: `ts` is a
+    neither. (284: these payloads carry no writer stamp either, so the
+    unreadable row is one neither the payload nor the column can date.)
+    It seeded a payload with no `ts`, which does nothing: `ts` is a
     column and the row still carried an `updated_at`. This drives the branch
     that actually exists, with a stamp `_epoch` returns `None` for.
 
