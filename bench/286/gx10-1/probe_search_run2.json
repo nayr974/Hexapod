@@ -1,0 +1,14 @@
+{
+  "agent": "gx10-1 worker session (claude opus 5), task 286",
+  "box": "gx10-1",
+  "display_name": "Hexapod probe",
+  "enabled_wait_s": 240.086,
+  "extension_id": "ca.ctrlaltdelight.hexapod-probe",
+  "poll_budget_s": 2.5,
+  "query": "Ninajirachi",
+  "registered": false,
+  "task": "286 step 1",
+  "token_source": "pairing (no token)",
+  "utc_finished": "2026-10-26T00:25:52Z",
+  "utc_started": "2026-10-26T00:21:49Z"
+}

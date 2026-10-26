@@ -1,0 +1,269 @@
+{
+  "agent": "gx10-1 worker session (claude opus 5), task 286",
+  "artists_heading_found": true,
+  "artists_heading_title": "Artists",
+  "box": "gx10-1",
+  "calls": [
+    {
+      "browse_action": "list",
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 1,
+      "browse_list_hint": "",
+      "browse_list_level": 0,
+      "browse_list_title": "Search",
+      "browse_ms": 50.5,
+      "browse_opts_keys": [
+        "count",
+        "hierarchy",
+        "multi_session_key",
+        "pop_all",
+        "zone_or_output_id"
+      ],
+      "call": "1_root_no_input",
+      "items": [
+        {
+          "hint": null,
+          "input_prompt": null,
+          "subtitle": null,
+          "title": "No Results"
+        }
+      ],
+      "load_hit_poll_budget": false,
+      "load_items_returned": 1,
+      "load_list_count": 1,
+      "load_list_title": "Search",
+      "load_ms": 50.2
+    },
+    {
+      "browse_action": "list",
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 6,
+      "browse_list_hint": "",
+      "browse_list_level": 0,
+      "browse_list_title": "Search",
+      "browse_ms": 1458.8,
+      "browse_opts_keys": [
+        "count",
+        "hierarchy",
+        "input",
+        "multi_session_key",
+        "pop_all",
+        "zone_or_output_id"
+      ],
+      "call": "2_input",
+      "items": [
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "2 Albums",
+          "title": "Ninajirachi"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Artists"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Albums"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Composers"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Tracks"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "20 Results",
+          "title": "Works"
+        }
+      ],
+      "load_hit_poll_budget": false,
+      "load_items_returned": 6,
+      "load_list_count": 6,
+      "load_list_title": "Search",
+      "load_ms": 50.3
+    },
+    {
+      "browse_action": "list",
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 1,
+      "browse_list_hint": "",
+      "browse_list_level": 0,
+      "browse_list_title": "Search",
+      "browse_ms": 50.2,
+      "browse_opts_keys": [
+        "count",
+        "hierarchy",
+        "multi_session_key",
+        "pop_all",
+        "search_input",
+        "zone_or_output_id"
+      ],
+      "call": "3_search_input",
+      "items": [
+        {
+          "hint": null,
+          "input_prompt": null,
+          "subtitle": null,
+          "title": "No Results"
+        }
+      ],
+      "load_hit_poll_budget": false,
+      "load_items_returned": 1,
+      "load_list_count": 1,
+      "load_list_title": "Search",
+      "load_ms": 50.4
+    },
+    {
+      "browse_action": "list",
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 6,
+      "browse_list_hint": "",
+      "browse_list_level": 0,
+      "browse_list_title": "Search",
+      "browse_ms": 352.2,
+      "browse_opts_keys": [
+        "count",
+        "hierarchy",
+        "input",
+        "multi_session_key",
+        "pop_all",
+        "zone_or_output_id"
+      ],
+      "call": "2b_input_retake",
+      "items": [
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "2 Albums",
+          "title": "Ninajirachi"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Artists"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Albums"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "1 Result",
+          "title": "Composers"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "43 Results",
+          "title": "Tracks"
+        },
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "20 Results",
+          "title": "Works"
+        }
+      ],
+      "load_hit_poll_budget": false,
+      "load_items_returned": 6,
+      "load_list_count": 6,
+      "load_list_title": "Search",
+      "load_ms": 50.3
+    },
+    {
+      "browse_action": "list",
+      "browse_hit_poll_budget": false,
+      "browse_list_count": 1,
+      "browse_list_hint": "",
+      "browse_list_level": 1,
+      "browse_list_title": "Artists",
+      "browse_ms": 50.2,
+      "browse_opts_keys": [
+        "hierarchy",
+        "item_key",
+        "multi_session_key",
+        "zone_or_output_id"
+      ],
+      "call": "4_artists",
+      "items": [
+        {
+          "hint": "list",
+          "input_prompt": null,
+          "subtitle": "2 Albums",
+          "title": "Ninajirachi"
+        }
+      ],
+      "load_hit_poll_budget": false,
+      "load_items_returned": 1,
+      "load_list_count": 1,
+      "load_list_title": "Artists",
+      "load_ms": 50.2,
+      "query_matching_titles": [
+        "Ninajirachi"
+      ],
+      "query_present_in_titles": true
+    }
+  ],
+  "category_page_titles": [
+    "Ninajirachi",
+    "Artists",
+    "Albums",
+    "Composers",
+    "Tracks",
+    "Works"
+  ],
+  "display_name": "Hexapod probe",
+  "enabled_wait_s": 93.04,
+  "extension_id": "ca.ctrlaltdelight.hexapod-probe",
+  "poll_budget_s": 2.5,
+  "query": "Ninajirachi",
+  "registered": true,
+  "search_category_check": {
+    "album": {
+      "matched": true,
+      "ours": "Albums"
+    },
+    "artist": {
+      "matched": true,
+      "ours": "Artists"
+    },
+    "playlist": {
+      "matched": false,
+      "ours": "Playlists"
+    },
+    "track": {
+      "matched": true,
+      "ours": "Tracks"
+    }
+  },
+  "task": "286 step 1",
+  "token_source": "pairing (no token)",
+  "utc_finished": "2026-10-26T00:32:18Z",
+  "utc_started": "2026-10-26T00:30:43Z",
+  "zone_error": "",
+  "zone_resolved": "Office",
+  "zone_wanted": "Office",
+  "zones_offered": [
+    "Bedroom",
+    "HD800",
+    "Living Room",
+    "Office"
+  ]
+}

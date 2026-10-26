@@ -1,0 +1,19 @@
+core: set (address redacted); port_is_default=True
+token source: pairing (no token); identity: ca.ctrlaltdelight.hexapod-probe
+waiting up to 600 s for Enable on 'Hexapod probe' in Roon Settings -> Extensions
+2026-10-26 00:15:46,157 INFO   roonapi -- The application should be approved within Roon's settings.
+  not enabled yet, 30 s elapsed
+  not enabled yet, 60 s elapsed
+  not enabled yet, 90 s elapsed
+  not enabled yet, 120 s elapsed
+  not enabled yet, 150 s elapsed
+  not enabled yet, 180 s elapsed
+  not enabled yet, 210 s elapsed
+  not enabled yet, 240 s elapsed
+registered after 245.6 s
+  1_root_no_input: list.title='Search' count=1 items=1 browse=50.2ms load=50.2ms
+  2_input: list.title='Search' count=1 items=1 browse=2509.1ms load=50.4ms
+  3_search_input: list.title='Search' count=1 items=1 browse=601.6ms load=50.4ms
+  4_artists: list.title='Artists' count=1 items=1 browse=50.4ms load=50.3ms
+  4_artists: Ninajirachi present=True
+wrote /home/ryan/bench-archive/286/probe_search.json (3610 bytes)

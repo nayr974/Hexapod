@@ -1,0 +1,14 @@
+core: set (address redacted); port_is_default=True
+token source: pairing (no token); identity: ca.ctrlaltdelight.hexapod-probe
+waiting up to 240 s for Enable on 'Hexapod probe' in Roon Settings -> Extensions
+2026-10-26 00:21:49,330 INFO   roonapi -- The application should be approved within Roon's settings.
+  not enabled yet, 30 s elapsed
+  not enabled yet, 60 s elapsed
+  not enabled yet, 90 s elapsed
+  not enabled yet, 120 s elapsed
+  not enabled yet, 150 s elapsed
+  not enabled yet, 180 s elapsed
+  not enabled yet, 210 s elapsed
+  not enabled yet, 240 s elapsed
+NOT ENABLED after 240 s
+wrote /home/ryan/bench-archive/286/probe_search.json (421 bytes)
