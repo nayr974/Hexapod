@@ -318,9 +318,145 @@ same landing"):
   is unchanged and still green, and it is the arm that would red if stopping
   early ever cost the gate a newer line.
 
-## 6. The gates, and what they ran
+## 6. The gates: THE RECEIPT IS RED, AND THE RED IS NOT THIS SPAN'S
 
-Filled in at the receipt; see section 6.1.
+### 6.1 gates294, read from its own verdict file
+
+`tools/arm_watcher.sh --task 294 --unit gates294 --ceiling 1700 --log
+/home/ryan/bench-archive/294/gates294.log -- tools/window_receipt.sh
+/home/ryan/b294/wt /home/ryan/bench-archive/294 90`, chained to
+`tools/push_gate.sh --prepare` in one statement. Read from
+`/home/ryan/bench-archive/294/gates/receipt.txt` -- 5,854 bytes, and the
+SMALLEST file in the output directory that carries a verdict -- never the
+runner's scrollback.
+
+```
+mode: LIGHT
+TREE 67595aa5fdc73e4bb1a1a4ebd1063be66f038cc7   HEAD c2189fefcaea8632595d3793cb153879c4a01bc9
+dirty-lines-before 0                            dirty-lines-after 0
+precheck CERTIFIED tree 67595aa5...  lint 0, 194 tests collected, pytest 0
+import-site: 4 of 4 resolved inside /home/ryan/b294/wt, 4 expected
+GATE lint exit 0  2026-10-29T03:05:39Z -> 2026-10-29T03:05:44Z
+GATE test exit 2  2026-10-29T03:05:44Z -> 2026-10-29T03:19:17Z
+  10721 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 710.82s
+  2 failed, 3 passed, 2 skipped, 10748 deselected, 2 warnings in 99.06s
+  per-file tests/test_quiet_gate.py: 118 passed in 8.41s
+RECEIPT end 2026-10-29T03:19:27Z sum-of-exits 2 over 2 gates: lint 0 test 2
+```
+
+**BOTH pytest summaries are above, which is the point of reading both.** The
+first is `make test`'s main invocation and it is GREEN over 10,721 passed; the
+second is the REPLAY gate, run alone after it, and it is the red. The skip set:
+16 skipped in the main invocation plus the `module-skips` line's **34 tests
+UNCOLLECTED by `make test`** in `tests/rules/test_perception_sev.py` (a column-0
+`importorskip("cv2")`, run by `make test-overlay`), named rather than left to be
+inferred. No gate was skipped. The three lint commands are all in `lint.log`:
+`ruff check .` clean, `shadow_lint` 686 files clean, `record_check` clean over
+118 briefs and 111 results files numbered 176+ -- this file among them.
+
+### 6.2 The two failures, named, and both are GPU
+
+Neither is in this span. The span is three paths -- `tools/quiet_gate.py`,
+`tests/test_quiet_gate.py` and this file -- none under `perception/` and none a
+replay test, which is also why the classifier said LIGHT.
+
+| arm | how it failed |
+|---|---|
+| `tests/replay/test_perception_gate.py::test_the_recorded_sequence_replays_clean[34-c3-enter-dwell-leave-682]` | the child `perception-tick --replay` exited **139, SIGSEGV**; its stderr ends `[nvimgcodec] Failed to retain CUDA primary context` |
+| `...[34-c3-one-person-370]` | task 113's stderr guard: 826 -> 1,175 bytes, one new line, `[nvjpeg_cuda_decoder] ... nvjpeg error #5 (allocator failure)` |
+
+**THE KERNEL CENSUS SAYS WHY, with its denominator and an interleaved-in-time
+control, read unprivileged with `journalctl -k` (`dmesg` refuses under
+`dmesg_restrict=1`):**
+
+| window | kernel lines | NVRM lines |
+|---|---|---|
+| the test gate, 03:05:39Z..03:19:27Z | 20 | **20** |
+| the prior hour, 02:05:39Z..03:05:39Z | 3 | **0** |
+
+All twenty are `NV_ERR_NO_MEMORY` -- 5 each from `_memdescAllocInternal`,
+`kgrctxAllocMainCtxBuffer`, `kgrctxAllocCtxBuffers` and
+`kernel_graphics_context.c:1178`. **The GPU was out of memory**, and the
+receipt's own line beside it is `gpu 96 %`. Tier A served throughout, because a
+LIGHT receipt takes no outage by design (`######## NO TIER A OUTAGE -- this
+span classifies LIGHT`). The receipt's own NVRM instrument agrees and is not
+blind: `nvrm-in-window 20` over a printed denominator of 20,
+`nvrm-prior-hour nvrm=0 kernel-lines=3`, `nvrm-this-boot 35 kernel-lines 1694`,
+and the `since-mechanism-check` line confirms the `--since` form reads 1,694
+lines rather than zero.
+
+### 6.3 IT WAS NOT RE-RUN, AND THE RULE IS WHY
+
+THE RE-RUN RULE allows a replay-gate failure to re-run ALONE once per receipt
+only if the failing assertion is task 113's stderr guard, **the child exited
+0**, the line names CUDA/nvjpeg/nvimagecodec/a primary context, and the receipt
+carries the NVRM lines bounded to the child's window -- **and "a SIGSEGV is
+never re-run".** The first failure IS a SIGSEGV (139). So the receipt is RED and
+stays RED; nothing was re-run and nothing was pushed. The second failure would
+have qualified on its own; it does not get to travel on the first one's back.
+
+Explaining a red is exactly how an agent talks itself past one, and this box's
+own fault family is acting past a check it had just printed. The green that
+matters is recorded and bounded: `per-file tests/test_quiet_gate.py: 118
+passed`, inside the 10,721-passed main invocation, on tree 67595aa5 with
+`dirty 0` at both ends and all four packages imported from this worktree. That
+is a reading about this span. It is not a receipt.
+
+### 6.4 The finding this leaves for the planning session
+
+**A LIGHT RECEIPT ON gx10-1 STILL RUNS THE REPLAY GATE WITH TIER A UP, so any
+span at all can red on a GPU collision.** `Makefile:108-111`'s `test` target is
+the row-keys lint, then `pytest -m "not replay and not live"`, then `pytest -m
+replay` ALONE -- and LIGHT's whole definition is that it stops nothing. The
+mode was right about this span (no perception path) and the gate it selected
+runs perception's GPU replays anyway. Measured against the immediate control:
+results 288 took a LIGHT receipt on this box at 02:01-02:14Z and its replay
+invocation read `5 passed, 2 skipped` over the same seven arms; mine, 64
+minutes later, read `2 failed, 3 passed, 2 skipped` with 20 NVRM out-of-memory
+lines. Same arms, same tree depth, different GPU. The brain restarted at
+02:46:14Z between the two.
+
+OWED, and named so it is not lost: **this SIGSEGV is an event for results 130's
+tally** (CLAUDE.md, "every event goes to results 130's tally"). It is not
+appended here because another task's results file is the planning session's
+prose, not a worker's.
+
+### 6.5 Receipt announcement and the window
+
+Armed 03:05:31Z, released 03:19:27Z. `WINDOW RELEASED
+refs/push-take/receipt-gx10-1-1793244951`. The hold line the tool printed, for
+the record:
+
+```
+receipt running on tree 67595aa5fdc73e4bb1a1a4ebd1063be66f038cc7,
+due 2026-10-29T03:33:51Z (released on this box's push, or at
+2026-10-29T03:33:51Z if none), OWNS gx10-1: Tier A, the store, the Pi link
+```
+
+**NOT ON ORIGIN.** Two reasons, either sufficient: the receipt is RED, and
+gx10-2 holds origin -- `refs/push-take/receipt-gx10-2-1793249965`, read by me
+off origin at 03:16:34Z, due 2026-10-29T04:57:25Z. The commit is local on
+`/home/ryan/b294/wt`.
+
+### 6.6 What is ON ORIGIN versus IN FORCE on this box
+
+Measured by me, read-only, not relayed:
+
+* **288 and 292 steps 2-3 ARE IN FORCE.** `brain.service`
+  `ExecMainStartTimestamp` 2026-10-29 02:46:14 UTC, and all five changed
+  modules' `.pyc` are NEWER than their own source and compiled at that start
+  (`engine_boot` 02:46:15, `boot_probes`/`app`/`roon`/`supervisor` 02:46:14,
+  all sources 02:30:42). `git merge-base --is-ancestor` puts both `5e1a1b08`
+  and `9ed5e36f` under the live tree's HEAD.
+* **290 step 3 / 293 is ON ORIGIN AND NOT IN FORCE** -- `33c978ec` is not an
+  ancestor of the live tree's HEAD (`de317175`), so it is not even on disk
+  here. That publish needs a brain restart and the restart is not this task's.
+* **294 IS NEITHER.** It is not on origin and not in the live tree. When it
+  does land, it needs NO restart: `tools/quiet_gate.py` is a tool no unit
+  imports, so the next invocation of the gate after a `git pull` uses it. The
+  live tree was deliberately not pulled here -- a pull would also put 290 step
+  3 / 293's brain code on disk, where any brain start would publish it, and
+  that is another task's held step.
 
 ## 7. What Ryan is told, in plain words
 
