@@ -20,10 +20,10 @@ on Ryan's word (tokens).
   second-pass clip starts at speech onset), 287, 284, 285 (Granite fp8 second
   pass). UNTESTED BY HIM: he has not spoken since 04:30Z, so 296's and 297's
   first Ryan-facing rows are ARRIVING (0 all-time); his word decides.
-- Known, measured, not yet fixed: an ARTIST's action page offers `Shuffle` and
-  `Start Radio`, no `Play Now` (row 1187); an album's action titles are
-  unrecorded (row 1190 played Harvest by browse key); the album leg of 293 is
-  gx10-2's now. 289 part 4's census on the new child (twice, 313 s apart,
+- ON ORIGIN, NOT IN FORCE (next restart): 293's album leg (1ba4ad2d): one call
+  plays an ALBUM by its own descent; an ARTIST plays by `Shuffle` with the
+  reply saying so; the tool's prose names the row fields the answer really
+  carries (`offered`, `action_fired`). 289 part 4's census on the new child (twice, 313 s apart,
   identical): 32 `curiosity.view.*` rows, 26 archived, 5 resolved, 1 OPEN; the
   reflective budget holds 8 of 10, so the predicted shed of 32 is refuted and
   295 step 2 sizes the glance cap from that census. Threads on the new child:
@@ -57,12 +57,9 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 293's album leg (unblocked, 293's correction of 04:28Z): the one-call album
-   walk makes `play_key`'s descent, records `offered`; artist play is `Shuffle`
-   by title with the reply saying so.
-2. 295 step 2 (the glance budget) from results 289 part 4's census (1 open, 26
+1. 295 step 2 (the glance budget) from results 289 part 4's census (1 open, 26
    archived, 5 resolved of 32): UNBLOCKED.
-3. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
+2. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
 
 ## Open on Ryan
 
@@ -70,7 +67,7 @@ before arming" binds the brief, not the announce.
   its classifier; his to approve or run).
 - His word on, after the batch restart: whether the phantom "Thank you" is
   gone, whether the robot keeps listening through his quick replies, names
-  since Granite; music play after the album leg.
+  since Granite; album and artist play once the album leg is live.
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
