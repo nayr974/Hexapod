@@ -67,13 +67,13 @@ def family(seeded):
     armed = []
     for i in range(REVERIES):
         armed.append(arm_curiosity(
-            seeded, now=now + i, faculty=REVERIE.name,
+            seeded, now=now + i, faculty=REVERIE.name, kind=REVERIE.name,
             arm_id=f"{REVERIE.prefix}{i:04x}",
             question=f"a thing reverie wondered about, number {i}",
             watch_terms=["a-watch-term"], refractory_s=600.0))
     for i in range(OTHERS):
         arm_curiosity(
-            seeded, now=now + REVERIES + i, faculty="loom",
+            seeded, now=now + REVERIES + i, faculty="loom", kind="loom",
             arm_id=f"loom-{i:04x}",
             question=f"a thing the loom wondered about, number {i}",
             watch_terms=["a-watch-term"], refractory_s=600.0)

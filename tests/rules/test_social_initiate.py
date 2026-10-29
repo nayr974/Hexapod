@@ -199,7 +199,7 @@ def a_curiosity(store, *, question="why does the kettle click", wall=BASE_WALL):
     """An open curiosity through the faculty's own writer."""
     from mind import residents
 
-    return residents.arm_curiosity(store, now=wall, faculty="loom", arm_id="loom-1",
+    return residents.arm_curiosity(store, now=wall, faculty="loom", kind="loom", arm_id="loom-1",
                                    question=question, watch_terms=["kettle"],
                                    refractory_s=10800.0)
 

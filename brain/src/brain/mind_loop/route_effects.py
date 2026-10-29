@@ -358,6 +358,8 @@ def note_curiosity(
     and `ephemeral: true` so the curiosity engine (task 15) can tell a question
     the robot was asked from one it bubbled up on its own.
     """
+    from mind.residents import KIND_FIELD, KIND_QUESTION
+
     from ..tools.memory import CURIOSITY_CARRIED, curiosity_key
 
     key = curiosity_key(question)
@@ -366,6 +368,13 @@ def note_curiosity(
         "topic": topic,
         "why": truncate(why, 2000) or None,
         "status": "open",
+        #: **295 STEP 1: A QUESTION, AND IT SAYS SO.** This writer builds a
+        #: FRESH payload on every note, so the field is written here rather
+        #: than carried: a row this path rewrote would otherwise lose a kind
+        #: another writer had set, which is the `CURIOSITY_CARRIED` shape
+        #: (task 258) in its other direction. The constant is imported from
+        #: the one owner -- reader and writer share the key as one constant.
+        KIND_FIELD: KIND_QUESTION,
         "origin": "live",
         "ephemeral": True,
         "salience": CURIOSITY_SPIKE_TO,

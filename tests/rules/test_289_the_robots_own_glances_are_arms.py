@@ -118,12 +118,26 @@ def open_keys(store):
 # ---------------------------------------------------- the defect, reproduced
 
 
+def _row(store, key):
+    """The payload `is_arm` reads. 295 made `row` a REQUIRED argument."""
+    got = store.get("state", key)
+    return None if got is None else got["json"]
+
+
 def test_the_writer_spells_a_dot_and_is_arm_now_knows_it(store):
-    """**RED ON THE PRE-FIX CODE.** The narrowest statement of 284's 5.1."""
+    """**RED ON THE PRE-FIX CODE.** The narrowest statement of 284's 5.1.
+
+    **295 AMENDMENT: `is_arm` TAKES THE ROW.** The claim is unchanged -- a
+    glance is an arm -- but it is now settled by the `kind` the writer put on
+    the row and not by the key's dot. Both halves are asserted below, because
+    289's finding was about the SPELLING and 295's fix must not quietly stop
+    testing it: the key is still `view.object.<label>`.
+    """
     key = glance(store, "object", "lamp_base")
     assert key == "curiosity.view.object.lamp-base", "the writer's own spelling"
-    assert residents.is_arm(key) is True
-    assert residents.is_arm(glance(store, "activity", "cooking")) is True
+    assert residents.is_arm(key, _row(store, key)) is True
+    other = glance(store, "activity", "cooking")
+    assert residents.is_arm(other, _row(store, other)) is True
 
 
 def test_a_glance_no_longer_falls_out_of_the_durable_budget(store):
@@ -154,7 +168,7 @@ def test_his_own_question_is_durable_before_and_after(store):
     """
     his = [plain(store, f"what is the thing on the shelf {i}", 0.90 - i * 0.01)
            for i in range(residents.ACTIVE_CAP + 1)]
-    assert [residents.is_arm(k) for k in his] == [False] * len(his)
+    assert [residents.is_arm(k, _row(store, k)) for k in his] == [False] * len(his)
 
     residents.decay_curiosities(store, NOW + 1.0)
 
@@ -181,7 +195,10 @@ def test_no_question_he_asks_can_slug_into_the_view_family(question):
     """
     key = residents.curiosity_key(question)
     assert "." not in key[len(residents.CURIOSITY_PREFIX):], key
-    assert residents.is_arm(key) is False, key
+    #: 295: an explicit `None` row, because the subject here is the KEY and
+    #: the dated prefix fallback is what reads it. The row-level answer is
+    #: `test_295_...`'s.
+    assert residents.is_arm(key, None) is False, key
 
 
 @pytest.mark.parametrize("question,prefix", [
@@ -204,10 +221,23 @@ def test_a_two_word_question_CAN_collide_with_a_hyphenated_prefix(question, pref
 
     It is the argument FOR the dot, not against it: the family this brief
     added is the one family that cannot be reached this way.
+
+    **295 FIXED IT, AND THIS ARM STAYS, NARROWED TO THE FALLBACK.** Brief
+    295 step 1 made arm-ness a `kind` field the writer sets, so the row
+    `mind.curiosity.add` writes for `loom weaving` now says `question` and
+    is durable -- `test_295_...`'s three collision cases are exactly these
+    three. What survives here is the statement about a row that has NO kind,
+    which is every such row already in the store: the dated fallback reads
+    the key, and the key still collides. That is why the fallback is dated
+    and why its removal waits on a census saying no such row is live.
     """
     key = residents.curiosity_key(question)
     assert key == f"{residents.CURIOSITY_PREFIX}{prefix}{question.split()[1]}"
-    assert residents.is_arm(key) is True, "his question reads as an arm"
+    assert residents.is_arm(key, None) is True, "the FALLBACK still collides"
+    assert residents.is_arm(key, {}) is True, "a row with no kind is the same case"
+    assert residents.is_arm(key, {residents.KIND_FIELD: residents.KIND_QUESTION}) is False, (
+        "and the field settles it: 295"
+    )
 
 
 # ----------------------------------------------- the sites whose branch moved
@@ -258,7 +288,11 @@ def test_every_console_bucket_agrees_with_the_budget_class():
             body = residents.curiosity_key("what is that")[len(residents.CURIOSITY_PREFIX):]
         else:
             body = f"{prefix}something"
-        seen[spec["bucket"]] = (residents.is_arm(body), spec["faculty"] is not None)
+        #: 295: driven through the DATED FALLBACK (an explicit `None` row),
+        #: because this arm is about the two PREFIX tables agreeing. The
+        #: field-level agreement -- every bucket's `kind` against
+        #: `residents.CURIOSITY_KINDS` -- is `test_295_...`'s bridge arm.
+        seen[spec["bucket"]] = (residents.is_arm(body, None), spec["faculty"] is not None)
 
     for bucket, (armed, has_writer) in seen.items():
         if bucket == "plain":

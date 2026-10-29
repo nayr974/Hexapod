@@ -80,7 +80,7 @@ def test_the_arm_cap_is_checked_before_the_model_call(store):
     beats(store, 5)
     for i in range(loom.ARM_CAP):
         residents.arm_curiosity(
-            store, now=NOW, faculty="loom", arm_id=f"loom-{i}", question=f"q{i}",
+            store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=loom.OPPORTUNITY_REFRACTORY_S,
         )
     assert loom.prepare(store, NOW) is None
@@ -90,7 +90,7 @@ def test_an_archived_arm_does_not_count_against_the_cap(store):
     beats(store, 5)
     for i in range(loom.ARM_CAP):
         residents.arm_curiosity(
-            store, now=NOW, faculty="loom", arm_id=f"loom-{i}", question=f"q{i}",
+            store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=loom.OPPORTUNITY_REFRACTORY_S,
         )
     residents.drop_curiosity(store, "curiosity.loom-0", NOW, "test")
@@ -206,7 +206,7 @@ def test_the_nightly_counts_the_live_arms_on_the_target_date(store):
     from mind import nightly as nightly_mod
 
     residents.arm_curiosity(
-        store, now=NOW, faculty="loom", arm_id="loom-1", question="q",
+        store, now=NOW, faculty="loom", kind="loom", arm_id="loom-1", question="q",
         watch_terms=["kettle"], refractory_s=loom.OPPORTUNITY_REFRACTORY_S,
     )
     row = loom.nightly(store, None, _dt.date(2026, 9, 6))
@@ -369,7 +369,7 @@ def test_AN_ARM_WITH_NO_EXPIRY_IS_NOT_AN_EXPIRED_ARM(store):
     live for ever by design, and counting it as expired would report every
     faculty that does not use a shelf life as starving."""
     residents.arm_curiosity(
-        store, now=NOW, faculty="loom", arm_id="loom-noexpiry", question="q",
+        store, now=NOW, faculty="loom", kind="loom", arm_id="loom-noexpiry", question="q",
         watch_terms=["kettle"], refractory_s=loom.OPPORTUNITY_REFRACTORY_S,
     )
     far = NOW + 10 * loom.ARM_TTL_S

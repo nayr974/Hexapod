@@ -336,7 +336,63 @@ CURIOSITY_PREFIX = "curiosity."
 #: other three carry a HYPHEN for the same reason (`curiosity.looming-...` is
 #: not a loom arm). Both halves are pinned in
 #: `tests/rules/test_289_the_robots_own_glances_are_arms.py`.
+#:
+#: **BRIEF 295 STEP 1 DEMOTED THIS TUPLE TO A DATED FALLBACK.** It is no
+#: longer the test; `curiosity_kind` below reads the `kind` field the WRITER
+#: sets and this tuple answers only for a row that has none. Results 289's
+#: 6.1 part is why: `curiosity_key` slugifies through `common.slug`, which
+#: joins his words on HYPHENS, so a question of Ryan's whose first word is a
+#: faculty name supplies the hyphen itself -- `loom weaving` becomes
+#: `curiosity.loom-weaving` and read as a loom arm, in the budget, in the
+#: console's census and against loom's own cap. A question of his is never an
+#: arm, and arm-ness is not a property of how a key is spelled.
 ARM_PREFIXES = ("loom-", "reverie-", "preoccupation-", "view.")
+
+#: **THE WRITER'S OWN KIND, ON THE ROW** (brief 295 step 1). The field every
+#: curiosity writer sets and every reader of the arm class reads first.
+KIND_FIELD = "kind"
+#: What Ryan asks, and what the live path notes for him: never an arm,
+#: whatever its key happens to spell.
+KIND_QUESTION = "question"
+#: The kinds that ARE arms -- the things the robot raised itself and lets go
+#: of again. The two glance kinds are kept apart at this grain because the
+#: console shows them apart (brief 284) and a second table would be a second
+#: speller; `VIEW_KINDS` below is the one map from the social layer's `why`.
+#: `loom.LOOM.name` and `reverie.REVERIE.name` ARE these two strings, and the
+#: two arm sites pass `spec.name` rather than a constant: the faculty's name
+#: is its arm kind and a second table would be a second speller. The equality
+#: is asserted, not hoped for.
+KIND_LOOM = "loom"
+KIND_REVERIE = "reverie"
+KIND_PREOCCUPATION = "preoccupation"
+KIND_VIEW_OBJECT = "view.object"
+KIND_VIEW_ACTIVITY = "view.activity"
+ARM_KINDS = (KIND_LOOM, KIND_REVERIE, KIND_PREOCCUPATION,
+             KIND_VIEW_OBJECT, KIND_VIEW_ACTIVITY)
+#: The CLOSED vocabulary. A `kind` outside it is UNREADABLE, which is not the
+#: same state as absent -- see `curiosity_kind`.
+CURIOSITY_KINDS = (*ARM_KINDS, KIND_QUESTION)
+#: `brain/social/moment.py`'s `_note_view` takes `why` from
+#: `interesting_view`, whose two returns are `"object"` and `"activity"`.
+#: The map lives here with the vocabulary so the brain spells no kind.
+VIEW_KINDS = {"object": KIND_VIEW_OBJECT, "activity": KIND_VIEW_ACTIVITY}
+
+#: **THREE STATES, BECAUSE THERE ARE THREE** (results 292 s8.3's lesson). A
+#: row whose `kind` is ABSENT is not a row whose `kind` is wrong, and neither
+#: is one this reader could not parse. `decay_curiosities` counts all three
+#: onto its pass row, and that count -- not a calendar date -- is what tells a
+#: later brief the fallback may go.
+KIND_FROM_FIELD = "field"
+#: No `kind` key at all: written before 295 landed (2026-10-29). THE ROW IS
+#: IDENTIFIED BY WHAT IT LACKS and never by being older than a date, because a
+#: date compared against a clock is a fuse that fires when the clock moves.
+KIND_ABSENT = "absent"
+#: A `kind` key that is not a member of `CURIOSITY_KINDS`: a non-string, an
+#: empty string, or a word no writer owns. The fallback answers for it too,
+#: so the reading is never worse than it was before 295, and it is counted
+#: apart so a writer that starts emitting one is visible.
+KIND_UNREADABLE = "unreadable"
+KIND_SOURCES = (KIND_FROM_FIELD, KIND_ABSENT, KIND_UNREADABLE)
 
 DECAY_STATE = "mind.curiosity_decay"
 #: Task 190: not a limit, a tripwire. `read_curiosities` reads the whole
@@ -417,7 +473,43 @@ def read_curiosities(
     return out
 
 
-def is_arm(key: str) -> bool:
+def curiosity_kind(row: Mapping[str, Any] | None) -> tuple[str | None, str]:
+    """What the WRITER said this row is, and how that was known.
+
+    Returns `(kind, source)` with `source` one of `KIND_SOURCES`:
+
+      `field`       the row carries a `kind` in `CURIOSITY_KINDS`; `kind` is it
+      `absent`      no `kind` key at all -- a row written before 295; `kind` None
+      `unreadable`  a `kind` key this vocabulary does not hold; `kind` None
+
+    The last two are deliberately not folded together. An absent field is a
+    row nobody has rewritten since the field landed and is expected to go to
+    zero; an unreadable one is a writer emitting something no reader owns and
+    is never expected at all, so a single "not known" count would hide the
+    second inside the first for as long as the first was non-zero.
+    """
+    if not isinstance(row, Mapping) or KIND_FIELD not in row:
+        return (None, KIND_ABSENT)
+    value = row.get(KIND_FIELD)
+    if isinstance(value, str) and value in CURIOSITY_KINDS:
+        return (value, KIND_FROM_FIELD)
+    return (None, KIND_UNREADABLE)
+
+
+def is_arm(key: str, row: Mapping[str, Any] | None) -> bool:
+    """Is this row one the robot armed itself, or a question it was asked?
+
+    **BRIEF 295: THE ROW ANSWERS, NOT THE KEY.** `row` is REQUIRED and may be
+    an explicit `None` -- fail-open is for an explicit None, and a caller with
+    no row in hand says so at its own call site rather than inheriting the old
+    spelling test by forgetting an argument. With no readable `kind` this
+    falls back to `ARM_PREFIXES` on the key, which is exactly the pre-295
+    behaviour and no worse than it: the fallback's whole purpose is the rows
+    already in the store when the field arrived.
+    """
+    kind, source = curiosity_kind(row)
+    if source == KIND_FROM_FIELD:
+        return kind in ARM_KINDS
     body = key[len(CURIOSITY_PREFIX):] if key.startswith(CURIOSITY_PREFIX) else key
     return body.startswith(ARM_PREFIXES)
 
@@ -494,6 +586,7 @@ def arm_curiosity(
     *,
     now: float,
     faculty: str,
+    kind: str,
     arm_id: str,
     question: str,
     watch_terms: Sequence[str],
@@ -512,6 +605,12 @@ def arm_curiosity(
     (`curiosity.py:290-313`, the 2026-06-15 SEV-bind realignment: "no fixed
     taxonomy"), so `verbs` is empty by construction and the watch terms are
     the classes.
+
+    **`kind` IS REQUIRED AND HAS NO DEFAULT** (brief 295 step 1). A default
+    here would be an arm class nobody chose, and the whole of 295 is that
+    arm-ness belongs to the writer rather than to the spelling of the key. It
+    is written onto the row and carried onto the ledger row beside `origin`,
+    because two spellings of one fact is how this family goes wrong.
     """
     key = f"{CURIOSITY_PREFIX}{arm_id}"
     existing = _raw(store, key) or {}
@@ -522,6 +621,8 @@ def arm_curiosity(
         #: 277: defaults to the faculty, so every existing caller is
         #: unchanged; a caller that knows how the question was born says so.
         "origin": str(origin or faculty),
+        #: 295: the writer's own arm class, read by `is_arm` and the console.
+        KIND_FIELD: str(kind),
         "ephemeral": False,
         "salience": ARM_SALIENCE,
         "trigger": {
@@ -553,6 +654,8 @@ def arm_curiosity(
             #: The ledger row carries the SAME origin as the state row: two
             #: spellings of one fact is how this family goes wrong.
             "origin": payload["origin"],
+            #: 295: and the SAME kind, for the same reason.
+            KIND_FIELD: payload[KIND_FIELD],
             "ephemeral": False,
             "salience": ARM_SALIENCE,
         },
@@ -669,8 +772,12 @@ def drop_curiosity(store: StoreLike, key: str, now: float, why: str) -> None:
             "at": now,
             "ts": iso(now),
             "kind": drop_kind(why),
+            #: 295: the ROW answers, not the key. `row` is the payload this
+            #: function already read and archived, so a question of his whose
+            #: slug collides with a faculty prefix is recorded as the
+            #: `durable` drop it is.
             "budget": ("ephemeral" if row.get("ephemeral")
-                       else "reflective" if is_arm(key) else "durable"),
+                       else "reflective" if is_arm(key, row) else "durable"),
         }, writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the drop
         log.warning("residents: the curiosity drop row was not written", exc_info=True)
@@ -1259,9 +1366,11 @@ def decayed(strength: float, last: float, now: float, *, half_life_s: float) -> 
 
 __all__ = [
     "ACTIVE_CAP",
+    "ARM_KINDS",
     "ARM_PREFIXES",
     "ARM_SALIENCE",
     "Beat",
+    "CURIOSITY_KINDS",
     "CURIOSITY_PREFIX",
     "CURIOSITY_SOFT_MAX",
     "DECAY_EVERY_S",
@@ -1270,6 +1379,17 @@ __all__ = [
     "EPHEMERAL_CAP",
     "EPHEMERAL_HALFLIFE_S",
     "EPHEMERAL_PROMOTE_SPIKES",
+    "KIND_ABSENT",
+    "KIND_FIELD",
+    "KIND_FROM_FIELD",
+    "KIND_LOOM",
+    "KIND_PREOCCUPATION",
+    "KIND_QUESTION",
+    "KIND_REVERIE",
+    "KIND_SOURCES",
+    "KIND_UNREADABLE",
+    "KIND_VIEW_ACTIVITY",
+    "KIND_VIEW_OBJECT",
     "MEMORY_FAMILY",
     "MEMORY_SOURCE",
     "NOTE_CHARS",
@@ -1289,6 +1409,7 @@ __all__ = [
     "arm_curiosity",
     "attempt_key",
     "curiosity_key",
+    "curiosity_kind",
     "decay_curiosities",
     "decayed",
     "drop_curiosity",
@@ -1301,6 +1422,7 @@ __all__ = [
     "live_arms",
     "load_reflective",
     "note_for_key",
+    "VIEW_KINDS",
     "VIEW_ORIGIN",
     "read_curiosities",
     "record_reflective_fire",

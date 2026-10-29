@@ -41,7 +41,7 @@ def arm(store, *, arm_id, question, faculty="loom", now):
     """The WRITER, called as production calls it (`residents.arm_curiosity`)."""
     from mind.residents import arm_curiosity
 
-    return arm_curiosity(store, now=now, faculty=faculty, arm_id=arm_id,
+    return arm_curiosity(store, now=now, faculty=faculty, kind=faculty, arm_id=arm_id,
                          question=question, watch_terms=["kettle"],
                          refractory_s=600.0)
 

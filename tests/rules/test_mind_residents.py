@@ -221,8 +221,12 @@ def test_the_three_budgets_are_separate(store):
     open_rows = [
         (k, r) for k, r in residents.read_curiosities(store) if r.get("status") != "archived"
     ]
-    durable = [k for k, r in open_rows if not r.get("ephemeral") and not residents.is_arm(k)]
-    arms = [k for k, r in open_rows if not r.get("ephemeral") and residents.is_arm(k)]
+    #: 295: `is_arm` takes the ROW. These rows are seeded directly and carry
+    #: no `kind`, so they ride the dated prefix fallback -- which is exactly
+    #: the population the fallback exists for, and the reading is the same.
+    durable = [k for k, r in open_rows
+               if not r.get("ephemeral") and not residents.is_arm(k, r)]
+    arms = [k for k, r in open_rows if not r.get("ephemeral") and residents.is_arm(k, r)]
     ephemeral = [k for k, r in open_rows if r.get("ephemeral")]
     assert (len(durable), len(arms), len(ephemeral)) == (8, 10, 10)
     assert "curiosity.d0" in durable and "curiosity.d11" not in durable, "sorted by salience"
@@ -806,7 +810,7 @@ def test_the_curiosity_read_is_not_capped_under_its_own_table(store):
                   last_decay_ts=NOW, last_touched_ts=NOW)
     for i in range(loom.ARM_CAP):
         residents.arm_curiosity(
-            store, now=NOW, faculty="loom", arm_id=f"loom-{i}", question=f"q{i}",
+            store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=600.0,
         )
     rows = residents.read_curiosities(store)
@@ -835,7 +839,7 @@ def test_the_faculty_prefix_goes_into_the_where(store):
                   last_decay_ts=NOW, last_touched_ts=NOW)
     for i in range(loom.ARM_CAP):
         residents.arm_curiosity(
-            store, now=NOW, faculty="loom", arm_id=f"loom-{i}", question=f"q{i}",
+            store, now=NOW, faculty="loom", kind="loom", arm_id=f"loom-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=600.0,
         )
     assert len(residents.read_curiosities(store, limit=10)) == 10, "an unprefixed cap bites"

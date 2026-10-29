@@ -50,9 +50,13 @@ from .residents import (
     EPHEMERAL_ABANDON_S,
     EPHEMERAL_CAP,
     EPHEMERAL_HALFLIFE_S,
+    KIND_FIELD,
+    KIND_QUESTION,
+    KIND_SOURCES,
     REFLECTIVE_CAP,
     SALIENCE_HALFLIFE_D,
     curiosity_key,
+    curiosity_kind,
     drop_curiosity,
     is_arm,
     read_curiosities,
@@ -307,6 +311,12 @@ def add(
         "salience": round(float(salience), 6),
         "status": "open",
         "ephemeral": bool(ephemeral),
+        #: **295 STEP 1: HIS QUESTION SAYS SO ON ITS OWN ROW.** This writer
+        #: is the live path's `add` -- what he asked and what the robot
+        #: wondered out loud -- and nothing it writes is ever an arm. Before
+        #: 295 the only thing that could answer was the key's spelling, and
+        #: `curiosity_key("loom weaving")` is `curiosity.loom-weaving`.
+        KIND_FIELD: KIND_QUESTION,
         "origin": str(origin or "live"),
         "spikes": 0,
         "log": [],
@@ -522,6 +532,15 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
     forwards to this and keeps the 300 s job's name.
     """
     counts = {"decayed": 0, "abandoned": 0, "over_cap": 0}
+    #: **295 STEP 1: WHERE EACH ROW'S ARM CLASS CAME FROM, IN THREE STATES.**
+    #: `field` is a row the writer marked, `absent` one written before the
+    #: field existed and still riding the `ARM_PREFIXES` fallback, and
+    #: `unreadable` a `kind` no reader owns. This is the instrument that says
+    #: when the dated fallback may be removed -- a later brief takes that
+    #: decision from `absent` reaching and holding zero on the live store,
+    #: not from a calendar date, and a single "not from the field" count
+    #: would have hidden the third state inside the second.
+    kind_source: dict[str, int] = {name: 0 for name in KIND_SOURCES}
     #: THE DENOMINATOR AND THE KINDS, for the ledger row at the end. `archived`
     #: counts the archive REASONS by kind and never the keys, because a
     #: `curiosity.<slug>` key is his content; `open_before` is the population
@@ -540,6 +559,7 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         if row.get("status") in CLOSED_STATUSES:
             continue
         open_before += 1
+        kind_source[curiosity_kind(row)[1]] += 1
         row["salience"] = round(effective_salience(row, now), 6)
         row["last_decay_ts"] = now
         counts["decayed"] += 1
@@ -558,13 +578,20 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         _write_row(store, key, row)
         live.append((key, row, row["salience"]))
 
+    #: **295: THE ROW DECIDES, NOT THE KEY.** `is_arm` takes the payload this
+    #: pass already holds, so a question of Ryan's that slugs onto a faculty
+    #: prefix (`loom weaving` -> `curiosity.loom-weaving`) stays in the
+    #: durable budget where his questions live, and a row with no `kind` --
+    #: written before 295 -- falls back to the prefix exactly as before.
     budgets = {
         "ephemeral": ([r for r in live if r[1].get("ephemeral")], EPHEMERAL_CAP),
         "reflective": (
-            [r for r in live if not r[1].get("ephemeral") and is_arm(r[0])], REFLECTIVE_CAP
+            [r for r in live if not r[1].get("ephemeral") and is_arm(r[0], r[1])],
+            REFLECTIVE_CAP,
         ),
         "durable": (
-            [r for r in live if not r[1].get("ephemeral") and not is_arm(r[0])], ACTIVE_CAP
+            [r for r in live if not r[1].get("ephemeral") and not is_arm(r[0], r[1])],
+            ACTIVE_CAP,
         ),
     }
     for name, (rows, cap) in budgets.items():
@@ -604,6 +631,8 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
             "open_before": open_before,
             "open_after": len(live) - counts["over_cap"],
             "archived": dict(sorted(archived_kinds.items())),
+            #: 295: three states over `open_before`, never a key.
+            "kind_source": dict(kind_source),
         }, writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("curiosity: the decay row was not written", exc_info=True)

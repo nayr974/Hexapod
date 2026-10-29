@@ -75,7 +75,7 @@ def _view_arm(store: Any, *, subject: str, why: str, now: float) -> None:
 def _reflective_arm(store: Any, *, arm_id: str, now: float) -> None:
     from mind.residents import arm_curiosity
 
-    arm_curiosity(store, now=now, faculty="mind.loom", arm_id=arm_id,
+    arm_curiosity(store, now=now, faculty="mind.loom", kind="loom", arm_id=arm_id,
                   question=Q_ARM, watch_terms=["hallway"], refractory_s=600.0)
 
 
@@ -129,13 +129,22 @@ def test_the_writer_puts_a_glance_where_this_card_reads_it(three_kinds) -> None:
 
 def test_EACH_ITEM_CARRIES_ITS_KIND(three_kinds) -> None:
     """Step 3's marker. Six kinds live under one prefix and the page had a
-    word for none of them."""
+    word for none of them.
+
+    **295 RENAMED THE PLAIN KIND FROM `free-text` TO `question`.** The word
+    was this file's own label while the kind was computed from the key's
+    prefix; brief 295 made `kind` a field the WRITER sets, and the writer of
+    a plain row (`mind.curiosity.add`) sets `question`. The console shows the
+    field, so the console shows that word -- a display label the row itself
+    does not carry is the "second speller" this card was built to end. The
+    two arm kinds are unchanged because they were already the writer's.
+    """
     kinds = {it["slug"]: it["kind"] for it in
              _items(three_kinds, now=T_ARM + READ_AFTER_S)}
 
     assert kinds["view.object.mouse"] == "view.object"
     assert kinds["loom-apple"] == "loom"
-    assert kinds[next(s for s in kinds if s.startswith("why"))] == "free-text"
+    assert kinds[next(s for s in kinds if s.startswith("why"))] == "question"
 
 
 def test_AN_ACTIVITY_GLANCE_IS_ITS_OWN_KIND_AND_NOT_THE_OBJECT_ONE(store) -> None:

@@ -68,7 +68,8 @@ def test_its_own_arm_cap_is_three(store):
     beats(store, 5)
     for i in range(reverie.ARM_CAP):
         residents.arm_curiosity(
-            store, now=NOW, faculty="reverie", arm_id=f"reverie-{i}", question=f"q{i}",
+            store, now=NOW, faculty="reverie", kind="reverie",
+            arm_id=f"reverie-{i}", question=f"q{i}",
             watch_terms=["kettle"], refractory_s=reverie.OPPORTUNITY_REFRACTORY_S,
         )
     assert reverie.prepare(store, NOW, reverie.REVERIE) is None

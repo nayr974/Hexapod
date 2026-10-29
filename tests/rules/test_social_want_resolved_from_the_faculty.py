@@ -97,7 +97,7 @@ def store(tmp_path):
 def _arm(store: Any, *, question: str = QUESTION, arm_id: str = ARM_ID) -> str:
     """THE ROW, THROUGH ITS WRITER. `arm_curiosity` is what writes `question`."""
     return residents.arm_curiosity(
-        store, now=AT, faculty="loom", arm_id=arm_id, question=question,
+        store, now=AT, faculty="loom", kind="loom", arm_id=arm_id, question=question,
         watch_terms=["tap"], refractory_s=600.0, expires_in_s=86400.0,
         person=WHO)
 

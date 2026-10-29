@@ -61,7 +61,7 @@ def _writer_built(store, now: float) -> None:
     for faculty, arm_id in (("loom", "loom-1a"), ("reverie", "reverie-2b"),
                             ("preoccupation", "preoccupation-3c")):
         residents.arm_curiosity(
-            store, now=now, faculty=faculty, arm_id=arm_id,
+            store, now=now, faculty=faculty, kind=faculty, arm_id=arm_id,
             question=f"{SECRET} ({faculty})", watch_terms=["lamp"],
             refractory_s=60.0,
         )
@@ -76,7 +76,7 @@ def _writer_built(store, now: float) -> None:
     #: writer first and then moving only the stamp keeps the row's shape the
     #: writer's.
     residents.arm_curiosity(
-        store, now=now, faculty="loom", arm_id="loom-old",
+        store, now=now, faculty="loom", kind="loom", arm_id="loom-old",
         question=f"{SECRET} (old)", watch_terms=["lamp"], refractory_s=60.0,
     )
     _age_row(store, "curiosity.loom-old", now - 2 * 86400.0)
@@ -106,7 +106,19 @@ def test_the_census_counts_by_prefix_and_returns_no_key(store):
 def test_a_plain_slug_beginning_with_a_faculty_name_is_not_an_arm(store):
     """`curiosity.looming-deadlines...` is a plain curiosity: the arm prefix is
     `loom-`, with the hyphen (`residents.ARM_PREFIXES`). A bucketer that
-    dropped the hyphen would agree with this one on all five tidy rows."""
+    dropped the hyphen would agree with this one on all five tidy rows.
+
+    **THIS ARGUMENT HOLDS FOR ONE WORD ONLY, AND 295 IS THE REPAIR.** Results
+    289's 6.1 part: `slug` joins his words on hyphens, so a TWO-word question
+    whose first word is a faculty name supplies the hyphen itself and
+    `loom weaving` keys `curiosity.loom-weaving`. Brief 295 moved the test to
+    a `kind` FIELD the writer sets, so this bucketer reads that field first
+    and only falls back to the prefix for a row written before it existed --
+    which is the population these rows are, since they are written through
+    `arm_curiosity` and `curiosity.add` and therefore carry the field. The
+    collision cases are pinned in
+    `tests/rules/test_295_a_glance_has_its_own_budget.py`.
+    """
     now = time.time()
     _writer_built(store, now)
     body = domain_views.mind_curiosities(store, now=now)
@@ -148,6 +160,11 @@ def test_a_prefix_with_no_writer_answers_null_and_the_reason(store):
     a false one about a third. The membership form cannot go stale that way,
     and `test_289_...`'s bridge arm asserts it against the imported tuple
     rather than against this prose.
+
+    **295: AND THE SAME CLAIM ABOUT THE FIELD.** Arm-ness is now a `kind`
+    the writer sets; no writer sets `belief` or `replay`, so the two reasons
+    name `residents.CURIOSITY_KINDS` as well as the dated prefix fallback.
+    `test_295_...` asserts both halves against the imported vocabulary.
     """
     now = time.time()
     _writer_built(store, now)

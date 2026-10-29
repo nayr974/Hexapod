@@ -1839,8 +1839,18 @@ class Moment:
         #: survives this process, which the in-memory `_view_noted` does not.
         arm_id = f"view.{why}.{re.sub(r'[^a-z0-9]+', '-', what.lower()).strip('-')}"
         try:
+            #: **BRIEF 295 STEP 1: THE GLANCE SAYS SO ON ITS OWN ROW.** The
+            #: kind comes from `residents.VIEW_KINDS`, which owns the map
+            #: from this file's `why` (`interesting_view` returns exactly
+            #: `"object"` and `"activity"`) to the vocabulary the budget and
+            #: the console read. A `why` the map does not hold falls through
+            #: as `view.<why>`, which `curiosity_kind` reports UNREADABLE and
+            #: the `view.` prefix fallback then classes as an arm anyway --
+            #: three states, and the reading never worse than before 295.
+            kind = residents.VIEW_KINDS.get(why, f"view.{why}")
             residents.arm_curiosity(
-                self._store, now=self._wall(), faculty=WRITER, arm_id=arm_id,
+                self._store, now=self._wall(), faculty=WRITER, kind=kind,
+                arm_id=arm_id,
                 question=question, watch_terms=[what],
                 #: DERIVED FROM THE CADENCE IT SITS IN: the slowest the head ever
                 #: holds one goal is the `r = 0` band's top, so a view cannot

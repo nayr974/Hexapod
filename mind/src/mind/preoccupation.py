@@ -525,6 +525,8 @@ def _commit(
                 store,
                 now=now,
                 faculty="preoccupation",
+                #: 295: this faculty's arm kind, from the one vocabulary.
+                kind=residents.KIND_PREOCCUPATION,
                 arm_id=f"preoccupation-{hit['id']}",
                 question=text,
                 watch_terms=terms,

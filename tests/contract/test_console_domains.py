@@ -54,7 +54,7 @@ def test_262_A_MIND_DOMAIN_CARRIES_THE_WORDS_AND_THEIR_LENGTHS(seeded):
     from mind.residents import arm_curiosity
 
     for i, said in enumerate((HIS_WORDS, "another " + HIS_WORDS)):
-        arm_curiosity(seeded, now=1_790_000_000.0 + i, faculty="loom",
+        arm_curiosity(seeded, now=1_790_000_000.0 + i, faculty="loom", kind="loom",
                       arm_id=f"loom-{i}", question=said,
                       watch_terms=(), refractory_s=60.0)
 
@@ -298,7 +298,7 @@ def test_a_domain_needing_a_capability_IS_NOW_SERVED_BY_IT(seeded):
         assert body["scan"]["scanned"] == 0
         assert body["scan"]["prefix"], body["scan"]
 
-    arm_curiosity(seeded, now=1_790_000_000.0, faculty="reverie",
+    arm_curiosity(seeded, now=1_790_000_000.0, faculty="reverie", kind="reverie",
                   arm_id=f"{REVERIE.prefix}a1", question="what the quiet was for",
                   watch_terms=(), refractory_s=60.0)
 

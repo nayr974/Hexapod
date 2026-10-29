@@ -46,7 +46,7 @@ DAY = 86400.0
 def arm(store, faculty: str, arm_id: str, *, at: float) -> str:
     """The PRE-178 call: no `expires_in_s`, so the row carries no `expires_at`."""
     return residents.arm_curiosity(
-        store, now=at, faculty=faculty, arm_id=arm_id, question=f"q-{arm_id}",
+        store, now=at, faculty=faculty, kind=faculty, arm_id=arm_id, question=f"q-{arm_id}",
         watch_terms=["kettle"], refractory_s=600.0,
     )
 

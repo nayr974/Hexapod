@@ -63,7 +63,7 @@ def seed_digest(store, *, themes=(), note: str = "") -> None:
 
 def seed_arm(store, question: str, *, arm_id: str = "loom-aaaa") -> None:
     residents_mod.arm_curiosity(
-        store, now=NOW, faculty="loom", arm_id=arm_id, question=question,
+        store, now=NOW, faculty="loom", kind="loom", arm_id=arm_id, question=question,
         watch_terms=("x",), refractory_s=60.0, expires_in_s=86400.0)
 
 

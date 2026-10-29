@@ -362,7 +362,7 @@ def test_262c_M_A_SCAN_SERVED_PAGE_SHOWS_THE_ARMS_ITS_WRITER_ARMED(seeded):
 
     def arm(faculty, arm_id, question):
         return residents.arm_curiosity(
-            seeded, now=1_700_000_000.0, faculty=faculty, arm_id=arm_id,
+            seeded, now=1_700_000_000.0, faculty=faculty, kind=faculty, arm_id=arm_id,
             question=question, watch_terms=(), refractory_s=60.0)
 
     from mind.reverie import REVERIE

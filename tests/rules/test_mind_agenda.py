@@ -722,10 +722,10 @@ def test_BECOMING_ignores_a_digest_for_ANOTHER_DAY(store):
 def test_LOOM_and_REVERIE_offer_their_LIVE_ARMS_by_their_own_prefix(store):
     """Built with `residents.arm_curiosity`, which is what `loom.apply` calls -- so
     the rows are the rows the faculty really writes, prefix and all."""
-    residents.arm_curiosity(store, now=BASE, faculty="loom", arm_id="loom-1",
+    residents.arm_curiosity(store, now=BASE, faculty="loom", kind="loom", arm_id="loom-1",
                             question="the window thread is live again",
                             watch_terms=["window"], refractory_s=10800.0)
-    residents.arm_curiosity(store, now=BASE, faculty="reverie", arm_id="reverie-1",
+    residents.arm_curiosity(store, now=BASE, faculty="reverie", kind="reverie", arm_id="reverie-1",
                             question="what the kettle might become",
                             watch_terms=["kettle"], refractory_s=10800.0)
 
@@ -748,7 +748,7 @@ def test_LOOM_and_REVERIE_offer_their_LIVE_ARMS_by_their_own_prefix(store):
 def test_LOOM_offers_nothing_once_its_arm_is_RESOLVED(store):
     """`live_arms` is the faculty's own answer to "what is still open"; this
     asserts the agenda adds no second opinion about it."""
-    key = residents.arm_curiosity(store, now=BASE, faculty="loom", arm_id="loom-1",
+    key = residents.arm_curiosity(store, now=BASE, faculty="loom", kind="loom", arm_id="loom-1",
                                   question="q", watch_terms=["w"], refractory_s=10800.0)
     assert len(loom.agenda_items(store, now=BASE, tz=TZ)) == 1
     #: Through the store's own row shape (`json` is the column), not by handing
@@ -766,7 +766,7 @@ def test_EVERY_WRITER_takes_the_SAME_SIGNATURE_so_collect_can_call_it(store):
     `collect` rather than by inspecting signatures, because what matters is that
     the call works."""
     intentions.add(store, intentions.new_intention("a thing", date="2026-10-02", now=BASE))
-    residents.arm_curiosity(store, now=BASE, faculty="loom", arm_id="loom-1",
+    residents.arm_curiosity(store, now=BASE, faculty="loom", kind="loom", arm_id="loom-1",
                             question="q", watch_terms=["w"], refractory_s=10800.0)
     row = agenda.collect(store, now=BASE,
                          writers=[rituals, intentions, becoming, loom, reverie])

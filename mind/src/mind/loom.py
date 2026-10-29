@@ -246,6 +246,10 @@ def apply(
         store,
         now=now,
         faculty=spec.name,
+        #: 295: the faculty's own name IS its arm kind, so there is no second
+        #: table to drift -- `test_295_...` asserts both specs' names are
+        #: members of `residents.CURIOSITY_KINDS`.
+        kind=spec.name,
         arm_id=arm_id,
         question=realization,
         watch_terms=watch,

@@ -283,7 +283,8 @@ def test_pruning_a_concern_deletes_its_arm(store):
         writer="test",
     )
     residents.arm_curiosity(
-        store, now=NOW, faculty="preoccupation", arm_id="preoccupation-po-1", question="c",
+        store, now=NOW, faculty="preoccupation", kind="preoccupation",
+        arm_id="preoccupation-po-1", question="c",
         watch_terms=["deadline"], refractory_s=preoccupation.OPPORTUNITY_REFRACTORY_S,
     )
     preoccupation.prune(store, NOW)

@@ -89,6 +89,8 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from mind.residents import KIND_FIELD, KIND_QUESTION
+
 from .config import ToolsConfig
 from .registry import Tool
 
@@ -704,6 +706,14 @@ def build(config: ToolsConfig) -> list[Tool]:
             "question": question,
             "topic": topic,
             "why": why,
+            #: **295 STEP 1: THE TOOL'S CURIOSITY IS A QUESTION, NOT AN
+            #: ARM.** This is the robot noting something it wants to find
+            #: out, keyed by `curiosity_key(question)` -- and that key is
+            #: slugified from his words, so before 295 a question whose
+            #: first word was a faculty name read as that faculty's arm.
+            #: The field is written here because this writer builds a fresh
+            #: payload (see `CURIOSITY_CARRIED` for the same shape).
+            KIND_FIELD: KIND_QUESTION,
             "status": CURIOSITY_STATUS_OPEN,
             "run_id": ctx.run_id,
             "session_id": ctx.session_id,

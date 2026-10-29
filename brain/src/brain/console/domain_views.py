@@ -48,7 +48,10 @@ from mind.belief import SENTENCE_FIELD as BELIEF_SENTENCE_FIELD
 from mind.belief import cell_sentence as belief_cell_sentence
 from mind.intentions import SENTENCE_FIELD as INTENTION_SENTENCE_FIELD
 from mind.preoccupation import SENTENCE_FIELD as PREOCCUPATION_SENTENCE_FIELD
+from mind.residents import KIND_FROM_FIELD as CURIOSITY_KIND_FROM_FIELD
+from mind.residents import KIND_QUESTION as CURIOSITY_KIND_QUESTION
 from mind.residents import SENTENCE_FIELD as CURIOSITY_SENTENCE_FIELD
+from mind.residents import curiosity_kind
 from mind.reverie import REVERIE as _REVERIE_SPEC
 
 log = logging.getLogger(__name__)
@@ -883,8 +886,20 @@ DAY_S = 86400.0
 #: `residents.curiosity_key` slugifies through `common.slug`, which maps every
 #: non-alphanumeric to a space and joins on hyphens, so no question he asks can
 #: produce a `view.object.`-prefixed key.
+#:
+#: **BRIEF 295 STEP 1: `kind` IS NOW A FIELD AND THIS TABLE IS REACHED BY
+#: IT.** The prefixes above remain, as the dated fallback for rows written
+#: before the field existed and as the `prefix` each bucket publishes; what
+#: changed is that `_spec_of` asks `residents.curiosity_kind(payload)` first.
+#: The reason is results 289's 6.1 part: `slug` joins his words on HYPHENS,
+#: so a question of Ryan's whose first word is a faculty name
+#: (`loom weaving` -> `curiosity.loom-weaving`) landed in that faculty's
+#: bucket here and in its budget in the mind. The `kind` each bucket carries
+#: is therefore no longer a label this file invented -- every bucket with a
+#: writer carries a member of `residents.CURIOSITY_KINDS`, which is why the
+#: `plain` bucket's kind is `question` and not the `free-text` 284 gave it.
 CURIOSITY_BUCKETS: tuple[dict[str, Any], ...] = (
-    {"bucket": "plain", "prefix": None, "kind": "free-text",
+    {"bucket": "plain", "prefix": None, "kind": CURIOSITY_KIND_QUESTION,
      "faculty": "mind.curiosity",
      "writes": "curiosity.py:228 -> residents._write, via curiosity_key(question)",
      "what": "a curiosity the live path noticed, keyed by its own slug"},
@@ -910,14 +925,16 @@ CURIOSITY_BUCKETS: tuple[dict[str, Any], ...] = (
      "writes": "preoccupation.py:515 -> residents.arm_curiosity",
      "what": "an arm a live concern opened"},
     {"bucket": "belief", "prefix": "belief-", "kind": "belief", "faculty": None,
-     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` does "
-               "not hold `belief-` and its comment says belief never arms a "
-               "curiosity; `belief.py` calls `arm_curiosity` zero times",
+     "reason": "nothing writes this prefix: no writer sets a `kind` of "
+               "`belief` (`residents.CURIOSITY_KINDS` does not hold one) and "
+               "`residents.ARM_PREFIXES`, the dated fallback, does not hold "
+               "`belief-`; `belief.py` calls `arm_curiosity` zero times",
      "what": "what belief would arm, if it armed anything"},
     {"bucket": "replay", "prefix": "replay-", "kind": "replay", "faculty": None,
-     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` does "
-               "not hold `replay-` and its comment says replay never arms a "
-               "curiosity; `replay.py` calls `arm_curiosity` zero times",
+     "reason": "nothing writes this prefix: no writer sets a `kind` of "
+               "`replay` (`residents.CURIOSITY_KINDS` does not hold one) and "
+               "`residents.ARM_PREFIXES`, the dated fallback, does not hold "
+               "`replay-`; `replay.py` calls `arm_curiosity` zero times",
      "what": "what replay would arm, if it armed anything"},
 )
 
@@ -944,8 +961,35 @@ CURIOSITY_ITEMS_DEFAULT = 50
 CURIOSITY_ITEMS_MAX = 500
 
 
-def _spec_of(body: str) -> dict[str, Any]:
-    """Which bucket spec a key's body belongs to. `body` is never returned."""
+#: `kind` -> the bucket spec that shows it, built from the table above so
+#: there is no second mapping to maintain. Every bucket with a writer has a
+#: kind in `residents.CURIOSITY_KINDS` (asserted in `test_295_...`); the two
+#: writer-less buckets carry kinds no writer sets, which is the claim their
+#: `reason` string makes, and they are reachable only through the prefix.
+CURIOSITY_SPEC_BY_KIND: dict[str, dict[str, Any]] = {
+    str(spec["kind"]): spec for spec in CURIOSITY_BUCKETS
+}
+
+
+def _spec_of(body: str, payload: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Which bucket spec a row belongs to. `body` is never returned.
+
+    **BRIEF 295 STEP 1: THE WRITER'S FIELD FIRST, THE PREFIX ONLY AFTER.**
+    `residents.curiosity_kind` reads the `kind` the writer set; a kind this
+    table knows picks the bucket outright. A row with no readable kind --
+    written before 295, or carrying a word no reader owns -- falls back to
+    the prefix scan, which is what this function has always done and is the
+    same dated fallback `residents.is_arm` uses. The two tables are held
+    equal by the bridge arm rather than by both being correct by hand.
+
+    `payload` defaults to `None` so a caller with no row says so explicitly;
+    it is not an optional convenience, and both production callers pass one.
+    """
+    kind, source = curiosity_kind(payload)
+    if source == CURIOSITY_KIND_FROM_FIELD:
+        by_kind = CURIOSITY_SPEC_BY_KIND.get(str(kind))
+        if by_kind is not None:
+            return by_kind
     for spec in CURIOSITY_BUCKETS:
         prefix = spec["prefix"]
         if prefix and body.startswith(prefix):
@@ -953,20 +997,22 @@ def _spec_of(body: str) -> dict[str, Any]:
     return CURIOSITY_BUCKETS[0]
 
 
-def _bucket_of(body: str) -> str:
-    """Which bucket a key's body belongs to. `body` is never returned."""
-    return str(_spec_of(body)["bucket"])
+def _bucket_of(body: str, payload: Mapping[str, Any] | None = None) -> str:
+    """Which bucket a row belongs to. `body` is never returned."""
+    return str(_spec_of(body, payload)["bucket"])
 
 
-def _kind_of(body: str) -> str:
-    """The KIND marker a listed item carries (brief 284 step 3).
+def _kind_of(body: str, payload: Mapping[str, Any] | None = None) -> str:
+    """The KIND marker a listed item carries (brief 284 step 3, 295 step 1).
 
     Off the same table as the bucket and never a second classifier: Ryan reads
     the list and the census on one card, and a row the list calls a glance
     while the census counts it as free text is the fault this project keeps
-    finding under the name "a second speller".
+    finding under the name "a second speller". Since 295 the table is reached
+    by the row's own `kind` field first, so the two grains agree because they
+    read one value and not because two prefix tests happen to match.
     """
-    return str(_spec_of(body)["kind"])
+    return str(_spec_of(body, payload)["kind"])
 
 
 class _Tally:
@@ -1124,9 +1170,12 @@ def curiosity_items(store: Any, *, limit: int = CURIOSITY_ITEMS_DEFAULT,
         item.update({
             "key": key,
             "slug": slug,
-            "bucket": _bucket_of(slug),
+            #: 295: the ROW is handed to both, so the bucket and the kind
+            #: come from the field the writer set and fall back to the key's
+            #: spelling only for a row written before the field existed.
+            "bucket": _bucket_of(slug, body),
             #: 284 STEP 3: the kind, on the item, off the bucket table.
-            "kind": _kind_of(slug),
+            "kind": _kind_of(slug, body),
             "writer": row.get("writer"),
             #: THE ARM'S AGE, which is what the list is ordered on and what
             #: the page draws. `arm_stamp_from` names the field it came from,
@@ -1247,7 +1296,9 @@ def mind_curiosities(store: Any, *, now: float | None = None) -> dict[str, Any]:
         #: The body is read to pick a bucket and is then dropped on the floor.
         age = _age(row.get("updated_at") or row.get("ts"), now)
         writer = row.get("writer")
-        tallies[_bucket_of(key[len(CURIOSITY_PREFIX):])].add(age, writer)
+        #: 295: THE CENSUS BUCKETS BY THE FIELD. The body is still read to
+        #: pick a bucket when the row has no kind, and is dropped either way.
+        tallies[_bucket_of(key[len(CURIOSITY_PREFIX):], _payload(row))].add(age, writer)
         total.add(age, writer)
 
     buckets = []
