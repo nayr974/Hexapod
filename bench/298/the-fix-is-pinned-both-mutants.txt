@@ -1,0 +1,28 @@
+# 298: the fix PINNED -- both scrubbed names mutated, under a caller that exported NOTHING
+# (so the arm reds on a FULL receipt and on a bare `make test` too, not only under LIGHT)
+# harness: anchor count asserted 1 before each write, .pyc dropped, mtime pushed, file restored
+# anchor: DROP = ("REPLAY_GATE", "MAKEFLAGS")   post-fix sha256 05f16e8d27cb9b4c
+anchor count 1 asserted; wrote DROP = ("REPLAY_GATE",)
+--- MUTANT DROP = ("REPLAY_GATE",) (caller exports nothing)
+>       assert forced == default, (forced, default)
+E       AssertionError: (['run pytest -q -rs -m not replay and not live', 'run pytest -q -m replay --collect-only'], ['run pytest -q -rs -m not replay and not live', 'run pytest -q -rs -m replay'])
+E       assert ['run pytest ...collect-only'] == ['run pytest ...rs -m replay']
+E         
+E         At index 1 diff: 'run pytest -q -m replay --collect-only' != 'run pytest -q -rs -m replay'
+E         Use -v to get more diff
+FAILED tests/test_four_gates.py::test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second
+1 failed in 0.43s
+## pytest exit 1
+anchor count 1 asserted; wrote DROP = ("MAKEFLAGS",)
+--- MUTANT DROP = ("MAKEFLAGS",) (caller exports nothing)
+>       assert forced == default, (forced, default)
+E       AssertionError: (['run pytest -q -rs -m not replay and not live', 'run pytest -q -m replay --collect-only'], ['run pytest -q -rs -m not replay and not live', 'run pytest -q -rs -m replay'])
+E       assert ['run pytest ...collect-only'] == ['run pytest ...rs -m replay']
+E         
+E         At index 1 diff: 'run pytest -q -m replay --collect-only' != 'run pytest -q -rs -m replay'
+E         Use -v to get more diff
+FAILED tests/test_four_gates.py::test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second
+1 failed in 0.45s
+## pytest exit 1
+--- restored: git status []  sha256 05f16e8d27cb9b4c
+--- equivalent mutant left alive, NAMED: dropping MFLAGS or MAKELEVEL from the nested call changes nothing (measured above: make does not read MFLAGS back from the environment), so neither is in DROP and no arm asserts their absence.

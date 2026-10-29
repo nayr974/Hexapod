@@ -1,0 +1,60 @@
+# 298 steps 1 and 3: the one arm driven both ways, PRE-fix and POST-fix, in the worktree.
+# runner: bench/298/one_arm.sh (copied from the session scratch; prints the tree and the import site)
+# arm: tests/test_four_gates.py::test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second
+
+############ PRE-FIX (tests/test_four_gates.py restored from HEAD~1 for the two runs, restored after)
+pre-fix file sha256: 64ebbc468d0eafe2398cf9ffc0de23ccead6edaa3bfdb3d1c6f1dd36283181e7  tests/test_four_gates.py
+--- 1a: the receipt's LIGHT shape
+            rec.write_text("")
+            got = subprocess.run(["make", "-C", str(REPO), "test", f"UV={uv}", *extra],
+                                 capture_output=True, text=True)
+            assert got.returncode == 0, got.stdout + got.stderr
+            return [ln for ln in rec.read_text().splitlines() if "pytest" in ln], got.stdout
+    
+        default, out_default = calls()
+        assert len(default) == 2, default
+        assert '-m "not replay and not live"' in default[0] or \
+               "-m not replay and not live" in default[0], default
+>       assert default[1].endswith("-m replay"), default
+E       AssertionError: ['run pytest -q -rs -m not replay and not live', 'run pytest -q -m replay --collect-only']
+E       assert False
+E        +  where False = <built-in method endswith of str object at 0xf791d957b500>('-m replay')
+E        +    where <built-in method endswith of str object at 0xf791d957b500> = 'run pytest -q -m replay --collect-only'.endswith
+
+tests/test_four_gates.py:5404: AssertionError
+tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box (Qwen/Qwen3.5-4B, unsloth/Qwen3.6-35B-A3B-NVFP4, unsloth/Qwen3.8-27B-NVFP4)
+=========================== short test summary info ============================
+FAILED tests/test_four_gates.py::test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second
+1 failed in 0.41s
+## pytest exit 1
+--- 1b: the name unset
+## tree 5190a9d4fff8f4c684b1bd77d798d1d00f9694a0 | env REPLAY_GATE=<unset> MAKEFLAGS=[<unset>]
+IMPORT-SITE brain /home/ryan/b294/wt/brain/src/brain/__init__.py
+.                                                                        [100%]
+tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box (Qwen/Qwen3.5-4B, unsloth/Qwen3.6-35B-A3B-NVFP4, unsloth/Qwen3.8-27B-NVFP4)
+1 passed in 0.22s
+## pytest exit 0
+post-fix file sha256 restored: 05f16e8d27cb9b4cb6d8b013ac802dbb8709c808d68a714c68d0f170995d1ce5  tests/test_four_gates.py
+git status after restore: []
+
+############ POST-FIX (HEAD, the committed fix)
+--- 3a: the receipt's LIGHT shape
+## tree 5190a9d4fff8f4c684b1bd77d798d1d00f9694a0 | env REPLAY_GATE=0 MAKEFLAGS=[ --no-print-directory -- REPLAY_GATE=0]
+IMPORT-SITE brain /home/ryan/b294/wt/brain/src/brain/__init__.py
+.                                                                        [100%]
+tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box (Qwen/Qwen3.5-4B, unsloth/Qwen3.6-35B-A3B-NVFP4, unsloth/Qwen3.8-27B-NVFP4)
+1 passed in 0.37s
+## pytest exit 0
+--- 3b: the name unset
+## tree 5190a9d4fff8f4c684b1bd77d798d1d00f9694a0 | env REPLAY_GATE=<unset> MAKEFLAGS=[<unset>]
+IMPORT-SITE brain /home/ryan/b294/wt/brain/src/brain/__init__.py
+.                                                                        [100%]
+tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box (Qwen/Qwen3.5-4B, unsloth/Qwen3.6-35B-A3B-NVFP4, unsloth/Qwen3.8-27B-NVFP4)
+1 passed in 0.24s
+## pytest exit 0
+
+############ git diff --stat origin/main..HEAD -- the code half
+ tests/test_four_gates.py |  33 +++-
+ tests/test_quiet_gate.py | 448 ++++++++++++++++++++++++++++++++++++++++++++++-
+ tools/quiet_gate.py      | 203 +++++++++++++++++++--
+ 3 files changed, 662 insertions(+), 22 deletions(-)

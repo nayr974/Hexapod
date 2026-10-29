@@ -1,0 +1,51 @@
+# 298 step 1: the mechanism, driven on gx10-1 2026-10-29, GNU Make 4.3 (make --version)
+# subject: a command-line variable assignment reaching a NESTED make that is not a sub-make
+# (pytest's subprocess.run is an ordinary child, so MAKEFLAGS/MAKELEVEL arrive only via the environment)
+
+## inner.mk
+REPLAY_GATE ?= 1
+inner:
+	@echo "INNER recipe sees REPLAY_GATE=$(REPLAY_GATE)"
+## outer2.mk
+REPLAY_GATE ?= 1
+outer:
+	@echo "OUTER MAKEFLAGS=[$(MAKEFLAGS)] MFLAGS=[$(MFLAGS)] MAKELEVEL=$(MAKELEVEL)"
+	@echo "-- child env as-is:"; env | grep -E '^(REPLAY_GATE|MAKEFLAGS|MFLAGS|MAKELEVEL)=' | sort
+	@echo "-- nested make with REPLAY_GATE REMOVED from env, everything else kept:"
+	@env -u REPLAY_GATE make --no-print-directory -f inner.mk inner
+	@echo "-- nested make with REPLAY_GATE removed AND MAKEFLAGS/MFLAGS/MAKELEVEL removed:"
+	@env -u REPLAY_GATE -u MAKEFLAGS -u MFLAGS -u MAKELEVEL make --no-print-directory -f inner.mk inner
+
+## $ make --no-print-directory -f outer2.mk outer REPLAY_GATE=0
+OUTER MAKEFLAGS=[ --no-print-directory -- REPLAY_GATE=0] MFLAGS=[--no-print-directory] MAKELEVEL=0
+-- child env as-is:
+MAKEFLAGS= --no-print-directory -- REPLAY_GATE=0
+MAKELEVEL=1
+MFLAGS=--no-print-directory
+REPLAY_GATE=0
+-- nested make with REPLAY_GATE REMOVED from env, everything else kept:
+INNER recipe sees REPLAY_GATE=0
+-- nested make with REPLAY_GATE removed AND MAKEFLAGS/MFLAGS/MAKELEVEL removed:
+INNER recipe sees REPLAY_GATE=1
+
+## $ make --no-print-directory -f outer3.mk outer REPLAY_GATE=0   (which channel is which)
+outer:
+	@echo "-- minus REPLAY_GATE and MAKEFLAGS only (MFLAGS/MAKELEVEL kept):"
+	@env -u REPLAY_GATE -u MAKEFLAGS make --no-print-directory -f inner.mk inner
+	@echo "-- minus MAKEFLAGS only (REPLAY_GATE kept in env):"
+	@env -u MAKEFLAGS make --no-print-directory -f inner.mk inner
+-- minus REPLAY_GATE and MAKEFLAGS only (MFLAGS/MAKELEVEL kept):
+INNER recipe sees REPLAY_GATE=1
+-- minus MAKEFLAGS only (REPLAY_GATE kept in env):
+INNER recipe sees REPLAY_GATE=0
+
+## control: no override at all
+OUTER MAKEFLAGS=[ --no-print-directory] MFLAGS=[--no-print-directory] MAKELEVEL=0
+-- child env as-is:
+MAKEFLAGS= --no-print-directory
+MAKELEVEL=1
+MFLAGS=--no-print-directory
+-- nested make with REPLAY_GATE REMOVED from env, everything else kept:
+INNER recipe sees REPLAY_GATE=1
+-- nested make with REPLAY_GATE removed AND MAKEFLAGS/MFLAGS/MAKELEVEL removed:
+INNER recipe sees REPLAY_GATE=1
