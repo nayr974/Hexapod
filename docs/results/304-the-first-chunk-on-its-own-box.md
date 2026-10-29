@@ -5,10 +5,10 @@ expression).** Box: gx10-2. Brief: `docs/tasks/304-the-first-chunk-on-its-own-bo
 Worked 2026-10-29 21:00-21:4xZ by the gx10-2 worker's subagent. Third person.
 Raw material under `bench/304/`.
 
-**Verdict in one line: step 1 GATES and it closed the gate.** `chunk_size` is a
-per-call constant in the vendored engine, so the ramp is UNREACHABLE as a flag,
-step 2 did not run, and step 4 is doubly not-run (gated off step 2, and held on
-Ryan's live conversation besides). Step 3 ran and is reported in full.
+**Verdict: step 1 GATES and it closed the gate.** `chunk_size` is a per-call
+constant in the vendored engine, so the ramp is UNREACHABLE as a flag, step 2
+did not run, and step 4 is doubly not-run (gated off step 2, and held on Ryan's
+live conversation). Step 3 ran and is reported in full.
 
 ## 1. Can the engine ramp? No: `chunk_size` is a per-call constant
 
@@ -18,10 +18,9 @@ The running service is the container `qwen3-tts-vc`, started
 **2026-10-22T08:20:22.933Z**, from image `faster-qwen3-tts-dgx-spark:local-u026`
 = `sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16`,
 which is byte-for-byte the id the unit's ExecStartPre refuses to start without.
-The engine source was taken OUT of that image read-only by
-`docker create` / `docker cp` / (container left stopped, removed at close) --
-never `docker exec`, and nothing under `~/Repos` was touched. Two files carry
-`chunk_size`:
+The engine source was taken out of that image read-only by `docker create` /
+`docker cp`, the scratch container removed at close -- never `docker exec`, and
+nothing under `~/Repos` touched. Three files matter:
 
 | path in the image | sha256 | git blob |
 |---|---|---|
@@ -30,22 +29,20 @@ never `docker exec`, and nothing under `~/Repos` was touched. Two files carry
 | `/app/examples/openai_server.py` | `92f9208138d4...f9a8ae` | `05151cebdf3269a32623ae7cf8ad3830d241cbf9` |
 
 `model.py`'s blob `0e2e675f1dbf` is **identical to the repo's
-`deploy/tts-standin/model_orig.py`**, which is therefore a faithful copy of the
-live engine and not a stale one. That was checked rather than assumed, because
-the whole of step 1 is a reading of a vendored file and a reading of the wrong
-copy would have been invisible.
+`deploy/tts-standin/model_orig.py`**, so that copy is faithful to the live
+engine, not stale. Checked rather than assumed: step 1 is a reading of a
+vendored file, and reading the wrong copy would have been invisible.
 
 ### 1.2 The reading, by AST walk
 
-`bench/304/` carries the two walkers. The walk, not a grep, because a grep over
-this question answers a different one (it cannot tell a Store from a Load, and
-it cannot see a rebinding through a kwargs dict).
+`bench/304/` carries the two walkers. A walk, not a grep: a grep cannot tell a
+Store from a Load, nor see a rebinding through a kwargs dict.
 
-`generate_voice_clone_streaming` (`model.py`, symbol cited rather than
-`file:line` -- the file is a vendored blob): `chunk_size: int = 12`, a plain
-positional-or-keyword parameter. In the whole file the AST walk finds **zero
-writers** of the name -- no `Assign`, `AugAssign`, `AnnAssign`, `For` target,
-walrus, comprehension target or `with ... as`. It is read exactly twice: once as
+`generate_voice_clone_streaming` (cited by symbol, the file being a vendored
+blob): `chunk_size: int = 12`, a plain positional-or-keyword parameter. In the
+whole file the AST walk finds **zero writers** -- no `Assign`, `AugAssign`,
+`AnnAssign`, `For` target, walrus, comprehension target or `with ... as`. It is
+read exactly twice: once as
 `min_calibration_frames = max(context_frames, chunk_size)` (the decoder's
 calibration, not the chunk boundary), and once passed verbatim as
 `chunk_size=chunk_size` into the `stream_kwargs` dict handed to
@@ -66,18 +63,16 @@ and only by running out of tokens.
 ### 1.3 The three escape routes the brief named, each closed
 
 - **A generator argument that changes between chunks.** Neither signature has
-  one: no parameter is `Callable`, a list, a sequence or a schedule; neither has
-  `*args` or `**kwargs`. The only non-scalar parameter is `voice_clone_prompt`.
-- **A callback.** None exists on either function.
-- **A token-budget schedule.** None exists; the only budgets are
-  `max_new_tokens` / `min_new_tokens`, which bound the call, not a chunk.
+  one: no parameter is `Callable`, a list, a sequence or a schedule, and neither
+  has `*args`/`**kwargs`; the only non-scalar is `voice_clone_prompt`.
+- **A callback.** None on either function.
+- **A token-budget schedule.** None; the only budgets are `max_new_tokens` /
+  `min_new_tokens`, which bound the call, not a chunk.
 
-A fourth route, not in the brief and worth closing because it is the one way a
-"per-call constant" could still be varied per chunk: **`.send()`**. All three
-yields across the two generators (two in `fast_generate_streaming`, one in
-`generate_voice_clone_streaming`) are **bare `yield` statements whose value is
-discarded** -- the AST walk counts `bare=3, consumed=0` -- so there is no
-`send()` channel by which a caller could feed a new size back in mid-stream.
+A fourth route, not in the brief and the one way a "per-call constant" could
+still vary per chunk: **`.send()`**. All three yields across the two generators
+are **bare `yield` statements whose value is discarded** (the walk counts
+`bare=3, consumed=0`), so no caller can feed a new size back in mid-stream.
 
 ### 1.4 The zero was checked twice, because it agreed with the hypothesis
 
@@ -102,31 +97,31 @@ brief this is where the work stops and is recorded: the two-call alternative
 ("a first clause cut short at the brain's boundary") is explicitly not this
 box's and was not designed, costed or benched here.
 
-One route IS available and is recorded for the planning session without being
-built: a **vendor patch**, which is this repo's established practice for this
-engine (`deploy/tts-qwen3-vc/openai_server-timing.patch`, and task 78's
-`deploy/tts-standin/b1-context-frames-and-stamps.patch`, which patched this very
+One route IS available, recorded for the planning session and not built: a
+**vendor patch**, this repo's established practice for this engine
+(`deploy/tts-qwen3-vc/openai_server-timing.patch`; task 78's
+`deploy/tts-standin/b1-context-frames-and-stamps.patch` patched this very
 `model.py` behind an env knob defaulting to byte-identical behaviour). The ramp
 is a one-expression change at `fast_generate_streaming`'s single boundary test
--- a first-chunk size used while `chunk_count == 0` -- plus a parameter threaded
-from `voice_cfg`. That is a build, not a flag, and it is a brief for the planning
-session to decide on, not a finding this task may act on.
+-- a first-chunk size while `chunk_count == 0` -- plus a parameter threaded from
+`voice_cfg`. That is a build, not a flag: a brief for the planning session, not
+a finding this task may act on.
 
 ## 2. The bench: NOT RUN, gated shut by step 1
 
 The pre-registered threshold was committed to this file **before any numbers
-existed**, as the brief requires, and it is recorded here unexercised rather
-than quietly dropped:
+existed**, as the brief requires, and is recorded here unexercised rather than
+quietly dropped:
 
 > **Pre-registration (written before the run):** ship the ramp only if the
 > first-byte median falls at least 100 ms AND underruns are 0 over the arm.
 
 **No run happened, so the threshold was neither met nor missed and this file
-claims no pass.** A threshold that is never put to a run is not evidence, in the
-same way that 300's repeat clause passing by construction against a
-deterministic service was not evidence: the honest record is that it stands
-unexercised. Had it run, "underruns 0" would have carried the arm's n beside it
-(the brief's floor was n>=50 clauses per arm); no such n exists here either.
+claims no pass.** A threshold never put to a run is not evidence, just as 300's
+repeat clause passing by construction against a deterministic service was not:
+the honest record is that it stands unexercised. Had it run, "underruns 0"
+would have carried the arm's n beside it (the brief's floor was n>=50 clauses
+per arm); no such n exists here either.
 
 The before-picture is unchanged and was not re-derived: results 291's 7 part
 holds that flat `chunk_size` 4 saved 209 ms and was reverted on this box earlier
@@ -141,10 +136,10 @@ task consumed no synthesis on the robot's voice.
 ### 3.1 The window actually read, and the population
 
 Instrument: `tts.lock_acquired`'s `lock_wait_ms` in
-`~/.local/state/hexapod/log/tts-qwen3-vc.log`, a single unrotated file whose
-`tts.lock_acquired` lines run **2026-09-23T08:39:12.374Z .. 2026-10-29T20:59:39.077Z**.
-Counter: `bench/304/lock_count.py` (a tool, because this read was taken four
-times). Command, in the same call as the figures below:
+`~/.local/state/hexapod/log/tts-qwen3-vc.log`, one unrotated file whose
+`tts.lock_acquired` lines run **2026-09-23T08:39:12.374Z ..
+2026-10-29T20:59:39.077Z**. Counter: `bench/304/lock_count.py`, a tool because
+the read was taken four times. Command, in the same call as the figures:
 
     python3 -I bench/304/lock_count.py \
       ~/.local/state/hexapod/log/tts-qwen3-vc.log 2026-10-26T05:15:00Z [--contended]
@@ -226,20 +221,18 @@ split must read it there, not here.
 
 ### 3.6 Is a brief for the boundary owed?
 
-The reading is recorded; the decision is the planning session's. What the
-numbers support: the mechanism is **real and confirmed twice** (299 and here),
-and when it fires it costs most of a second on the one request where latency is
-most visible -- his next turn's first byte. What they also support: it fires on
-**0.48% of requests, 2.80 s in seven days**, which is a thin return for work at
-the service boundary.
+The reading is recorded; the decision is the planning session's. The mechanism
+is **real and confirmed twice** (299 and here), and when it fires it costs most
+of a second on the request where latency is most visible -- his next turn's
+first byte. It also fires on only **0.48% of requests, 2.80 s in seven days**,
+a thin return for work at the service boundary.
 
-One asymmetry belongs in that decision and cuts toward the brief being owed:
-because the population is all requests, **0.48% understates the rate on the
-turns that matter**. Contention requires a request to arrive while the robot is
-still speaking, which is structurally the barge-in case -- Ryan interrupting --
-and the denominator here is diluted by warmup, bench and single-clause traffic
-that cannot contend by construction. The rate ON HIS BARGE-INS is not computable
-on this box for the reason in section 3.5.
+One asymmetry cuts toward the brief being owed: because the population is all
+requests, **0.48% understates the rate on the turns that matter**. Contention
+requires a request to arrive while the robot is still speaking -- structurally
+the barge-in case -- and the denominator is diluted by warmup, bench and
+single-clause traffic that cannot contend by construction. The rate ON HIS
+BARGE-INS is not computable on this box, for the reason in section 3.5.
 
 ## 4. Publish: NOT RUN, and held for two independent reasons
 
@@ -248,18 +241,57 @@ brief's own terms the publish is therefore not reached: `chunk_size` stays 8,
 the live voice file was read read-only and **not edited**, and no per-voice ramp
 field was written.
 
-**Independently, the restart would have been held anyway.** `tts-qwen3-vc.service`
-is this box's own unit and a restart of it is permitted, but it is the robot's
-VOICE, and Ryan is mid-conversation: a read on gx10-1 at 21:02:16Z records 12
-turns at `source='voice'` from 20:27:30.959Z to 20:59:37.283Z, and this box's own
-TTS log corroborates it from the other side -- its last request is
-20:59:39.077Z, two seconds after his last turn. Restarting through that takes
-the robot mute to him without warning. The brief's section 12 audit row was
-**not moved**, because no bench passed and nothing went live.
+**Independently, the restart would have been held.** `tts-qwen3-vc.service` is
+this box's own unit and restarting it is permitted, but it is the robot's VOICE
+and Ryan is mid-conversation: a read on gx10-1 at 21:02:16Z records 12 turns at
+`source='voice'` from 20:27:30.959Z to 20:59:37.283Z, and this box's TTS log
+corroborates from the other side -- its last request is 20:59:39.077Z, two
+seconds after his last turn. Restarting through that takes the robot mute to
+him without warning. Section 12's audit row was **not moved**: no bench passed
+and nothing went live.
 
 Nothing played through the robot, the mic was never unmuted, no STT key was
-printed, no live unit other than this box's TTS was touched (and that one only
-read), and no store was created on gx10-2.
+printed, no live unit but this box's TTS was touched (and that only read), and
+no store was created on gx10-2.
 
 ## 5. Receipt
 
+Unit `gates304a`, armed detached with a per-run archive directory, on a clean
+tree; there was no bench to run against it, and `git status --porcelain` was
+empty at both ends. **Mode LIGHT, the classifier's.** Its reason line, quoted
+as the brief requires:
+
+> `mode: LIGHT`
+> `reason: LIGHT: no perception path, no replay-marked test, no shared test
+> infrastructure, and nothing collected only by test-overlay`
+
+| | |
+|---|---|
+| tree | `0cb28b6d01a6be8b06307777a577eab7604b6b6e` (dirty 0) |
+| HEAD | `b12fcab16c17fd5c1c00a6b5e0b39c352ba7b927` |
+| pre-check | CERTIFIED for this tree before arming (`MODE LIGHT`, classifier rc=0) |
+| ceiling / due | 6,177 s DERIVED (longest of 3 FULL: 4,943/4,868/4,782); due 2026-10-29T22:53:14Z |
+| take ref | `refs/push-take/receipt-gx10-2-1793314514` |
+| gate 1 lint | exit **0** (21:10:24Z -> 21:10:29Z) |
+| gate 2 test | exit **0** (21:10:29Z -> 21:22:02Z) |
+| verdict | `RECEIPT end 2026-10-29T21:22:03Z sum-of-exits 0 over 2 gates: lint 0 test 0` |
+| counts | **10,902 passed, 15 skipped, 17 deselected, 1 xfailed** in 689.24 s |
+| skipped set | the `live` set, plus 1 tokenizer by name on this box (`nvidia/Qwen3.8-Flash-Next-FP4-Local`; 5 declared, 4 resolved) |
+| replay set | OUT OF SCOPE for LIGHT: 6 of 10,934 collected and NOT run (`REPLAY_GATE=0`) |
+
+The verdict was read from the unit's own state and log (`Result=success`,
+`ExecMainStatus=0`, `ActiveState=inactive`), not from a background notice, per
+the brief's caution about notices carrying stamps ahead of this box's clock.
+
+**Origin moved once under this task, and the rebase happened BEFORE arming, so
+no receipt was voided:** at 21:08Z `origin/main` had gone from `fee87122b` (the
+state handed to this agent) to `2ab92340f`. The work was rebased onto it, the
+mode re-classified and `make precheck` re-run on the new tree, and only then
+was the receipt armed.
+
+Pushed by `tools/push_gate.sh --push-docs-union 0cb28b6d...` on the green:
+union lint 0, union imports **4 of 4 resolved inside the tree**, union test 0
+(10,902 passed, 15 skipped, 17 deselected, 1 xfailed in 691.19 s),
+anchored-FAILED 0. **ON ORIGIN `b12fcab16c17fd5c1c00a6b5e0b39c352ba7b927` at
+2026-10-29T21:34:20Z**, confirmed by `git merge-base --is-ancestor` after a
+fetch; both take refs released, `git ls-remote origin 'refs/push-take/*'` empty.
