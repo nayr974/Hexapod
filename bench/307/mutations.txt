@@ -1,0 +1,33 @@
+Task 307, gx10-1, 2026-10-29. tests/rules/test_tts_connection_reuse.py, 5 arms,
+driven in the worktree /home/ryan/Repos/hexapod-307 with PYTHONPATH over all
+four src dirs and brain.gateway_voice.tts.__file__ asserted inside it.
+The file was restored from a kept copy after every mutation, __pycache__ dropped
+between runs, and its sha256 asserted identical to the unmutated file each time
+(fa07038cc6407ff67536bf6d9e683444a86f08fff5f9b4033bb3b54c05d1cd01).
+
+M1  drop `extensions=extensions,` from Qwen3TtsEngine.stream
+    FAILED test_two_requests_ten_seconds_apart_open_two_connections
+    FAILED test_a_reused_connection_leaves_the_connect_pair_none
+    2 failed, 3 passed
+    restored OK
+
+M2  delete the "http11.send_request_headers.started" entry of ENGINE_TRACE_FIELDS
+    FAILED test_two_requests_ten_seconds_apart_open_two_connections
+    FAILED test_a_reused_connection_leaves_the_connect_pair_none
+    FAILED test_every_trace_field_this_module_stamps_exists_on_the_row
+    3 failed, 2 passed
+    restored OK
+
+M3  add `limits=httpx.Limits(keepalive_expiry=None)` to the client -- the
+    BRIEF'S OWN FIX, mutated on purpose so the refusal in results 307 section 5
+    has to be re-opened deliberately
+    FAILED test_the_client_carries_httpx_s_own_default_limits
+    FAILED test_two_requests_ten_seconds_apart_open_two_connections
+    2 failed, 3 passed
+    restored OK
+
+unmutated control  5 passed in 0.36s
+
+Pre-change file (git checkout -- of tts.py, test kept): the module does not
+import, ENGINE_TRACE_FIELDS absent -- a COLLECTION error, not an assertion
+failure, which is why M1 is the arm quoted as the reproduction.

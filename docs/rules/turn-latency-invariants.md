@@ -1168,6 +1168,44 @@ for on all 108.
     row's own `final` stamp (`anchor_ts` + `marks_ms.final`), print the matched
     count first, and drive the join on a window with a known positive.
 
+21. **THE BRAIN'S TTS CLIENT REOPENS TCP ON ALMOST EVERY TURN, AND IT COSTS
+    SINGLE-DIGIT MILLISECONDS — SO A COLD CONNECTION IS NOT A LATENCY
+    EXPLANATION ON THIS LAN.** Task 307, 2026-10-29, gx10-1. `httpx 0.28.1`'s
+    `Limits` default is `keepalive_expiry=5.0` and
+    `Qwen3TtsEngine._http` passes no `limits=`, so the pooled connection to the
+    speech engine expires **5 s** after a reply ends — between two clauses of
+    one reply, not only at a conversation block's first clause. Measured on
+    results 299's own 30 turns, re-cut on that 5 s bound: **28 of 30 were cold
+    and 24 of those spent ≤ 8.5 ms outside the service**, while the 2 turns
+    that were genuinely warm read 5.0 and 5.5 ms — inside the cold cluster.
+    `connect_tcp` itself is **p50 0.249 ms** on loopback, cold minus warm
+    **0.404 ms** at n=25 (`bench/307/connection_probe.json` arm B), and one
+    turn after a 1,602.6 s silence cost **2.7 ms** outside the service.
+
+    **Three traps this invariant exists to stop.** (a) **A `first`/`later`
+    split on a 300 s conversation boundary is not a split on connection
+    state**: results 299's `first n=11 p95 341.4` reproduces to the decimal
+    only when the 300 s gap is taken against HIS OWN TURNS; against every
+    request the client actually made it is `n=4 p95 122.4` against
+    `n=26 p95 120.6` and the maximum moves to `later`. Classify by the pool of
+    requests the CLIENT made — each later clause of a reply and the robot's
+    unprompted speech warm the socket too — and census that pool for holes
+    first (307 section 3.2: 0 of 135 spoken assistant turns without a
+    `tts_trace` row). (b) **`keepalive_expiry=None` on the client fixes
+    nothing**, because the SERVER closes the idle connection as well: the TTS
+    wrapper's `uvicorn.run(app, host=…, port=…)` passes no
+    `timeout_keep_alive`, whose default is 5, and real uvicorn 0.52.4 driven
+    with real defaults against a client told never to expire **reconnected
+    after a 6 s idle** (arm C). A keepalive worth building is a poll under
+    5 s — ~21,600 requests a day for 0.4 ms, refused in 307 section 5.
+    (c) **Nothing on a `tts_trace` clause row could split connect from request
+    before this landing**; the four ARRIVING stamps `t_connect_start_ms`,
+    `t_connect_done_ms`, `t_send_headers_ms`, `t_response_headers_ms` do, their
+    baseline is their ABSENCE on all 137 earlier rows, and the piece they are
+    there to settle is `t_engine_first_byte_ms − t_response_headers_ms` — the
+    brain's own read AFTER the service has answered, the one candidate left for
+    299's 544.6 ms turn.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

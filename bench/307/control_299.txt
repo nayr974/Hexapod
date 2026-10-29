@@ -1,0 +1,15 @@
+turns=30  control accepts=639  gap rule=300 s
+outside    n= 30 p50=     4.5 p95=   134.7 max=   544.6
+first      n=  4 p50=    40.8 p95=   122.4 max=   130.4
+later      n= 26 p50=     4.5 p95=   120.6 max=   544.6
+over 50 ms: 5 of 30; of those first=2
+
+the five over 50 ms:
+  a9009dd2 2026-10-28T15:25:26.291Z outside=  544.6 L3= 1133.3 service= 588.702 gap=37.2 later
+  c3a37ce5 2026-10-27T16:30:20.303Z outside=  138.2 L3=  694.0 service= 555.798 gap=19.4 later
+  8fec11fd 2026-10-29T03:50:08.472Z outside=  130.4 L3=  692.7 service= 562.281 gap=2131.1 first
+  e9fe26a7 2026-10-29T04:27:12.383Z outside=   77.2 L3=  760.9 service= 683.677 gap=2104.1 first
+  f5dae89c 2026-10-29T03:50:20.042Z outside=   67.9 L3=  650.2 service= 582.326 gap=11.6 later
+  2d8f68eb 2026-10-28T16:27:20.564Z outside=    8.5 L3=  560.4 service= 551.866 gap=13.0 later
+
+median of outside, raw: 4.5

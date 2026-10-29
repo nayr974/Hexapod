@@ -1,0 +1,45 @@
+=== all 58 of his timed first clauses, L3 by gap to the CLIENT'S previous request ===
+gap>   5s cold n= 55 p50=  587.7 p95=  964.4 | warm n=  3 p50=  557.8 p95=  979.0
+gap>  10s cold n= 42 p50=  589.4 p95=  969.1 | warm n= 16 p50=  579.2 p95=  975.5
+gap>  30s cold n= 16 p50=  591.7 p95=  854.0 | warm n= 42 p50=  586.5 p95=  976.5
+gap>  60s cold n= 12 p50=  591.7 p95=  723.4 | warm n= 46 p50=  586.5 p95= 1013.7
+gap> 300s cold n=  8 p50=  595.7 p95=  737.0 | warm n= 50 p50=  586.5 p95= 1004.0
+
+=== the 30 turns where 299 also gives the service's own time ===
+gap>   5s cold n= 28 p50=    4.3 p95=  135.5 max=  544.6 | warm n=  2 p50=    5.2 p95=    5.5 max=    5.5
+gap>  10s cold n= 22 p50=    4.8 p95=  137.8 max=  544.6 | warm n=  8 p50=    4.2 p95=    5.4 max=    5.5
+gap>  30s cold n=  9 p50=    4.3 p95=  378.9 max=  544.6 | warm n= 21 p50=    4.7 p95=   67.9 max=  138.2
+gap>  60s cold n=  7 p50=    4.2 p95=  114.4 max=  130.4 | warm n= 23 p50=    4.8 p95=  131.2 max=  544.6
+gap> 300s cold n=  4 p50=   40.8 p95=  122.4 max=  130.4 | warm n= 26 p50=    4.5 p95=  120.6 max=  544.6
+
+--- the 30, outside_ms vs client gap, sorted by outside ---
+  a9009dd2 outside=  544.6  client_gap=36.7s  his-turn_gap=37.2s  later
+  c3a37ce5 outside=  138.2  client_gap=19.3s  his-turn_gap=19.4s  later
+  8fec11fd outside=  130.4  client_gap=2131.1s  his-turn_gap=2131.1s  first
+  e9fe26a7 outside=   77.2  client_gap=2104.1s  his-turn_gap=2104.1s  first
+  f5dae89c outside=   67.9  client_gap=11.6s  his-turn_gap=11.6s  later
+  2d8f68eb outside=    8.5  client_gap=13.0s  his-turn_gap=13.0s  later
+  27cc88ec outside=    7.2  client_gap=17.7s  his-turn_gap=17.7s  later
+  c7bde939 outside=    6.2  client_gap=13.7s  his-turn_gap=13.7s  later
+  51930cd3 outside=    5.9  client_gap=14.7s  his-turn_gap=14.7s  later
+  ae4b22fa outside=    5.5  client_gap=3.0s  his-turn_gap=3.0s  later
+  6ef16aea outside=    5.2  client_gap=8.9s  his-turn_gap=8.9s  later
+  06ee6930 outside=    5.1  client_gap=15.7s  his-turn_gap=15.7s  later
+  6a6f65c6 outside=    5.0  client_gap=4.4s  his-turn_gap=4.4s  later
+  442d8842 outside=    4.8  client_gap=41.4s  his-turn_gap=41.4s  later
+  5cd98d79 outside=    4.7  client_gap=21.3s  his-turn_gap=21.3s  later
+  986cdab8 outside=    4.3  client_gap=4053.2s  his-turn_gap=4053.2s  first
+  11e1fdc5 outside=    4.3  client_gap=6.4s  his-turn_gap=6.4s  later
+  859cba66 outside=    4.2  client_gap=97.8s  his-turn_gap=97.8s  later
+  f94c1f25 outside=    4.1  client_gap=19.2s  his-turn_gap=19.2s  later
+  15df914f outside=    4.0  client_gap=6.7s  his-turn_gap=6.7s  later
+  2b19a46a outside=    3.9  client_gap=147.6s  his-turn_gap=147.6s  later
+  09d3459d outside=    3.8  client_gap=150.0s  his-turn_gap=150.0s  later
+  0eed58e1 outside=    3.7  client_gap=14.0s  his-turn_gap=14.0s  later
+  6dc1fd85 outside=    3.4  client_gap=9.6s  his-turn_gap=9.6s  later
+  8f73517f outside=    3.2  client_gap=8.6s  his-turn_gap=8.6s  later
+  d682a021 outside=    3.0  client_gap=24.0s  his-turn_gap=24.0s  later
+  79b3713e outside=    3.0  client_gap=7.5s  his-turn_gap=7.5s  later
+  590dbf3d outside=    2.7  client_gap=1602.6s  his-turn_gap=1602.6s  first
+  aa8c336a outside=    2.6  client_gap=12.7s  his-turn_gap=12.7s  later
+  c0da343b outside=    2.5  client_gap=22.8s  his-turn_gap=22.8s  later

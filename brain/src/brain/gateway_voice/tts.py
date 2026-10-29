@@ -81,6 +81,7 @@ __all__ = [
     "EMIT_FORCED",
     "EMIT_HEAD_END",
     "EMIT_REASONS",
+    "ENGINE_TRACE_FIELDS",
     "FIRST_CLAUSE_MARKS",
     "FIRST_CUT_MAX_CHARS",
     "FIRST_CUT_MIN_CHARS",
@@ -115,6 +116,7 @@ __all__ = [
     "current_trace",
     "emit_reason_of",
     "note_engine_first_byte",
+    "note_engine_trace",
     "note_engine_request",
     "last_word_end",
     "open_tag_at",
@@ -378,6 +380,25 @@ TRACE_MAX_CHUNKS = 4000
 #: in the same `source='gateway'` ledger stream (`docs/contracts/store.md`).
 TTS_TRACE_EVENT = "tts_trace"
 
+#: **TASK 307: the HTTP phases of one clause, and who owns their names.**
+#: `httpcore`'s `trace` extension calls back with `"<module>.<event>"` strings
+#: (`httpcore/_trace.py`: `prefix_and_name = f"{self.prefix}.{name}"`, the
+#: prefix being the last dotted part of the emitting logger -- `connection`
+#: and `http11` on the only transport this client uses). Read off
+#: httpcore 1.0.9 by `bench/307/connection_probe.py`, whose committed output
+#: lists every event of a cold and of a reused request.
+#:
+#: ONE mapping, event name to the `ClauseMark` attribute it stamps, so the
+#: writer (`TtsTrace.engine_trace`) and every reader and test name the keys
+#: once. A name this version of httpcore does not emit would simply never
+#: fire, which is why the test asserts the FIELDS and not the strings.
+ENGINE_TRACE_FIELDS: dict[str, str] = {
+    "connection.connect_tcp.started": "t_connect_start_ms",
+    "connection.connect_tcp.complete": "t_connect_done_ms",
+    "http11.send_request_headers.started": "t_send_headers_ms",
+    "http11.receive_response_headers.complete": "t_response_headers_ms",
+}
+
 _TRUE = ("1", "true", "yes", "on")
 
 
@@ -486,6 +507,30 @@ class ClauseMark:
     #: of true silence and a cut that took 800 ms of silence plus a 300 ms
     #: fricative at -55 dBFS wrote IDENTICAL rows before it existed.
     head_max_db: float | None = None
+    #: TASK 307, **ARRIVING 2026-10-29** -- the four stamps that split the
+    #: HTTP leg of `t_request_ms -> t_engine_first_byte_ms` into its phases.
+    #: Before this commit no field on this row could tell a TCP connect apart
+    #: from the service's own time, which is why results 299's 544.6 ms
+    #: "outside the service" on one turn had to be attributed by argument.
+    #: THE BASELINE IS THEIR ABSENCE: on every `tts_trace` row written before
+    #: this commit the four keys are missing, not null -- 137 rows from
+    #: 2026-10-25T23:15Z carried 24 clause keys and none of these
+    #: (`bench/307/l3_split.py`'s second line) -- so any reading that spans
+    #: the publish is cut at the first row that has them.
+    #:
+    #: `t_connect_start_ms` / `t_connect_done_ms` are `None` WHEN NO TCP
+    #: CONNECT HAPPENED, i.e. the pooled connection was reused, and that is a
+    #: reading and not a missing one ONLY because `t_send_headers_ms` is
+    #: written on every request the hook saw: headers stamped with no connect
+    #: stamp means REUSED, no headers stamp at all means the hook never ran
+    #: (the trace knob was off, or the request failed before the wire).
+    #: `t_response_headers_ms` is the service's response LINE, which arrives
+    #: before its first PCM byte, so `t_engine_first_byte_ms` minus this one
+    #: is read time inside this process and not the engine's work.
+    t_connect_start_ms: float | None = None
+    t_connect_done_ms: float | None = None
+    t_send_headers_ms: float | None = None
+    t_response_headers_ms: float | None = None
 
     def as_row(self, sample_rate: int) -> dict[str, Any]:
         audio_s = self.bytes / (2.0 * sample_rate) if sample_rate else None
@@ -503,6 +548,12 @@ class ClauseMark:
             "text_truncated": len(self.text) > CLAUSE_TEXT_MAX_CHARS,
             "emit_reason": self.emit_reason,
             "t_request_ms": self.t_request_ms,
+            # TASK 307, ARRIVING. The attribute names ARE the key names, as
+            # above; absent on every row written before that commit.
+            "t_connect_start_ms": self.t_connect_start_ms,
+            "t_connect_done_ms": self.t_connect_done_ms,
+            "t_send_headers_ms": self.t_send_headers_ms,
+            "t_response_headers_ms": self.t_response_headers_ms,
             "t_engine_first_byte_ms": self.t_engine_first_byte_ms,
             "t_first_chunk_ms": self.t_first_chunk_ms,
             "t_last_chunk_ms": self.t_last_chunk_ms,
@@ -628,6 +679,21 @@ class TtsTrace:
         clause = self._open()
         if clause is not None and clause.t_engine_first_byte_ms is None:
             clause.t_engine_first_byte_ms = self.ms()
+
+    def engine_trace(self, name: str) -> None:
+        """TASK 307. One `httpcore` trace event for the open clause.
+
+        First one wins, like `engine_first_byte`, so a retry inside one clause
+        cannot overwrite the connect this clause actually paid for. An event
+        not in `ENGINE_TRACE_FIELDS` is ignored: the hook sees about a dozen
+        per request and only four of them are phases we read.
+        """
+        field = ENGINE_TRACE_FIELDS.get(name)
+        if field is None:
+            return
+        clause = self._open()
+        if clause is not None and getattr(clause, field) is None:
+            setattr(clause, field, self.ms())
 
     def chunk_received(self, nbytes: int) -> ChunkMark | None:
         """A chunk the adapter yielded. `None` past the cap: the counts and the
@@ -773,6 +839,21 @@ def note_engine_first_byte(nbytes: int = 0) -> None:
     trace = current_trace.get()
     if trace is not None:
         trace.engine_first_byte(nbytes)
+
+
+async def note_engine_trace(name: str, info: Any = None) -> None:
+    """TASK 307. The `trace` extension's callback, as httpcore calls it.
+
+    It has to be a coroutine function: httpcore's async path raises TypeError
+    on a plain function (`httpcore/_trace.py`, `atrace`). `info` is accepted
+    and ignored -- it carries the connection object and the return value, and
+    nothing in it is stamped. Installed only while a trace is open, so the
+    deployed path with `BRAIN_TTS_TRACE` off never passes the extension at
+    all.
+    """
+    trace = current_trace.get()
+    if trace is not None:
+        trace.engine_trace(name)
 
 
 # --------------------------------------------------------------------------
@@ -2168,10 +2249,18 @@ class Qwen3TtsEngine:
         # Task 19 Part B: the two points of the trace that only the adapter can
         # see. Both are no-ops with `BRAIN_TTS_TRACE` off (one ContextVar read).
         note_engine_request()
+        # TASK 307: the connect/send/response-headers split, and ONLY while a
+        # trace is open. With `BRAIN_TTS_TRACE` off `extensions` stays `None`
+        # and this call is byte for byte the call it was before, which is what
+        # keeps the instrument off the deployed hot path when it is not wanted.
+        extensions = None if current_trace.get() is None else {"trace": note_engine_trace}
         seen_first_byte = False
         try:
             async with self._http().stream(
-                "POST", f"{self.url}/v1/audio/speech", json=self.body(text, instruct)
+                "POST",
+                f"{self.url}/v1/audio/speech",
+                json=self.body(text, instruct),
+                extensions=extensions,
             ) as response:
                 if response.status_code != 200:
                     detail = (await response.aread())[:2000].decode("utf-8", "replace")
