@@ -54,9 +54,24 @@ FULL green is ABSENT about the LIGHT path rather than clean.
 (`tools/union_check.py` exit 3, run as its own call). A rebase after a receipt
 that brings code voids it, and the docs-union route is off by that verdict, so
 receipt 1 certifies a tree that can no longer be pushed. The receipt was retaken
-on the union (the rebased tree, 296 included); its figures are in the DONE text
-and in `~/bench-archive/283/`, because a results file inside the receipted tree
-cannot carry its own receipt's numbers.
+on the union (the rebased tree, 296 included).
+
+**RECEIPT 2, GREEN, AND IT IS THIS LANDING'S RECEIPT**
+(`bench/283/gates283b-receipt.txt`, `bench/283/gates283b-watcher.log`, raw under
+`~/bench-archive/283b/`): unit `gates283b`, FULL, tree `da8b77bf`, HEAD
+`78e89fbb`, `dirty-lines-before 0` / `dirty-lines-after 0`, `RECEIPT end
+2026-10-29T12:29:24Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0
+test-orders 0 test-clock 0`, `######## DONE (mode=FULL four_gates=0 engine=0)`
+at 12:38:20Z. Tier A was stopped at 11:03:55Z (`TierA=000 (expect 000)`) and
+answers 200 again afterwards on its live argv's port, 18300. The clock gate's
+verdict is its `--check` line and not a FAILED count: `OK: the 5 known
+artefacts` at each of +30, +180 and +400 days. Pushed at 2026-10-29T12:39:05Z,
+`ON ORIGIN 78e89fbb`, and `PREPARED-BASE cleared: 4 of 4` -- section 2's clear
+path on a real push, for the first time.
+
+A results file inside a receipted tree cannot carry its own receipt's numbers,
+so these arrived in the docs-only push immediately after the landing -- which is
+also the first live use of `--direction outgoing` (section 3).
 
 ## 2. Step 1: the base is persisted, and the condition the brief did not state
 

@@ -1,0 +1,106 @@
+mode: FULL
+reason: FULL: Makefile is shared test infrastructure (Makefile), which reaches tests this span does not name
+reason: FULL: tools/four_gates.sh is shared test infrastructure (tools/four_gates.sh), which reaches tests this span does not name
+reason: FULL: tools/window_receipt.sh is shared test infrastructure (tools/window_receipt.sh), which reaches tests this span does not name
+span: 15 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-29T11:03:59Z
+HEAD 78e89fbbab8175a3c2f6e7b4fae8bfd1bb4655c8
+TREE da8b77bf2f93a047d0baad78daedd7f35bccfe69
+REPO /home/ryan/b282/wt (derived from BASH_SOURCE)
+  infra base: origin/main IS an ancestor of HEAD -- a difference below is this span's
+  infra same   tests/conftest.py  6ef1b0584563c69b
+  infra same   tools/pytest_clock_shift.py  f0a71f2ad363d927
+  infra same   pyproject.toml  c857d083a23a7c2f
+  infra AHEAD  Makefile  tree b38cb8e2f36bb9da  origin 18f6cce3ad067cc3 -- this span changes it
+  infra AHEAD  tools/four_gates.sh  tree ff0c7ca9a8bd2bc0  origin 8f6a00881fcb6f68 -- this span changes it
+  infra AHEAD  tools/window_receipt.sh  tree 17c4c1a7300d99d1  origin fda212b370ead816 -- this span changes it
+  infra CLEAR: 6 file(s) over 6 prefix(es) checked; none is behind origin/main
+  precheck CERTIFIED tree da8b77bf2f93a047d0baad78daedd7f35bccfe69 -- /home/ryan/b282/wt/.precheck/da8b77bf2f93a047d0baad78daedd7f35bccfe69
+  precheck marker head 78e89fbbab8175a3c2f6e7b4fae8bfd1bb4655c8
+  precheck marker stamp 2026-10-29T10:57:24Z
+  precheck marker repo /home/ryan/b282/wt
+  precheck marker base origin/main 50441bb72
+  precheck marker lint 0
+  precheck marker tests 18 file(s) selected; 872 tests collected; pytest 0 over 872 tests collected
+dirty-lines-before 0
+grid: America/Vancouver (UTC-7.00 at 2026-10-29T11:04:00Z), 5 cron job(s), 3 that can call a model
+grid:   boundary_0400 '0 4 * * *' span 180s [MODEL] -- brain/src/brain/scheduler/jobs.yaml (parsed): its own handler makes no model call; it TRIGGERS prefix_rewarm, and prefix_rewarm is one Tier A /tokenize plus an 8-token generation, so the span is both caps
+grid:   briefing_fetch '17 */3 * * *' span 480s [MODEL] -- integrations/briefing.py FETCH_CRON, registered at integrations/supervisor.py's briefing_fetch: the fetch is network and the SUMMARY is the model call, armed by the fetch's success as a trigger, so the span is both caps
+grid:   mind_music_scrobble '*/10 6-23 * * *' span 45s [no model] -- mind_loop/briefing_music.py SCROBBLE_CRON: a Roon HTTP read and store writes; no model
+grid:   mind_taste '*/15 6-22 * * *' span 120s [no model] -- mind_loop/loop.py TASTE_CRON: tick_taste calls taste.tick with NO classifier (loop.py:474, and `classify=None` is taste.py:551's dry run), so no model call exists on this path today; it becomes a model job the day a classifier is wired, which is what this row is for
+grid:   nightly_window '45 1 * * *' span 11400s [MODEL] -- scheduler/nightly.py window_spec, cron_at(window start): the faculties' model calls run the whole window
+grid: store /home/ryan/.local/share/hexapod/hexapod.db, 1066 job row(s) read
+grid: receipt window 2026-10-29T11:04:00Z -> 2026-10-29T12:29:00Z (ceiling 70 min + margin 15 min)
+grid: next model fire briefing_fetch at 2026-10-29T13:17:00Z, model call in flight to 2026-10-29T13:25:00Z (outside the window)
+grid: next model fire nightly_window at 2026-10-30T08:45:00Z, model call in flight to 2026-10-30T11:55:00Z (outside the window)
+grid: next model fire boundary_0400 at 2026-10-30T11:00:00Z, model call in flight to 2026-10-30T11:03:00Z (outside the window)
+grid: CLEAR
+grid: verdict CLEAR (declared outage: tier-a; tier-a verified stopped (qwen38-flash, finished 2026-10-29T11:03:57.127473255Z); outage clauses: 1 of 1 verified (1 declared, none NOT APPLICABLE))
+since-mechanism-check: 1734 kernel lines (NOT NVRM lines) since boot (@1792866056 = 2026-10-24T18:20:56Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1793268240
+nvrm-window-start 2026-10-29T11:04:00Z
+nvrm-this-boot 55  kernel-lines 1734  boot-start 2026-10-24T18:20:56Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates283b.service
+  IMPORT-SITE brain /home/ryan/b282/wt/brain/src/brain/__init__.py
+  IMPORT-SITE perception /home/ryan/b282/wt/perception/src/perception/__init__.py
+  IMPORT-SITE mind /home/ryan/b282/wt/mind/src/mind/__init__.py
+  IMPORT-SITE body /home/ryan/b282/wt/body/src/body/__init__.py
+  IMPORT-SITE interpreter /home/ryan/Repos/Hexapod/.venv/bin/python
+import-site: 4 of 4 resolved inside /home/ryan/b282/wt, 4 expected
+census before lint: foreign=0 matched=0 own-cgroup=0 ps-lines=476 unreadable=0
+GATE lint exit 0  2026-10-29T11:04:00Z -> 2026-10-29T11:04:05Z
+census after lint: foreign=0 matched=0 own-cgroup=0 ps-lines=476 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+census before test: foreign=0 matched=0 own-cgroup=0 ps-lines=476 unreadable=0
+GATE test exit 0  2026-10-29T11:04:05Z -> 2026-10-29T11:16:51Z
+census during test: foreign=0 matched=0 own-cgroup=0 ps-lines=479 unreadable=0
+census during test: foreign=0 matched=2 own-cgroup=2 ps-lines=481 unreadable=0
+  MIDGATE-OWN pid=2829465 ppid=2829464 etimes=2 argv[0..2]=/home/ryan/.local/bin/uv run pytest matched=argv[2]=pytest
+  MIDGATE-OWN pid=2829468 ppid=2829465 etimes=2 argv[0..2]=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/.venv/bin/pytest -q matched=argv[1]=/home/ryan/Repos/Hexapod/.venv/bin/pytest
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic
+census after test: foreign=0 matched=0 own-cgroup=0 ps-lines=477 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  10794 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 687.34s (0:11:27)
+  5 passed, 2 skipped, 10821 deselected, 2 warnings in 75.67s (0:01:15)
+  module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected, 17 collected, of 385 test_*.py scanned [/home/ryan/Repos/Hexapod/.venv/bin/python]
+    body/test_shell_wsclient.py:29 needs websockets.sync.server: IMPORTS here, so its 6 test(s) are IN this total -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_frame_snapshot.py:20 needs numpy: IMPORTS here, so its 11 test(s) are IN this total -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2 -- perception's pyproject.toml declares no runtime dependencies and the two decoders are an overlay, deploy/perception.service:106-117, laid on by the unit's own ExecStart at :233)
+  live-set OUT OF SCOPE: 17 deselected by `-m "not replay and not live"` on this gate's FIRST pytest -- that total is the LIVE set PLUS the replay-marked tests, not the live set alone; so LIGHT and FULL certify the same set, and `make test-live` runs the live set on purpose with the engine up (162)
+  live-set: this gate ran 2 pytest invocations that deselected something. The count above is the FIRST one's; the later ones deselect by their OWN expressions (10821 deselected) and are not the live set -- `make test` runs the replay set alone after the main suite, which deselects everything that is not a replay. Printed because a figure silently chosen from several is how this line was wrong at gates204b and 204c.
+  replay-set IN SCOPE: this receipt is FULL, which stops the engine before its gates, so `make test`'s SECOND invocation ran the replay arm for real; its own summary line is among those above and the whole log is at /home/ryan/bench-archive/283b/gates/test.log.
+  per-file: 4 test file(s) in the span, each in its own invocation after the suite:
+    per-file tests/test_four_gates.py: 156 passed in 60.98s (0:01:00)
+    per-file tests/test_push_gate.py: 122 passed in 20.78s
+    per-file tests/test_union_check.py: 25 passed in 1.79s
+    per-file tests/test_window_receipt.py: 50 passed in 10.23s
+census before test-overlay: foreign=0 matched=0 own-cgroup=0 ps-lines=476 unreadable=0
+GATE test-overlay exit 0  2026-10-29T11:18:26Z -> 2026-10-29T11:18:53Z
+census after test-overlay: foreign=0 matched=0 own-cgroup=0 ps-lines=475 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  34 passed in 27.34s
+census before test-orders: foreign=0 matched=0 own-cgroup=0 ps-lines=475 unreadable=0
+GATE test-orders exit 0  2026-10-29T11:18:54Z -> 2026-10-29T11:54:26Z
+census after test-orders: foreign=0 matched=0 own-cgroup=0 ps-lines=474 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  10794 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 684.37s (0:11:24)
+  10794 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 680.55s (0:11:20)
+  10794 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 687.63s (0:11:27)
+  5 passed, 2 skipped, 10821 deselected, 2 warnings in 72.73s (0:01:12)
+census before test-clock: foreign=0 matched=0 own-cgroup=0 ps-lines=474 unreadable=0
+GATE test-clock exit 0  2026-10-29T11:54:26Z -> 2026-10-29T12:29:24Z
+census after test-clock: foreign=0 matched=0 own-cgroup=0 ps-lines=478 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  CLOCK === +30 days ===
+  CLOCK   OK: the 5 known artefacts, each with its property re-derived from this run, and nothing else
+  CLOCK === +180 days ===
+  CLOCK   OK: the 5 known artefacts, each with its property re-derived from this run, and nothing else
+  CLOCK === +400 days ===
+  CLOCK   OK: the 5 known artefacts, each with its property re-derived from this run, and nothing else
+  CLOCK test-clock: no literal in tests/ is inside a window the clock is
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-29T11:04:00Z -> now)
+  in-window nvrm=0 kernel-lines=4 since=2026-10-29T11:04:00Z  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 4 kernel lines in-window; 1738 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 3 %, 12.40 W
+RECEIPT end 2026-10-29T12:29:24Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
