@@ -1664,7 +1664,69 @@ early tells a model with calls left that it has none.
 
 ### 4.6 Gates, mode, route and the receipt
 
-RECEIPT_BLOCK_4_6
+**The mode is the classifier's and this brief named none.**
+`tools/receipt_mode.py` over the span, verbatim:
+
+```
+######## MODE LIGHT  (classifier rc=0, tool .../tools/receipt_mode.py)
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test
+  infrastructure, and nothing collected only by test-overlay
+```
+
+Ten paths in the span: `brain/src/brain/integrations/roon.py`,
+`brain/src/brain/turn/engine.py`, `prompts/TOOLS.md`,
+`tests/rules/test_roon_music_skill.py`, `tests/rules/test_roon_transport.py`,
+`tests/rules/test_tool_loop.py`, `docs/architecture/personality.md`, this
+file, `docs/results/293-play-music-in-one-call.md`, and
+`docs/results/292-the-roon-socket-flaps-after-the-brain-starts.md` (the
+coordinator session's two docs corrections, which could not go out by the
+docs route while this code sat on the branch and so ride this push).
+
+**`make precheck` ran first and is the arm's precondition** (247). It refused
+once, correctly and usefully: `import-site REFUSED: 0 of 4 resolved inside
+/home/ryan/build/wt-269` -- the four packages were resolving to
+`/home/ryan/repos/Hexapod`, so a green would have been about another tree.
+Re-run with the four-src `PYTHONPATH`: 1,177 passed, 6 deselected, 97 s,
+`PRECHECK GREEN tree 7e9eaeb8`.
+
+**gates290b, the receipt.** gates290a was armed at 02:44:12Z and **STOPPED BY
+ME before it finished**, deliberately: gx10-1 relayed that neither 292 nor
+288 is in force on that box and that the restart is Ryan's, which section 4.7
+and results 293 part 7.1 now record, and a record written after a receipt is
+a dirty tree at the second edge. Stopping, committing and re-arming cost six
+minutes; discovering a void receipt afterwards costs the whole window. Three
+further arms before that refused at exit 11 on "origin/main is NOT an
+ancestor of HEAD" while origin moved under the rebase -- the refusal is the
+arm's own ancestor check and it was right every time.
+
+```
+RECEIPT gates290b   mode LIGHT   four_gates 0   engine na (no outage)
+HEAD 33c978ece98077527951e676a03556c48ce49cad
+TREE 7e9eaeb82b5b91ed476c0d1b910318073235e3bf
+dirty-lines-before 0                      dirty-lines-after 0
+GATE lint exit 0  02:47:33Z -> 02:47:38Z
+GATE test exit 0  02:47:38Z -> 02:59:02Z
+sum-of-exits 0 over 2 gates: lint 0 test 0
+10714 passed, 15 skipped, 17 deselected, 1 xfailed in 680.66s
+census before/during/after: foreign=0 throughout; own-cgroup 2 seen mid-test
+MIDGATE PASS: this receipt's own pytest WAS seen by the tracked matcher, so
+  the bracket zeros are readings and not arithmetic
+ceiling 6087 s derived from the longest of 3 FULL receipts (4868, 4782, 4695)
+window  refs/push-take/receipt-gx10-2-1793248253, due 2026-10-29T04:28:53Z
+```
+
+**The skip set, named rather than counted** (15): the replay gate's 6 cases,
+which pin `~/bench-archive/31` and run on gx10-1 only -- correct here and not
+a finding; the perception SEV detector's overlay case; and 8 others unchanged
+by this span. `make test` carries `-rs`, so each printed its reason.
+
+**Route.** `tools/push_gate.sh --push 7e9eaeb82b5b91ed476c0d1b910318073235e3bf`,
+inside the window, exit 0. **ON ORIGIN `33c978ece98077527951e676a03556c48ce49cad`,
+tree `7e9eaeb82b5b91ed476c0d1b910318073235e3bf`, 2026-10-29T02:59:26Z**, base
+`9aa3b2808` (merge-base after a fetch in the same call). The window ref was
+released by the push. This section and its copy of the receipt under
+`bench/290/gx10-2/` land in the docs-only commit after it.
 
 ### 4.7 WHAT STEP 3 COULD NOT DO, AND WHO OWNS EACH
 
