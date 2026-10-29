@@ -551,3 +551,158 @@ moved `2ab92340` -> `b12fcab1` in that push (results 304 and `bench/304/`), and
 `git diff --name-only` over that span touches neither `bench/300/` nor results
 300, so the rebase under this section's push brought nothing into its subject
 and the §3.1 clauses cited above are the same bytes they were when read.
+
+## 13. Arm A as it fell: the run, and the twenty that voiced no verdict (gx10-2, 2026-10-29)
+
+§3.1's two clauses are cited and NOT rewritten. §12's export needed no change
+and the command ran as gx10-1 specified it but for `--out`, which
+`ask_verdict.py` declares `required=True` and the specified line omits -- the
+one deviation, and the only one:
+
+    PYTHONPATH=<four src dirs under /home/ryan/build/wt-269> uv run python \
+      bench/300/ask_verdict.py --lines bench/300/store-lines.json \
+      --repeats 3 --out bench/300/store-run.json
+
+60 of 60 answered, `client.fallbacks` empty, 21:40:28Z to 21:40:36Z
+(gx10-2, `America/Vancouver`, printed `date -u` either side).
+`decision-d3-flash.service` MainPID **55726 at both ends**, read-only: nothing
+restarted, reconfigured, spoken, played or unmuted, no store on this box, the
+key never printed. States **354 / 478.5 / 2,005** chars (min/median/max),
+matching §12's predicted 354/490/2,005.
+
+### 13.1 The clauses, and the answer that was the same sixty times
+
+| clause | pre-registered | measured | verdict |
+|---|---|---|---|
+| 1, raw agreement | >= 0.80 of 20 lines | **20 of 20 = 1.00** | PASS **by construction** |
+| 2, agreement given informative first | >= 0.85 | **20 of 20 = 1.00** | PASS by construction, see 13.2 |
+| `unclear` rate, reported regardless | no threshold | **0 of 60** chosen | reported |
+| latency (§12's prediction a) | no clause; p95 > 250 ms expected | **p50 120, p95 191, max 232** | prediction REFUTED, 13.3 |
+
+**EVERY ONE OF THE SIXTY ANSWERS IS `neither`.** One answer, twenty lines,
+three repeats. `top_p` 0.5609 / 0.7048 / 0.8562 (min/median/max) and
+**bit-identical to six decimal places across the three repeats of every line
+and across a second pass two minutes later** (§13.4), so §4's reading holds
+unchanged: clause 1 and clause 2 cannot fail on this service and **a reader
+should not count them as reproducibility.** They are recorded as they fell
+because §3.1 pre-registered them, and the consequence §3.1 fixed for a clause
+failure is not triggered -- neither clause is under its threshold.
+
+### 13.2 WHAT THE ARM DID NOT OBSERVE, AND THE DOOR THE PRE-REGISTRATION LEFT OPEN
+
+`neither` is the correct answer to all twenty, as far as can be told by
+reading them: the twenty are greetings, presence and face-recognition prompts,
+transcription diagnostics, apologies and one long literary aside. **Not one of
+them voices a liking or disliking of anything**, and only three mention a
+candidate at all. So the question arm A exists to answer -- does this
+classifier turn the robot's own voiced verdicts into tastes -- **was not
+observable in this sample**, and the two clauses that passed are about
+`neither`.
+
+This is §3.1's own hazard arriving through a door §3.1 left open. Its
+pre-registration says "a line answered `unclear` three times passes clause 1
+perfectly, so a wrong question is invisible in both clauses above" -- and then
+defines clause 2's informative subset as the lines whose first answer was not
+`unclear`. **`neither` is not excluded.** A line answered `neither` three
+times passes BOTH clauses perfectly and carries no verdict, which is the same
+invisibility, one option over. Stated, not fixed: the clauses are
+pre-registered and stay as written.
+
+**What each proportion rests on.** Twenty lines, not sixty calls (§3.1's
+denominator), drawn by §12.2's spread rule from M = 2,446, and the three
+repeats are not independent samples of anything. On 0 of 20 minting answers
+the 95% one-sided upper bound on the rate of verdict-bearing lines in the
+robot's spoken corpus is **13.9%** -- so this run is consistent with anything
+from "the robot never voices a verdict" up to about one spoken turn in seven,
+and it does not distinguish them. What would: a population selected FOR
+candidate mentions or verdict words, which is a different draw and gx10-1's
+to make, against thresholds pre-registered before it.
+
+### 13.3 THE POSITIVE CONTROL: THE QUESTION WAS ANSWERABLE, AND LENGTH IS NOT THE CAUSE
+
+Sixty identical answers have two explanations that the arm alone cannot
+separate: the twenty voice no verdict, or a long state drowns a verdict and
+this question answers `neither` whatever the line says -- §4's twelve passes
+were measured at ~150 state chars and the twenty run 354 to 2,005. So a case
+built to succeed, per CLAUDE.md ("a 'never' is checked against a case built to
+succeed"): `bench/300/make_controls.py` writes three constructed verdict
+sentences, each in a SHORT and a LONG cell differing only by carrier (the
+first 1,100 characters of the robot's own line 2898), **interleaved with the
+twenty in one pass** (`bench/300/control-lines.json`, 26 items x 3 = 78
+calls, 21:42:39Z to 21:42:50Z, same service PID).
+
+**6 of 6 controls answered `likes` or `dislikes`, in BOTH cells, at `top_p`
+0.9780 to 0.9928** (states 438 to 1,560 chars). The long cells answered
+correctly at 1,538 to 1,560 chars -- above seventeen of the twenty. The
+question is not length-blinded in this range and the twenty's `neither` is a
+fact about the LINES. The controls are constructed and labelled so everywhere;
+no accuracy claim is made from three sentences by the agent that ran them.
+
+**Latency is a finding about the BUDGET, as §12 framed it, and the prediction
+is refuted.** p95 191 ms and max 232 ms over the twenty, **0 of 60 calls at or
+over the live client's 250 ms** -- so §12's prediction (a) is wrong and the
+budget held. It held narrowly and only over this draw: latency tracks state
+length almost linearly (108-113 ms at 354-400 chars, 184-191 at 897-952,
+221-232 at 2,005), the longest line of the twenty clears 250 ms by **18 ms**,
+and the long controls sat at 228-232. By this run's own slope the first state
+over roughly 2,200 characters crosses the budget. §12.1 records that the
+production miner's scan is WIDER than this population, so it will meet longer
+lines than these twenty; the cadence read in §4 (a batch of fifty inside the
+60 s wall cap) is unaffected, one call per line is.
+
+### 13.4 The production callable, driven; and an instrument that measured nothing
+
+`ask_verdict.py` constructs a `VerdictClassifier` and then calls
+`client.decide` directly, so **its output's `classifier` block is all zeros in
+this run and in §4's: `asked` 0, `answered` 0, `by_answer` empty.** Its
+docstring's "the production entry point ... driven once" is true of
+`build_state` and `questions.VERDICT` and NOT of the callable
+`taste.tick` takes, of `questions.consume`'s floor, or of `verdict_of`'s
+mapping. Recorded rather than repaired in place, and closed by a second tool
+driven once over the twenty with the shipped default config
+(`bench/300/through_classifier.py`, `bench/300/classifier-run.json`,
+21:43:47Z):
+
+* `counters()`: **asked 20, answered 20, unavailable 0, not_consumed 0,
+  min_p 0.0, by_answer `{neither: 20}`** -- the four numbers §8's design says
+  discriminate, and they do: this is "nothing minted" with the service
+  perfectly healthy, not the `asked=20, answered=0` shape.
+* **Would MINT: 0 of 20.** Zero because zero answers were in
+  `VERDICT_MINTING`, NOT because of the resolver.
+* `resolve_target` over the twenty, **re-derived independently here: 3 of 20**,
+  ids 2898 `action figure`, 4152 `microphone stand`, 4682 `vinyl record` --
+  §12.3's figure and its three ids exactly. It never ran in the production
+  path on this run: `verdict_of` resolves only for a minting answer.
+* Replication: the twenty's answers and `top_p` are **identical at six decimal
+  places between the 21:40Z pass and the 21:42Z interleaved pass**, 20 of 20.
+
+Four `.pth` plus `_virtualenv.pth` in the live venv's site-packages, sha256
+before and after all three runs: **5 of 5 unchanged**. `brain`, `mind`,
+`perception`, `body`, `brain.decision`, `brain.mind_loop.taste_verdict` and
+`mind.taste` each asserted `__file__` inside `/home/ryan/build/wt-269` before
+the first call.
+
+### 13.5 What this changes, and what it does not
+
+* **`BRAIN_MIND_TASTE_VERDICTS` stays OFF.** §3.1 withholds the
+  recommendation "until both clauses pass"; both now pass, and that condition
+  is met in words only -- the clauses passed by construction on a sample with
+  no verdict in it. This section recommends nothing either way and names what
+  a recommendation would need (13.2). 5.3's owner and the planning session
+  rule.
+* **Arm A's RUN is no longer owed** (§12.6): the twenty were asked three times
+  each against the live service on the box that owns it, and the numbers are
+  above with their raw material.
+* Unchanged: the acting set, the shipped floor 0.0 (`not_consumed` 0 of 20
+  confirms it cannot fire), `unclear` still **unobserved in production** --
+  0 of 158 calls across all three runs (60 + 78 + 20), though it is the runner-up answer on
+  12 of the twenty and `not_sincere` on the other 8, so the mass is not absent,
+  only never first.
+* **This file is 553 lines before this section and CLAUDE.md's limit is 300.**
+  Noted for the planning session, not acted on here: §12 is gx10-1's and §§1-11
+  are this box's earlier landing, and a worker cutting another box's section to
+  meet a line count is how a section goes missing quietly.
+
+Raw: `bench/300/store-run.json`, `control-lines.json`, `control-run.json`,
+`classifier-run.json`, `make_controls.py`, `through_classifier.py` (largest
+file 33 KB, the 5 MB `bench/` cap far off).
