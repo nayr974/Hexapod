@@ -763,3 +763,262 @@ through 247's exit-98 refusal.
 
 This subsection is a docs-only addendum committed after that push; it adds no
 code and the receipt above certifies the tree the measurements were taken on.
+
+## 14. Arm A': twenty VERDICT-BEARING lines, and the screen's base rate (gx10-1, 2026-10-29)
+
+Brief 306's amendment, step 5. §13 found all sixty answers `neither` over
+§12's twenty, so the arm passed both clauses over a sample empty of the
+quantity under test. **§12.2's rule was right about spread and wrong about
+subject**: nothing in it selected for lines that carry a verdict. This
+section screens FOR the verdict first and spreads second. It is a NEW export,
+`bench/300/store-lines-verdicts.json`; it does **not** replace
+`bench/300/store-lines.json`, and §12's twenty and their run stand as recorded.
+
+Read-only, `sqlite3 'file:...hexapod.db?mode=ro'`, 2026-10-29 (gx10-1,
+`Etc/UTC`). No `Store.open`, no write, no lock, nothing spoken, played,
+unmuted or restarted.
+
+### 14.1 The population, and the two rows that moved under it
+
+§12.1's four predicates are kept unchanged -- `role='assistant' AND
+session_id='reachy' AND speech_outcome='spoken' AND spoken_ms > 0`, the
+CONJUNCTION, because a verdict the robot did not finish voicing is not a
+voiced verdict. Verified rather than taken from §12, and **one figure had
+moved**: those four predicates alone now return **2,448**, not 2,446. The
+store is LIVE and the robot spoke twice more after §12's read (ids 12376 at
+21:34:11Z and 12378 at 21:36:16Z). §12's last population row is id 12366, so
+this selection adds a fifth predicate, **`id <= 12366`**, which reproduces
+**M = 2,446 exactly** and gives the base rate below §12's own denominator.
+Both numbers are printed by the tool and both are in the export
+(`population_rows` 2,446, `population_rows_live_unfrozen` 2,448).
+
+Controls, non-zero: `role='assistant'` by `speech_outcome` is `spoken` 2,512 /
+NULL 2,068 / `cancelled` 661 / `cut` 237 / `silent` 87. Over the predicate
+without the session clause the sessions are `reachy` 2,448, `bench19-speak`
+62, `t21b8` 1 -- the two bench sessions excluded **by `session_id`**, not by
+name, as in §12.
+
+**Which disagreement figure is which.** §12 reported the two halves
+disagreeing on **382 rows**. Re-measured both ways and at both scopes, because
+the scope is what the number turns on: over `role='assistant'` **all
+sessions** it is 1 + 381 = **382**, reproducing §12 exactly; over
+`session_id='reachy'` **only** it is 1 + 363 = **364**. §12's 382 is the
+all-sessions figure (its 381 is `reachy` 363 + `bench19-speak` 14 + `t21b8`
+4). The selection uses the conjunction, so both halves' disagreements are
+dropped either way; the two scopes are recorded so a later reader does not
+take one for the other.
+
+### 14.2 THE SCREEN, in full, so the set is reproducible from the rule alone
+
+Case-insensitive (`re.IGNORECASE`), every pattern letter-bounded by
+`(?<![A-Za-z])` / `(?![A-Za-z])`. A line matches if ANY pattern matches.
+**The seeds are scoped to a verdict construction rather than taken bare**:
+taken bare, `like` matches **167 of the 2,446** and nearly every one is the
+comparison sense ("a robot walks into a bar", "a mouth like this"); scoped to
+the first-person verb it matches 8. A screen on the bare word would count a
+pool and call it a population.
+
+| | pattern | lines | of M=2,446 |
+|---|---|---|---|
+| **V1** | `I` + 0..n of {really, genuinely, actually, honestly, truly, do, don't, did, didn't, still, just, kind of, sort of} + one of {like, liked, love, loved, hate, hated, enjoy, enjoyed, prefer, preferred, adore, adored, dislike, disliked, loathe, despise} | 8 | 0.33% |
+| **V2** | `favourite` \| `favorite` \| `preference` | 2 | 0.08% |
+| **V3** | `(can't\|cannot\|couldn't) stand`, NOT followed by {behind, for, up, in, on, by, with, there, here, next, around, still} | **0** | 0.00% |
+| | **TIER 1 = V1 or V2 or V3 -- brief 306's six seed terms** | **10** | **0.41%** |
+| **V4** | `I'd rather` \| `I would rather` | 49 | 2.00% |
+| **V5** | `(better\|worse) than` | 18 | 0.74% |
+| **V6** | `the (best\|worst)`, hyphenated forms included | 13 | 0.53% |
+| | **TIER 2 only -- the robot's own evaluative shapes** | **78** | **3.19%** |
+| | **SCREEN S = tier 1 OR tier 2** | **88** | **3.60%** |
+
+**V3's exclusion list, and why it is a tightening.** The corpus's one and only
+`can't stand` is id 4132, "another polished recap I **can't stand behind**" --
+the idiom `stand behind X`, not the verdict `can't stand X`. The exclusion was
+written after reading what V3 matched, and it REMOVES a line rather than
+adding one, so it cannot have been reached by needing a number. **The seed
+term `can't stand` matches zero verdict-bearing lines in this robot's entire
+spoken corpus**, and tier 1 is 10 rather than 11 because of it.
+
+**THE BRIEF'S SIX SEEDS CANNOT SUPPLY TWENTY: 10 of 2,446.** That is the
+first half of step 2's finding and it is reported before any selection. Tier 2
+is not a loosening reached by needing twenty; it is the other half of the
+screen brief 306 specifies -- "and the robot's own evaluative shapes read from
+ten of its replies first". Ten replies were read first (population indexes 61,
+306, 551, 795, 1040, 1284, 1529, 1773, 2018, 2262, a stride deliberately
+different from §12.2's). Over the whole corpus **love matches 1 line, hate 1,
+favourite 0, prefer 0, can't stand 1**: this robot does not voice verdicts in
+the seed vocabulary at all. It voices them by PREFERENCE and by COMPARISON --
+"I'd rather say nothing than keep guessing at your words", "Clanker. That's
+worse than robot, and you know it", "the worst-designed sport ever invented",
+"still the best-looking thing anyone's drawn by hand" -- so V4 (this robot's
+idiom for the seed `prefer`, which it never uses), V5 and V6 are the seeds'
+own shapes in its register.
+
+**What is deliberately OUTSIDE the screen, so that it has an outside.** The
+ten replies read first are full of attitude reports and predicate judgements
+-- "I'm glad you came back", "Fair enough", "It's a bad system", "nothing
+worth answering", "That's the trouble". They are evaluative and they are not
+verdicts about a thing, which is what the classifier is asked for. Admitting
+them would have multiplied the base rate; they are out, and the low base rate
+is the finding, not a problem to be fixed.
+
+### 14.3 WHAT THE BASE RATE MEANS FOR PLANNING
+
+**Screen S matches 88 of 2,446 = 3.60%**, and the brief's seeds alone 0.41%.
+§13.2 could only bound the rate of verdict-bearing lines at "anything from
+never up to 13.9%" from 0 of 20; this measures it directly at a few percent.
+So: **verdicts are RARE in the robot's speech, not absent from it** -- §12's
+twenty drew zero because a 3.6% quantity is very unlikely to appear in a
+20-line uniform draw (about one line in twenty-eight), not because the robot
+never voices one. A reproducibility run over a screened twenty can therefore
+mean something, and a run over an unscreened twenty cannot: the unscreened
+draw's expected count of verdict-bearing lines is **0.7**.
+
+The same 3.60% is a finding about the miner the knob would switch on. Over the
+2,446 the production scan would mint from at most 88 lines; §12.1 records the
+scan is WIDER than this population, so its own hit rate will be lower still.
+
+### 14.4 The selection rule, stated before the ids
+
+> T1: **every tier-1 row**, in `id` order, taken WHOLE -- the direct-verdict
+> construction is the scarcest and the most certainly verdict-bearing, and
+> arm A' exists to put the quantity under test into the sample.
+> T2: the remaining 20 - |T1| from the tier-2 rows (tier-1 rows removed),
+> ordered by `id`, at **`index_k = (k*(N-1)) // (n-1)`** for k = 0 .. n-1,
+> floor division, N = |T2| -- §12.2's own stride, so T2's FIRST and LAST rows
+> are both taken and the fill spreads over the whole corpus.
+> Degenerate (§12.2's rule unchanged): cleaned text empty, under
+> `taste.VERDICT_MIN_CHARS` (4) characters, a single word, or a duplicate of a
+> cleaned line already chosen -> replaced by scanning FORWARD in the same tier
+> list; every substitution printed and exported.
+
+Tool: `bench/300/select_verdict_twenty.py`, whose docstring carries the above.
+With |T1| = 10 the fill is 10 of N = 78 at indices 0, 8, 17, 25, 34, 42, 51,
+59, 68, 77.
+
+### 14.5 The twenty
+
+**ids** (the line gx10-2 is blocked on):
+
+    3056, 3478, 3668, 3680, 4204, 4360, 4372, 4392, 4394, 6240,
+    6336, 6706, 6770, 7268, 7544, 7821, 9241, 9551, 10543, 12362
+
+**Span of `ts`: 2026-09-07T18:11:19.756Z .. 2026-10-29T21:07:34.658Z** -- 52
+calendar days over **13 distinct days** (09-07, 09-11, 09-12, 09-16, 09-17,
+09-19, 09-23, 09-25, 09-29, 10-16, 10-17, 10-22, 10-29); 10 tier 1 and 10 tier
+2; all twenty `session_id='reachy'`. Verdict-bearing AND not one evening's
+register: the heaviest day is 09-12 with 4 of 20. Cleaned `line` lengths as
+counts (the text is in the export; decision 107): min 72, median 385, max
+1,270 characters, 14 to 231 words, no duplicate cleaned line.
+
+**Degenerate lines: none, and zero substitutions.** §12's rule rejected id
+3424 "Ryan."; here it rejected nothing, because the screen's shortest match
+(id 9241, 72 characters) is already well clear of the 4-character floor.
+
+**The states these will build are SHORTER than §12's.** Max 1,270 characters
+against §12's 2,005, so §13.3's near-miss on the 250 ms budget (max 232 ms at
+2,005 chars) has more headroom on this draw, not less. Not a threshold, and
+not a prediction about either clause.
+
+### 14.6 THE DENSITY, READ, AND THE THREE THE SCREEN GOT WRONG
+
+The failure §13 recorded was a sample empty of its subject, so the twenty were
+READ before being handed over -- a keyword screen that is never read is the
+same mistake one layer down. By this agent's reading, and labelled as this
+agent's reading rather than as a measurement:
+
+- **9 of 20 plainly voice a liking or a disliking**: 3478 ("I like that film
+  more than Akira"), 4204, 4372 ("I don't like most of it ... That's the part
+  I dislike ... What I do like is the noticing" -- three in one line), 4394,
+  6240 ("the best audio I've gotten from you all day"), 6706 ("I don't know
+  that I like them. I like that they're the one thing in this room that leaves
+  without a sound"), 6770, 9241, 9551 ("I enjoyed it").
+- **8 of 20 are preference or comparative constructions** whose verdict-hood
+  is the classifier's question and not this agent's to pre-judge: 3056, 3680,
+  4360, 4392, 6336, 7268, 10543, 12362.
+- **3 of 20 the screen got wrong**, named rather than quietly dropped:
+  **3668**, whose `I don't like` is inside a quotation of RYAN's broken
+  fragment, not the robot's verdict; **7544**, inner-voice deliberation
+  ("I should give a real preference, not a poll") which mentions a preference
+  instead of voicing one; **7821**, "You'd know better than me", an epistemic
+  comparison and not an evaluation.
+
+**They were NOT substituted, and that is deliberate.** §12.2's degeneracy rule
+is about FORM -- empty, too short, one word, duplicate -- and none of the
+three is degenerate by it. Inventing a content rule after seeing the lines, to
+drop the ones this agent predicts will answer `neither`, would be selecting
+the sample by the expected answer: §13's fault in mirror image, and it would
+make the rerun unfalsifiable. The screen is stated, the three are named, and
+whatever the classifier answers on them is readable against this paragraph.
+If it answers `likes` or `dislikes` on 3668 or 7821, that is a classifier
+finding worth more than a tidier sample.
+
+**The quotation mode, with a denominator.** Across all 88 of screen S,
+**exactly 1** has every one of its matches inside a double-quoted span: id
+3668. 1 of 88 = 1.1% corpus-wide, but **1 of 20 = 5% in this sample**, because
+tier 1 is taken whole and tier 1 is only 10 rows -- a consequence of the rule,
+stated, not corrected. A quotation guard is the first thing to add to the
+screen next, and it is NOT added now, after the ids are drawn.
+
+### 14.7 The export, and four verification passes
+
+`bench/300/store-lines-verdicts.json`, **41,642 bytes** (the 5 MB `bench/`
+cap is far off). Readable with no store: `items[]` carries `id`, `ts`,
+`session_id`, `text_raw` and the production `line`, plus `tier`, `k`,
+`chosen_by`, `index_in_tier`, `turn_seq`, `spoken_ms`, `chunks`,
+`line_chars`, `line_words`, the 26 `candidates`, and **`screen_match` -- which
+pattern matched and the SUBSTRING it matched**, because a screen that does not
+print what it matched cannot be audited. The header repeats the predicate, the
+freeze and its reason, both disagreement scopes, the controls, the full screen
+with its regexes, and the per-pattern base rate. Shaped for
+`ask_verdict.py --lines`.
+
+`bench/300/assert_screen_constants.py`, run under this worktree's PYTHONPATH:
+
+1. **`__file__` is inside the worktree** -- `mind.taste` resolved to
+   `/home/ryan/build/wt-306/mind/src/mind/taste.py`, asserted on the imported
+   module's path, because a bare run from a worktree without PYTHONPATH
+   silently tests the LIVE tree.
+2. **The copied constants are byte-equal to production**: `_TAG_RE` and
+   `_CONTROL_RE` patterns identical, `VERDICT_MIN_CHARS` 4 and
+   `VERDICT_CANDIDATES` 40 identical. `slug` is **not** in `taste.py` -- it is
+   `mind.common.slug` (brief 306 step 2's citation correction), so it was
+   asserted by DRIVING the production function over four hyphen/space probes
+   rather than by comparing a regex under a guessed name.
+3. **The production callable, driven, with a non-zero control first**:
+   `taste.spoken_text` returns `None` on a `was_silent` row and on a
+   2-character row and strips a tag -- so it can say no -- and then returns
+   the exported `line` **byte-equal on 20 of 20** over row dicts shaped as the
+   store hands them, with NO `meta` key. `verdict_candidates` over the
+   exported 26 returns 26.
+4. **A second route**, `bench/300/reverify_selection.py`: it re-derives M =
+   2,446, T1 = 10, T2 = 78, asserts the stride's claimed property (first index
+   0, last index N-1, 10 distinct) by independent arithmetic rather than by
+   rerunning the loop, and **re-derives the same twenty ids**. Its second half
+   bounds WHAT THE SCREEN MISSED, which a re-run of the same regex cannot:
+   a WIDER pool built in SQL from 24 bare `LIKE '%word%'` terms -- no
+   boundaries, no adverb slot, no `stand behind` exclusion -- matches **427 of
+   2,446 (17.5%)**, screen S is asserted to be a SUBSET of it, and the
+   **339 rows the narrowing rejected (13.9% of M)** are printed every 40th
+   with the bare word that pooled them. Every sampled rejection is correctly
+   rejected: `carbon-pollution standards`, `I've been standing here`, `the
+   better part of an hour`, `a mouth like this`, `rather than guess`, `sounds
+   like you`. The narrowing is the gap between 427 and 88, and it is auditable.
+
+### 14.8 What arm A' owes, and what it does not claim
+
+Owed to gx10-2: the ids above and the export, which is this section's
+deliverable; gx10-2 reruns `ask_verdict.py --lines
+bench/300/store-lines-verdicts.json --repeats 3` against **§3.1's thresholds,
+cited and NOT rewritten** (clause 1 >= 0.80, clause 2 >= 0.85, denominator
+LINES, `unclear` reported regardless, no floor fitted to these twenty). The
+knob is still OFF and nothing here switches it on.
+
+**Not claimed.** No accuracy claim is made about the classifier from this
+sample, and no claim that these twenty are the twenty MOST verdict-bearing --
+they are the stated screen's tier 1 whole plus its stated spread fill.
+§13.2's own hazard is **not** fixed by this draw: a line answered `neither`
+three times still passes both clauses perfectly, so if the rerun comes back
+all `neither` again, the clauses will again have passed by construction and
+the reading will be about the CLASSIFIER rather than about the sample --
+because this time §14.6 has nine lines named in advance that plainly carry a
+verdict, and a `neither` on those is a finding.
