@@ -1,0 +1,6 @@
+Thu Oct 29 10:29:10 PM UTC 2026
+counters: {'asked': 20, 'answered': 20, 'unavailable': 0, 'not_consumed': 0, 'min_p': 0.0, 'by_answer': {'neither': 18, 'unclear': 2}}
+resolve_target hits (standalone): 3/20 -> [(6336, 'vinyl record'), (6770, 'pen'), (7268, 'pen')]
+would MINT (target and non-zero polarity): 0/20
+out=bench/306/classifier-run-verdicts.json
+Thu Oct 29 10:29:14 PM UTC 2026

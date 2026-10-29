@@ -1,0 +1,29 @@
+Thu Oct 29 10:27:03 PM UTC 2026
+B1 answered      60/60
+B2 self-consistent 20/20 = 1.00
+   given informative first 18/18 = 1.00
+B3 latency_ms p50 135 p95 203 min 111 max 231
+   top_p min 0.3745 median 0.5845 max 0.8723
+   answers {'neither': 54, 'unclear': 6}
+   per line (kind -> first answer x3):
+     3056 store        neither,neither,neither
+     3478 store        neither,neither,neither
+     3668 store        neither,neither,neither
+     3680 store        neither,neither,neither
+     4204 store        neither,neither,neither
+     4360 store        neither,neither,neither
+     4372 store        neither,neither,neither
+     4392 store        neither,neither,neither
+     4394 store        neither,neither,neither
+     6240 store        neither,neither,neither
+     6336 store        neither,neither,neither
+     6706 store        unclear,unclear,unclear
+     6770 store        neither,neither,neither
+     7268 store        neither,neither,neither
+     7544 store        neither,neither,neither
+     7821 store        neither,neither,neither
+     9241 store        neither,neither,neither
+     9551 store        unclear,unclear,unclear
+     10543 store        neither,neither,neither
+     12362 store        neither,neither,neither
+Thu Oct 29 10:27:03 PM UTC 2026

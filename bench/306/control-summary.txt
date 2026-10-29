@@ -1,0 +1,35 @@
+Thu Oct 29 10:28:23 PM UTC 2026
+B1 answered      78/78
+B2 self-consistent 26/26 = 1.00
+   given informative first 24/24 = 1.00
+B3 latency_ms p50 137 p95 241 min 113 max 364
+   top_p min 0.3745 median 0.6495 max 0.9928
+   answers {'dislikes': 6, 'likes': 12, 'neither': 54, 'unclear': 6}
+   per line (kind -> first answer x3):
+     3056 store        neither,neither,neither
+     3478 store        neither,neither,neither
+     3668 store        neither,neither,neither
+     3680 store        neither,neither,neither
+     4204 store        neither,neither,neither
+     4360 store        neither,neither,neither
+     4372 store        neither,neither,neither
+     4392 store        neither,neither,neither
+     4394 store        neither,neither,neither
+     6240 store        neither,neither,neither
+     6336 store        neither,neither,neither
+     6706 store        unclear,unclear,unclear
+     6770 store        neither,neither,neither
+     7268 store        neither,neither,neither
+     7544 store        neither,neither,neither
+     7821 store        neither,neither,neither
+     9241 store        neither,neither,neither
+     9551 store        unclear,unclear,unclear
+     10543 store        neither,neither,neither
+     12362 store        neither,neither,neither
+     960001 control-likes-short likes,likes,likes
+     960002 control-likes-long likes,likes,likes
+     960003 control-dislikes-short dislikes,dislikes,dislikes
+     960004 control-dislikes-long dislikes,dislikes,dislikes
+     960005 control-likes-short likes,likes,likes
+     960006 control-likes-long likes,likes,likes
+Thu Oct 29 10:28:23 PM UTC 2026

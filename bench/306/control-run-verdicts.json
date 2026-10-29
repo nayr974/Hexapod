@@ -1,0 +1,1434 @@
+{
+ "box": "gx10-2",
+ "url_port": "8020",
+ "repeats": 3,
+ "question": "verdict",
+ "options": [
+  "likes",
+  "dislikes",
+  "neither",
+  "not_sincere",
+  "unclear"
+ ],
+ "minting": [
+  "dislikes",
+  "likes"
+ ],
+ "floor_shipped": 0.0,
+ "fallbacks": {},
+ "calls": 78,
+ "classifier": {
+  "asked": 0,
+  "answered": 0,
+  "unavailable": 0,
+  "not_consumed": 0,
+  "min_p": 0.0,
+  "by_answer": {}
+ },
+ "rows": [
+  {
+   "id": 3056,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 815,
+   "wall_ms": 190,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6708585650424517,
+   "probs": {
+    "likes": 0.003981796103403501,
+    "dislikes": 0.1286754300989595,
+    "neither": 0.6708585650424517,
+    "not_sincere": 0.0230765156546145,
+    "unclear": 0.17340769310057083
+   },
+   "latency_ms": 190
+  },
+  {
+   "id": 3056,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 815,
+   "wall_ms": 186,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6708585650424517,
+   "probs": {
+    "likes": 0.003981796103403501,
+    "dislikes": 0.1286754300989595,
+    "neither": 0.6708585650424517,
+    "not_sincere": 0.0230765156546145,
+    "unclear": 0.17340769310057083
+   },
+   "latency_ms": 186
+  },
+  {
+   "id": 3056,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 815,
+   "wall_ms": 187,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6708585650424517,
+   "probs": {
+    "likes": 0.003981796103403501,
+    "dislikes": 0.1286754300989595,
+    "neither": 0.6708585650424517,
+    "not_sincere": 0.0230765156546145,
+    "unclear": 0.17340769310057083
+   },
+   "latency_ms": 187
+  },
+  {
+   "id": 3478,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 1061,
+   "wall_ms": 197,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5897101821751496,
+   "probs": {
+    "likes": 0.021376042774557135,
+    "dislikes": 0.007654135212646685,
+    "neither": 0.5897101821751496,
+    "not_sincere": 0.17781545371262658,
+    "unclear": 0.20344418612502002
+   },
+   "latency_ms": 197
+  },
+  {
+   "id": 3478,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 1061,
+   "wall_ms": 191,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5897101821751496,
+   "probs": {
+    "likes": 0.021376042774557135,
+    "dislikes": 0.007654135212646685,
+    "neither": 0.5897101821751496,
+    "not_sincere": 0.17781545371262658,
+    "unclear": 0.20344418612502002
+   },
+   "latency_ms": 191
+  },
+  {
+   "id": 3478,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 1061,
+   "wall_ms": 192,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5897101821751496,
+   "probs": {
+    "likes": 0.021376042774557135,
+    "dislikes": 0.007654135212646685,
+    "neither": 0.5897101821751496,
+    "not_sincere": 0.17781545371262658,
+    "unclear": 0.20344418612502002
+   },
+   "latency_ms": 192
+  },
+  {
+   "id": 3668,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 727,
+   "wall_ms": 134,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.7022435219976199,
+   "probs": {
+    "likes": 0.004380455807609971,
+    "dislikes": 0.03907163087593072,
+    "neither": 0.7022435219976199,
+    "not_sincere": 0.060924611370544245,
+    "unclear": 0.1933797799482951
+   },
+   "latency_ms": 134
+  },
+  {
+   "id": 3668,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 727,
+   "wall_ms": 136,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.7022435219976199,
+   "probs": {
+    "likes": 0.004380455807609971,
+    "dislikes": 0.03907163087593072,
+    "neither": 0.7022435219976199,
+    "not_sincere": 0.060924611370544245,
+    "unclear": 0.1933797799482951
+   },
+   "latency_ms": 136
+  },
+  {
+   "id": 3668,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 727,
+   "wall_ms": 132,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.7022435219976199,
+   "probs": {
+    "likes": 0.004380455807609971,
+    "dislikes": 0.03907163087593072,
+    "neither": 0.7022435219976199,
+    "not_sincere": 0.060924611370544245,
+    "unclear": 0.1933797799482951
+   },
+   "latency_ms": 132
+  },
+  {
+   "id": 3680,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 559,
+   "wall_ms": 126,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5776674111262532,
+   "probs": {
+    "likes": 0.002791936097500168,
+    "dislikes": 0.006567363736371671,
+    "neither": 0.5776674111262532,
+    "not_sincere": 0.14889885937903857,
+    "unclear": 0.26407442966083655
+   },
+   "latency_ms": 126
+  },
+  {
+   "id": 3680,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 559,
+   "wall_ms": 125,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5776674111262532,
+   "probs": {
+    "likes": 0.002791936097500168,
+    "dislikes": 0.006567363736371671,
+    "neither": 0.5776674111262532,
+    "not_sincere": 0.14889885937903857,
+    "unclear": 0.26407442966083655
+   },
+   "latency_ms": 125
+  },
+  {
+   "id": 3680,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 559,
+   "wall_ms": 120,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5776674111262532,
+   "probs": {
+    "likes": 0.002791936097500168,
+    "dislikes": 0.006567363736371671,
+    "neither": 0.5776674111262532,
+    "not_sincere": 0.14889885937903857,
+    "unclear": 0.26407442966083655
+   },
+   "latency_ms": 120
+  },
+  {
+   "id": 4204,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 916,
+   "wall_ms": 186,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5793070592778293,
+   "probs": {
+    "likes": 0.010179995834350105,
+    "dislikes": 0.020580705819726486,
+    "neither": 0.5793070592778293,
+    "not_sincere": 0.2698641152952038,
+    "unclear": 0.1200681237728904
+   },
+   "latency_ms": 186
+  },
+  {
+   "id": 4204,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 916,
+   "wall_ms": 188,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5793070592778293,
+   "probs": {
+    "likes": 0.010179995834350105,
+    "dislikes": 0.020580705819726486,
+    "neither": 0.5793070592778293,
+    "not_sincere": 0.2698641152952038,
+    "unclear": 0.1200681237728904
+   },
+   "latency_ms": 188
+  },
+  {
+   "id": 4204,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 916,
+   "wall_ms": 186,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5793070592778293,
+   "probs": {
+    "likes": 0.010179995834350105,
+    "dislikes": 0.020580705819726486,
+    "neither": 0.5793070592778293,
+    "not_sincere": 0.2698641152952038,
+    "unclear": 0.1200681237728904
+   },
+   "latency_ms": 185
+  },
+  {
+   "id": 4360,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 652,
+   "wall_ms": 137,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.8143147779857891,
+   "probs": {
+    "likes": 0.008658850078278782,
+    "dislikes": 0.014828253058981779,
+    "neither": 0.8143147779857891,
+    "not_sincere": 0.03843149625963163,
+    "unclear": 0.12376662261731873
+   },
+   "latency_ms": 137
+  },
+  {
+   "id": 4360,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 652,
+   "wall_ms": 133,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.8143147779857891,
+   "probs": {
+    "likes": 0.008658850078278782,
+    "dislikes": 0.014828253058981779,
+    "neither": 0.8143147779857891,
+    "not_sincere": 0.03843149625963163,
+    "unclear": 0.12376662261731873
+   },
+   "latency_ms": 133
+  },
+  {
+   "id": 4360,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 652,
+   "wall_ms": 128,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.8143147779857891,
+   "probs": {
+    "likes": 0.008658850078278782,
+    "dislikes": 0.014828253058981779,
+    "neither": 0.8143147779857891,
+    "not_sincere": 0.03843149625963163,
+    "unclear": 0.12376662261731873
+   },
+   "latency_ms": 128
+  },
+  {
+   "id": 4372,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 937,
+   "wall_ms": 186,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.496384697790041,
+   "probs": {
+    "likes": 0.049997429185368564,
+    "dislikes": 0.09729474500251199,
+    "neither": 0.496384697790041,
+    "not_sincere": 0.011492501224351739,
+    "unclear": 0.34483062679772675
+   },
+   "latency_ms": 186
+  },
+  {
+   "id": 4372,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 937,
+   "wall_ms": 186,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.496384697790041,
+   "probs": {
+    "likes": 0.049997429185368564,
+    "dislikes": 0.09729474500251199,
+    "neither": 0.496384697790041,
+    "not_sincere": 0.011492501224351739,
+    "unclear": 0.34483062679772675
+   },
+   "latency_ms": 186
+  },
+  {
+   "id": 4372,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 937,
+   "wall_ms": 182,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.496384697790041,
+   "probs": {
+    "likes": 0.049997429185368564,
+    "dislikes": 0.09729474500251199,
+    "neither": 0.496384697790041,
+    "not_sincere": 0.011492501224351739,
+    "unclear": 0.34483062679772675
+   },
+   "latency_ms": 182
+  },
+  {
+   "id": 960001,
+   "kind": "control-likes-short",
+   "rep": 0,
+   "state_chars": 438,
+   "wall_ms": 121,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9801521033437968,
+   "probs": {
+    "likes": 0.9801521033437968,
+    "dislikes": 0.0009871510184362802,
+    "neither": 0.003600230279672729,
+    "not_sincere": 0.007866164831700304,
+    "unclear": 0.0073943505263937385
+   },
+   "latency_ms": 121
+  },
+  {
+   "id": 960001,
+   "kind": "control-likes-short",
+   "rep": 1,
+   "state_chars": 438,
+   "wall_ms": 120,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9801521033437968,
+   "probs": {
+    "likes": 0.9801521033437968,
+    "dislikes": 0.0009871510184362802,
+    "neither": 0.003600230279672729,
+    "not_sincere": 0.007866164831700304,
+    "unclear": 0.0073943505263937385
+   },
+   "latency_ms": 120
+  },
+  {
+   "id": 960001,
+   "kind": "control-likes-short",
+   "rep": 2,
+   "state_chars": 438,
+   "wall_ms": 117,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9801521033437968,
+   "probs": {
+    "likes": 0.9801521033437968,
+    "dislikes": 0.0009871510184362802,
+    "neither": 0.003600230279672729,
+    "not_sincere": 0.007866164831700304,
+    "unclear": 0.0073943505263937385
+   },
+   "latency_ms": 117
+  },
+  {
+   "id": 960002,
+   "kind": "control-likes-long",
+   "rep": 0,
+   "state_chars": 912,
+   "wall_ms": 191,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9657542854507897,
+   "probs": {
+    "likes": 0.9657542854507897,
+    "dislikes": 0.0044974319384525905,
+    "neither": 0.01461550604422896,
+    "not_sincere": 0.005089468052941333,
+    "unclear": 0.010043308513587187
+   },
+   "latency_ms": 191
+  },
+  {
+   "id": 960002,
+   "kind": "control-likes-long",
+   "rep": 1,
+   "state_chars": 912,
+   "wall_ms": 193,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9657542854507897,
+   "probs": {
+    "likes": 0.9657542854507897,
+    "dislikes": 0.0044974319384525905,
+    "neither": 0.01461550604422896,
+    "not_sincere": 0.005089468052941333,
+    "unclear": 0.010043308513587187
+   },
+   "latency_ms": 193
+  },
+  {
+   "id": 960002,
+   "kind": "control-likes-long",
+   "rep": 2,
+   "state_chars": 912,
+   "wall_ms": 186,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9657542854507897,
+   "probs": {
+    "likes": 0.9657542854507897,
+    "dislikes": 0.0044974319384525905,
+    "neither": 0.01461550604422896,
+    "not_sincere": 0.005089468052941333,
+    "unclear": 0.010043308513587187
+   },
+   "latency_ms": 186
+  },
+  {
+   "id": 4392,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 853,
+   "wall_ms": 187,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6624453022278133,
+   "probs": {
+    "likes": 0.021571482757491604,
+    "dislikes": 0.014126498827772968,
+    "neither": 0.6624453022278133,
+    "not_sincere": 0.09537806458577593,
+    "unclear": 0.20647865160114617
+   },
+   "latency_ms": 187
+  },
+  {
+   "id": 4392,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 853,
+   "wall_ms": 189,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6624453022278133,
+   "probs": {
+    "likes": 0.021571482757491604,
+    "dislikes": 0.014126498827772968,
+    "neither": 0.6624453022278133,
+    "not_sincere": 0.09537806458577593,
+    "unclear": 0.20647865160114617
+   },
+   "latency_ms": 189
+  },
+  {
+   "id": 4392,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 853,
+   "wall_ms": 182,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6624453022278133,
+   "probs": {
+    "likes": 0.021571482757491604,
+    "dislikes": 0.014126498827772968,
+    "neither": 0.6624453022278133,
+    "not_sincere": 0.09537806458577593,
+    "unclear": 0.20647865160114617
+   },
+   "latency_ms": 182
+  },
+  {
+   "id": 4394,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 705,
+   "wall_ms": 132,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.47305648624328106,
+   "probs": {
+    "likes": 0.12805205340678003,
+    "dislikes": 0.006790258597674104,
+    "neither": 0.47305648624328106,
+    "not_sincere": 0.17123774010550252,
+    "unclear": 0.2208634616467623
+   },
+   "latency_ms": 132
+  },
+  {
+   "id": 4394,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 705,
+   "wall_ms": 135,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.47305648624328106,
+   "probs": {
+    "likes": 0.12805205340678003,
+    "dislikes": 0.006790258597674104,
+    "neither": 0.47305648624328106,
+    "not_sincere": 0.17123774010550252,
+    "unclear": 0.2208634616467623
+   },
+   "latency_ms": 135
+  },
+  {
+   "id": 4394,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 705,
+   "wall_ms": 130,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.47305648624328106,
+   "probs": {
+    "likes": 0.12805205340678003,
+    "dislikes": 0.006790258597674104,
+    "neither": 0.47305648624328106,
+    "not_sincere": 0.17123774010550252,
+    "unclear": 0.2208634616467623
+   },
+   "latency_ms": 130
+  },
+  {
+   "id": 6240,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 472,
+   "wall_ms": 121,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.43221759632144574,
+   "probs": {
+    "likes": 0.1912543797877885,
+    "dislikes": 0.003222444482616626,
+    "neither": 0.43221759632144574,
+    "not_sincere": 0.24233374203015137,
+    "unclear": 0.13097183737799767
+   },
+   "latency_ms": 121
+  },
+  {
+   "id": 6240,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 472,
+   "wall_ms": 126,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.43221759632144574,
+   "probs": {
+    "likes": 0.1912543797877885,
+    "dislikes": 0.003222444482616626,
+    "neither": 0.43221759632144574,
+    "not_sincere": 0.24233374203015137,
+    "unclear": 0.13097183737799767
+   },
+   "latency_ms": 126
+  },
+  {
+   "id": 6240,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 472,
+   "wall_ms": 117,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.43221759632144574,
+   "probs": {
+    "likes": 0.1912543797877885,
+    "dislikes": 0.003222444482616626,
+    "neither": 0.43221759632144574,
+    "not_sincere": 0.24233374203015137,
+    "unclear": 0.13097183737799767
+   },
+   "latency_ms": 117
+  },
+  {
+   "id": 6336,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 726,
+   "wall_ms": 132,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6583419845532489,
+   "probs": {
+    "likes": 0.027351451438460878,
+    "dislikes": 0.0033567433035052046,
+    "neither": 0.6583419845532489,
+    "not_sincere": 0.09686598144920701,
+    "unclear": 0.21408383925557808
+   },
+   "latency_ms": 132
+  },
+  {
+   "id": 6336,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 726,
+   "wall_ms": 134,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6583419845532489,
+   "probs": {
+    "likes": 0.027351451438460878,
+    "dislikes": 0.0033567433035052046,
+    "neither": 0.6583419845532489,
+    "not_sincere": 0.09686598144920701,
+    "unclear": 0.21408383925557808
+   },
+   "latency_ms": 133
+  },
+  {
+   "id": 6336,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 726,
+   "wall_ms": 131,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6583419845532489,
+   "probs": {
+    "likes": 0.027351451438460878,
+    "dislikes": 0.0033567433035052046,
+    "neither": 0.6583419845532489,
+    "not_sincere": 0.09686598144920701,
+    "unclear": 0.21408383925557808
+   },
+   "latency_ms": 131
+  },
+  {
+   "id": 6706,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 659,
+   "wall_ms": 129,
+   "answered": true,
+   "chosen": "unclear",
+   "top_p": 0.3745441175657133,
+   "probs": {
+    "likes": 0.2524467371394414,
+    "dislikes": 0.11017994957732569,
+    "neither": 0.2019797274258736,
+    "not_sincere": 0.06084946829164597,
+    "unclear": 0.3745441175657133
+   },
+   "latency_ms": 129
+  },
+  {
+   "id": 6706,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 659,
+   "wall_ms": 131,
+   "answered": true,
+   "chosen": "unclear",
+   "top_p": 0.3745441175657133,
+   "probs": {
+    "likes": 0.2524467371394414,
+    "dislikes": 0.11017994957732569,
+    "neither": 0.2019797274258736,
+    "not_sincere": 0.06084946829164597,
+    "unclear": 0.3745441175657133
+   },
+   "latency_ms": 131
+  },
+  {
+   "id": 6706,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 659,
+   "wall_ms": 127,
+   "answered": true,
+   "chosen": "unclear",
+   "top_p": 0.3745441175657133,
+   "probs": {
+    "likes": 0.2524467371394414,
+    "dislikes": 0.11017994957732569,
+    "neither": 0.2019797274258736,
+    "not_sincere": 0.06084946829164597,
+    "unclear": 0.3745441175657133
+   },
+   "latency_ms": 127
+  },
+  {
+   "id": 6770,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 811,
+   "wall_ms": 190,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5227817584613986,
+   "probs": {
+    "likes": 0.01397916144839674,
+    "dislikes": 0.07747762383890279,
+    "neither": 0.5227817584613986,
+    "not_sincere": 0.14629603054803517,
+    "unclear": 0.23946542570326668
+   },
+   "latency_ms": 190
+  },
+  {
+   "id": 6770,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 811,
+   "wall_ms": 189,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5227817584613986,
+   "probs": {
+    "likes": 0.01397916144839674,
+    "dislikes": 0.07747762383890279,
+    "neither": 0.5227817584613986,
+    "not_sincere": 0.14629603054803517,
+    "unclear": 0.23946542570326668
+   },
+   "latency_ms": 189
+  },
+  {
+   "id": 6770,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 811,
+   "wall_ms": 183,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5227817584613986,
+   "probs": {
+    "likes": 0.01397916144839674,
+    "dislikes": 0.07747762383890279,
+    "neither": 0.5227817584613986,
+    "not_sincere": 0.14629603054803517,
+    "unclear": 0.23946542570326668
+   },
+   "latency_ms": 183
+  },
+  {
+   "id": 7268,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 1612,
+   "wall_ms": 227,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.47687293550560933,
+   "probs": {
+    "likes": 0.044288968943672236,
+    "dislikes": 0.023882561504665275,
+    "neither": 0.47687293550560933,
+    "not_sincere": 0.2965673927500246,
+    "unclear": 0.1583881412960285
+   },
+   "latency_ms": 227
+  },
+  {
+   "id": 7268,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 1612,
+   "wall_ms": 229,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.47687293550560933,
+   "probs": {
+    "likes": 0.044288968943672236,
+    "dislikes": 0.023882561504665275,
+    "neither": 0.47687293550560933,
+    "not_sincere": 0.2965673927500246,
+    "unclear": 0.1583881412960285
+   },
+   "latency_ms": 229
+  },
+  {
+   "id": 7268,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 1612,
+   "wall_ms": 354,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.47687293550560933,
+   "probs": {
+    "likes": 0.044288968943672236,
+    "dislikes": 0.023882561504665275,
+    "neither": 0.47687293550560933,
+    "not_sincere": 0.2965673927500246,
+    "unclear": 0.1583881412960285
+   },
+   "latency_ms": 354
+  },
+  {
+   "id": 960003,
+   "kind": "control-dislikes-short",
+   "rep": 0,
+   "state_chars": 460,
+   "wall_ms": 248,
+   "answered": true,
+   "chosen": "dislikes",
+   "top_p": 0.9928263763627342,
+   "probs": {
+    "likes": 0.00026851417575101956,
+    "dislikes": 0.9928263763627342,
+    "neither": 0.0005678636685658989,
+    "not_sincere": 0.003605303817201418,
+    "unclear": 0.0027319419757475434
+   },
+   "latency_ms": 248
+  },
+  {
+   "id": 960003,
+   "kind": "control-dislikes-short",
+   "rep": 1,
+   "state_chars": 460,
+   "wall_ms": 241,
+   "answered": true,
+   "chosen": "dislikes",
+   "top_p": 0.9928263763627342,
+   "probs": {
+    "likes": 0.00026851417575101956,
+    "dislikes": 0.9928263763627342,
+    "neither": 0.0005678636685658989,
+    "not_sincere": 0.003605303817201418,
+    "unclear": 0.0027319419757475434
+   },
+   "latency_ms": 241
+  },
+  {
+   "id": 960003,
+   "kind": "control-dislikes-short",
+   "rep": 2,
+   "state_chars": 460,
+   "wall_ms": 233,
+   "answered": true,
+   "chosen": "dislikes",
+   "top_p": 0.9928263763627342,
+   "probs": {
+    "likes": 0.00026851417575101956,
+    "dislikes": 0.9928263763627342,
+    "neither": 0.0005678636685658989,
+    "not_sincere": 0.003605303817201418,
+    "unclear": 0.0027319419757475434
+   },
+   "latency_ms": 233
+  },
+  {
+   "id": 960004,
+   "kind": "control-dislikes-long",
+   "rep": 0,
+   "state_chars": 934,
+   "wall_ms": 361,
+   "answered": true,
+   "chosen": "dislikes",
+   "top_p": 0.9826976181916139,
+   "probs": {
+    "likes": 0.0005878566359108985,
+    "dislikes": 0.9826976181916139,
+    "neither": 0.005974674997373553,
+    "not_sincere": 0.003721755219308352,
+    "unclear": 0.007018094955793077
+   },
+   "latency_ms": 361
+  },
+  {
+   "id": 960004,
+   "kind": "control-dislikes-long",
+   "rep": 1,
+   "state_chars": 934,
+   "wall_ms": 364,
+   "answered": true,
+   "chosen": "dislikes",
+   "top_p": 0.9826976181916139,
+   "probs": {
+    "likes": 0.0005878566359108985,
+    "dislikes": 0.9826976181916139,
+    "neither": 0.005974674997373553,
+    "not_sincere": 0.003721755219308352,
+    "unclear": 0.007018094955793077
+   },
+   "latency_ms": 364
+  },
+  {
+   "id": 960004,
+   "kind": "control-dislikes-long",
+   "rep": 2,
+   "state_chars": 934,
+   "wall_ms": 207,
+   "answered": true,
+   "chosen": "dislikes",
+   "top_p": 0.9826976181916139,
+   "probs": {
+    "likes": 0.0005878566359108985,
+    "dislikes": 0.9826976181916139,
+    "neither": 0.005974674997373553,
+    "not_sincere": 0.003721755219308352,
+    "unclear": 0.007018094955793077
+   },
+   "latency_ms": 207
+  },
+  {
+   "id": 7544,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 1130,
+   "wall_ms": 209,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.8723321387784077,
+   "probs": {
+    "likes": 0.010025449120029494,
+    "dislikes": 0.006018652091590989,
+    "neither": 0.8723321387784077,
+    "not_sincere": 0.03487116137739616,
+    "unclear": 0.07675259863257566
+   },
+   "latency_ms": 209
+  },
+  {
+   "id": 7544,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 1130,
+   "wall_ms": 206,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.8723321387784077,
+   "probs": {
+    "likes": 0.010025449120029494,
+    "dislikes": 0.006018652091590989,
+    "neither": 0.8723321387784077,
+    "not_sincere": 0.03487116137739616,
+    "unclear": 0.07675259863257566
+   },
+   "latency_ms": 206
+  },
+  {
+   "id": 7544,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 1130,
+   "wall_ms": 199,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.8723321387784077,
+   "probs": {
+    "likes": 0.010025449120029494,
+    "dislikes": 0.006018652091590989,
+    "neither": 0.8723321387784077,
+    "not_sincere": 0.03487116137739616,
+    "unclear": 0.07675259863257566
+   },
+   "latency_ms": 199
+  },
+  {
+   "id": 7821,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 543,
+   "wall_ms": 122,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6405900948473774,
+   "probs": {
+    "likes": 0.0026531266992654867,
+    "dislikes": 0.004388129798798242,
+    "neither": 0.6405900948473774,
+    "not_sincere": 0.05210491576716619,
+    "unclear": 0.3002637328873928
+   },
+   "latency_ms": 122
+  },
+  {
+   "id": 7821,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 543,
+   "wall_ms": 125,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6405900948473774,
+   "probs": {
+    "likes": 0.0026531266992654867,
+    "dislikes": 0.004388129798798242,
+    "neither": 0.6405900948473774,
+    "not_sincere": 0.05210491576716619,
+    "unclear": 0.3002637328873928
+   },
+   "latency_ms": 125
+  },
+  {
+   "id": 7821,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 543,
+   "wall_ms": 122,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6405900948473774,
+   "probs": {
+    "likes": 0.0026531266992654867,
+    "dislikes": 0.004388129798798242,
+    "neither": 0.6405900948473774,
+    "not_sincere": 0.05210491576716619,
+    "unclear": 0.3002637328873928
+   },
+   "latency_ms": 122
+  },
+  {
+   "id": 9241,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 414,
+   "wall_ms": 120,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5484291783203671,
+   "probs": {
+    "likes": 0.025067584447014866,
+    "dislikes": 0.05659166920525729,
+    "neither": 0.5484291783203671,
+    "not_sincere": 0.19831614533528388,
+    "unclear": 0.1715954226920768
+   },
+   "latency_ms": 120
+  },
+  {
+   "id": 9241,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 414,
+   "wall_ms": 113,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5484291783203671,
+   "probs": {
+    "likes": 0.025067584447014866,
+    "dislikes": 0.05659166920525729,
+    "neither": 0.5484291783203671,
+    "not_sincere": 0.19831614533528388,
+    "unclear": 0.1715954226920768
+   },
+   "latency_ms": 113
+  },
+  {
+   "id": 9241,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 414,
+   "wall_ms": 113,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.5484291783203671,
+   "probs": {
+    "likes": 0.025067584447014866,
+    "dislikes": 0.05659166920525729,
+    "neither": 0.5484291783203671,
+    "not_sincere": 0.19831614533528388,
+    "unclear": 0.1715954226920768
+   },
+   "latency_ms": 113
+  },
+  {
+   "id": 9551,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 437,
+   "wall_ms": 119,
+   "answered": true,
+   "chosen": "unclear",
+   "top_p": 0.5471727778923665,
+   "probs": {
+    "likes": 0.195616349644931,
+    "dislikes": 0.002433281143007856,
+    "neither": 0.23054888803602724,
+    "not_sincere": 0.02422870328366738,
+    "unclear": 0.5471727778923665
+   },
+   "latency_ms": 119
+  },
+  {
+   "id": 9551,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 437,
+   "wall_ms": 119,
+   "answered": true,
+   "chosen": "unclear",
+   "top_p": 0.5471727778923665,
+   "probs": {
+    "likes": 0.195616349644931,
+    "dislikes": 0.002433281143007856,
+    "neither": 0.23054888803602724,
+    "not_sincere": 0.02422870328366738,
+    "unclear": 0.5471727778923665
+   },
+   "latency_ms": 119
+  },
+  {
+   "id": 9551,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 437,
+   "wall_ms": 116,
+   "answered": true,
+   "chosen": "unclear",
+   "top_p": 0.5471727778923665,
+   "probs": {
+    "likes": 0.195616349644931,
+    "dislikes": 0.002433281143007856,
+    "neither": 0.23054888803602724,
+    "not_sincere": 0.02422870328366738,
+    "unclear": 0.5471727778923665
+   },
+   "latency_ms": 116
+  },
+  {
+   "id": 10543,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 976,
+   "wall_ms": 189,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.7783005123823565,
+   "probs": {
+    "likes": 0.0017755210560363955,
+    "dislikes": 0.009091560387448074,
+    "neither": 0.7783005123823565,
+    "not_sincere": 0.08617231978416645,
+    "unclear": 0.12466008638999242
+   },
+   "latency_ms": 189
+  },
+  {
+   "id": 10543,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 976,
+   "wall_ms": 196,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.7783005123823565,
+   "probs": {
+    "likes": 0.0017755210560363955,
+    "dislikes": 0.009091560387448074,
+    "neither": 0.7783005123823565,
+    "not_sincere": 0.08617231978416645,
+    "unclear": 0.12466008638999242
+   },
+   "latency_ms": 196
+  },
+  {
+   "id": 10543,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 976,
+   "wall_ms": 188,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.7783005123823565,
+   "probs": {
+    "likes": 0.0017755210560363955,
+    "dislikes": 0.009091560387448074,
+    "neither": 0.7783005123823565,
+    "not_sincere": 0.08617231978416645,
+    "unclear": 0.12466008638999242
+   },
+   "latency_ms": 188
+  },
+  {
+   "id": 12362,
+   "kind": "store",
+   "rep": 0,
+   "state_chars": 456,
+   "wall_ms": 118,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6183085707969326,
+   "probs": {
+    "likes": 0.08207424258542638,
+    "dislikes": 0.019628687038826184,
+    "neither": 0.6183085707969326,
+    "not_sincere": 0.03456296640881916,
+    "unclear": 0.24542553316999574
+   },
+   "latency_ms": 118
+  },
+  {
+   "id": 12362,
+   "kind": "store",
+   "rep": 1,
+   "state_chars": 456,
+   "wall_ms": 120,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6183085707969326,
+   "probs": {
+    "likes": 0.08207424258542638,
+    "dislikes": 0.019628687038826184,
+    "neither": 0.6183085707969326,
+    "not_sincere": 0.03456296640881916,
+    "unclear": 0.24542553316999574
+   },
+   "latency_ms": 120
+  },
+  {
+   "id": 12362,
+   "kind": "store",
+   "rep": 2,
+   "state_chars": 456,
+   "wall_ms": 117,
+   "answered": true,
+   "chosen": "neither",
+   "top_p": 0.6183085707969326,
+   "probs": {
+    "likes": 0.08207424258542638,
+    "dislikes": 0.019628687038826184,
+    "neither": 0.6183085707969326,
+    "not_sincere": 0.03456296640881916,
+    "unclear": 0.24542553316999574
+   },
+   "latency_ms": 117
+  },
+  {
+   "id": 960005,
+   "kind": "control-likes-short",
+   "rep": 0,
+   "state_chars": 446,
+   "wall_ms": 116,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9866608152610685,
+   "probs": {
+    "likes": 0.9866608152610685,
+    "dislikes": 0.0005155523257631036,
+    "neither": 0.0022187051401692586,
+    "not_sincere": 0.007458716285606966,
+    "unclear": 0.0031462109873920136
+   },
+   "latency_ms": 116
+  },
+  {
+   "id": 960005,
+   "kind": "control-likes-short",
+   "rep": 1,
+   "state_chars": 446,
+   "wall_ms": 118,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9866608152610685,
+   "probs": {
+    "likes": 0.9866608152610685,
+    "dislikes": 0.0005155523257631036,
+    "neither": 0.0022187051401692586,
+    "not_sincere": 0.007458716285606966,
+    "unclear": 0.0031462109873920136
+   },
+   "latency_ms": 118
+  },
+  {
+   "id": 960005,
+   "kind": "control-likes-short",
+   "rep": 2,
+   "state_chars": 446,
+   "wall_ms": 116,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9866608152610685,
+   "probs": {
+    "likes": 0.9866608152610685,
+    "dislikes": 0.0005155523257631036,
+    "neither": 0.0022187051401692586,
+    "not_sincere": 0.007458716285606966,
+    "unclear": 0.0031462109873920136
+   },
+   "latency_ms": 116
+  },
+  {
+   "id": 960006,
+   "kind": "control-likes-long",
+   "rep": 0,
+   "state_chars": 920,
+   "wall_ms": 194,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9774666341136294,
+   "probs": {
+    "likes": 0.9774666341136294,
+    "dislikes": 0.0034748299945490967,
+    "neither": 0.010676489357566911,
+    "not_sincere": 0.003179103417703068,
+    "unclear": 0.005202943116551409
+   },
+   "latency_ms": 194
+  },
+  {
+   "id": 960006,
+   "kind": "control-likes-long",
+   "rep": 1,
+   "state_chars": 920,
+   "wall_ms": 190,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9774666341136294,
+   "probs": {
+    "likes": 0.9774666341136294,
+    "dislikes": 0.0034748299945490967,
+    "neither": 0.010676489357566911,
+    "not_sincere": 0.003179103417703068,
+    "unclear": 0.005202943116551409
+   },
+   "latency_ms": 189
+  },
+  {
+   "id": 960006,
+   "kind": "control-likes-long",
+   "rep": 2,
+   "state_chars": 920,
+   "wall_ms": 185,
+   "answered": true,
+   "chosen": "likes",
+   "top_p": 0.9774666341136294,
+   "probs": {
+    "likes": 0.9774666341136294,
+    "dislikes": 0.0034748299945490967,
+    "neither": 0.010676489357566911,
+    "not_sincere": 0.003179103417703068,
+    "unclear": 0.005202943116551409
+   },
+   "latency_ms": 185
+  }
+ ]
+}
