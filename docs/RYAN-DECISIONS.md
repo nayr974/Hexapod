@@ -13,6 +13,9 @@ each section.
 
 ## Answered
 
+### 120. Curiosity salience half-life (asked 2026-10-29 23:44Z; ANSWERED 2026-10-29 23:44Z, his own session)
+
+**What.** The planning session listed what decays today: a curiosity's salience halves every 10 days untouched (`SALIENCE_HALFLIFE_D`), a durable one untouched 30 days is archived. **His words:** "10 days for curiosities is too long, let's half that to 5 days." **Effect:** `SALIENCE_HALFLIFE_D` 10.0 to 5.0, brief 310 step 8 (gx10-2), live at gx10-1's next gated restart; the 30-day abandon unchanged, named for his next read.
 ### 119. A raised topic he does not answer cools off (asked 2026-10-29 23:41Z; ANSWERED 2026-10-29 23:41Z, his own session)
 
 **What.** After the planning session explained the priority (drive = value by origin + pressure for being refused - the moment's dampers; nothing reads the topic; the same-day rule is per ident so two phrasings pass it). **His words:** "can we reduce pressure when a topic is raised but not responded to? it's fine to bubble back up later if it decides it's still interested in it, but if I don't respond to it I probably don't care about that topic very much" **Effect:** design 3.5 gains the cooling (a want raised in words and unanswered within the response window has its value scaled down, half per raise with a floor, pressure dropped, decaying back over about a day; his reply clears it; the same-day rule by subject); brief 310 (gx10-2, after 308) builds it; 309's read sets the window.

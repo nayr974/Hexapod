@@ -101,19 +101,13 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 306: the verdict miner reads only what was voiced (the scan's
-   `where` carries `speech_outcome='spoken'`, `spoken_ms>0` and the live
-   session; `spoken_text`'s dead `meta` branches removed). Before the knob is
-   offered to Ryan. Its amendment: arm A' rerun on gx10-1's verdict-bearing
-   twenty (da3cb0dd: verdicts are 3.6% of the robot's speech, 88 of 2,446; nine
-   of the twenty are named in advance as plainly verdict-bearing, so an
-   all-`neither` rerun reads on the classifier, not the sample).
-2. 308: the census control bound is a space-stamped `datetime()` (every control
+1. 308: the census control bound is a space-stamped `datetime()` (every control
    16% too wide, 942 for 812); `window_cost.py` gains the tier clause.
-3. 310: a topic he does not answer cools off (value halved per unanswered
+2. 310: a topic he does not answer cools off (value halved per unanswered
    raise, pressure dropped, decaying back over a day; the same-day rule by
    subject; the inner voice told what it raised today). Reads results 309 first
-   if landed. Ryan's design, decision 119.
+   if landed. Ryan's design, decision 119. Step 8: curiosity salience half-life
+   10 to 5 days (decision 120).
 
 ## Open on Ryan
 
@@ -129,8 +123,10 @@ before arming" binds the brief, not the announce.
   "picks the same topic over and over" (brief 309). Still owed: does the robot
   keep listening through his quick replies; album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
-- `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env`, NOT YET: 300 is
-  published but the miner's scan is too wide (306) and arm A's run is owed.
+- `BRAIN_MIND_TASTE_VERDICTS=1`: NOT OFFERED. 306 landed (7cf2cae2b) and arm A'
+  minted 0 of 20 verdict-bearing lines while its control minted 18 of 18: the
+  CLASSIFIER is at fault, not the sample (results 306's 7 and 8 parts). A brief on
+  the classifier's prompt is owed before the knob.
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
