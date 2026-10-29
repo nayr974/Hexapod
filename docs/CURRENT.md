@@ -85,10 +85,8 @@ before arming" binds the brief, not the announce.
 2. 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
-3. 249 CLOSED on gx10-1's side: both legs written `abandoned` at 20:30:28Z on
-   the first ruling, each with its `abandoned_reason`; the amendment (a
-   separate word) arrived 20 s after and is WITHDRAWN: the rows stay, 305
-   widens the definition. Results 249 records both hashes. Then 248 step 3.
+3. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
+   abandoned, error and timeout 0; 7.3's audit row waits for 305).
 4. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
