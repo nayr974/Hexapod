@@ -13,6 +13,9 @@ each section.
 
 ## Answered
 
+### 119. A raised topic he does not answer cools off (asked 2026-10-29 23:41Z; ANSWERED 2026-10-29 23:41Z, his own session)
+
+**What.** After the planning session explained the priority (drive = value by origin + pressure for being refused - the moment's dampers; nothing reads the topic; the same-day rule is per ident so two phrasings pass it). **His words:** "can we reduce pressure when a topic is raised but not responded to? it's fine to bubble back up later if it decides it's still interested in it, but if I don't respond to it I probably don't care about that topic very much" **Effect:** design 3.5 gains the cooling (a want raised in words and unanswered within the response window has its value scaled down, half per raise with a floor, pressure dropped, decaying back over about a day; his reply clears it; the same-day rule by subject); brief 310 (gx10-2, after 308) builds it; 309's read sets the window.
 ### 118. His read of the day's landings, and the repeated topic (asked 2026-10-29 23:35Z; ANSWERED 2026-10-29 23:35Z, his own session)
 
 **What.** The planning session asked for his word on speech starting sooner since the 17:50Z floor, and listed the 113 delete as still his. **His words:** "delete the 25 old curiosities. The speech does start sooner. I see the robot's inner life is occuring much more often now, but when it is prompted to talk, it generally picks the same topic over and over. What drivies the topic choice?" **Effect:** decision 116's floor is confirmed by him and stays; the 113 delete is REAFFIRMED but the write is still his hand in gx10-1's session (the classifier's refusal is answered there, never by relay, decision 115); the repeated topic becomes brief 309 (gx10-1, a store read: proposal rows against agenda idents, the inner voice's frame, one mechanism named). The planning session's answer to "what drives the topic choice" is the two paths in 309's Why.

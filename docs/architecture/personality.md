@@ -309,7 +309,12 @@ sooner (26.2). There is no daily cap on acting (26.5). Asleep, the robot
 initiates nothing and makes no bid for attention; only a new person, its
 name, speech or noise end sleep (67). A small exploration probability keeps
 trying a person the robot has stopped bidding to, so it can learn the answer
-changed.
+changed. A want raised in words that he does not answer COOLS, by subject: its
+value is scaled down and its pressure dropped, the cooling decaying back over
+about a day so the want may return if the robot still holds it; his reply
+within the response window clears it; and the same-day rule reads the subject,
+not the phrasing (Ryan, 2026-10-29: "if I don't respond to it I probably
+don't care about that topic very much"; brief 310).
 
 **3.6 Deliberation (L4) and expression (L5).** Only when a rung needs words
 does a language model enter: a capped, abortable job asks for one sentence or

@@ -110,6 +110,10 @@ before arming" binds the brief, not the announce.
    all-`neither` rerun reads on the classifier, not the sample).
 2. 308: the census control bound is a space-stamped `datetime()` (every control
    16% too wide, 942 for 812); `window_cost.py` gains the tier clause.
+3. 310: a topic he does not answer cools off (value halved per unanswered
+   raise, pressure dropped, decaying back over a day; the same-day rule by
+   subject; the inner voice told what it raised today). Reads results 309 first
+   if landed. Ryan's design, decision 119.
 
 ## Open on Ryan
 
