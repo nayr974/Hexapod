@@ -50,11 +50,12 @@ echo "## ---- the 283 arms against the PRE-FIX tools (every one must FAIL) ----"
   -k "PERSISTS or PERSISTED or CLEARS_THE_PREPARED or PER_WORKTREE or \
 CHAINS_ON_THE_EMPTY or MOVED_ORIGIN_IS_REFUSED or DID_NOT_MOVE_STILL or \
 OUTGOING_DIRECTION or BOTH_POPULATIONS or BAD_DIRECTION or REPLAY_GATE_0 or \
-REPLAY_INVOCATION or SECOND_INVOCATION or NAME_THEIR_SKIPS"
+REPLAY_INVOCATION or SECOND_INVOCATION or NAME_THEIR_SKIPS or \
+PREPARES_OWN_OUTPUT or MOVED_SINCE_THE_PREPARE"
 echo "## arms exit $?  (non-zero is the expected state here)"
 
 echo "## ---- and the ONE LINE the brief names, from the real sequence ----"
 "$UV" run pytest -q -p no:randomly -s --tb=no \
-  tests/test_push_gate.py -k PERSISTED_BASE_AND_SEES_THE_REAL_COUNT 2>&1 \
-  | grep -E "incoming paths \([0-9]+\)|union base|docs/other.md" | head -5
+  --tb=long tests/test_push_gate.py -k PERSISTED_BASE_AND_SEES_THE_REAL_COUNT 2>&1 \
+  | grep -E "incoming paths \([0-9]+\)|incoming verdict|union base|ON ORIGIN" | head -6
 echo "## done $(date -u +%FT%TZ)"

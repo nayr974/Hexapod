@@ -1,0 +1,9 @@
+## 283: --prepare on the real tree, 2026-10-29T05:08Z, gx10-1 (the WRITE path, live)
+NO HOLD  /home/ryan/.local/state/hexapod/push-hold
+74578e6e75a9434e3e11708eca57e4df0e784bbf commit	refs/worktree/push-gate/base
+03b7897f70ab8e12e61391f2fdc431e7726d74d2 commit	refs/worktree/push-gate/head
+90472547cd30d5b0ba7b58250801b2302aa68b98 commit	refs/worktree/push-gate/onto
+e68e5b07bafdef6a4a55932e6312803fa4721a28 commit	refs/worktree/push-gate/result
+## git rev-parse HEAD = e68e5b07bafdef6a4a55932e6312803fa4721a28
+## RECEIPT-TREE = 73de7ead56a35be8dfd2c425130db70e3b1ab34d
+## origin/main  = 90472547cd30d5b0ba7b58250801b2302aa68b98
