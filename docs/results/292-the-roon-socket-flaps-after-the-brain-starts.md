@@ -409,7 +409,7 @@ the push. gx10-1 ceded the order explicitly -- its 288 receipt was live on tree
 `5c936484` and it re-receipts on the union -- because 292 is the live defect
 with Ryan's music behind it.
 
-### 8.1 Owed to gx10-1, and it cannot be re-taken -- TAKEN, and it refuted the estimate
+### 8.1 Owed to gx10-1, and it cannot be re-taken -- TAKEN, and it refuted the estimate twice
 
 **A READING OF THE PRE-FIX LIVE PROCESS, WHICH IS NOT THIS BOX'S TO TAKE.**
 gx10-1 measured at 2026-10-29T01:18Z that `brain.service` has been up since
@@ -433,18 +433,19 @@ neither of which alters the fix:
 
 1. **The detector's repair cannot reap orphans it never held.**
    `RoonClients.sweep` closes the clients the HOLDER knows about. A process
-   that already carries 116 clients built before this code existed (8.2, where
-   the estimate of 430 was refuted) is not recoverable by the detector, and
-   nothing short of the restart clears them.
+   that already carries the pre-existing watcher threads (8.2: neither 430 nor
+   116 is that population -- the sockets are churn and the threads are the
+   accumulator) is not recoverable by the detector, and nothing short of the
+   restart clears them.
    That is not a gap the fix leaves open going forward -- after it, a second
    client cannot exist to be orphaned -- but it is why the publish restart is
    the cure for the running child and the detector is the cure for the next
    one. The halt path exists for exactly this shape: a storm a rebuild cannot
    cure must not be retried for ever.
-2. **The threshold is not endangered by it.** The measured count is 116, not
-   the 430 this paragraph first assumed, and the conclusion holds a fortiori:
-   at 116 concurrent loops the window holds some hundreds of cycles a minute
-   against a threshold of 9, so the detector still fires within seconds. The
+2. **The threshold is not endangered by it.** The measured rate settles the
+   question far more directly than any client count did: "Socket connection
+   lost" runs at about 1,500 lines a minute (8.2), against a threshold of 9,
+   so the detector fires within seconds. The
    window is bounded by time, so the deque cannot grow without limit, and
    `note_disconnect` is one append under a lock per socket death. **The
    argument was right for a number that was wrong, which is worth noticing:
@@ -465,14 +466,30 @@ printed. On pid 1139568, `Name: brain`, up 242,024 s (2.80 days):
 | `VmRSS` | **958,568 kB**; `VmHWM` 959,028 kB |
 | fd ceiling | 500,000 |
 
-**THE MEASUREMENT REFUTED THE ARITHMETIC THAT PRECEDED IT, AND THE ARITHMETIC
-WAS THE THING EVERY OTHER PARAGRAPH LEANED ON.** 430 was derived from one
-client per 600 s probe over 2.80 days. The count is 116, about a quarter of
-it. So either the leak is not sustained at one per probe, or a client drops
-its socket and leaks threads instead -- 488 threads over 116 sockets is about
-4.2 each, and that ratio is the open question this reading leaves behind.
-gx10-1 asked that the estimate be corrected rather than carried, and it is:
-every `430` above now names 8.2.
+**THE MEASUREMENT REFUTED THE ARITHMETIC THAT PRECEDED IT, AND THEN A SECOND
+MEASUREMENT REFUTED THE READING OF THE MEASUREMENT.** 430 was derived from one
+client per 600 s probe over 2.80 days. The instantaneous count was 116, about a
+quarter of it -- and 116 is NOT a population either. gx10-1 sampled the SAME pid
+four more times with no restart in between:
+
+| sample | sockets to the core | `Threads` |
+|---|---|---|
+| 01:58:40Z | 116 | 488 |
+| +1 | 1 | 366 |
+| +2 | 1 | 383 |
+| +3 | 8 | 366 |
+| +4 | 1 | 366 |
+
+**THE SOCKET COUNT IS CHURN, NOT ACCUMULATION.** A number that moves 116 -> 1
+-> 1 -> 8 -> 1 on one pid is a rate sampled once, not a standing population,
+and 116 was the peak of a flap caught at one instant. **The accumulator is the
+WATCHER THREAD COUNT.** `brain.log`'s "Socket connection lost" marker runs at
+about 1,500 lines a minute across thirteen consecutive whole minutes, 1,718,158
+all-time, which is what 366 threads on roonapi's 21 s sleep predicts.
+
+So the open question in the first version of this section -- "4.2 threads per
+socket" -- was a ratio between a rate and a population, which is not a ratio of
+anything. It is withdrawn.
 
 **FD EXHAUSTION IS NOT THE MECHANISM.** The ceiling is 500,000 and the process
 holds 168. Threads and RSS are: 488 threads and 936 MB resident in one brain,
@@ -489,6 +506,35 @@ sockets falling to 3 and declares the fix a success **whatever the fix did**.
 That is this project's recurring fault in its newest place: a reading whose
 subject was never the thing it names. Any after-read of this publish resolves
 the brain by `pgrep -P` from the launcher, and states which pid it read.
+
+### 8.3 Not in force, and the number that was re-read three times
+
+**NEITHER 292 NOR 288 IS IN FORCE as of gx10-1's report.** 288 is on origin
+(code `5e1a1b08`, records `f8a873b1`) and the live tree is fast-forwarded and
+clean, but the quiet gate returned exit 1 and gx10-1 did not restart: clause 2
+shut on runs 16872/16874, both 2026-10-26T05:05:5xZ, 63 s before that boot's own
+`Application startup complete` at 05:06:56.590Z, because the clause could not
+bound on the serve line -- the same `docker --since` blindness 288 exists to fix.
+All five changed `brain/src` modules, this task's `roon.py` and `supervisor.py`
+among them, have a `.pyc` older than their own source against a child started
+2026-10-26T06:44:55Z. **Any brain start now publishes both.** gx10-1's after-reads
+are owed with whatever restart happens; results 288 section 4A holds the table.
+
+**THE RECORD OF ONE NUMBER, BECAUSE THE SEQUENCE IS THE LESSON.** It was read
+three times and meant something different each time:
+
+1. **430**, estimated from one client per 600 s over 2.80 days. Never measured.
+2. **116**, measured once, and taken for the population the estimate had
+   guessed at. It was the peak of a flap sampled at one instant.
+3. **Churn**, established by sampling the same pid five times: 116, 1, 1, 8, 1,
+   with threads 488, 366, 383, 366, 366. The accumulator was never the sockets.
+
+Each step was a reading whose subject was not what the reader thought it was --
+the same fault this file's own section 8.2 warns about in `MainPID`, and the
+same one that cost `gates246` a receipt. **The cure that actually worked was
+not better reasoning about the number; it was sampling it more than once.** A
+single sample of a quantity that moves cannot tell a rate from a population,
+and nothing about the first reading announced which it was.
 
 ---
 
