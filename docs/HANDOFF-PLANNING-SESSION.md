@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 20:27Z: gx10-1 PUSHED 249's data half (4295235d0): only one leg is `error`, '39 of 42' is 39 of 50, the abandon path has NEVER fired (0 abandoned, 0 deferred of 1,016 legs; MAX attempts 2); the two legs are different cases; archive taken. RULED here: both legs retire in production's own `abandoned` shape (no invented `attempts`), each `abandoned_reason` naming the repair and its reading; no re-offer. OPEN ON RYAN: his word on the lag; keeps listening? album play; the 113 delete; the standing five.
+
 ## 2026-10-29 19:30Z: gx10-1 PUSHED 291 step 4 (c4dbb254, docs-only): decision 116's floor is live and on n=10 of his replies the first-clause leg fell 306.6 to 114.8 ms median, 2,207 to 319 p95; text to first audible 1,073 to 914 median, 2,956 to 1,261 p95; TTS first byte flat (588 to 587). A first partial: the window closed at his 18:56Z mute; six truncated-clip turns re-cut out of the before table, both figures published; invariants entry 20. OPEN ON RYAN: his word on the lag; keeps listening? album play; the 113 delete; the standing five.
 
 ## 2026-10-29 19:26Z: gx10-2 DONE 302 (a9e4e393b, LIGHT green, 23 pinning tests, no production change): nothing on the second-pass path tests for speech presence (seven branch conditions, none an energy quantity) and `_emit_final` runs the second pass before `has_speech`, so an empty streaming final becomes a turn; `you` is the console's fallback for a NULL tag, never a binding. gx10-2 NOW 303. OPEN ON RYAN: speech sooner? keeps listening? album play; the 113 delete; the standing five.

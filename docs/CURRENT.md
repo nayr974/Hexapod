@@ -76,7 +76,14 @@ before arming" binds the brief, not the announce.
 1. 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
-2. 249's data half; 248 step 3.
+2. 249's repair on the ruling of 20:27Z (results 249's 5.1 part had three
+   candidates): both legs retire by PRODUCTION's own `abandoned` row shape
+   (`abandoned_after` as `attempts_of` returns it, no invented `attempts`
+   field), each with its own `abandoned_reason` naming the repair, this ruling
+   and its reading ('held', nothing answered, becoming@2026-09-28; real 904.6 s
+   timeout, people@2026-09-12); no re-offer (not a repair; a 47-day-old
+   `ledger` window is not re-integrated). Dry run against the archive first,
+   as the rule says. Then 248 step 3.
 3. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
