@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 10:53Z: gx10-2 DONE 296 step 2 (91629276): the reply window ran from the end of the robot's PREVIOUS reply, so a long answer outlived it; it now waits for the robot to finish speaking and then holds 94 s, a floor from Ryan's measured reply gaps (max 29.7 s, nothing between 30 and 300 s), his 30 s ruling kept as the lower bound. Both boxes hit the weekly usage limit around 06:00Z; agents died after green receipts and the parents pushed their certified trees after the 08:00Z reset. 283 green on gx10-1, push pending. OPEN ON RYAN: the 113 delete; the standing five.
+
 ## 2026-10-29 04:55Z: gx10-2 DONE 293 parts 1 and 3 (6d9bf6ab; LIGHT green): play-by-key picks its action by title (pre-fix fired Start Radio on a permuted page), and the marks row carries what the core offered and what was fired, beyond the 200-char cut. gx10-2 NOW 296 step 2, then 297 step 2, then the album leg. OPEN ON RYAN: the 113 delete; the standing five.
 
 ## 2026-10-29 04:28Z: gx10-1 settled the album row: 1187 was an ARTIST query, whose page truly offers Shuffle and Start Radio and no Play Now; the album Harvest played by browse key (1190), its action titles unrecorded; nothing fired Shuffle and my 04:09Z amendment is withdrawn. The album leg is unblocked for gx10-2: the one-call walk makes play_key's descent and records what the core offered; an artist's play is Shuffle by title, said aloud. OPEN ON RYAN: the 113 delete; the standing five.

@@ -61,7 +61,7 @@ stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 296 step 2 (293 parts 1 and 3 DONE, code 6d9bf6ab: `play_key` picks by title, the marks row carries `offered`, `offered_count`, `action_fired`; publish rides gx10-1's next restart): the `unanswered` window anchored on the robot's speech END, its
+296 STEP 2 DONE (91629276; gates296a LIGHT, 16 paths): the reply window was anchored on the END of the robot's PREVIOUS reply and nothing told it a sentence had started, so during a long answer it expired mid-sentence; now the speaking predicate has a producer, no close reads the window while the robot speaks, and the length is `REPLY_WINDOW_S = max(30, 94.344)` s, the floor from his 10 measured reply gaps (4.4 to 29.7 s) against an empty band to 300 s (results 296's 7.2 part); the recorded exchange is refused pre-fix and taken post-fix. 293 parts 1 and 3 DONE (6d9bf6ab). Both ride gx10-1's next restart. BOTH BOXES HIT RYAN'S WEEKLY USAGE LIMIT about 05:45-06:50Z (agents killed after green receipts, before their pushes; reset 08:00Z; parents pushed the certified trees). 1. 297 step 2 (running): the `unanswered` window anchored on the robot's speech END, its
    length a floor from his reply-gap distribution (results 296).
 2. 297 step 2: the second-pass clip starts at the streaming pass's speech
    onset, the buffer reset at each final (results 297).
