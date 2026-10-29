@@ -17,12 +17,11 @@ lag.** Brief 307's two halves were tested separately and come apart:
 | and this is "a third of the first-clause lag" | **refuted**: a cold open costs single-digit ms; 23 of those 28 cold turns spent ≤ 8.5 ms outside the service |
 | `keepalive_expiry=None` on the brain's client is the fix | **would change nothing**: the SERVER closes the idle connection too, measured |
 
-So **no keep-alive fix is shipped** (section 5: what one would have to be, and
-why it is a bad trade at this price). What ships is the instrument step 1
-ordered once the existing stamps turned out unable to split connect from
-request: four ARRIVING fields on the clause row, baseline filed, and a test
-that pins the mechanism and is seen to fail three ways. The 544.6 ms that
-motivated the brief is still unexplained and is now measurable rather than
+So **no keep-alive fix is shipped** (section 5: what one would have to be, and why it is a
+bad trade at this price). What ships is the instrument step 1 ordered once the existing
+stamps turned out unable to split connect from request: four ARRIVING fields on the clause
+row, baseline filed, and a test that pins the mechanism and is seen to fail three ways. The
+544.6 ms that motivated the brief is still unexplained and is now measurable rather than
 arguable; section 7 names the one candidate left.
 
 ## 2. Step 1: read the client, not the theory
@@ -43,16 +42,15 @@ describes a conversation block, the pool's boundary is 5 s, and a pause between
 two clauses can cross it. Section 3 is re-cut on it.
 
 **Which side closes: both, and the server's close is the binding one.** The TTS
-wrapper is FastAPI and `deploy/tts-qwen3-vc/run_server.py` ends at
-`openai_server.main()` — upstream's entry point, inside the pinned image. That
-file is in the repo as `bench/71/gx10-2/B-openai_server.py.extracted`, whose
-sha256 `92f9208138d4…cf9a8ae` is exactly the sha
-`deploy/tts-qwen3-vc/openai_server-timing.patch` records for
+wrapper is FastAPI and `deploy/tts-qwen3-vc/run_server.py` ends at `openai_server.main()` —
+upstream's entry point, inside the pinned image. That file is in the repo as
+`bench/71/gx10-2/B-openai_server.py.extracted`, whose sha256 `92f9208138d4…cf9a8ae` is
+exactly the sha `deploy/tts-qwen3-vc/openai_server-timing.patch` records for
 `/app/examples/openai_server.py` inside image `sha256:85d459f30d60…dda44d16`
-(faster-qwen3-tts 0.2.6, commit `5ae964a39fadec39141db779f5c5e4768ddd2b22`).
-Its line 618 is `uvicorn.run(app, host=args.host, port=args.port)` — **no
-`timeout_keep_alive` argument** — so uvicorn's default applies, and
-`uvicorn.Config.__init__`'s default read in this venv is **5**.
+(faster-qwen3-tts 0.2.6, commit `5ae964a39fadec39141db779f5c5e4768ddd2b22`). Its line 618 is
+`uvicorn.run(app, host=args.host, port=args.port)` — **no `timeout_keep_alive` argument** —
+so uvicorn's default applies, and `uvicorn.Config.__init__`'s default read in this venv is
+**5**.
 
 That is a file read, so it was driven as a measurement too.
 `bench/307/connection_probe.py` arm C runs **real uvicorn 0.52.4 with real
@@ -61,20 +59,18 @@ and sends a second request: `connection.connect_tcp.started` fires, status 200.
 **The server closed the idle connection, and httpcore noticed and reopened
 cleanly rather than erroring on a stale socket.**
 
-*What this cannot settle:* the container's own uvicorn VERSION is recorded
-nowhere in the repo (the 5 is 0.52.4's, read here). One read out of the image on
-gx10-2 — `docker create`/`cp`/`rm` of the dist-info, never `exec` — settles it,
-and is that box's to run; it cannot change the verdict, since the client's own
-5.0 s already closes every gap over 5 s.
+*What this cannot settle:* the container's own uvicorn VERSION is nowhere in the
+repo (the 5 is 0.52.4's, read here). One read out of the image on gx10-2 —
+`docker create`/`cp`/`rm`, never `exec` — settles it, and cannot change the
+verdict: the client's 5.0 s closes every gap over 5 s.
 
 **The stamps cannot split connect from request.** `ClauseMark` carried
-`t_request_ms` (re-stamped by `TtsTrace.engine_request` at the adapter's HTTP
-call) and `t_engine_first_byte_ms` with nothing between them; the live row's
-clause keys censused at 24 and none named a connection
-(`bench/307/l3_split.py`'s second printed line). So the split was added
-(section 4), and **the baseline is the absence**: on all 137 `tts_trace` rows
-from 2026-10-25T23:15Z the four keys are *missing*, not null, so any reading
-spanning the publish is cut at the first row that has them.
+`t_request_ms` (re-stamped by `TtsTrace.engine_request` at the adapter's HTTP call) and
+`t_engine_first_byte_ms` with nothing between them; the live row's clause keys censused at
+24 and none named a connection (`bench/307/l3_split.py`'s second printed line). So the split
+was added (section 4), and **the baseline is the absence**: on all 137 `tts_trace` rows from
+2026-10-25T23:15Z the four keys are *missing*, not null, so any reading spanning the publish
+is cut at the first row that has them.
 
 ## 3. Step 2: the control, then the rows
 
@@ -104,11 +100,10 @@ in the previous 300 s". Three candidate pools, same 30 turns, same quantity:
 
 Only the first row is 299's published pair and it reproduces exactly, so
 **the control passes and the figure is recovered** — what the brief required
-before reading anything new. But the classification is "his previous TURN was
-over 300 s ago", not "the service had no request", and on the real pool the
-ordering **reverses**: the maximum moves to `later` and the p95 are 122.4
-against 120.6. The 341.4 ms `first` p95 is an artefact of grouping by
-conversation boundary, not by connection state.
+before reading anything new. But the classification is "his previous TURN was over 300 s
+ago", not "the service had no request", and on the real pool the ordering **reverses**: the
+maximum moves to `later` and the p95 are 122.4 against 120.6. The 341.4 ms `first` p95 is an
+artefact of grouping by conversation boundary, not by connection state.
 
 ### 3.2 On the mechanism's own bound, the split dies
 
@@ -118,9 +113,8 @@ the robot's unprompted speech included, stamped `t0_ts +
 clauses[].t_request_ms` — all the brain's own clock, so no cross-box arithmetic
 happens and the ~3 s skew enters nothing (291's part 1.8, by elimination).
 *Completeness control, since a hole invents cold turns:* **135** assistant
-turns with `spoken_ms > 0`, **137** `tts_trace` rows, and **0** spoken
-assistant turns whose `run_id` has no row. `BRAIN_TTS_TRACE` read `1` on the
-live child 4168949 at 22:38:58Z.
+turns with `spoken_ms > 0`, **137** `tts_trace` rows, and **0** spoken assistant turns whose
+`run_id` has no row. `BRAIN_TTS_TRACE` read `1` on the live child 4168949 at 22:38:58Z.
 
 Re-cut at 5 s — the expiry that exists — on 299's 30 turns, where the
 service's own time can be subtracted:
@@ -143,13 +137,12 @@ gx10-2 adds an RTT, not 100 ms.
 
 ### 3.3 His turns since 2026-10-26 05:15:36Z, brain-side
 
-63 turns (`role='user' AND source IN ('voice','web')`, per-source `voice: 63`),
-58 with a timed first clause; **5 excluded by absence of the subject**, not by
-value: `rc00a45c9bcb1` and `rd7c6779a399e` (299's own two, no TTS leg),
-`r253a58b883fe` and `ra69e20e18f68` (no `tts_trace` row), and `r2c6005d2de5a`,
-the 18:40:25.984Z phantom turn results 301 names, whose clause 0 has no first
-byte. L3 (`t_engine_first_byte_ms − t_request_ms`, first clause), split on the
-client's own pool at 300 s:
+63 turns (`role='user' AND source IN ('voice','web')`, per-source `voice: 63`), 58 with a
+timed first clause; **5 excluded by absence of the subject**, not by value: `rc00a45c9bcb1`
+and `rd7c6779a399e` (299's own two, no TTS leg), `r253a58b883fe` and `ra69e20e18f68` (no
+`tts_trace` row), and `r2c6005d2de5a`, the 18:40:25.984Z phantom turn results 301 names,
+whose clause 0 has no first byte. L3 (`t_engine_first_byte_ms − t_request_ms`, first
+clause), split on the client's own pool at 300 s:
 
 ```
 all    n=58 p50=587.5 p95= 984.7 max=1133.3
@@ -157,10 +150,9 @@ first  n= 8 p50=595.7 p95= 737.0 max= 760.9
 later  n=50 p50=586.5 p95=1004.0 max=1133.3
 ```
 
-The service's own first chunk is ~576 ms of that (299 section 1), so L3 is a
-noisy carrier for a 0.4 ms effect and is quoted for the SPLIT, not the level:
-`first` is *below* `later` at p95 here too. Section 7 says what replaces the
-brief's step 4 target.
+The service's own first chunk is ~576 ms of that (299 section 1), so L3 is a noisy carrier
+for a 0.4 ms effect and is quoted for the SPLIT, not the level: `first` is *below* `later`
+at p95 here too. Section 7 says what replaces the brief's step 4 target.
 
 ## 4. Step 3 and step 1's instrument: what was built
 
@@ -202,15 +194,14 @@ sets `keepalive_expiry` without reading section 5.
 
 ## 5. The fix, refused, and what one would have to be
 
-`keepalive_expiry=None` alone is inert: arm C shows the server closing the idle
-connection at its own 5 s and the client reconnecting regardless. A working
-keepalive is therefore the brief's second form — a periodic `GET /health` on the
-same client at an interval **under 5 s** — and at that interval it is **~21,600
-requests a day to buy a measured 0.4 ms of connect**, on a path whose failure
-mode is `TtsError` terminating an utterance. Refused as a bad trade, recorded
-rather than asked, and M3 pins the refusal so the next reader re-opens it on
-purpose. Raising the SERVER's `timeout_keep_alive` is a `deploy/` change on
-gx10-2's box, not this brief's.
+`keepalive_expiry=None` alone is inert: arm C shows the server closing the idle connection
+at its own 5 s and the client reconnecting regardless. A working keepalive is therefore the
+brief's second form — a periodic `GET /health` on the same client at an interval **under 5
+s** — and at that interval it is **~21,600 requests a day to buy a measured 0.4 ms of
+connect**, on a path whose failure mode is `TtsError` terminating an utterance. Refused as a
+bad trade, recorded rather than asked, and M3 pins the refusal so the next reader re-opens
+it on purpose. Raising the SERVER's `timeout_keep_alive` is a `deploy/` change on gx10-2's
+box, not this brief's.
 
 ## 6. Deviations, and six corrections of my own
 
@@ -231,13 +222,21 @@ gx10-2's box, not this brief's.
 5. **The cold-open cost was nearly published as an inference.** "A connect is
    cheap on a LAN" is not a measurement; arm B is, and so is the 2.7 ms turn
    after a 1,602.6 s silence in 299's own data.
-6. **The pool's completeness was assumed for one draft**, in the direction
-   that flatters the refutation: a missing `tts_trace` row invents a cold turn
-   out of a warm one. The control in 3.2 was run because of that.
-7. **"24 of 28 ≤ 8.5 ms" was 23 of 28**, re-derived from `l3_rows.json`
-   joined to `control_299_rows.json` after the figure was written and
-   committed. Commit `410baade` and its message carry the 24; this file and
-   invariant 21 carry the 23, and the receipted tree is the one with the 24 —
+6. **The pool's completeness was assumed for one draft**, in the direction that
+   flatters the refutation: a missing `tts_trace` row invents a cold turn out of
+   a warm one. The control in 3.2 was run because of that.
+8. **My wait fired on the wrong event**: aimed at "origin/main changed", it
+   reported a landing that was another session's `bench/usage/usage_audit.py`,
+   and origin already held two `306`-SUBJECT commits that were planning's. It
+   was re-aimed at the content brief 306 names as its code — the origin blob of
+   `mind/src/mind/taste.py`, which moved at 23:27:02Z.
+9. **Two announcements went to the planning session**, which decision 117 (Ryan,
+   origin 472e53eae) then ruled against: a receipt announces to the OTHER BOX
+   only. Receipt 2's arming line and push went to gx10-2 alone.
+7. **"24 of 28 ≤ 8.5 ms" was 23 of 28**, re-derived from `l3_rows.json` joined
+   to `control_299_rows.json` after the figure was written and committed. The
+   code commit (`e8932870`, renamed from `410baade` by the union rebase) and its
+   message carry the 24; this file and invariant 21 carry the 23 —
    corrected here, not by an amend, which would have voided the running
    receipt.
 
@@ -245,15 +244,14 @@ gx10-2's box, not this brief's.
 
 * **Step 4 is not this file's.** The publish rides tomorrow's planned restart
   after the ~20:40Z +24 h RSS read on brain child 4168949, with 305 and 306.
-* **The after-read replaces the brief's target.** `first` p95 against 341.4 ms
-  is not a quantity the mechanism predicts. What the new stamps answer, on his
-  next day of turns, is the decomposition 299 could only bound:
-  `t_send_headers_ms − t_request_ms` (pool acquisition and connect),
-  `t_response_headers_ms − t_send_headers_ms` (the service and the wire), and
-  `t_engine_first_byte_ms − t_response_headers_ms` (**this process's own read**,
-  after the service has answered). The last is the one candidate left for the
-  544.6 ms — the brain's event loop busy between the response arriving and the
-  adapter reading it — and it has a stamp behind it now, not a story. The
+* **The after-read replaces the brief's target.** `first` p95 against 341.4 ms is
+  not a quantity the mechanism predicts. What the new stamps answer, on his next
+  day of turns, is the decomposition 299 could only bound: `t_send_headers_ms −
+  t_request_ms` (pool acquisition and connect), `t_response_headers_ms −
+  t_send_headers_ms` (the service and the wire), and `t_engine_first_byte_ms −
+  t_response_headers_ms` (**this process's own read**, after the service has
+  answered). The last is the one candidate left for the 544.6 ms — the brain's
+  event loop busy between the response arriving and the adapter reading it. The
   reading is cut at the first row carrying the four keys.
 * **n.** 58 of his turns carry an L3 and only 30 can have the service's time
   subtracted (it needs gx10-2's `tts.timing` log); a cross-box join of the new
@@ -274,26 +272,28 @@ python bench/307/connection_probe.py          # -> connection_probe.json
 ```
 
 `bench/307/` also holds `mutations.txt` (the three runs with their restore
-assertions) and the receipt's four logs.
+assertions) and both receipts' logs.
 
 ## 9. The receipt, and what is on origin
 
-**LIGHT, green, no outage.** Armed through `tools/arm_watcher.sh --task 307
---unit gates307 --ceiling 2400 -- tools/window_receipt.sh <worktree>
-/home/ryan/bench-archive/307 90 --window-minutes 40`. Classifier's reason line,
-verbatim: *"LIGHT: no perception path, no replay-marked test, no shared test
-infrastructure, and nothing collected only by test-overlay"*.
-`RECEIPT end 2026-10-29T22:58:38Z sum-of-exits 0 over 2 gates: lint 0 test 0`
-on tree `0532a84f5ccfe53c5560e107c1cbfd28e78a54ca`, HEAD `410baade`, **dirty 0
-before and after**; 10,906 passed, 16 skipped, 17 deselected, 1 xfailed, the
-span's one file 5 passed in its own per-file invocation. LIGHT **stopped
-nothing**: `pre-state: running TierA=200`, no guard armed, no window on the
-engine, grid CLEAR. Take ref `refs/push-take/receipt-gx10-1-1793316516`, due
-23:26:36Z, announced to both bridge ids after arming. Raw: `bench/307/receipt.txt`, `lint.log`, `test.log`, `gates307.log`.
+**Receipt 1: LIGHT, green, no outage** — `tools/arm_watcher.sh --task 307 --unit
+gates307 --ceiling 2400 -- tools/window_receipt.sh <worktree> ~/bench-archive/307
+90 --window-minutes 40`. Classifier's reason line, verbatim: *"LIGHT: no
+perception path, no replay-marked test, no shared test infrastructure, and nothing
+collected only by test-overlay"*. `RECEIPT end 2026-10-29T22:58:38Z sum-of-exits 0
+over 2 gates: lint 0 test 0` on tree `0532a84f…`, HEAD `410baade` (pre-rebase),
+**dirty 0 both ends**; 10,906 passed, 16 skipped, 17 deselected, 1 xfailed, the
+span's one file 5 passed in its own invocation. LIGHT **stopped nothing**:
+`pre-state: running TierA=200`, no guard armed, no window on the engine, grid
+CLEAR.
 
-**NOTHING IS ON ORIGIN**, which is `938333fe`. The work is one commit,
-`410baade` on branch `task-307` in the worktree, **held** for tomorrow's
-batched restart with 305 and 306 as the brief asks; gx10-2 held a LIGHT window
-(`receipt-gx10-2-1793319906`, to 2026-10-30T00:25:06Z) across the whole of this
-one. A claim about a held commit is unverifiable until it is on origin, so the
-tree id above is what to check it against.
+**THE HOLD WAS RULED AGAINST AND RECEIPT 1 DID NOT SURVIVE IT.** The brief had
+this code ride tomorrow's batched restart, so it was held; the planning session
+then ruled it to origin the same night on the repo's own rule — **origin is not
+the live tree**, the pull is the publish, so landing changes nothing
+operationally while a held commit's claims stay unverifiable. gx10-2's 306 went
+first (`567f669d`; it unblocked more). `task-307` was rebased onto **`7cf2cae2`**
+and **RE-RECEIPTED on the union**, because a rebase bringing code voids the
+receipt before it: tree `0532a84f`'s green says nothing about a tree holding
+their six code paths. Receipt 2's verdict is in this task's DONE, its logs in
+`bench/307/`.
