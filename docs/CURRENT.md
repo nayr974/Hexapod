@@ -44,7 +44,11 @@ on Ryan's word (tokens).
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
   2,956 to 1,261 ms p95; TTS first byte flat at 587 ms. His word on the lag is
-  still owed; the window closed at his 18:56Z mute.
+  still owed. 304 (5ed8290cd): the first-chunk ramp is UNREACHABLE as a flag
+  (`chunk_size` is a per-call constant in the vendored engine); the synthesis
+  lock contended on 4 of 834 requests, median 719 ms when it did; `chunk_size`
+  stays 8. The TTS first byte is now the lag's floor unless a two-call shape
+  is designed.
   289 part 4's census on the new child (twice, 313 s apart,
   identical): 32 `curiosity.view.*` rows, 26 archived, 5 resolved, 1 OPEN; the
   reflective budget holds 8 of 10, so the predicted shed of 32 is refuted and
@@ -89,13 +93,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 304: the speech engine's first chunk on its own box (can the engine ramp
-   `chunk_size`; a smaller FIRST chunk benched against 8 with 291's method and
-   a pre-registered threshold; the whole-synthesis lock counted over the log).
-   From results 299's 5 and 7 parts. Beside it, 300 arm A's RUN (the twenty
+1. 300 arm A's RUN (the twenty
    lines landed, e205b4d8; `ask_verdict.py --repeats 3` against the
    pre-registered thresholds, appended to results 300).
-2. 306 (after 304): the verdict miner reads only what was voiced (the scan's
+2. 306: the verdict miner reads only what was voiced (the scan's
    `where` carries `speech_outcome='spoken'`, `spoken_ms>0` and the live
    session; `spoken_text`'s dead `meta` branches removed). Before the knob is
    offered to Ryan.

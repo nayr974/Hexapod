@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 21:39Z: gx10-2 DONE 304 (5ed8290cd, read-only): the smaller-first-chunk ramp is unreachable as a flag (`chunk_size` is a per-call constant in the vendored engine, zero writers by AST); the synthesis lock contended on 4 of 834 requests, median 719 ms when it did; `chunk_size` stays 8, the voice file untouched. gx10-2 NOW arm A's run, then 306. OPEN ON RYAN: speech sooner? keeps listening? album play; the 113 delete; the standing five.
+
 ## 2026-10-29 21:38Z: gx10-1 DONE 300 arm A (e205b4d8): twenty voiced lines by a stated spread over 2,446 rows (52 days, 19 distinct), production `spoken_text` byte-equal 20 of 20; FOUND the miner's scan has no outcome, duration or session filter and `spoken_text`'s `meta` branches are dead (no such column). gx10-2 runs arm A (confirmed, a step of 300) and gets brief 306 after 304: the miner reads only voiced turns of the live session. The knob stays off. OPEN ON RYAN: speech sooner? keeps listening? album play; the 113 delete; the standing five.
 
 ## 2026-10-29 21:09Z: RYAN on the phantom fix after his 20:58Z turns: "it seems good so far". Both boxes agree the zero over 12 turns is not yet evidence (P 0.159 with no fix); 20 of his turns on the new child reach p<0.05; his ordinary use supplies them, no restart owed. 305's code awaits gx10-1's next restart. OPEN ON RYAN: speech sooner? keeps listening? album play; the 113 delete; the standing five.
