@@ -207,19 +207,50 @@ prepare_ref_clear() {
   say "PREPARED-BASE cleared: $n of ${#PREPARE_REFS[@]} refs under $PREPARE_REF_NS/ existed and were deleted"
 }
 
-#: THE READ, WITH ITS CONDITION SPELLED AND PRINTED EITHER WAY (283 step 1). The
-#: persisted base is used only while `result` is still HEAD -- if the tree has moved since
-#: the prepare, the stored base is about a state nobody is pushing -- and the route says
-#: WHICH base it used in both cases, because "the gate used the right base" is exactly the
-#: claim that was unfalsifiable before this existed.
-prepare_ref_base_for_head() {
-  local stored_result stored_base
+#: THE READ, WITH BOTH CONDITIONS SPELLED AND THE OUTCOME PRINTED EITHER WAY (283 step 1).
+#: `prepare_ref_why` says which condition failed, because "the gate used the right base" is
+#: exactly the claim that was unfalsifiable before this existed, and a silent fallback to
+#: the old computation is the pre-283 behaviour wearing the fix's name.
+#:
+#: (1) `result` IS STILL HEAD. If the tree moved since the prepare, the stored base is
+#:     about a state nobody is pushing.
+#:
+#: (2) **THE RECEIPT IS NOT NEWER THAN THE PREPARE, which the brief did not state and this
+#:     landing's own push found.** The union route's question is "what did the rebase bring
+#:     in SINCE THE RECEIPT" -- that is what the route is for, the one case where a receipt
+#:     survives a rebase. So the stored base is the incoming boundary only when the prepare
+#:     came AFTER the receipt. Prepare first and receipt the rebased tree (which is the
+#:     order this box is forced into when origin has already moved before a receipt is even
+#:     armed) and the stored base makes the rebase's own arrivals look incoming: in my case
+#:     five of gx10-2's commits, CODE, so the route would have answered "the incoming span
+#:     is not docs-only; retake the receipt" about code the receipt had already covered --
+#:     a FULL window refused for nothing. The handle on "when was the receipt" is the one
+#:     argument the route already takes: the receipted TREE. If it is the tree the prepare
+#:     produced, the receipt is on the prepare's output and the computed base is right.
+prepare_ref_why() {
+  local want="$1" stored_result stored_base
   stored_result=$(prepare_ref_read result)
   stored_base=$(prepare_ref_read base)
-  test -n "$stored_result" || return
-  test -n "$stored_base" || return
-  test "$stored_result" = "$(git rev-parse HEAD)" || return
-  printf '%s\n' "$stored_base"
+  if [ -z "$stored_result" ] || [ -z "$stored_base" ]; then
+    printf 'no %s/result or /base exists, so no prepare has run in this worktree since the last push\n' "$PREPARE_REF_NS"
+    return
+  fi
+  if [ "$stored_result" != "$(git rev-parse HEAD)" ]; then
+    printf 'the prepare produced %s and HEAD is %s, so the stored base is about a tree nobody is pushing\n' \
+      "$stored_result" "$(git rev-parse HEAD)"
+    return
+  fi
+  if [ "$(git rev-parse "$stored_result^{tree}")" = "$want" ]; then
+    printf 'the receipted tree %s IS the tree the prepare produced, so the receipt came AFTER the rebase and what the rebase brought in is already certified -- the incoming boundary is origin/main and not that base\n' "$want"
+    return
+  fi
+  printf ''
+}
+
+prepare_ref_base_for_head() {
+  local want="$1"
+  test -z "$(prepare_ref_why "$want")" || return
+  prepare_ref_read base
 }
 
 assert_code_subtrees_match() {
@@ -1682,7 +1713,7 @@ do_push_docs_union() {
   #: which one it used. `$mb` is kept and PRINTED BESIDE IT rather than dropped, because
   #: the two agreeing is the normal case (nobody prepared) and the two DIFFERING is the
   #: whole defect: the difference is the span that was invisible.
-  prepared=$(prepare_ref_base_for_head) || prepared=""
+  prepared=$(prepare_ref_base_for_head "$want") || prepared=""
   if [ -n "$prepared" ]; then
     base="$prepared"
     say "union base: the PERSISTED pre-rebase base $base from $PREPARE_REF_NS/base"
@@ -1691,8 +1722,10 @@ do_push_docs_union() {
     say "  computed-today base would have been $mb -- $(test "$base" = "$mb" && echo 'the same commit' || echo 'A DIFFERENT COMMIT, and the span between them is what a recomputed base cannot see')"
   else
     base="$mb"
-    say "union base: computed here, $base (merge-base HEAD origin/main); no usable"
-    say "  $PREPARE_REF_NS/result for this HEAD, so this route computes as it did before 283"
+    say "union base: computed here, $base (merge-base HEAD origin/main), because"
+    say "  $(prepare_ref_why "$want")"
+    say "  -- so this route computes the base as it did before 283, which is the right"
+    say "  answer for this shape and not a fallback nobody noticed"
   fi
   union_verdict "$base" origin/main
   inc=$?

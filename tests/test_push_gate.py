@@ -2881,12 +2881,19 @@ def test_THE_UNION_ROUTE_USES_THE_PERSISTED_BASE_AND_SEES_THE_REAL_COUNT(work):
     nothing. The arm therefore asserts the COUNT and the named path, never the
     exit code, because the exit code is the thing that did not discriminate.
     """
+    #: **THE RECEIPT IS TAKEN BEFORE ORIGIN MOVES, which is the real sequence and
+    #: the route's whole reason to exist**: a receipt, then a rebase that brings
+    #: only docs, then this route rather than a re-receipt. Taking the tree id
+    #: after the prepare instead (my first version) is the OTHER shape, and it is
+    #: `test_A_RECEIPT_TAKEN_ON_THE_PREPARES_OWN_OUTPUT_...`'s subject.
     commit_docs(work, "mine")
+    receipted = git(work, "rev-parse", "HEAD^{tree}")
     land_on_origin(work, code=False)
     prep = gate(work, "--prepare")
     assert prep.returncode == 0, prep.stdout + prep.stderr
-    tree = git(work, "rev-parse", "HEAD^{tree}")
-    got = gate(work, "--push-docs-union", tree)
+    assert receipted != git(work, "rev-parse", "HEAD^{tree}"), (
+        "the rebase brought nothing in, so this arm is not about the union route")
+    got = gate(work, "--push-docs-union", receipted)
     assert got.returncode == 0, got.stdout + got.stderr
     assert "incoming paths (1)" in got.stdout, got.stdout
     assert "docs/other.md" in got.stdout, got.stdout
@@ -2988,3 +2995,39 @@ def test_THE_PREPARED_BASE_REFS_ARE_PER_WORKTREE_AND_NOT_SHARED(work, worktree):
     assert prepared(work, "base") == "", (
         "the prepared base is visible from the MAIN checkout: the namespace is "
         "shared and two concurrent prepares would overwrite each other")
+
+
+def test_A_RECEIPT_TAKEN_ON_THE_PREPARES_OWN_OUTPUT_DOES_NOT_USE_THE_STORED_BASE(work):
+    """**THE SECOND CONDITION, WHICH THE BRIEF DID NOT STATE AND MY OWN PUSH FOUND.**
+
+    The union route asks "what arrived SINCE THE RECEIPT" -- it is the one case
+    where a receipt survives a rebase -- so the stored base is the incoming
+    boundary only when the prepare came AFTER the receipt. Prepare first and
+    receipt the rebased tree (the order a box is forced into when origin has
+    already moved before the receipt is armed) and the stored base makes the
+    rebase's own arrivals look incoming. Here they are CODE, so the route would
+    have refused a legitimate push with "retake the receipt" -- a FULL window,
+    about code the receipt had already covered.
+
+    The discriminator is the argument the route already takes: if the receipted
+    TREE is the tree the prepare produced, the receipt is on the prepare's own
+    output. Driven with CODE arriving, because that is the refusal it prevents.
+    """
+    commit_docs(work, "mine")
+    land_on_origin(work, code=True)
+    prep = gate(work, "--prepare")
+    assert prep.returncode == 0, prep.stdout + prep.stderr
+    assert "incoming verdict 3" in prep.stdout, "the fixture did not land code"
+    #: THE RECEIPT IS TAKEN HERE, on the prepare's output, which is the whole
+    #: condition: the tree id handed to the route is this one.
+    receipted = git(work, "rev-parse", "HEAD^{tree}")
+    got = gate(work, "--push-docs-union", receipted)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "union base: computed here" in got.stdout, got.stdout
+    assert "IS the tree the prepare produced" in got.stdout, got.stdout
+    assert "incoming paths (0)" in got.stdout, got.stdout
+    #: AND THE EMPTY SPAN IS THE TRUE ANSWER HERE, said by the tool rather than
+    #: inferred: base and head are the same commit, so nothing arrived SINCE the
+    #: receipt. This is the arm results 251 recorded as harmless, now in words.
+    assert "origin did not move" in got.stdout, got.stdout
+    assert "ON ORIGIN" in got.stdout
