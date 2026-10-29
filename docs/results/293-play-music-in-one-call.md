@@ -447,3 +447,477 @@ file, and it is recorded here rather than done inside another task's pin.
 
 Recorded in `docs/results/290-...` section 4.6 together with 290 step 3's,
 because the two landed in one commit on one tree.
+
+---
+
+# gx10-1, step 5: HE IS RIGHT AND THE ROBOT WAS RIGHT, IN ONE TURN, ABOUT TWO DIFFERENT TOOLS
+
+Brief 293's amendment (2026-10-29 03:58Z, Ryan's words: "it was able to play -
+but ask gx10-1 to read the transcript it complained that it didn't work as
+expected offering shuffle instead of playing"). A READ: no unit restarted, no
+music played from here, nothing fast-forwarded. All figures below are measured
+by this agent on gx10-1 against
+`sqlite3 'file:/home/ryan/.local/share/hexapod/hexapod.db?mode=ro'` unless
+marked otherwise; gx10-1's clock is `Etc/UTC` and every stamp is as the store
+holds it. Code is cited by `file:line` re-resolved against `origin/main`
+`be4d88bd`, blob named at each citation.
+
+## 11. THE VERDICT: NOTHING LIED. `roon_play_music` FAILED TWICE AND `roon_play` PLAYED, AND BOTH ARE THE SAME TURN
+
+**`roon_play_music` reported failure about ITSELF and was telling the truth;
+the music came from the model's own fallback to `roon_play`.** There is no
+field in any of the four rows that is false. The contradiction the brief asked
+to settle is not a lying field -- it is **one turn with four tool calls, two
+of which refused and one of which played**, and Ryan and the robot each
+reported a different half of it.
+
+**The turn: `run_id` `r2807ffffddba`, session `reachy`, 03:50:20.042Z to
+03:50:48.093Z.** `turns` 12155 (`role=user`, `speaker_1`, `source=voice`):
+
+> yeah can you try putting some music on in the office again
+
+`ledger` `source='gateway'` id 3503222, `event: tool_loop`: `tools_offered 23`,
+**`iterations 4`, `calls 4`, `max_iterations 8`, `cap_hit 0`,
+`final_no_tools 0`, `ms 5970`.** For the comparison the brief was written
+against, results 290 section 1.5's churn turn was `iterations 8/8`,
+`cap_hit true`, `final_no_tools true`, `ms 28537` inside a 77,671 ms turn,
+nine spoken fragments and nothing played. **This turn: 4 of 8 calls spent,
+5,970 ms of tool time, 7 chunks, `spoken_ms` 23,860, and music.**
+
+### 11.1 The four rows, every field, as `tool_calls` holds them
+
+All four `writer = brain.turn`, all four `run_id = r2807ffffddba`, all four
+`error` column EMPTY (the refusals are inside `result`, which is the shape
+`_refusal` writes; `tool_calls.error` is for a raise, and nothing raised).
+
+| id | ts (Z) | name | ms | `ok` | `reason` |
+| --- | --- | --- | --- | --- | --- |
+| 1187 | 03:50:26.967 | `roon_play_music` | 2560 | **false** | `action_missing` |
+| 1188 | 03:50:33.618 | `roon_play_music` | 1460 | **false** | `action_missing` |
+| 1189 | 03:50:40.214 | `roon_browse` | 1598 | true | -- |
+| 1190 | 03:50:44.833 | `roon_play` | 352 | **true** | -- |
+
+**Row 1187 -- THE SHUFFLE ROW, and it is the whole of his report.**
+`arguments` `{"zone": "Office", "query": "something good", "type": "artist"}`.
+`result`: `ok false`, `reason action_missing`, `browse_retried false`,
+`browse_state answered`, `browse_calls 8`,
+`browse_ms [2157, 50, 50, 50, 101, 51, 50, 50]`, and the error verbatim and
+complete (129 chars, uncut):
+
+```
+ActionMissingError: the core offered no 'Play Now' for 'Something Good':
+'Shuffle' (hint 'action'), 'Start Radio' (hint 'action')
+```
+
+**Row 1188.** `arguments` `{"query": "Neil Young", "type": "artist",
+"zone": "Office"}`. `ok false`, `reason action_missing`,
+`browse_retried false`, `browse_state answered`, `browse_calls 6`,
+`browse_ms [1207, 50, 50, 51, 50, 50]`, error (**200 chars, CUT -- see 11.5**):
+
+```
+ActionMissingError: the core offered no actions under 'Neil Young':
+'Play Artist' (hint 'action_list'), 'After the Gold Rush' (hint 'list'),
+'After The Gold Rush (SHM-CD)' (hint 'list'), "American St…
+```
+
+**Row 1189, the model's own recovery.** `roon_browse` with
+`path ["Library", "Artists", "Neil Young"]`, `limit 12`: `ok true`,
+`count 20`, `count_from "core"`, `shown 12`, `start 0`, `filter ""`,
+`scanned 13`, `more true`, `browse_state answered`, `browse_calls 30`. Its
+first item is `{"key": "browse:3:78:0", "title": "Play Artist",
+"subtitle": "", "hint": "action_list"}` and items 1..11 are albums, every one
+`hint "list"`. **This is 287/293's `filter`/`start` answer doing exactly what
+part 6 built it for, on its first live use.**
+
+**Row 1190 -- THE PLAY.** `arguments` `{"key": "browse:3:78:9",
+"zone": "Office"}` -- item 9 of row 1189's own list, `"Harvest"`, `hint
+"list"`. `result` `{"ok": true, "zone": "Office", "played":
+"browse:3:78:9"}`, `ms 352`.
+
+**`ok: true` ON THAT ROW IS A READING AND NOT A HOPE, AND THAT IS NEW
+TONIGHT.** Results 290 section 1.3 and this file's own part 3.1 record that
+`play_key` used to discard the action's answer, so `ok: true` meant "we sent a
+browse". It no longer does: `play_key` fires through `_fire`
+(`brain/src/brain/integrations/roon.py:1843`, blob `8db163e0`), which calls
+`fire_action` (`:1089-1111`) and returns `ACTION_CONFIRMED` only when the core
+answered that browse with a mapping, raising `PlayUnconfirmedError` otherwise
+(`:1844-1847`). **Row 1190 is `ok: true`, so the core answered the action.**
+It is **the first `ok: 1` play row in the record**: all-time census by name,
+`SELECT name, COUNT(*), SUM(json_extract(result,'$.ok')=1) FROM tool_calls
+WHERE name LIKE 'roon%' GROUP BY name` -- `roon_play` **1 of 13**,
+`roon_play_music` **0 of 2**, `roon_search` 6 of 34, `roon_browse` 2 of 4,
+`roon_zones` 11 of 11, `roon_now_playing` 3 of 3, `roon_transport` 0 of 2.
+
+### 11.2 The robot's own reply, verbatim and complete
+
+`turns` 12156, `role=assistant`, `ts 2026-10-29T03:50:48.093Z`, `turn_seq
+10125`, `speech_outcome spoken`, `spoken_ms 23860`, `chunks 7`:
+
+```
+[EMOTION:happy] [LOOK:ryan] On it.
+
+[EMOTION:thinking] It found "Something Good" but wouldn't just start it, only
+shuffle or radio. Let me try a real play.
+
+[EMOTION:thinking] It's listing albums instead of starting. Let me grab one
+directly.
+
+[EMOTION:happy] Harvest is going in the office. Took the long way round -- it
+kept offering me shuffle instead of just playing it.
+```
+
+**Every clause of that is true of the rows.** "It found 'Something Good' but
+wouldn't just start it, only shuffle or radio" is row 1187's error string,
+item for item. "It's listing albums instead of starting" is row 1188's. "Harvest
+is going in the office" is row 1190. **The robot said it PLAYED**; what Ryan
+heard as the complaint is the robot narrating the two refusals on its way
+there, in the same breath. His "it complained that it didn't work as expected"
+and his "it was able to play" are both quotations of this one reply.
+
+### 11.3 THE ONE FALSE SENTENCE IN THE RECORD IS THE ROBOT'S OWN, TWO TURNS LATER, AND NO FIELD PRODUCED IT
+
+He asked (`turns` 12160, 03:51:51.733Z): "thank you. what do you mean by it
+kept offering me shuffle". The reply (`turns` 12161, 03:51:57.848Z,
+`run_id rf7ddc2306dc4`, `spoken`):
+
+```
+[EMOTION:thinking] [LOOK:ryan] When I asked it to play Harvest, it came back
+with a list of albums instead of a way to start it. And the one thing it did
+offer was radio or shuffle. So I had to pick the album out, then go back and
+say play that, instead of it just starting on the first try. [EMOTION:curious]
+Probably it couldn't tell what I meant by the title, so it gave me options.
+```
+
+**That is wrong in two places, and both are the model's reconstruction, not a
+field.** It never asked the core to play Harvest and got shuffle: the shuffle
+offer was for a DIFFERENT item (`Something Good`, row 1187) and the album list
+was for a different query again (`Neil Young`, row 1188), six seconds apart.
+And "probably it couldn't tell what I meant by the title" is a guess that the
+rows refute -- both refusals carry `reason: action_missing` with
+`browse_state: answered`, which is the core answering and offering no such
+action, not the core failing to match a title (`no_results` is that slug, and
+neither row carries it). **Filed as the memory rule's own shape: this is a
+RECONSTRUCTION PRESENTED AS RECORD, and the instrument that settles it is the
+`tool_calls` row, which held the truth the whole time.** Nothing is owed to
+Ryan here beyond the sentence above; no tool is at fault for it. (Also in the
+window: `turns` 12157 at 03:51:03.742Z, `source=overheard`, `run_id` empty --
+"thank you. can you give me more details on that" -- which is brief 297's
+phantom-Thank-you subject and is not step 5's.)
+
+## 11.4 TITLE OR POSITION: BOTH, IN ONE TURN, BY TWO DIFFERENT TOOLS -- AND THE TITLE RULE IS WHAT SAVED IT
+
+This is the brief's hypothesis and it is **confirmed in the exact form it
+feared, with the fear landing on the other tool.**
+
+**`roon_play_music` chooses the action BY TITLE.**
+`brain/src/brain/integrations/roon.py:1749-1752` (blob `8db163e0`,
+byte-identical in the live tree -- `git hash-object` on
+`/home/ryan/Repos/Hexapod/brain/src/brain/integrations/roon.py` returns the
+same hash):
+
+```python
+wanted = str(action).strip().lower()
+chosen = next((a for a in actions
+               if str(a.get("title") or "").strip().lower() == wanted),
+              None)
+```
+
+and when that misses, `:1758-1760` raises `ActionMissingError` naming the page.
+**Row 1187's action list was `['Shuffle', 'Start Radio']`, 2 of 2 hint
+`action`, and `Shuffle` was at INDEX 0.** So the by-position fallback the code
+comment at `:1753-1757` explicitly refuses ("`Play Now` sat at index 0 in all
+three of gx10-1's runs, so falling back to position would work today and would
+play `Add Next` the first day a core orders them differently") **would have
+fired SHUFFLE on Ryan's office speaker and reported `ok: true` with
+`action: "Play Now"` on the row.** The brief's hypothesis -- "a list that opens
+on a shuffle entry fires the wrong thing while reporting success" -- is the
+measured shape of this very row, and the title rule is the only reason it did
+not happen. `test_THE_ACTION_IS_CHOSEN_BY_TITLE_AND_NEVER_BY_POSITION` (part 5)
+was not a hypothetical.
+
+**`roon_play` / `play_key` chooses the action BY POSITION, and that is the call
+that played.** `roon.py:1823` and `:1837` are both `first = items[0] if items
+else None`, the hint test at `:1839-1842` checks only that `first`'s hint is
+`action`, and `:1843` fires it:
+
+```python
+state = self._fire(zone, api, opts, first, f"the item behind {key}")
+```
+
+**So the music that came out of the Office speaker at 03:50:44.833Z was index 0
+of whatever `Harvest`'s action level offered, unchecked against any title.** It
+was right this time -- Ryan heard Harvest, which is his word and the only
+instrument for it -- and it is right by luck of ordering, which is precisely
+the fault part 5 took out of the one-call path and left standing in the
+by-key path. **ASYMMETRY, NAMED: the tool 293 built is title-safe and refused;
+the tool it steps back from is position-blind and succeeded.** One of the two
+is wrong and it is not the one that refused.
+
+### 11.4a TWO ACTION SHAPES THE RECORD DID NOT HAVE, MEASURED OFF HIS OWN CORE
+
+`ACTION_TITLES_OBSERVED` (`roon.py:471`) is `('Play Now', 'Add Next', 'Queue',
+'Start Radio')`, read off results 290 section 2.7 -- **which measured a TRACK
+and only a track** (43 of 43 items under `Tracks` hint `action_list`). Ryan's
+two rows add the shapes nobody had:
+
+| item asked for | level the walk stopped on | items, with hints | refusal site |
+| --- | --- | --- | --- |
+| `Something Good`, `type="artist"` (row 1187) | an action level | **2 of 2 hint `action`: `Shuffle`, `Start Radio`** | `play_music`'s title miss, `roon.py:1757-1760` |
+| `Neil Young`, `type="artist"` (row 1188) | the artist's own page | **`Play Artist` (hint `action_list`) + 19 siblings hint `list`**, 20 by the core's own `list.count` (row 1189, `count_from "core"`) | `walk_to_actions`'s `len(items) != 1`, `roon.py:1664-1667` |
+
+**`Play Now` is not universal. It was ABSENT from both of his items** -- absent
+meaning the core answered and did not offer it (`browse_state: answered` on
+both rows), not unmeasured. So `roon_play_music(type="artist")` cannot play
+anything today: an artist page has 20 items, and `walk_to_actions` descends
+only a level of exactly ONE item (`roon.py:1663-1677`), so `Play Artist` --
+which is sitting right there at index 0 of row 1189's own answer, hint
+`action_list`, the action list the walk wanted -- is unreachable because it has
+siblings. **The two refusals are two different sites and want two different
+fixes**, and conflating them would get one of them wrong:
+
+1. **row 1187's site** is the title match: the fix is a declared PREFERENCE
+   ORDER over play-ish titles, by title, with the chosen one on the row and in
+   the robot's words -- never index 0. `Shuffle` IS a play for an artist; it is
+   not `Play Now` and the robot must say which it fired.
+2. **row 1188's site** is `walk_to_actions`'s single-item rule: an
+   `action_list` among `list` siblings is a legible entry and not a guess, and
+   entering it is still "a read, not a build" (results 290 section 2.10). This
+   is NOT the album hole part 4 refuses to guess at -- there is no choosing
+   here, the core named the action list.
+
+Both are gx10-2's, from these rows and not from the transcript, which is what
+the amendment asked for.
+
+## 11.5 A FAULT OF THE LANDING'S OWN INSTRUMENT: THE REFUSAL'S PAGE IS CUT AT 200 CHARS, SO THE ROW DOES **NOT** CARRY THE UNREAD LEVEL
+
+Part 4 of this file says, as its whole answer to the album hole: "the first
+album ask on the live robot **writes the missing page into its own `tool_call`
+row**, through the error string, with no probe run and no further click from
+Ryan". **Measured on row 1188, that is false.**
+
+- `_shape` (`roon.py:1684-1699`) bounds the page at `BROWSE_OFFERED_MAX = 20`
+  titles-with-hints and appends "and N more" -- for 20 album titles that is
+  well over a thousand characters.
+- `_refusal` (`roon.py:2433`) passes the message through `sanitize_error`.
+- `sanitize_error` (`brain/src/brain/integrations/base.py:135`, blob
+  `19ff35fa`) ends `if len(text) > limit: text = text[: limit - 1].rstrip() +
+  "…"` at `:151-153`, with `limit = ERROR_CHARS = 200` (`base.py:107`).
+
+**`SELECT length(json_extract(result,'$.error')) FROM tool_calls WHERE id =
+1188` is exactly 200.** Four of the twenty titles survived and the fourth is
+cut mid-word (`"American St…`). Row 1187 survived only because its page was two
+items and 129 chars. **So the "the refusal is the instrument" design in part 4
+is defeated by a cap written for a different purpose** -- `ERROR_CHARS`'s own
+comment says it exists so that "a stack of nested exception text on the
+model's Self block" stays short, which is a reason about `last_error` on a
+probe row and says nothing about a page census riding the same field.
+
+**And the control is in the same turn, which is how I know this is a fault and
+not a quibble: the only COMPLETE reading of that artist page in the record came
+from `roon_browse` (row 1189), not from the refusal built to capture it** -- 12
+items with keys, titles, subtitles and hints, plus the core's own `count 20`.
+The model recovered the measurement by hand. **Owed to gx10-2: the page census
+must not ride `error`.** It belongs in its own structured field on the result
+(`offered: [{title, hint}, ...]`, with the core's `count`), which is also the
+only form a census can query -- a truncated prose string cannot be grouped by
+anything. Until that lands, **no `action_missing` row should be read as a
+complete record of the level it stopped on**, and part 4's claim is amended
+here rather than left standing.
+
+## 11.6 `roon_now_playing` AFTER THE PLAY: ABSENT, AND ABSENT IS NOT ZERO
+
+The amendment asks for "the `roon_now_playing` row after it". **There is none.**
+`SELECT ... FROM tool_calls WHERE name LIKE 'roon%' AND ts >=
+'2026-10-29T03:23:03'` returns exactly the four rows in 11.1 and no fifth; the
+latest `roon_now_playing` row in the store all-time is id 1147 at
+**2026-10-28T15:35:17.440Z** (`{"zone": "Bedroom", ... "state": "paused",
+"title": "Sweet Spot"}`), which is the day before and a different zone.
+**The model never called it.** So the one instrument in the stack that could
+have corroborated Harvest from the core's side was not used, and the
+confirmation in 11.1 rests on `fire_action`'s answered browse plus Ryan's ears
+-- which is what part 3.1 said the latch exists to force, and it was never
+armed because nothing went unconfirmed.
+
+**Consequence for the latch, stated so a later census is not misread:**
+`_unconfirmed` was cleared by row 1190's confirmed fire (`_fire`,
+`roon.py:1620-1623`) and was never set; `play_unconfirmed` still has **0
+observations over 1 fired action**, which is a denominator of one and not
+evidence about the state. Rows 1187 and 1188 raised before any action was
+fired, so they could not latch either.
+
+## 11.7 THE LANDING IS IN FORCE, PROVED BY DATAFLOW AND NOT BY PROSE
+
+Not from `.pyc` mtimes and not from the live tree's pointer:
+`git log -S'action_missing' origin/main -- brain/src/brain/integrations/roon.py`
+returns exactly ONE commit, **`ad09c832`** ("290 step 3 and 293 (gx10-2)"), so
+the slug exists nowhere before this landing. **Rows 1187 and 1188 carry
+`reason: "action_missing"`, and rows 1187-1190 carry `browse_state` and
+`browse_calls`.** A row cannot carry a slug the running code does not spell.
+The live blob and `origin/main`'s blob for `roon.py` are both `8db163e0`, so
+the citations above resolve against the code that wrote these rows. 23 tools
+offered on the turn (`tool_loop` id 3503222) matches results 290 section 5.6's
+read of `/health.tools.count` on this child.
+
+## 11.8 What step 5 owes nobody, and what it hands on
+
+Nothing is blocked. The read is complete: the brief asked for the rows, the
+reply text, and which of three the finding is, and the answer is **a fourth
+thing the brief's list did not contain** -- not "a wrong action chosen", not "a
+right action misreported by the model", not "an unanswered action read as
+failure". It is **a correct refusal by a title-safe tool, a correct success by
+a position-blind tool, and a correct narration of both**, with the model's
+later paraphrase (11.3) the only untrue sentence anywhere.
+
+To gx10-2, from the rows: 11.4a's two refusal sites (a declared title
+preference order; an `action_list` with siblings is enterable) and 11.5's
+structured `offered` field. To the planning session: part 4's "the refusal
+writes the page onto the row" is amended by 11.5 and `ACTION_TITLES_OBSERVED`
+is a TRACK's list, not the core's.
+
+## 11.9 Faults and doubts of my own, in step 5
+
+- **I went looking for a lying field and there was not one.** The brief's
+  interesting case ("both he and the robot may be right; name exactly which
+  field lied") is a hypothesis I had to be willing to return empty on, and the
+  pull toward finding a liar was real: the candidate I nearly filed was row
+  1190's `ok: true` on the old "it means we sent a browse" reading. I read
+  `play_key` to `_fire` to `fire_action` before writing it down and the reading
+  had changed under this very landing. **A field that USED to lie is not a
+  field that lied.**
+- **My first attempt at the `tool_loop` row read NULL on every column and I
+  nearly reported the turn's cap as unmeasured.** I queried
+  `source='model_gateway'` on the strength of its name and got 19 rows of
+  NULLs; `cap_hit`'s writer is `source='gateway'`
+  (`brain/src/brain/turn/engine.py:4742`, `TOOL_LOOP_SOURCE`). I found it by
+  grepping for the WRITER rather than guessing a second source. A NULL column
+  is not a zero and `source=` is not a guess.
+- **`roon_now_playing`'s absence is reported as ABSENT and I checked the
+  unbounded count beside it** (3 all-time, 3 `ok`) rather than printing a bare
+  0 for the window, because a zero from a blind query and a zero from a query
+  that works read identically.
+- **I did not measure what Harvest's action level offered.** Row 1190 fired
+  index 0 and the row records neither the titles nor the index, so "it was
+  right by luck of ordering" is an inference from 11.4's code reading plus
+  Ryan's word, not a measurement of that level. The discriminator does not
+  exist today; it is the structured `offered` field in 11.5, on `roon_play`
+  too.
+- **The `query` the model sent in row 1187 was its own invention** ("something
+  good" for "put some music on"), which produced a composition titled
+  `Something Good` and the shuffle page. That is a prompt question and not a
+  tool question, and I am recording it rather than ruling on it: nothing in
+  the rows says what he wanted, and "put some music on" has no referent a tool
+  can resolve.
+- **Scratch:** `/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/293-step5/`
+  (marker: `293 step 5, gx10-1, 2026-10-29`), worktree `/home/ryan/wt-293s5`
+  on `wt/293-step5`. Nothing written under `bench/`: every figure here is a
+  query or a `git show`, quoted in the section that uses it.
+
+## 11.10 The receipt
+
+**None, and that is the rule's answer, not a shortcut.** This commit's paths
+are one file under `docs/results/`: docs-only by the COMMIT's paths, so
+`tools/push_gate.sh --push-docs` and no receipt. Results files numbered 176+
+are `make lint` inputs since 179, so this file is one and the union lint is
+what covers it; the lint's own line is immediately below.
+
+`make lint` on the worktree `/home/ryan/wt-293s5` (`UV_PROJECT_ENVIRONMENT`
+the live venv, `UV_NO_SYNC=1`, `PYTHONPATH` over all four of its `src` dirs),
+verbatim, **rc 0 on all three commands**:
+
+```
+ruff check .                  All checks passed!
+tools/shadow_lint.py          shadow-lint: 687 files clean, from git ls-files
+                              (tracked files only; untracked are never linted);
+                              2 line(s) carry `# shadow-lint: ignore`
+tools/record_check.py         record-check: 121 brief(s) and 111 results
+                              file(s) numbered 176+, 50 audit row(s), 37
+                              mind/social knob(s), 45 section(s) in
+                              docs/architecture/personality.md
+                              record-check: clean
+```
+
+`brain.__file__` asserted inside the worktree before trusting that run
+(`/home/ryan/wt-293s5/brain/src/brain/__init__.py`). **No suite was run and
+none is quoted as a gate**: this step changed no code, so there is nothing for
+one to pin.
+
+### 11.11 THE PUSH IS HELD, READ BY ME AT THE MOMENT OF PUSHING
+
+`git ls-remote origin 'refs/push-take/*'` run by this agent at
+**2026-10-29T04:07:43Z** (`date -u` in the same call), rc 0, verbatim and
+complete -- ONE ref on origin:
+
+```
+04fcfcc44ee79a0925cf9ac87ca4eeaa3027fd7a  refs/push-take/receipt-gx10-2-1793252933
+```
+
+`date -u -d @1793252933` is **2026-10-29T05:48:53Z**, so the ref is gx10-2's
+and unexpired at the read; exactly one ref exists, so nothing newer has
+replaced it and nothing older is lingering beside it. The relayed due time was
+05:46:53Z and the ref's own stamp is 05:48:53Z -- a two-minute difference I am
+recording rather than reconciling, because **the ref is the mechanism and the
+message is the courtesy**, and both readings say held.
+
+**So this section is COMMITTED AND NOT ON ORIGIN.** The release signal is that
+ref's ABSENCE from a fresh `ls-remote` read immediately before the push, taken
+by whoever pushes and never inferred from this sentence or from the hold's due
+time having passed.
+
+## 11.12 THE BRIEF'S 04:09Z AMENDMENT IS WRONG IN THREE PLACES, AND gx10-2 MUST NOT BUILD THE ALBUM LEG FROM IT
+
+Written after this section's measurements, against two commits that reached
+origin while this was being recorded: `066608f5` (brief 293's amendment,
+04:09Z) and `8831f137` (the planning session's correction, 04:19Z, which asks
+exactly the two questions below and parks the album leg pending them). **The
+answers are in 11.1-11.5 above; collected here because the brief is what
+gx10-2 reads.**
+
+**1. "the action list for his ALBUM offered `Shuffle` at index 0" — IT WAS NOT
+AN ALBUM.** Row 1187's own `arguments` are
+`{"zone": "Office", "query": "something good", "type": "artist"}` (11.1).
+`type="artist"`, and the item was titled `Something Good`. Neither of Ryan's
+two asks tonight was an album or a track; both were `artist`. So that action
+list is an **artist result's** action page and says nothing about an album's,
+and the album leg cannot be built from it. (The album's own action level is
+settled separately in `docs/results/290-...` section 6.10, from row 1190.)
+
+**2. "`action_missing`'s page is cut at 200 chars, so the absence is not a
+reading" — TRUE OF ROW 1188, NOT OF ROW 1187.** `sanitize_error` truncates
+only above its limit (`base.py:151-153`, `limit = ERROR_CHARS = 200` at
+`:107`). Measured: `length(json_extract(result,'$.error'))` is **129 for row
+1187** and **200 for row 1188**. Row 1187 is 71 characters short of the cap,
+and `_shape` (`roon.py:1684-1699`) appended no `", and N more"`, so the level
+held exactly the two items named. **"No `Play Now`" on row 1187 is a real
+absence over a complete page, 2 of 2 items of 2 offered, `browse_state:
+"answered"`.** The correction at 04:19Z was right to refuse the inference and
+wrong about which row carries it; 11.5's truncation fault is row 1188's alone.
+
+**3. "so it fired `Shuffle` and reported success" — NOTHING FIRED `Shuffle`.**
+This is the one that would cost real work, and it is false three ways.
+Row 1187 raised `ActionMissingError` at `roon.py:1757-1760`, which is **before**
+`_fire` at `:1761` — the refusal path never reaches an action, and the row's
+own `ok: false` / `reason: action_missing` says so. The call that fired was
+row 1190, `roon_play{"key": "browse:3:78:9"}`, and `browse:3:78:9` is item 9
+of row 1189's answer: **`{"title": "Harvest", "subtitle": "Neil Young"}`**.
+What came out of the speaker was Harvest, which is Ryan's word ("it was able to
+play") and the robot's own ("Harvest is going in the office", `turns` 12156,
+11.2) and `fire_action`'s answered browse. **`Shuffle` was offered on a
+different item, six seconds earlier, and declined.** A reader of the amendment
+would conclude the robot played the wrong thing in Ryan's office; it played
+the right thing by the wrong mechanism, which is a different defect with a
+different fix.
+
+**WHAT SURVIVES THE CORRECTION, AND IT IS THE PART WORTH KEEPING.** The
+amendment's item (1) — **`play_key` must choose by TITLE, never by position** —
+**stands, and 11.4 strengthens it**: `play_key` fires `items[0]` at
+`roon.py:1843`, and it is the only play that has ever succeeded in this record,
+so the position-blind path is the live one. The amendment's own line "`0` of 13
+`roon_play` rows were ok before this one" is confirmed by the census in 11.1.
+What does NOT survive is any album-shaped premise drawn from row 1187, and
+item (2)'s "where the album's action list offers no `Play Now`" has no measured
+page under it — see 290 section 6.10c for what an album's level actually did.
+
+**Owed to the planning session:** brief 293's 04:09Z amendment needs the three
+corrections above before gx10-2 starts the album leg, and `docs/CURRENT.md`'s
+"so it shuffled and reported success" needs the same. This section is the
+answer the 04:19Z correction parked the leg for.
