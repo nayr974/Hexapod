@@ -1,0 +1,61 @@
+# task 304 step 3: the lock count. Commands and output, 2026-10-29.
+
+=== lock_count.py <log> 2026-10-26T05:15:00Z ===
+log                : /home/ryan/.local/state/hexapod/log/tts-qwen3-vc.log
+window             : 2026-10-26T05:15:00Z <= at < 9999
+ALL-TIME denominator (every tts.lock_acquired in the file): 4384
+ALL-TIME waits >10 ms                                    : 38
+log's first/last lock_acquired: 2026-09-23T08:39:12.374Z .. 2026-10-29T21:08:17.695Z
+WINDOW denominator (requests)                            : 439
+WINDOW waits >10 ms                                      : 1  (0.23% of 439)
+WINDOW all waits ms: median 0.049  p95 0.128  max 410.082
+WAITERS >10 ms  ms : median 410.1  max 410.1  total 0.41 s
+  deciles of the waiters: [410.1]
+  holder by rid sequence (PROXY for same-reply: gap between the two tts.accepted stamps):
+    waiters whose holder was accepted <=2.0 s earlier : 0 of 1
+    waiters whose holder was accepted  >2.0 s earlier : 1 of 1
+    accept-gap seconds, min/median/max: 3.04 / 3.04 / 3.04
+
+=== lock_count.py <log> 2026-10-26T05:15:00Z --contended ===
+window             : 2026-10-26T05:15:00Z onward
+requests with a readable predecessor        : 439
+  CONTENDED (accepted before holder finished): 1  (0.23%)
+  UNCONTENDED (lock was free on arrival)     : 438
+  CONTENDED lock_wait_ms: median 410.1  max 410.1  >10 ms on 1 of 1
+  CONTENDED overlap s (holder's remaining synthesis at arrival): median 0.41  max 0.41
+  UNCONTENDED lock_wait_ms: median 0.049  max 0.238  >10 ms on 0 of 438
+
+=== lock_count.py <log> 2026-10-22T08:20:22Z ===
+log                : /home/ryan/.local/state/hexapod/log/tts-qwen3-vc.log
+window             : 2026-10-22T08:20:22Z <= at < 9999
+ALL-TIME denominator (every tts.lock_acquired in the file): 4384
+ALL-TIME waits >10 ms                                    : 38
+log's first/last lock_acquired: 2026-09-23T08:39:12.374Z .. 2026-10-29T21:08:17.695Z
+WINDOW denominator (requests)                            : 842
+WINDOW waits >10 ms                                      : 4  (0.48% of 842)
+WINDOW all waits ms: median 0.051  p95 0.123  max 1031.230
+WAITERS >10 ms  ms : median 719.1  max 1031.2  total 2.80 s
+  deciles of the waiters: [334.5, 410.1, 1028.0, 1031.2]
+  holder by rid sequence (PROXY for same-reply: gap between the two tts.accepted stamps):
+    waiters whose holder was accepted <=2.0 s earlier : 0 of 4
+    waiters whose holder was accepted  >2.0 s earlier : 4 of 4
+    accept-gap seconds, min/median/max: 2.09 / 2.94 / 3.21
+
+=== lock_count.py <log> 2026-10-22T08:20:22Z --contended ===
+window             : 2026-10-22T08:20:22Z onward
+requests with a readable predecessor        : 842
+  CONTENDED (accepted before holder finished): 4  (0.48%)
+  UNCONTENDED (lock was free on arrival)     : 838
+  CONTENDED lock_wait_ms: median 719.1  max 1031.2  >10 ms on 4 of 4
+  CONTENDED overlap s (holder's remaining synthesis at arrival): median 0.72  max 1.03
+  UNCONTENDED lock_wait_ms: median 0.051  max 0.238  >10 ms on 0 of 838
+
+=== field census of the log's line kinds ===
+   4384 tts.accepted
+  28935 tts.chunk
+    288 tts.core
+      2 tts.error
+   4384 tts.finished
+   4384 tts.lock_acquired
+    288 tts.model
+  42089 tts.timing

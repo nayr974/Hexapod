@@ -1,0 +1,76 @@
+# task 304 step 1: the AST walk over the vendored engine, as run on 2026-10-29
+# engine taken read-only out of image faster-qwen3-tts-dgx-spark:local-u026
+# sha256:85d459f30d60f2e2ab553289500dafd3ec380a08a10ed6eafc754841dda44d16
+# subject hashes:
+8447b40d9ae989916c7a7bd1c0988dd2d6f0cd73ffc5be14e7071fbfa7c8c7f3  /dev/shm/304-engine/faster_qwen3_tts_model.py
+39a1420626c49b87f3cda486f5a3f0fb8a82238f9a052114970ada40d1959010  /dev/shm/304-engine/faster_qwen3_tts_streaming.py
+92f9208138d47950578a6435a8edd4c97f1586c763bb23122e1b12b68cf9a8ae  /dev/shm/304-engine/openai_server.py
+0e2e675f1dbf068b434d278a1078327ffd2c5fea
+5097c4b4d3b1f54d6e09c9214577e46a65a2fa1c
+05151cebdf3269a32623ae7cf8ad3830d241cbf9
+
+=== walk_chunk_size.py model.py ===
+== functions declaring chunk_size in their signature ==
+  generate_voice_clone_streaming  line 868  arg#12  (vararg=None, kwarg=None)
+  generate_custom_voice_streaming  line 1125  arg#13  (vararg=None, kwarg=None)
+  generate_voice_design_streaming  line 1309  arg#12  (vararg=None, kwarg=None)
+== writers (rebinding) of chunk_size anywhere in file ==
+== readers of chunk_size ==
+  line 954: in ['generate_voice_clone_streaming']
+  line 1168: in ['generate_custom_voice_streaming']
+  line 1347: in ['generate_voice_design_streaming']
+  line 974: in ['generate_voice_clone_streaming']
+  line 1189: in ['generate_custom_voice_streaming']
+  line 1368: in ['generate_voice_design_streaming']
+== call sites passing chunk_size= ==
+  line 960: dict(... chunk_size=chunk_size)
+  line 1173: fast_generate_streaming(... chunk_size=chunk_size)
+  line 1352: fast_generate_streaming(... chunk_size=chunk_size)
+
+=== walk_chunk_size.py streaming.py ===
+== functions declaring chunk_size in their signature ==
+  fast_generate_streaming  line 19  arg#15  (vararg=None, kwarg=None)
+  parity_generate_streaming  line 192  arg#13  (vararg=None, kwarg=None)
+== writers (rebinding) of chunk_size anywhere in file ==
+== readers of chunk_size ==
+  line 157: in ['fast_generate_streaming']
+  line 329: in ['parity_generate_streaming']
+== call sites passing chunk_size= ==
+
+=== walk_send.py (the .send() channel and callback params) ===
+-- fast_generate_streaming lines 19-188 in /dev/shm/304-engine/faster_qwen3_tts_streaming.py
+   line 181: BARE yield statement (value discarded -> send() cannot deliver)
+   line 162: BARE yield statement (value discarded -> send() cannot deliver)
+   totals: bare=2 consumed=0
+   params with Callable/List/Dict/Sequence annotation or callback-ish name:
+     (none)
+   vararg=None  kwarg=None
+-- generate_voice_clone_streaming lines 868-1038 in /dev/shm/304-engine/faster_qwen3_tts_model.py
+   line 1038: BARE yield statement (value discarded -> send() cannot deliver)
+   totals: bare=1 consumed=0
+   params with Callable/List/Dict/Sequence annotation or callback-ish name:
+     voice_clone_prompt: Optional[Union[Dict[str, Any], List[Any]]]
+   vararg=None  kwarg=None
+
+=== second route: every raw occurrence of chunk_size ===
+/dev/shm/304-engine/faster_qwen3_tts_streaming.py:35:    chunk_size: int = 12,
+/dev/shm/304-engine/faster_qwen3_tts_streaming.py:40:    Yields (codec_chunk, timing_info) tuples every chunk_size steps.
+/dev/shm/304-engine/faster_qwen3_tts_streaming.py:42:    The final chunk may be shorter than chunk_size.
+/dev/shm/304-engine/faster_qwen3_tts_streaming.py:157:        if len(chunk_buffer) >= chunk_size:
+/dev/shm/304-engine/faster_qwen3_tts_streaming.py:206:    chunk_size: int = 12,
+/dev/shm/304-engine/faster_qwen3_tts_streaming.py:211:    Yields (codec_chunk, timing_info) tuples every chunk_size steps.
+/dev/shm/304-engine/faster_qwen3_tts_streaming.py:329:        if len(chunk_buffer) >= chunk_size:
+/dev/shm/304-engine/faster_qwen3_tts_model.py:881:        chunk_size: int = 12,
+/dev/shm/304-engine/faster_qwen3_tts_model.py:893:        tuples every chunk_size codec steps (~chunk_size/12 seconds of audio).
+/dev/shm/304-engine/faster_qwen3_tts_model.py:907:            chunk_size: Codec steps per chunk (12 = ~1 second)
+/dev/shm/304-engine/faster_qwen3_tts_model.py:954:        min_calibration_frames = max(context_frames, chunk_size)
+/dev/shm/304-engine/faster_qwen3_tts_model.py:974:            chunk_size=chunk_size,
+/dev/shm/304-engine/faster_qwen3_tts_model.py:1139:        chunk_size: int = 12,
+/dev/shm/304-engine/faster_qwen3_tts_model.py:1168:        min_calibration_frames = max(context_frames, chunk_size)
+/dev/shm/304-engine/faster_qwen3_tts_model.py:1189:            chunk_size=chunk_size,
+/dev/shm/304-engine/faster_qwen3_tts_model.py:1322:        chunk_size: int = 12,
+/dev/shm/304-engine/faster_qwen3_tts_model.py:1347:        min_calibration_frames = max(context_frames, chunk_size)
+/dev/shm/304-engine/faster_qwen3_tts_model.py:1368:            chunk_size=chunk_size,
+
+=== second route: dynamic rebinding escape hatches ===
+(none)
