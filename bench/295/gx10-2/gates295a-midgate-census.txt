@@ -1,0 +1,5 @@
+census during test: foreign=0 matched=0 own-cgroup=0 ps-lines=497 unreadable=0
+census during test: foreign=0 matched=2 own-cgroup=2 ps-lines=499 unreadable=0
+  MIDGATE-OWN pid=2612687 ppid=2612686 etimes=2 argv[0..2]=/home/ryan/.local/bin/uv run pytest matched=argv[2]=pytest
+  MIDGATE-OWN pid=2612690 ppid=2612687 etimes=2 argv[0..2]=/home/ryan/repos/Hexapod/.venv/bin/python /home/ryan/repos/Hexapod/.venv/bin/pytest -q matched=argv[1]=/home/ryan/repos/Hexapod/.venv/bin/pytest
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic

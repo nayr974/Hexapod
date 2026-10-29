@@ -371,10 +371,195 @@ needs a store, and **this box has no `hexapod.db` and must never have one**.
 
 ## 10. The gates
 
-*(filled in below once the receipt is taken)*
+Nothing else ran against this tree while the receipt window was open. Before
+arming, these were hand-run (a hand-run suite is never quoted as a gate; it
+is recorded here because a landing touching a test's subject runs that set by
+hand):
+
+* `tests/rules/test_295_a_glance_has_its_own_budget.py` — **32 passed**.
+* The affected suites together: `test_mind_residents`, `test_mind_curiosity`,
+  `test_mind_loom`, `test_mind_reverie`, `test_mind_preoccupation`,
+  `test_289_…`, `test_console_curiosity_census`,
+  `test_console_curiosity_items`, both 284 files and `test_arm_expiry_repair`
+  — green after the 25 fixture call sites gained their `kind`.
+* `tests/test_shadow_lint.py` and `tests/test_record_check.py` by hand.
+
+**No tool under `tools/` was changed**, so no tool's own test file was owed —
+checked against `git show --stat`, not assumed.
+
+### 10.1 The pre-fix drive: two mutations, because there are two halves
+
+The landing's shape is structural, so reverting the production files whole
+would have made the new test file fail on `ImportError` and said nothing.
+Instead the two halves of the defect were reproduced one at a time, each by a
+single change, the unmutated file run first, each restored and verified
+**byte-identical by `sha256sum -c`** with `__pycache__` dropped either side
+and the file re-run green afterwards:
+
+| mutation | what it restores | red |
+|---|---|---|
+| **M1** — `curiosity_kind` returns `(None, KIND_ABSENT)` unconditionally | the pre-295 READING: arm-ness decided by the key's spelling, every row on the fallback | **17 of 32** |
+| **M2** — the `kind` write removed from `arm_curiosity` and from `mind.curiosity.add` | the pre-295 WRITERS: no row carries a kind | **16 of 32** |
+
+**18 distinct arms are red on at least one pre-fix shape and 14 are green on
+both as controls** — the seven fallback cases, the three AST census arms,
+`arm_curiosity`'s required `kind`, the faculty specs' own names, the console
+bridge arm and the console's own prefix fallback. Both of 289's three
+collision cases and all six writer arms are in the red set; so are the census
+and items arms, which is the console half of the brief.
+
+M1 and M2 disagree about two arms, and the disagreement is the point:
+`test_the_kind_has_three_states_and_absent_is_not_wrong` is red only under M1
+(the reader), `test_a_decayed_row_keeps_the_kind_its_writer_gave_it` only
+under M2 (the writer), and `test_the_two_brain_writers_of_his_questions_say_question`
+only under M1 because M2 did not touch `route_effects`. A single mutation
+would have called one of them a control.
+
+### 10.2 The receipt
+
+`gates295`, armed 2026-10-29T04:05:26Z (this box's clock, UTC; gx10-2 is
+America/Vancouver and the local date was 2026-10-28), through the chain the
+brief names:
+
+```
+tools/arm_watcher.sh --task 295 --unit gates295 --ceiling derive \
+  --workdir /home/ryan/build/wt-269 -- \
+  /home/ryan/build/wt-269/tools/window_receipt.sh /home/ryan/build/wt-269 \
+  /home/ryan/bench-archive/295/gates295a 90
+```
+
+* **MODE LIGHT**, the classifier's (`tools/receipt_mode.py`, rc=0), reason
+  quoted verbatim as the brief requires: *"LIGHT: no perception path, no
+  replay-marked test, no shared test infrastructure, and nothing collected
+  only by test-overlay"*, span 28 paths over `origin/main..HEAD`. No mode was
+  named before arming; the announcement named none.
+* **HEAD `04fcfcc44ee79a0925cf9ac87ca4eeaa3027fd7a`, TREE
+  `757d2c88f84a3d43185665c9913d646d294e5b51`**, `dirty-lines-before 0`,
+  `dirty-lines-after 0`.
+* `make precheck` (247) certified that tree before the arm, so the wrapper
+  did not refuse at 98. **It was RED the first time** — three lint errors
+  from the mechanical `kind=` insertion (section 11 fault 5) — and they were
+  fixed rather than overridden; `--no-precheck` was not used.
+* **sum-of-exits 0 over 2 gates: lint 0, test 0.** `four_gates.sh` exited 0,
+  `Result=success`, `ExecMainStatus=0`.
+* **10,764 passed, 15 skipped, 17 deselected, 1 xfailed** in 683 s. The 15
+  skips, by name: 6 in `tests/replay/test_perception_gate.py` (the replay
+  gate pins `~/bench-archive/31` and runs on gx10-1 — **its skip is correct
+  and is not a finding**), 9 in `tests/rules/test_sev_speech_onset.py` and 2
+  in `tests/rules/test_perception_sev.py` /
+  `tests/rules/test_perception_faces.py` for perception's
+  `opencv-python-headless` overlay, 1 in `tests/test_receipt_mode.py` (no
+  `.venv` in a worktree), 1 in `tests/rules/test_align_head_candidate.py` (no
+  snapshot of `nvidia/Qwen3.8-Flash-Next-FP4-Local` on this box) and 1 in
+  `tests/deploy/test_d9d10_records.py`. The orders gate's own invocation ran
+  7 skipped / 10,790 deselected. **The previous gx10-2 receipt (`gates289a`)
+  read 10,732 passed; +32 is exactly this landing's new file**, which is the
+  reconciliation per file: no existing arm was deleted and none stopped
+  collecting, although 25 of them changed a fixture call.
+* **The census is clean at every sampling**, which is the point of sampling
+  it more than once: `foreign=0` before lint, after lint, before test, twice
+  DURING test and after test; `own-cgroup` 0, 0, 0, 0, **2**, 0 across those
+  six reads, `unreadable=0` throughout. A single read would have shown either
+  a 0 or that 2 and neither alone says anything; the series says the two were
+  this receipt's own gate and nothing foreign ever ran against the tree.
+* **No Tier A outage**: a LIGHT span stops nothing, so the restore guard was
+  not armed and the window cost is **NOT ZERO — not measured**, because
+  nothing was taken away. `TierA=000` is the pre-state for the whole receipt
+  and is what this box reads for an engine it does not serve.
+* The hold line went to both sessions by bridge id, one line each, at arm
+  time: *receipt running on tree 757d2c88…, due 2026-10-29T05:46:53Z
+  (released on this box's push, or at 2026-10-29T05:46:53Z if none), OWNS
+  gx10-2: the decision service, STT, TTS.* The take ref was
+  `refs/push-take/receipt-gx10-2-1793252933` and it was released by this
+  box's own push, not by expiry.
+* **ORIGIN MOVED BEFORE THE ARM, NOT INSIDE THE WINDOW.** The premises in
+  section 1 were re-read against `e95b5c43`, the hash the brief named; by
+  precheck time `origin/main` was `be4d88bd` (two commits: 290 step 4
+  published, and Ryan's five — docs, `bench/`, `CLAUDE.md`, no code path).
+  The branch was rebased onto it and `CLAUDE.md`'s own diff read before
+  arming — decision 115, restarts, in the planning section, binding nothing
+  in this span — and no file this landing touches had moved, which was
+  checked with `git diff --name-only` rather than assumed. Origin did **not**
+  move inside the window, so the docs-union route was not needed.
+* **Pushed `tools/push_gate.sh --push 757d2c88f84a3d43185665c9913d646d294e5b51`**,
+  base `be4d88bd`: **ON ORIGIN `04fcfcc44ee79a0925cf9ac87ca4eeaa3027fd7a`,
+  tree `757d2c88f84a3d43185665c9913d646d294e5b51`, 2026-10-29T04:18:18Z** —
+  byte-identical to the receipted tree, and
+  `git merge-base --is-ancestor 04fcfcc44 origin/main` run after a fetch at
+  **04:18:28Z by the session quoting it**. The log is
+  `/home/ryan/bench-archive/295/gates295.log`, the gates under
+  `/home/ryan/bench-archive/295/gates295a/`, and the copies under
+  `bench/295/gx10-2/` with their sha256:
+
+```
+9594c59eef67087ed13a661ce616d3638bc951ffc8fb733b96116fdd1b956f45  gates295a-four_gates.stdout
+cef9cea363f499ca3e67ad993618ad0be279078ed2d09bef10100712573f8217  gates295a-lint.log
+2078c23c4352920da59d500fb3f87990dff124810ca3e945e2a583591098b968  gates295a-midgate-census.txt
+a6c0341b2da33099452a5708e36db2272dc4e1c580f78d1f8db3e7cd0cee834b  gates295a-receipt.txt
+0b5d69954525642c346ab8566e518ebc73b2e34dd2fc5693bfaca8cf16fdd0c7  gates295-arm_watcher.log
+aa847ea96857e829db5fda3793880511fb445db9bdf6a872766828891a69cae4  gates295a-test.log
+```
+
+**The copies are flat and task-prefixed on purpose**, following results 289
+s8.1: `tools/push_gate.sh`'s read-dependency scan refuses a tracked file
+whose basename is one the tooling opens (`receipt.txt`, `lint.log`,
+`midgate-census.txt`, `four_gates.stdout`).
+
+This section itself lands in a second, docs-only commit: the receipt cannot
+name its own commit's tree.
 
 ---
 
 ## 11. My own faults in this task
 
-*(filled in below)*
+1. **I wrote a rebinding into `_spec_of` and the lint gate found it, not me.**
+   My first version assigned `spec` from `CURIOSITY_SPEC_BY_KIND` and then
+   reused `spec` as the `for` target of the prefix fallback below it — so
+   every later read in that function would have got the loop's value.
+   `tools/shadow_lint.py` is exactly the check task 112 C.7 built for this and
+   it was the whole tree's one red. The fix was a second name
+   (`by_kind`); the lesson is that I introduced the fault in the same edit
+   where I was writing about one owner for one value.
+2. **My first caller census had 289's denominator, and 289's denominator
+   cannot fail the way it claims to.** It asserted a read INSIDE the owner,
+   which cannot distinguish "the walk reached the owner" from "the owner
+   happens to read the tuple" — and it failed on the first run, because a
+   `def is_arm` is not a `Name` load at all. Recording a watched name's
+   `<def>` is the repair, and it also closed a hole I had inherited without
+   noticing: 289's walk required a non-empty function stack, so a
+   module-level read of the arm class would have been invisible to the census
+   that is supposed to be its denominator.
+3. **My first `getattr` clause flagged every dynamic attribute read in
+   production source.** It reported over a hundred sites in `brain/app.py`
+   alone, which is a checker that can never pass and therefore says nothing —
+   the "a verdict is worth nothing until its count agrees with what is known
+   to be there" fault, committed while writing the test that is supposed to
+   prevent it. It is narrowed to a `getattr` on a name bound to the owner's
+   module, a constant name is caught whatever the object is, and the count of
+   reads RULED OUT is printed beside the empty list so the zero has a
+   denominator.
+4. **I nearly took the brief's "two writers" at its word.** Three of the six
+   writers of a `curiosity.<slug>` row do not call `arm_curiosity`, and two of
+   those build a FRESH payload, so a `kind` set anywhere else would have been
+   dropped the first time Ryan re-asked a question. They were found by
+   following `curiosity_key` and `CURIOSITY_PREFIX` out of the AST walk; a
+   grep for the arm site would have found three of six and the landing would
+   have shipped a silent fallback population.
+5. **The mechanical patch across 25 test call sites left three lint errors.**
+   I inserted `kind=` by AST byte offset, which cannot re-wrap a line, and
+   two calls went over 100 columns while one import block lost its order.
+   `make precheck` (247) named all three before any arm and they were fixed
+   rather than worked around, which is what that gate is for.
+6. **Origin moved under me between the premise re-read and the arm.** I
+   re-read every premise against `e95b5c43`, the hash the brief named, and by
+   precheck time `origin/main` was `be4d88bd` — two commits of docs, bench and
+   CLAUDE.md with no code path. I rebased and read CLAUDE.md's own diff before
+   arming (decision 115, restarts, in the planning section: it binds nothing
+   in this span). The premises did not need re-reading because no file this
+   landing touches moved, and that was checked rather than assumed.
+7. **I ran three pytest invocations against this tree while a full-suite run
+   of my own was still going.** No receipt was armed, so nothing was voided —
+   but overlapping pytest against one tree is precisely the shape that voids
+   one, and I only noticed because the census line in the receipt's own
+   preflight made me look. The receipt below was taken with the box census
+   clean at every sampling and with nothing else running.
