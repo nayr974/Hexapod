@@ -63,6 +63,8 @@ from ..row_keys import (
     MARKS_FIRST_HEARD_ANCHOR,
     MARKS_MIC,
     MARKS_SECOND_PASS_CHARS,
+    MARKS_SECOND_PASS_CLIP_S,
+    MARKS_SECOND_PASS_LEAD_S,
     MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
     MARKS_SECOND_PASS_STATUS,
@@ -428,7 +430,11 @@ def build_turn_marks_row(
            for k in (MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS,
                      MARKS_STREAMING_CHARS, MARKS_SECOND_PASS_CHARS,
                      MARKS_TEXTS_DIFFER, MARKS_SECOND_PASS_TRUNCATED,
-                     MARKS_SECOND_PASS_STATUS, MARKS_SECOND_PASS_MODEL)},
+                     MARKS_SECOND_PASS_STATUS, MARKS_SECOND_PASS_MODEL,
+                     #: TASK 297: the clip's own length and the head the
+                     #: onset trim dropped, so no reader has to difference
+                     #: `mic.seconds` across two rows to get either.
+                     MARKS_SECOND_PASS_CLIP_S, MARKS_SECOND_PASS_LEAD_S)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },

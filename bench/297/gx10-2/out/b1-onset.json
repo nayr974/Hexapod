@@ -1,0 +1,3043 @@
+{
+ "summary": {
+  "box": "gx10-2",
+  "task": 297,
+  "engine": "granite-speech-4.1-2b",
+  "url": "http://192.168.88.3:18806/v1/audio/transcriptions",
+  "utc": "2026-10-29T11:07:35Z",
+  "pre_roll_s": 0.5,
+  "fixtures": 50,
+  "pre": {
+   "n": 50,
+   "readable_and_observable": 31,
+   "unreadable": 6,
+   "read_but_no_anchor": 13,
+   "phantom": 14,
+   "thank_you": 8
+  },
+  "post": {
+   "n": 50,
+   "readable_and_observable": 35,
+   "unreadable": 6,
+   "read_but_no_anchor": 9,
+   "phantom": 0,
+   "thank_you": 0
+  },
+  "by_head": {
+   "none": {
+    "pre": {
+     "n": 10,
+     "readable_and_observable": 7,
+     "unreadable": 2,
+     "read_but_no_anchor": 1,
+     "phantom": 0,
+     "thank_you": 0
+    },
+    "post": {
+     "n": 10,
+     "readable_and_observable": 7,
+     "unreadable": 2,
+     "read_but_no_anchor": 1,
+     "phantom": 0,
+     "thank_you": 0
+    }
+   },
+   "room44": {
+    "pre": {
+     "n": 10,
+     "readable_and_observable": 6,
+     "unreadable": 1,
+     "read_but_no_anchor": 3,
+     "phantom": 1,
+     "thank_you": 1
+    },
+    "post": {
+     "n": 10,
+     "readable_and_observable": 7,
+     "unreadable": 1,
+     "read_but_no_anchor": 2,
+     "phantom": 0,
+     "thank_you": 0
+    }
+   },
+   "room60": {
+    "pre": {
+     "n": 10,
+     "readable_and_observable": 6,
+     "unreadable": 1,
+     "read_but_no_anchor": 3,
+     "phantom": 3,
+     "thank_you": 3
+    },
+    "post": {
+     "n": 10,
+     "readable_and_observable": 7,
+     "unreadable": 1,
+     "read_but_no_anchor": 2,
+     "phantom": 0,
+     "thank_you": 0
+    }
+   },
+   "tail60": {
+    "pre": {
+     "n": 10,
+     "readable_and_observable": 6,
+     "unreadable": 1,
+     "read_but_no_anchor": 3,
+     "phantom": 4,
+     "thank_you": 4
+    },
+    "post": {
+     "n": 10,
+     "readable_and_observable": 7,
+     "unreadable": 1,
+     "read_but_no_anchor": 2,
+     "phantom": 0,
+     "thank_you": 0
+    }
+   },
+   "tail60faint": {
+    "pre": {
+     "n": 10,
+     "readable_and_observable": 6,
+     "unreadable": 1,
+     "read_but_no_anchor": 3,
+     "phantom": 6,
+     "thank_you": 0
+    },
+    "post": {
+     "n": 10,
+     "readable_and_observable": 7,
+     "unreadable": 1,
+     "read_but_no_anchor": 2,
+     "phantom": 0,
+     "thank_you": 0
+    }
+   }
+  },
+  "pre_phantom_population": 14,
+  "cured_by_route_a": 14,
+  "phantom_survives_route_a": [],
+  "post_unreadable_on_a_pre_phantom": []
+ },
+ "rows": [
+  {
+   "id": "n01:none",
+   "base": "n01",
+   "head": "none",
+   "reference": "Sortformer tagged two speakers in that turn.",
+   "head_s": 0.0,
+   "utt_s": 3.12,
+   "sha_span": "aed07a5ccbff8096",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 3.12,
+    "truncated": false,
+    "onsets": [
+     0.736
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "sortformer tagged two speakers in that turn",
+    "latency_ms": 109.5,
+    "wall_ms": 110.6,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.884,
+    "truncated": false,
+    "onsets": [
+     0.736
+    ],
+    "lead_s": 0.236,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "sortformer tagged two speakers in that turn.",
+    "latency_ms": 120.2,
+    "wall_ms": 121.3,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n01:room44",
+   "base": "n01",
+   "head": "room44",
+   "reference": "Sortformer tagged two speakers in that turn.",
+   "head_s": 43.7,
+   "utt_s": 3.12,
+   "sha_span": "ad1b4873376ef61a",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.84,
+    "truncated": false,
+    "onsets": [
+     44.48
+    ],
+    "lead_s": 43.98,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "sortformer tagged two speakers in that turn",
+    "latency_ms": 111.2,
+    "wall_ms": 112.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 46.82,
+    "truncated": false,
+    "onsets": [
+     44.48
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. sort form or tag two speakers in that turn",
+    "latency_ms": 145.9,
+    "wall_ms": 147.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "thank you sort form or tag",
+    "thank_you": true
+   }
+  },
+  {
+   "id": "n01:room60",
+   "base": "n01",
+   "head": "room60",
+   "reference": "Sortformer tagged two speakers in that turn.",
+   "head_s": 62.0,
+   "utt_s": 3.12,
+   "sha_span": "7d03116a47a5a408",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " sort former tags two speakers in that turn",
+    "latency_ms": 95.2,
+    "wall_ms": 96.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "sort former tags",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.868,
+    "truncated": false,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "sortformer tagged two speakers in that turn",
+    "latency_ms": 109.7,
+    "wall_ms": 110.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n01:tail60",
+   "base": "n01",
+   "head": "tail60",
+   "reference": "Sortformer tagged two speakers in that turn.",
+   "head_s": 62.0,
+   "utt_s": 3.12,
+   "sha_span": "4f8bec5f7a273a51",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.868,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.752
+    ],
+    "lead_s": 50.924,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "sortformer tagged two speakers in that turn",
+    "latency_ms": 110.5,
+    "wall_ms": 111.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 53.792,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.752
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. sort form or tag two speakers in that turn",
+    "latency_ms": 270.1,
+    "wall_ms": 271.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "thank you sort form or tag",
+    "thank_you": true
+   }
+  },
+  {
+   "id": "n01:tail60faint",
+   "base": "n01",
+   "head": "tail60faint",
+   "reference": "Sortformer tagged two speakers in that turn.",
+   "head_s": 62.0,
+   "utt_s": 3.12,
+   "sha_span": "051ddf49cf0921bf",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "please walk forward and then turn to the left and tell me what you can see in the room ahead of you. sort form or tag two speakers in that turn",
+    "latency_ms": 405.9,
+    "wall_ms": 407.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "please walk forward and then",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.868,
+    "truncated": false,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "sortformer tagged two speakers in that turn",
+    "latency_ms": 102.9,
+    "wall_ms": 104.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n02:none",
+   "base": "n02",
+   "head": "none",
+   "reference": "Ask Nemotron to transcribe the last utterance again.",
+   "head_s": 0.0,
+   "utt_s": 3.36,
+   "sha_span": "2fae9927726754a0",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.22,
+    "truncated": false,
+    "onsets": [
+     0.64
+    ],
+    "lead_s": 0.14,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "ask nematron to transcribe the last utterance again",
+    "latency_ms": 196.5,
+    "wall_ms": 197.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 3.36,
+    "truncated": false,
+    "onsets": [
+     0.64
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "ask nematron to transcribe the last utterance again",
+    "latency_ms": 160.6,
+    "wall_ms": 161.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n02:room44",
+   "base": "n02",
+   "head": "room44",
+   "reference": "Ask Nemotron to transcribe the last utterance again.",
+   "head_s": 43.7,
+   "utt_s": 3.36,
+   "sha_span": "1b1d8af43c5170d3",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 47.06,
+    "truncated": false,
+    "onsets": [
+     44.576
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. ask nematron to transcribe the last utterance again",
+    "latency_ms": 298.4,
+    "wall_ms": 299.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   },
+   "post": {
+    "clip_s": 2.984,
+    "truncated": false,
+    "onsets": [
+     44.576
+    ],
+    "lead_s": 44.076,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "ask nematron to transcribe the last utterance again",
+    "latency_ms": 162.2,
+    "wall_ms": 163.6,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n02:room60",
+   "base": "n02",
+   "head": "room60",
+   "reference": "Ask Nemotron to transcribe the last utterance again.",
+   "head_s": 62.0,
+   "utt_s": 3.36,
+   "sha_span": "258636613e037eed",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.98,
+    "truncated": false,
+    "onsets": [
+     62.88
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "ask nematron to transcribe the last utterance again",
+    "latency_ms": 162.4,
+    "wall_ms": 164.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 59.984,
+    "truncated": true,
+    "onsets": [
+     62.88
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. ask nematron to transcribe the last utterance again",
+    "latency_ms": 350.9,
+    "wall_ms": 352.3,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   }
+  },
+  {
+   "id": "n02:tail60",
+   "base": "n02",
+   "head": "tail60",
+   "reference": "Ask Nemotron to transcribe the last utterance again.",
+   "head_s": 62.0,
+   "utt_s": 3.36,
+   "sha_span": "71d18eb00abd94f3",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 54.032,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.88
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " ask nematron to transcribe the last utterance again",
+    "latency_ms": 333.8,
+    "wall_ms": 335.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.98,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.88
+    ],
+    "lead_s": 51.052,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "ask nematron to transcribe the last utterance again",
+    "latency_ms": 142.1,
+    "wall_ms": 143.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n02:tail60faint",
+   "base": "n02",
+   "head": "tail60faint",
+   "reference": "Ask Nemotron to transcribe the last utterance again.",
+   "head_s": 62.0,
+   "utt_s": 3.36,
+   "sha_span": "e7286b174e8c6ecb",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.108,
+    "truncated": false,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "ask nematron to transcribe the last utterance again",
+    "latency_ms": 329.8,
+    "wall_ms": 331.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 59.984,
+    "truncated": true,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "please walk forward and then turn to the left and tell me what you can see in the room ahead of you. ask nematron to transcribe the last utterance again",
+    "latency_ms": 449.6,
+    "wall_ms": 450.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "please walk forward and then turn",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n03:none",
+   "base": "n03",
+   "head": "none",
+   "reference": "The Parakeet model runs on the second box.",
+   "head_s": 0.0,
+   "utt_s": 2.96,
+   "sha_span": "3d5a104542eccd30",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 2.96,
+    "truncated": false,
+    "onsets": [
+     0.672
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "the parakeet model runs on the second box",
+    "latency_ms": 143.6,
+    "wall_ms": 146.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.788,
+    "truncated": false,
+    "onsets": [
+     0.672
+    ],
+    "lead_s": 0.172,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "the parakeet model runs on the second box",
+    "latency_ms": 141.1,
+    "wall_ms": 142.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n03:room44",
+   "base": "n03",
+   "head": "room44",
+   "reference": "The Parakeet model runs on the second box.",
+   "head_s": 43.7,
+   "utt_s": 2.96,
+   "sha_span": "4d43fc6b2dc8289c",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.776,
+    "truncated": false,
+    "onsets": [
+     44.384
+    ],
+    "lead_s": 43.884,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "the parakeet model runs on the second box",
+    "latency_ms": 142.8,
+    "wall_ms": 144.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 46.66,
+    "truncated": false,
+    "onsets": [
+     44.384
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " the parakeet model runs on the second box",
+    "latency_ms": 257.7,
+    "wall_ms": 258.9,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n03:room60",
+   "base": "n03",
+   "head": "room60",
+   "reference": "The Parakeet model runs on the second box.",
+   "head_s": 62.0,
+   "utt_s": 2.96,
+   "sha_span": "c90ff53d8020ec49",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. the parakeet model runs on the second bot box",
+    "latency_ms": 355.9,
+    "wall_ms": 357.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   },
+   "post": {
+    "clip_s": 2.772,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "the parakeet model runs on the second box",
+    "latency_ms": 140.8,
+    "wall_ms": 142.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n03:tail60",
+   "base": "n03",
+   "head": "tail60",
+   "reference": "The Parakeet model runs on the second box.",
+   "head_s": 62.0,
+   "utt_s": 2.96,
+   "sha_span": "9f76b5147618d234",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.772,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.688
+    ],
+    "lead_s": 50.86,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "the parakeet model runs on the second box",
+    "latency_ms": 124.6,
+    "wall_ms": 125.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 53.632,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. the parakeet model runs on the second box",
+    "latency_ms": 287.7,
+    "wall_ms": 288.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   }
+  },
+  {
+   "id": "n03:tail60faint",
+   "base": "n03",
+   "head": "tail60faint",
+   "reference": "The Parakeet model runs on the second box.",
+   "head_s": 62.0,
+   "utt_s": 2.96,
+   "sha_span": "c9d5a512aa208572",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "please walk forward and then turn to the left and tell me what you can see in the room ahead of you. the parakeet model runs on the second bot box",
+    "latency_ms": 403.2,
+    "wall_ms": 404.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "please walk forward and then turn to",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.772,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "the parakeet model runs on the second box",
+    "latency_ms": 120.6,
+    "wall_ms": 121.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n04:none",
+   "base": "n04",
+   "head": "none",
+   "reference": "Move the coxa joint before the femur and the tibia.",
+   "head_s": 0.0,
+   "utt_s": 3.52,
+   "sha_span": "7058130765eb3f15",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.348,
+    "truncated": false,
+    "onsets": [
+     0.672
+    ],
+    "lead_s": 0.172,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "move the coxa joint before the femur and the tibia",
+    "latency_ms": 180.1,
+    "wall_ms": 181.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 3.52,
+    "truncated": false,
+    "onsets": [
+     0.672
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "move the coxa joint before the femur and the tibia",
+    "latency_ms": 170.1,
+    "wall_ms": 171.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n04:room44",
+   "base": "n04",
+   "head": "room44",
+   "reference": "Move the coxa joint before the femur and the tibia.",
+   "head_s": 43.7,
+   "utt_s": 3.52,
+   "sha_span": "c62515c9a0178a25",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 47.22,
+    "truncated": false,
+    "onsets": [
+     44.384
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " move the coxa joint before the femur and the tibia",
+    "latency_ms": 294.6,
+    "wall_ms": 295.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 3.336,
+    "truncated": false,
+    "onsets": [
+     44.384
+    ],
+    "lead_s": 43.884,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "move the coxa joint before the femur and the tibia",
+    "latency_ms": 199.7,
+    "wall_ms": 200.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n04:room60",
+   "base": "n04",
+   "head": "room60",
+   "reference": "Move the coxa joint before the femur and the tibia.",
+   "head_s": 62.0,
+   "utt_s": 3.52,
+   "sha_span": "8be907a88e5b5422",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.332,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "move the coxa joint before the femur and the tibia",
+    "latency_ms": 172.1,
+    "wall_ms": 173.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 59.984,
+    "truncated": true,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " move the coxa joint before the femur and the tibia",
+    "latency_ms": 350.0,
+    "wall_ms": 351.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n04:tail60",
+   "base": "n04",
+   "head": "tail60",
+   "reference": "Move the coxa joint before the femur and the tibia.",
+   "head_s": 62.0,
+   "utt_s": 3.52,
+   "sha_span": "8ef9d2f5320c0d8c",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 54.192,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. move the coxa joint before the femur and the tibia",
+    "latency_ms": 306.8,
+    "wall_ms": 308.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   },
+   "post": {
+    "clip_s": 3.332,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.688
+    ],
+    "lead_s": 50.86,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "move the coxa joint before the femur and the tibia",
+    "latency_ms": 151.7,
+    "wall_ms": 152.9,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n04:tail60faint",
+   "base": "n04",
+   "head": "tail60faint",
+   "reference": "Move the coxa joint before the femur and the tibia.",
+   "head_s": 62.0,
+   "utt_s": 3.52,
+   "sha_span": "aa7397b5225019da",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.332,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "move the coxa joint before the femur and the tibia",
+    "latency_ms": 156.8,
+    "wall_ms": 158.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 59.984,
+    "truncated": true,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "please walk forward and then turn to the left and tell me what you can see in the room ahead of you. move the coxa joint before the femur and the tibia",
+    "latency_ms": 474.0,
+    "wall_ms": 475.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "please walk forward",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n05:none",
+   "base": "n05",
+   "head": "none",
+   "reference": "Hexapod, stand up and hold the tripod gait.",
+   "head_s": 0.0,
+   "utt_s": 3.92,
+   "sha_span": "8db5710546285f9c",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 2.416,
+    "truncated": false,
+    "onsets": [
+     0.768,
+     1.92
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 111.7,
+    "wall_ms": 113.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.416,
+    "truncated": false,
+    "onsets": [
+     0.768,
+     1.92
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 91.6,
+    "wall_ms": 92.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n05:room44",
+   "base": "n05",
+   "head": "room44",
+   "reference": "Hexapod, stand up and hold the tripod gait.",
+   "head_s": 43.7,
+   "utt_s": 3.92,
+   "sha_span": "b6160bade0276457",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.436,
+    "truncated": false,
+    "onsets": [
+     44.544,
+     45.632
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 111.2,
+    "wall_ms": 113.3,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 2.436,
+    "truncated": false,
+    "onsets": [
+     44.544,
+     45.632
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 90.3,
+    "wall_ms": 91.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n05:room60",
+   "base": "n05",
+   "head": "room60",
+   "reference": "Hexapod, stand up and hold the tripod gait.",
+   "head_s": 62.0,
+   "utt_s": 3.92,
+   "sha_span": "b774b629a783fd2f",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 2.432,
+    "truncated": false,
+    "onsets": [
+     62.848,
+     63.936
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 110.0,
+    "wall_ms": 112.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.432,
+    "truncated": false,
+    "onsets": [
+     62.848,
+     63.936
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 91.4,
+    "wall_ms": 92.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n05:tail60",
+   "base": "n05",
+   "head": "tail60",
+   "reference": "Hexapod, stand up and hold the tripod gait.",
+   "head_s": 62.0,
+   "utt_s": 3.92,
+   "sha_span": "92878e3a425ba744",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.432,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.848,
+     63.936
+    ],
+    "lead_s": 0.0,
+    "finals_before": 2,
+    "clip_reasons": [
+     "silence",
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 94.8,
+    "wall_ms": 95.9,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 2.432,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.848,
+     63.936
+    ],
+    "lead_s": 0.0,
+    "finals_before": 2,
+    "clip_reasons": [
+     "silence",
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 90.7,
+    "wall_ms": 92.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n05:tail60faint",
+   "base": "n05",
+   "head": "tail60faint",
+   "reference": "Hexapod, stand up and hold the tripod gait.",
+   "head_s": 62.0,
+   "utt_s": 3.92,
+   "sha_span": "e3d046d5652ad607",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 2.432,
+    "truncated": false,
+    "onsets": [
+     62.848,
+     63.936
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 94.0,
+    "wall_ms": 95.3,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.432,
+    "truncated": false,
+    "onsets": [
+     62.848,
+     63.936
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "stand up and hold the tripod gate",
+    "latency_ms": 91.8,
+    "wall_ms": 93.6,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n06:none",
+   "base": "n06",
+   "head": "none",
+   "reference": "Send the gist to Tier B and wait for the reply.",
+   "head_s": 0.0,
+   "utt_s": 3.52,
+   "sha_span": "4f720b557e1230b4",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.284,
+    "truncated": false,
+    "onsets": [
+     0.736
+    ],
+    "lead_s": 0.236,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "send the gist to tier b and wait for the reply.",
+    "latency_ms": 167.2,
+    "wall_ms": 168.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 3.52,
+    "truncated": false,
+    "onsets": [
+     0.736
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "send the gist to tier b and wait for the reply.",
+    "latency_ms": 160.9,
+    "wall_ms": 162.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n06:room44",
+   "base": "n06",
+   "head": "room44",
+   "reference": "Send the gist to Tier B and wait for the reply.",
+   "head_s": 43.7,
+   "utt_s": 3.52,
+   "sha_span": "9e8146133dc26a51",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 47.22,
+    "truncated": false,
+    "onsets": [
+     44.416
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " send the gist to tier b and wait for the reply",
+    "latency_ms": 288.7,
+    "wall_ms": 290.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 3.304,
+    "truncated": false,
+    "onsets": [
+     44.416
+    ],
+    "lead_s": 43.916,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "send the gist to tier b and wait for the reply.",
+    "latency_ms": 163.5,
+    "wall_ms": 164.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n06:room60",
+   "base": "n06",
+   "head": "room60",
+   "reference": "Send the gist to Tier B and wait for the reply.",
+   "head_s": 62.0,
+   "utt_s": 3.52,
+   "sha_span": "dbf93608293765e1",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.268,
+    "truncated": false,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "send the gist to tier b and wait for the reply.",
+    "latency_ms": 161.6,
+    "wall_ms": 162.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 59.984,
+    "truncated": true,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. send the gist to tier b and wait for the reply",
+    "latency_ms": 309.7,
+    "wall_ms": 311.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   }
+  },
+  {
+   "id": "n06:tail60",
+   "base": "n06",
+   "head": "tail60",
+   "reference": "Send the gist to Tier B and wait for the reply.",
+   "head_s": 62.0,
+   "utt_s": 3.52,
+   "sha_span": "37284fc07df05d93",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 54.16,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.752
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. send the gist to tier b and wait for the reply",
+    "latency_ms": 278.0,
+    "wall_ms": 279.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   },
+   "post": {
+    "clip_s": 3.268,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.752
+    ],
+    "lead_s": 50.892,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "send the gist to tier b and wait for the reply.",
+    "latency_ms": 142.5,
+    "wall_ms": 143.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "n06:tail60faint",
+   "base": "n06",
+   "head": "tail60faint",
+   "reference": "Send the gist to Tier B and wait for the reply.",
+   "head_s": 62.0,
+   "utt_s": 3.52,
+   "sha_span": "4a36f5e74d490b8e",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 3.268,
+    "truncated": false,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "send the gist to tier b and wait for the reply.",
+    "latency_ms": 142.4,
+    "wall_ms": 143.3,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 59.984,
+    "truncated": true,
+    "onsets": [
+     62.752
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "please walk forward and then turn to the left and tell me what you can see in the room ahead of you. send the gist to tier b and wait for the reply",
+    "latency_ms": 438.0,
+    "wall_ms": 439.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "please walk forward",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "h01:none",
+   "base": "h01",
+   "head": "none",
+   "reference": "Write the right value to the log.",
+   "head_s": 0.0,
+   "utt_s": 2.72,
+   "sha_span": "a8eaaeb90db01ab0",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 0.032,
+    "truncated": false,
+    "onsets": [
+     0.672
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 39.3,
+    "wall_ms": 40.5,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   },
+   "post": {
+    "clip_s": 0.032,
+    "truncated": false,
+    "onsets": [
+     0.672
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 18.0,
+    "wall_ms": 18.6,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   }
+  },
+  {
+   "id": "h01:room44",
+   "base": "h01",
+   "head": "room44",
+   "reference": "Write the right value to the log.",
+   "head_s": 43.7,
+   "utt_s": 2.72,
+   "sha_span": "710c982b1420d08b",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 0.052,
+    "truncated": false,
+    "onsets": [
+     44.384
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 36.9,
+    "wall_ms": 38.5,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   },
+   "pre": {
+    "clip_s": 0.052,
+    "truncated": false,
+    "onsets": [
+     44.384
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 18.5,
+    "wall_ms": 19.4,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   }
+  },
+  {
+   "id": "h01:room60",
+   "base": "h01",
+   "head": "room60",
+   "reference": "Write the right value to the log.",
+   "head_s": 62.0,
+   "utt_s": 2.72,
+   "sha_span": "85c7e7665badaf53",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 0.048,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 37.5,
+    "wall_ms": 38.9,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   },
+   "post": {
+    "clip_s": 0.048,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 18.3,
+    "wall_ms": 19.1,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   }
+  },
+  {
+   "id": "h01:tail60",
+   "base": "h01",
+   "head": "tail60",
+   "reference": "Write the right value to the log.",
+   "head_s": 62.0,
+   "utt_s": 2.72,
+   "sha_span": "5a289fe3ae0d12bc",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 0.048,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 2,
+    "clip_reasons": [
+     "silence",
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 20.4,
+    "wall_ms": 21.5,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   },
+   "pre": {
+    "clip_s": 0.048,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 2,
+    "clip_reasons": [
+     "silence",
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 19.7,
+    "wall_ms": 20.6,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   }
+  },
+  {
+   "id": "h01:tail60faint",
+   "base": "h01",
+   "head": "tail60faint",
+   "reference": "Write the right value to the log.",
+   "head_s": 62.0,
+   "utt_s": 2.72,
+   "sha_span": "cf10c81d9c697eb8",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 0.048,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 19.1,
+    "wall_ms": 20.4,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   },
+   "post": {
+    "clip_s": 0.048,
+    "truncated": false,
+    "onsets": [
+     62.688
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 18.9,
+    "wall_ms": 19.8,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   }
+  },
+  {
+   "id": "h02:none",
+   "base": "h02",
+   "head": "none",
+   "reference": "They left their charger over there by the door.",
+   "head_s": 0.0,
+   "utt_s": 2.96,
+   "sha_span": "dfb0f549f746f24a",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.852,
+    "truncated": false,
+    "onsets": [
+     0.608
+    ],
+    "lead_s": 0.108,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "they left their charger over there by the door.",
+    "latency_ms": 139.4,
+    "wall_ms": 141.3,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 2.96,
+    "truncated": false,
+    "onsets": [
+     0.608
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "they left their charger over there by the door.",
+    "latency_ms": 138.9,
+    "wall_ms": 140.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "h02:room44",
+   "base": "h02",
+   "head": "room44",
+   "reference": "They left their charger over there by the door.",
+   "head_s": 43.7,
+   "utt_s": 2.96,
+   "sha_span": "8d2921b6e2ac4f81",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 46.66,
+    "truncated": false,
+    "onsets": [
+     44.32
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " they left their charger over there by the door.",
+    "latency_ms": 269.0,
+    "wall_ms": 270.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.84,
+    "truncated": false,
+    "onsets": [
+     44.32
+    ],
+    "lead_s": 43.82,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "they left their charger over there by the door.",
+    "latency_ms": 140.7,
+    "wall_ms": 141.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "h02:room60",
+   "base": "h02",
+   "head": "room60",
+   "reference": "They left their charger over there by the door.",
+   "head_s": 62.0,
+   "utt_s": 2.96,
+   "sha_span": "1ae3698f91bb238b",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.836,
+    "truncated": false,
+    "onsets": [
+     62.624
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "they left their charger over there by the door.",
+    "latency_ms": 142.1,
+    "wall_ms": 143.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.624
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " they left their charger over there by the door",
+    "latency_ms": 296.3,
+    "wall_ms": 297.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "h02:tail60",
+   "base": "h02",
+   "head": "tail60",
+   "reference": "They left their charger over there by the door.",
+   "head_s": 62.0,
+   "utt_s": 2.96,
+   "sha_span": "0d2fafac2410c555",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 53.632,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.624
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "thank you. they left their charger over there by the door.",
+    "latency_ms": 285.0,
+    "wall_ms": 286.3,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "thank you",
+    "thank_you": true
+   },
+   "post": {
+    "clip_s": 2.836,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.624
+    ],
+    "lead_s": 50.796,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "they left their charger over there by the door.",
+    "latency_ms": 121.7,
+    "wall_ms": 122.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "h02:tail60faint",
+   "base": "h02",
+   "head": "tail60faint",
+   "reference": "They left their charger over there by the door.",
+   "head_s": 62.0,
+   "utt_s": 2.96,
+   "sha_span": "14de987d4b924230",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.836,
+    "truncated": false,
+    "onsets": [
+     62.624
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "they left their charger over there by the door.",
+    "latency_ms": 124.8,
+    "wall_ms": 125.8,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.624
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "please walk forward and then turn to the left and tell me what you can see in the room ahead of you. they left their charger over there. by the door",
+    "latency_ms": 476.9,
+    "wall_ms": 478.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "please walk forward and then turn to",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c01:none",
+   "base": "c01",
+   "head": "none",
+   "reference": "The battery level is currently seventeen.",
+   "head_s": 0.0,
+   "utt_s": 3.28,
+   "sha_span": "b07d1b834e7ba3ca",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 0.112,
+    "truncated": false,
+    "onsets": [
+     0.8
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 39.5,
+    "wall_ms": 40.5,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   },
+   "post": {
+    "clip_s": 0.112,
+    "truncated": false,
+    "onsets": [
+     0.8
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass_error",
+    "text": "",
+    "latency_ms": 18.6,
+    "wall_ms": 19.5,
+    "http_status": null,
+    "readable": false,
+    "phantom": null,
+    "head": null,
+    "first_word_found": false
+   }
+  },
+  {
+   "id": "c01:room44",
+   "base": "c01",
+   "head": "room44",
+   "reference": "The battery level is currently seventeen.",
+   "head_s": 43.7,
+   "utt_s": 3.28,
+   "sha_span": "d84fb91c9d6537ec",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 0.1,
+    "truncated": false,
+    "onsets": [
+     44.512
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "mm",
+    "latency_ms": 49.7,
+    "wall_ms": 51.1,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "mm",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 0.1,
+    "truncated": false,
+    "onsets": [
+     44.512
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "mm",
+    "latency_ms": 28.6,
+    "wall_ms": 29.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "mm",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c01:room60",
+   "base": "c01",
+   "head": "room60",
+   "reference": "The battery level is currently seventeen.",
+   "head_s": 62.0,
+   "utt_s": 3.28,
+   "sha_span": "dd43349850b3353d",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 0.096,
+    "truncated": false,
+    "onsets": [
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "yeah",
+    "latency_ms": 46.7,
+    "wall_ms": 48.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "yeah",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 0.096,
+    "truncated": false,
+    "onsets": [
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "yeah",
+    "latency_ms": 29.5,
+    "wall_ms": 30.4,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "yeah",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c01:tail60",
+   "base": "c01",
+   "head": "tail60",
+   "reference": "The battery level is currently seventeen.",
+   "head_s": 62.0,
+   "utt_s": 3.28,
+   "sha_span": "8ecb1ab593ded298",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 0.096,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 2,
+    "clip_reasons": [
+     "silence",
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "yeah",
+    "latency_ms": 33.9,
+    "wall_ms": 35.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "yeah",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 0.096,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 2,
+    "clip_reasons": [
+     "silence",
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "yeah",
+    "latency_ms": 30.1,
+    "wall_ms": 31.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "yeah",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c01:tail60faint",
+   "base": "c01",
+   "head": "tail60faint",
+   "reference": "The battery level is currently seventeen.",
+   "head_s": 62.0,
+   "utt_s": 3.28,
+   "sha_span": "f14e35a9f98fb0c3",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 0.096,
+    "truncated": false,
+    "onsets": [
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "yeah",
+    "latency_ms": 30.7,
+    "wall_ms": 31.9,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "yeah",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 0.096,
+    "truncated": false,
+    "onsets": [
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "yeah",
+    "latency_ms": 29.4,
+    "wall_ms": 30.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": false,
+    "phantom": true,
+    "head": "yeah",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c02:none",
+   "base": "c02",
+   "head": "none",
+   "reference": "Turn around and walk towards the doorway.",
+   "head_s": 0.0,
+   "utt_s": 2.8,
+   "sha_span": "c231dad0acc16f09",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.66,
+    "truncated": false,
+    "onsets": [
+     0.64
+    ],
+    "lead_s": 0.14,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "turn around and walk towards the doorway.",
+    "latency_ms": 123.5,
+    "wall_ms": 125.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 2.8,
+    "truncated": false,
+    "onsets": [
+     0.64
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "turn around and walk towards the doorway.",
+    "latency_ms": 123.4,
+    "wall_ms": 124.6,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c02:room44",
+   "base": "c02",
+   "head": "room44",
+   "reference": "Turn around and walk towards the doorway.",
+   "head_s": 43.7,
+   "utt_s": 2.8,
+   "sha_span": "fad897e5c41fd9ea",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 46.5,
+    "truncated": false,
+    "onsets": [
+     44.576
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " turn around and walk towards the doorway",
+    "latency_ms": 250.2,
+    "wall_ms": 251.2,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.424,
+    "truncated": false,
+    "onsets": [
+     44.576
+    ],
+    "lead_s": 44.076,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "turn around and walk towards the doorway",
+    "latency_ms": 112.8,
+    "wall_ms": 113.9,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c02:room60",
+   "base": "c02",
+   "head": "room60",
+   "reference": "Turn around and walk towards the doorway.",
+   "head_s": 62.0,
+   "utt_s": 2.8,
+   "sha_span": "6ebd1da36e0b8cc1",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.388,
+    "truncated": false,
+    "onsets": [
+     62.912
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "turn around and walk towards the doorway",
+    "latency_ms": 112.9,
+    "wall_ms": 114.5,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.912
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " turn around and walk towards the doorway",
+    "latency_ms": 308.4,
+    "wall_ms": 309.6,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c02:tail60",
+   "base": "c02",
+   "head": "tail60",
+   "reference": "Turn around and walk towards the doorway.",
+   "head_s": 62.0,
+   "utt_s": 2.8,
+   "sha_span": "18db6414232e624c",
+   "order": [
+    "pre",
+    "post"
+   ],
+   "pre": {
+    "clip_s": 53.44,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": " turn around and walk towards the doorway",
+    "latency_ms": 241.9,
+    "wall_ms": 243.0,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "post": {
+    "clip_s": 2.356,
+    "truncated": false,
+    "onsets": [
+     6.368,
+     62.944
+    ],
+    "lead_s": 51.084,
+    "finals_before": 1,
+    "clip_reasons": [
+     "silence",
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "turn around and walk towards the doorway",
+    "latency_ms": 108.3,
+    "wall_ms": 109.6,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   }
+  },
+  {
+   "id": "c02:tail60faint",
+   "base": "c02",
+   "head": "tail60faint",
+   "reference": "Turn around and walk towards the doorway.",
+   "head_s": 62.0,
+   "utt_s": 2.8,
+   "sha_span": "331a5f3717c43fdb",
+   "order": [
+    "post",
+    "pre"
+   ],
+   "post": {
+    "clip_s": 2.356,
+    "truncated": false,
+    "onsets": [
+     62.944
+    ],
+    "lead_s": 59.5,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "turn around and walk towards the doorway",
+    "latency_ms": 93.6,
+    "wall_ms": 94.9,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": false,
+    "head": "",
+    "thank_you": false
+   },
+   "pre": {
+    "clip_s": 60.0,
+    "truncated": true,
+    "onsets": [
+     62.944
+    ],
+    "lead_s": 0.0,
+    "finals_before": 0,
+    "clip_reasons": [
+     "final"
+    ],
+    "source": "second_pass",
+    "text": "please walk forward and then turn to the left and tell me what you can see in the room ahead of you. turn around and walk towards the doorway",
+    "latency_ms": 427.6,
+    "wall_ms": 428.7,
+    "http_status": null,
+    "readable": true,
+    "first_word_found": true,
+    "phantom": true,
+    "head": "please",
+    "thank_you": false
+   }
+  }
+ ]
+}

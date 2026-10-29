@@ -1,9 +1,9 @@
 # 297 results: a phantom "Thank you" at the head of his replies since Granite
 
 Serves `docs/architecture/personality.md` section 2.5 (Hearing).
-no-row-moved: step 1 is a READ on gx10-1 and changed no code; 2.5's
-second-pass row (added by 285) is unchanged by it. The fix is step 2 on
-gx10-2 and the row moves with that landing.
+Step 1 was a READ and moved no row; **that header field is WITHDRAWN by step 2**
+(gx10-2, 2026-10-29, section 7), which moves 2.5's second-pass row, so the
+exemption no longer holds and the audit's `Dated` line carries the same day.
 
 Box: gx10-1, step 1. Author: gx10-1's subagent for brief 297, 2026-10-29.
 Every figure is **measured here** from
@@ -257,3 +257,29 @@ time (section 4) are what the store can answer.
    row for 12157 reads `pcm_bytes: 0` and the `audio_end` row beside it reads
    1,145,280 -- which at 24 kHz is 23.86 s, matching that reply's `spoken_ms`
    of 23860. I had briefly read the 0 as "the second pass got no audio".
+
+## 7. Step 2, gx10-2: the clip starts at the speech onset (route a)
+
+Box: gx10-2, step 2, by gx10-2's subagent for brief 297, 2026-10-29; UTC stamps are `date -u` in the call that produced them. Serves `docs/architecture/personality.md` section 2.5 and **MOVES its second-pass audit row**, IN THE TREE and NOT YET LIVE (gx10-1 publishes at step 3). That row's "the engine swap is in the tree and NOT LIVE" clause is CORRECTED to LIVE from gx10-1's 2026-10-26T05:15:37Z restart, on section 2's own census of 398 of 398 rows naming `granite-speech-4.1-2b`: stale, not wrong when written.
+
+**THE FIX.** `UtteranceBuffer.mark_onset` is called from the VAD's `speech_start` in `VoiceSession`'s mic-frame handler and drops everything in front of it bar `ONSET_PRE_ROLL_S` = 0.5 s -- five times Silero's 0.10 s open latency, so the trim reaches back past the syllable the VAD opened on. Only the FIRST onset after a final counts, which is `turn_end.TurnEndpointer._speech_start_at`'s own semantics; `take` clears the mark. **Section 1's other half needed no code**: `take` already emptied the buffer at every final, unconditionally, before the flag is read, so the clip was bounded on the RIGHT all along and only the left was missing. With no VAD nothing marks and the whole buffer goes as before -- the fail-open contract is unchanged. The row gains `second_pass_clip_s` and `second_pass_lead_s`, which section 5.2 asked for by name, and `second_pass_truncated` is cleared at the mark: audio the cap dropped BEFORE the onset was never part of the utterance, which is what that field's own comment says it reports.
+
+## 8. The fixture measurement: 14 of 14 cured, 0 of 35 left
+
+`bench/297/gx10-2/b1_onset.py`, run 2026-10-29T11:07:35Z against this box's own `stt-granite.service` (fp8, `192.168.88.3:18806`; unkeyed 401 then keyed 200 asserted before the first clip, the key read by a non-executing parser and never printed). 50 fixtures: results 103's ten B4 clips, each inside five inter-final spans -- none, 43.7 s of quiet room (section 4.1's own span), 62 s of it (the capped class), and the robot's own reply at -20 dB and at -50 dB (section 4's negative-gap half, above and below this VAD's floor, measured here between -40 and -45 dB). Both arms are the SHIPPED buffer and both take at every final, the final being `turn_end.complete` CALLED and not retyped; they differ in the one `mark_onset` call and their order alternates fixture by fixture. Per-fixture rows, transcripts, onsets and clip lengths: `bench/297/gx10-2/out/b1-onset.json` (sha256 in `~/bench-archive/297/`).
+
+| arm | readable AND anchored | unreadable | read, no anchor | phantom head | "thank you" |
+|---|---|---|---|---|---|
+| PRE, no mark (the pre-fix call graph) | 31 of 50 | 6 | 13 | **14 of 31** | 8 |
+| POST, route (a) | 35 of 50 | 6 | 9 | **0 of 35** | 0 |
+
+**THE ZERO CARRIES ITS POSITIVE CONTROL INSIDE THE RUN**, which is the property section 2's Parakeet control has and a blind control would not: a clip counts only where the checker could see words (a non-empty transcript AND the clip's own reference first word inside it). The paired population is the 14 PRE phantoms, each with its POST twin in the same run -- **14 cured, 0 surviving, 0 lost to an unreadable POST clip**. The 19 excluded fixtures are excluded in BOTH arms and named in the JSON, never counted as "no phantom": that and "a clip the checker could not read" are different states. A phantom is leading text the clip's own sentence does not contain, never a word list -- the -50 dB spans' PRE heads are the ROBOT's words rather than "thank you", and route (a) removes those too.
+
+**WHY (b) IS NOT IN THIS LANDING, AND WHAT THAT DOES NOT SETTLE.** The brief adds the head guard only if (a) leaves phantoms in the fixture set; it left none, so it is not here. THE POWER LINE: this set says nothing about section 3's other class, the 7 of 314 UNTRUNCATED. At that 2.2 % rate the seven no-head fixtures expect 0.15 phantoms, so their zero is consistent with the rate rather than evidence against it. Step 3's day-after count is the measurement with power over that class, and (b) is the answer if it still finds a head.
+
+## 9. Faults and deviations, mine, named
+
+1. **My first negative-gap fixture was not a clip the gateway can produce.** It put the robot's -20 dB echo and his sentence in ONE span; Silero opens on that echo (6.37 s), so `turn_end`'s path 1 finalises when it stops and the span is TWO clips. Both arms now model the final by calling `complete`, and the shape that IS one span is the -50 dB one -- section 4.1's measured case, where the streaming pass recognised nothing in the robot's 31.87 s.
+2. **The first draft would have changed a counter's meaning in silence.** Leaving the trim out of `second_pass_truncated` would have left that flag reporting a gap the clip no longer contains, under the name step 1's cross-tab was built on. It is cleared at the mark, with the reason in the method, and the clip's own length is a NEW field rather than a re-used one.
+3. **Seen to fail before trusted.** The two production-path tests were run against origin/main's `session.py` with everything else from this tree: both red (the clip not trimmed; `KeyError: 'second_pass_clip_s'`). The buffer-level tests pass on both trees by design -- they are the fail-open.
+4. **My wiring test took three OTHER tests red, and my first two fixes for it were wrong.** Driving a real `VoiceSession` publishes BUSY to the speech-onset state through `_note_onset`, and that turn never ends, so it stayed busy for the 30 s ceiling; `perception`'s SEV stage and `social.scene` both read it, and three `tests/rules/test_social_gaze_promotion.py` tests went red in the same session while each passed alone -- the head followed `id:Ryan` where the stranded-key control wants `anon:...`. **Found by a control, not by reading**: the same 84-file span set on a pristine `origin/main` tree was 2667 passed and 0 failed, so the failures were mine; bisecting the test body put it on the `speech_start` emission. `speech_onset.set_writer` AFTER the constructor does nothing (`self._onset` binds at construction) and redirecting only the path does not help either; the cure is the constructor's own `onset=` seam, so no global is touched at all. A green `make test` on the pre-rebase tree had not caught it, because the span set is what pairs those two files in one session.

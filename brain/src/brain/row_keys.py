@@ -466,6 +466,8 @@ __all__ = [
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
     "MARKS_SECOND_PASS_CHARS",
+    "MARKS_SECOND_PASS_CLIP_S",
+    "MARKS_SECOND_PASS_LEAD_S",
     "MARKS_SECOND_PASS_MODEL",
     "MARKS_SECOND_PASS_MS",
     "MARKS_SECOND_PASS_STATUS",
@@ -2770,6 +2772,27 @@ MARKS_TEXTS_DIFFER = "texts_differ"
 #: streaming model did and a difference between them is not evidence about
 #: the models.
 MARKS_SECOND_PASS_TRUNCATED = "second_pass_truncated"
+#: TASK 297: THE CLIP'S OWN LENGTH IN SECONDS, and the leading audio the
+#: onset trim dropped in front of it. Results 297 section 5.2 asked for both
+#: by name, because step 1 could only get the clip's length by differencing
+#: `mic.seconds` between a row and the previous row that took the buffer --
+#: a derivation that needed the `socket_id` and `mic.armed_ts` to match, took
+#: gx10-1 two passes to reconcile, and is unavailable to anyone reading one
+#: row.
+#:
+#: `second_pass_clip_s` is what the engine was SENT, after the trim and after
+#: the cap; `second_pass_lead_s` is what the trim dropped, which is the
+#: distance from the previous final to this turn's speech onset less
+#: `ONSET_PRE_ROLL_S`. Their sum is the span the clip used to be, so a census
+#: spanning this landing can compare the two shapes on one row.
+#:
+#: **`second_pass_lead_s` READS 0.0, NOT NULL, WHEN NOTHING WAS DROPPED**, and
+#: that is a measurement: it says the onset was marked and found nothing in
+#: front of it. `None` on both is "no clip" -- the flag off, or `_emit_final`
+#: with an empty buffer -- which is the same absent-not-zero rule
+#: `MARKS_MIC` states.
+MARKS_SECOND_PASS_CLIP_S = "second_pass_clip_s"
+MARKS_SECOND_PASS_LEAD_S = "second_pass_lead_s"
 #: The engine's HTTP status when it answered with one, else `None`. A 401 is
 #: a wrong key and has to be diagnosable from the row without anyone reading a
 #: log: an auth failure that reads only as "error" sends an operator to tune a
@@ -2861,6 +2884,9 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     MARKS_SECOND_PASS_CHARS, MARKS_TEXTS_DIFFER,
     MARKS_SECOND_PASS_TRUNCATED, MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_MODEL,
+    #: Task 297: the clip the engine was sent, and the head the onset trim
+    #: dropped in front of it.
+    MARKS_SECOND_PASS_CLIP_S, MARKS_SECOND_PASS_LEAD_S,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and
@@ -2883,6 +2909,9 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     MARKS_STT_SOURCE, MARKS_SECOND_PASS_MS, MARKS_TEXTS_DIFFER,
     #: Task 285's day-after read splits all three by engine.
     MARKS_SECOND_PASS_MODEL,
+    #: Task 297 step 3's day-after read is the phantom-head count against the
+    #: clip's own length, which until this landing was a `mic.seconds` delta.
+    MARKS_SECOND_PASS_CLIP_S, MARKS_SECOND_PASS_LEAD_S,
     #: and `played_ms_pi` is not read off this row either (2026-10-03). The
     #: console's turn panel still shows the figure beside `speech_outcome`;
     #: it takes it from the `body.speaker` row, joined on `run_id`

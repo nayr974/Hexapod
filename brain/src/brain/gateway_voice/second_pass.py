@@ -97,6 +97,23 @@ _BYTES_PER_S = 2 * SAMPLE_RATE
 MAX_BUFFER_S = 60.0
 MAX_BUFFER_BYTES = int(MAX_BUFFER_S * _BYTES_PER_S)
 
+#: TASK 297: HOW MUCH AUDIO IS KEPT IN FRONT OF THE VAD'S OPEN.
+#:
+#: `mark_onset` is called from the `speech_start` event, and the VAD does not
+#: raise that event at the first voiced sample: Silero opens after
+#: `VAD_MIN_SPEECH_S` (0.10 s) of CONSECUTIVE speech, scored on 512-sample
+#: (32 ms) windows, and the socket frame carrying the window may itself be
+#: longer. So the first phoneme is already behind the mark and a trim exactly
+#: at the mark would clip it.
+#:
+#: 0.5 s is five times that open latency. THE TWO ERRORS ARE NOT SYMMETRIC:
+#: too little cuts into his first word, which the second pass exists to get
+#: right; too much leaves half a second of room in front of it, which every
+#: ordinary utterance already has and which is three orders of magnitude
+#: below the 60 s heads results 297 section 3 measured. The value is pinned
+#: by `test_the_pre_roll_keeps_the_syllable_the_vad_opened_on`.
+ONSET_PRE_ROLL_S = 0.5
+
 
 class UtteranceBuffer:
     """The committed utterance's audio, bounded, oldest dropped first.
@@ -104,13 +121,51 @@ class UtteranceBuffer:
     The gateway did not keep this before: `MicIngest` counts bytes and
     `SttSessionClock` counts what reached the engine socket, but nothing held
     the samples, because until now nothing needed to re-read them.
+
+    **TASK 297: THE CLIP STARTS AT THE SPEECH ONSET, NOT AT THE PREVIOUS
+    FINAL.** This docstring said "the committed utterance's audio" from the
+    day it was written and the code never made it true. `take` empties the
+    buffer, so the span is bounded on the RIGHT by the final -- but nothing
+    bounded it on the LEFT, so every mic frame since the previous final was
+    in the clip: the robot's own reply through the microphone, an empty room,
+    an hour of nothing, up to the 60 s cap. Results 297 section 3 measured
+    what that costs with Granite on the far end: a phantom "thank you" in
+    front of his words on **20 of 22** clips that hit the cap, against 7 of
+    314 under it, and 0 of 377 on the Parakeet control, which was present and
+    found 51 strict prepends of its own. Length is the occasion; the engine
+    is the author.
+
+    `mark_onset` is the left bound. It is called on the VAD's `speech_start`
+    -- the mark the gateway already had and did not use here -- and drops
+    everything in front of it bar `ONSET_PRE_ROLL_S`. ONLY THE FIRST ONSET
+    AFTER A FINAL COUNTS, which mirrors `turn_end.TurnEndpointer`'s own
+    `_speech_start_at` exactly: that field is set on the first `speech_start`
+    of a turn, survives a pause that does not finalise, and is cleared in
+    `_reset_turn`. A clip that began at the LAST onset would cut his sentence
+    in half at the first breath.
+
+    **WITH NO ONSET THE OLD BEHAVIOUR STANDS.** A build whose VAD degraded
+    off (`vad.load_vad` returns `None` on a missing model or a missing
+    onnxruntime) raises no `speech_start`, so nothing marks, and `take`
+    returns the whole buffer exactly as it did before. The second pass is an
+    improvement on a path that must keep working without it, and that
+    contract covers this too.
     """
 
-    __slots__ = ("_chunks", "_bytes", "truncated")
+    __slots__ = ("_chunks", "_bytes", "_onset_marked", "lead_s", "truncated")
 
     def __init__(self) -> None:
         self._chunks: list[bytes] = []
         self._bytes = 0
+        #: TASK 297: an onset has bounded THIS clip on the left already, so a
+        #: second `speech_start` before the final is ignored.
+        self._onset_marked = False
+        #: TASK 297: SECONDS THE ONSET TRIM DROPPED off the head of this
+        #: clip, for the row. Results 297 section 5.2 asked for it by name:
+        #: the leading non-speech was derivable only from `mic.seconds`
+        #: deltas between consecutive rows, which is the derivation that cost
+        #: gx10-1 two passes to get right.
+        self.lead_s = 0.0
         #: True when the cap dropped audio from this utterance, so a reader
         #: knows the second pass saw less than the streaming model did.
         self.truncated = False
@@ -124,14 +179,61 @@ class UtteranceBuffer:
             self.truncated = True
             self._bytes -= len(self._chunks.pop(0))
 
+    def mark_onset(self, pre_roll_s: float = ONSET_PRE_ROLL_S) -> None:
+        """TASK 297: this turn's speech begins about here; drop what is before.
+
+        Idempotent within a clip by design -- see the class docstring on why
+        the FIRST onset after a final is the one that counts.
+
+        **`truncated` IS CLEARED HERE AND THAT IS NOT A CHANGE OF MEANING.**
+        The field's own comment says "the cap dropped audio from this
+        utterance, so the second pass saw less than the streaming model did".
+        Audio the cap dropped BEFORE the onset was never part of the
+        utterance, so a row that reported it was answering a different
+        question than the one it was asked. What the cap drops after this
+        point is a 60 s utterance and is reported exactly as before.
+        """
+        if self._onset_marked:
+            return
+        self._onset_marked = True
+        keep = int(max(0.0, float(pre_roll_s)) * _BYTES_PER_S)
+        self._drop_head(self._bytes - keep)
+        self.truncated = False
+
+    def _drop_head(self, n: int) -> None:
+        """Drop `n` bytes off the front, splitting a chunk if it straddles."""
+        if n <= 0:
+            return
+        n = min(n, self._bytes)
+        self.lead_s += n / _BYTES_PER_S
+        self._bytes -= n
+        while n and self._chunks:
+            head = self._chunks[0]
+            if len(head) <= n:
+                n -= len(head)
+                self._chunks.pop(0)
+            else:
+                self._chunks[0] = head[n:]
+                n = 0
+
     def take(self) -> bytes:
-        """The utterance, and the buffer is reset for the next one."""
+        """The utterance, and the buffer is reset for the next one.
+
+        TASK 297: the onset mark is reset here too, so the next clip is
+        bounded by the next turn's own onset and never by this one's.
+        `lead_s` is read BEFORE this call (`session._maybe_second_pass`), for
+        the same reason `truncated` is: it describes the clip being taken.
+        """
         pcm = b"".join(self._chunks)
         self._chunks, self._bytes = [], 0
+        self._onset_marked = False
+        self.lead_s = 0.0
         return pcm
 
     def reset(self) -> None:
         self._chunks, self._bytes = [], 0
+        self._onset_marked = False
+        self.lead_s = 0.0
         self.truncated = False
 
     @property

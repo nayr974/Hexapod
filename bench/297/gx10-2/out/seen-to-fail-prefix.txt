@@ -1,0 +1,15 @@
+# Task 297 step 2: the two production-path tests, SEEN TO FAIL on the pre-fix code.
+# ONLY brain/src/brain/gateway_voice/session.py is reverted (origin/main 78e89fbb);
+# second_pass.py, row_keys.py, marks.py and the tests are all this tree's.
+# 'the new file caused it' is tested by reverting only the CODE (CLAUDE.md).
+# run 2026-10-29T12:59:05Z
+E   AssertionError: 59.984
+    assert 59.984 < 3.0
+/home/ryan/build/wt-269/tests/rules/test_second_pass.py:809: AssertionError: 59.984
+E   KeyError: 'second_pass_clip_s'
+/home/ryan/build/wt-269/tests/rules/test_second_pass.py:886: KeyError: 'second_pass_clip_s'
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/rules/test_second_pass.py::test_the_onset_is_marked_from_the_vad_up_the_real_on_binary_path
+FAILED tests/rules/test_second_pass.py::test_the_session_puts_the_clip_and_the_head_on_the_block
+======================= 2 failed, 36 deselected in 0.37s =======================

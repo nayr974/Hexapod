@@ -68,6 +68,8 @@ from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
     MARKS_SECOND_PASS_CHARS,
+    MARKS_SECOND_PASS_CLIP_S,
+    MARKS_SECOND_PASS_LEAD_S,
     MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
     MARKS_SECOND_PASS_STATUS,
@@ -1458,13 +1460,34 @@ class VoiceSession:
                 # The run this barge was armed on is over; a later frame must
                 # not be able to complete it.
                 self._disarm_barge()
-            elif event.kind == "speech_start" and self.config.barge_in:
-                # TASK 39 PART E. The trigger was `speech_start and
-                # self._speaking`, and `_speaking` is cleared when the GATEWAY
-                # sends `audio.end` -- up to 3 s before the listener stops
-                # hearing (task 39 Part D). The onset now ARMS the barge and
-                # `gates.decide_barge` decides it; `_arm_barge` has why.
-                self._arm_barge()
+            elif event.kind == "speech_start":
+                # TASK 297: WHERE THE SECOND PASS'S CLIP BEGINS. The buffer
+                # has been fed every mic frame since the previous final --
+                # the robot's own reply through the microphone, an empty
+                # room, up to the 60 s cap -- and until this line nothing
+                # bounded it on the left, so Granite was handed up to a
+                # minute of non-speech in front of his sentence and wrote
+                # the most common opening of its training data there
+                # (results 297 section 3: a phantom head on 20 of 22 capped
+                # clips against 7 of 314 under the cap). This is the mark
+                # the gateway already had: the same event `turn_end._on_vad`
+                # sets `_speech_start_at` from, one synchronous frame
+                # earlier, so the clip's left bound and the endpointer's
+                # idea of where the turn began are the same instant.
+                # `mark_onset` ignores a second onset before the final, for
+                # the reason `_speech_start_at` survives a pause that does
+                # not finalise: a clip starting at the LAST onset would cut
+                # his sentence at the first breath.
+                if self.config.second_pass:
+                    self._second_pass_audio.mark_onset()
+                if self.config.barge_in:
+                    # TASK 39 PART E. The trigger was `speech_start and
+                    # self._speaking`, and `_speaking` is cleared when the
+                    # GATEWAY sends `audio.end` -- up to 3 s before the
+                    # listener stops hearing (task 39 Part D). The onset now
+                    # ARMS the barge and `gates.decide_barge` decides it;
+                    # `_arm_barge` has why.
+                    self._arm_barge()
             elif event.kind == "turn_timeout":
                 self._disarm_barge()
         if self._barge_armed_audio_s is not None:
@@ -3225,6 +3248,12 @@ class VoiceSession:
         The row records the SOURCE, the latency, both char counts and whether
         they differ -- never either string, per the task's hazard.
         """
+        # TASK 297: READ BEFORE THE TAKE. All three describe the clip being
+        # taken, and `take` resets the buffer, so a read after it would
+        # report the NEXT clip's zeros under this turn's timestamp -- the
+        # `_take_stt_source` fault one method above, in miniature.
+        lead_s = self._second_pass_audio.lead_s
+        clip_s = self._second_pass_audio.seconds
         pcm = self._second_pass_audio.take()
         truncated = self._second_pass_audio.truncated
         self._second_pass_audio.truncated = False
@@ -3246,6 +3275,13 @@ class VoiceSession:
             #: The second pass saw less audio than the streaming model did,
             #: so a difference between them is not evidence about the models.
             MARKS_SECOND_PASS_TRUNCATED: bool(truncated),
+            #: TASK 297: the clip's own length and the head the onset trim
+            #: dropped in front of it. PRESENT AND ZERO rather than absent
+            #: when nothing was dropped: 0.0 says the onset was marked and
+            #: found nothing before it, which is a different fact from no
+            #: clip at all.
+            MARKS_SECOND_PASS_CLIP_S: round(clip_s, 3),
+            MARKS_SECOND_PASS_LEAD_S: round(lead_s, 3),
             #: A 401 here is a wrong key, not a slow engine.
             MARKS_SECOND_PASS_STATUS: result.http_status,
             #: TASK 285: which engine this turn was sent to, taken from the
