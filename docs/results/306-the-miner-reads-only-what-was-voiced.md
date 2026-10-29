@@ -13,31 +13,26 @@ turn reached Ryan's session; the STT key never printed;
 
 **The code fix is done and green**: the scan reads only voiced turns of the
 live session, and `spoken_text`'s dead branches are gone (sections 2 to 6).
-
 **ARM A' DID NOT PASS ITS SUBJECT, AND THE KNOB MUST STAY OFF.** Over twenty
 lines screened FOR a verdict -- nine named by gx10-1 in advance as plainly
 voicing a liking or disliking -- the classifier returned **zero** minting
 answers: 54 `neither`, 6 `unclear`, 0 `likes`/`dislikes`. Section 3.1's two
-clauses read 1.00 and 1.00 again and **again by construction**, exactly the
-hazard the amendment named; the difference from arm A is that this time the
-reading is not about the sample (sections 7, 8). **So a green receipt here
-does NOT say the miner works**: it says the scan reads the right population.
-Nothing here shows that population yields a verdict, and arm A' is evidence it
-does not yet.
+clauses read 1.00 and 1.00 again and **again by construction**, the hazard the
+amendment named; the difference from arm A is that this time the reading is
+not about the sample (sections 7, 8). **So a green receipt here does NOT say
+the miner works**: it says the scan reads the right population. Nothing here
+shows that population yields a verdict, and arm A' is evidence it does not.
 
 ## 2. The predicate, as code
 
-`mind/src/mind/taste.py`, new symbol `voiced_where` (cited by symbol, not
-line: the file is under concurrent edit). It returns
-`{"role": "assistant", "session_id": session_id, "speech_outcome":
-VOICED_OUTCOME, "spoken_ms": {">": VOICED_MIN_SPOKEN_MS}, "id": {">": cursor}}`
--- `"spoken"` and `0`.
-
-Before 306 the scan was `where={"role": "assistant", "id": {">": cursor}}`
-alone. No new grammar was needed: `Store.query` declares "a one-entry dict is
-an operator, one of `= != < <= > >= like match`", so `{">": 0}` is the form
-`{">": cursor}` already used, and `Store._where` raises `ColumnError` on a
-name the table lacks.
+`mind/src/mind/taste.py`, new symbol `voiced_where` (by symbol, not line: the
+file is under concurrent edit). It returns `{"role": "assistant",
+"session_id": session_id, "speech_outcome": VOICED_OUTCOME, "spoken_ms":
+{">": VOICED_MIN_SPOKEN_MS}, "id": {">": cursor}}` -- `"spoken"` and `0`.
+Before 306 it was `{"role": "assistant", "id": {">": cursor}}` alone. No new
+grammar was needed: `Store.query` declares "a one-entry dict is an operator,
+one of `= != < <= > >= like match`", so `{">": 0}` is the form `{">": cursor}`
+already used, and `Store._where` raises `ColumnError` on an absent name.
 **The conjunction is the predicate, not either half**: the halves disagree on
 real rows -- one turn `spoken` at `spoken_ms` exactly 0, the rest producing
 audio but `cut` or `cancelled`. **Scope matters and the figures are not
@@ -46,7 +41,6 @@ interchangeable**: that disagreement is **382 rows over all sessions** and
 both taken from gx10-1's live read and neither re-derived here. The conjunction
 drops both halves either way: a verdict the robot did not finish voicing is
 not a voiced verdict.
-
 The constants are named rather than inlined, so the floor has one owner a test
 can pin. Bench sessions are excluded **by the session filter, never by name**:
 the predicate without that clause caught `bench19-speak` (62 rows) and `t21b8`
@@ -62,11 +56,10 @@ is `cut`, `cancelled`, `silent`, or `spoken` at `spoken_ms` 0;
 **undeterminable** is `speech_outcome IS NULL` -- migration 0009's "NULL on
 every turn that never reached the gateway", 2,068 all-time. The scan excludes
 the second and third alike, and **that is a choice, not an identity**: mining a
-turn whose voicing is unknown would be asserting it was voiced. The distinction
-survives in the rows, so a later reader can count "not voiced" apart from
-"unknown" with no new column. Pinned by
-`test_THE_UNDETERMINED_ROW_IS_A_THIRD_STATE_THE_SCHEMA_CAN_SEE`, which asserts
-`None is not "cut"` over the fixture rather than in prose.
+turn whose voicing is unknown would be asserting it was voiced. The two stay
+distinguishable in the rows, so "not voiced" can still be counted apart from
+"unknown". Pinned by
+`test_THE_UNDETERMINED_ROW_IS_A_THIRD_STATE_THE_SCHEMA_CAN_SEE`.
 
 ## 4. The `meta` branches: deadness established, not taken
 
@@ -79,46 +72,43 @@ production `Store.open` into a **temp** DB named `taste306-schema.db` (never
 `PRAGMA table_info(turns)` returns **15 columns**, `id` through
 `source_proposal_run`, **no `meta`**, and migration 0021 -- the last to touch
 the table -- says the same. A row back through the real `Store.query` carries
-those 15 keys and no `meta`, and a caller cannot even ask:
-`where={"meta": ...}` raises `ColumnError: turns has no column 'meta'`.
+those 15 keys and no `meta`, and `where={"meta": ...}` raises `ColumnError:
+turns has no column 'meta'`.
 Both branches are removed; `spoken_text` now reads `text` after the tag and
 control strip, byte-equal to the voiced line on 20 of 20 (results 300 section
 12.5). The `was_silent` case is `speech_outcome='silent'`, excluded by the scan:
 voicing is a fact the gateway WROTE, not one inferred from text.
 **Callers by AST walk, not grep** (`bench/306/walk_callers.py`,
-`caller-walk.txt`; 1,574 tracked `.py` parsed; calls, bare Name/Attribute loads
-and import bindings, each with its enclosing function).
-`mind.taste.spoken_text` has **exactly one production caller**, `taste.tick`,
-plus one test caller -- so no non-store caller exists for which a branch dead
-over a store query could be live. **The walk earned itself on a name
-collision**: `bench/109/gx10-1/instrument_109.py` *defines its own*
-`spoken_text` and `bench/110/`'s two scripts call **that** one, six further
-references a grep reports as callers here.
+`caller-walk.txt`; 1,574 tracked `.py` parsed; calls, bare loads and import
+bindings, each with its enclosing function). `mind.taste.spoken_text` has
+**exactly one production caller**, `taste.tick`, plus one test caller -- so no
+non-store caller exists for which a branch dead over a store query could be
+live. **The walk earned itself on a name collision**:
+`bench/109/gx10-1/instrument_109.py` *defines its own* `spoken_text` and
+`bench/110/`'s scripts call **that** one -- six references a grep reports
+as callers here.
 
 ## 5. The defect reproduced on the pre-306 code
 
-The permanent tests pin the fixed behaviour; against the pre-306 code most fail
-with `TypeError: tick() got an unexpected keyword argument 'session_id'`, which
-proves the signature changed and says **nothing about the defect**. So the
-WIDTH was measured directly by one instrument run on both trees
+Against the pre-306 code most permanent arms fail with `TypeError: tick() got
+an unexpected keyword argument 'session_id'`, which proves the signature
+changed and says **nothing about the defect**. So the WIDTH was measured
+directly by one instrument run on both trees
 (`bench/306/reproduce_wide_scan.py`), which reads which tree it is on from
 `inspect.signature(taste.tick)` rather than being told. Pre-306 source restored
-by `git show HEAD:<path>`, arms run, fixed files restored from copies and
-verified byte-identical by sha256 (`262d75e9…`, `a0c26358…`, `fa3b3e44…`).
-Never `git stash`: the stack is shared across worktrees.
-
-Five rows, the same verdict-bearing line in each, all `role='assistant'`,
-seeded ascending with the voiced row last; one stub classifier answering a
-verdict for every line, so the mint count counts what the scan READ.
-
+by `git show HEAD:<path>`, arms run, fixed files restored and verified
+byte-identical by sha256 (`262d75e9…`, `a0c26358…`, `fa3b3e44…`); never `git
+stash`, the stack is shared across worktrees. Five rows, the same
+verdict-bearing line in each, all `role='assistant'`, seeded ascending with the
+voiced row last; one stub classifier answering a verdict for every line, so the
+mint count counts what the scan READ.
 Pre-306 (`repro-pre-306.txt`) the classifier was shown **5 of the 5 rows**,
-scanned/minted/dropped 5/5/0, evidence and shadow turn ids `[1, 2, 3, 4, 5]`.
-Post-306 (`repro-post-306.txt`): **1 of 5**, 1/1/0, and `[5]`.
-Four of the five were never voiced in the robot's own conversation and the
-pre-306 scan mined all five. `bench/306/pre-fix-failures.txt`: **10 failed, 1
-passed** against the pre-306 code. The one pass is the third-state arm, and it
-passes correctly -- it asserts a SCHEMA fact 306 does not change, so it is a
-pin, not a reproduction. Said rather than counted as one.
+5/5/0, evidence and shadow ids `[1, 2, 3, 4, 5]`; post-306
+(`repro-post-306.txt`) **1 of 5**, 1/1/0, `[5]`. Four of the five were never
+voiced in the robot's own conversation and the pre-306 scan mined all five.
+`bench/306/pre-fix-failures.txt`: **10 failed, 1 passed** against the pre-306
+code; the one pass is the third-state arm, which passes correctly because it
+asserts a SCHEMA fact 306 does not change -- a pin, not a reproduction.
 
 ## 6. The fixture's five rows, and the session id's wiring
 
@@ -127,10 +117,9 @@ Voicing is applied **by calling the production writer**
 `Store.set_speech_outcome` -- the gateway's own call at `audio.end` -- never by
 inserting columns, and the NULL row by **not calling it at all**, which is how
 the live store gets its NULLs. The five and their disqualifiers: `cut` (audio
-produced, utterance unfinished), `zero_ms` (outcome `spoken`, `spoken_ms` 0 --
-the live store's one such row), `bench` (voiced, but not the robot's own
-conversation), `null_outcome` (never reached the gateway), and `voiced`.
-
+produced, utterance unfinished), `zero_ms` (`spoken` at `spoken_ms` 0 -- the
+live store's one such row), `bench` (voiced, not the robot's own conversation),
+`null_outcome` (never reached the gateway), and `voiced`.
 Arms: the predicate asserted **EQUAL** as a dict, so a dropped clause reds here
 and not in production; one charge minted carrying the voiced row's turn id on
 its evidence, shadow row and opinion; the cursor landing on the voiced row and
@@ -168,84 +157,74 @@ reported regardless, no floor fitted to these twenty. Command:
 ends** of every pass below -- read-only; nothing restarted, reconfigured,
 spoken or unmuted. `--out` is `required=True` and the specified line omits it:
 the one deviation, as results 300 section 13 records.
-
-| clause | pre-registered | measured | verdict |
-|---|---|---|---|
-| 1, raw agreement | >= 0.80 of 20 lines | **20 of 20 = 1.00** | PASS **by construction** |
-| 2, agreement given informative first | >= 0.85 | **18 of 18 = 1.00** | PASS by construction |
-| `unclear` rate, reported regardless | no threshold | **6 of 60 calls; 2 of 20 lines** | reported |
-| minting answers (`likes`/`dislikes`) | no clause | **0 of 60** | the finding |
-
-Answers: `neither` **54**, `unclear` **6**, `likes`/`dislikes` **0**. States
-414/726/1,612 chars; latency p50 135, p95 203, max 231 ms, **0 of 60 calls at
-or over the live client's 250 ms** -- more headroom than arm A, as the shorter
-draw predicted. The twenty's answers and `top_p` are **identical to six decimal
-places, 20 of 20, between the 22:26Z pass and the 22:28Z interleaved pass**.
-
+Clause 1 (raw agreement, >= 0.80 of 20 lines): **20 of 20 = 1.00**, PASS **by
+construction**. Clause 2 (given an informative first, >= 0.85): **18 of 18 =
+1.00**, PASS by construction. `unclear`, reported regardless and under no
+threshold: **6 of 60 calls, 2 of 20 lines**. Minting answers, under no clause
+and the finding of the arm: **0 of 60** -- `neither` **54**, `unclear` **6**,
+`likes`/`dislikes` **0**. States 414/726/1,612 chars; latency p50 135, p95 203,
+max 231 ms, **0 of 60 calls at or over the live client's 250 ms**, more
+headroom than arm A as the shorter draw predicted. The twenty's answers and
+`top_p` are **identical to six decimal places, 20 of 20, between the 22:26Z
+pass and the 22:28Z interleaved pass**.
 **The nine named in advance all failed to mint.** gx10-1 named 3478, 4204,
 4372, 4394, 6240, 6706, 6770, 9241 and 9551 before any call; of those nine,
 **7 `neither`, 2 `unclear`, 0 minting**. **The three the screen itself got
-wrong** -- 3668 (an "I don't like" inside a quotation of Ryan's words), 7544
+wrong** -- 3668 ("I don't like" inside a quotation of Ryan's), 7544
 (deliberation mentioning a preference), 7821 ("You'd know better than me") --
-**all answered `neither`, correct for them**, so the deliberately unsubstituted
-three produced no false positive.
-
+**all answered `neither`, correct for them**, so the deliberately
+unsubstituted three produced no false positive.
 **THE INTERLEAVED POSITIVE CONTROL: the answer was reachable in this very
 pass.** `bench/306/make_controls_verdicts.py` imports the three control
 sentences and the carrier rule from `bench/300/make_controls.py` rather than
-retyping them, and never calls its `main()` (that would rewrite section 13.3's
-record). 26 items x 3 = 78 calls, 22:28:10Z to 22:28:23Z, same service PID:
-**6 of 6 controls answered `likes` or `dislikes`, in BOTH length cells, 3 of 3
-repeats each -- 18 of 18 calls minting**, at `top_p` up to 0.9928, while the
-twenty in the same pass returned the same 54/6 split. So the zero is **not** a
-dead service, **not** an unanswerable question, and **not** state length. One
+retyping them, and never calls its `main()` (which would rewrite 13.3's
+record). 26 items x 3 = 78 calls, 22:28:10Z-22:28:23Z, same service PID: **6 of
+6 controls answered `likes` or `dislikes` in BOTH length cells, 3 of 3 repeats
+each -- 18 of 18 calls minting**, at `top_p` up to 0.9928, while the twenty in
+the same pass returned the same 54/6 split. So the zero is **not** a dead
+service, **not** an unanswerable question and **not** state length. One
 limitation: this draw's carrier is 473 chars, so its long cells run 570-592
-against section 13.3's 1,538-1,560 -- that earlier reading already covers
-lengths above this draw's longest line, 1,270.
-
-**Through the production callable** (`bench/300/through_classifier.py` over the
-same twenty, `bench/306/classifier-run-verdicts.json`): `asked` 20, `answered`
-20, `unavailable` 0, `not_consumed` 0, `by_answer` `{neither: 18, unclear: 2}`
--- the healthy shape, not `asked=20, answered=0`. **Would MINT: 0 of 20**,
-zero because no answer was in `VERDICT_MINTING`, not because of the resolver.
+against 13.3's 1,538-1,560 -- which already covers lengths above this draw's
+longest line, 1,270.
+**Through the production callable** (`bench/300/through_classifier.py`,
+`bench/306/classifier-run-verdicts.json`): `asked` 20, `answered` 20,
+`unavailable` 0, `not_consumed` 0, `by_answer` `{neither: 18, unclear: 2}` --
+the healthy shape, not `asked=20, answered=0`. **Would MINT: 0 of 20**, zero
+because no answer was in `VERDICT_MINTING`, not because of the resolver.
 
 ## 8. What arm A' establishes, and the one thing it does not separate
 
 **It is no longer a fact about the sample.** Arm A's `neither` was correct --
-its twenty voiced no verdict at all (section 13.2). These twenty were screened
-FOR a verdict at a 3.60% base rate (88 of 2,446), nine were named in advance,
-and the control minted 18 of 18 in the same pass. **Verdicts are rare in the
-robot's speech but not absent**, and the earlier bound of "never up to 13.9%"
-is now measured at a few percent.
-
-**But "the classifier is broken" is NOT what the data shows, and the honest
-reading is narrower.** Reading the nine: 4372 is "I don't like most of it ...
-the part I dislike: being the one who knows something's wrong"; 4394 "I liked
-it about as much as you'd expect", of twenty-one hours of dark camera; 6240
-"that's the best audio I've gotten from you all day"; 9241 "I'd rather stay a
-robot with opinions than a rodent with a workload". **These voice stances about
-SITUATIONS, the robot's own condition and abstractions -- almost never about an
-object in the candidate list**, which is what the `verdict` question asks for
-(rules 123 and 124: a constrained target, and the miner never mints without
-one). On that definition `neither` is defensibly CORRECT, and `unclear` on 6706
-("I don't know that I like them. I like that they're the one thing in this room
-that leaves without a sound") is arguably the best available answer to a
-genuinely ambivalent line.
+its twenty voiced no verdict at all (13.2). These twenty were screened FOR a
+verdict at a 3.60% base rate (88 of 2,446), nine were named in advance, and the
+control minted 18 of 18 in the same pass. **Verdicts are rare in the robot's
+speech but not absent**; the earlier "never up to 13.9%" is now a few percent.
+**But "the classifier is broken" is NOT what the data shows.** Reading the
+nine: 4372 is "I don't like most of it ... the part I dislike: being the one
+who knows something's wrong"; 4394 "I liked it about as much as you'd expect",
+of twenty-one hours of dark camera; 6240 "that's the best audio I've gotten
+from you all day"; 9241 "I'd rather stay a robot with opinions than a rodent
+with a workload". **These voice stances about SITUATIONS, the robot's own
+condition and abstractions -- almost never about an object in the candidate
+list**, which is what the `verdict` question asks for (rules 123, 124: a
+constrained target, and the miner never mints without one). On that definition
+`neither` is defensibly CORRECT, and `unclear` on 6706 ("I don't know that I
+like them. I like that they're the one thing in this room that leaves without
+a sound") is arguably the best answer to a genuinely ambivalent line.
 **Quantified, so this is not a reading of nine sentences.** `resolve_target`
 over the same twenty against the same 26 candidates hits **3 of 20** (6336
-`vinyl record`, 6770 `pen`, 7268 `pen`) -- and only one of those three is among
-the nine, incidentally. So **the lines that voice verdicts and the lines that
-mention a candidate are almost disjoint sets.**
+`vinyl record`, 6770 `pen`, 7268 `pen`), only one of them among the nine and
+that incidentally. **The lines that voice verdicts and the lines that mention
+a candidate are almost disjoint sets.**
 
 **What this run cannot separate**, said rather than resolved: a classifier that
 under-answers on real voiced lines, from a question-and-candidate design whose
 target vocabulary does not cover what the robot voices opinions about. Both
-predict exactly this run. Distinguishing them needs a sample screened for a
-verdict **about a candidate object** -- a different draw, with a threshold
-pre-registered before it. That is a DESIGN question for the planning session,
-not a threshold to retune here, and it is the open item blocking the knob,
-which **stays OFF**: the amendment makes a pass on verdict-bearing lines the
-condition, and the clauses reading 1.00 over `neither` does not meet it.
+predict this run. Distinguishing them needs a sample screened for a verdict
+**about a candidate object** -- a different draw, threshold pre-registered
+before it. That is a DESIGN question for the planning session, not a threshold
+to retune here, and it is the open item blocking the knob, which **stays
+OFF**: clauses reading 1.00 over `neither` do not meet the condition.
 
 ## 9. Findings outside this brief's scope, not fixed here
 
@@ -253,29 +232,25 @@ condition, and the clauses reading 1.00 over `neither` does not meet it.
 `prepare(..., *, session_id: str = "reachy")` and `tick(..., session_id: str =
 "reachy")` default the live session id inside `mind/` -- a second owner of a
 value the brain owns, exactly what step 1 forbids for the miner. Found by the
-AST walk while establishing that `taste.py` spells none. **Not touched**: this
+AST walk while establishing `taste.py` spells none. **Not touched**: this
 brief's subject is the verdict miner. For the planning session.
 **`docs/rules/mind-affect.md` rule 111's source column still reads
-`taste.py:80-81`** and is also left alone: that column names the PRE-PORT
-source of an extracted rule, beside `reachy_common.py:414-416` -- history, not
-a citation into this tree. The brief's correction was to the slug
-**docstring**, which is what a reader follows, and that is done
-(`mind/common.py`'s `slug`, now citing the symbol).
+`taste.py:80-81`** and is also left alone: that column names an extracted
+rule's PRE-PORT source, beside `reachy_common.py:414-416` -- history, not a
+citation into this tree. The brief's correction was to the slug **docstring**,
+which is what a reader follows, and that is done.
 
 ## 10. Two repairs inside files this landing already touched
 
-**`tests/rules/test_mind_taste.py` created a tmp file literally named
-`hexapod.db`** on a box that must never hold one. Renamed `mind-taste-rules.db`,
-the correction `test_taste_verdicts.py` already carried.
-**`test_only_one_room_read_is_left_in_mind` pinned `common.py:517`.** The six
-docstring lines added above it in `mind/common.py` moved the call to :523 and
-redded a census that had found exactly what it expected -- the fault CLAUDE.md
-names ("a symbol does not go stale"). Each hit is now `file:FUNCTION:key`, the
-enclosing function from the same AST pass. The census stays CLOSED and was
-**driven once against a broken seam**: a sixth `store.get("state", "room_now")`
-in `mind/mood.py` reds it with `["common.py:read_room:ROOM_STATE_KEY",
-"mood.py:_a_sixth_room_spelling:'room_now'"]`. Only the line number went away;
-its own commit.
+**`tests/rules/test_mind_taste.py` made a tmp file literally named
+`hexapod.db`** on a box that must never hold one; renamed `mind-taste-rules.db`.
+**`test_only_one_room_read_is_left_in_mind` pinned `common.py:517`** and the
+six docstring lines added above it moved the call to :523, redding a census
+that had found exactly what it expected -- CLAUDE.md's "a symbol does not go
+stale". Each hit is now `file:FUNCTION:key` from the same AST pass; the census
+stays CLOSED, **driven once against a broken seam** (a sixth
+`store.get("state", "room_now")` in `mind/mood.py` reds it, naming both). Only
+the line number went away. Its own commit.
 
 ## 11. Step 4's other two items
 
@@ -286,15 +261,40 @@ miner works, with arm A' named. Diffed against `git show HEAD:` for deletions:
 one line changed, the old row's text preserved verbatim inside the new one, no
 other line touched.
 **Results 300 section 12.3's span sentence corrected in passing**: "52 days
-over 19 distinct days" read as though 52 were a count of days carrying a line.
-It is the span between the endpoints (re-derived: 2026-09-07 to 2026-10-29 is
-52 days) and the twenty fall on 19 days inside it. Nothing deleted.
+over 19 distinct days" read as though 52 counted days carrying a line. It is
+the span between the endpoints (re-derived: 2026-09-07 to 2026-10-29 is 52
+days); the twenty fall on 19 days inside it. Nothing deleted.
 
 ## 12. In force, and the receipt
 
 `brain/` and `mind/` come into force at **gx10-1's next gated restart**, not at
-this push; nothing here is live, and the knob is off either way. Receipt armed
-detached (`tools/arm_watcher.sh --task 306 --unit gates306a --ceiling derive`,
-archive `~/bench-archive/306/gates306a`), **mode by the classifier**
-(`tools/receipt_mode.py`) and not asserted here; its reason line, tree and
-counts are below.
+this push; nothing here is live, and the knob is off either way.
+
+**The receipt, GREEN.** Armed detached (`arm_watcher.sh --task 306 --unit
+gates306a --ceiling derive`), mode by the classifier, reason verbatim:
+*"LIGHT: no perception path, no replay-marked test, no shared test
+infrastructure, and nothing collected only by test-overlay"*. `RECEIPT end
+2026-10-29T22:51:58Z sum-of-exits 0 over 2 gates: lint 0 test 0`; TREE
+`cabc35467ad706532b0e5c5351b90fc798ca7f57`, dirty-lines 0 both ends,
+import-site 4 of 4, **10,917 passed, 15 skipped, 17 deselected, 1 xfailed**.
+**Landed** `7cf2cae2b` -- all three 306 commits, each checked here by `git
+merge-base --is-ancestor` after a fetch -- via `--push-docs-union cabc3546`,
+origin having moved DOCS-ONLY under the window, which `push_gate`'s own
+`pull --rebase` applied here, so no code entered the certified span.
+
+**A DISAGREEMENT LEFT STANDING RATHER THAN RECONCILED.** The push was made
+from the planning session, which reported the union gate as *test exit 0*.
+This box's OWN concurrent `--push-docs-union` run (23:15:52Z-23:27Z) came back
+**RED -- union test exit 2, `PUSH EXIT: 12`** -- and did not push; its second
+pytest invocation reported `1 failed, 10916 passed`. The failure is
+`test_perception_mint_crops.py::test_the_crop_costs_the_tick_less_than_a_millisecond`,
+a wall-clock ceiling: `assert 2.001147950068116 < 2.0`, missed by **0.06%**.
+It is **not in this span**, **passed in this landing's own receipt** (0 of
+10,917) and **passes on the quiet box** re-run alone; two full suites were
+running here at that moment, so the reading is CONTENTION, not the tree.
+Recorded because a green and a red over one tree must not be quietly dropped,
+and a timing ceiling with 0.06% headroom under load is worth its own brief.
+
+**Held, not on origin:** everything from "The receipt, GREEN" down was written
+after the push; gx10-1 took a live window immediately after, so it sits in a
+local commit on `wt/281-names`, crossing no window by waiting.
