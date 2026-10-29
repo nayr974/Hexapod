@@ -1,0 +1,30 @@
+[BEFORE-child] stamp=2026-10-29T03:20:02Z pid=1313231 Name=brain Threads=70 VmRSS=573328 kB fds=32 tcp_owned=16 established=8 distinct_remote_ports=8 max_per_remote_port=1
+[BEFORE-launcher] stamp=2026-10-29T03:20:02Z pid=1313227 Name=uv Threads=2 VmRSS=26464 kB fds=11 tcp_owned=0 established=0 distinct_remote_ports=0 max_per_remote_port=0
+now=2026-10-29T03:20:02.423Z
+
+---- brain/src/brain/integrations/roon.py
+  source mtime : 2026-10-29 03:20:50.548285861 +0000  epoch=1793244050
+  pyc          : brain/src/brain/integrations/__pycache__/roon.cpython-312.pyc
+  pyc mtime    : 2026-10-29 03:23:04.277701462 +0000  epoch=1793244184
+  VERDICT: pyc>source=YES  pyc>=unit_start=YES
+---- brain/src/brain/turn/engine.py
+  source mtime : 2026-10-29 03:20:50.549873309 +0000  epoch=1793244050
+  pyc          : brain/src/brain/turn/__pycache__/engine.cpython-312.pyc
+  pyc mtime    : 2026-10-29 03:23:04.099504345 +0000  epoch=1793244184
+  VERDICT: pyc>source=YES  pyc>=unit_start=YES
+
+child 1461805 first minute [2026-10-29 03:23:03, 03:24:03): 339 stamped lines
+by level: {'ERROR': 1, 'INFO': 334, 'WARNING': 4}
+WARNING=4 ERROR=1 CRITICAL=0
+--- the WARNING/ERROR/CRITICAL lines, chased rather than noted ---
+    2026-10-29 03:23:03,802 ERROR   brain.app: brain: shutdown did not finish inside its 3.0 s budget; last step 'stop', abandoning the rest and exiting (task 36 A.2)
+    2026-10-29 03:23:05,192 WARNING brain.mind_loop: mind: mind_propose is not registered either -- every job that can arm it (mind_appraise) is superseded, and a registered job nothing can arm is a fault
+    2026-10-29 03:23:05,200 WARNING brain.body.gaze_relay: gaze feed: stale -- the document is not being rewritten: perception stopped (910 ms old against a 400 ms horizon). policy follow, passed 0 / drop
+    2026-10-29 03:23:05,200 WARNING brain.body.gaze_relay: gaze relay: stale (910 ms old against a 400 ms horizon)
+    2026-10-29 03:23:05,201 WARNING brain.boot_probes: boot probes: engine_boot did not land at boot; re-attempting every 120 s until it does
+
+/home/ryan/.local/state/hexapod/log/brain.log.1: tail lines=724258 stamped=621535 span=[2026-10-29 01:08:52 .. 2026-10-29 03:34:56]
+child 1461805 first minute, re-read from brain.log.1: 339 stamped lines, WARNING=4 ERROR=1 CRITICAL=0
+    2026-10-29 03:23:04,927 INFO    brain.app: context: prefix aligned 15084 -> 17600 tokens (+2516 padding, 11 block(s) of 1600, block size from env, 11 tool(s) counted)
+    2026-10-29 03:23:09,007 INFO    brain.app: context: prefix REaligned 15778 -> 17600 tokens (+1822 padding, 11 block(s) of 1600, block size from env, 15 tool(s) counted)
+storm signature after 03:23:05 in brain.log.1: 0 (unbounded control over this tail: 297468)

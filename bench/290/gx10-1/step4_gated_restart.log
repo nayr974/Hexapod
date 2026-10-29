@@ -1,0 +1,22 @@
+---- chain start 2026-10-29T03:22:56.028Z (gx10-1, Etc/UTC) DRY_RUN=0
+live tree HEAD=b326367e6c4022274654ab9708752ab6739a2fc8  tree=f683e8dbe5e8a26f50b83dbfc3aa6cc33d34ec42  dirty-lines=0
+ASSERT ok: 33c978ec --is-ancestor HEAD
+GATE exit=1  verdict-file=/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/290-step4/gate_live.txt
+CLAUSE 1  OPEN    no non-terminal run in the window
+CLAUSE 2  SHUT    no engine-side ERROR run since the engine last began serving
+CLAUSE 3  OPEN    Tier A answers /v1/models 200 at the port read from its own argv
+CLAUSE 4  OPEN    STT and TTS answering, at the addresses read from the brain's own env
+CLAUSE 5  OPEN    Ryan's own quiet since his last turn -- COURTESY WAIVED (0 s)
+clause census: OPEN=4 SHUT=1 (of 5)
+the one SHUT clause is CLAUSE 2
+breakdown read : {'ENGINE-SIDE TierUnavailable (tier a)': 2, 'not engine-side AmbientHeld': 4}
+breakdown ruled: {'ENGINE-SIDE TierUnavailable (tier a)': 2, 'not engine-side AmbientHeld': 4}
+engine-side ERROR rows since the bound, read in this call:
+16872|r0b1f05db9d85
+16874|re6c3d352e49c
+ASSERT ok: the ruled pair EXACTLY -- 16872 r0b1f05db9d85, 16874 re6c3d352e49c, both inside 280's Tier A outage [2026-10-26T03:34:24, 2026-10-26T05:06:56] (gates280.log), 63 s before its serve line 2026-10-26T05:06:56.590Z
+RULED EXCEPTION on CLAUSE 2 ONLY, crossed deliberately and recorded.
+child before the restart: 1313231
+RESTART issued at 2026-10-29T03:22:58.617Z: systemctl --user restart brain.service
+RESTART returned 0 at 2026-10-29T03:23:03.986Z
+---- chain end 2026-10-29T03:23:03.987Z

@@ -1,0 +1,4 @@
+engine /tokenize on qwen3.8-flash-next (the LIVE Tier A engine, its own tokenizer)
+prompts/TOOLS.md at de317175 :  15692 bytes    4095 tokens
+prompts/TOOLS.md at b326367e :  18049 bytes    4747 tokens
+DELTA the music procedure adds:  +2357 bytes   +652 tokens

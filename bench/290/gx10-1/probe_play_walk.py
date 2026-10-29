@@ -61,6 +61,45 @@ PROBE_EXTENSION = {
     "email": "ryan@ctrlaltdelight.ca",
 }
 
+#: BRIEF 290's 06:26Z AMENDMENT, ITEM 2: ONE CLICK MUST LAST.
+#:
+#: The first version of this probe paired with `token=None` on every run, so
+#: every run needed a fresh Enable click in Roon Settings -> Extensions, and
+#: step 4's album read died on exactly that (results 290 section 5.6: 180 s,
+#: `api.ready` false, exit 3, 0 browses). `RoonApi.token` is the registration
+#: token the core hands back; persisted here and passed on the next run, the
+#: approval survives the process.
+#:
+#: NOT UNDER THE REPO AND NEVER PRINTED. The path is the one the amendment
+#: names, beside the brain's own `roon/token`; the file is written 0600; only
+#: the SOURCE ("file" / "pairing") and a boolean reach the record, never the
+#: value and never its length.
+PROBE_TOKEN_PATH = pathlib.Path("~/.local/state/hexapod/roon-probe-token")
+
+
+def read_probe_token(path: pathlib.Path = PROBE_TOKEN_PATH) -> str | None:
+    """The persisted token, or `None`. A missing file is the normal first run."""
+    p = path.expanduser()
+    try:
+        text = p.read_text().strip()
+    except OSError:
+        return None
+    return text or None
+
+
+def write_probe_token(token: object, path: pathlib.Path = PROBE_TOKEN_PATH
+                      ) -> bool:
+    """Persist the token 0600. Returns whether a write happened."""
+    text = str(token or "").strip()
+    if not text:
+        return False
+    p = path.expanduser()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text + "\n")
+    p.chmod(0o600)
+    return True
+
+
 #: `roonapi` 0.1.6 `_request` polls 50 x 0.05 s and then returns `None` while
 #: the core may still be working (286 section 1.4). A page is browse + load, so
 #: a silent core costs ~5.0 s per page. Noted per call.
@@ -225,8 +264,9 @@ def main(argv: list[str] | None = None) -> int:
             return RoonApi(appinfo, token, h, p, blocking_init=False)
 
     started = time.monotonic()
+    saved_token = read_probe_token()
     try:
-        api = factory(PROBE_EXTENSION, None, host, port)
+        api = factory(PROBE_EXTENSION, saved_token, host, port)
     except Exception as exc:  # noqa: BLE001
         print(f"FAILED: RoonApi construction: {type(exc).__name__}: {red(exc)}",
               flush=True)
@@ -238,7 +278,8 @@ def main(argv: list[str] | None = None) -> int:
         "agent": "task-290 subagent (claude opus 5), gx10-1",
         "extension_id": PROBE_EXTENSION["extension_id"],
         "display_name": PROBE_EXTENSION["display_name"],
-        "token_source": "pairing (no token)",
+        "token_source": ("file" if saved_token else "pairing (no token)"),
+        "token_path": str(PROBE_TOKEN_PATH),
         "query": args.query,
         "poll_budget_s": POLL_BUDGET_S,
         "browse_safe_hints": sorted(BROWSE_SAFE_HINTS),
@@ -268,6 +309,13 @@ def main(argv: list[str] | None = None) -> int:
                   f"around it", flush=True)
             return 3
         print(f"registered after {result['enabled_wait_s']:.1f} s", flush=True)
+        #: AMENDMENT ITEM 2. Persist whatever the core handed back, so the
+        #: next run needs no click. The VALUE never reaches stdout or the
+        #: record -- only this boolean and the source above.
+        result["token_written"] = write_probe_token(getattr(api, "token", None))
+        print(f"  token persisted: {result['token_written']} "
+              f"(path {PROBE_TOKEN_PATH}, 0600, value never printed)",
+              flush=True)
 
         result["zones_before"] = zone_snapshot(api, red=red)
         zones = api.zones or {}
@@ -418,6 +466,40 @@ def main(argv: list[str] | None = None) -> int:
                 rec["action_list_page"] = lvl2
                 rec["action_titles"] = [i["title"] for i in lvl2["items"]]
                 rec["action_hints"] = [i["hint"] for i in lvl2["items"]]
+            elif head1 is not None and _hint(head1) == "list":
+                #: RESULTS 290 SECTION 2.10, THE ONE READ STEP 4 OWES. The
+                #: album's level-2 page repeats the album with hint `list`,
+                #: so the three agreeing runs of 2.7 stopped here and
+                #: `action_titles`/`action_hints` are null on the album walk:
+                #: the core was never asked what sits BELOW it. One more
+                #: descent, and the SAME hard line -- `enter` runs
+                #: `_browse_guard`, so an item with hint `action` is still
+                #: refused and never browsed.
+                lvl2, raw2 = enter(f"{tag}_3_repeat_list", head1,
+                                   "the repeated 'list' item under the first item")
+                if lvl2 is None:
+                    rec["unresolved"] = (
+                        "the repeated 'list' item was not browsed: "
+                        f"{result['browses_refused'][-1]['refused_because']}")
+                    return rec
+                rec["level3_page"] = lvl2
+                rec["level3_titles"] = [i["title"] for i in lvl2["items"]]
+                rec["level3_hints"] = [i["hint"] for i in lvl2["items"]]
+                head2 = raw2[0] if raw2 else None
+                rec["level3_first_hint"] = _hint(head2) or None
+                if head2 is not None and _hint(head2) == "action_list":
+                    #: 2.10 point 2: an `action_list` at level 3 is browsed
+                    #: ONE level and its actions recorded. STOP THERE.
+                    lvl3, _raw3 = enter(f"{tag}_4_action_list", head2,
+                                        "the action_list at level 3")
+                    if lvl3 is None:
+                        rec["unresolved"] = (
+                            "the level-3 action_list was not browsed: "
+                            f"{result['browses_refused'][-1]['refused_because']}")
+                        return rec
+                    rec["action_list_page"] = lvl3
+                    rec["action_titles"] = [i["title"] for i in lvl3["items"]]
+                    rec["action_hints"] = [i["hint"] for i in lvl3["items"]]
             #: **STOP.** Whatever stands here -- an `action`, or an
             #: `action_list`'s actions -- is what `play_key` would browse to
             #: start the music, and this probe does not browse it.

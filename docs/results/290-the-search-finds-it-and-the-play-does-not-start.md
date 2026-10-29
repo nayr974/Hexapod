@@ -1788,3 +1788,439 @@ audit's `Dated` line reads 2026-10-29, this landing's date.
     four-src `PYTHONPATH` and `UV_PROJECT_ENVIRONMENT` set. It is recorded as
     what it is -- a hand run that caught collateral early -- and the verdict
     this landing rests on is the receipt in 4.6.
+
+## gx10-1, step 4: the publish, and the one read it could not take
+
+2026-10-29, gx10-1, that box's clock (`Etc/UTC`) for every stamp below.
+Provenance: every figure in this section is MEASURED BY THIS AGENT ON gx10-1
+unless the sentence says otherwise; the two figures relayed to it (the
+02:46:14Z boot's +15/+30 storm and thread reads) are marked RELAYED where they
+appear and are also on origin in results 292 and brief 292's 03:18Z amendment.
+The store was read read-only (`sqlite3 'file:...hexapod.db?mode=ro'`),
+`Store.open` was never called, every `ledger` query carried an explicit
+`source=`, and no Roon call of any kind was made from the brain by this step:
+**nothing was played, no volume moved, and the robot's live session was not
+touched.**
+
+### 5.1 The deploy: the live tree moved on purpose
+
+`git pull --ff-only origin main` in `/home/ryan/Repos/Hexapod` at
+**03:20:49.491Z**, returned 03:20:50.660Z, `de317175..b326367e`,
+**15 files, 2,309 insertions, 73 deletions**, `git status --porcelain` 0 lines
+before and after. Asserted in the same call, not by eye:
+`git merge-base --is-ancestor 33c978ec HEAD` (gx10-2's code commit) and
+`--is-ancestor HEAD origin/main` (no local divergence). This is the publish
+step and not a side effect of one: the units `uv run` from this tree.
+
+The span's own path census, which is the whole decision procedure:
+
+```
+      2 bench/290        2 brain/src        3 docs/results      3 tests/rules
+      1 docs/architecture  1 docs/CURRENT.md  1 docs/HANDOFF-...  1 docs/tasks
+      1 prompts/TOOLS.md
+```
+
+**TWO code modules and one prompt file**: `brain/src/brain/integrations/
+roon.py`, `brain/src/brain/turn/engine.py`, `prompts/TOOLS.md`. **No
+`perception/` path, so ONE unit restarts**, and **no `deploy/` path, so
+`make units-install` is a no-op** -- named here from the span rather than run,
+because nothing in it can have changed a unit file.
+
+**THE `.pth` READING, because a `uv run` in the live tree after a pull is a
+small publish.** `sha256sum` over
+`find /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages -maxdepth 1
+-name '*.pth'`: **5 files before (03:21:02.635Z) and the same 5 after, byte
+for byte identical**, `_virtualenv.pth` among them. Five is the count the rule
+names for this box.
+
+### 5.2 The before-read of the dying child, so the series is not lost
+
+Taken 03:20:02Z from `/proc`, the child resolved by
+`pgrep -P $(systemctl --user show -p MainPID --value brain.service)` and never
+from `MainPID`. The discriminator is printed at both ends:
+
+| | pid | Name | Threads | VmRSS | fds | established TCP |
+| --- | --- | --- | --- | --- | --- | --- |
+| launcher | 1313227 | **uv** | 2 | 26,464 kB | 11 | 0 |
+| **the child** | **1313231** | **brain** | **70** | **573,328 kB** | 32 | 8 (max 1 per remote port) |
+
+The launcher is the `uv` wrapper with 11 fds and 2 threads -- exactly the
+shape the rule says a wrong resolution would produce, so a before/after pair
+resolved differently could not have passed unnoticed here.
+
+Child age at the read: **33.8 min** (`ExecMainStartTimestamp=Thu 2026-10-29
+02:46:14 UTC`). **RELAYED** for the same child: 29 threads at +1 min, 49 at
++15, 70 at +30 (427,348 -> 572,372 kB). This read at +33.8 min is **70
+threads and 573,328 kB**: the count is UNMOVED from the +30 figure and RSS is
+up 956 kB. One flat point is not a plateau, and **this process's steady-state
+thread count is UNMEASURED, not fine** -- a slower leak would read exactly
+like warm-up over these four points. Brief 292's 03:18Z amendment owns the
++1/+3/+6 h reads, and **its specimen is now the child this step started**
+(5.4).
+
+**292's leak fix held on that child to the end.** Storm signature
+(`Socket connection lost` / `Session unexpectedly disconnected`, which is the
+live signature; `Connection is not (yet) ready` reads 0 throughout and is not
+it): **0 lines** in `[02:46:14.535Z, 03:20:23Z]`, against an unbounded control
+of **81,938** over the same fixed tail's pre-restart stretch
+`[02:19:51, 02:46:14]`. The window was filtered by epoch arithmetic on each
+line's own stamp over a fixed 200,000-line tail whose span was printed, never
+by a string compare.
+
+**AND MY FIRST FLOOR CAUGHT THE WRONG CHILD'S DEATH RATTLE.** A floor at
+`02:46:14` (second resolution) returned **6** storm lines, all stamped
+02:46:14.212 to .318 -- the OUTGOING child's last gasps, since the new child's
+`/proc` entry is 02:46:14.535. The 6 are not the new boot's and the honest
+figure is 0. Second-resolution boundaries straddle a restart; the cure is the
+`/proc` start stamp, which carries milliseconds.
+
+### 5.3 The quiet gate, re-read and chained, and the FOURTH ruled crossing of clause 2
+
+The gate was read once bare at **03:21:27.377Z** (exit 1), and then **re-read
+inside the restart's own statement at 03:22:56Z** so the verdict quoted is the
+live one: `bench/290/gx10-1/step4_gated_restart.sh`, log
+`step4_gated_restart.log`, verdict `step4_gate_verdict.txt`. The gate ran
+BARE to a file with `$?` captured -- never in a pipeline -- and every
+assertion below is a line in that chain, printed, each one a stop if it failed.
+
+```
+clause census: OPEN=4 SHUT=1 (of 5)
+CLAUSE 1 OPEN   CLAUSE 2 SHUT   CLAUSE 3 OPEN   CLAUSE 4 OPEN   CLAUSE 5 OPEN
+```
+
+**CLAUSE 2 IS THE ONLY SHUT CLAUSE**, asserted mechanically (`OPEN + SHUT == 5`
+over the gate's own verdict lines, the shut one's NUMBER parsed and compared
+to 2) rather than read by eye. Its verdict line, verbatim from the live read:
+
+```
+CLAUSE 2  SHUT    no engine-side ERROR run since the engine last began serving
+            serve line: ABSENT (bounded on StartedAt)  [docker logs qwen38-flash]
+            bound       2026-10-26T04:57:55.290Z  (StartedAt (serve line ABSENT); clause 3 answered 200, so the engine IS serving and a run older than the container cannot be evidence about it)
+            engine-side ERROR runs since serve: 2  (ERROR rows since serve 6 of 250 all-time)
+            breakdown (class names and counts, never the text): {'ENGINE-SIDE TierUnavailable (tier a)': 2, 'not engine-side AmbientHeld': 4}
+```
+
+**IT IS THE SAME TWO RUNS, AND THE SET WAS ASSERTED EQUAL IN THE CHAIN, NOT
+RECOGNISED.** `SELECT id || '|' || run_id FROM runs WHERE state='ERROR' AND ts
+>= '2026-10-26T04:57:55.290Z' AND error NOT LIKE '%AmbientHeld%' ORDER BY id`
+returned exactly `16872|r0b1f05db9d85` and `16874|re6c3d352e49c`
+(05:05:53.632Z and 05:05:54.211Z), compared against the ruled pair as a
+string. The breakdown string was compared character for character too, so a
+third run of another class could not have passed as these two.
+
+**THE PREMISE WAS RE-VERIFIED FROM gates280's OWN LOG IN THIS HOUR**, not
+carried from section 2b.6: `~/bench-archive/280/gates280.log` line 44, read at
+03:22:10.929Z -- `last serve line 2026-10-26T05:06:56.590556448Z; this start
+2026-10-26T04:57:55.290192328Z` -- and line 77, `window [2026-10-26T03:34:24,
+2026-10-26T05:06:56]`. **Both rows are inside that window, 63 s before the
+serve line.** Bounded at the serve line that exists, clause 2 is OPEN; the
+clause is reporting the gate's inability to read a line another tool read, not
+an engine fault.
+
+**AND THE GATE NOW SAYS SO IN ITS OWN WORDS, WHICH IS NEW**: "`--since` IS
+CONTRADICTED on this container (0 entries over a window the tail read entries
+inside), so an ABSENT serve line here is UNMEASURED, not a quiet engine", with
+a **244,963 s hole** between the boot window's end and the tail's oldest entry.
+That is brief **294**'s subject exactly, and it is unfixed in the gate: 288's
+landing cured the BRAIN's engine-boot reader (it tails and filters by each
+line's own stamp -- `/health.engine_verification.log_route` reads
+`tail:120000` on the new child, 5.5), and the GATE's `--since` fallback is
+294's, open and being built in another worktree.
+
+**The other four clauses, for the record:** clause 1 latest-state-per-`run_id`
+non-terminal **0**, 3 `runs` rows in the window of 17,205 all-time; clause 3
+`http://127.0.0.1:18300/v1/models` **200** on the port read from the live argv
+(`--port 18300, --host 127.0.0.1`, 43 argv tokens); clause 4 STT and TTS both
+answered 401, which is the keyed services' correct closed answer; clause 5
+COURTESY WAIVED at 0 s by standing word, his quiet **39,246.8 s** MEASURED and
+printed and not waited on.
+
+**THIS IS A RULED EXCEPTION ON CLAUSE 2 ONLY -- the fourth crossing of the
+same pair -- and it is argued here and in the chain's own printed assertions,
+not only in a message.** Nothing else was crossed: had a DIFFERENT clause been
+shut the chain would have exited 97 without restarting, and had a third
+engine-side ERROR row existed it would have exited 99.
+
+### 5.4 The step line
+
+**`systemctl --user restart brain.service`**, ONE unit, issued
+**2026-10-29T03:22:58.617Z**, returned **03:23:03.986Z** (rc 0; Ryan's
+standing grant, "you can always now and forevermore restart the brain at any
+point in time during development of any feature or execution of any brief").
+Live tree **`b326367e`**, span **`de317175..b326367e`**, **2 code paths plus
+`prompts/TOOLS.md`**; `git status --porcelain` 0 lines asserted inside the same
+statement; `make units-install` a no-op (no `deploy/` path in the span).
+`33c978ec` passes `--is-ancestor HEAD` on this box.
+
+**The new child, read as the positive control:**
+
+| | pid | Name | Threads | VmRSS | fds |
+| --- | --- | --- | --- | --- | --- |
+| launcher | 1461800 | **uv** | 3 | 26,972 kB | 11 |
+| **the child** | **1461805** | **brain** | **26** (at +7 s) | **412,388 kB** | 30 |
+
+`ExecMainStartTimestamp=Thu 2026-10-29 03:23:03 UTC`, `ActiveState=active
+SubState=running`, `LoadState=loaded` read before it. The child pid CHANGED
+(1313231 -> 1461805) and the instrument MOVED with it (70 -> 26 threads,
+573,328 -> 412,388 kB), which is what makes the after-read a reading rather
+than a repetition. A second point at **+11 min (03:34:10Z): 49 threads,
+568,664 kB** -- the same shape as the last child's 29/49/70 series, so the
+ramp is reproduced and still undiagnosed between warm-up and a slow leak.
+
+**`brain_started`**: ledger id **3498166 at 03:23:05.162Z**, `source='gateway'`,
+**1 of 1** since 03:23:03Z (all-time control 207), and no later one, so every
+window below is bounded on both sides.
+
+**The boot's own first minute**, `[03:23:03, 03:24:03)`, counts and never
+lines: **339 stamped lines, 4 WARNING, 1 ERROR, 0 CRITICAL.** The ERROR is the
+OUTGOING child's, at 03:23:03.802 -- "shutdown did not finish inside its 3.0 s
+budget; last step 'stop'" (task 36 A.2), the same second-resolution straddle as
+5.2; **the new child's own count is 0 ERROR**. The four warnings, chased rather
+than noted: `mind_propose is not registered either` (standing, unchanged since
+2b.6); the gaze relay stale at 910 ms against a 400 ms horizon, twice, which is
+perception NOT having been restarted and is correct for a one-unit publish; and
+`boot probes: engine_boot did not land at boot`, which **recovered in the same
+second** -- `/health.boot_probes` reads `attempts {engine_boot: 1}`,
+`recovered {engine_boot: 1793244185.2}` (03:23:05.2Z), `outstanding []`,
+`errors 0`.
+
+**0 storm lines on the new child** in `[03:23:05, 03:34:09]`, 1,940 stamped
+lines in the window, against an unbounded control of 47,628 over the same tail.
+
+**LOGROTATE MOVED THE LOG MID-TASK AND EVERY LOG FIGURE ABOVE WAS RE-RESOLVED
+AFTER IT.** `brain.log` rotated at about 03:34:5xZ (17,587 bytes now;
+`brain.log.1` 676,220,586 bytes). Re-read from `brain.log.1` at 03:36:16Z: the
+first minute is **339 stamped lines, 4 WARNING, 1 ERROR, 0 CRITICAL** -- the
+same figures -- the two prefix lines of 5.5 verbatim, and **0** storm lines
+after 03:23:05 against an unbounded control of **297,468** over that tail. A
+later reader wanting these lines must open `brain.log.1`, not `brain.log`.
+
+### 5.5 THE `prompts/` COST ON HIS TURNS: +652 TOKENS OF TEXT AND **ZERO** TOKENS ON THE WIRE
+
+The rule is that a prompt edit is inert until a gated restart and that **its
+cost is read on Ryan's own turns**, measured rather than asserted to be small.
+Two independent routes, and they agree to the token.
+
+**Route 1, the engine's own tokenizer** (`POST /tokenize` on the live Tier A
+engine, model `qwen3.8-flash-next`, 03:26:08Z;
+`bench/290/gx10-1/step4_prompts_tokenize.txt`):
+
+| `prompts/TOOLS.md` | bytes | tokens |
+| --- | --- | --- |
+| at `de317175` (before) | 15,836 | **4,095** |
+| at `b326367e` (after) | 18,213 | **4,747** |
+| the music procedure adds | +2,377 | **+652** |
+
+**Route 2, the two boots' own alignment lines**, at an IDENTICAL tool count of
+11 so the comparison is of `prompts/` and nothing else:
+
+```
+02:46:15,095  context: aligning the stable prefix (10616 tokens by word budget, 11 tool(s) on the count)
+02:46:15,478  context: prefix aligned 14432 -> 16000 tokens (+1568 padding, 10 block(s) of 1600, ... 11 tool(s) counted)
+03:23:04,563  context: aligning the stable prefix (11212 tokens by word budget, 11 tool(s) on the count)
+03:23:04,927  context: prefix aligned 15084 -> 17600 tokens (+2516 padding, 11 block(s) of 1600, ... 11 tool(s) counted)
+```
+
+**14,432 -> 15,084 is +652**, the same figure the engine rendered. Two routes,
+one number.
+
+**AND THE COST ON HIS TURNS IS ZERO, BECAUSE THE PREFIX IS QUANTISED AND THE
+SLACK ABSORBED IT.** `BRAIN_PREFIX_BLOCK` is 1,600 tokens (from the env, the
+child's own `prefix_block.source`), and the aligner pads to a block boundary.
+Each child's REalignment, with its full tool set:
+
+```
+02:46:19,706  context: prefix REaligned 15393 -> 17600 tokens (+2207 padding, 11 block(s) of 1600, ... 18 tool(s) counted)
+03:23:09,007  context: prefix REaligned 15778 -> 17600 tokens (+1822 padding, 11 block(s) of 1600, ... 15 tool(s) counted)
+```
+
+**17,600 tokens before and 17,600 after -- 11 blocks of 1,600, unchanged** --
+and `/health.prefix_tokens` on the running child reads **17600**, off the
+process and not off the log. What moved is the PADDING: slack 2,207 -> 1,822,
+down by exactly 385. So every turn Ryan takes sends the same 17,600-token
+stable prefix it sent before this landing: **the music procedure cost him 0
+tokens per turn and spent 385 tokens of filler that were being sent anyway.**
+
+**THE HEADROOM, which is the number the next prompt edit has to respect:
+1,822 tokens of slack.** An addition larger than that crosses the boundary and
+costs a WHOLE 1,600-token block on every turn he takes, not its own size. That
+is the figure to read before the next `prompts/` edit, and it is read from the
+bootstrap base above, not from a `context:` line's total.
+
+**The prompt went live by the child's own field, not by its diff.**
+`/health.bootstrap_files` on child 1461805 lists `TOOLS` at **18,213 bytes,
+sha256 `b0456c3b...`, source `tree`** -- the file on disk, byte for byte. (The
+same read shows `SOUL` at 3,048 bytes with source **`override`**: Ryan's own
+console edit, outside the worktree, which is why the assembled prefix is not a
+pure function of the tree.)
+
+### 5.6 The one-call play IS LIVE, read from the running child
+
+- **`/health.tools.count` 23**, families including `roon`, and **8 `roon_*`
+  names: `roon_browse`, `roon_now_playing`, `roon_play`, `roon_play_music`,
+  `roon_search`, `roon_transport`, `roon_volume`, `roon_zones`.**
+  `roon_play_music` **is among them**; the 06:44Z child of 2026-10-26 had 21
+  tools and 7 `roon_*` names and no such tool. `/health.prefix_tools` 15.
+- **The in-force instrument, both changed modules, `.pyc` mtime against this
+  unit's own `ExecMainStartTimestamp` (03:23:03) and against each module's
+  source (03:20:50.5, the pull):**
+
+| module | source mtime | `.pyc` mtime | newer than source | newer than unit start |
+| --- | --- | --- | --- | --- |
+| `brain/src/brain/integrations/roon.py` | 03:20:50.548Z | **03:23:04.278Z** | YES | YES |
+| `brain/src/brain/turn/engine.py` | 03:20:50.550Z | **03:23:04.100Z** | YES | YES |
+
+  **2 of 2 changed modules in force.** No third module moved in the span, so
+  the denominator is 2.
+- `/health.integrations.integrations[roon]`: `reachable true, registered true,
+  probes 1, failures 0, next_probe_s 600.0, since 2026-10-29T03:23:07.896Z`.
+  The core's address is in that row's `detail` and is not quoted here or
+  anywhere. `/health.status` `ok`; `/health.voice.mic_ingest` one mic armed and
+  open since 03:23:06.496Z, quiet, 0 bytes -- the robot is listening.
+- `/health.engine_verification` `status verified`, `warnings []`,
+  `log_route tail:120000` -- **288 in force and doing its job** on this boot.
+
+**WHAT IS STILL UNVERIFIED, AND IT IS THE WHOLE POINT OF THE LANDING.** `0 of
+10 roon_play` rows all-time are `ok` (section 1.4), and **no `roon_play_music`
+row exists at all**: the tool is live, nothing has called it, and no bench
+called it here because **nobody but Ryan plays music.** His own ask is the
+read: the row to look at is his `roon_play_music` row (`ok`, the chosen action
+title, latency) and `roon_now_playing` after it, with his word beside them.
+**A TRACK is what tonight's ask is for** (brief 290's 03:02Z amendment); an
+album still refuses `action_missing` by design, for the reason in 5.7.
+
+### 5.7 THE ALBUM'S ACTION LEVEL IS STILL ABSENT, AND THE BOUNDARY IS ONE CLICK OF RYAN'S
+
+The amendment's two-line change was made, driven offline, and run at the core,
+and it **stopped at the extension approval**, which is where this step stops
+rather than routing around it.
+
+**The change**, `bench/290/gx10-1/probe_play_walk.py`, in `do_walk`: an
+`elif _hint(head1) == "list"` arm beside the existing `action_list` one, which
+browses the album's level-2 repeat ONCE more and records every item's title,
+subtitle and hint as `level3_titles` / `level3_hints` / `level3_first_hint`;
+and, only if level 3's first item is an `action_list`, one further descent
+recording `action_titles` / `action_hints`. **The hard line is untouched and
+still mechanical:** the descent goes through the same `enter()`, which runs
+`_browse_guard`, so an item whose hint is `action` is refused, an unknown hint
+is refused, and an unreadable hint is refused.
+
+**IT WAS DRIVEN OFFLINE FIRST** (`bench/290/gx10-1/step4_dryrun_album_level.py`,
+against a hand-built `roonapi` stand-in; a script published unrun is a claim):
+**OK, 0 failures, 3 scenarios.** (a) level 3 holds an `action_list` -> the arm
+descends it and records `['Play Now','Add Next','Queue','Start Radio']`, hints
+`['action'] * 4`; (b) level 3 holds `action` items FIRST -> their titles and
+hints are recorded and **nothing is descended**; (c) level 3 is plain `list`
+items -> `level3_first_hint` is `list` and `action_titles` stays absent, which
+is 2.10 point 3. In all three the harness asserted that **none of the four
+action `item_key`s was ever passed to `browse_browse`** -- the ledger of
+browsed keys, not the probe's own counter.
+
+**One honest narrowing of that dry run:** in scenario (b) `browses_refused` is
+EMPTY, because the arm's own condition (`== "action_list"`) stops before
+`enter()` is ever offered the action, so `_browse_guard` is not what holds the
+line there. What holds it is the arm's condition plus `action_items_browsed: 0`
+plus the harness's key ledger. Saying "the guard refused it" would have been
+false in that scenario.
+
+**THE RUN AT THE CORE: NOT ENABLED.** Detached in its own cgroup
+(`systemd-run --user --unit=hexapod-290-s4-probe --collect --wait
+--property=WorkingDirectory=/home/ryan/b290s4/wt`, cgroup asserted
+`.../app.slice/hexapod-290-s4-probe.service` from the child's own
+`/proc/self/cgroup`), absolute paths, `PYTHONPATH` over all four of the
+worktree's `src` dirs, `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1` set, and
+`brain` asserted imported from `/home/ryan/b290s4/wt/brain/src/brain/
+__init__.py` INSIDE the script. Armed **03:29:28.170Z**, finished
+**03:32:31.634Z**, log `step4_probe_not_enabled.log`, record
+`step4_probe_not_enabled.json` (561 bytes), out dir
+`~/bench-archive/290/step4-album/` -- **a NEW directory, chosen so that
+nothing under `~/bench-archive/290/` that an earlier run wrote could be
+overwritten** (section 2.6's destroyed file was a shared filename).
+
+```
+roonapi -- The application should be approved within Roon's settings.
+  not enabled yet, 30 s elapsed ... 180 s elapsed
+NOT ENABLED after 180 s: the probe extension is the boundary and nothing is
+routed around it
+browses issued 0, refused 0        probe rc=3
+```
+
+`registered: false`, `enabled_wait_s: 180.071`, `browses_issued: 0`. **So the
+record's line that "Roon keeps the probe's approval across processes" does not
+hold tonight** -- either the approval did not survive, or "Hexapod probe" was
+turned off after 2026-10-26 (286's DONE told him he could). Which of the two is
+not measured here; what is measured is that a fresh registration was not
+approved in 180 s. **The album's level below its level-2 repeat is therefore
+STILL ABSENT from the record -- not empty, not zero: the core was never
+asked.**
+
+**AND ONE CLICK WILL NOW LAST, WHICH THE AMENDMENT ASKED FOR AND NOBODY HAD
+BUILT.** Amendment item 2 (2026-10-26 06:26Z) said the probe should write its
+token to `~/.local/state/hexapod/roon-probe-token` and read it back; the
+committed probe still paired with `token=None` on every run, which is why this
+run needed a click at all. Built now: `read_probe_token` / `write_probe_token`
+and `PROBE_TOKEN_PATH`, the saved token passed to the `RoonApi` factory, and
+`RoonApi.token` persisted after registration. Driven offline
+(`step4_dryrun_token.py`): **OK, 0 failures** -- run 1 with no file hands the
+factory `None`, records `token_source "pairing (no token)"`, writes the file
+and `token_written true`, and the file's mode is **0o600**; run 2 hands the
+factory the persisted token and records `token_source "file"`; and three
+negative controls (a blank file, an empty token, a `None` token) all read
+`None` and write nothing. **The token's VALUE never reaches stdout or the
+record**, asserted by searching the written JSON for it in the harness. The
+path is outside the repo, beside the brain's own `roon/token`.
+**UNEXERCISED AGAINST THE CORE**: no real token has been through it, because
+the run above never registered. Filed as untested at the boundary rather than
+claimed.
+
+**WHO OWNS THE ALBUM LEVEL NOW.** Either (a) Ryan enables "Hexapod probe" once
+in Roon Settings -> Extensions and this probe is re-run -- and with the token
+above that is the last click it needs -- or (b) his first album ask on the live
+robot records the level itself, because gx10-2's `action_missing` refusal
+carries the unread page onto its own `tool_call` row (section 4.3). Tonight's
+ask is a TRACK, so (b) is not tonight's route.
+
+### 5.8 Gates, mode and route
+
+**Docs-only by the commit's paths**: one file under `docs/results/` and ten
+under `bench/290/gx10-1/`. No code, no `tools/`, no `tests/`, no shared
+infrastructure. `brain/`, `prompts/` and `tests/` are untouched by this commit
+-- what this step published was already on origin and in the tree before it
+started.
+
+The classifier's own line over the span and the lint, route and push are
+recorded immediately below this section.
+
+### 5.9 Faults of my own, in step 4
+
+20. **My first storm floor caught the dying child's last six lines and I
+    nearly published 6 where 0 belonged.** A second-resolution floor at
+    `02:46:14` straddles a restart whose `/proc` entry is 02:46:14.535. I
+    caught it only because I printed the stamps instead of the count, which is
+    the only reason this is a self-correction and not a wrong figure in a
+    report. The same straddle then produced the "1 ERROR" in the new child's
+    first minute (5.4), where the ERROR is the OLD child's shutdown line.
+21. **I labelled characters as bytes in my own tokenize output.** The script
+    printed `len(text)` and called it "bytes": 15,692 and 18,049 are
+    CHARACTERS, and the byte counts are 15,836 and 18,213 (`wc -c`). The token
+    figures are unaffected -- they came from the engine -- and the table in 5.5
+    carries the byte counts, not the ones my script printed.
+22. **I did not take `prefix_tokens` off the dying child before I ended it.**
+    The rule says the aligner's total is read as a PREDICTION before and off
+    the process after; I read it off the process after (17,600) and had to
+    recover the before from the old boot's own log line. That worked, and it
+    worked by luck: the log rotated 11 minutes later, and had it rotated
+    before I looked, the before-figure would have been unrecoverable from
+    `brain.log` and the comparison in 5.5 could not have been made.
+23. **I asserted the album arm's hard line with a claim that was false in one
+    of my own three scenarios** and only noticed when I read the empty
+    `browses_refused` list: see the narrowing in 5.7. A guard that is not
+    OFFERED the item did not refuse it.
+24. **`personality.md` section 9's Roon row still says "IN THE TREE and NOT
+    YET LIVE" and this landing is what makes it live.** The row's own clause
+    says "gx10-1's step 4 publish is the read it is owed", and this section is
+    that read; the words are the planning session's prose to move, and a
+    worker rewriting a 47 KB audit paragraph is the deletion risk the rules
+    name. **Owed to the planning session: move 9's Roon row (292 steps 2-3,
+    and 290 step 3 with 293) from "NOT YET LIVE" to live, dated 2026-10-29,
+    citing this section.** Recorded here so it cannot be lost in a message.
