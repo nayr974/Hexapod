@@ -209,3 +209,53 @@ words and a test at its next gated restart.
 
 ## 8. The receipt
 
+`gates305a`, **LIGHT**, armed detached (`tools/arm_watcher.sh`, transient
+`--user` unit, derived ceiling 6177 s) on tree
+**79cf6369b326c35f020f7ef37bebc3cade6cdc74**, HEAD `c0c09181261e9552efb7562b3981dfeb86622698`,
+base `origin/main 0be721b14`. Log `/home/ryan/bench-archive/305/gates305a.log`,
+gates under `/home/ryan/bench-archive/305/gates305a/gates/` (a per-run archive
+directory, so `four_gates.sh` has no non-empty one to refuse at exit 93).
+
+**The mode is the classifier's**, quoted from the receipt's own `######## MODE`
+line: `LIGHT: no perception path, no replay-marked test, no shared test
+infrastructure, and nothing collected only by test-overlay` (span 6 paths,
+`origin/main..HEAD`); the wrapper and the header agree. No Tier A outage, no
+engine stop, nothing restored — "NOT ZERO — not measured, because nothing was
+taken away. Tier A served throughout."
+
+    RECEIPT end 2026-10-29T20:58:04Z sum-of-exits 0 over 2 gates: lint 0 test 0
+    GATE lint exit 0   20:46:23Z -> 20:46:28Z
+    GATE test exit 0   20:46:28Z -> 20:58:02Z
+    10902 passed, 15 skipped, 17 deselected, 1 xfailed  (690.64 s)
+    dirty-lines-before 0 / dirty-lines-after 0
+    census foreign=0 matched=0 own-cgroup=0 at both edges (2 own-cgroup mid-test)
+
+`^FAILED ` and `^ERROR ` in the receipt's own log: **0**. The verdict was read
+from the receipt file and from `systemctl --user show` (`Result=success`,
+`ExecMainStatus=0`, `ActiveState=inactive`), not from a background notice.
+
+**The skip set, 15, named by reason**: 11 perception/SEV arms needing the
+`opencv-python-headless==5.0.0.93` overlay, 1 faces arm likewise, 1
+`test_align_head_candidate` (no `nvidia/Qwen3.8-Flash-Next-FP4-Local` snapshot
+on this box), 1 `test_d9d10_records` (this box reproduces the evidence), 1
+`test_receipt_mode` arm needing `.venv` (absent in a worktree). None is in
+this span's subject. The `live` set is out of scope by mode: a LIGHT receipt
+takes no outage and this task touches no live surface.
+
+**ON ORIGIN c0c09181261e9552efb7562b3981dfeb86622698**, tree
+79cf6369b326c35f020f7ef37bebc3cade6cdc74, at 2026-10-29T20:58:36Z, by
+`tools/push_gate.sh --push <tree>`; `merge-base --is-ancestor` against
+`origin/main` confirmed after a fetch, and `git ls-remote origin
+'refs/push-take/*'` is **empty** — the window take ref has left origin.
+
+**Origin moved twice under this task and both times it was a rebase, not a
+routine.** `arm_watcher.sh` refused the first arm at exit 11 ("origin/main is
+NOT an ancestor of HEAD... 1 commit behind"), which is the check `push_gate.sh`
+makes at the other edge; both movements were gx10-1/planning docs-only commits
+(`a3ddec683`, then `0be721b14`). Each time: rebase, re-run `make precheck`
+(the tree id changes, so the marker must), arm again. The precheck marker for
+the receipted tree is `.precheck/79cf6369b326c35f020f7ef37bebc3cade6cdc74`,
+written green at 20:46:08Z, 631 tests over the span's own files.
+
+The hold line went to both sessions by bridge id once the unit was armed and
+the take ref was on origin, carrying the classifier's mode.
