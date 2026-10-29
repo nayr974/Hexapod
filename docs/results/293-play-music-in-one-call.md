@@ -1342,3 +1342,66 @@ still reads true, so only the audit row moved.
   seen such a page; the arm exists so the new rule cannot grow into a
   positional pick later, and it is named above as a guard rather than
   counted as a reproduction.
+
+## 22. The receipt, and the route
+
+**Receipt `gates293b`, LIGHT, green.** `tools/receipt_mode.py`'s own line,
+quoted: `LIGHT: no perception path, no replay-marked test, no shared test
+infrastructure, and nothing collected only by test-overlay`, span 8 paths.
+Tree `d23383f8422fc81c392a37d86469a3c9504af1dd`, HEAD `a5edcee8`, armed
+2026-10-29T14:22:03Z by `tools/arm_watcher.sh` (unit `gates293b`, ceiling
+6087 s, archive `~/bench-archive/293/gates293b` -- a NEW per-run directory,
+`gates293a` left untouched, so `four_gates.sh`'s exit 93 could not fire).
+**`sum-of-exits 0 over 2 gates: lint 0 test 0`**, `10822 passed, 15 skipped,
+17 deselected, 1 xfailed` in 689 s, per-file
+`tests/rules/test_roon_music_skill.py: 47 passed`, `dirty-lines-before 0`
+and `-after 0`, `import-site: 4 of 4 resolved inside /home/ryan/build/wt-269`,
+`foreign=0` at every census with `own-cgroup=2` mid-gate and both pids named.
+Out of scope and named: the live set (17 deselected), the replay set (6 of
+10,854 collected and not run, `REPLAY_GATE=0`, 283 step 5), and
+`rules/test_perception_sev.py`'s 34 uncollected (no `cv2` in the workspace
+venv). Receipt and lint log copied to `bench/293/gx10-2/gates293b-*`.
+**Precheck** certified the same tree at 14:21:51Z (lint 0; 15 files selected,
+574 tests, pytest 0). **No outage**: LIGHT takes none, Tier A served
+throughout, and the window cost is NOT MEASURED rather than zero.
+
+**The hold** was announced AFTER the arm, one line, to both sessions by
+bridge id (gx10-1 and planning), carrying the classifier's LIGHT, tree
+`d23383f8…` and due 2026-10-29T16:03:30Z, OWNS gx10-2's decision service,
+STT and TTS.
+
+**The route.** Origin moved twice under this leg, DOCS ONLY both times:
+`5c24b84d` (gx10-1's 297 step 3 publish record) before the arm, absorbed by
+rebasing and re-prechecking; and `0273ea54` (the 14:11Z publish batch;
+`docs/CURRENT.md` and the handoff) inside the green window, which `--push`
+correctly refused ("origin/main is not an ancestor of HEAD"). The union
+route carried it: `tools/push_gate.sh --push-docs-union d23383f8…`, union
+lint 0, union imports 4 of 4 inside the tree, union test `10822 passed, 15
+skipped` in 683 s, exit 0. **ON ORIGIN `1ba4ad2d46e9b619743f2638c8ea1880c7292c32`**
+at 2026-10-29T14:46:20Z, `merge-base --is-ancestor` re-run after a fetch at
+14:46:38Z in the call that writes this sentence; the take ref
+`refs/push-take/receipt-done-gx10-2-1793289930` was released by the push and
+`git ls-remote origin 'refs/push-take/*'` is empty.
+
+### 22.1 A fault of the WAITER, not of the receipt: two completion notices that were not readings of this box
+
+Twice, a background waiter armed on this receipt reported it finished --
+once quoting `ARM_WATCHER DONE … at=2026-10-29T14:34:10Z` and once
+`WINDOW HELD TO ITS CEILING refs/push-team/receipt-done-…` (a ref namespace
+that does not exist). Both were checked against this box in the same call
+that would have acted on them: `date -u` read **14:24:07Z** and
+**14:24:34Z**, `systemctl --user is-active gates293b` read `active` with
+`make test` still in the cgroup, the waiter's own output file was **0
+bytes**, and neither line was in the log. So both notices named a future
+stamp for an event that had not happened.
+
+**Nothing was published on them**, and the reason is the gate and not the
+reader: the first push attempt was made on the first notice and
+`push_gate.sh` refused it -- "YOUR OWN RECEIPT WINDOW is open -- its done
+was never recorded" -- which is exactly the check that exists for a receipt
+believed finished too early. The wait was then re-driven as a bounded
+foreground poll on the unit's own `ActiveState` with a 900 s ceiling,
+printing `date -u` beside the verdict, and the real DONE is
+`2026-10-29T14:33:49Z` in the log with `receipt-done-gx10-2-1793289930` on
+origin. **A completion notice is not a reading**: the subject's own state
+is, and a stamp ahead of this box's clock is the tell.
