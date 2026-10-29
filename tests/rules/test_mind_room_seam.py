@@ -210,9 +210,25 @@ def test_only_one_room_read_is_left_in_mind():
 
     for path in sorted(MIND_SRC.rglob("*.py")):
         tree = ast.parse(path.read_text())
+        #: TASK 306: each hit is reported as `file:FUNCTION:key`, never
+        #: `file:LINE:key`. This assertion used to pin `common.py:517`, and six
+        #: lines added to an unrelated docstring in `common.py` moved the call
+        #: to :523 and redded a census that had found exactly what it expected
+        #: -- the fault CLAUDE.md names: "A CITATION INTO A FILE UNDER
+        #: CONCURRENT EDIT is by SYMBOL, no line number ... a symbol does not
+        #: go stale". The census stays closed: file, enclosing function and the
+        #: key's spelling still have to match exactly, so a sixth spelling
+        #: anywhere in the package, or the read moving to another function,
+        #: still fails it. Only the line number is gone.
+        scope: dict[int, str] = {}
+        for holder in ast.walk(tree):
+            if isinstance(holder, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for inner in ast.walk(holder):
+                    scope.setdefault(id(inner), holder.name)
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
+            where = scope.get(id(node), "<module>")
             func = node.func
             if (
                 isinstance(func, ast.Attribute)
@@ -224,7 +240,7 @@ def test_only_one_room_read_is_left_in_mind():
                 state_gets += 1
                 key = ast.unparse(node.args[1])
                 if "room" in key.lower() or "ROOM" in key:
-                    room_reads.append(f"{path.name}:{node.lineno}:{key}")
+                    room_reads.append(f"{path.name}:{where}:{key}")
             if (
                 isinstance(func, ast.Name)
                 and func.id == "read_state"
@@ -232,10 +248,10 @@ def test_only_one_room_read_is_left_in_mind():
                 and isinstance(node.args[1], ast.Constant)
                 and "room" in str(node.args[1].value).lower()
             ):
-                prefixed.append(f"{path.name}:{node.lineno}:{node.args[1].value}")
+                prefixed.append(f"{path.name}:{where}:{node.args[1].value}")
 
     assert state_gets >= 4, f"the census found too few state reads to be real: {state_gets}"
-    assert room_reads == ["common.py:517:ROOM_STATE_KEY"], room_reads
+    assert room_reads == ["common.py:read_room:ROOM_STATE_KEY"], room_reads
     assert prefixed == [], prefixed
 
 
