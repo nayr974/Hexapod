@@ -140,5 +140,8 @@ bug, not a workaround. No excessive instrumentation. TOKENS: a subagent's
 prompt is its brief path and this file's queue section, never CLAUDE.md (already
 loaded) and never a results file it does not need; a results file is under 300
 lines with raw material under `bench/NN/`; a read repeated twice becomes a tool
-with a short output; the parent loop sends the DONE text and nothing else; the
-planning session records once per landing.
+with a short output; the parent loop sends the DONE text and nothing else; a
+subagent never messages the planning session; a receipt announces to the OTHER
+BOX only; a wait is one sleeping command or a detached unit, never a loop of
+calls; a brief past 150 calls says so in its DONE (decision 117); the planning
+session records once per landing.

@@ -71,7 +71,16 @@ appended there and the rule line here added or amended. Compacted
   results file is UNDER 300 LINES, raw material under `bench/NN/`; a read
   taken twice (a log count, a /proc read, a gate line) becomes a tool with a
   short output; the parent loop sends the DONE text and nothing else; a STOP
-  line is one sentence. (incidents: 2026-10-25; 2026-10-29)
+  line is one sentence. THIRD CUT (decision 117, 2026-10-29, measured: 10,458
+  calls and 2.2 billion context tokens in one day across three sessions; the
+  cost is CALLS times context, never message length): a subagent NEVER sends to
+  the planning session, the parent relays its DONE once; a side note rides the
+  next DONE unless it needs a ruling now; a WAIT is one command that sleeps
+  (a bash loop under the tool timeout) or a detached unit whose completion
+  notifies, never a loop of tool calls (one agent spent 1,432 calls and 481M
+  context tokens waiting on a window); a brief passing 150 tool calls says so
+  in its DONE with the count, and the planning session splits the next one.
+  (incidents: 2026-10-25; 2026-10-29)
 - REPORT ONCE, AT DONE (Ryan, 2026-10-03). A worker decides every choice
   inside its brief and records it in results; it messages mid-task only for
   a cross-box ordering, a Ryan-only choice, or a stop. (incidents:
@@ -673,8 +682,9 @@ appended there and the rule line here added or amended. Compacted
 - A publish step line states the span `<previous tree>..<this one>` with
   its code-path count and names what went live from `git diff --name-only`.
   (incidents: 185)
-- THE RECEIPT HOLD: a box starting a receipt messages BOTH other sessions by
-  bridge id, one line, "receipt running on tree X, due T, OWNS <what the box
+- THE RECEIPT HOLD: a box starting a receipt messages the OTHER BOX by bridge
+  id (never the planning session, which reads the take ref in its push chain;
+  decision 117, 2026-10-29), one line, "receipt running on tree X, due T, OWNS <what the box
   serves>" (gx10-2: decision service, STT, TTS; gx10-1: Tier A, store, Pi
   link), per RUN, and takes `refs/push-take/receipt-<box>-<id>` on origin for
   the LIFE of the window (240, live since 34701017, 2026-10-23; a green

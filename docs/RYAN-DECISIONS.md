@@ -13,6 +13,12 @@ each section.
 
 ## Answered
 
+### 117. Token cuts after the 2026-10-29 audit (asked 2026-10-29 23:11Z; ANSWERED 2026-10-29 23:11Z, his own session)
+
+**What.** His ask: "can we do an audit of your and both boxes token usage today and make sure everything seems reasonable / if there are still optimizations to make?" Measured with `bench/usage/usage_audit.py` over every transcript on the three machines (raw in `bench/usage/2026-10-29.md`): planning 487 calls / 117M context tokens; gx10-1 4,492 calls / 841M (parent loop 499 calls and 107 messages, 21 subagents averaging 210 calls); gx10-2 5,479 calls / 1,243M (one subagent 1,432 calls and 481M tokens with 40k output: a wait by polling). Cache reads are 98%; tool-result bytes are negligible; the cost is the number of calls times the context each carries. Proposed: receipt announcements go to the other box only; a subagent never messages the planning session and the parent relays once; side notes ride the next DONE; a wait is one sleeping command or a detached unit, never a loop of calls; a brief past 150 calls says so; the planning session is compacted at the start of each sitting.
+
+**His words:** "I agree with your proposed changes" **Effect:** CLAUDE.md's receipt-hold line and the TOKENS third cut, in force at the pull; CURRENT's standing orders; both parents told once.
+
 ### 116. The first-clause floor: 2.0 s or 1.0 s? (asked 2026-10-29 16:16Z; ANSWERED 2026-10-29 17:39Z, his own session)
 
 **What.** His ask of 2026-10-26: "is there any way we can speed up the TTS? I'm seeing text in the console a second or two sooner than I start hearing audio". Results 291 measured his 30 turns: text-to-first-audio is about 1.06 s at the median and 2.96 s at the worst 5%. The biggest piece at the median is the speech engine's first chunk (583 ms; the smaller-chunk fix saved 209 ms but made two clauses stutter, so it was put back; brief 299 chases the tail). The biggest piece at the WORST 5% is the robot waiting for its first clause to reach the floor `BRAIN_FIRST_CLAUSE_MIN_S=2.0`, which resolves to 37 characters (2,207 ms at p95). **The choice:** lower it to 1.0 s (21 characters), so speech starts up to a second sooner on long openers at the cost of a shorter, possibly choppier first clause; or keep 2.0. gx10-1 sets the one line in `brain.env` and restarts once he rules. **Default if he says nothing:** 2.0 stays.
