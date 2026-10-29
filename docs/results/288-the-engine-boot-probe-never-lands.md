@@ -216,7 +216,7 @@ read can hand back a NEWER boot's lines for an OLDER boot's question, and
 `parse_boot` takes the LAST match it finds. Filtering the tailed text here
 keeps the window exact, so the parser still sees one boot. That invariant is
 now pinned by an arm that asks for the old boot out of a log holding both
-(`test_288_B`), which the pre-fix code passed by refusing to tail at all and
+(`tests/test_engine_boot_verification.py::test_288_B`), which the pre-fix code passed by refusing to tail at all and
 which must keep holding now that it does.
 
 The depths are `TAIL_DEPTHS = (5_000, 40_000, 120_000, 200_000)` and the
@@ -226,7 +226,7 @@ log rate, about 35,000 lines a day while serving (32,349 on 2026-10-23,
 and 5.7 days old. **The ladder takes the first that parses and not the first
 that looks deep enough, because coverage is not monotone in the depth** --
 133,000 delivered 128 lines where 132,000 delivered 132,000 (section 1.3).
-`test_288_G` drives that shape.
+`tests/test_engine_boot_verification.py::test_288_G` drives that shape.
 
 Each read is its own attempt: a windowed call that times out no longer takes
 the fallback down with it. That is not hypothetical. The windowed call
@@ -234,7 +234,7 @@ measured **1.035 s** against this container's log -- about 646,000 lines, which
 is 514,327 to the stopping point plus the 132,000 the tail reaches past it --
 and `TIMEOUT_S` is 2.0 s, so it is one busy day from raising
 `TimeoutExpired` out of the function whose fallback exists for its failure
-(`test_288_F`).
+(`tests/test_engine_boot_verification.py::test_288_F`).
 
 ### 2.2 The bound: `outstanding`, `recovered` and `gave_up` discriminate
 
@@ -258,7 +258,7 @@ exactly why the five days read `errors: 0`.
 survive: a give-up is dropped the moment the probe stops being outstanding,
 so whoever lands it (`_on_tools_changed`'s realign, the nightly rebuild)
 clears it untold, and a probe that goes outstanding again is attempted again
-(`test_288_D`).
+(`tests/rules/test_boot_probes_retry.py::test_288_D`).
 
 TWO CORRECTIONS I MADE TO MY OWN FIRST CUT, both of them holes of the same
 shape:
@@ -267,9 +267,10 @@ shape:
   time -- the alignment probe while Tier A refuses -- would still have
   re-attempted for ever. Visible in `errors` rather than silent, and
   unbounded all the same. A bound that holds only for the quiet failure has a
-  hole in exactly the shape of the loud one (`test_288_C`).
+  hole in exactly the shape of the loud one (`tests/rules/test_boot_probes_retry.py::test_288_C`).
 - The primary windowed read's exception propagated out of `read_window`, so
-  the route that exists for its failure was disabled by it (2.1, `test_288_F`).
+  the route that exists for its failure was disabled by it (2.1,
+  `tests/test_engine_boot_verification.py::test_288_F`).
 
 ### 2.3 The reason the row could not say which: five words, not one type
 
@@ -284,10 +285,153 @@ string already keeps is untouched -- and `log_route` (`since` or `tail:<n>`),
 and `Brain._record_engine_boot` puts both on the `engine_boot_verified` row.
 The give-up row's `reason` is that same code.
 
-## 3. Step 3: the publish
+## 3. Step 3: the publish -- ON ORIGIN, NOT IN FORCE, AND THE GATE IS SHUT
 
-PENDING at the time this section was written; appended after the gated
-restart below.
+### 3.1 What landed, where
+
+**ON ORIGIN: 5e1a1b0879374f39b0e1d38f80d69345077606d1, tree
+5f33032f667a57fbd24b3fdbe1a61327cd275232, at 2026-10-29T02:29:44Z**, by
+`tools/push_gate.sh --push-docs-union b363a1f0eef7a0be6d4230bf07dbfb53aa22e411`.
+Landed test, run here after a fetch: `git merge-base --is-ancestor
+5e1a1b08 origin/main` exits 0.
+
+Three pushes were needed and the two refusals are the record of why:
+
+- **gates288** was green on tree `5c93648...` over base `5f556b83`, and gx10-2
+  then landed 292 steps 2-3 (`9ed5e36f`, brain code) by the planning session's
+  ordering. A rebase that brings CODE voids a receipt, so that green is
+  SUPERSEDED, not quoted. My window take ref was released early, at
+  2026-10-29T01:57:51Z, so nothing of mine held their push.
+- **The re-arm on the union hit exit 11** (origin moved to `9d6db788` during
+  the 41 s precheck; nothing was armed, no ref taken, no log written) and was
+  re-chained.
+- **gates288b** was green on the union tree `b363a1f0...`, and `--push` then
+  refused on the ancestor test because the planning session landed `9e8080db`
+  (docs) inside the window. The incoming span was `docs/CURRENT.md` and
+  `docs/HANDOFF-PLANNING-SESSION.md` only, so the union route applied: it
+  asserted my code subtrees equal the receipted tree, re-ran `make lint` AND
+  the full suite on the union (`UNION-TEST 10680 passed, 16 skipped, 17
+  deselected, 1 xfailed`; `5 passed, 2 skipped` replay), and pushed.
+
+### 3.2 The live tree is fast-forwarded and the code is NOT IN FORCE
+
+`/home/ryan/Repos/Hexapod` was fast-forwarded to `5e1a1b08` at
+2026-10-29T02:30:43Z, `git status --porcelain` 0 lines before and after. The
+span `4b5b99ea..5e1a1b08` carries **five code paths, all under `brain/src`**
+and none under `perception/`, `mind/` or `body/`:
+
+```
+brain/src/brain/app.py              288
+brain/src/brain/boot_probes.py      288
+brain/src/brain/engine_boot.py      288
+brain/src/brain/integrations/roon.py        292 steps 2-3 (gx10-2)
+brain/src/brain/integrations/supervisor.py  292 steps 2-3 (gx10-2)
+```
+
+No `deploy/` path and no `pyproject.toml`/`uv.lock` in the span, so `make
+units-install` is a no-op for it and no dependency moved. The small-publish
+instrument agrees: **5 of 5 `.pth` files in the live venv sha256-UNCHANGED**
+across the pull (`_editable_impl_body`, `_editable_impl_brain`,
+`_editable_impl_mind`, `_editable_impl_perception`, `_virtualenv`), count
+printed rather than remembered.
+
+**THE IN-FORCE READING IS NEGATIVE AND UNAMBIGUOUS.** `brain.service`
+`ExecMainStartTimestamp` is 2026-10-26 06:44:55 UTC; every changed module's
+`.pyc` is older than its own source, read 2026-10-29T02:32:42Z:
+
+| module | source mtime | `__pycache__` `.pyc` mtime |
+|---|---|---|
+| `brain/engine_boot.py` | 2026-10-29 02:30:42 | 2026-09-26 01:43:45 |
+| `brain/boot_probes.py` | 2026-10-29 02:30:42 | 2026-10-24 03:25:11 |
+| `brain/app.py` | 2026-10-29 02:30:42 | 2026-10-26 05:15:34 |
+| `brain/integrations/roon.py` | 2026-10-29 02:30:42 | 2026-10-26 06:44:56 |
+| `brain/integrations/supervisor.py` | 2026-10-29 02:30:42 | 2026-10-14 15:50:17 |
+
+A `.pyc` older than its SOURCE is the definitive not-in-force reading, and it
+is the whole table rather than one row. **Both 288 and 292 steps 2-3 are on
+disk and neither is running.**
+
+### 3.3 THE QUIET GATE IS SHUT, AND IT IS SHUT BY 288'S OWN FAULT
+
+The gate was run bare, its exit captured, and the restart branched on it in
+one statement -- never a pipeline. It returned **exit 1, GATE SHUT**, so
+**nothing was restarted**. Clauses 1, 3, 4 and 5 are OPEN (clause 3: Tier A
+answers `/v1/models` 200 on the port read from its own argv; clause 5: his
+quiet 36,255.2 s, courtesy WAIVED at 0 s by standing word).
+
+**CLAUSE 2 is the shut one -- "no engine-side ERROR run since the engine last
+began serving" -- and its own output says it could not find the serve line,
+in 288's exact words:**
+
+```
+serve line: ABSENT (bounded on StartedAt)  [docker logs qwen38-flash]
+no 'Application startup complete' line. StartedAt 2026-10-26T04:57:55.290Z;
+windows read -- boot StartedAt..+3600s: 0 entries; tail 4000 entries: 4000
+entries 2026-10-29T00:26:53.404Z..2026-10-29T02:31:35.729Z; wide
+StartedAt..now (the hole): 0 entries; HOLE 239338s between the boot window's
+end 2026-10-26T05:57:55.290Z and the tail's oldest entry, so `--since
+StartedAt` (to now) was read as well; `--since` IS CONTRADICTED on this
+container (0 entries over a window the tail read entries inside), so an
+ABSENT serve line here is UNMEASURED, not a quiet engine
+engine-side ERROR runs since serve: 2  (ERROR rows since serve 6 of 250 all-time)
+breakdown: {'ENGINE-SIDE TierUnavailable (tier a)': 2, 'not engine-side AmbientHeld': 4}
+```
+
+**That is a SECOND, INDEPENDENT INSTRUMENT measuring 288's mechanism**, by a
+different tool, at a different hour, with its own words for it: a `--since`
+window reading 0 entries where the tail reads entries inside the same window.
+`tools/quiet_gate.py` reached the same verdict about the same container
+without any knowledge of this task, which is the corroboration section 1.3
+could not give itself.
+
+And the consequence is circular and worth stating plainly: **the gate that
+must approve 288's publish is blinded by the fault 288 fixes.** Unable to
+bound clause 2 at the serve line (2026-10-26T05:06:56.590Z, which section 1.4
+read out of the log by tail), it fell back to `StartedAt` 2.8 days earlier and
+swept up two ERROR runs from the engine's own cold load.
+
+**THE TWO RUNS, READ, so the report is actionable rather than a shrug:**
+
+```
+sqlite3 ...?mode=ro "SELECT id, ts, substr(error,1,60) FROM runs
+  WHERE state='ERROR' AND ts >= '2026-10-26T04:57:55.290Z' ORDER BY id;"
+16872 | 2026-10-26T05:05:53.632Z | TierUnavailable: tier a is not answering: ConnectError(...
+16874 | 2026-10-26T05:05:54.211Z | TierUnavailable: tier a is not answering: ConnectError(...
+```
+
+Both are at **2026-10-26T05:05:5xZ, about 63 seconds BEFORE that boot's
+`Application startup complete` at 05:06:56.590Z**: they are the engine coming
+up, not a sick engine, and they are 2.8 days stale. The live control, read in
+the same call at 02:32:11Z: the newest run of any state is 17199 at
+2026-10-29T01:50:12.398Z, state FINAL. With the bound at the serve line both
+ERRORs fall before it and clause 2 would be OPEN.
+
+**I DID NOT RESTART.** The rule is "if the gate is SHUT, do not restart;
+report the shut clause and stop", and it is not weakened by my being able to
+explain the clause -- explaining a red is exactly how an agent talks itself
+past one, and this box's own fault family is acting past a check it had just
+printed. The precedent for proceeding exists (290 step 2b restarted after
+verifying from the gate log that the shut clause's runs sat inside 280's
+outage window) but it was a judgement taken by a session that owned it, and
+the instruction governing this task says stop.
+
+**SO THE PUBLISH IS OWED, and one gate-chained brain-only restart does it**
+for both 288 and 292 steps 2-3 together. Three things a later reader needs:
+
+1. **Any brain start now publishes both.** The code is on disk and
+   `brain.service` `uv run`s from the working tree, so whoever next starts the
+   brain -- a deliberate publish, a crash, a reboot -- puts 292's leak fix and
+   288 in force. There is no state in which the tree is pulled and the next
+   child runs the old code.
+2. **A brain-only restart is the right unit.** Nothing under `perception/`,
+   `mind/` or `body/` changed, and perception does not import `brain` at all:
+   `grep -rn "import brain" --include=*.py perception/src` returns 0 lines,
+   and 0 files under `perception/`, `mind/` or `body/` name `engine_boot` or
+   `boot_probes`.
+3. **Re-run the gate at the moment of the restart, do not trust this reading.**
+   Clause 2's input is the same unmeasured serve line until 288 is in force,
+   so it will very likely read SHUT again for the same stale pair; that is a
+   decision for whoever owns the restart, not a thing to assume away here.
 
 ## 4. The before and after snapshot
 
@@ -349,6 +493,96 @@ reads `since`; a boot older than 200,000 lines of serving, or one in the gap
 between two rotated files, makes every route fail and the probe writes one
 `gave_up` row with `boot_not_in_readable_log` instead of 720 rows a day.
 
+**THE ARM NAMES BELOW ARE SPELLED FROM THE REPO ROOT** because the two test
+files both number their 288 arms from A: `test_288_C` alone resolves against
+the wrong one. (They were bare names in the commit that landed the code; that
+is this file's own fault, corrected in the docs commit that carries section
+3's step line.)
+
+## 4A. 292's leak: the before-reads this box owed, and a correction to the subject
+
+Not 288's subject. The planning session assigned the publish's before-and-after
+control to this task because one restart carries both landings, so the
+before-reads are here and the after-reads are owed with the restart.
+
+### 4A.1 The subject is resolved by `pgrep -P`, never `MainPID`
+
+`brain.service` `MainPID` is **1139542, `Name=uv`** -- the launcher. The brain
+is its child, **1139568, `Name=brain`**, and every reading below names which
+pid it came from. An after-read resolved differently from a before-read would
+compare a brain against a wrapper and call the leak fixed; the reader refuses
+rather than guesses, printing `SUBJECT ABSENT ... NOT ZERO, UNRESOLVED` if no
+child is `Name=brain`. The control is perception's live child, 1002481,
+`Name=perception-tick`, read in the same call so it is a control and not a
+blind zero.
+
+### 4A.2 THE SOCKET COUNT IS CHURN, NOT THE LEAK -- a correction
+
+Relayed, measured by the planning session at 2026-10-29T01:58:40Z on pid
+1139568: **116 of 131 TCP sockets to the core's port, 488 threads against
+perception's 65, VmRSS 958,568 kB, `Max open files` 500,000 so file
+descriptors are not the mechanism.** Its own earlier "~430 leaked clients" was
+arithmetic and is refuted by that count; 116/488/958 MB is what travels.
+
+**Measured by me on the same pid four minutes later, and it does not hold
+still.** Four samples, 45 s apart, counts only, the remote address never
+printed:
+
+| read (UTC) | sockets to the core's port | threads | fd_total | VmRSS kB |
+|---|---|---|---|---|
+| 01:58:40 (planning session) | 116 | 488 | 168 | 958,568 |
+| 02:03:08 | 1 | 366 | 45 | 956,596 |
+| 02:03:53 | 1 | 366 | 48 | 956,596 |
+| 02:04:38 | 8 | 383 | 53 | 956,832 |
+| 02:05:23 | 1 | 366 | 45 | 956,596 |
+| 02:31:35 (immediately pre-restart-attempt) | 1 | 369 | 46 | 957,624 |
+
+**So the socket count swung 116 -> 1 -> 8 -> 1 on one pid with no restart, and
+it cannot be the before/after discriminator**: a post-restart reading of 1
+would be indistinguishable from this floor. The planning session's 116 is a
+real BURST and not a wrong reading -- 488 threads at that instant minus the
+366 floor is 122, which is the 116 sockets plus change, so the two agree -- but
+a burst is not an accumulation. This is the churn trap in socket form: the
+sockets are opened and closed per reconnect cycle, and what ACCUMULATES is one
+`_socket_watcher` thread per leaked client, which `roonapi` never exits
+without `stop()` (results 292 section 1.1).
+
+**THE DISCRIMINATING INSTRUMENT IS THE THREAD COUNT, and a second one
+corroborates it through an independent route: the reconnect line rate.**
+`~/.local/state/hexapod/log/brain.log`, marker `Socket connection lost! Will
+try to reconnect in 20s`, per whole minute, read 2026-10-29T02:31:13Z:
+
+```
+1414  2026-10-29 02:18      1400  02:23      1410  02:26
+1678  2026-10-29 02:19      1682  02:24      1644  02:27
+1478  2026-10-29 02:20      1614  02:25      1386  02:28
+1546  2026-10-29 02:21                       1688  02:29
+1642  2026-10-29 02:22                       1656  02:30
+```
+
+**About 1,500 such lines a minute, steady over thirteen consecutive whole
+minutes; 1,718,158 all-time.** And it closes on the thread count
+arithmetically: 366 watcher threads retrying on `roonapi`'s 21 s sleep is
+about 1,050 a minute, and 369 threads with the bursts on top is the right
+order for 1,386-1,688. Two instruments, two sources, one quantity.
+
+For comparison and not as a figure of mine: results 290 measured **18 reconnect
+CYCLES a minute** over 89 minutes on a child a few hours old. The rate above is
+on a child 2.8 days old. The two are consistent with accumulation, and the
+cycle-to-line conversion is not attempted here.
+
+### 4A.3 What is owed with the restart
+
+The after-reads, same reader, same `pgrep -P` resolution: thread count and the
+per-minute reconnect rate on the new child immediately after, and again after
+at least one scrobbler cycle (`SCROBBLE_CRON` is `*/10 6-23 * * *`, results 292
+section 1.2), because an immediate reading only shows that a restart empties
+the leak -- which results 290 already established -- and the question 292
+answers is whether it REFILLS. The authority for the site is results 292
+section 1.2 on origin, which corrects its own brief's amendment: the 600 s
+clock is the scrobbler's `now_playing_source`, not `IntegrationRunner`, which
+registers a family on a transition. I read section 1.2, not the amendment.
+
 ## 5. The gates, and what they ran
 
 ### 5.1 The pre-fix red, seen before the green was trusted
@@ -361,16 +595,66 @@ the two test files copied in, module `__file__` asserted at
 12 failed, 1 passed, 17 deselected
 ```
 
-The one that passes pre-fix is `test_288_B` (the tail must answer the window
+The one that passes pre-fix is `tests/test_engine_boot_verification.py::test_288_B` (the tail must answer the window
 it was asked), and that is correct and said out loud: the pre-fix code has
 that property because it never tails, and the arm exists to keep it once the
 code does. Everything else is red: the two `TypeError`s on
 `max_attempts`, the reason codes, the routes, the ladder, the window filter,
 and the two arms that drive the pre-fix counter's own shape.
 
-### 5.2 The receipt
+### 5.2 The receipts, both of them
 
-Appended below with its verdict file and sum-of-exits.
+Read from the SMALLEST files in each gate's output directory and from
+`receipt.txt`, never from the runner's scrollback.
+
+**gates288b -- THE ONE THAT WAS PUSHED.** Tree
+`b363a1f0eef7a0be6d4230bf07dbfb53aa22e411`, HEAD `d54f91fac`, `dirty 0` at the
+start and `dirty-lines-after 0` at the end.
+
+```
+######## MODE LIGHT  (classifier rc=0, tool tools/receipt_mode.py)
+GATE lint exit 0  2026-10-29T02:01:54Z -> 2026-10-29T02:01:59Z
+GATE test exit 0  2026-10-29T02:01:59Z -> 2026-10-29T02:14:55Z
+  10680 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 694.53s
+  5 passed, 2 skipped, 10707 deselected, 2 warnings in 78.74s
+  per-file tests/rules/test_boot_probes_retry.py: 12 passed in 0.23s
+  per-file tests/test_engine_boot_verification.py: 18 passed in 0.36s
+RECEIPT end 2026-10-29T02:14:57Z sum-of-exits 0 over 2 gates: lint 0 test 0
+```
+
+BOTH pytest summaries are above, which is the point of reading them both: the
+replay invocation is the second line, `5 passed, 2 skipped`, and the
+`10707 deselected` on it is its OWN expression's and not the live set. The
+skip set: 16 skipped plus the `module-skips` line's **34 tests UNCOLLECTED by
+`make test`** in `tests/rules/test_perception_sev.py` (a column-0
+`importorskip("cv2")`, run by `make test-overlay`), named rather than left to
+be inferred from a total. No gate was skipped. `nvrm-in-window 0` over a
+denominator the receipt prints itself (0 kernel lines in-window against 1,691
+since boot by the same mechanism), so the zero is a reading.
+
+**gates288 -- SUPERSEDED, recorded because a green that was voided is still
+part of the record.** Tree `5c9364844c14954dcc7de2da794ff46ce874dcb1`, LIGHT,
+`sum-of-exits 0 over 2 gates: lint 0 test 0`, `10645 passed, 16 skipped, 1
+xfailed` plus `5 passed, 2 skipped`, ended 2026-10-29T01:56:38Z. It is NOT the
+receipt for what landed: gx10-2's 292 brought brain code afterwards and a
+rebase over code voids a receipt.
+
+`make precheck` was green before each arm, which is what the arm refuses
+without (exit 98 since 247): `PRECHECK GREEN tree 5c93648...` (1,645 passed
+over 45 selected files) and `PRECHECK GREEN tree b363a1f0...`.
+
+### 5.3 A SLIP OF MINE, inside the first window, and why it did not reach the push
+
+About 50 seconds after arming gates288 I edited `docs/results/288-...md` in
+the worktree to qualify two test citations, and reverted it 20 seconds later
+at 01:44:16Z -- a dirty tree inside a receipt window, which is the thing a
+receipt's tree id exists to exclude. It did not touch the receipt, and the
+gate's own instruments are what say so rather than my recollection: the lint
+gate ran 01:43:09Z -> 01:43:14Z, BEFORE the edit; the test gate (01:43:14Z ->
+01:56:36Z) reads no docs file; `dirty-lines-after` is 0. And the receipt that
+was pushed is gates288b, armed 18 minutes later over a tree built from the
+reverted file. The correction itself is in the docs commit that carries
+section 3, lint-gated by the union route on its own push.
 
 ## 6. What Ryan is told, in plain words
 
@@ -390,4 +674,14 @@ Appended below with its verdict file and sum-of-exits.
   to retry every two minutes for ever with no errors recorded, which looks
   identical to a check that is patiently waiting. After an hour it writes
   down that it gave up and why.
-- Nothing is owed from him for this task.
+- **One thing is owed, and it is a judgement rather than a chore.** The fix is
+  on origin and on the robot's disk, but it is not running: publishing it needs
+  one brain restart, and the restart gate said no. It said no for a stale
+  reason -- the two errors it found are the engine finishing its own startup on
+  2026-10-26, a minute before it began serving, and the robot has answered
+  normally ever since -- but a gate that says no is a gate that says no, so
+  nothing was restarted. Whoever takes that restart also puts the music fix
+  (292, from the other box) in force in the same move, because both are on
+  disk now.
+- **And his music is still broken until that restart happens.** The leak is
+  live: about 1,500 "socket connection lost" lines a minute right now.
