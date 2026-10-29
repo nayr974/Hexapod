@@ -26,7 +26,7 @@ on Ryan's word (tokens).
   1187, a real absence); an album PLAYED by browse key (row 1190, Harvest),
   its action titles unrecorded; nothing fired Shuffle. The album leg is
   unblocked (293 corrected); `play_key` chooses by title and records what it
-  offered (fix on gx10-2 now). Threads on the 03:23Z child are
+  offered (built, 6d9bf6ab; live at the next restart). Threads on the 03:23Z child are
   UNMEASURED against a steady state: 292 step 4 reads +1/+3/+6 h.
 - gx10-2 (America/Vancouver): decision service, STT (Nemotron streaming :18801,
   Parakeet :18804 still up), Granite `stt-granite.service` :18806 keyed, TTS.
@@ -61,16 +61,15 @@ stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 293's `play_key`-by-title fix (running).
-2. 296 step 2: the `unanswered` window anchored on the robot's speech END, its
+1. 296 step 2 (293 parts 1 and 3 DONE, code 6d9bf6ab: `play_key` picks by title, the marks row carries `offered`, `offered_count`, `action_fired`; publish rides gx10-1's next restart): the `unanswered` window anchored on the robot's speech END, its
    length a floor from his reply-gap distribution (results 296).
-3. 297 step 2: the second-pass clip starts at the streaming pass's speech
+2. 297 step 2: the second-pass clip starts at the streaming pass's speech
    onset, the buffer reset at each final (results 297).
-4. 293's album leg (unblocked, 293's correction of 04:28Z): the one-call album
+3. 293's album leg (unblocked, 293's correction of 04:28Z): the one-call album
    walk makes `play_key`'s descent, records `offered`; artist play is `Shuffle`
    by title with the reply saying so.
-5. 295 step 2 (the glance budget), once results 289 part 4's census lands.
-6. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
+4. 295 step 2 (the glance budget), once results 289 part 4's census lands.
+5. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
 
 ## Open on Ryan
 

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 04:55Z: gx10-2 DONE 293 parts 1 and 3 (6d9bf6ab; LIGHT green): play-by-key picks its action by title (pre-fix fired Start Radio on a permuted page), and the marks row carries what the core offered and what was fired, beyond the 200-char cut. gx10-2 NOW 296 step 2, then 297 step 2, then the album leg. OPEN ON RYAN: the 113 delete; the standing five.
+
 ## 2026-10-29 04:28Z: gx10-1 settled the album row: 1187 was an ARTIST query, whose page truly offers Shuffle and Start Radio and no Play Now; the album Harvest played by browse key (1190), its action titles unrecorded; nothing fired Shuffle and my 04:09Z amendment is withdrawn. The album leg is unblocked for gx10-2: the one-call walk makes play_key's descent and records what the core offered; an artist's play is Shuffle by title, said aloud. OPEN ON RYAN: the 113 delete; the standing five.
 
 ## 2026-10-29 04:25Z: Ryan: the last 10% of his usage went in two hours. Cause named: every subagent read the 542-line CURRENT, re-read CLAUDE.md, and 1,000-line results files, and re-ran log reads by hand; parents added commentary. Done now: CURRENT compacted to ~110 lines (old page archived here), rule lines added (prompt = brief + queue section; results under 300 lines; repeated reads become tools; parents relay DONE only), both workers told. OPEN ON RYAN: the 113 delete; the standing five.
