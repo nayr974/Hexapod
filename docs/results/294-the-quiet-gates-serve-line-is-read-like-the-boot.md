@@ -421,6 +421,18 @@ tally** (CLAUDE.md, "every event goes to results 130's tally"). It is not
 appended here because another task's results file is the planning session's
 prose, not a worker's.
 
+**SUPERSEDED 2026-10-29 by brief 283 step 5, landed at `78e89fbb` (record
+`a1ab3537`).** 6.4 above is left as it was read; what it asked for exists. The
+`Makefile` now carries `REPLAY_GATE ?= 1` and `tools/four_gates.sh` passes
+`REPLAY_GATE=0` in the LIGHT branch's `MAKE_VARS`, so a LIGHT receipt omits the
+second pytest invocation and prints the omitted set BY COUNT. The citation
+`Makefile:108-111` was right at `b326367e6`, the base this file was written on,
+and 283's landing edited that file: at `a1ab3537` the `test` target is
+`Makefile:129` and the paragraph 6.4 described is `Makefile:108-120`. Re-read
+rather than trusted, because a rebase onto the commit that edits a cited file
+is this box's fifth stale-citation variety; cited by SYMBOL -- the `test`
+target -- from here on.
+
 ### 6.5 Receipt announcement and the window
 
 Armed 03:05:31Z, released 03:19:27Z. `WINDOW RELEASED
@@ -482,3 +494,37 @@ Measured by me, read-only, not relayed:
   away rather than believed, and three deliberate sabotages of the new code
   were each caught by a named check.
 * **Nothing is owed to him.** No permission was needed and none was refused.
+
+## 8. The re-receipt on 283's union (2026-10-29, gx10-1's 294 re-receipt agent)
+
+Parts 1-7 are left exactly as they were read. Part 6's receipt was VOID the
+moment 283 landed -- "a merge or rebase after a receipt that brings code voids
+it" -- so this part is a second receipt, not a re-reading of the first.
+
+### 8.1 The rebase, and the span after it
+
+`b294/wt` was based on `b326367e6`; origin/main is `a1ab35371` (283's record,
+read off origin with `git ls-remote` in the same call as this sentence). Rebased
+with no conflict: `05dfce2a9` (code, was `c2189fefc`) and `03cdd2e34` (this
+file, was `aac477be7`). The two code commits are byte-identical in content --
+283's span touched `Makefile`, `tools/four_gates.sh`, `tools/push_gate.sh`,
+`tools/window_receipt.sh` and 100 other paths, and not one of 294's three.
+
+The classifier re-run on the NEW base, its reason line verbatim:
+
+    mode: LIGHT
+    reason: LIGHT: no perception path, no replay-marked test, no shared test
+            infrastructure, and nothing collected only by test-overlay
+    span: 3 path(s) (a1ab35371..HEAD)
+
+Three paths: `tools/quiet_gate.py`, `tests/test_quiet_gate.py`, this file. The
+same verdict as part 1's, on a base where `tools/window_receipt.sh` and
+`tools/four_gates.sh` have both changed -- which matters, because both are in
+`SHARED_INFRA` and a span that TOUCHED them would be FULL. 294 does not touch
+them; it inherits them.
+
+### 8.2 What 283 changed about this receipt, asserted from the receipt's own output
+
+283 step 5 is the fix to part 6.4's finding, so the one thing this receipt has
+to establish beyond green is that LIGHT now runs NO REPLAY ARM -- confirmed
+below from gates294b's own lines, never from 283's record.
