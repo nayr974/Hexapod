@@ -69,7 +69,12 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
 
     260 step 2 added `step_speech_ended`, whose production caller is
     `turn/gates.py`'s `note_speech_ended` -- reached from the falling edge of
-    `speaking_state.SpeakingWriter.note`, bound by `Brain._bind_speech_end_stamp`.
+    `speaking_state.SpeakingWriter.note`, bound by `Brain._bind_speech_edges`.
+
+    296 step 2 added `step_speech_started`, the RISING edge's twin of that
+    one, wired through `turn/gates.py`'s `note_speech_started` from the same
+    `note` and bound by the same method -- an EIGHTH arriving wired, and the
+    one whose absence let the window run during the robot's own sentence.
 
     260's 2026-10-24 amendment added `step_speaker_drained`, whose production
     caller is `turn/gates.py`'s `note_speaker_drained` -- reached from
@@ -87,7 +92,8 @@ def test_EVERY_TRANSITION_FUNCTION_HAS_A_PRODUCTION_CALLER_OR_A_WRITTEN_REASON()
     steps = {n for n in dir(addr) if n.startswith("step_")}
     assert steps == {"step_voice", "step_arrival", "step_wake",
                      "step_robot_spoke", "step_speech_ended",
-                     "step_speaker_drained", "step_tick"}, sorted(steps)
+                     "step_speech_started", "step_speaker_drained",
+                     "step_tick"}, sorted(steps)
 
     called: set[str] = set()
     for path in sorted(src.rglob("*.py")):
@@ -352,7 +358,8 @@ def test_A_REMARK_OPENS_THE_REPLY_WINDOW_FROM_THE_DECISION(store):
 
     assert stack.addressing.state == social_rows.ADDRESSING_OPENING
     assert stack.addressing.spoke_at == T0
-    assert stack.addressing.window_left(T0) == addr.REPLY_WINDOW_S
+    assert stack.addressing.window_left(T0) == pytest.approx(
+        addr.REPLY_WINDOW_S)
     assert transitions(store)[-1]["reason"] == social_rows.ADDRESSING_BY_REMARK
 
 
@@ -415,7 +422,7 @@ def brain_with(stack, writer):
 
     brain = Brain.__new__(Brain)
     brain.gates = stack
-    brain._bind_speech_end_stamp(writer)
+    brain._bind_speech_edges(writer)
     return brain
 
 
@@ -451,7 +458,8 @@ def test_THE_FALLING_EDGE_OF_THE_ROBOTS_OWN_SPEECH_RE_STAMPS_THE_BASE(store):
     writer.note(False, "drained", session_id="reachy")
 
     assert stack.addressing.spoke_at == T0 + 15.3
-    assert stack.addressing.window_left(T0 + 15.3) == addr.REPLY_WINDOW_S
+    assert stack.addressing.window_left(T0 + 15.3) == pytest.approx(
+        addr.REPLY_WINDOW_S)
     assert writer.describe()["ended_fired"] == 1
 
 
@@ -518,15 +526,17 @@ def test_THE_END_OF_SPEECH_HOOK_HAS_A_PRODUCTION_BIND_AND_IS_NOT_A_NO_OP(store):
     """**THE PIN THAT WOULD HAVE GONE RED ON THE DAY 228 LANDED.** This
     file's whole subject is a producer that shipped green and unreachable,
     so the new one is asserted to be WIRED and not merely callable: an
-    unbound writer reports it, and `Brain._bind_speech_end_stamp` is the
-    thing that changes the answer.
+    unbound writer reports it, and `Brain._bind_speech_edges` is the
+    thing that changes the answer -- for BOTH edges since 296.
     """
     stack = stack_for(store)
     writer = speaking_writer(store)
     assert writer.describe()["ended_bound"] is False
+    assert writer.describe()["started_bound"] is False
 
     brain_with(stack, writer)
     assert writer.describe()["ended_bound"] is True
+    assert writer.describe()["started_bound"] is True, "296: the rising edge too"
 
     #: AND IT IS BOUND IN `Brain.start`, beside `SPEAKING_WRITER.bind` and
     #: for the same reason -- it is the same object's wiring -- asserted by
@@ -541,7 +551,7 @@ def test_THE_END_OF_SPEECH_HOOK_HAS_A_PRODUCTION_BIND_AND_IS_NOT_A_NO_OP(store):
     tree = ast.parse(textwrap.dedent(inspect.getsource(Brain.start)))
     called = {getattr(n.func, "attr", getattr(n.func, "id", ""))
               for n in ast.walk(tree) if isinstance(n, ast.Call)}
-    assert "_bind_speech_end_stamp" in called
+    assert "_bind_speech_edges" in called
 
 
 def test_A_BRAIN_WITH_NO_GATE_STACK_TAKES_THE_EDGE_AND_DOES_NOTHING(store):
@@ -554,12 +564,13 @@ def test_A_BRAIN_WITH_NO_GATE_STACK_TAKES_THE_EDGE_AND_DOES_NOTHING(store):
     brain = Brain.__new__(Brain)
     brain.gates = None
     writer = speaking_writer(store)
-    brain._bind_speech_end_stamp(writer)
+    brain._bind_speech_edges(writer)
 
     writer.note(True, "enqueue")
     writer.note(False, "drained")
 
     assert writer.describe()["ended_errors"] == 0
+    assert writer.describe()["started_errors"] == 0
 
 
 def test_A_HOOK_THAT_RAISES_NEVER_REACHES_THE_GATEWAY(store):

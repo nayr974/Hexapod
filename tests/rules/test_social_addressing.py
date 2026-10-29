@@ -253,9 +253,13 @@ def test_PAST_THE_WINDOW_THE_OPENING_CLOSES_ON_SILENCE_AND_THE_LINE_IS_OVERHEARD
     and the late utterance is then judged against CLOSED. Two facts, so two
     steps, which is why the window's end does not quietly answer a sentence
     that was not for the robot."""
-    #: 260 / DECISION 103: 21 s is INSIDE the 30 s window now, so the turn
-    #: that used to be overheard here is a reply. 31 s is past it.
-    step = say(opening(spoke_at=T0), "...and then he left", now=T0 + 31.0)
+    #: 260 / DECISION 103 and 296: the offsets are the WINDOW's and no
+    #: longer literals. A turn inside it is a reply; one a second past it is
+    #: this arm's late sentence. 296 took the window from 30.0 s to a floor
+    #: derived from his measured reply gaps, and a literal 31.0 here stopped
+    #: being past anything.
+    step = say(opening(spoke_at=T0), "...and then he left",
+               now=T0 + addr.REPLY_WINDOW_S + 1.0)
 
     assert step.transition.reason == social_rows.ADDRESSING_BY_SILENCE
     assert step.state.state == social_rows.ADDRESSING_CLOSED
@@ -269,11 +273,15 @@ def test_THE_WINDOW_IS_NONE_AND_NOT_ZERO_WHEN_THE_ROBOT_HAS_NOT_SPOKEN():
     close itself on a window that never started."""
     assert opening().window_left(T0 + 10_000.0) is None
     assert opened().window_left(T0) is None, "an OPEN conversation has no window"
-    #: 260 / DECISION 103: the window is 30 s, so 25 s in it has 5 s left
-    #: where it used to have run out. The `None`-is-not-`0.0` contract this
-    #: arm exists for is untouched -- only the figure moved.
-    assert opening(spoke_at=T0).window_left(T0 + 25.0) == 5.0
-    assert opening(spoke_at=T0).window_left(T0 + 31.0) == 0.0
+    #: 260 / DECISION 103, 296: 25 s in, the window has the rest of itself
+    #: left; a second past it, 0.0. The `None`-is-not-`0.0` contract this arm
+    #: exists for is untouched -- only the figure moved, twice now, which is
+    #: why it is read from the constant and compared with `approx` (94.344 is
+    #: not exact in binary and 30.0 was).
+    assert opening(spoke_at=T0).window_left(T0 + 25.0) == pytest.approx(
+        addr.REPLY_WINDOW_S - 25.0)
+    assert opening(spoke_at=T0).window_left(
+        T0 + addr.REPLY_WINDOW_S + 1.0) == 0.0
 
     quiet = addr.step_tick(opening(), now=T0 + 10_000.0, present=True)
     assert quiet.state.state == social_rows.ADDRESSING_OPENING
@@ -404,8 +412,10 @@ def test_THE_ENGAGED_BAND_ENDING_CLOSES_THE_CONVERSATION():
     ladder (242's reason for `ID_RUNG_PREFIX`)."""
     #: 260 / DECISION 103 ("gaze dropping should only matter after this
     #: duration"): decay needs the robot's speech to have been over for the
-    #: whole window, so the stamp is 60 s back and `now` is 31 s past it.
-    step = addr.step_tick(opened(spoke_at=T0), now=T0 + 31.0,
+    #: WHOLE window, so `now` is one second past it -- read from the
+    #: constant, since 296 moved it.
+    step = addr.step_tick(opened(spoke_at=T0),
+                          now=T0 + addr.REPLY_WINDOW_S + 1.0,
                           best_f=social_rows.FOCUS_FOLLOW_F - 0.01,
                           follow_f=social_rows.FOCUS_FOLLOW_F)
 
@@ -510,7 +520,7 @@ def test_260a_GAZE_DROPPING_INSIDE_THE_WINDOW_CLOSES_NOTHING():
 
 
 def test_260b_GAZE_DROPPING_PAST_THE_WINDOW_IS_STILL_A_DECAY():
-    """(b) The same room 31 s after the robot finished: `decay` closes it.
+    """(b) The same room one second past the window: `decay` closes it.
 
     **THE ONE ARM OF THE FIVE THAT PASSES ON THE PRE-FIX TREE TOO**, and it
     is here for exactly that reason: the window DELAYS the decay, it does not
@@ -518,7 +528,8 @@ def test_260b_GAZE_DROPPING_PAST_THE_WINDOW_IS_STILL_A_DECAY():
     duration", not that it stops mattering -- and (a) on its own would be
     satisfied by deleting the decay close altogether.
     """
-    step = addr.step_tick(opened(spoke_at=T0), now=T0 + 31.0,
+    step = addr.step_tick(opened(spoke_at=T0),
+                          now=T0 + addr.REPLY_WINDOW_S + 1.0,
                           best_f=social_rows.FOCUS_FOLLOW_F - 0.01,
                           follow_f=social_rows.FOCUS_FOLLOW_F)
 
@@ -756,7 +767,10 @@ def test_THE_END_OF_SPEECH_MOVES_THE_BASE_FORWARD_IN_AN_OPEN_CONVERSATION():
     assert long_sentence_over.spoke_at == T0 + 41.8
     assert long_sentence_over.inside_window(T0 + 50.0) is True, (
         "21.8 s after the pre-260 window expired, he is still inside this one")
-    assert long_sentence_over.inside_window(T0 + 72.0) is False
+    #: PAST THE WINDOW FROM THE SENTENCE'S OWN END, read from the constant:
+    #: 296 made the window longer than the 30.2 s this literal assumed.
+    assert long_sentence_over.inside_window(
+        T0 + 41.8 + addr.REPLY_WINDOW_S + 0.1) is False
 
 
 # --------------------------------------------------------------------------
@@ -898,9 +912,11 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
         #: subject is that every reason a transition can carry is declared,
         #: so it needs a state that actually produces each reason rather
         #: than the cheapest call that used to.
-        addr.step_tick(dataclasses.replace(opened(), absent_since=T0 - 31.0),
+        addr.step_tick(dataclasses.replace(
+            opened(), absent_since=T0 - addr.ABSENCE_HYSTERESIS_S - 1.0),
                        now=T0, present=False),
-        addr.step_tick(opened(spoke_at=T0 - 31.0), now=T0, best_f=0.0,
+        addr.step_tick(opened(spoke_at=T0 - addr.REPLY_WINDOW_S - 1.0),
+                       now=T0, best_f=0.0,
                        follow_f=social_rows.FOCUS_FOLLOW_F),
         #: **271 / DECISION 104 (b): THE EMISSION SITE FOR `unanswered`.**
         #: The SAME state as the decay arm above with no gaze reading --
@@ -908,7 +924,8 @@ def test_EVERY_REASON_A_TRANSITION_CAN_CARRY_IS_DECLARED():
         #: this line sits directly beneath that one. `best_f is None` closes
         #: nothing by decay ("an absent reading is not a low one"), so what
         #: closes here is the window alone.
-        addr.step_tick(opened(spoke_at=T0 - 31.0), now=T0, best_f=None),
+        addr.step_tick(opened(spoke_at=T0 - addr.REPLY_WINDOW_S - 1.0),
+                       now=T0, best_f=None),
     ):
         assert step.transition is not None
         produced.add(step.transition.reason)
@@ -1524,10 +1541,17 @@ def test_THE_HEALTH_BLOCK_CARRIES_THE_STATE_AND_ITS_MODE():
     #: moment the field joined `as_row()`; `absent_for_s` is the derived
     #: duration, None when the room reads present.
     assert social_rows.ADDRESSING_ABSENT_SINCE not in block
+    #: 296: `speaking_since` IS THE THIRD STAMP OUT THE SAME DOOR. It joined
+    #: `as_row()` with the rising edge of the robot's own speech, and a
+    #: CLOCK_MONOTONIC float on a human page reads as a time before the box
+    #: booted. The derived `speaking` is what this surface publishes.
+    assert social_rows.ADDRESSING_SPEAKING_SINCE not in block
     assert set(block) == (
         (social_rows.ADDRESSING_STATE_KEYS
-         - {social_rows.ADDRESSING_SINCE, social_rows.ADDRESSING_ABSENT_SINCE})
-        | {"mode", "window_left_s", "open_for_s", "absent_for_s", "clock_read"}
+         - {social_rows.ADDRESSING_SINCE, social_rows.ADDRESSING_ABSENT_SINCE,
+            social_rows.ADDRESSING_SPEAKING_SINCE})
+        | {"mode", "window_left_s", "open_for_s", "absent_for_s", "clock_read",
+           "speaking"}
     )
 
     #: OFF THE LOOP `LoopClock.now()` raises, and the block must still be a
@@ -1635,7 +1659,8 @@ def test_WINDOW_LEFT_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE():
     brain = Brain.__new__(Brain)
     brain.gates = GateStack(config=GateConfig())
     brain.gates.clock = type("C", (), {"now": staticmethod(lambda: 56_907.5)})()
-    #: Spoke 7.5 s ago on the same clock, so 12.5 s of the 20 s window remain.
+    #: Spoke 7.5 s ago on the same clock, so all but 7.5 s of the window
+    #: remains -- the figure is the constant's, which has moved twice.
     brain.gates.addressing = addr.step_robot_spoke(
         addr.closed(56_900.0), who="id:Ryan", now=56_900.0).state
 
@@ -1643,11 +1668,10 @@ def test_WINDOW_LEFT_S_IS_DRIVEN_TO_A_REAL_NUMBER_AT_THE_SURFACE():
 
     assert block["clock_read"] is True
     assert block[social_rows.ADDRESSING_STATE] == social_rows.ADDRESSING_OPENING
-    #: 260 / DECISION 103: the window is 30 s, so 7.5 s after the stamp it
-    #: has 22.5 s left where it had 12.5. This arm's subject is the CLOCK --
+    #: 260 / DECISION 103, then 296: this arm's subject is the CLOCK --
     #: `time.time()` here floors it to 0.0 -- which is unchanged; only the
-    #: figure moved with the constant.
-    assert block["window_left_s"] == pytest.approx(22.5), \
+    #: figure moves with the constant, so the figure is taken FROM it.
+    assert block["window_left_s"] == pytest.approx(addr.REPLY_WINDOW_S - 7.5), \
         "the gate's monotonic clock; `time.time()` here floors to 0.0"
     assert block["window_left_s"] > 0.0, "and it is not the floored sentinel"
 

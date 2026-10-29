@@ -2155,7 +2155,7 @@ class Brain:
         #: 260 STEP 2: and the same writer's FALLING edge re-stamps the
         #: addressing window's base. Bound here beside the store because it
         #: is the same object's wiring, in a method so a test can drive it.
-        self._bind_speech_end_stamp(SPEAKING_WRITER)
+        self._bind_speech_edges(SPEAKING_WRITER)
         if self.store.current_session_id() is None:
             # First boot: open the day so `state.session_id` exists and the
             # 04:00 boundary has a previous session to name.
@@ -2663,7 +2663,7 @@ class Brain:
         # 260 AMENDMENT: the window's base is re-stamped off this object's
         # `speaker_report`, which is the brain's first knowledge that the
         # ROOM went quiet. Bound here and not in the lifespan, so a test can
-        # drive the bind (`_bind_speech_end_stamp`'s reason, one hook over).
+        # drive the bind (`_bind_speech_edges`'s reason, one hook over).
         self._bind_speaker_base(self.body_telemetry)
         # Task 39 Part E. The double tap is the SAME mute the console's button
         # sets (Ryan, 2026-09-15 05:57Z), so the switch is built here, beside
@@ -3117,8 +3117,15 @@ class Brain:
             return None
         return self.gates.note_robot_spoke(who)
 
-    def _bind_speech_end_stamp(self, writer: Any) -> None:
-        """260 step 2: give the speaking writer the end-of-speech producer.
+    def _bind_speech_edges(self, writer: Any) -> None:
+        """260 step 2 and 296 step 2: the speaking writer's two edges.
+
+        **RENAMED FROM THE END-ONLY BIND BY 296, BECAUSE IT NOW BINDS
+        BOTH.** The falling edge is the reply window's base (260); the
+        rising edge is what tells the state machine the base has not
+        happened yet, without which the window ran against the PREVIOUS
+        reply's end and closed the conversation `unanswered` 11.189 s
+        before the robot's own last audible frame (results 296).
 
         **IT IS A METHOD SO THAT A TEST CAN DRIVE IT**, for the reason
         `_bind_social_addressing` is one, and that reason is this change's
@@ -3132,7 +3139,15 @@ class Brain:
         """
         if writer is None:
             return
+        writer.bind_speech_started(self._addressing_speech_started)
         writer.bind_speech_ended(self._addressing_speech_ended)
+
+    def _addressing_speech_started(self, reason: str,
+                                   run_id: str | None = None) -> str | None:
+        """The robot's audio started. The reply window is not running (296)."""
+        if self.gates is None:
+            return None
+        return self.gates.note_speech_started(reason, run_id)
 
     def _addressing_speech_ended(self, reason: str,
                                  run_id: str | None = None) -> str | None:
@@ -3144,7 +3159,7 @@ class Brain:
     def _bind_speaker_base(self, telemetry: Any) -> None:
         """260 AMENDMENT: give the body's telemetry the window's re-stamp.
 
-        `_bind_speech_end_stamp` above is the GATEWAY's drain and this is the
+        `_bind_speech_edges` above takes the GATEWAY's drain and this is the
         ROOM's, 1.929 s later on results 267's measurement, which is the
         instant RYAN-DECISIONS 103 names. The two binds are separate methods
         for one reason: they hang off two different objects that arrive at
@@ -6072,11 +6087,20 @@ class Brain:
         `Addressing.spoke_at` has always claimed and as the code only does
         since 260 (RYAN-DECISIONS 103, "after the robot finishes speaking,
         not when it starts speaking"). The window it bases is
-        `REPLY_WINDOW_S`, 30 s since 103 and 20 s before it, and the figure
-        is not restated here -- a second spelling of a number Ryan moves is
-        how this page came to say "20 s" about a 30 s window in the first
-        place. Brief 260 step 5 asked for this word to be checked and it
-        needed no correction, only the figure behind it.
+        `REPLY_WINDOW_S`, and the figure is not restated here -- a second
+        spelling of a number Ryan moves is how this page came to say "20 s"
+        about a 30 s window in the first place. Brief 260 step 5 asked for
+        this word to be checked and it needed no correction, only the figure
+        behind it. (It was 20 s under 94, 30 s under 103, and since 296 it
+        is a FLOOR taken from his measured reply gaps with 103's 30 s as its
+        lower bound -- which is the third move of that number and the reason
+        this paragraph names none of them as the live one.)
+
+        **296: AND `window_left_s` READS THE WHOLE WINDOW WHILE THE ROBOT IS
+        SPEAKING.** The window is measured from the end of its speech, so
+        during a reply it has not started; a figure counting down mid-
+        sentence is the fault 296 fixes, and `None` is kept for its own
+        meaning, "the robot has not spoken".
 
         **228 STEP 1b, TWO FAULTS ON THIS ONE SURFACE, BOTH FOUND BY gx10-1
         AND BOTH ABOUT A CLOCK.** Results 228's 6.5 part.
@@ -6156,6 +6180,14 @@ class Brain:
             #: state row keeps the stamp; the human surface gets the derived
             #: duration or nothing.
             row.pop(social_rows.ADDRESSING_ABSENT_SINCE, None)
+            #: **296: AND `speaking_since` LEAVES BY THE SAME DOOR, THE THIRD
+            #: MONOTONIC STAMP TO REACH THIS PAGE THROUGH `as_row()`.** Raw
+            #: it reads as a wall time from before the box booted. The human
+            #: surface gets the derived predicate below, which is the only
+            #: thing a reader of this page wants from it: "is the robot
+            #: talking right now", the answer that says why the window shows
+            #: its whole length.
+            row.pop(social_rows.ADDRESSING_SPEAKING_SINCE, None)
             return {
                 "mode": self.gates.config.addressing_mode,
                 #: **THREE STATES AND NOT TWO, UNCONDITIONALLY PUBLISHED.**
@@ -6184,6 +6216,11 @@ class Brain:
                 "absent_for_s": (
                     None if now is None else state.absent_for(now)
                 ),
+                #: 296: the robot's own audio, derived and bounded. None when
+                #: the clock could not be read -- `clock_read` above says
+                #: which -- and False when nothing is playing, so "not
+                #: speaking" and "cannot tell" stay two answers.
+                "speaking": (None if now is None else state.speaking(now)),
                 **row,
             }
         except Exception as exc:  # noqa: BLE001

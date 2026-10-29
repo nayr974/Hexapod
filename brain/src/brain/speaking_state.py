@@ -7,7 +7,9 @@
     _finish_turn    -> note(False)      <-- SpeechProbe.busy(), one keyed read
     _cancel_tts     -> note(False)          on the gist's 60 s slot
     aclose          -> note(False)      --> bind_speech_ended's hook, on the
-                                            FALLING edge only (260 step 2)
+                                            FALLING edge (260 step 2), and
+                                            bind_speech_started's on the
+                                            RISING one (296 step 2)
 
 260 STEP 2 ADDED THE SECOND READER, and it reads the EDGE rather than the
 value. `state.social.addressing`'s reply window is measured from the end of
@@ -134,6 +136,10 @@ class SpeakingWriter:
         self._ended: Any = None
         self.ended_fired = 0
         self.ended_errors = 0
+        #: 296: the RISING edge's twin of the three above.
+        self._started: Any = None
+        self.started_fired = 0
+        self.started_errors = 0
 
     def bind(self, store: Any) -> None:
         """`brain.app` hands the store over at start-up, as it does `RECORDER`."""
@@ -170,6 +176,30 @@ class SpeakingWriter:
         with self._lock:
             self._ended = callback
 
+    def bind_speech_started(self, callback: Any) -> None:
+        """296 STEP 2: who to tell when the robot's audio STARTS.
+
+        **THE FALLING EDGE WAS NOT ENOUGH, AND THE MEASUREMENT SAYS SO.**
+        260 wired `bind_speech_ended` because the reply window is measured
+        from the end of the robot's speech. But a window anchored on an end
+        has to know a sentence is in progress, or it keeps counting against
+        the PREVIOUS end: on 2026-10-29 the addressing state closed the
+        conversation `unanswered` 11.189 s before the robot's own last
+        audible frame, and Ryan's reply 6.662 s after that frame was stored
+        `overheard` (results 296). This edge is what tells it.
+
+        **ONE EDGE, BOTH PATHS, ALREADY DEDUPED** -- `bind_speech_ended`'s
+        paragraph, in the other direction: `note` writes only on a CHANGE,
+        so this fires once per reply whatever opened it, and a `perform`
+        that declines to speak never turns `_busy` True and so fires
+        nothing. The callback takes `(reason, run_id)`, the signature the
+        falling edge already has, so one hook cannot drift from the other.
+
+        A METHOD SO A TEST CAN DRIVE IT, for `bind_speech_ended`'s reason.
+        """
+        with self._lock:
+            self._started = callback
+
     def note(self, busy: bool, reason: str, *, session_id: str | None = None,
              run_id: str | None = None) -> None:
         """One edge of one reply. Called from the voice session; never raises."""
@@ -180,6 +210,7 @@ class SpeakingWriter:
         #: store row of its own, and this lock is held by every clause of
         #: every reply.
         ended = False
+        started = False
         ended_run: str | None = None
         try:
             busy = bool(busy)
@@ -192,6 +223,9 @@ class SpeakingWriter:
                     return
                 self._busy = busy
                 ended = not busy
+                #: 296: the rising edge, taken inside the lock with the
+                #: falling one so the pair cannot be read apart.
+                started = busy
                 #: Taken INSIDE the lock with the edge, not read off `self`
                 #: afterwards: the next clause of the next reply may have
                 #: moved on by the time the hook runs, and a hook told the
@@ -228,6 +262,11 @@ class SpeakingWriter:
             #: the audio, not about the write.
             if ended:
                 self._note_ended(str(reason or ""), ended_run)
+            #: 296: and the rising edge's hook, in the same `finally` and
+            #: for the same reason -- the robot's mouth opened whether or
+            #: not the row recording it reached the store.
+            if started:
+                self._note_started(str(reason or ""), ended_run)
 
     def _note_ended(self, reason: str, run_id: str | None = None) -> None:
         """Tell the end-of-speech hook, and never raise into the gateway.
@@ -251,6 +290,28 @@ class SpeakingWriter:
             with self._lock:
                 self.ended_fired += 1
 
+    def _note_started(self, reason: str, run_id: str | None = None) -> None:
+        """Tell the start-of-speech hook, and never raise into the gateway.
+
+        `_note_ended`'s bargain, in the other direction: a reply is not
+        worth breaking to record that it began, and the failure is COUNTED
+        so a hook that is wired and silent is not read as a robot that never
+        speaks.
+        """
+        with self._lock:
+            callback = self._started
+        if callback is None:
+            return
+        try:
+            callback(reason, run_id)
+        except Exception:  # noqa: BLE001 - the hook never breaks a reply
+            with self._lock:
+                self.started_errors += 1
+            log.exception("voice: the start-of-speech hook failed")
+        else:
+            with self._lock:
+                self.started_fired += 1
+
     def describe(self) -> dict[str, Any]:
         with self._lock:
             return {
@@ -268,6 +329,10 @@ class SpeakingWriter:
                 "ended_bound": self._ended is not None,
                 "ended_fired": self.ended_fired,
                 "ended_errors": self.ended_errors,
+                #: 296: the rising edge's three, for the same reason.
+                "started_bound": self._started is not None,
+                "started_fired": self.started_fired,
+                "started_errors": self.started_errors,
                 "last": self.last,
             }
 

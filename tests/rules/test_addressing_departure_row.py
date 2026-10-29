@@ -14,6 +14,7 @@ never by building a `Transition` by hand.
 
 from __future__ import annotations
 
+import pytest
 from brain.social import addressing, rows
 
 
@@ -54,7 +55,10 @@ def test_260c_A_THE_DEPARTURE_ROW_CARRIES_absent_for_s():
     assert first.transition is None
     assert first.state.absent_since == now
 
-    #: 31 s of CONTINUOUS absence is the departure
+    #: A WHOLE HYSTERESIS OF CONTINUOUS ABSENCE IS THE DEPARTURE. 296 split
+    #: the departure clock off `REPLY_WINDOW_S` into its own name, so this
+    #: advance is comfortably past either and the arm still drives a real
+    #: departure; the subject is the ROW's field, not the figure.
     later = now + addressing.REPLY_WINDOW_S + 1.0
     gone = addressing.step_tick(first.state, now=later, present=False,
                                 best_f=None)
@@ -63,7 +67,11 @@ def test_260c_A_THE_DEPARTURE_ROW_CARRIES_absent_for_s():
     assert gone.transition.reason == rows.ADDRESSING_BY_DEPARTURE
     row = gone.transition.as_row()
     assert rows.ADDRESSING_ABSENT_FOR_S in row
-    assert row[rows.ADDRESSING_ABSENT_FOR_S] == addressing.REPLY_WINDOW_S + 1.0
+    #: `approx`: `now` is 1.7e9 and the window is no longer a round binary
+    #: number, so the subtraction carries float error the 30.0 s figure did
+    #: not. The quantity, not its last bit, is this arm's subject.
+    assert row[rows.ADDRESSING_ABSENT_FOR_S] == pytest.approx(
+        addressing.REPLY_WINDOW_S + 1.0)
 
 
 def test_260c_B_THE_ROW_AGREES_WITH_THE_ACCESSOR_HEALTH_READS():

@@ -1,0 +1,13 @@
+=== pre-fix replay (tree 9231dd68, src at HEAD) ===
+rising-edge hook present: False
+base after the previous reply: spoke_at-T0=0.000 state=open
+his music ask at +5.087: admitted=True
+the tick at +30.936: why='unanswered' state=closed
+his reply at +48.787: admit=False verdict=GateDecision(admit=False, which='addressing:overheard', reason='not addressed to the robot; stored as overheard', frames=(), overhear=True)
+closes written: [('unanswered', 0)]
+VERDICT: REFUSED
+
+(the pre-fix run: `git checkout HEAD -- brain/src/...` over the five source
+files, the replay driven, then the fix restored from a copy. The new test
+file on that tree reads `3 failed, 5 errors`, the first error being
+`AttributeError: 'Brain' object has no attribute '_bind_speech_edges'`.)

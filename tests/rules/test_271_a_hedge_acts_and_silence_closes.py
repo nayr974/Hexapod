@@ -107,14 +107,14 @@ def test_271_2_D_window_left_STAYS_OPENING_ONLY_AND_None_IS_NOT_ZERO():
     open_state = _opened(spoke_at=T0)
     assert open_state.window_left(T0 + 1.0) is None, "OPEN has no window_left"
     assert open_state.inside_window(T0 + 1.0) is True, "but it IS inside one"
-    assert open_state.inside_window(T0 + 31.0) is False
+    assert open_state.inside_window(T0 + addr.REPLY_WINDOW_S + 1.0) is False
 
     #: An OPENING state still answers, and still answers 0.0 rather than None
     #: once the window has run out.
     opening = addr.step_robot_spoke(addr.closed(T0), who="id:Ryan", now=T0).state
     assert opening.state == social_rows.ADDRESSING_OPENING
     assert opening.window_left(T0 + 1.0) == pytest.approx(addr.REPLY_WINDOW_S - 1.0)
-    assert opening.window_left(T0 + 99.0) == 0.0
+    assert opening.window_left(T0 + addr.REPLY_WINDOW_S + 1.0) == 0.0
 
 
 def test_271_2_E_A_CONVERSATION_THE_ROBOT_NEVER_ANSWERED_DOES_NOT_CLOSE():

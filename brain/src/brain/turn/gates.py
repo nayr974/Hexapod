@@ -3060,12 +3060,49 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
 
+    def note_speech_started(self, reason: str | None = None,
+                            run_id: str | None = None) -> str | None:
+        """296 STEP 2: the robot's audio STARTED -- the window is not running.
+
+        The producer for `step_speech_started`, wired to the RISING edge of
+        `speaking_state.SpeakingWriter.note` (`app._bind_speech_edges`), the
+        twin of `note_speech_ended` below.
+
+        **WHY A SECOND EDGE AT ALL.** The window is measured from the end of
+        the robot's speech, and until 296 nothing told this state machine a
+        sentence had begun -- so during a long reply the only base in force
+        was the end of the PREVIOUS one and `step_tick` closed the
+        conversation `unanswered` while the robot was still talking: 4 of 4
+        such closes in the measured day fired 11.2 to 35.3 s before the next
+        drain (results 296 section 3.1).
+
+        **THE STAMP IS THIS CLOCK'S**, for the reason every producer here
+        gives: it is compared against `window_left`'s `now`.
+
+        Returns the step's `why`, or None when the gate is off. Never
+        raises: a missed rising edge leaves the pre-296 behaviour, which is
+        a window that may close early, and not a dropped reply.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            step = _addressing_mod().step_speech_started(
+                self.addressing, now=self.clock.now(), run_id=run_id)
+            self._addressing_apply(step)
+            return str(step.why)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("addressing: the start of the robot's speech (%s) was "
+                      "not noted", reason, exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
+
     def note_speech_ended(self, reason: str | None = None,
                           run_id: str | None = None) -> str | None:
         """260 STEP 2: the robot's audio stopped -- the window's REAL base.
 
         The producer for `step_speech_ended`, wired to the falling edge of
-        `speaking_state.SpeakingWriter.note` (`app._bind_speech_end_stamp`).
+        `speaking_state.SpeakingWriter.note` (`app._bind_speech_edges`).
         `note_robot_spoke` above is the OCCASION and stays where it is; this
         is the end of the sentence that occasion started, and until 260 the
         20 s window was measured from the wrong end of it.

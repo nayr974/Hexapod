@@ -346,3 +346,242 @@ live child imports.
    as "the window does not exist". It returns a figure only for OPENING; the
    OPEN state's instrument is `inside_window`. Both are driven in section 4 so
    the None is visible as a property of the accessor and not of the window.
+
+---
+
+# 296 step 2 (gx10-2): the fix
+
+Box: gx10-2, step 2. Author: gx10-2's subagent for brief 296, written
+2026-10-28 22:22 PDT = **2026-10-29T05:22Z**, both read from this box's own
+clock in the call that wrote this line (`America/Vancouver`); every stamp
+quoted from step 1 above is gx10-1's `Etc/UTC`. Tree `/home/ryan/build/wt-269`, branch
+`wt/281-names`. Citations into `brain/` are by SYMBOL and carry no line
+number: this layer is under edit.
+
+## 7. The fix, from step 1's reading
+
+### 7.0 The answer in one line
+
+**The window was anchored on the robot's speech END and nothing told it a
+sentence had STARTED**, so during a long reply it ran against the end of the
+PREVIOUS one. The rising edge of the one speaking predicate now has a
+producer, no close reads the window while it stands, and the window's LENGTH
+is a floor taken from his measured reply gaps (94.344 s) instead of from his
+30 s ruling alone. The recorded exchange is **REFUSED on the pre-fix tree and
+TAKEN on this one**, driven through the production callers.
+
+### 7.1 What changed, in three legs
+
+1. **THE ANCHOR.** `addressing.step_speech_started` is new: the rising edge of
+   `speaking_state.SpeakingWriter.note`, wired through
+   `turn/gates.py:note_speech_started` and bound beside the falling edge by
+   `app._bind_speech_edges` (renamed from the end-only bind, which now lies
+   about what it does). It stamps `Addressing.speaking_since`, transitions
+   nothing and -- like its twin -- is a NO-OP on CLOSED, so it cannot quietly
+   open a conversation off the robot's own audio. `step_speech_ended` clears
+   the mark in the same edge that sets the base, because the two are one
+   instant. `inside_window` and `window_left` read the mark first: while the
+   robot is speaking the window has not started, so `step_tick`'s `silence`,
+   `unanswered`, `decay` and `departure` arms all decline, and `step_voice`'s
+   OPENING arm admits rather than closing by `silence`.
+2. **THE LENGTH.** 7.2 below.
+3. **THE TOOL TURN IS A PIN AND NOT A CHANGE.** Section 2.2 above refutes it
+   as a cause -- no row in the exchange carries a tool-related or `dismissal`
+   reason -- so the brief's "the music action not ending the exchange" lands
+   as an arm (`test_A_TOOL_TURN_DOES_NOT_END_THE_EXCHANGE`) that drives the
+   speak/tool/speak shape and asserts OPEN with no close of any reason. A
+   code change aimed at it would have been a fix for a cause the reading
+   refuted.
+
+### 7.2 The window's length: which figure was taken, and why
+
+**The figure is 94.344 s**, `REPLY_FLOOR_S = sqrt(29.669 * 300.0)`, and
+`REPLY_WINDOW_S = max(DECISION_103_WINDOW_S, REPLY_FLOOR_S)` so that Ryan's
+30 s stays a lower bound the measurement may only raise.
+
+The population is section 3's, unchanged and not re-queried here: his
+**10 replies**, gaps 4.383 s to 29.669 s, and his **47 other turns**, every
+one >= 300 s from a drained frame, with **0 of 57** in the band between.
+
+Three candidate figures, and why the first two were refused:
+
+| figure | value | why not |
+|---|---|---|
+| the measured maximum | 29.669 s | with n=10 the distribution-free chance his NEXT reply is slower than all ten is 1/(n+1) = **9.1 percent**; and 29.669 < 30.0, so the change would be **INERT** -- a floor that announces itself by doing nothing |
+| a quantile of the ten | <= 29.669 s | same tail, and it is a figure about the sample rather than about the decision |
+| **the empty band's geometric mean** | **94.344 s** | the only placement the measurement itself offers: scale-free, the same 3.18x ratio from the slowest reply he made as from the nearest turn that was not one |
+
+**What it reclassifies: nothing measured.** All 10 replies stay inside the
+window, all 47 other turns stay outside it; the arm is
+`test_THE_FLOOR_RECLASSIFIES_NOTHING_THE_DAY_MEASURED`. The selection in
+section 3 was `gap_s < 30`, which looks like censoring at exactly the
+quantity being sized -- it is not, because the banded table shows the 30 s to
+300 s band empty, so there was nothing for the cut to hide. That is stated
+rather than assumed: a truncated sample would make this floor unsafe.
+
+**n=10 IS SMALL AND IS STATED AS SMALL**, as section 5.2 asks. It bounds his
+replies in ONE DAY. The direction of the risk is the one his rulings have
+always pushed (94: 12 to 20 s; 103: 20 to 30 s, "I think this is too
+agressive"), and there is no recorded complaint of the opposite. Step 3's
+live read is what prices it.
+
+**It is the reply window ALONE.** 260's absence hysteresis was spelled
+`REPLY_WINDOW_S` because the two figures happened to be equal; it keeps 30.0 s
+under its own name, `ABSENCE_HYSTERESIS_S`, because it was sized against
+perception's 13.5 s re-keys (results 259 3.2) and nothing here is a reading
+about those. Without the split this landing would have tripled the departure
+clock silently.
+
+### 7.3 Red before, green after, on the exchange itself
+
+`bench/296/replay_exchange.py` drives step 1's five instants through the
+production callers and prints what the gate did. It takes the rising-edge
+bind with `getattr`, so ONE file runs on both trees.
+
+**Pre-fix** (`bench/296/prefix-replay.txt`, src at `9231dd68`):
+
+```
+rising-edge hook present: False
+the tick at +30.936: why='unanswered' state=closed
+his reply at +48.787: admit=False verdict=GateDecision(admit=False,
+    which='addressing:overheard',
+    reason='not addressed to the robot; stored as overheard', ...)
+closes written: [('unanswered', 0)]
+VERDICT: REFUSED
+```
+
+That is section 2's two live rows reproduced from the code: the `unanswered`
+close and `addressing:overheard` with the live row's own `reason` string.
+
+**Post-fix** (`bench/296/postfix-replay.txt`):
+
+```
+rising-edge hook present: True
+the tick at +30.936: why='open' state=open
+his reply at +48.787: admit=True verdict=GateDecision(admit=True,
+    which='addressing:open', ...)
+closes written: []
+VERDICT: TAKEN
+```
+
+The suite arm is `tests/rules/test_296_unanswered_window.py`, 8 arms, every
+one driven at a producer (his turns through `GateStack.decide`, the robot's
+audio through both edges of `SpeakingWriter.note` bound as `app.py` binds
+them, the Pi's end through a real `speaker_report` frame into the real
+dispatcher). On the pre-fix tree the file is **3 failed, 5 errors**.
+
+### 7.4 "No reply came" and "a reply came and was gated" stay two states
+
+The pre-fix `unanswered` row is a claim that nothing arrived, written over a
+stretch in which nothing COULD: the robot had 11.189 s of its own sentence
+left, and his answer, when it came, was refused by the state that row
+created. An absence is believable only once its subject was observable, so:
+
+* the close cannot be written while the robot is speaking
+  (`test_THE_CLOSE_CANNOT_FIRE_WHILE_THE_ROBOT_IS_STILL_SPEAKING`), which is
+  what makes the window observable before the absence is believed;
+* the close's own row still carries `overheard`, so "nobody said anything"
+  (`overheard: 0`, which the live row is) is readable apart from "somebody
+  did and this gate refused it", without going back to `turns`
+  (`test_A_REPLY_THAT_WAS_GATED_IS_NOT_AN_UNANSWERED_CLOSE`).
+
+### 7.5 The suspension is BOUNDED, because an unbounded one is the worse bug
+
+A mark nothing can clear is a conversation that never closes -- brief 228's
+2 h 45 m hard mute, inverted -- and `speaking_state`'s own docstring names
+the case: "a gateway killed mid-reply never writes its falling edge". The
+mark is believed for `SPEAKING_HOLD_S`, which is `speaking_state.CEILING_S`
+**imported and not re-spelled**: the brain's two readers of one predicate
+stop believing it at the same instant (perception stops at the published
+row's `deadline_wall`). 180.0 s clears the longest reply this box has
+measured (54.528 s, section 3.1) by 3.3x.
+`test_A_LOST_FALLING_EDGE_STILL_CLOSES_THE_CONVERSATION` drives both sides of
+that bound.
+
+### 7.6 Collateral, found by the suite and named
+
+**260's two arms stopped discriminating and were re-expressed.**
+`tests/rules/test_260_window_base_is_the_rooms_end.py` placed his reply at a
+literal `HIS_REPLY_S = 30.5` -- "inside 30 s of the room's end, outside the
+gateway's". At 94.344 s both bases read "inside", so the first arm went RED
+on its own pre-fix check and the fallback arm would have gone green while
+asserting nothing. The instant is now written as `addr.REPLY_WINDOW_S +
+LATE_BY_S` with `LATE_BY_S = 0.754` (results 267's measured miss, which must
+stay under the 1.9 s lag or no instant separates the two bases), and the
+first arm is renamed off its old `30_5`. **This is the shape the brief warns
+about**: a window widened by analogy would have left two amendment arms
+passing and empty.
+
+### 7.6a The eleven other reds the widened window produced, all in tests
+
+The first whole-suite run on the fixed tree read **11 failed, 10769 passed**
+(679.8 s), and every one of the eleven was a TEST holding the old figure, not
+a behaviour this change got wrong. Three shapes:
+
+| shape | arms | repair |
+|---|---|---|
+| a literal offset chosen against 30 s (`now=T0 + 31.0`, `absent_since=T0 - 31.0`, `inside_window(T0 + 72.0)`) that no longer sits past the window | 6 | the offset is read from `addr.REPLY_WINDOW_S` (or `ABSENCE_HYSTERESIS_S` for the departure arm) |
+| `==` on float arithmetic that was exact only because 30.0 is exact in binary (`94.34400000000005 == 94.344`; `95.34400010108948` off a 1.7e9 stamp) | 3 | `pytest.approx`, with the reason on the line |
+| the derived figures on `/health` (`window_left_s == 22.5`) | 1 | taken from the constant |
+| **a real surface fault** | 1 | below |
+
+**The one that was not bookkeeping**: `speaking_since` is a third
+CLOCK_MONOTONIC stamp and it reached `/health.social.addressing` the moment
+it joined `as_row()` -- raw, it reads as a wall time from before the box
+booted, which is fault 2 of 228 step 1b arriving again through a new field.
+`tests/rules/test_social_addressing.py`'s key-set arm caught it. The stamp is
+popped with `since` and `absent_since`, and the page publishes the derived
+`speaking` (None off the clock, False when nothing is playing, so "not
+speaking" and "cannot tell" stay two answers).
+
+### 7.7 What this landing does NOT do
+
+* **It does not restart anything.** gx10-2 runs no brain; the code is in the
+  tree and not live. gx10-1's step 3 is the gated restart and the next day's
+  count of his replies inside the window taken against refused, same query as
+  step 1.
+* **It leaves 3.2's and 3.3's prose reading "30 seconds" in both places,
+  which is now wrong.** The audit row in `docs/architecture/personality.md`
+  3.2 is MOVED by this landing and says so; the prose is the planning
+  session's to rewrite (a worker moves rows).
+* **It asks him nothing.** 103's 30 s is kept as the floor's lower bound
+  rather than contradicted, and the question of whether a 94.344 s window is
+  what he wants is answered by step 3's reading, not by a message.
+
+### 7.8 Faults and deviations, mine, named
+
+1. **I RAN `uv run` TWICE WITHOUT THE TWO WORKTREE GUARDS AND CREATED TWO
+   VENVS.** The first, with `UV_PROJECT_ENVIRONMENT=/home/ryan/Repos/Hexapod/
+   .venv` (capital R -- gx10-1's path, not this box's), created
+   `/home/ryan/Repos/` from nothing and printed `Creating virtual environment
+   at:`, which is the exact string `tools/push_gate.sh` refuses on. The
+   second, `uv run --no-sync` with the env unset, created `.venv` inside the
+   worktree, where CLAUDE.md says one is never present. Both were removed
+   after `find ! -newermt` over each tree returned EMPTY (26 paths each, all
+   written in the minute of the call, so nothing pre-existing was deleted) and
+   `/home/ryan/repos/Hexapod/.venv` -- the real one, lowercase, dated
+   Sep 7 -- was confirmed untouched. Every later command exports
+   `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC=1` in its own statement. The
+   receipt's own gates set them; these were hand-runs beside it, which is
+   where the guard is easiest to drop.
+2. **The first version of the new test called `asyncio.run` inside an async
+   arm** (copied from 260's synchronous rig) and died with "cannot be called
+   from a running event loop" -- a red that was mine and not the code's. The
+   dispatcher is awaited now.
+3. **I nearly took the measured maximum as the floor.** It reads like "from
+   the distribution", it is 29.669 s, and it would have been under the 30.0 s
+   already running: a length change that changed no length, published as a
+   fix. 7.2's table is written so the refusal is checkable rather than a
+   sentence about care.
+
+### 7.9 The clock fuse, kept out rather than argued safe
+
+The new test carries **no date literal in code**: the Pi frame's `ts` is
+derived from the file's own seeded wall constant
+(`datetime.fromtimestamp(WALL, tz=utc)`). A literal would have put a fuse in
+the tree -- `make test-clock` runs the suite 30, 180 and 400 days ahead, a
+LIGHT green is ABSENT about the calendar, and 248's rule is that a `tests/`
+change carrying one is proven by `make test-clock` in the worktree. The live
+stamps quoted in this file's prose and in the test's docstrings are
+citations, not inputs. 260's own test file still carries its literal frame
+stamp and is untouched here.

@@ -538,10 +538,23 @@ ADDRESSING_SPOKE_RUN = "spoke_run"
 #: `window_left` subtracts this stamp from a live `now` and a base that
 #: drifts later on a duplicate frame is a window that quietly grows.
 ADDRESSING_SPOKE_BASE = "spoke_base"
+#: **296: WHEN THE ROBOT'S CURRENT AUDIO STARTED, None when it is not
+#: speaking.** The twin of `spoke_at`, which is where the audio ENDED, and
+#: the field that stops the reply window from running during the robot's own
+#: sentence: the close measured at 2026-10-29T03:50:45.891Z fired 11.189 s
+#: before the robot's last audible frame and the reply 6.662 s after that
+#: frame was stored `overheard` (results 296 section 0).
+#:
+#: On the row and not only in memory for `absent_since`'s reason -- the
+#: console and `/health` read this row to say what the state is waiting for,
+#: and "the robot is still talking" is the answer on the whole of a 54 s
+#: reply. `from_row` drops it with the other monotonic stamps.
+ADDRESSING_SPEAKING_SINCE = "speaking_since"
 ADDRESSING_STATE_KEYS: frozenset[str] = frozenset({
     ADDRESSING_STATE, ADDRESSING_WHO, ADDRESSING_SINCE, ADDRESSING_OPENED_BY,
     ADDRESSING_TOKEN, ADDRESSING_OVERHEARD, ADDRESSING_SPOKE_AT,
     ADDRESSING_ABSENT_SINCE, ADDRESSING_SPOKE_RUN, ADDRESSING_SPOKE_BASE,
+    ADDRESSING_SPEAKING_SINCE,
 })
 
 #: THE TWO BASES, AND THE KEY THE `body.speaker` ROW CARRIES THEM UNDER.
@@ -1280,6 +1293,7 @@ __all__ = [
     "ADDRESSING_BASES",
     "ADDRESSING_BASE_SPEAKER",
     "ADDRESSING_BASE_GATEWAY",
+    "ADDRESSING_SPEAKING_SINCE",
     "ADDRESSING_SPOKE_BASE",
     "ADDRESSING_SPOKE_RUN",
     "ADDRESSING_TO",

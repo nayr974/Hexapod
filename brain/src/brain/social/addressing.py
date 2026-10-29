@@ -39,16 +39,24 @@ different act from admitting because a default happened to be 1.
 from __future__ import annotations
 
 import dataclasses
+import math
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ..speaking_state import CEILING_S as _SPEAKING_CEILING_S
 from . import rows
 
 __all__ = [
+    "ABSENCE_HYSTERESIS_S",
     "Addressing",
+    "AMBIENT_GAP_MIN_S",
+    "DECISION_103_WINDOW_S",
+    "REPLY_FLOOR_S",
+    "REPLY_GAP_MAX_S",
     "REPLY_WINDOW_S",
     "ROSTER_CANNOT_TELL",
     "SPEAKER_REPORT_BOUND_S",
+    "SPEAKING_HOLD_S",
     "Step",
     "Transition",
     "WITHDRAW_S",
@@ -59,6 +67,7 @@ __all__ = [
     "step_robot_spoke",
     "step_speaker_drained",
     "step_speech_ended",
+    "step_speech_started",
     "step_tick",
     "step_voice",
     "step_wake",
@@ -85,7 +94,88 @@ __all__ = [
 #: 259). The start-of-speech stamp survives as a PROVISIONAL base -- a turn
 #: arriving mid-sentence must not be judged against nothing -- and the end of
 #: speech re-stamps it.
-REPLY_WINDOW_S = 30.0
+#:
+#: **296 STEP 2: 30.0 IS NOW THE FLOOR'S FLOOR AND NOT THE WINDOW.** His
+#: words are kept as `DECISION_103_WINDOW_S` below and the window is the
+#: GREATER of his figure and a floor taken from his own measured reply gaps,
+#: because 103's 30 s was itself set by feel (94's 20 s, "upped") and the
+#: rule is that a decision floor comes from the question's measured
+#: distribution.
+DECISION_103_WINDOW_S = 30.0
+
+#: **THE DISTRIBUTION, FROM RESULTS 296 SECTION 3 (gx10-1's read; the census
+#: query lives in that section and is not re-typed here).** Every turn of his
+#: on his own channels in the day, paired with the most recent `body.speaker`
+#: drained row at or before it, splits into two populations with NOTHING
+#: between them:
+#:
+#:   * his REPLIES, n=10, gaps **4.383 s to 29.669 s** (4.383, 5.087, 5.247,
+#:     5.542, 6.662, 8.852, 10.525, 14.298, 17.215, 29.669);
+#:   * his other turns, n=47, every one **>= 300 s** from any drained frame
+#:     -- room speech, not replies.
+#:
+#: The band 30-300 s holds **0 of 57**. That matters twice: it is why the
+#: selection `gap_s < 30` did not censor the reply population (there was
+#: nothing between 30 s and 300 s for it to cut off), and it is the room
+#: this floor is placed in.
+REPLY_GAP_MAX_S = 29.669
+AMBIENT_GAP_MIN_S = 300.0
+
+#: **THE FLOOR, AND WHICH FIGURE WAS TAKEN.** Not the measured maximum:
+#: with n=10 the distribution-free chance that his NEXT reply is slower than
+#: all ten observed is 1/(n+1) = 9.1 percent, so a window at 29.669 s would
+#: refuse about one reply in eleven by construction -- and 29.669 s is under
+#: the 30.0 s already running, which would make this landing's length change
+#: INERT, a floor that announces itself by doing nothing.
+#:
+#: So the figure is taken from the EMPTY BAND the two populations leave: the
+#: geometric mean of its measured edges, `sqrt(29.669 * 300.0)` =
+#: **94.344 s**. A scale-free placement -- the same ratio (3.18x) from the
+#: slowest reply he made as from the nearest turn that was not one -- and it
+#: reclassifies **nothing measured**: all 10 replies stay inside, all 47
+#: other turns stay outside, which is the pin in
+#: `tests/rules/test_296_unanswered_window.py`.
+#:
+#: It is a FLOOR and not a claim about his patience: it bounds a small
+#: sample's tail with the only room the measurement offers. The cost is
+#: bounded by the same two populations -- within 94.344 s of the robot's last
+#: audible frame the day held no turn of his that was not a reply.
+REPLY_FLOOR_S = round(math.sqrt(REPLY_GAP_MAX_S * AMBIENT_GAP_MIN_S), 3)
+
+#: His word is a lower bound on the window and the measurement may only
+#: raise it. Spelled as a `max` so a later reading landing under 30 s cannot
+#: quietly shorten what he ruled.
+REPLY_WINDOW_S = max(DECISION_103_WINDOW_S, REPLY_FLOOR_S)
+
+#: **296: THE DEPARTURE CLOCK KEEPS 260'S FIGURE, WHICH WAS `REPLY_WINDOW_S`
+#: BY REUSE AND IS NOW ITS OWN NAME.** 260 sized the absence hysteresis
+#: against the detection gaps it was built for -- nine leaves and twelve
+#: re-key enters for one track in fifteen minutes, re-keying 13.5 s later
+#: (results 259 section 3.2) -- and spelled it as the reply window because
+#: the two figures happened to be equal. Sizing the reply window from his
+#: reply gaps is not a reading about perception's re-keys, so the two part
+#: company here rather than one landing silently tripling the other.
+ABSENCE_HYSTERESIS_S = 30.0
+
+#: **296: HOW LONG "THE ROBOT IS SPEAKING" IS BELIEVED WITHOUT ITS FALLING
+#: EDGE.** The rising edge suspends the reply window (the window is measured
+#: from the END of the robot's speech, so it cannot be running during it),
+#: and a suspension nothing can clear would be a conversation that never
+#: closes again -- the exact shape of the 2 h 45 m hard mute brief 228 step
+#: 1b found, inverted. `speaking_state`'s own docstring names the case: "a
+#: gateway killed mid-reply never writes its falling edge".
+#:
+#: **IT IS `speaking_state.CEILING_S`, IMPORTED AND NOT RE-SPELLED.** That
+#: module publishes the same predicate to perception with
+#: `deadline_wall = now + CEILING_S`, past which the row reads NOT BUSY. The
+#: brain's two readers of one predicate stop believing it at the same
+#: instant, which is what "a set two modules agree on has ONE owner both
+#: import" means here; a second figure chosen in this file would be a second
+#: answer to "is the robot still talking".
+#:
+#: It clears the longest reply measured by a wide margin: results 296
+#: section 3.1's four long replies ran 23.872 s to 54.528 s of audio.
+SPEAKING_HOLD_S = _SPEAKING_CEILING_S
 
 #: **260 AMENDMENT (2026-10-24): HOW LATE A `speaker_report` MAY STILL MOVE
 #: THE BASE.** Past this many seconds after the gateway's drain the report is
@@ -105,7 +195,11 @@ REPLY_WINDOW_S = 30.0
 #:      a sixth of 30.0, so the worst admitted re-stamp lengthens the window
 #:      by a sixth and cannot turn a closed conversation into an open one by
 #:      much more than the tick cadence already does (results 266 measured
-#:      closes at 30.012 to 41.691 s against the 30.000 s bound).
+#:      closes at 30.012 to 41.691 s against the 30.000 s bound). **296
+#:      WIDENED THE WINDOW AND THEREFORE ONLY STRENGTHENS THIS CLAUSE** --
+#:      5.0 is a nineteenth of 94.344 -- so the bound is left where its own
+#:      measurement put it rather than scaled by a figure about his replies,
+#:      which is not a reading about the Pi's lag.
 #:   3. It must be short against the gap between the robot's drain and his
 #:      answer, so that a base being re-stamped is never in doubt by the time
 #:      a turn is judged against it. The one such gap results 267 measured is
@@ -156,7 +250,8 @@ class Addressing:
     records the LENGTH of what it handled (CLAUDE.md).
 
     `spoke_at` is when the robot's own speech ENDED -- the base of the
-    `REPLY_WINDOW_S` reply window, 30 s since RYAN-DECISIONS 103. **TRUE OF
+    `REPLY_WINDOW_S` reply window (103's 30 s until 296, a floor from his
+    measured reply gaps since; the figure is not restated here). **TRUE OF
     THE CODE SINCE 260 AND NOT BEFORE IT**: `step_robot_spoke` stamps the
     occasion, before `perform` speaks, and `step_speech_ended` re-stamps it
     at the falling edge of the speaking predicate. None means the robot has
@@ -220,6 +315,20 @@ class Addressing:
     #: `spoke_at` IS None**, which is what stops "a base of no kind" from
     #: being a state this machine can reach.
     spoke_base: str | None = None
+    #: **296: WHEN THE ROBOT'S CURRENT AUDIO STARTED, or None when it is not
+    #: speaking.** The rising edge of the one speaking predicate
+    #: (`speaking_state.SpeakingWriter.note`), the twin of the falling edge
+    #: `step_speech_ended` already took.
+    #:
+    #: **IT IS NOT A SECOND BASE AND IT NEVER BECOMES ONE.** `spoke_at` is
+    #: the END of speech and stays the only base; this field answers one
+    #: question, "has the window started yet", and the answer is no while
+    #: the robot is still talking. Without it the window ran from the end of
+    #: the PREVIOUS reply straight through the current one: the measured
+    #: close fired **11.189 s before the robot's own last audible frame**
+    #: and his answer 6.662 s after that frame was gated `overheard`
+    #: (results 296 sections 0 and 2.1, 4 of 4 `unanswered` closes).
+    speaking_since: float | None = None
 
     def as_row(self) -> dict[str, Any]:
         """The `state` row's payload. Keys are `row_keys`', never typed here."""
@@ -234,6 +343,7 @@ class Addressing:
             rows.ADDRESSING_ABSENT_SINCE: self.absent_since,
             rows.ADDRESSING_SPOKE_RUN: self.spoke_run,
             rows.ADDRESSING_SPOKE_BASE: self.spoke_base,
+            rows.ADDRESSING_SPEAKING_SINCE: self.speaking_since,
         }
 
     @property
@@ -244,14 +354,40 @@ class Addressing:
     def opening(self) -> bool:
         return self.state == rows.ADDRESSING_OPENING
 
+    def speaking(self, now: float) -> bool:
+        """296: is the robot's own audio still playing, as far as this knows?
+
+        `speaking_since` is set at the rising edge and cleared at the falling
+        one, and the bound is what makes a LOST falling edge survivable: past
+        `SPEAKING_HOLD_S` the mark is not believed, exactly as perception
+        stops believing the `state.voice.speaking` row past its own
+        `deadline_wall`. False -- not an exception and not a hang -- is the
+        answer a gateway killed mid-reply gets.
+        """
+        if self.speaking_since is None:
+            return False
+        return (now - self.speaking_since) < SPEAKING_HOLD_S
+
     def window_left(self, now: float) -> float | None:
         """Seconds left in the reply window, or None when there is no window.
 
         None is NOT 0.0 and the difference is the whole point: 0.0 means the
         window ran out (close by `silence`), None means the robot has not
         spoken, so nothing is being waited for.
+
+        **296: WHILE THE ROBOT IS SPEAKING THE ANSWER IS THE WHOLE WINDOW**,
+        because the window is measured from the END of its speech and that
+        end has not happened. A figure counting down during the robot's own
+        sentence is the measured fault: the close fired 11.189 s before the
+        last audible frame. The full window rather than None, because None
+        here means "the robot has not spoken" and it is speaking right now --
+        two different states, kept different.
         """
-        if not self.opening or self.spoke_at is None:
+        if not self.opening:
+            return None
+        if self.speaking(now):
+            return REPLY_WINDOW_S
+        if self.spoke_at is None:
             return None
         return max(0.0, self.spoke_at + REPLY_WINDOW_S - now)
 
@@ -267,7 +403,16 @@ class Addressing:
 
         False when nothing has been stamped: no speech in this episode is no
         window, and a close that wants one is free to happen.
+
+        **296: TRUE WHILE THE ROBOT IS SPEAKING, WHATEVER `spoke_at` SAYS.**
+        The base in force during a reply is the END of the PREVIOUS one, so
+        reading it here is reading the wrong sentence's clock -- which is
+        how `step_tick` came to close a conversation `unanswered` while the
+        robot was 11.189 s from its own last audible frame, with his answer
+        6.662 s after that frame gated `overheard` (results 296 section 0).
         """
+        if self.speaking(now):
+            return True
         if self.spoke_at is None:
             return False
         return (now - self.spoke_at) < REPLY_WINDOW_S
@@ -673,6 +818,40 @@ def step_robot_spoke(state: Addressing, *, who: str | None, now: float) -> Step:
     )
 
 
+def step_speech_started(
+    state: Addressing, *, now: float, run_id: str | None = None
+) -> Step:
+    """296 STEP 2: THE ROBOT'S AUDIO BEGAN. The reply window is not running.
+
+    **THE WINDOW IS ANCHORED ON THE ROBOT'S SPEECH END AND HAD NO WAY TO
+    KNOW A SENTENCE HAD STARTED.** 260 gave the falling edge a producer
+    (`step_speech_ended`) and the room's own end a re-stamp
+    (`step_speaker_drained`), and both land AFTER the sentence. Nothing
+    marked the beginning, so between his turn and the end of the robot's
+    answer the only base in force was the end of the PREVIOUS answer, and
+    `step_tick` kept counting against it: the measured close fired at
+    base + 30.936 s, **11.189 s before the robot's own last audible frame**,
+    and his reply 6.662 s later was judged against CLOSED and stored
+    `overheard` (results 296 sections 0, 2.1 and 3.1 -- 4 of 4 `unanswered`
+    closes in the day have this shape, every one of them during a 23.9 s to
+    54.5 s reply).
+    """
+    if state.state == rows.ADDRESSING_CLOSED:
+        #: **IT OPENS NOTHING**, for `step_speech_ended`'s reason: the robot
+        #: speaking into a closed conversation is `step_robot_spoke`'s
+        #: decision to make and this edge does not quietly take it. `run_id`
+        #: is taken for the signature's symmetry with the falling edge and
+        #: is not stamped: the run the BASE belongs to is set where the base
+        #: is set, and a run id on a state with no base is the "a base of no
+        #: kind" pair `spoke_base` exists to prevent.
+        return Step(state=state, admit=True, why=rows.ADDRESSING_WHY_CLOSED)
+    return Step(
+        state=dataclasses.replace(state, speaking_since=now),
+        admit=True,
+        why=state.state,
+    )
+
+
 def step_speech_ended(
     state: Addressing, *, now: float, run_id: str | None = None
 ) -> Step:
@@ -721,10 +900,14 @@ def step_speech_ended(
     #: edge and only the last two frames of the wiring were missing. The
     #: stamp is still the GATEWAY's drain and is still provisional; what
     #: changes is that the report which supersedes it can now be recognised.
+    #: **296: AND THE SPEAKING MARK IS CLEARED HERE AND NOWHERE ELSE.** This
+    #: instant is both "the window's base" and "the robot stopped talking",
+    #: and they are one edge; clearing it anywhere else would let the two
+    #: disagree, which is the state the pre-296 code was permanently in.
     return Step(
         state=dataclasses.replace(
             state, spoke_at=now, spoke_run=(str(run_id) if run_id else None),
-            spoke_base=rows.ADDRESSING_BASE_GATEWAY),
+            spoke_base=rows.ADDRESSING_BASE_GATEWAY, speaking_since=None),
         admit=True,
         why=state.state,
     )
@@ -847,7 +1030,11 @@ def step_tick(
     if not present:
         started = now if state.absent_since is None else state.absent_since
         waiting = dataclasses.replace(state, absent_since=started)
-        if (now - started) >= REPLY_WINDOW_S and not waiting.inside_window(now):
+        #: 296: `ABSENCE_HYSTERESIS_S` and no longer `REPLY_WINDOW_S`. The
+        #: two were one figure because 260's reading made them equal, not
+        #: because one is the other; sizing the reply window from his reply
+        #: gaps must not re-size a clock sized against perception's re-keys.
+        if (now - started) >= ABSENCE_HYSTERESIS_S and not waiting.inside_window(now):
             #: THE DECIDING QUANTITY TRAVELS ONTO THE ROW. `absent_for` is
             #: the same accessor `/health` derives its figure from, called on
             #: the state the decision was made from, so the row cannot
@@ -935,6 +1122,11 @@ def _open(
         token=token,
         overheard=0,
         spoke_at=None,
+        #: 296: THE ROBOT'S MOUTH DOES NOT STOP BECAUSE THE CONVERSATION
+        #: RE-OPENED. He can say the name over the robot's own sentence --
+        #: that is what a barge-in IS -- and dropping the mark here would
+        #: hand the next tick a window it thinks has already run.
+        speaking_since=state.speaking_since,
     )
     #: THE OVERHEARD COUNT GOES ON THE TRANSITION THAT CLEARS IT, or the number
     #: "how many did it miss before this opened" exists nowhere: the state's
@@ -979,6 +1171,9 @@ def _opening(
         overheard=0,
         spoke_at=spoke_at,
         spoke_base=spoke_base,
+        #: 296, for `_open`'s reason: the mark belongs to the audio, not to
+        #: the episode this transition starts.
+        speaking_since=state.speaking_since,
     )
     return Step(
         state=opening,
@@ -1110,6 +1305,12 @@ def from_row(row: Mapping[str, Any] | None, *, now: float = 0.0) -> Addressing:
     #: `spoke_base` is None if and only if `spoke_at` is. A restored state
     #: holding a run id for a base it no longer has would be a report from
     #: the next boot's body re-stamping a window that does not exist.
+    #:
+    #: **296: `speaking_since` IS DROPPED THE SAME WAY AND FOR THE SAME
+    #: REASON.** It is CLOCK_MONOTONIC, and a restored mark would suspend
+    #: the reply window of the boot that read it -- for up to
+    #: `SPEAKING_HOLD_S` on a stamp from a process whose mouth is not even
+    #: connected. A restored state reads NOT SPEAKING.
     return Addressing(
         state=state,
         absent_since=absent_since,

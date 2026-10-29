@@ -29,7 +29,7 @@ from the body's own builder (`body.frames.speaker_report`), so a change to the
 Pi's arithmetic arrives here as a failure rather than being mirrored by hand.
 
 THE TWO ARMS THE AMENDMENT ASKS FOR BY NAME are
-`test_a_report_at_t_plus_1_9_leaves_his_reply_at_t_plus_30_5_inside` and
+`test_a_report_at_the_measured_lag_leaves_his_late_reply_inside` and
 `test_a_reply_with_no_speaker_report_stays_on_the_gateway_base`, and they are
 each other's control: the second is the pre-fix behaviour, still reachable, so
 the first cannot pass by the window having grown for everybody.
@@ -69,8 +69,19 @@ WALL = 1_761_000_000.0
 
 #: RESULTS 267'S OWN NUMBERS, in seconds from the gateway's drain.
 LAG_S = 1.9           # the report lands: 1.5 to 2.0 s measured
-HIS_REPLY_S = 30.5    # his answer: inside 30 s of the room's end, outside the
-                      # gateway's. 267's live pair was 30.754 s and 0.754 s.
+#: **296: HIS ANSWER IS PLACED RELATIVE TO THE LIVE WINDOW AND NO LONGER AT
+#: A LITERAL 30.5 s.** The arms below need one instant that is inside the
+#: window from the ROOM's base and outside it from the GATEWAY's, which is a
+#: fact about the LAG and not about the window's length; 296 took the window
+#: from 30.0 s to a floor derived from Ryan's measured reply gaps, and a
+#: literal 30.5 silently stopped discriminating (both bases read "inside"),
+#: leaving this amendment's two arms passing and empty.
+#:
+#: `LATE_BY_S` is results 267's own miss: his reply landed 0.754 s past the
+#: window measured from the gateway's drain. It must stay UNDER `LAG_S` or
+#: there is no instant the two bases disagree about.
+LATE_BY_S = 0.754
+HIS_REPLY_S = addr.REPLY_WINDOW_S + LATE_BY_S
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 V2_SCHEMA = json.loads(
@@ -182,13 +193,19 @@ def rig(store):
 # =====================================================================
 
 
-def test_a_report_at_t_plus_1_9_leaves_his_reply_at_t_plus_30_5_inside(rig):
+def test_a_report_at_the_measured_lag_leaves_his_late_reply_inside(rig):
     """**THE ARM THE AMENDMENT ASKS FOR, AND IT IS RED ON THE PRE-FIX CODE.**
 
-    Gateway drain at t, the Pi's report at t + 1.9, his reply at t + 30.5.
-    Before this change the base was t and 30.5 > 30.0, so the window had run
-    out and his sentence was stored `overheard`; after it the base is
-    t + 1.9 and he has 1.4 s left.
+    Gateway drain at t, the Pi's report at t + 1.9, his reply at
+    t + the window + 0.754 s. Before this change the base was t and the
+    reply was past the window, so his sentence was stored `overheard`;
+    after it the base is t + 1.9 and he has 1.175 s left -- results 267's
+    own pair, 30.754 s and 0.754 s, when the window was 30.0 s.
+
+    **RENAMED BY 296**, which made the window 94.344 s: the instants that
+    separate the two bases are a function of the LAG, so they are written
+    as one here and the old name's `30_5` would have been a figure from a
+    window that no longer exists.
     """
     rig.robot_speaks()
     rig.gateway_drains(RUN_REPLY)

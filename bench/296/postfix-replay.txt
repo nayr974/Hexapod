@@ -1,0 +1,7 @@
+rising-edge hook present: True
+base after the previous reply: spoke_at-T0=0.000 state=open
+his music ask at +5.087: admitted=True
+the tick at +30.936: why='open' state=open
+his reply at +48.787: admit=True verdict=GateDecision(admit=True, which='addressing:open', reason='', frames=(), overhear=False)
+closes written: []
+VERDICT: TAKEN
