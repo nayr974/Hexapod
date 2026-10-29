@@ -1,0 +1,154 @@
+===== turns
+# turns, his window 18:12:15.437Z .. now
+ts                        turn_seq  role       source     speaker                    epoch     chars
+------------------------  --------  ---------  ---------  -------------------------  --------  -----
+2026-10-29T18:12:15.437Z  10251     user       voice      speaker_1                  7742a22d  34   
+2026-10-29T18:12:26.772Z  10252     assistant  (null)     (no tag -> console "you")  (none)    510  
+2026-10-29T18:14:56.276Z  10253     user       overheard  speaker_1                  (none)    13   
+2026-10-29T18:15:01.669Z  10254     user       voice      speaker_1                  7742a22d  16   
+2026-10-29T18:15:13.208Z  10255     assistant  (null)     (no tag -> console "you")  (none)    357  
+2026-10-29T18:15:36.150Z  10256     user       voice      speaker_1                  7742a22d  17   
+2026-10-29T18:15:37.897Z  10257     assistant  (null)     (no tag -> console "you")  (none)    55   
+2026-10-29T18:15:45.530Z  10258     user       voice      speaker_1                  7742a22d  17   
+2026-10-29T18:15:49.482Z  10259     assistant  (null)     (no tag -> console "you")  (none)    125  
+2026-10-29T18:15:56.963Z  10260     user       voice      speaker_1                  7742a22d  8    
+2026-10-29T18:16:05.603Z  10261     assistant  (null)     (no tag -> console "you")  (none)    98   
+2026-10-29T18:16:23.060Z  10262     user       voice      speaker_1                  7742a22d  47   
+2026-10-29T18:17:24.044Z  10263     assistant  (null)     (no tag -> console "you")  (none)    702  
+2026-10-29T18:17:40.930Z  10264     user       voice      speaker_1                  7742a22d  40   
+2026-10-29T18:17:44.643Z  10265     assistant  (null)     (no tag -> console "you")  (none)    116  
+2026-10-29T18:17:53.511Z  10266     user       voice      speaker_1                  7742a22d  43   
+2026-10-29T18:17:56.961Z  10267     assistant  (null)     (no tag -> console "you")  (none)    67   
+2026-10-29T18:18:27.573Z  10268     user       voice      speaker_1                  7742a22d  13   
+2026-10-29T18:18:29.526Z  10269     assistant  (null)     (no tag -> console "you")  (none)    57   
+2026-10-29T18:18:32.566Z  10270     user       voice      speaker_1                  7742a22d  42   
+2026-10-29T18:18:35.720Z  10271     assistant  (null)     (no tag -> console "you")  (none)    64   
+2026-10-29T18:40:25.984Z  10272     user       voice      (no tag -> console "you")  (none)    9    
+2026-10-29T18:40:27.758Z  10273     assistant  (null)     (no tag -> console "you")  (none)    53   
+2026-10-29T18:40:27.981Z  10274     user       voice      speaker_1                  7742a22d  21   
+2026-10-29T18:40:34.840Z  10275     assistant  (null)     (no tag -> console "you")  (none)    440  
+2026-10-29T18:51:26.313Z  10276     user       voice      speaker_1                  7742a22d  22   
+2026-10-29T18:51:30.062Z  10277     assistant  (null)     (no tag -> console "you")  (none)    95   
+2026-10-29T18:56:46.359Z  10278     user       voice      speaker_1                  7742a22d  12   
+2026-10-29T18:56:48.165Z  10279     assistant  (null)     (no tag -> console "you")  (none)    43   
+
+# per-source breakdown (his are source IN ('voice','web'); overheard separate)
+source     role       n 
+---------  ---------  --
+(null)     assistant  14
+voice      user       14
+overheard  user       1 
+
+===== marks
+# every final turn_marks row the 297 fields have ever carried
+ts                        clip_s  lead_s  trunc  str_ch  sp_ch  diff  src          mic_s   
+------------------------  ------  ------  -----  ------  -----  ----  -----------  --------
+2026-10-29T18:12:02.616Z  2.26    17.388  0      32      32     1     second_pass  19.84   
+2026-10-29T18:12:15.333Z  2.388   10.348  0      36      34     1     second_pass  32.576  
+2026-10-29T18:14:56.065Z  1.908   59.5    0      11      13     1     second_pass  193.28  
+2026-10-29T18:15:01.588Z  2.1     3.468   0      16      16     1     second_pass  198.784 
+2026-10-29T18:15:36.055Z  2.132   32.3    0      19      17     1     second_pass  233.28  
+2026-10-29T18:15:45.449Z  1.652   7.756   0      18      17     1     second_pass  242.688 
+2026-10-29T18:15:56.484Z  1.204   9.868   0      5       8      1     second_pass  253.696 
+2026-10-29T18:16:22.953Z  2.868   23.372  0      47      47     0     second_pass  280.0   
+2026-10-29T18:17:40.680Z  2.708   59.5    0      46      40     1     second_pass  357.888 
+2026-10-29T18:17:53.411Z  3.348   9.388   0      44      43     1     second_pass  370.624 
+2026-10-29T18:18:27.493Z  2.292   31.82   0      15      13     1     second_pass  404.736 
+2026-10-29T18:18:32.468Z  2.752   0.0     0      38      42     1     second_pass  407.36  
+2026-10-29T18:40:25.697Z  2.944   0.0     0      0       9      1     second_pass  410.368 
+2026-10-29T18:40:27.886Z  2.176   0.0     0      21      21     1     second_pass  412.544 
+2026-10-29T18:51:26.052Z  60.0    0.0     1      5       22     1     second_pass  1070.72 
+2026-10-29T18:56:46.118Z  60.0    0.0     1      30      12     1     second_pass  1390.784
+
+# all-time control: json_type of the field over every turn_marks row
+t             n    
+------------  -----
+(key absent)  13715
+real          16   
+null          16   
+
+===== cut
+# turn_cut VAD probability and RMS at the two 18:40 finals
+ts                        marks_id  partial_chars  vad  thr  prob_max  rms_max   frames
+------------------------  --------  -------------  ---  ---  --------  --------  ------
+2026-10-29T18:40:25.740Z  3569987   0              1    0.5  0.0018    0.013283  48    
+2026-10-29T18:40:27.907Z  3570014   15             1    0.5  0.9972    0.234685  48    
+
+===== label
+# turns.speaker is the ENGINE tag; the console renders (row.speaker || "you")
+speaker            source  n 
+-----------------  ------  --
+speaker_1          voice   44
+(no tag -> "you")  voice   1 
+speaker_2          voice   1 
+
+# all-time control, same predicate, no time bound
+speaker    n   
+---------  ----
+(no tag)   2549
+speaker_1  2081
+speaker_2  82  
+speaker_3  1   
+
+# overheard, counted separately
+speaker    n  
+---------  ---
+speaker_1  333
+(no tag)   63 
+speaker_2  23 
+
+# the brain DID name him on the very turn the console called speaker_1
+key                       name  face_id  confidence  bound_by
+------------------------  ----  -------  ----------  --------
+7742a22d:10251:speaker_1  Ryan  450ed9   0.96        face    
+7742a22d:10256:speaker_1  Ryan  450ed9   0.958       face    
+7742a22d:10258:speaker_1  Ryan  450ed9   0.991       face    
+7742a22d:10262:speaker_1  Ryan  450ed9   0.972       face    
+7742a22d:10264:speaker_1  Ryan  450ed9   0.869       face    
+7742a22d:10266:speaker_1  Ryan  450ed9   0.966       face    
+7742a22d:10268:speaker_1  Ryan  450ed9   0.9         face    
+7742a22d:10270:speaker_1  Ryan  450ed9   0.969       face    
+7742a22d:10274:speaker_1  Ryan  450ed9   0.982       face    
+7742a22d:10276:speaker_1  Ryan  450ed9   0.862       face    
+7742a22d:10278:speaker_1  Ryan  450ed9   0.823       face    
+
+===== mute
+# the console's own mute/volume actions either side of the event
+ts                        action  muted  level
+------------------------  ------  -----  -----
+2026-10-29T18:18:30.111Z  mute    1           
+2026-10-29T18:18:30.914Z  volume         0    
+2026-10-29T18:40:21.316Z  volume         74   
+2026-10-29T18:40:22.706Z  unmute  0           
+2026-10-29T18:40:23.566Z  volume         32   
+2026-10-29T18:56:51.345Z  mute    1           
+
+===== admit
+# turn_admitted: the phantom was admitted with no speaker at all
+ts                        seq    trigger  via    speaker    epoch     n_present  commit_to_admit_ms
+------------------------  -----  -------  -----  ---------  --------  ---------  ------------------
+2026-10-29T18:40:25.984Z  10272  voice    voice  (null)     (null)    1          571.9             
+2026-10-29T18:40:27.982Z  10274  voice    voice  speaker_1  7742a22d  1          395.3             
+
+# stt_diarization: none in his whole window; all-time control
+in_window
+---------
+0        
+all_time
+--------
+609     
+
+===== music
+# what was playing, and since when
+ts                        name             result                                                                                                                  
+------------------------  ---------------  ------------------------------------------------------------------------------------------------------------------------
+2026-10-29T18:16:04.064Z  roon_play_music  {"ok": true, "zone": "Office", "type": "artist", "title": "DIIV", "subtitle": "0 Albums", "action": "Shuffle", "action_s
+2026-10-29T18:16:30.861Z  roon_search      {"ok": true, "zone": "Office", "type": "album", "results": [{"key": "search:2:99:0", "title": "Is the Is Are", "subtitle
+2026-10-29T18:16:38.091Z  roon_browse      {"ok": false, "reason": "heading_missing", "error": "HeadingMissingError: the core's library has nothing called 'DIIV' a
+2026-10-29T18:16:45.154Z  roon_browse      {"ok": false, "reason": "heading_missing", "error": "HeadingMissingError: the core's library has nothing called 'Diiv' a
+2026-10-29T18:16:51.252Z  roon_play        {"ok": false, "reason": "key_or_path", "error": "give exactly one of key (from roon_search) or path (a browse path from 
+2026-10-29T18:16:55.121Z  roon_play        {"ok": false, "reason": "stale_key", "error": "StaleKeyError: 'search:2:99:0' is from an earlier search in 'Office' (sea
+2026-10-29T18:17:01.246Z  roon_search      {"ok": true, "zone": "Office", "type": "album", "results": [{"key": "search:5:107:0", "title": "Is the Is Are", "subtitl
+2026-10-29T18:17:05.110Z  roon_play        {"ok": false, "reason": "library", "error": "LookupError: 'search:5:107:0' is not playable here: the core offered 'Is th
+2026-10-29T18:17:11.603Z  roon_search      {"ok": true, "zone": "Office", "type": "album", "results": [{"key": "search:6:110:0", "title": "Deceiver", "subtitle": "
+
