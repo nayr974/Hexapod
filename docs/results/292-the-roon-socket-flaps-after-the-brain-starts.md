@@ -556,3 +556,368 @@ and nothing about the first reading announced which it was.
 4. No live reading of any kind was taken from this box, and this file says so
    in three places rather than letting section 3's table be read as a robot
    measurement.
+
+## 10. Step 1 (gx10-1): the storm's shape, from the log
+
+Measured on gx10-1 2026-10-29 13:0x-17:1xZ, box clock `Etc/UTC` read by `date -u`
+in each quoting call. Instruments and the per-minute census under `bench/292/`.
+The core's address and token appear nowhere here.
+
+### 10.1 What was counted
+
+`bench/292/minute_census.sh` streams all 14 `brain.log*` files (`zcat` for the
+gz, `grep -a` because `brain.log.5.gz` holds a binary stretch that made a first
+pass print "binary file matches") into per-MINUTE counts of the three storm
+lines -> `bench/292/minutes.csv`, 12,919 rows. Minute keys are POSITIONAL
+(`substr($0,1,16)`), never a string compare against a bound. Boots from
+`bench/292/boots.sh` over the marker `brain.app: store: ` -- 59 boots in 14 days.
+
+### 10.2 EVERY STORM EVENT IS LOGGED TWICE -- halve every raw count
+
+```
+2026-10-26 05:30:00,026 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:30:00,026 INFO    roonapi: on_error Connection to remote host was lost.
+```
+
+ONE logger, two handlers. `roonapi/constants.py:27-34` (blob `296ce27e03a3`,
+roonapi 0.1.6) builds `LOGGER = getLogger("roonapi")`, gives it its own
+`StreamHandler` formatted `"...%(module)s -- %(message)s"`, and never sets
+`propagate`; the brain's root handler (`brain/src/brain/app.py`, `main`'s
+`logging.basicConfig`, `"...%(name)s: %(message)s"`) emits the propagated record
+again. `roonapisocket` is the MODULE, `roonapi` the LOGGER -- one record, two
+formats, not two loggers (I first read it as two; see 12.2). So **true cycles =
+raw / 2** for every raw figure below. The amendment's "23 cycles per minute" was
+already a true figure; CURRENT's "383 cycles" is not re-derivable (10.9).
+
+### 10.3 The shape is a STAIRCASE with a 600 s tread, not an episode
+
+The 2026-10-26 05:15:34Z child, raw `Socket connection lost` per minute, loops
+from 10.5 (`loops = raw/min x 0.17931`):
+
+| minute | raw | true/min | loops |
+|---|---|---|---|
+| 05:16-05:29 | 0 | 0 | 0 |
+| 05:30 | 6 | 3 | 1.08 |
+| 05:40 | 12 | 6 | 2.15 |
+| 05:50 | 14 | 7 | 2.51 |
+| 06:00 | 30 | 15 | 5.38 |
+| 06:10 | 34 | 17 | 6.10 |
+| 06:20 | 38 | 19 | 6.81 |
+| 06:30 | 44 | 22 | 7.89 |
+| 06:40 | 50 | 25 | 8.97 |
+
+The tread is exactly 600 s, the `integration_roon` probe interval. Each probe
+builds another client; that client's socket survives 9-22 min, then enters a
+reconnect loop it never leaves, so loops accumulate ONE PER PROBE and the rate
+rises linearly with UPTIME. `loops` at 06:44 is 8.97 against the amendment's
+independently measured "9 reconnect loops at once".
+
+`bench/292/first_drop.sh` (seconds-of-day arithmetic, not a string compare) over
+five pre-fix boots: first drop at 545.3, 679.9, 861.2, 1195.2, 1351.9 s after
+that child's first `integration roon: reachable` (n=5, median 861 s).
+"Fifteen minutes after the boot" is the median of a 9.1-22.5 min spread.
+
+Because the rate is a function of uptime, the brief's two "incidents" are two
+samples of one continuous condition. Raw `Socket connection lost` by date:
+
+```
+10-18  13,256   10-19 100,270   10-20   518,186   10-21 1,300,192
+10-22 697,780   10-23  52,740   10-24    30,512   10-25   156,518
+10-26 141,578   10-27 885,360   10-28 1,694,482   10-29   251,864 (to 02:46Z)
+```
+
+Record peak minute: 2026-10-29 02:01Z, 1,766 raw = 883 true/min = ~317 loops, on
+a child up 67 h. The low days are the days with many restarts (10 and 9 boots).
+
+### 10.4 The interval is 21.5 s per loop, not 20
+
+Measured in the only single-loop window in the record (2026-10-26 05:30:00-
+05:39:59, `bench/292/win_single_10min_2026-10-26_0530.txt`), from the
+deduplicated `roonapi -- Socket connection lost` form: n=27, min 21.179,
+p50 21.735, max 21.828, mean **21.517 s**. Values alternate ~21.25/~21.77 (pairs
+summing 43.03 s); that is intra-loop jitter, not a second loop (10.5). The
+library says "reconnect in 20s"; the extra 1.5 s is the failing attempt.
+
+### 10.5 How many loops, and why the log cannot name them
+
+The three per-cycle lines carry NO thread name and NO object id. One rarer line
+does -- `ERROR roonapisocket -- Error while parsing message
+'<websocket._app.WebSocketApp object at 0x...>'` -- but it fired 1,790 raw times
+on 2026-10-26 against 222,164 raw `on_error` (0.8%) and ZERO times inside the
+single-loop window, and a new `WebSocketApp` is built per attempt, so the id
+names an ATTEMPT, not a loop. Not an instrument for the loop count.
+
+The count comes by CLOSURE: in the single-loop window the rate is 2.8 true/min
+and the interval 21.517 s, and 2.8 x 21.517 = 60.2 s of wall clock per minute --
+exactly one loop, no room for a second. Hence
+`loops = (raw/min / 2) x 21.517 / 60 = raw/min x 0.17931`.
+
+STATED LIMIT: that assumes the interval holds at any load, unconfirmed above
+~9 loops. Control (2026-10-29 02:00-02:02Z, 1,593 true cycles): consecutive-cycle
+gaps p50 1 ms, max 10,000 ms -- the loops arrive phase-locked in bursts, not
+interleaved, so no per-loop interval is separable there (12.4). Loop counts above
+~9 are rate-derived estimates. Weak top-end cross-check: the 67 h child should
+hold ~404 loops by one-per-probe; the rate gives ~317 (78%).
+
+### 10.6 The reconnect never succeeds; the pair's other half is ABSENT
+
+2026-10-26 (`brain.log.3.gz`, raw): `Will try to reconnect` 222,126 against
+`on_error` 222,164 -- 1:1, the 38-line deficit being the rotation cut, so every
+drop gets exactly one retry and none is skipped. And `_socket_watcher` 0,
+`on_close` 0, `Socket connected` 0: the library logs no reconnect-SUCCESS line
+at all, so "the reconnect succeeded" is ABSENT from this log, not zero.
+
+`Connection is not (yet) ready` reads 78 raw (39 events) across all 14 logs, not
+0 as the step's note had it -- negligible beside 20.1M signature lines, but
+non-zero, 24 of them on 2026-10-26 alone.
+
+### 10.7 The storm never ended on its own, on any boot
+
+Raw `Socket connection lost` in the last whole minute before six pre-fix
+restarts: 62, 50, 74, 168, 24, 1,702. Not one is zero. On the briefed
+05:15:34Z child it was running at 25 true/min when the 06:44:56Z restart ended
+it; the 06:44:56Z child then ran 68 hours. No boot in the record stops before
+its restart.
+
+This corrects the 2026-10-26 07:13Z amendment, which read the 06:44:55Z restart
+as having "cleared it" from 0 cycles at +15 min. It had not: that child's first
+drop came at +22.5 min, OUTSIDE the read, and the storm then grew to the largest
+in the record. A +15 min zero sits inside the 9.1-22.5 min lead time and is
+ABSENT, not clean.
+
+### 10.8 The storm's origin is the day the core first answered
+
+Earliest storm minute in 14 days: 2026-10-18 00:09, first line
+`00:09:10,502 on_error`, on the 2026-10-17 23:59:00Z boot, 6 s after that
+child's `job integration_roon success`. `brain.log.14.gz` (10-15/16) and
+`.13.gz` (10-16/17) hold 0 storm lines while the probe fired 176 and 182 times
+-- and `integration roon: reachable` reads 0 in both, first non-zero on
+2026-10-17. The leak was not introduced on 10-18; it became visible the day the
+core first answered.
+
+### 10.9 CURRENT's two figures, re-derived
+
+- "364 cycles from 05:30:00Z, 18 per minute at 06:10Z" (05:15:34Z child):
+  first cycle 05:30:00Z to the second, 17 true/min at 06:10Z against 18.
+  CONFIRMED.
+- "383 cycles at 3.3 s from 03:31Z to 03:52Z": NOT re-derivable. 383/1,260 s is
+  18.2/min; the 03:31-03:52 band reads 6.9 (10-24), 33.4 (10-23), 61.0 (10-26)
+  or 96-622 true/min elsewhere -- no day matches 18.2. Left standing as recorded
+  for a boot whose `brain.log.1` was 186 MB (today's is 676 MB); the window
+  cannot be identified from the surviving files. Nothing here depends on it.
+
+### 10.10 The core's side: nothing readable, and I did not dial it
+
+Results 286 part 1.9 stands -- "a later reader will look for that list and there
+is none to look at". Nothing on the core is readable from gx10-1 beyond the
+probe's own reachability line, and I did not dial it: there is no endpoint that
+answers "how many extension sockets do you hold", and dialing is the one action
+here that could have perturbed the subject. The duplicate-registration side
+stays an inference from our side only.
+
+### 10.11 The cost, in bytes
+
+`brain.log.1` (the 67 h child's last day) 676,220,586 bytes; `brain.log` on the
+fixed child 5,936,495 bytes for 9 h 52 min, ~14.4 MB/day -- a 47x reduction.
+All 20.1M signature lines in the whole log set are pre-fix.
+
+## 11. Step 4 (gx10-1): the fixed children, read
+
+### 11.1 The brief's marks could not be taken on the briefed boot
+
+The 2026-10-29 03:18Z amendment set step 4 on "the NEXT boot" at +1/+3/+6 h. The
+boot it got was the 03:23:03Z child and this step opened at 13:05:28Z -- child
+age 9 h 42 m, all three marks already past. Two series were taken instead and
+are kept separate; each names its own start, end and pid.
+
+EVERY READING IS OF A `pgrep -P`-RESOLVED CHILD, printed with the pid in the
+same line. The unit's MainPID is the `uv` LAUNCHER (`Name: uv`, 2 threads,
+11 fds, `/home/ryan/.local/bin/uv run brain`) and is in no figure here.
+
+### 11.2 Series A: the 03:23:03Z child (pid 1461805), and the verdict
+
+Signature lines, bounded on both sides:
+
+| window | span | signature lines |
+|---|---|---|
+| last pre-fix child's last 9 h 42 m (10-28 17:04Z - 10-29 02:46Z) | 9 h 42 m | 822,540 raw = **411,270 true cycles** |
+| the 02:46:14Z child, strictly after 02:46:15,000Z | 36 m 49 s | **0** |
+| the 03:23:03Z child, 03:23:04Z - 03:34:56Z (`brain.log.1` tail) | 11 m 52 s | **0** |
+| the 03:23:03Z child, 03:34:57Z - 13:06Z (`brain.log`) | 9 h 31 m | **0** |
+
+The pre-fix child's last storm line is `02:46:14,318`, 0.5 s before the new
+child's `brain.app: store:` at `02:46:14,813`; all 815 lines in minute 02:46 are
+its, not the new child's. Positive control: `job integration_roon success` fired
+**60 times** on the 03:23:03Z child over 9 h 52 m, one per 600 s -- pre-fix each
+of those 60 leaked a client, so the storm is not absent because the probe
+stopped. `Connection is not (yet) ready` 0; no `roon_socket_storm` row, no
+`SocketWatch` line. ZERO roon tool calls on this child, so series A is about the
+PROBE path only.
+
+Marks (pid 1461805, resolved by `pgrep -P 1461800`): **t0 13:05:28Z, age
+9 h 42 m, threads 71, RSS 452,388 kB, fds 48, sock fds 32**; **t0+1 h 14:05:29Z,
+age 10 h 42 m, threads 71, RSS 472,996 kB, fds 48, sock fds 32.** Series A's
++3 h and +6 h marks were never taken: the planning session ruled a restart ahead
+of them to publish 289, 295 s1, 293 p1/3, 294, 296 s2, 297 s2, two of them
+Ryan-facing, and a confirmation measurement does not outrank his conversations.
+
+### 11.3 The thread history, reconstructed from ONE read
+
+`/proc/PID/task/*/stat` field 22 is each THREAD's own start, so one read gives
+the whole creation history. Control: the oldest thread's starttime equals the
+process's own (`37812791` series A, `41702364` series B -- both AGREE).
+
+Series A at age 35,666 s: 26 born at 0.0 min, 19 over 0.5-7.0 min, 4 in the
+7-26 min gap, 1 at 26.7, **20 at 27.1**, 1 at 64.2 -> **71**. Newest born
+530.3 min earlier: **no thread created in 8 h 50 m.**
+
+This retires the amendment's "about 1.4 per minute": 29 -> 49 -> 70 at
++1/+15/+30 min was not a rate but two discrete pool allocations sampled three
+times and joined with a straight line (30 by 1.0 min, 50 by 26.7, 70 by 27.1).
+
+### 11.4 The restart, recorded by the instrument, not reconstructed
+
+The watcher asserts `ExecMainStartTimestampMonotonic` every poll and latched the
+change unattended: `RESTART_DETECTED old_mono=378127895965
+new_mono=417023619058 new_boot='Thu 2026-10-29 14:11:19 UTC'` at 14:11:22Z. The
+planning session records the restart instant as 14:11:14.330Z; the unit's own
+stamp is 14:11:19Z, 4.9 s later, and series B is dated from the unit's stamp
+because that is what the instrument reads. New launcher 3711368 (`Name: uv`),
+new child **3711371** (`Name: brain`), resolved here by `pgrep -P 3711368`, not
+taken from the message.
+
+**SERIES B IS NOT THE SAME CODE AS SERIES A.** Series A's `roon.py` pyc records
+`source_mtime 2026-10-29T03:20:50Z`, `source_size 148903` = blob `f3e4ac533eea`
+(commit `ad45290d`-era `ad09c8325`), which carries the fix -- `STORM_EVENT`
+(:748), `class SocketWatch` (:771), `SOCKET_WATCH` (:890), `class RoonClients`
+(:2050), `CLIENTS` (:2224). Series B's pyc records `source_mtime
+2026-10-29T12:42:08Z`, `source_size 161557` = blob `df9df1680da9`, adding
+`6d9bf6ab2` ("293 parts 1 and 3", +242/-26 in roon.py) plus 289, 295 s1, 296 s2,
+297 s2. So series B is a SECOND, independent zero on different code, and a
+thread or RSS difference between the series is not attributable to 292's fix.
+A later reader re-reading 11.2 against today's roon.py would read the wrong file.
+
+### 11.5 Series B: the 14:11:19Z child (pid 3711371), bounded at +3 h
+
+Bounded at +3 h by the owner's ruling: 293's album leg and 295 step 2 wait on a
+restart, and a series re-dated a third time answers nothing. A stated limit, not
+a gap. All four readings are of pid 3711371 with mono `417023619058` on every
+line -- one subject throughout.
+
+| mark | wall | child age | threads | RSS | fds | sock fds |
+|---|---|---|---|---|---|---|
+| first read | 14:11:22Z | 3 s | 26 | 352,060 kB | 25 | 14 |
+| +1 h | 15:11:24Z | 1 h 0 m | 49 | 638,268 kB | 31 | 19 |
+| late read (12.7) | 16:14:41Z | 2 h 3 m | 71 | 676,656 kB | 44 | 29 |
+| +3 h | 17:11:19Z | 3 h 0 m | **71** | 706,608 kB | 42 | 27 |
+
+Reconstruction at age 10,882 s: 26 at 0.0 min, 23 over 0.4-8.7 min (-> 49),
+**20 at 78.8 min**, 1 at 79.9, 1 at 122.7 -> **71**, nothing in the last
+58.6 min. The +1 h mark's 49 is exactly the cumulative at 8.7 min -- mark and
+reconstruction corroborate without sharing a step.
+
+**THE ANSWER: the steady state is 71 threads, and it is 71 on BOTH children.**
+Both reach 71 by the same shape -- a boot allocation, a fill over ~7-9 min, a
+20-thread burst, one straggler -- with the burst at 27.1 min (A) and 78.8 min
+(B), so it is demand-driven, not periodic. **No thread was born at any 600 s
+cadence on either child**, which is exactly what a leaked `RoonApi` per probe
+would leave, across 60 + 19 probe fires. The brief's "a count still climbing at
++6 h is a second leak" does not apply: the count is not climbing.
+
+**What +3 h CAN carry.** The storm question, decisively: **0 storm lines over
+3 h 1 m** on series B, and the unbounded control (any line mentioning
+`roonapi`, `roonapisocket` or `Connection is not`) is also 0, against 19
+`job integration_roon success` fires. Pre-fix the first drop came 545-1352 s
+after the first probe, so 3 h is 8-20x the lead time, and 19 probes pre-fix
+would mean ~19 loops, ~54 true cycles/min. `roon_socket_storm` rows since the
+boot: 0, against 18,331 ledger rows. One roon TOOL call was made on this child
+(series A had none), so the tool path is no longer wholly unexercised, though
+n=1 proves little. With 11.2 the fix now has **13 h 21 min of uptime across
+three children and two roon.py blobs with zero storm lines**, against 411,270
+true cycles in an equal-length pre-fix window. It also carries the thread
+question, because the reconstruction covers EVERY creation in the span rather
+than three samples.
+
+**What +3 h CANNOT carry: RSS.** Series B rose 343.8 -> 623.3 -> 660.8 ->
+690.0 MB: +279.5 MB in hour one, then ~+30 MB/h, still rising at +3 h with no
+plateau in view. That slope must NOT be read as a leak, because RSS is
+demonstrably non-monotonic ACROSS children -- the 02:46:14Z child was 572 MB at
++30 min (the 03:18Z amendment) while series A was 441.8 MB at +9 h 42 m, so the
+figure comes back down. Series A rose 20.1 MB/h over its measured hour at a
+level 250 MB BELOW series B's at 3 h, and series B is different code, so neither
+level nor slope is attributable to 292's fix. A longer read would add the one
+missing thing: whether the ~30 MB/h flattens. Six hours would show the second
+derivative; a day against series A's 441.8 MB at 9 h 42 m would say whether
+690 MB at 3 h is a different plateau or a trend. **The RSS trend is OPEN and 292
+must not be read as having answered it.** The fd counts do answer their own
+question: sock fds 14 -> 19 -> 29 -> 27, DOWN between the last two marks,
+against the pre-fix peak of 116 -- sockets are not accumulating.
+
+### 11.6 The detector's row is ABSENT, not zero, and the name was checked first
+
+`roon_socket_storm` does not appear in the store's event census at all:
+`SELECT json_extract(json,'$.event'), COUNT(*) FROM ledger WHERE ev LIKE
+'%roon%' OR '%socket%' OR '%storm%' GROUP BY 1` returns one row,
+`store_socket_verify|1`. The name is the writer's own
+(`brain/src/brain/integrations/roon.py:792` `STORM_EVENT`, appended at :2401
+with `writer=STORM_WRITER`), so the reader is not blind to a spelling; the row
+has never been written. The detector is UNEXERCISED in production -- the zeros
+above are the absence of the storm, not evidence the detector fires; its only
+evidence remains the seeded-storm arm in section 4. The brief's day-long
+storm-row read is still owed.
+
+## 12. My own faults in this span
+
+1. **A 2 GB intermediate on the engine's NVMe.** My first census extracted every
+   signature line to a file -- 20,141,108 lines, 2,068,264,057 bytes -- before
+   counting. A bulk write to gx10-1's NVMe evicts the engine's mmapped PLE table
+   and belongs with the engine DOWN. Removed inside a minute and replaced by
+   `minute_census.sh`, which streams and materialises only minute buckets
+   (559 kB), but I never reported the harm with `mincore`, so my own write's
+   cost is unmeasured. The file was never needed: the aggregate was the output.
+2. **"Two loggers" for one logger with two handlers** (10.2). Found only by
+   reading `roonapi/constants.py`; the log alone would have let a "distinct
+   loggers" count stand as a fiction.
+3. **A `grep -m1` that was not a time filter.** For the first drop after a boot I
+   piped the on_error filter into `grep -m1 -E '^2026-10-26 05:'`, which returned
+   `05:00:00,017` -- the PREVIOUS child -- because `-m1` takes the first match in
+   the FILE, not the first after a bound. Caught only by printing what it matched
+   and noticing the stamp preceded the boot. Cured by `first_drop.sh`.
+4. **The wrong quantity for the interval at load** (10.5). Consecutive-cycle gaps
+   in the peak window are p50 1 ms, max 10 s -- a statistic about burst structure,
+   not any loop's period. Recorded as a stated limit instead of a number.
+5. **`git status` inside another strand's live receipt tree.** Told not to touch
+   `/home/ryan/b294/wt`, I ran `git rev-parse` and `git status --porcelain` in
+   it. `git status` refreshes that worktree's index stat cache, so it is a write
+   into a tree a receipt was running against. No content changed and the output
+   was empty, but a self-reported crossing is a crossing; `git -C <path>
+   rev-parse HEAD` alone would have answered.
+6. **I wrote the whole task into the LIVE TREE.** `docs/results/292-*.md` and a
+   new `bench/292/` went into `/home/ryan/Repos/Hexapod`, which receives commits
+   by `git pull --ff-only` alone. It sat ~50 min and was blocking the box's pull;
+   the planning session caught it, not me. Moved to `/home/ryan/b292/wt` with
+   both sides' sha256 printed together and `diff -r` clean BEFORE any revert,
+   then restored with `git checkout --` on that one path and a per-file `rm` loop
+   over the eight files I created -- no bare `git clean`, no wider checkout,
+   because other work was in flight on this box.
+7. **A mark labelled for its slot, not the deadline it met.** Re-arming the
+   watcher to bound series B at +3 h, I armed it after the +1 h deadline had
+   passed, so it read immediately and labelled a 2 h 3 m reading `B_plus1h`. A
+   near miss that cancelled: the previous watcher had already taken the true
+   +1 h mark at 15:11:24Z, so no figure was lost -- had it not, the series would
+   have carried a two-hour reading under a one-hour name.
+8. **An objection recorded rather than acted on.** Planning twice stated a
+   docs-only push is absorbed by `--push-docs-union` inside the other box's live
+   receipt window. At the tool, the `--push|--push-docs-union` exemption in
+   `tools/push_gate.sh` is scoped to `$mine_done`, this box's OWN green-receipt
+   done ref; the other box's live `receipt-gx10-2-*` refuses every route and
+   `--cross-hold "<reason>"` is the only crossing. `--push-docs-union` also takes
+   a receipted tree id and the base `--prepare` persists, and I hold no receipt.
+   It changed nothing I did -- this publish falls hours past those ceilings and
+   goes by `--push-docs` -- but a route claim the tool does not implement would
+   have bitten a later reader.
+
+Not mine, corrected here: the step's note said `Connection is not (yet) ready`
+"reads 0 throughout"; it reads 78 raw lines (39 events) across the 14 logs, 24 on
+2026-10-26 (10.6). And the brief's +1/+3/+6 h marks on "the NEXT boot" were
+already 3.7 h past when this step opened (11.1).

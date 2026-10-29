@@ -1,0 +1,1483 @@
+2026-10-26 05:30:00,011 INFO    brain.scheduler: job mind_taste success in 2 ms (fire)
+2026-10-26 05:30:00,022 INFO    websocket: Websocket connected
+2026-10-26 05:30:00,026 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:30:00,026 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:30:00,027 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:30:00,027 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:30:00,027 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:30:00,062 INFO    brain.scheduler: job mind_music_scrobble success in 61 ms (fire)
+2026-10-26 05:30:00,289 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:30:00,289 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:30:00,489 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:30:01,555 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121737, none of them this consumer's; cursor advanced to 3121753 (task 35 Part F.1)
+2026-10-26 05:30:01,556 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:02,676 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:30:03,785 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:30:04,982 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121753, none of them this consumer's; cursor advanced to 3121768 (task 35 Part F.1)
+2026-10-26 05:30:04,982 INFO    brain.scheduler: job mind_presence success in 240 ms (fire)
+2026-10-26 05:30:05,806 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121768, none of them this consumer's; cursor advanced to 3121775 (task 35 Part F.1)
+2026-10-26 05:30:05,807 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:30:06,840 INFO    brain.scheduler: job mind_presence success in 94 ms (fire)
+2026-10-26 05:30:07,791 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121775, none of them this consumer's; cursor advanced to 3121787 (task 35 Part F.1)
+2026-10-26 05:30:07,791 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:08,906 INFO    brain.scheduler: job mind_presence success in 55 ms (fire)
+2026-10-26 05:30:09,079 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:30:09,080 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:30:09,081 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:30:09,090 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:30:09,100 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:30:09,128 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:30:09,128 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:30:09,133 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:30:09,189 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:30:09,192 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:30:10,054 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:30:10,060 INFO    brain.app: context: prefix warm 968 ms for session reachy (prompt 21546, cached 20800, 8 completion token(s), 20 tool spec(s) on the request, history 84 turn(s) / 2 block(s), sealed tail True)
+2026-10-26 05:30:10,060 INFO    brain.context.warm_loop: periodic warm: 968 ms, prompt 21546 / cached 20800, uncached 746 (every 120 s while no voice turn is in flight; 0 open mic(s))
+2026-10-26 05:30:10,060 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3121787, none of them this consumer's; cursor advanced to 3121799 (task 35 Part F.1)
+2026-10-26 05:30:10,060 INFO    brain.scheduler: job mind_presence success in 59 ms (fire)
+2026-10-26 05:30:11,186 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121799, none of them this consumer's; cursor advanced to 3121808 (task 35 Part F.1)
+2026-10-26 05:30:11,186 INFO    brain.scheduler: job mind_presence success in 96 ms (fire)
+2026-10-26 05:30:12,287 INFO    brain.scheduler: job mind_presence success in 100 ms (fire)
+2026-10-26 05:30:13,355 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121808, none of them this consumer's; cursor advanced to 3121813 (task 35 Part F.1)
+2026-10-26 05:30:13,355 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:30:14,460 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121813, none of them this consumer's; cursor advanced to 3121816 (task 35 Part F.1)
+2026-10-26 05:30:14,461 INFO    brain.scheduler: job mind_presence success in 168 ms (fire)
+2026-10-26 05:30:15,338 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:30:15,569 INFO    brain.scheduler: job mind_loom success in 1 ms (fire)
+2026-10-26 05:30:16,339 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:30:17,397 INFO    brain.scheduler: job mind_presence success in 100 ms (fire)
+2026-10-26 05:30:18,365 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121816, none of them this consumer's; cursor advanced to 3121835 (task 35 Part F.1)
+2026-10-26 05:30:18,366 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:30:19,082 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:30:19,083 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:30:19,084 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:30:19,378 INFO    brain.scheduler: job mind_presence success in 61 ms (fire)
+2026-10-26 05:30:20,480 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121835, none of them this consumer's; cursor advanced to 3121850 (task 35 Part F.1)
+2026-10-26 05:30:20,480 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:21,313 INFO    websocket: Websocket connected
+2026-10-26 05:30:21,332 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:30:21,332 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:30:21,332 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:30:21,332 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:30:21,332 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:30:21,546 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:30:22,063 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:30:22,063 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:30:22,580 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121850, none of them this consumer's; cursor advanced to 3121854 (task 35 Part F.1)
+2026-10-26 05:30:22,581 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:23,707 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121854, none of them this consumer's; cursor advanced to 3121856 (task 35 Part F.1)
+2026-10-26 05:30:23,708 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:30:24,793 INFO    brain.scheduler: job mind_presence success in 95 ms (fire)
+2026-10-26 05:30:25,887 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121856, none of them this consumer's; cursor advanced to 3121860 (task 35 Part F.1)
+2026-10-26 05:30:25,888 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:30:26,991 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121860, none of them this consumer's; cursor advanced to 3121866 (task 35 Part F.1)
+2026-10-26 05:30:26,992 INFO    brain.scheduler: job mind_presence success in 165 ms (fire)
+2026-10-26 05:30:27,872 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121866, none of them this consumer's; cursor advanced to 3121868 (task 35 Part F.1)
+2026-10-26 05:30:27,872 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:30:28,900 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121868, none of them this consumer's; cursor advanced to 3121874 (task 35 Part F.1)
+2026-10-26 05:30:28,901 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:30:29,083 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:30:29,084 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:30:29,085 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:30:29,929 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3121874, none of them this consumer's; cursor advanced to 3121877 (task 35 Part F.1)
+2026-10-26 05:30:29,930 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:30:31,031 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121877, none of them this consumer's; cursor advanced to 3121878 (task 35 Part F.1)
+2026-10-26 05:30:31,032 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:30:32,096 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121878, none of them this consumer's; cursor advanced to 3121881 (task 35 Part F.1)
+2026-10-26 05:30:32,097 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:33,205 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3121881, none of them this consumer's; cursor advanced to 3121884 (task 35 Part F.1)
+2026-10-26 05:30:33,205 INFO    brain.scheduler: job mind_presence success in 47 ms (fire)
+2026-10-26 05:30:34,275 INFO    brain.scheduler: job mind_presence success in 48 ms (fire)
+2026-10-26 05:30:35,394 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:30:36,590 INFO    brain.scheduler: job social_interpret success in 142 ms (fire)
+2026-10-26 05:30:36,593 INFO    brain.scheduler: job mind_mood success in 299 ms (fire)
+2026-10-26 05:30:36,747 INFO    brain.scheduler: job mind_presence success in 299 ms (fire)
+2026-10-26 05:30:36,748 INFO    brain.scheduler: job mind_curiosity_decay success in 303 ms (fire)
+2026-10-26 05:30:36,750 INFO    brain.scheduler: job mind_inner_life success in 1 ms (fire)
+2026-10-26 05:30:36,751 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:30:37,596 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:30:38,081 INFO    httpx: HTTP Request: POST http://192.168.88.3:8004/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:30:38,143 INFO    brain.scheduler: job mind_predict success in 1698 ms (fire)
+2026-10-26 05:30:38,668 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121884, none of them this consumer's; cursor advanced to 3121905 (task 35 Part F.1)
+2026-10-26 05:30:38,668 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:39,112 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:30:39,113 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:30:39,114 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:30:39,676 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121905, none of them this consumer's; cursor advanced to 3121910 (task 35 Part F.1)
+2026-10-26 05:30:39,676 INFO    brain.scheduler: job mind_presence success in 47 ms (fire)
+2026-10-26 05:30:40,777 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:41,953 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121910, none of them this consumer's; cursor advanced to 3121921 (task 35 Part F.1)
+2026-10-26 05:30:41,954 INFO    brain.scheduler: job mind_presence success in 220 ms (fire)
+2026-10-26 05:30:42,808 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121921, none of them this consumer's; cursor advanced to 3121925 (task 35 Part F.1)
+2026-10-26 05:30:42,808 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:30:43,077 INFO    websocket: Websocket connected
+2026-10-26 05:30:43,082 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:30:43,082 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:30:43,082 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:30:43,082 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:30:43,082 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:30:43,312 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:30:43,312 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:30:43,805 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121925, none of them this consumer's; cursor advanced to 3121935 (task 35 Part F.1)
+2026-10-26 05:30:43,806 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:30:44,778 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3121935, none of them this consumer's; cursor advanced to 3121944 (task 35 Part F.1)
+2026-10-26 05:30:44,779 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:30:45,910 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121944, none of them this consumer's; cursor advanced to 3121947 (task 35 Part F.1)
+2026-10-26 05:30:45,910 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:30:47,024 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:30:48,154 INFO    brain.scheduler: job mind_presence success in 75 ms (fire)
+2026-10-26 05:30:49,287 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121947, none of them this consumer's; cursor advanced to 3121956 (task 35 Part F.1)
+2026-10-26 05:30:49,288 INFO    brain.scheduler: job mind_presence success in 208 ms (fire)
+2026-10-26 05:30:49,289 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:30:49,289 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:30:49,291 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:30:50,152 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121956, none of them this consumer's; cursor advanced to 3121959 (task 35 Part F.1)
+2026-10-26 05:30:50,152 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:30:51,126 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121959, none of them this consumer's; cursor advanced to 3121961 (task 35 Part F.1)
+2026-10-26 05:30:51,126 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:30:52,159 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121961, none of them this consumer's; cursor advanced to 3121962 (task 35 Part F.1)
+2026-10-26 05:30:52,160 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:30:53,241 INFO    brain.mind_loop: presence: scanned 5 row(s) past id 3121962, consumed 1, spoke nothing; cursor at 3121967
+2026-10-26 05:30:53,241 INFO    brain.scheduler: job mind_presence success in 86 ms (fire)
+2026-10-26 05:30:54,346 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121967, none of them this consumer's; cursor advanced to 3121970 (task 35 Part F.1)
+2026-10-26 05:30:54,347 INFO    brain.scheduler: job mind_presence success in 100 ms (fire)
+2026-10-26 05:30:55,446 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:30:56,484 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121970, none of them this consumer's; cursor advanced to 3121983 (task 35 Part F.1)
+2026-10-26 05:30:56,485 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:30:57,467 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3121983, none of them this consumer's; cursor advanced to 3121992 (task 35 Part F.1)
+2026-10-26 05:30:57,467 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:30:58,600 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121992, none of them this consumer's; cursor advanced to 3121995 (task 35 Part F.1)
+2026-10-26 05:30:58,601 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:30:59,290 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:30:59,290 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:30:59,293 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:30:59,708 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121995, none of them this consumer's; cursor advanced to 3121996 (task 35 Part F.1)
+2026-10-26 05:30:59,708 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:31:00,877 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3121996, none of them this consumer's; cursor advanced to 3122002 (task 35 Part F.1)
+2026-10-26 05:31:00,878 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:31:01,981 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:31:03,019 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122002, none of them this consumer's; cursor advanced to 3122010 (task 35 Part F.1)
+2026-10-26 05:31:03,019 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:04,337 INFO    websocket: Websocket connected
+2026-10-26 05:31:04,341 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:31:04,341 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:31:04,341 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:31:04,341 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:31:04,341 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:31:04,668 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:31:04,675 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:04,681 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:04,724 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:04,782 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:31:04,987 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:31:04,987 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:31:05,070 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:31:05,070 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:31:05,984 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:31:07,109 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:31:07,378 INFO    brain.gateway_voice.session: voice: socket 3f9ffc08 released 2 emotion frame(s) undated -- run r41fc2aea084c ended without this socket speaking it
+2026-10-26 05:31:07,379 INFO    brain.scheduler: yield: ambient jobs held (first token of r41fc2aea084c)
+2026-10-26 05:31:07,379 INFO    brain.scheduler: yield: ambient jobs resumed after 0.00s (terminal final)
+2026-10-26 05:31:07,387 INFO    httpx: HTTP Request: GET http://192.168.88.3:8013/health "HTTP/1.1 200 OK"
+2026-10-26 05:31:07,388 INFO    brain.gateway_voice.session: voice: socket 3f9ffc08 attached as driven speech (reply 2 on this socket)
+2026-10-26 05:31:07,395 INFO    httpx: HTTP Request: POST http://192.168.88.3:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-10-26 05:31:07,398 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:31:07,409 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:07,416 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:07,463 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:07,602 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:31:07,944 INFO    brain.scheduler: yield: ambient jobs held (audio.start)
+2026-10-26 05:31:08,173 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:31:09,294 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122010, none of them this consumer's; cursor advanced to 3122052 (task 35 Part F.1)
+2026-10-26 05:31:09,294 INFO    brain.scheduler: job mind_presence success in 47 ms (fire)
+2026-10-26 05:31:09,295 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:31:09,295 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:31:09,298 INFO    brain.scheduler: job mind_residents success in 6 ms (fire)
+2026-10-26 05:31:10,414 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122052, none of them this consumer's; cursor advanced to 3122054 (task 35 Part F.1)
+2026-10-26 05:31:10,414 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:10,892 INFO    httpx: HTTP Request: POST http://192.168.88.3:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-10-26 05:31:11,527 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:31:12,024 INFO    httpx: HTTP Request: POST http://192.168.88.3:8013/v1/audio/speech "HTTP/1.1 200 OK"
+2026-10-26 05:31:12,614 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:13,628 INFO    brain.scheduler: yield: ambient jobs resumed after 5.68s (audio.end)
+2026-10-26 05:31:13,637 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:31:13,642 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:13,645 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:13,673 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:31:13,687 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:31:13,688 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:31:14,821 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122054, none of them this consumer's; cursor advanced to 3122070 (task 35 Part F.1)
+2026-10-26 05:31:14,821 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:15,967 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122070, none of them this consumer's; cursor advanced to 3122072 (task 35 Part F.1)
+2026-10-26 05:31:15,967 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:16,972 INFO    brain.mind_loop: presence: scanned 2 row(s) past id 3122072, consumed 1, spoke nothing; cursor at 3122078
+2026-10-26 05:31:16,972 INFO    brain.scheduler: job mind_presence success in 48 ms (fire)
+2026-10-26 05:31:18,131 INFO    brain.mind_loop: presence: scanned 7 perception row(s) past id 3122078, none of them this consumer's; cursor advanced to 3122086 (task 35 Part F.1)
+2026-10-26 05:31:18,132 INFO    brain.scheduler: job mind_presence success in 206 ms (fire)
+2026-10-26 05:31:19,196 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122086, none of them this consumer's; cursor advanced to 3122088 (task 35 Part F.1)
+2026-10-26 05:31:19,196 INFO    brain.scheduler: job mind_presence success in 269 ms (fire)
+2026-10-26 05:31:19,300 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:31:19,301 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+2026-10-26 05:31:19,303 INFO    brain.scheduler: job mind_residents success in 7 ms (fire)
+2026-10-26 05:31:19,993 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122088, none of them this consumer's; cursor advanced to 3122090 (task 35 Part F.1)
+2026-10-26 05:31:19,993 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:31:21,022 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122090, none of them this consumer's; cursor advanced to 3122093 (task 35 Part F.1)
+2026-10-26 05:31:21,022 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:22,023 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:31:23,174 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122093, none of them this consumer's; cursor advanced to 3122098 (task 35 Part F.1)
+2026-10-26 05:31:23,175 INFO    brain.scheduler: job mind_presence success in 195 ms (fire)
+2026-10-26 05:31:24,051 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122098, none of them this consumer's; cursor advanced to 3122103 (task 35 Part F.1)
+2026-10-26 05:31:24,052 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:31:25,070 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122103, none of them this consumer's; cursor advanced to 3122108 (task 35 Part F.1)
+2026-10-26 05:31:25,072 INFO    brain.scheduler: job mind_presence success in 87 ms (fire)
+2026-10-26 05:31:26,057 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122108, none of them this consumer's; cursor advanced to 3122114 (task 35 Part F.1)
+2026-10-26 05:31:26,090 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:31:26,102 INFO    websocket: Websocket connected
+2026-10-26 05:31:26,108 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:31:26,108 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:31:26,108 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:31:26,108 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:31:26,108 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:31:26,342 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:31:26,342 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:31:27,048 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122114, none of them this consumer's; cursor advanced to 3122118 (task 35 Part F.1)
+2026-10-26 05:31:27,048 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:28,124 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:31:29,219 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122118, none of them this consumer's; cursor advanced to 3122123 (task 35 Part F.1)
+2026-10-26 05:31:29,219 INFO    brain.scheduler: job mind_presence success in 48 ms (fire)
+2026-10-26 05:31:29,298 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:31:29,299 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:31:29,301 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:31:30,312 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:31:31,380 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:31:32,521 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122123, none of them this consumer's; cursor advanced to 3122129 (task 35 Part F.1)
+2026-10-26 05:31:32,522 INFO    brain.scheduler: job mind_presence success in 95 ms (fire)
+2026-10-26 05:31:33,524 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122129, none of them this consumer's; cursor advanced to 3122134 (task 35 Part F.1)
+2026-10-26 05:31:33,524 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:31:34,599 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122134, none of them this consumer's; cursor advanced to 3122139 (task 35 Part F.1)
+2026-10-26 05:31:34,606 INFO    brain.scheduler: job mind_presence success in 54 ms (fire)
+2026-10-26 05:31:35,688 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122139, none of them this consumer's; cursor advanced to 3122142 (task 35 Part F.1)
+2026-10-26 05:31:35,688 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:31:36,869 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122142, none of them this consumer's; cursor advanced to 3122153 (task 35 Part F.1)
+2026-10-26 05:31:36,870 INFO    brain.scheduler: job mind_presence success in 251 ms (fire)
+2026-10-26 05:31:36,872 INFO    brain.scheduler: job mind_inner_life success in 0 ms (fire)
+2026-10-26 05:31:36,872 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:31:37,688 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122153, none of them this consumer's; cursor advanced to 3122156 (task 35 Part F.1)
+2026-10-26 05:31:37,689 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:31:38,694 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122156, none of them this consumer's; cursor advanced to 3122160 (task 35 Part F.1)
+2026-10-26 05:31:38,695 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:31:39,300 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:31:39,301 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:31:39,302 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:31:39,692 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122160, none of them this consumer's; cursor advanced to 3122165 (task 35 Part F.1)
+2026-10-26 05:31:39,693 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:31:40,669 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122165, none of them this consumer's; cursor advanced to 3122169 (task 35 Part F.1)
+2026-10-26 05:31:40,669 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:31:41,675 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:31:42,829 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:31:43,912 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122169, none of them this consumer's; cursor advanced to 3122179 (task 35 Part F.1)
+2026-10-26 05:31:43,913 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:31:45,002 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122179, none of them this consumer's; cursor advanced to 3122182 (task 35 Part F.1)
+2026-10-26 05:31:45,003 INFO    brain.scheduler: job mind_presence success in 99 ms (fire)
+2026-10-26 05:31:46,028 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122182, none of them this consumer's; cursor advanced to 3122189 (task 35 Part F.1)
+2026-10-26 05:31:46,029 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:31:47,140 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122189, none of them this consumer's; cursor advanced to 3122190 (task 35 Part F.1)
+2026-10-26 05:31:47,140 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:31:47,360 INFO    websocket: Websocket connected
+2026-10-26 05:31:47,364 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:31:47,364 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:31:47,364 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:31:47,364 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:31:47,364 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:31:48,078 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:31:48,078 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:31:48,271 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:31:49,398 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:31:49,398 INFO    brain.scheduler: job mind_rest_beats success in 77 ms (fire)
+2026-10-26 05:31:49,404 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122190, none of them this consumer's; cursor advanced to 3122195 (task 35 Part F.1)
+2026-10-26 05:31:49,405 INFO    brain.scheduler: job mind_presence success in 84 ms (fire)
+2026-10-26 05:31:49,407 INFO    brain.scheduler: job mind_residents success in 85 ms (fire)
+2026-10-26 05:31:50,407 WARNING brain.app: engine verification: engine boot verification unavailable
+2026-10-26 05:31:50,504 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122195, none of them this consumer's; cursor advanced to 3122198 (task 35 Part F.1)
+2026-10-26 05:31:50,505 INFO    brain.scheduler: job mind_presence success in 96 ms (fire)
+2026-10-26 05:31:51,505 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122198, none of them this consumer's; cursor advanced to 3122207 (task 35 Part F.1)
+2026-10-26 05:31:51,506 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:31:52,597 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122207, none of them this consumer's; cursor advanced to 3122210 (task 35 Part F.1)
+2026-10-26 05:31:52,598 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:31:53,661 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122210, none of them this consumer's; cursor advanced to 3122212 (task 35 Part F.1)
+2026-10-26 05:31:53,662 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:31:54,768 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:31:55,918 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122212, none of them this consumer's; cursor advanced to 3122223 (task 35 Part F.1)
+2026-10-26 05:31:55,918 INFO    brain.scheduler: job mind_presence success in 103 ms (fire)
+2026-10-26 05:31:56,975 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122223, none of them this consumer's; cursor advanced to 3122230 (task 35 Part F.1)
+2026-10-26 05:31:56,975 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:31:57,991 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122230, none of them this consumer's; cursor advanced to 3122239 (task 35 Part F.1)
+2026-10-26 05:31:57,991 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:31:59,105 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:31:59,325 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:31:59,325 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:31:59,327 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:32:00,206 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122239, none of them this consumer's; cursor advanced to 3122252 (task 35 Part F.1)
+2026-10-26 05:32:00,206 INFO    brain.scheduler: job mind_presence success in 169 ms (fire)
+2026-10-26 05:32:01,254 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122252, none of them this consumer's; cursor advanced to 3122262 (task 35 Part F.1)
+2026-10-26 05:32:01,254 INFO    brain.scheduler: job mind_presence success in 216 ms (fire)
+2026-10-26 05:32:02,110 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:32:03,111 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:32:04,087 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122262, none of them this consumer's; cursor advanced to 3122273 (task 35 Part F.1)
+2026-10-26 05:32:04,087 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:32:05,146 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:32:06,253 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:07,418 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122273, none of them this consumer's; cursor advanced to 3122279 (task 35 Part F.1)
+2026-10-26 05:32:07,419 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:32:08,526 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122279, none of them this consumer's; cursor advanced to 3122287 (task 35 Part F.1)
+2026-10-26 05:32:08,526 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:32:09,091 INFO    websocket: Websocket connected
+2026-10-26 05:32:09,096 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:32:09,096 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:32:09,096 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:32:09,096 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:32:09,096 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:32:09,328 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:32:09,329 INFO    brain.scheduler: job mind_writeback success in 4 ms (fire)
+2026-10-26 05:32:09,330 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:32:09,350 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:32:09,350 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:32:09,593 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122287, none of them this consumer's; cursor advanced to 3122293 (task 35 Part F.1)
+2026-10-26 05:32:09,593 INFO    brain.scheduler: job mind_presence success in 94 ms (fire)
+2026-10-26 05:32:10,535 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:32:10,575 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122293, none of them this consumer's; cursor advanced to 3122301 (task 35 Part F.1)
+2026-10-26 05:32:10,575 INFO    brain.scheduler: job mind_presence success in 50 ms (fire)
+2026-10-26 05:32:10,620 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:32:10,620 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:32:10,625 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:32:10,629 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:32:10,682 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:32:10,684 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:32:11,671 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:32:11,672 INFO    brain.app: context: prefix warm 1136 ms for session reachy (prompt 21610, cached 20800, 8 completion token(s), 20 tool spec(s) on the request, history 86 turn(s) / 2 block(s), sealed tail True)
+2026-10-26 05:32:11,672 INFO    brain.context.warm_loop: periodic warm: 1136 ms, prompt 21610 / cached 20800, uncached 810 (every 120 s while no voice turn is in flight; 0 open mic(s))
+2026-10-26 05:32:11,715 INFO    brain.scheduler: job mind_presence success in 52 ms (fire)
+2026-10-26 05:32:12,796 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122301, none of them this consumer's; cursor advanced to 3122309 (task 35 Part F.1)
+2026-10-26 05:32:12,797 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:32:13,933 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122309, none of them this consumer's; cursor advanced to 3122313 (task 35 Part F.1)
+2026-10-26 05:32:13,933 INFO    brain.scheduler: job mind_presence success in 78 ms (fire)
+2026-10-26 05:32:15,063 INFO    brain.scheduler: job mind_presence success in 207 ms (fire)
+2026-10-26 05:32:15,931 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122313, none of them this consumer's; cursor advanced to 3122318 (task 35 Part F.1)
+2026-10-26 05:32:15,931 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:32:16,901 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:17,956 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:19,049 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122318, none of them this consumer's; cursor advanced to 3122324 (task 35 Part F.1)
+2026-10-26 05:32:19,049 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:32:19,328 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:32:19,328 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:32:19,330 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:32:20,230 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122324, none of them this consumer's; cursor advanced to 3122330 (task 35 Part F.1)
+2026-10-26 05:32:20,231 INFO    brain.scheduler: job mind_presence success in 95 ms (fire)
+2026-10-26 05:32:21,312 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122330, none of them this consumer's; cursor advanced to 3122336 (task 35 Part F.1)
+2026-10-26 05:32:21,313 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:32:22,411 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:32:23,422 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122336, none of them this consumer's; cursor advanced to 3122349 (task 35 Part F.1)
+2026-10-26 05:32:23,422 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:32:24,459 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:25,572 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:32:26,742 INFO    brain.scheduler: job mind_presence success in 212 ms (fire)
+2026-10-26 05:32:27,632 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122349, none of them this consumer's; cursor advanced to 3122362 (task 35 Part F.1)
+2026-10-26 05:32:27,633 INFO    brain.scheduler: job mind_presence success in 101 ms (fire)
+2026-10-26 05:32:28,580 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122362, none of them this consumer's; cursor advanced to 3122365 (task 35 Part F.1)
+2026-10-26 05:32:28,580 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:29,327 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:32:29,327 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:32:29,329 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:32:29,654 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:32:30,365 INFO    websocket: Websocket connected
+2026-10-26 05:32:30,369 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:32:30,369 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:32:30,369 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:32:30,369 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:32:30,369 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:32:30,739 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122365, none of them this consumer's; cursor advanced to 3122370 (task 35 Part F.1)
+2026-10-26 05:32:30,739 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:32:31,085 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:32:31,085 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:32:31,869 INFO    brain.scheduler: job mind_presence success in 58 ms (fire)
+2026-10-26 05:32:33,008 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122370, none of them this consumer's; cursor advanced to 3122374 (task 35 Part F.1)
+2026-10-26 05:32:33,008 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:32:34,058 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122374, none of them this consumer's; cursor advanced to 3122375 (task 35 Part F.1)
+2026-10-26 05:32:34,059 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:32:35,128 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122375, none of them this consumer's; cursor advanced to 3122382 (task 35 Part F.1)
+2026-10-26 05:32:35,129 INFO    brain.scheduler: job mind_presence success in 63 ms (fire)
+2026-10-26 05:32:36,223 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122382, none of them this consumer's; cursor advanced to 3122387 (task 35 Part F.1)
+2026-10-26 05:32:36,223 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:32:36,872 INFO    brain.scheduler: job mind_inner_life success in 0 ms (fire)
+2026-10-26 05:32:36,873 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:32:37,321 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122387, none of them this consumer's; cursor advanced to 3122389 (task 35 Part F.1)
+2026-10-26 05:32:37,321 INFO    brain.scheduler: job mind_presence success in 169 ms (fire)
+2026-10-26 05:32:38,224 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:32:39,251 INFO    brain.scheduler: job mind_presence success in 95 ms (fire)
+2026-10-26 05:32:39,330 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:32:39,331 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:32:39,333 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:32:40,228 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122389, none of them this consumer's; cursor advanced to 3122396 (task 35 Part F.1)
+2026-10-26 05:32:40,229 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:32:41,311 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122396, none of them this consumer's; cursor advanced to 3122402 (task 35 Part F.1)
+2026-10-26 05:32:41,312 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:32:42,357 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122402, none of them this consumer's; cursor advanced to 3122407 (task 35 Part F.1)
+2026-10-26 05:32:42,358 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:32:43,480 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122407, none of them this consumer's; cursor advanced to 3122420 (task 35 Part F.1)
+2026-10-26 05:32:43,480 INFO    brain.scheduler: job mind_presence success in 85 ms (fire)
+2026-10-26 05:32:44,545 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122420, none of them this consumer's; cursor advanced to 3122423 (task 35 Part F.1)
+2026-10-26 05:32:44,546 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:45,637 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122423, none of them this consumer's; cursor advanced to 3122424 (task 35 Part F.1)
+2026-10-26 05:32:45,637 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:46,778 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122424, none of them this consumer's; cursor advanced to 3122432 (task 35 Part F.1)
+2026-10-26 05:32:46,779 INFO    brain.scheduler: job mind_presence success in 75 ms (fire)
+2026-10-26 05:32:47,893 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122432, none of them this consumer's; cursor advanced to 3122433 (task 35 Part F.1)
+2026-10-26 05:32:47,893 INFO    brain.scheduler: job mind_presence success in 61 ms (fire)
+2026-10-26 05:32:48,917 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122433, none of them this consumer's; cursor advanced to 3122436 (task 35 Part F.1)
+2026-10-26 05:32:48,918 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:32:49,429 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:32:49,429 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:32:49,430 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:32:50,056 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:32:51,154 INFO    brain.scheduler: job mind_presence success in 167 ms (fire)
+2026-10-26 05:32:52,101 INFO    websocket: Websocket connected
+2026-10-26 05:32:52,105 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:32:52,105 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:32:52,105 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:32:52,105 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:32:52,105 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:32:52,196 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122436, none of them this consumer's; cursor advanced to 3122443 (task 35 Part F.1)
+2026-10-26 05:32:52,196 INFO    brain.scheduler: job mind_presence success in 207 ms (fire)
+2026-10-26 05:32:52,357 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:32:52,357 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:32:53,099 INFO    brain.scheduler: job mind_presence success in 106 ms (fire)
+2026-10-26 05:32:54,064 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122443, none of them this consumer's; cursor advanced to 3122447 (task 35 Part F.1)
+2026-10-26 05:32:54,065 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:32:55,038 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122447, none of them this consumer's; cursor advanced to 3122451 (task 35 Part F.1)
+2026-10-26 05:32:55,039 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:56,096 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:57,173 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:32:58,270 INFO    brain.scheduler: job mind_presence success in 63 ms (fire)
+2026-10-26 05:32:59,387 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:32:59,431 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:32:59,432 INFO    brain.scheduler: job mind_writeback success in 4 ms (fire)
+2026-10-26 05:32:59,433 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:33:00,493 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:33:01,633 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122451, none of them this consumer's; cursor advanced to 3122477 (task 35 Part F.1)
+2026-10-26 05:33:01,633 INFO    brain.scheduler: job mind_presence success in 200 ms (fire)
+2026-10-26 05:33:02,504 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122477, none of them this consumer's; cursor advanced to 3122482 (task 35 Part F.1)
+2026-10-26 05:33:02,505 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:33:03,480 INFO    brain.mind_loop: presence: scanned 7 perception row(s) past id 3122482, none of them this consumer's; cursor advanced to 3122498 (task 35 Part F.1)
+2026-10-26 05:33:03,480 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:33:04,533 INFO    brain.scheduler: job mind_presence success in 97 ms (fire)
+2026-10-26 05:33:05,589 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122498, none of them this consumer's; cursor advanced to 3122500 (task 35 Part F.1)
+2026-10-26 05:33:05,590 INFO    brain.scheduler: job mind_presence success in 76 ms (fire)
+2026-10-26 05:33:06,716 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:33:07,846 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122500, none of them this consumer's; cursor advanced to 3122505 (task 35 Part F.1)
+2026-10-26 05:33:07,846 INFO    brain.scheduler: job mind_presence success in 193 ms (fire)
+2026-10-26 05:33:08,697 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122505, none of them this consumer's; cursor advanced to 3122511 (task 35 Part F.1)
+2026-10-26 05:33:08,697 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:33:09,464 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:33:09,464 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:33:09,465 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:33:09,725 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:33:10,751 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:33:11,897 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122511, none of them this consumer's; cursor advanced to 3122520 (task 35 Part F.1)
+2026-10-26 05:33:11,898 INFO    brain.scheduler: job mind_presence success in 212 ms (fire)
+2026-10-26 05:33:12,925 INFO    brain.scheduler: job mind_presence success in 238 ms (fire)
+2026-10-26 05:33:13,384 INFO    websocket: Websocket connected
+2026-10-26 05:33:13,388 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:33:13,388 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:33:13,388 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:33:13,388 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:33:13,388 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:33:13,733 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122520, none of them this consumer's; cursor advanced to 3122529 (task 35 Part F.1)
+2026-10-26 05:33:13,734 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:14,094 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:33:14,094 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:33:14,734 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122529, none of them this consumer's; cursor advanced to 3122536 (task 35 Part F.1)
+2026-10-26 05:33:14,734 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:15,735 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:33:16,763 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:33:18,088 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122536, none of them this consumer's; cursor advanced to 3122547 (task 35 Part F.1)
+2026-10-26 05:33:18,089 INFO    brain.scheduler: job mind_presence success in 329 ms (fire)
+2026-10-26 05:33:18,911 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:33:19,468 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:33:19,468 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:33:19,469 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:33:20,002 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3122547, none of them this consumer's; cursor advanced to 3122558 (task 35 Part F.1)
+2026-10-26 05:33:20,002 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:33:21,091 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:22,199 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122558, none of them this consumer's; cursor advanced to 3122559 (task 35 Part F.1)
+2026-10-26 05:33:22,199 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:33:23,616 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:33:24,622 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122559, none of them this consumer's; cursor advanced to 3122564 (task 35 Part F.1)
+2026-10-26 05:33:24,622 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:33:25,597 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122564, none of them this consumer's; cursor advanced to 3122567 (task 35 Part F.1)
+2026-10-26 05:33:25,597 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:33:26,608 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:27,717 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:33:29,063 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122567, none of them this consumer's; cursor advanced to 3122573 (task 35 Part F.1)
+2026-10-26 05:33:29,064 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:33:29,468 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:33:29,469 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:33:29,470 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:33:30,130 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122573, none of them this consumer's; cursor advanced to 3122577 (task 35 Part F.1)
+2026-10-26 05:33:30,131 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:33:30,562 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 8455, 16 frame(s) held). policy follow, passed 8092 / dropped 364, delivered 8291 / queue-dropped 0 / no-client 1, 9 transition(s), 113 flap(s) not logged
+2026-10-26 05:33:31,179 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122577, none of them this consumer's; cursor advanced to 3122579 (task 35 Part F.1)
+2026-10-26 05:33:31,180 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:32,239 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122579, none of them this consumer's; cursor advanced to 3122583 (task 35 Part F.1)
+2026-10-26 05:33:32,239 INFO    brain.scheduler: job mind_presence success in 54 ms (fire)
+2026-10-26 05:33:33,327 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122583, none of them this consumer's; cursor advanced to 3122588 (task 35 Part F.1)
+2026-10-26 05:33:33,327 INFO    brain.scheduler: job mind_presence success in 78 ms (fire)
+2026-10-26 05:33:34,432 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122588, none of them this consumer's; cursor advanced to 3122593 (task 35 Part F.1)
+2026-10-26 05:33:34,432 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:33:35,112 INFO    websocket: Websocket connected
+2026-10-26 05:33:35,116 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:33:35,116 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:33:35,116 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:33:35,116 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:33:35,116 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:33:35,363 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:33:35,363 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:33:35,511 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122593, none of them this consumer's; cursor advanced to 3122595 (task 35 Part F.1)
+2026-10-26 05:33:35,511 INFO    brain.scheduler: job mind_presence success in 47 ms (fire)
+2026-10-26 05:33:36,593 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122595, none of them this consumer's; cursor advanced to 3122599 (task 35 Part F.1)
+2026-10-26 05:33:36,595 INFO    brain.scheduler: job mind_presence success in 61 ms (fire)
+2026-10-26 05:33:36,827 INFO    brain.body.gaze_relay: gaze feed: relaying -- a target or hold is being relayed to the body (seq 8475, 16 frame(s) held). policy follow, passed 8112 / dropped 364, delivered 8311 / queue-dropped 0 / no-client 1, 10 transition(s), 114 flap(s) not logged
+2026-10-26 05:33:36,874 INFO    brain.scheduler: job mind_inner_life success in 0 ms (fire)
+2026-10-26 05:33:36,875 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:33:37,785 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122599, none of them this consumer's; cursor advanced to 3122600 (task 35 Part F.1)
+2026-10-26 05:33:37,786 INFO    brain.scheduler: job mind_presence success in 251 ms (fire)
+2026-10-26 05:33:38,608 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:33:39,550 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:33:39,550 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:33:39,620 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:33:39,621 INFO    brain.scheduler: job mind_residents success in 73 ms (fire)
+2026-10-26 05:33:40,679 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122600, none of them this consumer's; cursor advanced to 3122617 (task 35 Part F.1)
+2026-10-26 05:33:40,679 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:33:41,780 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122617, none of them this consumer's; cursor advanced to 3122622 (task 35 Part F.1)
+2026-10-26 05:33:41,781 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:33:42,852 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122622, none of them this consumer's; cursor advanced to 3122627 (task 35 Part F.1)
+2026-10-26 05:33:42,853 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:33:43,917 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122627, none of them this consumer's; cursor advanced to 3122634 (task 35 Part F.1)
+2026-10-26 05:33:43,918 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:33:45,106 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122634, none of them this consumer's; cursor advanced to 3122640 (task 35 Part F.1)
+2026-10-26 05:33:45,106 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:33:46,175 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122640, none of them this consumer's; cursor advanced to 3122644 (task 35 Part F.1)
+2026-10-26 05:33:46,175 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:33:47,300 INFO    brain.scheduler: job mind_presence success in 169 ms (fire)
+2026-10-26 05:33:48,176 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:49,176 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:49,551 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:33:49,552 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:33:49,553 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:33:50,181 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122644, none of them this consumer's; cursor advanced to 3122651 (task 35 Part F.1)
+2026-10-26 05:33:50,181 INFO    brain.scheduler: job mind_presence success in 47 ms (fire)
+2026-10-26 05:33:51,207 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:33:51,878 WARNING brain.app: engine verification: engine boot verification unavailable
+2026-10-26 05:33:52,348 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122651, none of them this consumer's; cursor advanced to 3122653 (task 35 Part F.1)
+2026-10-26 05:33:52,349 INFO    brain.scheduler: job mind_presence success in 77 ms (fire)
+2026-10-26 05:33:53,358 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:33:54,387 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122653, none of them this consumer's; cursor advanced to 3122662 (task 35 Part F.1)
+2026-10-26 05:33:54,388 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:55,511 INFO    brain.scheduler: job mind_presence success in 166 ms (fire)
+2026-10-26 05:33:56,377 INFO    websocket: Websocket connected
+2026-10-26 05:33:56,381 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:33:56,381 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:33:56,381 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:33:56,381 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:33:56,381 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:33:56,389 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122662, none of them this consumer's; cursor advanced to 3122671 (task 35 Part F.1)
+2026-10-26 05:33:56,390 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:33:57,101 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:33:57,101 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:33:57,418 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122671, none of them this consumer's; cursor advanced to 3122679 (task 35 Part F.1)
+2026-10-26 05:33:57,418 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:33:58,415 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:33:59,534 INFO    brain.scheduler: job mind_presence success in 92 ms (fire)
+2026-10-26 05:33:59,555 INFO    brain.scheduler: job mind_writeback success in 4 ms (fire)
+2026-10-26 05:33:59,556 INFO    brain.scheduler: job mind_rest_beats success in 5 ms (fire)
+2026-10-26 05:33:59,558 INFO    brain.scheduler: job mind_residents success in 7 ms (fire)
+2026-10-26 05:34:00,602 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:34:01,666 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122679, none of them this consumer's; cursor advanced to 3122686 (task 35 Part F.1)
+2026-10-26 05:34:01,666 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:34:02,778 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:34:03,863 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:34:04,974 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:34:06,039 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122686, none of them this consumer's; cursor advanced to 3122687 (task 35 Part F.1)
+2026-10-26 05:34:06,039 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:07,126 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:34:08,236 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122687, none of them this consumer's; cursor advanced to 3122696 (task 35 Part F.1)
+2026-10-26 05:34:08,236 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:09,366 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122696, none of them this consumer's; cursor advanced to 3122699 (task 35 Part F.1)
+2026-10-26 05:34:09,367 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:34:09,557 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:34:09,558 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+2026-10-26 05:34:09,559 INFO    brain.scheduler: job mind_residents success in 7 ms (fire)
+2026-10-26 05:34:10,425 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122699, none of them this consumer's; cursor advanced to 3122704 (task 35 Part F.1)
+2026-10-26 05:34:10,426 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:34:11,604 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122704, none of them this consumer's; cursor advanced to 3122708 (task 35 Part F.1)
+2026-10-26 05:34:11,727 INFO    brain.scheduler: job mind_presence success in 263 ms (fire)
+2026-10-26 05:34:12,050 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:34:12,099 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:34:12,099 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:34:12,108 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:34:12,115 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:34:12,168 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:34:12,171 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:34:12,681 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122708, none of them this consumer's; cursor advanced to 3122716 (task 35 Part F.1)
+2026-10-26 05:34:12,682 INFO    brain.scheduler: job mind_presence success in 218 ms (fire)
+2026-10-26 05:34:13,054 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:34:13,055 INFO    brain.app: context: prefix warm 1004 ms for session reachy (prompt 21610, cached 20800, 8 completion token(s), 20 tool spec(s) on the request, history 86 turn(s) / 2 block(s), sealed tail True)
+2026-10-26 05:34:13,055 INFO    brain.context.warm_loop: periodic warm: 1004 ms, prompt 21610 / cached 20800, uncached 810 (every 120 s while no voice turn is in flight; 0 open mic(s))
+2026-10-26 05:34:13,510 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:14,532 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122716, none of them this consumer's; cursor advanced to 3122722 (task 35 Part F.1)
+2026-10-26 05:34:14,532 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:34:15,544 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122722, none of them this consumer's; cursor advanced to 3122732 (task 35 Part F.1)
+2026-10-26 05:34:15,545 INFO    brain.scheduler: job mind_presence success in 76 ms (fire)
+2026-10-26 05:34:16,549 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122732, none of them this consumer's; cursor advanced to 3122733 (task 35 Part F.1)
+2026-10-26 05:34:16,549 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:34:17,551 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122733, none of them this consumer's; cursor advanced to 3122741 (task 35 Part F.1)
+2026-10-26 05:34:17,551 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:34:18,133 INFO    websocket: Websocket connected
+2026-10-26 05:34:18,137 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:34:18,137 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:34:18,137 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:34:18,137 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:34:18,137 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:34:18,369 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:34:18,369 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:34:18,620 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:34:19,661 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:34:19,662 INFO    brain.scheduler: job mind_writeback success in 72 ms (fire)
+2026-10-26 05:34:19,664 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122741, none of them this consumer's; cursor advanced to 3122753 (task 35 Part F.1)
+2026-10-26 05:34:19,665 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:34:19,665 INFO    brain.scheduler: job mind_residents success in 75 ms (fire)
+2026-10-26 05:34:20,737 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122753, none of them this consumer's; cursor advanced to 3122756 (task 35 Part F.1)
+2026-10-26 05:34:20,738 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:34:21,930 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122756, none of them this consumer's; cursor advanced to 3122758 (task 35 Part F.1)
+2026-10-26 05:34:21,930 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:34:22,963 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122758, none of them this consumer's; cursor advanced to 3122760 (task 35 Part F.1)
+2026-10-26 05:34:22,964 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:34:24,148 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122760, none of them this consumer's; cursor advanced to 3122764 (task 35 Part F.1)
+2026-10-26 05:34:24,148 INFO    brain.scheduler: job mind_presence success in 256 ms (fire)
+2026-10-26 05:34:24,937 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122764, none of them this consumer's; cursor advanced to 3122771 (task 35 Part F.1)
+2026-10-26 05:34:24,937 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:25,938 INFO    brain.mind_loop: presence: scanned 3 row(s) past id 3122771, consumed 1, spoke nothing; cursor at 3122774
+2026-10-26 05:34:25,939 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:26,951 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122774, none of them this consumer's; cursor advanced to 3122777 (task 35 Part F.1)
+2026-10-26 05:34:26,951 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:34:28,050 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122777, none of them this consumer's; cursor advanced to 3122782 (task 35 Part F.1)
+2026-10-26 05:34:28,050 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:34:29,106 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:34:29,602 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:34:29,603 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:34:29,603 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:34:30,273 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122782, none of them this consumer's; cursor advanced to 3122792 (task 35 Part F.1)
+2026-10-26 05:34:30,274 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:34:31,334 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122792, none of them this consumer's; cursor advanced to 3122800 (task 35 Part F.1)
+2026-10-26 05:34:31,334 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:32,467 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:34:33,608 INFO    brain.scheduler: job mind_presence success in 210 ms (fire)
+2026-10-26 05:34:34,645 INFO    brain.scheduler: job mind_presence success in 245 ms (fire)
+2026-10-26 05:34:35,468 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122800, none of them this consumer's; cursor advanced to 3122808 (task 35 Part F.1)
+2026-10-26 05:34:35,469 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:34:36,446 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122808, none of them this consumer's; cursor advanced to 3122810 (task 35 Part F.1)
+2026-10-26 05:34:36,447 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:34:36,884 INFO    brain.scheduler: job mind_inner_life success in 0 ms (fire)
+2026-10-26 05:34:36,884 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:34:37,525 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:34:38,608 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:39,383 INFO    websocket: Websocket connected
+2026-10-26 05:34:39,386 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:34:39,386 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:34:39,386 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:34:39,387 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:34:39,387 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:34:39,697 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:34:39,698 INFO    brain.scheduler: job mind_rest_beats success in 59 ms (fire)
+2026-10-26 05:34:39,699 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:34:39,708 INFO    brain.scheduler: job mind_residents success in 69 ms (fire)
+2026-10-26 05:34:40,110 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:34:40,110 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:34:40,818 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:34:41,957 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:34:42,941 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122810, none of them this consumer's; cursor advanced to 3122836 (task 35 Part F.1)
+2026-10-26 05:34:42,942 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:44,054 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122836, none of them this consumer's; cursor advanced to 3122840 (task 35 Part F.1)
+2026-10-26 05:34:44,055 INFO    brain.scheduler: job mind_presence success in 47 ms (fire)
+2026-10-26 05:34:45,116 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3122840, none of them this consumer's; cursor advanced to 3122846 (task 35 Part F.1)
+2026-10-26 05:34:45,116 INFO    brain.scheduler: job mind_presence success in 54 ms (fire)
+2026-10-26 05:34:46,281 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122846, none of them this consumer's; cursor advanced to 3122849 (task 35 Part F.1)
+2026-10-26 05:34:46,282 INFO    brain.scheduler: job mind_presence success in 217 ms (fire)
+2026-10-26 05:34:47,147 INFO    brain.scheduler: job mind_presence success in 81 ms (fire)
+2026-10-26 05:34:48,138 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122849, none of them this consumer's; cursor advanced to 3122855 (task 35 Part F.1)
+2026-10-26 05:34:48,138 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:34:49,111 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122855, none of them this consumer's; cursor advanced to 3122860 (task 35 Part F.1)
+2026-10-26 05:34:49,111 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:49,642 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:34:49,643 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:34:49,644 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:34:50,132 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122860, none of them this consumer's; cursor advanced to 3122864 (task 35 Part F.1)
+2026-10-26 05:34:50,133 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:34:51,201 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122864, none of them this consumer's; cursor advanced to 3122872 (task 35 Part F.1)
+2026-10-26 05:34:51,201 INFO    brain.scheduler: job mind_presence success in 48 ms (fire)
+2026-10-26 05:34:52,294 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122872, none of them this consumer's; cursor advanced to 3122879 (task 35 Part F.1)
+2026-10-26 05:34:52,294 INFO    brain.scheduler: job mind_presence success in 90 ms (fire)
+2026-10-26 05:34:53,341 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122879, none of them this consumer's; cursor advanced to 3122881 (task 35 Part F.1)
+2026-10-26 05:34:53,342 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:34:54,452 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122881, none of them this consumer's; cursor advanced to 3122884 (task 35 Part F.1)
+2026-10-26 05:34:54,452 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:34:55,540 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122884, none of them this consumer's; cursor advanced to 3122889 (task 35 Part F.1)
+2026-10-26 05:34:55,540 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:34:56,642 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:34:57,804 INFO    brain.scheduler: job mind_presence success in 92 ms (fire)
+2026-10-26 05:34:58,872 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:34:59,643 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:34:59,645 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:34:59,646 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:34:59,941 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:35:01,052 INFO    brain.scheduler: job mind_presence success in 61 ms (fire)
+2026-10-26 05:35:01,126 INFO    websocket: Websocket connected
+2026-10-26 05:35:01,130 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:35:01,130 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:35:01,130 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:35:01,130 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:35:01,130 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:35:01,375 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:35:01,375 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:35:02,185 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122889, none of them this consumer's; cursor advanced to 3122910 (task 35 Part F.1)
+2026-10-26 05:35:02,185 INFO    brain.scheduler: job mind_presence success in 194 ms (fire)
+2026-10-26 05:35:03,062 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122910, none of them this consumer's; cursor advanced to 3122914 (task 35 Part F.1)
+2026-10-26 05:35:03,062 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:35:04,063 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:35:05,071 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122914, none of them this consumer's; cursor advanced to 3122917 (task 35 Part F.1)
+2026-10-26 05:35:05,071 INFO    brain.scheduler: job mind_presence success in 63 ms (fire)
+2026-10-26 05:35:06,133 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122917, none of them this consumer's; cursor advanced to 3122924 (task 35 Part F.1)
+2026-10-26 05:35:06,133 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:35:07,144 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122924, none of them this consumer's; cursor advanced to 3122931 (task 35 Part F.1)
+2026-10-26 05:35:07,144 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:35:08,263 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122931, none of them this consumer's; cursor advanced to 3122939 (task 35 Part F.1)
+2026-10-26 05:35:08,264 INFO    brain.scheduler: job mind_presence success in 164 ms (fire)
+2026-10-26 05:35:09,146 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122939, none of them this consumer's; cursor advanced to 3122942 (task 35 Part F.1)
+2026-10-26 05:35:09,146 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:35:09,644 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:35:09,644 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:35:09,646 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:35:10,145 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3122942, none of them this consumer's; cursor advanced to 3122944 (task 35 Part F.1)
+2026-10-26 05:35:10,146 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:35:11,171 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122944, none of them this consumer's; cursor advanced to 3122947 (task 35 Part F.1)
+2026-10-26 05:35:11,172 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:35:12,251 INFO    brain.scheduler: job mind_presence success in 78 ms (fire)
+2026-10-26 05:35:13,378 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122947, none of them this consumer's; cursor advanced to 3122955 (task 35 Part F.1)
+2026-10-26 05:35:13,379 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:35:14,410 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3122955, none of them this consumer's; cursor advanced to 3122962 (task 35 Part F.1)
+2026-10-26 05:35:14,410 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:35:15,511 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:35:16,606 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:35:17,750 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122962, none of them this consumer's; cursor advanced to 3122971 (task 35 Part F.1)
+2026-10-26 05:35:17,750 INFO    brain.scheduler: job mind_presence success in 96 ms (fire)
+2026-10-26 05:35:18,827 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122971, none of them this consumer's; cursor advanced to 3122974 (task 35 Part F.1)
+2026-10-26 05:35:18,828 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:35:19,647 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:35:19,647 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:35:19,649 INFO    brain.scheduler: job mind_residents success in 6 ms (fire)
+2026-10-26 05:35:19,914 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122974, none of them this consumer's; cursor advanced to 3122983 (task 35 Part F.1)
+2026-10-26 05:35:19,914 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:35:21,060 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122983, none of them this consumer's; cursor advanced to 3122987 (task 35 Part F.1)
+2026-10-26 05:35:21,061 INFO    brain.scheduler: job mind_presence success in 191 ms (fire)
+2026-10-26 05:35:21,914 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122987, none of them this consumer's; cursor advanced to 3122992 (task 35 Part F.1)
+2026-10-26 05:35:21,915 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:35:22,392 INFO    websocket: Websocket connected
+2026-10-26 05:35:22,396 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:35:22,396 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:35:22,396 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:35:22,396 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:35:22,396 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:35:22,934 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122992, none of them this consumer's; cursor advanced to 3122999 (task 35 Part F.1)
+2026-10-26 05:35:22,935 INFO    brain.scheduler: job mind_presence success in 63 ms (fire)
+2026-10-26 05:35:23,119 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:35:23,119 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:35:23,951 INFO    brain.scheduler: job mind_presence success in 77 ms (fire)
+2026-10-26 05:35:24,982 INFO    brain.scheduler: job mind_presence success in 63 ms (fire)
+2026-10-26 05:35:26,070 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3122999, none of them this consumer's; cursor advanced to 3123019 (task 35 Part F.1)
+2026-10-26 05:35:26,071 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:35:27,162 INFO    brain.scheduler: job mind_presence success in 164 ms (fire)
+2026-10-26 05:35:28,043 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123019, none of them this consumer's; cursor advanced to 3123032 (task 35 Part F.1)
+2026-10-26 05:35:28,043 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:35:29,075 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:35:29,648 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:35:29,649 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:35:29,650 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:35:30,068 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123032, none of them this consumer's; cursor advanced to 3123038 (task 35 Part F.1)
+2026-10-26 05:35:30,068 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:35:31,187 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:35:32,224 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123038, none of them this consumer's; cursor advanced to 3123044 (task 35 Part F.1)
+2026-10-26 05:35:32,225 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:35:33,331 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123044, none of them this consumer's; cursor advanced to 3123047 (task 35 Part F.1)
+2026-10-26 05:35:33,331 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:35:34,425 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123047, none of them this consumer's; cursor advanced to 3123053 (task 35 Part F.1)
+2026-10-26 05:35:34,426 INFO    brain.scheduler: job mind_presence success in 164 ms (fire)
+2026-10-26 05:35:35,334 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123053, none of them this consumer's; cursor advanced to 3123054 (task 35 Part F.1)
+2026-10-26 05:35:35,335 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:35:36,453 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123054, none of them this consumer's; cursor advanced to 3123057 (task 35 Part F.1)
+2026-10-26 05:35:36,463 INFO    brain.scheduler: job mind_presence success in 85 ms (fire)
+2026-10-26 05:35:36,846 INFO    brain.scheduler: job social_interpret success in 395 ms (fire)
+2026-10-26 05:35:36,925 INFO    brain.scheduler: job mind_drives success in 399 ms (fire)
+2026-10-26 05:35:37,141 INFO    brain.scheduler: job mind_agenda success in 476 ms (fire)
+2026-10-26 05:35:37,155 INFO    brain.scheduler: job mind_curiosity_decay success in 705 ms (fire)
+2026-10-26 05:35:37,155 INFO    brain.scheduler: job mind_inner_life success in 2 ms (fire)
+2026-10-26 05:35:37,157 INFO    brain.scheduler: job mind_soma success in 706 ms (fire)
+2026-10-26 05:35:37,163 INFO    brain.scheduler: job mind_rhythm success in 10 ms (fire)
+2026-10-26 05:35:37,437 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123057, none of them this consumer's; cursor advanced to 3123065 (task 35 Part F.1)
+2026-10-26 05:35:37,438 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:35:37,816 INFO    httpx: HTTP Request: POST http://192.168.88.3:8004/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:35:37,892 INFO    brain.scheduler: job mind_predict success in 1442 ms (fire)
+2026-10-26 05:35:38,416 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123065, none of them this consumer's; cursor advanced to 3123076 (task 35 Part F.1)
+2026-10-26 05:35:38,416 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:35:38,846 INFO    brain.scheduler: job integration_roon success in 5 ms (fire)
+2026-10-26 05:35:39,060 INFO    httpx: HTTP Request: GET http://homeassistant.local:8123/api/ "HTTP/1.1 200 OK"
+2026-10-26 05:35:39,061 INFO    brain.scheduler: job integration_home_assistant success in 207 ms (fire)
+2026-10-26 05:35:39,421 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:35:39,745 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:35:39,745 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:35:39,746 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:35:39,903 INFO    httpx: HTTP Request: GET https://www.cbc.ca/webfeed/rss/rss-canada-britishcolumbia "HTTP/1.1 200 OK"
+2026-10-26 05:35:39,904 INFO    brain.scheduler: job integration_briefing success in 103 ms (fire)
+2026-10-26 05:35:40,419 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123076, none of them this consumer's; cursor advanced to 3123087 (task 35 Part F.1)
+2026-10-26 05:35:40,419 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:35:41,503 INFO    brain.scheduler: job mind_presence success in 119 ms (fire)
+2026-10-26 05:35:42,532 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123087, none of them this consumer's; cursor advanced to 3123096 (task 35 Part F.1)
+2026-10-26 05:35:42,533 INFO    brain.scheduler: job mind_presence success in 63 ms (fire)
+2026-10-26 05:35:43,666 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123096, none of them this consumer's; cursor advanced to 3123099 (task 35 Part F.1)
+2026-10-26 05:35:43,678 INFO    brain.scheduler: job mind_presence success in 86 ms (fire)
+2026-10-26 05:35:44,151 INFO    websocket: Websocket connected
+2026-10-26 05:35:44,155 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:35:44,155 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:35:44,155 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:35:44,155 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:35:44,155 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:35:44,382 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:35:44,382 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:35:44,689 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123099, none of them this consumer's; cursor advanced to 3123103 (task 35 Part F.1)
+2026-10-26 05:35:44,689 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:35:45,728 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123103, none of them this consumer's; cursor advanced to 3123110 (task 35 Part F.1)
+2026-10-26 05:35:45,728 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:35:46,831 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123110, none of them this consumer's; cursor advanced to 3123111 (task 35 Part F.1)
+2026-10-26 05:35:46,832 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:35:48,004 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123111, none of them this consumer's; cursor advanced to 3123115 (task 35 Part F.1)
+2026-10-26 05:35:48,005 INFO    brain.scheduler: job mind_presence success in 243 ms (fire)
+2026-10-26 05:35:48,862 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123115, none of them this consumer's; cursor advanced to 3123120 (task 35 Part F.1)
+2026-10-26 05:35:48,862 INFO    brain.scheduler: job mind_presence success in 97 ms (fire)
+2026-10-26 05:35:49,747 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:35:49,748 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:35:49,749 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:35:49,865 INFO    brain.scheduler: job mind_presence success in 99 ms (fire)
+2026-10-26 05:35:50,812 INFO    brain.mind_loop: presence: scanned 7 perception row(s) past id 3123120, none of them this consumer's; cursor advanced to 3123134 (task 35 Part F.1)
+2026-10-26 05:35:50,813 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:35:50,916 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 9541, 16 frame(s) held). policy follow, passed 9140 / dropped 402, delivered 9366 / queue-dropped 0 / no-client 1, 11 transition(s), 128 flap(s) not logged
+2026-10-26 05:35:51,821 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:35:52,998 INFO    brain.mind_loop: presence: scanned 7 perception row(s) past id 3123134, none of them this consumer's; cursor advanced to 3123142 (task 35 Part F.1)
+2026-10-26 05:35:52,998 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:35:53,032 WARNING brain.app: engine verification: engine boot verification unavailable
+2026-10-26 05:35:54,178 INFO    brain.scheduler: job mind_presence success in 224 ms (fire)
+2026-10-26 05:35:55,025 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:35:55,999 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123142, none of them this consumer's; cursor advanced to 3123149 (task 35 Part F.1)
+2026-10-26 05:35:55,999 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:35:57,000 INFO    brain.mind_loop: presence: scanned 2 row(s) past id 3123149, consumed 1, spoke nothing; cursor at 3123151
+2026-10-26 05:35:57,000 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:35:57,635 INFO    brain.body.gaze_relay: gaze feed: relaying -- a target or hold is being relayed to the body (seq 9556, 16 frame(s) held). policy follow, passed 9142 / dropped 415, delivered 9368 / queue-dropped 0 / no-client 1, 12 transition(s), 129 flap(s) not logged
+2026-10-26 05:35:58,155 INFO    brain.mind_loop: presence: scanned 7 perception row(s) past id 3123151, none of them this consumer's; cursor advanced to 3123159 (task 35 Part F.1)
+2026-10-26 05:35:58,156 INFO    brain.scheduler: job mind_presence success in 154 ms (fire)
+2026-10-26 05:35:59,139 INFO    brain.scheduler: job mind_presence success in 76 ms (fire)
+2026-10-26 05:35:59,751 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:35:59,752 INFO    brain.scheduler: job mind_writeback success in 6 ms (fire)
+2026-10-26 05:35:59,753 INFO    brain.scheduler: job mind_residents success in 7 ms (fire)
+2026-10-26 05:36:00,307 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123159, none of them this consumer's; cursor advanced to 3123163 (task 35 Part F.1)
+2026-10-26 05:36:00,308 INFO    brain.scheduler: job mind_presence success in 106 ms (fire)
+2026-10-26 05:36:01,416 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:36:02,512 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123163, none of them this consumer's; cursor advanced to 3123165 (task 35 Part F.1)
+2026-10-26 05:36:02,513 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:36:03,612 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123165, none of them this consumer's; cursor advanced to 3123172 (task 35 Part F.1)
+2026-10-26 05:36:03,612 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:36:04,681 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:36:05,401 INFO    websocket: Websocket connected
+2026-10-26 05:36:05,405 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:36:05,405 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:36:05,405 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:36:05,405 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:36:05,405 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:36:05,840 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123172, none of them this consumer's; cursor advanced to 3123178 (task 35 Part F.1)
+2026-10-26 05:36:05,841 INFO    brain.scheduler: job mind_presence success in 75 ms (fire)
+2026-10-26 05:36:06,136 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:36:06,136 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:36:06,953 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123178, none of them this consumer's; cursor advanced to 3123183 (task 35 Part F.1)
+2026-10-26 05:36:06,953 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:36:08,027 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:36:09,094 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123183, none of them this consumer's; cursor advanced to 3123190 (task 35 Part F.1)
+2026-10-26 05:36:09,095 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:36:09,749 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:36:09,749 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:36:09,751 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:36:10,248 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123190, none of them this consumer's; cursor advanced to 3123193 (task 35 Part F.1)
+2026-10-26 05:36:10,248 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:36:11,268 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123193, none of them this consumer's; cursor advanced to 3123198 (task 35 Part F.1)
+2026-10-26 05:36:11,269 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:36:12,404 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123198, none of them this consumer's; cursor advanced to 3123200 (task 35 Part F.1)
+2026-10-26 05:36:12,405 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:36:13,286 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:36:13,340 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:36:13,350 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:36:13,360 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:36:13,403 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:36:13,459 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:36:13,459 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:36:13,522 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123200, none of them this consumer's; cursor advanced to 3123207 (task 35 Part F.1)
+2026-10-26 05:36:13,523 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:36:14,419 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:36:14,421 INFO    brain.app: context: prefix warm 1133 ms for session reachy (prompt 21610, cached 20800, 8 completion token(s), 20 tool spec(s) on the request, history 86 turn(s) / 2 block(s), sealed tail True)
+2026-10-26 05:36:14,421 INFO    brain.context.warm_loop: periodic warm: 1133 ms, prompt 21610 / cached 20800, uncached 810 (every 120 s while no voice turn is in flight; 0 open mic(s))
+2026-10-26 05:36:14,684 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123207, none of them this consumer's; cursor advanced to 3123216 (task 35 Part F.1)
+2026-10-26 05:36:14,684 INFO    brain.scheduler: job mind_presence success in 100 ms (fire)
+2026-10-26 05:36:15,751 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123216, none of them this consumer's; cursor advanced to 3123220 (task 35 Part F.1)
+2026-10-26 05:36:15,751 INFO    brain.scheduler: job mind_presence success in 166 ms (fire)
+2026-10-26 05:36:16,629 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123220, none of them this consumer's; cursor advanced to 3123227 (task 35 Part F.1)
+2026-10-26 05:36:16,630 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:36:17,646 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123227, none of them this consumer's; cursor advanced to 3123234 (task 35 Part F.1)
+2026-10-26 05:36:17,646 INFO    brain.scheduler: job mind_presence success in 59 ms (fire)
+2026-10-26 05:36:18,686 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123234, none of them this consumer's; cursor advanced to 3123236 (task 35 Part F.1)
+2026-10-26 05:36:18,687 INFO    brain.scheduler: job mind_presence success in 99 ms (fire)
+2026-10-26 05:36:19,697 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123236, none of them this consumer's; cursor advanced to 3123239 (task 35 Part F.1)
+2026-10-26 05:36:19,697 INFO    brain.scheduler: job mind_presence success in 99 ms (fire)
+2026-10-26 05:36:19,757 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:36:19,759 INFO    brain.scheduler: job mind_writeback success in 9 ms (fire)
+2026-10-26 05:36:19,760 INFO    brain.scheduler: job mind_residents success in 11 ms (fire)
+2026-10-26 05:36:20,680 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:36:21,747 INFO    brain.mind_loop: presence: scanned 6 perception row(s) past id 3123239, none of them this consumer's; cursor advanced to 3123250 (task 35 Part F.1)
+2026-10-26 05:36:21,748 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:36:22,855 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123250, none of them this consumer's; cursor advanced to 3123252 (task 35 Part F.1)
+2026-10-26 05:36:22,855 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:36:24,060 INFO    brain.scheduler: job mind_presence success in 92 ms (fire)
+2026-10-26 05:36:25,142 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:36:26,225 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123252, none of them this consumer's; cursor advanced to 3123258 (task 35 Part F.1)
+2026-10-26 05:36:26,226 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:36:27,164 INFO    websocket: Websocket connected
+2026-10-26 05:36:27,170 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:36:27,170 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:36:27,170 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:36:27,170 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:36:27,170 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:36:27,245 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123258, none of them this consumer's; cursor advanced to 3123262 (task 35 Part F.1)
+2026-10-26 05:36:27,246 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:36:27,391 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:36:27,391 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:36:28,368 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123262, none of them this consumer's; cursor advanced to 3123263 (task 35 Part F.1)
+2026-10-26 05:36:28,368 INFO    brain.scheduler: job mind_presence success in 168 ms (fire)
+2026-10-26 05:36:29,246 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:36:30,155 INFO    brain.scheduler: job mind_writeback success in 387 ms (fire)
+2026-10-26 05:36:30,155 INFO    brain.scheduler: job mind_rest_beats success in 388 ms (fire)
+2026-10-26 05:36:30,157 INFO    brain.scheduler: job mind_residents success in 389 ms (fire)
+2026-10-26 05:36:30,273 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123263, none of them this consumer's; cursor advanced to 3123266 (task 35 Part F.1)
+2026-10-26 05:36:30,274 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:36:31,274 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123266, none of them this consumer's; cursor advanced to 3123271 (task 35 Part F.1)
+2026-10-26 05:36:31,275 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:36:32,270 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:36:33,297 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123271, none of them this consumer's; cursor advanced to 3123280 (task 35 Part F.1)
+2026-10-26 05:36:33,297 INFO    brain.scheduler: job mind_presence success in 75 ms (fire)
+2026-10-26 05:36:34,299 INFO    brain.scheduler: job mind_presence success in 49 ms (fire)
+2026-10-26 05:36:35,555 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123280, none of them this consumer's; cursor advanced to 3123293 (task 35 Part F.1)
+2026-10-26 05:36:35,555 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:36:36,613 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123293, none of them this consumer's; cursor advanced to 3123298 (task 35 Part F.1)
+2026-10-26 05:36:36,614 INFO    brain.scheduler: job mind_presence success in 103 ms (fire)
+2026-10-26 05:36:37,155 INFO    brain.scheduler: job mind_inner_life success in 1 ms (fire)
+2026-10-26 05:36:37,155 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:36:37,651 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123298, none of them this consumer's; cursor advanced to 3123303 (task 35 Part F.1)
+2026-10-26 05:36:37,651 INFO    brain.scheduler: job mind_presence success in 95 ms (fire)
+2026-10-26 05:36:38,646 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123303, none of them this consumer's; cursor advanced to 3123307 (task 35 Part F.1)
+2026-10-26 05:36:38,646 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:36:39,754 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123307, none of them this consumer's; cursor advanced to 3123309 (task 35 Part F.1)
+2026-10-26 05:36:39,754 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:36:39,772 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:36:39,772 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:36:39,773 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:36:40,878 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:36:41,945 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123309, none of them this consumer's; cursor advanced to 3123314 (task 35 Part F.1)
+2026-10-26 05:36:41,945 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:36:42,445 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 9913, 16 frame(s) held). policy follow, passed 9482 / dropped 432, delivered 9717 / queue-dropped 0 / no-client 1, 13 transition(s), 131 flap(s) not logged
+2026-10-26 05:36:43,111 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123314, none of them this consumer's; cursor advanced to 3123318 (task 35 Part F.1)
+2026-10-26 05:36:43,112 INFO    brain.scheduler: job mind_presence success in 78 ms (fire)
+2026-10-26 05:36:44,184 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123318, none of them this consumer's; cursor advanced to 3123325 (task 35 Part F.1)
+2026-10-26 05:36:44,184 INFO    brain.scheduler: job mind_presence success in 100 ms (fire)
+2026-10-26 05:36:45,266 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123325, none of them this consumer's; cursor advanced to 3123330 (task 35 Part F.1)
+2026-10-26 05:36:45,266 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:36:46,355 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123330, none of them this consumer's; cursor advanced to 3123334 (task 35 Part F.1)
+2026-10-26 05:36:46,356 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:36:47,451 INFO    brain.scheduler: job mind_presence success in 166 ms (fire)
+2026-10-26 05:36:48,406 INFO    websocket: Websocket connected
+2026-10-26 05:36:48,410 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:36:48,410 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:36:48,410 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:36:48,410 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:36:48,410 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:36:48,492 INFO    brain.mind_loop: presence: scanned 2 row(s) past id 3123334, consumed 1, spoke nothing; cursor at 3123336
+2026-10-26 05:36:48,493 INFO    brain.scheduler: job mind_presence success in 207 ms (fire)
+2026-10-26 05:36:49,111 INFO    brain.body.gaze_relay: gaze feed: relaying -- a target or hold is being relayed to the body (seq 9935, 16 frame(s) held). policy follow, passed 9503 / dropped 433, delivered 9738 / queue-dropped 0 / no-client 1, 14 transition(s), 133 flap(s) not logged
+2026-10-26 05:36:49,155 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:36:49,155 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:36:49,362 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123336, none of them this consumer's; cursor advanced to 3123341 (task 35 Part F.1)
+2026-10-26 05:36:49,363 INFO    brain.scheduler: job mind_presence success in 76 ms (fire)
+2026-10-26 05:36:49,773 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:36:49,774 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:36:49,775 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:36:50,355 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:36:51,479 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123341, none of them this consumer's; cursor advanced to 3123347 (task 35 Part F.1)
+2026-10-26 05:36:51,479 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:36:52,530 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123347, none of them this consumer's; cursor advanced to 3123354 (task 35 Part F.1)
+2026-10-26 05:36:52,530 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:36:53,591 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123354, none of them this consumer's; cursor advanced to 3123357 (task 35 Part F.1)
+2026-10-26 05:36:53,591 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:36:54,770 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123357, none of them this consumer's; cursor advanced to 3123361 (task 35 Part F.1)
+2026-10-26 05:36:54,770 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:36:55,844 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123361, none of them this consumer's; cursor advanced to 3123363 (task 35 Part F.1)
+2026-10-26 05:36:55,845 INFO    brain.scheduler: job mind_presence success in 103 ms (fire)
+2026-10-26 05:36:56,867 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123363, none of them this consumer's; cursor advanced to 3123369 (task 35 Part F.1)
+2026-10-26 05:36:56,868 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:36:57,898 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123369, none of them this consumer's; cursor advanced to 3123376 (task 35 Part F.1)
+2026-10-26 05:36:57,898 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:36:58,988 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:36:59,773 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:36:59,774 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:36:59,774 INFO    brain.scheduler: job mind_residents success in 2 ms (fire)
+2026-10-26 05:37:00,094 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:37:01,158 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123376, none of them this consumer's; cursor advanced to 3123384 (task 35 Part F.1)
+2026-10-26 05:37:01,158 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:37:02,267 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:37:03,334 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123384, none of them this consumer's; cursor advanced to 3123397 (task 35 Part F.1)
+2026-10-26 05:37:03,334 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:37:04,308 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123397, none of them this consumer's; cursor advanced to 3123404 (task 35 Part F.1)
+2026-10-26 05:37:04,308 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:37:05,353 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:06,422 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123404, none of them this consumer's; cursor advanced to 3123412 (task 35 Part F.1)
+2026-10-26 05:37:06,422 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:37:07,774 INFO    brain.scheduler: job mind_presence success in 97 ms (fire)
+2026-10-26 05:37:08,773 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123412, none of them this consumer's; cursor advanced to 3123426 (task 35 Part F.1)
+2026-10-26 05:37:08,774 INFO    brain.scheduler: job mind_presence success in 96 ms (fire)
+2026-10-26 05:37:09,837 INFO    brain.scheduler: job mind_rest_beats success in 5 ms (fire)
+2026-10-26 05:37:09,837 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+2026-10-26 05:37:09,840 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123426, none of them this consumer's; cursor advanced to 3123427 (task 35 Part F.1)
+2026-10-26 05:37:09,840 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:37:09,841 INFO    brain.scheduler: job mind_residents success in 9 ms (fire)
+2026-10-26 05:37:10,230 INFO    websocket: Websocket connected
+2026-10-26 05:37:10,234 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:37:10,234 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:37:10,234 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:37:10,234 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:37:10,234 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:37:10,399 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:37:10,399 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:37:10,885 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123427, none of them this consumer's; cursor advanced to 3123430 (task 35 Part F.1)
+2026-10-26 05:37:10,885 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:11,983 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123430, none of them this consumer's; cursor advanced to 3123435 (task 35 Part F.1)
+2026-10-26 05:37:11,983 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:13,037 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123435, none of them this consumer's; cursor advanced to 3123441 (task 35 Part F.1)
+2026-10-26 05:37:13,037 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:37:14,162 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123441, none of them this consumer's; cursor advanced to 3123449 (task 35 Part F.1)
+2026-10-26 05:37:14,163 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:37:15,238 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123449, none of them this consumer's; cursor advanced to 3123458 (task 35 Part F.1)
+2026-10-26 05:37:15,239 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:37:16,381 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123458, none of them this consumer's; cursor advanced to 3123462 (task 35 Part F.1)
+2026-10-26 05:37:16,382 INFO    brain.scheduler: job mind_presence success in 213 ms (fire)
+2026-10-26 05:37:17,213 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123462, none of them this consumer's; cursor advanced to 3123467 (task 35 Part F.1)
+2026-10-26 05:37:17,214 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:18,214 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123467, none of them this consumer's; cursor advanced to 3123470 (task 35 Part F.1)
+2026-10-26 05:37:18,214 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:37:19,217 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:19,793 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:37:19,794 INFO    brain.scheduler: job mind_rest_beats success in 5 ms (fire)
+2026-10-26 05:37:19,795 INFO    brain.scheduler: job mind_residents success in 6 ms (fire)
+2026-10-26 05:37:20,274 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123470, none of them this consumer's; cursor advanced to 3123476 (task 35 Part F.1)
+2026-10-26 05:37:20,275 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:37:21,376 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123476, none of them this consumer's; cursor advanced to 3123479 (task 35 Part F.1)
+2026-10-26 05:37:21,376 INFO    brain.scheduler: job mind_presence success in 91 ms (fire)
+2026-10-26 05:37:22,448 INFO    brain.scheduler: job mind_presence success in 97 ms (fire)
+2026-10-26 05:37:23,592 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123479, none of them this consumer's; cursor advanced to 3123489 (task 35 Part F.1)
+2026-10-26 05:37:23,592 INFO    brain.scheduler: job mind_presence success in 76 ms (fire)
+2026-10-26 05:37:24,589 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123489, none of them this consumer's; cursor advanced to 3123493 (task 35 Part F.1)
+2026-10-26 05:37:24,589 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:25,746 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 10219, 16 frame(s) held). policy follow, passed 9785 / dropped 435, delivered 10023 / queue-dropped 0 / no-client 1, 15 transition(s), 138 flap(s) not logged
+2026-10-26 05:37:25,774 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123493, none of them this consumer's; cursor advanced to 3123497 (task 35 Part F.1)
+2026-10-26 05:37:25,775 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:37:26,857 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123497, none of them this consumer's; cursor advanced to 3123498 (task 35 Part F.1)
+2026-10-26 05:37:26,858 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:37:27,957 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:37:29,021 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123498, none of them this consumer's; cursor advanced to 3123501 (task 35 Part F.1)
+2026-10-26 05:37:29,021 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:29,793 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:37:29,793 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:37:29,795 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:37:30,136 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:37:30,911 INFO    brain.body.gaze_relay: gaze feed: relaying -- a target or hold is being relayed to the body (seq 10233, 16 frame(s) held). policy follow, passed 9799 / dropped 435, delivered 10037 / queue-dropped 0 / no-client 1, 16 transition(s), 139 flap(s) not logged
+2026-10-26 05:37:31,248 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123501, none of them this consumer's; cursor advanced to 3123506 (task 35 Part F.1)
+2026-10-26 05:37:31,248 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:37:31,417 INFO    websocket: Websocket connected
+2026-10-26 05:37:31,423 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:37:31,423 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:37:31,423 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:37:31,423 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:37:31,423 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:37:32,225 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:37:32,225 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:37:32,285 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:33,334 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123506, none of them this consumer's; cursor advanced to 3123518 (task 35 Part F.1)
+2026-10-26 05:37:33,334 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:34,493 INFO    brain.scheduler: job mind_presence success in 202 ms (fire)
+2026-10-26 05:37:35,363 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:37:36,361 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:37:37,169 INFO    brain.scheduler: job mind_inner_life success in 0 ms (fire)
+2026-10-26 05:37:37,170 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:37:37,343 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123518, none of them this consumer's; cursor advanced to 3123533 (task 35 Part F.1)
+2026-10-26 05:37:37,343 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:37:38,371 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:37:39,453 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123533, none of them this consumer's; cursor advanced to 3123534 (task 35 Part F.1)
+2026-10-26 05:37:39,454 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:39,927 INFO    brain.scheduler: job mind_writeback success in 135 ms (fire)
+2026-10-26 05:37:39,927 INFO    brain.scheduler: job mind_rest_beats success in 135 ms (fire)
+2026-10-26 05:37:39,928 INFO    brain.scheduler: job mind_residents success in 136 ms (fire)
+2026-10-26 05:37:40,609 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123534, none of them this consumer's; cursor advanced to 3123542 (task 35 Part F.1)
+2026-10-26 05:37:40,609 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:37:41,702 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123542, none of them this consumer's; cursor advanced to 3123546 (task 35 Part F.1)
+2026-10-26 05:37:41,703 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:37:42,737 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:37:43,798 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123546, none of them this consumer's; cursor advanced to 3123564 (task 35 Part F.1)
+2026-10-26 05:37:43,798 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:44,924 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123564, none of them this consumer's; cursor advanced to 3123569 (task 35 Part F.1)
+2026-10-26 05:37:44,924 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:37:46,021 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123569, none of them this consumer's; cursor advanced to 3123573 (task 35 Part F.1)
+2026-10-26 05:37:46,022 INFO    brain.scheduler: job mind_presence success in 167 ms (fire)
+2026-10-26 05:37:47,065 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123573, none of them this consumer's; cursor advanced to 3123575 (task 35 Part F.1)
+2026-10-26 05:37:47,065 INFO    brain.scheduler: job mind_presence success in 209 ms (fire)
+2026-10-26 05:37:47,926 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:37:48,954 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123575, none of them this consumer's; cursor advanced to 3123583 (task 35 Part F.1)
+2026-10-26 05:37:48,954 INFO    brain.scheduler: job mind_presence success in 96 ms (fire)
+2026-10-26 05:37:49,912 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:37:49,912 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:37:49,957 INFO    brain.scheduler: job mind_residents success in 46 ms (fire)
+2026-10-26 05:37:49,957 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123583, none of them this consumer's; cursor advanced to 3123593 (task 35 Part F.1)
+2026-10-26 05:37:49,957 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:37:51,106 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123593, none of them this consumer's; cursor advanced to 3123596 (task 35 Part F.1)
+2026-10-26 05:37:51,106 INFO    brain.scheduler: job mind_presence success in 193 ms (fire)
+2026-10-26 05:37:51,958 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:37:53,011 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123596, none of them this consumer's; cursor advanced to 3123599 (task 35 Part F.1)
+2026-10-26 05:37:53,011 INFO    brain.scheduler: job mind_presence success in 94 ms (fire)
+2026-10-26 05:37:53,245 INFO    websocket: Websocket connected
+2026-10-26 05:37:53,250 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:37:53,250 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:37:53,250 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:37:53,251 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:37:53,251 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:37:53,408 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:37:53,408 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:37:54,010 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123599, none of them this consumer's; cursor advanced to 3123601 (task 35 Part F.1)
+2026-10-26 05:37:54,010 INFO    brain.scheduler: job mind_presence success in 93 ms (fire)
+2026-10-26 05:37:54,496 WARNING brain.app: engine verification: engine boot verification unavailable
+2026-10-26 05:37:55,158 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:37:56,133 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123601, none of them this consumer's; cursor advanced to 3123612 (task 35 Part F.1)
+2026-10-26 05:37:56,133 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:57,269 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:37:58,295 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123612, none of them this consumer's; cursor advanced to 3123616 (task 35 Part F.1)
+2026-10-26 05:37:58,296 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:37:59,394 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:37:59,916 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:37:59,916 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:37:59,918 INFO    brain.scheduler: job mind_residents success in 6 ms (fire)
+2026-10-26 05:38:00,676 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:38:01,679 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123616, none of them this consumer's; cursor advanced to 3123624 (task 35 Part F.1)
+2026-10-26 05:38:01,679 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:38:02,670 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123624, none of them this consumer's; cursor advanced to 3123626 (task 35 Part F.1)
+2026-10-26 05:38:02,670 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:03,792 INFO    brain.scheduler: job mind_presence success in 166 ms (fire)
+2026-10-26 05:38:04,671 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123626, none of them this consumer's; cursor advanced to 3123630 (task 35 Part F.1)
+2026-10-26 05:38:04,671 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:38:05,720 INFO    brain.mind_loop: presence: scanned 5 row(s) past id 3123630, consumed 1, spoke nothing; cursor at 3123636
+2026-10-26 05:38:05,721 INFO    brain.scheduler: job mind_presence success in 92 ms (fire)
+2026-10-26 05:38:06,645 INFO    brain.scheduler: job mind_replay success in 193 ms (fire)
+2026-10-26 05:38:06,717 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123636, none of them this consumer's; cursor advanced to 3123641 (task 35 Part F.1)
+2026-10-26 05:38:06,718 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:38:07,775 INFO    brain.scheduler: job mind_presence success in 95 ms (fire)
+2026-10-26 05:38:08,848 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:09,300 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 10457, 16 frame(s) held). policy follow, passed 9990 / dropped 468, delivered 10240 / queue-dropped 0 / no-client 1, 17 transition(s), 179 flap(s) not logged
+2026-10-26 05:38:09,914 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:38:09,915 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:38:09,916 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123641, none of them this consumer's; cursor advanced to 3123643 (task 35 Part F.1)
+2026-10-26 05:38:09,916 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:09,917 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:38:11,065 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123643, none of them this consumer's; cursor advanced to 3123648 (task 35 Part F.1)
+2026-10-26 05:38:11,066 INFO    brain.scheduler: job mind_presence success in 194 ms (fire)
+2026-10-26 05:38:11,917 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123648, none of them this consumer's; cursor advanced to 3123652 (task 35 Part F.1)
+2026-10-26 05:38:11,918 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:12,948 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:38:13,943 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:38:14,439 INFO    websocket: Websocket connected
+2026-10-26 05:38:14,443 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:38:14,443 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:38:14,443 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:38:14,443 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:38:14,443 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:38:14,975 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:38:15,100 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:38:15,109 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 400 Bad Request"
+2026-10-26 05:38:15,135 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/v1/chat/completions "HTTP/1.1 200 OK"
+2026-10-26 05:38:15,136 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:38:15,143 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:38:15,195 INFO    httpx: HTTP Request: POST http://127.0.0.1:18300/tokenize "HTTP/1.1 200 OK"
+2026-10-26 05:38:15,199 WARNING brain.app: history: the reseal failed (the aligned prefix counts 18269 tokens now and was sealed at 17600: session reachy would be sealed against a base measured with another tool set, and would keep the difference in its bytes); keeping the previous seal
+2026-10-26 05:38:15,232 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:38:15,232 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:38:16,063 INFO    httpx: HTTP Request: GET http://127.0.0.1:18300/metrics "HTTP/1.1 200 OK"
+2026-10-26 05:38:16,063 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123652, none of them this consumer's; cursor advanced to 3123655 (task 35 Part F.1)
+2026-10-26 05:38:16,063 INFO    brain.app: context: prefix warm 963 ms for session reachy (prompt 21610, cached 20800, 8 completion token(s), 20 tool spec(s) on the request, history 86 turn(s) / 2 block(s), sealed tail True)
+2026-10-26 05:38:16,063 INFO    brain.context.warm_loop: periodic warm: 963 ms, prompt 21610 / cached 20800, uncached 810 (every 120 s while no voice turn is in flight; 0 open mic(s))
+2026-10-26 05:38:16,066 INFO    brain.scheduler: job mind_presence success in 89 ms (fire)
+2026-10-26 05:38:17,110 INFO    brain.scheduler: job mind_presence success in 54 ms (fire)
+2026-10-26 05:38:18,220 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123655, none of them this consumer's; cursor advanced to 3123659 (task 35 Part F.1)
+2026-10-26 05:38:18,220 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:38:19,394 INFO    brain.scheduler: job mind_presence success in 243 ms (fire)
+2026-10-26 05:38:19,966 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:38:19,967 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:38:19,968 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:38:20,224 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:38:21,223 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:38:22,204 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123659, none of them this consumer's; cursor advanced to 3123661 (task 35 Part F.1)
+2026-10-26 05:38:22,205 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:23,346 INFO    brain.scheduler: job mind_presence success in 51 ms (fire)
+2026-10-26 05:38:24,481 INFO    brain.scheduler: job mind_presence success in 63 ms (fire)
+2026-10-26 05:38:25,565 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123661, none of them this consumer's; cursor advanced to 3123663 (task 35 Part F.1)
+2026-10-26 05:38:25,565 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:38:26,682 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:38:27,747 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123663, none of them this consumer's; cursor advanced to 3123666 (task 35 Part F.1)
+2026-10-26 05:38:27,748 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:28,862 INFO    brain.scheduler: job mind_presence success in 54 ms (fire)
+2026-10-26 05:38:29,969 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:29,971 INFO    brain.scheduler: job mind_rest_beats success in 2 ms (fire)
+2026-10-26 05:38:29,971 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:38:29,973 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:38:31,078 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:38:32,234 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123666, none of them this consumer's; cursor advanced to 3123667 (task 35 Part F.1)
+2026-10-26 05:38:32,235 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:38:33,543 INFO    brain.scheduler: job mind_presence success in 96 ms (fire)
+2026-10-26 05:38:34,510 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123667, none of them this consumer's; cursor advanced to 3123669 (task 35 Part F.1)
+2026-10-26 05:38:34,516 INFO    brain.scheduler: job mind_presence success in 56 ms (fire)
+2026-10-26 05:38:35,642 INFO    brain.mind_loop: presence: scanned 7 perception row(s) past id 3123669, none of them this consumer's; cursor advanced to 3123677 (task 35 Part F.1)
+2026-10-26 05:38:35,642 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:38:36,151 INFO    brain.body.gaze_relay: gaze feed: relaying -- a target or hold is being relayed to the body (seq 10476, 16 frame(s) held). policy follow, passed 10001 / dropped 475, delivered 10251 / queue-dropped 0 / no-client 1, 18 transition(s), 182 flap(s) not logged
+2026-10-26 05:38:36,266 INFO    websocket: Websocket connected
+2026-10-26 05:38:36,270 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:38:36,270 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:38:36,270 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:38:36,270 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:38:36,270 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:38:36,415 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:38:36,415 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:38:36,752 INFO    brain.mind_loop: presence: scanned 7 perception row(s) past id 3123677, none of them this consumer's; cursor advanced to 3123685 (task 35 Part F.1)
+2026-10-26 05:38:36,752 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:38:37,236 INFO    brain.scheduler: job mind_inner_life success in 0 ms (fire)
+2026-10-26 05:38:37,237 INFO    brain.scheduler: job mind_rhythm success in 1 ms (fire)
+2026-10-26 05:38:37,893 INFO    brain.mind_loop: presence: scanned 6 perception row(s) past id 3123685, none of them this consumer's; cursor advanced to 3123697 (task 35 Part F.1)
+2026-10-26 05:38:37,894 INFO    brain.scheduler: job mind_presence success in 211 ms (fire)
+2026-10-26 05:38:38,995 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123697, none of them this consumer's; cursor advanced to 3123702 (task 35 Part F.1)
+2026-10-26 05:38:38,996 INFO    brain.scheduler: job mind_presence success in 219 ms (fire)
+2026-10-26 05:38:39,840 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123702, none of them this consumer's; cursor advanced to 3123704 (task 35 Part F.1)
+2026-10-26 05:38:39,843 INFO    brain.scheduler: job mind_presence success in 65 ms (fire)
+2026-10-26 05:38:40,073 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:38:40,073 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:38:40,074 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:38:40,855 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123704, none of them this consumer's; cursor advanced to 3123712 (task 35 Part F.1)
+2026-10-26 05:38:40,855 INFO    brain.scheduler: job mind_presence success in 77 ms (fire)
+2026-10-26 05:38:41,823 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123712, none of them this consumer's; cursor advanced to 3123716 (task 35 Part F.1)
+2026-10-26 05:38:41,823 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:38:42,825 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123716, none of them this consumer's; cursor advanced to 3123718 (task 35 Part F.1)
+2026-10-26 05:38:42,825 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:38:44,168 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123718, none of them this consumer's; cursor advanced to 3123723 (task 35 Part F.1)
+2026-10-26 05:38:44,169 INFO    brain.scheduler: job mind_presence success in 242 ms (fire)
+2026-10-26 05:38:45,026 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123723, none of them this consumer's; cursor advanced to 3123727 (task 35 Part F.1)
+2026-10-26 05:38:45,026 INFO    brain.scheduler: job mind_presence success in 75 ms (fire)
+2026-10-26 05:38:46,146 INFO    brain.scheduler: job mind_presence success in 94 ms (fire)
+2026-10-26 05:38:47,205 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123727, none of them this consumer's; cursor advanced to 3123732 (task 35 Part F.1)
+2026-10-26 05:38:47,205 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:38:48,255 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:38:49,352 INFO    brain.scheduler: job mind_presence success in 167 ms (fire)
+2026-10-26 05:38:50,072 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:38:50,072 INFO    brain.scheduler: job mind_writeback success in 2 ms (fire)
+2026-10-26 05:38:50,074 INFO    brain.scheduler: job mind_residents success in 4 ms (fire)
+2026-10-26 05:38:50,229 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:38:51,245 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123732, none of them this consumer's; cursor advanced to 3123745 (task 35 Part F.1)
+2026-10-26 05:38:51,246 INFO    brain.scheduler: job mind_presence success in 59 ms (fire)
+2026-10-26 05:38:52,265 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123745, none of them this consumer's; cursor advanced to 3123747 (task 35 Part F.1)
+2026-10-26 05:38:52,265 INFO    brain.scheduler: job mind_presence success in 76 ms (fire)
+2026-10-26 05:38:53,358 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123747, none of them this consumer's; cursor advanced to 3123749 (task 35 Part F.1)
+2026-10-26 05:38:53,358 INFO    brain.scheduler: job mind_presence success in 97 ms (fire)
+2026-10-26 05:38:54,404 INFO    brain.scheduler: job mind_presence success in 48 ms (fire)
+2026-10-26 05:38:55,560 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123749, none of them this consumer's; cursor advanced to 3123754 (task 35 Part F.1)
+2026-10-26 05:38:55,560 INFO    brain.scheduler: job mind_presence success in 198 ms (fire)
+2026-10-26 05:38:56,535 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123754, none of them this consumer's; cursor advanced to 3123762 (task 35 Part F.1)
+2026-10-26 05:38:56,535 INFO    brain.scheduler: job mind_presence success in 170 ms (fire)
+2026-10-26 05:38:57,426 INFO    brain.scheduler: job mind_presence success in 60 ms (fire)
+2026-10-26 05:38:57,431 INFO    websocket: Websocket connected
+2026-10-26 05:38:57,435 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:38:57,435 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:38:57,435 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:38:57,435 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:38:57,435 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:38:58,243 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:38:58,243 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:38:58,443 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123762, none of them this consumer's; cursor advanced to 3123771 (task 35 Part F.1)
+2026-10-26 05:38:58,444 INFO    brain.scheduler: job mind_presence success in 75 ms (fire)
+2026-10-26 05:38:59,440 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123771, none of them this consumer's; cursor advanced to 3123772 (task 35 Part F.1)
+2026-10-26 05:38:59,441 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:39:00,072 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:39:00,072 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:39:00,074 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:39:00,413 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123772, none of them this consumer's; cursor advanced to 3123781 (task 35 Part F.1)
+2026-10-26 05:39:00,413 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:39:01,443 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:39:02,488 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123781, none of them this consumer's; cursor advanced to 3123788 (task 35 Part F.1)
+2026-10-26 05:39:02,488 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:39:03,595 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 10694, 16 frame(s) held). policy follow, passed 10206 / dropped 489, delivered 10466 / queue-dropped 0 / no-client 1, 19 transition(s), 195 flap(s) not logged
+2026-10-26 05:39:03,595 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123788, none of them this consumer's; cursor advanced to 3123790 (task 35 Part F.1)
+2026-10-26 05:39:03,595 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:39:04,713 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123790, none of them this consumer's; cursor advanced to 3123794 (task 35 Part F.1)
+2026-10-26 05:39:04,714 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:39:05,846 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123794, none of them this consumer's; cursor advanced to 3123798 (task 35 Part F.1)
+2026-10-26 05:39:05,846 INFO    brain.scheduler: job mind_presence success in 98 ms (fire)
+2026-10-26 05:39:06,860 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123798, none of them this consumer's; cursor advanced to 3123807 (task 35 Part F.1)
+2026-10-26 05:39:06,861 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:39:07,958 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123807, none of them this consumer's; cursor advanced to 3123809 (task 35 Part F.1)
+2026-10-26 05:39:07,958 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:39:09,095 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123809, none of them this consumer's; cursor advanced to 3123814 (task 35 Part F.1)
+2026-10-26 05:39:09,096 INFO    brain.scheduler: job mind_presence success in 73 ms (fire)
+2026-10-26 05:39:10,122 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:39:10,124 INFO    brain.scheduler: job mind_writeback success in 7 ms (fire)
+2026-10-26 05:39:10,125 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123814, none of them this consumer's; cursor advanced to 3123815 (task 35 Part F.1)
+2026-10-26 05:39:10,126 INFO    brain.scheduler: job mind_presence success in 78 ms (fire)
+2026-10-26 05:39:10,127 INFO    brain.scheduler: job mind_residents success in 11 ms (fire)
+2026-10-26 05:39:11,192 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123815, none of them this consumer's; cursor advanced to 3123819 (task 35 Part F.1)
+2026-10-26 05:39:11,192 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:39:12,261 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123819, none of them this consumer's; cursor advanced to 3123825 (task 35 Part F.1)
+2026-10-26 05:39:12,261 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:39:13,385 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123825, none of them this consumer's; cursor advanced to 3123826 (task 35 Part F.1)
+2026-10-26 05:39:13,385 INFO    brain.scheduler: job mind_presence success in 166 ms (fire)
+2026-10-26 05:39:14,290 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123826, none of them this consumer's; cursor advanced to 3123830 (task 35 Part F.1)
+2026-10-26 05:39:14,290 INFO    brain.scheduler: job mind_presence success in 71 ms (fire)
+2026-10-26 05:39:14,993 INFO    brain.body.gaze_relay: gaze feed: relaying -- a target or hold is being relayed to the body (seq 10729, 16 frame(s) held). policy follow, passed 10240 / dropped 489, delivered 10500 / queue-dropped 0 / no-client 1, 20 transition(s), 200 flap(s) not logged
+2026-10-26 05:39:15,269 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123830, none of them this consumer's; cursor advanced to 3123836 (task 35 Part F.1)
+2026-10-26 05:39:15,269 INFO    brain.scheduler: job mind_presence success in 48 ms (fire)
+2026-10-26 05:39:16,296 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:39:17,373 INFO    brain.scheduler: job mind_presence success in 94 ms (fire)
+2026-10-26 05:39:18,436 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123836, none of them this consumer's; cursor advanced to 3123840 (task 35 Part F.1)
+2026-10-26 05:39:18,436 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:39:19,259 INFO    websocket: Websocket connected
+2026-10-26 05:39:19,263 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:39:19,263 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:39:19,263 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:39:19,263 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:39:19,263 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:39:19,422 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:39:19,422 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:39:19,458 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:39:20,076 INFO    brain.scheduler: job mind_rest_beats success in 1 ms (fire)
+2026-10-26 05:39:20,076 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:39:20,078 INFO    brain.scheduler: job mind_residents success in 3 ms (fire)
+2026-10-26 05:39:20,540 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:39:21,679 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123840, none of them this consumer's; cursor advanced to 3123843 (task 35 Part F.1)
+2026-10-26 05:39:21,680 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:39:22,745 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123843, none of them this consumer's; cursor advanced to 3123847 (task 35 Part F.1)
+2026-10-26 05:39:22,746 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:39:23,874 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123847, none of them this consumer's; cursor advanced to 3123856 (task 35 Part F.1)
+2026-10-26 05:39:23,874 INFO    brain.scheduler: job mind_presence success in 62 ms (fire)
+2026-10-26 05:39:24,954 INFO    brain.scheduler: job mind_presence success in 82 ms (fire)
+2026-10-26 05:39:26,081 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123856, none of them this consumer's; cursor advanced to 3123863 (task 35 Part F.1)
+2026-10-26 05:39:26,081 INFO    brain.scheduler: job mind_presence success in 209 ms (fire)
+2026-10-26 05:39:26,916 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123863, none of them this consumer's; cursor advanced to 3123865 (task 35 Part F.1)
+2026-10-26 05:39:26,917 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:39:27,918 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:39:28,919 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123865, none of them this consumer's; cursor advanced to 3123873 (task 35 Part F.1)
+2026-10-26 05:39:28,919 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:39:30,037 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:39:30,079 INFO    brain.scheduler: job mind_writeback success in 3 ms (fire)
+2026-10-26 05:39:30,080 INFO    brain.scheduler: job mind_rest_beats success in 3 ms (fire)
+2026-10-26 05:39:30,081 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:39:31,142 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123873, none of them this consumer's; cursor advanced to 3123878 (task 35 Part F.1)
+2026-10-26 05:39:31,142 INFO    brain.scheduler: job mind_presence success in 77 ms (fire)
+2026-10-26 05:39:32,188 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123878, none of them this consumer's; cursor advanced to 3123880 (task 35 Part F.1)
+2026-10-26 05:39:32,189 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:39:33,258 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123880, none of them this consumer's; cursor advanced to 3123883 (task 35 Part F.1)
+2026-10-26 05:39:33,258 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:39:34,361 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:39:35,436 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123883, none of them this consumer's; cursor advanced to 3123888 (task 35 Part F.1)
+2026-10-26 05:39:35,436 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:39:36,514 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123888, none of them this consumer's; cursor advanced to 3123894 (task 35 Part F.1)
+2026-10-26 05:39:36,514 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:39:37,238 INFO    brain.scheduler: job mind_inner_life success in 1 ms (fire)
+2026-10-26 05:39:37,240 INFO    brain.scheduler: job mind_rhythm success in 3 ms (fire)
+2026-10-26 05:39:37,626 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123894, none of them this consumer's; cursor advanced to 3123895 (task 35 Part F.1)
+2026-10-26 05:39:37,626 INFO    brain.scheduler: job mind_presence success in 68 ms (fire)
+2026-10-26 05:39:38,750 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123895, none of them this consumer's; cursor advanced to 3123901 (task 35 Part F.1)
+2026-10-26 05:39:38,750 INFO    brain.scheduler: job mind_presence success in 66 ms (fire)
+2026-10-26 05:39:39,814 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123901, none of them this consumer's; cursor advanced to 3123902 (task 35 Part F.1)
+2026-10-26 05:39:39,815 INFO    brain.scheduler: job mind_presence success in 45 ms (fire)
+2026-10-26 05:39:40,079 INFO    brain.scheduler: job mind_writeback success in 1 ms (fire)
+2026-10-26 05:39:40,081 INFO    brain.scheduler: job mind_rest_beats success in 4 ms (fire)
+2026-10-26 05:39:40,082 INFO    brain.scheduler: job mind_residents success in 5 ms (fire)
+2026-10-26 05:39:40,440 INFO    websocket: Websocket connected
+2026-10-26 05:39:40,444 INFO   roonapisocket -- on_error Connection to remote host was lost.
+2026-10-26 05:39:40,444 INFO    roonapi: on_error Connection to remote host was lost.
+2026-10-26 05:39:40,444 ERROR   websocket: Connection to remote host was lost. - goodbye
+2026-10-26 05:39:40,444 WARNING  roonapisocket -- Session unexpectedly disconnected!
+2026-10-26 05:39:40,444 WARNING roonapi: Session unexpectedly disconnected!
+2026-10-26 05:39:40,950 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123902, none of them this consumer's; cursor advanced to 3123904 (task 35 Part F.1)
+2026-10-26 05:39:40,950 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:39:41,250 WARNING  roonapi -- Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:39:41,250 WARNING roonapi: Socket connection lost! Will try to reconnect in 20s
+2026-10-26 05:39:41,991 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123904, none of them this consumer's; cursor advanced to 3123908 (task 35 Part F.1)
+2026-10-26 05:39:41,992 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:39:43,163 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123908, none of them this consumer's; cursor advanced to 3123912 (task 35 Part F.1)
+2026-10-26 05:39:43,164 INFO    brain.scheduler: job mind_presence success in 216 ms (fire)
+2026-10-26 05:39:44,091 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123912, none of them this consumer's; cursor advanced to 3123918 (task 35 Part F.1)
+2026-10-26 05:39:44,091 INFO    brain.scheduler: job mind_presence success in 74 ms (fire)
+2026-10-26 05:39:45,086 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123918, none of them this consumer's; cursor advanced to 3123926 (task 35 Part F.1)
+2026-10-26 05:39:45,087 INFO    brain.scheduler: job mind_presence success in 69 ms (fire)
+2026-10-26 05:39:46,062 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123926, none of them this consumer's; cursor advanced to 3123928 (task 35 Part F.1)
+2026-10-26 05:39:46,062 INFO    brain.scheduler: job mind_presence success in 43 ms (fire)
+2026-10-26 05:39:47,115 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123928, none of them this consumer's; cursor advanced to 3123931 (task 35 Part F.1)
+2026-10-26 05:39:47,115 INFO    brain.scheduler: job mind_presence success in 44 ms (fire)
+2026-10-26 05:39:48,240 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123931, none of them this consumer's; cursor advanced to 3123933 (task 35 Part F.1)
+2026-10-26 05:39:48,240 INFO    brain.scheduler: job mind_presence success in 168 ms (fire)
+2026-10-26 05:39:49,142 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123933, none of them this consumer's; cursor advanced to 3123938 (task 35 Part F.1)
+2026-10-26 05:39:49,143 INFO    brain.scheduler: job mind_presence success in 70 ms (fire)
+2026-10-26 05:39:50,138 INFO    brain.scheduler: job mind_presence success in 64 ms (fire)
+2026-10-26 05:39:50,139 INFO    brain.scheduler: job mind_writeback success in 5 ms (fire)
+2026-10-26 05:39:50,140 INFO    brain.scheduler: job mind_rest_beats success in 6 ms (fire)
+2026-10-26 05:39:50,141 INFO    brain.scheduler: job mind_residents success in 7 ms (fire)
+2026-10-26 05:39:51,200 INFO    brain.mind_loop: presence: scanned 5 perception row(s) past id 3123938, none of them this consumer's; cursor advanced to 3123946 (task 35 Part F.1)
+2026-10-26 05:39:51,201 INFO    brain.scheduler: job mind_presence success in 67 ms (fire)
+2026-10-26 05:39:52,209 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123946, none of them this consumer's; cursor advanced to 3123949 (task 35 Part F.1)
+2026-10-26 05:39:52,209 INFO    brain.scheduler: job mind_presence success in 46 ms (fire)
+2026-10-26 05:39:53,329 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123949, none of them this consumer's; cursor advanced to 3123953 (task 35 Part F.1)
+2026-10-26 05:39:53,330 INFO    brain.scheduler: job mind_presence success in 165 ms (fire)
+2026-10-26 05:39:54,360 INFO    brain.mind_loop: presence: scanned 1 perception row(s) past id 3123953, none of them this consumer's; cursor advanced to 3123954 (task 35 Part F.1)
+2026-10-26 05:39:54,360 INFO    brain.scheduler: job mind_presence success in 194 ms (fire)
+2026-10-26 05:39:55,243 INFO    brain.mind_loop: presence: scanned 4 perception row(s) past id 3123954, none of them this consumer's; cursor advanced to 3123959 (task 35 Part F.1)
+2026-10-26 05:39:55,243 INFO    brain.scheduler: job mind_presence success in 76 ms (fire)
+2026-10-26 05:39:56,090 WARNING brain.app: engine verification: engine boot verification unavailable
+2026-10-26 05:39:56,240 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123959, none of them this consumer's; cursor advanced to 3123961 (task 35 Part F.1)
+2026-10-26 05:39:56,240 INFO    brain.scheduler: job mind_presence success in 72 ms (fire)
+2026-10-26 05:39:56,806 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 11067, 16 frame(s) held). policy follow, passed 10566 / dropped 502, delivered 10835 / queue-dropped 0 / no-client 1, 21 transition(s), 202 flap(s) not logged
+2026-10-26 05:39:57,218 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123961, none of them this consumer's; cursor advanced to 3123968 (task 35 Part F.1)
+2026-10-26 05:39:57,219 INFO    brain.scheduler: job mind_presence success in 49 ms (fire)
+2026-10-26 05:39:58,241 INFO    brain.mind_loop: presence: scanned 3 perception row(s) past id 3123968, none of them this consumer's; cursor advanced to 3123972 (task 35 Part F.1)
+2026-10-26 05:39:58,241 INFO    brain.scheduler: job mind_presence success in 55 ms (fire)
+2026-10-26 05:39:59,380 INFO    brain.mind_loop: presence: scanned 2 perception row(s) past id 3123972, none of them this consumer's; cursor advanced to 3123976 (task 35 Part F.1)
+2026-10-26 05:39:59,383 INFO    brain.scheduler: job mind_presence success in 195 ms (fire)

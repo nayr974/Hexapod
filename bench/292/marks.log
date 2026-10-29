@@ -1,0 +1,10 @@
+2026-10-29T13:05:50Z WATCHER_START pid=3545200 t0=1793279128 m1=1793282728 m2=1793289928 m3=1793300728 ceiling=1793301028 base_mono=378127895965
+MARK_plus1h ts=2026-10-29T14:05:29Z epoch=1793282729 launcher_pid=1461800/uv launcher_thr=2 OF_pid=1461805/brain kids_of_launcher=[1461805] child_age_s=38545 threads=71 rss_kb=472996 fds=48 sockfds=32 unit_started=Thu 2026-10-29 03:23:03 UTC unit_mono=378127895965
+2026-10-29T14:09:52Z WATCHER2_START pid=3710491 old_mono=378127895965 hard_cap=1793318992 (2026-10-30T00:09:52Z)
+2026-10-29T14:11:22Z RESTART_DETECTED old_mono=378127895965 new_mono=417023619058 new_boot='Thu 2026-10-29 14:11:19 UTC' epoch=1793283079 -- the 03:23:03Z series ENDS here; marks RE-DATED from the new boot
+NEW_CHILD_FIRST_READ ts=2026-10-29T14:11:22Z epoch=1793283082 launcher_pid=3711368/uv launcher_thr=3 OF_pid=3711371/brain kids_of_launcher=[3711371] child_age_s=3 threads=26 rss_kb=352060 fds=25 sockfds=14 unit_started=Thu 2026-10-29 14:11:19 UTC unit_mono=417023619058
+NEW_plus1h ts=2026-10-29T15:11:24Z epoch=1793286684 launcher_pid=3711368/uv launcher_thr=2 OF_pid=3711371/brain kids_of_launcher=[3711371] child_age_s=3604 threads=49 rss_kb=638268 fds=31 sockfds=19 unit_started=Thu 2026-10-29 14:11:19 UTC unit_mono=417023619058
+2026-10-29T16:14:41Z WATCHER3_START pid=3831849 boot=1793283079 m1=1793286679(15:11:19Z) m3=1793293879(17:11:19Z) ceiling=1793294179 BOUNDED_AT_PLUS3H_BY_RULING
+B_plus1h ts=2026-10-29T16:14:41Z epoch=1793290481 launcher_pid=3711368/uv launcher_thr=2 OF_pid=3711371/brain kids_of_launcher=[3711371] child_age_s=7401 threads=71 rss_kb=676656 fds=44 sockfds=29 unit_started=Thu 2026-10-29 14:11:19 UTC unit_mono=417023619058
+B_plus3h ts=2026-10-29T17:11:19Z epoch=1793293879 launcher_pid=3711368/uv launcher_thr=2 OF_pid=3711371/brain kids_of_launcher=[3711371] child_age_s=10800 threads=71 rss_kb=706608 fds=42 sockfds=27 unit_started=Thu 2026-10-29 14:11:19 UTC unit_mono=417023619058
+2026-10-29T17:11:19Z WATCHER3_DONE series B bounded at +3 h, both marks taken
