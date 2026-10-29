@@ -36,7 +36,9 @@ import logging
 import os
 import pathlib
 import stat
+import threading
 import time
+from collections import deque
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -575,14 +577,244 @@ ROON_API_MEASURED = "0.1.6"
 EMPTY_FRAMES_DROPPED = "roon.empty_frames_dropped"
 
 
-def keepalive_safe_socket_class(base: type) -> type:
-    """`base` with the empty-frame substitution removed. One override.
+#: ======================================================================
+#: TASK 292: THE CLIENT LEAK, AND THE INSTRUMENT THAT CATCHES ITS RETURN
+#:
+#: THE DEFECT, MEASURED BEFORE IT WAS FIXED (results 290 section 1.2a,
+#: gx10-1, 2026-10-26). `roonapi.RoonApi.__init__` starts one
+#: `_socket_watcher` daemon thread per client and nothing but `RoonApi.stop()`
+#: ever ends it, so a client dropped on the floor reconnects for the life of
+#: the process. Both of this module's construction sites built a NEW
+#: `RoonAdapter` -- and therefore, on first use, a new `RoonApi` -- per call,
+#: so clients accumulated on a fixed clock: one at 05:30:00Z, eight at
+#: 06:33Z, 23 reconnect cycles a minute between them, and every Roon call
+#: inside that `Connection is not (yet) ready!`. A brain restart emptied the
+#: pile and it refilled.
+#:
+#: THE CURE IS A HOLDER, NOT A CACHE INSIDE THE ADAPTER. `RoonAdapter.connect`
+#: already memoised per ADAPTER; what leaked was the adapter. `RoonClients`
+#: below holds ONE adapter per core for the life of the process, hands the
+#: same one to every caller, and CLOSES the previous client on any rebuild --
+#: a rebuild that leaves the old client open is the same leak in a new place.
+#:
+#: AND AN INSTRUMENT, because the first storm was found by Ryan noticing the
+#: music had stopped. `SocketWatch` counts the library's own unexpected
+#: disconnects at a line this file owns.
+#: ======================================================================
+
+#: MEASURED, results 290 section 1.2a: pairing each `Will try to reconnect in
+#: 20s` with the `Session unexpectedly disconnected!` that followed it gave,
+#: over the last 30 pairs, min 21.014 s, median 21.018 s, max 21.037 s. The
+#: library sleeps `while count < 21: time.sleep(1)` before `_server_setup`
+#: (`roonapi/roonapi.py`, `_socket_watcher`), so ONE reconnect loop can
+#: produce at most one cycle per 21.02 s. Nothing waits on this value; it is
+#: the divisor the threshold below is derived from.
+RECONNECT_PERIOD_S = 21.02
+
+#: The window the detector counts in. Sixty seconds because that is the unit
+#: the one measurement of a storm is stated in -- 23 cycles per minute at
+#: eight concurrent loops, results 290 section 1.2a -- so the threshold is
+#: comparable with the measurement without a conversion in between.
+STORM_WINDOW_S = 60.0
+
+#: THE THRESHOLD, DERIVED RATHER THAN CHOSEN. In `STORM_WINDOW_S` one
+#: reconnect loop can produce at most `ceil(60 / 21.014) + 1 = 4` cycles
+#: (three whole periods plus a boundary straddle), so two concurrent loops can
+#: produce at most 8. NINE cannot be reached by fewer than three concurrent
+#: loops, which means a core that has genuinely gone away -- one client,
+#: reconnecting for ever -- never trips it, and neither does one client that
+#: loses its socket while a second is being built. The healthy base rate the
+#: zero is read against is ZERO: the 06:44:55Z child had 0 cycles at +15 min
+#: and the two read-only probes saw 0 of 38 (results 290 sections 1.2a, 2.8).
+#: At the measured storm rate of 23 a minute this fires about 24 s in.
+STORM_RECONNECTS = 9
+
+#: After a rebuild, one whole accrual interval must pass before another is
+#: allowed. 600 s is that interval measured and not a round number: the
+#: scrobble job is `*/10` (`brain/mind_loop/briefing_music.py`,
+#: `SCROBBLE_CRON`) and the integration probe's backoff maximum is 600 s
+#: (`integrations/base.py`, `MAX_INTERVAL_S`), so one hold covers exactly one
+#: opportunity for a leak to accrue by some other route. A second storm
+#: inside it is a storm the rebuild did not cure, and we stop trying.
+STORM_HOLD_S = 600.0
+
+#: THREE STATES WHERE THERE ARE THREE, plus the fault itself. `ok` is a claim
+#: about the sockets and is made only when the sockets were observable;
+#: `unreadable` is the detector saying it cannot see (the keepalive class is
+#: not installed, so no disconnect would ever reach the counter and a zero
+#: would be a lie); `not_applicable` is no client having connected in this
+#: process at all, which is the state of every box with no Roon core and of
+#: every minute before the first probe.
+STORM_OK = "ok"
+STORM_UNREADABLE = "unreadable"
+STORM_NOT_APPLICABLE = "not_applicable"
+STORM_ACTIVE = "storm"
+STORM_STATES = (STORM_OK, STORM_UNREADABLE, STORM_NOT_APPLICABLE, STORM_ACTIVE)
+
+#: The countable row. One per decision, never one per sweep.
+STORM_EVENT = "roon_socket_storm"
+STORM_SOURCE = "integration"
+STORM_WRITER = "brain.integrations.roon"
+STORM_ACTION_REBUILT = "rebuilt"
+STORM_ACTION_HALTED = "halted"
+
+STORM_UNREADABLE_WHY = (
+    "the keepalive socket class is not installed, so a disconnect would not "
+    "be counted and a zero would not be a reading"
+)
+STORM_NOT_APPLICABLE_WHY = "no Roon client has connected in this process"
+
+#: What the Self block prints once the rebuild has been tried and failed.
+STORM_HALTED_LINE = (
+    "Music control is unreliable: the connection to the Roon core keeps "
+    "dropping, and rebuilding it did not help."
+)
+STORM_HALTED_DETAIL = (
+    "a second socket storm inside the hold; the client will not be rebuilt "
+    "again"
+)
+
+
+class SocketWatch:
+    """What the Roon sockets did, so that an ABSENCE of flapping is a reading.
+
+    **THE COUNTER IS BOOT-WIDE AND ON THIS OBJECT, NOT ON A SOCKET.** The
+    socket instance is replaced on every reconnect (`_server_setup` builds a
+    new one), so a per-instance counter would reset at exactly the event worth
+    counting -- the same reasoning `EMPTY_FRAMES_DROPPED` is written down for,
+    and the reason this is a module singleton rather than an adapter field.
+
+    **AND IT REFUSES TO SAY "NO STORM" ABOUT SOMETHING IT CANNOT SEE.** A
+    detector that answers `0` whether it is watching a quiet core or watching
+    nothing at all is the control-whose-subject-already-exited fault: it
+    agrees with every verdict. `reading()` therefore has three non-fault
+    answers, and the `ok` one is reachable only after a client has been seen
+    to connect through the installed class.
+    """
+
+    def __init__(self, *, clock: Any = None, window_s: float = STORM_WINDOW_S,
+                 threshold: int = STORM_RECONNECTS) -> None:
+        #: Monotonic by default: a wall clock stepping backwards would empty
+        #: the window and a step forward would empty it twice.
+        self._clock = clock or time.monotonic
+        self.window_s = float(window_s)
+        self.threshold = int(threshold)
+        self._lock = threading.Lock()
+        self._events: deque[float] = deque()
+        #: `None` = the installer has not run. Three-valued on purpose: "not
+        #: installed yet" and "installed and failed" are both unreadable, but
+        #: only the second has a reason worth printing.
+        self._installed: bool | None = None
+        self._why = ""
+        self.disconnects = 0
+        self.clients = 0
+
+    # ------------------------------------------------------- what reports in
+
+    def note_install(self, ok: bool, why: str = "") -> None:
+        with self._lock:
+            self._installed = bool(ok)
+            self._why = "" if ok else (why or STORM_UNREADABLE_WHY)
+
+    def note_client(self) -> int:
+        """A client CONNECTED. The proof the subject exists."""
+        with self._lock:
+            self.clients += 1
+            return self.clients
+
+    def note_disconnect(self, at: float | None = None) -> int:
+        at = self._clock() if at is None else float(at)
+        with self._lock:
+            self.disconnects += 1
+            self._events.append(at)
+            self._prune(at)
+            return len(self._events)
+
+    def clear_window(self) -> None:
+        """Start the next window empty, after a rebuild has reaped the fliers.
+
+        The boot-wide `disconnects` total is deliberately NOT cleared: it is
+        the number a census asks for, and a counter a repair resets is a
+        counter that cannot show the repair ran.
+        """
+        with self._lock:
+            self._events.clear()
+
+    # ------------------------------------------------------------ the verdict
+
+    def _prune(self, at: float) -> None:
+        cut = at - self.window_s
+        while self._events and self._events[0] < cut:
+            self._events.popleft()
+
+    def reading(self, now: float | None = None) -> dict[str, Any]:
+        """One of `STORM_STATES`, with the count that justifies it.
+
+        `reconnects` is `None` under `unreadable` and never `0`: a number
+        there would be read as "none happened", which is the one thing this
+        state exists to refuse to say.
+        """
+        at = self._clock() if now is None else float(now)
+        with self._lock:
+            self._prune(at)
+            count = len(self._events)
+            installed, why = self._installed, self._why
+            clients, total = self.clients, self.disconnects
+        row: dict[str, Any] = {
+            "window_s": self.window_s,
+            "threshold": self.threshold,
+            "clients": clients,
+            "disconnects": total,
+        }
+        if installed is not True:
+            return {"state": STORM_UNREADABLE, "reconnects": None,
+                    "why": why or STORM_UNREADABLE_WHY, **row}
+        #: **THE POSITIVE OBSERVATION IS CHECKED FIRST, AND THE ORDER IS THE
+        #: WHOLE RULE.** A storm is something SEEN and needs no corroborating
+        #: client count; it is the NEGATIVE claim -- "no storm" -- that has to
+        #: prove its subject was there to be seen. Taking `not_applicable`
+        #: first would let a count of nine be reported as "nothing to watch"
+        #: if `note_client` had ever failed, which is the control that agrees
+        #: with every verdict.
+        if count >= self.threshold:
+            return {"state": STORM_ACTIVE, "reconnects": count, "why": "", **row}
+        if clients == 0:
+            return {"state": STORM_NOT_APPLICABLE, "reconnects": count,
+                    "why": STORM_NOT_APPLICABLE_WHY, **row}
+        return {"state": STORM_OK, "reconnects": count, "why": "", **row}
+
+    def reset(self) -> None:
+        """For a test that owns this singleton, and for nothing else."""
+        with self._lock:
+            self._events.clear()
+            self._installed = None
+            self._why = ""
+            self.disconnects = 0
+            self.clients = 0
+
+
+#: The one watch. A test swaps and restores it through its own fixture.
+SOCKET_WATCH = SocketWatch()
+
+
+def keepalive_safe_socket_class(base: type, *, watch: Any = None) -> type:
+    """`base` with the empty-frame substitution removed, and the flap counted.
 
     A falsy payload is DROPPED, never substituted: an empty frame carries no
     Roon message, so there is nothing to parse and nothing to report. A real
     payload goes to the library untouched -- this wrapper does not re-implement
     the decode, the parse or the dispatch, because the only line that is wrong
     is the substitution.
+
+    **AND, SINCE 292, ONE MORE OVERRIDE, WHICH ADDS NO BEHAVIOUR.** `run()`
+    calls `super().run()` and then reports to `SocketWatch` whether the socket
+    died unexpectedly. The discriminator is the library's own: `run()` sets
+    `failed_state = True` only on the branch that logs `Session unexpectedly
+    disconnected!`, and a socket WE stopped took the `_exit` branch and leaves
+    it False -- so our own reaping is not counted as a flap, which is what a
+    detector that rebuilds the client has to get right or it feeds itself.
+    `watch` is resolved at call time, not at class-build time, so a test that
+    swaps the module singleton is watching the sockets this class makes.
     """
 
     class KeepaliveSafeRoonSocket(base):  # type: ignore[valid-type,misc]
@@ -602,10 +834,27 @@ def keepalive_safe_socket_class(base: type) -> type:
                 return None
             return super().on_message(w_socket, message)
 
+        def run(self) -> Any:
+            """The library's socket thread, with the unexpected death counted.
+
+            In a `finally`, because a `run_forever` that raises is also a
+            socket that is gone; `failed_state` is False on that path, so the
+            count stays honest about which deaths the library itself calls
+            unexpected.
+            """
+            try:
+                return super().run()
+            finally:
+                if getattr(self, "failed_state", False):
+                    seen = watch if watch is not None else SOCKET_WATCH
+                    with contextlib.suppress(Exception):
+                        seen.note_disconnect()
+
     return KeepaliveSafeRoonSocket
 
 
-def install_keepalive_fix(roonapi_mod: Any = None) -> type | None:
+def install_keepalive_fix(roonapi_mod: Any = None, *,
+                          watch: Any = None) -> type | None:
     """Make every FUTURE socket a keepalive-safe one. Idempotent; never raises.
 
     **THE SEAM IS THE MODULE ATTRIBUTE, AND THE REASON IS THE RECONNECT.**
@@ -629,6 +878,7 @@ def install_keepalive_fix(roonapi_mod: Any = None) -> type | None:
     has changed. Never raises: a music link is not worth a brain that will not
     start.
     """
+    seen = watch if watch is not None else SOCKET_WATCH
     try:
         if roonapi_mod is None:
             from roonapi import roonapi as roonapi_mod  # type: ignore[no-redef]
@@ -636,19 +886,27 @@ def install_keepalive_fix(roonapi_mod: Any = None) -> type | None:
         if not isinstance(base, type):
             log.warning("roon: no RoonApiWebSocket to wrap; keepalive fix NOT "
                         "installed (roonapi's shape has changed)")
+            seen.note_install(False, "roonapi has no RoonApiWebSocket to wrap")
             return None
         #: Idempotent, and by a MARKER rather than by the class's name: a second
         #: install would otherwise subclass our own subclass on every connect
         #: and grow a chain one deep per call.
         if getattr(base, "_hexapod_keepalive_safe", False):
+            seen.note_install(True)
             return base
-        wrapped = keepalive_safe_socket_class(base)
+        wrapped = keepalive_safe_socket_class(base, watch=watch)
         wrapped._hexapod_keepalive_safe = True  # type: ignore[attr-defined]
         roonapi_mod.RoonApiWebSocket = wrapped
+        #: 292: THE DETECTOR'S OWN PRECONDITION. Until this line has run,
+        #: nothing would ever report a disconnect, so `SocketWatch.reading()`
+        #: answers `unreadable` rather than "no storm". The installer is the
+        #: only place that knows, so it is the place that says so.
+        seen.note_install(True)
         return wrapped
     except Exception as exc:  # noqa: BLE001 - never costs the brain its start
         log.warning("roon: the keepalive fix could not be installed: %s: %s",
                     type(exc).__name__, exc)
+        seen.note_install(False, f"{type(exc).__name__}: {exc}")
         return None
 
 
@@ -777,6 +1035,10 @@ class RoonAdapter:
                  *, api: Any = None) -> None:
         self.host, self.port, self._token = host, port, token
         self._api = api
+        #: 292: whether `close()` may stop this client. An injected `api` is
+        #: the caller's, and reaching into it would be a repair acting
+        #: outside its own object.
+        self._owned = False
         #: zone id -> the generation of the last search issued for it.
         self._search_gen: dict[str, int] = {}
 
@@ -795,7 +1057,55 @@ class RoonAdapter:
             install_keepalive_fix()
             self._api = RoonApi(EXTENSION_INFO, self._token, self.host,
                                 self.port, blocking_init=True)
+            self._owned = True
+            #: 292: the detector's proof that its subject exists. A client
+            #: that connected is the only thing that can flap, so the count
+            #: of them is what turns "no storm" from an assumption into a
+            #: reading. Counted HERE and not at `RoonAdapter.__init__`:
+            #: building an adapter opens no socket.
+            with contextlib.suppress(Exception):
+                SOCKET_WATCH.note_client()
         return self._api
+
+    def close(self) -> bool:
+        """Stop this adapter's client and drop it. Task 292. Idempotent.
+
+        **THE WHOLE POINT OF THE TASK IS IN THIS METHOD.**
+        `roonapi.RoonApi.__init__` starts a `_socket_watcher` daemon thread
+        and `RoonApi.stop()` is the only thing that ever ends it: `stop()`
+        sets `_exit` and closes the socket, and the watcher's own loop tests
+        `_exit` every second, so the thread is gone inside its 21 s sleep.
+        An adapter released without this call keeps reconnecting for the life
+        of the process, which is the leak 292 exists to remove -- and a
+        REBUILD that skips it is the same leak one client further along.
+
+        Returns True when a live client was stopped. False means there was
+        nothing to stop (never connected, or already closed) or that the
+        client refused -- both are logged, and neither is worth an exception
+        on a path whose caller is a repair.
+        """
+        api, self._api = self._api, None
+        owned, self._owned = getattr(self, "_owned", False), False
+        if api is None:
+            return False
+        if not owned:
+            #: An injected client belongs to its injector (a test, the pairing
+            #: script). Dropping the reference is this adapter's whole claim
+            #: on it; stopping it would reach outside this object.
+            return False
+        stop = getattr(api, "stop", None)
+        if not callable(stop):
+            log.warning("roon: the client has no stop(); its socket thread "
+                        "cannot be reaped (roonapi's shape has changed)")
+            return False
+        try:
+            stop()
+        except Exception as exc:  # noqa: BLE001 - a repair never raises
+            log.warning("roon: closing the client failed (%s: %s); its socket "
+                        "thread may still be reconnecting",
+                        type(exc).__name__, exc)
+            return False
+        return True
 
     def zones(self) -> list[dict[str, Any]]:
         api = self.connect()
@@ -1304,6 +1614,192 @@ class RoonAdapter:
         return None
 
 
+@dataclasses.dataclass
+class _Live:
+    """One core's live adapter, and the token it was built for."""
+
+    adapter: Any
+    token: str | None
+    at: float
+
+
+class RoonClients:
+    """ONE Roon client per core, built once, reused, and CLOSED on rebuild.
+
+    **WHAT THIS REPLACES, AND WHY THE CACHE COULD NOT LIVE IN THE ADAPTER.**
+    `RoonAdapter.connect` has always memoised its own `RoonApi`; what leaked
+    was the ADAPTER. `_family()` and `now_playing_source`'s inner `source()`
+    each read `built = adapter or RoonAdapter(host, port, token)`, so each
+    call made a new adapter and its first use made a new client, and nothing
+    closed the one before. Results 290 section 1.2a counted the result on the
+    live brain: one reconnect loop at 05:30:00Z, eight at 06:33Z, 23 cycles a
+    minute, every Roon call inside it refused `Connection is not (yet)
+    ready!`. The holder is therefore above the adapter and not inside it.
+
+    **THE TOKEN IS STILL READ ON EVERY CALL, AND A CHANGE STILL REBUILDS.**
+    That is the late-binding both call sites were written for: the token file
+    appears when Ryan clicks Enable with the brain already running. What
+    changes is that the rebuild now CLOSES the client it replaces, so the
+    pairing click costs one stopped socket thread instead of one leaked one.
+
+    **AND THE STORM DETECTOR LIVES HERE**, because the repair it performs is
+    this object's: close the clients and let the next caller build one. It
+    never restarts anything, and after one rebuild it holds for
+    `STORM_HOLD_S`; a storm inside that hold is a storm the rebuild did not
+    cure, so it writes its row, says so on the status line, and stops.
+    """
+
+    def __init__(self, *, watch: Any = None, clock: Any = None,
+                 factory: Any = None) -> None:
+        self._watch = watch
+        self._clock = clock or time.monotonic
+        self._factory = factory
+        #: Re-entrant: `_close` runs under it from `get` and from `sweep`.
+        self._lock = threading.RLock()
+        self._live: dict[tuple[str, int], _Live] = {}
+        #: Counters, for the census and for the test that counts over time.
+        self.built = 0
+        self.released = 0
+        self.stopped = 0
+        self.rebuilds = 0
+        self.halted = False
+        self._last_rebuild_at: float | None = None
+
+    @property
+    def watch(self) -> Any:
+        """Resolved at call time: a test swaps the module singleton."""
+        return self._watch if self._watch is not None else SOCKET_WATCH
+
+    def live(self) -> int:
+        """How many clients this process is holding. THE COUNT THAT MATTERS.
+
+        Flat across probe intervals is the fix; one more per interval is the
+        defect. It counts adapters held, not sockets open, because an adapter
+        this holder has released can no longer make one.
+        """
+        with self._lock:
+            return len(self._live)
+
+    # ----------------------------------------------------------- the handout
+
+    def get(self, host: str, port: int, token: str | None) -> Any:
+        key = (str(host), int(port))
+        with self._lock:
+            live = self._live.get(key)
+            if live is not None and live.token == token:
+                return live.adapter
+            if live is not None:
+                self._close(key, live)
+            factory = self._factory or RoonAdapter
+            adapter = factory(key[0], key[1], token)
+            self._live[key] = _Live(adapter, token, self._clock())
+            self.built += 1
+            return adapter
+
+    def close_all(self) -> int:
+        """Stop every client. The shutdown path and the storm repair share it."""
+        with self._lock:
+            keys = list(self._live)
+            return sum(1 for key in keys if self._close(key, self._live[key]))
+
+    def _close(self, key: tuple[str, int], live: _Live) -> bool:
+        self._live.pop(key, None)
+        self.released += 1
+        stopped = False
+        try:
+            stopped = bool(live.adapter.close())
+        except Exception as exc:  # noqa: BLE001 - a repair never raises
+            log.warning("roon: releasing the client for %s:%d failed (%s: %s)",
+                        key[0], key[1], type(exc).__name__, exc)
+        if stopped:
+            self.stopped += 1
+        return stopped
+
+    # ---------------------------------------------------------- the detector
+
+    def sweep(self, *, store: Any = None, status: Any = None,
+              now: float | None = None) -> dict[str, Any]:
+        """Read the watch; on a storm, rebuild once, then hold, then stop.
+
+        Returns the reading with an `action` added -- `""` on every state but
+        a storm, so a caller can record a sweep that did nothing without
+        inventing a verdict for it. It never raises: the probe that calls it
+        is worth more than the repair.
+        """
+        at = self._clock() if now is None else float(now)
+        reading = dict(self.watch.reading(at))
+        reading["action"] = ""
+        if reading.get("state") != STORM_ACTIVE:
+            return reading
+        with self._lock:
+            if self.halted:
+                #: Already stopped trying. The row was written when we
+                #: stopped; `ledger` is never pruned, so a second one per
+                #: sweep for ever is a worse instrument than one.
+                reading["action"] = STORM_ACTION_HALTED
+                return reading
+            held = (self._last_rebuild_at is not None
+                    and at - self._last_rebuild_at < STORM_HOLD_S)
+            if held:
+                self.halted = True
+                reading["action"] = STORM_ACTION_HALTED
+            else:
+                self.close_all()
+                self.rebuilds += 1
+                self._last_rebuild_at = at
+                reading["action"] = STORM_ACTION_REBUILT
+                #: The fliers are reaped; counting their last cycles against
+                #: the next window would trip the detector on its own repair.
+                self.watch.clear_window()
+            reading["rebuilds"] = self.rebuilds
+        self._record(reading, store=store, status=status)
+        return reading
+
+    def _record(self, reading: Mapping[str, Any], *, store: Any,
+                status: Any) -> None:
+        log.warning(
+            "roon: socket storm, %s reconnects in %.0f s over %s client(s); "
+            "%s", reading.get("reconnects"), float(reading.get("window_s") or 0.0),
+            reading.get("clients"), reading.get("action"),
+        )
+        if status is not None and reading.get("action") == STORM_ACTION_HALTED:
+            with contextlib.suppress(Exception):
+                status.detail = STORM_HALTED_DETAIL
+                status.line = STORM_HALTED_LINE
+        if store is None:
+            return
+        payload = {
+            "event": STORM_EVENT,
+            "integration": NAME,
+            "action": reading.get("action"),
+            "reconnects": reading.get("reconnects"),
+            "window_s": reading.get("window_s"),
+            "threshold": reading.get("threshold"),
+            "clients": reading.get("clients"),
+            "disconnects": reading.get("disconnects"),
+            "rebuilds": self.rebuilds,
+        }
+        try:
+            store.append("ledger", {"source": STORM_SOURCE, "json": payload},
+                         writer=STORM_WRITER)
+        except Exception:  # noqa: BLE001 - the repair outranks its row
+            log.warning("roon: the %s row could not be written", STORM_EVENT,
+                        exc_info=True)
+
+    def reset(self) -> None:
+        """For a test that owns this singleton, and for nothing else."""
+        with self._lock:
+            self.close_all()
+            self.built = self.released = self.stopped = self.rebuilds = 0
+            self.halted = False
+            self._last_rebuild_at = None
+
+
+#: The one holder. `build()` and `now_playing_source` share it, so a process
+#: with one core has one client whichever of them asks first.
+CLIENTS = RoonClients()
+
+
 def now_playing_source(env: IntegrationEnv | None, *, adapter: Any = None) -> Any:
     """The scrobbler's `source`, LATE-BINDING on the paired state, or None.
 
@@ -1333,7 +1829,11 @@ def now_playing_source(env: IntegrationEnv | None, *, adapter: Any = None) -> An
             #: with its own reason, which the scrobbler records as a skip --
             #: never as a failure and never as silence.
             return None
-        built = adapter or RoonAdapter(host, port, token)
+        #: 292: THE HOLDER, NOT A NEW ADAPTER. This line read `adapter or
+        #: RoonAdapter(host, port, token)` and ran every ten minutes
+        #: (`SCROBBLE_CRON`, `*/10`), so the scrobbler alone built one client
+        #: an interval and closed none of them.
+        built = adapter if adapter is not None else CLIENTS.get(host, port, token)
         return await adapter_now_playing(built, zone_key)(zone)
 
     return source
@@ -1769,8 +2269,16 @@ def build(
     timeout_s: float = PROBE_TIMEOUT_S,
     connect: Any = None,
     adapter: Any = None,
+    store: Any = None,
+    clients: Any = None,
 ) -> Integration:
-    """The integration, real or address-less."""
+    """The integration, real or address-less.
+
+    `store` is 292's: the storm detector's one countable row has nowhere else
+    to go, and the integration is the only object on this path that both the
+    probe and the supervisor's store reach. `clients` is the holder, module
+    singleton by default, a test's own otherwise.
+    """
     core = env.get("ROON_CORE")
     if not core:
 
@@ -1787,10 +2295,32 @@ def build(
 
     host, port = split_core(core)
     probe = RoonProbe(host, port, timeout_s=timeout_s, connect=connect)
+    held = clients if clients is not None else CLIENTS
+
+    async def probe_and_sweep() -> ProbeOutcome:
+        """The reachability probe, then 292's storm sweep.
+
+        **THE SWEEP RIDES THE PROBE BECAUSE THE PROBE IS THE HEARTBEAT THIS
+        INTEGRATION ALREADY HAS** -- every 600 s at the backoff's maximum,
+        which is also the interval the leak accrued on. It runs after the
+        probe and never changes its outcome: a detector that can fail a
+        probe is a detector that can take the music away.
+        """
+        outcome = await probe()
+        with contextlib.suppress(Exception):
+            held.sweep(store=store, status=integration.status)
+        return outcome
+
+    async def _aclose() -> None:
+        """Stop the clients at shutdown rather than leaving threads behind."""
+        with contextlib.suppress(Exception):
+            held.close_all()
+
     integration = Integration(
         name=NAME,
-        probe=probe,
+        probe=probe_and_sweep,
         unavailable_line=UNAVAILABLE_LINE,
+        aclose=_aclose,
     )
 
     path = token_path(env)
@@ -1811,7 +2341,10 @@ def build(
             integration.status.detail = UNPAIRED_DETAIL
             integration.status.line = UNPAIRED_LINE
             return build_family(integration.status, probe.address)
-        built = adapter or RoonAdapter(host, port, token)
+        #: 292: THE HOLDER, NOT A NEW ADAPTER. This line read `adapter or
+        #: RoonAdapter(host, port, token)`, so every registration of the
+        #: family built a client and abandoned the one before it.
+        built = adapter if adapter is not None else held.get(host, port, token)
         return build_transport(integration.status, probe.address, built,
                                volume_cap=cap)
 
@@ -1841,6 +2374,26 @@ def _volume_cap(env: IntegrationEnv | None) -> int:
 
 __all__ = [
     "BROWSE_ABANDONED",
+    "CLIENTS",
+    "RECONNECT_PERIOD_S",
+    "RoonClients",
+    "SOCKET_WATCH",
+    "STORM_ACTION_HALTED",
+    "STORM_ACTION_REBUILT",
+    "STORM_ACTIVE",
+    "STORM_EVENT",
+    "STORM_HALTED_DETAIL",
+    "STORM_HALTED_LINE",
+    "STORM_HOLD_S",
+    "STORM_NOT_APPLICABLE",
+    "STORM_OK",
+    "STORM_RECONNECTS",
+    "STORM_SOURCE",
+    "STORM_STATES",
+    "STORM_UNREADABLE",
+    "STORM_WINDOW_S",
+    "STORM_WRITER",
+    "SocketWatch",
     "BROWSE_ANSWERED",
     "BROWSE_ATTEMPTS",
     "BROWSE_CEILING_S",

@@ -267,7 +267,9 @@ def build_integrations(
     probe_timeout = float(knob("integration_probe_timeout_s", PROBE_TIMEOUT_S))
     integrations: list[Integration] = [
         ha_module.build(env, transport=transport),
-        roon_module.build(env, timeout_s=probe_timeout, connect=connect),
+        #: 292: the store, for the storm detector's one countable row.
+        roon_module.build(env, timeout_s=probe_timeout, connect=connect,
+                          store=store),
         briefing_module.build(env, timeout_s=probe_timeout, transport=transport),
     ]
     if only is not None:

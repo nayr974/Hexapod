@@ -1,0 +1,395 @@
+# Results 292: the Roon socket flaps a quarter of an hour after the brain starts
+
+**Serves `docs/architecture/personality.md` section 9 (the hands: the Roon
+tools).** Box: **gx10-2**, steps 2 and 3 (the library's build path, read; the
+fix at 222's seam and the storm detector). Brief:
+`docs/tasks/292-the-roon-socket-flaps-after-the-brain-starts.md`. Step 1
+(gx10-1, the log's shape) had NOT landed when this ran -- there is no section
+of its own below and nothing here re-measures the live brain. Step 4 (the
+gated restart and the read) is gx10-1's and is OWED. Receipt by the
+classifier, mode as it falls, the reason line quoted in section 8. Written
+2026-10-29 (this box is `America/Vancouver`; every stamp below is UTC and read
+from this box's clock in the same call as the sentence quoting it).
+
+---
+
+## 1. The premises, re-read against origin before anything was built
+
+Origin was at `5f556b83` at the fetch; the worktree rebased onto it clean. The
+brief's amendment, results 290 sections 1.2a and 1.2b, results 286 and results
+287 were read in full rather than from their summaries, and the installed
+`roonapi` 0.1.6 was read at
+`/home/ryan/repos/Hexapod/.venv/lib/python3.12/site-packages/roonapi/`.
+
+### 1.1 The leak's mechanism: CONFIRMED at the library
+
+`RoonApi.__init__` ends with `threading.Thread(target=self._socket_watcher)`,
+`daemon = True`, started. `_socket_watcher` loops `while not self._exit`, and
+the only writer of `_exit` on `RoonApi` is `stop()`, which also calls
+`self._roonsocket.stop()`. So a client dropped without `stop()` reconnects for
+the life of the process, exactly as results 290 section 1.2a says. The
+reconnect sleep is `while not self._exit and count < 21: count += 1;
+time.sleep(1)`, which is the 21.02 s that section measured from the log.
+
+**AND `stop()` IS A REAL REAPER, not a flag.** `_socket_watcher`'s inner sleep
+tests `_exit` every second and the outer loop tests it again, so a stopped
+client's thread is gone within its current one-second tick plus the 2 s poll.
+That is why the fix below can close a client synchronously and not wait.
+
+### 1.2 The brief's amendment names the WRONG ONE of the two construction sites
+
+The amendment says: "the integration probe runs every 600 s (`next_probe_s
+600`, read from the child), each probe builds the family again through
+`_family` and `RoonAdapter(host, port, token)`". **The first half is right and
+the second is not, and the correction matters because it is where the 600 s
+clock actually lives.**
+
+`IntegrationRunner.apply` (by symbol,
+`brain/src/brain/integrations/base.py`) calls `_register()` only under
+`outcome.ok and not self.registered`, and `_register` sets `self.registered =
+True` on the first successful `register_family`. A steadily reachable core
+therefore builds the family **once**, not once per probe; the family site
+leaks one client per **down-to-up transition**, which is rare.
+
+The site that runs on a 600 s clock is the **scrobbler**.
+`now_playing_source`'s inner `source()` carried the same expression -- `built =
+adapter or RoonAdapter(host, port, token)` -- and
+`brain/src/brain/mind_loop/briefing_music.py`'s `SCROBBLE_CRON` is
+`"*/10 6-23 * * *"`: **one call every 600 s**, each of which reaches
+`adapter.zones()` and so `RoonAdapter.connect()` and so a new `RoonApi`.
+
+Two independent corroborations that this is the right site, neither of them
+mine to re-measure:
+
+* results 290 section 1.2a's first cycle is at **05:30:00Z**, a `*/10`
+  boundary, with the brain started at 05:15:34Z -- a cron boundary, not a
+  probe offset;
+* its growth curve is one new loop roughly every eight minutes over an hour
+  (1 at 05:30, 8 at 06:33), which is a 600 s cadence read through 300 s
+  samples.
+
+**This is a correction to a brief and not a refusal of it.** Both sites had
+the defect and both are fixed; what changes is which one the measured 600 s
+clock belongs to, and therefore which arm is the headline reading. It is
+driven rather than argued, in
+`test_THE_FAMILY_BUILDER_RUNS_ON_A_TRANSITION_NOT_ON_EVERY_PROBE`: six ok
+probes build the family once, a down-and-up builds it a second time, and the
+client count stays at one through all of it.
+
+### 1.3 What 286 and 287 left standing, re-read
+
+286 fixed the browse field (`input`, not `search_input`) and 287 added one
+retry on roonapi's abandoned 2.5 s poll, **deliberately kept off `play_key`'s
+action browse** -- re-issuing a call the core may already have received would
+be a second play. Nothing in this task touches either. `read_twice`,
+`BrowseMarks` and the `play_key` source assertion
+(`test_A_RE_READ_IS_NEVER_HANDED_AN_ACTION_TO_RE_ISSUE`) are unchanged, and
+the arm added in section 3.4 below asserts the storm reaches `timeout` through
+287's path rather than around it.
+
+### 1.4 222's seam is the right seam and is still installed
+
+`install_keepalive_fix` rebinds the MODULE attribute
+`roonapi.roonapi.RoonApiWebSocket`, which `_server_setup` resolves at call
+time, so every socket a reconnect builds is ours. Results 290 section 1.2b
+established that the installer never reported a failure in 30,500
+roonapi-bearing lines. **That is why the detector needs no seam of its own**:
+the class 222 already installs is the one object every socket in the process
+passes through.
+
+---
+
+## 2. What was built
+
+Three things, all in `brain/src/brain/integrations/roon.py` plus one line of
+wiring in `brain/src/brain/integrations/supervisor.py`.
+
+### 2.1 `RoonClients`: ONE client per core, built once, reused
+
+A module-level holder (`roon.CLIENTS`) keyed by `(host, port)`. Both
+construction sites now read `adapter if adapter is not None else
+held.get(host, port, token)`; the `adapter=` injection seam that every test
+and the pairing script use is untouched.
+
+**The cache could not live in the adapter.** `RoonAdapter.connect` has always
+memoised its own `RoonApi`; what leaked was the ADAPTER. The holder is
+therefore above it.
+
+**The token is still read on every call.** That late binding is what Ryan's
+Enable click needs -- the token file appears with the brain already running --
+and it is preserved: `get()` compares the token and rebuilds only on a change.
+
+### 2.2 The old client is CLOSED on any rebuild
+
+`RoonAdapter.close()` is new: it drops the client and calls `RoonApi.stop()`.
+Three details that are the whole of it:
+
+* **Idempotent and never raising.** A repair on a probe's path cannot be
+  allowed to fail the probe.
+* **It refuses to stop a client it does not own.** `_owned` is set only in
+  `connect()`; an `api=` handed in by a test or the pairing script is dropped,
+  not stopped, because a repair reaching outside its own object is how the
+  next class of fault starts.
+* **A `roonapi` with no `stop()` is a logged False**, not an AttributeError:
+  the shape changing must not take the music down with it.
+
+`RoonClients._close` counts every release and every successful stop;
+`close_all()` is wired to the integration's `aclose`, so shutdown reaps the
+threads instead of leaving them.
+
+**A rebuild that leaves the previous client open is the leak in a new place**,
+which is why the storm repair in 2.3 goes through `close_all()` and why
+`test_A_TOKEN_CHANGE_REBUILDS_AND_STOPS_THE_CLIENT_IT_REPLACES` asserts the
+replaced client's `stopped` flag and not just the live count.
+
+### 2.3 `SocketWatch`: the storm detector, with three states and a repair
+
+The counter rides on the class 222 already installs: `KeepaliveSafeRoonSocket`
+gains a `run()` override that calls `super().run()` and, in a `finally`,
+reports the death to the watch **only when the library's own `failed_state` is
+set**. That flag is True only on the branch that logs `Session unexpectedly
+disconnected!`; a socket WE stopped took the `_exit` branch and leaves it
+False. **Our own reaping is therefore not counted as a flap**, or the detector
+would feed itself the evidence for its next rebuild
+(`test_OUR_OWN_REAPING_IS_NOT_COUNTED_AS_A_FLAP`).
+
+The sweep runs on the integration's probe -- the heartbeat this integration
+already has -- after the probe and inside a `contextlib.suppress`, so a broken
+detector cannot withdraw the music tools
+(`test_THE_PROBE_RUNS_THE_SWEEP_AND_THE_SWEEP_NEVER_FAILS_THE_PROBE`).
+
+On a storm: close every client, let the next caller build one, clear the
+window, write **one** `roon_socket_storm` ledger row (`source: integration`,
+carrying `reconnects`, `window_s`, `threshold`, `clients`, the boot-wide
+`disconnects` and `action`). A second storm inside `STORM_HOLD_S` sets
+`halted`, writes the row with `action: halted`, puts `STORM_HALTED_LINE` on
+the integration's status line, and stops trying. No restart is ever taken: the
+brief is explicit that a recurrence must be caught by an instrument, and the
+brain restart is gx10-1's and Ryan's.
+
+---
+
+## 3. THE READING: the client count over time
+
+**WHERE THIS COUNT WAS TAKEN, SAID PLAINLY FIRST.** The live brain and its
+Roon core are on **gx10-1**, and restarting it is not this task's to do. No
+turn, probe or replay went to the live core or the live brain from this box;
+nothing was sent to either. So the count below is taken **in a harness on
+gx10-2**, against the production construction path, with the one object that
+leaks swapped for a counting stand-in **on the installed package**, which is
+the name `RoonAdapter.connect` resolves (`from roonapi import RoonApi`, inside
+the method, at call time). The arms drive the real `connect()` and the real
+`close()`. A count of our own adapter stub would have counted our idea of the
+leak.
+
+### 3.1 What was counted, and how
+
+A live client is a `RoonApi` instance that has been constructed and not
+`stop()`ped -- precisely the thing that carries a `_socket_watcher` thread.
+One **interval** is one 600 s tick's worth of work on the measured clock: one
+call through the construction site. Six intervals, because that is the span
+results 290 section 1.2a measured the growth over (one loop at 05:30:00Z,
+eight at 06:33Z: an hour).
+
+### 3.2 The series, pre-fix beside production
+
+`tests/rules/test_roon_client_leak.py`,
+`test_THE_CLIENT_COUNT_OVER_SIX_INTERVALS`, one harness and one counter
+parametrised over the two shapes:
+
+| interval | pre-fix shape (`origin/main` blob `2b4812c0`) | production |
+| --- | --- | --- |
+| 1 | 1 | 1 |
+| 2 | **2** | 1 |
+| 3 | **3** | 1 |
+| 4 | **4** | 1 |
+| 5 | **5** | 1 |
+| 6 | **6** | 1 |
+
+Total clients ever constructed: **6 against 1**.
+
+**THE DEFECT IS REPRODUCED ON THE PRE-FIX CODE**, which is the arm that makes
+the flat column mean something: a flat count with nothing to be flat against
+is a number. The pre-fix column is the expression both sites carried at
+`origin/main`, written out in `_pre_fix_interval` because the production line
+is gone and an arm that cannot state the defect cannot show it was removed.
+
+### 3.3 The same reading through the two real call sites
+
+* `test_THE_SCROBBLER_IS_THE_600_s_CLOCK_AND_IT_HOLDS_ONE_CLIENT`: six calls
+  through the production `now_playing_source` source -- the `*/10` job's own
+  entry point -- live clients `[1, 1, 1, 1, 1, 1]`, `CLIENTS.built == 1`.
+* `test_THE_FAMILY_BUILDER_HOLDS_ONE_ADAPTER_ACROSS_SIX_BUILDS`: six family
+  builds, `CLIENTS.built == 1`, `CLIENTS.live() == 1`.
+* `test_THE_FAMILY_BUILDER_RUNS_ON_A_TRANSITION_NOT_ON_EVERY_PROBE`: six ok
+  probes through the real `IntegrationRunner` build the family once; a
+  down-and-up builds it twice; the client count is 1 throughout.
+* `test_NEITHER_CONSTRUCTION_SITE_STILL_BUILDS_ITS_OWN_ADAPTER`: the detector
+  is to count the surface's call sites and read which branch each drives, so
+  both sites are asserted at the source to reach the holder and to carry no
+  `or RoonAdapter(` in code (comment lines excluded, because the comment above
+  each site quotes the removed line on purpose).
+
+### 3.4 What a search does inside a storm: nothing had to change
+
+The brief asks that `roon_search` inside a storm report `timeout` and not
+`library`. **It already did, and the arm is a pin rather than a fix.** Read at
+the library: when the socket is down `RoonApiWebSocket.send_request` logs
+`Connection is not (yet) ready!` and returns `False`; `RoonApi._request` then
+polls `results.get(False)` for its 2.5 s and returns `None`. So every call
+inside the storm has the shape of an abandoned poll, which 287's second
+reading turns into `BrowseTimeoutError` and 256 kept out of `library`.
+`test_292_A_SEARCH_INSIDE_A_SOCKET_STORM_IS_A_timeout_AND_NOT_library`
+(`tests/rules/test_roon_adapter_against_the_library.py`) asserts the library
+premise at its source and then the adapter's refusal slug through `_refusal`.
+
+---
+
+## 4. The detector, and the three states it refuses to collapse
+
+An instrument that answers `0` whether it is watching a quiet core or watching
+nothing at all agrees with every verdict. `SocketWatch.reading()` therefore
+returns one of four states, and the order they are tested in is the rule:
+
+| state | when | `reconnects` |
+| --- | --- | --- |
+| `unreadable` | the keepalive class is not installed, so no disconnect would ever reach the counter | **`None`**, never 0 |
+| `storm` | the count is at or over the threshold | the count |
+| `not_applicable` | installed, but **no client has connected in this process** | the count (0) |
+| `ok` | installed, a client has connected, the count is under the threshold | the count |
+
+* **`unreadable` carries `None` and not `0`** because a number there reads as
+  "none happened". A failed install is not a fact about the sockets.
+* **The positive observation is tested BEFORE the client proof.** A storm is
+  something seen and needs no corroboration; it is the negative claim, "no
+  storm", that must prove its subject existed. Testing `not_applicable` first
+  would have let nine cycles read as "nothing to watch" if `note_client` had
+  ever failed (`test_A_STORM_IS_REPORTED_EVEN_IF_NO_CLIENT_WAS_EVER_COUNTED`).
+* **The proof is taken at the one line that opens a socket**,
+  `RoonAdapter.connect()`, and not at `__init__`: building an adapter opens
+  nothing. `test_THE_PRODUCTION_connect_IS_WHAT_PROVES_THE_SUBJECT` drives it
+  through the production path rather than by calling `note_client` by hand.
+* **The negative control is the half that makes the positive one mean
+  something.** The threshold arm is parametrised at `STORM_RECONNECTS - 1`
+  (expects `ok`) and `STORM_RECONNECTS` (expects `storm`): the detector is
+  seen NOT to fire before it is trusted to fire.
+* **The boot-wide total survives a repair.** `clear_window()` empties the
+  window and leaves `disconnects`, because a counter a repair resets is a
+  counter that cannot show the repair ran.
+* `test_THE_INSTALLED_CLASS_STILL_SETS_failed_state_ON_THE_UNEXPECTED_BRANCH`
+  is the ground truth the absence depends on: if upstream renames that flag
+  the counter reads zero for ever, and this arm goes red instead.
+
+---
+
+## 5. The two constants, derived from measurements and not chosen
+
+No date literal is written anywhere in this landing. Three interval literals
+are, and each is derived:
+
+* **`RECONNECT_PERIOD_S = 21.02`** -- results 290 section 1.2a paired each
+  `Will try to reconnect in 20s` with the `Session unexpectedly disconnected!`
+  that followed it over the last 30 pairs: min 21.014 s, median 21.018 s, max
+  21.037 s, and the library's own `while count < 21: time.sleep(1)` is why.
+  **Nothing waits on this value.** It is the divisor the threshold is derived
+  from.
+* **`STORM_WINDOW_S = 60.0`** -- the unit the one measurement of a storm is
+  stated in (23 cycles per minute at eight concurrent loops), so the threshold
+  is comparable with the measurement without a conversion in between.
+* **`STORM_RECONNECTS = 9`** -- in 60 s one reconnect loop can produce at most
+  `ceil(60 / 21.014) + 1 = 4` cycles (three whole periods plus a boundary
+  straddle at each end), so two concurrent loops can produce at most 8. Nine
+  cannot be reached by fewer than three concurrent loops. **A core that has
+  genuinely gone away -- one client, reconnecting for ever -- never trips
+  it**, and neither does one client losing its socket while a second is built.
+  The healthy base rate the zero is read against is **zero**: the 06:44:55Z
+  child had 0 cycles at +15 min and the two read-only probes saw 0 of 38
+  (results 290 sections 1.2a and 2.8). At the measured storm rate of 23 a
+  minute, the detector fires about 24 s into the window.
+* **`STORM_HOLD_S = 600.0`** -- one whole accrual interval, measured: the
+  scrobble job is `*/10` and the integration probe's backoff maximum is 600 s
+  (`integrations/base.py` `MAX_INTERVAL_S`). One hold covers exactly one
+  opportunity for a leak to accrue by some other route.
+
+**N IS STATED HERE BECAUSE STEP 1 HAD NOT LANDED.** The brief says N comes
+from step 1's healthy base rate; step 1 (gx10-1) has no results file at
+`5f556b83`. The base rate used is the one already in the record, results 290's
+two zeros, named above. **If step 1 measures a non-zero healthy rate, the
+threshold is the thing to re-derive**, and it is one named constant with its
+arithmetic in a comment beside it.
+
+---
+
+## 6. What the building found
+
+### 6.1 The double was one method behind, and the guard caught it
+
+`tests/rules/test_roon_transport.py`'s
+`test_THE_FAKE_ADAPTER_CARRIES_EVERY_METHOD_THE_TOOLS_CALL` went red the
+moment `RoonAdapter.close` existed: "the fake is missing ['close']". That is
+the rule working -- a method added to a task's calls is mirrored on the DOUBLE
+-- and the fake now carries `close` with a counter of its own.
+
+### 6.2 The brief's premise about `_family` (section 1.2 above)
+
+Corrected and driven. It is the one finding here that changes what a reader of
+the brief would believe.
+
+### 6.3 Nothing on this box can show the fix on the live brain
+
+The count in section 3 is a harness count. **The leak's cure is not
+demonstrated on the robot by this landing** and cannot be: the brain, its
+core, its store and its restart are gx10-1's. Step 4 is where that reading
+lives, and its shape is already written into the brief -- cycle counts at +15,
++30 and +60 minutes and the storm row's count over the next day, read as a
+zero against its base rate.
+
+### 6.4 One module-level singleton, declared
+
+`roon.CLIENTS` and `roon.SOCKET_WATCH` are process-wide by design (the socket
+instance is replaced on every reconnect, so a per-instance counter resets at
+the event worth counting). The new test file's autouse fixture swaps and
+restores both **and** `roonapi.roonapi.RoonApiWebSocket`, because a leak
+between tests that looked like the fix working is exactly this task's fault
+family one level up.
+
+---
+
+## 7. `docs/architecture/personality.md`
+
+**Section 9's Roon row MOVED** by this landing (gx10-2, 2026-10-29), and
+section 14's `Dated` line re-dated in the same push. The row's new clause says
+what 292 steps 2-3 changed, that it is IN THE TREE and NOT YET LIVE, and that
+gx10-1's step 4 publish is the read it is owed. No other row moved: nothing
+here touches the mind, the social layer, perception's outputs or the body's
+expression. The prose of the section is the planning session's and is
+untouched; only the audit row and the audit's date were edited, which is a
+worker's part.
+
+---
+
+## 8. The receipt
+
+Filled in at section 8.1 below after the run; the classifier's reason line is
+quoted verbatim there, and no mode was named before arming.
+
+---
+
+## 9. My own faults
+
+1. **I started from the brief's cause and had to correct it.** The amendment
+   names `_family` as the per-probe builder; I read `base.py` only because the
+   fix needed to know which object to hold, and the transition rule fell out
+   of that. Had the fix been narrower -- "cache the adapter in `_family`" --
+   it would have left the scrobbler, which is the site that actually ran every
+   600 s, leaking at full rate and would have tested green.
+2. **The first cut of `SocketWatch.reading()` tested `not_applicable` before
+   the storm**, so a count of nine with no counted client would have read as
+   "nothing to watch". Found by writing the arm that drives exactly that
+   shape, not by reading the function.
+3. **`close()`'s ownership rule was an afterthought.** The first version
+   stopped whatever client it held, which would have reached into an `api=`
+   handed in by a caller. `_owned` and its arm came after.
+4. No live reading of any kind was taken from this box, and this file says so
+   in three places rather than letting section 3's table be read as a robot
+   measurement.

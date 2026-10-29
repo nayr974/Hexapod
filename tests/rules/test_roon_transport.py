@@ -52,6 +52,15 @@ class FakeAdapter:
         self._maybe_fail("zones")
         return list(self._zones)
 
+    def close(self) -> bool:
+        """292: the holder's reaper. Mirrored here because the guard below
+        asserts this fake carries every public method the real adapter has,
+        and a double that is silently one method behind is how a production
+        signature goes unexercised."""
+        self.calls.append(("close",))
+        self.closed = getattr(self, "closed", 0) + 1
+        return True
+
     def zone_names(self):
         return [z["zone"] for z in self.zones()]
 

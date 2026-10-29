@@ -1043,3 +1043,35 @@ def test_NO_FILE_IN_BRAIN_SRC_CARRIES_AN_INVALID_ESCAPE_IN_A_DOCSTRING():
                       if issubclass(w.category, SyntaxWarning)]
 
     assert offenders == [], offenders
+
+
+# ------------------------------------- 292, what a search does inside a storm
+
+
+def test_292_A_SEARCH_INSIDE_A_SOCKET_STORM_IS_A_timeout_AND_NOT_library():
+    """**THE STORM'S SHAPE AT THIS BOUNDARY IS TWO `None`s, NOT AN EXCEPTION.**
+
+    Read from the installed library rather than assumed: when the socket is
+    down `RoonApiWebSocket.send_request` logs `Connection is not (yet)
+    ready!` and returns False, and `RoonApi._request` then polls
+    `self._roonsocket.results.get(False)` for its 2.5 s and returns None. So
+    every Roon call inside the storm Ryan met on 2026-10-26 looked exactly
+    like an abandoned poll, which 287's second reading turns into a
+    `timeout` and 256 kept out of `library`.
+
+    This arm exists because 292's brief asks for it in so many words, and
+    the answer is that NOTHING HAD TO CHANGE for it: the naming 256 and 287
+    landed already covers the storm. Pinned here so a later edit cannot take
+    it back without saying so.
+    """
+    import inspect
+
+    from roonapi import roonapisocket
+
+    send = inspect.getsource(roonapisocket.RoonApiWebSocket.send_request)
+    assert "Connection is not (yet) ready!" in send and "return False" in send
+
+    api = GeneratedRoonApi(script=[None, None])
+    with pytest.raises(roon.BrowseTimeoutError) as caught:
+        adapter(api).search("Kitchen", "anything", "album", 5)
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_TIMEOUT
