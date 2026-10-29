@@ -12,11 +12,12 @@ on Ryan's word (tokens).
 - gx10-1 (Etc/UTC): brain live tree 0be721b14 since the 20:39:53Z restart (child
   4168949; span ef19b9d99..0be721b14, 23 code paths; perception child 4169137
   by its own `tick_started`; quiet gate OPEN on five clauses), 275 camera
-  ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z; seven voice turns to
-  20:29Z, then silence). IN FORCE: 303 (no second-pass turn when nothing was
-  heard; a clip with no onset bounded at 10 s; the console renders the binding;
-  its first rows ABSENT because he stopped talking, not because he is muted;
-  the phantom shape was 293 of 2,057 second-pass rows all-time, 14.2%), 300
+  ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
+  29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
+  PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
+  (293 of 2,057 all-time, 14.2%), VAD peaks 0.96 to 0.99 now written, bound
+  `onset` on all five, the console paints Ryan on three face-bound turns where
+  it painted `speaker_1` before; a day's table is the remaining read), 300
   (the verdict miner, KNOB OFF: `/health.mind.jobs.registered` lists 20 jobs,
   `mind_taste` not among them; the `jobs.mind_taste` row's `success` is the
   dead child's record), decision 116 (first-clause floor 1.0 s), 295 step 2 (`GLANCE_CAP` 9, live and
@@ -78,12 +79,11 @@ before arming" binds the brief, not the announce.
 1. 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
-3. 303's after-read ONCE HE HAS SPOKEN on child 4168949 (301's 16-row table
-   over the same filter; 303 step 4's four first rows by count), appended to
-   results 303; a tool read, short output.
-4. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
+3. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
    abandoned, error and timeout 0; 305 moved 7.3's row).
-5. 292's RSS read at +24 h on child 4168949 (born 20:39:53Z) (one tool read, short output:
+4. At +24 h on child 4168949 (born 20:39:53Z), one tool read: 292's RSS,
+   threads and storm-row count, AND 303's day table (301's 16-row filter:
+   phantom shape, capped clips with no onset, by count) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 
@@ -98,9 +98,8 @@ before arming" binds the brief, not the announce.
 
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
-- TALK TO THE ROBOT (the phantom fix is live since 20:40Z; the after-read needs
-  his voice): a few turns, a mute and an unmute between them as this morning,
-  then his word: any phantom turn? his label in the console?
+- His word on his 20:58Z turns and after: any phantom turn since 20:40Z? does
+  the console now show his name on his turns?
 - His word, still owed: does speech start sooner since 17:50Z (the rows say the
   worst 5% fell from 3.0 s to 1.3 s on ten replies); does the robot
   keep listening through his quick replies; album and artist play by name.
