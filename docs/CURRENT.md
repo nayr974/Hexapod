@@ -31,7 +31,11 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
-- ON ORIGIN, NOT IN FORCE (next restart): 300 (95575928: the verdict miner's
+- ON ORIGIN, NOT IN FORCE (next restart): 303 (ceea84395, LIGHT green: the
+  second pass commits no turn when the streaming pass heard nothing and no VAD
+  frame crossed threshold; a clip with no onset is bounded at 10 s, a MARGIN
+  not a measured bound; the console renders the binding, never "you" from an
+  empty tag); 300 (95575928: the verdict miner's
   classifier on the decision service, a 15-min job behind
   `BRAIN_MIND_TASTE_VERDICTS`, default off; a minted verdict is also an
   opinion; the service is deterministic, so 300's repeat clause is not
@@ -73,26 +77,34 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 300's 3.1
+1. 303 step 4 (HIS ASK: the phantom): ONE gated restart publishing 303 and 300
+   together; the step line names the span and code paths; the first rows as
+   303's step 4 lists them (no second-pass turn with `streaming_chars` 0 after
+   the restart, no capped clip among turns with no onset, the `stt_source`
+   reason rows by count), appended to results 303; 300's knob stays off.
+2. 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
-2. 249's repair on the ruling of 20:27Z (results 249's 5.1 part had three
-   candidates): both legs retire by PRODUCTION's own `abandoned` row shape
-   (`abandoned_after` as `attempts_of` returns it, no invented `attempts`
-   field), each with its own `abandoned_reason` naming the repair, this ruling
-   and its reading ('held', nothing answered, becoming@2026-09-28; real 904.6 s
-   timeout, people@2026-09-12); no re-offer (not a repair; a 47-day-old
-   `ledger` window is not re-integrated). Dry run against the archive first,
-   as the rule says. Then 248 step 3.
-3. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
+3. 249's repair on the ruling AMENDED 20:30Z on gx10-2's reading (232's 6.2
+   answered: `abandoned` means a leg that used its last offer, false on a leg
+   never offered): both legs take the NEW terminal state `retired` ("predates
+   the retry mechanism, will never be offered"), `--state retired`, each with a
+   `retired_reason` naming the repair, this ruling and its reading ('held',
+   nothing answered, becoming@2026-09-28; real 904.6 s timeout,
+   people@2026-09-12); no re-offer. The word is added to `nightly.py`'s
+   `STATUS` map and every reader that enumerates states is read for it (a
+   fold over states asserts unknown == 0) in the same landing, so the row is
+   legible, not a stranger; dry run against the archive first. Then 248 step 3.
+4. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 303: the second pass commits no turn when nothing was heard;
-   the clip gets a left bound without a VAD edge; the console renders the
-   binding, never "you" from an empty tag. gx10-1 publishes it with 300.
+1. 304: the speech engine's first chunk on its own box (can the engine ramp
+   `chunk_size`; a smaller FIRST chunk benched against 8 with 291's method and
+   a pre-registered threshold; the whole-synthesis lock counted over the log).
+   From results 299's 5 and 7 parts.
 
 ## Open on Ryan
 
