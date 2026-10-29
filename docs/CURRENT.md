@@ -58,8 +58,14 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 249's data half; 248 step 3.
-2. 292's RSS read at +24 h on child 3711371 (one tool read, short output:
+1. Decision 116 (Ryan, 2026-10-29 17:39Z: "yes lower it to 1.0s"): `BRAIN_FIRST_CLAUSE_MIN_S=1.0`
+   in `brain.env` is RYAN'S LINE (gx10-1's classifier refuses the file as a
+   secret store; the exact edit is in his hand in gx10-1's session); on his
+   "written", gx10-1 restarts once more, reads the value back from the child's
+   environ by name (21 chars), results 291 step 3. 293's album leg and 295
+   step 2 are publishing in the 17:19Z restart.
+2. 249's data half; 248 step 3.
+3. 292's RSS read at +24 h on child 3711371 (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 3. The next restart publishes 293's album leg and 295 step 2 (GLANCE_CAP 9),
@@ -73,10 +79,6 @@ before arming" binds the brief, not the announce.
 
 ## Open on Ryan
 
-- RYAN-DECISIONS 116: lower the first-clause floor from 2.0 s (37 chars) to
-  1.0 s (21 chars)? Results 291: text-to-audio 1.06 s median, 2.96 s p95; the
-  floor is the biggest piece at the tail, the TTS first chunk at the median
-  (`chunk_size` 4 tried and put back on two underruns).
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
 - His word on, after the batch restart: whether the phantom "Thank you" is

@@ -11,11 +11,13 @@ each section.
 
 ## Open
 
-### 116. The first-clause floor: 2.0 s or 1.0 s? (asked 2026-10-29 16:16Z)
+## Answered
+
+### 116. The first-clause floor: 2.0 s or 1.0 s? (asked 2026-10-29 16:16Z; ANSWERED 2026-10-29 17:39Z, his own session)
 
 **What.** His ask of 2026-10-26: "is there any way we can speed up the TTS? I'm seeing text in the console a second or two sooner than I start hearing audio". Results 291 measured his 30 turns: text-to-first-audio is about 1.06 s at the median and 2.96 s at the worst 5%. The biggest piece at the median is the speech engine's first chunk (583 ms; the smaller-chunk fix saved 209 ms but made two clauses stutter, so it was put back; brief 299 chases the tail). The biggest piece at the WORST 5% is the robot waiting for its first clause to reach the floor `BRAIN_FIRST_CLAUSE_MIN_S=2.0`, which resolves to 37 characters (2,207 ms at p95). **The choice:** lower it to 1.0 s (21 characters), so speech starts up to a second sooner on long openers at the cost of a shorter, possibly choppier first clause; or keep 2.0. gx10-1 sets the one line in `brain.env` and restarts once he rules. **Default if he says nothing:** 2.0 stays.
 
-## Answered
+**His words:** "yes lower it to 1.0s" **Effect:** `BRAIN_FIRST_CLAUSE_MIN_S=1.0` (21 characters) in gx10-1's `brain.env`, written by Ryan in gx10-1's session (its classifier refuses the file), published by gx10-1's gated restart on his word; recorded as results 291 step 3; the after-read is the first-clause leg (L1) on his next turns against 291's 1.5 part.
 
 ### 115. A brain restart refused as a production deploy (asked 2026-10-29 02:4xZ; ANSWERED 2026-10-29 03:4xZ, his own session)
 
