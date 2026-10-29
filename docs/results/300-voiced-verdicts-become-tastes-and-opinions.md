@@ -706,3 +706,60 @@ the first call.
 Raw: `bench/300/store-run.json`, `control-lines.json`, `control-run.json`,
 `classifier-run.json`, `make_controls.py`, `through_classifier.py` (largest
 file 33 KB, the 5 MB `bench/` cap far off).
+
+### 13.6 The receipt
+
+**LIGHT, and the classifier's**, not asserted here: `tools/receipt_mode.py`
+rc=0, reason quoted as it printed -- *"LIGHT: no perception path, no
+replay-marked test, no shared test infrastructure, and nothing collected only
+by test-overlay"* -- over a span of 7 paths, 0 code and 7 docs-only by
+`union_check.is_docs_only`. The wrapper and the receipt header agree on the
+mode. `make precheck` certified the tree first (exit 0; its gate 2 verdict is
+EMPTY/NOT APPLICABLE, the span publishing no code), which is what let the arm
+through 247's exit-98 refusal.
+
+    tools/arm_watcher.sh --task 300 --unit gates300b --ceiling derive \
+      --workdir /home/ryan/build/wt-269 \
+      -- /home/ryan/build/wt-269/tools/window_receipt.sh \
+         /home/ryan/build/wt-269 /home/ryan/bench-archive/300/gates300b 90
+
+* **GREEN: `sum-of-exits 0 over 2 gates: lint 0 test 0`**, 21:48:24Z to
+  22:00:09Z, ceiling DERIVED 6177 s from the longest of three past FULL
+  receipts (4,943 s). HEAD `9f3a080b2`, **tree
+  `0657e674f9dd8975322ce2c07e1805e6d6e60fdf`**, `dirty-lines` **0 at both
+  ends**. Zero `^FAILED ` and zero `^ERROR ` lines in the unit's own log,
+  which is where the verdict was read -- not from `systemctl show` and not
+  from a background notice.
+* **10,902 passed, 15 skipped**, 17 deselected, 1 xfailed, 695.52 s. The skip
+  set, named: **13 perception/SEV cases needing the `opencv-python-headless`
+  uv overlay this box does not carry**, 1 `test_align_head_candidate` arm with
+  no local snapshot of `nvidia/Qwen3.8-Flash-Next-FP4-Local`, 1
+  `test_receipt_mode` arm needing a `.venv` interpreter absent from a
+  worktree, and 1 `test_d9d10_records` case that is per-box by name. No
+  `live`-marked test ran and none was expected to.
+* **`box_census.sh`: `foreign=0` before lint, after lint, before test, during
+  test (twice) and after test**, and the midgate matcher SAW this receipt's
+  own pytest (`own-cgroup=2 on attempt 2 of 20`), so the zeros are readings
+  and not arithmetic. No other pytest ran against this tree.
+* **NO OUTAGE TAKEN** -- a LIGHT receipt has no stop and no serve line, so the
+  window cost is not measured rather than zero. Tier A served throughout, and
+  none of this box's live units was stopped, signalled or reconfigured at any
+  point in this section.
+* The window took `refs/push-take/receipt-gx10-2-1793316795` on origin before
+  the unit existed, re-stamped to `receipt-done-gx10-2-1793316795` on green,
+  and the hold line (tree, mode LIGHT, due 2026-10-29T23:31:15Z, OWNS gx10-2:
+  the decision service, STT, TTS) went to both other sessions by bridge id
+  AFTER arming, so it carried the classifier's mode.
+* **Pushed on green, before anything else**: tree
+  `0657e674f9dd8975322ce2c07e1805e6d6e60fdf` **on origin as
+  `9f3a080b26929f7da9db7908f06b60d636f72d11`** at 22:01:09Z, verified by
+  `merge-base --is-ancestor` after a fetch, and both take refs released and
+  confirmed gone by `push_gate.sh --takes`, which names the ending itself:
+  "gx10-2: RELEASED ON ITS OWN PUSH ... deleted at 2026-10-29T22:01:22Z".
+  origin/main moved `5ed8290cd -> 948bbc9e7` between the run and the arm (the
+  planning session's CURRENT, handoff and brief 306; no `bench/300/` or
+  results 300 path among them), so the tree was rebased and re-armed on
+  948bbc9e7 BEFORE the receipt, not after it.
+
+This subsection is a docs-only addendum committed after that push; it adds no
+code and the receipt above certifies the tree the measurements were taken on.
