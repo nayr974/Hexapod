@@ -370,8 +370,79 @@ worker's part.
 
 ## 8. The receipt
 
-Filled in at section 8.1 below after the run; the classifier's reason line is
-quoted verbatim there, and no mode was named before arming.
+`gates292a`, **LIGHT**, armed 2026-10-29T01:46:41Z on tree
+`ef9d48216d0a7a42b23848cffea411ee5004bd7b`, HEAD `9ed5e36f`. No mode was named
+before arming; the classifier's line, quoted verbatim from
+`~/bench-archive/292/gates292.log`:
+
+```
+######## MODE LIGHT  (classifier rc=0, tool .../tools/receipt_mode.py)
+    mode: LIGHT
+    reason: LIGHT: no perception path, no replay-marked test, no shared test
+            infrastructure, and nothing collected only by test-overlay
+    span: 7 path(s) (origin/main..HEAD)
+```
+
+**Two gates, both 0** (`sum-of-exits 0 over 2 gates: lint 0 test 0`),
+`dirty-lines-before 0`, `dirty-lines-after 0`, census `foreign=0` at every
+read. `make test`: **10,668 passed, 15 skipped, 17 deselected, 1 xfailed** in
+674.77 s. NO OUTAGE: a LIGHT receipt stops nothing, so there is no window and
+no cost to state -- not zero, not measured.
+
+**THE SKIPS, NAMED.** 11 of the 15 are `tests/rules/test_sev_speech_onset.py`
+and `tests/rules/test_perception_sev.py` wanting perception's
+`opencv-python-headless` overlay, which is not in this workspace's venv by
+design; 1 is `tests/test_receipt_mode.py:476`, which needs a `.venv` inside
+the worktree and there is none. The replay gate ran as its own invocation and
+**skipped 7 by name**: `tests/replay/test_perception_gate.py` pins
+`~/bench-archive/31`, which lives on gx10-1. That skip is correct and is not a
+finding.
+
+**The pre-check** (247) certified the same tree at 01:46:32Z: 272 tests from
+the 7 files `tools/span_tests.py` selected, exit 0. A hand run of the whole
+suite before the commit was green too (10,668 passed, 32 skipped, 1 xfailed,
+671.83 s); it is recorded as a pre-check and is NOT quoted as a gate.
+
+**Pushed** at 2026-10-29T01:58:45Z: `9ed5e36ff511cb6d8b61fc2193b4f722c46abd52`
+on origin, tree `ef9d4821`, base `5f556b83`, the receipt's window released on
+the push. gx10-1 ceded the order explicitly -- its 288 receipt was live on tree
+`5c936484` and it re-receipts on the union -- because 292 is the live defect
+with Ryan's music behind it.
+
+### 8.1 Owed to gx10-1, and it cannot be re-taken
+
+**A READING OF THE PRE-FIX LIVE PROCESS, WHICH IS NOT THIS BOX'S TO TAKE.**
+gx10-1 measured at 2026-10-29T01:18Z that `brain.service` has been up since
+2026-10-26T06:44:55Z with `NRestarts 0`, so the leak has been accruing for
+about three days and not the 89 minutes it was characterised over -- on the
+order of 430 live clients in one process. That child is the only specimen of a
+three-day-old leak there will ever be, and its step 4 restart destroys it.
+
+**gx10-2 cannot read it**: `systemctl --user show -p LoadState brain.service`
+answers `not-found` on this box (read 2026-10-29T01:5xZ, this box's clock);
+the brain, its PID and its `/proc` are gx10-1's, and no probe of mine goes to
+another box. It is routed to gx10-1 by bridge message, to be taken BEFORE
+anything restarts that child -- fd count, socket count among those fds,
+`VmRSS` and `Threads`, by unit-resolved PID, never by pattern, and never a
+value out of `environ` -- and appended here as its own section.
+
+**AND WHAT IT WOULD CHANGE, SAID RATHER THAN FILED AS TRIVIA.** Two things,
+neither of which alters the fix:
+
+1. **The detector's repair cannot reap orphans it never held.**
+   `RoonClients.sweep` closes the clients the HOLDER knows about. A process
+   that already carries 430 clients built before this code existed is not
+   recoverable by the detector, and nothing short of the restart clears them.
+   That is not a gap the fix leaves open going forward -- after it, a second
+   client cannot exist to be orphaned -- but it is why the publish restart is
+   the cure for the running child and the detector is the cure for the next
+   one. The halt path exists for exactly this shape: a storm a rebuild cannot
+   cure must not be retried for ever.
+2. **The threshold is not endangered by it.** At 430 concurrent loops the
+   window would hold roughly 1,200 cycles a minute against a threshold of 9,
+   so the detector fires within seconds; the window is bounded by time, so the
+   deque cannot grow without limit, and `note_disconnect` is one append under
+   a lock per socket death.
 
 ---
 
