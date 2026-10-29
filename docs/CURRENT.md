@@ -7,12 +7,17 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-29 14:22Z)
+## The robot (2026-10-29 18:56Z)
 
-- gx10-1 (Etc/UTC): brain live tree 56f3bfd6 since the 14:11:14Z restart (child
-  pid 3711371; 55 code paths, 18/18 `.pyc` in force, first minute 4 WARNING
-  0 ERROR, quiet gate OPEN on all five clauses); perception since 2026-10-26
-  05:15Z with the 275 camera ladder ARMED. IN FORCE: 292 (one Roon client per
+- gx10-1 (Etc/UTC): brain live tree ef19b9d99 since the 17:24:00Z restart; the
+  running child is 3966080 from the 17:50:44Z restart (moved no tree; it
+  published decision 116's floor, `first_clause_min_chars` 21 read back by name
+  from the environ); perception restarted in order each time (child 3966262),
+  275 camera ladder ARMED; 5 WARNING 0 ERROR in each first minute. IN FORCE:
+  decision 116 (first-clause floor 1.0 s), 295 step 2 (`GLANCE_CAP` 9, live and
+  inert: 1 open glance; `open_by_budget` first row 17:28:59Z), 293's album leg
+  (album by descent, artist by `Shuffle`; its first rows ARRIVING, 0 of 339
+  roon rows carry `offered`), 292 (one Roon client per
   core, storm gone), 288, 293 one-call TRACK play with `play_key` by title,
   289 (glances are arms), 295 step 1 (arm-ness is the writer's field), 294
   (quiet gate clause 2 by tail; a tool, so in force at the pull), 296 (the
@@ -21,12 +26,13 @@ on Ryan's word (tokens).
   pass). HIS WORD at 18:40Z: the phantom "thank you" SURVIVES 297, now as a turn of
   its own two seconds before his real words (answered by the robot), and his
   real words were labelled `speaker_1`, not `you`; brief 301 reads those rows.
-- ON ORIGIN, NOT IN FORCE (next restart): 295 step 2 (c1a6e413: `GLANCE_CAP` 9
-  from the census, inert at today's load, `open_by_budget` on every decay row;
-  the fourth budget's drops no longer read `other`); 293's album leg (1ba4ad2d): one call
-  plays an ALBUM by its own descent; an ARTIST plays by `Shuffle` with the
-  reply saying so; the tool's prose names the row fields the answer really
-  carries (`offered`, `action_fired`). 289 part 4's census on the new child (twice, 313 s apart,
+- ON ORIGIN, NOT IN FORCE (next restart): 300 (95575928: the verdict miner's
+  classifier on the decision service, a 15-min job behind
+  `BRAIN_MIND_TASTE_VERDICTS`, default off; a minted verdict is also an
+  opinion; the service is deterministic, so 300's repeat clause is not
+  evidence; verdict floor 0.0). He has been talking since 18:12Z (13 voice
+  turns to 18:51Z, gx10-1's read), so 291 step 4 and 285's row are MEASURABLE.
+  289 part 4's census on the new child (twice, 313 s apart,
   identical): 32 `curiosity.view.*` rows, 26 archived, 5 resolved, 1 OPEN; the
   reflective budget holds 8 of 10, so the predicted shed of 32 is refuted and
   295 step 2 sizes the glance cap from that census. The Roon leak is CLOSED (292:
@@ -62,30 +68,31 @@ before arming" binds the brief, not the announce.
 1. 301 (HIS ASK, ahead of the queue): the 18:40Z phantom "thank you" and the
    `speaker_1` label on his next words, read from the store by key name;
    read-only; verdict on the author, the occasion, whether 297's fix fired.
-2. Decision 116 (Ryan, 2026-10-29 17:39Z: "yes lower it to 1.0s"): `BRAIN_FIRST_CLAUSE_MIN_S=1.0`
-   in `brain.env` is RYAN'S LINE (gx10-1's classifier refuses the file as a
-   secret store; the exact edit is in his hand in gx10-1's session); on his
-   "written", gx10-1 restarts once more, reads the value back from the child's
-   environ by name (21 chars), results 291 step 3. 293's album leg and 295
-   step 2 are publishing in the 17:19Z restart.
+2. 291 step 4: the floor's effect on his turns since 17:50:44Z (first-clause
+   leg against results 291's 1.5 part), appended to results 291; 300's 3.1
+   part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
+   store there), the run itself at the restart that publishes 300.
 3. 249's data half; 248 step 3.
-4. 292's RSS read at +24 h on child 3711371 (one tool read, short output:
+4. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 300: the robot's voiced verdicts become tastes and opinions (the miner's
-   classifier on the decision service, a 15-min job behind
-   `BRAIN_MIND_TASTE_VERDICTS`, a minted verdict also calls `opinion_add`).
+1. 302: the phantom turn and the stolen label read at the SOURCE (which gate
+   admits a two-word final with music on; the second pass's replacement rule
+   on a short final; how `speaker_N` becomes `you`), tests pinning each; no
+   fix yet. The fix brief joins 301's rows and 302's reading.
 
 ## Open on Ryan
 
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
-- His word, still owed after the batch restart: whether the robot keeps
-  listening through his quick replies; album and artist play. GIVEN 18:40Z:
-  the phantom is not gone (301).
+- His word, still owed: does speech start sooner since 17:50Z; does the robot
+  keep listening through his quick replies; album and artist play by name.
+  GIVEN 18:40Z: the phantom is not gone (301, 302).
+- `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env` once 300 is published:
+  the robot starts forming likes and opinions from what it says (default off).
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
