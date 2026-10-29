@@ -139,3 +139,162 @@ reading of its own here.
 **The ceiling of three remains unmeasured**, and is now labelled as such
 rather than carried as though it had been measured. It becomes measurable the
 first time a leg is retried three times and the outcome is read.
+
+---
+
+# 249 step 2, the data half: gx10-1, 2026-10-29
+
+Box gx10-1 (`Etc/UTC`), live store `~/.local/share/hexapod/hexapod.db`,
+2,721,746,944 bytes at 20:15:16Z. Code read from the live tree at
+`cdd87e4c8` = `origin/main`, blob `c52ea8e8` of `mind/src/mind/nightly.py`.
+Step 1's constants re-resolved **by symbol**, not by the brief's line numbers
+(which had moved once already): `RETRY_MAX_ATTEMPTS = 3`,
+`RETRY_LOOKBACK_DAYS = 3`, `ABANDON_LOOKBACK_DAYS = RETRY_LOOKBACK_DAYS + 1`
+= 4, read by importing the module (`bench/249/dry-run-20261029T2025Z.txt`).
+
+## 5. STOP: step 1's results do not name the target state, so no row was written
+
+The brief's step 2 sets the two legs "to the state 232's author names in step
+1's results". **Results 249's gx10-2 part names the step 2 PROCEDURE and
+never names the STATE.** Its only sentence on the question is section 4's:
+
+> **The two frozen legs are not repaired.** ... The repair is **gx10-1's step
+> 2** against the live store, with the dry run, the presence-beside-value
+> print (absent is not 0), the `VACUUM INTO` archive first and the read-back
+> after.
+
+That is the method. Greps for `abandon`, `retire`, `repair` and `state` over
+the whole gx10-2 part return nothing that assigns a target; its two new arms
+pin the freezing mechanisms as measured facts and say "**249 does not fix
+either**". The `personality.md` 7.3 row ends the same way: "The data repair
+against the live store is gx10-1's step 2, after this lands."
+
+Results 232 section 6.2 put the question to gx10-2 in as many words -- "is
+`abandoned` meant only for failures 232 itself witnessed ... or should the
+lookback and the predicate use the same bound?" -- leaving "the choice ...
+made by whoever owns the design". It is still unmade. **A data repair to a
+state nobody specified is not a repair**: gx10-1 did every guard, printed
+every candidate row, wrote nothing. What is owed is a ruling.
+
+### 5.1 And the choice is wider than the brief's two options, measured
+
+The brief offers "retired as `abandoned` with `attempts` written, or
+re-offered". Both halves move under measurement:
+
+* **"Re-offered" is not a data repair at all.** No row edit can put them in a
+  walk: at 2026-10-29 the retry walk is 2026-10-26..28 and the abandon walk
+  2026-10-25..28, and the legs are **31 and 47 days back**. Re-offering means
+  a hand `--date` run of the pool, re-applying integrators `nightly.py`
+  records as not idempotent over a 47-day-old `ledger` window -- a different
+  decision from a row edit, and not one a dry run can stage.
+* **`abandoned` is two different rows, not one.** The production walk writes
+  `after_guards.abandoned_after = attempts_of(row)` and `abandoned_reason`
+  and **does not write `attempts` at all**. On these legs `attempts_of`
+  returns its DEFAULT, so production's row carries `abandoned_after: 0` -- a
+  figure `attempts_of`'s own docstring forbids a repair from printing as a
+  count. The brief's wording (`attempts` written) is a THIRD row, not
+  production's; the dry-run file holds both byte for byte.
+* **The two legs are not the same case.** Driving the production classifier
+  with each stored outcome, `deferrable_why` reads `'held'` off
+  `nightly:becoming@2026-09-28` (nothing answered -- the one class 232 calls
+  honest to re-offer) and `''` off `nightly:people@2026-09-12` (a real
+  904.6 s timeout against a 900 s cap, `exit: -15`). A ruling treating them
+  as one population chooses against that reading rather than past it.
+
+### 5.2 A row that cannot be re-classified from itself
+
+`failed_outcome(state, outcome)` promotes to `deferred` **only when `state ==
+DONE`**. Both stored rows already carry the post-classification `state`
+(`'failed'`, `'timeout'`), so replaying the production function over the
+stored row returns the stored verdict unchanged -- `'failed'`, not
+`'deferred'`. Under today's code `nightly:becoming@2026-09-28` would be
+stamped `deferred`; the row has lost what it takes to re-derive that, and
+only `outcome.error == 'held'` survives for `deferrable_why` to read. **This
+was my own hypothesis and the function refuted it**: right about the live
+path, not reproducible from the row.
+
+## 6. Step 0: four premises re-measured, two that do not reproduce
+
+Commands and output: `bench/249/step0_census.sh` and
+`bench/249/step0-census-20261029T2021Z.txt`; every query read-only through
+`file:...?mode=ro`, every presence read with `json_type`, never a value.
+
+**All-time control first:** 1,016 `nightly:%` legs (1,066 `jobs` rows), of
+which **success 1,014, timeout 1, error 1**.
+
+| the brief's claim | reads |
+|---|---|
+| "Two legs are frozen at `error`" | **DOES NOT REPRODUCE.** One is `error` (`becoming@2026-09-28`); `people@2026-09-12` is **`timeout`**. Results 232 had it right; the brief's sentence flattened it. It matters: `abandoned_reason` embeds `last status {status}`, so the two repaired rows differ in text, and 5.1 shows they differ in kind. |
+| "`attempts` absent, 39 of 42 becoming legs" | **NUMERATOR REPRODUCES, FRACTION DOES NOT.** ABSENT is still exactly **39**, but the denominator is **50** today (11 legs now carry `attempts`, not 3). The absent set cannot grow -- no writer backfills a legacy row -- so 39 is stable and the brief's ratio was a dated figure. Across every nightly leg: 805 ABSENT, 211 integer. |
+| "four `RETRY_MAX_DAYS` sites across three meanings" | **NOT REPRODUCIBLE AS WRITTEN, and correctly so.** `RETRY_MAX_DAYS` no longer exists in the tree -- step 1 removed it rather than aliasing it; its only occurrences at `c52ea8e8` are two docstring sentences recording the retired justification, and the four sites are now four named parameters. This is the pre-fix claim resolving against the post-fix file, the trap results 249's own header warns about. |
+| "the two legs are outside the lookback so never offered" | **REPRODUCES**, measured not asserted: 31 and 47 days back against a 3-day retry walk and a 4-day abandon walk. |
+| `attempts_of` reads 0 on an absent key | **REPRODUCES** in the code (`int(guards.get("attempts") or 0)`) and on both rows: the `after_guards` key list (15 members, from `json_each(...).type`) contains **no `attempts` member at all**. PRESENCE = ABSENT. |
+
+**Two readings the brief does not claim.** First, **the abandon path has never fired in production** -- zero at
+`abandoned` and zero at `deferred` against the 1,016-leg control, so the
+0-row census results 232 called structural is still 0 ten days later.
+Second, **the ceiling of three has never been reached by any leg**:
+`MAX(attempts)` over every nightly leg is **2**
+(`nightly:becoming@2026-10-24`, `nightly:briefing@2026-10-24`, both
+`success` on the second attempt) -- the live store confirming gx10-2's label
+that the ceiling is a choice and not a measurement, and fresh evidence the
+retry itself works.
+
+**Readers, censused by full path** (`nightly.py` is two files here, so the
+first grep excluded the wrong one): the sole production caller of
+`abandon_exhausted` and `owed_dates` is
+`brain/src/brain/scheduler/nightly.py`'s `run_owed_dates`, both via
+`asyncio.to_thread`; nothing else in `brain/`, `mind/` or `tools/` calls
+`retryable`, `owed_dates`, `abandon_exhausted` or `attempts_of`. The resume
+guard is `NightlyJobs.arm_resume` -> `missing_for` -> `stamped` ->
+`last_status == 'success'`, refusing outside the window (`if not (begin <=
+now < finish): return None`) -- the defect `owed_dates` exists for.
+`jobs.last_status` carries **no CHECK constraint**
+(`brain/src/brain/store/schema.sql`), so `abandoned` is admissible; both
+`becoming` and `people` are live registered faculties (each wrote an
+`attempts: 1` leg in the last ten nights), so the freeze is the lookback
+alone.
+
+## 7. Guards done, in order
+
+1. **Archive first.** `VACUUM INTO` (never `.backup`) to
+   `~/bench-archive/249/hexapod-249-pre-repair-20261029T201702Z.db`,
+   **2,755,112,960 bytes**, sha256
+   `9e38d4e321e0e6ccc68b294065a3e82e4f5a4f59d4afb699ee014ecd8ab3f2b9`,
+   15.2 s. Verified to hold its subject rather than to exit 0: both legs at
+   `error`/`timeout` with `attempts` ABSENT, 1,016 `nightly:%` legs matching
+   live, `pragma quick_check` ok. Over 5 MB, so it lives outside `bench/` and
+   only the hash is in the repo.
+2. **A 2.75 GB write to gx10-1's NVMe is a bulk write** and the engine mmaps
+   its PLE table off that disk: `buff/cache` 26 GB -> 24 GB after
+   `posix_fadvise(DONTNEED)` over the archive, `/proc/pressure/memory` `some
+   avg10=0.00`. Recorded as a deviation, not waved off -- the archive is
+   mandatory and the engine was up, so the pages were dropped.
+3. **The legs are named literally**: `LEGS` is a two-tuple in
+   `bench/249/repair_frozen_legs.py`. No `LIKE` touches the population.
+4. **Dry run, PRESENCE beside every value**, both legs, plus the exact row
+   for each candidate state: `bench/249/dry-run-20261029T2025Z.txt`.
+5. **Dry-run count 2 of 2 named keys.** The refusing invariant is inside the
+   script, not in prose: the live count is re-read on the **write**
+   connection at the moment of acting, `SystemExit` on mismatch, plus a
+   per-leg refusal if a row vanished or is already abandoned. Never reached:
+   `--apply` was never passed.
+6. **Never `Store.open`** (the live brain holds the write lock). Reads go
+   through `file:...?mode=ro`. The write arm takes `pragma busy_timeout =
+   5000`, reports what the connection reports back, and raises `STOP:` on
+   `OperationalError` rather than retrying blind. Untested: no write taken.
+7. **Nothing was written, and `mtime` is not the proof** -- the brain writes
+   this file continuously. The instrument is the two rows' own `updated_at`,
+   re-read at 20:20:07Z: still `2026-09-29T08:45:00.773Z` and
+   `2026-09-13T09:01:03.013Z`, `last_status` still `error`/`timeout`,
+   `attempts` still ABSENT.
+8. **Nothing deleted**, no restart, the brain untouched, 300's code left on
+   origin.
+
+## 8. What is owed
+
+One ruling from whoever owns the design -- which state, given 5.1's three
+candidates and 5.2's reading that neither row can be re-classified from
+itself. `bench/249/repair_frozen_legs.py --state <name> --apply` then runs
+with every guard above proven, the archive taken and nothing in the store
+moved.

@@ -1,0 +1,31 @@
+census taken 2026-10-29T20:20:25Z on gx10-1 (Etc/UTC)
+--- C1 all-time control: nightly:% legs by last_status
+    select last_status, count(*) from jobs where key like 'nightly:%' group by 1 order by 2 desc;
+success|1014
+timeout|1
+error|1
+--- C2 denominators
+    select (select count(*) from jobs where key like 'nightly:%') as nightly_legs, (select count(*) from jobs) as all_jobs_rows;
+1016|1066
+--- C3 the two legs, named LITERALLY
+    select key, last_status, ts, updated_at, writer from jobs where key in ('nightly:becoming@2026-09-28','nightly:people@2026-09-12');
+nightly:becoming@2026-09-28|error|2026-09-29T08:45:00.773Z|2026-09-29T08:45:00.773Z|mind.nightly
+nightly:people@2026-09-12|timeout|2026-09-13T09:01:03.013Z|2026-09-13T09:01:03.013Z|mind.nightly
+--- C4 attempts PRESENCE on becoming legs (json_type, not a value read)
+    select case when json_type(after_guards,'$.attempts') is null then 'ABSENT' else json_type(after_guards,'$.attempts') end, count(*) from jobs where key like 'nightly:becoming@%' group by 1 order by 2 desc;
+ABSENT|39
+integer|11
+--- C5 attempts PRESENCE across every nightly leg
+    select case when json_type(after_guards,'$.attempts') is null then 'ABSENT' else json_type(after_guards,'$.attempts') end, count(*) from jobs where key like 'nightly:%' group by 1 order by 2 desc;
+ABSENT|805
+integer|211
+--- C6 MAX attempts ever written, and which legs reached 2
+    select max(json_extract(after_guards,'$.attempts')) from jobs where key like 'nightly:%';
+2
+--- C7 the retried legs
+    select key, last_status, json_extract(after_guards,'$.attempts') from jobs where key like 'nightly:%' and json_extract(after_guards,'$.attempts') >= 2 order by key;
+nightly:becoming@2026-10-24|success|2
+nightly:briefing@2026-10-24|success|2
+--- C8 has the abandon path EVER fired? (control is C2's nightly_legs)
+    select coalesce(last_status,'NULL'), count(*) from jobs where key like 'nightly:%' and last_status in ('deferred','abandoned') group by 1;
+    (no rows under C8 = zero, read against C2's denominator)

@@ -1,0 +1,141 @@
+# 249 step 2 dry run, gx10-1, 2026-10-29T20:20:06Z
+# live store /home/ryan/.local/share/hexapod/hexapod.db
+# archive /home/ryan/bench-archive/249/hexapod-249-pre-repair-20261029T201702Z.db
+# sha256 9e38d4e321e0e6ccc68b294065a3e82e4f5a4f59d4afb699ee014ecd8ab3f2b9  2755112960 bytes
+
+######## --dry-run (no --state) ########
+argv = ['bench/249/repair_frozen_legs.py', '--dry-run']
+db   = /home/ryan/.local/share/hexapod/hexapod.db
+mind.nightly.__file__ = /home/ryan/Repos/Hexapod/mind/src/mind/nightly.py
+  RETRY_MAX_ATTEMPTS   = 3
+  RETRY_LOOKBACK_DAYS  = 3
+  ABANDON_LOOKBACK_DAYS= 4
+  STATUS[ABANDONED]    = 'abandoned'
+
+--- nightly:becoming@2026-09-28 ---
+  ROW: PRESENT   last_status='error'  ts=2026-09-29T08:45:00.773Z  updated_at=2026-09-29T08:45:00.773Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='failed'
+  after_guards.target_date      PRESENT  value='2026-09-28'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='becoming'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+--- nightly:people@2026-09-12 ---
+  ROW: PRESENT   last_status='timeout'  ts=2026-09-13T09:01:03.013Z  updated_at=2026-09-13T09:01:03.013Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='timeout'
+  after_guards.target_date      PRESENT  value='2026-09-12'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='people'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+DRY RUN COUNT (rows this repair would touch) = 2  of 2 named keys
+
+NO --state GIVEN: no row shown, and nothing written.
+The target state is the design owner's to name; see results 249
+section on step 2. A data repair to a state nobody specified is
+not a repair.
+
+######## --dry-run --state abandoned-production ########
+argv = ['bench/249/repair_frozen_legs.py', '--dry-run', '--state', 'abandoned-production']
+db   = /home/ryan/.local/share/hexapod/hexapod.db
+mind.nightly.__file__ = /home/ryan/Repos/Hexapod/mind/src/mind/nightly.py
+  RETRY_MAX_ATTEMPTS   = 3
+  RETRY_LOOKBACK_DAYS  = 3
+  ABANDON_LOOKBACK_DAYS= 4
+  STATUS[ABANDONED]    = 'abandoned'
+
+--- nightly:becoming@2026-09-28 ---
+  ROW: PRESENT   last_status='error'  ts=2026-09-29T08:45:00.773Z  updated_at=2026-09-29T08:45:00.773Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='failed'
+  after_guards.target_date      PRESENT  value='2026-09-28'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='becoming'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+--- nightly:people@2026-09-12 ---
+  ROW: PRESENT   last_status='timeout'  ts=2026-09-13T09:01:03.013Z  updated_at=2026-09-13T09:01:03.013Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='timeout'
+  after_guards.target_date      PRESENT  value='2026-09-12'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='people'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+DRY RUN COUNT (rows this repair would touch) = 2  of 2 named keys
+
+=== WOULD WRITE to nightly:becoming@2026-09-28 (state=abandoned-production) ===
+  after_guards = {"abandoned_after": 0, "abandoned_reason": "owed for 3 attempts and never completed; last status error", "cadence": "nightly", "deps": ["opinions", "daily_digest"], "detail": "held", "ended": 1790671500.773899, "exit_code": 0, "faculty": "becoming", "ms": 369.0, "name": "becoming", "outcome": {"action": "comprehend", "date": "2026-09-28", "deadline_s": 301.2, "error": "held", "ok": false}, "priority": 2, "started": 1790671500.4047449, "state": "failed", "target_date": "2026-09-28", "tier": "a", "window": "01:45-04:45"}
+  last_status = abandoned
+  (+ updated_at = <now>, writer = 'mind.nightly.repair249'; every other column untouched -- Store.set semantics)
+
+=== WOULD WRITE to nightly:people@2026-09-12 (state=abandoned-production) ===
+  after_guards = {"abandoned_after": 0, "abandoned_reason": "owed for 3 attempts and never completed; last status timeout", "cadence": "nightly", "deps": ["becoming"], "detail": "timed out after 900s", "ended": 1789290063.013594, "exit_code": 124, "faculty": "people", "ms": 904617.0, "name": "people", "outcome": {"error": "timed out after 900s", "exit": -15}, "priority": 2, "started": 1789289158.3962073, "state": "timeout", "target_date": "2026-09-12", "tier": "a", "window": "01:45-04:45"}
+  last_status = abandoned
+  (+ updated_at = <now>, writer = 'mind.nightly.repair249'; every other column untouched -- Store.set semantics)
+
+DRY RUN ONLY. Nothing written. The target's mtime is the proof:
+  mtime = 1793305133598877594
+
+######## --dry-run --state abandoned-with-attempts ########
+argv = ['bench/249/repair_frozen_legs.py', '--dry-run', '--state', 'abandoned-with-attempts']
+db   = /home/ryan/.local/share/hexapod/hexapod.db
+mind.nightly.__file__ = /home/ryan/Repos/Hexapod/mind/src/mind/nightly.py
+  RETRY_MAX_ATTEMPTS   = 3
+  RETRY_LOOKBACK_DAYS  = 3
+  ABANDON_LOOKBACK_DAYS= 4
+  STATUS[ABANDONED]    = 'abandoned'
+
+--- nightly:becoming@2026-09-28 ---
+  ROW: PRESENT   last_status='error'  ts=2026-09-29T08:45:00.773Z  updated_at=2026-09-29T08:45:00.773Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='failed'
+  after_guards.target_date      PRESENT  value='2026-09-28'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='becoming'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+--- nightly:people@2026-09-12 ---
+  ROW: PRESENT   last_status='timeout'  ts=2026-09-13T09:01:03.013Z  updated_at=2026-09-13T09:01:03.013Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='timeout'
+  after_guards.target_date      PRESENT  value='2026-09-12'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='people'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+DRY RUN COUNT (rows this repair would touch) = 2  of 2 named keys
+
+=== WOULD WRITE to nightly:becoming@2026-09-28 (state=abandoned-with-attempts) ===
+  after_guards = {"abandoned_after": 3, "abandoned_reason": "retired by the 249 step 2 data repair; frozen at error outside every retry and abandon walk (3/4 days) and never offered; attempts written because the key was ABSENT", "attempts": 3, "cadence": "nightly", "deps": ["opinions", "daily_digest"], "detail": "held", "ended": 1790671500.773899, "exit_code": 0, "faculty": "becoming", "ms": 369.0, "name": "becoming", "outcome": {"action": "comprehend", "date": "2026-09-28", "deadline_s": 301.2, "error": "held", "ok": false}, "priority": 2, "started": 1790671500.4047449, "state": "failed", "target_date": "2026-09-28", "tier": "a", "window": "01:45-04:45"}
+  last_status = abandoned
+  (+ updated_at = <now>, writer = 'mind.nightly.repair249'; every other column untouched -- Store.set semantics)
+
+=== WOULD WRITE to nightly:people@2026-09-12 (state=abandoned-with-attempts) ===
+  after_guards = {"abandoned_after": 3, "abandoned_reason": "retired by the 249 step 2 data repair; frozen at timeout outside every retry and abandon walk (3/4 days) and never offered; attempts written because the key was ABSENT", "attempts": 3, "cadence": "nightly", "deps": ["becoming"], "detail": "timed out after 900s", "ended": 1789290063.013594, "exit_code": 124, "faculty": "people", "ms": 904617.0, "name": "people", "outcome": {"error": "timed out after 900s", "exit": -15}, "priority": 2, "started": 1789289158.3962073, "state": "timeout", "target_date": "2026-09-12", "tier": "a", "window": "01:45-04:45"}
+  last_status = abandoned
+  (+ updated_at = <now>, writer = 'mind.nightly.repair249'; every other column untouched -- Store.set semantics)
+
+DRY RUN ONLY. Nothing written. The target's mtime is the proof:
+  mtime = 1793305133598877594
+
