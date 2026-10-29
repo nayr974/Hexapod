@@ -409,14 +409,16 @@ the push. gx10-1 ceded the order explicitly -- its 288 receipt was live on tree
 `5c936484` and it re-receipts on the union -- because 292 is the live defect
 with Ryan's music behind it.
 
-### 8.1 Owed to gx10-1, and it cannot be re-taken
+### 8.1 Owed to gx10-1, and it cannot be re-taken -- TAKEN, and it refuted the estimate
 
 **A READING OF THE PRE-FIX LIVE PROCESS, WHICH IS NOT THIS BOX'S TO TAKE.**
 gx10-1 measured at 2026-10-29T01:18Z that `brain.service` has been up since
 2026-10-26T06:44:55Z with `NRestarts 0`, so the leak has been accruing for
-about three days and not the 89 minutes it was characterised over -- on the
-order of 430 live clients in one process. That child is the only specimen of a
-three-day-old leak there will ever be, and its step 4 restart destroys it.
+about three days and not the 89 minutes it was characterised over -- which gx10-1
+estimated, from one client per 600 s probe, at on the order of 430 live clients in
+one process. **THE COUNT REFUTED THE ESTIMATE; see 8.2, and read 430 nowhere in
+this file as a measurement.** That child is the only specimen of a three-day-old
+leak there will ever be, and its step 4 restart destroys it.
 
 **gx10-2 cannot read it**: `systemctl --user show -p LoadState brain.service`
 answers `not-found` on this box (read 2026-10-29T01:5xZ, this box's clock);
@@ -431,18 +433,62 @@ neither of which alters the fix:
 
 1. **The detector's repair cannot reap orphans it never held.**
    `RoonClients.sweep` closes the clients the HOLDER knows about. A process
-   that already carries 430 clients built before this code existed is not
-   recoverable by the detector, and nothing short of the restart clears them.
+   that already carries 116 clients built before this code existed (8.2, where
+   the estimate of 430 was refuted) is not recoverable by the detector, and
+   nothing short of the restart clears them.
    That is not a gap the fix leaves open going forward -- after it, a second
    client cannot exist to be orphaned -- but it is why the publish restart is
    the cure for the running child and the detector is the cure for the next
    one. The halt path exists for exactly this shape: a storm a rebuild cannot
    cure must not be retried for ever.
-2. **The threshold is not endangered by it.** At 430 concurrent loops the
-   window would hold roughly 1,200 cycles a minute against a threshold of 9,
-   so the detector fires within seconds; the window is bounded by time, so the
-   deque cannot grow without limit, and `note_disconnect` is one append under
-   a lock per socket death.
+2. **The threshold is not endangered by it.** The measured count is 116, not
+   the 430 this paragraph first assumed, and the conclusion holds a fortiori:
+   at 116 concurrent loops the window holds some hundreds of cycles a minute
+   against a threshold of 9, so the detector still fires within seconds. The
+   window is bounded by time, so the deque cannot grow without limit, and
+   `note_disconnect` is one append under a lock per socket death. **The
+   argument was right for a number that was wrong, which is worth noticing:
+   had the real count been an order of magnitude the other way, this
+   paragraph would have read exactly the same and been false.**
+
+### 8.2 The reading, taken by gx10-1 before any restart, and what it refuted
+
+**Taken 2026-10-29T01:58:40Z, before any restart, with the child still alive.**
+Relayed by gx10-1, whose box it is; counts only, and the core's address never
+printed. On pid 1139568, `Name: brain`, up 242,024 s (2.80 days):
+
+| reading | value |
+|---|---|
+| TCP sockets to remote port 9330 | **116** of 131 |
+| socket fds | 144 of 168 total fds |
+| `Threads` | **488** (perception on the same box: 65) |
+| `VmRSS` | **958,568 kB**; `VmHWM` 959,028 kB |
+| fd ceiling | 500,000 |
+
+**THE MEASUREMENT REFUTED THE ARITHMETIC THAT PRECEDED IT, AND THE ARITHMETIC
+WAS THE THING EVERY OTHER PARAGRAPH LEANED ON.** 430 was derived from one
+client per 600 s probe over 2.80 days. The count is 116, about a quarter of
+it. So either the leak is not sustained at one per probe, or a client drops
+its socket and leaks threads instead -- 488 threads over 116 sockets is about
+4.2 each, and that ratio is the open question this reading leaves behind.
+gx10-1 asked that the estimate be corrected rather than carried, and it is:
+every `430` above now names 8.2.
+
+**FD EXHAUSTION IS NOT THE MECHANISM.** The ceiling is 500,000 and the process
+holds 168. Threads and RSS are: 488 threads and 936 MB resident in one brain,
+against perception's 65 threads on the same box. A fix argued on file
+descriptors would have been a fix aimed at the wrong resource, and nobody had
+read the number until this was taken.
+
+**A TRAP IN THE AFTER-READ, WHICH COST GX10-1 A WRONG READING FIRST TIME AND
+WOULD HAVE COST THIS TASK ITS VERDICT.** `MainPID` for `brain.service` is the
+`uv` LAUNCHER -- `Name: uv`, 11 fds, 2 threads, 25 MB -- not the brain. The
+brain is its child, resolved by `pgrep -P`. An after-read resolved by
+`MainPID`, compared against a before-read of the real process, shows 116
+sockets falling to 3 and declares the fix a success **whatever the fix did**.
+That is this project's recurring fault in its newest place: a reading whose
+subject was never the thing it names. Any after-read of this publish resolves
+the brain by `pgrep -P` from the launcher, and states which pid it read.
 
 ---
 
