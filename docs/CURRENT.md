@@ -15,7 +15,9 @@ on Ryan's word (tokens).
   ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
   29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
   PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
-  (293 of 2,057 all-time, 14.2%), VAD peaks 0.96 to 0.99 now written, bound
+  (293 of 2,057 all-time, 14.2%; a zero over five has a 47% chance with no fix,
+  so the refusal branch is certified by 303's fixture, not yet by a live silent
+  clip), VAD peaks 0.96 to 0.99 now written, bound
   `onset` on all five, the console paints Ryan on three face-bound turns where
   it painted `speaker_1` before; a day's table is the remaining read), 300
   (the verdict miner, KNOB OFF: `/health.mind.jobs.registered` lists 20 jobs,
