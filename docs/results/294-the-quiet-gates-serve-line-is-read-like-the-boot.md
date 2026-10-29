@@ -651,3 +651,5 @@ the 300-line budget. Parts 1-7 were written before that budget line and a
 worker rewriting another agent's dated record to hit a line count is the worse
 fault; part 8 is kept to the figures and the two findings, and the raw material
 is under `bench/294/`.
+
+## SUPERSEDED 2026-10-29 13:34Z (planning session): part 8.4's citation `tests/test_four_gates.py:5404` was right at 5341f991; brief 298's landing (5190a9d4, on origin 8b3fd434) moved the same assertion to line 5422 and cured the red it names by scrubbing `REPLAY_GATE` and `MAKEFLAGS` before the nested make (results 298 parts 1 and 7). The symbol is `test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second`.
