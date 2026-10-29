@@ -23,9 +23,12 @@ on Ryan's word (tokens).
   (quiet gate clause 2 by tail; a tool, so in force at the pull), 296 (the
   reply window waits for the robot's speech END, 94 s floor), 297 (the
   second-pass clip starts at speech onset), 287, 284, 285 (Granite fp8 second
-  pass). HIS WORD at 18:40Z: the phantom "thank you" SURVIVES 297, now as a turn of
-  its own two seconds before his real words (answered by the robot), and his
-  real words were labelled `speaker_1`, not `you`; brief 301 reads those rows.
+  pass). HIS WORD at 18:40Z and 301's reading (ccb054e09): the phantom "thank you"
+  was a second-pass turn with NO speech under it (clip 2.944 s, streaming text
+  empty, VAD peak 0.0018 against 0.5; the unmute 113 ms earlier was the
+  occasion); 297's trim fires only when a VAD onset exists, so two of his 16
+  turns were back at the 60 s cap; `speaker_1` is the raw engine tag on 43 of
+  his 45 voice turns and the console renders an EMPTY tag as "you". Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart): 300 (95575928: the verdict miner's
   classifier on the decision service, a 15-min job behind
   `BRAIN_MIND_TASTE_VERDICTS`, default off; a minted verdict is also an
@@ -65,15 +68,12 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 301 (HIS ASK, ahead of the queue): the 18:40Z phantom "thank you" and the
-   `speaker_1` label on his next words, read from the store by key name;
-   read-only; verdict on the author, the occasion, whether 297's fix fired.
-2. 291 step 4: the floor's effect on his turns since 17:50:44Z (first-clause
+1. 291 step 4: the floor's effect on his turns since 17:50:44Z (first-clause
    leg against results 291's 1.5 part), appended to results 291; 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
-3. 249's data half; 248 step 3.
-4. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
+2. 249's data half; 248 step 3.
+3. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 
@@ -82,7 +82,10 @@ before arming" binds the brief, not the announce.
 1. 302: the phantom turn and the stolen label read at the SOURCE (which gate
    admits a two-word final with music on; the second pass's replacement rule
    on a short final; how `speaker_N` becomes `you`), tests pinning each; no
-   fix yet. The fix brief joins 301's rows and 302's reading.
+   fix yet.
+2. 303 (after 302): the second pass commits no turn when nothing was heard;
+   the clip gets a left bound without a VAD edge; the console renders the
+   binding, never "you" from an empty tag. gx10-1 publishes it with 300.
 
 ## Open on Ryan
 
@@ -90,7 +93,7 @@ before arming" binds the brief, not the announce.
   its classifier; his to approve or run).
 - His word, still owed: does speech start sooner since 17:50Z; does the robot
   keep listening through his quick replies; album and artist play by name.
-  GIVEN 18:40Z: the phantom is not gone (301, 302).
+  GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
 - `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env` once 300 is published:
   the robot starts forming likes and opinions from what it says (default off).
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
