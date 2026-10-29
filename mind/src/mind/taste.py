@@ -32,6 +32,7 @@ from .common import (
     as_int,
     clamp,
     half_life_scale,
+    iso,
     read_state,
     slug,
     truncate,
@@ -94,6 +95,10 @@ VERDICT_MIN_CHARS = 4
 VERDICT_CANDIDATES = 40
 #: Rule 124, `taste_verdicts.py:42`: the magnitude a voiced verdict carries.
 VERDICT_MAG = 0.7
+#: Task 300 step 4: the spoken line "cut at 120 chars" as the opinion's
+#: summary. 120 is the gloss budget rule 116 already uses, and the opinion's
+#: summary is read as a sentence by the same self-block renderers.
+OPINION_SUMMARY_CHARS = 120
 
 #: Rule 122: the tags stripped before a spoken line is classified.
 _TAG_RE = re.compile(r"\[(?:EMOTION|LOOK)[^\]]*\]", re.IGNORECASE)
@@ -446,6 +451,15 @@ class Verdict:
     polarity: int
     sincere: bool
     kind: str = "topic"
+    #: TASK 300: the classifier's OWN WORD for what it answered, carried onto
+    #: the shadow row unchanged. `target=None, polarity=0, sincere=True` is
+    #: produced by two completely different answers -- "there was no verdict
+    #: in this line" and "I cannot tell" -- and without this field a reader
+    #: counting declines cannot separate them, which is the fault this box
+    #: keeps paying for: a classifier that cannot answer is a THIRD STATE and
+    #: must not collapse into the negative class. Empty for a classifier that
+    #: does not name its answer (every pre-300 caller, and the dry run).
+    answer: str = ""
 
 
 def spoken_text(turn: Mapping[str, Any]) -> str | None:
@@ -562,9 +576,21 @@ def tick(
     """
     state = load(store)
     cursor = read_cursor(store)
-    summary = {"scanned": 0, "minted": 0, "dropped": 0, "cursor": cursor, "classified": False}
+    summary = {"scanned": 0, "minted": 0, "dropped": 0, "cursor": cursor,
+               "classified": False, "opinions": 0}
     if classify is None:
         return summary  # dry run: the model call is Part C's
+
+    #: TASK 300, step 4: "a minted verdict is also an opinion". Imported HERE
+    #: and not at module scope because `becoming` imports this module
+    #: (`nightly_opinions` reads the taste store to promote), so a top-level
+    #: import would be a cycle. Loaded once per tick and saved once, through
+    #: `becoming`'s own writer -- `mind.becoming` owns `state.mind.opinions`
+    #: and a second writer on one key makes the `writer` column unreadable.
+    from . import becoming as becoming_engine
+
+    opinions = becoming_engine.opinions_load(store)
+    minted_opinions = 0
 
     try:
         rows = store.query(
@@ -601,6 +627,23 @@ def tick(
                 turn_id=turn_id,
             )
             summary["minted"] += 1
+            #: TASK 300 step 4. The SAME turn id goes on the taste row's
+            #: evidence (above, `turn_id=`) and on the opinion's `ref`, so a
+            #: reader who has one can walk to the other -- which is 5.3's
+            #: "opinions are discrete verdicts pinned to the moment that
+            #: earned them" made checkable rather than asserted.
+            becoming_engine.opinion_add(
+                opinions,
+                str(verdict.target),
+                kind="opinion",
+                subject="reachy",
+                stance=verdict.polarity * VERDICT_MAG,
+                summary=truncate(text, OPINION_SUMMARY_CHARS),
+                source="verdict",
+                date=_turn_date(row, now),
+                ref=turn_id,
+            )
+            minted_opinions += 1
         else:
             summary["dropped"] += 1
         append_ledger(
@@ -613,6 +656,11 @@ def tick(
                 "target": verdict.target,
                 "polarity": verdict.polarity,
                 "sincere": verdict.sincere,
+                #: TASK 300: the classifier's own word. `polarity=0` is not
+                #: one state: `neither`, `not_sincere` and `unclear` all land
+                #: there and only this field tells them apart. "" for a
+                #: classifier that names nothing.
+                "answer": verdict.answer,
                 "minted": minted,
                 "ts": now,
             },
@@ -621,9 +669,27 @@ def tick(
         cursor = as_int(turn_id, cursor)
 
     save(store, state)
+    #: Saved even at zero, so the row's `updated_at` says the miner ran. The
+    #: taste state above is saved unconditionally for the same reason.
+    becoming_engine.opinions_save(store, opinions)
     write_cursor(store, cursor, now)
     summary["cursor"] = cursor
+    summary["opinions"] = minted_opinions
     return summary
+
+
+def _turn_date(row: Mapping[str, Any], now: float) -> str:
+    """The TURN's date, never today's. `turns.ts` is an ISO string column.
+
+    A date literal or a `date.today()` here would be the fuse CLAUDE.md names:
+    the opinion is pinned to the moment that earned it, and a miner catching
+    up on yesterday's turns must date them yesterday. `iso(now)` is the
+    fallback only when the row carries no usable stamp.
+    """
+    stamp = str(row.get("ts") or "")[:10]
+    if len(stamp) == 10 and stamp[4] == "-" and stamp[7] == "-":
+        return stamp
+    return iso(now)[:10]
 
 
 # Rule 118's concept decay and prune is NOT here, and taste has no nightly half.

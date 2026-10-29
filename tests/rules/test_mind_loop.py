@@ -910,7 +910,11 @@ def test_the_job_table_is_the_rules_cadences():
     assert by_name["mind_mood"].every_s == 900  # jobs.yaml:35
     assert by_name["mind_soma"].every_s == 600  # jobs.yaml:41
     assert by_name["mind_drives"].every_s == 600
-    assert by_name["mind_taste"].cron == "*/15 6-22 * * *"  # jobs.yaml:53
+    #: TASK 300: `mind_taste` is no longer in `JOB_SPECS`. It moved to
+    #: `knob_jobs` with the classifier it was always waiting for, so the
+    #: cadence is asserted on the knob-gated spec below and the job's ABSENCE
+    #: without the knob is asserted in task 300's own arms.
+    assert "mind_taste" not in by_name
     # The armed jobs have no schedule of their own (task 12 Part D's shape).
     assert by_name["mind_propose"].scheduled is False
     assert by_name["mind_deliver"].scheduled is False
@@ -942,10 +946,18 @@ def test_the_job_table_is_the_rules_cadences():
     #: task 138's `social_interpret` broke it, which is the assertion doing its job.
     armed = MindLoop(store=None, gateway=None,
                      config=MindConfig(enabled=True, social_speech=True,
-                                       social_interpret=True))
+                                       social_interpret=True,
+                                       taste_verdicts=True))
     assert set(loop.handlers()) - set(by_name) == {
         spec.name for spec in armed.knob_jobs()}
-    assert set(loop.handlers()) - set(by_name) == {"mind_agenda", "social_interpret"}
+    assert set(loop.handlers()) - set(by_name) == {
+        "mind_agenda", "social_interpret", "mind_taste"}
+    #: TASK 300: the cadence the mind-affect preamble gives, asserted where
+    #: the spec now lives (`jobs.yaml:53`), with the wall cap brief 300 step 3
+    #: names.
+    taste_spec = next(s for s in armed.knob_jobs() if s.name == "mind_taste")
+    assert taste_spec.cron == "*/15 6-22 * * *"
+    assert taste_spec.misfire == "skip" and taste_spec.wall_cap_s == 60
     # The appraiser's wall cap must exceed its own deadline.
     assert by_name["mind_appraise"].wall_cap_s > ap.TIMEOUT_S
 
@@ -969,7 +981,7 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     # (`brain/mind_loop/briefing_music.py`, the scrobble), each registered from
     # its own additive call site at the end of `attach`.
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
-    assert len(registered) == 21
+    assert len(registered) == 20
     assert "mind_music_scrobble" in registered
     names = {j["name"] for j in scheduler.health()["jobs"]}
     assert {"mind_appraise", "mind_deliver", "mind_loom", "mind_predict"} <= names
@@ -1102,7 +1114,7 @@ async def test_the_knob_OFF_registers_exactly_the_jobs_it_always_did(store):
     registered = loop.attach(scheduler)
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
     assert ROUTE_JOB in registered and APPRAISE_JOB in registered
-    assert len(registered) == 21, "the knob-off arm changed the registration count"
+    assert len(registered) == 20, "the knob-off arm changed the registration count"
 
 
 async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
@@ -1308,7 +1320,7 @@ async def test_the_SPEECH_KNOB_OFF_registers_NO_agenda_job(store):
     registered = loop.attach(scheduler)
     assert AGENDA_JOB not in registered
     assert {spec.name for spec, _handler in scheduler.added}.isdisjoint({AGENDA_JOB})
-    assert len(registered) == 21, "the knob-off arm changed the registration count"
+    assert len(registered) == 20, "the knob-off arm changed the registration count"
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
 
 
@@ -1328,7 +1340,7 @@ async def test_the_SPEECH_KNOB_ON_adds_the_agenda_job_and_NOTHING_ELSE(store):
 
     assert on_names - off_names == {AGENDA_JOB}
     assert off_names - on_names == set()
-    assert len(on_names) == 22
+    assert len(on_names) == 21
     #: And it reached the SCHEDULER, not merely the returned list: a job that is
     #: registered-but-unscheduled is a different state (`mind_deliver` lives in it),
     #: and the inverse mistake would be a job nothing ever fires.
@@ -1365,7 +1377,7 @@ async def test_the_INTERPRET_KNOB_OFF_registers_NO_interpret_job(store):
     assert loop.config.social_interpret is False, "the default must be off"
     registered = loop.attach(_FakeScheduler())
     assert INTERPRET_JOB not in registered
-    assert len(registered) == 21
+    assert len(registered) == 20
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
 
 
@@ -1409,7 +1421,7 @@ async def test_the_SPEECH_AND_INTERPRET_KNOBS_are_INDEPENDENT(store):
     both = make_loop(store, StubGateway())
     both.config.social_speech = True
     both.config.social_interpret = True
-    assert len(set(both.attach(_FakeScheduler()))) == 23
+    assert len(set(both.attach(_FakeScheduler()))) == 22
 
 
 async def test_the_INTERPRET_HANDLER_reads_the_SCENE_ROW_and_refuses_an_empty_store(store):

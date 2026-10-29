@@ -427,6 +427,30 @@ def test_A_DEFERRED_ANSWER_IS_COLLECTED_BY_THE_NEXT_ASK_FOR_THE_SAME_ACT():
 # ------------------------------------------------------- the pins
 
 
+#: **THE ONE ALLOWED CALLER OF THE BLOCKING PRIMITIVE, BY PATH, WITH ITS
+#: REASON (TASK 300).**
+#:
+#: `client.decide`'s own docstring already carves this out -- "a sync caller
+#: that is not on the loop may use it" -- and until 300 nothing was in that
+#: position, so the pin below could be an absolute. `mind_loop/taste_verdict.py`
+#: is: `MindLoop.tick_taste` runs the whole verdict miner inside
+#: `asyncio.to_thread`, so the caller is already a worker thread and there is
+#: no loop under it to stall.
+#:
+#: **AND `decide_nowait` WOULD BE WRONG HERE RATHER THAN MERELY SLOWER.** It
+#: defers and answers None, and at this seam a None is rule 125's "classify
+#: failed -- stop the scan, do not advance the cursor". Every first pass over
+#: a batch would therefore read as a dead service and the miner's cursor would
+#: never move: the deferral's cost, which `ResponseDecider` pays as one lost
+#: posterior, is total here.
+#:
+#: BY PATH AND NOT BY A COUNT, so a second caller appearing in this file is
+#: still a red, and the allowlist names what it excuses.
+ALLOWED_BLOCKING_CALLERS: frozenset[str] = frozenset({
+    "brain/src/brain/mind_loop/taste_verdict.py",
+})
+
+
 def test_NO_PRODUCTION_PATH_CALLS_THE_BLOCKING_PRIMITIVE():
     """`decide(` is the worker's body; a production caller would be the fault
     back. By AST, with the denominator asserted so an empty walk cannot pass."""
@@ -447,6 +471,14 @@ def test_NO_PRODUCTION_PATH_CALLS_THE_BLOCKING_PRIMITIVE():
                         and node.func.value.attr == "_client"):
                     found.append((str(path.relative_to(REPO)), node.lineno))
     assert scanned > 100, f"the walk scanned only {scanned} files"
+    #: The allowlist is asserted LIVE rather than trusted: a path that stops
+    #: calling the primitive must leave the set, or the next real caller hides
+    #: behind a name that no longer means anything.
+    excused = {path for path, _line in found if path in ALLOWED_BLOCKING_CALLERS}
+    assert excused == set(ALLOWED_BLOCKING_CALLERS), (
+        f"the allowlist names paths that no longer call it: "
+        f"{sorted(set(ALLOWED_BLOCKING_CALLERS) - excused)}")
+    found = [hit for hit in found if hit[0] not in ALLOWED_BLOCKING_CALLERS]
     assert found == [], (
         f"these production paths call the BLOCKING `_client.decide(`: {found}. "
         f"The async caller uses `decide_async`, the sync caller "

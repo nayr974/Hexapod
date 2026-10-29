@@ -12,7 +12,7 @@ handlers over the five modules beside it -- and nothing else.
 | `mind_mood` | 900 s | no | mind-affect preamble, `jobs.yaml:35` |
 | `mind_soma` | 600 s | no | mind-affect preamble, `jobs.yaml:41` |
 | `mind_drives` | 600 s | no | rule 97 + `IV:1731-1792` (the need lane's input) |
-| `mind_taste` | `*/15 6-22 * * *` | no | mind-affect preamble, `jobs.yaml:53` |
+| `mind_taste` | `*/15 6-22 * * *` | no | `jobs.yaml:53`; 300: knob |
 | `mind_rhythm` | 60 s | yes | 1.2, "Rhythm comparator, <=1/min" |
 | `mind_route` | 10 s | yes | 1.1, the alone branch "decays pressure" |
 | `mind_appraise` | 10 s | yes | 1.1, `TICK_INTERVAL_S` 10 s |
@@ -57,7 +57,14 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from mind.common import DEFAULT_TZ, as_float, iso, read_state, write_state
+from mind.common import (
+    DEFAULT_TZ,
+    append_ledger,
+    as_float,
+    iso,
+    read_state,
+    write_state,
+)
 
 from mind import mood as mood_engine
 from mind import rhythm as rhythm_engine
@@ -69,7 +76,7 @@ from ..scheduler.hold import SpeechHold
 from ..scheduler.jobs import JobSpec
 from ..turn import gates as gates_mod
 from . import brief as brief_mod
-from . import deliver, presence, residents, route_effects
+from . import deliver, presence, residents, route_effects, taste_verdict
 from .appraise import AppraiserConfig, appraise, load_prompt, unreachable
 
 log = logging.getLogger("brain.mind_loop")
@@ -528,11 +535,30 @@ class MindLoop:
         #: reason: the mind loop does not hold the stack and should not
         #: learn to.
         addressing_arrival: Any = None,
+        #: TASK 300: `() -> DecisionClient | None`, the app's ONE decision
+        #: client, read through a callable for `asleep`'s reason and for one
+        #: more: `app.py` binds `self._decision_client` at
+        #: `_bind_social_deciders` and builds the mind at `_build_mind`, and a
+        #: loop that captured the attribute would hold whichever of the two
+        #: ran first for the life of the process. A callable is read at the
+        #: ask. `None` -- every test that does not care, and a brain with no
+        #: service configured -- means no classifier, which is the pre-300
+        #: dry run.
+        #:
+        #: ONE CLIENT, not a second one built here: `app.py:_bind_social_
+        #: deciders` says why ("giving them one client each would open two
+        #: connections to one service and make the fallback counts unreadable
+        #: as a total"), and the verdict miner is this client's FOURTH
+        #: consumer.
+        decision_client: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
         self.engine = engine
         self.config = config or MindConfig()
+        self._decision_client = decision_client
+        #: Built once, by `_verdict_classifier`, and only behind the knob.
+        self._taste_classifier: Any = None
         self.clock = clock or time.time
         self.asleep = asleep
         self.arrival_wake = arrival_wake
@@ -645,10 +671,95 @@ class MindLoop:
                 circadian=self.config.rest_circadian,
             )
 
+    def _verdict_classifier(self) -> Any:
+        """TASK 300: THE CONSTRUCTOR `BRAIN_MIND_TASTE_VERDICTS` GATES.
+
+        CLAUDE.md: "a knob\'s liveness is the constructor it gates ... named in
+        the child\'s log". Before 300 this knob was parsed into `MindConfig`
+        and consulted nowhere, which is the reader-with-no-writer fault wearing
+        a knob\'s clothes -- `BRAIN_MIND_TASTE_VERDICTS=1` on a live brain did
+        exactly nothing and nothing said so.
+
+        Three outcomes and each one is distinguishable in the log and in the
+        tick\'s row:
+
+          * knob off       -- None, no job registered at all (`knob_jobs`).
+          * knob on, no client -- None, WARNING, and the tick\'s row carries
+            `client: false`. "Armed" and "answering" are different readings
+            (158\'s own words) and a silent dry run would merge them.
+          * knob on, client -- the classifier, built ONCE and logged once.
+        """
+        if not self.config.taste_verdicts:
+            return None
+        if self._taste_classifier is not None:
+            return self._taste_classifier
+        getter = self._decision_client
+        client = getter() if callable(getter) else getter
+        if client is None:
+            log.warning(
+                "mind: BRAIN_MIND_TASTE_VERDICTS is ON and there is no decision "
+                "client (BRAIN_DECISION_URL/KEY); the verdict miner runs as the "
+                "dry run and mints nothing")
+            return None
+        from ..decision import questions as _q
+        from .taste_verdict import VerdictClassifier
+
+        self._taste_classifier = VerdictClassifier(client)
+        log.info(
+            "mind: taste verdicts ON (BRAIN_MIND_TASTE_VERDICTS) -- "
+            "VerdictClassifier built on the decision service, question=%s, "
+            "options=%s, floor=%.2f (not spent: the acting set is %s)",
+            _q.VERDICT.kind, ",".join(_q.VERDICT.options),
+            self._taste_classifier.min_p,
+            ",".join(sorted(_q.VERDICT_MINTING)))
+        return self._taste_classifier
+
     async def tick_taste(self) -> dict[str, Any]:
-        """The verdict miner. `classify=None` is the dry run (see `MindConfig`)."""
+        """The verdict miner. `classify=None` is the dry run (see `MindConfig`).
+
+        TASK 300: the classifier is a model call per spoken line, so the whole
+        miner runs in `asyncio.to_thread` -- which is also what makes
+        `DecisionClient.decide` (the BLOCKING primitive) the right entry here
+        rather than `decide_nowait`: this thread is not the event loop.
+        """
         async with self._lock:
-            return await asyncio.to_thread(taste_engine.tick, self.store, self.now())
+            return await asyncio.to_thread(self._taste_tick, self.now())
+
+    def _taste_tick(self, now: float) -> dict[str, Any]:
+        """The miner\'s body, on the worker thread. TASK 300.
+
+        `objects` is rule 123\'s room half, read through `turn/gates.read_room`
+        -- the one reader CLAUDE.md names -- and never through a second
+        spelling of `state.room_now`.
+        """
+        classifier = self._verdict_classifier()
+        objects = taste_verdict.objects_in_room(gates_mod.read_room(self.store))
+        summary = taste_engine.tick(
+            self.store, now, classify=classifier, objects=objects)
+        summary["objects"] = len(objects)
+        if not self.config.taste_verdicts:
+            return summary
+        #: **ONE COUNTABLE ROW PER TICK, WHATEVER HAPPENED** (brief 300 step 1:
+        #: a failed or unavailable service "writes one countable row, never
+        #: raises into the loop"). Written for the knob-on tick with no client
+        #: too, which is the case that otherwise looks exactly like a tick
+        #: that found nothing to say.
+        payload: dict[str, Any] = {
+            "event": "verdict_classifier",
+            "client": classifier is not None,
+            "objects": len(objects),
+            "scanned": summary.get("scanned"),
+            "minted": summary.get("minted"),
+            "dropped": summary.get("dropped"),
+            "opinions": summary.get("opinions"),
+            "cursor": summary.get("cursor"),
+            "ts": now,
+        }
+        if classifier is not None:
+            payload.update(classifier.counters())
+            summary["classifier"] = classifier.counters()
+        append_ledger(self.store, taste_engine.LEDGER_SOURCE, payload, writer=WRITER)
+        return summary
 
     async def tick_rhythm(self) -> dict[str, Any]:
         async with self._lock:
@@ -1631,6 +1742,23 @@ class MindLoop:
         if self.config.social_speech:
             out.append(JobSpec(name=AGENDA_JOB, every_s=AGENDA_S, handler=AGENDA_JOB,
                                misfire="skip", wall_cap_s=60))
+        #: **TASK 300: THE VERDICT MINER IS KNOB-GATED FROM HERE ON, AND IT
+        #: USED TO BE UNCONDITIONAL.** It was in `JOB_SPECS` with
+        #: `classify=None`, so it fired 68 times a day on every box and
+        #: returned a dry-run summary without reading a single turn -- a
+        #: registered job that could not do its job, which is brief 173's
+        #: shape. Now the job and the classifier arrive together: with
+        #: `BRAIN_MIND_TASTE_VERDICTS` off there is NO `mind_taste` row and
+        #: `/health.mind.jobs.registered` says so, rather than a job whose
+        #: `last_status` is a healthy success over nothing.
+        #:
+        #: `wall_cap_s` 60 and not the old 120 (brief 300 step 3). The cap now
+        #: bounds real work: at most `taste.VERDICT_BATCH` (50) lines, one
+        #: decision call each at `DECISION_BUDGET_S` (250 ms) -- 12.5 s worst
+        #: case -- plus the store reads and two state writes.
+        if self.config.taste_verdicts:
+            out.append(JobSpec(name=TASTE_JOB, cron=TASTE_CRON, handler=TASTE_JOB,
+                               misfire="skip", wall_cap_s=60))
         if self.config.social_interpret:
             #: TASK 138: quiet, like every job that ticks often (contract rule 2):
             #: the `jobs` row says what it is and when it last ran, and its own
@@ -1752,13 +1880,13 @@ class MindLoop:
         return registered
 
 
-#: The eleven specs (ten, plus task 31 B.6's wake consumer).
+#: The ten specs (eleven, less task 300's `mind_taste`, which moved to
+#: `knob_jobs` with its classifier).
 #: `wall_cap_s` per job, as `jobs.py` requires.
 JOB_SPECS: tuple[JobSpec, ...] = (
     JobSpec(name=MOOD_JOB, every_s=MOOD_S, handler=MOOD_JOB, misfire="skip", wall_cap_s=60),
     JobSpec(name=SOMA_JOB, every_s=SOMA_S, handler=SOMA_JOB, misfire="skip", wall_cap_s=60),
     JobSpec(name=DRIVES_JOB, every_s=DRIVES_S, handler=DRIVES_JOB, misfire="skip", wall_cap_s=60),
-    JobSpec(name=TASTE_JOB, cron=TASTE_CRON, handler=TASTE_JOB, misfire="skip", wall_cap_s=120),
     JobSpec(
         name=RHYTHM_JOB, every_s=RHYTHM_S, handler=RHYTHM_JOB, misfire="skip",
         wall_cap_s=30, quiet=True,

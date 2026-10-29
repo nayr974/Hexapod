@@ -404,7 +404,12 @@ def test_a_dry_run_never_advances_the_cursor(store):
     """[rule 125] no classifier is a dry run: it writes nothing."""
     store.append("turns", {"session_id": "s", "role": "assistant", "text": "a line"}, writer="test")
     summary = taste.tick(store, NOW)
-    assert summary == {"scanned": 0, "minted": 0, "dropped": 0, "cursor": 0, "classified": False}
+    #: TASK 300 added `opinions` -- a minted verdict is also an opinion -- and
+    #: the dry run mints neither, so the key is 0 and not absent: a reader
+    #: counting opinions must not have to tell "none minted" from "this
+    #: version does not mint".
+    assert summary == {"scanned": 0, "minted": 0, "dropped": 0, "cursor": 0,
+                       "classified": False, "opinions": 0}
     assert store.query("ledger", where={"source": "taste"}) == []
 
 

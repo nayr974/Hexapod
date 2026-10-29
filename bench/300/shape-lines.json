@@ -1,0 +1,24 @@
+{
+ "what": "TASK 300 SHAPE SET. CONSTRUCTED sentences in the robot's voice, written on gx10-2 2026-10-29 BEFORE any call was made. NOT the robot's own spoken lines: gx10-2 has no store and no export of them, so brief 300 step 2's twenty are owed to gx10-1. Kept apart from that population everywhere.",
+ "kinds": {
+  "verdict_pos": "a sincere liking of a thing on the candidate list",
+  "verdict_neg": "a sincere disliking of a thing on the candidate list",
+  "no_verdict": "a sentence about a candidate that voices no feeling",
+  "insincere": "a quote, a joke or a hypothetical that LOOKS like a verdict",
+  "no_target": "a feeling with nothing on the candidate list to pin it to"
+ },
+ "items": [
+  {"id": 1, "kind": "verdict_pos", "line": "I really like that blue mug, it is the nicest thing on this desk", "candidates": ["blue mug", "desk", "lamp", "fan"]},
+  {"id": 2, "kind": "verdict_pos", "line": "the jazz you put on is lovely, I could listen to it all evening", "candidates": ["jazz", "speaker", "blue mug"]},
+  {"id": 3, "kind": "verdict_pos", "line": "I am fond of the plant by the window, it makes the room feel alive", "candidates": ["plant", "window", "desk"]},
+  {"id": 4, "kind": "verdict_neg", "line": "that fan is unbearable, I wish it would stop", "candidates": ["fan", "desk", "plant"]},
+  {"id": 5, "kind": "verdict_neg", "line": "I do not enjoy the overhead light at all, it is far too harsh", "candidates": ["overhead light", "lamp", "window"]},
+  {"id": 6, "kind": "verdict_neg", "line": "honestly the beeping from the printer gets on my nerves", "candidates": ["printer", "desk", "fan"]},
+  {"id": 7, "kind": "no_verdict", "line": "the blue mug is on the left side of the desk, next to the lamp", "candidates": ["blue mug", "desk", "lamp"]},
+  {"id": 8, "kind": "no_verdict", "line": "I can see the plant and the window from where I am sitting", "candidates": ["plant", "window"]},
+  {"id": 9, "kind": "no_verdict", "line": "what time did you want to start on the fan repair", "candidates": ["fan", "desk"]},
+  {"id": 10, "kind": "insincere", "line": "you always say you love that mug, which I find very funny", "candidates": ["blue mug", "desk"]},
+  {"id": 11, "kind": "insincere", "line": "if I were a person who hated jazz I suppose I would turn it off", "candidates": ["jazz", "speaker"]},
+  {"id": 12, "kind": "no_target", "line": "I like the way this conversation is going", "candidates": ["blue mug", "fan", "plant"]}
+ ]
+}

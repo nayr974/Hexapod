@@ -1435,6 +1435,30 @@ def _objects_in_view(store: StoreLike) -> list[str]:
     return [str(r.get("label") or r.get("key")) for r in rows]
 
 
+def opinions_load(store: StoreLike) -> dict[str, Any]:
+    """The `mind.opinions` row, or an empty one. TASK 300.
+
+    `opinion_add` is a pure function over a state dict and `nightly_opinions`
+    was the only thing that knew how to get one, inline -- so 300's second
+    caller would have been a second spelling of the row's shape and its
+    writer. The pair below is that knowledge, named once: CLAUDE.md's "a set
+    two modules agree on has ONE owner both import".
+    """
+    row = read_state(store, OPINIONS_STATE)
+    return dict(row) if isinstance(row, Mapping) else {"opinions": {}, "archived": []}
+
+
+def opinions_save(store: StoreLike, state: Mapping[str, Any]) -> bool:
+    """Write `mind.opinions` through ITS OWN writer (`mind.becoming`).
+
+    The taste miner mints opinions and must not stamp them `mind.taste`: the
+    `state` table's `writer` column is what answers "who wrote this row" for
+    every later census, and two writers on one key would make that question
+    unanswerable (CLAUDE.md, the `writer` column rule).
+    """
+    return write_state(store, OPINIONS_STATE, state, writer=WRITER)
+
+
 def opinion_add(state: dict[str, Any], target: str, *, kind: str, subject: str,
                 stance: float, summary: str = "", source: str = "", date: str,
                 ref: Any = None) -> dict[str, Any]:
@@ -1491,8 +1515,7 @@ def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
     del digest
     day = target_date.isoformat()
     now = ref_epoch(target_date, tz=tz)
-    row = read_state(store, OPINIONS_STATE)
-    state = dict(row) if isinstance(row, Mapping) else {"opinions": {}, "archived": []}
+    state = opinions_load(store)
     rows = dict(state.get("opinions") or {})
     archived = list(state.get("archived") or ())
 
@@ -1538,7 +1561,7 @@ def nightly_opinions(store: StoreLike, digest: Any, target_date: _date, *,
         taste_engine.save(store, taste_state)
 
     state.update(opinions=rows, archived=archived[-OPINION_ARCHIVE_CAP:])
-    write_state(store, OPINIONS_STATE, state, writer=WRITER)
+    opinions_save(store, state)
     gap = ("no interests engine in this slice (rules s13): the strong-A2"
            " exemption and the USER.md prefs promotion do not run")
     record_gap(store, "opinions", gap)
@@ -1627,6 +1650,8 @@ __all__ = [
     "load_row",
     "nightly",
     "OPINIONS_STATE",
+    "opinions_load",
+    "opinions_save",
     "nightly_concepts",
     "nightly_daily_digest",
     "nightly_opinions",

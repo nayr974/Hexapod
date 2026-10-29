@@ -4307,6 +4307,13 @@ class Brain:
                 arrival_wake=self._arrival_rest_wake,
                 #: 228 step 1b: opener 2, on the greeting and not on the wake.
                 addressing_arrival=self._addressing_arrival,
+                #: TASK 300: the taste verdict miner's classifier asks the
+                #: decision service, and this is the app's ONE client. A
+                #: CALLABLE and not the client itself: `_bind_social_deciders`
+                #: sets `self._decision_client` and this runs at `_build_mind`,
+                #: so an attribute captured here would freeze whichever ran
+                #: first. Read at the ask, like `asleep`.
+                decision_client=lambda: self._decision_client,
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and

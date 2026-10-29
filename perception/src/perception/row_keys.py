@@ -2740,9 +2740,14 @@ DECISION_KIND_ADDRESSED = "addressed"
 #: the only one of the four whose answer can take an action the person has to
 #: wait out rather than repeat.
 DECISION_KIND_DISMISSAL = "dismissal"
+#: TASK 300: the fifth, and the CHEAPEST wrong answer of the five. A wrong
+#: `verdict` mints one taste charge and one opinion about a thing in the room;
+#: the charge decays on a 21-day half-life and needs confidence 0.35 before any
+#: consumer feels it, so nobody waits it out and nobody is ignored for it.
+DECISION_KIND_VERDICT = "verdict"
 DECISION_KINDS: tuple[str, ...] = (
     DECISION_KIND_WORTH, DECISION_KIND_RESPONSE, DECISION_KIND_ADDRESSED,
-    DECISION_KIND_DISMISSAL,
+    DECISION_KIND_DISMISSAL, DECISION_KIND_VERDICT,
 )
 
 #: Every key a `social.decision` row carries. Asserted EQUAL to

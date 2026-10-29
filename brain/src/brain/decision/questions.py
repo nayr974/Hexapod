@@ -184,7 +184,70 @@ DISMISSAL_WITHDRAWING: frozenset[str] = frozenset({
 #: again. The row says which happened, so the loss is countable rather than
 #: silent.
 
-ALL_QUESTIONS: tuple[Question, ...] = (WORTH, RESPONSE, ADDRESSED, DISMISSAL)
+# --------------------------------------------------------- D5, verdict (300)
+
+#: **TASK 300. THE TASTE MINER'S CLASSIFIER, AND IT IS A FIVE-VALUED QUESTION
+#: BECAUSE THE MINER NEEDS THREE STATES AND NOT TWO.**
+#:
+#: `mind/taste.py`'s `tick` has had a `classify` argument since task 14 and no
+#: producer; this is it. The miner's own type (`taste.Verdict`) wants a
+#: polarity in {1, -1, 0} and a sincerity, and both come out of this one
+#: vocabulary, so there is one call per spoken line and one place the question
+#: lives -- 253's shape.
+#:
+#: **`neither` AND `unclear` ARE DIFFERENT ANSWERS AND THE DISTINCTION IS THE
+#: POINT.** `neither` is the engine saying the line carried no verdict;
+#: `unclear` is the engine saying it cannot tell. Collapsing the second into
+#: the first is this repository's most expensive recurring fault -- a reading
+#: taken without establishing that its subject was observable -- and it would
+#: be invisible here, because both decline to mint. They are kept apart so the
+#: shadow row can be grouped by them, and NEITHER of them is the fourth state:
+#: a call that got NO ANSWER (service down, refused, malformed) is not an
+#: option of this question and cannot appear here. That one stops the scan
+#: (rule 125); these two advance the cursor past the line.
+VERDICT_LIKES = "likes"
+VERDICT_DISLIKES = "dislikes"
+VERDICT_NEITHER = "neither"
+VERDICT_NOT_SINCERE = "not_sincere"
+VERDICT_UNCLEAR = "unclear"
+
+VERDICT = Question(
+    kind="verdict",
+    instructions=(
+        "A robot has just said something out loud, in a room whose objects "
+        "and the robot's own past subjects are listed with the sentence. Say "
+        "whether the robot was voicing that it LIKES one of those things, "
+        "that it DISLIKES one of them, that it voiced no liking or disliking "
+        "at all, that it was not sincere (joking, quoting, play-acting or "
+        "speaking hypothetically), or that it cannot be told from the "
+        "sentence."
+    ),
+    options=(VERDICT_LIKES, VERDICT_DISLIKES, VERDICT_NEITHER,
+             VERDICT_NOT_SINCERE, VERDICT_UNCLEAR),
+)
+
+#: **THE ACTING SET, AS DATA.** Only these two mint a taste charge and an
+#: opinion; the other three decline. Written here rather than as an `if` at the
+#: call site for the reason `ADDRESSED_SUPPRESSING` is: the one-sidedness is
+#: then a fact a test asserts instead of a branch a reader traces.
+VERDICT_MINTING: frozenset[str] = frozenset({VERDICT_LIKES, VERDICT_DISLIKES})
+
+#: The polarity `taste.Verdict` takes, for the two options that carry one.
+#: Every other option is polarity 0, which `accept_verdict` drops.
+VERDICT_POLARITY: Mapping[str, int] = {
+    VERDICT_LIKES: 1,
+    VERDICT_DISLIKES: -1,
+}
+
+#: The one option that means THE ENGINE COULD NOT TELL. Its own name because a
+#: reader counting declines has to be able to separate "no verdict in the line"
+#: from "cannot say", and because a rate of this is the signal that the
+#: question is wrong rather than that the robot is neutral.
+VERDICT_CANNOT_TELL: frozenset[str] = frozenset({VERDICT_UNCLEAR})
+
+ALL_QUESTIONS: tuple[Question, ...] = (
+    WORTH, RESPONSE, ADDRESSED, DISMISSAL, VERDICT,
+)
 
 #: **255 STEP 3: THREE OF THE FOUR ARE NOT USABLE AND SAY SO, AND THE FOURTH'S
 #: FLOOR COMES FROM A MEASURED DISTRIBUTION FOR THE FIRST TIME.**
@@ -300,6 +363,33 @@ DEFAULT_MIN_P: Mapping[str, float] = {
     #: today: `social.dismissal` is 0 all-time, and the "40" of the earlier
     #: ruling were 253's step 3 RUN calls, which write no row.
     DISMISSAL.kind: 0.55,
+    #: **300: ZERO, AND IT IS NOT A FLOOR SET LOW -- IT IS THE ABSENCE OF ONE,
+    #: WRITTEN AS THE ONLY VALUE THAT CANNOT PRETEND TO BE A CHOICE.**
+    #:
+    #: CLAUDE.md, after 255: "A DECISION FLOOR IS SET FROM THE QUESTION'S
+    #: MEASURED DISTRIBUTION ON A HELD-OUT SET, never by analogy or from the
+    #: cost of a wrong answer." This question has no measured distribution:
+    #: gx10-2 built it and has no `brain.env`, so nothing on this box has ever
+    #: asked it. 253 shipped 0.9 by analogy with a BINARY question's margin and
+    #: the feature was inert on all forty of its calls; copying 0.55 from
+    #: `dismissal` -- a three-option question about a different subject --
+    #: would be the same mistake with a different number.
+    #:
+    #: So no floor is spent. The ACTING SET (`VERDICT_MINTING`) is the whole
+    #: mechanism, as 271 made it for `dismissal`, and 0.0 is what makes the
+    #: reported floor say so: `clears()` is `>=`, so every answer clears, the
+    #: inert watch reports `live` rather than a false `inert`, and `max_top_p`
+    #: in `/health.social.decision` accumulates the distribution that a real
+    #: floor would have to be set from.
+    #:
+    #: **WHAT IT COSTS, STATED RATHER THAN DISCOVERED.** A hedged `likes` at
+    #: top_p 0.3 mints a 0.7-magnitude charge and an opinion. The charge decays
+    #: on a 21-day half-life (`taste.CHARGE_HL_D`) and needs confidence 0.35 to
+    #: be felt at all (rule 112), so one wrong verdict is not a lasting state;
+    #: that is the ground for erring toward minting while the distribution is
+    #: being collected, and it is the arithmetic a later floor has to beat.
+    #: Results 300 section 3 pre-registers the run that sets it.
+    VERDICT.kind: 0.0,
 }
 
 

@@ -184,13 +184,26 @@ def runtime_jobs() -> tuple[GridJob, ...]:
         GridJob(
             name="mind_taste",
             cron=TASTE_CRON,
-            span_s=120.0,
+            span_s=60.0,
             model=False,
-            source="mind_loop/loop.py TASTE_CRON",
-            why="tick_taste calls taste.tick with NO classifier (loop.py:474, "
-            "and `classify=None` is taste.py:551's dry run), so no model call "
-            "exists on this path today; it becomes a model job the day a "
-            "classifier is wired, which is what this row is for",
+            source="mind_loop/loop.py TASTE_CRON, registered at "
+            "mind_loop/loop.py's knob_jobs behind BRAIN_MIND_TASTE_VERDICTS",
+            why="TASK 300 WIRED THE CLASSIFIER THIS ROW WAS WAITING FOR, AND "
+            "THE ANSWER IS STILL `no model` -- FOR A DIFFERENT REASON, WHICH "
+            "IS WHY THE ROW IS REWRITTEN RATHER THAN FLIPPED. "
+            "`mind_loop/taste_verdict.py`'s VerdictClassifier asks the "
+            "DECISION SERVICE (gx10-2's decision-d3-flash unit, "
+            "BRAIN_DECISION_URL), not Tier A. This grid's question is "
+            "literally `is it safe to stop the engine` -- the vLLM container "
+            "whose weights take about nine minutes to load (DEFAULT_MARGIN_MIN "
+            "above) -- and a receipt stops that engine and not the decision "
+            "unit, so a fire inside the outage costs nothing. Answering "
+            "`model=True` here would be true of the WORD and false of the "
+            "QUESTION, and the cost is exact: this cron fires every 15 min "
+            "from 06:00 to 22:00 local, so no daytime receipt could ever "
+            "start on either box. The span is the job's wall cap (60 s, "
+            "loop.py knob_jobs). THE DAY A TASTE PATH CALLS TIER A, THIS "
+            "FLIPS.",
         ),
         GridJob(
             name="mind_music_scrobble",
