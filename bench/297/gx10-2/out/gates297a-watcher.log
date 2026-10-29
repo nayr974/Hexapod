@@ -1,0 +1,72 @@
+ARM_WATCHER START unit=gates297 at=2026-10-29T13:39:56Z ceiling=6087s workdir=/home/ryan/build/wt-269
+ARM_WATCHER ARGV /home/ryan/build/wt-269/tools/window_receipt.sh /home/ryan/build/wt-269 /home/ryan/bench-archive/297/gates297a 90
+  infra same   tests/conftest.py  6ef1b0584563c69b
+  infra same   tools/pytest_clock_shift.py  f0a71f2ad363d927
+  infra same   pyproject.toml  c857d083a23a7c2f
+  infra same   Makefile  b38cb8e2f36bb9da
+  infra same   tools/four_gates.sh  ff0c7ca9a8bd2bc0
+  infra same   tools/window_receipt.sh  17c4c1a7300d99d1
+  infra CLEAR (wrapper's own read): 6 file(s) over 6 prefix(es)
+2026-10-29T13:39:59.468Z ######## paths (235): this script's tree /home/ryan/build/wt-269
+2026-10-29T13:39:59.469Z   worktree under receipt /home/ryan/build/wt-269 -- the same tree this script is tracked in
+2026-10-29T13:39:59.470Z   UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv
+2026-10-29T13:39:59.471Z     from the main checkout of the worktree under test (/home/ryan/repos/Hexapod), via --git-common-dir
+2026-10-29T13:39:59.472Z   store /home/ryan/.local/share/hexapod/hexapod.db (not derivable from the repo root; from $HOME)
+WINDOW RELEASED  refs/push-take/receipt-gx10-2-1793287283
+ARM_WATCHER WINDOW ref=refs/push-take/receipt-gx10-2-1793287405 ref_expiry=1793287405 unit_deadline=1793287285 unit_start=1793281198 field=ExecMainStartTimestamp ceiling=6087 margin=120
+2026-10-29T13:40:01.887Z ######## MODE LIGHT  (classifier rc=0, tool /home/ryan/build/wt-269/tools/receipt_mode.py)
+    mode: LIGHT
+    reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+    span: 10 path(s) (origin/main..HEAD)
+2026-10-29T13:40:01.890Z   forwarded to four_gates.sh (AS GIVEN by the caller): <none>
+2026-10-29T13:40:01.898Z   precheck CERTIFIED (wrapper's own read) tree 5cabf4ff43a54c8f5ec2b1895ad9bddba34917ac -- /home/ryan/build/wt-269/.precheck/5cabf4ff43a54c8f5ec2b1895ad9bddba34917ac
+2026-10-29T13:40:01.900Z     marker head 48c9ce7ae4a374005b067719aca7e825f5cc87a8
+2026-10-29T13:40:01.901Z     marker stamp 2026-10-29T13:39:54Z
+2026-10-29T13:40:01.902Z     marker repo /home/ryan/build/wt-269
+2026-10-29T13:40:01.903Z     marker base origin/main 599ce60d
+2026-10-29T13:40:01.904Z     marker lint 0
+2026-10-29T13:40:01.904Z     marker tests 84 file(s) selected; 2688 tests collected; pytest 0 over 2688 tests collected
+error: no such object: qwen38-flash
+2026-10-29T13:40:01.928Z ######## pre-state:  TierA=000
+2026-10-29T13:40:01.949Z ######## tree 5cabf4ff43a54c8f5ec2b1895ad9bddba34917ac HEAD 48c9ce7ae4a374005b067719aca7e825f5cc87a8 dirty 0
+2026-10-29T13:40:01.952Z   clock SOURCE before: test-clock.30.log 2026-10-29 03:29:05
+2026-10-29T13:40:01.956Z   clock SOURCE before: test-clock.180.log 2026-10-29 03:40:41
+2026-10-29T13:40:01.959Z   clock SOURCE before: test-clock.400.log 2026-10-29 03:52:04
+2026-10-29T13:40:01.960Z ######## NO TIER A OUTAGE -- this span classifies LIGHT
+2026-10-29T13:40:01.962Z   The engine is NOT stopped, the restore guard is NOT armed, and no window opens.
+2026-10-29T13:40:01.963Z   There is nothing to restore because nothing is being taken away; the guard is
+2026-10-29T13:40:01.964Z   armed by the same branch that does the stopping, so a FULL run cannot lose it.
+2026-10-29T13:40:01.966Z   pre-state above is the engine's state for the whole of this receipt.
+2026-10-29T13:40:01.967Z ######## four gates, ENGINE UP (no outage taken -- LIGHT receipt)
+2026-10-29T13:40:01.967Z   four_gates.sh argv FINAL (what the gates are called with): <none> /home/ryan/bench-archive/297/gates297a/gates
+2026-10-29T13:51:42.181Z   four_gates.sh exited 0  (0 green, 1 a red gate, 94 a stale-infra refusal, 97 a census VOID, 98 a pre-check refusal; the per-gate record is the sum-of-exits line)
+2026-10-29T13:51:42.183Z ######## NO OUTAGE TO END (nothing was stopped, so nothing is started and the
+2026-10-29T13:51:42.184Z   guard is neither disarmed nor touched -- if one is armed it belongs to another run)
+2026-10-29T13:51:42.185Z ######## VERDICT
+2026-10-29T13:51:42.187Z   receipt 6472 bytes (floor 800, a GREEN-path figure)
+    HEAD 48c9ce7ae4a374005b067719aca7e825f5cc87a8
+    TREE 5cabf4ff43a54c8f5ec2b1895ad9bddba34917ac
+    dirty-lines-before 0
+    census before lint: foreign=0 matched=0 own-cgroup=0 ps-lines=498 unreadable=0
+    GATE lint exit 0  2026-10-29T13:40:05Z -> 2026-10-29T13:40:10Z
+    census after lint: foreign=0 matched=0 own-cgroup=0 ps-lines=496 unreadable=0
+    census before test: foreign=0 matched=0 own-cgroup=0 ps-lines=496 unreadable=0
+    GATE test exit 0  2026-10-29T13:40:10Z -> 2026-10-29T13:51:39Z
+    census during test: foreign=0 matched=0 own-cgroup=0 ps-lines=499 unreadable=0
+    census during test: foreign=0 matched=2 own-cgroup=2 ps-lines=501 unreadable=0
+    census after test: foreign=0 matched=0 own-cgroup=0 ps-lines=503 unreadable=0
+    dirty-lines-after 0
+    RECEIPT end 2026-10-29T13:51:42Z sum-of-exits 0 over 2 gates: lint 0 test 0
+2026-10-29T13:51:42.196Z   mode agrees: this wrapper and the receipt header both say LIGHT
+2026-10-29T13:51:42.199Z   clock SOURCE after: test-clock.30.log 2026-10-29 03:29:05
+2026-10-29T13:51:42.203Z   clock SOURCE after: test-clock.180.log 2026-10-29 03:40:41
+2026-10-29T13:51:42.206Z   clock SOURCE after: test-clock.400.log 2026-10-29 03:52:04
+2026-10-29T13:51:42.208Z ######## WINDOW COST (193 step 7)
+2026-10-29T13:51:42.209Z   cost: NO OUTAGE TAKEN. The window is [stop, serve line]; a LIGHT receipt has
+2026-10-29T13:51:42.210Z   no stop and no serve line, so there is no window to cost. NOT ZERO -- not
+2026-10-29T13:51:42.211Z   measured, because nothing was taken away. Tier A served throughout.
+2026-10-29T13:51:42.213Z ######## DONE (mode=LIGHT four_gates=0 engine=na)
+ARM_WATCHER DONE unit=gates297 result=success exit=exited status=0 at=2026-10-29T13:51:42Z
+ARM_WATCHER WINDOW carrier=refs/push-take/receipt-gx10-2-1793287405 (273: the arm re-stamped the window onto the deadline of the unit itself; the ExecStopPost was baked with refs/push-take/receipt-gx10-2-1793287283)
+WINDOW HELD TO ITS CEILING  refs/push-take/receipt-done-gx10-2-1793287405  (green receipt; the ceiling 2026-10-29T15:23:25Z already outlasts done plus 900s at 2026-10-29T14:06:42Z, so the hold is LEFT where the arm put it and is NOT shortened)
+refs/push-take/receipt-done-gx10-2-1793287405
