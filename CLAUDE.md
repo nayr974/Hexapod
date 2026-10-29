@@ -64,7 +64,14 @@ appended there and the rule line here added or amended. Compacted
   unless the brief names one" counts agents the subagent launches. The
   worker's bridge id is stable again. Measured cause: gx10-1's context
   re-read was 85% of 276.6M tokens in one day at 195k per turn; message
-  bodies were 0.03%. (incidents: 2026-10-25)
+  bodies were 0.03%. TOKENS, SECOND CUT (Ryan, 2026-10-29: "we've used the
+  last 10% of my usage in the last couple hours"): the subagent's prompt is
+  its brief path and CURRENT's queue section for its box, never this file
+  (already in context) and never a results file the brief does not name; a
+  results file is UNDER 300 LINES, raw material under `bench/NN/`; a read
+  taken twice (a log count, a /proc read, a gate line) becomes a tool with a
+  short output; the parent loop sends the DONE text and nothing else; a STOP
+  line is one sentence. (incidents: 2026-10-25; 2026-10-29)
 - REPORT ONCE, AT DONE (Ryan, 2026-10-03). A worker decides every choice
   inside its brief and records it in results; it messages mid-task only for
   a cross-box ordering, a Ryan-only choice, or a stop. (incidents:
