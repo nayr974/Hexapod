@@ -1,0 +1,76 @@
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 17 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-29T23:34:57Z
+HEAD 3de152a88b0eb9e169a0c04fb7ddbc351bc05fcb
+TREE 83e7df3de79e0f32414196d46b6303fa034940d9
+REPO /home/ryan/Repos/hexapod-307 (derived from BASH_SOURCE)
+  infra base: origin/main IS an ancestor of HEAD -- a difference below is this span's
+  infra same   tests/conftest.py  6ef1b0584563c69b
+  infra same   tools/pytest_clock_shift.py  f0a71f2ad363d927
+  infra same   pyproject.toml  c857d083a23a7c2f
+  infra same   Makefile  b38cb8e2f36bb9da
+  infra same   tools/four_gates.sh  ff0c7ca9a8bd2bc0
+  infra same   tools/window_receipt.sh  17c4c1a7300d99d1
+  infra CLEAR: 6 file(s) over 6 prefix(es) checked; none is behind origin/main
+  precheck CERTIFIED tree 83e7df3de79e0f32414196d46b6303fa034940d9 -- /home/ryan/Repos/hexapod-307/.precheck/83e7df3de79e0f32414196d46b6303fa034940d9
+  precheck marker head 3de152a88b0eb9e169a0c04fb7ddbc351bc05fcb
+  precheck marker stamp 2026-10-29T23:34:37Z
+  precheck marker repo /home/ryan/Repos/hexapod-307
+  precheck marker base origin/main 7cf2cae2
+  precheck marker lint 0
+  precheck marker tests 14 file(s) selected; 368 tests collected; pytest 0 over 368 tests collected
+dirty-lines-before 0
+grid: America/Vancouver (UTC-7.00 at 2026-10-29T23:34:58Z), 5 cron job(s), 3 that can call a model
+grid:   boundary_0400 '0 4 * * *' span 180s [MODEL] -- brain/src/brain/scheduler/jobs.yaml (parsed): its own handler makes no model call; it TRIGGERS prefix_rewarm, and prefix_rewarm is one Tier A /tokenize plus an 8-token generation, so the span is both caps
+grid:   briefing_fetch '17 */3 * * *' span 480s [MODEL] -- integrations/briefing.py FETCH_CRON, registered at integrations/supervisor.py's briefing_fetch: the fetch is network and the SUMMARY is the model call, armed by the fetch's success as a trigger, so the span is both caps
+grid:   mind_music_scrobble '*/10 6-23 * * *' span 45s [no model] -- mind_loop/briefing_music.py SCROBBLE_CRON: a Roon HTTP read and store writes; no model
+grid:   mind_taste '*/15 6-22 * * *' span 60s [no model] -- mind_loop/loop.py TASTE_CRON, registered at mind_loop/loop.py's knob_jobs behind BRAIN_MIND_TASTE_VERDICTS: TASK 300 WIRED THE CLASSIFIER THIS ROW WAS WAITING FOR, AND THE ANSWER IS STILL `no model` -- FOR A DIFFERENT REASON, WHICH IS WHY THE ROW IS REWRITTEN RATHER THAN FLIPPED. `mind_loop/taste_verdict.py`'s VerdictClassifier asks the DECISION SERVICE (gx10-2's decision-d3-flash unit, BRAIN_DECISION_URL), not Tier A. This grid's question is literally `is it safe to stop the engine` -- the vLLM container whose weights take about nine minutes to load (DEFAULT_MARGIN_MIN above) -- and a receipt stops that engine and not the decision unit, so a fire inside the outage costs nothing. Answering `model=True` here would be true of the WORD and false of the QUESTION, and the cost is exact: this cron fires every 15 min from 06:00 to 22:00 local, so no daytime receipt could ever start on either box. The span is the job's wall cap (60 s, loop.py knob_jobs). THE DAY A TASTE PATH CALLS TIER A, THIS FLIPS.
+grid:   nightly_window '45 1 * * *' span 11400s [MODEL] -- scheduler/nightly.py window_spec, cron_at(window start): the faculties' model calls run the whole window
+grid: store /home/ryan/.local/share/hexapod/hexapod.db, 1066 job row(s) read
+grid: receipt window 2026-10-29T23:34:58Z -> 2026-10-30T00:29:58Z (ceiling 40 min + margin 15 min)
+grid: next model fire briefing_fetch at 2026-10-30T01:17:00Z, model call in flight to 2026-10-30T01:25:00Z (outside the window)
+grid: next model fire nightly_window at 2026-10-30T08:45:00Z, model call in flight to 2026-10-30T11:55:00Z (outside the window)
+grid: next model fire boundary_0400 at 2026-10-30T11:00:00Z, model call in flight to 2026-10-30T11:03:00Z (outside the window)
+grid: CLEAR
+grid: verdict CLEAR (declared outage: none; nothing to verify)
+since-mechanism-check: 1761 kernel lines (NOT NVRM lines) since boot (@1792866056 = 2026-10-24T18:20:56Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=3 since=@1793313298
+nvrm-window-start 2026-10-29T23:34:58Z
+nvrm-this-boot 55  kernel-lines 1761  boot-start 2026-10-24T18:20:56Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates307b.service
+  IMPORT-SITE brain /home/ryan/Repos/hexapod-307/brain/src/brain/__init__.py
+  IMPORT-SITE perception /home/ryan/Repos/hexapod-307/perception/src/perception/__init__.py
+  IMPORT-SITE mind /home/ryan/Repos/hexapod-307/mind/src/mind/__init__.py
+  IMPORT-SITE body /home/ryan/Repos/hexapod-307/body/src/body/__init__.py
+  IMPORT-SITE interpreter /home/ryan/Repos/Hexapod/.venv/bin/python
+import-site: 4 of 4 resolved inside /home/ryan/Repos/hexapod-307, 4 expected
+census before lint: foreign=0 matched=0 own-cgroup=0 ps-lines=477 unreadable=0
+GATE lint exit 0  2026-10-29T23:34:58Z -> 2026-10-29T23:35:04Z
+census after lint: foreign=0 matched=0 own-cgroup=0 ps-lines=477 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+census before test: foreign=0 matched=0 own-cgroup=0 ps-lines=477 unreadable=0
+GATE test exit 0  2026-10-29T23:35:04Z -> 2026-10-29T23:47:06Z
+census during test: foreign=0 matched=0 own-cgroup=0 ps-lines=480 unreadable=0
+census during test: foreign=0 matched=2 own-cgroup=2 ps-lines=482 unreadable=0
+  MIDGATE-OWN pid=270925 ppid=270924 etimes=2 argv[0..2]=/home/ryan/.local/bin/uv run pytest matched=argv[2]=pytest
+  MIDGATE-OWN pid=270928 ppid=270925 etimes=2 argv[0..2]=/home/ryan/Repos/Hexapod/.venv/bin/python /home/ryan/Repos/Hexapod/.venv/bin/pytest -q matched=argv[1]=/home/ryan/Repos/Hexapod/.venv/bin/pytest
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic
+census after test: foreign=0 matched=0 own-cgroup=0 ps-lines=476 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  10921 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 717.30s (0:11:57)
+  module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected, 17 collected, of 390 test_*.py scanned [/home/ryan/Repos/Hexapod/.venv/bin/python]
+    body/test_shell_wsclient.py:29 needs websockets.sync.server: IMPORTS here, so its 6 test(s) are IN this total -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_frame_snapshot.py:20 needs numpy: IMPORTS here, so its 11 test(s) are IN this total -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2 -- perception's pyproject.toml declares no runtime dependencies and the two decoders are an overlay, deploy/perception.service:106-117, laid on by the unit's own ExecStart at :233)
+  live-set OUT OF SCOPE: 17 deselected by `-m "not replay and not live"` on this gate's FIRST pytest -- that total is the LIVE set PLUS the replay-marked tests, not the live set alone; so LIGHT and FULL certify the same set, and `make test-live` runs the live set on purpose with the engine up (162)
+  live-set: this gate ran 2 pytest invocations that deselected something. The count above is the FIRST one's; the later ones deselect by their OWN expressions (10948 deselected) and are not the live set -- `make test` runs the replay set alone after the main suite, which deselects everything that is not a replay. Printed because a figure silently chosen from several is how this line was wrong at gates204b and 204c.
+  replay-set OUT OF SCOPE: 6/10954 tests collected, COLLECTED AND NOT RUN (REPLAY_GATE=0, 283 step 5). LIGHT stops nothing, so the replay arm would compete with the live engine for the one GPU and red on an allocation failure the span did not cause (gates294). The classifier sends every perception/ path and every replay-marked test to FULL, where the engine is down by design, so this span is one the replay arm has nothing to say about; `make test` by hand (REPLAY_GATE=1) still runs it.
+  per-file: 1 test file(s) in the span, each in its own invocation after the suite:
+    per-file tests/rules/test_tts_connection_reuse.py: 5 passed in 0.22s
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-29T23:34:58Z -> now)
+  in-window nvrm=0 kernel-lines=0 since=2026-10-29T23:34:58Z  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 0 kernel lines in-window; 1761 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 9 %, 17.73 W
+RECEIPT end 2026-10-29T23:47:07Z sum-of-exits 0 over 2 gates: lint 0 test 0

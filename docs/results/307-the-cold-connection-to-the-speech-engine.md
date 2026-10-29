@@ -295,5 +295,4 @@ operationally while a held commit's claims stay unverifiable. gx10-2's 306 went
 first (`567f669d`; it unblocked more). `task-307` was rebased onto **`7cf2cae2`**
 and **RE-RECEIPTED on the union**, because a rebase bringing code voids the
 receipt before it: tree `0532a84f`'s green says nothing about a tree holding
-their six code paths. Receipt 2's verdict is in this task's DONE, its logs in
-`bench/307/`.
+their six code paths. **Receipt 2: LIGHT, green** — the classifier's reason line unchanged, `RECEIPT end 2026-10-29T23:47:07Z sum-of-exits 0 over 2 gates: lint 0 test 0` on tree `83e7df3de79e0f32414196d46b6303fa034940d9`, dirty 0 both ends, **10,921 passed**, 16 skipped, 17 deselected, 1 xfailed (15 more tests than receipt 1: gx10-2's 306 arms arrived with the rebase). Pushed on that tree: **`3de152a8` is ON ORIGIN** at 23:47:46Z, base `7cf2cae2`, 17 paths, asserted by `merge-base --is-ancestor` after a fetch. Logs `bench/307/receipt-union.txt`, `test-union.log`, `gates307b.log`.
