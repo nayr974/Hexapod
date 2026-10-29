@@ -86,6 +86,9 @@ before arming" binds the brief, not the announce.
    speech engine (299's piece a: `first` p95 341 ms against `later` 14 ms);
    read the client and httpx's idle expiry, measure on his turns, fix in a
    worktree; publishes in tomorrow's restart.
+2. 309 (a store read, ahead of the +24 h read): why the robot keeps raising
+   the same topic unprompted (Ryan, 23:35Z); proposal rows against agenda
+   idents, the inner voice's frame, one mechanism named, fix options listed.
 3. RULED: 305 (and 306, 307 once landed) publish in ONE restart AFTER the
    +24 h read below, not before: the restart destroys the read's subject and
    nothing waits on 305's words.
@@ -110,13 +113,16 @@ before arming" binds the brief, not the announce.
 
 ## Open on Ryan
 
-- The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
-  its classifier; his to approve or run).
+- The 113 delete of the 25 old object curiosities: REAFFIRMED 23:35Z ("delete the
+  25 old curiosities"); the write was refused by gx10-1's classifier and only his
+  hand in gx10-1's own session (or at a terminal on the box) can run it; the
+  planning session cannot relay a grant.
 - HIS WORD 21:09Z on the phantom fix: "it seems good so far". The statistical
   read needs 20 of his turns on child 4168949 (p<0.05 against the 14.2% base
   rate); his ordinary use supplies them.
-- His word, still owed: does speech start sooner since 17:50Z (the rows say the
-  worst 5% fell from 3.0 s to 1.3 s on ten replies); does the robot
+- HIS WORD 23:35Z: "The speech does start sooner" (decision 116's floor holds);
+  "the robot's inner life is occuring much more often now"; but unprompted it
+  "picks the same topic over and over" (brief 309). Still owed: does the robot
   keep listening through his quick replies; album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
 - `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env`, NOT YET: 300 is
