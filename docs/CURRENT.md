@@ -28,7 +28,9 @@ on Ryan's word (tokens).
   empty, VAD peak 0.0018 against 0.5; the unmute 113 ms earlier was the
   occasion); 297's trim fires only when a VAD onset exists, so two of his 16
   turns were back at the 60 s cap; `speaker_1` is the raw engine tag on 43 of
-  his 45 voice turns and the console renders an EMPTY tag as "you". Fix: 303.
+  his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
+  tests for speech presence and `_emit_final` runs the second pass BEFORE
+  `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart): 300 (95575928: the verdict miner's
   classifier on the decision service, a 15-min job behind
   `BRAIN_MIND_TASTE_VERDICTS`, default off; a minted verdict is also an
@@ -79,11 +81,7 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 302: the phantom turn and the stolen label read at the SOURCE (which gate
-   admits a two-word final with music on; the second pass's replacement rule
-   on a short final; how `speaker_N` becomes `you`), tests pinning each; no
-   fix yet.
-2. 303 (after 302): the second pass commits no turn when nothing was heard;
+1. 303: the second pass commits no turn when nothing was heard;
    the clip gets a left bound without a VAD edge; the console renders the
    binding, never "you" from an empty tag. gx10-1 publishes it with 300.
 
