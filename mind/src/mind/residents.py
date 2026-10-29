@@ -311,9 +311,32 @@ ARM_SALIENCE = 0.5
 DECAY_EVERY_S = 300.0
 
 CURIOSITY_PREFIX = "curiosity."
-#: The three reflective arm prefixes (`curiosity.py:47-59`, the REFLECTIVE_CAP
+#: The reflective arm prefixes (`curiosity.py:47-59`, the REFLECTIVE_CAP
 #: membership test). `replay` and `belief` never arm a curiosity.
-ARM_PREFIXES = ("loom-", "reverie-", "preoccupation-")
+#:
+#: **BRIEF 289 ADDS `view.`, AND IT IS NOT A MIND PREFIX.** Results 284's 5.1
+#: part found that `is_arm` did not know the glance arms, so every
+#: `curiosity.view.object.<label>` and `curiosity.view.activity.<activity>`
+#: row fell into `decay_curiosities`' DURABLE budget (`ACTIVE_CAP`, 8) beside
+#: the questions Ryan asks -- a glance crowding out his question. The
+#: planning session ruled in 289: a curiosity the robot raised from its own
+#: glance is an ARM, the same class as the other things it notices and lets
+#: go of, and the durable budget is for what it is asked and what it keeps on
+#: purpose.
+#:
+#: The arm site is `brain/social/moment.py`'s `_note_view`, which builds
+#: `arm_id = f"view.{why}.{slug}"` and calls `arm_curiosity` -- the brain's
+#: social layer, not a mind faculty, which is why this tuple is now the
+#: membership test and no longer a list of faculties. It stays the ONE owner:
+#: every reader imports `is_arm` or this tuple rather than spelling a prefix.
+#:
+#: **A DOT IS WHAT MAKES THIS SAFE.** `curiosity_key` slugifies through
+#: `common.slug`, which maps every non-alphanumeric to a space and joins on
+#: hyphens, so no question he asks can produce a `view.`-prefixed body; the
+#: other three carry a HYPHEN for the same reason (`curiosity.looming-...` is
+#: not a loom arm). Both halves are pinned in
+#: `tests/rules/test_289_the_robots_own_glances_are_arms.py`.
+ARM_PREFIXES = ("loom-", "reverie-", "preoccupation-", "view.")
 
 DECAY_STATE = "mind.curiosity_decay"
 #: Task 190: not a limit, a tripwire. `read_curiosities` reads the whole

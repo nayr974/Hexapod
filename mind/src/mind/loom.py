@@ -20,7 +20,14 @@ The three rules that make this more than a thought generator:
   `loom-*` arms, three `reverie-*`, each with a 10,800 s opportunity
   refractory, inside a `REFLECTIVE_CAP` of ten that keeps them off the real
   curiosity queue -- added 2026-07-03 after "26 arms went straight to
-  archived, the second loop rendered none yet".
+  archived, the second loop rendered none yet". **BRIEF 289 PUT THE GLANCE
+  ARMS IN THIS BUDGET TOO** (`view.` joined `residents.ARM_PREFIXES`), so the
+  ten is no longer shared by three faculties alone: 4 + 3 + preoccupation's
+  2 is 9, and every `curiosity.view.*` row the social layer holds open
+  contends for the one slot left. Measured, not asserted, by
+  `tests/rules/test_289_the_robots_own_glances_are_arms.py::
+  test_the_reflective_budget_has_one_slot_of_designed_headroom`; whether ten
+  is still the right number is the planning session's (results 289 s6).
 * **The writeback** (`inner_voice.py:515-526`): a realization folds back into
   memory only once it was actually *voiced*, verified by exact run identity.
   "no confab-laundering of glib thoughts." The drain is

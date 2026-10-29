@@ -136,10 +136,18 @@ def test_a_prefix_with_no_writer_answers_null_and_the_reason(store):
     """**A badge reading 0 because nobody writes the number is worse than one
     reading nothing, because 0 is a reading.**
 
-    `residents.ARM_PREFIXES` holds three prefixes and its own comment says
-    "`replay` and `belief` never arm a curiosity"; `belief.py` and `replay.py`
-    call `arm_curiosity` zero times. Source establishes the absence -- a census
-    could not, because a prefix nobody has armed YET counts 0 the same way.
+    `residents.ARM_PREFIXES` holds neither `belief-` nor `replay-` and its own
+    comment says "`replay` and `belief` never arm a curiosity"; `belief.py` and
+    `replay.py` call `arm_curiosity` zero times. Source establishes the absence
+    -- a census could not, because a prefix nobody has armed YET counts 0 the
+    same way.
+
+    **289: THE CLAIM IS MEMBERSHIP, NOT A COUNT.** This docstring and the two
+    `reason` strings it reads said "holds three" until `view.` joined the
+    tuple, at which point a true sentence about these two buckets had become
+    a false one about a third. The membership form cannot go stale that way,
+    and `test_289_...`'s bridge arm asserts it against the imported tuple
+    rather than against this prose.
     """
     now = time.time()
     _writer_built(store, now)

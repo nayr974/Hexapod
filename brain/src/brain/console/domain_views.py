@@ -853,8 +853,9 @@ DAY_S = 86400.0
 #: SOURCE and never from a census: a prefix nobody has armed yet counts 0
 #: exactly like one nobody can ever arm, and only the source tells them apart.
 #:
-#: `residents.ARM_PREFIXES` is `("loom-", "reverie-", "preoccupation-")` and
-#: its own comment says "`replay` and `belief` never arm a curiosity"; checked
+#: `residents.ARM_PREFIXES` holds `loom-`, `reverie-`, `preoccupation-` and,
+#: since brief 289, `view.`; its own comment still says "`replay` and
+#: `belief` never arm a curiosity" -- the claim this table rests on, checked
 #: by the call sites, which are `loom.py:201` (the shared `apply`, reached with
 #: the `loom` spec and with `reverie.REVERIE` through `reverie.py:81`) and
 #: `preoccupation.py:515`. `belief.py` and `replay.py` call `arm_curiosity`
@@ -862,7 +863,13 @@ DAY_S = 86400.0
 #: reading 0 because nobody writes the number is worse than one reading
 #: nothing, because 0 is a reading.
 #: **BRIEF 284 ADDS THE TWO VIEW FAMILIES, AND THEY ARE NOT WRITTEN BY `mind`.**
-#: `residents.ARM_PREFIXES` is the MIND's list and still holds three; the glance
+#: 284 read `residents.ARM_PREFIXES` as the MIND's list, holding three; brief
+#: 289 made it the MEMBERSHIP test instead and added `view.`, so a glance is
+#: now an arm in `decay_curiosities` as well as in this table. The two
+#: spellings are deliberately different grains and `test_289_...`'s bridge arm
+#: holds them equal: this table's `view.object.`/`view.activity.` are the
+#: DISPLAY buckets Ryan reads, `ARM_PREFIXES`' `view.` is the budget class
+#: both of them fall into. The glance
 #: arms come from the brain's social layer, `brain/social/moment.py`'s
 #: `_note_view`, which builds `arm_id = f"view.{why}.{slug}"` and calls
 #: `residents.arm_curiosity` with `faculty = WRITER` (`"brain.social.moment"`)
@@ -903,14 +910,14 @@ CURIOSITY_BUCKETS: tuple[dict[str, Any], ...] = (
      "writes": "preoccupation.py:515 -> residents.arm_curiosity",
      "what": "an arm a live concern opened"},
     {"bucket": "belief", "prefix": "belief-", "kind": "belief", "faculty": None,
-     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` holds "
-               "three and its comment says belief never arms a curiosity; "
-               "`belief.py` calls `arm_curiosity` zero times",
+     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` does "
+               "not hold `belief-` and its comment says belief never arms a "
+               "curiosity; `belief.py` calls `arm_curiosity` zero times",
      "what": "what belief would arm, if it armed anything"},
     {"bucket": "replay", "prefix": "replay-", "kind": "replay", "faculty": None,
-     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` holds "
-               "three and its comment says replay never arms a curiosity; "
-               "`replay.py` calls `arm_curiosity` zero times",
+     "reason": "nothing writes this prefix: `residents.ARM_PREFIXES` does "
+               "not hold `replay-` and its comment says replay never arms a "
+               "curiosity; `replay.py` calls `arm_curiosity` zero times",
      "what": "what replay would arm, if it armed anything"},
 )
 

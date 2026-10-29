@@ -1,0 +1,421 @@
+"""289: a curiosity the robot raised from its own glance is an ARM.
+
+Results 284's 5.1 part: `residents.ARM_PREFIXES` did not hold `view.`, and
+`residents.is_arm(key)` is `body.startswith(ARM_PREFIXES)`, which
+`curiosity.decay_curiosities` uses to put a row in the REFLECTIVE budget
+(`REFLECTIVE_CAP`, 10) or the DURABLE one (`ACTIVE_CAP`, 8). So every
+`curiosity.view.object.<label>` and `curiosity.view.activity.<activity>` row
+the social layer armed was counted against the durable cap beside the
+questions Ryan asks -- a glance crowding out his question, which is the wrong
+way round. The planning session ruled in brief 289 that the glance is an arm:
+the same class as the other things the robot notices and lets go of, and the
+durable budget is for what it is asked and what it keeps on purpose.
+
+Every `now` here is a number the test chooses and there is no date literal in
+this file: the budgets are arithmetic over `now - last_decay_ts`, so a shifted
+clock cannot reach them.
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Any
+
+import pytest
+from brain.store import Store
+
+from mind import curiosity as curiosity_mod
+from mind import loom, preoccupation, residents, reverie
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+#: A plain epoch, not a calendar date. Nothing in the decay reads a wall
+#: clock, and a date literal in a test is a fuse.
+NOW = 1_700_000_000.0
+
+
+@pytest.fixture()
+def store(tmp_path):
+    #: NOT `hexapod.db`: this box must never hold a file by that name.
+    with Store.open(tmp_path / "test-289.db") as handle:
+        yield handle
+
+
+def row(store, key, **payload):
+    store.set("state", key, {"json": payload}, writer="test")
+
+
+def plain(store, question, salience, *, at=NOW):
+    """One of his own curiosities, keyed the way the memory tool keys them."""
+    key = residents.curiosity_key(question)
+    row(store, key, question=question, salience=salience, status="open",
+        ephemeral=False, last_decay_ts=at, last_touched_ts=at)
+    return key
+
+
+# --------------------------------------------- the glance, through its writer
+
+
+class _Rig:
+    """`brain.social.moment.Moment._note_view`, the arm site, over a store.
+
+    The fixture is BUILT BY CALLING THE WRITER: `_note_view` is what spells
+    `view.<why>.<subject>` and what calls `residents.arm_curiosity`, so a
+    test that typed the key itself would be pinning its own spelling rather
+    than production's.
+    """
+
+    def __init__(self, store: Any, now: float) -> None:
+        from brain.social import moment as moment_mod
+
+        made = moment_mod.Moment.__new__(moment_mod.Moment)
+        made._store = store              # noqa: SLF001
+        made._view_noted = None          # noqa: SLF001
+        made._wall = lambda: now         # noqa: SLF001
+        made.curiosities_noted = 0
+        self.moment = made
+        self.store = store
+
+    def note(self, why: str, subject: str) -> str:
+        before = set(self._keys())
+        self.moment._note_view(why=why, subject=subject)   # noqa: SLF001
+        new = set(self._keys()) - before
+        assert len(new) == 1, f"the writer wrote {len(new)} rows, not one"
+        return new.pop()
+
+    def _keys(self) -> list[str]:
+        return [k for k, _r in residents.read_curiosities(self.store)]
+
+
+def glance(store, why, subject, *, salience=None, at=NOW):
+    """A glance arm through the writer, its salience then set if asked.
+
+    `arm_curiosity` mints at `ARM_SALIENCE` and takes no salience argument,
+    so a test that needs a glance to outrank a faculty arm writes the number
+    back onto the row the writer produced rather than inventing a row.
+    """
+    key = _Rig(store, at).note(why, subject)
+    payload = dict(store.get("state", key)["json"])
+    payload["last_decay_ts"] = at
+    payload["last_touched_ts"] = at
+    if salience is not None:
+        payload["salience"] = salience
+    row(store, key, **payload)
+    return key
+
+
+def status_of(store, key):
+    got = store.get("state", key)
+    return None if got is None else got["json"].get("status")
+
+
+def open_keys(store):
+    return [k for k, r in residents.read_curiosities(store)
+            if r.get("status") not in ("archived", "abandoned", "resolved")]
+
+
+# ---------------------------------------------------- the defect, reproduced
+
+
+def test_the_writer_spells_a_dot_and_is_arm_now_knows_it(store):
+    """**RED ON THE PRE-FIX CODE.** The narrowest statement of 284's 5.1."""
+    key = glance(store, "object", "lamp_base")
+    assert key == "curiosity.view.object.lamp-base", "the writer's own spelling"
+    assert residents.is_arm(key) is True
+    assert residents.is_arm(glance(store, "activity", "cooking")) is True
+
+
+def test_a_glance_no_longer_falls_out_of_the_durable_budget(store):
+    """**RED ON THE PRE-FIX CODE**, and it is the behaviour the brief names.
+
+    `ACTIVE_CAP` is 8. Eight of his own questions plus one glance is nine
+    rows in the durable budget before this landing, the glance is the
+    weakest, and the glance is the one the pass abandons. After it the glance
+    is in the reflective budget, where it is alone, so all nine rows live --
+    the eight questions BECAUSE the glance left, which is the point.
+    """
+    his = [plain(store, f"where did the blue mug {i} go", 0.90 - i * 0.01)
+           for i in range(residents.ACTIVE_CAP)]
+    seen = glance(store, "object", "mouse", salience=0.50)
+
+    residents.decay_curiosities(store, NOW + 1.0)
+
+    assert status_of(store, seen) == "open", "the glance is an arm, not an overflow"
+    assert [k for k in his if status_of(store, k) != "open"] == []
+    assert sorted(open_keys(store)) == sorted([*his, seen])
+
+
+def test_his_own_question_is_durable_before_and_after(store):
+    """The CONTROL the brief asks for: a `curiosity.<slug>` row written by
+    `mind.residents` stays durable in both. Green on the pre-fix code, which
+    is what makes it a control -- nine of his questions against `ACTIVE_CAP`
+    8 and the weakest is dropped, unchanged by this landing.
+    """
+    his = [plain(store, f"what is the thing on the shelf {i}", 0.90 - i * 0.01)
+           for i in range(residents.ACTIVE_CAP + 1)]
+    assert [residents.is_arm(k) for k in his] == [False] * len(his)
+
+    residents.decay_curiosities(store, NOW + 1.0)
+
+    assert status_of(store, his[-1]) == "archived", "the weakest overflows"
+    assert sorted(open_keys(store)) == sorted(his[:-1])
+
+
+@pytest.mark.parametrize("question", [
+    "view object mouse",
+    "view.object.mouse",
+    "View. Object. Mouse?",
+    "viewpoints",
+    "view",
+    "what is that in view, exactly?",
+])
+def test_no_question_he_asks_can_slug_into_the_view_family(question):
+    """The collision guard, and the reason `view.` is safe to add.
+
+    `curiosity_key` slugifies through `common.slug`, which maps every
+    non-alphanumeric to a space and joins on hyphens, so a key body from his
+    words carries no DOT. `view.` is the only arm prefix with one, which is
+    what makes this family unreachable from anything he can say -- see the
+    next test for what the hyphenated three cannot claim.
+    """
+    key = residents.curiosity_key(question)
+    assert "." not in key[len(residents.CURIOSITY_PREFIX):], key
+    assert residents.is_arm(key) is False, key
+
+
+@pytest.mark.parametrize("question,prefix", [
+    ("loom weaving", "loom-"),
+    ("reverie music", "reverie-"),
+    ("preoccupation again", "preoccupation-"),
+])
+def test_a_two_word_question_CAN_collide_with_a_hyphenated_prefix(question, prefix):
+    """**A HAZARD 289 FOUND, DID NOT CREATE AND DOES NOT FIX** (results 289
+    s6.1, routed to planning).
+
+    `test_a_plain_slug_beginning_with_a_faculty_name_is_not_an_arm` in
+    `tests/contract/test_console_curiosity_census.py` argues that the hyphen
+    is what keeps `curiosity.looming-deadlines` out of the loom bucket. That
+    is true of ONE word. `slug` joins his words on hyphens, so a question
+    whose first word IS a faculty name puts the hyphen there itself, and both
+    `is_arm` and the console census then read his question as that faculty's
+    arm. This asserts the collision so it is a known shape rather than a
+    surprise in a budget.
+
+    It is the argument FOR the dot, not against it: the family this brief
+    added is the one family that cannot be reached this way.
+    """
+    key = residents.curiosity_key(question)
+    assert key == f"{residents.CURIOSITY_PREFIX}{prefix}{question.split()[1]}"
+    assert residents.is_arm(key) is True, "his question reads as an arm"
+
+
+# ----------------------------------------------- the sites whose branch moved
+
+
+def test_the_drop_row_calls_a_dropped_glance_reflective(store):
+    """`residents.drop_curiosity`'s ledger `budget` field is the third reader
+    of `is_arm` and it moved with the other two. **RED ON THE PRE-FIX CODE**,
+    where an overflowing glance was recorded as a `durable` drop.
+
+    The series is not renamed: `budget` still means "which budget this row was
+    in", and it is the MEMBERSHIP that this landing changes. Results 289 s5
+    records the cut so a reader of `curiosity.drop` over time knows where the
+    step is.
+    """
+    for i in range(residents.REFLECTIVE_CAP + 1):
+        glance(store, "object", f"label-{i}", salience=0.90 - i * 0.01)
+
+    residents.decay_curiosities(store, NOW + 1.0)
+
+    drops = [r["json"] for r in store.query("ledger", where={"source": residents.MEMORY_SOURCE})
+             if r["json"].get("event") == "curiosity.drop"]
+    assert len(drops) == 1, drops
+    assert drops[0]["budget"] == "reflective"
+    assert drops[0]["kind"] == "over_cap:reflective"
+    #: And never the key: a `curiosity.<slug>` body is his content.
+    assert "key" not in drops[0] and "label-10" not in str(drops[0])
+
+
+def test_every_console_bucket_agrees_with_the_budget_class():
+    """The bridge arm: the console's display table and the mind's membership
+    test are two grains of one fact and have ONE owner between them.
+
+    `domain_views.CURIOSITY_BUCKETS` groups what Ryan reads -- `view.object.`
+    and `view.activity.` apart, because he asked to be able to tell a glance
+    from his own question -- while `residents.ARM_PREFIXES` says which budget
+    a row falls in. 284 built the first while the second did not know the
+    family at all, which is the gap this brief closes; this asserts they
+    cannot drift again. **RED ON THE PRE-FIX CODE** on the two view buckets.
+    """
+    from brain.console import domain_views
+
+    seen = {}
+    for spec in domain_views.CURIOSITY_BUCKETS:
+        prefix = spec["prefix"]
+        if prefix is None:
+            #: `plain` is his own question, keyed by the writer's grammar.
+            body = residents.curiosity_key("what is that")[len(residents.CURIOSITY_PREFIX):]
+        else:
+            body = f"{prefix}something"
+        seen[spec["bucket"]] = (residents.is_arm(body), spec["faculty"] is not None)
+
+    for bucket, (armed, has_writer) in seen.items():
+        if bucket == "plain":
+            assert (armed, has_writer) == (False, True), bucket
+        elif has_writer:
+            assert armed is True, f"{bucket} has an arm site but is not an arm"
+        else:
+            assert armed is False, f"{bucket} has no writer but counts as an arm"
+
+    #: And the two buckets with no writer are absent from the tuple itself,
+    #: which is the claim their served `reason` string makes.
+    assert not any(p in residents.ARM_PREFIXES for p in ("belief-", "replay-"))
+    assert seen.keys() >= {"plain", "view.object", "view.activity",
+                           "loom", "reverie", "preoccupation", "belief", "replay"}
+
+
+# --------------------------------------------------- what the building found
+
+
+def test_the_reflective_budget_has_one_slot_of_designed_headroom(store):
+    """**A MEASUREMENT, NOT A RULING** (results 289 s6, routed to planning).
+
+    `REFLECTIVE_CAP` is 10 and was set on 2026-07-03 for three faculties:
+    loom's `ARM_CAP` 4, reverie's 3 and preoccupation's `MAX_ALIVE` 2 come to
+    9, so the budget was designed with ONE slot spare. Brief 289 puts every
+    open glance into that budget, and a glance that outranks a faculty arm
+    now evicts it -- 284 counted 25 `view.object` and 7 `view.activity` rows
+    on the live store against that one slot.
+
+    This arm exists so the number is read rather than assumed, and so the
+    eviction is reproducible if the planning session re-derives the cap. It
+    asserts what the code DOES, not what it should do.
+    """
+    assert (loom.ARM_CAP, reverie.ARM_CAP, preoccupation.MAX_ALIVE) == (4, 3, 2)
+    assert residents.REFLECTIVE_CAP == 10
+    designed = loom.ARM_CAP + reverie.ARM_CAP + preoccupation.MAX_ALIVE
+    assert residents.REFLECTIVE_CAP - designed == 1, "one slot of headroom"
+
+    faculty = []
+    for prefix, n in (("loom-", loom.ARM_CAP), ("reverie-", reverie.ARM_CAP),
+                      ("preoccupation-", preoccupation.MAX_ALIVE)):
+        for i in range(n):
+            key = f"{residents.CURIOSITY_PREFIX}{prefix}{i}"
+            row(store, key, question=f"{prefix}{i}", salience=residents.ARM_SALIENCE,
+                status="open", ephemeral=False, last_decay_ts=NOW, last_touched_ts=NOW)
+            faculty.append(key)
+    assert len(faculty) == designed
+
+    #: Three glances the robot keeps returning to, so they outrank arms minted
+    #: at `ARM_SALIENCE` and never touched again.
+    glances = [glance(store, "object", f"thing-{i}", salience=0.90) for i in range(3)]
+
+    residents.decay_curiosities(store, NOW + 1.0)
+
+    dropped = [k for k in faculty if status_of(store, k) == "archived"]
+    assert [k for k in glances if status_of(store, k) != "open"] == []
+    assert len(dropped) == 2, (
+        "two faculty arms lose their place to a glance: the budget held nine "
+        "designed arms in ten slots and three glances arrived above them"
+    )
+
+
+# ------------------------------------------------- the site list, pinned
+
+
+#: Brief 289 step 1: every reader of `is_arm` and `ARM_PREFIXES` in production
+#: source, by AST, with the branch each drives. A reader that arrives without
+#: a line here fails this test rather than inheriting the class in silence.
+EXPECTED_SITES = {
+    ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES"):
+        "the owner: the membership test itself",
+    ("mind/src/mind/residents.py", "drop_curiosity", "is_arm"):
+        "the `curiosity.drop` ledger row's `budget` field, reflective vs durable",
+    ("mind/src/mind/curiosity.py", "decay_curiosities", "is_arm"):
+        "the reflective budget, REFLECTIVE_CAP 10",
+}
+
+#: `decay_curiosities` reads it TWICE, once for each budget, and a census that
+#: folded them into one site would lose the durable half.
+EXPECTED_READS = {
+    ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES"): 1,
+    ("mind/src/mind/residents.py", "drop_curiosity", "is_arm"): 1,
+    ("mind/src/mind/curiosity.py", "decay_curiosities", "is_arm"): 2,
+}
+
+PRODUCTION_SRC = ("brain/src", "mind/src", "perception/src", "body/src")
+
+
+def _reader_sites() -> dict[tuple[str, str, str], int]:
+    names = {"is_arm", "ARM_PREFIXES"}
+    found: dict[tuple[str, str, str], int] = {}
+    for root in PRODUCTION_SRC:
+        for path in sorted((REPO_ROOT / root).rglob("*.py")):
+            rel = str(path.relative_to(REPO_ROOT))
+            tree = ast.parse(path.read_text(), filename=rel)
+            stack: list[str] = []
+
+            def walk(node: ast.AST, stack: list[str] = stack, rel: str = rel) -> None:
+                if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+                    stack = [*stack, node.name]
+                for child in ast.iter_child_nodes(node):
+                    if isinstance(child, ast.Name) and child.id in names:
+                        if isinstance(child.ctx, ast.Load) and stack:
+                            k = (rel, stack[-1], child.id)
+                            found[k] = found.get(k, 0) + 1
+                    elif isinstance(child, ast.Attribute) and child.attr in names:
+                        if stack:
+                            k = (rel, stack[-1], child.attr)
+                            found[k] = found.get(k, 0) + 1
+                    walk(child, stack, rel)
+
+            walk(tree)
+    return found
+
+
+def test_the_readers_of_the_arm_class_are_the_three_this_brief_read():
+    """Step 1's census, as an assertion. The denominator comes first: the
+    walk must find the owner's own read, or it is reading nothing.
+    """
+    found = _reader_sites()
+    owner = ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES")
+    assert found.get(owner) == 1, f"the walk did not reach the owner: {found}"
+    assert set(found) == set(EXPECTED_SITES), (
+        "a reader of the arm class arrived or left without 289's list moving"
+    )
+    assert found == EXPECTED_READS
+
+
+def test_no_module_spells_an_arm_prefix_beside_the_owner():
+    """"A set two modules agree on has ONE owner both import." The faculty
+    `Spec`s own their own `prefix` (loom's `"loom-"`, reverie's) because the
+    per-faculty arm cap is a different question from the budget class; what
+    must not exist is a second copy of the TUPLE.
+    """
+    copies = []
+    for root in PRODUCTION_SRC:
+        for path in sorted((REPO_ROOT / root).rglob("*.py")):
+            rel = str(path.relative_to(REPO_ROOT))
+            if rel.endswith("mind/residents.py"):
+                continue
+            for node in ast.walk(ast.parse(path.read_text(), filename=rel)):
+                if not isinstance(node, ast.Tuple):
+                    continue
+                values = [e.value for e in node.elts
+                          if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+                if len(values) > 1 and set(values) & set(residents.ARM_PREFIXES):
+                    copies.append((rel, node.lineno, values))
+    assert copies == [], f"a second copy of ARM_PREFIXES: {copies}"
+
+
+def test_the_arm_class_and_the_faculty_specs_still_agree():
+    """Each faculty `Spec.prefix` is an arm by the owner's test, so a renamed
+    faculty prefix that forgot the tuple is caught here and not by a row
+    quietly changing budget. `curiosity_mod.is_arm` is the same object.
+    """
+    assert curiosity_mod.is_arm is residents.is_arm
+    for prefix in (loom.LOOM.prefix, reverie.REVERIE.prefix):
+        assert prefix in residents.ARM_PREFIXES, prefix
+    assert "preoccupation-" in residents.ARM_PREFIXES
+    assert "view." in residents.ARM_PREFIXES
