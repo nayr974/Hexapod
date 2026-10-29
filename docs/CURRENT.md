@@ -7,7 +7,7 @@ and opens the handoff only for the history of a specific item. Every line below
 carries the date it was last true; a stamp older than the newest handoff entry
 means this file is behind and the handoff wins.
 
-## RESUMED 2026-10-29 01:17Z (Ryan: "let's continue"; origin unchanged since aa7d970b through the pause). gx10-2 starts 292 steps 2-3 (the Roon client leak), then 290 step 3 with 293, 291 step 2, 289; gx10-1 starts 288, then 292 step 1, 283, 249's data half, 248 step 3, 291 step 1, and the publishes. The standing fault below stands until 292 lands.
+## RESUMED 2026-10-29 01:17Z (Ryan: "let's continue"; origin unchanged since aa7d970b through the pause). gx10-2 DONE 292 steps 2-3 (code 9ed5e36f, records 9d6db788; gates292a LIGHT, 10,668 passed): one Roon client per core, reused, the old one closed on rebuild; a storm detector with one `roon_socket_storm` row, one rebuild then halt; the leak's site was the scrobbler's `now_playing_source` on its 600 s clock and the runner's family registration on transition, both fixed (results 292's 1.2 part); harness count pre-fix 1-6 clients against 1 flat. PUBLISH: gx10-1's one restart with 288 (before-read taken 01:58:40Z: 116 of 131 sockets to the core's port, 488 threads, 958 MB RSS after 2.80 days, pid resolved by `pgrep -P` from the launcher). gx10-2 NOW 290 step 3 with 293, then 291 step 2, 289; gx10-1 starts 288, then 292 step 1, 283, 249's data half, 248 step 3, 291 step 1, and the publishes. The standing fault below stands until 292 lands.
 
 ## PAUSED (Ryan, 2026-10-26 07:22Z: "let's pause after the current in progress work is complete (not the whole queue, just what is running right now)")
 
