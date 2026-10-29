@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 04:23Z: gx10-1 DONE 296 and 297 step 1 (75508828). Listening: the robot's 30 s 'unanswered' window is anchored so it closed 11 s before the robot finished a long answer; Ryan's reply 6.7 s after the last frame was filed as overheard; 3 of 10 of his quick replies refused that day. Phantom 'Thank you': the mic buffer never resets, so Granite reads everything since the previous turn, up to 60 s; 20 of 22 capped clips phantom, 7 of 314 others; Parakeet 0 of 377. gx10-2 fixes both (speech-end anchor, floor from his gaps; clip from speech onset). OPEN ON RYAN: the 113 delete; the standing five.
+
 ## 2026-10-29 04:21Z: gx10-2 DONE 295 step 1 (04fcfcc4; LIGHT green): whether a curiosity row is an arm is now a field its writer sets; six writers, not the two the brief named. Publish rides gx10-1's next restart. gx10-2 takes 293's play-by-title fix while the album leg, 295 step 2, 291 step 2 and the 296/297 fixes wait on gx10-1's reads. OPEN ON RYAN: the 113 delete; the standing five.
 
 ## 2026-10-29 04:09Z: gx10-1 DONE 293 step 5 (a276fd37): nobody lied. The one-call tool refused Ryan's album because its action list has no Play Now (Shuffle and Start Radio only); the robot fell back to play-by-key, which fires the first action by position, so it shuffled and called it success. 293 amended for gx10-2: play-by-key chooses by title, and the album leg is built from the recorded pages. OPEN ON RYAN: the 113 delete; the standing five.
