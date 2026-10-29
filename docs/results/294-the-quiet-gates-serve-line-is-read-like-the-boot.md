@@ -528,3 +528,126 @@ them; it inherits them.
 283 step 5 is the fix to part 6.4's finding, so the one thing this receipt has
 to establish beyond green is that LIGHT now runs NO REPLAY ARM -- confirmed
 below from gates294b's own lines, never from 283's record.
+
+### 8.3 gates294b, read from its own verdict file
+
+`tools/arm_watcher.sh --task 294 --unit gates294b --ceiling 1700 --log
+/home/ryan/bench-archive/294/gates294b.log -- tools/window_receipt.sh
+/home/ryan/b294/wt /home/ryan/bench-archive/294 90`, armed 12:47:41Z after
+`tools/push_gate.sh --prepare` (its own call, exit 0) and after `make precheck`
+GREEN at 12:46:17Z (lint 0; 4 files selected, 194 collected, pytest 0). Read
+from `/home/ryan/bench-archive/294/gates/receipt.txt`, 5,892 bytes, the
+smallest file in the output directory that carries a verdict.
+
+```
+mode: LIGHT      span: 3 path(s) (origin/main..HEAD)
+TREE 4f5a0a15c10b27668124f7e6a10e46233881be80  HEAD e16671c13dff3839a18e0e0fa3ec757f48e00434
+dirty-lines-before 0                           dirty-lines-after 0
+infra CLEAR: 6 file(s) over 6 prefix(es); none is behind origin/main
+import-site: 4 of 4 resolved inside /home/ryan/b294/wt, 4 expected
+GATE lint exit 0  2026-10-29T12:47:48Z -> 2026-10-29T12:47:53Z
+GATE test exit 2  2026-10-29T12:47:53Z -> 2026-10-29T12:59:16Z
+  1 failed, 10801 passed, 16 skipped, 17 deselected, 1 xfailed in 681.01s
+  per-file tests/test_quiet_gate.py: 118 passed in 9.66s
+RECEIPT end 2026-10-29T12:59:26Z sum-of-exits 2 over 2 gates: lint 0 test 2
+```
+
+**RED. sum-of-exits 2.** Nothing was pushed; the window was RELEASED at
+12:59:26Z (`refs/push-take/receipt-gx10-1-1793279881` gone from origin, read at
+13:00:46Z) and origin/main is still `a1ab35371`. Skip set: 16 skipped plus the
+`module-skips` line's 34 tests UNCOLLECTED in `tests/rules/test_perception_sev.py`
+(column-0 `importorskip("cv2")`, run by `make test-overlay`); no gate was
+skipped. NVRM: `nvrm-in-window 0` over an in-window denominator of 0 kernel
+lines, with the `since-mechanism-check` control reading 1,738 lines since boot
+by the same `--since` form -- so the zero is a reading. `gpu 4 %, 12.52 W`, no
+outage taken, Tier A served throughout.
+
+### 8.4 THE ONE FAILURE IS 283's OWN TEST OF 283's OWN KNOB, AND THE MECHANISM IS MEASURED
+
+`tests/test_four_gates.py:5404`,
+`test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second`.
+Not in this span -- the span is `tools/quiet_gate.py`,
+`tests/test_quiet_gate.py` and this file, and `tests/test_four_gates.py` and the
+`Makefile` both arrived with 283 at `78e89fbb`. Its assertion:
+
+```
+>   assert default[1].endswith("-m replay"), default
+E   AssertionError: ['run pytest -q -rs -m not replay and not live',
+E                    'run pytest -q -m replay --collect-only']
+```
+
+The arm runs `make -C REPO test UV=<recording stub>` with **no** `REPLAY_GATE`
+and expects the Makefile's `REPLAY_GATE ?= 1` default, i.e. the replay
+invocation. It got the collect-only branch. **Cause, driven both ways rather
+than reasoned:** `four_gates.sh`'s LIGHT branch runs `make test REPLAY_GATE=0`,
+and GNU make puts a command-line override into the RECIPE'S ENVIRONMENT, so
+pytest -- a grandchild of that `make` -- carries `REPLAY_GATE=0`, and the nested
+`make`'s `?=` therefore never sets 1.
+
+| arm | run | result |
+|---|---|---|
+| `REPLAY_GATE` absent from the environment | the one test, 13:00Z | **1 passed** |
+| `REPLAY_GATE=0` in the environment | the one test, same call | **1 failed**, identically |
+| `make -f` 3-line probe, `show REPLAY_GATE=0` | `recipe sees 0; environ carries: 1` | the export is real |
+| the same probe with no override | `recipe sees 1; environ carries: 0` | the control |
+
+So the test asserts the Makefile's default and MEASURES ITS CALLER'S
+ENVIRONMENT. It passed in 283's own receipt because that receipt was FULL, where
+`MAKE_VARS` is empty and nothing exports the knob; **this is the first LIGHT
+receipt taken since 283 landed, which is the exact condition 283 created**, and
+it reds every LIGHT receipt on this box until it is fixed. The fix is not this
+task's: it is one path in another brief's landing (the arm has to clear
+`REPLAY_GATE` from the child's environment, or assert the default by reading the
+recipe rather than by running it), and this worker does not edit another
+landing's test on its own judgement.
+
+### 8.5 DID LIGHT RUN A REPLAY ARM? Read from this receipt's own output, not from 283's record
+
+Three readings, and the third is the decisive one:
+
+* **ONE pytest summary line in the gate log, where the red1 receipt had TWO.**
+  `grep -cE ', [0-9]+ warnings in [0-9.]+s'` over `gates/test.log` is 1.
+* **`make: *** [Makefile:131: test] Error 1`.** Line 131 is the FIRST pytest
+  (`-m "not replay and not live"`); the replay branch is `Makefile:132-142` and
+  make aborted before it. So on this run the replay invocation was never
+  reached, and the receipt's own `replay-set UNREAD` line -- "THIS IS NOT A ZERO
+  AND NOT A CLEAN OMISSION ... the omission is unmeasured" -- is the correct
+  reading of that, not a broken instrument.
+* **THE RED ITSELF IS THE PROOF THAT `REPLAY_GATE=0` REACHED THE GATE'S `make`.**
+  8.4's arms show that test can only fail with the knob in its environment, and
+  the only writer of that environment is `four_gates.sh`'s LIGHT branch. A green
+  receipt would have had to be read for the omission line; a red one carries the
+  stronger evidence by accident.
+
+A clean LIGHT omission line with its count is still OWED: it has never been
+printed on this box, because the first LIGHT receipt after 283 did not get that
+far.
+
+### 8.6 A SECOND STALE CITATION THIS SPAN CREATES, found by looking for it
+
+`brain/src/brain/row_keys.py:3523` cites `tools/quiet_gate.py:599` for
+`RYAN_SOURCES`. That was right at `a1ab35371`; 294 adds 179 lines above it
+(2,006 -> 2,185) and `RYAN_SOURCES` is now `tools/quiet_gate.py:642`. Nothing
+breaks -- the two spellings are pinned by
+`tests/rules/test_inner_life.py::test_his_sources_agree_with_the_quiet_gate`,
+which reads the symbol and not the line -- so this is a citation repair, owed
+and not taken here: it is a `brain/` path, and adding it would have changed the
+span under receipt. The cure CLAUDE.md already names is to cite the SYMBOL.
+
+### 8.7 State at hand-back, and one recorded deviation
+
+Nothing is on origin: origin/main `a1ab3537160fe4125416068514cdca17efd8216e`,
+no `refs/push-take/*`, read at 13:00:46Z. The three commits are local on
+`/home/ryan/b294/wt` (`05dfce2a9`, `03cdd2e34`, `e16671c13` plus this record).
+294 is NOT in force: it needs no restart when it lands -- nothing under
+`brain/`, `perception/`, `mind/` or `body/` imports `tools/quiet_gate.py` (the
+only importers are `tools/census.py` and three test files; the dependency runs
+the other way, the gate importing `brain.gateway_voice.answering`) -- so a
+`git pull` in the live tree publishes it, and the live tree is already at
+`a1ab35371` with a clean `git status`.
+
+DEVIATION, recorded rather than quietly taken: this file is 496+ lines against
+the 300-line budget. Parts 1-7 were written before that budget line and a
+worker rewriting another agent's dated record to hit a line count is the worse
+fault; part 8 is kept to the figures and the two findings, and the raw material
+is under `bench/294/`.

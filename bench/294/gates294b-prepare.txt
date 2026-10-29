@@ -1,0 +1,20 @@
+local-before   e16671c13dff3839a18e0e0fa3ec757f48e00434
+origin/main    a1ab3537160fe4125416068514cdca17efd8216e
+merge-base     a1ab3537160fe4125416068514cdca17efd8216e
+PREPARED-BASE written to refs/worktree/push-gate/ (per-worktree refs; 283 step 1):
+  refs/worktree/push-gate/base  a1ab3537160fe4125416068514cdca17efd8216e
+  refs/worktree/push-gate/head  e16671c13dff3839a18e0e0fa3ec757f48e00434
+  refs/worktree/push-gate/onto  a1ab3537160fe4125416068514cdca17efd8216e
+  refs/worktree/push-gate/result  e16671c13dff3839a18e0e0fa3ec757f48e00434
+incoming paths (0):
+populations: incoming 0  scanned 435   (base a1ab3537160fe4125416068514cdca17efd8216e = a1ab3537160fe4125416068514cdca17efd8216e; head origin/main = a1ab3537160fe4125416068514cdca17efd8216e)
+origin did not move: base and head are the SAME commit, so an empty incoming set is the true answer and not a wrong base
+scanned 435 tracked files under tests/ and tools/
+READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+incoming verdict 0 (0 docs-only, 3 CODE ARRIVED -> receipt AFTER this rebase, 4 a read dependency, 2 population)
+RECEIPT-TREE   4f5a0a15c10b27668124f7e6a10e46233881be80
+RECEIPT-HEAD   e16671c13dff3839a18e0e0fa3ec757f48e00434
+outgoing commits:
+  e16671c13 294 re-receipt: rebased onto 283's landing, the stale Makefile citation re-resolved, part 8 opened
+  03cdd2e34 294 records: the receipt is RED on two GPU replay arms, and the red is not this span's
+  05dfce2a9 294: the quiet gate reads its serve line the way 288 reads the boot

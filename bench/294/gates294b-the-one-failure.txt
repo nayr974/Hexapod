@@ -1,0 +1,41 @@
+=================================== FAILURES ===================================
+__ test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second ___
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-320/test_THE_MAKEFILE_IS_WHAT_DROP0')
+
+    def test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second(tmp_path):
+        """`make test REPLAY_GATE=0` against a recording `uv`: the real target, no pytest.
+    
+        The arms above assert the receipt's ARGUMENT; this one asserts what the
+        argument DOES, in the one file that decides it. `UV` is the Makefile's own
+        variable, so a stub passed as `UV=` records every invocation the recipe
+        makes without a test being collected, let alone run -- which is also why
+        this is cheap enough to be a unit arm rather than a receipt's finding.
+        """
+        rec = tmp_path / "uv-calls"
+        uv = tmp_path / "uv"
+        uv.write_text(NL.join([
+            "#!/usr/bin/env bash",
+            f'printf "%s\\n" "$*" >> {rec}',
+            "exit 0",
+        ]) + NL)
+        uv.chmod(0o755)
+    
+        def calls(*extra):
+            rec.write_text("")
+            got = subprocess.run(["make", "-C", str(REPO), "test", f"UV={uv}", *extra],
+                                 capture_output=True, text=True)
+            assert got.returncode == 0, got.stdout + got.stderr
+            return [ln for ln in rec.read_text().splitlines() if "pytest" in ln], got.stdout
+    
+        default, out_default = calls()
+        assert len(default) == 2, default
+        assert '-m "not replay and not live"' in default[0] or \
+               "-m not replay and not live" in default[0], default
+>       assert default[1].endswith("-m replay"), default
+E       AssertionError: ['run pytest -q -rs -m not replay and not live', 'run pytest -q -m replay --collect-only']
+E       assert False
+E        +  where False = <built-in method endswith of str object at 0xffeb3083b140>('-m replay')
+E        +    where <built-in method endswith of str object at 0xffeb3083b140> = 'run pytest -q -m replay --collect-only'.endswith
+
+tests/test_four_gates.py:5404: AssertionError

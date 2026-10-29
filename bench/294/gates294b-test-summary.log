@@ -1,0 +1,102 @@
+# gates294b test.log: head 40 + the summary tail (full log 140581 bytes at /home/ryan/bench-archive/294/gates/test.log)
+/home/ryan/.local/bin/uv run python tools/row_keys_lint.py
+row-keys-lint: 25 registered files clean; 2 line(s) carry `# row-keys-lint: ignore`
+/home/ryan/.local/bin/uv run pytest -q -rs -m "not replay and not live"
+........................................................................ [  0%]
+........................................................................ [  1%]
+........................................................................ [  1%]
+........................................................................ [  2%]
+........................................................................ [  3%]
+........................................................................ [  3%]
+........................................................................ [  4%]
+........................................................................ [  5%]
+........................................................................ [  5%]
+........................................................................ [  6%]
+........................................................................ [  7%]
+........................................................................ [  7%]
+........................................................................ [  8%]
+........................................................................ [  9%]
+........................................................................ [  9%]
+........................................................................ [ 10%]
+........................................................................ [ 11%]
+........................................................................ [ 11%]
+........................................................................ [ 12%]
+........................................................................ [ 13%]
+........................................................................ [ 13%]
+........................................................................ [ 14%]
+........................................................................ [ 15%]
+........................................................................ [ 15%]
+........................................................................ [ 16%]
+........................................................................ [ 17%]
+........................................................................ [ 17%]
+........................................................................ [ 18%]
+........................................................................ [ 19%]
+........................................................................ [ 19%]
+........................................................................ [ 20%]
+.....................................x.................................. [ 21%]
+........................................................................ [ 21%]
+........................................................................ [ 22%]
+........ss.s............................................................ [ 23%]
+........................................................................ [ 23%]
+........................................................................ [ 24%]
+...8<...
+tests/rules/test_yield.py::test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever
+  tests/rules/test_yield.py:107: PytestWarning: The test <Function test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever():
+
+tests/rules/test_yield.py::test_the_knob_off_makes_the_valve_a_no_op
+  tests/rules/test_yield.py:121: PytestWarning: The test <Function test_the_knob_off_makes_the_valve_a_no_op> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_off_makes_the_valve_a_no_op():
+
+tests/rules/test_yield.py::test_configuring_the_knob_off_releases_a_hold_in_flight
+  tests/rules/test_yield.py:129: PytestWarning: The test <Function test_configuring_the_knob_off_releases_a_hold_in_flight> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_configuring_the_knob_off_releases_a_hold_in_flight():
+
+tests/rules/test_yield.py::test_the_health_object_carries_the_four_keys_the_brief_names
+  tests/rules/test_yield.py:136: PytestWarning: The test <Function test_the_health_object_carries_the_four_keys_the_brief_names> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_health_object_carries_the_four_keys_the_brief_names():
+
+tests/rules/test_yield.py::test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job
+  tests/rules/test_yield.py:725: PytestWarning: The test <Function test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job(store):
+
+tests/rules/test_yield.py::test_attaching_pushes_the_knob_onto_the_shared_valve
+  tests/rules/test_yield.py:743: PytestWarning: The test <Function test_attaching_pushes_the_knob_onto_the_shared_valve> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_attaching_pushes_the_knob_onto_the_shared_valve(store):
+
+tests/rules/test_yield.py::test_the_knob_reads_off_the_environment
+  tests/rules/test_yield.py:751: PytestWarning: The test <Function test_the_knob_reads_off_the_environment> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_knob_reads_off_the_environment():
+
+tests/rules/test_yield.py::test_every_site_that_can_stamp_a_run_id_tag_is_declared
+  tests/rules/test_yield.py:1429: PytestWarning: The test <Function test_every_site_that_can_stamp_a_run_id_tag_is_declared> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_every_site_that_can_stamp_a_run_id_tag_is_declared():
+
+tests/rules/test_yield.py::test_the_delivery_trigger_carries_the_priority_6_1_gives
+  tests/rules/test_yield.py:2192: PytestWarning: The test <Function test_the_delivery_trigger_carries_the_priority_6_1_gives> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_the_delivery_trigger_carries_the_priority_6_1_gives():
+
+tests/rules/test_yield.py::test_reflective_open_is_asked_before_a_re_delivery
+  tests/rules/test_yield.py:2203: PytestWarning: The test <Function test_reflective_open_is_asked_before_a_re_delivery> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_reflective_open_is_asked_before_a_re_delivery(store):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box (Qwen/Qwen3.5-4B, unsloth/Qwen3.6-35B-A3B-NVFP4, unsloth/Qwen3.8-27B-NVFP4)
+=========================== short test summary info ============================
+SKIPPED [1] tests/rules/test_perception_sev.py:81: the detector's overlay: uv run --with opencv-python-headless==5.0.0.93
+SKIPPED [1] tests/rules/test_align_head_candidate.py:64: declared unsloth/Qwen3.6-35B-A3B-NVFP4: no snapshot on this box
+SKIPPED [1] tests/rules/test_align_head_candidate.py:64: declared Qwen/Qwen3.5-4B: no snapshot on this box
+SKIPPED [1] tests/rules/test_align_head_candidate.py:64: declared unsloth/Qwen3.8-27B-NVFP4: no snapshot on this box
+SKIPPED [1] tests/rules/test_perception_faces.py:618: perception declares no runtime deps; the unit supplies cv2 as a uv --with overlay
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:435: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:469: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:526: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:557: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [2] tests/rules/test_sev_speech_onset.py:587: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:620: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:680: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:833: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:970: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/test_receipt_mode.py:476: no interpreter at /home/ryan/b294/wt/.venv/bin/python; this arm needs the real venv
+1 failed, 10801 passed, 16 skipped, 17 deselected, 1 xfailed, 253 warnings in 681.01s (0:11:21)
+make: *** [Makefile:131: test] Error 1

@@ -1,0 +1,11 @@
+# 294 part 8.4: the cause of gates294b's one failure, driven both ways on gx10-1, 2026-10-29T13:00Z
+# subject: tests/test_four_gates.py::test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second (arrived with 283 at 78e89fbb)
+
+## GNU make exports a command-line override into the recipe's environment
+REPLAY_GATE ?= 1
+show:
+	@echo "recipe sees REPLAY_GATE=$(REPLAY_GATE); environ carries: $$(env | grep -c "^REPLAY_GATE=")"
+-- show REPLAY_GATE=0 --
+recipe sees REPLAY_GATE=0; environ carries: 1
+-- show (control, no override) --
+recipe sees REPLAY_GATE=1; environ carries: 0
