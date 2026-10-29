@@ -1,0 +1,10 @@
+MOVES  admission clause (session.VoiceSession._emit_final)
+        now = {'not has_speech(text)', 'not self.drive', 'rejected'}
+        mut = {'not has_speech(text)', 'not self.drive', 'len(text.split()) < 3', 'rejected'}
+MOVES  console chat label chooser reads `label`
+        now = False
+        mut = True
+MOVES  bind_speaker's written collections
+        now = {'speaker_bindings'}
+        mut = {'speaker_bindings', 'turns'}
+VERDICT: every pin moves

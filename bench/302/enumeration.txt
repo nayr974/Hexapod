@@ -1,0 +1,68 @@
+root=/home/ryan/build/wt-269
+counts: barge_gates=6 finalizers=11 suppressors=5 speaker_writers=21 console_label_sites=1 second_pass_conditions=7 mark_onset_sites=1
+
+1. BARGE_GATES (decision order):
+   1. audible
+   2. echo
+   3. trust_words
+   4. speech_run
+   5. cooldown
+   6. name_gate
+
+2. FINALIZE paths in turn_end.py (complete() = the min-turn/VAD guard):
+        _arm_fallback -> _finalize    complete_on_path=False
+       _commit_on_eou -> _finalize    complete_on_path=False
+       _commit_on_eou -> _on_pause    complete_on_path=False
+            _on_pause -> _finalize    complete_on_path=True
+            _on_stall -> _finalize    complete_on_path=False
+              _on_vad -> _finalize    complete_on_path=False
+              _on_vad -> _on_pause    complete_on_path=False
+         _on_watchdog -> _emit        complete_on_path=False
+        client_commit -> _finalize    complete_on_path=False
+        commit_failed -> _emit        complete_on_path=False
+    note_engine_final -> _emit        complete_on_path=False
+
+3. Ruling(True, ...) -- every drop in brain/turn/gates.py:
+   gates.py:2358 'presence:empty-room'
+   gates.py:2395 f'rest:asleep:{turn.trigger}'
+   gates.py:2451 'rest:stir'
+   gates.py:2549 which
+   gates.py:2791 f'addressing:{step.why}'
+
+4. speaker=... writers under brain/src:
+   brain/src/brain/body/server.py:524 Turn(speaker=...)
+   brain/src/brain/body/server.py:595 Turn(speaker=...)
+   brain/src/brain/context/recall.py:728 replace(speaker=...)
+   brain/src/brain/gateway_voice/diarization.py:310 TurnSpeaker(speaker=...)
+   brain/src/brain/gateway_voice/diarization.py:194 cls(speaker=...)
+   brain/src/brain/gateway_voice/diarization.py:276 TurnSpeaker(speaker=...)
+   brain/src/brain/gateway_voice/session.py:3441 Turn(speaker=...)
+   brain/src/brain/gateway_voice/session.py:3398 submit_turn(speaker=...)
+   brain/src/brain/gateway_voice/session.py:4289 build_turn_marks_row(speaker=...)
+   brain/src/brain/mind_loop/deliver.py:960 format(speaker=...)
+   brain/src/brain/mind_loop/residents.py:493 add_intent(speaker=...)
+   brain/src/brain/mind_loop/residents.py:505 add_durable(speaker=...)
+   brain/src/brain/social/addressing.py:729 step_voice(speaker=...)
+   brain/src/brain/turn/engine.py:1114 build_turn_merged_row(speaker=...)
+   brain/src/brain/turn/engine.py:4278 build(speaker=...)
+   brain/src/brain/turn/engine.py:5175 build_turn_admitted_row(speaker=...)
+   brain/src/brain/turn/engine.py:991 RouteInputs(speaker=...)
+   brain/src/brain/turn/engine.py:1231 build_turn_coalesced_row(speaker=...)
+   brain/src/brain/turn/engine.py:2485 user_message(speaker=...)
+   brain/src/brain/turn/gates.py:3575 build_null_run_row(speaker=...)
+   brain/src/brain/turn/gates.py:2756 step_voice(speaker=...)
+
+5. console user-label chooser sites:
+   row.speaker || "you"
+
+6. branch conditions on the second-pass path (301's denominator):
+     _maybe_second_pass: not self.config.second_pass
+     _maybe_second_pass: result.used_second_pass and result.differs
+             transcribe: not pcm
+             transcribe: not (text or '').strip()
+             transcribe: status
+             transcribe: status
+                  _post: key
+
+7. mark_onset call sites (297's left bound; deduped on position):
+   brain/src/brain/gateway_voice/session.py:1482
