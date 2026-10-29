@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 04:21Z: gx10-2 DONE 295 step 1 (04fcfcc4; LIGHT green): whether a curiosity row is an arm is now a field its writer sets; six writers, not the two the brief named. Publish rides gx10-1's next restart. gx10-2 takes 293's play-by-title fix while the album leg, 295 step 2, 291 step 2 and the 296/297 fixes wait on gx10-1's reads. OPEN ON RYAN: the 113 delete; the standing five.
+
 ## 2026-10-29 04:09Z: gx10-1 DONE 293 step 5 (a276fd37): nobody lied. The one-call tool refused Ryan's album because its action list has no Play Now (Shuffle and Start Radio only); the robot fell back to play-by-key, which fires the first action by position, so it shuffled and called it success. 293 amended for gx10-2: play-by-key chooses by title, and the album leg is built from the recorded pages. OPEN ON RYAN: the 113 delete; the standing five.
 
 ## 2026-10-29 03:58Z: Ryan, his own session: (1) decision 115 confirmed in his words (the robot may be taken offline for any reason during development; a worker's classifier refusal is answered in that session), CLAUDE.md line amended; (2) his first one-call play WORKED but the robot said it had not and spoke of shuffle: 293 step 5, gx10-1 reads the row; (3) the probe is enabled again, the album level is read now; (4) brief 296: the robot stopped listening seconds after it finished speaking; (5) brief 297: a phantom "Thank you" heads his replies since Granite. 290 step 4 published 03:23Z. OPEN ON RYAN: the 113 delete; the standing five.
