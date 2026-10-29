@@ -1,0 +1,15 @@
+TURNS by day and source  [2026-10-29T18:12:15.437, 2026-10-29T18:56:46.360]
+  buckets from quiet_gate: his=('voice', 'web') overheard=('overheard',) robot=('social', 'presence', 'iv_proposal', 'iv_proposal_deliver')
+  query: select substr(ts, 1, 10) as day, source, count(*) from turns where role='user' and ts >= ? and ts < ? group by day, source order by day, source
+  params: ('2026-10-29T18:12:15.437', '2026-10-29T18:56:46.360')
+    day         source     bucket                   rows
+    2026-10-29  overheard  another human, not Ryan  1   
+    2026-10-29  voice      HIS                      14  
+  query: select count(*) from turns where role='user'
+  denominator (all role='user' turns, all time): 6815
+  control (the equal-length interval before this one):
+  query: select julianday(?) - julianday(?)
+  params: ('2026-10-29T18:56:46.360', '2026-10-29T18:12:15.437')
+  query: select count(*) from turns where role='user' and ts >= datetime(?, ? || ' days') and ts < ?
+  params: ('2026-10-29T18:12:15.437', '-0.030913460534065962', '2026-10-29T18:12:15.437')
+    role='user' turns in the preceding equal interval: 126

@@ -1,0 +1,9 @@
+NIGHTLY  jobs legs by last_status  [2026-10-22T21:41:03, 2026-10-29T21:41:03]
+  NOTE: `jobs` is keyed, one row per job, not a run history --
+        each count is a leg's CURRENT state, not an event count.
+  query: select last_status, count(*) from jobs where key like 'nightly:%' and substr(key, -10) >= ? and substr(key, -10) <= ? group by last_status order by 2 desc
+  params: ('2026-10-22', '2026-10-29')
+    last_status  legs
+    success      147 
+  query: select count(*) from jobs where key like 'nightly:%'
+  denominator (all nightly legs, all dates): 1016

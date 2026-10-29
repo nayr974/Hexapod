@@ -1,0 +1,102 @@
+EVENTS  $.event census over source='perception'  [2026-10-22T21:41:03, 2026-10-29T21:41:03]
+  query: select coalesce(json_extract(json, '$.event'), '(NULL or absent)'), json_type(json, '$.event'), count(*) from ledger where source=? and ts >= ? and ts < ? group by 1, 2 order by (json_type(json, '$.event') is null) desc, 3 desc
+  params: ('perception', '2026-10-22T21:41:03', '2026-10-29T21:41:03')
+    $.event                   json_type  rows  
+    object.re_mint            text       132754
+    object.leave              text       52721 
+    sev_call                  text       47287 
+    object.enter              text       34998 
+    faces.embed_divergence    text       19785 
+    tick_summary              text       9484  
+    gist_call                 text       9043  
+    sev_event                 text       6978  
+    wake_delivered            text       3453  
+    person.identity_edge      text       2849  
+    sev_dropped               text       2626  
+    person.attentive_flip     text       2368  
+    faces.zero_face           text       2271  
+    camera_fault              text       2202  
+    person.enter              text       1990  
+    retired_write_summary     text       1758  
+    sev_silent                text       840   
+    sev_held                  text       806   
+    scene.lighting_change     text       756   
+    person.leave              text       364   
+    person.reappear           text       259   
+    person.identity_resolved  text       196   
+    wake                      text       147   
+    person.key_migrated       text       147   
+    sev_aborted               text       77    
+    gist_skipped              text       74    
+    sev_recovered             text       72    
+    person.minted             text       55    
+    person.bank_append        text       37    
+    tick_started              text       18    
+    objects.rehydrated        text       18    
+    tick_stopped              text       17    
+    swallowed_exception       text       3     
+    head_fetch_recovered      text       2     
+    camera_recovery           text       2     
+    camera_recovered          text       2     
+  beside it, the $.kind census on the same rows:
+  query: select coalesce(json_extract(json, '$.kind'), '(NULL or absent)'), json_type(json, '$.kind'), count(*) from ledger where source=? and ts >= ? and ts < ? group by 1, 2 order by (json_type(json, '$.kind') is null) desc, 3 desc
+  params: ('perception', '2026-10-22T21:41:03', '2026-10-29T21:41:03')
+    $.kind                json_type  rows  
+    (NULL or absent)      None       325881
+    event                 text       6978  
+                          text       3306  
+    arrival:Ryan          text       90    
+    arrival:anon:450ed9   text       62    
+    unknown:450ed9:dwell  text       36    
+    arrival:anon:0363c3   text       6     
+    unknown:515991:dwell  text       4     
+    arrival:anon:515991   text       4     
+    unknown:f3c617:dwell  text       2     
+    unknown:cd6da5:dwell  text       2     
+    unknown:cb3afc:dwell  text       2     
+    unknown:b27776:dwell  text       2     
+    unknown:b25a03:dwell  text       2     
+    unknown:b1c7c9:dwell  text       2     
+    unknown:9ca9ae:dwell  text       2     
+    unknown:8d371a:dwell  text       2     
+    unknown:84d9e7:dwell  text       2     
+    unknown:6e71bf:dwell  text       2     
+    unknown:4cd1db:dwell  text       2     
+    unknown:216b50:dwell  text       2     
+    unknown:144826:dwell  text       2     
+    unknown:0363c3:dwell  text       2     
+    arrival:anon:f85de5   text       2     
+    arrival:anon:dba40d   text       2     
+    arrival:anon:cd6da5   text       2     
+    arrival:anon:cc4698   text       2     
+    arrival:anon:cb3afc   text       2     
+    arrival:anon:c4e6c4   text       2     
+    arrival:anon:bd783f   text       2     
+    arrival:anon:bbd9e4   text       2     
+    arrival:anon:b25a03   text       2     
+    arrival:anon:a8ebf8   text       2     
+    arrival:anon:a6c7d1   text       2     
+    arrival:anon:8d371a   text       2     
+    arrival:anon:85f378   text       2     
+    arrival:anon:84d9e7   text       2     
+    arrival:anon:816666   text       2     
+    arrival:anon:7ad07d   text       2     
+    arrival:anon:77813d   text       2     
+    arrival:anon:6e71bf   text       2     
+    arrival:anon:6aef76   text       2     
+    arrival:anon:6a9a3e   text       2     
+    arrival:anon:542603   text       2     
+    arrival:anon:51f041   text       2     
+    arrival:anon:4cd1db   text       2     
+    arrival:anon:476a09   text       2     
+    arrival:anon:3e5af1   text       2     
+    arrival:anon:32d4b9   text       2     
+    arrival:anon:228460   text       2     
+    arrival:anon:19a0cf   text       2     
+    arrival:anon:18ebfd   text       2     
+    arrival:anon:144826   text       2     
+    arrival:anon:0ab014   text       2     
+    arrival:anon:063512   text       2     
+  query: select count(*) from ledger where source=? and ts >= ? and ts < ?
+  params: ('perception', '2026-10-22T21:41:03', '2026-10-29T21:41:03')
+  denominator (all perception rows in the window): 336459

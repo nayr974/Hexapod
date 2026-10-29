@@ -1,0 +1,10 @@
+GATES  source='gateway', $.kind='gate'  [2026-10-24T00:04:48, 2026-10-24T02:16:44]
+  query: select distinct k.key from ledger, json_each(ledger.json) as k where ledger.source='gateway' and json_extract(ledger.json, '$.kind')='gate' and ledger.ts >= ? and ledger.ts < ? order by k.key
+  params: ('2026-10-24T00:04:48', '2026-10-24T02:16:44')
+  keys present (0): (none)
+  query: select json_extract(json, '$.gate'), json_extract(json, '$.admit'), json_extract(json, '$.reason'), json_type(json, '$.modes'), count(*) from ledger where source='gateway' and json_extract(json, '$.kind')='gate' and ts >= ? and ts < ? group by 1, 2, 3, 4 order by 5 desc
+  params: ('2026-10-24T00:04:48', '2026-10-24T02:16:44')
+    (no rows)
+  query: select count(*) from ledger where source='gateway' and ts >= ? and ts < ?
+  params: ('2026-10-24T00:04:48', '2026-10-24T02:16:44')
+  denominator (all gateway rows in the window): 224

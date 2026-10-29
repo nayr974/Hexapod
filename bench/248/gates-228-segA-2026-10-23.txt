@@ -1,0 +1,15 @@
+GATES  source='gateway', $.kind='gate'  [2026-10-23T00:04:48, 2026-10-23T02:16:44]
+  query: select distinct k.key from ledger, json_each(ledger.json) as k where ledger.source='gateway' and json_extract(ledger.json, '$.kind')='gate' and ledger.ts >= ? and ledger.ts < ? order by k.key
+  params: ('2026-10-23T00:04:48', '2026-10-23T02:16:44')
+  keys present (12): admit, detail, gate, kind, modes, ms, reason, rest, session_id, speaker, trace, trigger
+  query: select json_extract(json, '$.gate'), json_extract(json, '$.admit'), json_extract(json, '$.reason'), json_type(json, '$.modes'), count(*) from ledger where source='gateway' and json_extract(json, '$.kind')='gate' and ts >= ? and ts < ? group by 1, 2, 3, 4 order by 5 desc
+  params: ('2026-10-23T00:04:48', '2026-10-23T02:16:44')
+    gate                                                                  admit  reason                                           json_type($.modes)  rows
+    addressing:overheard                                                  0      not addressed to the robot; stored as overheard  object              11  
+    presence:present rest:awake floor:solo addressing:open                1                                                       object              7   
+    presence:present rest:awake floor:solo addressing:name                1                                                       object              1   
+    presence:recent-presence-grace rest:awake floor:solo addressing:open  1                                                       object              1   
+    presence:shadow:empty-room rest:awake floor:solo addressing:reply     1                                                       object              1   
+  query: select count(*) from ledger where source='gateway' and ts >= ? and ts < ?
+  params: ('2026-10-23T00:04:48', '2026-10-23T02:16:44')
+  denominator (all gateway rows in the window): 6956

@@ -1,0 +1,47 @@
+WINDOW-COST: delegating to tools/window_cost.py (193 step 7 as landed; this file does not re-spell its SQL)
+==============================================================================
+1. THE WINDOW  [2026-10-22T21:41:03Z, 2026-10-29T21:41:03Z]
+==============================================================================
+
+==============================================================================
+2. HIS TURNS IN THE WINDOW
+==============================================================================
+  query: SELECT COUNT(*) FROM turns WHERE ts >= ? AND ts <= ? AND role = 'user' AND source IN (?,?)
+  params: ('2026-10-22T21:41:03', '2026-10-29T21:41:03', 'voice', 'web')
+  query: SELECT COUNT(*) FROM turns WHERE ts >= ? AND ts <= ? AND role = 'user'
+  params: ('2026-10-22T21:41:03', '2026-10-29T21:41:03')
+    HIS turns (source in ('voice', 'web')): 200
+    bare role='user' in the same window:  1296  <- NOT his count
+    (1096 of those are the robot's own or unaddressed: the reason the filter is by source and not by role)
+
+==============================================================================
+3. ERROR RUNS IN THE WINDOW, BY GATE
+==============================================================================
+  query: SELECT COALESCE(gate, '(null)'), COUNT(*) FROM runs WHERE ts >= ? AND ts <= ? AND state = 'ERROR' GROUP BY 1 ORDER BY 2 DESC
+  params: ('2026-10-22T21:41:03', '2026-10-29T21:41:03')
+    gate gates:not-voice: 27
+    gate presence:present rest:awake floor:solo addressing:name: 4
+    gate presence:present rest:awake floor:solo addressing:open: 3
+
+==============================================================================
+4. THE FACULTY PASSES THE WINDOW ATE  (gate = gates:not-voice)
+==============================================================================
+  query: SELECT session_id, COUNT(*) FROM runs WHERE ts >= ? AND ts <= ? AND state = 'ERROR' AND gate = ? GROUP BY 1 ORDER BY 2 DESC
+  params: ('2026-10-22T21:41:03', '2026-10-29T21:41:03', 'gates:not-voice')
+    reachy-iv (the inner life): 17
+    reachy: 10
+
+==============================================================================
+5. THE CONTROLS, so a zero above is a reading and not a dead query
+==============================================================================
+  query: SELECT COUNT(*) FROM runs WHERE state = 'ERROR' AND gate = ?
+  params: ('gates:not-voice',)
+  query: SELECT COUNT(*) FROM runs
+    all-time ERROR runs at gate gates:not-voice: 180
+    runs rows all time:                           17384
+
+==============================================================================
+6. THE COST LINE
+==============================================================================
+    window [2026-10-22T21:41:03Z, 2026-10-29T21:41:03Z]: 200 of HIS turns, 27 faculty pass(es) eaten at gate gates:not-voice (reachy-iv 17)
+    His turns and the faculty's passes are DIFFERENT populations and both are the window's cost; a line naming only the first read '0' while a faculty's whole hourly budget went into a dead engine.

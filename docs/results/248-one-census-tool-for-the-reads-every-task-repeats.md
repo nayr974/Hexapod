@@ -334,3 +334,263 @@ Carried from 246's second receipt, where the same file ran four more times
 under the clock gate: `test-clock` OK at +30, +180 and +400 -- "the 5 known
 artefacts and nothing else" -- against the landed fix rather than a worktree
 copy of it.
+
+## 8. gx10-1, step 3: the first live run — six subcommands, six comparisons
+
+**DONE.** All **six** subcommands the parser declares ran once over the last
+seven days (`{turns, gates, presence, window-cost, nightly, events}`, read from
+`census.py --help`, not from the brief's list of five), each exit 0, and **six**
+of them were compared against an earlier results file's hand-typed read: four
+REPRODUCE, one reproduces its ratio and **CONTRADICTS the window its figure was
+attributed to**, one is a shape-only reproduction with a fixture on the other
+side. Raw output for every run is under `bench/248/` (12 files, 751 lines).
+
+Window: **`[2026-10-22T21:41:03Z, 2026-10-29T21:41:03Z]`**, this box's clock
+(`gx10-1`, `Etc/UTC`), read in the same call as the run. Tool run from
+`/home/ryan/wt/248-live` with `census.__file__`, `quiet_gate.__file__` and
+`window_cost.__file__` all asserted inside the worktree before the first read.
+Store opened by the tool as `file:...?mode=ro` through `connect()` — the mode
+the brief requires, verified by reading the function, not the docstring.
+
+### 8.1 The tool's own tables (abridged; the full tables are in `bench/248/`)
+
+| subcommand | figure, in the window | denominator | control |
+|---|---|---|---|
+| `turns` | HIS **200** (`voice` 198, `web` 2); `overheard` 894; the robot's own 128 (`social` 81, `presence` 47); NULL 74 — **1,296** `role='user'` rows | 6,815 `role='user'` all time | preceding interval 942 — **and that figure is wrong, §8.4(A)** |
+| `gates` | **1,143** gate rows, 198 admit=1, **945** admit=0, 21 distinct gate strings; 929 refusals at `addressing:overheard` | 489,008 `source='gateway'` rows | 2026-10-24, same clock window: 0 gate rows over 224 gateway rows |
+| `presence` | **1,990** `person.enter`, **364** `person.leave`, per hour over 7 days | 336,459 perception rows | **110** of the window's 168 hours carry a row (206 table rows) |
+| `window-cost` | **200** of HIS turns; 27 faculty passes eaten at `gates:not-voice` (`reachy-iv` 17, `reachy` 10); ERROR runs also 4 + 3 at two addressing gates | 1,296 bare `role='user'` printed beside it as NOT his | all-time ERROR at that gate **180** over 17,384 `runs` rows |
+| `nightly` | **147** legs, all `success` | 1,016 `nightly:%` legs all dates — **1,014 success + 2 abandoned** | the two non-success legs are dated outside any 7-day window |
+| `events` | **36** named `$.event` values in the window, **0 NULL**; largest `object.re_mint` 132,754 | 336,459 perception rows | all-time: 42 names, 1,233,876 rows |
+
+Two independent spellings agree where they must: `turns` sums HIS to **200**
+through `quiet_gate.RYAN_SOURCES`, and `window-cost` reads **200** through
+`window_cost.HIS_SOURCES`, a bare literal in another file; the bare
+`role='user'` figure is **1,296** on both paths.
+
+### 8.2 The six comparisons, with both figures
+
+**`turns` — REPRODUCES results 291 §4.1/§4.3.** 291 read the window
+`[18:12:15.437Z, 18:56:46.359Z]` by hand as "fourteen turns in 47 minutes".
+`census.py turns` over those exact bounds prints **HIS 14** (plus one
+`overheard`), i.e. the same 14, from a filter nobody retyped. 291 then
+EXCLUDED three of those rows by id (§4.3); the subcommand has no exclusion
+column and cannot, so **14 is the population and 10 was 291's analysed n** —
+both numbers are right about different questions.
+
+**`gates` — REPRODUCES results 228 §9.1's segment-A row, exactly.** 228's mode
+table reads `A 00:04:48–02:16:44 | enforce | 21 gate rows | admit=1 10 |
+admit=0 11`. The subcommand over `[2026-10-23T00:04:48Z, 02:16:44Z]` prints
+**11** at `addressing:overheard` admit=0 and **7+1+1+1 = 10** admit=1, **21**
+in all: 21/10/11 against 21/10/11. One spelling note, not a contradiction:
+228's prose says every refusal carried `why=overheard`; the gate row's keys are
+`gate` and `reason` (`not addressed to the robot; stored as overheard`) and the
+12-key list the subcommand prints first holds **no `why` at all** — 228's
+`why` is another row type's key.
+
+**`presence` — the ratio reproduces, the ATTRIBUTION CONTRADICTS, results 228
+§9.2.** 228: "Across segment A, **71 of 86** `person.enter` rows carry
+`retired_from`". Over segment A as 228's own table bounds it
+(`00:04:48–02:16:44`) the store holds **52** enters, **43** with
+`retired_from` — 82.7% against 228's 82.6%, so the conclusion ("the count
+measures churn, not presence") stands untouched. The 86 is the count over
+`[00:04:48, 03:45)` — segments A **and B and C**, the whole night, measured
+here four ways: 52/43 at 02:16:44, 59/50 at 02:25:28, **86/71** at 03:45:00,
+86/71 at 04:00:00. A sentence wider than its input, and the figure it names is
+not segment A's.
+
+**`nightly` — REPRODUCES results 249 §9.** 249: 1,016 `nightly:%` legs, 1,014
+`success`, and both repaired legs `abandoned` as of 20:30:28.583Z. Today:
+**1,016 legs, 1,014 `success`, 2 `abandoned`, 0 `error`, 0 `timeout`**, the two
+being `nightly:people@2026-09-12` and `nightly:becoming@2026-09-28` — 249's
+own two rows, in `jobs`, which is where they live and not `state`.
+
+**`window-cost` — the SHAPE reproduces results 195 §4; 282 is ABSENT.** The
+brief points at "results 282's window cost section"; 282 has no `window_cost`
+output (`grep gates:not-voice 282-*.md` → nothing). What 282 §8.1 calls "the
+window and its cost" is a Tier-A-down interval from a receipt, a different
+quantity. The landed shape is published in **results 195 §4**, as a
+`--self-test` cost line (`1 of HIS turns, 6 faculty pass(es) eaten...`): the
+live run prints the same six sections and the same sentence form with live
+figures, so this is a shape reproduction and the numbers are not comparable.
+The checkable figure is **results 194's** hand-typed all-time control for
+193 step 7's exact predicate — `state='ERROR' AND gate='gates:not-voice'`,
+**126** on 2026-10-16 (`reachy` 78, `reachy-iv` 48) — which reads **180** here
+13 days later: monotone, same predicate, reproduced.
+
+**`events` — REPRODUCES results 272 §17.5.** 272: "the perception `$.event`
+census now names **41** events with **0 NULL**", over 979,140 perception rows.
+Here, all-time: **42 names, 0 NULL**, over **1,233,876** rows, with every named
+figure 272 published up and none down — `person.enter` 8,319 (was 6,726),
+`object.re_mint` 344,229 (244,565), `object.enter` 159,678 (131,824),
+`gist_call` 54,548 (47,244), `sev_call` 167,906 (130,194). One event name
+arrived since 272's read and is not identified here: an ARRIVING instrument,
+filed as such.
+
+**Results 300 §12 — ABSENT, by construction, and the reason is one line of
+SQL.** 300 arm A's population is the robot's own spoken lines
+(`role='assistant' AND session_id='reachy' AND speech_outcome='spoken' AND
+spoken_ms>0`, M=2,446, `bench19-speak` and `t21b8` excluded), and §12 measured
+those predicates disagreeing on 382 rows. **No subcommand of `census.py` can
+reach it:** `turns` is the only one that touches the table and its query is
+`where role='user'` (`census.py:145`, blob `49027be2`), so the tool has no read of
+`role='assistant'` at all and names neither `speech_outcome` nor `spoken_ms`.
+Not a contradiction and not a reproduction — a population the tool does not
+cover, filed here so the next worker does not look for it. Relayed figures,
+not measured here.
+
+### 8.3 Step 0, re-read on this box: what does not reproduce
+
+**(a) The brief's classifier citation is stale, and so is §1(b)'s correction of
+it.** `tools/quiet_gate.py:573-640` (brief) holds task **294**'s
+`SERVE_TAIL_DEPTHS` tail-ladder block and the opening of `TURN_SOURCES`, not
+the classifier. §1(b) above corrected it to `:648` on 2026-10-25; **today the
+callable is `source_bucket` at `:691-701`** (constants `:629-660`,
+`UNCLASSIFIED_BUCKET` `:680`), blob `f4be94f4`. A citation right when written,
+moved by another commit — the third instance this week, and this time the
+moved citation was our own repair of the first one.
+
+**(b) The premise that the tool CALLS the classifier HOLDS, read at the call
+and not at the comment.** `census.py` (blob `49027be2`) `:65` imports
+`quiet_gate`; `:141-142` prints `qg.RYAN_SOURCES`/`OVERHEARD_SOURCES`/
+`ROBOT_SOURCES`; `:152` calls `qg.source_bucket(src)` per row. `grep` for a
+`'voice'` or `'web'` literal in `census.py` returns **one hit, in the
+docstring** — no fourth spelling.
+
+**(c) "193 step 7 as landed" is TWO CLAUSES SHORT of the rule it serves.**
+The brief's step 1 describes `window-cost` as "`model_gateway` errors by tier,
+each against the equal-length interval before". The landed
+`tools/window_cost.py` (blob `adea0996`) has **neither**: `grep -n
+model_gateway tools/window_cost.py` → 0 hits, and `tools/window_receipt.sh` →
+0 hits; its controls are **all-time**, by its own §(docstring item 4). So
+CLAUDE.md's window-cost rule has three clauses (his turns; ERROR runs by
+`runs.gate` and `session_id`; `model_gateway` errors by tier) and
+`census.py window-cost` delegates a tool that answers **two of three**. A
+worker who closes a window with this subcommand alone has not read the tier
+half. OWED, named in §8.5.
+
+**(d) `presence --by rung` has no subject.** Step 1 asks for `person.enter`/
+`person.leave` "per hour by rung". The key list over those rows in the window
+is **`at, event, identity, key, pid, retired_from`** — six names, **no
+`rung`** — so `$.rung` and `json_type($.rung)` print `None` on **100%** of
+1,990 + 364 rows. Non-zero control: `rung` is a key on **39** perception rows
+in the same window (against `event` on 336,459), so the key exists in the
+store and not on these events. The column classifies nothing, and `presence`
+is the one subcommand that prints **no key list** (`gates` prints one).
+
+**(e) `bounds()`' stated premise about `ts` is false; its behaviour is right
+and more load-bearing than it says.** The docstring says "`ts` is ISO with a
+`T` and no zone suffix". Census of the column: **12,378 of 12,378** `turns`
+rows end in `Z` **and** carry fractional seconds. Keeping the `Z` on a bound
+would therefore drop the whole boundary second (`.` < `Z`), which is exactly
+why the strip is correct — the function is right for a reason its own comment
+misdescribes.
+
+**(f) Results 282 §8.2's four calendar findings in `tests/test_census.py` are
+REPAIRED, not open** (`dfcd8305`, "the census test window is derived from the
+rows it seeds"): the eight remaining `2026-` literals are comments and one
+string-ordering assertion, no window. Checked because a dated defect entry of
+our own is a log, not a present tense.
+
+### 8.4 Three faults in the tool's own output
+
+**(A) `turns`' control is NOT the equal-length interval it says it is.** The
+bound is built `datetime(?, ? || ' days')`, which returns a **space-separated**
+stamp (`2026-10-15 21:41:03`), and `' '` sorts below `'T'`, so the bound admits
+every row from **`2026-10-15T00:00`** onward. The printed control is
+**942**; the true preceding 7 days is **812**. The control interval is
+7 d 21 h 41 m wide — **+130 rows, +16.0%** — under a line that reads "the
+preceding equal interval". The figure is a real count and the sentence is wider
+than its input. Cure: `strftime('%Y-%m-%dT%H:%M:%S', ?, ? || ' days')`, or
+epoch arithmetic, in the one place `bounds()` already owns.
+
+**(B) The window is half-open in five subcommands and CLOSED in the sixth.**
+`census.py` reads `ts >= lo AND ts < hi`; the delegated `window_cost.read`
+reads `ts >= lo AND ts <= hi`. Two conventions behind one `--start/--end` pair:
+at most one row on this window, and a silent off-by-one on a bound chosen to
+sit on a row.
+
+**(C) `presence` cannot be read as arrivals, and the discriminator is on the
+row it already selects.** 1,990 `person.enter` in the window = **1,783 with
+`retired_from`** (track re-keys) + **207** without; `person.leave` 364 = 17 +
+347. The subcommand prints the 1,990 and not the split, although
+`retired_from` is one of the six keys on the row. Any presence claim built from
+this output is a churn count, and 228 §9.2 is the precedent.
+
+**(D) `events`' NULL bucket prints first and is EMPTY for `$.event`, while the
+`$.kind` half beside it is 96% NULL.** `$.event`: 0 of 336,459 in-window and 0
+of 1,233,876 all-time, so the ordering clause the brief asked for is
+**untested against live data on this source** — a correct instrument with no
+subject here. `$.kind` on the same rows: `(NULL or absent)` **325,881 of
+336,459 = 96.9%** in-window (1,184,766 of 1,233,876 = 96.0% all-time), i.e.
+the `$.kind` half classifies **3.1%** of its input and by the repo's own rule
+has classified nothing; its second bucket is a blank string on 3,306 rows.
+
+### 8.5 The phantom turn, counted and named
+
+`2026-10-29T18:40:25.984Z` is a `role='user'`, `source='voice'` row with
+`speaker`, `speech_outcome`, `spoken_ms` and `chunks` all NULL, `text` 9
+characters and a `run_id` — results 291 §4.3 and 301 identify it as a
+second-pass turn invented over 2.944 s of silence. **Every source-based census
+counts it**: it is 1 of the **41** `voice` rows on 2026-10-29, 1 of the **200**
+HIS turns in the 7-day window, and 1 of the **14** in 291's window. `turns` has
+no column that separates it, so a per-day HIS figure from this tool is
+inflated by one row on that day and the inflation is invisible in the output.
+Relayed from the orchestrator as context and not measured here: readings of
+"13 voice since 18:12:15.437Z" and "12 since 20:27:30.959Z"; the same anchors
+read **31** and **17** at 21:40Z, so those were reads on a still-filling
+population and are not comparable to a bounded census.
+
+### 8.6 Reads this tool cannot do, found by needing them
+
+1. `model_gateway` errors by tier for a window — clause 3 of the window-cost
+   rule, absent from `window_cost.py` and from `window_receipt.sh` (§8.3c).
+2. `person.enter` split by `retired_from` — arrivals against re-keys (§8.4(C)).
+3. An all-time figure without inventing bounds: every subcommand requires
+   `--start/--end`, so all-time is spelled `2000-01-01..2030-01-01` (used in
+   §8.2 to meet 272's table). A `--all-time` flag would stop that guess.
+4. `runs` ERROR by `session_id` **all time** — `window-cost`'s session split is
+   windowed, so 194's `reachy` 78 / `reachy-iv` 48 could only be compared on
+   the total, not the split.
+5. `nightly`'s window is the **date in the key** (`substr(key,-10)`, a date on
+   1,016 of 1,016 legs), never `last_start`/`last_end`: `--start/--end` mean
+   the leg's target date and not when it ran, which is why both `abandoned`
+   legs (2026-09-12, 2026-09-28) are invisible to every 7-day window and only
+   the all-time denominator carries 249's finding.
+
+### 8.7 What step 3 leaves owed
+
+1. **The `datetime()` control bound** (§8.4(A)) — a one-line fix in `bounds()`'s
+   file, wanted with an arm that asserts the control's own span.
+2. **The tier clause** (§8.3c) — either `window_cost.py` grows the
+   `model_gateway`-by-tier read, or the rule and the brief stop claiming it is
+   landed. gx10-2 owns that file.
+3. **`presence`'s `retired_from` split and key list** (§8.3(d), §8.4(C)).
+4. **`--all-time`, and one boundary convention** (§8.4(B), §8.6.3).
+5. Not owed, recorded: the three spellings of `("voice","web")` remain three
+   (§1 above); this run confirmed they still agree, at 200.
+
+### 8.8 Provenance
+
+**One correction made before the push, in this file about instruments:** the
+`presence` control cell in §8.1 first read "non-zero in 180 hours", a figure I
+had not measured. Re-derived: **110 distinct hours** of the window's 168 carry
+a `person.enter`/`person.leave` row, and the tool's table is 206 rows. The
+pattern is the one this task exists to end — a control sentence written from
+the shape of the output instead of from a query.
+
+Measured here on gx10-1 unless marked. Tool and callees read from
+`/home/ryan/wt/248-live` at `5ed8290c`, blobs `49027be2` (census.py),
+`f4be94f4` (quiet_gate.py), `adea0996` (window_cost.py). Every store read
+read-only (`file:...?mode=ro`); **checked, since the brief says another open
+mode would be a finding**: `census.py:83` and `window_cost.py:66`/`:188` are
+URI read-only, and the one writable `sqlite3.connect(db)` in either file is
+`window_cost.py:164`, inside `self_test()` on a `tempfile.TemporaryDirectory`
+fixture — it cannot reach the live store. No `Store.open`; every `ledger` query carries
+an explicit `source=`; nothing printed a `json` column, a `curiosity.` key, a
+transcript or a partial. Store `~/.local/share/hexapod/hexapod.db`. Nothing was
+restarted, muted or spoken to. Figures from earlier results files are quoted
+from those files and re-derived here where a re-derivation was possible.
+**Deviation:** this file now holds 573 lines across two boxes' parts; this box's
+section is 237 of them, over the 300-line budget only in the file's total and gx10-2's part is not
+rewritten.

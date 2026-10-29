@@ -1,0 +1,52 @@
+TURNS by day and source  [2026-10-22T21:41:03, 2026-10-29T21:41:03]
+  buckets from quiet_gate: his=('voice', 'web') overheard=('overheard',) robot=('social', 'presence', 'iv_proposal', 'iv_proposal_deliver')
+  query: select substr(ts, 1, 10) as day, source, count(*) from turns where role='user' and ts >= ? and ts < ? group by day, source order by day, source
+  params: ('2026-10-22T21:41:03', '2026-10-29T21:41:03')
+    day         source     bucket                                       rows
+    2026-10-22  NULL       unlabelled -- brief 163 owns what these are  4   
+    2026-10-22  social     the robot's own                              2   
+    2026-10-22  voice      HIS                                          26  
+    2026-10-23  NULL       unlabelled -- brief 163 owns what these are  7   
+    2026-10-23  overheard  another human, not Ryan                      84  
+    2026-10-23  presence   the robot's own                              8   
+    2026-10-23  social     the robot's own                              10  
+    2026-10-23  voice      HIS                                          31  
+    2026-10-24  NULL       unlabelled -- brief 163 owns what these are  11  
+    2026-10-24  overheard  another human, not Ryan                      30  
+    2026-10-24  presence   the robot's own                              6   
+    2026-10-24  social     the robot's own                              10  
+    2026-10-24  voice      HIS                                          32  
+    2026-10-25  NULL       unlabelled -- brief 163 owns what these are  11  
+    2026-10-25  overheard  another human, not Ryan                      352 
+    2026-10-25  presence   the robot's own                              7   
+    2026-10-25  social     the robot's own                              8   
+    2026-10-25  voice      HIS                                          43  
+    2026-10-25  web        HIS                                          2   
+    2026-10-26  NULL       unlabelled -- brief 163 owns what these are  8   
+    2026-10-26  overheard  another human, not Ryan                      58  
+    2026-10-26  presence   the robot's own                              6   
+    2026-10-26  social     the robot's own                              17  
+    2026-10-26  voice      HIS                                          9   
+    2026-10-27  NULL       unlabelled -- brief 163 owns what these are  11  
+    2026-10-27  overheard  another human, not Ryan                      242 
+    2026-10-27  presence   the robot's own                              9   
+    2026-10-27  social     the robot's own                              11  
+    2026-10-27  voice      HIS                                          12  
+    2026-10-28  NULL       unlabelled -- brief 163 owns what these are  11  
+    2026-10-28  overheard  another human, not Ryan                      19  
+    2026-10-28  presence   the robot's own                              7   
+    2026-10-28  social     the robot's own                              14  
+    2026-10-28  voice      HIS                                          4   
+    2026-10-29  NULL       unlabelled -- brief 163 owns what these are  11  
+    2026-10-29  overheard  another human, not Ryan                      109 
+    2026-10-29  presence   the robot's own                              4   
+    2026-10-29  social     the robot's own                              9   
+    2026-10-29  voice      HIS                                          41  
+  query: select count(*) from turns where role='user'
+  denominator (all role='user' turns, all time): 6815
+  control (the equal-length interval before this one):
+  query: select julianday(?) - julianday(?)
+  params: ('2026-10-29T21:41:03', '2026-10-22T21:41:03')
+  query: select count(*) from turns where role='user' and ts >= datetime(?, ? || ' days') and ts < ?
+  params: ('2026-10-22T21:41:03', '-7.0', '2026-10-22T21:41:03')
+    role='user' turns in the preceding equal interval: 942

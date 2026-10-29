@@ -1,0 +1,12 @@
+PRESENCE  person.enter / person.leave per hour  [2026-10-23T00:04:48, 2026-10-23T02:16:44]
+  query: select substr(ts, 1, 13) as hour, json_extract(json, '$.event'), json_extract(json, '$.rung'), json_type(json, '$.rung'), count(*) from ledger where source='perception' and json_extract(json, '$.event') in ('person.enter', 'person.leave') and ts >= ? and ts < ? group by 1, 2, 3, 4 order by 1, 2
+  params: ('2026-10-23T00:04:48', '2026-10-23T02:16:44')
+    hour           event         rung  json_type($.rung)  rows
+    2026-10-23T00  person.enter  None  None               28  
+    2026-10-23T00  person.leave  None  None               6   
+    2026-10-23T01  person.enter  None  None               22  
+    2026-10-23T01  person.leave  None  None               8   
+    2026-10-23T02  person.enter  None  None               2   
+  query: select count(*) from ledger where source='perception' and ts >= ? and ts < ?
+  params: ('2026-10-23T00:04:48', '2026-10-23T02:16:44')
+  denominator (all perception rows in the window): 11261
