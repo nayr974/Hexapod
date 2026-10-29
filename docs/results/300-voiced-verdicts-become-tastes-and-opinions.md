@@ -340,3 +340,214 @@ which straddle that instant, the row never moved off
 **Arm A is still owed** (§9): the twenty-line reproducibility run on this box's
 `BRAIN_DECISION_URL`, pre-registered in §3.1, was not part of this publish and
 must precede any recommendation of the `brain.env` line to Ryan.
+
+## 12. Arm A's input: the twenty of the robot's own spoken lines (gx10-1, 2026-10-29)
+
+gx10-1's half of step 2: the population, the rule, the ids, the export. The
+asking three times is gx10-2's, against **§3.1's thresholds, cited here and
+NOT rewritten** (clause 1 >= 0.80, clause 2 >= 0.85, denominator LINES,
+`unclear` rate reported regardless, no floor fitted to these twenty).
+
+### 12.1 The predicate, and the two predicates that are not one
+
+Read-only, `sqlite3 'file:...hexapod.db?mode=ro'`, 2026-10-29T21:12:22Z
+(gx10-1, `Etc/UTC`). No `Store.open`, no write, no lock.
+
+All-time control, `role='assistant'` by `speech_outcome`: `spoken` **2,510**,
+NULL **2,067**, `cancelled` **661**, `cut` **237**, `silent` **87** -- so
+`spoken` is a real subset and a zero below would be a reading. The population
+is the CONJUNCTION `role='assistant' AND session_id='reachy' AND
+speech_outcome='spoken' AND spoken_ms > 0`, **M = 2,446**. Over the predicate
+without the session clause the sessions are `reachy` 2,446, `bench19-speak`
+62, `t21b8` 1; the last two are bench sessions excluded **by `session_id`**,
+CLAUDE.md's rule for a population about this robot's turns.
+
+**The two halves disagree on 382 rows**, counted both ways rather than assumed:
+`speech_outcome='spoken' AND NOT (spoken_ms>0)` is **1** row (`reachy`,
+`spoken_ms` exactly 0, not NULL); `spoken_ms>0` with outcome NULL or not
+`spoken` is **381** (`reachy` 222 cancelled + 141 cut, `bench19-speak` 14,
+`t21b8` 4). Both are dropped, and the conjunction is the one used **because a
+verdict the robot did not finish voicing is not a voiced verdict** (5.3):
+those 381 produced audio and were cut or cancelled mid-utterance.
+
+**The production miner's scan is WIDER than this population** -- a finding
+about the miner, not the twenty. `mind/src/mind/taste.py` (blob `97d1670d`)
+queries `turns` with `where={"role": "assistant", "id": {">": cursor}}` only:
+no `speech_outcome`, no `spoken_ms`, no `session_id`. Its one filter is
+`spoken_text`, and **`turns` has no `meta` column** (schema read in the same
+call), so that function's `meta["spoken"]`/`was_silent` branches are dead over
+a store query and the `text` column is what it reads. In force the miner would
+also scan cut, cancelled, silent and NULL-outcome turns and bench sessions.
+The knob is OFF, so nothing acts on this tonight; it is for 5.3's owner.
+
+### 12.2 The selection rule, stated before the ids
+
+Not the twenty most recent: consecutive replies from one evening are one
+conversation's register and agreement measured on them would not generalise.
+
+> P is the population above, `ORDER BY id ASC`, indexed 0 .. M-1 with
+> M = 2,446. For k = 0 .. 19 take `index_k = (k * (M - 1)) // 19` -- integer
+> floor division, so k=0 is P's FIRST row and k=19 its LAST and the twenty are
+> spread evenly over the whole corpus. A **degenerate** row (empty after the
+> production strip, under 4 characters, a single word, or a duplicate of a
+> cleaned line already chosen) is replaced by scanning FORWARD in P to the
+> first row that is not; every substitution is printed and lands in the export.
+
+Tool: `bench/300/select_twenty.py`, run by its author on gx10-1. **Re-derived
+by a second route** in its own call -- one `sqlite3` statement over
+`ROW_NUMBER() OVER (ORDER BY id)` and a recursive k -- which returned the same
+twenty base ids, differing only at the one declared substitution. `line` is
+what PRODUCTION hands the classifier (`spoken_text`'s strip of
+`[EMOTION...]`/`[LOOK...]` and `STAY_SILENT`/`SAY:` over `text`); `text_raw`
+carries the column unmodified beside it (decision 107).
+
+### 12.3 The twenty
+
+**ids** (the one line brief 300 says gx10-1 owes gx10-2):
+
+    2898, 3428, 4152, 4682, 5063, 5926, 6428, 6804, 7244, 7582,
+    7911, 8224, 8634, 9023, 9512, 9934, 10389, 10729, 11545, 12366
+
+**Span of `ts`: 2026-09-07T14:50:10.535Z .. 2026-10-29T21:08:17.006Z** -- 52
+days over **19 distinct days**; population indexes 0, 129, 257, 386, 514, 643,
+772, 900, 1029, 1158, 1286, 1415, 1544, 1672, 1801, 1930, 2058, 2187, 2316,
+2445; all twenty `session_id='reachy'`. Cleaned `line` lengths as counts (the
+text is in the export): min 12, median 148, max 1,663 characters, 2 to 319
+words, no duplicate cleaned line, minimum 2 words.
+
+**The one degenerate line and what was done.** k=1's base index 128 is turn
+**id 3424**, whose whole text is `Ryan.` -- a single word. It was **not
+silently substituted**: the stated rule rejected it and took index 129, turn
+**id 3428** (246 characters). That is the only substitution, and the rejection
+with its reason is in the export's `substitutions`.
+
+**One line is long and was KEPT**: k=0, id 2898, 1,663 characters / 319 words.
+Not degenerate under the stated rule, and dropping it would be cleaning a
+population by value rather than by cause, so it stays and the fact is recorded:
+`spoken_ms=90511`, `chunks=25`, `writer=brain.turn`, a genuine 90.5-second
+utterance, not a concatenation artefact. 23 of the 2,446 are over 1,000
+characters (0.94%), so one in twenty over-represents the long tail -- a
+consequence of the rule putting k=0 on P's first row, stated, not corrected.
+
+**Two predictions for gx10-2, neither a threshold.** (a) `build_state` does
+not truncate, so the twenty make states of **354 / 490 / 2,005 characters**
+(min / median / max) against arm B's roughly 150; §4's clause B3 (p95
+`latency_ms` < 250 ms) was measured on the short ones, so a p95 over 250 ms on
+arm A is expected and is a finding about the live budget, not a failure of
+§3.1's two clauses. (b) `resolve_target` driven over the twenty against the
+26 candidates resolves **3 of 20** (ids 2898 `action figure`, 4152
+`microphone stand`, 4682 `vinyl record`); the other seventeen match no
+candidate, so at most three of the twenty could MINT even on a `likes`
+answer. That does not touch either clause -- both are denominated in the
+service's answers, and `resolve_target` runs after -- but a run reporting
+"only three minted" is reporting this, not a classifier failure.
+
+### 12.4 The export
+
+`bench/300/store-lines.json`, **27,104 bytes** (the 5 MB `bench/` cap is far
+off), `items[]` carrying `id`, `kind`, `line`, `candidates` plus `k`,
+`index_in_population`, `ts`, `session_id`, `turn_seq`, `spoken_ms`, `chunks`,
+`text_raw`, `line_chars`, `line_words`; its header repeats the predicate, the
+rule, the control counts and both predicate disagreements, so the record
+travels with the data. `kind` is `"store"` on all twenty: no ground-truth
+label is invented, because agreement across repeats needs none.
+
+Shaped so **`bench/300/ask_verdict.py --lines bench/300/store-lines.json
+--repeats 3` runs unchanged**: the exact key accesses that script and
+`summarise.py` make (`payload["items"]`, `item["id"]`, `item.get("kind")`
+formatted as a string, `item["line"]`, `item.get("candidates")`, ids unique for
+`by_id`) were driven against the file and all pass. `item["id"]` is the STORE
+TURN ID, so every output row names the turn it came from. gx10-1 called no
+service: arm A's run is gx10-2's, on its own `BRAIN_DECISION_URL` (§9).
+
+**ONE fixed candidate list of 26 for all twenty**, so clause 1 measures the
+classifier's consistency and not a different vocabulary per line:
+`SELECT substr(key, length('curiosity.view.object.')+1) FROM state WHERE key
+LIKE 'curiosity.view.object.%' ORDER BY key` -- 26 rows (all-time control: 386
+`curiosity.%` rows), under both `VERDICT_CANDIDATES` and
+`STATE_CANDIDATES_MAX` (40), so nothing is cut. They are the robot's own
+seen-object labels, **not** a reconstruction of the room at each turn's moment:
+that would be a reconstruction presented as record, and the export says which
+it is.
+
+**The same name is spelled two ways, and the first export had the wrong one.**
+`state` holds the labels hyphenated (`curiosity.view.object.action-figure`),
+`mind.residents`' key-safe spelling; production's `verdict_candidates` hands
+the classifier `slug(label)`, and `mind.common.slug` maps non-alphanumerics to
+**SPACES**, so production's vocabulary is `action figure`. Eight of the 26
+differ (`action-figure`, `lamp-arm`, `lamp-base`, `lamp-head`, `lamp-shade`,
+`microphone-stand`, `toy-airplane`, `vinyl-record`). The export now carries the
+space form, which is what the service is actually shown. **The respelling is
+cosmetic, not a fix, and the control says so**: `build_state` and
+`resolve_target` each call `slug()` on every candidate themselves, so the two
+lists produce **byte-identical** states over all twenty (checked) and the same
+3-of-20 `resolve_target` hits. Recorded because the hyphen form was nearly
+published as "the production vocabulary", which would have been false even
+though the measurement would have been identical. Both spellings are in the
+export (`candidates`, `candidates_raw_state_labels`,
+`candidates_respelled_by_slug`).
+
+### 12.5 The verification pass
+
+Run in the worktree with `UV_PROJECT_ENVIRONMENT` at the live venv,
+`UV_NO_SYNC=1` and `PYTHONPATH` over all four `src` dirs, asserting
+`mind.__file__`, `mind.taste.__file__` and `mind.common.__file__` all inside
+`/home/ryan/b300a/wt` before anything else (a bare run would have tested the
+live tree). All five `.pth` in the live venv's site-packages were sha256'd
+before and after and are unchanged.
+
+* **`mind.taste.spoken_text` driven over the twenty: 20 of 20 byte-equal to
+  the exported `line`.** The production parser itself, fed `{"text":
+  text_raw}` -- exactly the dict shape a store query yields, with no `meta`
+  key -- rather than a check that the strip "looks right".
+* **The constants copied into `select_twenty.py` are byte-equal to the
+  production ones**: `VERDICT_MIN_CHARS` 4, `VERDICT_CANDIDATES` 40, and the
+  patterns of `taste._TAG_RE`, `taste._CONTROL_RE` and `common._NON_ALNUM`
+  each found verbatim in the script. `slug` is imported into `taste` from
+  `mind.common`, so `taste.py`'s own docstring citing "`taste.py:80-81`" for
+  those three lines is stale; the lines are `mind/src/mind/common.py:153,156`,
+  read 2026-10-29.
+* **The 26 candidates are `slug`-stable, deduped and under the 40 cap.**
+* **The twenty were re-derived by a second route** (§12.2).
+
+### 12.6 What arm A still owes
+
+The RUN. The lines, ids, rule and span are on origin; §3.1's thresholds are
+untouched and still govern; `BRAIN_MIND_TASTE_VERDICTS` stays OFF and is not
+recommended to Ryan until both clauses pass (§9). Nothing was restarted,
+spoken, played or unmuted for this section and the store was read-only.
+
+### 12.7 One fault of my own: a watcher whose pattern was narrower than its subject
+
+The docs push had to wait for gx10-2's window take to be absent. The first
+watcher tested `git ls-remote origin 'refs/push-take/*'` for `receipt-gx10-2`
+and reported **CLEAR on its first poll, 21:22:27Z** -- five seconds after it
+was armed, which should have been the tell. It was wrong twice over, and both
+are in `tools/push_gate.sh`'s own header, which the watcher was written without
+reading:
+
+* the ref had been re-stamped to `refs/push-take/receipt-**done**-gx10-2-...`,
+  which does not match `receipt-gx10-2` and which means the receipt is GREEN and
+  is holding origin **for gx10-2's push**, so "every other push on either box
+  still refuses". A release signal and a hold read identically to that pattern.
+* a plain push take is `refs/push-take/<box>-<expiry>` with no `receipt` infix
+  at all, so the pattern could never have seen one. Thirteen seconds after the
+  false CLEAR, `refs/push-take/gx10-2-1793309850` was on origin.
+
+Re-armed against the TRACKED TOOL instead of a retyped test:
+`tools/push_gate.sh --takes`, with anything it prints as `LIVE` that is not
+this box's own `gx10-1-` take counted as HELD (which is `assert_no_take`'s own
+rule), ceiling 2026-10-29T22:58:00Z, past the 22:55:14Z expiry of the longer
+take, exiting on the clear, the ceiling AND a tool failure. Its first poll read
+both takes live. Nothing was pushed on the false CLEAR: the independent re-read
+in the same call that printed it is what caught it.
+
+**How the wait ended.** The corrected watcher read HELD on polls 0 to 10 and
+**CLEAR at 21:34:50Z** on poll 11, the ceiling never approached. `--takes` names
+the ending rather than leaving it to be inferred: gx10-2 "RELEASED ON ITS OWN
+PUSH ... deleted at 2026-10-29T21:34:51Z, before its own expiry
+2026-10-29T22:55:14Z", so this was the push and not a ceiling. origin/main
+moved `2ab92340` -> `b12fcab1` in that push (results 304 and `bench/304/`), and
+`git diff --name-only` over that span touches neither `bench/300/` nor results
+300, so the rebase under this section's push brought nothing into its subject
+and the §3.1 clauses cited above are the same bytes they were when read.
