@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 02:37Z: gx10-1 DONE 288 (5e1a1b08): the engine boot probe never landed because docker's time-windowed log read returns nothing past the 2026-10-24 power-cut line; the read now tails and filters by stamp. The quiet gate shut the 292/288 publish on the same two stale runs as on 10-26, for the same reason (its serve-line read has the 288 defect); ruled past it again on the verified evidence, and brief 294 gives the gate 288's reader so no third ruling is needed. Sockets churn; threads are the leak's instrument. OPEN ON RYAN: the 113 delete; asking the robot to play once 293 is live; the standing five.
+
 ## 2026-10-29 02:01Z: gx10-2 DONE 292 steps 2-3 (9ed5e36f; LIGHT green): one Roon client per core, reused and closed on rebuild, plus a storm detector; the leak sat in the scrobbler's 600 s now-playing read and the runner's family registration, not where the amendment pointed. gx10-1's before-read of the live brain: 116 sockets to the core, 488 threads, 958 MB after 2.8 days. One restart publishes 292 and 288 together once 288 re-receipts on the union. gx10-2 NOW 290 step 3 with 293. OPEN ON RYAN: the 113 delete; asking the robot to play once 293 is live; the standing five.
 
 ## 2026-10-29 01:17Z: RESUMED on Ryan's word ("let's continue"); nothing moved on origin during the pause. gx10-2 told: 292 (the leak) first, then 290 step 3 with 293, 291 step 2, 289. gx10-1 told: 288, then 292 step 1, 283, 249's data half, 248 step 3, 291 step 1. The Roon storm stands until 292 publishes. OPEN ON RYAN: the 113 delete; asking the robot to play once 293 is live; the standing five.
