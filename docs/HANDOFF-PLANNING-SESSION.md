@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 13:04Z: gx10-1's 294 re-receipt RED on one arm that is not 294's: 283's Makefile test runs a nested make, and make exports the LIGHT receipt's `REPLAY_GATE=0` into it, so the test reads 0 where it asserts the default 1. Every LIGHT receipt on both boxes reds until fixed (gx10-2 confirms). Brief 298 to gx10-1: the test runs its default call with the name removed from the environment; pushed with 294. OPEN ON RYAN: the 113 delete; names since Granite; the standing five.
+
 ## 2026-10-29 12:40Z: gx10-1 DONE 283 (78e89fbb; gates283b FULL green on the union, Tier A back): the push gate remembers its pre-rebase base; a LIGHT receipt on gx10-1 runs no replay. Ruled on gx10-1's section 7: the announce line goes out after arming and so carries the classifier's mode (CLAUDE.md clause). gx10-1 NOW 294 re-receipt, then 292 steps 1 and 4. OPEN ON RYAN: the 113 delete; names since Granite; the standing five.
 
 ## 2026-10-29 10:53Z: gx10-2 DONE 296 step 2 (91629276): the reply window ran from the end of the robot's PREVIOUS reply, so a long answer outlived it; it now waits for the robot to finish speaking and then holds 94 s, a floor from Ryan's measured reply gaps (max 29.7 s, nothing between 30 and 300 s), his 30 s ruling kept as the lower bound. Both boxes hit the weekly usage limit around 06:00Z; agents died after green receipts and the parents pushed their certified trees after the 08:00Z reset. 283 green on gx10-1, push pending. OPEN ON RYAN: the 113 delete; the standing five.

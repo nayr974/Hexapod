@@ -50,7 +50,9 @@ stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
 1. Results 289 part 4's per-budget census at the next restart.
-2. 294 re-receipt LIGHT (code c2189fef built, red only on replays).
+2. 298 (283's Makefile test inherits the receipt's exported `REPLAY_GATE=0`, so
+   EVERY LIGHT receipt on both boxes is red; fix in the test), pushed with 294
+   (code c2189fef) on one receipt.
 3. 292 step 1 (the storm's shape from the log) and step 4 (threads at
    +1/+3/+6 h on the current child).
 4. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
