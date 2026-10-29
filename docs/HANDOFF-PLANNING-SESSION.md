@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 21:00Z: gx10-2 DONE 305 (c0c091812, LIGHT green): the nightly state's definition widened at its two sites; a words test reds on the pre-305 blob where the four row arms pass either way; 7.3's row moved, 249's 9.2 and 9.3 closed. gx10-2 NOW 304. OPEN ON RYAN: his word on the lag; keeps listening? album play; the 113 delete; the standing five.
+
 ## 2026-10-29 20:37Z: gx10-1 DONE 249's data half (a3ddec683): both legs `abandoned` at 20:30:28Z by writer `mind.nightly.repair249`, dry run against the archive then live, invariant held (2 == 2); the population is 1,014 success + 2 abandoned, error and timeout 0; all three rulings recorded in sequence; 7.3's audit row left for 305. gx10-1 NOW 303 step 4 (the restart publishing 303 and 300). OPEN ON RYAN: his word on the lag; keeps listening? album play; the 113 delete; the standing five.
 
 ## 2026-10-29 20:33Z: 249's repair ran at 20:30:28Z on the first ruling (both legs `abandoned`, reasons written) before the amendment reached gx10-1; RULED the rows stay and the amendment to a separate word is withdrawn; results 232's 6.2 closed by a SUPERSEDED note. Brief 305 (gx10-2, before 304): `abandoned`'s definition widened in words to cover a leg retired by a named repair, a test naming the vocabulary. OPEN ON RYAN: his word on the lag; keeps listening? album play; the 113 delete; the standing five.

@@ -31,7 +31,8 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
-- ON ORIGIN, NOT IN FORCE (next restart): 303 (ceea84395, LIGHT green: the
+- ON ORIGIN, NOT IN FORCE (next restart): 305 (c0c091812: `abandoned`'s definition
+  widened in words, two sites; words only); 303 (ceea84395, LIGHT green: the
   second pass commits no turn when the streaming pass heard nothing and no VAD
   frame crossed threshold; a clip with no onset is bounded at 10 s, a MARGIN
   not a measured bound; the console renders the binding, never "you" from an
@@ -86,16 +87,14 @@ before arming" binds the brief, not the announce.
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
 3. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
-   abandoned, error and timeout 0; 7.3's audit row waits for 305).
+   abandoned, error and timeout 0; 305 moved 7.3's row).
 4. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 305 (small, first): `abandoned`'s definition widened in words to cover a
-   leg retired by a named repair (249's two rows); a test names the vocabulary.
-2. 304: the speech engine's first chunk on its own box (can the engine ramp
+1. 304: the speech engine's first chunk on its own box (can the engine ramp
    `chunk_size`; a smaller FIRST chunk benched against 8 with 291's method and
    a pre-registered threshold; the whole-synthesis lock counted over the log).
    From results 299's 5 and 7 parts.
