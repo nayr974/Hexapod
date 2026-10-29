@@ -75,21 +75,18 @@ times (`--repeats 3`), thresholds fixed here:
   **Accepted at >= 0.80** (16 of 20).
 * **Clause 2, agreement given an informative first answer.** The same, over
   the subset whose FIRST answer was not `unclear`. **Accepted at >= 0.85.**
-* **The denominator is LINES, not calls.** Results 253's own correction: its
-  clauses were denominated in calls where the unit is pairs, and both then
-  "met under the forced reading" by arithmetic. Twenty lines, twenty triples.
-* **The `unclear` rate is reported whatever happens**, as its own number. A
-  question that answers `unclear` on most of the robot's lines is a wrong
-  question, and that is invisible in both clauses above: a line answered
-  `unclear` three times passes clause 1 perfectly.
+* **The denominator is LINES, not calls** -- 253's own correction, whose
+  clauses were denominated in calls where the unit is pairs.
+* **The `unclear` rate is reported whatever happens**, as its own number: a
+  line answered `unclear` three times passes clause 1 perfectly, so a wrong
+  question is invisible in both clauses above.
 * **What counts as a failure to reproduce:** either clause under its
   threshold. The consequence is fixed here and not after the numbers: the
   acting set stays as it is, the knob stays OFF, and the question is recorded
   as telemetry rather than a producer -- `BRAIN_MIND_TASTE_VERDICTS` is not
   recommended to Ryan until both clauses pass.
 * **No floor is set from these twenty either way** (fitting to the test set;
-  255's rule and 253's own fault). A floor comes from a held-out set, and the
-  twenty are not one.
+  255's rule and 253's own fault).
 
 ### 3.2 Arm B: the shape run, on this box, this hour
 
@@ -111,9 +108,9 @@ robot's lines -- but the two things that can be answered without a store:
   about the miner's cadence, not about the question.
 * Intent agreement (does `verdict_pos` get `likes`) is REPORTED and
   **pre-registered as having NO threshold**: twelve sentences written by the
-  same agent that wrote the question's instructions is not a held-out set,
-  and a number off it would read as an accuracy claim. It is printed so the
-  twenty can be compared against something.
+  same agent that wrote the question's instructions is not a held-out set, so
+  a number off it would read as an accuracy claim. Printed only so the twenty
+  have something to be compared against.
 
 ## 4. Arm B as it fell, and the clause that passed for the wrong reason
 
@@ -264,3 +261,40 @@ would never move.
   not be rewritten after the numbers.
 * 5.3's audit row moves to BUILT-OFF with "verdicts BUILT, knob off until
   Ryan's line". 5.3's prose is the planning session's and is untouched.
+## 10. The receipt
+
+**gates300a, FULL, GREEN.** `~/bench-archive/300/gates300a/`, tree
+`4d1f25bbeff2cf2ab4726a139be443c8a4ec0a76`, HEAD `95575928`, on origin
+2026-10-29T18:50:04Z.
+
+The mode is the classifier's and the reason line is quoted as it printed:
+
+> `mode: FULL`
+> `reason: FULL: perception/src/perception/row_keys.py is under perception/ (the replay arm's subject)`
+> `span: 19 path(s) (origin/main..HEAD)`
+
+253's precedent exactly: a new decision kind must be mirrored into
+`perception/row_keys.py` (`tests/rules/test_row_keys.py` holds the two equal),
+and a `perception/` path is FULL by prefix.
+
+```
+RECEIPT end 2026-10-29T18:49:44Z sum-of-exits 0 over 5 gates:
+  lint 0  test 0  test-overlay 0  test-orders 0  test-clock 0
+test          10,857 passed, 15 skipped, 17 deselected, 1 xfailed  (11:27)
+test-overlay  34 passed
+test-orders   3 orders, 10,857 passed each (11:25 / 11:49 / 11:36)
+test-clock    +30, +180, +400 all OK: the 5 known artefacts, nothing else
+dirty-lines-after 0; census foreign=0 at every gate boundary
+new file      tests/rules/test_taste_verdicts.py: 23 passed
+```
+
+**NO OUTAGE WAS TAKEN AND THE RECEIPT SAYS SO:** `TierA=000 -- 000 HERE MEANS
+ABSENT: nothing was stopped and this receipt took NO outage` (no
+`qwen38-flash` container on this box). gx10-2's live units -- STT, the second
+pass, TTS, Tier B, the decision service -- ran untouched; the shape run in
+section 4 is the only traffic this landing sent any of them. `engine=3` in
+the DONE line is that same absence at the restore end, not a failure.
+
+Pre-registration honoured: section 3 was written to this file before section
+4's numbers were taken, and the one disagreement with it (clause B2 passing by
+construction) is recorded in section 4 as it fell.
