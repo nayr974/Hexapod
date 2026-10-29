@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 23:57Z: THE LAST ENTRY (decision 122, Ryan: "Agree in full"). The process is cut: one-paragraph briefs, results files for measurements only, no per-landing records here, no SUPERSEDED notes, one restart per landing, CLAUDE.md condensed to the damage rules and frozen a month (full set in `docs/rules/CLAUDE-full-2026-10-29.md`), the LIGHT receipt becomes lint, test, push (312). From here `docs/CURRENT.md` and `docs/RYAN-DECISIONS.md` are the record. OPEN ON RYAN: keeps listening? album play; the 113 delete in gx10-1's session; the standing five.
+
 ## 2026-10-29 23:52Z: RYAN RULED (decision 121): prediction and surprise go forward (brief 311, gx10-2, after 310: deviations and surprises become an inner-life trigger and a sixth agenda writer, never speech); and BUILD, NOT MEASURE: briefs stop asking for censuses, day tables and after-reads unless the brief writes the justification; rule line in CLAUDE.md, incidents, CURRENT standing orders. OPEN ON RYAN: keeps listening? album play; the 113 delete in gx10-1's session; the standing five.
 
 ## 2026-10-29 23:44Z: RYAN RULED (decision 120): a curiosity's salience half-life 10 to 5 days; 310 step 8 (gx10-2). He asked what is planned but not queued; the planning session answered from the audit (section 14's NOT BUILT and BUILT-OFF rows) in his session. OPEN ON RYAN: keeps listening? album play; the 113 delete in gx10-1's session; the standing five.

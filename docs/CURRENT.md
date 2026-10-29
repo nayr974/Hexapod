@@ -86,23 +86,18 @@ before arming" binds the brief, not the announce.
    speech engine (299's piece a: `first` p95 341 ms against `later` 14 ms);
    read the client and httpx's idle expiry, measure on his turns, fix in a
    worktree; publishes in tomorrow's restart.
-2. 309 (a store read, ahead of the +24 h read): why the robot keeps raising
-   the same topic unprompted (Ryan, 23:35Z); proposal rows against agenda
-   idents, the inner voice's frame, one mechanism named, fix options listed.
-3. RULED: 305 (and 306, 307 once landed) publish in ONE restart AFTER the
-   +24 h read below, not before: the restart destroys the read's subject and
-   nothing waits on 305's words.
-4. At +24 h on child 4168949 (born 20:39:53Z; the subject is ANY post-292
-   child, the fixed code, not the one first trended), one tool read: 292's RSS,
-   threads and storm-row count, AND 303's day table (301's 16-row filter:
-   phantom shape, capped clips with no onset, by count) (one tool read, short output:
-   RSS, threads, storm-row count), appended to results 292; the row 1187
-   question is CLOSED (an artist page; album leg built).
+2. RESTART NOW (decision 122: one restart per landing; the +24 h read and the
+   wait behind it are WITHDRAWN): the gated restart publishing 305, 306 and 307,
+   its step line naming the commits and the boot's first-minute counts.
+3. 309: why the robot keeps raising the same topic unprompted (Ryan, 23:35Z): a
+   measurement brief, justified by his question; proposal rows against agenda
+   idents, one mechanism named, fix options listed; results under 200 lines.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
 1. 308: the census control bound is a space-stamped `datetime()` (every control
-   16% too wide, 942 for 812); `window_cost.py` gains the tier clause.
+   16% too wide, 942 for 812); `window_cost.py` gains the tier clause. No
+   results file beyond the fix's tests (decision 122).
 2. 310: a topic he does not answer cools off (value halved per unanswered
    raise, pressure dropped, decaying back over a day; the same-day rule by
    subject; the inner voice told what it raised today). Reads results 309 first
@@ -112,6 +107,8 @@ before arming" binds the brief, not the announce.
    deviations and predict's fresh surprise become an inner-life trigger and
    frame line, and a sixth agenda writer (`expectation`, value 5, 30 min
    shelf); never speech directly. Build, not measure.
+4. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
+   ref, announcement or precheck for a LIGHT diff; FULL unchanged.
 
 ## Open on Ryan
 
@@ -143,18 +140,16 @@ send that was read.
 
 ## Standing orders in one place
 
+Decision 122 (Ryan, 2026-10-29, "Agree in full"): BUILD, NOT MEASURE. A brief
+is one paragraph; a build brief ends with green tests, the wiring named in its
+DONE and the audit row moved, NO results file; a results file only for a
+measurement brief, under 200 lines; one restart per landing, never batched
+behind a read; the planning session keeps this file and RYAN-DECISIONS, writes
+no per-landing handoff entry and no SUPERSEDED notes; CLAUDE.md is condensed
+and frozen until 2026-11-29 (the full set in `docs/rules/CLAUDE-full-2026-10-29.md`).
 Downtime is never a concern and nothing operational waits on his word (decision
-115: brain restarts always allowed; a worker's classifier refusal is answered
-in that session). He talks to the robot only when directed to test. Fix the
-bug, not a workaround. No excessive instrumentation. TOKENS: a subagent's
-prompt is its brief path and this file's queue section, never CLAUDE.md (already
-loaded) and never a results file it does not need; a results file is under 300
-lines with raw material under `bench/NN/`; a read repeated twice becomes a tool
-with a short output; the parent loop sends the DONE text and nothing else; a
-subagent never messages the planning session; a receipt announces to the OTHER
-BOX only; a wait is one sleeping command or a detached unit, never a loop of
-calls; a brief past 150 calls says so in its DONE (decision 117); the planning
-session records once per landing. BUILD, NOT MEASURE (decision 121, Ryan,
-2026-10-30): a brief's acceptance is its tests and the wiring named; a census,
-day table, after-read or bench arm appears in a brief only with its
-justification written in the brief, and a worker adds none on its own.
+115). He talks to the robot only when directed to test. TOKENS (decision 117):
+a subagent's prompt is its brief path and this file's queue section; the parent
+loop sends the DONE text and nothing else; a subagent never messages the
+planning session; a receipt announces to the OTHER BOX only; a wait is one
+sleeping command or a detached unit; a brief past 150 calls says so.
