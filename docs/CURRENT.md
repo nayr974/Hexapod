@@ -100,8 +100,9 @@ before arming" binds the brief, not the announce.
 
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
-- His word on his 20:58Z turns and after: any phantom turn since 20:40Z? does
-  the console now show his name on his turns?
+- HIS WORD 21:09Z on the phantom fix: "it seems good so far". The statistical
+  read needs 20 of his turns on child 4168949 (p<0.05 against the 14.2% base
+  rate); his ordinary use supplies them.
 - His word, still owed: does speech start sooner since 17:50Z (the rows say the
   worst 5% fell from 3.0 s to 1.3 s on ten replies); does the robot
   keep listening through his quick replies; album and artist play by name.
