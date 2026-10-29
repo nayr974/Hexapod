@@ -1,0 +1,4 @@
+FOUND: 1 curiosity.decay row(s) since 2026-10-29T17:23:59Z at 17:29:00Z
+2026-10-29T17:28:59.748Z|{"ephemeral":7,"glance":1,"reflective":7,"durable":7}|{}|{"field":1,"absent":21,"unreadable":0}
+
+[exited with code 0]

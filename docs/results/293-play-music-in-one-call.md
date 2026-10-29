@@ -1405,3 +1405,233 @@ printing `date -u` beside the verdict, and the real DONE is
 `2026-10-29T14:33:49Z` in the log with `receipt-done-gx10-2-1793289930` on
 origin. **A completion notice is not a reading**: the subject's own state
 is, and a stamp ahead of this box's clock is the tell.
+
+## 23. THE PUBLISH (gx10-1, 2026-10-29): the album leg and 295 step 2 in ONE gated restart
+
+Author: gx10-1's session. This section owns the restart's facts for BOTH
+landings; results 295 section 16 owns step 2's own first row and points here.
+
+### 23.1 The step line
+
+* **Span `56f3bfd6..ef19b9d99`.** The previous children ran `56f3bfd6`: the
+  live tree's reflog pulled it at 14:09:36Z, the children started 14:11:19Z
+  (brain) and 14:11:23Z (perception), and the next pull was 14:21:27Z. The
+  restart published `ef19b9d99`, which was `origin/main` and `HEAD` when the
+  gate ran. 77 paths in the span; **7 outside `bench/` and `docs/`**
+  (`git diff --name-only 56f3bfd6..ef19b9d99 | grep -vE '^(bench|docs)/' |
+  grep -vE '^[^/]+\.md$'`), of which **3 are runtime modules** under a
+  `*/src/` dir.
+* **What went live**: `brain/src/brain/integrations/roon.py` (the album leg),
+  `mind/src/mind/curiosity.py` and `mind/src/mind/residents.py` (295 step 2),
+  `prompts/TOOLS.md` (read ONCE at boot, so live at this restart and not
+  before). The other three paths are `tests/rules/test_289_*`,
+  `tests/rules/test_295_*`, `tests/rules/test_roon_music_skill.py`, which no
+  unit imports. **`make units-install` is a NO-OP**: no path under `deploy/`
+  is in the span, so neither unit file changed.
+* **Landed check**: all three of `1ba4ad2d4`, `ed154ca2b`, `9483c1ef9` pass
+  `git merge-base --is-ancestor <hash> origin/main` after a fetch, and all
+  pass `--is-ancestor <hash> HEAD` on this box.
+
+### 23.2 The gate, and the restart instant
+
+`python3 tools/quiet_gate.py --window-seconds 900` was run **bare from the
+live tree, its exit captured into a variable and branched on** — never in a
+pipeline (`bench/293/gx10-1/restart.log` has the whole call). **GATE OPEN,
+exit 0, all five clauses**: clause 1 no non-terminal run (0, 3 rows in the
+window of 17,267 all-time); clause 2 no engine-side ERROR run since the
+12:38:20.646Z serve line (0 of 251 all-time); clause 3 `/v1/models` 200 at
+`127.0.0.1:18300` read from the engine's own argv; clause 4 STT and TTS both
+401 (keyed, answering); clause 5 courtesy WAIVED at 0 s with his quiet
+**46,426.4 s MEASURED and printed** (his last turn 04:30:03.198Z). Take refs
+on origin were read in the same call immediately before: **0**.
+
+`tools/restart_ordered.py`, exit 0:
+
+| instant (this box, Etc/UTC) | step |
+|---|---|
+| 17:23:52.861Z | `systemctl --user restart brain.service` |
+| 17:23:58.336Z | brain restart exited 0 |
+| 17:23:59.543Z | `/run/user/1000/hexapod/store.sock` **ANSWERED** after 1.207 s, 2 probes |
+| 17:23:59.543Z | `systemctl --user restart perception.service` |
+| **17:24:00.822Z** | **both units restarted in order — the restart instant** |
+
+### 23.3 IN FORCE, per module, against its OWN unit's start
+
+The brain's `MainPID` **3952664** is the `uv` LAUNCHER (`Name: uv`, 11 fds, 2
+threads). The real child is **3952667** (`Name: brain`), resolved with
+`pgrep -P`. Perception: launcher **3952790**, real child **3952853**
+(`perception-tick`). **Every `.pyc` reading below is OF pid 3952667**, against
+`brain.service`'s own `ExecMainStartTimestamp` 17:23:58 UTC.
+
+| module | src mtime | .pyc mtime | verdict |
+|---|---|---|---|
+| `brain/src/brain/integrations/roon.py` | 10-29 15:25:33Z | 10-29 17:23:58Z | IN FORCE: newer than src by 7,105 s, written 0 s AFTER the child start |
+| `mind/src/mind/curiosity.py` | 10-29 15:25:33Z | 10-29 17:23:59Z | IN FORCE: newer than src by 7,106 s, written 1 s AFTER the child start |
+| `mind/src/mind/residents.py` | 10-29 15:25:33Z | 10-29 17:23:58Z | IN FORCE: newer than src by 7,105 s, written 0 s AFTER the child start |
+
+The **before** reading is the control and it is in `bench/293/gx10-1/inforce-
+before.txt`: the same three `.pyc` at **14:11:20Z, STALE — older than their
+source by 4,453 s**. A `.pyc` newer than the child alone would prove nothing;
+newer than the child AND newer than its source is the pair that does.
+
+**The `uv run` in the live tree, as a publish**: all **5** `.pth` in
+`.venv/.../site-packages` read with sha256 before and after, `_virtualenv.pth`
+among them, **count 5 both times, all five digests byte-identical**
+(`diff` of the two censuses is empty). No `Creating virtual environment`.
+
+### 23.4 The boot's own first rows
+
+* `brain_started` **2026-10-29T17:23:59.493Z** (`source='gateway'`). The
+  **next** `brain_started` after it is **ABSENT**, so every window below is
+  open-ended to the read's stamp rather than closed.
+* **Perception's new child is confirmed BY ITS OWN ROW**: `tick_started`
+  **2026-10-29T17:24:04.230Z**, 1 row since the bound, 111 all-time
+  (`source='perception'`). The brain's restart is not evidence about
+  perception and was not read as any.
+* **First minute, new brain child 3952667, bounded at its OWN first row**
+  (17:23:59.493Z +60 s): **255 lines, 5 WARNING, 0 ERROR.** Counts, not lines.
+* **Perception's first minute** (17:24:00 +60 s): 8 lines, **0 WARNING,
+  0 ERROR**.
+* **A fault of my own instrument, caught by the control.** Cut naively at
+  `ExecMainStartTimestamp` (second resolution, 17:23:58) the same window reads
+  311 lines, 5 WARNING and **1 ERROR** — and that ERROR is the OLD child
+  3711371's: `17:23:58,164 ERROR brain.app: shutdown did not finish inside its
+  3.0 s budget ... (task 36 A.2)`, stamped 1.3 s before the new child's first
+  row. The old child's own window [17:23:52, 17:23:59.493] carries **1 ERROR,
+  0 WARNING**; the new child's carries **0 ERROR**. A second-resolution unit
+  stamp straddles the handover, so the left bound must be the new child's own
+  row.
+* **The 5 WARNINGs, chased** (CLAUDE.md: a warning in a restart's output is
+  chased first). (1) `boot_probes: engine_boot did not land at boot` —
+  resolved 2.5 s later: `engine_boot_verified` rows at **17:24:01.329Z and
+  .330Z**, so the 120 s retry never ran. (2,3,4) three `gaze_relay` lines —
+  `perception stopped (981 ms old)` at 17:23:59.540Z and `the document seq
+  went backwards (1 after 42794): perception restarted` at 17:24:06.676Z,
+  both the ordered restart's own 1.3 s seam; **recovered at 17:24:10.304Z**
+  (`relaying`, passed 21 / dropped 6) and **0 WARNING 0 ERROR in brain.log
+  from 17:24:10 to 17:40**. (5) `mind_propose is not registered either` — the
+  standing brief-173 fault, unchanged by this publish and not of it.
+* **`stt_source`, the first unit of real work: ABSENT.** 0 rows carrying
+  `$.stt_source` since 17:23:58Z against **3,505 all-time** — the denominator
+  is printed because the zero is only readable beside it. What would produce
+  one: a turn of Ryan's through the voice path. He has been silent since
+  04:30:03.198Z (12 h 54 m at the gate) and this session did not speak to the
+  robot, play music or unmute a mic to manufacture one.
+
+### 23.5 THE ALBUM LEG'S FIRST ROWS: ABSENT, with what would produce one
+
+The leg's instrument is the three fields `offered`, `offered_count` and
+`action_fired` that `BrowseMarks.row()` now puts on every Roon tool answer.
+Read at the WRITER's own path — `source='gateway'`, `$.event='tool_call'`,
+`$.tool LIKE 'roon%'` (`TOOL_CALL_SOURCE = "gateway"`, `TOOL_CALL_NAME =
+"tool"`, `brain/row_keys.py`):
+
+```
+roon_search|28|8 ok     roon_zones|5|5 ok        roon_play_music|2|0 ok
+roon_play|7|1 ok        roon_browse|6|4 ok       roon_now_playing|2|2 ok
+roon_transport|1|0 ok        (denominator: 339 tool_call rows, source='gateway')
+```
+
+**0 rows all-time carry `$.offered`, `$.offered_count` or `$.action_fired`**
+on any roon tool. The newest `roon_play_music` row is
+**2026-10-29T03:50:33.617Z**, Ryan's turn from before the leg existed. So:
+
+* **ABSENT, not zero**: a play whose `offered` records what the walk was
+  offered has **no instance**. What would produce one: Ryan asking the robot
+  to play an album by name, which fires `roon_play_music(type='album')` and
+  writes `offered` whether it plays or refuses `action_missing`.
+* **ABSENT**: an artist play by `Shuffle`. What would produce one: Ryan asking
+  for an artist, where the core's action page offers `Shuffle` and no
+  `Play Now` (row 1187's real absence, section 11) — the leg takes `Shuffle`
+  **by title** and the reply says "shuffling <artist>".
+* Neither is a defect: both rows are **ARRIVING**, the code is in force, and
+  the robot's live session is Ryan's conversation. **His word decides.**
+
+### 23.6 A fault of my own in this section's own census
+
+My first pass asked `json_type(json,'$.offered') IS NOT NULL` over the WHOLE
+ledger with no source filter and got **138 rows** — 108 `body.gaze_drop` and
+30 `tool_not_offered`, both `source='gateway'`, neither a Roon row and
+neither written by this leg. A field name is not a subject: the census only
+became an instrument once it carried the writer's `source`, `$.event` AND
+`$.tool`. The 138 would have read as "the leg is already live".
+
+### 23.7 A discrepancy I am NOT resolving, with my query
+
+Section 11 and `docs/CURRENT.md` both say "0 of 13 `roon_play` rows were ok
+before this one". My census counts **7** `roon_play` rows, **1 ok** (the ok
+being 2026-10-29T03:50:44.833Z, row 1190's Harvest play, which is "this one").
+Query: `SELECT count(*) FROM ledger WHERE source='gateway' AND
+json_extract(json,'$.event')='tool_call' AND json_extract(json,'$.tool')=
+'roon_play'`. 7 against 13 is two different populations and the difference is
+not mine to spend tokens on; it is recorded so whoever quotes 13 next
+re-derives it.
+
+### 23.7b WHAT THIS RESTART DID *NOT* PUBLISH: decision 116's knob
+
+`BRAIN_FIRST_CLAUSE_MIN_S=1.0` was written to `~/.config/hexapod/brain.env`
+(by Ryan, through his own permission) at **2026-10-29T17:47:58Z**. This
+restart's brain child **3952667** has `ExecMainStartTimestamp` **17:23:58
+UTC** and the restart instant was **17:24:00.822Z** — **1,436 s / 23.9 min
+BEFORE that write**. A process's environ is fixed at exec, so child 3952667
+**cannot** carry the new value and this step line publishes **nothing** about
+decision 116. The knob rides the NEXT restart, whose own step line owes the
+live value read from that child's environ one name at a time and the RESOLVED
+character count driven through the production parser (expected 21) — the
+presence of the name is not the value. 291 step 3 is that read's record and it
+is NOT this section's. **That restart happened**: the second gated restart
+completed **17:50:44.184Z** with brain child **3966080** and perception child
+**3966262**, over a span of **0 paths** (the live tree was `ef19b9d99` at both),
+and the floor resolves to **21 characters** there. Two restarts, two step
+lines, deliberately not merged.
+
+### 23.7a The settle, state asserted at both ends
+
+Read at **17:34:33Z**, 10 m 33 s after the restart instant. Both units
+`active/running` with **the same pids** this section reports — brain launcher
+3952664 / child **3952667**, perception launcher 3952790 / child **3952853**,
+`ExecMainStartTimestamp` unmoved at 17:23:58 and 17:24:00 UTC — so nothing
+restarted under the readings above. `brain.log` from 17:24:59 (where the first
+minute closed) to 17:34:34: **1,197 lines, 0 WARNING, 0 ERROR**;
+`perception.log` over the same span: **28 lines, 0 WARNING, 0 ERROR**. The
+brain child is at 49 threads and 509 MiB RSS, still climbing toward results
+292's 71-thread plateau rather than at it, which is a reading about 10 minutes
+and not about the plateau.
+
+### 23.8 The record was HELD, and I did not cross the take
+
+The landings are IN FORCE from 17:24:00.822Z; only this record waited. At
+**17:32:42Z** `git ls-remote origin 'refs/push-take/*'` read **1** ref:
+`refs/push-take/receipt-gx10-2-1793301043`, tree
+`4d1f25bbeff2cf2ab4726a139be443c8a4ec0a76`, expiring **19:10:43Z**. It was
+ABSENT at 17:23:47Z when the gate ran and the restart was taken, so the
+restart crossed nothing; it appeared while this record was being written.
+
+`tools/push_gate.sh --push-docs` was run bare from the worktree with
+`PUSH_GATE_REPO` set and **refused, exit 14**
+(`bench/293/gx10-1/push-refused-17-33.txt`), in its own words: "*a docs push
+yields to a receipted one, because a docs push can be retaken for nothing and
+a receipted one cannot*".
+
+**I was told in writing that this would not block me** — that
+`--push-docs-union <tree>` would be "absorbed by their green with no re-arm on
+their side" because the commit is docs-only. **The mechanism says otherwise and
+the mechanism wins.** Three readings, not an opinion:
+
+1. The ref on origin is the **RUNNING** form, `receipt-gx10-2-<id>`, not
+   `receipt-done-gx10-2-<id>`. The gate names it "*the other box's RECEIPT
+   WINDOW is open*", and the done-form is the only one its crossing case
+   admits — and only for the box whose own receipt it is. "Absorbed by their
+   green" has no green on origin to be absorbed by.
+2. `--push-docs-union` calls the **same** `assert_no_take` as `--push-docs`
+   (`tools/push_gate.sh`, `do_push_docs_union`), so renaming the route would
+   not have changed the exit. It also wants a `<receipted-tree-id>` and
+   `assert_code_subtrees_match`, and this session ran no receipt to name.
+3. The hold is about **any push that moves origin**, not any CODE push. A
+   docs-only commit still moves origin.
+
+So this box waited, with a watcher carrying a ceiling past the ref's
+expiry that exits on the ref leaving, on a NEWER ref replacing it, and on
+the ceiling. `--cross-hold` was available and was **not** used: nothing about
+this record is urgent enough to spend another box's measurement on, and a
+docs push can be retaken for nothing.

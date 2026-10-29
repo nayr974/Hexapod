@@ -1,0 +1,16 @@
+### inforce BEFORE  taken 2026-10-29T17:23:18Z  live HEAD ef19b9d99
+brain  MainPID(uv LAUNCHER)=3711368 name=uv fds=11 threads=2
+brain  REAL CHILD pid=3711371 name=brain fds=42 threads=71 ExecMainStart=Thu 2026-10-29 14:11:19 UTC (epoch 1793283079)
+percep MainPID(uv LAUNCHER)=3711546  REAL CHILD pid=3711584 name=perception-tick ExecMainStart=Thu 2026-10-29 14:11:23 UTC (epoch 1793283083)
+modules in span 56f3bfd6..HEAD: 3
+MODULE                                         SRC_MTIME        PYC_MTIME        READING_OF VERDICT
+brain/src/brain/integrations/roon.py           10-29 15:25:33Z  10-29 14:11:20Z  3711371 STALE (pyc OLDER than src by 4453s)
+mind/src/mind/curiosity.py                     10-29 15:25:33Z  10-29 14:11:20Z  3711371 STALE (pyc OLDER than src by 4453s)
+mind/src/mind/residents.py                     10-29 15:25:33Z  10-29 14:11:20Z  3711371 STALE (pyc OLDER than src by 4453s)
+--- .pth census, live venv site-packages ---
+ecf7a632328ca39b016e827be9b26d6fcfd166517496e5134e237c34a0b858d2  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth
+74a52cf07e20ad19bb0adccd267b00ea3d6f1e631dd8eadd3b389a17637dd183  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth
+30109e33ee9b15014311c21d931af2c670e4f269b0ea3e0b0acd5509980c7867  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth
+52d413a589a5e3b76f23284b9f75aa4fb483e01dfc5e5d4532c483c942b5fced  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth
+69ac3d8f27e679c81b94ab30b3b56e9cd138219b1ba94a1fa3606d5a76a1433d  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth
+--- .pth COUNT: 5 (expected 5 on gx10-1) ---

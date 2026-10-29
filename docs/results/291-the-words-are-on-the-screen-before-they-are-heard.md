@@ -568,3 +568,123 @@ Step 4 re-runs §1.5 over the next day of his turns as its own boot block,
 never appended to the rows above. It is a BEFORE/AFTER of the floor alone:
 `chunk_size` is back at 8 and staying there, so the TTS leg is expected
 unchanged and a move in it is an instrument fault, not a result.
+
+## gx10-1, step 3: decision 116's floor is LIVE at 21 characters (the SECOND restart, 17:50:44.184Z)
+
+Author: gx10-1's session, 2026-10-29. Ryan ruled decision 116 — "*yes lower it
+to 1.0s*" — and he wrote `BRAIN_FIRST_CLAUSE_MIN_S=1.0` into
+`~/.config/hexapod/brain.env` himself at **17:47:58Z**, through his own
+permission; this box cannot write that file unaided. This section is the
+publish of that one knob, and nothing else.
+
+### TWO RESTARTS, TWO STEP LINES, AND THEY ARE NOT MERGED
+
+A step line that described both children would be a sentence with two subjects.
+There were two restarts twenty-seven minutes apart and each published a
+different thing:
+
+| | restart 1 | restart 2 |
+|---|---|---|
+| done at | **17:24:00.822Z** | **17:50:44.184Z** |
+| brain child | **3952667** (exec 17:23:58Z) | **3966080** (exec 17:50:42Z) |
+| brain `uv` launcher | 3952664 | 3966077 |
+| perception child | 3952853 (exec 17:24:00Z) | **3966262** (exec 17:50:44Z) |
+| span | `56f3bfd6..ef19b9d99`, 77 paths, 7 non-docs, **3 runtime modules** | `ef19b9d99..ef19b9d99`, **0 paths** |
+| published | 293's album leg, 295 step 2, `prompts/TOOLS.md` | **decision 116's floor, and only that** |
+| record | results 293 § 23 | this section |
+
+Child **3952667 cannot carry the floor**: it exec'd at 17:23:58Z, **1,436 s /
+23.9 min BEFORE** the 17:47:58Z write, and a process's environ is fixed at
+exec. Results 293 § 23.7b says so there, where someone reading that step line
+would otherwise infer it. Conversely restart 2 moved **no tree at all** — the
+live tree was `ef19b9d99` at both restarts, `git status --porcelain` 0 lines,
+0 paths in its span — so it published the environ and nothing else, and the
+three modules restart 1 put in force stayed in force across it (see § below).
+
+### The gate, restart 2
+
+`python3 tools/quiet_gate.py --window-seconds 900` run **bare from the live
+tree, exit captured into a variable and branched on**, never piped:
+**GATE OPEN, exit 0, all five clauses** at 17:50:34.217Z
+(`bench/293/gx10-1/restart2.log`). `tools/restart_ordered.py`, exit 0: brain
+17:50:37.224Z, restart exited 0 at 17:50:42.680Z, **the store socket ANSWERED
+after 1.215 s** (2 probes) at 17:50:43.895Z, perception 17:50:43.895Z, done
+**17:50:44.184Z**. Take refs on origin were read in the same call: 1, gx10-2's
+open receipt window, which holds pushes and not restarts.
+
+### THE INSTRUMENT: the resolved character count, not the name's presence
+
+The floor is set in SECONDS and the cutter counts CHARACTERS, and
+`PacingConfig.first_clause_min_chars` (`brain/src/brain/turn/pacing.py`) is by
+its own docstring "**the only arithmetic**" between them. So the reading that
+settles decision 116 is that property, resolved by the production parser
+`PacingConfig.from_env` **driven with the new child's own environ**:
+
+* The child's `/proc/3966080/environ` was read by a **non-executing parser**
+  (bytes, split on NUL, no shell, no `source`, no `grep` of the env file),
+  asked for **ONE name**, and **key names only** were printed — no value of
+  any key, for any key. 116 names in that environ;
+  **`BRAIN_FIRST_CLAUSE_MIN_S` is PRESENT**.
+* The parser was imported from the LIVE tree with `__file__` asserted
+  (`/home/ryan/Repos/Hexapod/brain/src/brain/turn/pacing.py`), so it is the
+  expression child 3966080 itself runs.
+
+```
+first_clause_min_chars = 21   <- THE INSTRUMENT (decision 116 expects 21)
+  same parser, same environ, BRAIN_FIRST_CLAUSE_MIN_S REMOVED       =  0
+  same parser, same environ, BRAIN_FIRST_CLAUSE_MIN_S forced to 2.0 = 37
+```
+
+**21.** The two controls are why the 21 is a reading and not a coincidence: with
+the name removed the same parser over the same environ resolves **0**
+(`DEFAULT_FIRST_CLAUSE_MIN_S` is 0.0, so an unset knob is no floor at all), and
+forced to the pre-116 value it resolves **37** — the figure results 291 and
+RYAN-DECISIONS 116 both quote for 2.0 s. The name being present proves only
+that something is set; **0, 21 and 37 off one parser prove which**.
+
+### Restart 2's own first rows
+
+* `brain_started` **2026-10-29T17:50:43.849Z**; the **next** `brain_started`
+  after it is **ABSENT**, so the windows below are open-ended.
+* Perception's new child confirmed **by its own row**: `tick_started`
+  **2026-10-29T17:50:47.059Z** (child 3966262). The brain's restart is not
+  evidence about perception.
+* **First minute, child 3966080, bounded at its own `brain_started`**: **258
+  lines, 5 WARNING, 0 ERROR.** Counts, never lines.
+* Perception's first minute: 12 lines, **0 WARNING, 0 ERROR**.
+* **The same instrument fault as restart 1, reproduced.** Cut at the
+  second-resolution unit stamp instead, the window picks up **1 ERROR** —
+  `17:50:42,508 ERROR brain.app: shutdown did not finish inside its 3.0 s
+  budget` — which is the OLD child **3952667**'s, in [17:50:37, 17:50:43.849]
+  where that window carries **1 ERROR, 0 WARNING**. Twice now the departing
+  child has overrun its 3 s shutdown budget and twice the naive cut has
+  charged it to the arriving one. **The left bound is the new child's own
+  row.**
+* The 5 WARNINGs are the same five families as restart 1 and all chased:
+  `engine_boot did not land at boot` resolved 1.9 s later
+  (`engine_boot_verified` **17:50:45.784Z**, 2 rows, so the 120 s retry never
+  ran); three `gaze_relay` lines from the ordered restart's own 1.3 s seam,
+  **recovered 17:50:50.323Z** (`relaying`, seq 13); and brief 173's standing
+  `mind_propose is not registered` fault, which this publish neither caused
+  nor cured.
+* The three modules from restart 1 are **still in force for child 3966080**,
+  and the reading says why rather than asserting it: their `.pyc` are now
+  **1,603–1,604 s OLDER than this child** (they were written at restart 1) but
+  **NEWER than their source by 7,105–7,106 s**. A `.pyc` older than the child
+  proves nothing on its own; older than the child AND newer than its source is
+  in force. All 5 `.pth` byte-identical across restart 2's `uv run` as well.
+
+### What step 3 does NOT measure, and who does
+
+**The floor's effect on his speech lag is ABSENT and this section claims
+nothing about it.** `stt_source` since 17:50:43Z: **0**, against **3,505**
+all-time — the denominator is printed because the zero is only readable beside
+it. His turns since the restart: **0**; he has been silent since
+**04:30:03.198Z**. Nothing in this session spoke to the robot, played audio or
+unmuted a mic: the robot's live session is his conversation, not a bench.
+
+What would produce the measurement: **his next real turn**. 21 characters is
+the floor the cutter will apply to it, and **291 step 4** is the read of
+text-to-audio median and p95 on his own turns under the new floor, against
+step 1's 1.06 s median / 2.96 s p95 at 37. Until then the floor is **live and
+unexercised**, which is a different state from working.

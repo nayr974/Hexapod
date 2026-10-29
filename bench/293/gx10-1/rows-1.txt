@@ -1,0 +1,23 @@
+## rows.sh  marker=gx10-1-publish-293album-295step2  taken 2026-10-29T17:25:13Z  bound=2026-10-29T17:23:58Z
+-- boot boundary: brain_started rows, all sources, last 3 --
+2026-10-29T17:23:59.493Z|gateway|brain_started
+2026-10-29T14:11:20.936Z|gateway|brain_started
+2026-10-29T03:23:05.162Z|gateway|brain_started
+-- NEXT brain_started at/after bound (the right-hand bound; blank = none yet) --
+2026-10-29T17:23:59.493Z
+-- perception tick_started since bound (source='perception') --
+1|2026-10-29T17:24:04.230Z|2026-10-29T17:24:04.230Z
+   all-time control: 111
+-- curiosity.decay rows since bound (source='memory'), with open_by_budget --
+   all-time control: 3474  with non-null open_by_budget all-time: 0
+-- roon tool rows: event census all-time, source='integration' --
+-- tool_call rows naming a roon tool, all-time, by name (source='brain') --
+-- any ledger row anywhere carrying $.offered (all-time, by source+event) --
+gateway|body.gaze_drop|108|2026-10-29T17:24:00.053Z
+gateway|tool_not_offered|30|2026-10-29T15:32:52.706Z
+   (blank = no row has ever carried $.offered)
+-- stt_source census since bound, then all-time (the first unit of real work) --
+   all-time: 3505
+-- open curiosity rows by kind (state keys), the glance population --
+-- his turns since bound (source IN ('voice','web')) --
+0|

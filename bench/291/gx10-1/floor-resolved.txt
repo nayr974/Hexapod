@@ -1,0 +1,8 @@
+<stdin>:8: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+taken 2026-10-29T17:53:35Z parser /home/ryan/Repos/Hexapod/brain/src/brain/turn/pacing.py
+brain REAL CHILD pid resolved by pgrep -P from the uv launcher: 3966080
+116 names in that environ; the ONE name asked for is PRESENT: BRAIN_FIRST_CLAUSE_MIN_S
+no value of any key is printed by this script
+first_clause_min_chars (child's own environ)        = 21
+  control, BRAIN_FIRST_CLAUSE_MIN_S REMOVED       = 0
+  control, BRAIN_FIRST_CLAUSE_MIN_S forced to 2.0 = 37

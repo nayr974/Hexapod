@@ -1,0 +1,7 @@
+# the before/after pair for open_by_budget, taken 2026-10-29T17:31:16Z
+## the first row from the new child 3952667:
+2026-10-29T17:28:59.748Z|{"ephemeral":7,"glance":1,"reflective":7,"durable":7}|22|22|0|{"field":1,"absent":21,"unreadable":0}|mind.curiosity
+## the last row BEFORE the restart (open_by_budget json_type, expected NULL):
+2026-10-29T17:21:22.982Z||22
+## all-time controls: decay rows / with non-null open_by_budget:
+3475|1

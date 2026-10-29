@@ -1,0 +1,29 @@
+### GATED RESTART 2 (decision 116's floor), gx10-1, 2026-10-29T17:50:31Z
+--- take refs on origin, immediately before (a restart is not held by one; read for the record) ---
+95575928532dd6074fa6c2d5054222d5f3710136	refs/push-take/receipt-gx10-2-1793301043
+take-ref LINES=1
+--- live tree: HEAD ef19b9d99520ff8d572edb4c43afc9be99a06799, porcelain lines 0 ---
+--- span for THIS restart: ef19b9d99..ef19b9d99 ---
+paths in span: 0
+--- old children, for the handover boundary ---
+brain launcher=3952664 child=3952667 start=Thu 2026-10-29 17:23:58 UTC
+perception launcher=3952790 child=3952853 start=Thu 2026-10-29 17:24:00 UTC
+--- quiet gate, bare, exit captured (NEVER in a pipeline) ---
+quiet gate   at 2026-10-29T17:50:34.217Z  (this box's own clock, UTC)
+CLAUSE 1  OPEN    no non-terminal run in the window
+CLAUSE 2  OPEN    no engine-side ERROR run since the engine last began serving
+CLAUSE 3  OPEN    Tier A answers /v1/models 200 at the port read from its own argv
+CLAUSE 4  OPEN    STT and TTS answering, at the addresses read from the brain's own env
+CLAUSE 5  OPEN    Ryan's own quiet since his last turn -- COURTESY WAIVED (0 s)
+GATE OPEN   (exit 0)
+QUIET GATE EXIT = 0   (0 OPEN, 1 SHUT, 2 usage)
+--- GATE OPEN. ordered restart 2: brain, store socket, perception ---
+2026-10-29T17:50:37.224Z  ordered restart: brain.service -> the store socket at /run/user/1000/hexapod/store.sock -> perception.service (ceiling 180s, poll 0.5s)
+2026-10-29T17:50:37.224Z  running: systemctl --user restart brain.service
+2026-10-29T17:50:42.680Z  brain.service restart exited 0
+2026-10-29T17:50:43.895Z  the store socket at /run/user/1000/hexapod/store.sock ANSWERED after 1.215s (2 probe(s)): answered ok, state.tools.restart_ordered.probe is absent as expected
+2026-10-29T17:50:43.895Z  running: systemctl --user restart perception.service
+2026-10-29T17:50:44.184Z  perception.service restart exited 0
+2026-10-29T17:50:44.184Z  done: both units restarted in order, the socket answered after 1.215s
+restart_ordered.py exit = 0
+RESTART 2 DONE AT: 2026-10-29T17:50:44.191Z

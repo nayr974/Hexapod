@@ -848,3 +848,99 @@ b6571e45f1998c98c091f128db6e6614ef65dd62bcdb7f5f931ebed5615551a3  gates295b-test
   the restart that puts this code in force, and it is owed as a rider.
 * A change here is in force by the **RESTART** (this is `brain/` and `mind/`
   code, not `tools/` or the Makefile), so nothing above is live yet.
+
+## 16. STEP 2 IS IN FORCE (gx10-1, 2026-10-29 17:24:00.822Z), and the first read of `open_by_budget` is here
+
+Author: gx10-1's session. The restart's own facts — the span, the quiet gate,
+the `.pyc` readings, the `.pth` census, the pids and the boot's first rows —
+are in **results 293 section 23**, because ONE restart published this and
+293's album leg together. This section owns step 2's own first row.
+
+### 16.1 The rider section 15 left owed, paid
+
+Section 15's last bullet: "`open_by_budget` on the `curiosity.decay` ledger
+row is the instrument; **the first read of that field is gx10-1's**, after the
+restart that puts this code in force". Here it is.
+
+The brain child **3952667** started 17:23:58 UTC, `brain_started`
+17:23:59.493Z. `mind_curiosity_decay` is a 300 s job
+(`brain/mind_loop/reflective.py`, `DECAY_JOB`), and its first pass on the new
+child landed at **2026-10-29T17:28:59.748Z** — 5 m 0 s after the child's first
+row, exactly one cadence:
+
+```
+source='memory'  $.event='curiosity.decay'  writer='mind.curiosity'
+ts              2026-10-29T17:28:59.748Z
+open_by_budget  {"ephemeral":7,"glance":1,"reflective":7,"durable":7}
+open_before 22   open_after 22   over_cap 0   archived {}
+kind_source     {"field":1,"absent":21,"unreadable":0}
+```
+
+### 16.2 Why this row, and not the `.pyc`, is what proves the cap live
+
+A fresh `.pyc` proves the module was re-imported; it does not prove a constant
+reached the quantity it governs. This row does, three ways, and each is a
+BEFORE/AFTER pair rather than a reading on its own:
+
+1. **The fourth budget EXISTS in the output.** `open_by_budget` has a
+   `glance` key. Only step 2's `BUDGET_CAPS` has four entries, so a row
+   carrying `glance` could not have been written by the previous child.
+2. **The field ARRIVED at this restart, and the control says so.** All-time
+   count of `curiosity.decay` rows with a non-null `$.open_by_budget`:
+   **1** — this one. The last row before the restart,
+   **2026-10-29T17:21:22.982Z**, has `json_type(json,'$.open_by_budget')`
+   **NULL** against the same `open_before` of 22. Same population, same pass
+   shape, field absent then and present now: an instrument ARRIVING, filed as
+   such, not a quantity that moved.
+3. **The partition holds on live data.** 7 + 1 + 7 + 7 = **22** = `open_before`
+   = `open_after`. The "a partition, not four filters" property section 13
+   asserts in the test file is now asserted on the robot's own 22 open rows.
+
+### 16.3 The cap is LIVE and INERT, and that is the predicted reading
+
+`GLANCE_CAP = 9` (`mind/src/mind/residents.py:340`; `BUDGET_CAPS` reads
+`{'ephemeral': 10, 'glance': 9, 'reflective': 10, 'durable': 8}`). The live
+glance population is **1**. So `over_cap` is 0 and `archived` is `{}`: the cap
+**archived nothing on its first pass**, which is what results 289 part 4's
+census (32 `curiosity.view.*` rows, 26 archived, 5 resolved, **1 OPEN**)
+predicted and what section 12 sized the cap from. An inert bound announcing
+itself every 300 s is the whole point of task 190's lesson: the pass at which
+the glance budget first bites is now a read of this series and not a surprise.
+
+**What would change this number**: more than 9 glances open at once, which at
+284's `VIEW_NEW_AFTER_S` needs a day of looking with few resolutions. Nothing
+in this landing can say when.
+
+### 16.4 A rider this row hands the brief that removes the fallback
+
+`kind_source` reads **`{"field":1,"absent":21,"unreadable":0}`**: of the 22
+open curiosity rows, **21 have no `kind` key at all** and are being carried by
+step 1's dated prefix fallback; **1** has the field. `unreadable` is 0, so no
+writer is emitting a word nobody owns. Step 1's own words — the fallback goes
+"once the census says no such row is live" — now have a number to watch, and
+it is 21, not 0. The fallback cannot go yet.
+
+### 16.5 A premise in my own brief that I had to correct on the record
+
+My instructions called `GLANCE_CAP` **"a perception-side cap"** and asked that
+perception's new child be confirmed by its own `tick_started` for that reason.
+The confirmation was done and it holds (`tick_started`
+**2026-10-29T17:24:04.230Z**, child **3952853**) — a perception restart is
+done when its new child's own row exists, and the brain's restart is never
+evidence about it. But **the cap is BRAIN-side, not perception-side**:
+
+* `GLANCE_CAP` lives in `mind/src/mind/residents.py` and is read in
+  `mind/src/mind/curiosity.py`.
+* **No module under `perception/src/` imports `mind`** — the only hits for the
+  word are prose in docstrings (`persons_store.py`, `gist.py`, `persons.py`,
+  `room.py`), and `perception/pyproject.toml` declares `dependencies = []`.
+* The **only** production caller of `decay_curiosities` is
+  `brain/src/brain/mind_loop/reflective.py` (`DECAY_JOB`,
+  `mind_curiosity_decay`, 300 s). Every other hit is `tests/`, `bench/`,
+  `tools/arm_expiry_repair.py` or a docstring.
+* Section 15's own last bullet already said it: "this is `brain/` and `mind/`
+  code". The row that proves the cap live was written by the BRAIN child
+  3952667, and perception could not have written it.
+
+Had I confirmed the cap off perception's `tick_started` and stopped there, I
+would have published a true sentence about a subject nobody asked about.

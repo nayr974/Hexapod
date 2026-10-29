@@ -1,0 +1,9 @@
+REFUSING: the other box's RECEIPT WINDOW is open.
+  take     refs/push-take/receipt-gx10-2-1793301043
+  tree     4d1f25bbeff2cf2ab4726a139be443c8a4ec0a76
+  expires  2026-10-29T19:10:43Z  (in 5844s)
+  what it owns is in the announcement and the hold record, not here:
+  the ref answers one question, 'is someone holding origin'.
+  a docs push yields to a receipted one, because a docs push can be
+  retaken for nothing and a receipted one cannot. Wait, or cross it with
+  /home/ryan/Repos/Hexapod/tools/push_gate.sh --cross-hold "<reason>" --push-docs ...
