@@ -1,0 +1,1568 @@
+[
+ {
+  "round": 0,
+  "i": 0,
+  "chars": 25,
+  "a4": {
+   "chars": 25,
+   "client_first_byte_ms": 330.4,
+   "pcm_bytes": 103680,
+   "rid": "5d92b42f",
+   "at": "2026-10-29T15:32:34.553Z",
+   "first_chunk_ms": 327.966,
+   "n_chunks": 7,
+   "audio_ms": 2160.0,
+   "cumulative_min_ms": 32.7,
+   "slack_min_ms": 114.0
+  },
+  "a8": {
+   "chars": 25,
+   "client_first_byte_ms": 548.1,
+   "pcm_bytes": 103680,
+   "rid": "bfdf69c8",
+   "at": "2026-10-29T15:32:36.587Z",
+   "first_chunk_ms": 545.914,
+   "n_chunks": 4,
+   "audio_ms": 2160.0,
+   "cumulative_min_ms": 148.5,
+   "slack_min_ms": 235.7
+  }
+ },
+ {
+  "round": 0,
+  "i": 1,
+  "chars": 34,
+  "a4": {
+   "chars": 34,
+   "client_first_byte_ms": 347.5,
+   "pcm_bytes": 126720,
+   "rid": "56ff1912",
+   "at": "2026-10-29T15:32:38.372Z",
+   "first_chunk_ms": 344.814,
+   "n_chunks": 9,
+   "audio_ms": 2640.0,
+   "cumulative_min_ms": 33.2,
+   "slack_min_ms": 117.2
+  },
+  "a8": {
+   "chars": 34,
+   "client_first_byte_ms": 544.2,
+   "pcm_bytes": 126720,
+   "rid": "d55e72db",
+   "at": "2026-10-29T15:32:40.769Z",
+   "first_chunk_ms": 542.149,
+   "n_chunks": 5,
+   "audio_ms": 2640.0,
+   "cumulative_min_ms": 129.2,
+   "slack_min_ms": 231.0
+  }
+ },
+ {
+  "round": 0,
+  "i": 2,
+  "chars": 29,
+  "a4": {
+   "chars": 29,
+   "client_first_byte_ms": 322.9,
+   "pcm_bytes": 111360,
+   "rid": "107973e5",
+   "at": "2026-10-29T15:32:42.906Z",
+   "first_chunk_ms": 320.341,
+   "n_chunks": 8,
+   "audio_ms": 2320.0,
+   "cumulative_min_ms": 36.1,
+   "slack_min_ms": 118.0
+  },
+  "a8": {
+   "chars": 29,
+   "client_first_byte_ms": 546.3,
+   "pcm_bytes": 111360,
+   "rid": "528fd873",
+   "at": "2026-10-29T15:32:45.051Z",
+   "first_chunk_ms": 544.664,
+   "n_chunks": 4,
+   "audio_ms": 2320.0,
+   "cumulative_min_ms": 140.8,
+   "slack_min_ms": 226.5
+  }
+ },
+ {
+  "round": 0,
+  "i": 3,
+  "chars": 35,
+  "a4": {
+   "chars": 35,
+   "client_first_byte_ms": 321.3,
+   "pcm_bytes": 122880,
+   "rid": "b31bd3aa",
+   "at": "2026-10-29T15:32:46.944Z",
+   "first_chunk_ms": 319.259,
+   "n_chunks": 8,
+   "audio_ms": 2560.0,
+   "cumulative_min_ms": 35.3,
+   "slack_min_ms": 116.7
+  },
+  "a8": {
+   "chars": 35,
+   "client_first_byte_ms": 532.7,
+   "pcm_bytes": 122880,
+   "rid": "62b8d4c3",
+   "at": "2026-10-29T15:32:49.245Z",
+   "first_chunk_ms": 530.852,
+   "n_chunks": 4,
+   "audio_ms": 2560.0,
+   "cumulative_min_ms": 149.5,
+   "slack_min_ms": 235.6
+  }
+ },
+ {
+  "round": 0,
+  "i": 4,
+  "chars": 47,
+  "a4": {
+   "chars": 47,
+   "client_first_byte_ms": 322.6,
+   "pcm_bytes": 149760,
+   "rid": "0515290d",
+   "at": "2026-10-29T15:32:51.269Z",
+   "first_chunk_ms": 320.924,
+   "n_chunks": 10,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 23.2,
+   "slack_min_ms": 109.9
+  },
+  "a8": {
+   "chars": 47,
+   "client_first_byte_ms": 543.9,
+   "pcm_bytes": 149760,
+   "rid": "b99ef708",
+   "at": "2026-10-29T15:32:53.979Z",
+   "first_chunk_ms": 541.945,
+   "n_chunks": 5,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 144.1,
+   "slack_min_ms": 230.6
+  }
+ },
+ {
+  "round": 0,
+  "i": 5,
+  "chars": 48,
+  "a4": {
+   "chars": 48,
+   "client_first_byte_ms": 347.4,
+   "pcm_bytes": 165120,
+   "rid": "ef08b048",
+   "at": "2026-10-29T15:32:56.395Z",
+   "first_chunk_ms": 345.353,
+   "n_chunks": 11,
+   "audio_ms": 3440.0,
+   "cumulative_min_ms": 32.6,
+   "slack_min_ms": 114.3
+  },
+  "a8": {
+   "chars": 48,
+   "client_first_byte_ms": 552.5,
+   "pcm_bytes": 165120,
+   "rid": "485ea53d",
+   "at": "2026-10-29T15:32:59.353Z",
+   "first_chunk_ms": 550.382,
+   "n_chunks": 6,
+   "audio_ms": 3440.0,
+   "cumulative_min_ms": 151.0,
+   "slack_min_ms": 236.7
+  }
+ },
+ {
+  "round": 0,
+  "i": 6,
+  "chars": 48,
+  "a4": {
+   "chars": 48,
+   "client_first_byte_ms": 342.4,
+   "pcm_bytes": 153600,
+   "rid": "a93658b5",
+   "at": "2026-10-29T15:33:02.009Z",
+   "first_chunk_ms": 340.965,
+   "n_chunks": 10,
+   "audio_ms": 3200.0,
+   "cumulative_min_ms": 32.0,
+   "slack_min_ms": 114.5
+  },
+  "a8": {
+   "chars": 48,
+   "client_first_byte_ms": 529.3,
+   "pcm_bytes": 153600,
+   "rid": "702454fe",
+   "at": "2026-10-29T15:33:04.788Z",
+   "first_chunk_ms": 526.491,
+   "n_chunks": 5,
+   "audio_ms": 3200.0,
+   "cumulative_min_ms": 143.6,
+   "slack_min_ms": 230.3
+  }
+ },
+ {
+  "round": 0,
+  "i": 7,
+  "chars": 50,
+  "a4": {
+   "chars": 50,
+   "client_first_byte_ms": 324.3,
+   "pcm_bytes": 149760,
+   "rid": "b71eebc9",
+   "at": "2026-10-29T15:33:07.243Z",
+   "first_chunk_ms": 321.755,
+   "n_chunks": 10,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 30.9,
+   "slack_min_ms": 111.4
+  },
+  "a8": {
+   "chars": 50,
+   "client_first_byte_ms": 545.4,
+   "pcm_bytes": 149760,
+   "rid": "933f904f",
+   "at": "2026-10-29T15:33:09.951Z",
+   "first_chunk_ms": 542.697,
+   "n_chunks": 5,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 144.2,
+   "slack_min_ms": 230.0
+  }
+ },
+ {
+  "round": 0,
+  "i": 8,
+  "chars": 66,
+  "a4": {
+   "chars": 66,
+   "client_first_byte_ms": 327.2,
+   "pcm_bytes": 168960,
+   "rid": "c7ee40b4",
+   "at": "2026-10-29T15:33:12.369Z",
+   "first_chunk_ms": 325.161,
+   "n_chunks": 11,
+   "audio_ms": 3520.0,
+   "cumulative_min_ms": 37.3,
+   "slack_min_ms": 117.2
+  },
+  "a8": {
+   "chars": 66,
+   "client_first_byte_ms": 530.4,
+   "pcm_bytes": 168960,
+   "rid": "6c90e81e",
+   "at": "2026-10-29T15:33:15.345Z",
+   "first_chunk_ms": 528.347,
+   "n_chunks": 6,
+   "audio_ms": 3520.0,
+   "cumulative_min_ms": 152.5,
+   "slack_min_ms": 236.9
+  }
+ },
+ {
+  "round": 0,
+  "i": 9,
+  "chars": 65,
+  "a4": {
+   "chars": 65,
+   "client_first_byte_ms": 319.9,
+   "pcm_bytes": 218880,
+   "rid": "01fd04bf",
+   "at": "2026-10-29T15:33:18.017Z",
+   "first_chunk_ms": 318.194,
+   "n_chunks": 15,
+   "audio_ms": 4560.0,
+   "cumulative_min_ms": 37.3,
+   "slack_min_ms": 117.1
+  },
+  "a8": {
+   "chars": 65,
+   "client_first_byte_ms": 526.3,
+   "pcm_bytes": 218880,
+   "rid": "74ef28e5",
+   "at": "2026-10-29T15:33:21.732Z",
+   "first_chunk_ms": 524.687,
+   "n_chunks": 8,
+   "audio_ms": 4560.0,
+   "cumulative_min_ms": 142.8,
+   "slack_min_ms": 228.6
+  }
+ },
+ {
+  "round": 0,
+  "i": 10,
+  "chars": 65,
+  "a4": {
+   "chars": 65,
+   "client_first_byte_ms": 340.7,
+   "pcm_bytes": 211200,
+   "rid": "80f1addd",
+   "at": "2026-10-29T15:33:25.123Z",
+   "first_chunk_ms": 338.777,
+   "n_chunks": 14,
+   "audio_ms": 4400.0,
+   "cumulative_min_ms": 29.1,
+   "slack_min_ms": 112.3
+  },
+  "a8": {
+   "chars": 65,
+   "client_first_byte_ms": 547.5,
+   "pcm_bytes": 211200,
+   "rid": "6d828fcd",
+   "at": "2026-10-29T15:33:28.741Z",
+   "first_chunk_ms": 545.912,
+   "n_chunks": 7,
+   "audio_ms": 4400.0,
+   "cumulative_min_ms": 142.5,
+   "slack_min_ms": 228.9
+  }
+ },
+ {
+  "round": 0,
+  "i": 11,
+  "chars": 64,
+  "a4": {
+   "chars": 64,
+   "client_first_byte_ms": 320.2,
+   "pcm_bytes": 195840,
+   "rid": "566a39d7",
+   "at": "2026-10-29T15:33:32.024Z",
+   "first_chunk_ms": 318.462,
+   "n_chunks": 13,
+   "audio_ms": 4080.0,
+   "cumulative_min_ms": 34.8,
+   "slack_min_ms": 115.5
+  },
+  "a8": {
+   "chars": 64,
+   "client_first_byte_ms": 558.8,
+   "pcm_bytes": 195840,
+   "rid": "de2e92fe",
+   "at": "2026-10-29T15:33:35.397Z",
+   "first_chunk_ms": 556.686,
+   "n_chunks": 7,
+   "audio_ms": 4080.0,
+   "cumulative_min_ms": -364.9,
+   "slack_min_ms": -188.7
+  }
+ },
+ {
+  "round": 0,
+  "i": 12,
+  "chars": 14,
+  "a4": {
+   "chars": 14,
+   "client_first_byte_ms": 346.4,
+   "pcm_bytes": 72960,
+   "rid": "8006f4cf",
+   "at": "2026-10-29T15:33:39.138Z",
+   "first_chunk_ms": 343.956,
+   "n_chunks": 5,
+   "audio_ms": 1520.0,
+   "cumulative_min_ms": 30.4,
+   "slack_min_ms": 110.9
+  },
+  "a8": {
+   "chars": 14,
+   "client_first_byte_ms": 531.3,
+   "pcm_bytes": 72960,
+   "rid": "fa6de12f",
+   "at": "2026-10-29T15:33:40.593Z",
+   "first_chunk_ms": 529.333,
+   "n_chunks": 3,
+   "audio_ms": 1520.0,
+   "cumulative_min_ms": 151.0,
+   "slack_min_ms": 236.1
+  }
+ },
+ {
+  "round": 0,
+  "i": 13,
+  "chars": 22,
+  "a4": {
+   "chars": 22,
+   "client_first_byte_ms": 321.8,
+   "pcm_bytes": 92160,
+   "rid": "b8d16a5a",
+   "at": "2026-10-29T15:33:41.859Z",
+   "first_chunk_ms": 320.254,
+   "n_chunks": 6,
+   "audio_ms": 1920.0,
+   "cumulative_min_ms": 35.8,
+   "slack_min_ms": 117.4
+  },
+  "a8": {
+   "chars": 22,
+   "client_first_byte_ms": 555.8,
+   "pcm_bytes": 92160,
+   "rid": "52b964a6",
+   "at": "2026-10-29T15:33:43.644Z",
+   "first_chunk_ms": 553.556,
+   "n_chunks": 3,
+   "audio_ms": 1920.0,
+   "cumulative_min_ms": 145.7,
+   "slack_min_ms": 235.8
+  }
+ },
+ {
+  "round": 0,
+  "i": 14,
+  "chars": 79,
+  "a4": {
+   "chars": 79,
+   "client_first_byte_ms": 322.0,
+   "pcm_bytes": 253440,
+   "rid": "a20cd2eb",
+   "at": "2026-10-29T15:33:45.192Z",
+   "first_chunk_ms": 320.251,
+   "n_chunks": 17,
+   "audio_ms": 5280.0,
+   "cumulative_min_ms": 25.6,
+   "slack_min_ms": 109.8
+  },
+  "a8": {
+   "chars": 79,
+   "client_first_byte_ms": 551.7,
+   "pcm_bytes": 253440,
+   "rid": "eeef647e",
+   "at": "2026-10-29T15:33:49.444Z",
+   "first_chunk_ms": 549.759,
+   "n_chunks": 9,
+   "audio_ms": 5280.0,
+   "cumulative_min_ms": 149.7,
+   "slack_min_ms": 234.8
+  }
+ },
+ {
+  "round": 0,
+  "i": 15,
+  "chars": 95,
+  "a4": {
+   "chars": 95,
+   "client_first_byte_ms": 344.4,
+   "pcm_bytes": 295680,
+   "rid": "f38c2bc9",
+   "at": "2026-10-29T15:33:53.343Z",
+   "first_chunk_ms": 343.159,
+   "n_chunks": 20,
+   "audio_ms": 6160.0,
+   "cumulative_min_ms": 36.3,
+   "slack_min_ms": 115.9
+  },
+  "a8": {
+   "chars": 95,
+   "client_first_byte_ms": 533.8,
+   "pcm_bytes": 295680,
+   "rid": "d0eb79ae",
+   "at": "2026-10-29T15:33:58.227Z",
+   "first_chunk_ms": 531.248,
+   "n_chunks": 10,
+   "audio_ms": 6160.0,
+   "cumulative_min_ms": 148.0,
+   "slack_min_ms": 234.5
+  }
+ },
+ {
+  "round": 0,
+  "i": 16,
+  "chars": 107,
+  "a4": {
+   "chars": 107,
+   "client_first_byte_ms": 324.9,
+   "pcm_bytes": 337920,
+   "rid": "932f3933",
+   "at": "2026-10-29T15:34:02.690Z",
+   "first_chunk_ms": 322.896,
+   "n_chunks": 22,
+   "audio_ms": 7040.0,
+   "cumulative_min_ms": 35.3,
+   "slack_min_ms": 116.2
+  },
+  "a8": {
+   "chars": 107,
+   "client_first_byte_ms": 558.7,
+   "pcm_bytes": 337920,
+   "rid": "ed280961",
+   "at": "2026-10-29T15:34:08.173Z",
+   "first_chunk_ms": 556.818,
+   "n_chunks": 11,
+   "audio_ms": 7040.0,
+   "cumulative_min_ms": 149.5,
+   "slack_min_ms": 234.7
+  }
+ },
+ {
+  "round": 0,
+  "i": 17,
+  "chars": 127,
+  "a4": {
+   "chars": 127,
+   "client_first_byte_ms": 346.6,
+   "pcm_bytes": 345600,
+   "rid": "0ee5373a",
+   "at": "2026-10-29T15:34:13.258Z",
+   "first_chunk_ms": 345.065,
+   "n_chunks": 23,
+   "audio_ms": 7200.0,
+   "cumulative_min_ms": 30.4,
+   "slack_min_ms": 111.6
+  },
+  "a8": {
+   "chars": 127,
+   "client_first_byte_ms": 552.2,
+   "pcm_bytes": 345600,
+   "rid": "3d24b6a3",
+   "at": "2026-10-29T15:34:18.888Z",
+   "first_chunk_ms": 550.793,
+   "n_chunks": 12,
+   "audio_ms": 7200.0,
+   "cumulative_min_ms": 141.5,
+   "slack_min_ms": 228.8
+  }
+ },
+ {
+  "round": 1,
+  "i": 0,
+  "chars": 25,
+  "a4": {
+   "chars": 25,
+   "client_first_byte_ms": 322.9,
+   "pcm_bytes": 103680,
+   "rid": "f589bf3e",
+   "at": "2026-10-29T15:34:25.864Z",
+   "first_chunk_ms": 320.504,
+   "n_chunks": 7,
+   "audio_ms": 2160.0,
+   "cumulative_min_ms": 34.6,
+   "slack_min_ms": 116.0
+  },
+  "a8": {
+   "chars": 25,
+   "client_first_byte_ms": 531.6,
+   "pcm_bytes": 103680,
+   "rid": "9854b74f",
+   "at": "2026-10-29T15:34:24.087Z",
+   "first_chunk_ms": 529.785,
+   "n_chunks": 4,
+   "audio_ms": 2160.0,
+   "cumulative_min_ms": 142.0,
+   "slack_min_ms": 227.4
+  }
+ },
+ {
+  "round": 1,
+  "i": 1,
+  "chars": 34,
+  "a4": {
+   "chars": 34,
+   "client_first_byte_ms": 318.9,
+   "pcm_bytes": 126720,
+   "rid": "50f2a2cb",
+   "at": "2026-10-29T15:34:30.023Z",
+   "first_chunk_ms": 316.916,
+   "n_chunks": 9,
+   "audio_ms": 2640.0,
+   "cumulative_min_ms": 34.1,
+   "slack_min_ms": 114.1
+  },
+  "a8": {
+   "chars": 34,
+   "client_first_byte_ms": 547.0,
+   "pcm_bytes": 126720,
+   "rid": "e6b09cf3",
+   "at": "2026-10-29T15:34:27.904Z",
+   "first_chunk_ms": 545.214,
+   "n_chunks": 5,
+   "audio_ms": 2640.0,
+   "cumulative_min_ms": 141.8,
+   "slack_min_ms": 227.9
+  }
+ },
+ {
+  "round": 1,
+  "i": 2,
+  "chars": 29,
+  "a4": {
+   "chars": 29,
+   "client_first_byte_ms": 321.8,
+   "pcm_bytes": 111360,
+   "rid": "6613a120",
+   "at": "2026-10-29T15:34:34.305Z",
+   "first_chunk_ms": 320.134,
+   "n_chunks": 8,
+   "audio_ms": 2320.0,
+   "cumulative_min_ms": -104.1,
+   "slack_min_ms": 112.4
+  },
+  "a8": {
+   "chars": 29,
+   "client_first_byte_ms": 567.7,
+   "pcm_bytes": 111360,
+   "rid": "7485a15c",
+   "at": "2026-10-29T15:34:32.398Z",
+   "first_chunk_ms": 564.939,
+   "n_chunks": 4,
+   "audio_ms": 2320.0,
+   "cumulative_min_ms": 149.5,
+   "slack_min_ms": 235.7
+  }
+ },
+ {
+  "round": 1,
+  "i": 3,
+  "chars": 35,
+  "a4": {
+   "chars": 35,
+   "client_first_byte_ms": 322.3,
+   "pcm_bytes": 122880,
+   "rid": "53f7b516",
+   "at": "2026-10-29T15:34:39.046Z",
+   "first_chunk_ms": 319.85,
+   "n_chunks": 8,
+   "audio_ms": 2560.0,
+   "cumulative_min_ms": 34.9,
+   "slack_min_ms": 117.1
+  },
+  "a8": {
+   "chars": 35,
+   "client_first_byte_ms": 752.9,
+   "pcm_bytes": 122880,
+   "rid": "942c1b88",
+   "at": "2026-10-29T15:34:36.790Z",
+   "first_chunk_ms": 749.68,
+   "n_chunks": 4,
+   "audio_ms": 2560.0,
+   "cumulative_min_ms": 138.6,
+   "slack_min_ms": 228.0
+  }
+ },
+ {
+  "round": 1,
+  "i": 4,
+  "chars": 47,
+  "a4": {
+   "chars": 47,
+   "client_first_byte_ms": 344.7,
+   "pcm_bytes": 149760,
+   "rid": "c7136710",
+   "at": "2026-10-29T15:34:43.791Z",
+   "first_chunk_ms": 342.382,
+   "n_chunks": 10,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 36.6,
+   "slack_min_ms": 117.5
+  },
+  "a8": {
+   "chars": 47,
+   "client_first_byte_ms": 532.6,
+   "pcm_bytes": 149760,
+   "rid": "6a63d57c",
+   "at": "2026-10-29T15:34:41.377Z",
+   "first_chunk_ms": 530.576,
+   "n_chunks": 5,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 145.2,
+   "slack_min_ms": 234.5
+  }
+ },
+ {
+  "round": 1,
+  "i": 5,
+  "chars": 48,
+  "a4": {
+   "chars": 48,
+   "client_first_byte_ms": 344.5,
+   "pcm_bytes": 165120,
+   "rid": "9acb2519",
+   "at": "2026-10-29T15:34:49.207Z",
+   "first_chunk_ms": 343.141,
+   "n_chunks": 11,
+   "audio_ms": 3440.0,
+   "cumulative_min_ms": 31.1,
+   "slack_min_ms": 111.8
+  },
+  "a8": {
+   "chars": 48,
+   "client_first_byte_ms": 552.0,
+   "pcm_bytes": 165120,
+   "rid": "496c11f3",
+   "at": "2026-10-29T15:34:46.543Z",
+   "first_chunk_ms": 550.007,
+   "n_chunks": 6,
+   "audio_ms": 3440.0,
+   "cumulative_min_ms": 144.7,
+   "slack_min_ms": 234.4
+  }
+ },
+ {
+  "round": 1,
+  "i": 6,
+  "chars": 48,
+  "a4": {
+   "chars": 48,
+   "client_first_byte_ms": 345.8,
+   "pcm_bytes": 153600,
+   "rid": "cc1d490e",
+   "at": "2026-10-29T15:34:54.658Z",
+   "first_chunk_ms": 344.375,
+   "n_chunks": 10,
+   "audio_ms": 3200.0,
+   "cumulative_min_ms": 34.2,
+   "slack_min_ms": 116.2
+  },
+  "a8": {
+   "chars": 48,
+   "client_first_byte_ms": 552.9,
+   "pcm_bytes": 153600,
+   "rid": "a3151450",
+   "at": "2026-10-29T15:34:52.176Z",
+   "first_chunk_ms": 551.686,
+   "n_chunks": 5,
+   "audio_ms": 3200.0,
+   "cumulative_min_ms": 145.7,
+   "slack_min_ms": 234.8
+  }
+ },
+ {
+  "round": 1,
+  "i": 7,
+  "chars": 50,
+  "a4": {
+   "chars": 50,
+   "client_first_byte_ms": 347.8,
+   "pcm_bytes": 149760,
+   "rid": "739fb9c0",
+   "at": "2026-10-29T15:34:59.900Z",
+   "first_chunk_ms": 345.559,
+   "n_chunks": 10,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 33.1,
+   "slack_min_ms": 115.4
+  },
+  "a8": {
+   "chars": 50,
+   "client_first_byte_ms": 554.1,
+   "pcm_bytes": 149760,
+   "rid": "f4503c6c",
+   "at": "2026-10-29T15:34:57.455Z",
+   "first_chunk_ms": 551.742,
+   "n_chunks": 5,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 141.8,
+   "slack_min_ms": 232.8
+  }
+ },
+ {
+  "round": 1,
+  "i": 8,
+  "chars": 66,
+  "a4": {
+   "chars": 66,
+   "client_first_byte_ms": 320.7,
+   "pcm_bytes": 168960,
+   "rid": "a4f9d735",
+   "at": "2026-10-29T15:35:05.331Z",
+   "first_chunk_ms": 318.734,
+   "n_chunks": 11,
+   "audio_ms": 3520.0,
+   "cumulative_min_ms": 31.6,
+   "slack_min_ms": 111.3
+  },
+  "a8": {
+   "chars": 66,
+   "client_first_byte_ms": 527.7,
+   "pcm_bytes": 168960,
+   "rid": "764efe29",
+   "at": "2026-10-29T15:35:02.651Z",
+   "first_chunk_ms": 525.672,
+   "n_chunks": 6,
+   "audio_ms": 3520.0,
+   "cumulative_min_ms": 143.1,
+   "slack_min_ms": 235.3
+  }
+ },
+ {
+  "round": 1,
+  "i": 9,
+  "chars": 65,
+  "a4": {
+   "chars": 65,
+   "client_first_byte_ms": 325.1,
+   "pcm_bytes": 218880,
+   "rid": "19d33af2",
+   "at": "2026-10-29T15:35:11.723Z",
+   "first_chunk_ms": 322.458,
+   "n_chunks": 15,
+   "audio_ms": 4560.0,
+   "cumulative_min_ms": 35.6,
+   "slack_min_ms": 117.4
+  },
+  "a8": {
+   "chars": 65,
+   "client_first_byte_ms": 533.3,
+   "pcm_bytes": 218880,
+   "rid": "d6a06436",
+   "at": "2026-10-29T15:35:08.320Z",
+   "first_chunk_ms": 530.615,
+   "n_chunks": 8,
+   "audio_ms": 4560.0,
+   "cumulative_min_ms": 147.4,
+   "slack_min_ms": 235.7
+  }
+ },
+ {
+  "round": 1,
+  "i": 10,
+  "chars": 65,
+  "a4": {
+   "chars": 65,
+   "client_first_byte_ms": 322.4,
+   "pcm_bytes": 211200,
+   "rid": "0bac7b44",
+   "at": "2026-10-29T15:35:18.781Z",
+   "first_chunk_ms": 320.565,
+   "n_chunks": 14,
+   "audio_ms": 4400.0,
+   "cumulative_min_ms": 36.5,
+   "slack_min_ms": 117.4
+  },
+  "a8": {
+   "chars": 65,
+   "client_first_byte_ms": 543.5,
+   "pcm_bytes": 211200,
+   "rid": "3d13dbf5",
+   "at": "2026-10-29T15:35:15.491Z",
+   "first_chunk_ms": 541.173,
+   "n_chunks": 7,
+   "audio_ms": 4400.0,
+   "cumulative_min_ms": 149.1,
+   "slack_min_ms": 234.9
+  }
+ },
+ {
+  "round": 1,
+  "i": 11,
+  "chars": 64,
+  "a4": {
+   "chars": 64,
+   "client_first_byte_ms": 328.9,
+   "pcm_bytes": 195840,
+   "rid": "a221d304",
+   "at": "2026-10-29T15:35:25.502Z",
+   "first_chunk_ms": 327.163,
+   "n_chunks": 13,
+   "audio_ms": 4080.0,
+   "cumulative_min_ms": 32.7,
+   "slack_min_ms": 114.4
+  },
+  "a8": {
+   "chars": 64,
+   "client_first_byte_ms": 554.2,
+   "pcm_bytes": 195840,
+   "rid": "2c0cfed7",
+   "at": "2026-10-29T15:35:22.412Z",
+   "first_chunk_ms": 552.006,
+   "n_chunks": 7,
+   "audio_ms": 4080.0,
+   "cumulative_min_ms": 142.7,
+   "slack_min_ms": 232.4
+  }
+ },
+ {
+  "round": 1,
+  "i": 12,
+  "chars": 14,
+  "a4": {
+   "chars": 14,
+   "client_first_byte_ms": 323.3,
+   "pcm_bytes": 72960,
+   "rid": "0572183a",
+   "at": "2026-10-29T15:35:30.214Z",
+   "first_chunk_ms": 321.435,
+   "n_chunks": 5,
+   "audio_ms": 1520.0,
+   "cumulative_min_ms": 28.5,
+   "slack_min_ms": 110.5
+  },
+  "a8": {
+   "chars": 14,
+   "client_first_byte_ms": 552.2,
+   "pcm_bytes": 72960,
+   "rid": "fe776125",
+   "at": "2026-10-29T15:35:28.922Z",
+   "first_chunk_ms": 550.841,
+   "n_chunks": 3,
+   "audio_ms": 1520.0,
+   "cumulative_min_ms": 142.9,
+   "slack_min_ms": 228.9
+  }
+ },
+ {
+  "round": 1,
+  "i": 13,
+  "chars": 22,
+  "a4": {
+   "chars": 22,
+   "client_first_byte_ms": 333.0,
+   "pcm_bytes": 92160,
+   "rid": "93ee8568",
+   "at": "2026-10-29T15:35:33.203Z",
+   "first_chunk_ms": 331.475,
+   "n_chunks": 6,
+   "audio_ms": 1920.0,
+   "cumulative_min_ms": 26.5,
+   "slack_min_ms": 109.1
+  },
+  "a8": {
+   "chars": 22,
+   "client_first_byte_ms": 553.3,
+   "pcm_bytes": 92160,
+   "rid": "1079d8ae",
+   "at": "2026-10-29T15:35:31.653Z",
+   "first_chunk_ms": 551.86,
+   "n_chunks": 3,
+   "audio_ms": 1920.0,
+   "cumulative_min_ms": 145.9,
+   "slack_min_ms": 233.4
+  }
+ },
+ {
+  "round": 1,
+  "i": 14,
+  "chars": 79,
+  "a4": {
+   "chars": 79,
+   "client_first_byte_ms": 329.0,
+   "pcm_bytes": 253440,
+   "rid": "4edd2928",
+   "at": "2026-10-29T15:35:39.465Z",
+   "first_chunk_ms": 327.091,
+   "n_chunks": 17,
+   "audio_ms": 5280.0,
+   "cumulative_min_ms": 36.6,
+   "slack_min_ms": 117.6
+  },
+  "a8": {
+   "chars": 79,
+   "client_first_byte_ms": 528.1,
+   "pcm_bytes": 253440,
+   "rid": "ec41572f",
+   "at": "2026-10-29T15:35:35.003Z",
+   "first_chunk_ms": 526.043,
+   "n_chunks": 9,
+   "audio_ms": 5280.0,
+   "cumulative_min_ms": -154.9,
+   "slack_min_ms": 228.5
+  }
+ },
+ {
+  "round": 1,
+  "i": 15,
+  "chars": 95,
+  "a4": {
+   "chars": 95,
+   "client_first_byte_ms": 324.1,
+   "pcm_bytes": 295680,
+   "rid": "b15ac00f",
+   "at": "2026-10-29T15:35:48.312Z",
+   "first_chunk_ms": 322.057,
+   "n_chunks": 20,
+   "audio_ms": 6160.0,
+   "cumulative_min_ms": 30.4,
+   "slack_min_ms": 111.4
+  },
+  "a8": {
+   "chars": 95,
+   "client_first_byte_ms": 526.5,
+   "pcm_bytes": 295680,
+   "rid": "25f55f88",
+   "at": "2026-10-29T15:35:43.840Z",
+   "first_chunk_ms": 524.172,
+   "n_chunks": 10,
+   "audio_ms": 6160.0,
+   "cumulative_min_ms": 137.6,
+   "slack_min_ms": 228.1
+  }
+ },
+ {
+  "round": 1,
+  "i": 16,
+  "chars": 107,
+  "a4": {
+   "chars": 107,
+   "client_first_byte_ms": 345.0,
+   "pcm_bytes": 337920,
+   "rid": "93277f55",
+   "at": "2026-10-29T15:35:58.240Z",
+   "first_chunk_ms": 342.879,
+   "n_chunks": 22,
+   "audio_ms": 7040.0,
+   "cumulative_min_ms": 30.6,
+   "slack_min_ms": 111.4
+  },
+  "a8": {
+   "chars": 107,
+   "client_first_byte_ms": 533.5,
+   "pcm_bytes": 337920,
+   "rid": "866905b8",
+   "at": "2026-10-29T15:35:53.194Z",
+   "first_chunk_ms": 531.485,
+   "n_chunks": 11,
+   "audio_ms": 7040.0,
+   "cumulative_min_ms": 146.8,
+   "slack_min_ms": 232.7
+  }
+ },
+ {
+  "round": 1,
+  "i": 17,
+  "chars": 127,
+  "a4": {
+   "chars": 127,
+   "client_first_byte_ms": 326.1,
+   "pcm_bytes": 345600,
+   "rid": "a180c014",
+   "at": "2026-10-29T15:36:08.927Z",
+   "first_chunk_ms": 324.001,
+   "n_chunks": 23,
+   "audio_ms": 7200.0,
+   "cumulative_min_ms": 34.7,
+   "slack_min_ms": 116.0
+  },
+  "a8": {
+   "chars": 127,
+   "client_first_byte_ms": 527.8,
+   "pcm_bytes": 345600,
+   "rid": "989e98e5",
+   "at": "2026-10-29T15:36:03.754Z",
+   "first_chunk_ms": 525.666,
+   "n_chunks": 12,
+   "audio_ms": 7200.0,
+   "cumulative_min_ms": 144.4,
+   "slack_min_ms": 232.1
+  }
+ },
+ {
+  "round": 2,
+  "i": 0,
+  "chars": 25,
+  "a4": {
+   "chars": 25,
+   "client_first_byte_ms": 327.7,
+   "pcm_bytes": 103680,
+   "rid": "7ea0c9d1",
+   "at": "2026-10-29T15:36:14.566Z",
+   "first_chunk_ms": 325.198,
+   "n_chunks": 7,
+   "audio_ms": 2160.0,
+   "cumulative_min_ms": 31.3,
+   "slack_min_ms": 115.2
+  },
+  "a8": {
+   "chars": 25,
+   "client_first_byte_ms": 533.8,
+   "pcm_bytes": 103680,
+   "rid": "4bfa9d5a",
+   "at": "2026-10-29T15:36:16.596Z",
+   "first_chunk_ms": 531.424,
+   "n_chunks": 4,
+   "audio_ms": 2160.0,
+   "cumulative_min_ms": 148.9,
+   "slack_min_ms": 235.4
+  }
+ },
+ {
+  "round": 2,
+  "i": 1,
+  "chars": 34,
+  "a4": {
+   "chars": 34,
+   "client_first_byte_ms": 344.7,
+   "pcm_bytes": 126720,
+   "rid": "b797e663",
+   "at": "2026-10-29T15:36:18.369Z",
+   "first_chunk_ms": 342.395,
+   "n_chunks": 9,
+   "audio_ms": 2640.0,
+   "cumulative_min_ms": 28.9,
+   "slack_min_ms": 112.5
+  },
+  "a8": {
+   "chars": 34,
+   "client_first_byte_ms": 528.8,
+   "pcm_bytes": 126720,
+   "rid": "ccc521fe",
+   "at": "2026-10-29T15:36:20.767Z",
+   "first_chunk_ms": 526.002,
+   "n_chunks": 5,
+   "audio_ms": 2640.0,
+   "cumulative_min_ms": -343.7,
+   "slack_min_ms": 212.0
+  }
+ },
+ {
+  "round": 2,
+  "i": 2,
+  "chars": 29,
+  "a4": {
+   "chars": 29,
+   "client_first_byte_ms": 350.3,
+   "pcm_bytes": 111360,
+   "rid": "a023d22f",
+   "at": "2026-10-29T15:36:23.633Z",
+   "first_chunk_ms": 347.564,
+   "n_chunks": 8,
+   "audio_ms": 2320.0,
+   "cumulative_min_ms": 34.7,
+   "slack_min_ms": 115.8
+  },
+  "a8": {
+   "chars": 29,
+   "client_first_byte_ms": 564.3,
+   "pcm_bytes": 111360,
+   "rid": "1a0a7695",
+   "at": "2026-10-29T15:36:25.814Z",
+   "first_chunk_ms": 561.705,
+   "n_chunks": 4,
+   "audio_ms": 2320.0,
+   "cumulative_min_ms": 139.4,
+   "slack_min_ms": 225.3
+  }
+ },
+ {
+  "round": 2,
+  "i": 3,
+  "chars": 35,
+  "a4": {
+   "chars": 35,
+   "client_first_byte_ms": 323.7,
+   "pcm_bytes": 122880,
+   "rid": "6ea47adf",
+   "at": "2026-10-29T15:36:27.725Z",
+   "first_chunk_ms": 321.807,
+   "n_chunks": 8,
+   "audio_ms": 2560.0,
+   "cumulative_min_ms": 35.5,
+   "slack_min_ms": 116.1
+  },
+  "a8": {
+   "chars": 35,
+   "client_first_byte_ms": 556.4,
+   "pcm_bytes": 122880,
+   "rid": "b520e9da",
+   "at": "2026-10-29T15:36:30.035Z",
+   "first_chunk_ms": 554.373,
+   "n_chunks": 4,
+   "audio_ms": 2560.0,
+   "cumulative_min_ms": 143.3,
+   "slack_min_ms": 230.0
+  }
+ },
+ {
+  "round": 2,
+  "i": 4,
+  "chars": 47,
+  "a4": {
+   "chars": 47,
+   "client_first_byte_ms": 330.6,
+   "pcm_bytes": 149760,
+   "rid": "7b4677c0",
+   "at": "2026-10-29T15:36:32.093Z",
+   "first_chunk_ms": 328.969,
+   "n_chunks": 10,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 28.2,
+   "slack_min_ms": 115.7
+  },
+  "a8": {
+   "chars": 47,
+   "client_first_byte_ms": 527.8,
+   "pcm_bytes": 149760,
+   "rid": "c1c0094b",
+   "at": "2026-10-29T15:36:34.807Z",
+   "first_chunk_ms": 525.859,
+   "n_chunks": 5,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": -141.5,
+   "slack_min_ms": 229.7
+  }
+ },
+ {
+  "round": 2,
+  "i": 5,
+  "chars": 48,
+  "a4": {
+   "chars": 48,
+   "client_first_byte_ms": 323.2,
+   "pcm_bytes": 165120,
+   "rid": "6b610a51",
+   "at": "2026-10-29T15:36:37.780Z",
+   "first_chunk_ms": 321.424,
+   "n_chunks": 11,
+   "audio_ms": 3440.0,
+   "cumulative_min_ms": 34.6,
+   "slack_min_ms": 115.1
+  },
+  "a8": {
+   "chars": 48,
+   "client_first_byte_ms": 547.2,
+   "pcm_bytes": 165120,
+   "rid": "4d57f24a",
+   "at": "2026-10-29T15:36:40.723Z",
+   "first_chunk_ms": 544.991,
+   "n_chunks": 6,
+   "audio_ms": 3440.0,
+   "cumulative_min_ms": 144.5,
+   "slack_min_ms": 234.1
+  }
+ },
+ {
+  "round": 2,
+  "i": 6,
+  "chars": 48,
+  "a4": {
+   "chars": 48,
+   "client_first_byte_ms": 321.8,
+   "pcm_bytes": 153600,
+   "rid": "f92f0e99",
+   "at": "2026-10-29T15:36:43.372Z",
+   "first_chunk_ms": 320.465,
+   "n_chunks": 10,
+   "audio_ms": 3200.0,
+   "cumulative_min_ms": 31.7,
+   "slack_min_ms": 112.1
+  },
+  "a8": {
+   "chars": 48,
+   "client_first_byte_ms": 531.2,
+   "pcm_bytes": 153600,
+   "rid": "4b21bafd",
+   "at": "2026-10-29T15:36:46.131Z",
+   "first_chunk_ms": 529.49,
+   "n_chunks": 5,
+   "audio_ms": 3200.0,
+   "cumulative_min_ms": 141.8,
+   "slack_min_ms": 229.2
+  }
+ },
+ {
+  "round": 2,
+  "i": 7,
+  "chars": 50,
+  "a4": {
+   "chars": 50,
+   "client_first_byte_ms": 328.1,
+   "pcm_bytes": 149760,
+   "rid": "4600a2ec",
+   "at": "2026-10-29T15:36:48.595Z",
+   "first_chunk_ms": 325.646,
+   "n_chunks": 10,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 36.1,
+   "slack_min_ms": 116.5
+  },
+  "a8": {
+   "chars": 50,
+   "client_first_byte_ms": 536.2,
+   "pcm_bytes": 149760,
+   "rid": "cffaca2e",
+   "at": "2026-10-29T15:36:51.306Z",
+   "first_chunk_ms": 534.572,
+   "n_chunks": 5,
+   "audio_ms": 3120.0,
+   "cumulative_min_ms": 148.8,
+   "slack_min_ms": 234.6
+  }
+ },
+ {
+  "round": 2,
+  "i": 8,
+  "chars": 66,
+  "a4": {
+   "chars": 66,
+   "client_first_byte_ms": 341.6,
+   "pcm_bytes": 168960,
+   "rid": "8f9a8990",
+   "at": "2026-10-29T15:36:53.724Z",
+   "first_chunk_ms": 340.262,
+   "n_chunks": 11,
+   "audio_ms": 3520.0,
+   "cumulative_min_ms": 34.6,
+   "slack_min_ms": 114.9
+  },
+  "a8": {
+   "chars": 66,
+   "client_first_byte_ms": 548.3,
+   "pcm_bytes": 168960,
+   "rid": "7800dd3b",
+   "at": "2026-10-29T15:36:56.718Z",
+   "first_chunk_ms": 546.395,
+   "n_chunks": 6,
+   "audio_ms": 3520.0,
+   "cumulative_min_ms": 144.7,
+   "slack_min_ms": 233.8
+  }
+ },
+ {
+  "round": 2,
+  "i": 9,
+  "chars": 65,
+  "a4": {
+   "chars": 65,
+   "client_first_byte_ms": 350.4,
+   "pcm_bytes": 218880,
+   "rid": "8235d679",
+   "at": "2026-10-29T15:36:59.420Z",
+   "first_chunk_ms": 348.958,
+   "n_chunks": 15,
+   "audio_ms": 4560.0,
+   "cumulative_min_ms": 35.8,
+   "slack_min_ms": 116.7
+  },
+  "a8": {
+   "chars": 65,
+   "client_first_byte_ms": 560.7,
+   "pcm_bytes": 218880,
+   "rid": "df92d5ba",
+   "at": "2026-10-29T15:37:03.193Z",
+   "first_chunk_ms": 559.028,
+   "n_chunks": 8,
+   "audio_ms": 4560.0,
+   "cumulative_min_ms": 146.9,
+   "slack_min_ms": 233.8
+  }
+ },
+ {
+  "round": 2,
+  "i": 10,
+  "chars": 65,
+  "a4": {
+   "chars": 65,
+   "client_first_byte_ms": 349.8,
+   "pcm_bytes": 211200,
+   "rid": "1152c3fe",
+   "at": "2026-10-29T15:37:06.618Z",
+   "first_chunk_ms": 347.656,
+   "n_chunks": 14,
+   "audio_ms": 4400.0,
+   "cumulative_min_ms": 30.7,
+   "slack_min_ms": 115.9
+  },
+  "a8": {
+   "chars": 65,
+   "client_first_byte_ms": 532.0,
+   "pcm_bytes": 211200,
+   "rid": "20e83959",
+   "at": "2026-10-29T15:37:10.274Z",
+   "first_chunk_ms": 530.478,
+   "n_chunks": 7,
+   "audio_ms": 4400.0,
+   "cumulative_min_ms": 146.7,
+   "slack_min_ms": 234.6
+  }
+ },
+ {
+  "round": 2,
+  "i": 11,
+  "chars": 64,
+  "a4": {
+   "chars": 64,
+   "client_first_byte_ms": 329.3,
+   "pcm_bytes": 195840,
+   "rid": "116a3e84",
+   "at": "2026-10-29T15:37:13.546Z",
+   "first_chunk_ms": 326.34,
+   "n_chunks": 13,
+   "audio_ms": 4080.0,
+   "cumulative_min_ms": 35.0,
+   "slack_min_ms": 115.9
+  },
+  "a8": {
+   "chars": 64,
+   "client_first_byte_ms": 547.6,
+   "pcm_bytes": 195840,
+   "rid": "b19e533a",
+   "at": "2026-10-29T15:37:16.932Z",
+   "first_chunk_ms": 545.252,
+   "n_chunks": 7,
+   "audio_ms": 4080.0,
+   "cumulative_min_ms": 138.2,
+   "slack_min_ms": 223.6
+  }
+ },
+ {
+  "round": 2,
+  "i": 12,
+  "chars": 14,
+  "a4": {
+   "chars": 14,
+   "client_first_byte_ms": 322.8,
+   "pcm_bytes": 72960,
+   "rid": "02936457",
+   "at": "2026-10-29T15:37:20.030Z",
+   "first_chunk_ms": 320.751,
+   "n_chunks": 5,
+   "audio_ms": 1520.0,
+   "cumulative_min_ms": 35.1,
+   "slack_min_ms": 117.2
+  },
+  "a8": {
+   "chars": 14,
+   "client_first_byte_ms": 554.7,
+   "pcm_bytes": 72960,
+   "rid": "7f09b052",
+   "at": "2026-10-29T15:37:21.459Z",
+   "first_chunk_ms": 552.688,
+   "n_chunks": 3,
+   "audio_ms": 1520.0,
+   "cumulative_min_ms": 149.8,
+   "slack_min_ms": 234.7
+  }
+ },
+ {
+  "round": 2,
+  "i": 13,
+  "chars": 22,
+  "a4": {
+   "chars": 22,
+   "client_first_byte_ms": 327.0,
+   "pcm_bytes": 92160,
+   "rid": "eb9542ed",
+   "at": "2026-10-29T15:37:22.745Z",
+   "first_chunk_ms": 325.001,
+   "n_chunks": 6,
+   "audio_ms": 1920.0,
+   "cumulative_min_ms": 36.0,
+   "slack_min_ms": 116.1
+  },
+  "a8": {
+   "chars": 22,
+   "client_first_byte_ms": 532.3,
+   "pcm_bytes": 92160,
+   "rid": "9a8f97d0",
+   "at": "2026-10-29T15:37:24.532Z",
+   "first_chunk_ms": 530.411,
+   "n_chunks": 3,
+   "audio_ms": 1920.0,
+   "cumulative_min_ms": 149.6,
+   "slack_min_ms": 235.5
+  }
+ },
+ {
+  "round": 2,
+  "i": 14,
+  "chars": 79,
+  "a4": {
+   "chars": 79,
+   "client_first_byte_ms": 344.4,
+   "pcm_bytes": 253440,
+   "rid": "284ad918",
+   "at": "2026-10-29T15:37:26.060Z",
+   "first_chunk_ms": 342.693,
+   "n_chunks": 17,
+   "audio_ms": 5280.0,
+   "cumulative_min_ms": 30.9,
+   "slack_min_ms": 114.9
+  },
+  "a8": {
+   "chars": 79,
+   "client_first_byte_ms": 557.9,
+   "pcm_bytes": 253440,
+   "rid": "6b73ec0d",
+   "at": "2026-10-29T15:37:30.352Z",
+   "first_chunk_ms": 556.425,
+   "n_chunks": 9,
+   "audio_ms": 5280.0,
+   "cumulative_min_ms": 147.1,
+   "slack_min_ms": 233.0
+  }
+ },
+ {
+  "round": 2,
+  "i": 15,
+  "chars": 95,
+  "a4": {
+   "chars": 95,
+   "client_first_byte_ms": 322.2,
+   "pcm_bytes": 295680,
+   "rid": "504cfc0e",
+   "at": "2026-10-29T15:37:34.266Z",
+   "first_chunk_ms": 319.977,
+   "n_chunks": 20,
+   "audio_ms": 6160.0,
+   "cumulative_min_ms": -175.3,
+   "slack_min_ms": 110.2
+  },
+  "a8": {
+   "chars": 95,
+   "client_first_byte_ms": 530.7,
+   "pcm_bytes": 295680,
+   "rid": "0a033641",
+   "at": "2026-10-29T15:37:39.684Z",
+   "first_chunk_ms": 528.489,
+   "n_chunks": 10,
+   "audio_ms": 6160.0,
+   "cumulative_min_ms": 150.7,
+   "slack_min_ms": 235.5
+  }
+ },
+ {
+  "round": 2,
+  "i": 16,
+  "chars": 107,
+  "a4": {
+   "chars": 107,
+   "client_first_byte_ms": 325.1,
+   "pcm_bytes": 337920,
+   "rid": "8dc9c9da",
+   "at": "2026-10-29T15:37:44.170Z",
+   "first_chunk_ms": 322.76,
+   "n_chunks": 22,
+   "audio_ms": 7040.0,
+   "cumulative_min_ms": 22.2,
+   "slack_min_ms": 114.9
+  },
+  "a8": {
+   "chars": 107,
+   "client_first_byte_ms": 532.7,
+   "pcm_bytes": 337920,
+   "rid": "104614b1",
+   "at": "2026-10-29T15:37:49.675Z",
+   "first_chunk_ms": 530.27,
+   "n_chunks": 11,
+   "audio_ms": 7040.0,
+   "cumulative_min_ms": 149.1,
+   "slack_min_ms": 235.8
+  }
+ },
+ {
+  "round": 2,
+  "i": 17,
+  "chars": 127,
+  "a4": {
+   "chars": 127,
+   "client_first_byte_ms": 324.2,
+   "pcm_bytes": 345600,
+   "rid": "eebbc48f",
+   "at": "2026-10-29T15:37:54.734Z",
+   "first_chunk_ms": 322.209,
+   "n_chunks": 23,
+   "audio_ms": 7200.0,
+   "cumulative_min_ms": 35.5,
+   "slack_min_ms": 116.0
+  },
+  "a8": {
+   "chars": 127,
+   "client_first_byte_ms": 557.8,
+   "pcm_bytes": 345600,
+   "rid": "4c9d4b39",
+   "at": "2026-10-29T15:38:00.369Z",
+   "first_chunk_ms": 555.033,
+   "n_chunks": 12,
+   "audio_ms": 7200.0,
+   "cumulative_min_ms": 146.0,
+   "slack_min_ms": 232.0
+  }
+ }
+]

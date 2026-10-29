@@ -350,6 +350,35 @@ worst chunk, not its median. `setup before generation` is FLAT in absolute terms
 (~106-110 ms at every size), so its share grows as the chunk falls: 30 % of
 first-chunk cost at 4 against 19 % at 8 (results 72).
 
+**FROM 291 STEP 2, `chunk_size` 4 WAS TRIED ON THE LIVE VOICE AND PUT BACK, AND
+THE FILE IS NOT WHERE THIS ENTRY SAYS.** Measured on gx10-2, 2026-10-29, 54
+clause pairs interleaved on the live service (results 291 section 6): first
+chunk p50 **325.1 ms at 4 against 543.7 ms at 8**, lower at 4 on 54 of 54 pairs,
+median paired saving **208.7 ms** — the lever is real and larger than results
+78's stand-in figure. The cumulative buffer minimum is **+33.7 ms at 4 against
++144.7 ms at 8** (p10 +25.6 against +129.2), under 50 ms on **54 of 54** pairs at
+4 and on 4 of 54 at 8, and two clauses underran at 4 that did not underrun at 8
+on the same text in the same window. `chunk_size` is **8**.
+Two readings this landing adds to the ones above:
+**A LIVE BEFORE-WINDOW IS WORTH TAKING EVEN WHEN NOTHING CHANGES IN IT.** The
+container's whole life — 639 real clauses, 2026-10-22 to 10-29, every one at
+`steps=8` — gives first chunk p50 560.8 ms (p95 602.3) and **10 underruns**,
+worst −954.2 ms. So the live voice at 8 ALREADY underruns, "any new underrun" is
+a comparison against 1.56 % and not against zero, and the spikes the service
+really produces are an order of magnitude past anything a 25-34 ms cushion
+absorbs. A back-to-back arm saturates the device (85-96 % for the window on
+gx10-2's own 1 Hz record) and drains a DEEP buffer too: its size-8 underrun rate
+was 4/54, 4.7× the live week's. Interleave, and read the paired cushion, not the
+counts.
+**AND `chunk_size` DOES NOT LIVE IN THE CHECKOUT.** The paragraph above says
+`deploy/tts-qwen3-vc/voices.json`; results 119 moved the voice store out of it.
+The unit mounts `~/.local/state/hexapod/tts-voices` at `/config:rw` and serves
+`--voices /config/voices.json`, so **the live file is
+`~/.local/state/hexapod/tts-voices/voices.json`** and the repo copy is a seed
+that no request reads. The hot reload is per request and was observed as 108
+`Hot-reloaded` lines for 108 requests, with `idx=0 steps` equal to the size asked
+for on all 108.
+
    Separately and always audible: **`PAUSE_SENTENCE_MS = 200`
    (`gateway_voice/tts.py:111`, `PAUSE_CLAUSE_MS = 0`)** is real zero PCM
    emitted after every sentence-ending clause (`session.py:2194`), a design
