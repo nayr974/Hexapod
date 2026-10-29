@@ -254,7 +254,9 @@ appended there and the rule line here added or amended. Compacted
   content. A knob's state is read from the RUNNING CHILD (environ, boot
   line, `/health`), never a brief or default, and the restart line prints
   the knobs; the child is the one holding the store, not the `uv run`
-  wrapper. (incidents: task 36 A.6; task 74; task 83 A)
+  wrapper. A `jobs` row's `last_status` is a PAST child's record: whether a
+  job is armed is `/health.mind.jobs.registered` on the running child.
+  (incidents: task 36 A.6; task 74; task 83 A; 303 publish, 2026-10-29)
 - `model_gateway`'s double-encoded count is not a constant; its control is
   `json_type(json)`. A row that REPORTS a mode is not evidence it took
   effect; a mode is proved by the quantity it changes; a counter named as

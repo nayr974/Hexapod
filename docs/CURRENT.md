@@ -7,14 +7,19 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-29 18:56Z)
+## The robot (2026-10-29 21:03Z)
 
-- gx10-1 (Etc/UTC): brain live tree ef19b9d99 since the 17:24:00Z restart; the
-  running child is 3966080 from the 17:50:44Z restart (moved no tree; it
-  published decision 116's floor, `first_clause_min_chars` 21 read back by name
-  from the environ); perception restarted in order each time (child 3966262),
-  275 camera ladder ARMED; 5 WARNING 0 ERROR in each first minute. IN FORCE:
-  decision 116 (first-clause floor 1.0 s), 295 step 2 (`GLANCE_CAP` 9, live and
+- gx10-1 (Etc/UTC): brain live tree 0be721b14 since the 20:39:53Z restart (child
+  4168949; span ef19b9d99..0be721b14, 23 code paths; perception child 4169137
+  by its own `tick_started`; quiet gate OPEN on five clauses), 275 camera
+  ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z; seven voice turns to
+  20:29Z, then silence). IN FORCE: 303 (no second-pass turn when nothing was
+  heard; a clip with no onset bounded at 10 s; the console renders the binding;
+  its first rows ABSENT because he stopped talking, not because he is muted;
+  the phantom shape was 293 of 2,057 second-pass rows all-time, 14.2%), 300
+  (the verdict miner, KNOB OFF: `/health.mind.jobs.registered` lists 20 jobs,
+  `mind_taste` not among them; the `jobs.mind_taste` row's `success` is the
+  dead child's record), decision 116 (first-clause floor 1.0 s), 295 step 2 (`GLANCE_CAP` 9, live and
   inert: 1 open glance; `open_by_budget` first row 17:28:59Z), 293's album leg
   (album by descent, artist by `Shuffle`; its first rows ARRIVING, 0 of 339
   roon rows carry `offered`), 292 (one Roon client per
@@ -31,16 +36,8 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
-- ON ORIGIN, NOT IN FORCE (next restart): 305 (c0c091812: `abandoned`'s definition
-  widened in words, two sites; words only); 303 (ceea84395, LIGHT green: the
-  second pass commits no turn when the streaming pass heard nothing and no VAD
-  frame crossed threshold; a clip with no onset is bounded at 10 s, a MARGIN
-  not a measured bound; the console renders the binding, never "you" from an
-  empty tag); 300 (95575928: the verdict miner's
-  classifier on the decision service, a 15-min job behind
-  `BRAIN_MIND_TASTE_VERDICTS`, default off; a minted verdict is also an
-  opinion; the service is deterministic, so 300's repeat clause is not
-  evidence; verdict floor 0.0). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
+- ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
   2,956 to 1,261 ms p95; TTS first byte flat at 587 ms. His word on the lag is
@@ -78,17 +75,15 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 303 step 4 (HIS ASK: the phantom): ONE gated restart publishing 303 and 300
-   together; the step line names the span and code paths; the first rows as
-   303's step 4 lists them (no second-pass turn with `streaming_chars` 0 after
-   the restart, no capped clip among turns with no onset, the `stt_source`
-   reason rows by count), appended to results 303; 300's knob stays off.
-2. 300's 3.1
+1. 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
-3. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
+3. 303's after-read ONCE HE HAS SPOKEN on child 4168949 (301's 16-row table
+   over the same filter; 303 step 4's four first rows by count), appended to
+   results 303; a tool read, short output.
+4. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
    abandoned, error and timeout 0; 305 moved 7.3's row).
-4. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
+5. 292's RSS read at +24 h on child 4168949 (born 20:39:53Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 
@@ -103,6 +98,9 @@ before arming" binds the brief, not the announce.
 
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
+- TALK TO THE ROBOT (the phantom fix is live since 20:40Z; the after-read needs
+  his voice): a few turns, a mute and an unmute between them as this morning,
+  then his word: any phantom turn? his label in the console?
 - His word, still owed: does speech start sooner since 17:50Z (the rows say the
   worst 5% fell from 3.0 s to 1.3 s on ten replies); does the robot
   keep listening through his quick replies; album and artist play by name.
