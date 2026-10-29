@@ -308,6 +308,31 @@ TRUNCATED_CALL = (
     "({detail}), so nothing ran -- ask for it again"
 )
 
+#: **TASK 290 STEP 3: THE CAP IS SPENT AND THE MODEL IS TOLD SO.**
+#:
+#: On 2026-10-26 the robot spent all eight calls failing to play music and
+#: its reply ended "It won't take the browse path either. One more." There
+#: was no ninth call: `_tool_loop` silently offered no tools on the final
+#: pass, the model answered with what it had, and Ryan was left waiting for
+#: a try that could not happen (results 290 section 1.5, ledger 3127492,
+#: `cap_hit: true`, `final_no_tools: true`). The loop's shape was right --
+#: it asks once more rather than stopping mid-air, which is what RRRobot
+#: never did -- but "no `tools` field" is not a sentence, and a model that
+#: cannot see the cap writes a promise it cannot keep.
+#:
+#: So the final pass carries one message saying the budget is gone. It is a
+#: `user`-role turn, not a system one: it lands after the `tool` results, it
+#: is the shape every chat template on this box already handles, and 102's
+#: directive path is not the place for a per-turn fact. It says what to do
+#: -- finish, and say plainly what did not get done -- because "no tools
+#: left" without that reads as permission to narrate one.
+TOOL_CAP_SPENT = (
+    "[system] You have used all {max_iterations} tool calls for this turn and "
+    "cannot make another one. Finish your reply now with what you already "
+    "have, and if you were part-way through something, say plainly that it "
+    "did not finish rather than promising another try."
+)
+
 #: Task 10 Part D: the longest the paced path sleeps in one go while the
 #: unspoken buffer drains. The wait is re-computed from `SpeechProgress` after
 #: every nap, so this is only how coarse the re-check is, and it is also the
@@ -2658,6 +2683,14 @@ class RunEngine:
                 self._record_tool_call(run, call, result)
             if run.tool_iterations >= self.max_tool_iterations:
                 run.tool_cap_hit = True
+                #: 290 step 3. Appended HERE, with the tool results of the
+                #: iteration that spent the cap, so the final pass's request
+                #: carries it; appending at the top of the next lap would
+                #: race the `not with_tools` return above.
+                run.tool_messages.append(
+                    {"role": "user",
+                     "content": TOOL_CAP_SPENT.format(
+                         max_iterations=self.max_tool_iterations)})
             # A tool that took seconds is not the provider stalling.
             self._arm_watchdog(session, run)
 

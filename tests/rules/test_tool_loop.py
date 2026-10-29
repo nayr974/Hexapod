@@ -494,6 +494,62 @@ async def test_the_cap_is_a_knob(store, clock):
     assert [bool(r.tools) for r in gateway.requests] == [True, True, False]
 
 
+async def test_THE_CAPPED_FINAL_PASS_IS_TOLD_THE_BUDGET_IS_GONE(store, clock):
+    """**TASK 290 STEP 3: HE WAS NEVER TOLD IT HAD FAILED.**
+
+    On 2026-10-26 the robot spent all eight calls failing to play music and
+    its reply ended "It won't take the browse path either. One more." There
+    was no ninth call -- `cap_hit: true`, `final_no_tools: true`, ledger
+    3127492 (results 290 section 1.5) -- and the last thing Ryan heard was
+    the robot about to try again. The loop's shape was right; what was
+    missing is that "no `tools` field" is not a sentence, so a model that
+    cannot see the cap writes a promise it cannot keep.
+
+    The notice rides on the LAST request, after the tool results of the
+    iteration that spent the cap, and it names the number so the model is
+    not told a bound it cannot check.
+    """
+    gateway = ScriptedGateway([[*text("."), call("look", "{}")]])
+    engine, _ = make_engine(store, gateway, clock, echo_registry(),
+                            max_tool_iterations=2)
+    await run_turn(engine)
+
+    final = gateway.requests[-1]
+    assert bool(final.tools) is False
+    last = final.messages[-1]
+    assert last["role"] == "user"
+    assert "all 2 tool calls" in last["content"]
+    assert "did not finish" in last["content"]
+    #: It lands after the tool results, not before them: a notice the model
+    #: reads before the result it is about is a different instruction.
+    assert final.messages[-2]["role"] == "tool"
+
+
+async def test_THE_NOTICE_IS_ABSENT_FROM_EVERY_REQUEST_THAT_STILL_HAS_TOOLS(
+    store, clock
+):
+    """**THE CONTROL, AND IT IS THE HALF THAT COULD GO WRONG QUIETLY.** A
+    notice appended one lap early tells a model with six calls left that it
+    has none, which would cost the robot the tools it still had. Driven on
+    the laps before the cap and on a turn that never reaches it."""
+    gateway = ScriptedGateway([[*text("."), call("look", "{}")]])
+    engine, _ = make_engine(store, gateway, clock, echo_registry(),
+                            max_tool_iterations=3)
+    await run_turn(engine)
+    with_tools = [r for r in gateway.requests if r.tools]
+    assert len(with_tools) == 3
+    for request in with_tools:
+        assert not any("tool calls for this turn" in str(m.get("content") or "")
+                       for m in request.messages)
+
+    #: And a turn that stops asking for tools of its own accord gets none.
+    gateway2 = ScriptedGateway([[*text("."), call("look", "{}")], [*text("done")]])
+    engine2, _ = make_engine(store, gateway2, clock, echo_registry())
+    await run_turn(engine2)
+    assert not any("tool calls for this turn" in str(m.get("content") or "")
+                   for r in gateway2.requests for m in r.messages)
+
+
 @pytest.mark.parametrize(
     ("kind", "expect_error"),
     [("timeout", "timed out after 0.05 s"), ("raises", "RuntimeError: kaboom")],

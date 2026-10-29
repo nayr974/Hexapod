@@ -91,13 +91,24 @@ class FakeAdapter:
         return [{"key": f"search:k{i}", "title": f"{query} {i}", "subtitle": ""}
                 for i in range(limit)]
 
-    def browse_path(self, zone, path, limit=roon.BROWSE_LIST_DEFAULT, *, marks=None):
-        self.calls.append(("browse_path", zone, list(path), limit))
+    #: 293 step 2: `title_filter` and `start` are keyword-only on the real
+    #: adapter and the executor passes BOTH on every call, so the fake takes
+    #: them the same way -- a double one argument behind is how a production
+    #: signature goes unexercised (the `*, writer:` lesson, CLAUDE.md).
+    def browse_path(self, zone, path, limit=roon.BROWSE_LIST_DEFAULT, *,
+                    marks=None, title_filter="", start=0):
+        self.calls.append(("browse_path", zone, list(path), limit,
+                           title_filter, start))
         self._mark(marks)
         rows = [{"key": f"browse:1:b{i}", "title": f"level {i}",
                  "subtitle": "", "hint": "list"} for i in range(min(limit, 3))]
+        if title_filter:
+            rows = [r for r in rows if title_filter.lower() in r["title"].lower()]
+        rows = rows[start:]
         return {"path": [str(x) for x in path], "count": 3,
-                "count_from": "core", "shown": len(rows), "items": rows}
+                "count_from": "core", "shown": len(rows), "items": rows,
+                "start": start, "filter": title_filter,
+                "scanned": 3, "more": False}
 
     def _mark(self, marks):
         if marks is not None and self.retried:
@@ -108,6 +119,25 @@ class FakeAdapter:
     def play_key(self, zone, key):
         self.calls.append(("play_key", zone, key))
         return True
+
+    #: 293: the one-call play. Mirrored with the real signature, keyword-only
+    #: `marks` included, and answering the dict shape the executor spreads
+    #: into its result rather than a bare True -- `play_key`'s bare True is
+    #: the thing 293 replaced.
+    def play_music(self, zone, query, kind, action=roon.ACTION_PLAY_NOW, *,
+                   marks=None):
+        self.calls.append(("play_music", zone, query, kind, action))
+        self._mark(marks)
+        if self.fail == "play_music_unconfirmed":
+            raise roon.PlayUnconfirmedError("sent and not answered")
+        return {"title": f"{query} 0", "subtitle": "an artist",
+                "action": action, "action_state": roon.ACTION_CONFIRMED}
+
+    #: Not a tool's call, but `test_THE_FAKE_ADAPTER_CARRIES_EVERY_METHOD`
+    #: counts every public method on the real class, and `walk_to_actions`
+    #: is public because the one-call play's own arms drive it directly.
+    def walk_to_actions(self, api, opts, zid, hierarchy, title, marks):
+        raise AssertionError("the tools never call the walk directly")
 
     def play_path(self, zone, path):
         self.calls.append(("play_path", zone, list(path)))
@@ -273,7 +303,8 @@ def test_AN_ABSENT_PATH_IS_THE_TOP_OF_THE_LIBRARY_AND_NOT_A_REFUSAL():
     a = FakeAdapter()
     got = call(tools(a)["roon_browse"], zone="Kitchen")
     assert got["ok"] is True and got["path"] == []
-    assert ("browse_path", "Kitchen", [], roon.BROWSE_LIST_DEFAULT) in a.calls
+    assert ("browse_path", "Kitchen", [], roon.BROWSE_LIST_DEFAULT,
+            "", 0) in a.calls
 
 
 def test_THE_RETRY_RIDES_ON_THE_TOOL_ANSWER_OF_BOTH_READ_TOOLS():
@@ -360,7 +391,7 @@ def test_PAIRED_OFFERS_THE_TRANSPORT_AND_THE_TOKEN_IS_READ_PER_BUILD(tmp_path):
     #: SEVEN since 287: `roon_browse` joined the six. The count is asserted
     #: rather than only the membership so a tool arriving or leaving is a red
     #: line here and not a silent change to what the robot is offered.
-    assert "roon_play" in names and "roon_volume" in names and len(names) == 7, names
+    assert "roon_play" in names and "roon_volume" in names and len(names) == 8, names
     assert "roon_browse" in names, names
     assert "roon_status" not in names, (
         "the status tool says transport is unavailable; offering it beside the "

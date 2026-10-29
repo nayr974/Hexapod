@@ -2,15 +2,22 @@
 
 Brief: `docs/tasks/290-the-search-finds-it-and-the-play-does-not-start.md`.
 Serves `docs/architecture/personality.md` section 9 (the hands: the Roon tools).
-Box: gx10-1, steps 1, 2 and 2b, 2026-10-26, this box's clock (`Etc/UTC`).
+Boxes: gx10-1, steps 1, 2 and 2b, 2026-10-26, that box's clock (`Etc/UTC`);
+**gx10-2, step 3, 2026-10-29, section 4 below, this box's clock
+(`America/Vancouver`, UTC where a stamp appears).**
 
-no-row-moved: a read and a record only; no faculty or output of the robot
-changed, and section 9's Roon row already reads LIVE for the SEARCH, which is
-what 286 landed. The play is a separate claim and no row has ever asserted it.
-Step 2b (sections 1.2a, 1.2b and 2b) holds to that too: it took a RULED
-exception on the quiet gate's clause 2 and restarted the brain, which put
-287 in force; no faculty changed, and the flap it was aimed at came back.
-Section 2.12 asks who took that restart: section 2b.6 is the answer.
+**THE `no-row-moved:` FIELD IS WITHDRAWN BY STEP 3, DELIBERATELY AND NOT BY
+OVERSIGHT.** It was correct for steps 1, 2 and 2b: a read and a record only,
+no faculty changed, section 9's Roon row already reading LIVE for the SEARCH
+which is what 286 landed, and the play a separate claim no row had ever
+asserted. Step 2b held to it too -- it took a RULED exception on the quiet
+gate's clause 2 and restarted the brain, which put 287 in force; no faculty
+changed and the flap it was aimed at came back (section 2.12 asks who took
+that restart; section 2b.6 answers). **Step 3 is a BUILD and it moves the
+row**, so the field is removed rather than left standing over a landing it is
+false about: the exemption is a property of the FILE, and a field that was
+true when it was written is the shape results 274 was caught by. The row and
+what moved are in section 4.8.
 
 Provenance: every figure below is MEASURED BY THIS AGENT on gx10-1 unless the
 sentence says otherwise. The store was read read-only
@@ -1523,3 +1530,190 @@ child throughout the watch, so no figure above spans a boot. 287 in force
     carried at the wrong value until it was re-derived. A figure a verdict
     rests on is read from its source in the hour it is used, even -- especially
     -- when the source is my own earlier paragraph.
+
+---
+
+## gx10-2, step 3: the fix, from the reading
+
+2026-10-29, this box (`America/Vancouver`; UTC where a stamp appears).
+Carried in one pass with brief 293, whose own record is
+`docs/results/293-play-music-in-one-call.md`: 293 is the walk's SHAPE (one
+call, the tool surface, the prompt) and this section is its CORRECTNESS (the
+four blind sites, the album verdict, the cap). They landed in one commit on
+one tree and share one receipt, section 4.6.
+
+### 4.0 Premises re-read against origin before anything was built
+
+Origin `9e8080dbe` at the fetch, plus the coordinator's docs-only
+`bfeba902e`. Read in this tree, in this order: CLAUDE.md, `docs/CURRENT.md`,
+brief 293, brief 290 with its 06:26Z amendment, this file's sections 1.3,
+1.4, 1.5, 2.7, 2.8, 2.9 and 2.10, results 292 (its section 1.2's correction
+of where the 600 s clock lives), results 286 and results 287 (its sections
+1.1 and 4.1, the carve-out). `RoonAdapter` was read by symbol in the tree
+rather than from any of those accounts.
+
+**Every premise step 3 was handed held.** The two the amendment names are
+in the source as described (4.1); the level shape in 2.7 is what the code is
+now built against (4.2); 2.8's album verdict is confirmed and is the reason
+the album still does not play (4.3).
+
+### 4.1 THE TWO BLIND SITES THE AMENDMENT NAMES -- AND THERE WERE FOUR
+
+Amendment item 3 named two holes in `play_key`. Both were there, both are
+closed, and fixing them turned up two more of the same family.
+
+| # | site | what it did | now |
+| --- | --- | --- | --- |
+| 1 | `play_key`'s item browse | `api.browse_browse(opts)`, return DISCARDED | `_browse_checked`: a non-mapping is `BrowseTimeoutError` |
+| 2 | `play_key`'s loads | `_load` -> `_load_page(...)[0]`, `answered` dropped | `_load_checked`, which raises on a silent core |
+| 3 | `play_key`'s ACTION browse | return discarded, `return True` regardless | `fire_action` reads it; see 4.4 |
+| 4 | **`search`'s results load** | `_load`, `answered` dropped, `ok: true, results: []` | `_load_checked` |
+
+**Site 4 is new and it is the same fault one line below the fix that was
+built for it.** `search` already checked the CATEGORY page's `answered` --
+256 step 3b put that check in deliberately -- and then loaded the results
+themselves through the wrapper that threw the flag away. So two abandoned
+polls on that last load answered Ryan `ok: true` with an empty result list:
+"we stopped listening" reported as "your library has nothing", which is the
+exact conflation 256 split three ways, surviving one statement later.
+
+**`_load` IS REMOVED, not left beside `_load_checked`.** All four call sites
+wanted the checked one; a second speller of a load that silently eats the
+`answered` flag is how this fault lived at three further sites for a month
+after 256 named it. `test_THE_INSTRUMENT_IS_SEEN_TO_FAIL_THE_OLD_WAY_FIRST`
+asserts `not hasattr(RoonAdapter, "_load")` and drives `_load_page` with a
+silent core to show the `([], False)` the old `[0]` expression destroyed.
+
+**And the positive control, because three new timeouts need one.**
+`test_AN_ANSWERED_EMPTY_LEVEL_AT_play_key_IS_STILL_NOT_A_TIMEOUT` drives an
+ANSWERED empty page through the same code and gets `no_results`. The flag
+keeps two readings apart and both have to survive; calling an answered empty
+page a timeout would be the same conflation pointing the other way.
+
+**287'S CARVE-OUT IS UNTOUCHED AND UNWEAKENED.** Reading an answer is not
+re-reading it. Every browse in `play_key` is still issued exactly once --
+`test_A_RE_READ_IS_NEVER_HANDED_AN_ACTION_TO_RE_ISSUE`, 287's own source
+assertion over the whole method, is green unmodified, and my own arms assert
+the same absence through an AST-based pin.
+
+### 4.2 THE WALK IS NOW BUILT AGAINST THE LEVELS THE CORE OFFERS
+
+Section 2.7's three agreeing runs are transcribed into
+`tests/rules/test_roon_music_skill.py` as `SEARCH_PAGE`, `TRACKS_LEVEL_1`,
+`TRACK_LEVEL_2`, `TRACK_ACTIONS`, `ALBUMS_LEVEL_1` and `ALBUM_LEVEL_2` --
+item for item, hints included. `RoonAdapter.walk_to_actions` descends by the
+shape those pages measured (a single item repeating the one just entered, or
+a single `action_list`) and never by a position or a depth; the actions are
+chosen **by TITLE**, case-insensitively, and the chosen title comes back on
+the answer and so onto the `tool_call` row. `Play Now` sat at index 0 in all
+three runs, which is exactly why the title and not the index is matched.
+
+### 4.3 THE ALBUM VERDICT IS CONFIRMED, AND IT IS WHY THE HEADLINE CASE
+STILL DOES NOT PLAY
+
+Section 2.8 read `play_key` against the three runs and found the track shape
+lines up and the album shape does not. That holds against the code as it now
+stands, and the one-call path inherits it: **an album's level below its
+repeat is ABSENT from the record** (2.10), so the walk refuses there with
+`action_missing` naming every title and hint the level did offer, rather than
+guessing which item to enter.
+
+2.10's point 3 is why guessing is not an option: if that level is the album's
+TRACKS, entering the first one and playing it answers "play the album" with
+one song -- music nobody asked for.
+`test_A_LEVEL_THAT_IS_NOT_THE_MEASURED_REPEAT_IS_NEVER_ENTERED` drives that
+fixture and asserts the walk stops.
+
+**The refusal is the instrument 2.10 asks for.** Its error string carries the
+unread page, so the first album ask on the live robot writes that measurement
+into its own `tool_call` row -- no probe run, no further click. Said plainly:
+**`type="album"` does not play today.** It fails in ONE call instead of nine,
+it names what it found and where it stopped, and it records the level that
+would fix it. Results 293 part 4 is the full account.
+
+### 4.4 A FIFTH THING, WHICH THE BRIEF DID NOT NAME AND THE RECORD SHOWS
+
+`play_key` ended `api.browse_browse({...}); return True`. The action's answer
+was discarded, so `ok: true` meant "a browse was sent", not "the core
+played" -- which is section 1.5's robot saying "Found them. Starting it."
+into a room where nothing started. `fire_action` reads that answer now:
+`confirmed` when the core replied, `unconfirmed` when the poll expired, and
+an unconfirmed action is its own refusal (`play_unconfirmed`) that latches
+the zone against a blind second attempt. The design, including what the latch
+does NOT claim, is results 293 part 3.1; it is named here because the row
+that will show it is a `roon_play` row.
+
+### 4.5 THE SPENT CAP NOW SAYS SO (amendment item 3, second half)
+
+Section 1.5: the reply ended "One more", the cap was eight, the ninth call
+could not happen, and he was never told. `_tool_loop`'s shape was right --
+it issues one more request with no `tools` field rather than stopping
+mid-air, which is what RRRobot never did -- but "no `tools` field" is not a
+sentence, and a model that cannot see the cap writes a promise it cannot
+keep.
+
+`brain/src/brain/turn/engine.py` gains `TOOL_CAP_SPENT`, appended to
+`run.tool_messages` at the moment `tool_cap_hit` is set, so it rides on the
+final pass's request after that iteration's tool results. It names the
+number. Two arms:
+`test_THE_CAPPED_FINAL_PASS_IS_TOLD_THE_BUDGET_IS_GONE` (the notice is last,
+after a `tool` message, on the request with no tools) and
+`test_THE_NOTICE_IS_ABSENT_FROM_EVERY_REQUEST_THAT_STILL_HAS_TOOLS` -- the
+control, and the half that could go wrong quietly: a notice appended one lap
+early tells a model with calls left that it has none.
+
+### 4.6 Gates, mode, route and the receipt
+
+RECEIPT_BLOCK_4_6
+
+### 4.7 WHAT STEP 3 COULD NOT DO, AND WHO OWNS EACH
+
+- **Prove a play.** No call of any kind went to Ryan's core from gx10-2;
+  there is no core on this box, and a play is not a read. The one-call path
+  is UNVERIFIED IN PRODUCTION. Owner: gx10-1's publish, then Ryan's own ask.
+  The read it settles is listed in results 293 part 7.
+- **Capture the album's action level.** The probe, the token and the core are
+  gx10-1's. Owner: gx10-1, 2.10's two-line change -- or the live robot, which
+  now records it on the first album ask.
+- **Per-zone volume defaults** (293 step 3). Absent from every reading:
+  `roon_volume` has no row all-time (section 1.4's family census).
+  `VOLUME_DEFAULTS_OBSERVED` is `{}` and nothing was invented. Owner: Ryan's
+  word, or a reading after he uses it once.
+- **The publish and the restart.** gx10-1's, and it rides with 292 and 288.
+
+### 4.8 `docs/architecture/personality.md`
+
+Section 9's **Roon play** row is MOVED: the clause appended to it names this
+landing (290 step 3 and 293 together, gx10-2, 2026-10-29, IN THE TREE and NOT
+YET LIVE), the one-call tool, the four sites `library` was wearing, the
+measured level shape, the album's absent level and the latch. No other row
+changed and none was dropped: nothing here touches the mind, the social
+layer, perception's outputs, the body's expression or the console. The
+audit's `Dated` line reads 2026-10-29, this landing's date.
+
+### 4.9 Faults of my own, in step 3
+
+16. **I let 287's pin red me on a docstring and my first instinct was to
+    change the pin.** `test_A_RE_READ_IS_NEVER_HANDED_AN_ACTION_TO_RE_ISSUE`
+    greps `play_key`'s SOURCE for `read_twice`, and my new docstring
+    explained why the re-reader is kept out of it. I reworded my prose and
+    left 287's arm alone, which is the right order, but the shape is a real
+    defect in the pin and is written up in results 293 part 9.2 rather than
+    fixed inside another task's test.
+17. **I nearly built the album descent off section 2.8's own sentence.**
+    "What is missing is ... one more descent for the album shape" reads as an
+    instruction until the next sentence ("that level is ABSENT from this
+    record") and 2.10 point 3 are read with it. A results file's diagnosis is
+    not a measurement of the thing it diagnoses, and I was one edit from
+    treating it as one.
+18. **The latch is machinery for a state with no observations.** No
+    `roon_play` row in the record is an unconfirmed action, and that is
+    because the state was UNREPORTABLE before `fire_action` read the answer,
+    not because it never happened. Filed as an instrument ARRIVING: its first
+    count means nothing until a window exists in which it could have been
+    non-zero.
+19. **I ran the whole suite by hand before the receipt and it is not a
+    gate.** 10,701 passed, 32 skipped, 1 xfailed in 675 s at 02:2xZ, with the
+    four-src `PYTHONPATH` and `UV_PROJECT_ENVIRONMENT` set. It is recorded as
+    what it is -- a hand run that caught collateral early -- and the verdict
+    this landing rests on is the receipt in 4.6.

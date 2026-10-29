@@ -126,6 +126,30 @@ class RoonProbe:
 #: `integrations.env` as `ROON_CORE`, beside the address it needs.
 MUSIC_ZONE_KEY = "MUSIC_ZONE"
 ZONE_DEFAULT = "Office"
+#: **HIS ZONES, READ OFF THE TOOL'S OWN ANSWER AND NOT TYPED** (293 step 3).
+#: `roon_zones` row 1028 at 2026-10-26T05:58:28.715Z, quoted in results 290
+#: section 1.6: `Office` stopped, `Bedroom` paused, `Living Room` paused,
+#: `HD800` stopped. That is the core answering, through the robot's own tool,
+#: and it is the only reading of his zone set this repository holds.
+#:
+#: **DECLARED HERE SO THE PROMPT AND THE CODE HAVE ONE OWNER.** The names go
+#: into `prompts/TOOLS.md` so the model need not spend a call learning them,
+#: and `tests/rules/test_roon_music_skill.py` asserts the two agree; a prompt
+#: that quietly drifts from the measurement is a second speller.
+#:
+#: **IT IS A READING WITH A DATE, NOT A FIXTURE.** A renamed zone makes this
+#: stale, and the prompt says so and sends the model to `roon_zones`;
+#: `resolve_zone` already refuses an unknown name with the live candidates
+#: named, so the stale case costs a legible refusal and never a wrong room.
+ZONES_OBSERVED = ("Office", "Bedroom", "Living Room", "HD800")
+#: **AND THE PER-ZONE VOLUME DEFAULTS BRIEF 293 ASKS FOR ARE ABSENT.** Not
+#: zero and not "the same everywhere": no reading in `docs/results/` or
+#: `bench/` carries a volume for any zone, `roon_volume` has never been
+#: called (results 290 section 1.4 counts the family: `roon_transport` 1 row,
+#: `roon_volume` none at all), and `VOLUME_CAP_DEFAULT` is a ceiling we chose,
+#: not a level he set. Writing one in would be inventing his taste, so the
+#: prompt carries the cap and no defaults, and the reading is owed.
+VOLUME_DEFAULTS_OBSERVED: dict[str, int] = {}
 ZONE_ANY = "any"
 
 #: s22: "subprocess timeout 30 s". There is no subprocess here; this is the cap
@@ -413,6 +437,75 @@ BROWSE_OFFERED_MAX = 20
 #: them, which is what makes "read-only" a property of the code and not of the
 #: tool's description.
 PLAYING_HINTS = frozenset({"action", "action_list"})
+
+#: ==========================================================================
+#: TASKS 290 STEP 3 AND 293: ONE CALL FROM A QUERY TO A PLAYING TRACK.
+#: ==========================================================================
+#:
+#: **THE LEVEL SHAPE IS MEASURED, NOT DESIGNED** (results 290 section 2.7,
+#: gx10-1's `probe_play_walk.py` against Ryan's own core, three runs agreeing
+#: item for item). From a search page, entering a category heading gives the
+#: results; entering a RESULT gives a one-item level that REPEATS the item
+#: just entered rather than showing its contents; entering THAT gives the
+#: actions. So for a track the actions sit at level 3 and carry the titles
+#: `Play Now`, `Add Next`, `Queue`, `Start Radio`, all hint `action`.
+#:
+#: **THE ONE SHAPE THE RECORD DOES NOT HOLD IS THE ALBUM'S** (results 290
+#: sections 2.8 and 2.10). An album's repeated item is still hint `list`
+#: after two descents and the probe stopped there by its own hard line, so
+#: what an album offers below that is ABSENT -- not empty, not zero: the core
+#: was never asked. The walk below therefore does not guess it. It descends
+#: while the core keeps handing back the SAME item, which is the measured
+#: shape and is read-only navigation, and refuses with `action_missing`
+#: naming every title and hint the level did offer the moment the page stops
+#: looking like that. **That refusal is also the instrument**: the first real
+#: album ask writes the missing page into its own `tool_call` row, which is
+#: what 2.10 asks a further probe run for.
+ACTION_PLAY_NOW = "Play Now"
+#: The action titles read off Ryan's core at level 3 (results 290 section
+#: 2.7, all four hint `action`). Declared so the tool's schema offers the
+#: core's own words rather than ours, and MATCHED BY TITLE and never by
+#: position: `Play Now` was at index 0 in all three runs, so a position would
+#: work today, and a position that happens to be right is the fault 221 took
+#: out of the zone pick.
+ACTION_TITLES_OBSERVED = (ACTION_PLAY_NOW, "Add Next", "Queue", "Start Radio")
+#: **THE DESCENT BOUND, DERIVED FROM THE RECORD AND NOT CHOSEN.** From the
+#: search result item: 2 descents reach a TRACK's actions (the repeat, then
+#: the actions -- results 290 section 2.7, measured three times). Results
+#: 290 section 2.10 enumerates exactly two further levels an ALBUM may need
+#: before its actions appear (its points 1 and 2, "level 3" and "level 4"),
+#: and no measurement says there are more. 2 + 2 = 4, and a core that wants
+#: a fifth gets `action_missing` with its page on the row rather than an
+#: unbounded walk -- which is how the missing measurement arrives.
+PLAY_DESCENT_MAX = 4
+
+#: **THREE STATES FOR THE ONE CALL THAT IS NOT A READ**, and they were two.
+#: `play_key` ended `api.browse_browse({...}); return True` -- the action's
+#: answer discarded -- so "the core took it" and "we stopped listening" were
+#: one `ok: true`. An ambiguous play is worse than a slow one: the robot
+#: cannot tell whether to try again, and trying again is a second play.
+#:
+#:   `confirmed`    the core answered the action browse. It took it.
+#:   `unconfirmed`  the poll expired. The core MAY have played. This is NOT
+#:                  `ok` and NOT a plain `timeout`, because a timeout on a
+#:                  read costs nothing and this one may have started music.
+#:
+#: There is no third value here because there is no third thing the call can
+#: do; the third state of the SURFACE is "no action was ever fired", which is
+#: every other refusal below and is why they are separate slugs.
+ACTION_CONFIRMED = "confirmed"
+ACTION_UNCONFIRMED = "unconfirmed"
+ACTION_STATES = (ACTION_CONFIRMED, ACTION_UNCONFIRMED)
+#: **THE LATCH, WHICH IS WHAT "DESIGN FOR THE DISTINCTION" MEANS HERE.** An
+#: unconfirmed action arms the zone: the next play into that zone is REFUSED
+#: until something reads what the zone is doing. The discriminator is
+#: `roon_now_playing`, which is a read of the client's zone subscription and
+#: costs no browse, and calling it clears the latch. The subscription can lag
+#: the core, so the latch does not claim to answer the question -- it stops
+#: the robot answering it by guessing, and the refusal's words send the
+#: question to the person in the room, whose ears are the ground truth.
+UNCONFIRMED_LINE = ("that was sent and the core did not answer -- it may be "
+                    "playing already; check before sending it again")
 
 #: The third status, beside reachable and unreachable. The core answers and
 #: the extension is not enabled, which is neither "working" nor "down" and
@@ -993,6 +1086,31 @@ def read_twice(call: Any, opts: Mapping[str, Any],
     return None
 
 
+def fire_action(call: Any, opts: Mapping[str, Any]) -> str:
+    """Browse ONE item whose hint is `action`. That browse IS the play. 293.
+
+    **ISSUED ONCE, READ ONCE, AND NEVER ROUTED THROUGH `read_twice`.** 287's
+    carve-out in one function so there is one place to point a source
+    assertion at: re-issuing a browse whose first attempt may already have
+    reached the core would be a second play, which is the failure 221 built
+    the stale-key refusal to prevent. There is nothing to re-read either --
+    `roonapi`'s `_request` deletes its pending entry when the poll expires
+    (results 287 section 1.1, read at the installed source), so a second
+    reading is necessarily a second REQUEST.
+
+    **AND THE ANSWER IS READ, WHICH IS THE WHOLE POINT.** `play_key` threw it
+    away and returned `True`, so the robot said "Starting it" with no idea
+    whether anything had started (results 290 sections 1.3 and 1.5, where it
+    said exactly that and nothing played). Returns `ACTION_CONFIRMED` when
+    the core answered this browse and `ACTION_UNCONFIRMED` when the poll
+    expired -- the one state where "the core never got it" and "the core got
+    it and played" cannot be told apart from here, named rather than folded
+    into either.
+    """
+    answer = call(dict(opts))
+    return ACTION_CONFIRMED if isinstance(answer, Mapping) else ACTION_UNCONFIRMED
+
+
 def _level_count(answer: Mapping[str, Any] | None) -> int | None:
     """`list.count` off a browse answer, or None when the core did not say.
 
@@ -1041,6 +1159,12 @@ class RoonAdapter:
         self._owned = False
         #: zone id -> the generation of the last search issued for it.
         self._search_gen: dict[str, int] = {}
+        #: 293: zone NAME -> what was fired into it and never confirmed.
+        #: Keyed by the name the tools resolve and pass, because that is the
+        #: key `now_playing` -- the read that clears it -- is given too, and
+        #: two spellings of one key is how a latch gets set and never
+        #: cleared. Empty is the ordinary state; a present entry is a refusal.
+        self._unconfirmed: dict[str, str] = {}
 
     def connect(self) -> Any:
         """The live client, built once. Raises if the library is absent.
@@ -1124,6 +1248,17 @@ class RoonAdapter:
         return [z["zone"] for z in self.zones() if z["zone"]]
 
     def now_playing(self, zone: str) -> dict[str, Any] | None:
+        """What the zone is doing, off the client's zone subscription.
+
+        **IT IS ALSO THE DISCRIMINATOR FOR AN UNCONFIRMED PLAY (293), AND
+        THAT IS WHY IT CLEARS THE LATCH.** After an action the core did not
+        answer, a play into this zone refuses until something looks; this is
+        the look. It is cleared whether or not the zone says it is playing,
+        because the latch's job is to force the look, not to grade it -- the
+        subscription can lag the core, so the answer here is evidence and not
+        a verdict, and the person in the room is the ground truth.
+        """
+        self._unconfirmed.pop(zone, None)
         for row in self.zones():
             if row["zone"] == zone:
                 return {"state": row["state"], "title": row["title"],
@@ -1259,7 +1394,17 @@ class RoonAdapter:
             raise BrowseTimeoutError(
                 f"the core did not answer the browse into {want!r} in "
                 f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
-        rows = self._load(api, zid, count=max(1, int(limit)), marks=marks)
+        #: **290 STEP 3: THE FOURTH SITE OF THE SAME FAULT, FOUND WHILE
+        #: FIXING THE THIRD.** This was `self._load(...)`, which drops
+        #: `_load_page`'s `answered`, so a core that abandoned the poll on
+        #: THIS load -- the one that reads the results themselves -- returned
+        #: `[]` and the tool answered `ok: true, results: []`. "We stopped
+        #: listening" reported as "your library has nothing", one line below
+        #: the three-way split 256 built to stop exactly that. The page above
+        #: it was already checked; this one was not.
+        rows = self._load_checked(api, zid, count=max(1, int(limit)),
+                                  marks=marks,
+                                  what=f"the {want!r} results")
         out: list[dict[str, str]] = []
         for item in rows[:max(1, int(limit))]:
             key = item.get("item_key")
@@ -1272,7 +1417,8 @@ class RoonAdapter:
 
     def browse_path(self, zone: str, path: Sequence[str],
                     limit: int = BROWSE_LIST_DEFAULT,
-                    *, marks: BrowseMarks | None = None) -> dict[str, Any]:
+                    *, marks: BrowseMarks | None = None,
+                    title_filter: str = "", start: int = 0) -> dict[str, Any]:
         """**LOOK, WITHOUT PLAYING.** Task 287, and it is the tool that was missing.
 
         On 2026-10-26 the robot's `artist` search timed out twice, it said
@@ -1340,29 +1486,64 @@ class RoonAdapter:
                     f"{str(element)!r} in {BROWSE_ATTEMPTS} readings "
                     f"({BROWSE_CEILING_S:g} s)")
             total = _level_count(answer)
-        items, answered = self._load_page(
-            api, {**base, "offset": 0, "count": BROWSE_PAGE}, marks)
-        if not answered:
-            raise BrowseTimeoutError(
-                f"the core did not answer the listing of that level in "
-                f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+        #: **293 STEP 2: `start` AND A TITLE FILTER, BECAUSE 3,000 ARTISTS IS
+        #: NOT A PAGE FROM THE TOP.** The scan begins at `start` and pages
+        #: against the CORE's own count exactly as `_find_on_level` does --
+        #: the bound comes from the data, never from a number chosen here --
+        #: and it stops as soon as `limit` rows have matched. `scanned` and
+        #: `more` ride on the answer so a filter that ran out of scan before
+        #: it ran out of level cannot read as "that is all there is", which
+        #: is the same fault `count`/`shown` was split to prevent.
+        want = str(title_filter).strip().lower()
+        began = max(0, int(start))
+        offset = began
+        pages = 1 if total is None else max(
+            1, (max(0, int(total)) - began + BROWSE_PAGE - 1) // BROWSE_PAGE)
         rows: list[dict[str, str]] = []
-        for item in items[:max(1, int(limit))]:
-            key = item.get("item_key")
-            if not key:
-                continue
-            rows.append({"key": f"{BROWSE_HIERARCHY}:{gen}:{key}",
-                         "title": str(item.get("title") or ""),
-                         "subtitle": str(item.get("subtitle") or ""),
-                         "hint": str(item.get("hint") or "")})
+        scanned = 0
+        more = False
+        for _ in range(pages):
+            items, answered = self._load_page(
+                api, {**base, "offset": offset, "count": BROWSE_PAGE}, marks)
+            if not answered:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the listing of that level in "
+                    f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+            for item in items:
+                scanned += 1
+                key = item.get("item_key")
+                title = str(item.get("title") or "")
+                if not key or (want and want not in title.lower()):
+                    continue
+                if len(rows) >= max(1, int(limit)):
+                    more = True
+                    break
+                rows.append({"key": f"{BROWSE_HIERARCHY}:{gen}:{key}",
+                             "title": title,
+                             "subtitle": str(item.get("subtitle") or ""),
+                             "hint": str(item.get("hint") or "")})
+            if more or len(items) < BROWSE_PAGE:
+                break
+            offset += BROWSE_PAGE
+            #: Only a FILTER has a reason to read a second page: without one
+            #: the first `limit` rows of the level are the answer and a
+            #: second `browse_load` is a round trip for nothing.
+            if not want:
+                more = more or scanned < (total or scanned)
+                break
         #: **`count` IS THE CORE'S, `shown` IS OURS, AND THEY ARE NOT ONE
         #: NUMBER.** "20" beside a level of 4,312 artists and "20" beside a
         #: level of 20 read identically if only one is published, and the
         #: model would answer "that is all of them" for the first.
         return {"path": [str(x) for x in path],
-                "count": len(items) if total is None else total,
+                #: `scanned` and not the last page's length: with a filter
+                #: the walk may have read several pages, and the count of
+                #: the level is not the count of the page it stopped on.
+                "count": scanned if total is None else total,
                 "count_from": "us" if total is None else "core",
-                "shown": len(rows), "items": rows}
+                "shown": len(rows), "items": rows,
+                "start": began, "filter": str(title_filter),
+                "scanned": scanned, "more": more}
 
     @classmethod
     def _find_on_level(cls, api: Any, base: Mapping[str, Any], element: Any,
@@ -1422,6 +1603,171 @@ class RoonAdapter:
         rest = len([t for t in titles if t]) - len(named)
         return ", ".join(named) + (f", and {rest} more" if rest > 0 else "")
 
+    def _check_latch(self, zone: str) -> None:
+        """Refuse a play into a zone holding an unconfirmed one. 293."""
+        held = self._unconfirmed.get(zone)
+        if held:
+            raise PlayUnconfirmedError(
+                f"{held!r} was already sent to {zone!r} and the core did not "
+                f"answer it; {UNCONFIRMED_LINE}. Read what the zone is "
+                f"playing before sending another")
+
+    def _fire(self, zone: str, api: Any, opts: Mapping[str, Any],
+              item: Mapping[str, Any], what: str) -> str:
+        """Fire one action and record an unconfirmed one against the zone."""
+        state = fire_action(api.browse_browse,
+                            {**opts, "item_key": item.get("item_key")})
+        if state == ACTION_UNCONFIRMED:
+            self._unconfirmed[zone] = what
+        else:
+            self._unconfirmed.pop(zone, None)
+        return state
+
+    def walk_to_actions(self, api: Any, opts: Mapping[str, Any],
+                        zid: Any, hierarchy: str, title: str,
+                        marks: BrowseMarks) -> list[dict[str, Any]]:
+        """Descend from a search result to the level that holds its actions.
+
+        **EVERY CALL HERE IS A READ AND EVERY ONE IS READ TWICE** (287): a
+        browse into a `list` or an `action_list` navigates and a `browse_load`
+        is a pure read of the level the session already stands on, so
+        re-issuing either cannot start anything. No item whose hint is
+        `action` is browsed in this method at all -- it RETURNS them and
+        `fire_action` is the only thing that takes one, once.
+
+        **THE DESCENT RULE IS THE MEASURED SHAPE AND NOT A DEPTH.** Results
+        290 section 2.7: entering a search result gives a one-item level that
+        REPEATS the item entered, and entering the repeat gives the actions.
+        So this descends while the level is that repeat -- one item, the
+        title it just entered -- or a single `action_list`, and stops the
+        moment the page is anything else. An album's level below the repeat
+        is ABSENT from the record (2.10), so a page with a different shape is
+        `action_missing` carrying every title and hint it did offer, which
+        puts the unread page on the `tool_call` row rather than guessing
+        which of its items to enter. Entering the wrong one would play a
+        track when he asked for an album, which is music nobody asked for.
+        """
+        seen = str(title)
+        for _ in range(PLAY_DESCENT_MAX):
+            if read_twice(api.browse_browse, opts, marks) is None:
+                raise BrowseTimeoutError(
+                    f"the core did not answer the browse into {seen!r} in "
+                    f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
+            items = self._load_checked(
+                api, zid, hierarchy=hierarchy,
+                item_key=opts.get("item_key"), session=str(zid), marks=marks,
+                what=seen)
+            actions = [i for i in items
+                       if str(i.get("hint") or "") == "action"]
+            if actions:
+                return actions
+            if len(items) != 1:
+                raise ActionMissingError(
+                    f"the core offered no actions under {seen!r}: "
+                    f"{self._shape(items)}")
+            only = items[0]
+            hint = str(only.get("hint") or "")
+            repeat = (str(only.get("title") or "").strip().lower()
+                      == seen.strip().lower())
+            if hint != "action_list" and not repeat:
+                raise ActionMissingError(
+                    f"the core offered no actions under {seen!r}: "
+                    f"{self._shape(items)}")
+            opts = {**opts, "item_key": only.get("item_key")}
+            seen = str(only.get("title") or seen)
+        raise ActionMissingError(
+            f"the core kept handing back {seen!r} for {PLAY_DESCENT_MAX} "
+            f"descents without offering an action")
+
+    @staticmethod
+    def _shape(items: Sequence[Mapping[str, Any]]) -> str:
+        """A level's titles WITH their hints, bounded, remainder counted.
+
+        `_offered` drops the hint, and the hint is the whole question here
+        (results 290 section 2.7: the hint is a property of the category, so
+        43 of 43 albums are `list` and 43 of 43 tracks are `action_list`).
+        A refusal that names titles without hints cannot be read back into
+        the shape of the page.
+        """
+        named = [f"{str(i.get('title') or '')!r} (hint "
+                 f"{str(i.get('hint') or '')!r})" for i in items]
+        if not named:
+            return "(nothing)"
+        rest = len(named) - BROWSE_OFFERED_MAX
+        return ", ".join(named[:BROWSE_OFFERED_MAX]) + (
+            f", and {rest} more" if rest > 0 else "")
+
+    def play_music(self, zone: str, query: str, kind: str,
+                   action: str = ACTION_PLAY_NOW,
+                   *, marks: BrowseMarks | None = None) -> dict[str, Any]:
+        """**SEARCH, DESCEND AND ACT, IN ONE CALL AND ONE BROWSE SESSION.** 293.
+
+        RRRobot's skill did this (`roon play "<zone>" "<query>" --type album
+        --action "Play Now"`) and 221's redesign put the loop in the MODEL
+        instead: search, read, descend, act, four tool calls that can each
+        time out, around a key that may be stale by the time it is used.
+        Ryan watched the cost on 2026-10-26 -- nine calls in one turn, the
+        cap spent, and the reply ending on "One more" (results 290 section
+        1.5). This is the parity brief 215 named and 221 lost.
+
+        **AND THE KEY NEVER LEAVES THE CALL, SO THE STALE CASE IS NOT
+        REACHABLE FROM HERE.** The generation `search` issues is the current
+        one for the whole walk, because nothing else can search this zone in
+        between: the one failure 221's refusal exists to catch is a failure
+        of the two-call shape.
+
+        **ONE CALL IS NOT ONE ROUND TRIP, AND 287 IS NOT RELAXED FOR IT.**
+        Every read inside -- the search's browses and loads, each descent's
+        browse, each level's load -- is read twice before it is given up on.
+        The ACTION is issued exactly once by `fire_action` and is never
+        routed through the re-reader, which is the carve-out 287 pinned by a
+        source assertion: fewer tool calls, not fewer guarantees.
+
+        Returns the chosen item, the action title fired, and `action_state`
+        (`confirmed` or `unconfirmed`). It does not return a bare `True`:
+        that was `play_key`'s answer and it was the same word for "the core
+        took it" and "we never heard back".
+        """
+        marks = BrowseMarks() if marks is None else marks
+        self._check_latch(zone)
+        found = self.search(zone, query, kind, 1, marks=marks)
+        if not found:
+            #: `search` raises for every failure it can name, so an empty
+            #: list here is the core answering with a heading and no rows
+            #: under it -- an answered page, which is `no_results` and not a
+            #: fault, and never a silent "ok, played nothing".
+            raise NoResultsError(
+                f"the core's {kind} results held nothing playable")
+        first = found[0]
+        hierarchy, _, item_key = self._split_key(first["key"])
+        api = self.connect()
+        zid = self._require_zone(api, zone)
+        opts = {"hierarchy": hierarchy, "zone_or_output_id": zid,
+                "multi_session_key": str(zid), "item_key": item_key}
+        actions = self.walk_to_actions(api, opts, zid, hierarchy,
+                                       first["title"], marks)
+        wanted = str(action).strip().lower()
+        chosen = next((a for a in actions
+                       if str(a.get("title") or "").strip().lower() == wanted),
+                      None)
+        if chosen is None:
+            #: **BY TITLE, AND A MISSING TITLE IS NEVER THE FIRST ONE
+            #: INSTEAD.** `Play Now` sat at index 0 in all three of gx10-1's
+            #: runs, so falling back to position would work today and would
+            #: play `Add Next` the first day a core orders them differently.
+            raise ActionMissingError(
+                f"the core offered no {action!r} for "
+                f"{first['title']!r}: {self._shape(actions)}")
+        state = self._fire(zone, api, opts, chosen,
+                           f"{action} {first['title']}")
+        if state == ACTION_UNCONFIRMED:
+            raise PlayUnconfirmedError(
+                f"{action!r} was sent for {first['title']!r} in {zone!r} and "
+                f"{UNCONFIRMED_LINE}")
+        return {"title": first["title"], "subtitle": first["subtitle"],
+                "action": str(chosen.get("title") or action),
+                "action_state": state}
+
     def play_key(self, zone: str, key: str) -> bool:
         """Play one item a search returned, by the key it handed back.
 
@@ -1434,9 +1780,28 @@ class RoonAdapter:
         the worst failure to read afterwards. So the action walk is done here
         in the hierarchy the key came from; it is the same walk `play_id` and
         the tail of `play_media` do, pointed at the right place.
+
+        **290 STEP 3: ITS TWO BLIND SPOTS ARE CLOSED AND ITS BARE BROWSES
+        STAY BARE.** `api.browse_browse(opts)`'s answer was discarded and
+        `_load` dropped `_load_page`'s `answered`, so a core that said
+        nothing arrived as `library`, "the core loaded nothing" -- our slug
+        for a Roon-layer fault, read by Ryan as an empty library (results 290
+        section 1.3). Both answers are read now and a silence is the
+        `timeout` it always was. **They are read, NOT re-read**: every browse
+        in this method is on the way to an action, 287's carve-out is scoped
+        to the method rather than to the last line, and a source assertion
+        keeps the re-reader out of it. The recovery for a key walk is the
+        model searching again; for a one-call play it is `play_music`, whose
+        reads DO re-read because there is no tool call left to re-issue.
+
+        **AND IT NO LONGER RETURNS A BARE `True` FOR AN UNANSWERED ACTION**:
+        `fire_action` reads the action's answer and an unconfirmed one
+        raises, so "the core took it" and "we stopped listening" are two
+        answers (293).
         """
         api = self.connect()
         zid = self._require_zone(api, zone)
+        self._check_latch(zone)
         hierarchy, gen, item_key = self._split_key(key)
         #: **THE STALE-KEY REFUSAL, BEFORE ANY BROWSE.** A later search in this
         #: zone reset the session with `pop_all`, so this `item_key` no longer
@@ -1451,28 +1816,49 @@ class RoonAdapter:
                 f"key from that answer")
         opts = {"hierarchy": hierarchy, "zone_or_output_id": zid,
                 "multi_session_key": str(zid), "item_key": item_key}
-        api.browse_browse(opts)
-        items = self._load(api, zid, hierarchy=hierarchy, item_key=item_key,
-                           session=str(zid))
+        self._browse_checked(api, opts, key)
+        items = self._load_checked(api, zid, hierarchy=hierarchy,
+                                   item_key=item_key, session=str(zid),
+                                   what=repr(key))
         first = items[0] if items else None
         if first is None:
-            raise LookupError(f"the core loaded nothing for {key!r}")
+            raise NoResultsError(
+                f"the core answered for {key!r} and the level was empty")
         hint = str(first.get("hint") or "")
         #: An `action_list` is one level above the actions ("Play Now", "Queue",
         #: "Start Radio"); an `action` is already one. Anything else is a LIST,
         #: and browsing it would silently navigate instead of playing.
         if hint == "action_list":
-            api.browse_browse({**opts, "item_key": first.get("item_key")})
-            items = self._load(api, zid, hierarchy=hierarchy,
-                               item_key=first.get("item_key"), session=str(zid))
+            self._browse_checked(api, {**opts, "item_key": first.get("item_key")},
+                                 key)
+            items = self._load_checked(api, zid, hierarchy=hierarchy,
+                                       item_key=first.get("item_key"),
+                                       session=str(zid), what=repr(key))
             first = items[0] if items else None
             hint = str((first or {}).get("hint") or "")
         if first is None or hint != "action":
             raise LookupError(
                 f"{key!r} is not playable here: the core offered "
                 f"{str((first or {}).get('title') or '(nothing)')!r} with hint {hint!r}")
-        api.browse_browse({**opts, "item_key": first.get("item_key")})
+        state = self._fire(zone, api, opts, first, f"the item behind {key}")
+        if state == ACTION_UNCONFIRMED:
+            raise PlayUnconfirmedError(
+                f"the action for {key!r} was sent to {zone!r} and "
+                f"{UNCONFIRMED_LINE}")
         return True
+
+    @staticmethod
+    def _browse_checked(api: Any, opts: Mapping[str, Any], what: Any) -> None:
+        """One browse, its answer READ, and deliberately not re-read. 290.
+
+        Bare on purpose: see `play_key`'s docstring and 287's source
+        assertion. Reading the answer is not retrying it -- the fault 290
+        section 1.3 names is that it was never even looked at.
+        """
+        if not isinstance(api.browse_browse(dict(opts)), Mapping):
+            raise BrowseTimeoutError(
+                f"the core did not answer the browse for {what!r}; "
+                f"roonapi returns None after its poll expires")
 
     def play_path(self, zone: str, path: Sequence[str]) -> bool:
         """`play_media` kept for what it is for: a GENUINE path from the root.
@@ -1531,18 +1917,56 @@ class RoonAdapter:
             raise LookupError(f"no zone named {zone!r}")
         return zid
 
+    #: `_load` IS GONE (290 step 3). It was `_load_page(...)[0]` -- the
+    #: unchecked load -- and every one of its four call sites wanted the
+    #: checked one. Removed rather than left beside `_load_checked`, because
+    #: a second speller of a load that silently eats the `answered` flag is
+    #: how the fault 256 split on the search path survived at three more
+    #: sites for a month.
+
     @classmethod
-    def _load(cls, api: Any, zid: Any, *, hierarchy: str = SEARCH_HIERARCHY,
-              count: int = BROWSE_PAGE, item_key: Any = None,
-              session: Any = None,
-              marks: BrowseMarks | None = None) -> list[dict[str, Any]]:
-        opts: dict[str, Any] = {"hierarchy": hierarchy, "zone_or_output_id": zid,
-                                "multi_session_key": str(session if session is not None
-                                                         else zid),
-                                "offset": 0, "count": int(count)}
+    def _load_checked(cls, api: Any, zid: Any, *, what: str,
+                      **kwargs: Any) -> list[dict[str, Any]]:
+        """`_load`, with the flag it throws away RAISED instead. 290 step 3.
+
+        **THIS IS THE THIRD SITE OF ONE FAULT FAMILY AND IT WAS NEVER
+        COVERED** (results 290 section 1.3). `_load_page` returns
+        `(items, answered)` and exists precisely to keep "the core said
+        nothing" apart from "the core said nothing was there" -- 256 step 3b
+        built it for that, 256 step 3c caught the same shape in `play_path`
+        -- and `_load` ends `return cls._load_page(...)[0]`, dropping
+        `answered` on the floor. Every `play_key` load went through `_load`,
+        so a dead socket reached Ryan as `reason: library`, "the core loaded
+        nothing", which is our word for "something in the Roon layer went
+        wrong" and reads as his library being empty. It is a `timeout`.
+
+        An ANSWERED empty page still returns `[]`: that is a real and
+        different reading and the caller's own refusal names it.
+        """
+        opts_items, answered = cls._load_page(
+            api, cls._load_opts(zid, **kwargs), kwargs.get("marks"))
+        if not answered:
+            raise BrowseTimeoutError(
+                f"the core did not answer the listing for {what} in "
+                f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s); "
+                f"roonapi returns None after its poll expires")
+        return opts_items
+
+    @staticmethod
+    def _load_opts(zid: Any, *, hierarchy: str = SEARCH_HIERARCHY,
+                   count: int = BROWSE_PAGE, item_key: Any = None,
+                   session: Any = None,
+                   marks: BrowseMarks | None = None) -> dict[str, Any]:
+        """The load request `_load` builds, as DATA so the checked and
+        unchecked loads cannot drift into two different requests."""
+        del marks
+        opts: dict[str, Any] = {
+            "hierarchy": hierarchy, "zone_or_output_id": zid,
+            "multi_session_key": str(session if session is not None else zid),
+            "offset": 0, "count": int(count)}
         if item_key is not None:
             opts["item_key"] = item_key
-        return cls._load_page(api, opts, marks)[0]
+        return opts
 
     @staticmethod
     def _load_page(api: Any, opts: Mapping[str, Any],
@@ -1898,6 +2322,32 @@ class HeadingMissingError(LookupError):
     """
 
 
+class ActionMissingError(LookupError):
+    """The walk reached a level and the action asked for was not on it. 293.
+
+    **ITS OWN CLASS BECAUSE IT IS THE MEASUREMENT THAT IS MISSING, NOT THE
+    LIBRARY.** `library` would read as "something in the Roon layer went
+    wrong" and `no_results` as "he does not own it", and both are false: the
+    core answered, the item exists, and the page it offered is not one this
+    repository has ever read. Results 290 section 2.10 names that page as
+    ABSENT for an album and asks for one more probe descent to capture it;
+    this refusal captures it instead, on the live robot, in the error string
+    and so on the `tool_call` row, the first time Ryan asks for an album.
+    """
+
+
+class PlayUnconfirmedError(LookupError):
+    """An action was fired into this zone and the core did not answer. 293.
+
+    **THE ONE REFUSAL THAT IS NOT A PROMISE THAT NOTHING HAPPENED.** Every
+    other slug on this surface means no action was issued. This one means one
+    WAS, and whether it played is unknown from here. It is raised twice: once
+    by the call that fired it, and again by a later play into the same zone
+    while the latch stands, because an automatic second attempt is the one
+    thing that turns an ambiguous play into a double one.
+    """
+
+
 class StaleKeyError(LookupError):
     """A play key from a search this zone has since replaced (221 step 1).
 
@@ -1945,12 +2395,20 @@ REASON_HEADING_MISSING = "heading_missing"
 #: tool -- which is the shape of the fault that produced this tool (286
 #: section 3.8) -- rather than reading it as a library error.
 REASON_WOULD_PLAY = "would_play"
+#: 293: the core answered and the level did not hold the action asked for.
+#: Counted apart from `library` and `no_results` because the fix it points at
+#: is a MEASUREMENT of a page nobody has read (results 290 section 2.10), not
+#: a repair of the Roon layer and not a gap in his library.
+REASON_ACTION_MISSING = "action_missing"
+#: 293: an action was fired and the core did not answer it. The only slug on
+#: this surface that does not promise nothing happened.
+REASON_PLAY_UNCONFIRMED = "play_unconfirmed"
 REFUSAL_REASONS = frozenset({
     REASON_STALE_KEY, REASON_BAD_TYPE, REASON_BAD_ZONE, REASON_KEY_OR_PATH,
     REASON_BAD_PATH, REASON_BAD_PERCENT, REASON_OVER_CAP, REASON_BAD_ACTION,
     REASON_CORE_REFUSED, REASON_LIBRARY,
     REASON_NO_RESULTS, REASON_TIMEOUT, REASON_HEADING_MISSING,
-    REASON_WOULD_PLAY,
+    REASON_WOULD_PLAY, REASON_ACTION_MISSING, REASON_PLAY_UNCONFIRMED,
 })
 
 
@@ -1963,6 +2421,10 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
             "reason": (REASON_STALE_KEY if isinstance(exc, StaleKeyError)
                        else REASON_WOULD_PLAY
                        if isinstance(exc, ReadOnlyBrowseError)
+                       else REASON_PLAY_UNCONFIRMED
+                       if isinstance(exc, PlayUnconfirmedError)
+                       else REASON_ACTION_MISSING
+                       if isinstance(exc, ActionMissingError)
                        else REASON_NO_RESULTS if isinstance(exc, NoResultsError)
                        else REASON_TIMEOUT if isinstance(exc, BrowseTimeoutError)
                        else REASON_HEADING_MISSING
@@ -1973,7 +2435,8 @@ def _refusal(exc: BaseException) -> dict[str, Any]:
 
 def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                     *, volume_cap: int = VOLUME_CAP_DEFAULT) -> list[Tool]:
-    """The seven transport tools, every schema CLOSED. (Six until 287.)
+    """The eight transport tools, every schema CLOSED. (Six until 287,
+    seven until 293.)
 
     Each executor runs the adapter's blocking call in a thread -- `roonapi` is
     a synchronous WebSocket client and the tool loop is the event loop the
@@ -2065,8 +2528,41 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
             if bad:
                 return {**bad, **marks.row()}
             level = await _call(adapter.browse_path, zone, steps, limit,
-                                marks=marks)
+                                marks=marks,
+                                title_filter=str(args.get("filter") or ""),
+                                start=max(0, int(args.get("start") or 0)))
             return {"ok": True, "zone": zone, **level, **marks.row()}
+        except Exception as exc:  # noqa: BLE001 - a refusal, never the turn
+            return {**_refusal(exc), **marks.row()}
+
+    async def roon_play_music(args: Mapping[str, Any], ctx: ToolContext) -> Any:
+        """**ONE CALL: FIND IT AND START IT.** Task 293, RRRobot's parity.
+
+        The churn Ryan watched on 2026-10-26 was the two-tool shape doing its
+        job: search, read, descend, act, each a round trip that can expire,
+        around a key that can go stale between two of them. Nine calls, the
+        cap spent, no music (results 290 sections 1.1 and 1.5). This is the
+        whole walk in one browse session, and the reasons it can refuse are
+        the same closed set the split tools answer with, plus the two this
+        shape makes possible: `action_missing` and `play_unconfirmed`.
+        """
+        del ctx
+        marks = BrowseMarks()
+        kind = str(args.get("type") or "")
+        if kind not in SEARCH_TYPES:
+            return {"ok": False, "reason": REASON_BAD_TYPE,
+                    "error": f"type must be one of {', '.join(SEARCH_TYPES)}",
+                    **marks.row()}
+        action = str(args.get("action") or ACTION_PLAY_NOW)
+        try:
+            zone, bad = await _zone_for(str(args.get("zone") or ""))
+            if bad:
+                return {**bad, **marks.row()}
+            played = await _call(adapter.play_music, zone,
+                                 str(args.get("query") or ""), kind, action,
+                                 marks=marks)
+            return {"ok": True, "zone": zone, "type": kind, **played,
+                    **marks.row()}
         except Exception as exc:  # noqa: BLE001 - a refusal, never the turn
             return {**_refusal(exc), **marks.row()}
 
@@ -2163,13 +2659,43 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
 
     zone_arg = {"type": "string", "description": "The zone's name, as Roon shows it."}
     return [
+        #: **293: THE ONE-CALL PLAY IS DECLARED FIRST AND SAYS SO.** The
+        #: order of this list is the order the model reads, and the churn
+        #: 290 measured came from a tool list whose first music verb was a
+        #: search. Each description below now says when its tool is the
+        #: right one, and three of them point here.
+        _tool("roon_play_music",
+              "PLAY MUSIC. The one call for \"play X\": it searches, finds "
+              "the first match and starts it, all in one go. Give the zone, "
+              "what to play as a plain query (\"Ninajirachi\", \"Harvest "
+              "Neil Young\"), and the type. It answers with the title and "
+              "subtitle it chose, so say back what you started. Use this "
+              "first and nearly always; roon_search and roon_play are for "
+              "showing him a list and playing what he then picks. If it "
+              "refuses, tell him what it said -- do not try a second route "
+              "without saying so.",
+              {"zone": zone_arg,
+               "query": {"type": "string",
+                         "description": "What to play, in plain words."},
+               "type": {"type": "string", "enum": list(SEARCH_TYPES),
+                        "description": "Which kind of thing to look for."},
+               "action": {"type": "string",
+                          "enum": list(ACTION_TITLES_OBSERVED),
+                          "description": "What to do with it. Play Now "
+                                         "unless he asked to queue it."}},
+              ["zone", "query", "type"], roon_play_music, read_only=False),
         _tool("roon_zones", "List the music zones and what each is playing.",
               {}, [], roon_zones, read_only=True),
-        _tool("roon_now_playing", "What is playing in one zone.",
+        _tool("roon_now_playing",
+              "What is playing in one zone. Also the way to check after a "
+              "play that was sent but not confirmed.",
               {"zone": zone_arg}, ["zone"], roon_now_playing, read_only=True),
         _tool("roon_search",
-              "Search the music library. Returns a key for each result; "
-              "pass one to roon_play.",
+              "Search the music library and return what is there WITHOUT "
+              "playing it -- for \"what do I have by X\". To just play "
+              "something, use roon_play_music instead of searching first. "
+              "Returns a key for each result; pass one to roon_play when he "
+              "has picked from a list you showed him.",
               {"zone": zone_arg, "query": {"type": "string"},
                "type": {"type": "string", "enum": list(SEARCH_TYPES)},
                "limit": {"type": "integer", "minimum": 1,
@@ -2188,18 +2714,28 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
               "subtitles at that level, how many there are in all, and a key "
               "per row that roon_play will accept. Use this to find your way "
               "when a search comes back empty or times out -- it cannot "
-              "play, queue or change anything.",
+              "play, queue or change anything. `filter` narrows a long level "
+              "to the titles containing a word and `start` skips ahead, so a "
+              "level of three thousand artists need not be read from the "
+              "top.",
               {"zone": zone_arg,
                "path": {"type": "array", "items": {"type": "string"},
                         "description": "A browse path from the top of the "
                                        "library. Absent or empty is the top."},
                "limit": {"type": "integer", "minimum": 1,
-                         "maximum": BROWSE_LIST_MAX}},
+                         "maximum": BROWSE_LIST_MAX},
+               "filter": {"type": "string",
+                          "description": "Only titles containing this, "
+                                         "ignoring case."},
+               "start": {"type": "integer", "minimum": 0,
+                         "description": "Skip this many rows of the level "
+                                        "first."}},
               ["zone"], roon_browse, read_only=True),
         _tool("roon_play",
-              "Play a result from roon_search in a zone now, by its key. "
-              "Look first with roon_browse if you are not sure what is "
-              "there: a path given here PLAYS, it does not list.",
+              "Play a result he has already been shown and picked, by its "
+              "key from roon_search or roon_browse. For \"play X\" with no "
+              "list in front of him, roon_play_music is the one call. A "
+              "path given here PLAYS, it does not list.",
               {"zone": zone_arg,
                "key": {"type": "string",
                        "description": "A key from roon_search or roon_browse."},
@@ -2406,6 +2942,20 @@ __all__ = [
     "PLAYING_HINTS",
     "ReadOnlyBrowseError",
     "read_twice",
+    "ACTION_CONFIRMED",
+    "ACTION_PLAY_NOW",
+    "ACTION_STATES",
+    "ACTION_TITLES_OBSERVED",
+    "ACTION_UNCONFIRMED",
+    "ActionMissingError",
+    "PLAY_DESCENT_MAX",
+    "PlayUnconfirmedError",
+    "REASON_ACTION_MISSING",
+    "REASON_PLAY_UNCONFIRMED",
+    "UNCONFIRMED_LINE",
+    "VOLUME_DEFAULTS_OBSERVED",
+    "ZONES_OBSERVED",
+    "fire_action",
     "now_playing_source",
     "write_token",
     "token_path",
