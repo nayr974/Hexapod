@@ -40,22 +40,22 @@ The mode is the classifier's (LIGHT or FULL; the reason line quoted in
 results); a receipt announces one line and takes `refs/push-take/receipt-<box>-
 <id>` on origin for its window; every push chain reads those refs; two greens:
 the push that unblocks the most held work goes first, the other re-receipts on
-the union. `make precheck` (247) is required to arm. A LIGHT receipt on gx10-1
-runs no replay once 283 lands (ruled; until then its replay arm can red on GPU
-contention that is not the span's). The quiet gate's clause 2 shuts on two
+the union. `make precheck` (247) is required to arm. 283 is on origin
+(78e89fbb): the push gate remembers its pre-rebase base, and a LIGHT receipt on
+gx10-1 runs no replay. RULED 2026-10-29 12:40Z: the announce line is sent AFTER arming,
+so it carries the classifier's mode (`--hold-from` records it); "no mode
+before arming" binds the brief, not the announce. The quiet gate's clause 2 shuts on two
 stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
 1. Results 289 part 4's per-budget census at the next restart.
-2. 283 (the push gate remembers its pre-rebase base; step 5: LIGHT runs no
-   replay) FULL by the classifier.
-3. 294 re-receipt LIGHT (code c2189fef built, red only on replays).
-4. 292 step 1 (the storm's shape from the log) and step 4 (threads at
+2. 294 re-receipt LIGHT (code c2189fef built, red only on replays).
+3. 292 step 1 (the storm's shape from the log) and step 4 (threads at
    +1/+3/+6 h on the current child).
-5. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
+4. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
    on his turns).
-6. Publishes as gx10-2's landings arrive (one restart per batch; the step line
+5. Publishes as gx10-2's landings arrive (one restart per batch; the step line
    with span, `.pyc` reads, first rows): 289 + 295 + the play_key fix + 296 +
    297 together when ready.
 

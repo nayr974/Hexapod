@@ -717,7 +717,8 @@ appended there and the rule line here added or amended. Compacted
   `tools/receipt_mode.py`), then FULL (five gates, engine stop, watcher
   7200 s). THE MODE IS THE CLASSIFIER'S: a brief says "receipt by the
   classifier, mode as it falls, the reason line quoted in results" and names
-  no mode; an announcement names no mode before arming; "any row key is
+  no mode; an announcement names no mode before arming and carries the
+  classifier's once armed (`push_gate.sh --hold-from` records it; 283, 2026-10-29); "any row key is
   FULL" is withdrawn. Orders and clock gates run nightly on gx10-2. A test
   driving a diff-selected feature declares its mode (`_mode_tool`, default
   FULL). test-clock runs only in FULL, so a `tests/` fix to a clock seam is
