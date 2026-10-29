@@ -54,19 +54,22 @@ before arming" binds the brief, not the announce.
 
 1. 292 step 1 (the storm's shape from the log) and step 4 (threads at
    +1/+3/+6 h on the current child).
-2. 291 step 1 (the text-to-audio lag decomposed on his turns; Ryan's ask);
-   then 249's data half; 248 step 3.
+2. 249's data half; 248 step 3.
 3. The next restart publishes 293's album leg and 295 step 2 (GLANCE_CAP 9),
    batched with whatever lands next.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 291 step 2 (`chunk_size` 8 to 4 on the live voice, before window the
-   control): UNBLOCKED by the amendment of 2026-10-29 15:24Z (results 72's 557-595 ms first
-   chunk is a leading leg of his one to two seconds).
+1. 299 (the TTS first byte is 427 ms slower at p95 on his turns than on the
+   bench at the same chunk size; split by what overlapped on this box: the
+   Granite second pass, the decision service; read-only).
 
 ## Open on Ryan
 
+- RYAN-DECISIONS 116: lower the first-clause floor from 2.0 s (37 chars) to
+  1.0 s (21 chars)? Results 291: text-to-audio 1.06 s median, 2.96 s p95; the
+  floor is the biggest piece at the tail, the TTS first chunk at the median
+  (`chunk_size` 4 tried and put back on two underruns).
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
 - His word on, after the batch restart: whether the phantom "Thank you" is
