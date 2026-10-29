@@ -29,7 +29,11 @@ on Ryan's word (tokens).
   identical): 32 `curiosity.view.*` rows, 26 archived, 5 resolved, 1 OPEN; the
   reflective budget holds 8 of 10, so the predicted shed of 32 is refuted and
   295 step 2 sizes the glance cap from that census. Threads on the new child:
-  292 step 4 reads +1/+3/+6 h from 14:11:14Z.
+  292 step 4 reads +1/+3/+6 h from 14:11:14Z. The TTS first byte's tail is
+  the service's own, not contention (299: no second pass or decision call
+  overlapped it on 30 turns; 291 had compared a brain-side quantity to a
+  service-side one); with `chunk_size` spent the speech lag's remaining lever
+  is the first-clause floor, decision 116.
 - gx10-2 (America/Vancouver): decision service, STT (Nemotron streaming :18801,
   Parakeet :18804 still up), Granite `stt-granite.service` :18806 keyed, TTS.
   No live store; its units are symlinks into `deploy/gx10-2/`.
@@ -60,9 +64,9 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 299 (the TTS first byte is 427 ms slower at p95 on his turns than on the
-   bench at the same chunk size; split by what overlapped on this box: the
-   Granite second pass, the decision service; read-only).
+1. 300: the robot's voiced verdicts become tastes and opinions (the miner's
+   classifier on the decision service, a 15-min job behind
+   `BRAIN_MIND_TASTE_VERDICTS`, a minted verdict also calls `opinion_add`).
 
 ## Open on Ryan
 
