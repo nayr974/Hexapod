@@ -1176,7 +1176,7 @@ for on all 108.
     speech engine expires **5 s** after a reply ends — between two clauses of
     one reply, not only at a conversation block's first clause. Measured on
     results 299's own 30 turns, re-cut on that 5 s bound: **28 of 30 were cold
-    and 24 of those spent ≤ 8.5 ms outside the service**, while the 2 turns
+    and 23 of those spent ≤ 8.5 ms outside the service**, while the 2 turns
     that were genuinely warm read 5.0 and 5.5 ms — inside the cold cluster.
     `connect_tcp` itself is **p50 0.249 ms** on loopback, cold minus warm
     **0.404 ms** at n=25 (`bench/307/connection_probe.json` arm B), and one
