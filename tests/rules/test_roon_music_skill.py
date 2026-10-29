@@ -30,7 +30,7 @@ import textwrap
 
 import pytest
 from brain.integrations import roon
-from brain.integrations.base import IntegrationStatus
+from brain.integrations.base import ERROR_CHARS, IntegrationStatus
 
 from .test_roon_adapter_against_the_library import (
     GeneratedRoonApi,
@@ -491,6 +491,223 @@ def test_play_key_NO_LONGER_ANSWERS_True_FOR_AN_ACTION_THE_CORE_IGNORED():
     (found,) = a.search("Kitchen", "Ninajirachi", "track", 1)
     with pytest.raises(roon.PlayUnconfirmedError):
         a.play_key("Kitchen", found["key"])
+
+
+# ---------- 293's amendment: play_key by TITLE, and the page on the row
+
+
+#: **ROW 1187'S PAGE, AS gx10-1 READ IT.** Ryan's turn r2807ffffddba,
+#: `type: artist`, query "something good" (results 293's 11.1-11.13 parts,
+#: 2026-10-29). Two actions and no `Play Now`, and it is a REAL absence: the
+#: whole refusal was 129 characters against `base.ERROR_CHARS`'s 200, so the
+#: planning session's first reading of it as a cut page was withdrawn at
+#: 04:28Z along with "play-by-key fired Shuffle for an album". Nothing was
+#: fired wrongly on his core; this page is the one an ARTIST offers.
+ROW_1187_ARTIST_ACTIONS = _items(
+    {"title": "Shuffle", "item_key": "a-shuffle", "hint": "action"},
+    {"title": "Start Radio", "item_key": "a-radio", "hint": "action"})
+
+#: Results 290 section 2.7's four titles in a DIFFERENT ORDER. The order is
+#: pinned by nothing: `Play Now` sat at index 0 in all three of gx10-1's runs,
+#: which is exactly why a positional pick was green on every page anyone has
+#: read. This fixture is not a reading of a core, and does not claim to be --
+#: it is the same measured titles, permuted, to ask what the code chooses on.
+TRACK_ACTIONS_REORDERED = _items(
+    {"title": "Start Radio", "item_key": "a-radio", "hint": "action"},
+    {"title": "Queue", "item_key": "a-queue", "hint": "action"},
+    {"title": "Play Now", "item_key": "a-now", "hint": "action"},
+    {"title": "Add Next", "item_key": "a-next", "hint": "action"})
+
+#: A level holding only titles that answer a DIFFERENT question from "play
+#: it": the three `PLAY_ACTION_PREFERENCE` leaves alone.
+NOTHING_THAT_PLAYS = _items(
+    {"title": "Queue", "item_key": "a-queue", "hint": "action"},
+    {"title": "Add Next", "item_key": "a-next", "hint": "action"},
+    {"title": "Start Radio", "item_key": "a-radio", "hint": "action"})
+
+
+def key_api(actions, *, script=None):
+    """A core answering the key walk down to `actions`."""
+    return GeneratedRoonApi(
+        script=script,
+        loads=[SEARCH_PAGE, TRACKS_LEVEL_1, TRACK_LEVEL_2, actions])
+
+
+def played_by_key(api, marks=None):
+    a = adapter(api)
+    (found,) = a.search("Kitchen", "Ninajirachi", "track", 1)
+    return a.play_key("Kitchen", found["key"], marks=marks)
+
+
+def test_play_key_CHOOSES_ITS_ACTION_BY_TITLE_AND_NEVER_BY_POSITION():
+    """**THE DEFECT, ON THE PRE-FIX SHAPE.** `play_key` ended on `items[0]`
+    and fired whatever the core listed first. Driven here against the same
+    four measured titles in another order: the positional pick takes
+    `Start Radio` (`bench/293/gx10-2/prefix_positional_pick.py` runs exactly
+    this against `git show HEAD:...roon.py` and prints it), and a title pick
+    takes `Play Now` wherever the core put it.
+    """
+    api = key_api(TRACK_ACTIONS_REORDERED)
+    assert played_by_key(api) is True
+    assert browsed_keys(api)[-1] == "a-now", "fired by position, not title"
+    #: The page's own first row, which the old code would have taken.
+    assert TRACK_ACTIONS_REORDERED["items"][0]["item_key"] == "a-radio"
+
+
+def test_AN_ARTISTS_PAGE_PLAYS_BY_Shuffle_AND_THE_ROW_SAYS_WHICH():
+    """**ROW 1187'S PAGE IS NOT A BUG AND THE FIX MUST NOT BREAK IT.**
+
+    An artist page offers `Shuffle` and `Start Radio` and nothing else, and
+    the planning session's 04:28Z correction rules that shuffling IS what
+    playing an artist means. So this still plays -- by TITLE now, through
+    `PLAY_ACTION_PREFERENCE`, not because `Shuffle` happens to be first --
+    and the marks row carries which action did it, which is the thing
+    `{ok, zone, played}` could not say when row 1190 played `Harvest`.
+    """
+    api = key_api(ROW_1187_ARTIST_ACTIONS)
+    marks = roon.BrowseMarks()
+    assert played_by_key(api, marks) is True
+    assert browsed_keys(api)[-1] == "a-shuffle"
+    assert marks.row()[roon.ACTION_FIRED_KEY] == "Shuffle"
+    #: And the page it chose from, whole, so the level is on record.
+    assert marks.row()[roon.OFFERED_KEY] == [
+        {"title": "Shuffle", "hint": "action"},
+        {"title": "Start Radio", "hint": "action"}]
+
+
+def test_THE_LEVELS_OWN_COUNT_RIDES_BESIDE_THE_PAGE_AND_None_IS_NOT_ZERO():
+    """**A BOUNDED PAGE THAT CANNOT SAY IT WAS BOUNDED IS THE WRONG
+    INSTRUMENT** (results 293's 11.5 part: the only complete reading of row
+    1188's level in the record came from `roon_browse`'s `count 20`, not
+    from the refusal built to capture it). The core states the level's own
+    `list.count` on the browse `play_key` was already making and threw away.
+
+    The fourth browse is the one into the action list; `offered_count` is
+    its count, and a core that states none leaves `None` rather than 0 --
+    `_level_count`'s own split, driven here so the field inherits it.
+    """
+    counted = key_api(ROW_1187_ARTIST_ACTIONS, script=[
+        {"list": {"count": 6}}, {"list": {"count": 43}},
+        {"list": {"count": 1}}, {"list": {"count": 2}}, {"list": {}}])
+    marks = roon.BrowseMarks()
+    assert played_by_key(counted, marks) is True
+    assert marks.row()[roon.OFFERED_COUNT_KEY] == 2
+    assert len(marks.row()[roon.OFFERED_KEY]) == 2
+
+    #: The control: a core that says nothing about the count.
+    silent = roon.BrowseMarks()
+    assert played_by_key(key_api(ROW_1187_ARTIST_ACTIONS, script=[
+        {"list": {}}, {"list": {}}, {"list": {}}, {"list": {}},
+        {"list": {}}]), silent) is True
+    assert silent.row()[roon.OFFERED_COUNT_KEY] is None
+    assert silent.row()[roon.OFFERED_KEY] is not None, "the page is still there"
+
+
+def test_NOTHING_ON_THE_LEVEL_THAT_PLAYS_IS_action_missing_AND_FIRES_NOTHING():
+    """`Start Radio`, `Queue` and `Add Next` are never chosen unasked: each
+    answers a different question from the one he asked, and reaching for the
+    next plausible title is the guess that choosing by position was making
+    silently. The refusal names the page and nothing is fired."""
+    api = key_api(NOTHING_THAT_PLAYS)
+    marks = roon.BrowseMarks()
+    with pytest.raises(roon.ActionMissingError) as caught:
+        played_by_key(api, marks)
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_ACTION_MISSING
+    assert browsed_keys(api)[-1] == "t1r", "nothing was fired"
+    assert marks.row()[roon.ACTION_FIRED_KEY] is None
+    assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
+        "Queue", "Add Next", "Start Radio"]
+
+
+def test_A_LEVEL_THAT_COULD_NOT_BE_READ_IS_A_timeout_AND_NOT_action_missing():
+    """**THREE STATES WHERE THERE ARE THREE.** A level that could not be read
+    is not a level without `Play Now`. The row tells them apart without
+    reading any prose: an unread level leaves `browse_page` null under
+    `browse_state: abandoned`, a read one puts the page there."""
+    silent = GeneratedRoonApi(loads=[SEARCH_PAGE, TRACKS_LEVEL_1,
+                                     TRACK_LEVEL_2, None, None])
+    marks = roon.BrowseMarks()
+    with pytest.raises(roon.BrowseTimeoutError) as caught:
+        played_by_key(silent, marks)
+    assert roon._refusal(caught.value)["reason"] == roon.REASON_TIMEOUT
+    assert marks.row()[roon.OFFERED_KEY] is None
+    assert marks.row()[roon.BROWSE_STATE_KEY] == roon.BROWSE_ABANDONED
+
+    #: THE THIRD STATE, and the two controls, in the same arm: a page that
+    #: WAS read and held no play, and a page that was read and played.
+    missing = roon.BrowseMarks()
+    with pytest.raises(roon.ActionMissingError):
+        played_by_key(key_api(NOTHING_THAT_PLAYS), missing)
+    assert missing.row()[roon.OFFERED_KEY] is not None
+    assert missing.row()[roon.BROWSE_STATE_KEY] == roon.BROWSE_ANSWERED
+
+    ok = roon.BrowseMarks()
+    assert played_by_key(key_api(TRACK_ACTIONS), ok) is True
+    assert ok.row()[roon.ACTION_FIRED_KEY] == "Play Now"
+
+
+def test_THE_MARKS_ROW_CARRIES_THE_PAGE_THE_ERROR_STRING_IS_CUT_AT_200():
+    """**THE THING TRUNCATED AND THE THING RECORDED ARE NOT ONE OBJECT.**
+
+    `_refusal` runs the message through `sanitize_error`, which cuts at
+    `base.ERROR_CHARS`. A level of nine actions is 284 characters of page and
+    arrives in `error` as 199 ending in an ellipsis, with the last titles
+    gone -- and an absence read off a cut page is not a reading, which is the
+    mistake the 04:09Z amendment made about row 1187. The page rides
+    `browse_page`, which nothing truncates, and the two are asserted against
+    each other here so neither can quietly become the other.
+    """
+    long_page = _items(*[{"title": t, "item_key": f"a{n}", "hint": "action"}
+                         for n, t in enumerate(
+                             ("Queue", "Add Next", "Start Radio",
+                              "Play From Here", "Add to Playlist",
+                              "Add to Library", "Play Artist Radio",
+                              "Tag as Favourite", "Export"))])
+    marks = roon.BrowseMarks()
+    with pytest.raises(roon.ActionMissingError) as caught:
+        played_by_key(key_api(long_page), marks)
+
+    refusal = {**roon._refusal(caught.value), **marks.row()}
+    assert len(refusal["error"]) <= ERROR_CHARS
+    assert refusal["error"].endswith("\u2026"), "the cut is the subject; see it happen"
+    assert "Export" not in refusal["error"], "the tail of the page is gone"
+    #: And it is all there on the row, in order, every title and hint.
+    assert refusal[roon.OFFERED_KEY] == [
+        {"title": t, "hint": "action"} for t in
+        ("Queue", "Add Next", "Start Radio", "Play From Here",
+         "Add to Playlist", "Add to Library", "Play Artist Radio",
+         "Tag as Favourite", "Export")]
+
+
+def test_roon_play_PUTS_THE_MARKS_ROW_ON_THE_KEY_WALK_AND_NOT_ON_THE_PATH():
+    """Through the executor, where Ryan's robot meets it.
+
+    The path branch is NOT threaded with marks, so it carries none rather
+    than publishing `browse_calls: 0` for a walk nothing instrumented -- an
+    absence printed as a measurement is the fault this whole surface keeps
+    paying for.
+    """
+    def play(api, **args):
+        a = adapter(api)
+        if "key" in args:
+            (found,) = a.search("Kitchen", "Ninajirachi", "track", 1)
+            args = {**args, "key": found["key"]}
+        return asyncio.run(tool_map(a)["roon_play"].executor(
+            {"zone": "Kitchen", **args}, None))
+
+    ok = play(key_api(ROW_1187_ARTIST_ACTIONS), key="x")
+    assert ok["ok"] is True
+    assert ok[roon.ACTION_FIRED_KEY] == "Shuffle"
+    assert ok[roon.OFFERED_KEY][0]["title"] == "Shuffle"
+    assert ok[roon.BROWSE_CALLS_KEY] > 0
+
+    refused = play(key_api(NOTHING_THAT_PLAYS), key="x")
+    assert refused["reason"] == roon.REASON_ACTION_MISSING
+    assert len(refused[roon.OFFERED_KEY]) == 3
+
+    by_path = play(GeneratedRoonApi(), path=["Library", "Artists", "Neil Young"])
+    assert by_path["ok"] is True
+    assert roon.BROWSE_CALLS_KEY not in by_path
 
 
 # ------------------------------------------------- 293 step 2: filter, start

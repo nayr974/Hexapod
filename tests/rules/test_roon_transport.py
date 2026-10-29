@@ -116,8 +116,18 @@ class FakeAdapter:
             marks.retries += 1
             marks.ms.extend([2500, 400])
 
-    def play_key(self, zone, key):
+    #: 293's amendment: keyword-only `marks`, the production signature. A
+    #: double a keyword short swallows the real call as a `TypeError` inside
+    #: the executor's blanket `except` and reports a polite refusal, which is
+    #: how a `tool_call` row went unwritten for a month (CLAUDE.md, 256).
+    #: `test_EVERY_FAKE_PLAY_METHOD_CARRIES_THE_REAL_SIGNATURE` pins it.
+    def play_key(self, zone, key, *, marks=None):
         self.calls.append(("play_key", zone, key))
+        self._mark(marks)
+        if marks is not None:
+            marks.action_fired = roon.ACTION_PLAY_NOW
+            marks.note_offered([{"title": roon.ACTION_PLAY_NOW,
+                              "hint": "action"}])
         return True
 
     #: 293: the one-call play. Mirrored with the real signature, keyword-only
@@ -695,3 +705,25 @@ def test_THE_FAKE_ADAPTER_CARRIES_EVERY_METHOD_THE_TOOLS_CALL():
     mine = {n for n, _ in inspect.getmembers(FakeAdapter, inspect.isfunction)
             if not n.startswith("_")}
     assert real and real <= mine, ("the fake is missing", sorted(real - mine))
+
+
+def test_EVERY_FAKE_PLAY_METHOD_CARRIES_THE_REAL_SIGNATURE():
+    """**NAMES MATCHING IS NOT SIGNATURES MATCHING** (CLAUDE.md, 256: a
+    two-positional store double let a `tool_call` row go unwritten for a
+    month, its `TypeError` swallowed by a fail-open `except`).
+
+    Every executor here wraps its adapter call in a blanket `except` that
+    answers `{"ok": false}`, so a double one keyword behind the real method
+    does not fail loudly -- it reports a polite refusal and the arm reads it
+    as the tool working. `play_key` gained a keyword-only `marks` in 293's
+    amendment and this file went red on exactly that shape, which is the
+    only reason the fake was corrected rather than the kwarg dropped.
+    """
+    import inspect
+
+    for name in ("search", "browse_path", "play_key", "play_music"):
+        real = inspect.signature(getattr(roon.RoonAdapter, name))
+        fake = inspect.signature(getattr(FakeAdapter, name))
+        assert list(real.parameters) == list(fake.parameters), (name, real, fake)
+        for arg, spec in real.parameters.items():
+            assert fake.parameters[arg].kind == spec.kind, (name, arg)

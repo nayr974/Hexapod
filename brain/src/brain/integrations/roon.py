@@ -419,6 +419,31 @@ BROWSE_RETRIED_KEY = rk.TOOL_CALL_BROWSE_RETRIED
 BROWSE_STATE_KEY = "browse_state"
 BROWSE_CALLS_KEY = "browse_calls"
 BROWSE_MS_KEY = "browse_ms"
+#: **293 PART 3: THE PAGE A REFUSAL STOPPED ON, WHOLE, AND NOT THE STRING THE
+#: MODEL READS.** `_refusal` puts the page in `error` and `sanitize_error` cuts
+#: that at `base.ERROR_CHARS` (200), measured: a nine-action level is 284
+#: characters of page and arrives as 199 characters ending in an ellipsis. So
+#: the evidence and the sentence are now two different objects on the same row
+#: -- the sentence is for the model, this key is for whoever has to read the
+#: level afterwards, and it is a LIST of `{title, hint}` rather than prose
+#: because the thing a later reader needs is the page, not a description of
+#: it. Bounded only by the load's own `count` (`BROWSE_PAGE`, 100).
+OFFERED_KEY = "offered"
+#: **WHAT THE KEY WALK ACTUALLY FIRED, BY TITLE.** `play_key` answers a bare
+#: `True` and `roon_play`'s row records `{ok, zone, played}`, so an album
+#: that played on 2026-10-29 (row 1190, `Harvest`) left no trace of which
+#: action did it and its action titles are still unrecorded for that reason
+#: (293's correction of 04:28Z). `play_music` returns its own `action`; this
+#: is the same fact for the path that cannot, and it is what lets the reply
+#: say "shuffling <artist>" rather than "playing" when the page offered no
+#: `Play Now`. `None` on every call that fired nothing.
+ACTION_FIRED_KEY = "action_fired"
+#: The core's OWN count for the level `offered` was read from, so a bounded
+#: page cannot be mistaken for a whole one. Results 293's 11.5 part asks for
+#: it by name beside `offered`: the only complete reading of row 1188's page
+#: in the record came from `roon_browse`'s `count 20`, not from the refusal
+#: built to capture it.
+OFFERED_COUNT_KEY = "offered_count"
 
 #: The hierarchy `roon_browse` and `play_media` walk, as against `search`'s.
 BROWSE_HIERARCHY = "browse"
@@ -469,6 +494,25 @@ ACTION_PLAY_NOW = "Play Now"
 #: work today, and a position that happens to be right is the fault 221 took
 #: out of the zone pick.
 ACTION_TITLES_OBSERVED = (ACTION_PLAY_NOW, "Add Next", "Queue", "Start Radio")
+#: **AN ARTIST'S PAGE IS NOT A TRACK'S, AND THIS IS MEASURED TOO.** Row 1187
+#: (Ryan's own turn r2807ffffddba, `type: artist`, query "something good";
+#: gx10-1's read, results 293's 11.1-11.13 parts, 2026-10-29) came back with
+#: `Shuffle` and `Start Radio` and NO `Play Now` -- a real absence, not a cut
+#: page: the whole refusal was 129 characters against a 200-character limit.
+ACTION_SHUFFLE = "Shuffle"
+#: **WHAT "PLAY THIS" IS CALLED, IN THE ORDER A PLAY TOOL MAY TAKE THEM, AND
+#: THE LIST IS SHORT ON PURPOSE.** `roon_play` is handed a key for a thing
+#: Ryan has been shown and has picked, with no `action` argument to say what
+#: to do with it, so the tool has to know which titles MEAN "play it now".
+#: `Play Now` does. `Shuffle` does, for the pages that offer nothing else --
+#: the planning session's correction of 2026-10-29 04:28Z: "an artist page
+#: offering only Shuffle means artist play IS Shuffle chosen by title".
+#:
+#: `Start Radio`, `Queue` and `Add Next` are NEVER chosen unasked. Each of
+#: them answers a different question from the one he asked, and a tool that
+#: reaches for the next plausible title when the one it wants is absent is
+#: guessing -- which is what choosing by POSITION was doing silently.
+PLAY_ACTION_PREFERENCE = (ACTION_PLAY_NOW, ACTION_SHUFFLE)
 #: **THE DESCENT BOUND, DERIVED FROM THE RECORD AND NOT CHOSEN.** From the
 #: search result item: 2 descents reach a TRACK's actions (the repeat, then
 #: the actions -- results 290 section 2.7, measured three times). Results
@@ -1024,6 +1068,37 @@ class BrowseMarks:
     retries: int = 0
     abandoned: int = 0
     ms: list[int] = dataclasses.field(default_factory=list)
+    #: **293 PART 3: `None` IS NOT `[]`.** `None` means no level was recorded
+    #: on this call -- either nothing stopped, or the core never answered and
+    #: there was no page to read. `[]` means the core DID answer and the level
+    #: it answered with was empty. An absence and a zero are the same word in
+    #: the fault family this repository keeps paying for, so they are two
+    #: values here and the three states are told apart on the row:
+    #:
+    #:   ok, no page           the action was found and fired
+    #:   action_missing + page the level was READ and held no such action
+    #:   timeout, no page      the level could not be read at all
+    #:                         (`browse_state` is `abandoned`)
+    offered: list[dict[str, str]] | None = None
+    #: What the CORE said the level holds, against what we loaded. A page
+    #: bounded by `BROWSE_PAGE` that reports only its own rows cannot say it
+    #: was bounded; `None` when the core's answer did not carry a count.
+    offered_count: int | None = None
+    #: The action title fired, by both play paths, so one census column
+    #: answers for both tools.
+    action_fired: str | None = None
+
+    def note_offered(self, items: Sequence[Mapping[str, Any]]) -> None:
+        """Record the level a refusal stopped on, WHOLE. 293 part 3.
+
+        Whole, where `_shape` is bounded at `BROWSE_OFFERED_MAX` and then cut
+        again at 200 characters on the way into `error`: a refusal whose
+        evidence lives only in the sentence is a refusal nobody can diagnose,
+        and the page here is the instrument results 290 section 2.10 asks
+        for. The bound is the load's own `count`, so there is one.
+        """
+        self.offered = [{"title": str(i.get("title") or ""),
+                         "hint": str(i.get("hint") or "")} for i in items]
 
     @property
     def state(self) -> str:
@@ -1044,7 +1119,11 @@ class BrowseMarks:
         return {BROWSE_RETRIED_KEY: bool(self.retries),
                 BROWSE_STATE_KEY: self.state,
                 BROWSE_CALLS_KEY: self.attempts,
-                BROWSE_MS_KEY: list(self.ms)}
+                BROWSE_MS_KEY: list(self.ms),
+                OFFERED_KEY: (None if self.offered is None
+                              else [dict(i) for i in self.offered]),
+                OFFERED_COUNT_KEY: self.offered_count,
+                ACTION_FIRED_KEY: self.action_fired}
 
 
 def read_twice(call: Any, opts: Mapping[str, Any],
@@ -1662,6 +1741,7 @@ class RoonAdapter:
             if actions:
                 return actions
             if len(items) != 1:
+                marks.note_offered(items)
                 raise ActionMissingError(
                     f"the core offered no actions under {seen!r}: "
                     f"{self._shape(items)}")
@@ -1670,6 +1750,7 @@ class RoonAdapter:
             repeat = (str(only.get("title") or "").strip().lower()
                       == seen.strip().lower())
             if hint != "action_list" and not repeat:
+                marks.note_offered(items)
                 raise ActionMissingError(
                     f"the core offered no actions under {seen!r}: "
                     f"{self._shape(items)}")
@@ -1678,6 +1759,51 @@ class RoonAdapter:
         raise ActionMissingError(
             f"the core kept handing back {seen!r} for {PLAY_DESCENT_MAX} "
             f"descents without offering an action")
+
+    @staticmethod
+    def _choose_action(actions: Sequence[Mapping[str, Any]],
+                       wanted: str) -> Mapping[str, Any] | None:
+        """The action whose TITLE is `wanted`, or `None`. **NEVER BY POSITION.**
+
+        **ONE CHOOSER FOR BOTH PLAY PATHS, BECAUSE TWO WAS THE BUG.** 293's
+        `play_music` matched by title from the first line; `play_key` ended
+        on `items[0]` and fired whatever the core happened to list first. On
+        2026-10-29 Ryan asked for an album, `roon_play_music` refused it
+        truthfully, the model fell back to `roon_play` by key, and the level
+        it reached led with `Shuffle` -- so the robot shuffled his album and
+        reported success (293's amendment, his turn r2807ffffddba). Position
+        is the same fault 221 took out of the zone pick, one level down, and
+        a positional pick is green on every page whose first row happens to
+        be right.
+
+        **AND A MISS IS A REFUSAL, NOT THE NEXT BEST TITLE.** `Start Radio`
+        and `Queue` are known titles and neither is "play this": substituting
+        one is the same guess that produced the shuffle, made politely. The
+        caller raises `ActionMissingError` with the page attached.
+        """
+        want = str(wanted).strip().lower()
+        return next((a for a in actions
+                     if str(a.get("title") or "").strip().lower() == want),
+                    None)
+
+    @classmethod
+    def _choose_action_preferred(
+            cls, actions: Sequence[Mapping[str, Any]],
+    ) -> Mapping[str, Any] | None:
+        """The first `PLAY_ACTION_PREFERENCE` title the level offers. 293.
+
+        **THE ORDER IS THE PREFERENCE'S, NEVER THE PAGE'S.** `play_key` has
+        no `action` argument -- Ryan picked an item, not a verb -- so this is
+        where "play it" becomes a title. It walks the preference and asks the
+        page for each in turn, so a core that lists `Shuffle` before
+        `Play Now` still plays now; reading the page in ITS order is the
+        positional pick wearing a loop.
+        """
+        for title in PLAY_ACTION_PREFERENCE:
+            found = cls._choose_action(actions, title)
+            if found is not None:
+                return found
+        return None
 
     @staticmethod
     def _shape(items: Sequence[Mapping[str, Any]]) -> str:
@@ -1746,20 +1872,23 @@ class RoonAdapter:
                 "multi_session_key": str(zid), "item_key": item_key}
         actions = self.walk_to_actions(api, opts, zid, hierarchy,
                                        first["title"], marks)
-        wanted = str(action).strip().lower()
-        chosen = next((a for a in actions
-                       if str(a.get("title") or "").strip().lower() == wanted),
-                      None)
+        #: **BY TITLE, AND A MISSING TITLE IS NEVER THE FIRST ONE INSTEAD.**
+        #: `Play Now` sat at index 0 in all three of gx10-1's runs, so falling
+        #: back to position would work today and would play `Add Next` the
+        #: first day a core orders them differently. `_choose_action` is the
+        #: one chooser both play paths use (293's amendment).
+        chosen = self._choose_action(actions, action)
         if chosen is None:
-            #: **BY TITLE, AND A MISSING TITLE IS NEVER THE FIRST ONE
-            #: INSTEAD.** `Play Now` sat at index 0 in all three of gx10-1's
-            #: runs, so falling back to position would work today and would
-            #: play `Add Next` the first day a core orders them differently.
+            marks.note_offered(actions)
             raise ActionMissingError(
                 f"the core offered no {action!r} for "
                 f"{first['title']!r}: {self._shape(actions)}")
         state = self._fire(zone, api, opts, chosen,
                            f"{action} {first['title']}")
+        #: The same fact this method already returns, on the ROW as well, so
+        #: a census over `browse_action` reads both play paths and does not
+        #: have to know which tool wrote the row.
+        marks.action_fired = str(chosen.get("title") or action)
         if state == ACTION_UNCONFIRMED:
             raise PlayUnconfirmedError(
                 f"{action!r} was sent for {first['title']!r} in {zone!r} and "
@@ -1768,7 +1897,8 @@ class RoonAdapter:
                 "action": str(chosen.get("title") or action),
                 "action_state": state}
 
-    def play_key(self, zone: str, key: str) -> bool:
+    def play_key(self, zone: str, key: str,
+                 *, marks: BrowseMarks | None = None) -> bool:
         """Play one item a search returned, by the key it handed back.
 
         **THE KEY CARRIES ITS HIERARCHY AND THE WALK STAYS IN IT.** `play_id`
@@ -1798,7 +1928,34 @@ class RoonAdapter:
         `fire_action` reads the action's answer and an unconfirmed one
         raises, so "the core took it" and "we stopped listening" are two
         answers (293).
+
+        **293'S AMENDMENT: THE ACTION IS CHOSEN BY TITLE, AND THE LEVEL IS
+        RECORDED.** This method ended on `items[0]` -- whatever action the
+        core happened to list first -- and `Play Now` sat at index 0 in all
+        three of gx10-1's runs, so the position was right on every page
+        anyone has read and is pinned by nothing. It takes
+        `PLAY_ACTION_PREFERENCE` by TITLE now, through the same
+        `_choose_action` `play_music` uses, and `Start Radio`, `Queue` and
+        `Add Next` are never chosen unasked.
+
+        **AND IT IS NOT A BUG REPORT ABOUT A PLAY THAT HAPPENED.** The
+        planning session's 04:09Z amendment read Ryan's 2026-10-29 turn as
+        "play-by-key fired Shuffle for an album"; its correction of 04:28Z
+        withdrew that. Row 1187 was an ARTIST query whose page genuinely
+        offers `Shuffle` and `Start Radio` and no `Play Now`, and row 1190
+        played the album `Harvest` through this walk. Nothing was fired
+        wrongly. What was missing is the RECORD: this method answers `True`,
+        so which action played and what the level offered were nowhere, and
+        the album's action titles are unrecorded today for that reason
+        alone. Both now ride the marks row (`browse_action`, `browse_page`).
+
+        **THREE STATES, NOT TWO.** An unreadable level is a `timeout` and
+        never an `action_missing`: a level that could not be read is not a
+        level without `Play Now`, and the row tells them apart by
+        `browse_page` being `null` under `browse_state: abandoned` against a
+        page that is there.
         """
+        marks = BrowseMarks() if marks is None else marks
         api = self.connect()
         zid = self._require_zone(api, zone)
         self._check_latch(zone)
@@ -1816,10 +1973,10 @@ class RoonAdapter:
                 f"key from that answer")
         opts = {"hierarchy": hierarchy, "zone_or_output_id": zid,
                 "multi_session_key": str(zid), "item_key": item_key}
-        self._browse_checked(api, opts, key)
+        level = self._browse_checked(api, opts, key, marks)
         items = self._load_checked(api, zid, hierarchy=hierarchy,
                                    item_key=item_key, session=str(zid),
-                                   what=repr(key))
+                                   what=repr(key), marks=marks)
         first = items[0] if items else None
         if first is None:
             raise NoResultsError(
@@ -1829,36 +1986,73 @@ class RoonAdapter:
         #: "Start Radio"); an `action` is already one. Anything else is a LIST,
         #: and browsing it would silently navigate instead of playing.
         if hint == "action_list":
-            self._browse_checked(api, {**opts, "item_key": first.get("item_key")},
-                                 key)
+            level = self._browse_checked(
+                api, {**opts, "item_key": first.get("item_key")}, key, marks)
             items = self._load_checked(api, zid, hierarchy=hierarchy,
                                        item_key=first.get("item_key"),
-                                       session=str(zid), what=repr(key))
+                                       session=str(zid), what=repr(key),
+                                       marks=marks)
             first = items[0] if items else None
             hint = str((first or {}).get("hint") or "")
-        if first is None or hint != "action":
+        actions = [i for i in items if str(i.get("hint") or "") == "action"]
+        if not actions:
             raise LookupError(
                 f"{key!r} is not playable here: the core offered "
                 f"{str((first or {}).get('title') or '(nothing)')!r} with hint {hint!r}")
-        state = self._fire(zone, api, opts, first, f"the item behind {key}")
+        #: **THE LEVEL IS ON THE ROW WHETHER IT PLAYS OR NOT.** Recorded
+        #: before the choice, not inside the refusal: "what the core offered"
+        #: is the measurement 293's correction asks for, and a page that only
+        #: appears when the walk fails cannot answer what an album's action
+        #: level holds on the day one plays.
+        marks.note_offered(actions)
+        marks.offered_count = _level_count(level)
+        chosen = self._choose_action_preferred(actions)
+        if chosen is None:
+            raise ActionMissingError(
+                f"the core offered nothing that plays {key!r}: it offered "
+                f"{self._shape(actions)}, and none of "
+                f"{', '.join(repr(t) for t in PLAY_ACTION_PREFERENCE)} is "
+                f"among them")
+        title = str(chosen.get("title") or "")
+        state = self._fire(zone, api, opts, chosen,
+                           f"{title} for the item behind {key}")
+        marks.action_fired = title
         if state == ACTION_UNCONFIRMED:
             raise PlayUnconfirmedError(
-                f"the action for {key!r} was sent to {zone!r} and "
+                f"{title!r} for {key!r} was sent to {zone!r} and "
                 f"{UNCONFIRMED_LINE}")
         return True
 
     @staticmethod
-    def _browse_checked(api: Any, opts: Mapping[str, Any], what: Any) -> None:
+    def _browse_checked(api: Any, opts: Mapping[str, Any], what: Any,
+                        marks: BrowseMarks | None = None,
+                        ) -> Mapping[str, Any]:
         """One browse, its answer READ, and deliberately not re-read. 290.
 
         Bare on purpose: see `play_key`'s docstring and 287's source
         assertion. Reading the answer is not retrying it -- the fault 290
         section 1.3 names is that it was never even looked at.
+
+        **IT COUNTS ITSELF NOW** (293 part 3). `marks` records the attempt
+        and its duration without re-reading anything, because a `browse_calls`
+        that leaves out every browse on the key walk is an instrument that
+        under-reports its own subject -- the same shape as the `answered`
+        flag this method exists to stop dropping.
         """
-        if not isinstance(api.browse_browse(dict(opts)), Mapping):
+        started = time.monotonic()
+        answered = api.browse_browse(dict(opts))
+        if marks is not None:
+            marks.attempts += 1
+            marks.ms.append(int(round((time.monotonic() - started) * 1000)))
+        if not isinstance(answered, Mapping):
             raise BrowseTimeoutError(
                 f"the core did not answer the browse for {what!r}; "
                 f"roonapi returns None after its poll expires")
+        #: **AND IT HANDS BACK THE ANSWER IT READ.** The core states the
+        #: level's own `list.count` here and `play_key` threw it away, so a
+        #: page cut at `BROWSE_PAGE` could not say it was cut. Returning it
+        #: is not a second request.
+        return answered
 
     def play_path(self, zone: str, path: Sequence[str]) -> bool:
         """`play_media` kept for what it is for: a GENUINE path from the root.
@@ -2575,6 +2769,21 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
         for a path that does not exist. A key comes from a search the model has
         already seen the titles of, which is the only route on which it knows
         what it is about to play.
+
+        **AND THE KEY WALK'S ROW NOW SAYS WHAT IT FIRED AND WHAT IT WAS
+        OFFERED** (293's correction of 2026-10-29 04:28Z). This answer was
+        `{ok, zone, played}`, so when row 1190 played the album `Harvest`
+        through this tool, which action did it and what else that level held
+        were written down nowhere -- which is the only reason an album's
+        action titles are unrecorded today. `browse_action` and `browse_page`
+        ride the marks row, and the marks row is not the object
+        `sanitize_error` cuts at 200 characters.
+
+        **THE PATH BRANCH CARRIES NO MARKS, ON PURPOSE.** `play_path` is not
+        threaded with them, so merging a marks row there would publish
+        `browse_calls: 0` for a walk that was never instrumented -- an
+        absence printed as a measurement, which is the fault family this
+        surface keeps paying for.
         """
         del ctx
         key = str(args.get("key") or "")
@@ -2584,12 +2793,15 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                     "error": "give exactly one of key (from roon_search) or path "
                              "(a browse path from the root, e.g. "
                              "[\"Library\", \"Artists\", \"Neil Young\"])"}
+        marks = BrowseMarks() if key else None
+        row: dict[str, Any] = {}
         try:
             zone, bad = await _zone_for(str(args.get("zone") or ""))
             if bad:
                 return bad
             if key:
-                done = await _call(adapter.play_key, zone, key)
+                done = await _call(adapter.play_key, zone, key, marks=marks)
+                row = marks.row() if marks is not None else {}
                 what: Any = key
             else:
                 if not isinstance(path, Sequence) or isinstance(path, (str, bytes)):
@@ -2601,11 +2813,13 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
                             "error": "path must not be empty"}
                 done = await _call(adapter.play_path, zone, steps)
                 what = steps
-            return ({"ok": True, "zone": zone, "played": what} if done else
-                    {"ok": False, "reason": REASON_CORE_REFUSED,
-                     "error": f"the core did not play {what!r} in {zone}"})
+            return ({"ok": True, "zone": zone, "played": what, **row} if done
+                    else {"ok": False, "reason": REASON_CORE_REFUSED,
+                          "error": f"the core did not play {what!r} in {zone}",
+                          **row})
         except Exception as exc:  # noqa: BLE001
-            return _refusal(exc)
+            return {**_refusal(exc),
+                    **(marks.row() if marks is not None else {})}
 
     async def roon_transport(args: Mapping[str, Any], ctx: ToolContext) -> Any:
         del ctx
@@ -2735,7 +2949,9 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
               "Play a result he has already been shown and picked, by its "
               "key from roon_search or roon_browse. For \"play X\" with no "
               "list in front of him, roon_play_music is the one call. A "
-              "path given here PLAYS, it does not list.",
+              "path given here PLAYS, it does not list. The answer's "
+              "browse_action is the action the core actually offered and "
+              "this fired: say it if it is not \"Play Now\".",
               {"zone": zone_arg,
                "key": {"type": "string",
                        "description": "A key from roon_search or roon_browse."},
