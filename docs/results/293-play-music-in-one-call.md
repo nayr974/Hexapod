@@ -1149,3 +1149,58 @@ body's expression, and the console is untouched.
    (11.4a, the 04:28Z correction) and I took it; if it is wrong, an artist ask
    shuffles where he wanted something else, and the mitigation is that the row
    and the tool description both say which action was fired.
+
+## 15. The receipt, and the route
+
+**`gates293a`, LIGHT, GREEN.** `tools/arm_watcher.sh --task 293 --unit
+gates293 --ceiling derive --workdir /home/ryan/build/wt-269 --
+tools/window_receipt.sh /home/ryan/build/wt-269
+~/bench-archive/293/gates293a 90`.
+
+The classifier's own line, quoted from the receipt header, no mode named
+before arming:
+
+```
+######## MODE LIGHT  (classifier rc=0, tool .../tools/receipt_mode.py)
+    mode: LIGHT
+    reason: LIGHT: no perception path, no replay-marked test, no shared test
+            infrastructure, and nothing collected only by test-overlay
+    span: 6 path(s) (origin/main..HEAD)
+```
+
+```
+HEAD 35e7270aeb4c62d49635bf7a4602eb4276602c79
+TREE bd56861310bd7cc19afb091507cde20f5d73b8c3
+dirty-lines-before 0 / dirty-lines-after 0
+GATE lint exit 0  2026-10-29T04:42:03Z -> 2026-10-29T04:42:08Z
+GATE test exit 0  2026-10-29T04:42:08Z -> 2026-10-29T04:53:29Z
+RECEIPT end 2026-10-29T04:53:31Z sum-of-exits 0 over 2 gates: lint 0 test 0
+10772 passed, 15 skipped, 17 deselected, 1 xfailed in 677.54s
+per-file tests/rules/test_roon_music_skill.py: 38 passed
+per-file tests/rules/test_roon_transport.py:   31 passed
+```
+
+- **The skip set**, by name: 7 `tests/replay/test_perception_gate.py` cases
+  ("no recording at `~/bench-archive/31/...`" -- that gate runs on gx10-1,
+  where the sequences live outside the repo), plus the module-skip of
+  `rules/test_perception_sev.py` (34 tests uncollected, no `cv2` in the
+  workspace venv, `make test-overlay`'s). Correct on this box and not a
+  finding. `tests/rules/test_roon_keepalive.py`'s tokenizer line is the usual
+  "5 declared, 4 resolved, 1 skipped by name on this box".
+- **No pytest but the receipt's own** ran against this tree while it held:
+  `foreign=0` at every census, `own-cgroup=2` mid-gate with both pids named,
+  so the bracket zeros are readings.
+- **No outage.** LIGHT takes none; Tier A served throughout, and the window
+  cost is NOT MEASURED rather than zero.
+- **Precheck** certified tree `bd568613` at 04:41:09Z (lint 0; 8 files
+  selected, 311 tests, pytest 0) before the arm; `make lint` and the selected
+  files were also run by hand after the test-double correction of 12.5.
+- **The hold** was announced to both sessions by bridge id, one line, at the
+  arm: tree `bd56861310bd7cc19afb091507cde20f5d73b8c3`, due
+  2026-10-29T06:23:23Z, OWNS gx10-2's decision service, STT and TTS.
+- **Pushed** with `tools/push_gate.sh --push bd5686131...`, the tree id read
+  from the receipt's own `TREE` line: **ON ORIGIN
+  `35e7270aeb4c62d49635bf7a4602eb4276602c79`** at 2026-10-29T04:53:54Z, base
+  `73a56bce`, 6 paths; `git merge-base --is-ancestor` re-run after a fetch in
+  the same call that writes this sentence. The window was released by the
+  push.
