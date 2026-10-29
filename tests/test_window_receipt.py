@@ -1657,8 +1657,18 @@ def test_280_THE_SUITE_AND_THE_REPLAY_GATE_NAME_THEIR_SKIPS(tmp_path: Path):
     i = recipes.index("\ntest:")
     body = recipes[i:recipes.index("\n\n", i)]
     invocations = [ln for ln in body.splitlines() if "pytest" in ln]
-    assert len(invocations) == 2, invocations
-    for ln in invocations:
+    #: **283 STEP 5 ADDED A THIRD LINE THAT IS NOT A RUN.** `REPLAY_GATE=0` (the
+    #: receipt's LIGHT path) replaces the replay invocation with a
+    #: `--collect-only` of the same selection, so the omission can carry the
+    #: set's SIZE instead of a bare "omitted". `-rs` on that line would name the
+    #: skips of a run that did not happen, which is a figure about nothing; the
+    #: rule is about invocations that RUN tests, so the split is explicit here
+    #: rather than the count being widened to 3 and the property weakened.
+    runs = [ln for ln in invocations if "--collect-only" not in ln]
+    collects = [ln for ln in invocations if "--collect-only" in ln]
+    assert len(runs) == 2, invocations
+    assert len(collects) == 1, invocations
+    for ln in runs:
         assert " -rs " in ln or ln.endswith(" -rs"), ln
 
     #: DRIVEN, with the recipe's own flags, over a file whose skip reason is

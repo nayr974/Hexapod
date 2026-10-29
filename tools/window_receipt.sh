@@ -51,7 +51,9 @@
 # 2026-10-16, TASK 193 STEPS 6 AND 7: THE OUTAGE IS NOW CONDITIONAL. Whether
 # Tier A is stopped at all is decided by `tools/receipt_mode.py` from the SPAN
 # (RYAN-DECISIONS 76), not by this command line. A LIGHT span runs `make lint`
-# and one `make test`, stops nothing, and arms no guard; a FULL span behaves
+# and one `make test` -- with `REPLAY_GATE=0` since 283 step 5, so the replay arm
+# does not compete with the live engine for the one GPU on a receipt that stops
+# nothing -- stops nothing, and arms no guard; a FULL span behaves
 # exactly as every receipt before today. And the receipt now RECORDS WHAT THE
 # WINDOW COST -- his turns and the faculty passes the outage ate -- which it had
 # never done: this file had no cost line at all and the rule was kept by hand.

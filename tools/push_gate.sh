@@ -5,6 +5,12 @@
 #   tools/push_gate.sh --prepare
 #       fetch, rebase onto origin/main, report WHAT THE REBASE BROUGHT, and print the
 #       tree id a receipt must be taken on. It does NOT push.
+#       **AND IT PERSISTS THE BASE IT REBASED FROM** (283 step 1) to per-worktree refs
+#       under `refs/worktree/push-gate/`, because the next command in this header's own
+#       workflow -- `--push-docs-union` -- cannot recompute it: after the rebase HEAD is
+#       a descendant of origin/main, so `merge-base HEAD origin/main` IS origin/main and
+#       the incoming span comes out EMPTY. `--push-docs-union` reads those refs while
+#       `result` is still HEAD, prints which base it used, and every push clears them.
 #
 #   tools/push_gate.sh --push <receipted-tree-id>
 #       a CODE push: assert the tree is still the receipted one, assert origin has not
@@ -123,8 +129,97 @@ assert_clean() {
 #: `union_check` as its OWN call, exit read on the next line. 0 docs-only, 3 code
 #: arrived, 4 a read dependency, 2 a population too small to trust.
 union_verdict() {
-  PYTHONPATH= python3 tools/union_check.py "$1" "$2"
+  local base="$1" head="$2"
+  shift 2
+  #: `"$@"` SO THE DIRECTION TRAVELS (283 step 2). `--push-docs`'s span is OUTGOING and
+  #: every other caller's is INCOMING, and the tool's moved-base refusal is about the
+  #: incoming one; a route that wants the other reading says so here, at the call, rather
+  #: than the tool guessing from arguments that look identical in both directions.
+  PYTHONPATH= python3 tools/union_check.py "$base" "$head" "$@"
   return $?
+}
+
+#: ------------------------------------- 283 STEP 1: THE BASE `--prepare` REBASED FROM
+#:
+#: **A `--prepare` FOLLOWED BY `--push-docs-union` -- THE SEQUENCE THIS FILE'S OWN HEADER
+#: PRESENTS AS THE WORKFLOW -- HANDED THE UNION ROUTE AN EMPTY SPAN.** `--prepare` rebases
+#: and keeps its pre-rebase HEAD in a shell variable that dies with the process; the union
+#: route then computes `merge-base HEAD origin/main`, and after that rebase HEAD is a
+#: DESCENDANT of origin/main, so the merge-base IS origin/main and the incoming span is
+#: empty by construction. It printed `incoming paths (0)` and verdict 0 over six paths
+#: that had arrived (results 251's 2186-2200 part recorded the mechanism for the arm where
+#: origin had NOT moved, where an empty span is harmless; this is the complement).
+#:
+#: So the base is PERSISTED, as git objects, by the one command that knows it.
+#:
+#: **`refs/worktree/`, NOT `refs/push-gate/` AS THE BRIEF SPELLED IT, AND THAT IS THE
+#: WHOLE POINT OF THE NAME.** Ordinary refs are SHARED by every worktree of a repository,
+#: and this box runs a worktree per task (twenty-odd exist today): two agents preparing at
+#: once would each read the other's base, which is the shared-scratch-path fault with a
+#: ref instead of a filename. `refs/worktree/*` is git's own PER-WORKTREE namespace
+#: (verified on this box, git 2.43.0: a ref written here is `Needed a single revision` in
+#: the main checkout), and `push-gate/` is kept inside it so the name still says who owns
+#: it. The brief's "or an equivalent the box's rules allow" is this.
+PREPARE_REF_NS=refs/worktree/push-gate
+PREPARE_REFS=(base head onto result)
+
+prepare_ref_read() {
+  git rev-parse --verify --quiet "$PREPARE_REF_NS/$1" 2>/dev/null
+}
+
+#: FOUR REFS AND NOT ONE, because the reader has to answer two questions and a ref holds
+#: one object: `result` is "is the tree still the one that rebase produced" (the brief's
+#: condition), `base` is the value used, and `head`/`onto` are what it was derived FROM --
+#: a reader asking "whose base is this" gets the pre-rebase HEAD and the origin/main it
+#: was rebased onto instead of a number to trust. They are real commits, so the pre-rebase
+#: HEAD cannot be garbage-collected out from under the record either.
+#: **A BARE `return`, NEVER `return 1`, AND THAT IS NOT STYLE.**
+#: `tests/test_push_gate.py::test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE`
+#: pins this file's whole exit-code table by matching `exit|return <N>` over the source,
+#: so a numeric literal returned from a helper enters the table as a REFUSAL CODE that
+#: no caller of this script can ever see. (It fired on the first cut of these helpers,
+#: which is the pin working.) A bare `return` passes the failing command's own status up,
+#: which is all any caller here reads.
+prepare_ref_write() {
+  local base="$1" head="$2" onto="$3" result="$4" r
+  git update-ref "$PREPARE_REF_NS/base" "$base" || return
+  git update-ref "$PREPARE_REF_NS/head" "$head" || return
+  git update-ref "$PREPARE_REF_NS/onto" "$onto" || return
+  git update-ref "$PREPARE_REF_NS/result" "$result" || return
+  say "PREPARED-BASE written to $PREPARE_REF_NS/ (per-worktree refs; 283 step 1):"
+  for r in "${PREPARE_REFS[@]}"; do
+    say "  $PREPARE_REF_NS/$r  $(prepare_ref_read "$r")"
+  done
+}
+
+#: CLEARED ON THE PUSH, by every route that moves origin and not only the union one: once
+#: origin holds the commit, the base a later `--push-docs-union` would read is a base from
+#: before the landing, and a STALE base is the same defect as a wrong one with a longer
+#: fuse. Deleting a ref that was never written is not an error here (`-d` on a missing ref
+#: is reported and ignored), so the line prints what it actually cleared.
+prepare_ref_clear() {
+  local r n=0
+  for r in "${PREPARE_REFS[@]}"; do
+    if [ -n "$(prepare_ref_read "$r")" ]; then
+      git update-ref -d "$PREPARE_REF_NS/$r" && n=$((n + 1))
+    fi
+  done
+  say "PREPARED-BASE cleared: $n of ${#PREPARE_REFS[@]} refs under $PREPARE_REF_NS/ existed and were deleted"
+}
+
+#: THE READ, WITH ITS CONDITION SPELLED AND PRINTED EITHER WAY (283 step 1). The
+#: persisted base is used only while `result` is still HEAD -- if the tree has moved since
+#: the prepare, the stored base is about a state nobody is pushing -- and the route says
+#: WHICH base it used in both cases, because "the gate used the right base" is exactly the
+#: claim that was unfalsifiable before this existed.
+prepare_ref_base_for_head() {
+  local stored_result stored_base
+  stored_result=$(prepare_ref_read result)
+  stored_base=$(prepare_ref_read base)
+  test -n "$stored_result" || return
+  test -n "$stored_base" || return
+  test "$stored_result" = "$(git rev-parse HEAD)" || return
+  printf '%s\n' "$stored_base"
 }
 
 assert_code_subtrees_match() {
@@ -1323,7 +1418,7 @@ union_mode() {
 #: re-reading the brief's wording ("a code push whose span classifies LIGHT"),
 #: not by a failing test, which is the weaker way to find it.
 union_lint() {
-  local kind="${1:-docs}" venv out rc out_lines ln creation="" stray mode
+  local kind="${1:-docs}" venv out rc out_lines ln creation="" stray mode _rep
   venv=$(live_venv)
   say "union lint guards: UV_PROJECT_ENVIRONMENT=$venv UV_NO_SYNC=1 (derived from --git-common-dir, not spelled)"
   #: ITS OWN CALL, exit read on the next line -- never through a pipe (CLAUDE.md: a
@@ -1413,7 +1508,18 @@ for m in (brain, perception, mind, body):
     #: union test's 23 failures and 217 errors were UNRECOVERABLE -- gx10-1 had
     #: to reproduce the condition by hand to read them.
     local log="$REPO/.union-test.log"
-    PYTHONPATH="$src" UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test >"$log" 2>&1
+    #: **`REPLAY_GATE=0`: THE UNION TEST RUNS NO REPLAY** (283 step 5, the 2026-10-25
+    #: half). This route exists for a RECORD-ONLY push, and the docs-only route's
+    #: requirement (CLAUDE.md) is `make lint` on the union plus `union_check.py` -- the
+    #: replay selection is not part of it, and it ran here only because it is `make
+    #: test`'s second invocation. Measured cost: a clean docs diff failed at exit 12 at
+    #: 16:11Z on 2026-10-25 when the replay child hit a CUDA allocation failure (16
+    #: kernel `NV_ERR_NO_MEMORY` lines inside the child's window, the same signature as
+    #: 15:01Z, results 130's family), holding a record push hostage to GPU headroom.
+    #: The gates this union owes are the gates the RECEIPT ran, and a LIGHT receipt now
+    #: runs no replay either, so the two still match -- which is the argument this
+    #: branch was written on.
+    PYTHONPATH="$src" UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test REPLAY_GATE=0 >"$log" 2>&1
     rc=$?
     #: **THE DISPLAY ENUMERATES THE CLASS; IT DOES NOT PICK A LINE BY POSITION.**
     #: Found by the gx10-2 session, 2026-10-23, against results 251: `make test`
@@ -1471,6 +1577,18 @@ for m in (brain, perception, mind, body):
     else
       grep -nE "$sumpat" "$log" | sed 's/^/  UNION-TEST /'
     fi
+    #: THE OMISSION, NAMED BY COUNT (283 step 5): the LIGHT path prints the replay
+    #: set's SIZE in place of running it, and a union line silent about that reads
+    #: exactly like one that ran the arm.
+    _rep=$(grep -m1 -oE '^[0-9]+/[0-9]+ tests collected' "$log" || true)
+    if [ -n "${_rep:-}" ]; then
+      say "union test replay-set OUT OF SCOPE: $_rep, COLLECTED AND NOT RUN (REPLAY_GATE=0)"
+    else
+      say "union test replay-set UNREAD: no 'N/M tests collected' line in $log -- NOT a"
+      say "  zero: with REPLAY_GATE=0 the replay invocation collects instead of running,"
+      say "  so a missing count means that collection did not happen or the marker"
+      say "  stopped matching, and the omission is unmeasured."
+    fi
     say "union test exit $rc  (full output kept at $log)"
     test "$rc" -eq 0 || {
       say "UNION TEST RED -- the anchored failures:"
@@ -1488,14 +1606,23 @@ for m in (brain, perception, mind, body):
 
 do_prepare() {
   git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
-  local before mb
+  local before mb onto
   before=$(git rev-parse HEAD)
+  onto=$(git rev-parse origin/main)
   git pull --rebase --quiet origin main || { say "REBASE FAILED (conflict or dirty tree)"; exit 3; }
   assert_clean
   mb=$(git merge-base "$before" origin/main)
   say "local-before   $before"
   say "origin/main    $(git rev-parse origin/main)"
   say "merge-base     $mb"
+  #: 283 STEP 1: THE BASE LEAVES THIS PROCESS. `$mb` is the value the verdict two lines
+  #: down is computed from, and until this landing it existed only for the length of
+  #: this function -- which is why the union route, a receipt later, had to recompute it
+  #: from a tree that had already been rebased and got origin/main.
+  prepare_ref_write "$mb" "$before" "$onto" "$(git rev-parse HEAD)" \
+    || { say "REFUSING: the prepared base could not be written to $PREPARE_REF_NS/ -- a"
+         say "  prepare whose base did not persist hands the union route the empty span"
+         say "  283 exists to end, and it would do so silently"; exit 16; }
   union_verdict "$mb" origin/main
   say "incoming verdict $? (0 docs-only, 3 CODE ARRIVED -> receipt AFTER this rebase, 4 a read dependency, 2 population)"
   say "RECEIPT-TREE   $(tree_now)"
@@ -1532,11 +1659,13 @@ do_push() {
     exit 5; }
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
+  #: 283 step 1: the base dies with the landing it was taken for.
+  prepare_ref_clear
   release_crossed_window
 }
 
 do_push_docs_union() {
-  local want="${1:-}" mb inc
+  local want="${1:-}" mb inc base prepared
   test -n "$want" || { say "usage: $0 --push-docs-union <receipted-tree-id>"; exit 2; }
   assert_clean
   #: 209: the take goes BEFORE the union lint and not after it. The lint is the two
@@ -1549,9 +1678,25 @@ do_push_docs_union() {
   take_origin
   git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
   mb=$(git merge-base HEAD origin/main)
-  union_verdict "$mb" origin/main
+  #: 283 STEP 1: THE PERSISTED BASE WINS WHEN IT IS ABOUT THIS TREE, and the route says
+  #: which one it used. `$mb` is kept and PRINTED BESIDE IT rather than dropped, because
+  #: the two agreeing is the normal case (nobody prepared) and the two DIFFERING is the
+  #: whole defect: the difference is the span that was invisible.
+  prepared=$(prepare_ref_base_for_head) || prepared=""
+  if [ -n "$prepared" ]; then
+    base="$prepared"
+    say "union base: the PERSISTED pre-rebase base $base from $PREPARE_REF_NS/base"
+    say "  (its prepare rebased $(prepare_ref_read head) onto $(prepare_ref_read onto)"
+    say "   and produced $(prepare_ref_read result), which is HEAD now)"
+    say "  computed-today base would have been $mb -- $(test "$base" = "$mb" && echo 'the same commit' || echo 'A DIFFERENT COMMIT, and the span between them is what a recomputed base cannot see')"
+  else
+    base="$mb"
+    say "union base: computed here, $base (merge-base HEAD origin/main); no usable"
+    say "  $PREPARE_REF_NS/result for this HEAD, so this route computes as it did before 283"
+  fi
+  union_verdict "$base" origin/main
   inc=$?
-  say "incoming verdict $inc (must be 0: docs-only with no read dependency)"
+  say "incoming verdict $inc (must be 0: docs-only with no read dependency; 5 is an empty span over a moved origin, which means the base is wrong)"
   test "$inc" -eq 0 || { say "REFUSING: the incoming span is not docs-only; retake the receipt"; exit 5; }
   git pull --rebase --quiet origin main || { say "REBASE FAILED"; exit 3; }
   assert_clean
@@ -1560,6 +1705,7 @@ do_push_docs_union() {
   git merge-base --is-ancestor origin/main HEAD || { say "REFUSING: origin moved again"; exit 5; }
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
+  prepare_ref_clear
   release_crossed_window
 }
 
@@ -1581,13 +1727,17 @@ do_push_docs() {
   #: depends on where it runs, and whose verdict never says so. Moving this call
   #: above the rebase, or copying the expression to another route, reintroduces
   #: exactly the fault 233 fixed in `announce_push`.
-  union_verdict "$(git rev-parse origin/main)" HEAD
+  union_verdict "$(git rev-parse origin/main)" HEAD --direction outgoing
   out=$?
   say "outgoing verdict $out (must be 0 for a docs-only push with no receipt)"
   test "$out" -eq 0 || { say "REFUSING: this push is not docs-only, or something reads what it changes"; exit 4; }
   union_lint docs
   git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
   verify_at_origin
+  #: AND HERE TOO, though this route never reads the ref: it moves origin, so a base
+  #: recorded before it is a base from before a landing. Clearing only where the value
+  #: is READ is how a stale instrument survives (the brief's own fault family).
+  prepare_ref_clear
 }
 
 #: **`--cross-hold "<reason>"` IS STRIPPED FROM argv BEFORE THE ROUTE IS CHOSEN**, so

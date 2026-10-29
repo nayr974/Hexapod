@@ -13,6 +13,23 @@ it can turn a gate red -- so that check is what decides which route a push may t
       exit 3  a code path arrived: the four gates, no exception
       exit 4  docs-only, but a test or tool READS one of them: the four gates
       exit 2  usage, or a POPULATION too small to trust (see `--min-tracked`)
+      exit 5  the two revisions DIFFER and the incoming set is EMPTY: the base is wrong
+              (283 step 2; `--direction outgoing` turns this one off, see below)
+
+**EXIT 5 GUARDS THE *INCOMING* POPULATION, WHICH NOTHING GUARDED** (brief 283 step 2).
+`--min-tracked` above refuses an empty SCANNED set, and the paragraph below it is written
+about exactly the fault an empty INCOMING set is: `paths = []` returned 0 straight through
+the code filter, the scan and the verdict, so a WRONG BASE -- `merge-base HEAD origin/main`
+taken after something already rebased, which is `origin/main` itself -- printed
+`incoming paths (0)` and a clean verdict over a span that had six paths in it. The
+discriminator is cheap and was sitting in the arguments all along: if `base` and `head`
+resolve to the SAME commit then origin did not move and an empty set is the true answer;
+if they differ, an empty set means the base is not where the reader thinks it is.
+
+`--direction outgoing` is for the route whose span is "what I am about to push" rather than
+"what arrived" (`push_gate.sh --push-docs`): two differing revisions with an empty diff are
+an empty commit or a revert pair there, not a wrong base, and refusing them would be this
+tool answering a question it was not asked.
 
 **IT PRINTS ITS DENOMINATOR AND REFUSES AN EMPTY ONE.** A scan of nothing reports "READ
 DEPENDENCIES (0)" and exits 0, which is a clean verdict from an empty population -- the
@@ -141,6 +158,20 @@ def incoming_paths(base: str, head: str, *, repo: Path | None = None) -> list[st
     return out.stdout.split()
 
 
+def commit_of(rev: str, *, repo: Path | None = None) -> str:
+    """`rev`'s commit sha, or `""` when it does not resolve.
+
+    **THE COMPARISON IS BETWEEN COMMITS, NOT BETWEEN THE STRINGS HANDED IN.** The two
+    arguments on the union route are a sha and the name `origin/main`, which can be the
+    same commit spelled two ways; a string compare would call that "moved" and refuse
+    every correct empty span. An unresolvable rev returns `""` and the caller says
+    UNRESOLVED rather than treating it as a difference -- a failed read is not a reading.
+    """
+    out = subprocess.run(["git", "rev-parse", "--verify", f"{rev}^{{commit}}"],
+                         cwd=repo, capture_output=True, text=True)
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
 def tracked_gate_files(*, repo: Path | None = None) -> list[str]:
     out = subprocess.run(["git", "ls-files", "tests", "tools"],
                          cwd=repo, capture_output=True, text=True, check=True)
@@ -177,33 +208,79 @@ MIN_TRACKED = 50
 
 
 def main(argv: list[str]) -> int:
+    usage = ("usage: union_check.py <base> <head> [--min-tracked N] "
+             "[--direction incoming|outgoing]")
     args = list(argv[1:])
     min_tracked = MIN_TRACKED
+    direction = "incoming"
     if "--min-tracked" in args:
         i = args.index("--min-tracked")
         try:
             min_tracked = int(args[i + 1])
         except (IndexError, ValueError):
-            print("usage: union_check.py <base> <head> [--min-tracked N]")
+            print(usage)
             return 2
         del args[i:i + 2]
+    if "--direction" in args:
+        i = args.index("--direction")
+        if i + 1 >= len(args) or args[i + 1] not in ("incoming", "outgoing"):
+            print(usage)
+            return 2
+        direction = args[i + 1]
+        del args[i:i + 2]
     if len(args) != 2:
-        print("usage: union_check.py <base> <head> [--min-tracked N]")
+        print(usage)
         return 2
     base, head = args
     paths = incoming_paths(base, head)
     print(f"incoming paths ({len(paths)}):")
     for path in paths:
         print("   ", path)
+    #: **BOTH POPULATIONS ON ONE LINE, BEFORE ANY VERDICT** (283 step 2). This tool has
+    #: two of them -- the INCOMING set it classifies and the SCANNED set it looks for
+    #: readers in -- and printing one denominator per paragraph let the empty one go by
+    #: for 24 days: `incoming paths (0)` reads as "a clean docs span" and
+    #: `scanned 319 tracked files` reads as "a trustworthy scan", and both were true of
+    #: a verdict that covered nothing. `git ls-files` is asked here rather than below
+    #: the code filter so the refusal path has the figure too; it is the same call.
+    gate_files = tracked_gate_files()
+    base_commit, head_commit = commit_of(base), commit_of(head)
+    print(f"populations: incoming {len(paths)}  scanned {len(gate_files)}"
+          f"   (base {base} = {base_commit or 'UNRESOLVED'};"
+          f" head {head} = {head_commit or 'UNRESOLVED'})")
+    if not paths:
+        moved = bool(base_commit) and bool(head_commit) and base_commit != head_commit
+        if moved and direction == "incoming":
+            print("origin moved and nothing incoming: base is wrong")
+            print(f"    the two revisions are different commits and `git diff "
+                  f"--name-only {base} {head}` is EMPTY, so this verdict would be a "
+                  f"clean answer about a span nobody looked at. The shape: a route "
+                  f"that rebased already and then asked `merge-base HEAD origin/main`, "
+                  f"which is origin/main itself.")
+            print(f"    tree {base}^{{tree}} vs {head}^{{tree}}: "
+                  f"{commit_of(base + '^{tree}') or 'n/a'} / "
+                  f"{commit_of(head + '^{tree}') or 'n/a'} -- equal trees over "
+                  f"different commits (a revert pair) is the one benign case, and it "
+                  f"is REFUSED here too rather than branched on: the caller re-states "
+                  f"its base.")
+            return 5
+        if moved:
+            print("nothing in the span, and the two revisions differ (direction "
+                  "outgoing): an empty commit or a revert pair, which is not a wrong "
+                  "base -- the moved-base refusal is the incoming direction's")
+        else:
+            print("origin did not move: base and head are the SAME commit, so an empty "
+                  "incoming set is the true answer and not a wrong base")
     code = [p for p in paths if not is_docs_only(p)]
     if code:
         print(f"CODE ARRIVED, the docs-only route is off ({len(code)}):")
         for path in code:
             print("   ", path)
         return 3
-    gate_files = tracked_gate_files()
     #: THE DENOMINATOR, PRINTED BEFORE THE VERDICT, because a reader cannot tell a zero
-    #: from a blind zero without it.
+    #: from a blind zero without it. Said twice (the populations line above carries it
+    #: too) on purpose: the line above is the pair, this one is the scan's own, and the
+    #: arms that read this phrase were written against it.
     print(f"scanned {len(gate_files)} tracked files under tests/ and tools/")
     if len(gate_files) < min_tracked:
         print(f"POPULATION TOO SMALL ({len(gate_files)} < {min_tracked}): refusing a "

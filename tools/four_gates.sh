@@ -1106,7 +1106,12 @@ fi
 
 #: **A LIGHT RECEIPT DECLARES NO OUTAGE** (brief 193 step 2). The engine stop
 #: exists for the replay arm's GPU collision with the engine -- the SIGSEGV
-#: family -- and LIGHT does not run the replay arm, so an outage declared here is
+#: family -- and LIGHT does not run the replay arm (TRUE SINCE 283 STEP 5,
+#: 2026-10-29, AND PROSE BEFORE IT: `make test` is two pytest invocations and the
+#: second IS the replay arm, so for 36 days this sentence described a command that
+#: ran the arm against a live engine; the gate list below now passes
+#: `REPLAY_GATE=0` under LIGHT, which is what makes the clause true), so an outage
+#: declared here is
 #: either a caller that has not adopted the mode or a span that should have
 #: classified FULL. Refused rather than ignored: silently accepting it would let
 #: a wrapper keep stopping Tier A for a two-gate run, which is the 58 minutes
@@ -1118,7 +1123,8 @@ fi
 if [ "$MODE" = LIGHT ] && [ -n "$OUTAGES" ]; then
   echo "REFUSING: --engine-outage $OUTAGES was declared, and this span classifies LIGHT."
   printf '%s\n' "$MODE_OUT" | sed 's/^/  /'
-  echo "  A LIGHT receipt runs lint and one test: no replay arm, so no reason to stop an engine."
+  echo "  A LIGHT receipt runs lint and one test with REPLAY_GATE=0 (283 step 5): no replay"
+  echo "  arm, so no reason to stop an engine."
   echo "  Either the caller has not adopted the mode, or the span is misclassified -- both are"
   echo "  worth a human reading, which is why this is a refusal and not a warning."
   exit 2
@@ -1519,8 +1525,24 @@ fi
   #: filesystem's control, one level up.
   if [ "$MODE" = FULL ]; then
     GATES="lint test test-orders test-clock"
+    MAKE_VARS=()
   else
     GATES="lint test"
+    #: **283 STEP 5: A LIGHT RECEIPT RUNS NO REPLAY**, and until this landing the two
+    #: paragraphs above and the refusal at the top of this file SAID SO WHILE IT DID.
+    #: `make test` is TWO pytest invocations -- the suite under `-m "not replay and not
+    #: live"` and then the replay set ALONE -- so "LIGHT runs lint and one test: no
+    #: replay arm, so no reason to stop an engine" was prose about a command that ran
+    #: the replay arm against a LIVE engine on the one GPU. gates294 is the measured
+    #: cost: red on two GPU arms outside a tools-only span, one SIGSEGV 139, 20 of 20
+    #: in-window NVRM `NV_ERR_NO_MEMORY` lines with Tier A up.
+    #:
+    #: `REPLAY_GATE=0` is the Makefile's own knob and it omits the SECOND invocation
+    #: only. The replays are not skipped by this repository, they are MOVED: the
+    #: classifier sends every `perception/` path and every replay-marked test to FULL,
+    #: where the engine is down by design, so a span that reached LIGHT is one the
+    #: replay arm has nothing to say about. The omitted set is printed BY COUNT below.
+    MAKE_VARS=(REPLAY_GATE=0)
   fi
   #: ========================================================================
   #: **THE SUBJECT SPLIT, ASSERTED BEFORE GATE 1** (results 218 §6.1's owed item,
@@ -1617,7 +1639,12 @@ for m in (brain, perception, mind, body):
     #: THE POSITIVE CONTROL, SAMPLED INSIDE THE GATE (task 162 item 2). Backgrounded
     #: BEFORE `make` so it cannot race the gate's start; collected after it.
     midgate_start "$g"
-    make "$g" >"$DIR/$g.log" 2>&1
+    #: `${MAKE_VARS+...}` AND NOT A SECOND CALL SITE: a `make` line per mode is how a
+    #: gate list and a gate command drift apart, and this file already keeps both mode
+    #: lists on lines of their own for exactly that reason. The variable override is
+    #: inert for every target that does not read it (`make lint REPLAY_GATE=0` is
+    #: `make lint`), so one line carries both modes. 283 step 5.
+    make "$g" ${MAKE_VARS+"${MAKE_VARS[@]}"} >"$DIR/$g.log" 2>&1
     rc=$?
     rcs=$(( rcs + rc ))
     gate_exits="$gate_exits $g $rc"
@@ -1762,6 +1789,41 @@ for m in (brain, perception, mind, body):
         echo "  live-set UNREAD: no 'N deselected' in $g.log. THIS IS NOT A ZERO:" \
              "the selector may have stopped matching, which would put the live" \
              "tests back inside the receipt against the serving engine."
+      fi
+      #: ---- **THE REPLAY SET, NAMED BY COUNT, IN WHICHEVER STATE IT IS IN** (283 step 5)
+      #:
+      #: The live-set lines above are the pattern: a set held back by a receipt is named
+      #: with its SIZE, because "deselected" or "omitted" with no number is the same
+      #: sentence whether six tests or none were held back. This one has two states and
+      #: both are printed, since a LIGHT verdict silent about the replays reads exactly
+      #: like a FULL one -- which is how the pre-283 refusal above could say "LIGHT runs
+      #: no replay arm" for 36 days while LIGHT ran it.
+      #:
+      #: `grep -m1`, not a pipe into `head`: an exit through a pipe is the last command's
+      #: (CLAUDE.md), and although nothing here gates on it, a reader cannot tell which.
+      if [ "$MODE" = LIGHT ]; then
+        _rep=$(grep -m1 -oE '^[0-9]+/[0-9]+ tests collected' "$DIR/$g.log" || true)
+        if [ -n "${_rep:-}" ]; then
+          echo "  replay-set OUT OF SCOPE: $_rep, COLLECTED AND NOT RUN (REPLAY_GATE=0," \
+               "283 step 5). LIGHT stops nothing, so the replay arm would compete with" \
+               "the live engine for the one GPU and red on an allocation failure the" \
+               "span did not cause (gates294). The classifier sends every perception/" \
+               "path and every replay-marked test to FULL, where the engine is down by" \
+               "design, so this span is one the replay arm has nothing to say about;" \
+               "\`make test\` by hand (REPLAY_GATE=1) still runs it."
+        else
+          echo "  replay-set UNREAD: no 'N/M tests collected' line in $g.log. THIS IS" \
+               "NOT A ZERO AND NOT A CLEAN OMISSION: the LIGHT path omits the replay" \
+               "invocation and prints the set's SIZE in its place, so a missing count" \
+               "means that collection did not run or the \`replay\` marker stopped" \
+               "matching -- the omission is unmeasured, which is the state this line" \
+               "exists to make visible."
+        fi
+      else
+        echo "  replay-set IN SCOPE: this receipt is $MODE, which stops the engine" \
+             "before its gates, so \`make test\`'s SECOND invocation ran the replay arm" \
+             "for real; its own summary line is among those above and the whole log is" \
+             "at $DIR/$g.log."
       fi
       #: ---- WHAT THIS GATE PROVED, PER FILE IN THE SPAN (246 step 6)
       #:

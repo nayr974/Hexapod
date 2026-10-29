@@ -1057,7 +1057,14 @@ def _stub_make(tmp_path, *, red_gate=None, mode="FULL", docker=DOCKER_STOPPED):
     """
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
-    body = ["#!/usr/bin/env bash", "echo '1 passed in 0.01s'"]
+    #: **AND IT RECORDS ITS ARGV WHEN AN ARM ASKS** (283 step 5). A stub that only
+    #: exits 0 can say whether the script RAN `make` and not WHAT IT ASKED FOR, and
+    #: step 5's whole subject is one argument on one gate: `REPLAY_GATE=0` under LIGHT.
+    #: `$*` and not `$1`, because the variable override is a later word; off by default
+    #: so no existing arm's environment changes.
+    body = ["#!/usr/bin/env bash",
+            'if [ -n "${MAKE_ARGV:-}" ]; then printf \'%s\\n\' "$*" >>"$MAKE_ARGV"; fi',
+            "echo '1 passed in 0.01s'"]
     if red_gate is not None:
         body += [f'if [ "$1" = "{red_gate}" ]; then echo "FAILED x"; exit 2; fi']
     body += ["exit 0"]
@@ -1679,7 +1686,15 @@ def test_THE_CENSUS_CALL_SITS_INSIDE_THE_GATE_LOOP():
     #: here would have to be remembered instead.
     counted = [n for n, ln in rows if re.search(r"gate_count=\$\(\( gate_count \+ 1 \)\)", ln)]
     gate_makes = [n for n, ln in rows
-                  if re.match(r'\s*make ("\$g"|[a-z][a-z-]*) >"\$DIR/', ln)]
+                  #: **WORDS BETWEEN THE TARGET AND THE REDIRECT ARE ALLOWED, because
+                  #: 283 step 5 put one there**: the loop passes `REPLAY_GATE=0` under
+                  #: LIGHT, a make VARIABLE OVERRIDE, so a pattern demanding ` >"$DIR/`
+                  #: immediately after the target stopped matching the one line it
+                  #: exists to count -- and this assertion is what caught it, which is
+                  #: the pin doing its job. Widened to "target, any words, redirect"
+                  #: rather than to the new literal: a pin that must be re-spelled for
+                  #: every override is a pin somebody deletes.
+                  if re.match(r'\s*make ("\$g"|[a-z][a-z-]*)( [^>]\S*)* >"\$DIR/', ln)]
     assert len(gate_makes) == len(counted), (
         "a gate invocation does not increment `gate_count`, or vice versa, so the "
         f"receipt's `over K gates` and the gates run disagree: makes={gate_makes} "
@@ -5292,3 +5307,108 @@ def test_BOTH_COPIES_OF_THE_PRECHECK_GATE_KNOW_THE_SAME_FOUR_STATES():
             if m:
                 assigned.add(m.group(1) or m.group(2))
         assert assigned == want, (path, sorted(assigned))
+
+
+# ============================================================ 283 STEP 5:
+# **A LIGHT RECEIPT RUNS NO REPLAY, AND THE OMISSION IS NAMED BY COUNT.**
+#
+# `make test` is TWO pytest invocations -- the suite under `-m "not replay and
+# not live"`, then the replay set ALONE -- and `four_gates.sh` has refused a
+# declared outage under LIGHT since 193 with the words "no replay arm, so no
+# reason to stop an engine". That sentence was prose about a command that ran
+# the arm: LIGHT stops nothing, so on gx10-1 the replay child competed with the
+# live engine for the one GPU. gates294 is the measured cost -- two GPU arms red
+# outside a tools-only span, one SIGSEGV 139, 20 of 20 in-window NVRM
+# `NV_ERR_NO_MEMORY` lines with Tier A up -- and the NVRM lines are the replay
+# arm's own detector, never evidence about the engine.
+#
+# The arms below are the two halves the amendment asks for: the LIGHT path's
+# ARGUMENT, and the FULL path still running the arm. Driven through the stubbed
+# `make`, which now records its argv, because "the gate passed the flag" is a
+# claim about a command line and nothing else can see one.
+
+
+def _argv_env(tmp_path, *, mode):
+    log = tmp_path / f"make-argv-{mode}"
+    return {**_stub_make(tmp_path, mode=mode), "MAKE_ARGV": str(log)}, log
+
+
+def test_A_LIGHT_RECEIPT_PASSES_REPLAY_GATE_0_TO_THE_test_GATE(tmp_path):
+    env, log = _argv_env(tmp_path, mode="LIGHT")
+    got, out = _receipt(tmp_path, env=env, name="light-replay")
+    assert got.returncode == 0, got.stdout + got.stderr
+    lines = log.read_text().splitlines()
+    #: THE DENOMINATOR FIRST: a `make` that was never called would make every
+    #: assertion below vacuously true, which is the empty-instrument shape.
+    assert [ln.split()[0] for ln in lines] == ["lint", "test"], lines
+    assert "test REPLAY_GATE=0" in lines, lines
+    #: AND THE OVERRIDE IS ON EVERY INVOCATION, not only the one that reads it:
+    #: one `make` call site carries both modes, and `make lint REPLAY_GATE=0`
+    #: is `make lint`. A second call site per mode is how a gate list and a
+    #: gate command drift apart.
+    assert "lint REPLAY_GATE=0" in lines, lines
+    text = (out / "receipt.txt").read_text()
+    #: THE OMISSION, BY COUNT. The stub prints no collection line, so the
+    #: receipt must say UNREAD rather than report a clean zero -- an absent
+    #: count is not a zero, and that is the branch a stubbed run reaches.
+    assert "replay-set UNREAD" in text, text
+    assert "replay-set OUT OF SCOPE" not in text
+
+
+def test_A_FULL_RECEIPT_STILL_RUNS_THE_REPLAY_INVOCATION(tmp_path):
+    env, log = _argv_env(tmp_path, mode="FULL")
+    got, out = _receipt(tmp_path, env=env, name="full-replay")
+    assert got.returncode == 0, got.stdout + got.stderr
+    lines = log.read_text().splitlines()
+    assert [ln.split()[0] for ln in lines] == \
+        ["lint", "test", "test-overlay", "test-orders", "test-clock"], lines
+    #: NO OVERRIDE ANYWHERE: FULL stops the engine by design, so the replay arm
+    #: is the gate it was always meant to be. Asserted over EVERY line, because
+    #: the defect this pins would be the flag leaking into the mode that wants
+    #: the replays -- the complement of the LIGHT arm and the half a narrowing
+    #: usually leaves unwritten.
+    assert [ln for ln in lines if "REPLAY_GATE" in ln] == [], lines
+    text = (out / "receipt.txt").read_text()
+    assert "replay-set IN SCOPE" in text, text
+
+
+def test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second(tmp_path):
+    """`make test REPLAY_GATE=0` against a recording `uv`: the real target, no pytest.
+
+    The arms above assert the receipt's ARGUMENT; this one asserts what the
+    argument DOES, in the one file that decides it. `UV` is the Makefile's own
+    variable, so a stub passed as `UV=` records every invocation the recipe
+    makes without a test being collected, let alone run -- which is also why
+    this is cheap enough to be a unit arm rather than a receipt's finding.
+    """
+    rec = tmp_path / "uv-calls"
+    uv = tmp_path / "uv"
+    uv.write_text(NL.join([
+        "#!/usr/bin/env bash",
+        f'printf "%s\\n" "$*" >> {rec}',
+        "exit 0",
+    ]) + NL)
+    uv.chmod(0o755)
+
+    def calls(*extra):
+        rec.write_text("")
+        got = subprocess.run(["make", "-C", str(REPO), "test", f"UV={uv}", *extra],
+                             capture_output=True, text=True)
+        assert got.returncode == 0, got.stdout + got.stderr
+        return [ln for ln in rec.read_text().splitlines() if "pytest" in ln], got.stdout
+
+    default, out_default = calls()
+    assert len(default) == 2, default
+    assert '-m "not replay and not live"' in default[0] or \
+           "-m not replay and not live" in default[0], default
+    assert default[1].endswith("-m replay"), default
+    assert "the replay gate, alone" in out_default
+
+    light, out_light = calls("REPLAY_GATE=0")
+    assert len(light) == 2, light
+    #: THE SUITE IS UNCHANGED -- the fix drops an INVOCATION, it does not narrow
+    #: the suite's own selector, and a reader has to be able to tell those apart.
+    assert light[0] == default[0], (light, default)
+    assert light[1].endswith("-m replay --collect-only"), light
+    assert "replay gate OMITTED" in out_light
+    assert "the replay gate, alone" not in out_light

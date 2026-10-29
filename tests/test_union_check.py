@@ -189,7 +189,7 @@ def repo(tmp_path):
     return tmp_path
 
 
-def _run(repo_path, base, head, *, min_tracked: int = 1):
+def _run(repo_path, base, head, *, min_tracked: int = 1, direction: str | None = None):
     """`--min-tracked 1`, because the throwaway repository holds two gate files.
 
     The flag exists so the DEFAULT can refuse a population that collapsed; a test that
@@ -197,8 +197,12 @@ def _run(repo_path, base, head, *, min_tracked: int = 1):
     lowered explicitly here and `test_a_COLLAPSED_POPULATION_refuses_a_verdict` drives the
     default against the same repository.
     """
+    #: `--direction` is passed only when an arm asks for it, so every arm written
+    #: before 283 drives the DEFAULT -- which is the strict reading, and the one the
+    #: union route takes.
+    extra = ["--direction", direction] if direction else []
     out = subprocess.run([sys.executable, str(REPO / "tools" / "union_check.py"),
-                          base, head, "--min-tracked", str(min_tracked)],
+                          base, head, "--min-tracked", str(min_tracked), *extra],
                          cwd=repo_path, capture_output=True, text=True)
     return out.returncode, out.stdout
 
@@ -292,3 +296,99 @@ def test_THE_REAL_REPOSITORYS_population_is_printed_and_plausible():
     assert out.returncode == 0, out.stdout
     scanned = int(re.search(r"scanned (\d+) tracked files", out.stdout).group(1))
     assert scanned > uc.MIN_TRACKED, f"only {scanned} gate files; the population is wrong"
+
+
+# ================================================================= 283 STEP 2
+# **THE EMPTY *INCOMING* SET, WHICH NOTHING REFUSED.**
+#
+# `--min-tracked` above refuses an empty SCANNED set, and the module docstring's
+# own paragraph about blind zeros is written about exactly what an empty INCOMING
+# set is: `paths = []` returned 0 through the code filter, the scan and the
+# verdict. A `push_gate.sh --prepare` followed by `--push-docs-union` -- the
+# sequence that file's header presents as the workflow -- handed this tool
+# `merge-base HEAD origin/main` taken AFTER a rebase, which is `origin/main`
+# itself, and it printed `incoming paths (0)` and a clean verdict over a span
+# with six paths in it.
+#
+# The discriminator was in the arguments all along: same commit means origin did
+# not move and an empty set is the truth; different commits with an empty diff
+# means the base is not where the reader thinks it is.
+
+
+def _empty_span_over_a_moved_origin(repo):
+    """Two DIFFERENT commits whose diff is empty, which is the fault's signature.
+
+    An empty commit rather than a revert pair, because the subject is the SHAPE
+    (differing revisions, nothing between them) and an empty commit is the
+    smallest thing that has it.
+    """
+    _git(["commit", "-q", "--allow-empty", "-m", "a span with nothing in it"], repo)
+    return "HEAD~1", "HEAD"
+
+
+def test_AN_EMPTY_INCOMING_SET_OVER_A_MOVED_ORIGIN_IS_REFUSED(repo):
+    base, head = _empty_span_over_a_moved_origin(repo)
+    rc, out = _run(repo, base, head)
+    assert rc == 5, out
+    assert "origin moved and nothing incoming: base is wrong" in out
+    #: AND IT SAYS WHICH COMMITS, because "the base is wrong" with no pair of shas
+    #: is a verdict the reader cannot act on.
+    assert "populations: incoming 0" in out
+    for rev in (base, head):
+        sha = subprocess.run(["git", "rev-parse", "--verify", rev + "^{commit}"],
+                             cwd=repo, capture_output=True, text=True,
+                             check=True).stdout.strip()
+        assert sha in out, (rev, out)
+
+
+def test_AN_EMPTY_INCOMING_SET_WHEN_ORIGIN_DID_NOT_MOVE_STILL_PASSES(repo):
+    """The arm 251 recorded: an empty span is HARMLESS when nothing arrived.
+
+    This is the half that makes exit 5 a discriminator rather than a blanket
+    refusal of empty spans -- and the half a narrowing usually leaves unwritten.
+    """
+    rc, out = _run(repo, "HEAD", "HEAD")
+    assert rc == 0, out
+    assert "origin did not move" in out
+    assert "base is wrong" not in out
+
+
+def test_THE_OUTGOING_DIRECTION_DOES_NOT_REFUSE_AN_EMPTY_SPAN(repo):
+    """`--push-docs`'s span is what I am about to push, not what arrived.
+
+    Two differing revisions with an empty diff are an empty commit or a revert
+    pair there, not a wrong base, so the refusal is scoped to the direction that
+    asked for it. The DEFAULT is the strict one: a caller that wants the other
+    reading says so.
+    """
+    base, head = _empty_span_over_a_moved_origin(repo)
+    rc, out = _run(repo, base, head, direction="outgoing")
+    assert rc == 0, out
+    assert "direction outgoing" in out
+    assert "base is wrong" not in out
+
+
+def test_BOTH_POPULATIONS_ARE_ON_ONE_LINE(repo):
+    """The incoming set AND the scanned set, before any verdict.
+
+    One denominator per paragraph is what let the empty one go by: `incoming
+    paths (0)` reads as a clean docs span and `scanned N tracked files` reads as
+    a trustworthy scan, and both were true of a verdict that covered nothing.
+    """
+    (repo / "docs" / "page.md").write_text("two\n")
+    _git(["commit", "-qam", "docs"], repo)
+    rc, out = _run(repo, "HEAD~1", "HEAD")
+    assert rc == 0, out
+    line = [ln for ln in out.splitlines() if ln.startswith("populations:")]
+    assert len(line) == 1, out
+    scanned = len(subprocess.run(["git", "ls-files", "tests", "tools"], cwd=repo,
+                                 capture_output=True, text=True,
+                                 check=True).stdout.split())
+    assert "incoming 1" in line[0] and f"scanned {scanned}" in line[0], line
+
+
+def test_A_BAD_DIRECTION_IS_A_USAGE_REFUSAL(repo):
+    out = subprocess.run([sys.executable, str(REPO / "tools" / "union_check.py"),
+                          "HEAD", "HEAD", "--direction", "sideways"],
+                         cwd=repo, capture_output=True, text=True)
+    assert out.returncode == 2 and "usage:" in out.stdout, out.stdout

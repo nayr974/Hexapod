@@ -1928,6 +1928,13 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         #: window holds nothing, out loud, rather than arming in silence --
         #: which is the state three receipts were in on 2026-10-22.
         15: "the window take could not be created",
+        #: 283 step 1: `--prepare` could not persist the base it rebased from.
+        #: Its own code, and NOT 15, because this test is what found the
+        #: collision: the remedies differ (origin unreachable at arming vs a
+        #: local ref namespace that refused a write) and a chainer branching on
+        #: 15 would have been told the wrong thing. Added here first, as the
+        #: docstring instructs, which is how the table stays the whole set.
+        16: "the prepared base could not be written (283 step 1)",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
@@ -2816,3 +2823,168 @@ def test_280_THE_VERDICT_IS_PER_BOX_AND_A_BOX_NAME_CONTAINS_A_DASH(
     assert "8 read(s)" in out, out
     #: THE CAVEAT BELONGS TO ONE BRANCH ONLY and neither of these is it.
     assert "CAVEAT" not in out, out
+
+
+# ================================================================= 283 STEP 1
+# **THE SEQUENCE THIS FILE'S OWN HEADER PRESENTS AS THE WORKFLOW HANDED THE
+# UNION ROUTE AN EMPTY SPAN.**
+#
+# `--prepare` rebases and keeps its pre-rebase HEAD in a shell variable that
+# dies with the process. A receipt later, `--push-docs-union` computes
+# `merge-base HEAD origin/main` -- and after that rebase HEAD is a DESCENDANT of
+# origin/main, so the merge-base IS origin/main and the incoming set is empty by
+# construction. gx10-1 read it at 274's landing: `incoming paths (0)`, verdict
+# 0, six paths unclassified. Results 251's 2186-2200 part recorded the mechanism
+# for the arm where origin had NOT moved, where an empty span is harmless; this
+# is the complement that was left unwritten.
+#
+# Every arm below drives the real sequence against the local bare remote, and
+# the DISCRIMINATOR IS THE PRINTED COUNT: the route lands either way, which is
+# why the defect survived a landing. A verdict nobody could falsify is what the
+# persisted base makes falsifiable.
+
+PREPARE_NS = "refs/worktree/push-gate"
+
+
+def prepared(w: pathlib.Path, which: str) -> str:
+    out = subprocess.run(["git", "rev-parse", "--verify", "--quiet",
+                          f"{PREPARE_NS}/{which}"], cwd=w, capture_output=True,
+                         text=True)
+    return out.stdout.strip()
+
+
+def test_PREPARE_PERSISTS_THE_BASE_IT_REBASED_FROM(work):
+    commit_docs(work, "mine")
+    before = git(work, "rev-parse", "HEAD")
+    land_on_origin(work, code=False)
+    #: READ FROM THE REMOTE AFTER THE LANDING AND BEFORE THE PREPARE: `onto` is the
+    #: origin/main the rebase actually used, which is the moved tip. The first version
+    #: of this arm read it before `land_on_origin` and failed -- correctly, about the
+    #: test's own arithmetic rather than the script's.
+    onto = git(work, "ls-remote", "origin", "refs/heads/main").split()[0]
+    got = gate(work, "--prepare")
+    assert got.returncode == 0, got.stdout + got.stderr
+    #: THE FOUR REFS, each asserted against a value computed HERE and not against
+    #: the gate's own printout: an instrument quoting itself is not a reading.
+    assert prepared(work, "head") == before
+    assert prepared(work, "onto") == onto
+    assert prepared(work, "result") == git(work, "rev-parse", "HEAD")
+    assert prepared(work, "base") == git(work, "merge-base", before, "origin/main")
+    assert "PREPARED-BASE written" in got.stdout
+
+
+def test_THE_UNION_ROUTE_USES_THE_PERSISTED_BASE_AND_SEES_THE_REAL_COUNT(work):
+    """**THE DEFECT, END TO END.** Pre-fix this prints `incoming paths (0)`.
+
+    The other box's commit is `docs/other.md`, so the real incoming count is 1 and
+    the route still lands -- the pre-fix run landed too, on a verdict about
+    nothing. The arm therefore asserts the COUNT and the named path, never the
+    exit code, because the exit code is the thing that did not discriminate.
+    """
+    commit_docs(work, "mine")
+    land_on_origin(work, code=False)
+    prep = gate(work, "--prepare")
+    assert prep.returncode == 0, prep.stdout + prep.stderr
+    tree = git(work, "rev-parse", "HEAD^{tree}")
+    got = gate(work, "--push-docs-union", tree)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "incoming paths (1)" in got.stdout, got.stdout
+    assert "docs/other.md" in got.stdout, got.stdout
+    assert "union base: the PERSISTED pre-rebase base" in got.stdout, got.stdout
+    #: AND THE BASE IT DID NOT USE IS NAMED BESIDE IT: the two agreeing is the
+    #: normal case and the two DIFFERING is the whole defect, so a reader must be
+    #: able to see which this run was.
+    assert "A DIFFERENT COMMIT" in got.stdout, got.stdout
+    assert "ON ORIGIN" in got.stdout
+    #: CLEARED ON THE PUSH: a base from before a landing is a stale base.
+    assert [w for w in ("base", "head", "onto", "result")
+            if prepared(work, w)] == [], "the prepared base survived the push"
+
+
+def test_A_CODE_PUSH_ALSO_CLEARS_THE_PREPARED_BASE(work):
+    commit_docs(work, "mine")
+    land_on_origin(work, code=False)
+    gate(work, "--prepare")
+    assert prepared(work, "base"), "nothing to clear: the fixture is wrong"
+    got = gate(work, "--push", git(work, "rev-parse", "HEAD^{tree}"))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "PREPARED-BASE cleared: 4 of 4" in got.stdout, got.stdout
+
+
+def test_A_PREPARED_BASE_IS_IGNORED_WHEN_THE_TREE_MOVED_SINCE_THE_PREPARE(work):
+    """The brief's condition: the ref is read only while HEAD is the rebase's result.
+
+    A commit after the prepare means the stored triple is about a state nobody is
+    pushing. The route then computes as it did before 283 and SAYS SO -- the
+    absent-ref path and the stale-ref path print the same line, because they are
+    the same claim: this run had no usable prepared base.
+    """
+    commit_docs(work, "mine")
+    land_on_origin(work, code=False)
+    gate(work, "--prepare")
+    commit_docs(work, "later", name="later.md")
+    got = gate(work, "--push-docs-union", git(work, "rev-parse", "HEAD^{tree}"))
+    assert "union base: computed here" in got.stdout, got.stdout
+    assert "PERSISTED pre-rebase base" not in got.stdout
+
+
+def test_THE_UNION_ROUTE_CHAINS_ON_THE_EMPTY_SPAN_REFUSAL(work):
+    """Step 2 at the route, and **A MEASURED LIMIT ON WHAT STEP 2 CAN SEE.**
+
+    **EXIT 5 CANNOT FIRE ON THE PRE-FIX SEQUENCE, and that is a fact about the
+    tool's subject rather than a gap in it.** The wrong base the pre-fix route
+    computed was `merge-base HEAD origin/main` after a rebase, which IS
+    `origin/main`: the two arguments are then the SAME COMMIT, so the tool
+    correctly reports "origin did not move" -- true about the pair it was handed
+    and false about the world. Results 251's harmless arm (a prepare onto an
+    origin that had not moved) hands it the identical pair, so from inside
+    `union_check.py` the two are indistinguishable, which is exactly why step 1
+    persists the base instead of asking the tool to be cleverer.
+
+    What exit 5 does guard is a base that DIFFERS from origin/main with nothing
+    between them -- a stale or mis-derived base. Reachable here by landing an
+    EMPTY commit on origin after the prepare: origin moved, the content did not.
+    The brief rules that case refused (the tool prints both trees so a reader can
+    see it was the benign shape), and the point of the arm is that the ROUTE
+    CHAINS ON THE EXIT: the push does not happen.
+    """
+    commit_docs(work, "mine")
+    prep = gate(work, "--prepare")
+    assert prep.returncode == 0, prep.stdout + prep.stderr
+    before_push = git(work, "ls-remote", "origin", "refs/heads/main").split()[0]
+    other = work.parent / "other_empty"
+    subprocess.run(["git", "clone", "-q", str(work.parent / "origin.git"), str(other)],
+                   check=True, capture_output=True)
+    git(other, "config", "user.email", "o@example.invalid")
+    git(other, "config", "user.name", "o")
+    git(other, "config", "commit.gpgsign", "false")
+    git(other, "commit", "-q", "--allow-empty", "-m", "origin moves, content does not")
+    git(other, "push", "-q", "origin", "HEAD:main")
+    got = gate(work, "--push-docs-union", git(work, "rev-parse", "HEAD^{tree}"))
+    assert got.returncode == 5, got.stdout + got.stderr
+    assert "incoming verdict 5" in got.stdout, got.stdout
+    assert "origin moved and nothing incoming: base is wrong" in got.stdout
+    #: THE OUTCOME, not the exit: nothing landed, which is what chaining means.
+    assert git(work, "ls-remote", "origin", "refs/heads/main").split()[0] != \
+        git(work, "rev-parse", "HEAD"), "the push happened past the refusal"
+    assert before_push != git(work, "rev-parse", "HEAD")
+
+
+def test_THE_PREPARED_BASE_REFS_ARE_PER_WORKTREE_AND_NOT_SHARED(work, worktree):
+    """**WHY THE NAMESPACE IS `refs/worktree/` AND NOT THE BRIEF'S `refs/push-gate/`.**
+
+    Ordinary refs are shared by every worktree of a repository, and this box runs
+    a worktree per task. Two agents preparing at once would each read the other's
+    base: a shared scratch path with a ref instead of a filename, which is the
+    fault that put one agent's census under another's query at exit 0. So the
+    isolation is MEASURED here rather than trusted: the prepare runs in the
+    worktree and the main checkout cannot see what it wrote.
+    """
+    commit_docs(work, "mine")
+    land_on_origin(work, code=False)
+    got = gate(worktree, "--prepare")
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert prepared(worktree, "base"), got.stdout
+    assert prepared(work, "base") == "", (
+        "the prepared base is visible from the MAIN checkout: the namespace is "
+        "shared and two concurrent prepares would overwrite each other")

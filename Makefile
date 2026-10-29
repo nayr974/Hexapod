@@ -104,11 +104,42 @@ precheck:  ## lint + the span's own tests, then certify this tree for a receipt 
 # It costs nothing and no instrument reads it: `tools/four_gates.sh` anchors on
 # `^FAILED `, `^ERROR `, `N deselected` and the summary line, none of which
 # `SKIPPED [` can match.
-test:  ## the row-keys lint, then the suite, then the replay gate ALONE
+#
+# **`REPLAY_GATE=0` OMITS THE SECOND INVOCATION, AND IT IS THE RECEIPT'S LIGHT PATH
+# THAT PASSES IT** (brief 283 step 5, broadened 2026-10-29 from gx10-1's finding in
+# results 294 part 6.4). The replay arm competes with the live engine for the one GPU:
+# a FULL receipt stops the engine first and a LIGHT receipt stops nothing, so under
+# LIGHT any span could red on a CUDA allocation failure it did not cause -- gates294
+# went red exactly that way (two GPU arms outside a tools-only span, one SIGSEGV 139,
+# 20 of 20 in-window NVRM `NV_ERR_NO_MEMORY` lines, Tier A up). The NVRM lines are the
+# replay arm's own detector and never evidence about the engine.
+#
+# Nothing replay-relevant loses its replays: `tools/receipt_mode.py` sends every
+# `perception/` path AND every replay-marked test to FULL, where the engine is down by
+# design, so a span that reaches LIGHT is a span the replay arm has nothing to say
+# about. `four_gates.sh` prints the omitted set BY COUNT, which is why the else branch
+# COLLECTS the set instead of merely naming it: an omission with no number is the same
+# sentence whether 6 tests or 0 were held back, and a marker that silently stopped
+# matching would read as a clean receipt. `--collect-only` imports and does not run, so
+# it touches no GPU (measured on gx10-1 2026-10-29: 6 of 10,796 in 3.78 s).
+#
+# The DEFAULT IS 1: a bare `make test` by hand is the full thing, and only a caller who
+# has declared why drops an arm.
+REPLAY_GATE ?= 1
+test:  ## the row-keys lint, the suite, then the replay gate ALONE (REPLAY_GATE=0 omits it)
 	$(UV) run python tools/row_keys_lint.py
 	$(UV) run pytest -q -rs -m "not replay and not live"
-	@echo "--- the replay gate, alone: nothing else in the suite is live ---"
-	$(UV) run pytest -q -rs -m replay
+	@if [ "$(REPLAY_GATE)" = 1 ]; then \
+	    echo "--- the replay gate, alone: nothing else in the suite is live ---"; \
+	else \
+	    echo "--- the replay gate OMITTED: REPLAY_GATE=$(REPLAY_GATE) (283 step 5)."; \
+	    echo "--- Its SIZE, collected and NOT run, so the omission carries a count:"; \
+	fi
+	@if [ "$(REPLAY_GATE)" = 1 ]; then \
+	    $(UV) run pytest -q -rs -m replay; \
+	else \
+	    $(UV) run pytest -q -m replay --collect-only; \
+	fi
 
 test-live:  ## the `live` set, ON PURPOSE, with the engine up (task 204 / 162)
 	@echo "--- the live set: these SEND REQUESTS to the serving engine ---"
