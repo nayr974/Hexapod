@@ -1,0 +1,83 @@
+tts.accepted rid=27cc88ec at=2026-10-26T05:58:12.369Z voice=ref_voice chars=78 speed=1.0
+tts.lock_acquired rid=27cc88ec at=2026-10-26T05:58:12.370Z lock_wait_ms=0.042 since_accept_ms=0.357
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:13.392Z idx=0 steps=8 prefill_ms=50.638 decode_ms=823.154 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1022.244
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:13.915Z idx=1 steps=8 prefill_ms=0.0 decode_ms=432.457 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1546.0
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:14.432Z idx=2 steps=8 prefill_ms=0.0 decode_ms=420.313 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2062.89
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:14.969Z idx=3 steps=8 prefill_ms=0.0 decode_ms=440.147 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2599.745
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:15.417Z idx=4 steps=8 prefill_ms=0.0 decode_ms=416.751 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3047.205
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:15.863Z idx=5 steps=8 prefill_ms=0.0 decode_ms=423.088 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3493.131
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:16.315Z idx=6 steps=8 prefill_ms=0.0 decode_ms=425.139 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3945.812
+tts.chunk rid=27cc88ec at=2026-10-26T05:58:16.614Z idx=7 steps=5 prefill_ms=0.0 decode_ms=275.866 pcm_bytes=19200 audio_ms=400.0 is_final=True since_accept_ms=4245.11
+tts.finished rid=27cc88ec at=2026-10-26T05:58:16.616Z since_accept_ms=4246.208
+tts.accepted rid=09d3459d at=2026-10-27T17:51:03.713Z voice=ref_voice chars=48 speed=1.0
+tts.lock_acquired rid=09d3459d at=2026-10-27T17:51:03.714Z lock_wait_ms=0.084 since_accept_ms=1.025
+tts.chunk rid=09d3459d at=2026-10-27T17:51:04.297Z idx=0 steps=8 prefill_ms=32.754 decode_ms=427.8 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=584.388
+tts.chunk rid=09d3459d at=2026-10-27T17:51:05.012Z idx=1 steps=8 prefill_ms=0.0 decode_ms=587.924 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1299.625
+tts.chunk rid=09d3459d at=2026-10-27T17:51:05.538Z idx=2 steps=8 prefill_ms=0.0 decode_ms=429.402 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1825.317
+tts.chunk rid=09d3459d at=2026-10-27T17:51:06.080Z idx=3 steps=8 prefill_ms=0.0 decode_ms=430.129 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2367.416
+tts.chunk rid=09d3459d at=2026-10-27T17:51:06.514Z idx=4 steps=8 prefill_ms=0.0 decode_ms=410.1 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2801.33
+tts.accepted rid=ae4b22fa at=2026-10-27T17:51:06.754Z voice=ref_voice chars=45 speed=1.0
+tts.chunk rid=09d3459d at=2026-10-27T17:51:06.983Z idx=5 steps=8 prefill_ms=0.0 decode_ms=439.661 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3270.045
+tts.chunk rid=09d3459d at=2026-10-27T17:51:07.164Z idx=6 steps=3 prefill_ms=0.0 decode_ms=158.949 pcm_bytes=11520 audio_ms=240.0 is_final=True since_accept_ms=3450.826
+tts.finished rid=09d3459d at=2026-10-27T17:51:07.164Z since_accept_ms=3451.187
+tts.lock_acquired rid=ae4b22fa at=2026-10-27T17:51:07.164Z lock_wait_ms=410.082 since_accept_ms=410.59
+tts.chunk rid=ae4b22fa at=2026-10-27T17:51:07.774Z idx=0 steps=8 prefill_ms=54.96 decode_ms=434.541 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1020.346
+tts.chunk rid=ae4b22fa at=2026-10-27T17:51:08.411Z idx=1 steps=8 prefill_ms=0.0 decode_ms=466.257 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1657.472
+tts.chunk rid=ae4b22fa at=2026-10-27T17:51:09.179Z idx=2 steps=8 prefill_ms=0.0 decode_ms=676.438 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2424.925
+tts.chunk rid=ae4b22fa at=2026-10-27T17:51:09.709Z idx=3 steps=8 prefill_ms=0.0 decode_ms=433.437 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2954.932
+tts.chunk rid=ae4b22fa at=2026-10-27T17:51:10.169Z idx=4 steps=8 prefill_ms=0.0 decode_ms=436.127 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3415.088
+tts.chunk rid=ae4b22fa at=2026-10-27T17:51:10.620Z idx=5 steps=8 prefill_ms=0.0 decode_ms=427.188 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3866.824
+tts.chunk rid=ae4b22fa at=2026-10-27T17:51:10.969Z idx=6 steps=6 prefill_ms=0.0 decode_ms=325.528 pcm_bytes=23040 audio_ms=480.0 is_final=True since_accept_ms=4215.25
+tts.finished rid=ae4b22fa at=2026-10-27T17:51:10.969Z since_accept_ms=4215.627
+tts.accepted rid=6a6f65c6 at=2026-10-27T17:51:11.134Z voice=ref_voice chars=82 speed=1.0
+tts.lock_acquired rid=6a6f65c6 at=2026-10-27T17:51:11.134Z lock_wait_ms=0.034 since_accept_ms=0.319
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:11.687Z idx=0 steps=8 prefill_ms=30.39 decode_ms=426.574 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=552.772
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:12.410Z idx=1 steps=8 prefill_ms=0.0 decode_ms=630.213 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1275.878
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:12.916Z idx=2 steps=8 prefill_ms=0.0 decode_ms=414.821 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1781.703
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:13.412Z idx=3 steps=8 prefill_ms=0.0 decode_ms=403.236 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2278.097
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:13.845Z idx=4 steps=8 prefill_ms=0.0 decode_ms=407.03 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2710.569
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:14.272Z idx=5 steps=8 prefill_ms=0.0 decode_ms=404.506 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3137.65
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:14.697Z idx=6 steps=8 prefill_ms=0.0 decode_ms=403.475 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3563.264
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:15.130Z idx=7 steps=8 prefill_ms=0.0 decode_ms=410.68 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3996.534
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:15.556Z idx=8 steps=8 prefill_ms=0.0 decode_ms=402.863 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=4422.184
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:15.987Z idx=9 steps=8 prefill_ms=0.0 decode_ms=408.546 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=4853.098
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:16.415Z idx=10 steps=8 prefill_ms=0.0 decode_ms=405.246 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=5280.957
+tts.chunk rid=6a6f65c6 at=2026-10-27T17:51:16.795Z idx=11 steps=7 prefill_ms=0.0 decode_ms=356.587 pcm_bytes=26880 audio_ms=560.0 is_final=True since_accept_ms=5661.274
+tts.finished rid=6a6f65c6 at=2026-10-27T17:51:16.796Z since_accept_ms=5661.894
+tts.accepted rid=a9009dd2 at=2026-10-28T15:25:29.296Z voice=ref_voice chars=81 speed=1.0
+tts.lock_acquired rid=a9009dd2 at=2026-10-28T15:25:29.296Z lock_wait_ms=0.096 since_accept_ms=0.6
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:29.884Z idx=0 steps=8 prefill_ms=32.223 decode_ms=430.815 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=588.702
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:30.395Z idx=1 steps=8 prefill_ms=0.0 decode_ms=417.369 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1099.629
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:30.916Z idx=2 steps=8 prefill_ms=0.0 decode_ms=426.354 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1620.922
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:31.389Z idx=3 steps=7 prefill_ms=0.0 decode_ms=377.871 pcm_bytes=26880 audio_ms=560.0 is_final=True since_accept_ms=2093.813
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:31.936Z idx=0 steps=8 prefill_ms=39.214 decode_ms=415.249 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2640.892
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:32.459Z idx=1 steps=8 prefill_ms=0.0 decode_ms=433.205 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3163.181
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:32.989Z idx=2 steps=8 prefill_ms=0.0 decode_ms=441.089 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=3693.798
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:33.513Z idx=3 steps=8 prefill_ms=0.0 decode_ms=424.446 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=4217.042
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:33.967Z idx=4 steps=8 prefill_ms=0.0 decode_ms=429.938 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=4671.451
+tts.chunk rid=a9009dd2 at=2026-10-28T15:25:34.320Z idx=5 steps=6 prefill_ms=0.0 decode_ms=329.154 pcm_bytes=23040 audio_ms=480.0 is_final=True since_accept_ms=5024.423
+tts.finished rid=a9009dd2 at=2026-10-28T15:25:34.321Z since_accept_ms=5025.267
+tts.accepted rid=8fec11fd at=2026-10-29T03:50:10.426Z voice=ref_voice chars=30 speed=1.0
+tts.lock_acquired rid=8fec11fd at=2026-10-29T03:50:10.427Z lock_wait_ms=0.082 since_accept_ms=0.633
+tts.chunk rid=8fec11fd at=2026-10-29T03:50:10.988Z idx=0 steps=8 prefill_ms=30.259 decode_ms=433.443 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=562.281
+tts.chunk rid=8fec11fd at=2026-10-29T03:50:11.501Z idx=1 steps=8 prefill_ms=0.0 decode_ms=422.081 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1074.374
+tts.chunk rid=8fec11fd at=2026-10-29T03:50:12.028Z idx=2 steps=8 prefill_ms=0.0 decode_ms=435.274 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1601.65
+tts.chunk rid=8fec11fd at=2026-10-29T03:50:12.558Z idx=3 steps=8 prefill_ms=0.0 decode_ms=425.457 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2131.969
+tts.chunk rid=8fec11fd at=2026-10-29T03:50:12.687Z idx=4 steps=2 prefill_ms=0.0 decode_ms=106.384 pcm_bytes=7680 audio_ms=160.0 is_final=True since_accept_ms=2260.512
+tts.finished rid=8fec11fd at=2026-10-29T03:50:12.687Z since_accept_ms=2260.886
+tts.accepted rid=e9fe26a7 at=2026-10-29T04:27:14.533Z voice=ref_voice chars=32 speed=1.0
+tts.lock_acquired rid=e9fe26a7 at=2026-10-29T04:27:14.533Z lock_wait_ms=0.185 since_accept_ms=0.681
+tts.chunk rid=e9fe26a7 at=2026-10-29T04:27:15.217Z idx=0 steps=8 prefill_ms=69.788 decode_ms=503.498 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=683.677
+tts.chunk rid=e9fe26a7 at=2026-10-29T04:27:15.738Z idx=1 steps=8 prefill_ms=0.0 decode_ms=433.863 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1204.742
+tts.chunk rid=e9fe26a7 at=2026-10-29T04:27:16.264Z idx=2 steps=8 prefill_ms=0.0 decode_ms=424.423 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1730.937
+tts.chunk rid=e9fe26a7 at=2026-10-29T04:27:16.779Z idx=3 steps=8 prefill_ms=0.0 decode_ms=419.516 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2245.916
+tts.chunk rid=e9fe26a7 at=2026-10-29T04:27:16.976Z idx=4 steps=3 prefill_ms=0.0 decode_ms=175.405 pcm_bytes=11520 audio_ms=240.0 is_final=True since_accept_ms=2442.777
+tts.finished rid=e9fe26a7 at=2026-10-29T04:27:16.976Z since_accept_ms=2443.474
+tts.accepted rid=15df914f at=2026-10-29T04:27:37.721Z voice=ref_voice chars=18 speed=1.0
+tts.lock_acquired rid=15df914f at=2026-10-29T04:27:37.722Z lock_wait_ms=0.051 since_accept_ms=0.55
+tts.chunk rid=15df914f at=2026-10-29T04:27:38.621Z idx=0 steps=8 prefill_ms=35.848 decode_ms=701.679 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=899.711
+tts.chunk rid=15df914f at=2026-10-29T04:27:39.248Z idx=1 steps=8 prefill_ms=0.0 decode_ms=529.564 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=1526.802
+tts.chunk rid=15df914f at=2026-10-29T04:27:39.769Z idx=2 steps=8 prefill_ms=0.0 decode_ms=423.696 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2047.491
+tts.chunk rid=15df914f at=2026-10-29T04:27:40.305Z idx=3 steps=8 prefill_ms=0.0 decode_ms=437.156 pcm_bytes=30720 audio_ms=640.0 is_final=False since_accept_ms=2583.528
+tts.chunk rid=15df914f at=2026-10-29T04:27:40.379Z idx=4 steps=1 prefill_ms=0.0 decode_ms=51.986 pcm_bytes=3840 audio_ms=80.0 is_final=True since_accept_ms=2657.815
+tts.finished rid=15df914f at=2026-10-29T04:27:40.380Z since_accept_ms=2658.711

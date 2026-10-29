@@ -1,0 +1,13 @@
+matched 30/30 turns; unmatched []
+skew acc-minus-request ms: min=-6.0 max=581.0
+L3 p50=583.1500000000001 p95=1027.78 max=1133.3 n=30
+service since_accept idx0 p50=576.5 p95=966.1 max=1022.244
+lock_wait_ms n=30 p50=0.0795 p95=0.16744999999999988 max=410.082
+chunk0 decode_ms p50=428.3 p95=612.5 max=823.154
+chunk0 prefill_ms p50=32.0 p95=53.0 max=69.788
+1hz samples present on 30/30 windows; gpu_util_max p50=96.0 max=96; tierb_running_max>0 on 1/30
+tierb/1hz overlap n= 1 p50=903.7 p95=903.7 max=903.7 | none n=29 p50=582.2 p95=1027.96 max=1133.3
+granite   overlap n= 3 p50=588.2 p95=982.04 max=1025.8 | none n=27 p50=582.2 p95=991.6899999999999 max=1133.3
+decision  overlap n= 2 p50=573.0 p95=586.6800000000001 max=588.2 | none n=28 p50=583.1500000000001 p95=1028.14 max=1133.3
+tierb     overlap n= 2 p50=966.5500000000001 p95=1023.1150000000001 max=1029.4 | none n=28 p50=581.7 p95=933.0849999999996 max=1133.3
+sources: granite_pts=711 tierb_pts=6591 decision_spans=1372 nemo_log_lines=289 (nemo carries no per-request line: UNOBSERVABLE)

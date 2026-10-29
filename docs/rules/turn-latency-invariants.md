@@ -1070,6 +1070,50 @@ for on all 108.
     29's affine fit inverted at its p5 lower bound); 1.5 s → 29, 1.0 s → 21.
     `bench/291/first_clause_floor.py`.
 
+19. **THE BENCH AND THE ROBOT DISAGREE AT THE TAIL OF THE TTS FIRST BYTE BY
+    427 ms, AND THE DIFFERENCE IS NOT GPU CONTENTION — IT IS TWO DIFFERENT
+    QUANTITIES, A POPULATION THAT CONTAINS ITS OWN CONTROL, AND n=30.**
+    Results 291 put the service-side first chunk at p50 560.8 / p95 602.3 ms
+    over 639 live clauses and the brain-side L3 at p50 583.2 / p95 1,029.4 ms
+    over 30 of Ryan's turns, and the 427 ms gap was read as something that
+    overlaps real turns only. Results 299 split those same 30 turns by what
+    ran on gx10-2 during each TTS first-chunk window and **no named overlap
+    carries it**: a Granite second pass ENDED inside the window on **0 of 30**
+    (its nearest completion is before the TTS accept on 27 of 30, median
+    −2.2 s — the second pass is structurally upstream of the reply), the
+    decision service overlapped 2 of 30 and both sit at the median, and Tier B
+    overlapped 1–2 of 30 depending on which instrument is asked. What the gap
+    is instead: **(a)** 291 compared a brain-side three-hop quantity to a
+    service-side one-hop one — on the same 30 turns the service's own first
+    chunk is p95 966.1 ms, so 62 ms at p95, and **544.6 ms of the worst turn's
+    1,133.3 ms**, was never inside the service; **(b)** the 639 clauses are not
+    a control that excludes his turns, they CONTAIN all 30, and the 609 that
+    are not his reach 1,840.6 ms, higher than anything he was served;
+    **(c)** n=30 at p95 is one and a half observations — his p95 interpolates
+    between his second and third slowest clause — and as a rate the difference
+    is 4/30 against 28/609, Fisher two-sided p = 0.057. Two real mechanisms did
+    show, each at n=1: the service holds its lock for a WHOLE synthesis, so a
+    turn that starts while the robot is still speaking waits for the remainder
+    (410.1 ms once; `lock_wait_ms` exceeds 10 ms on 4 of 752 requests but its
+    maximum is 1,031.2 ms), and chunk-0 decode reached 823.2 and 701.7 ms on
+    the two turns with a Tier B completion adjacent to the window (6 of 639
+    clauses exceed 600 ms). Check: join the CSV's turns to the service's
+    `tts.accepted` by stamp and `chars` — **never by `first_chunk_bytes`,
+    which is the brain's first HTTP read (14,474) and not the service's
+    `pcm_bytes` (30,720), and matches 6 of 30** — then read `L3 −
+    since_accept_ms`, in which any host offset cancels because both stamps are
+    the brain's. `bench/299/overlap_read.py` and `bench/299/splits.py`.
+    Two instrument notes that produced wrong numbers on the way: `idx` in
+    `tts.chunk` resets to 0 per SENTENCE, so counting `idx=0` lines gives 644
+    where counting requests gives 639; and the 1 Hz record's `tierb_running`
+    reads 0 through a Tier B request that the journal shows completing inside
+    the window, because a sub-second request between two samples is invisible
+    to it — **its zeros are not absences at this timescale**. The streaming
+    STT (`stt-nemo-speech.service`) emits no per-request line at all, so its
+    overlap is UNOBSERVABLE rather than absent, and `gpu_util_pct` is 94–96 in
+    all 30 windows because the TTS decode is what saturates the GPU: neither
+    can answer this question today.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any
