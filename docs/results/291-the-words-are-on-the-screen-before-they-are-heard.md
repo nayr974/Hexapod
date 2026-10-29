@@ -276,3 +276,295 @@ and the take ref `refs/push-take/receipt-gx10-2-1793294835`, due
 the tree, union test 0 with the same 10,833 — and released the window 77
 minutes early. The receipt section below this line is the only part of this
 file written after the push.
+
+---
+
+## gx10-1, step 1: the decomposition on his turns
+
+Worker: the gx10-1 subagent, 2026-10-29; store read at 15:40:14Z, read-only.
+This section keeps its own numbering (§1.1-1.9) and nothing of gx10-2's step 2
+is merged into it. Code is cited by SYMBOL, not `file:line`: `brain/` is under
+concurrent edit across three sessions today.
+
+### 1.1 The verdict
+
+**The biggest leg is the TTS first byte: the span from the brain's request for
+the opening clause to the TTS service's first byte of PCM, median 583.2 ms,
+p95 1,029.4 ms, n = 30 of his replies.** It is the biggest single median leg
+on the two boots with n ≥ 9, it is the most stable number in the table
+(581.2 / 580.8 / 591.0 ms across three boots and four days), and on those two
+boots it is **54 % and 69 % of the median whole** (§1.5 has every share).
+
+The second finding is that the leg which *varies* is a different one. **The
+wait for the first clause to COMPLETE (L1) is the bigger leg at p95 while the
+TTS leg is the bigger one at the median.** L1's median is 76-873 ms by boot
+against L3's 581-591; L1's p95 is 888 / 1,078 / 2,207 ms against L3's
+1,029 / 1,026 / 904, so L1 exceeds L3 at p95 on two boots of three and pooled
+(2,207.4 against 1,029.4), and L1 owns the single worst reply at 2,872.1 ms.
+**The tail is SHARED, and a first draft of this line claimed otherwise off the
+MAX and was wrong.** Of the four replies over 2 s in total, two are L1 cases
+(2,872.1 and 2,207.4 ms) and two are L3 cases (1,133.3 and 1,029.4 ms).
+
+**Two of the brief's three levers are now closed, which is what makes the
+third the answer.** The smaller first chunk was TRIED LIVE by gx10-2 inside
+this task and reverted on underruns within six minutes (§1.2) — the leg is
+the biggest and its knob is spent. The smaller start buffer does not exist to
+shrink: `heard.buffered_at_start_ms` is 0.0 on 29 of 29 replies that produced
+sound; the Pi's player already starts on an empty buffer. **The one lever
+left is the first-clause floor, and it is Ryan's line to change** (step 3,
+§1.9) — it will not touch the median TTS leg, but it is the only thing in
+this table that reaches the two-second replies.
+
+Ryan's words this serves, verbatim: *"is there any way we can speed up the
+TTS? I'm seeing test in the console a second or two sooner than I start
+hearing audio."* The measured gap from the console's first text to the first
+audible frame is a median 0.86-1.49 s per boot and a p95 of 2.0-3.0 s — his
+"a second or two" is the median-to-p95 range of this table, not an
+exaggeration and not a tail event.
+
+### 1.2 The window, and gx10-2's live `chunk_size` change — RESOLVED, no split
+
+gx10-2 ran step 2 (`chunk_size` 8 → 4 on the live voice, hot-reloaded per
+request) while this was measured, and the TTS-first-byte leg is exactly what
+that changes. **The cut arrived from gx10-2's step-2 agent and the answer is
+that not one row of this table is inside it.**
+
+**Relayed from gx10-2, measured by them, not by gx10-1** (gx10-1 does not read
+their box; their own section above is the record and these are quoted from it): the TTS container booted **2026-10-22T08:20:22.933Z**; the FIRST
+`Hot-reloaded` line in its whole life is **2026-10-29T15:32:34.553886825Z**,
+loading 4, so the voice was at 8 continuously before that instant, and all 109
+`Hot-reloaded` lines ever are from this task. Inside
+**[15:32:34.553Z, 15:38:05Z]** the size **alternated per request** — 54 at 4
+and 54 at 8, interleaved clause by clause as a paired control — so that
+interval has no pure sub-interval and can only be EXCLUDED, never split. The
+revert to 8 was written 15:38:05Z and proved in force on the next request at
+15:39:50.026Z (`idx=0 steps=8`). **The live voice is 8 now and stays there:
+two clauses underran at 4 that did not at 8, so the brief's revert condition
+fired.** Their before-window, also theirs: 639 real clauses over the
+container's life, every one at `steps=8`, first chunk p50 **560.8 ms**, p95
+**602.3 ms**, 10 underruns (1.56 %) — a SERVICE-side first-chunk figure, not
+the same subject as L3 below, which is measured at the brain and carries the
+link and the client.
+
+**Checked against gx10-1's own denominator rather than adopted.** The span
+measured here is `[2026-10-26T05:15:36Z, 2026-10-29T15:24:00Z)`; its last row
+is **2026-10-29T04:30:12Z**, and Ryan has not spoken to the robot since
+04:30:03Z (`SELECT COUNT(*), MAX(ts) FROM turns WHERE role='user' AND source
+IN ('voice','web') AND ts > '2026-10-29T04:30:03.198Z'` → `0 | NULL`). On this
+box, `SELECT COUNT(*) FROM ledger WHERE source='gateway' AND
+json_extract(json,'$.event')='tts_trace' AND ts BETWEEN '2026-10-29T15:32:00Z'
+AND '2026-10-29T15:45:00Z'` returns **0**. **Both denominators agree: no
+Ryan-facing clause entered the interval, so this table needs no split and none
+is applied.** Every row sits inside one container life at `chunk_size` 8.
+
+The boxes agree on the boundary clause: gx10-2 names the last real clause
+before the interval at **15:30:12.136Z**, and this box's last `tts_trace`
+before it is run `r6416e28ae5d8`, `t0_ts` **15:30:12.131Z**, `t_request_ms`
+0.038, chunk 0 `[0, 14474, 552.108, 552.184]` — the same clause, 5 ms apart,
+well inside the ~3 s skew. That reply was `presence`-triggered, not one of
+his, outside the population, and reported here and nowhere else.
+
+**A correction to the brief, from gx10-2.** The live knob is **not**
+`deploy/tts-qwen3-vc/voices.json`: results 119 moved the voice store out of
+the checkout — the unit mounts `~/.local/state/hexapod/tts-voices` at
+`/config:rw` and serves `--voices /config/voices.json`, so the repo copy is a
+seed no request reads. That path is gx10-2's to quote.
+
+**What it does to the conclusion: the `chunk_size` lever is SPENT.** It was
+tried live, at the one value the record proposed, and reverted on underruns
+within six minutes. Nothing in §1.1 recommends it; §1.9 names what is left.
+
+### 1.3 The boots, named
+
+A table whose rows come from different code hides a leg whose cost moved, so
+every row below is tagged with its boot and no boot is merged into another.
+Boots from `source='gateway'`, `$.event='brain_started'`:
+
+| boot (`brain_started`) | pid | commit | his turns |
+|---|---|---|---|
+| 2026-10-26T05:15:36.210Z | 1002345 | `c4550656` | **3** |
+| 2026-10-26T06:44:57.126Z | 1139568 | `4b5b99ea` | **19** |
+| 2026-10-29T02:46:15.736Z | 1313231 | `de317175` | 0 |
+| 2026-10-29T03:23:05.162Z | 1461805 | `b326367e` | **10** |
+| 2026-10-29T14:11:20.936Z | 3711371 | `56f3bfd6` | **0 — ABSENT** |
+
+The brief's span ("since the 05:15:34Z brain start") was written 2026-10-26
+and is four boots stale. The CURRENT boot has **no turn of his at all**, so it
+has no row: that is ABSENT, not fast — one voice turn from Ryan on the live
+brain would produce one. `pacing.py`, `gateway_voice/marks.py` and
+`gateway_voice/tts.py` are byte-identical between `56f3bfd6` (the live boot)
+and `3e8efcec` (this worktree), `git diff --stat` over the three paths empty,
+so the instrument code and the floor arithmetic read here are the live
+child's.
+
+### 1.4 The population and its denominator
+
+His turns are `turns.role='user' AND source IN ('voice','web')` — never
+`role='user'` alone, which is the robot's own rows. The session census returns
+`reachy | 32` and nothing else: one session, the live conversation, no bench
+session in the window. **32 of his turns carry a `run_id`; 30 reached the TTS
+request; 29 produced a first audible frame.** The three that do not are named
+rather than dropped:
+
+| turn | run | why it has no row |
+|---|---|---|
+| 2026-10-27T17:51:08.885Z | `re22de6f10557` | reply `speech_outcome='cancelled'` — he barged in with "hold on one sec"; no `first_heard` |
+| 2026-10-27T17:51:12.317Z | `rc00a45c9bcb1` | the barge-in turn itself; its `turn_marks` row carries no run marks |
+| 2026-10-29T04:30:01.230Z | `rd7c6779a399e` | run `ABORTED` at 1,967 ms; never reached TTS |
+
+### 1.5 The table — one row per leg
+
+Every figure in milliseconds, medians and p95 with n, per boot. Raw per-reply
+rows (one line per turn, every stamp and every leg) in
+`bench/291/legs-his-turns.csv`; the run that produced this table in
+`bench/291/legs-his-turns.txt`.
+
+**Boot 2026-10-26T05:15:36.210Z (`c4550656`), 3 of his turns**
+
+| leg | n | median | p95 | min | max |
+|---|---|---|---|---|---|
+| L1 first streamed token → first clause complete | 3 | 873.2 | 888.0 | 296.0 | 888.0 |
+| L2 first clause → the TTS request | 3 | 1.0 | 6.0 | 0.7 | 6.0 |
+| **L3 TTS request → TTS first byte** | 3 | **581.2** | 1029.4 | 562.7 | 1029.4 |
+| L4 TTS first byte → chunk 0 whole | 3 | 0.4 | 0.7 | 0.2 | 0.7 |
+| L5 chunk 0 → first frame on the socket | 3 | 0.1 | 0.2 | 0.1 | 0.2 |
+| L6 first frame → first audible frame | 3 | 94.8 | 253.1 | 57.4 | 253.1 |
+| **TOTAL first token → first audible** | 3 | **1494.5** | 2019.1 | 1131.6 | 2019.1 |
+
+**Boot 2026-10-26T06:44:57.126Z (`4b5b99ea`), 19 of his turns**
+
+| leg | n | median | p95 | min | max |
+|---|---|---|---|---|---|
+| L1 first streamed token → first clause complete | 18 | 365.0 | 1078.5 | 0.0 | 2872.1 |
+| L2 first clause → the TTS request | 18 | 0.9 | 97.9 | -0.1 | 140.9 |
+| **L3 TTS request → TTS first byte** | 18 | **580.8** | 1025.8 | 556.8 | 1133.3 |
+| L4 TTS first byte → chunk 0 whole | 18 | 0.3 | 0.8 | 0.1 | 0.9 |
+| L5 chunk 0 → first frame on the socket | 18 | 0.1 | 0.1 | 0.0 | 0.3 |
+| L6 first frame → first audible frame | 17 | 109.7 | 214.1 | 62.1 | 260.9 |
+| **TOTAL first token → first audible** | 17 | **1073.3** | 2056.2 | 650.2 | 3813.5 |
+
+**Boot 2026-10-29T03:23:05.162Z (`b326367e`), 10 of his turns**
+
+| leg | n | median | p95 | min | max |
+|---|---|---|---|---|---|
+| L1 first streamed token → first clause complete | 9 | 76.3 | 2207.4 | 0.0 | 2207.4 |
+| L2 first clause → the TTS request | 9 | 1.1 | 76.0 | 0.2 | 76.0 |
+| **L3 TTS request → TTS first byte** | 9 | **591.0** | 903.7 | 534.9 | 903.7 |
+| L4 TTS first byte → chunk 0 whole | 9 | 0.4 | 1.3 | 0.2 | 1.3 |
+| L5 chunk 0 → first frame on the socket | 9 | 0.1 | 0.2 | 0.1 | 0.2 |
+| L6 first frame → first audible frame | 9 | 96.3 | 326.2 | 57.4 | 326.2 |
+| **TOTAL first token → first audible** | 9 | **857.5** | 2955.5 | 723.4 | 2955.5 |
+
+**Boot 2026-10-29T14:11:20.936Z (`56f3bfd6`, live now): ABSENT**, 0 of his
+turns. One voice turn on the live brain produces every row above.
+
+Pooled over all three boots (printed as a control, never as the verdict — the
+rows come from four different commits): L1 309.6 / 2207.4 (n=30), L2 0.9 / 97.9
+(n=30), **L3 583.2 / 1029.4 (n=30)**, L4 0.3 / 0.9 (n=30), L5 0.1 / 0.2 (n=30),
+L6 106.0 / 260.9 (n=29), TOTAL 1056.4 / 2955.5 (n=29).
+
+L3's share of the median whole, per boot: **38.9 % / 54.1 % / 68.9 %**
+(55.2 % pooled). L1's: 58.4 % / 34.0 % / 8.9 %. L6's: 6.3 % / 10.2 % / 11.2 %.
+A median leg against a median total, NOT an additive decomposition: the legs
+of one reply sum to that reply's total, the medians do not sum to the median.
+
+**The two legs the brief asked for that measure as nothing.** L2 (clause to
+TTS request) is a median 0.9-1.1 ms and L4+L5 (first byte to the frame leaving
+the brain) a median 0.4-0.5 ms: everything inside the brain between the clause
+being cut and the PCM going out is sub-millisecond, and there is no lever
+there.
+
+### 1.6 `audio.start` and the Pi side
+
+`audio.start` is sent by the brain at `_begin_audio`, which takes the
+`first_audio` mark; **`audio.start` minus the first frame on the socket is a
+median −0.4 ms (n=30, range −1.7 to +0.5)** — the same instant to within a
+millisecond, so it is an offset and not a separable table row.
+
+**The Pi's own player-start stamp is ABSENT as a brain-clock mark.** Nothing
+in the store carries the instant the Pi's player started on a clock comparable
+to the brain's. What exists is the Pi's `buffered_samples_at_start`, reaching
+the brain as `turn_marks.heard.buffered_at_start_ms`: **0.0 on 29 of 29**.
+`filler_ahead_ms` is 0.0 on 27 of 29 and 64.0 ms on 2; `heard.source` is
+`body_stamp` on 29 of 29 — the shell's own first-speech sample, never a
+brain-side arrival inference. So L6 (median 96-110 ms) is the WHOLE Pi-side
+cost — link, body queue, ALSA — with no start buffer inside it. What would
+produce a separate Pi-`audio.start` row: a stamp on the body's playback frame
+for the player's start, converted on the brain's clock the way `_heard_block`
+already converts the first-sound stamp. `body.speaker` is joined per run and
+its `frame_ts` carried into the CSV, never differenced: it is the Pi's clock.
+
+### 1.7 The floor, and `chunk_size`
+
+Read from the LIVE CHILD's environ (pid **3711371**, the child holding the
+store, not the `uv run` wrapper) by a non-executing parser, one name at a time,
+and then — because the presence of a NAME is not the knob's value and a parser
+default is a valid value that parses — **resolved by driving the production
+parser** `brain.turn.pacing.PacingConfig.from_env` with the child's own values
+(`bench/291/first_clause_floor.py`, with a `__file__` assertion inside the
+worktree):
+
+```
+BRAIN_DECODE_PACING            PRESENT  'first_clause_hold'
+BRAIN_FIRST_CLAUSE_MIN_S       PRESENT  '2.0'
+BRAIN_FIRST_CLAUSE_AUDIO_MS_*  ABSENT (the three fit values are parser defaults)
+BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS  ABSENT
+=> first_clause_min_chars              = 37
+=> first_cut_min_chars(driven=True, 0) = 37
+```
+
+Measured against it: the opening clause's actual length on his replies is a
+median 43.5 characters (n=30, 6 to 89) and the shortest openers carry
+`emit_reason='head_end'` or `'end_of_stream'` — the clause ended before the
+floor could bind. **`chunk_size` is 8, read and quoted by gx10-2 from
+`/config/voices.json` in their own section (§1.2 relays it); gx10-1 did not
+read the other box.**
+
+### 1.8 Clocks, the 3 s skew, and the commands
+
+**No cross-box arithmetic is done anywhere in this table, so the ~3 s gx10-1 /
+gx10-2 skew enters no figure — handled by elimination, symmetrically in the
+sense that neither box's stamp is subtracted from the other's.** Every stamp
+is on the BRAIN's own clock: `turn_marks.marks_ms[name]` is ms from
+`anchor_ts` and `tts_trace`'s `clauses[].t_*_ms` / `chunks[].t_*_ms` are ms
+from `t0_ts`, each pair built from one `(now_wall, now_monotonic)` in
+`gateway_voice/marks.py` and `TtsTrace.row`; `first_heard` is the BODY's
+first-sound report already converted to the brain's clock by
+`session.py:_heard_block` (`self.marks.setdefault(FIRST_HEARD, first.at)`),
+which is what makes a 96 ms L6 readable at all — a ±3 s skew would swamp it.
+`body.speaker.frame_ts` is the Pi's clock: carried in the CSV, never
+differenced.
+
+Store read-only throughout (`mode=ro`; `Store.open` takes the write lock the
+live brain holds); every `ledger` query carries `source='gateway'`.
+`bench/291/chunk0-regime.txt` carries the chunk-0 census and its query.
+
+```
+python3 bench/291/legs.py --since 2026-10-26T05:15:36Z \
+    --until 2026-10-29T15:24:00Z --csv bench/291/legs-his-turns.csv
+
+PYTHONPATH=<wt>/brain/src:<wt>/perception/src:<wt>/mind/src:<wt>/body/src \
+UV_PROJECT_ENVIRONMENT=/home/ryan/Repos/Hexapod/.venv UV_NO_SYNC=1 \
+/home/ryan/Repos/Hexapod/.venv/bin/python bench/291/first_clause_floor.py \
+    --pid 3711371 --worktree <wt>
+```
+
+### 1.9 What step 3 needs, and what step 4 should re-read
+
+Step 3's condition ("if the clause wait is a leading leg") is **met at p95 and
+not at the median**: L1's p95 exceeds L3's on two boots of three and pooled
+(2,207.4 against 1,029.4 ms), while L1's median is below L3's on both boots
+with n ≥ 9. The number step 1 supports,
+if Ryan takes the trade: the floor resolves 2.0 s to 37 characters through
+results 29's inverted p5 fit, and the openers already run a median 43.5
+characters, so a floor cut to **1.0 s resolves to 21 characters**
+and **1.5 s to 29** (driven through the same parser, not computed by hand;
+`ceil((1000 + 216.1) / 60.146) = 21`), either of which stops binding on most
+of the replies this window contains. That is a decision about underrun risk —
+results 29 sized the floor on the fit's LOWER bound precisely so it could not
+under-buy — and it is Ryan's, not this box's.
+
+Step 4 re-runs §1.5 over the next day of his turns as its own boot block,
+never appended to the rows above. It is a BEFORE/AFTER of the floor alone:
+`chunk_size` is back at 8 and staying there, so the TTS leg is expected
+unchanged and a move in it is an instrument fault, not a result.

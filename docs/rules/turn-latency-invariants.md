@@ -1006,6 +1006,70 @@ for on all 108.
     sound bug: a 10 s wait on a bid that then stays silent is also a 10 s hold
     on the engine's priority queue while Ryan may be about to speak.
 
+18. **THE GAP RYAN FEELS BETWEEN SEEING A WORD AND HEARING IT IS THE TTS
+    SERVICE'S FIRST BYTE, AND NOTHING INSIDE THE BRAIN.** Measured on HIS own
+    turns (results 291 part 1, gx10-1, 2026-10-29; 32 turns,
+    `role='user' AND source IN ('voice','web')`, three boots named, window
+    closed at 2026-10-29T15:24:00Z before gx10-2's live `chunk_size` change
+    could enter it). Symptom as he states it: "I'm seeing test in the console
+    a second or two sooner than I start hearing audio" — the console's chat
+    panel renders from the LIVE STREAM, so his eye gets the first token and
+    his ear waits out the rest of the chain. The decomposition, median / p95
+    in ms, n = 29-30 replies:
+
+    | leg | median | p95 |
+    |---|---|---|
+    | first streamed token → first clause complete | 76-873 (by boot) | 888-2,207 (max 2,872) |
+    | first clause → the TTS request | 0.9-1.1 | 6-98 |
+    | **TTS request → TTS first byte** | **581-591** | **904-1,029** |
+    | TTS first byte → chunk 0 whole, and chunk 0 → the socket | 0.4 | 1.5 |
+    | first frame on the socket → first audible frame (Pi) | 95-110 | 214-326 |
+    | **total, first token → first audible** | **858-1,495** | **2,019-2,956** |
+
+    Three things follow and each one retires a guess. **(a)** The TTS first
+    byte is the one leg that does not move: 581.2 / 580.8 / 591.0 ms across
+    three boots and four days, 55 % of the median whole, and inside results
+    72's 557-595 ms, which is therefore still live. **BUT ITS KNOB IS SPENT.**
+    gx10-2 took `chunk_size` 8 → 4 on the live voice on 2026-10-29
+    (15:32:34.553Z to the 15:38:05Z revert, alternating per request as a
+    paired control) and reverted it on two new underruns; the voice is 8 and
+    stays there, and the live file is `/config/voices.json` from
+    `~/.local/state/hexapod/tts-voices` on gx10-2, NOT the repo's
+    `deploy/tts-qwen3-vc/voices.json`, which results 119 made a seed no
+    request reads. The biggest leg's one cheap knob has had its live trial. **(b)** The first-clause wait owns the TAIL and not the
+    median: its median is below the TTS leg on both boots with n ≥ 9, while its
+    p95 exceeds that leg's on two boots of three and pooled (2,207.4 against
+    1,029.4 ms). The tail is SHARED, not owned — of the four
+    replies over 2 s in the window, two are first-clause cases (2,872 and
+    2,207 ms) and two are TTS-first-byte cases (1,133 and 1,029 ms). A single
+    "biggest leg" sentence that does not say *median* or *p95* is wrong about
+    one of them. **(c)** Everything else is noise: brain-side, the clause to
+    the request and the first byte to the frame leaving the socket together
+    run a median 1.4 ms, and the Pi's start buffer
+    (`turn_marks.heard.buffered_at_start_ms`) is **0.0 on 29 of 29** — "shrink
+    the start buffer" is not an available lever, it is already zero. With the
+    chunk knob spent too, **the first-clause floor is the only lever left**,
+    and it is Ryan's line to change.
+
+    Check, in one pass and with no cross-box arithmetic: join `turn_marks`
+    (`marks_ms.first_delta`, `first_clause`, `first_audio`, `first_heard`, all
+    ms from `anchor_ts`), `tts_trace` (`clauses[0].t_request_ms`,
+    `t_engine_first_byte_ms`, `t_first_chunk_ms` and `chunks[0]`'s
+    `t_sent_to_pi_ms`, all ms from `t0_ts`) and `body.speaker` on `run_id`.
+    `bench/291/legs.py` is the tool. Every stamp above is on the BRAIN's
+    clock — `first_heard` is the body's report already converted by
+    `session.py:_heard_block` — so no host skew enters; `body.speaker.frame_ts`
+    is the Pi's clock and is never differenced. **A table built this way is
+    tagged per `brain_started` boot and never pooled across boots**, and its
+    window is closed against any live TTS change running on gx10-2, because
+    the TTS-first-byte leg is exactly what `chunk_size` moves.
+
+    The floor behind leg 1 is read from the LIVE CHILD's environ and resolved
+    by driving `PacingConfig.from_env`, never by re-doing the arithmetic:
+    `BRAIN_FIRST_CLAUSE_MIN_S=2.0` → `first_clause_min_chars` **37** (results
+    29's affine fit inverted at its p5 lower bound); 1.5 s → 29, 1.0 s → 21.
+    `bench/291/first_clause_floor.py`.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any
