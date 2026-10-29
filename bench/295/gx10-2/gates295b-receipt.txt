@@ -1,0 +1,65 @@
+mode: LIGHT
+reason: LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay
+span: 8 path(s) (origin/main..HEAD)
+RECEIPT start 2026-10-29T15:08:23Z
+HEAD c1a6e41357ed32091087675c36e7433699b5295c
+TREE 1ae94b4c4698cd0e11a983062f9b76987667fa76
+REPO /home/ryan/build/wt-269 (derived from BASH_SOURCE)
+  infra base: origin/main IS an ancestor of HEAD -- a difference below is this span's
+  infra same   tests/conftest.py  6ef1b0584563c69b
+  infra same   tools/pytest_clock_shift.py  f0a71f2ad363d927
+  infra same   pyproject.toml  c857d083a23a7c2f
+  infra same   Makefile  b38cb8e2f36bb9da
+  infra same   tools/four_gates.sh  ff0c7ca9a8bd2bc0
+  infra same   tools/window_receipt.sh  17c4c1a7300d99d1
+  infra CLEAR: 6 file(s) over 6 prefix(es) checked; none is behind origin/main
+  precheck CERTIFIED tree 1ae94b4c4698cd0e11a983062f9b76987667fa76 -- /home/ryan/build/wt-269/.precheck/1ae94b4c4698cd0e11a983062f9b76987667fa76
+  precheck marker head c1a6e41357ed32091087675c36e7433699b5295c
+  precheck marker stamp 2026-10-29T15:07:42Z
+  precheck marker repo /home/ryan/build/wt-269
+  precheck marker base origin/main 9483c1ef
+  precheck marker lint 0
+  precheck marker tests 33 file(s) selected; 917 tests collected; pytest 0 over 917 tests collected
+dirty-lines-before 0
+grid: NOT CONSULTED -- no --window-minutes given, so this receipt makes no claim about the brain's job grid (declared outage: none; nothing to verify)
+since-mechanism-check: 2453 kernel lines (NOT NVRM lines) since boot (@1792656971 = 2026-10-22T08:16:11Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1793282904
+nvrm-window-start 2026-10-29T15:08:24Z
+nvrm-this-boot 563  kernel-lines 2453  boot-start 2026-10-22T08:16:11Z
+cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/gates295b.service
+  IMPORT-SITE brain /home/ryan/build/wt-269/brain/src/brain/__init__.py
+  IMPORT-SITE perception /home/ryan/build/wt-269/perception/src/perception/__init__.py
+  IMPORT-SITE mind /home/ryan/build/wt-269/mind/src/mind/__init__.py
+  IMPORT-SITE body /home/ryan/build/wt-269/body/src/body/__init__.py
+  IMPORT-SITE interpreter /home/ryan/repos/Hexapod/.venv/bin/python
+import-site: 4 of 4 resolved inside /home/ryan/build/wt-269, 4 expected
+census before lint: foreign=0 matched=0 own-cgroup=0 ps-lines=500 unreadable=0
+GATE lint exit 0  2026-10-29T15:08:24Z -> 2026-10-29T15:08:29Z
+census after lint: foreign=0 matched=0 own-cgroup=0 ps-lines=500 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+census before test: foreign=0 matched=0 own-cgroup=0 ps-lines=500 unreadable=0
+GATE test exit 0  2026-10-29T15:08:29Z -> 2026-10-29T15:19:55Z
+census during test: foreign=0 matched=0 own-cgroup=0 ps-lines=503 unreadable=0
+census during test: foreign=0 matched=2 own-cgroup=2 ps-lines=505 unreadable=0
+  MIDGATE-OWN pid=251880 ppid=251879 etimes=2 argv[0..2]=/home/ryan/.local/bin/uv run pytest matched=argv[2]=pytest
+  MIDGATE-OWN pid=251883 ppid=251880 etimes=2 argv[0..2]=/home/ryan/repos/Hexapod/.venv/bin/python /home/ryan/repos/Hexapod/.venv/bin/pytest -q matched=argv[1]=/home/ryan/repos/Hexapod/.venv/bin/pytest
+MIDGATE PASS test: own-cgroup=2 on attempt 2 of 20 after 3s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic
+census after test: foreign=0 matched=0 own-cgroup=0 ps-lines=501 unreadable=0
+  anchored-FAILED 0  anchored-ERROR 0
+  10833 passed, 15 skipped, 17 deselected, 1 xfailed, 252 warnings in 682.41s (0:11:22)
+  module-skips 1 of 3 declared file(s) stop collection here: 34 test(s) uncollected, 17 collected, of 385 test_*.py scanned [/home/ryan/repos/Hexapod/.venv/bin/python]
+    body/test_shell_wsclient.py:29 needs websockets.sync.server: IMPORTS here, so its 6 test(s) are IN this total -- make test (it imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_frame_snapshot.py:20 needs numpy: IMPORTS here, so its 11 test(s) are IN this total -- make test (numpy 2.5.2 imports in the live venv on both boxes, measured 2026-10-13; the guard is for a bare checkout)
+    rules/test_perception_sev.py:81 needs cv2: 34 test(s) UNCOLLECTED by make test -- make test-overlay (the fifth step inside the receipt's test gate since 2026-10-13; the workspace venv deliberately carries no cv2 -- perception's pyproject.toml declares no runtime dependencies and the two decoders are an overlay, deploy/perception.service:106-117, laid on by the unit's own ExecStart at :233)
+  live-set OUT OF SCOPE: 17 deselected by `-m "not replay and not live"` on this gate's FIRST pytest -- that total is the LIVE set PLUS the replay-marked tests, not the live set alone; so LIGHT and FULL certify the same set, and `make test-live` runs the live set on purpose with the engine up (162)
+  live-set: this gate ran 2 pytest invocations that deselected something. The count above is the FIRST one's; the later ones deselect by their OWN expressions (10859 deselected) and are not the live set -- `make test` runs the replay set alone after the main suite, which deselects everything that is not a replay. Printed because a figure silently chosen from several is how this line was wrong at gates204b and 204c.
+  replay-set OUT OF SCOPE: 6/10865 tests collected, COLLECTED AND NOT RUN (REPLAY_GATE=0, 283 step 5). LIGHT stops nothing, so the replay arm would compete with the live engine for the one GPU and red on an allocation failure the span did not cause (gates294). The classifier sends every perception/ path and every replay-marked test to FULL, where the engine is down by design, so this span is one the replay arm has nothing to say about; `make test` by hand (REPLAY_GATE=1) still runs it.
+  per-file: 2 test file(s) in the span, each in its own invocation after the suite:
+    per-file tests/rules/test_289_the_robots_own_glances_are_arms.py: 18 passed in 1.65s
+    per-file tests/rules/test_295_a_glance_has_its_own_budget.py: 43 passed in 2.48s
+dirty-lines-after 0
+nvrm-in-window 0  (window 2026-10-29T15:08:24Z -> now)
+  in-window nvrm=0 kernel-lines=2 since=2026-10-29T15:08:24Z  (the window's own denominator; an idle box legitimately logs none)
+  nvrm-zero-check: 2 kernel lines in-window; 2455 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+gpu 0 %, 11.03 W
+RECEIPT end 2026-10-29T15:20:00Z sum-of-exits 0 over 2 gates: lint 0 test 0

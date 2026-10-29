@@ -575,7 +575,8 @@ subagent. Code is cited **by symbol**, not by `file:line`.
 **ON THIS FILE'S LENGTH.** The under-300-line rule (CLAUDE.md, 2026-10-29)
 arrived after step 1 was written and landed; sections 1-11 are the record of
 a commit already on origin and are not mine to rewrite. Step 2's addition is
-the only part I control and is 155 of the 720 lines. The file as a whole is
+the only part I control and is 284 of the 849 lines, the receipt and the
+fault list included. The file as a whole is
 over the bound and this sentence is the declaration, not an oversight.
 
 ## 12. The cap: which number sized it, and why the predicted one did not
@@ -718,3 +719,132 @@ fifth bucket would have been a second speller for a distinction he never
 asked to see. The bridge arm holding the display table and the membership
 test equal is unchanged and green. Audit rows **6.2 and 11 both moved in this
 push**; 11's says exactly this.
+
+## 15. The receipt, the push, and my own faults
+
+`gates295b`, armed detached at 2026-10-29T15:08:17Z (this box's clock, UTC;
+gx10-2 is America/Vancouver and the local time was 08:08 PDT), through the
+chain the brief names, with a per-run archive directory so `four_gates.sh`
+could not exit 93 on a non-empty one:
+
+```
+tools/arm_watcher.sh --task 295 --unit gates295b --ceiling derive \
+  --workdir /home/ryan/build/wt-269 -- \
+  /home/ryan/build/wt-269/tools/window_receipt.sh /home/ryan/build/wt-269 \
+  /home/ryan/bench-archive/295/gates295b 90
+```
+
+* **MODE LIGHT, the classifier's** (`tools/receipt_mode.py`, rc=0), reason
+  quoted verbatim: *"LIGHT: no perception path, no replay-marked test, no
+  shared test infrastructure, and nothing collected only by test-overlay"*,
+  span **8 paths** over `origin/main..HEAD`. No mode was named before arming;
+  the announcement carried the classifier's once the unit was up.
+* **HEAD `c1a6e41357ed32091087675c36e7433699b5295c`, TREE
+  `1ae94b4c4698cd0e11a983062f9b76987667fa76`**, `dirty-lines-before 0`,
+  `dirty-lines-after 0`, `import-site: 4 of 4 resolved inside` the worktree.
+* `make precheck` certified that tree first and was **green on the first
+  run**; `--no-precheck` was not used. Ceiling **DERIVED 6087 s** from three
+  FULL receipts (longest 4868).
+* **sum-of-exits 0 over 2 gates: lint 0, test 0.** `ActiveState=inactive`,
+  `SubState=dead`, after 680 s.
+* **10,833 passed, 15 skipped, 17 deselected, 1 xfailed** in 682 s.
+  **RECONCILED AGAINST THE RIGHT RECEIPT:** step 1's `gates295a` read 10,764,
+  but its base predates 283, 293, 294, 296 and 297, so that difference is not
+  this landing's. The receipt immediately before mine on this box's line is
+  **`gates293b` at `ed154ca2`, 10,822 passed**, and **10,833 - 10,822 = +11 is
+  exactly this landing's new arms** -- no existing arm was deleted and none
+  stopped collecting, although three changed what they assert. Per file, from
+  the gate's own per-file invocations: `test_289_*` **18 passed** (unchanged in
+  count, three re-aimed), `test_295_*` **43 passed** (32 to 43). The
+  15 skips are the same set step 1 recorded in s10 and are unchanged; the
+  replay set (6 of 10,865) is **collected and not run** because LIGHT stops
+  nothing, which the receipt prints with its reason.
+* **The census is clean at every sampling**: `foreign=0` before lint, after
+  lint, before test, twice DURING test and after test; `own-cgroup` 0, 0, 0,
+  0, **2**, 0 across those six reads, with **MIDGATE PASS** naming this
+  receipt's own two pytest pids -- so the bracket zeros are readings and not
+  arithmetic. `unreadable=0` throughout.
+* **No Tier A outage**: a LIGHT span stops nothing, so the window cost is
+  **NOT ZERO -- not measured**, because nothing was taken away. `nvrm-in-window
+  0` against 2,455 kernel lines since boot by the same `--since` mechanism.
+* The hold line went to BOTH sessions by bridge id, one line each, **after**
+  the unit was armed and the take ref was on origin: tree
+  `1ae94b4c…`, MODE LIGHT, due 2026-10-29T16:49:44Z, OWNS gx10-2's decision
+  service, STT and TTS. The take ref was
+  `refs/push-take/receipt-gx10-2-1793292704` and it was released by this box's
+  own push, not by expiry.
+* **ORIGIN MOVED BEFORE THE ARM, NOT INSIDE THE WINDOW.** The brief handed
+  `ed154ca2`; by commit time `origin/main` was **`9483c1ef`** (one commit, the
+  planning session's, `docs/CURRENT.md` and the handoff -- **no code path**,
+  read from `git diff --name-only` rather than assumed). The branch was
+  rebased onto it and the new CURRENT's gx10-2 queue re-read: 295 step 2 is
+  now item 1 and the scope is unchanged. Origin did not move inside the
+  window, so the docs-union route was not needed.
+* **Pushed as soon as the receipt was green, before this section was written**
+  (`tools/push_gate.sh --push 1ae94b4c…`), base `9483c1ef`: **ON ORIGIN
+  `c1a6e41357ed32091087675c36e7433699b5295c`, tree
+  `1ae94b4c4698cd0e11a983062f9b76987667fa76`, 2026-10-29T15:20:32Z** --
+  byte-identical to the receipted tree. `git merge-base --is-ancestor
+  c1a6e413 origin/main` run after a fetch at **15:20:46Z by the session
+  quoting it**, and `git ls-remote origin 'refs/push-take/*'` empty in the
+  same call.
+* **I did not trust the unit's `Result=success`.** At 15:11Z `systemctl show`
+  read `Result=success ExecMainStatus=0` while `SubState=running` -- the
+  default on a unit that has not exited, exactly CLAUDE.md's warning. The
+  verdict was taken from `receipt.txt`'s own `sum-of-exits` line and from
+  `ActiveState=inactive`, and the waiter had a 2,400 s ceiling and exited on
+  every non-active state.
+
+Copies under `bench/295/gx10-2/`, flat and task-prefixed on purpose (289
+s8.1: `push_gate.sh`'s read-dependency scan refuses a tracked file whose
+basename is one the tooling opens):
+
+```
+29c81e306923edfd016ab168b6dee70f92f0289147a6610f5637f8eb4db02211  gates295b-receipt.txt
+9e7f41d12f2a34909bc8992fae19d2580cefc55595a3e1099dee2b6d3a2adce2  gates295b-lint.log
+b6571e45f1998c98c091f128db6e6614ef65dd62bcdb7f5f931ebed5615551a3  gates295b-test.log
+26893d3a9ee7ba8c065d904fa76b74c22fcfdde63f67e5acbaa3ad140e444148  gates295b-midgate-census.txt
+3d5f17cf87f3b65a5a6f039a7aeecc32a46b5dafbf5c40907a882910b535bb8f  gates295b-arm_watcher.log
+```
+
+### 15.1 My own faults in step 2
+
+1. **My first `curiosity_keep_rank` was a precedence trap I had to re-read to
+   be sure of.** `return epoch(...) or 0.0 if row is not None else 0.0` parses
+   as `(epoch(...) or 0.0) if row is not None else 0.0`, which is what I
+   meant -- but I could not tell that from the line, which means no later
+   reader could either. Rewritten as two statements with an explicit `None`
+   check.
+2. **I broke `__all__`'s sort order inserting ten names and ruff caught it,
+   not me.** The list is ASCII-sorted and I appended a block after
+   `ARM_KINDS`; the fix was to re-sort the whole list in one pass. Same shape
+   as step 1's fault 5: a mechanical insertion that cannot see the
+   constraint the file is under.
+3. **I nearly shipped `drop_kind` with a hand-written tuple of three budget
+   names.** It was not in the brief, not in the diff I set out to write, and
+   the fourth budget's drops read `other` -- a cap nobody can see being
+   reached. It was found by the 289 arm I re-aimed asserting the `kind` and
+   not only the `budget` field. A re-aim that had updated the one word it came
+   for would have shipped the gap, and the general lesson is that a re-aimed
+   arm should be made to assert MORE than the clause that forced the re-aim.
+4. **I added dates in prose to the 295 test file's docstrings, under a module
+   docstring that claims there is no date literal in the file.** They were
+   docstring text and no clock could reach them, but the claim at the top of
+   the file is absolute and a reader would have had to check. Both removed and
+   replaced by the incident reference; `grep -c '20[0-9][0-9]-[0-9]'` on that
+   file is 0.
+5. **A non-finding, recorded because its absence is evidence.** The brief said
+   that if the two census readings 313 s apart disagreed about anything I
+   depend on, the disagreement was the finding. They do not: `diff` over the
+   two sample files below their stamps is empty, which I checked rather than
+   taking from the prose. The agreement is what licenses sizing a cap from a
+   single number.
+
+### 15.2 Owed, and not done here
+
+* The glance cap is **inert at today's load** and nothing in this landing can
+  say when it stops being. `open_by_budget` on the `curiosity.decay` ledger
+  row is the instrument; **the first read of that field is gx10-1's**, after
+  the restart that puts this code in force, and it is owed as a rider.
+* A change here is in force by the **RESTART** (this is `brain/` and `mind/`
+  code, not `tools/` or the Makefile), so nothing above is live yet.
