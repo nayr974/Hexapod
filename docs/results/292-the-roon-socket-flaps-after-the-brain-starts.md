@@ -485,7 +485,21 @@ four more times with no restart in between:
 and 116 was the peak of a flap caught at one instant. **The accumulator is the
 WATCHER THREAD COUNT.** `brain.log`'s "Socket connection lost" marker runs at
 about 1,500 lines a minute across thirteen consecutive whole minutes, 1,718,158
-all-time, which is what 366 threads on roonapi's 21 s sleep predicts.
+all-time.
+
+**CORRECTED 2026-10-29, AND THE CORRECTION IS NOT A HALVING.** The sentence
+above used to end "which is what 366 threads on roonapi's 21 s sleep predicts".
+Step 1 then established that every storm event is logged TWICE (10.2), and that
+disposes of the agreement rather than rescaling it. The step from LINES to
+EVENTS is the defect: 366 threads on a 21.5 s sleep is about 17 events a second,
+1,046 a minute; 1,500 LINES a minute is 750 events, 12.5 a second, which over
+that sleep predicts about 262 threads. The two figures were never agreeing, and
+they disagreed in the direction that flattered the claim -- a prediction that
+looked met because the quantity it was compared against had been counted in the
+wrong unit. The line counts above stand AS LINE COUNTS; no inference from them
+to a thread population survives. The churn verdict itself does not rest on this
+arithmetic and is unaffected: it rests on the same pid reading 116 -> 1 -> 1 ->
+8 -> 1, which is a rate sampled once whatever the log rate is.
 
 So the open question in the first version of this section -- "4.2 threads per
 socket" -- was a ratio between a rate and a population, which is not a ratio of
