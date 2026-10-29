@@ -83,7 +83,8 @@ before arming" binds the brief, not the announce.
    store there), the run itself at the restart that publishes 300.
 3. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
    abandoned, error and timeout 0; 305 moved 7.3's row).
-4. At +24 h on child 4168949 (born 20:39:53Z), one tool read: 292's RSS,
+4. At +24 h on child 4168949 (born 20:39:53Z; the subject is ANY post-292
+   child, the fixed code, not the one first trended), one tool read: 292's RSS,
    threads and storm-row count, AND 303's day table (301's 16-row filter:
    phantom shape, capped clips with no onset, by count) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
