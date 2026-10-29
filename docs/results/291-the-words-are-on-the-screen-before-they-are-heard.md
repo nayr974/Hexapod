@@ -121,6 +121,26 @@ by a non-executing parser and never printed or put on a command line. Nothing
 here needs a brain restart: the voice file is the engine's, read per request,
 and no `brain/`, `mind/` or `tools/` code changed.
 
+**THE FLIP INSTANTS, FOR gx10-1'S STEP 1 AND FOR STEP 4.** There is no single
+8-to-4 cut, so no median can be split at one. Read on the container's own clock
+(`docker logs -t`), the `Hot-reloaded` line being the authority rather than any
+commit or push:
+
+| instant (UTC) | what |
+|---|---|
+| 2026-10-22T08:20:22.933Z | container boot; `chunk_size` 8 from the file, never reloaded after |
+| **2026-10-29T15:32:34.553886825Z** | the **first** `Hot-reloaded` line of the container's whole life, loading **4** |
+| 15:32:34.553Z .. 15:38:05Z | the size **alternates per request**: 54 at 4, 54 at 8, interleaved |
+| **2026-10-29T15:38:05Z** | the revert written: **8** |
+| 2026-10-29T15:39:50.026951066Z | the next request's reload, `idx=0 steps=8`, first byte 563.1 ms |
+
+109 `Hot-reloaded` lines exist all-time and all 109 belong to this task, so no
+other change to this knob has ever taken on this container. **The interval is to
+be EXCLUDED, not cut at a point**, and it contains no Ryan-facing clause at all:
+108 service rows against 108 bench client rows exactly, the last real clause
+before it at 15:30:12.136Z and the next after the revert. Sent to gx10-1 at
+15:52Z while its step 1 was running.
+
 ### 6. The interleaved arm, 54 paired clauses on the live service
 
 18 clauses spanning the live `chars` distribution (p50 49, 14..127, against the
@@ -233,5 +253,26 @@ or signalled by pattern or by PID.
 
 ### 12. The receipt
 
-Appended in the docs-only commit that follows the push, with the classifier's
-mode and reason line quoted verbatim.
+`gates291b`, armed detached with a per-run archive directory, ceiling DERIVED
+6087 s from the three longest FULL receipts on this box.
+
+    mode: LIGHT
+    reason: LIGHT: no perception path, no replay-marked test, no shared test
+            infrastructure, and nothing collected only by test-overlay
+    span: 10 path(s) (origin/main..HEAD)
+    HEAD 7d0a5a2b47ed3508d33555d4b498fefb15645502
+    TREE 0b58b8d6d996d9ad8a543086a303727be8902856
+    GATE lint exit 0  2026-10-29T15:43:55Z -> 2026-10-29T15:44:00Z
+    GATE test exit 0  2026-10-29T15:44:00Z -> 2026-10-29T15:55:34Z
+      10833 passed, 15 skipped, 17 deselected, 1 xfailed in 690.79s
+    RECEIPT end 2026-10-29T15:55:35Z sum-of-exits 0 over 2 gates: lint 0 test 0
+
+The mode is the classifier's and this file asserts none of its own.
+`make precheck` certified tree `0b58b8d6` before the arm. The hold line went to
+gx10-1 and the planning session by bridge id AFTER the arm, carrying the mode
+and the take ref `refs/push-take/receipt-gx10-2-1793294835`, due
+2026-10-29T17:25:15Z. The push landed `7d0a5a2b` on origin at
+**2026-10-29T16:08:01Z** — union lint 0, union imports 4 of 4 resolved inside
+the tree, union test 0 with the same 10,833 — and released the window 77
+minutes early. The receipt section below this line is the only part of this
+file written after the push.
