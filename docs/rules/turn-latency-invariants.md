@@ -1114,6 +1114,60 @@ for on all 108.
     all 30 windows because the TTS decode is what saturates the GPU: neither
     can answer this question today.
 
+20. **CUTTING THE FIRST-CLAUSE FLOOR MOVES THE FIRST-CLAUSE LEG AND NOTHING
+    ELSE, AND THE WHOLE TEXT-TO-AUDIO GAP FALLS BY THE TAIL, NOT BY THE
+    MEDIAN.** Decision 116 took `BRAIN_FIRST_CLAUSE_MIN_S` from 2.0 to 1.0,
+    which `PacingConfig.from_env` resolves from **37 to 21 characters**; in
+    force at the 2026-10-29T17:50:44Z restart (brain child 3966080). Measured
+    on HIS turns either side, with `chunk_size` 8 on both sides so the TTS leg
+    has no knob change (results 291 step 4, gx10-1; the before column cut like
+    the after one, n=24 before / n=10 after on the legs, n=23 / n=9 on the
+    total):
+
+    | leg | before med/p95 | after med/p95 |
+    |---|---|---|
+    | first token → first clause complete | 306.6 / 2,207.4 | **114.8 / 319.2** |
+    | **TTS request → TTS first byte** | **588.0** / 1,029.4 | **586.5** / 810.9 |
+    | first frame → first audible frame | 99.4 / 260.9 | 103.5 / 327.5 |
+    | **total, first token → first audible** | **1,073.3 / 2,955.5** | **914.4 / 1,261.1** |
+
+    **The TTS leg is flat to 1.5 ms at the median across the cut, which is the
+    control that makes the rest readable**: a move in it would have been an
+    instrument fault, not a result (invariant 18's leg has no knob change
+    here). The first-clause leg's median falls 191.8 ms and its worst single
+    reply goes from 2,872.1 ms to 319.2 ms. The mechanism is mechanical and
+    not inferred: **7 of the 10 clean after-openers are 21-36 characters, a
+    length that could not have satisfied the old 37-character floor at all**,
+    and the `boundary` clause class — which paid a median 395.9 ms waiting
+    under 2.0 s — pays a median 0.1 ms under 1.0 s, while `head_end`, the
+    expensive class at a median 873.0 ms and a 2,872.1 ms max, has one
+    instance left at 319.2 ms.
+
+    **Three cautions travel with these numbers or they are misread.** (a) n=10
+    against n=24, sequential and with NO interleaved control, because the knob
+    is global — CLAUDE.md's n-under-40 rule applies and this is a FIRST PARTIAL
+    read, not the day's. (b) **At n=10 the p95 estimator returns the
+    maximum**, so the after p95 column is a max-of-10; the first-clause tail
+    collapse survives that reading and the single-row moves in the other legs
+    do not. (c) The underrun risk results 29 sized the old floor to avoid is
+    **not settled**: `body.speaker.underruns` run 23 over 24 replies before
+    and 13 over 10 after (max 8 → 6), nominally up per reply and down at the
+    max, which at these n is not a difference and not a clean bill either.
+
+    Two population traps this read found, both of which make a before/after
+    table lie if they are skipped. **A phantom turn has no text-to-audio lag
+    at all** — the 2026-10-29T18:40:25.984Z row (results 301) was invented by
+    the second pass over 2.944 s of silence, and it donated an L1 of 0.0 ms to
+    an unfiltered median. **And the exclusion test may not exist on the before
+    side**: `second_pass_clip_s` / `second_pass_lead_s` are task 297's
+    instruments, first written at 2026-10-29T15:30:14.415Z, so 0 of 454
+    before-window STT rows carry them — ABSENT, not clean. The older
+    `second_pass_truncated` IS testable both sides and found **6 of 28** of the
+    before turns on a truncated clip, which is why the before column is re-cut
+    rather than quoted. Join his turns to their STT `turn_marks` row by that
+    row's own `final` stamp (`anchor_ts` + `marks_ms.final`), print the matched
+    count first, and drive the join on a window with a known positive.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

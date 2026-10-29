@@ -1,0 +1,23 @@
+# STT turn_marks rows (no run_id) in [2026-10-26T05:15:36Z, 2026-10-29T15:24:00Z): 454
+# turns of his in the csv: 32   tolerance 1.5s
+#   UNMATCHED turn 2026-10-27T17:51:04.964Z run=r44941b4ea632
+#   UNMATCHED turn 2026-10-27T17:51:08.885Z run=re22de6f10557
+#   UNMATCHED turn 2026-10-27T17:51:12.317Z run=rc00a45c9bcb1
+#   UNMATCHED turn 2026-10-29T04:30:03.198Z run=r00d994453a8b
+# MATCHED 28 of 32; UNMATCHED 4 (an unmatched turn is untested, not clean)
+# second_pass_clip_s present on any matched row: 0 of 454 STT rows in the window
+# truncated=1 among the matched turns: 6
+#    ('2026-10-26T07:10:10.194Z', 'r4419e86288d8', '2026-10-26T07:10:10.091Z', True, None, None)
+#    ('2026-10-27T15:25:55.871Z', 'r77f2c9867ac7', '2026-10-27T15:25:55.631Z', True, None, None)
+#    ('2026-10-27T15:57:20.456Z', 'rdb32240f8c1d', '2026-10-27T15:57:20.204Z', True, None, None)
+#    ('2026-10-27T16:14:45.991Z', 'rfe449ae7c61b', '2026-10-27T16:14:45.818Z', True, None, None)
+#    ('2026-10-27T17:48:13.130Z', 'rbfdd036d916e', '2026-10-27T17:48:12.850Z', True, None, None)
+#    ('2026-10-28T16:26:57.474Z', 'r208daaf20a45', '2026-10-28T16:26:57.222Z', True, None, None)
+# STT turn_marks rows (no run_id) in [2026-10-29T17:50:43.849Z, 2026-10-29T19:20:00Z): 15
+# turns of his in the csv: 14   tolerance 1.5s
+#   UNMATCHED turn 2026-10-29T18:40:27.981Z run=r253a58b883fe
+# MATCHED 13 of 14; UNMATCHED 1 (an unmatched turn is untested, not clean)
+# second_pass_clip_s present on any matched row: 15 of 15 STT rows in the window
+# truncated=1 among the matched turns: 2
+#    ('2026-10-29T18:51:26.313Z', 'ra69e20e18f68', '2026-10-29T18:51:26.052Z', True, 60.0, 0.0)
+#    ('2026-10-29T18:56:46.359Z', 'r058d75e575ae', '2026-10-29T18:56:46.118Z', True, 60.0, 0.0)

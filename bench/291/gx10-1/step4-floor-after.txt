@@ -1,0 +1,15 @@
+brain.turn.pacing.__file__ = /home/ryan/b291s4/wt/brain/src/brain/turn/pacing.py
+  BRAIN_DECODE_PACING: PRESENT value='first_clause_hold'
+  BRAIN_FIRST_CLAUSE_MIN_S: PRESENT value='1.0'
+  BRAIN_FIRST_CLAUSE_AUDIO_MS_FIXED: ABSENT (parser default)
+  BRAIN_FIRST_CLAUSE_AUDIO_MS_PER_CHAR: ABSENT (parser default)
+  BRAIN_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL: ABSENT (parser default)
+  BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS: ABSENT (parser default)
+mode                         = first_clause_hold
+hold                         = True
+first_clause_min_s           = 1.0
+first_clause_audio_ms_fixed  = 697.8
+first_clause_audio_ms_per_char = 60.146
+first_clause_audio_ms_p5_residual = -913.9
+RESOLVED first_clause_min_chars = 21
+first_cut_min_chars(driven=True, session=0) = 21

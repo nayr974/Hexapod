@@ -1,0 +1,62 @@
+# csv bench/291/gx10-1/step4-before-legs.csv
+# his turns in the window: 32
+# boots represented: ['2026-10-26T05:15:36.210Z', '2026-10-26T06:44:57.126Z', '2026-10-29T03:23:05.162Z']  (one boot or the table is not cut right)
+
+# EXCLUDED, row by row, with the reason:
+#   2026-10-26T07:10:10.194Z  r4419e86288d8  like-for-like with the after table: second_pass_truncated=1 (streaming_chars 23, second_pass_chars 45)
+#       L1=1049.2, L2=0.9, L3=577.7, L4=0.2, L5=0.1, L6=214.1, TOTAL=1842.1
+#   2026-10-27T15:25:55.871Z  r77f2c9867ac7  like-for-like: second_pass_truncated=1 (14 -> 53 chars)
+#       L1=354.7, L2=0.3, L3=575.7, L4=0.4, L5=0.1, L6=125.1, TOTAL=1056.4
+#   2026-10-27T15:57:20.456Z  rdb32240f8c1d  like-for-like: second_pass_truncated=1 (34 -> 53 chars)
+#       L1=474.1, L2=0.9, L3=558.9, L4=0.2, L5=0.1, L6=196.4, TOTAL=1230.5
+#   2026-10-27T16:14:45.991Z  rfe449ae7c61b  like-for-like: second_pass_truncated=1 (10 -> 27 chars)
+#       L1=0.0, L2=-0.1, L3=579.4, L4=0.8, L5=0.1, L6=75.8, TOTAL=656.2
+#   2026-10-27T17:48:13.130Z  rbfdd036d916e  like-for-like: second_pass_truncated=1 (27 -> 35 chars)
+#       L1=302.1, L2=0.9, L3=591.6, L4=0.1, L5=0.0, L6=62.1, TOTAL=956.8
+#   2026-10-28T16:26:57.474Z  r208daaf20a45  like-for-like: second_pass_truncated=1 (25 -> 37 chars)
+#       L1=268.1, L2=1.9, L3=556.8, L4=0.3, L5=0.1, L6=108.0, TOTAL=935.3
+
+## CLEAN -- the headline population   (turns = 26)
+   per source: voice=26
+   leg                                              n    median       p95      min      max
+   L1 first token -> first clause done             24     306.6    2207.4      0.0   2872.1
+   L2 first clause -> TTS request                  24       1.3      97.9      0.2    140.9
+   L3 TTS request -> TTS first byte                24     588.0    1029.4    534.9   1133.3
+   L4 TTS first byte -> first chunk whole          24       0.3       0.9      0.2      1.3
+   L5 first chunk -> first frame on socket         24       0.1       0.2      0.0      0.3
+   L6 first frame -> first audible frame           23      99.4     260.9     57.4    326.2
+   TOTAL first token -> first audible              23    1073.3    2955.5    650.2   3813.5
+   audio.start minus first frame (ms)              24      -0.3       0.1     -1.7      0.5
+   buffered_at_start_ms                            23       0.0       0.0      0.0      0.0
+   filler_ahead_ms                                 23       0.0      64.0      0.0     64.0
+   clause_chars                                    24      40.5      81.0      6.0     82.0
+
+## ALL his turns in the window (control, includes the excluded)   (turns = 32)
+   per source: voice=32
+   leg                                              n    median       p95      min      max
+   L1 first token -> first clause done             30     309.6    2207.4      0.0   2872.1
+   L2 first clause -> TTS request                  30       0.9      97.9     -0.1    140.9
+   L3 TTS request -> TTS first byte                30     583.2    1029.4    534.9   1133.3
+   L4 TTS first byte -> first chunk whole          30       0.3       0.9      0.1      1.3
+   L5 first chunk -> first frame on socket         30       0.1       0.2      0.0      0.3
+   L6 first frame -> first audible frame           29     106.0     260.9     57.4    326.2
+   TOTAL first token -> first audible              29    1056.4    2955.5    650.2   3813.5
+   audio.start minus first frame (ms)              30      -0.4       0.1     -1.7      0.5
+   buffered_at_start_ms                            29       0.0       0.0      0.0      0.0
+   filler_ahead_ms                                 29       0.0      64.0      0.0     64.0
+   clause_chars                                    30      43.5      82.0      6.0     89.0
+
+## EXCLUDED only (printed so the exclusion's effect is visible)   (turns = 6)
+   per source: voice=6
+   leg                                              n    median       p95      min      max
+   L1 first token -> first clause done              6     328.4    1049.2      0.0   1049.2
+   L2 first clause -> TTS request                   6       0.9       1.9     -0.1      1.9
+   L3 TTS request -> TTS first byte                 6     576.7     591.6    556.8    591.6
+   L4 TTS first byte -> first chunk whole           6       0.2       0.8      0.1      0.8
+   L5 first chunk -> first frame on socket          6       0.1       0.1      0.0      0.1
+   L6 first frame -> first audible frame            6     116.5     214.1     62.1    214.1
+   TOTAL first token -> first audible               6    1006.6    1842.1    656.2   1842.1
+   audio.start minus first frame (ms)               6      -0.5      -0.3     -1.0     -0.3
+   buffered_at_start_ms                             6       0.0       0.0      0.0      0.0
+   filler_ahead_ms                                  6       0.0       0.0      0.0      0.0
+   clause_chars                                     6      54.5      89.0     25.0     89.0

@@ -1,0 +1,19 @@
+# store /home/ryan/.local/share/hexapod/hexapod.db (mode=ro)   window [2026-10-29T17:50:43.849Z, 2026-10-29T19:20:00Z)
+# read at 2026-10-29T19:16:18Z
+# his turns with a run_id: 14
+
+## boot 2026-10-29T17:50:43.849Z  (n turns = 14)
+leg                                             n    median       p95      min      max
+L1 first token -> first clause done            12      28.2     284.7      0.0    319.2
+L2 first clause -> TTS request                 12       1.4      75.9      0.0    164.7
+L3 TTS request -> TTS first byte               11     585.9     810.9    555.1    810.9
+L4 TTS first byte -> first chunk whole         11       0.3       0.4      0.2      0.4
+L5 first chunk -> first frame on socket        11       0.1       0.1      0.1      0.1
+L6 first frame -> first audible frame          10     105.3     354.6     61.0    354.6
+TOTAL first token -> first audible             10     917.5    1261.1    650.8   1261.1
+audio.start minus first frame (ms)             11      -0.4       0.3     -1.2      0.3
+buffered_at_start_ms                           10       0.0       0.0      0.0      0.0
+filler_ahead_ms                                10       0.0      64.0      0.0     64.0
+clause_chars                                   12      25.5      46.0     15.0     53.0
+
+# per-reply rows -> bench/291/gx10-1/step4-after-legs.csv
