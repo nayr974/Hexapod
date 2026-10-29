@@ -204,6 +204,15 @@ def test_exactly_three_predicates_stand_between_a_final_and_a_chat_send():
     `rejected` and `has_speech`, and NOTHING in it reads a word count, a VAD
     span, a clip length or the room's audio. A fourth term -- the natural
     shape of the fix -- reds this test and names itself.
+
+    **302 PREDICTED 303 WOULD RED THIS TEST AND IT DID NOT, WHICH IS A
+    FINDING.** 303 added no term to this clause: it made the second pass
+    return the EMPTY streaming final instead of the engine's invention, so
+    the guard that was already here -- `has_speech(text)` -- does the
+    refusing, on a string that is now empty. The clause is still three terms
+    and this test is still green and still true. A fix that needs no new
+    predicate is a smaller fix than one that does, and the before-picture is
+    what showed that.
     """
     fn = _fn(SESSION_PY, "_emit_final", cls="VoiceSession")
     guards = [n for n in ast.walk(fn)
@@ -299,19 +308,30 @@ def test_the_only_rejection_is_an_empty_transcript():
 def test_transcribe_never_compares_the_two_char_counts():
     """Read from the AST, because an absence is what is being claimed.
 
-    `streaming_chars` and `second_pass_chars` both go on the row, so a reader
-    may reasonably assume one is weighed against the other. No `Compare` node
-    in `transcribe` touches both quantities; the only comparison on the
-    answer is emptiness.
+    **FLIPPED BY 303.** This pinned that `n_stream` was read FIVE times and
+    every one of them was an argument to a constructor: the streaming
+    length went on the row and nothing read it. 303 made it a predicate --
+    `n_stream == 0` is half of the refusal -- so the count moved to seven
+    and the "only recorded" half of the pin is gone, deliberately.
+
+    **The other half stands and still matters.** `streaming_chars` and
+    `second_pass_chars` are still never weighed against each other: the
+    second pass still adopts an answer four times longer as readily as one a
+    third as long, and 303 did not change that. The refusal is about whether
+    the streaming pass heard ANYTHING, not about which answer is better.
     """
     fn = _fn(REPO_ROOT / "brain/src/brain/gateway_voice/second_pass.py", "transcribe")
     for cmp_node in (n for n in ast.walk(fn) if isinstance(n, ast.Compare)):
         rendered = ast.unparse(cmp_node)
         assert not ("n_stream" in rendered and "text" in rendered), rendered
-    #: And `n_stream` is read only to be recorded: every use is an argument.
     uses = [n for n in ast.walk(fn)
             if isinstance(n, ast.Name) and n.id == "n_stream" and isinstance(n.ctx, ast.Load)]
-    assert len(uses) == 5, f"n_stream is read {len(uses)} times, not 5"
+    assert len(uses) == 7, f"n_stream is read {len(uses)} times, not 7"
+    #: AND EXACTLY ONE OF THEM IS A TEST. 303's branch is the only place the
+    #: streaming length decides anything; the other six are still arguments.
+    compares = [ast.unparse(n) for n in ast.walk(fn)
+                if isinstance(n, ast.Compare) and "n_stream" in ast.unparse(n)]
+    assert compares == ["n_stream == 0"], compares
 
 
 def test_a_phantom_final_and_a_real_short_reply_leave_identical_evidence():
@@ -325,12 +345,30 @@ def test_a_phantom_final_and_a_real_short_reply_leave_identical_evidence():
     def post(url, pcm, key, timeout, model):
         return "Thank you."
 
-    from_music = _run(sp.transcribe(b"\x11\x22" * 8000, PHANTOM, url="http://x", post=post))
-    from_ryan = _run(sp.transcribe(b"\x33\x44" * 8000, PHANTOM, url="http://x", post=post))
     fields = ("source", "text", "streaming_chars", "second_pass_chars",
               "differs", "http_status", "model")
+
+    #: FLIPPED BY 303 IN THE ONE CASE THAT MATTERS. WITH STREAMING TEXT the
+    #: two are still byte-identical whatever the clip was, because the second
+    #: pass still never weighs its answer against the streaming one.
+    from_music = _run(sp.transcribe(b"\x11\x22" * 8000, PHANTOM, url="http://x",
+                                    post=post, peak_prob=0.0018))
+    from_ryan = _run(sp.transcribe(b"\x33\x44" * 8000, PHANTOM, url="http://x",
+                                   post=post, peak_prob=0.9972))
     assert ({f: getattr(from_music, f) for f in fields}
             == {f: getattr(from_ryan, f) for f in fields})
+
+    #: WITH NO STREAMING TEXT -- the 18:40:25Z shape, which is the one the
+    #: phantom was actually in -- the clip's own VAD peak now separates them,
+    #: and `reason` says which was which.
+    silent = _run(sp.transcribe(b"\x11\x22" * 8000, "", url="http://x",
+                                post=post, peak_prob=0.0018))
+    spoken = _run(sp.transcribe(b"\x33\x44" * 8000, "", url="http://x",
+                                post=post, peak_prob=0.9972))
+    assert silent.source == sp.SOURCE_NO_SPEECH
+    assert silent.reason == sp.REASON_NO_SPEECH
+    assert spoken.source == sp.SOURCE_SECOND_PASS
+    assert spoken.reason is None
 
 
 def test_without_an_onset_the_clip_is_everything_since_the_previous_final():
@@ -346,6 +384,15 @@ def test_without_an_onset_the_clip_is_everything_since_the_previous_final():
     buf.add(b"\x01\x01" * (sp.SAMPLE_RATE * 1))   # one second of "speech"
     assert buf.seconds == pytest.approx(5.0)
     assert buf.lead_s == 0.0
+    #: FLIPPED BY 303 FOR THE MEASURED CASE. `mark_onset` is still the only
+    #: thing that trims and `take` alone is still unchanged -- but the
+    #: production path no longer calls `take` alone: `_maybe_second_pass`
+    #: calls `seal` first, and `seal` bounds a clip the VAD RAN over and
+    #: never opened at `MAX_NO_ONSET_CLIP_S`. NO VAD FRAME WAS SCORED here,
+    #: so there is no onset to be absent: the clip is unclassified, nothing
+    #: is trimmed, and the pre-297 behaviour stands in full. That case 303
+    #: deliberately left alone; its own file drives the other two bounds.
+    assert buf.seal() == sp.BOUND_UNCLASSIFIED
     clip = buf.take()
     assert len(clip) == 5 * 2 * sp.SAMPLE_RATE, "the whole buffer, head and all"
     #: And the reset is real: the next clip starts empty whatever happened.
@@ -390,25 +437,36 @@ def _word(speaker: str | None, start: float, end: float) -> diar.SpeakerWord:
 def test_the_console_has_exactly_one_user_label_chooser_and_it_is_a_fallback():
     """`you` is what a user row renders when `speaker` is NULL. That is all.
 
+    **FLIPPED BY 303, IN BOTH ASSERTIONS.** This pinned two facts that were
+    one defect: the fallback for an empty `speaker` was `"you"`, and the
+    resolved name was not read here at all. 303 changed both -- the fallback
+    is `"untagged"` and `speaker_label` is read first -- so what is pinned
+    now is that there is still exactly ONE chooser and it still falls back
+    rather than guessing.
+
+    `you` itself is pinned in 303's own file
+    (`test_the_console_chooser_reads_the_binding_and_reserves_you_for_web`):
+    it survives, on `source === "web"`, which is the only place it was ever
+    true.
+
     The expression is JavaScript, so it is pinned as source. Comments are
-    stripped first: the default is DISCUSSED in a comment two lines above the
-    line that applies it, and a bare search finds two sites and reports the
-    wrong denominator.
+    stripped first: the default is DISCUSSED in a comment above the line
+    that applies it, and a bare search finds two sites and reports the wrong
+    denominator.
     """
     code = "\n".join(re.sub(r"//.*$", "", line)
                      for line in CONSOLE_HTML.read_text().splitlines())
     sites = re.findall(r'row\.speaker\s*\|\|\s*"[^"]*"', code)
-    assert sites == ['row.speaker || "you"'], sites
+    assert sites == ['row.speaker || "untagged"'], sites
     #: The branch above it is the robot's own sources, by `turns.source`.
     robot_sources = ('const ROBOT_SOURCES = ["social", "presence", '
                      '"iv_proposal", "iv_proposal_deliver"];')
     assert robot_sources in code
-    #: AND THE RESOLVED NAME IS NOT READ HERE. `RunEngine._speaker_label`
-    #: resolves `speaker_bindings` into a `label` for the model and the
-    #: `user_message` frame; the chat panel renders the raw column instead,
-    #: so a bound speaker still shows as `speaker_N`.
-    chooser = code[code.index("ROBOT_SOURCES.includes"):][:400]
-    assert "label" not in chooser
+    #: AND THE RESOLVED NAME IS READ FIRST NOW. The same slice of source that
+    #: carried `assert "label" not in chooser` carries the opposite: the
+    #: binding the brain resolved reaches the screen.
+    chooser = code[code.index("userLabel(row) {"):][:300]
+    assert "row.speaker_label" in chooser
 
 
 def test_a_turn_with_no_tagged_words_carries_no_speaker_and_so_renders_you():
@@ -533,9 +591,17 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
     assertion, so the denominator is in the failure message and a new branch
     cannot slip past by being somewhere this test did not look.
 
-    There are SEVEN. Two test the audio and the answer -- `not pcm` and
-    `not text.strip()` -- and neither is a question about speech: `not pcm`
-    is "are there any bytes", and 2.944 s of silence is 94,208 of them.
+    **FLIPPED BY 303, AND THIS IS THE CENTRAL FUSE OF THE WHOLE FILE.** It
+    pinned SEVEN conditions of which NONE named a speech quantity, with the
+    energy names asserted absent one by one. 303 adds three and two of them
+    are speech questions: the refusal itself, and the observability test in
+    front of it. The denominator is still in the failure message and a new
+    branch still cannot slip past by being somewhere this test did not look.
+
+    What is asserted now is the shape of the answer rather than its absence:
+    the path holds exactly TEN conditions, exactly one of them weighs the
+    VAD's peak against a threshold, and exactly one asks whether that peak
+    was ever measured -- the third state, which a two-case fix gets wrong.
     """
     maybe = _fn(SESSION_PY, "_maybe_second_pass", cls="VoiceSession")
     transcribe = _fn(SECOND_PASS_PY, "transcribe")
@@ -543,14 +609,27 @@ def test_nothing_on_the_second_pass_path_asks_whether_there_was_speech():
     conditions = _tests_in(maybe) + _tests_in(transcribe) + _tests_in(post)
     assert conditions == [
         "not self.config.second_pass",
+        "result.committed_nothing",
         "result.used_second_pass and result.differs",
+        "peak_prob is None",
         "not pcm",
+        "n_stream == 0 and peak_prob is not None "
+        "and (float(peak_prob) < float(vad_threshold))",
         "not (text or '').strip()",
         "status",
         "status",
         "key",
     ], conditions
+    #: ONE condition weighs speech energy, and it is the refusal.
+    weighs = [c for c in conditions if "vad_threshold" in c]
+    assert len(weighs) == 1, weighs
+    #: ONE asks whether the quantity was observable at all, and it guards the
+    #: field that carries it onto the row -- `None` is not `0.0`.
+    assert "peak_prob is None" in conditions
+    #: AND THE SIX THAT WERE THERE BEFORE STILL NAME NO SPEECH QUANTITY.
     for condition in conditions:
+        if "peak_prob" in condition:
+            continue
         for name in ENERGY_NAMES:
             assert name not in condition, f"{name!r} now appears in {condition!r}"
 
@@ -570,6 +649,12 @@ def test_a_silent_clip_and_an_empty_streaming_final_still_become_a_turn():
     def granite(url, pcm, key, timeout, model):
         return "Thank you."
 
+    #: FLIPPED BY 303, AND THE FLIP IS A CHANGE OF SUBJECT, NOT OF VERDICT.
+    #: This call passes no `peak_prob`, so it is now the UNMEASURED case: a
+    #: build whose VAD scored no frame over the clip, where this process
+    #: cannot say there was no speech and the request goes out exactly as it
+    #: did before. It still commits and the test name is still accurate --
+    #: but it no longer describes production, where the VAD runs.
     res = _run(sp.transcribe(silence, "", url="http://x", post=granite))
     assert res.source == sp.SOURCE_SECOND_PASS
     assert res.streaming_chars == 0
@@ -577,6 +662,18 @@ def test_a_silent_clip_and_an_empty_streaming_final_still_become_a_turn():
     assert res.differs is True
     #: And the text the gateway now holds is a turn by the only test left.
     assert has_speech(res.text) is True
+
+    #: THE MEASURED CLIP -- the 18:40:25Z row's own VAD peak against its own
+    #: threshold, same bytes, same engine, same empty streaming final. This
+    #: is the arm production takes, and it commits nothing. The pre-fix
+    #: module is driven on the same fixture in
+    #: `bench/303/prefix_reproduction.py`.
+    measured = _run(sp.transcribe(silence, "", url="http://x", post=granite,
+                                  peak_prob=0.0018, vad_threshold=0.5))
+    assert measured.source == sp.SOURCE_NO_SPEECH
+    assert measured.reason == sp.REASON_NO_SPEECH
+    assert measured.text == ""
+    assert has_speech(measured.text) is False
 
 
 def test_the_second_pass_runs_before_the_has_speech_guard_not_after():
@@ -657,19 +754,29 @@ def test_mark_onset_has_exactly_one_production_call_site():
 
 
 def test_the_clip_buffer_holds_no_measure_of_speech_at_all():
-    """`UtteranceBuffer.__slots__` is the whole of what a clip knows itself to
-    be: chunks, bytes, whether an onset marked it, how much was trimmed, and
-    whether the cap bit. Nothing about whether any of it is speech.
+    """`UtteranceBuffer.__slots__` is the whole of what a clip knows itself to be.
 
-    So a speech test on this path cannot be written from what the buffer
-    carries today -- which is a cost the fix brief should price, not a
-    complaint.
+    **FLIPPED BY 303.** This pinned five slots and the cost that followed
+    from them: "a speech test on this path cannot be written from what the
+    buffer carries today". 303 paid that cost -- `_vad_frames`, `peak_prob`
+    and `bound` are the three slots it added, fed off `vad.on_frame`, the
+    same tap `cut.CutTap.note` already sat on.
+
+    The sentence that is still true and is what this now pins: **the BYTES
+    still carry nothing.** A second of digital silence still reads exactly
+    as a second of his voice to `seconds`, `lead_s` and `truncated`. The
+    measure is beside the audio, taken by the VAD, and never derived from
+    the samples -- which is why `peak_prob` can be `None`.
     """
     assert sp.UtteranceBuffer.__slots__ == (
-        "_chunks", "_bytes", "_onset_marked", "lead_s", "truncated")
+        "_chunks", "_bytes", "_onset_marked", "lead_s", "truncated",
+        "_vad_frames", "peak_prob", "bound")
     buf = sp.UtteranceBuffer()
     buf.add(b"\x00\x00" * sp.SAMPLE_RATE)
     #: A second of digital silence reads exactly as a second of his voice.
     assert buf.seconds == pytest.approx(1.0)
     assert buf.lead_s == 0.0
     assert buf.truncated is False
+    #: And nothing in `add` invented a measure from the samples: the clip is
+    #: UNMEASURED until the VAD says otherwise.
+    assert buf.peak_prob is None

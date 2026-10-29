@@ -59,6 +59,8 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
+from .turn_end import VAD_THRESHOLD
+
 log = logging.getLogger(__name__)
 
 #: Above the measured cold max of 180 ms (results 103 stage 1(a)).
@@ -114,6 +116,64 @@ MAX_BUFFER_BYTES = int(MAX_BUFFER_S * _BYTES_PER_S)
 #: by `test_the_pre_roll_keeps_the_syllable_the_vad_opened_on`.
 ONSET_PRE_ROLL_S = 0.5
 
+#: TASK 303: THE LEFT BOUND FOR A CLIP WITH NO VAD EDGE.
+#:
+#: `mark_onset` has one caller (results 302 section 4(b)), so a clip the VAD
+#: never opened on keeps everything since the previous final, up to
+#: `MAX_BUFFER_S`. Results 301: two of gx10-1's 16 live clips were back at the
+#: 60 s cap with `lead_s` 0.0, which is the shape results 297 section 3 found
+#: behind a phantom head on 20 of 22 capped clips.
+#:
+#: **HOW THIS VALUE WAS SET, AND WHAT IT IS NOT.** The population that would
+#: measure it directly -- real-speech clips with NO onset -- is **n = 2** in
+#: the whole record and both rows sit AT the cap, so their speech length is
+#: not recoverable from the row. The constant is therefore NOT a measured
+#: bound. It is a margin over the only measured quantity the row fields carry:
+#: the 13 real-speech clips the onset trim DID bound, whose lengths run
+#: 1.204 s to **3.348 s** (results 303 section 2 prints the query and the n),
+#: a maximum that already includes `ONSET_PRE_ROLL_S`. 10.0 s is three times
+#: that maximum.
+#:
+#: **THE COST IS NAMED, NOT ELIMINATED.** An utterance longer than this that
+#: the VAD never opened on would be clipped at the head. The record holds no
+#: such row, and `MAX_BUFFER_S`'s own note puts Ryan's longest recorded turn
+#: at 35.3 s of audio -- which is above this bound. The case is narrowed
+#: rather than argued away: the bound applies ONLY when the VAD was OBSERVED
+#: to run and never opened, which is itself evidence against a long
+#: utterance. A build with no VAD at all takes neither branch
+#: (`BOUND_UNCLASSIFIED`).
+MAX_NO_ONSET_CLIP_S = 10.0
+
+#: TASK 303: WHICH LEFT BOUND A CLIP GOT. Three states, because there are
+#: three (CLAUDE.md: a zero whose subject was not observable is absent, not
+#: clean):
+#:
+#:   `onset`        -- the VAD opened and `mark_onset` trimmed the head.
+#:   `no_onset`     -- the VAD RAN (frames were scored) and never opened, so
+#:                     `MAX_NO_ONSET_CLIP_S` bounded the clip instead.
+#:   `unclassified` -- the VAD scored NO frame at all for this clip, so
+#:                     whether there was an onset is not a fact this process
+#:                     holds. The old behaviour stands and nothing is trimmed.
+#:
+#: The third is a real build: `vad.load_vad` returns `None` on a missing model
+#: or a missing onnxruntime, and the socket then raises no `speech_start` and
+#: taps no frame. `cut.py` records exactly the same absence as `vad: false`.
+BOUND_ONSET = "onset"
+BOUND_NO_ONSET = "no_onset"
+BOUND_UNCLASSIFIED = "unclassified"
+
+#: TASK 303: `stt_source` GAINS A FIFTH VALUE -- the second pass declined to
+#: commit anything because nothing was heard. It is a `stt_source` value and
+#: not a flag so the existing GROUP BY counts it without a parse, which is the
+#: rule the four above were written under.
+SOURCE_NO_SPEECH = "second_pass_no_speech"
+
+#: The `second_pass_reason` field's one value today. A reason STRING rather
+#: than a boolean because the next refusal this path grows must be countable
+#: apart from this one, and because "why did the robot not answer" is the
+#: question the row is read for.
+REASON_NO_SPEECH = "no_streaming_text_and_vad_under_threshold"
+
 
 class UtteranceBuffer:
     """The committed utterance's audio, bounded, oldest dropped first.
@@ -152,11 +212,25 @@ class UtteranceBuffer:
     contract covers this too.
     """
 
-    __slots__ = ("_chunks", "_bytes", "_onset_marked", "lead_s", "truncated")
+    __slots__ = ("_chunks", "_bytes", "_onset_marked", "lead_s", "truncated",
+                 "_vad_frames", "peak_prob", "bound")
 
     def __init__(self) -> None:
         self._chunks: list[bytes] = []
         self._bytes = 0
+        #: TASK 303: HOW MANY VAD WINDOWS WERE SCORED over this clip, and the
+        #: highest probability any of them returned. Results 302 section 4
+        #: read `__slots__` and found no measure of speech here at all, so
+        #: "was there speech" could not be asked of a clip: a second of
+        #: digital silence read exactly as a second of his voice. These two
+        #: are that measure, and they are TWO and not one on purpose --
+        #: `peak_prob` stays `None` until a frame is scored, so a build whose
+        #: VAD never ran reports an ABSENT peak rather than a clean 0.0.
+        self._vad_frames = 0
+        self.peak_prob: float | None = None
+        #: TASK 303: which left bound this clip got, one of the three
+        #: `BOUND_*` values, set by `seal`. `None` until sealed.
+        self.bound: str | None = None
         #: TASK 297: an onset has bounded THIS clip on the left already, so a
         #: second `speech_start` before the final is ignored.
         self._onset_marked = False
@@ -216,6 +290,57 @@ class UtteranceBuffer:
                 self._chunks[0] = head[n:]
                 n = 0
 
+    def note_vad(self, prob: float) -> None:
+        """TASK 303: one scored VAD window landed on this clip.
+
+        Called off `vad.on_frame`, the same tap `cut.CutTap.note` already
+        sits on -- the per-window probability exists nowhere else in the
+        process. The entire cost is a counter and a compare, which is the
+        budget `cut.py`'s header argues for on that line.
+
+        **THE PEAK IS OVER THE BUFFER'S SPAN, WHICH CONTAINS THE CLIP.** The
+        onset trim may drop audio off the head after some of these frames
+        were scored, so the peak can describe a window the engine was never
+        sent. That direction is the safe one and it is deliberate: a peak
+        UNDER the threshold over the wider span proves the narrower clip was
+        under it too, and a peak over the threshold that came from dropped
+        audio can only make the gateway commit, never refuse.
+        """
+        self._vad_frames += 1
+        value = float(prob)
+        if self.peak_prob is None or value > self.peak_prob:
+            self.peak_prob = value
+
+    def seal(self, max_no_onset_s: float = MAX_NO_ONSET_CLIP_S) -> str:
+        """TASK 303: apply the left bound this clip gets, and name which one.
+
+        Called once per final from `session._maybe_second_pass`, BEFORE
+        `lead_s` and `seconds` are read, because the no-onset bound moves
+        both -- the same reason the read sits above `take`.
+
+        Three states, three answers, and the third is the one that costs
+        something to get right. With no onset and no scored frame this
+        process cannot say the VAD declined; it can only say the VAD was
+        never asked. Bounding there would cut the head off a long utterance
+        on exactly the build that has no VAD to put it back, so the old
+        behaviour stands and the row says `unclassified`.
+
+        **`truncated` IS NOT CLEARED HERE**, and that is the difference from
+        `mark_onset`. There the cap's drop was provably outside the utterance
+        because the onset said where the utterance began. Here nothing says
+        that, so a clip the cap bit is still a clip the second pass saw less
+        of than the streaming model did, which is the field's own meaning.
+        """
+        if self._onset_marked:
+            self.bound = BOUND_ONSET
+        elif self._vad_frames == 0:
+            self.bound = BOUND_UNCLASSIFIED
+        else:
+            self.bound = BOUND_NO_ONSET
+            keep = int(max(0.0, float(max_no_onset_s)) * _BYTES_PER_S)
+            self._drop_head(self._bytes - keep)
+        return self.bound
+
     def take(self) -> bytes:
         """The utterance, and the buffer is reset for the next one.
 
@@ -228,6 +353,12 @@ class UtteranceBuffer:
         self._chunks, self._bytes = [], 0
         self._onset_marked = False
         self.lead_s = 0.0
+        #: TASK 303: the speech measure and the bound are per CLIP, taken with
+        #: it. A peak surviving into the next clip is the `_take_stt_source`
+        #: fault (task 108 B.7) in a new field.
+        self._vad_frames = 0
+        self.peak_prob = None
+        self.bound = None
         return pcm
 
     def reset(self) -> None:
@@ -235,6 +366,9 @@ class UtteranceBuffer:
         self._onset_marked = False
         self.lead_s = 0.0
         self.truncated = False
+        self._vad_frames = 0
+        self.peak_prob = None
+        self.bound = None
 
     @property
     def seconds(self) -> float:
@@ -265,10 +399,21 @@ class SecondPassResult:
     #: "Granite missed the deadline" and "Parakeet missed the deadline" are
     #: the two facts a reader of the swap most needs to tell apart.
     model: str | None = None
+    #: TASK 303: WHY NOTHING WAS COMMITTED, on the one source that declines.
+    #: `None` on every other branch, because every other branch committed
+    #: something -- the engine's answer or the streaming text. It is the
+    #: field the brief asks the capture to end with and it is a STRING, so
+    #: the next refusal is countable apart from this one.
+    reason: str | None = None
 
     @property
     def used_second_pass(self) -> bool:
         return self.source == SOURCE_SECOND_PASS
+
+    @property
+    def committed_nothing(self) -> bool:
+        """TASK 303: this capture must not become a turn."""
+        return self.source == SOURCE_NO_SPEECH
 
 
 def _wav(pcm: bytes, rate: int = SAMPLE_RATE) -> bytes:
@@ -314,12 +459,21 @@ async def transcribe(
     api_key: str | None = None,
     deadline_ms: float = DEADLINE_MS,
     model: str = MODEL,
+    peak_prob: float | None = None,
+    vad_threshold: float = VAD_THRESHOLD,
     post=_post,
 ) -> SecondPassResult:
     """Re-read `pcm`; return the text the gateway should act on, and why.
 
-    **Fails open in every branch.** The only way the second pass's text is
-    returned is that it arrived inside the deadline and was non-empty.
+    **Fails open in every branch but one.** The second pass's text is
+    returned only when it arrived inside the deadline and was non-empty;
+    everything else keeps the streaming text. TASK 303 adds the one branch
+    that is not fail-open and says why below.
+
+    `peak_prob` is the highest probability the VAD scored over this clip, or
+    `None` when the VAD scored nothing -- a build with no model, no
+    onnxruntime, or a socket that fed no frame. The two are not the same
+    answer and the difference is the whole of the new branch.
     """
     n_stream = len(streaming_text or "")
     if not pcm:
@@ -328,6 +482,40 @@ async def transcribe(
         #: records it, including the ones that fail.
         return SecondPassResult(SOURCE_STREAMING, streaming_text, None,
                                 n_stream, None, None)
+    #: TASK 303: NO TURN FROM NOTHING, AND IT IS THE ONE BRANCH THAT DOES NOT
+    #: FAIL OPEN.
+    #:
+    #: Results 301: at 18:40:25Z the streaming pass returned nothing
+    #: (`streaming_chars` 0, empty partial), the VAD's peak over the clip was
+    #: 0.0018 against its 0.5 threshold, and Granite wrote "thank you" into
+    #: 2.944 s of silence 113 ms after an unmute. The gateway committed it and
+    #: the robot answered it. Results 302 section 4: no predicate anywhere on
+    #: this path asked whether there was speech, and `_emit_final` runs this
+    #: function BEFORE `has_speech`, so an empty streaming final became a turn
+    #: through the answer written over it.
+    #:
+    #: **BOTH HALVES ARE REQUIRED AND THE SECOND IS AN OBSERVABILITY TEST.**
+    #: Streaming text present means the streaming model heard words, and the
+    #: other 15 second-pass rows in his window all had some, so the refusal
+    #: costs a real short reply nothing (results 301 part 6, candidate 1). A
+    #: peak at or over the threshold means the VAD heard energy. And
+    #: `peak_prob is None` -- the VAD scored NO frame -- is neither: it is the
+    #: subject not having been observed, so the request goes out exactly as it
+    #: did before. A zero that is absent rather than clean must not be read as
+    #: clean (CLAUDE.md).
+    #:
+    #: No request is made, so no engine is named and there is no latency to
+    #: report. `streaming_text` is returned because that is what the gateway
+    #: acts on -- and it is empty, which is the point: `has_speech("")` is
+    #: False, so `_emit_final` ends the capture with no `chat.send`.
+    if (n_stream == 0 and peak_prob is not None
+            and float(peak_prob) < float(vad_threshold)):
+        log.info("voice: second pass declined -- no streaming text and a VAD "
+                 "peak of %.4f under %.2f", float(peak_prob),
+                 float(vad_threshold))
+        return SecondPassResult(SOURCE_NO_SPEECH, streaming_text, None,
+                                n_stream, None, None,
+                                reason=REASON_NO_SPEECH)
     t0 = time.monotonic()
     budget = max(0.001, float(deadline_ms) / 1000.0)
     try:

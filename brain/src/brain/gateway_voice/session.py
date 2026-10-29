@@ -67,13 +67,16 @@ from .. import speaking_state, speech_onset
 from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..row_keys import (
+    MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_CLIP_S,
     MARKS_SECOND_PASS_LEAD_S,
     MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
+    MARKS_SECOND_PASS_REASON,
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
+    MARKS_SECOND_PASS_VAD_PEAK,
     MARKS_STREAMING_CHARS,
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
@@ -460,7 +463,15 @@ class VoiceSession:
         #: measured absence and not an inferred one.
         self.cut = CutTap(threshold=VAD_THRESHOLD)
         if vad is not None and hasattr(vad, "on_frame"):
-            vad.on_frame = self.cut.note
+            #: TASK 303: TWO READERS ON ONE TAP, and the second is the clip's
+            #: own speech measure. `on_frame` is a single slot, so the
+            #: second-pass buffer's peak is taken by chaining here rather
+            #: than by a second tap: the probability exists nowhere else in
+            #: the process and must come from the SAME 512 samples the cut
+            #: tap sees. The added cost is a counter and a compare
+            #: (`UtteranceBuffer.note_vad`), which is the budget `cut.py`'s
+            #: header argues for on this line.
+            vad.on_frame = self._note_vad_frame
         #: TASK 54 PART B.1: THE SPEECH-ONSET PUBLISHER, wired exactly as the
         #: cut tap above and for the same reason -- the VAD is the only object
         #: that knows the instant, and off this line it is knowable nowhere
@@ -3223,6 +3234,18 @@ class VoiceSession:
             else:
                 self._note_engine_final(event)
 
+    def _note_vad_frame(self, at_s: float, prob: float, rms: float) -> None:
+        """TASK 303: one scored VAD window, to the cut tap and to the clip.
+
+        The cut tap is called FIRST and unconditionally, because it was here
+        first and its window has a seal to close; the buffer's note cannot
+        raise (a counter and a compare) and is not guarded, for the reason
+        `cut.note`'s own docstring gives -- a guard here would hide the one
+        thing that would tell us the measure had stopped being taken.
+        """
+        self.cut.note(at_s, prob, rms)
+        self._second_pass_audio.note_vad(prob)
+
     def _take_stt_source(self) -> dict[str, Any] | None:
         """The second-pass block, and this session no longer has it.
 
@@ -3252,6 +3275,12 @@ class VoiceSession:
         # taken, and `take` resets the buffer, so a read after it would
         # report the NEXT clip's zeros under this turn's timestamp -- the
         # `_take_stt_source` fault one method above, in miniature.
+        # TASK 303: SEAL FIRST. The no-onset bound drops bytes off the head,
+        # so it moves `lead_s` and `seconds` -- it has to run above the read
+        # for the same reason the read runs above the take. `seal` names which
+        # of the three left bounds applied and that name goes on the row.
+        bound = self._second_pass_audio.seal()
+        peak_prob = self._second_pass_audio.peak_prob
         lead_s = self._second_pass_audio.lead_s
         clip_s = self._second_pass_audio.seconds
         pcm = self._second_pass_audio.take()
@@ -3265,6 +3294,11 @@ class VoiceSession:
             api_key=self.config.second_pass_key or None,
             deadline_ms=self.config.second_pass_deadline_ms,
             model=self.config.second_pass_model,
+            #: TASK 303: the clip's own speech measure, and the threshold the
+            #: VAD scored it against -- from the CONFIG, which is where the
+            #: live value is, and not from the module default.
+            peak_prob=peak_prob,
+            vad_threshold=self.config.vad_threshold,
         )
         self._stt_source = {
             MARKS_STT_SOURCE: result.source,
@@ -3282,6 +3316,19 @@ class VoiceSession:
             #: clip at all.
             MARKS_SECOND_PASS_CLIP_S: round(clip_s, 3),
             MARKS_SECOND_PASS_LEAD_S: round(lead_s, 3),
+            #: TASK 303: why nothing was committed, `None` on every source
+            #: that committed something.
+            MARKS_SECOND_PASS_REASON: result.reason,
+            #: TASK 303: the clip's highest VAD probability. **`None` is not
+            #: `0.0`**: `None` says the VAD scored no frame over this clip
+            #: and 0.0 says it scored frames and heard nothing. The refusal
+            #: above fires only on the second.
+            MARKS_SECOND_PASS_VAD_PEAK: (
+                None if peak_prob is None else round(float(peak_prob), 4)),
+            #: TASK 303: which of the three left bounds this clip got, so a
+            #: `second_pass_lead_s` of 0.0 is no longer two facts under one
+            #: value.
+            MARKS_SECOND_PASS_BOUND: bound,
             #: A 401 here is a wrong key, not a slow engine.
             MARKS_SECOND_PASS_STATUS: result.http_status,
             #: TASK 285: which engine this turn was sent to, taken from the
@@ -3289,6 +3336,13 @@ class VoiceSession:
             #: request carried and not what the config says it would carry.
             MARKS_SECOND_PASS_MODEL: result.model,
         }
+        if result.committed_nothing:
+            # TASK 303: the capture ends here with one countable row and no
+            # turn. `text` is the streaming final, which is empty -- that is
+            # the condition the refusal fired on -- so `_emit_final`'s
+            # `has_speech` guard, which this call has always run ABOVE, now
+            # has an empty string to judge instead of the engine's invention.
+            log.info("voice: no turn from this capture (%s)", result.reason)
         if result.used_second_pass and result.differs:
             log.info("voice: second pass replaced the final (%d -> %d chars, "
                      "%.0f ms)", result.streaming_chars,

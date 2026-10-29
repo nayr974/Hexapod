@@ -67,7 +67,13 @@ from . import prompt_views as promptmod
 from . import soul as soulmod
 from . import voice as voicemod
 from .errors import ConsoleError
-from .events import HEARTBEAT_S, EventBus, parse_last_event_id, sse_stream
+from .events import (
+    HEARTBEAT_S,
+    EventBus,
+    parse_last_event_id,
+    sse_stream,
+    with_speaker_label,
+)
 from .health import HealthMonitor
 from .pulls import FACES, OBJECT_BEARING, REFRESH_TARGET, PullCounters
 
@@ -1334,6 +1340,14 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             where["ts"] = {">=": params["since"]}
         limit = _limit(params.get("limit"))
         rows = _query(api, "turns", where, params.get("order") or "id desc", limit)
+        #: TASK 303: EVERY USER ROW CARRIES THE BOUND NAME. The chat panel
+        #: rendered `turns.speaker` -- the raw diarizer tag -- and fell back
+        #: to "you" on a NULL, so a turn the brain had NAMED showed as
+        #: `speaker_1` and a turn nobody spoke showed as him (results 301).
+        #: The resolution is `binder.label_for`, the same one the model's
+        #: user line uses, applied here and in the live `turn` event through
+        #: one function.
+        rows = [with_speaker_label(api.store, row) for row in rows]
         return _page(rows, limit, session=scope, turns=rows)
 
     @router.get("/jobs", summary="jobs with schedule, last run, after-guard state")

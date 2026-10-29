@@ -206,6 +206,50 @@ def binding_key(speaker: Any, speaker_epoch: Any, turn_seq: Any) -> str | None:
     return f"{epoch}{SPEAKER_KEY_SEP}{seq}{SPEAKER_KEY_SEP}{tag}"
 
 
+#: TASK 303: WHAT A USER ROW RENDERS WITH WHEN NOTHING IS BOUND AND NOTHING
+#: IS TAGGED. Not "you": results 301 found the console painting an empty tag
+#: as him, so the phantom nobody spoke wore his label while his own words
+#: wore `speaker_1`. `you` is now reserved for what he typed.
+UNTAGGED = "untagged"
+
+
+def label_for(store: Any, speaker: Any, speaker_epoch: Any,
+              turn_seq: Any) -> str | None:
+    """The bound NAME for a turn's diarizer tag, else the tag, else None.
+
+    TASK 303. **This is the one resolution, and it lives here because three
+    consumers now share it**: `RunEngine.label_for` (the model's user line and
+    contract 4.2's `label`), the console's `/api/turns`, and the console's
+    live `turn` event. The rule CLAUDE.md states is the reason it moved:
+    a set two modules agree on has ONE owner both import. Until this landing
+    the resolution existed only on `RunEngine`, so the chat panel rendered
+    `turns.speaker` raw and a speaker the robot had NAMED still showed as
+    `speaker_N` -- results 301, where `speaker_bindings` held `Ryan` at 0.982
+    for the very turn the console labelled `speaker_1`.
+
+    `None` only when there is no tag at all; the caller renders `UNTAGGED`
+    for it. A tag with no epoch or no `turn_seq` has no key to look up
+    (`binding_key` returns None) and falls through to the tag, which is what
+    the contract says the column holds when nothing is bound.
+
+    **Never raises.** A store that is missing, wedged or refusing returns the
+    raw tag: a label is not worth a 500 on the transcript route, and the tag
+    is the honest fallback rather than a guess at a name.
+    """
+    if not speaker:
+        return None
+    key = binding_key(speaker, speaker_epoch, turn_seq)
+    if key is None:
+        return str(speaker)
+    try:
+        row = store.get("speaker_bindings", key)
+    except Exception:  # noqa: BLE001 - rules 1, degraded path
+        return str(speaker)
+    if row and row.get("name"):
+        return str(row["name"])
+    return str(speaker)
+
+
 def _turn_seq(raw: Any) -> int | None:
     """`turns.turn_seq` as the key spells it, or None.
 
@@ -347,8 +391,10 @@ class FaceSpeakerBinder:
 __all__ = [
     "SPEAKER_KEY_RE",
     "SPEAKER_KEY_SEP",
+    "UNTAGGED",
     "binding_key",
     "epoch_of_key",
+    "label_for",
     "speaker_of_key",
     "turn_seq_of_key",
     "BOUND",

@@ -62,13 +62,16 @@ from ..row_keys import (
     DIARIZATION_EVENT,
     MARKS_FIRST_HEARD_ANCHOR,
     MARKS_MIC,
+    MARKS_SECOND_PASS_BOUND,
     MARKS_SECOND_PASS_CHARS,
     MARKS_SECOND_PASS_CLIP_S,
     MARKS_SECOND_PASS_LEAD_S,
     MARKS_SECOND_PASS_MODEL,
     MARKS_SECOND_PASS_MS,
+    MARKS_SECOND_PASS_REASON,
     MARKS_SECOND_PASS_STATUS,
     MARKS_SECOND_PASS_TRUNCATED,
+    MARKS_SECOND_PASS_VAD_PEAK,
     MARKS_SPEECH_END_KEY,
     MARKS_SPEECH_END_TO_FIRST_HEARD,
     MARKS_STREAMING_CHARS,
@@ -434,7 +437,14 @@ def build_turn_marks_row(
                      #: TASK 297: the clip's own length and the head the
                      #: onset trim dropped, so no reader has to difference
                      #: `mic.seconds` across two rows to get either.
-                     MARKS_SECOND_PASS_CLIP_S, MARKS_SECOND_PASS_LEAD_S)},
+                     MARKS_SECOND_PASS_CLIP_S, MARKS_SECOND_PASS_LEAD_S,
+                     #: TASK 303: why nothing was committed (`None` on every
+                     #: source that committed something), the VAD peak the
+                     #: refusal was taken on (`None` when the VAD scored no
+                     #: frame, which is NOT 0.0), and which of the three left
+                     #: bounds this clip got.
+                     MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
+                     MARKS_SECOND_PASS_BOUND)},
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },

@@ -82,6 +82,8 @@ from collections import deque
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from typing import Any
 
+from ..turn import binder as _binder
+
 log = logging.getLogger("brain.console.events")
 
 #: Contract: "an in-memory ring of the last 1,000 events".
@@ -510,6 +512,35 @@ def frame_tap(bus: EventBus, downstream: Callable[[str, dict[str, Any]], None]):
     return broadcast
 
 
+def with_speaker_label(store: Any, row: Mapping[str, Any]) -> dict[str, Any]:
+    """TASK 303: a `turns` row plus the NAME the brain bound to its voice.
+
+    **Why the console could not show it.** `turns.speaker` holds the raw
+    diarizer tag by contract (`schema.sql`); the resolution into a person's
+    name lives in `speaker_bindings`, keyed `<epoch>:<turn_seq>:<speaker_N>`,
+    and until this landing only `RunEngine` read it -- for the model's user
+    line and for contract 4.2's `label`. The chat panel rendered the raw
+    column, so on 2026-10-29 `speaker_bindings` held `Ryan` at 0.982 for turn
+    10274 and the console showed `speaker_1` (results 301).
+
+    `speaker_label` is **present on every user row**, `None` when the row
+    carries no tag, so the page never branches on a row's vintage -- the rule
+    `MARKS_MIC` states. The resolution is `binder.label_for`, the one owner
+    `RunEngine.label_for` now delegates to, so the transcript, the live event
+    and the model cannot disagree about who spoke.
+
+    THE ROW IS COPIED, never mutated: `store_tap` is handed the store's own
+    dict and a write here would reach every other reader of it.
+    """
+    out = dict(row)
+    if out.get("role") != "user":
+        return out
+    out["speaker_label"] = _binder.label_for(
+        store, out.get("speaker"), out.get("speaker_epoch"),
+        out.get("turn_seq"))
+    return out
+
+
 def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
     """A `Store` view hook publishing `turn`, `job` and `knob`.
 
@@ -524,7 +555,11 @@ def store_tap(bus: EventBus, store: Any) -> Callable[[str, str | None], None]:
             if table == "turns":
                 rows = store.query("turns", order="id desc", limit=1)
                 if rows:
-                    bus.publish("turn", rows[0])
+                    # TASK 303: the live half of the transcript's label. The
+                    # history route resolves the same field through the same
+                    # function, so a turn drawn live and the same turn drawn
+                    # after a reload cannot carry different names.
+                    bus.publish("turn", with_speaker_label(store, rows[0]))
             elif table == "jobs" and key:
                 row = store.get("jobs", key)
                 if row is not None:
@@ -574,4 +609,5 @@ __all__ = [
     "parse_last_event_id",
     "sse_stream",
     "store_tap",
+    "with_speaker_label",
 ]

@@ -1,0 +1,70 @@
+SOURCE: bench/301/301-reads.txt -- `bench/301/read.sh marks`
+
+THE QUERY THAT PRODUCED THE POPULATION (gx10-1's store, read-only):
+SELECT ts,
+  json_extract(json,'$.second_pass_clip_s')    AS clip_s,
+  json_extract(json,'$.second_pass_lead_s')    AS lead_s,
+  json_extract(json,'$.second_pass_truncated') AS trunc,
+  json_extract(json,'$.streaming_chars')       AS str_ch,
+  json_extract(json,'$.second_pass_chars')     AS sp_ch,
+  json_extract(json,'$.texts_differ')          AS diff,
+  json_extract(json,'$.stt_source')            AS src,
+  json_extract(json,'$.mic.seconds')           AS mic_s
+ FROM ledger WHERE source='gateway'
+   AND json_extract(json,'$.event')='turn_marks'
+   AND json_extract(json,'$.reason')='final'
+   AND json_type(json,'$.second_pass_clip_s') IS NOT NULL
+ ORDER BY ts;
+
+ITS ALL-TIME CONTROL (so the denominator is not a guess):
+SELECT COALESCE(json_type(json,'$.second_pass_clip_s'),'(key absent)') AS t,
+       COUNT(*) AS n
+ FROM ledger WHERE source='gateway'
+   AND json_extract(json,'$.event')='turn_marks'
+ GROUP BY t ORDER BY n DESC;
+  -> real 16, null 16, key absent 13715. The 297 fields landed on
+     2026-10-29, so 16 IS the whole population, not a window of it.
+
+n parsed from the table: 16
+
+1. THE POPULATION THAT WOULD SIZE THE CONSTANT DIRECTLY
+   real speech (streaming_chars > 0) with NO onset:
+   n = 2
+     2026-10-29T18:51:26.052Z  clip_s=60.0  str_ch=5  truncated=1
+     2026-10-29T18:56:46.118Z  clip_s=60.0  str_ch=30  truncated=1
+   at the 60 s cap: 2 of 2
+   -> EVERY ONE IS AT THE CAP, so the clip length is the CAP and
+      not the utterance. n is 2 and the rows are uninformative:
+      THE CONSTANT CANNOT BE SET FROM THIS POPULATION.
+
+2. THE ONLY MEASURED CLIP-LENGTH DISTRIBUTION THE ROWS CARRY
+   real speech (streaming_chars > 0) with an onset-bounded clip:
+   n = 13
+   clip_s: min 1.204  median 2.26  max 3.348
+   lengths: [1.204, 1.652, 1.908, 2.1, 2.132, 2.176, 2.26, 2.292, 2.388, 2.708, 2.752, 2.868, 3.348]
+   each INCLUDES ONSET_PRE_ROLL_S 0.5, so the longest utterance
+   body measured here is 2.848 s.
+
+   CAVEAT, AND IT IS THE REASON THIS LANDING ADDS A FIELD:
+   `lead_s` 0.0 with `trunc` 0 is AMBIGUOUS on today's rows -- it
+   is both 'the onset marked and found nothing in front' and 'no
+   onset ever marked and the cap never bit'. The fixture row
+   below is the second and this classifier would read it as the
+   first; it is excluded here only because `str_ch` is 0. Two of
+   population 2's 13 rows carry that signature. After this
+   landing `second_pass_bound` answers it directly and the
+   after-read needs no inference at all.
+
+3. THE FIXTURE, FOR COMPLETENESS
+   2026-10-29T18:40:25.697Z  clip_s=2.944  lead_s=0.0  trunc=0  str_ch=0
+
+VERDICT: MAX_NO_ONSET_CLIP_S = 10.0 s is a MARGIN -- 3x the
+maximum of population 2 (3.348 s) -- and NOT a measured
+bound, because population 1 is n=2 and at the cap. The cost is
+named in the constant's own comment and in results 303 section 2:
+an utterance longer than 10 s that the VAD never opened on would
+be clipped at the head, and MAX_BUFFER_S's note puts his longest
+recorded turn at 35.3 s of audio. The case is narrowed, not
+argued away: the bound applies only where the VAD was OBSERVED to
+run and never opened (BOUND_NO_ONSET); a build that scored no
+frame at all takes BOUND_UNCLASSIFIED and is not bounded.

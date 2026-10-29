@@ -465,10 +465,13 @@ __all__ = [
     "YAW_DIST_N",
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
+    "MARKS_SECOND_PASS_BOUND",
     "MARKS_SECOND_PASS_CHARS",
     "MARKS_SECOND_PASS_CLIP_S",
     "MARKS_SECOND_PASS_LEAD_S",
     "MARKS_SECOND_PASS_MODEL",
+    "MARKS_SECOND_PASS_REASON",
+    "MARKS_SECOND_PASS_VAD_PEAK",
     "MARKS_SECOND_PASS_MS",
     "MARKS_SECOND_PASS_STATUS",
     "MARKS_SECOND_PASS_TRUNCATED",
@@ -2810,6 +2813,40 @@ MARKS_SECOND_PASS_STATUS = "second_pass_status"
 #: "Parakeet missed the deadline" are the two facts the swap's reader most
 #: needs to tell apart.
 MARKS_SECOND_PASS_MODEL = "second_pass_model"
+#: TASK 303: WHY THE SECOND PASS COMMITTED NOTHING, and it is present on
+#: exactly one `stt_source` value. `stt_source` gains `second_pass_no_speech`
+#: -- the streaming pass returned no text AND the VAD's peak over the clip was
+#: under its threshold, so there was nothing to transcribe and the engine's
+#: answer would have been an invention. Results 301: that is the
+#: 18:40:25.984Z turn the robot answered, `streaming_chars` 0 against a VAD
+#: peak of 0.0018.
+#:
+#: `None` on every other source, because every other source committed
+#: something. A reason STRING and not a boolean: the next refusal this path
+#: grows has to be countable apart from this one, and the row is read for
+#: "why did the robot not answer".
+MARKS_SECOND_PASS_REASON = "second_pass_reason"
+#: TASK 303: THE HIGHEST VAD PROBABILITY SCORED OVER THIS CLIP, and the
+#: instrument the refusal above is taken with. Results 302 section 4 read
+#: `UtteranceBuffer.__slots__` and found no measure of speech on the clip at
+#: all, so a second of digital silence read exactly as a second of his voice.
+#:
+#: **`None` IS NOT `0.0` AND THE DIFFERENCE IS THE POINT.** `None` means the
+#: VAD scored NO frame over this clip -- no model, no onnxruntime, or a
+#: socket that fed none -- so whether there was speech is not a fact this
+#: process holds; `0.0` means the VAD ran and heard nothing. A census that
+#: reads the second as the first would be reading an absent zero as a clean
+#: one, which is the fault CLAUDE.md names. The refusal fires only on the
+#: measured case.
+MARKS_SECOND_PASS_VAD_PEAK = "second_pass_vad_peak"
+#: TASK 303: WHICH LEFT BOUND THE CLIP GOT -- `onset`, `no_onset` or
+#: `unclassified` (`gateway_voice/second_pass.py`'s `BOUND_*`). Until this
+#: landing `second_pass_lead_s` 0.0 meant two different things that a reader
+#: could not tell apart: the onset was marked and found nothing in front of
+#: it, or no onset was ever marked and the whole buffer went to the engine.
+#: Results 301 had to infer the second from `truncated` 1. This field is the
+#: discriminator, present on every row that carries a clip.
+MARKS_SECOND_PASS_BOUND = "second_pass_bound"
 
 # =====================================================================
 # `played_ms_pi` -- TASK 135 PART B: WHAT REACHED THE ROOM
@@ -2888,6 +2925,10 @@ TURN_MARKS_WRITES: frozenset[str] = frozenset({
     #: Task 297: the clip the engine was sent, and the head the onset trim
     #: dropped in front of it.
     MARKS_SECOND_PASS_CLIP_S, MARKS_SECOND_PASS_LEAD_S,
+    #: Task 303: why nothing was committed, the clip's VAD peak, and which
+    #: left bound applied.
+    MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
+    MARKS_SECOND_PASS_BOUND,
     #: TASK 135 PART B's `played_ms_pi` WAS DECLARED HERE AND IS GONE
     #: (2026-10-03). The row is written 1.5-2.0 s before the Pi's
     #: `speaker_report` lands, so the key was non-null on 0 of 12 rows and
@@ -2913,6 +2954,10 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
     #: Task 297 step 3's day-after read is the phantom-head count against the
     #: clip's own length, which until this landing was a `mic.seconds` delta.
     MARKS_SECOND_PASS_CLIP_S, MARKS_SECOND_PASS_LEAD_S,
+    #: Task 303 step 4's first rows: the refusal count, the peak the refusal
+    #: was taken on, and the clips at the cap among turns with no onset.
+    MARKS_SECOND_PASS_REASON, MARKS_SECOND_PASS_VAD_PEAK,
+    MARKS_SECOND_PASS_BOUND,
     #: and `played_ms_pi` is not read off this row either (2026-10-03). The
     #: console's turn panel still shows the figure beside `speech_outcome`;
     #: it takes it from the `body.speaker` row, joined on `run_id`

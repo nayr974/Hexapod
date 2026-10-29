@@ -1,0 +1,12 @@
+=== +30 days ===
+........................................                                 [100%]
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+40 passed in 1.15s
+=== +180 days ===
+........................................                                 [100%]
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+40 passed in 1.12s
+=== +400 days ===
+........................................                                 [100%]
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+40 passed in 1.11s

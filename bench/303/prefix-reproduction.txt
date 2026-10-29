@@ -1,0 +1,14 @@
+pre-fix module : HEAD:brain/src/brain/gateway_voice/second_pass.py
+fixed module   : /home/ryan/build/wt-269/brain/src/brain/gateway_voice/second_pass.py
+clip           : 2.944 s of PCM16 silence (94208 bytes)
+engine answer  : 'Thank you.'
+
+arm        code     stream  peak    stt_source               text          has_speech turn?
+-------------------------------------------------------------------------------------------
+fixture    pre-fix  0       0.0018  second_pass              'Thank you.'  True       YES
+fixture    fixed    0       0.0018  second_pass_no_speech    ''            False      no   (no_streaming_text_and_vad_under_threshold)
+control    pre-fix  9       0.9972  second_pass              'Thank you.'  True       YES
+control    fixed    9       0.9972  second_pass              'Thank you.'  True       YES
+
+fixture: pre-fix YES / fixed no  -- the defect and its cure
+control: YES on both             -- a real short reply is untouched

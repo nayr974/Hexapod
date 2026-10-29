@@ -1706,6 +1706,29 @@ function transcript(log, opts) {
                  line: "inner life · a pass just now" });
       if (t.passPull) t.passPull();
     },
+    //: TASK 303: WHO SPOKE, AND `you` IS NOT THE FALLBACK ANY MORE.
+    //:
+    //: It was `row.speaker || "you"` -- the raw diarizer tag, or him. On
+    //: 2026-10-29 that painted a phantom nobody spoke as `you` while his own
+    //: words two seconds later wore `speaker_1`, and `speaker_bindings` held
+    //: `Ryan` at 0.982 for that very turn (results 301). Three changes, in
+    //: this order:
+    //:
+    //:   1. `speaker_label` -- the name the brain BOUND to this turn's voice,
+    //:      resolved server-side by `binder.label_for` from
+    //:      `<epoch>:<turn_seq>:<speaker_N>`. The same resolution the model's
+    //:      own user line gets, so the screen and the prompt cannot disagree.
+    //:   2. the raw tag, when nothing is bound. Unchanged.
+    //:   3. "untagged" when the row carries no tag at all -- NOT "you". An
+    //:      empty column is the absence of a label, not a claim that it was
+    //:      him.
+    //:
+    //: `you` is now reserved for what he TYPED here, read from the row's own
+    //: `source` and not from an empty field.
+    userLabel(row) {
+      if (row.source === "web") return "you";
+      return row.speaker_label || row.speaker || "untagged";
+    },
     onRow(row) {
       if (!row || row.role === "system") return;
       if (row.id !== undefined && row.id !== null) {
@@ -1739,7 +1762,7 @@ function transcript(log, opts) {
       let who = row.role === "user"
         ? (ROBOT_SOURCES.includes(row.source)
             ? "reachy · " + row.source
-            : (row.speaker || "you") + (row.source && row.source !== "voice" ? " · " + row.source : ""))
+            : t.userLabel(row) + (row.source && row.source !== "voice" ? " · " + row.source : ""))
         : "reachy" + (row.speech_outcome && row.speech_outcome !== "spoken" ? " · " + row.speech_outcome : "");
       who += " · " + clock(row.ts).slice(11, 19);
       if (opts.detail && row.run_id) who += " · " + String(row.run_id).slice(0, 10);

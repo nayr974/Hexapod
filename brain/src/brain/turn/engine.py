@@ -1718,18 +1718,14 @@ class RunEngine:
         is bound.
 
         """
-        if not speaker:
-            return None
-        key = _binder.binding_key(speaker, speaker_epoch, turn_seq)
-        if key is None:
-            return speaker
-        try:
-            row = self.store.get("speaker_bindings", key)
-        except Exception:
-            return speaker
-        if row and row.get("name"):
-            return str(row["name"])
-        return speaker
+        #: TASK 303: DELEGATED, NOT REIMPLEMENTED. The console's transcript
+        #: route and its live `turn` event need the same resolution, and a
+        #: second speller of it is how two renderers come to disagree about
+        #: who spoke. The body of this method is now
+        #: `binder.label_for(store, ...)` and that function is the one owner
+        #: all three import; the signature, the fallbacks and the
+        #: never-raises contract here are unchanged.
+        return _binder.label_for(self.store, speaker, speaker_epoch, turn_seq)
 
     def _speaker_label(self, run: Run) -> str | None:
         """Who this run is *said* to be from -- to the client and to the model.
