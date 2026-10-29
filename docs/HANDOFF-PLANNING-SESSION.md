@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 23:52Z: RYAN RULED (decision 121): prediction and surprise go forward (brief 311, gx10-2, after 310: deviations and surprises become an inner-life trigger and a sixth agenda writer, never speech); and BUILD, NOT MEASURE: briefs stop asking for censuses, day tables and after-reads unless the brief writes the justification; rule line in CLAUDE.md, incidents, CURRENT standing orders. OPEN ON RYAN: keeps listening? album play; the 113 delete in gx10-1's session; the standing five.
+
 ## 2026-10-29 23:44Z: RYAN RULED (decision 120): a curiosity's salience half-life 10 to 5 days; 310 step 8 (gx10-2). He asked what is planned but not queued; the planning session answered from the audit (section 14's NOT BUILT and BUILT-OFF rows) in his session. OPEN ON RYAN: keeps listening? album play; the 113 delete in gx10-1's session; the standing five.
 
 ## 2026-10-29 23:44Z: gx10-2 DONE 306 (7cf2cae2b, LIGHT): the miner's scan carries role, live session, spoken outcome and spoken_ms>0; `meta` branches gone. Arm A' FAILED ITS SUBJECT: 0 minting answers over twenty verdict-bearing lines, the interleaved control 18 of 18, so the verdict classifier itself is at fault (results 306's 7 and 8 parts); knob stays off, a prompt brief owed. Its own union run RED on a perception timing flake under contention, planning's green, both recorded. OPEN ON RYAN: keeps listening? album play; the 113 delete in gx10-1's session; the standing five.

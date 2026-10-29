@@ -108,6 +108,10 @@ before arming" binds the brief, not the announce.
    subject; the inner voice told what it raised today). Reads results 309 first
    if landed. Ryan's design, decision 119. Step 8: curiosity salience half-life
    10 to 5 days (decision 120).
+3. 311: expectation reaches the mind (decision 121): rhythm's ripened
+   deviations and predict's fresh surprise become an inner-life trigger and
+   frame line, and a sixth agenda writer (`expectation`, value 5, 30 min
+   shelf); never speech directly. Build, not measure.
 
 ## Open on Ryan
 
@@ -150,4 +154,7 @@ with a short output; the parent loop sends the DONE text and nothing else; a
 subagent never messages the planning session; a receipt announces to the OTHER
 BOX only; a wait is one sleeping command or a detached unit, never a loop of
 calls; a brief past 150 calls says so in its DONE (decision 117); the planning
-session records once per landing.
+session records once per landing. BUILD, NOT MEASURE (decision 121, Ryan,
+2026-10-30): a brief's acceptance is its tests and the wiring named; a census,
+day table, after-read or bench arm appears in a brief only with its
+justification written in the brief, and a worker adds none on its own.

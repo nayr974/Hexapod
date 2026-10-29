@@ -11,8 +11,15 @@ each section.
 
 ## Open
 
+### 122. The process itself: months of porting against weeks of original writing (asked 2026-10-29 23:52Z, his own session)
+
+**His words:** "following up on my previous direction, the original codebase for this project was done in a matter of weeks, but we've not spent months _porting_ the old code, something seems super inefficient for the dev process". **The planning session's diagnosis and proposed cuts are in his session; his ruling lands here.**
+
 ## Answered
 
+### 121. Prediction and surprise next; build, not measure (asked 2026-10-29 23:52Z; ANSWERED 2026-10-29 23:52Z, his own session)
+
+**What.** The planning session listed the faculties built but off or unbuilt (section 14's rows) and asked which to pull forward. **His words:** "Let's move forward with prediction and surpise. I'm noticing a LOT of the briefs result in the boxes doing long tail measurements and testing. Let's minimize that in general going forward, unless there is specific high justification for doing so." **Effect:** brief 311 (gx10-2, after 310): rhythm's deviations and predict's surprises reach the inner life and the agenda, never speech directly (design 2.4). Rule BUILD, NOT MEASURE in CLAUDE.md's planning rules and CURRENT's standing orders: a brief's acceptance is its tests and wiring; a measurement appears only with its justification written in the brief.
 ### 120. Curiosity salience half-life (asked 2026-10-29 23:44Z; ANSWERED 2026-10-29 23:44Z, his own session)
 
 **What.** The planning session listed what decays today: a curiosity's salience halves every 10 days untouched (`SALIENCE_HALFLIFE_D`), a durable one untouched 30 days is archived. **His words:** "10 days for curiosities is too long, let's half that to 5 days." **Effect:** `SALIENCE_HALFLIFE_D` 10.0 to 5.0, brief 310 step 8 (gx10-2), live at gx10-1's next gated restart; the 30-day abandon unchanged, named for his next read.

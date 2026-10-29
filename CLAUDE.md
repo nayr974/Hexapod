@@ -846,6 +846,14 @@ appended there and the rule line here added or amended. Compacted
 
 ## Rules for the planning session
 
+- BUILD, NOT MEASURE (Ryan, 2026-10-30, decision 121: "a LOT of the briefs
+  result in the boxes doing long tail measurements and testing. Let's minimize
+  that in general going forward, unless there is specific high justification").
+  A brief's acceptance is its tests (seen to fail first) and the wiring named;
+  a census, day table, after-read, first-rows table beyond the publish step
+  line, or bench arm appears only with its justification WRITTEN IN THE BRIEF,
+  and a worker adds none the brief did not name. The publish step line's
+  boot-row read stands (it is the publish). (incidents: 2026-10-30)
 - Never quote a number for a box that is not in `docs/results/`; a brief's
   expectation cites its results file; a chat report is not a result until
   its file holds it. Briefs are self-contained. (incidents: tasks 26, 28)
