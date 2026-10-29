@@ -35,8 +35,11 @@ on Ryan's word (tokens).
   classifier on the decision service, a 15-min job behind
   `BRAIN_MIND_TASTE_VERDICTS`, default off; a minted verdict is also an
   opinion; the service is deterministic, so 300's repeat clause is not
-  evidence; verdict floor 0.0). He has been talking since 18:12Z (13 voice
-  turns to 18:51Z, gx10-1's read), so 291 step 4 and 285's row are MEASURABLE.
+  evidence; verdict floor 0.0). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
+  after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
+  median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
+  2,956 to 1,261 ms p95; TTS first byte flat at 587 ms. His word on the lag is
+  still owed; the window closed at his 18:56Z mute.
   289 part 4's census on the new child (twice, 313 s apart,
   identical): 32 `curiosity.view.*` rows, 26 archived, 5 resolved, 1 OPEN; the
   reflective budget holds 8 of 10, so the predicted shed of 32 is refuted and
@@ -70,8 +73,7 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 291 step 4: the floor's effect on his turns since 17:50:44Z (first-clause
-   leg against results 291's 1.5 part), appended to results 291; 300's 3.1
+1. 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
 2. 249's data half; 248 step 3.
@@ -89,7 +91,8 @@ before arming" binds the brief, not the announce.
 
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
-- His word, still owed: does speech start sooner since 17:50Z; does the robot
+- His word, still owed: does speech start sooner since 17:50Z (the rows say the
+  worst 5% fell from 3.0 s to 1.3 s on ten replies); does the robot
   keep listening through his quick replies; album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
 - `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env` once 300 is published:
