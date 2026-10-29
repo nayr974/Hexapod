@@ -85,23 +85,19 @@ before arming" binds the brief, not the announce.
 2. 300's 3.1
    part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
    store there), the run itself at the restart that publishes 300.
-3. 249's repair on the ruling AMENDED 20:30Z on gx10-2's reading (232's 6.2
-   answered: `abandoned` means a leg that used its last offer, false on a leg
-   never offered): both legs take the NEW terminal state `retired` ("predates
-   the retry mechanism, will never be offered"), `--state retired`, each with a
-   `retired_reason` naming the repair, this ruling and its reading ('held',
-   nothing answered, becoming@2026-09-28; real 904.6 s timeout,
-   people@2026-09-12); no re-offer. The word is added to `nightly.py`'s
-   `STATUS` map and every reader that enumerates states is read for it (a
-   fold over states asserts unknown == 0) in the same landing, so the row is
-   legible, not a stranger; dry run against the archive first. Then 248 step 3.
+3. 249 CLOSED on gx10-1's side: both legs written `abandoned` at 20:30:28Z on
+   the first ruling, each with its `abandoned_reason`; the amendment (a
+   separate word) arrived 20 s after and is WITHDRAWN: the rows stay, 305
+   widens the definition. Results 249 records both hashes. Then 248 step 3.
 4. 292's RSS read at +24 h on child 3966080 (born 17:50:44Z) (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 304: the speech engine's first chunk on its own box (can the engine ramp
+1. 305 (small, first): `abandoned`'s definition widened in words to cover a
+   leg retired by a named repair (249's two rows); a test names the vocabulary.
+2. 304: the speech engine's first chunk on its own box (can the engine ramp
    `chunk_size`; a smaller FIRST chunk benched against 8 with 291's method and
    a pre-registered threshold; the whole-synthesis lock counted over the log).
    From results 299's 5 and 7 parts.
