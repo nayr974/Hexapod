@@ -7,32 +7,27 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-29 04:25Z)
+## The robot (2026-10-29 14:22Z)
 
-- gx10-1 (Etc/UTC): brain live tree de317175 + 290 step 4's span (restart
-  03:23:03Z, 23 tools, `roon_play_music`); perception since 2026-10-26 05:15Z
-  with the 275 camera ladder ARMED. Live since the 02:46Z and 03:23Z restarts:
-  292 (one Roon client per core; the storm is gone, verdict at +30 min), 288
-  (the engine boot read tails past the power-cut line), 293 one-call TRACK
-  play, 287, 284, 285 (Granite fp8 second pass, deadline 1,000 ms). ON ORIGIN,
-  NOT IN FORCE: 289 (glances are arms), 295 step 1 (arm-ness is the writer's
-  field), 294 (quiet gate clause 2 reads the serve line by tail), 296 (the
-  reply window waits for the robot's speech END; 94 s floor), 293 parts 1/3
-  (`play_key` by title). Every brain restart publishes them. 298 (the Makefile
-  test scrubs REPLAY_GATE and MAKEFLAGS) is IN FORCE for every receipt.
-- Known faults, measured: the robot's 30 s `unanswered` window closes before a
-  long answer ends, so a quick reply of Ryan's is filed overheard (296, fix on
-  gx10-2, built 91629276); Granite's clip was every mic frame since the
-  previous final, up to 60 s, which made phantom heads like "Thank you" (297,
-  built 48c9ce7a: the clip starts at speech onset; 14 of 31 pre-fix clips
-  carried a head, 0 of 35 after, results 297 part 8); both live at the next
-  restart; an
-  ARTIST's action page offers `Shuffle` and `Start Radio`, no `Play Now` (row
-  1187, a real absence); an album PLAYED by browse key (row 1190, Harvest),
-  its action titles unrecorded; nothing fired Shuffle. The album leg is
-  unblocked (293 corrected); `play_key` chooses by title and records what it
-  offered (built, 6d9bf6ab; live at the next restart). Threads on the 03:23Z child are
-  UNMEASURED against a steady state: 292 step 4 reads +1/+3/+6 h.
+- gx10-1 (Etc/UTC): brain live tree 56f3bfd6 since the 14:11:14Z restart (child
+  pid 3711371; 55 code paths, 18/18 `.pyc` in force, first minute 4 WARNING
+  0 ERROR, quiet gate OPEN on all five clauses); perception since 2026-10-26
+  05:15Z with the 275 camera ladder ARMED. IN FORCE: 292 (one Roon client per
+  core, storm gone), 288, 293 one-call TRACK play with `play_key` by title,
+  289 (glances are arms), 295 step 1 (arm-ness is the writer's field), 294
+  (quiet gate clause 2 by tail; a tool, so in force at the pull), 296 (the
+  reply window waits for the robot's speech END, 94 s floor), 297 (the
+  second-pass clip starts at speech onset), 287, 284, 285 (Granite fp8 second
+  pass). UNTESTED BY HIM: he has not spoken since 04:30Z, so 296's and 297's
+  first Ryan-facing rows are ARRIVING (0 all-time); his word decides.
+- Known, measured, not yet fixed: an ARTIST's action page offers `Shuffle` and
+  `Start Radio`, no `Play Now` (row 1187); an album's action titles are
+  unrecorded (row 1190 played Harvest by browse key); the album leg of 293 is
+  gx10-2's now. 289 part 4's census on the new child (twice, 313 s apart,
+  identical): 32 `curiosity.view.*` rows, 26 archived, 5 resolved, 1 OPEN; the
+  reflective budget holds 8 of 10, so the predicted shed of 32 is refuted and
+  295 step 2 sizes the glance cap from that census. Threads on the new child:
+  292 step 4 reads +1/+3/+6 h from 14:11:14Z.
 - gx10-2 (America/Vancouver): decision service, STT (Nemotron streaming :18801,
   Parakeet :18804 still up), Granite `stt-granite.service` :18806 keyed, TTS.
   No live store; its units are symlinks into `deploy/gx10-2/`.
@@ -51,19 +46,13 @@ then go; an announce that outlives a refused arm is retracted (gx10-2, 13:05Z). 
 (78e89fbb): the push gate remembers its pre-rebase base, and a LIGHT receipt on
 gx10-1 runs no replay. RULED 2026-10-29 12:40Z: the announce line is sent AFTER arming,
 so it carries the classifier's mode (`--hold-from` records it); "no mode
-before arming" binds the brief, not the announce. The quiet gate's clause 2 shuts on two
-stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
+before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. THE BATCH RESTART, NOW: one gated brain restart publishes 289, 295 step 1,
-   293 parts 1/3, 294, 296 and 297 (all on origin at b4c05ee4 or earlier);
-   step line with span, `.pyc` reads, first rows, `stt_source`; then results
-   289 part 4's per-budget census on the new child. The album leg rides the
-   next restart.
-2. 292 step 1 (the storm's shape from the log) and step 4 (threads at
+1. 292 step 1 (the storm's shape from the log) and step 4 (threads at
    +1/+3/+6 h on the current child).
-3. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
+2. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
    on his turns).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
@@ -71,7 +60,8 @@ stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
 1. 293's album leg (unblocked, 293's correction of 04:28Z): the one-call album
    walk makes `play_key`'s descent, records `offered`; artist play is `Shuffle`
    by title with the reply saying so.
-2. 295 step 2 (the glance budget), once results 289 part 4's census lands.
+2. 295 step 2 (the glance budget) from results 289 part 4's census (1 open, 26
+   archived, 5 resolved of 32): UNBLOCKED.
 3. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
 
 ## Open on Ryan
