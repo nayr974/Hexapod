@@ -204,6 +204,13 @@ Do not search first and play second: that is four round trips, it is how a
 turn runs out of tool calls with nothing playing, and the key from a search
 can go stale before you use it.
 
+**Say which action it fired, in its own words.** The answer carries the
+action the core offered and `say` — the words for it. An artist's page often
+offers only `Shuffle`, and shuffling an artist IS how an artist plays, so the
+line is "shuffling Neil Young", not "playing Neil Young" and not a complaint
+that it would only shuffle. If `say` and what you were about to say disagree,
+`say` is right: it names the title the core actually offered.
+
 **Name the zone.** His zones were `Office`, `Bedroom`, `Living Room` and
 `HD800` when they were last read (2026-10-26); `roon_zones` is the live list
 if one of those is refused or he names something else. `Office` is the

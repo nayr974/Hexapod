@@ -476,16 +476,20 @@ PLAYING_HINTS = frozenset({"action", "action_list"})
 #: `Play Now`, `Add Next`, `Queue`, `Start Radio`, all hint `action`.
 #:
 #: **THE ONE SHAPE THE RECORD DOES NOT HOLD IS THE ALBUM'S** (results 290
-#: sections 2.8 and 2.10). An album's repeated item is still hint `list`
-#: after two descents and the probe stopped there by its own hard line, so
-#: what an album offers below that is ABSENT -- not empty, not zero: the core
-#: was never asked. The walk below therefore does not guess it. It descends
-#: while the core keeps handing back the SAME item, which is the measured
-#: shape and is read-only navigation, and refuses with `action_missing`
-#: naming every title and hint the level did offer the moment the page stops
-#: looking like that. **That refusal is also the instrument**: the first real
-#: album ask writes the missing page into its own `tool_call` row, which is
-#: what 2.10 asks a further probe run for.
+#: sections 2.8 and 2.10; 290 step 4's probe stopped at the extension
+#: approval, so it is still absent on 2026-10-29). An album's repeated item
+#: is still hint `list` after two descents, so what an album offers below
+#: that is ABSENT -- not empty, not zero: the core was never asked. The walk
+#: below therefore does not guess it. It descends while the core keeps
+#: handing back the SAME item, or into the ONE item a level hints
+#: `action_list` (293's album leg: row 1188's `Play Artist` sat among 19
+#: `list` siblings, and row 1190 reached an album's actions through that
+#: shape), and refuses with `action_missing` naming every title and hint the
+#: level did offer the moment the page is neither. **And the level is the
+#: instrument either way**: since 293's correction of 04:28Z the titles ride
+#: `offered` on the play as well as on the refusal, so the first real
+#: album ask records what an album offers whether it starts or not -- which
+#: is what 2.10 asks a further probe run for, taken on the robot instead.
 ACTION_PLAY_NOW = "Play Now"
 #: The action titles read off Ryan's core at level 3 (results 290 section
 #: 2.7, all four hint `action`). Declared so the tool's schema offers the
@@ -513,6 +517,22 @@ ACTION_SHUFFLE = "Shuffle"
 #: reaches for the next plausible title when the one it wants is absent is
 #: guessing -- which is what choosing by POSITION was doing silently.
 PLAY_ACTION_PREFERENCE = (ACTION_PLAY_NOW, ACTION_SHUFFLE)
+#: **WHAT THE ROBOT SAYS IT DID, KEYED BY THE TITLE THE CORE OFFERED.**
+#: 293's correction of 2026-10-29 04:28Z asks for the artist leg with "the
+#: reply saying so" -- `Shuffle` is the artist's play and the robot must not
+#: report it as `Play Now`, which is the half of Ryan's 2026-10-29 turn that
+#: WAS a fault of ours to fix ("it kept offering me shuffle instead of just
+#: playing it" was the model's own reading of a refusal, and the tool gave
+#: it no word for the action it did fire). The verb is DATA here rather than
+#: a sentence in the prompt because the choice is the tool's: the prompt
+#: cannot know which title the page offered, and a model left to phrase it
+#: from `action: "Shuffle"` is the same guess one level up.
+ACTION_SAID = {ACTION_PLAY_NOW: "playing", ACTION_SHUFFLE: "shuffling",
+               "Add Next": "queued next", "Queue": "queued",
+               "Start Radio": "starting radio for"}
+#: The key that carries it on `play_music`'s answer, beside `action`: the
+#: title is for the record and the row, this is for his ears.
+SAY_KEY = "say"
 #: **THE DESCENT BOUND, DERIVED FROM THE RECORD AND NOT CHOSEN.** From the
 #: search result item: 2 descents reach a TRACK's actions (the repeat, then
 #: the actions -- results 290 section 2.7, measured three times). Results
@@ -1204,6 +1224,22 @@ def _level_count(answer: Mapping[str, Any] | None) -> int | None:
     return int(value) if isinstance(value, int) and not isinstance(value, bool) else None
 
 
+def say_action(action: str, title: str) -> str:
+    """The robot's own words for the action that fired. 293's album leg.
+
+    **AN UNKNOWN TITLE IS NAMED, NOT PARAPHRASED.** `ACTION_SAID` holds
+    the titles this repository has READ off Ryan's core (results 290
+    section 2.7's four, plus `Shuffle` from row 1187); a core offering a
+    fifth gets its title quoted back rather than a verb we invented for
+    it, because the one thing the reply must not do is describe an action
+    nobody has measured.
+    """
+    want = str(action).strip()
+    word = next((w for t, w in ACTION_SAID.items()
+                 if t.lower() == want.lower()), None)
+    return f"{word} {title}" if word else f"{want}: {title}"
+
+
 class ReadOnlyBrowseError(LookupError):
     """`roon_browse` was asked to walk into something that would PLAY. 287.
 
@@ -1718,17 +1754,32 @@ class RoonAdapter:
         290 section 2.7: entering a search result gives a one-item level that
         REPEATS the item entered, and entering the repeat gives the actions.
         So this descends while the level is that repeat -- one item, the
-        title it just entered -- or a single `action_list`, and stops the
-        moment the page is anything else. An album's level below the repeat
-        is ABSENT from the record (2.10), so a page with a different shape is
-        `action_missing` carrying every title and hint it did offer, which
-        puts the unread page on the `tool_call` row rather than guessing
-        which of its items to enter. Entering the wrong one would play a
-        track when he asked for an album, which is music nobody asked for.
+        title it just entered -- or into the one item a level hints
+        `action_list`, and stops the moment the page is neither. A page of
+        any other shape is `action_missing` carrying every title and hint it
+        did offer, which puts the unread page on the `tool_call` row rather
+        than guessing which of its items to enter. Entering the wrong one
+        would play a track when he asked for an album, which is music nobody
+        asked for.
+
+        **293'S ALBUM LEG: AN `action_list` WITH SIBLINGS IS AN ENTRY.** The
+        rule here was "a level of exactly one item", and results 293's 11.4a
+        part measured what that cost on Ryan's own core: his `Neil Young`
+        page answered `Play Artist` (hint `action_list`) plus 19 siblings
+        hint `list`, 20 by the core's own `list.count`, so the action list
+        this method wanted was named by the core, sat at index 0 of its
+        answer, and was unreachable for having company. The HINT identifies
+        it, so there is no choosing and no position here; two of them is an
+        ambiguity and refuses. It is also the album's descent -- row 1190
+        played `Harvest` through `play_key`, whose walk enters an
+        `action_list` without counting the level -- which is why 293's
+        correction of 04:28Z names this leg "the same descent `play_key`
+        makes".
         """
         seen = str(title)
         for _ in range(PLAY_DESCENT_MAX):
-            if read_twice(api.browse_browse, opts, marks) is None:
+            answer = read_twice(api.browse_browse, opts, marks)
+            if answer is None:
                 raise BrowseTimeoutError(
                     f"the core did not answer the browse into {seen!r} in "
                     f"{BROWSE_ATTEMPTS} readings ({BROWSE_CEILING_S:g} s)")
@@ -1739,18 +1790,45 @@ class RoonAdapter:
             actions = [i for i in items
                        if str(i.get("hint") or "") == "action"]
             if actions:
+                #: **THE LEVEL GOES ON THE ROW WHEN IT PLAYS, NOT ONLY WHEN
+                #: IT REFUSES** (293's correction of 04:28Z; results 293's
+                #: 11.5 part). Row 1190 played the album `Harvest` and left
+                #: no trace of what its action level held, so the album's
+                #: titles are unrecorded today for that reason alone -- a
+                #: page that only appears in a refusal cannot answer what an
+                #: album offers on the day one plays. `play_key` has
+                #: recorded it since 293 part 3 and this is the same fact on
+                #: the one-call path, from the first live play.
+                marks.note_offered(actions)
+                marks.offered_count = _level_count(answer)
                 return actions
-            if len(items) != 1:
+            #: **AN `action_list` THE CORE NAMED IS AN ENTRY AND NOT A
+            #: GUESS** (results 293's 11.4a part, item 2, row 1188). The
+            #: rule here was "a level of exactly one item", and Ryan's
+            #: `Neil Young` page is `Play Artist` (hint `action_list`) with
+            #: 19 siblings hint `list`, 20 by the core's own count -- so the
+            #: action list the walk wanted was sitting on the level, named
+            #: by the core, and was unreachable because it had company.
+            #: Entering it is still a read: there is no CHOOSING, the hint
+            #: picks it out and two of them is an ambiguity this refuses
+            #: rather than resolving by position. That is also the album's
+            #: descent, which is why this leg is `play_key`'s walk: row
+            #: 1190 reached an album's actions through exactly this shape.
+            entries = [i for i in items
+                       if str(i.get("hint") or "") == "action_list"]
+            only = entries[0] if len(entries) == 1 else None
+            if only is None and len(items) == 1:
+                #: The measured repeat (results 290 section 2.7): entering a
+                #: result gives a one-item level that REPEATS it. Kept as
+                #: its own case, because a repeat carries no `action_list`
+                #: hint to be found by -- an album's repeat is hint `list`.
+                head = items[0]
+                if (str(head.get("title") or "").strip().lower()
+                        == seen.strip().lower()):
+                    only = head
+            if only is None:
                 marks.note_offered(items)
-                raise ActionMissingError(
-                    f"the core offered no actions under {seen!r}: "
-                    f"{self._shape(items)}")
-            only = items[0]
-            hint = str(only.get("hint") or "")
-            repeat = (str(only.get("title") or "").strip().lower()
-                      == seen.strip().lower())
-            if hint != "action_list" and not repeat:
-                marks.note_offered(items)
+                marks.offered_count = _level_count(answer)
                 raise ActionMissingError(
                     f"the core offered no actions under {seen!r}: "
                     f"{self._shape(items)}")
@@ -1849,8 +1927,11 @@ class RoonAdapter:
         routed through the re-reader, which is the carve-out 287 pinned by a
         source assertion: fewer tool calls, not fewer guarantees.
 
-        Returns the chosen item, the action title fired, and `action_state`
-        (`confirmed` or `unconfirmed`). It does not return a bare `True`:
+        Returns the chosen item, the action title fired, `action_state`
+        (`confirmed` or `unconfirmed`) and `say` -- the words for the action
+        that fired, because for an ARTIST the title is `Shuffle` and a reply
+        that calls it "playing" is wrong in the one way Ryan noticed (293's
+        correction of 04:28Z). It does not return a bare `True`:
         that was `play_key`'s answer and it was the same word for "the core
         took it" and "we never heard back".
         """
@@ -1877,25 +1958,48 @@ class RoonAdapter:
         #: back to position would work today and would play `Add Next` the
         #: first day a core orders them differently. `_choose_action` is the
         #: one chooser both play paths use (293's amendment).
-        chosen = self._choose_action(actions, action)
+        #:
+        #: **AND `Play Now` IS A VERB HE DID NOT SPELL, SO THE PAGE DECIDES
+        #: WHICH TITLE IT IS** (293's correction of 04:28Z: "an artist page
+        #: offering only Shuffle means artist play IS Shuffle chosen by
+        #: title"). Row 1187 is an ARTIST page -- `Shuffle` and
+        #: `Start Radio`, no `Play Now`, a real absence against a 200-char
+        #: cut the 129-char refusal never reached -- so the default action
+        #: cannot play an artist at all while it means that one title and
+        #: nothing else. The default walks `PLAY_ACTION_PREFERENCE`, the
+        #: same order `play_key` takes; a title he ASKED for (`Queue`,
+        #: `Add Next`, `Start Radio`) is matched exactly and a miss is a
+        #: refusal, because substituting the next plausible title for a verb
+        #: he named is the guess this whole leg exists to remove.
+        asked_for_a_verb = (str(action).strip().lower()
+                            != ACTION_PLAY_NOW.lower())
+        if asked_for_a_verb:
+            chosen = self._choose_action(actions, action)
+            wanted = repr(str(action))
+        else:
+            chosen = self._choose_action_preferred(actions)
+            wanted = " or ".join(repr(t) for t in PLAY_ACTION_PREFERENCE)
         if chosen is None:
-            marks.note_offered(actions)
+            #: The page is already on the row: `walk_to_actions` records the
+            #: level it stopped on whether it plays or not, so the refusal
+            #: adds the sentence and not the evidence.
             raise ActionMissingError(
-                f"the core offered no {action!r} for "
+                f"the core offered no {wanted} for "
                 f"{first['title']!r}: {self._shape(actions)}")
+        fired = str(chosen.get("title") or action)
         state = self._fire(zone, api, opts, chosen,
-                           f"{action} {first['title']}")
+                           f"{fired} {first['title']}")
         #: The same fact this method already returns, on the ROW as well, so
-        #: a census over `browse_action` reads both play paths and does not
+        #: a census over `action_fired` reads both play paths and does not
         #: have to know which tool wrote the row.
-        marks.action_fired = str(chosen.get("title") or action)
+        marks.action_fired = fired
         if state == ACTION_UNCONFIRMED:
             raise PlayUnconfirmedError(
-                f"{action!r} was sent for {first['title']!r} in {zone!r} and "
+                f"{fired!r} was sent for {first['title']!r} in {zone!r} and "
                 f"{UNCONFIRMED_LINE}")
         return {"title": first["title"], "subtitle": first["subtitle"],
-                "action": str(chosen.get("title") or action),
-                "action_state": state}
+                "action": fired, "action_state": state,
+                SAY_KEY: say_action(fired, first["title"])}
 
     def play_key(self, zone: str, key: str,
                  *, marks: BrowseMarks | None = None) -> bool:
@@ -1947,12 +2051,12 @@ class RoonAdapter:
         wrongly. What was missing is the RECORD: this method answers `True`,
         so which action played and what the level offered were nowhere, and
         the album's action titles are unrecorded today for that reason
-        alone. Both now ride the marks row (`browse_action`, `browse_page`).
+        alone. Both now ride the marks row (`action_fired`, `offered`).
 
         **THREE STATES, NOT TWO.** An unreadable level is a `timeout` and
         never an `action_missing`: a level that could not be read is not a
         level without `Play Now`, and the row tells them apart by
-        `browse_page` being `null` under `browse_state: abandoned` against a
+        `offered` being `null` under `browse_state: abandoned` against a
         page that is there.
         """
         marks = BrowseMarks() if marks is None else marks
@@ -2775,7 +2879,7 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
         `{ok, zone, played}`, so when row 1190 played the album `Harvest`
         through this tool, which action did it and what else that level held
         were written down nowhere -- which is the only reason an album's
-        action titles are unrecorded today. `browse_action` and `browse_page`
+        action titles are unrecorded today. `action_fired` and `offered`
         ride the marks row, and the marks row is not the object
         `sanitize_error` cuts at 200 characters.
 
@@ -2883,7 +2987,12 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
               "the first match and starts it, all in one go. Give the zone, "
               "what to play as a plain query (\"Ninajirachi\", \"Harvest "
               "Neil Young\"), and the type. It answers with the title and "
-              "subtitle it chose, so say back what you started. Use this "
+              "subtitle it chose, so say back what you started. It also "
+              "answers with the action the core offered and this fired, and "
+              "`say` is the words for it: an artist's page often offers only "
+              "Shuffle, which IS how an artist plays, so use `say` -- "
+              "\"shuffling Neil Young\" -- and never report it as Play Now. "
+              "Use this "
               "first and nearly always; roon_search and roon_play are for "
               "showing him a list and playing what he then picks. If it "
               "refuses, tell him what it said -- do not try a second route "
@@ -2950,7 +3059,7 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
               "key from roon_search or roon_browse. For \"play X\" with no "
               "list in front of him, roon_play_music is the one call. A "
               "path given here PLAYS, it does not list. The answer's "
-              "browse_action is the action the core actually offered and "
+              "action_fired is the action the core actually offered and "
               "this fired: say it if it is not \"Play Now\".",
               {"zone": zone_arg,
                "key": {"type": "string",

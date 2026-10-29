@@ -158,8 +158,13 @@ def test_THE_CHOSEN_TITLE_AND_SUBTITLE_COME_BACK_SO_THE_ROBOT_CAN_SAY_THEM():
     section 1.5: the robot said "Found them. Starting it." and nothing
     started. A play that reports WHAT it started can be contradicted."""
     got = adapter(track_api()).play_music("Kitchen", "Ninajirachi", "track")
-    assert set(got) == {"title", "subtitle", "action", "action_state"}
+    #: `say` joined them with 293's album leg: the title is the record's and
+    #: these are the robot's, because an artist plays by `Shuffle` and a
+    #: reply that calls that "playing" is wrong in the one way he noticed.
+    assert set(got) == {"title", "subtitle", "action", "action_state",
+                        roon.SAY_KEY}
     assert got["title"] and got["action_state"] in roon.ACTION_STATES
+    assert got[roon.SAY_KEY] == "playing London Song"
 
 
 @pytest.mark.parametrize("action,key", [("Play Now", "a-now"),
@@ -622,7 +627,7 @@ def test_NOTHING_ON_THE_LEVEL_THAT_PLAYS_IS_action_missing_AND_FIRES_NOTHING():
 def test_A_LEVEL_THAT_COULD_NOT_BE_READ_IS_A_timeout_AND_NOT_action_missing():
     """**THREE STATES WHERE THERE ARE THREE.** A level that could not be read
     is not a level without `Play Now`. The row tells them apart without
-    reading any prose: an unread level leaves `browse_page` null under
+    reading any prose: an unread level leaves `offered` null under
     `browse_state: abandoned`, a read one puts the page there."""
     silent = GeneratedRoonApi(loads=[SEARCH_PAGE, TRACKS_LEVEL_1,
                                      TRACK_LEVEL_2, None, None])
@@ -654,7 +659,7 @@ def test_THE_MARKS_ROW_CARRIES_THE_PAGE_THE_ERROR_STRING_IS_CUT_AT_200():
     arrives in `error` as 199 ending in an ellipsis, with the last titles
     gone -- and an absence read off a cut page is not a reading, which is the
     mistake the 04:09Z amendment made about row 1187. The page rides
-    `browse_page`, which nothing truncates, and the two are asserted against
+    `offered`, which nothing truncates, and the two are asserted against
     each other here so neither can quietly become the other.
     """
     long_page = _items(*[{"title": t, "item_key": f"a{n}", "hint": "action"}
@@ -848,3 +853,261 @@ def test_THE_PROMPTS_MUSIC_PROCEDURE_AGREES_WITH_THE_CODE():
     #: And no volume default is written in, because none was ever measured.
     assert roon.VOLUME_DEFAULTS_OBSERVED == {}
     assert str(roon.VOLUME_CAP_DEFAULT) in body
+
+
+# ===========================================================================
+# 293'S ALBUM LEG (the correction of 2026-10-29 04:28Z): the one-call walk
+# makes `play_key`'s descent, records what it was offered, and an artist
+# plays by `Shuffle`.
+# ===========================================================================
+
+#: **ROW 1188'S SHAPE, AS gx10-1 MEASURED IT** (results 293's 11.4a part,
+#: Ryan's `Neil Young` ask): the artist's own page answered `Play Artist`
+#: with hint `action_list` at index 0 and **19 siblings hint `list`**, 20 by
+#: the core's own `list.count` (row 1189, `count_from "core"`). The SHAPE is
+#: the measurement -- one `action_list` among `list` siblings, 20 rows -- and
+#: the siblings' titles are NOT the core's: the record names `Play Artist`
+#: and the count, not the other nineteen, so they are written here as what
+#: they are rather than invented into a reading of his library.
+ROW_1188_ARTIST_PAGE = _items(
+    {"title": "Play Artist", "item_key": "pa", "hint": "action_list"},
+    *[{"title": f"(sibling {n:02d}, title unrecorded)", "item_key": f"s{n}",
+       "hint": "list"} for n in range(1, 20)])
+
+#: A level that names TWO action lists. Not a reading of anything: it is the
+#: case the rule below must refuse, because the hint stops identifying one
+#: item the moment there are two of them and taking either is a position.
+TWO_ACTION_LISTS = _items(
+    {"title": "Play Artist", "item_key": "pa", "hint": "action_list"},
+    {"title": "Play Artist Radio", "item_key": "par", "hint": "action_list"},
+    {"title": "Albums", "item_key": "alb", "hint": "list"})
+
+#: An album's level 3 **IS STILL ABSENT FROM THE RECORD** -- 290 section 2.10
+#: asked for it, 290 step 4's probe was written and run and stopped at the
+#: extension approval (results 290 section 5.7), so on 2026-10-29 nobody has
+#: read it. This is row 1188's measured shape wearing an album's titles, and
+#: it is here to drive the MECHANISM, not to claim a page: what is known
+#: about an album is that row 1190 played `Harvest` through `play_key`, whose
+#: walk enters an `action_list` without counting the level, so an album's
+#: action level exists and is reachable by this descent.
+ALBUM_LEVEL_3_SHAPED_LIKE_1188 = _items(
+    {"title": "Play Album", "item_key": "pal", "hint": "action_list"},
+    {"title": "London Song", "item_key": "t1", "hint": "list"},
+    {"title": "Delete", "item_key": "t2", "hint": "list"})
+
+
+def played_in_one_call(api, kind="track", action=None, marks=None,
+                       query="Ninajirachi"):
+    a = adapter(api)
+    args = () if action is None else (action,)
+    return a.play_music("Kitchen", query, kind, *args, marks=marks)
+
+
+def test_AN_action_list_THE_CORE_NAMED_IS_ENTERED_EVEN_WITH_SIBLINGS():
+    """**ROW 1188'S REFUSAL SITE, AND IT IS NOT A CHOICE** (results 293's
+    11.4a part, item 2).
+
+    `walk_to_actions` descended a level of exactly ONE item, so Ryan's
+    `Neil Young` page -- `Play Artist`, hint `action_list`, with 19 `list`
+    siblings -- refused `action_missing` with the action list it wanted
+    sitting at index 0 of the page it was refusing. The core NAMED that
+    level an action list; entering it is a read, there is nothing to pick,
+    and `roon_play_music(type="artist")` could not play anything at all
+    while this refused.
+    """
+    api = GeneratedRoonApi(loads=[SEARCH_PAGE, _items(
+        {"title": "Neil Young", "item_key": "ar1", "hint": "list"}),
+        ROW_1188_ARTIST_PAGE, TRACK_ACTIONS])
+    marks = roon.BrowseMarks()
+    got = played_in_one_call(api, "artist", marks=marks, query="Neil Young")
+
+    assert got["action"] == "Play Now" and got["title"] == "Neil Young"
+    #: It entered the action list the core named, and then fired by title.
+    assert browsed_keys(api) == [None, "cat-artist", "ar1", "pa", "a-now"]
+    #: And the level that played is on the row, which is the half of this
+    #: leg that makes the next album ask a measurement.
+    assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
+        "Play Now", "Add Next", "Queue", "Start Radio"]
+    assert marks.row()[roon.ACTION_FIRED_KEY] == "Play Now"
+
+
+def test_TWO_ACTION_LISTS_ON_ONE_LEVEL_ARE_AN_AMBIGUITY_AND_REFUSE():
+    """The hint identifies ONE item or it identifies nothing.
+
+    Two action lists and the walk is back to picking by position, which is
+    the fault this whole leg removes. It refuses with the page attached and
+    browses neither, and the three-different-titles case (`TRACKS_LEVEL_1`
+    under an album, 43 of 43 hint `action_list`) refuses for the same reason.
+    """
+    api = GeneratedRoonApi(loads=[SEARCH_PAGE, _items(
+        {"title": "Neil Young", "item_key": "ar1", "hint": "list"}),
+        TWO_ACTION_LISTS, TRACK_ACTIONS])
+    marks = roon.BrowseMarks()
+    with pytest.raises(roon.ActionMissingError) as caught:
+        played_in_one_call(api, "artist", marks=marks, query="Neil Young")
+    assert browsed_keys(api) == [None, "cat-artist", "ar1"], "neither entered"
+    assert "'Play Artist' (hint 'action_list')" in str(caught.value)
+    assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
+        "Play Artist", "Play Artist Radio", "Albums"]
+
+
+def test_THE_ALBUM_WALK_IS_play_keyS_DESCENT_AND_THE_LEVEL_LANDS_ON_THE_ROW():
+    """**THE ALBUM LEG** (293's correction of 04:28Z, part 1).
+
+    An album's action level has never been read: 290 section 2.10 asked for
+    it and 290 step 4's probe stopped at the extension approval (290 section
+    5.7). What IS known is row 1190 -- `Harvest` played through `play_key`,
+    whose walk enters an `action_list` without counting the level -- so the
+    level exists and that descent reaches it. This drives the one-call path
+    down the same descent: the album's repeat (measured, hint `list`), then
+    the `action_list` the core names on the level below it, then the action
+    BY TITLE. The fixture's titles are not a reading of a core; the shape is
+    row 1188's, which is.
+
+    **AND `offered` RIDES THE PLAY, NOT ONLY THE REFUSAL**, which is the
+    other half of the correction: row 1190 played an album and recorded
+    neither what it fired nor what the level held, which is the only reason
+    an album's action titles are still unrecorded. The first live album ask
+    now writes them whether it starts or not.
+    """
+    api = GeneratedRoonApi(
+        script=[{"list": {"count": 6}}, {"list": {"count": 43}},
+                {"list": {"count": 1}}, {"list": {"count": 3}},
+                {"list": {"count": 4}}, {"list": {"count": 1}}],
+        loads=[SEARCH_PAGE, ALBUMS_LEVEL_1, ALBUM_LEVEL_2,
+               ALBUM_LEVEL_3_SHAPED_LIKE_1188, TRACK_ACTIONS])
+    marks = roon.BrowseMarks()
+    got = played_in_one_call(api, "album", marks=marks)
+
+    assert got["title"] == "I Love My Computer"
+    assert got["action"] == "Play Now"
+    assert got["action_state"] == roon.ACTION_CONFIRMED
+    #: The descent: the album, its repeat, the action list, then the action.
+    assert browsed_keys(api) == [None, "cat-album", "al1", "al1r", "pal",
+                                 "a-now"]
+    row = marks.row()
+    assert [i["title"] for i in row[roon.OFFERED_KEY]] == [
+        "Play Now", "Add Next", "Queue", "Start Radio"]
+    #: The core's own count for the level the titles came from, so a bounded
+    #: page cannot be read as a whole one (results 293's 11.5 part).
+    assert row[roon.OFFERED_COUNT_KEY] == 4
+    assert row[roon.ACTION_FIRED_KEY] == "Play Now"
+
+
+def test_AN_ARTIST_PLAYS_BY_Shuffle_IN_ONE_CALL_AND_THE_ANSWER_SAYS_SO():
+    """**ROW 1187'S PAGE, THROUGH THE ONE-CALL PATH** (293's correction of
+    04:28Z, part 2).
+
+    His own turn r2807ffffddba asked for an artist and the page answered
+    `Shuffle` and `Start Radio` and no `Play Now` -- a real absence, the
+    whole refusal 129 characters against a 200-character cut. The planning
+    session ruled that `Shuffle` IS what playing an artist means, so the
+    default action takes `PLAY_ACTION_PREFERENCE` by title rather than one
+    title and nothing else, and the ANSWER carries the words for it: "it
+    kept offering me shuffle instead of just playing it" was the robot
+    reading its own refusal, and a reply that calls a shuffle "playing" is
+    the same fault with the sign flipped.
+    """
+    api = GeneratedRoonApi(loads=[SEARCH_PAGE, _items(
+        {"title": "Neil Young", "item_key": "ar1", "hint": "action_list"}),
+        _items({"title": "Neil Young", "item_key": "ar1r",
+                "hint": "action_list"}), ROW_1187_ARTIST_ACTIONS])
+    marks = roon.BrowseMarks()
+    got = played_in_one_call(api, "artist", marks=marks, query="Neil Young")
+
+    assert got["action"] == "Shuffle"
+    assert got[roon.SAY_KEY] == "shuffling Neil Young"
+    assert browsed_keys(api)[-1] == "a-shuffle"
+    assert marks.row()[roon.ACTION_FIRED_KEY] == "Shuffle"
+    assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
+        "Shuffle", "Start Radio"]
+    #: The control, and it is the same call with a different page: where the
+    #: core DOES offer `Play Now`, the preference takes it and the words are
+    #: the other ones. `Shuffle` is a fallback, not a new default.
+    assert played_in_one_call(track_api())[roon.SAY_KEY] == (
+        "playing London Song")
+
+
+def test_Start_Radio_AND_Queue_ARE_NEVER_CHOSEN_UNASKED_IN_ONE_CALL():
+    """`PLAY_ACTION_PREFERENCE` is two titles long on purpose: each of the
+    others answers a different question from the one he asked, and reaching
+    for the next plausible title is the guess a positional pick was making
+    silently. The refusal names what it was looking for and fires nothing."""
+    api = GeneratedRoonApi(loads=[SEARCH_PAGE, TRACKS_LEVEL_1, TRACK_LEVEL_2,
+                                  NOTHING_THAT_PLAYS])
+    marks = roon.BrowseMarks()
+    with pytest.raises(roon.ActionMissingError) as caught:
+        played_in_one_call(api, marks=marks)
+    assert "'Play Now' or 'Shuffle'" in str(caught.value)
+    assert browsed_keys(api)[-1] == "t1r", "nothing was fired"
+    assert marks.row()[roon.ACTION_FIRED_KEY] is None
+    assert [i["title"] for i in marks.row()[roon.OFFERED_KEY]] == [
+        "Queue", "Add Next", "Start Radio"]
+    #: And asked for BY NAME it fires, because then it is his verb and not
+    #: the tool's guess.
+    radio = GeneratedRoonApi(loads=[SEARCH_PAGE, TRACKS_LEVEL_1,
+                                    TRACK_LEVEL_2, NOTHING_THAT_PLAYS])
+    got = played_in_one_call(radio, action="Start Radio")
+    assert got["action"] == "Start Radio"
+    assert got[roon.SAY_KEY] == "starting radio for London Song"
+    assert browsed_keys(radio)[-1] == "a-radio"
+
+
+def test_A_VERB_HE_NAMED_IS_MATCHED_EXACTLY_AND_NEVER_SUBSTITUTED():
+    """**THE FALLBACK IS SCOPED TO THE DEFAULT**, which is the whole reason
+    it is safe. "Play Now" is the tool's word for "play it" and the page
+    decides which title that is; `Queue` is a word HE said, and answering a
+    queue request with a shuffle would be the 04:09Z amendment's phantom
+    made real. A page with no `Queue` refuses even though it offers two
+    things that play."""
+    api = GeneratedRoonApi(loads=[SEARCH_PAGE, _items(
+        {"title": "Neil Young", "item_key": "ar1", "hint": "action_list"}),
+        _items({"title": "Neil Young", "item_key": "ar1r",
+                "hint": "action_list"}), ROW_1187_ARTIST_ACTIONS])
+    with pytest.raises(roon.ActionMissingError) as caught:
+        played_in_one_call(api, "artist", action="Queue", query="Neil Young")
+    assert "no 'Queue' for" in str(caught.value)
+    assert "Shuffle" not in str(caught.value).split(":")[0]
+    assert browsed_keys(api)[-1] == "ar1r", "nothing was fired"
+
+
+def test_THE_WORDS_FOR_AN_ACTION_ARE_DATA_AND_AN_UNKNOWN_TITLE_IS_QUOTED():
+    """`say_action` over every title this repository has READ, and the one
+    thing it must not do: invent a verb for a title nobody has measured. A
+    core offering `Play From Here` gets its own words back."""
+    assert roon.say_action("Play Now", "Harvest") == "playing Harvest"
+    assert roon.say_action("Shuffle", "Neil Young") == "shuffling Neil Young"
+    assert roon.say_action("queue", "Harvest") == "queued Harvest"
+    assert roon.say_action("Play From Here", "Harvest") == (
+        "Play From Here: Harvest")
+    #: Every title the preference can fire has words, or the reply falls back
+    #: to a slug the moment the fallback does its job.
+    for title in roon.PLAY_ACTION_PREFERENCE:
+        assert title in roon.ACTION_SAID
+
+
+def test_THE_ONE_CALL_ANSWER_CARRIES_THE_ACTION_AND_ITS_WORDS_THROUGH_THE_TOOL():
+    """Through the executor, where Ryan's robot meets it: the artist page
+    plays, the answer says `Shuffle` and "shuffling", and the level it chose
+    from rides the row the 200-character `error` cut does not reach."""
+    api = GeneratedRoonApi(loads=[SEARCH_PAGE, _items(
+        {"title": "Neil Young", "item_key": "ar1", "hint": "action_list"}),
+        _items({"title": "Neil Young", "item_key": "ar1r",
+                "hint": "action_list"}), ROW_1187_ARTIST_ACTIONS])
+    got = asyncio.run(tool_map(adapter(api))["roon_play_music"].executor(
+        {"zone": "Kitchen", "query": "Neil Young", "type": "artist"}, None))
+    assert got["ok"] is True and got["action"] == "Shuffle"
+    assert got[roon.SAY_KEY] == "shuffling Neil Young"
+    assert got[roon.ACTION_FIRED_KEY] == "Shuffle"
+    assert [i["title"] for i in got[roon.OFFERED_KEY]] == ["Shuffle",
+                                                           "Start Radio"]
+
+
+def test_THE_PROMPT_TELLS_HIM_WHICH_ACTION_FIRED_AND_THE_CODE_AGREES():
+    """One owner for a set two files agree on, 293's album leg: the words
+    the prompt asks the model to use are the words the tool computes."""
+    body = (pathlib.Path(__file__).resolve().parents[2]
+            / "prompts" / "TOOLS.md").read_text()
+    assert f"`{roon.SAY_KEY}`" in body
+    assert roon.ACTION_SHUFFLE in body
+    assert roon.say_action(roon.ACTION_SHUFFLE, "Neil Young") in body

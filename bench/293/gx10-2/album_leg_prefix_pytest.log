@@ -1,0 +1,25 @@
+E   brain.integrations.roon.ActionMissingError: the core offered no actions under 'I Love My Computer': 'Play Album' (hint 'action_list'), 'London Song' (hint 'list'), 'Delete' (hint 'list')
+/home/ryan/build/wt-269/brain/src/brain/integrations/roon.py:1745: brain.integrations.roon.ActionMissingError: the core offered no actions under 'I Love My Computer': 'Play Album' (hint 'action_list'), 'London Song' (hint 'list'), 'Delete' (hint 'list')
+E   brain.integrations.roon.ActionMissingError: the core offered no 'Play Now' for 'Neil Young': 'Shuffle' (hint 'action'), 'Start Radio' (hint 'action')
+/home/ryan/build/wt-269/brain/src/brain/integrations/roon.py:1883: brain.integrations.roon.ActionMissingError: the core offered no 'Play Now' for 'Neil Young': 'Shuffle' (hint 'action'), 'Start Radio' (hint 'action')
+E   assert "'Play Now' or 'Shuffle'" in "the core offered no 'Play Now' for 'London Song': 'Queue' (hint 'action'), 'Add Next' (hint 'action'), 'Start Radio' (hint 'action')"
+     +  where "the core offered no 'Play Now' for 'London Song': 'Queue' (hint 'action'), 'Add Next' (hint 'action'), 'Start Radio' (hint 'action')" = str(ActionMissingError("the core offered no 'Play Now' for 'London Song': 'Queue' (hint 'action'), 'Add Next' (hint 'action'), 'Start Radio' (hint 'action')"))
+     +    where ActionMissingError("the core offered no 'Play Now' for 'London Song': 'Queue' (hint 'action'), 'Add Next' (hint 'action'), 'Start Radio' (hint 'action')") = <ExceptionInfo ActionMissingError("the core offered no 'Play Now' for 'London Song': 'Queue' (hint 'action'), 'Add Next' (hint 'action'), 'Start Radio' (hint 'action')") tblen=3>.value
+/home/ryan/build/wt-269/tests/rules/test_roon_music_skill.py:1041: assert "'Play Now' or 'Shuffle'" in "the core offered no 'Play Now' for 'London Song': 'Queue' (hint 'action'), 'Add Next' (hint 'action'), 'Start Radio' (hint 'action')"
+E   AttributeError: module 'brain.integrations.roon' has no attribute 'say_action'. Did you mean: 'fire_action'?
+/home/ryan/build/wt-269/tests/rules/test_roon_music_skill.py:1078: AttributeError: module 'brain.integrations.roon' has no attribute 'say_action'. Did you mean: 'fire_action'?
+E   assert (False is True)
+/home/ryan/build/wt-269/tests/rules/test_roon_music_skill.py:1099: assert (False is True)
+E   AttributeError: module 'brain.integrations.roon' has no attribute 'SAY_KEY'
+/home/ryan/build/wt-269/tests/rules/test_roon_music_skill.py:1111: AttributeError: module 'brain.integrations.roon' has no attribute 'SAY_KEY'
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/rules/test_roon_music_skill.py::test_THE_CHOSEN_TITLE_AND_SUBTITLE_COME_BACK_SO_THE_ROBOT_CAN_SAY_THEM
+FAILED tests/rules/test_roon_music_skill.py::test_AN_action_list_THE_CORE_NAMED_IS_ENTERED_EVEN_WITH_SIBLINGS
+FAILED tests/rules/test_roon_music_skill.py::test_THE_ALBUM_WALK_IS_play_keyS_DESCENT_AND_THE_LEVEL_LANDS_ON_THE_ROW
+FAILED tests/rules/test_roon_music_skill.py::test_AN_ARTIST_PLAYS_BY_Shuffle_IN_ONE_CALL_AND_THE_ANSWER_SAYS_SO
+FAILED tests/rules/test_roon_music_skill.py::test_Start_Radio_AND_Queue_ARE_NEVER_CHOSEN_UNASKED_IN_ONE_CALL
+FAILED tests/rules/test_roon_music_skill.py::test_THE_WORDS_FOR_AN_ACTION_ARE_DATA_AND_AN_UNKNOWN_TITLE_IS_QUOTED
+FAILED tests/rules/test_roon_music_skill.py::test_THE_ONE_CALL_ANSWER_CARRIES_THE_ACTION_AND_ITS_WORDS_THROUGH_THE_TOOL
+FAILED tests/rules/test_roon_music_skill.py::test_THE_PROMPT_TELLS_HIM_WHICH_ACTION_FIRED_AND_THE_CODE_AGREES
+========================= 8 failed, 39 passed in 0.26s =========================

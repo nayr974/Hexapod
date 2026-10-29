@@ -1204,3 +1204,141 @@ per-file tests/rules/test_roon_transport.py:   31 passed
   `73a56bce`, 6 paths; `git merge-base --is-ancestor` re-run after a fetch in
   the same call that writes this sentence. The window was released by the
   push.
+
+---
+
+# gx10-2, THE ALBUM LEG (293's correction of 2026-10-29 04:28Z)
+
+Scope, from the correction and `docs/CURRENT.md`'s queue item 2: the one-call
+walk makes `play_key`'s descent and records `offered`; artist play is
+`Shuffle` by title with the reply saying so; item 2 of 11.4a (row 1188's
+single-item rule in `walk_to_actions`). Parts 1 and 3 landed at `35e7270a`.
+Nothing here plays music on his core and no probe was run.
+
+## 16. The two sites, closed where they are, and they are not one fix
+
+**16.1 `walk_to_actions`: an `action_list` the core NAMED is an entry.** The
+rule was "a level of exactly one item, repeating what was just entered, or a
+single `action_list`" -- so row 1188's page (`Play Artist`, hint
+`action_list`, among 19 siblings hint `list`, 20 by the core's own count)
+refused `action_missing` with the action list it wanted at index 0 of the page
+it was refusing. It now enters the one item a level hints `action_list`,
+whatever the level's size, and keeps the measured repeat as its own case
+(a repeat carries no `action_list` hint -- an album's is hint `list`).
+**TWO action lists on one level REFUSE**: the hint identifies one item or it
+identifies nothing, and taking either of two is a position. The 43-track
+level under an album (43 of 43 hint `action_list`) refuses by that same rule,
+so 11.4a's "entering the wrong one would play a track when he asked for an
+album" still holds.
+
+**16.2 That IS the album's descent, which is why the correction calls it
+`play_key`'s walk.** `play_key` enters an `action_list` without counting the
+level and row 1190 played `Harvest` through it, so an album's action level
+exists and is reachable by this shape. The one-call path now descends the same
+way, with 287's re-read on every read and `fire_action` still the only thing
+that takes an action, once (the source pins in
+`tests/rules/test_roon_music_skill.py` are unchanged and still green).
+
+**16.3 `play_music`: `Play Now` is a verb he did not spell, so the page
+decides which title it is.** The default action walks
+`PLAY_ACTION_PREFERENCE` (`Play Now`, then `Shuffle`) by title, the same order
+`play_key` takes; an action he NAMED (`Queue`, `Add Next`, `Start Radio`) is
+matched exactly and a miss is a refusal. So row 1187's artist page -- `Shuffle`
+and `Start Radio`, no `Play Now`, a real absence -- plays, and asking to queue
+something is never answered with a shuffle. `Start Radio` is still never
+chosen unasked, on either path.
+
+**16.4 `offered` rides the PLAY, not only the refusal.** `walk_to_actions`
+records the level it stopped on and the core's own `list.count` for it on both
+outcomes, so the first live album ask writes what an album offers whether it
+starts or not. This is the half of 11.5 and of the correction that makes the
+next album row a measurement: row 1190 played an album and recorded neither
+what it fired nor what the level held, which is the only reason an album's
+action titles are still unrecorded today.
+
+**16.5 The reply says which action fired, and the words are DATA.**
+`ACTION_SAID` maps the titles this repository has READ (290 section 2.7's four,
+plus `Shuffle` from row 1187) to the robot's verb, `say_action` quotes an
+unmeasured title back rather than inventing a verb for it, and `play_music`'s
+answer carries `say` beside `action` ("shuffling Neil Young"). The prompt
+(`prompts/TOOLS.md`, `#### Music`) tells the model to use it and never to
+report a shuffle as a play; a test asserts the prompt's sentence IS
+`say_action`'s output, so the two cannot drift. Ryan's "it kept offering me
+shuffle instead of just playing it" was the model reading its own refusal, and
+a reply calling a shuffle "playing" would be the same fault with its sign
+flipped.
+
+## 17. What this did NOT invent, said out loud
+
+**An album's action level is still ABSENT.** 290 section 2.10 asked for it;
+290 step 4's probe was written, driven offline and run at the core and
+**stopped at the extension approval** (290 section 5.7). So no fixture here
+claims to be an album's page. `ALBUM_LEVEL_3_SHAPED_LIKE_1188` wears row
+1188's MEASURED shape (one `action_list` among `list` siblings) with an
+album's titles and says so in its own comment; row 1188's 19 siblings are
+written as `(sibling NN, title unrecorded)` because the record names
+`Play Artist` and the count `20`, not the other nineteen. What the arms prove
+is the MECHANISM; what proves the album is Ryan's next album ask, whose row
+will now carry `offered` either way.
+
+## 18. Seen to fail first, on the pre-fix code
+
+`bench/293/gx10-2/prefix_album_leg.py` loads a module from a FILE under the
+package name its imports need (the pattern
+`bench/293/gx10-2/prefix_positional_pick.py` established) and drives
+`play_music` over three pages. Against `git show HEAD:...roon.py`
+(`b4c05ee4`), recorded in `bench/293/gx10-2/album_leg_prefix_vs_fixed.txt`:
+
+| page | pre-fix | fixed |
+| --- | --- | --- |
+| row 1188's `Play Artist` among 19 siblings | `action_missing` | played `Play Now` |
+| row 1187's artist page (`Shuffle`, `Start Radio`) | `action_missing`, no `Play Now` | played `Shuffle`, "shuffling Neil Young" |
+| an album's level 3 in row 1188's shape | `action_missing` | played `Play Now` |
+
+And the suite itself was run against the pre-fix module in place (the file
+restored and `sha256sum -c` checked in the same call):
+**8 failed, 39 passed**, log `bench/293/gx10-2/album_leg_prefix_pytest.log`.
+The ninth new arm (`test_TWO_ACTION_LISTS_ON_ONE_LEVEL_ARE_AN_AMBIGUITY_AND_REFUSE`)
+passes pre-fix by design -- it guards the new rule against over-reaching and
+is not a defect reproduction, which is why it is named here rather than
+counted among them.
+
+## 19. A fault of parts 1 and 3's own prose, corrected: the row's fields are `offered` and `action_fired`
+
+`OFFERED_KEY` is `"offered"`, `OFFERED_COUNT_KEY` `"offered_count"`,
+`ACTION_FIRED_KEY` `"action_fired"` -- but parts 1 and 3 wrote the row up as
+`browse_page` and `browse_action` in five docstrings **and in `roon_play`'s
+tool DESCRIPTION**, which is the one of the five the model reads: "The
+answer's browse_action is the action the core actually offered and this fired:
+say it if it is not Play Now" names a field no answer carries. The prose is
+corrected to the real names (the constants are left alone: CURRENT's queue
+line and the correction both name the field `offered`, and nothing has written
+a row yet to be censused). Found by reading the keys while adding to them, not
+by a test -- no arm asserted the description's field names, and none does now
+either, which is the narrow version of this finding.
+
+## 20. `docs/architecture/personality.md`
+
+Section 9's Roon row gets a third 293 clause in the dated audit block,
+IN THE TREE and NOT YET LIVE: the `action_list` entry rule, `offered` on the
+play, and the artist's `Shuffle` with the words for it. No faculty was added
+or dropped; the prose of section 9 ("music -- asked-for play through Roon")
+still reads true, so only the audit row moved.
+
+## 21. Faults and doubts of my own, in the album leg
+
+- **The fixture I most wanted was the one I was not allowed to write.** An
+  album's level 3 would have made this leg a measurement instead of a
+  mechanism, and the pull toward writing a plausible one (Roon's own UI has a
+  "Play Album") was real. It is labelled as row 1188's shape with album
+  titles, in the fixture's own comment, because a fixture that quietly claims
+  to be a reading is what 221 shipped.
+- **`say` is the tool phrasing the robot's words, which is a seam I would
+  rather not have widened.** The alternative was the prompt alone, and the
+  prompt cannot know which title the page offered -- the choice is the tool's,
+  so the words are the tool's. It is one short phrase per action, declared as
+  data, and the prompt still writes the sentence around it.
+- **Two action lists on a level is a case I invented to refuse.** Nobody has
+  seen such a page; the arm exists so the new rule cannot grow into a
+  positional pick later, and it is named above as a guard rather than
+  counted as a reproduction.
