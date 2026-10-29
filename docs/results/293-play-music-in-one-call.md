@@ -944,3 +944,208 @@ TITLES and their order, because `play_key` records only `{ok, zone, played}`.
 citation resolves. Until then read 6.10's claims as committed-not-published,
 and this file's own findings (11.1-11.12) stand on their own rows and need no
 part of it.
+
+---
+
+# gx10-2, parts 1 and 3 of the amendment: CHOOSE BY TITLE, AND PUT THE LEVEL ON THE ROW
+
+Box gx10-2 (`America/Vancouver`; every stamp below UTC, read from this box's
+clock in the same call as the sentence quoting it). Scope: amendment parts (1)
+and (3) only. The album leg is part (2) and is NOT here.
+
+## 12. The premises, re-read against origin, and ONE OF THEM WAS WRONG
+
+Origin was `f25d4876` at the first fetch and `73a56bce` at the second; the
+branch rebased onto the second clean before anything was committed.
+
+**The brief I was started on is not the brief I built.** The prompt that
+launched this agent carried the planning session's **04:09Z amendment** -- "a
+robot asked to play a thing silently shuffled it instead, and position was why"
+-- and instructed me to seed the test with row 1187's list and *show the
+pre-fix code firing Shuffle*. I did exactly that first: the pre-fix `play_key`,
+driven against `Shuffle`/`Start Radio`, fired `Shuffle` and returned `True`.
+**That reading was then withdrawn.** The planning session's **04:28Z
+correction** (`73a56bce`, from this file's 11.1-11.13 parts) establishes that
+row 1187 was an **artist** query whose page genuinely offers no `Play Now`
+(129 characters, under the 200-character cut: a real absence, not a cut one),
+and that row 1190 **played the album `Harvest`** through `play_key`. Nothing
+was fired wrongly on Ryan's core.
+
+So the arm that would have asserted a wrong live Shuffle was **never
+committed**: the demonstration lived in a scratch script, the correction
+arrived before any arm was written into the suite, and what landed instead is
+the defect that survives the correction. Had it landed it would have pinned a
+fault into the suite that the record does not contain -- the exact shape of
+"an absence read off a truncated instrument" one level up, in a brief.
+
+**What is still true after the correction, and is what this landing fixes:**
+
+| | before | after |
+| --- | --- | --- |
+| `play_key`'s action | `items[0]`, the core's own ordering | `PLAY_ACTION_PREFERENCE` by TITLE |
+| the level it chose from | nowhere | `offered`, whole, on the marks row |
+| the core's count for it | discarded with the browse answer | `offered_count` |
+| what it fired | nowhere (`{ok, zone, played}`) | `action_fired` |
+| a page over 200 chars | cut in `error`, nothing else carried it | `error` still cut; `offered` whole |
+
+### 12.1 THE DEFECT, DRIVEN ON THE PRE-FIX CODE, WITHOUT CLAIMING A WRONG PLAY
+
+`bench/293/gx10-2/prefix_positional_pick.py` loads `git show HEAD:` roon.py
+under the package name its relative imports need and drives two levels through
+`play_key`. Both runs, this box, 2026-10-29:
+
+```
+pre-fix   row 1187's artist page  -> Shuffle (returned True)
+pre-fix   290's four, reordered   -> Start Radio (returned True)
+fixed     row 1187's artist page  -> Shuffle (returned True)
+fixed     290's four, reordered   -> Play Now (returned True)
+```
+
+The second line is the defect. The four titles are results 290 section 2.7's
+own, **permuted**: the fixture does not claim to be a reading of a core and
+says so in its own comment. `Play Now` sat at index 0 in all three of gx10-1's
+runs, so the positional pick was right on every page anyone has read and is
+pinned by nothing -- which is what makes it a defect rather than a bug report.
+The first and third lines are the **control**: the artist page still plays, by
+title now, so the fix cannot be mistaken for a behaviour change on the one page
+the record does hold. `test_play_key_CHOOSES_ITS_ACTION_BY_TITLE_AND_NEVER_BY_POSITION`
+and `test_AN_ARTISTS_PAGE_PLAYS_BY_Shuffle_AND_THE_ROW_SAYS_WHICH` are the
+same two in the suite.
+
+**`Shuffle` is in the preference and `Start Radio` is not**, on this file's
+11.4a ruling ("`Shuffle` IS a play for an artist; it is not `Play Now` and the
+robot must say which it fired") carried into the brief's 04:28Z correction. A
+`Play Now`-only rule would have **regressed** the one page the record holds:
+Ryan's artist asks would have begun refusing where they had played. `Queue`,
+`Add Next` and `Start Radio` are never chosen unasked, each answering a
+different question from the one he asked, and
+`test_NOTHING_ON_THE_LEVEL_THAT_PLAYS_IS_action_missing_AND_FIRES_NOTHING`
+drives a level holding only those three: `action_missing`, nothing fired.
+
+### 12.2 PART 3: THE THING TRUNCATED AND THE THING RECORDED ARE TWO OBJECTS
+
+11.5's measurement reproduced on this box before anything was built: a
+nine-action level is **284 characters** of page, the whole message **361**, and
+`_refusal` -> `sanitize_error` -> `ERROR_CHARS` delivers **199** ending in an
+ellipsis with the tail of the page gone. `BrowseMarks` now carries three
+structured fields that nothing truncates, and the marks row is merged into the
+tool result beside `error`:
+
+- **`offered`** -- every `{title, hint}` on the level, in order, bounded only
+  by the load's own `count` (`BROWSE_PAGE`, 100).
+- **`offered_count`** -- the core's own `list.count` for that level, read off
+  the browse answer `_browse_checked` was already making and throwing away, so
+  a bounded page can say it was bounded. `None` is not `0` (`_level_count`'s
+  own split, driven in the arm).
+- **`action_fired`** -- the title fired, written by BOTH play paths so one
+  census column answers for both tools. `play_music`'s own `action` is now
+  assigned FROM it, so there is one writer and not two spellings.
+
+The field names are the planning session's, from 11.5 ("it belongs in its own
+structured field on the result (`offered: [{title, hint}, ...]`, with the
+core's `count`)") and the 04:28Z correction ("the row carrying `offered`"),
+not mine.
+
+`test_THE_MARKS_ROW_CARRIES_THE_PAGE_THE_ERROR_STRING_IS_CUT_AT_200` asserts
+both halves against each other in one arm -- `error` at or under
+`ERROR_CHARS`, ending in the ellipsis, with the last title **absent** from it
+and **present** in `offered` -- so neither can quietly become the other.
+
+### 12.3 THREE STATES WHERE THERE ARE THREE
+
+The instrument rule the brief put on this task, answered on the row and not in
+prose. `test_A_LEVEL_THAT_COULD_NOT_BE_READ_IS_A_timeout_AND_NOT_action_missing`
+drives all three in one arm:
+
+| the level | reason | `offered` | `browse_state` |
+| --- | --- | --- | --- |
+| could not be read | `timeout` | `null` | `abandoned` |
+| read, no play on it | `action_missing` | the page | `answered` |
+| read, a play on it | `ok` | the page | `answered` |
+
+`None` and `[]` are kept apart in `BrowseMarks.offered` for the same reason:
+`[]` is the core answering with an empty level, `null` is no level recorded.
+**A level that could not be read is not a level without `Play Now`** -- which
+is the mistake the 04:09Z amendment made one level up, about row 1187.
+
+### 12.4 TWO INSTRUMENTS THAT WERE UNDER-READING THEMSELVES
+
+- **`browse_calls` left out every browse on the key walk.** `_browse_checked`
+  is bare on purpose (287's carve-out) and was therefore also uncounted, so a
+  `play_key` row's `browse_calls` under-reported its own subject. It counts the
+  attempt and its duration now **without re-reading anything**; 287's source
+  pin (`read_twice` absent from `play_key`) is still green and
+  `test_fire_action_IS_THE_ONLY_PLACE_AN_ACTION_IS_BROWSED_AND_IT_NEVER_RE_READS`
+  is unchanged.
+- **`roon_play`'s PATH branch carries no marks row at all**, deliberately.
+  `play_path` is not threaded with them, so merging one there would publish
+  `browse_calls: 0` for a walk nothing instrumented -- an absence printed as a
+  measurement. `test_roon_play_PUTS_THE_MARKS_ROW_ON_THE_KEY_WALK_AND_NOT_ON_THE_PATH`
+  asserts the key branch carries the fields and the path branch carries none.
+
+### 12.5 A DOUBLE ONE KEYWORD BEHIND, CAUGHT BY ITS OWN SUITE
+
+`FakeAdapter.play_key` was `(self, zone, key)`. The new keyword-only `marks`
+made the real call a `TypeError` **inside the executor's blanket `except`**,
+which answered a polite `{"ok": false}` -- and two arms in
+`tests/rules/test_roon_transport.py` went red on `["ok"]` rather than on the
+signature. That is CLAUDE.md's `*, writer:` incident exactly (a two-positional
+store double let a `tool_call` row go unwritten for a month). The double is
+corrected AND
+`test_EVERY_FAKE_PLAY_METHOD_CARRIES_THE_REAL_SIGNATURE` now compares
+`inspect.signature` parameter names and kinds for `search`, `browse_path`,
+`play_key` and `play_music`. **It was seen to fail**: reverted to the old
+two-positional double it reds with "Left contains one more item: 'marks'".
+
+### 12.6 What is UNVERIFIED, and what is left for the album leg
+
+- **Nothing was played.** No call of any kind went to Ryan's core from this
+  box; there is no core reachable from gx10-2. Every arm drives
+  `GeneratedRoonApi`. The one-call and by-key paths are unverified in
+  production and gx10-1's publish plus Ryan's next ask are the read.
+- **`offered` on a real album level is unread.** The field is the instrument
+  that will capture it; today it has been seen only against fixtures.
+- **Left on the table, part 2's, not built here:** this file's 11.4a item 2 --
+  row 1188's site, where an artist page offers `Play Artist` (hint
+  `action_list`) among 19 `list` siblings and `walk_to_actions` descends only a
+  level of exactly ONE item, so the action list the walk wanted is unreachable
+  because it has siblings. That is `walk_to_actions`, it belongs with the album
+  leg, and it is queued after 296 and 297 step 2. Noted and left.
+
+## 13. `docs/architecture/personality.md`
+
+Section 9's **Roon play** row is MOVED: a clause naming this landing (title
+choice on the key path, the three structured fields, the three states, the
+withdrawn Shuffle reading) marked IN THE TREE, NOT YET LIVE, and the audit's
+`Dated` line now names 293 parts 1 and 3 ahead of 292's. No other row changed:
+nothing here touches the mind, the social layer, perception's outputs or the
+body's expression, and the console is untouched.
+
+## 14. Faults and doubts of my own
+
+1. **I drove a defect that did not exist before I checked whether it did.** My
+   first act was to reproduce the 04:09Z amendment's claim, and it reproduced
+   -- against a fixture I had built from the amendment's own sentence. The
+   correction reached me from the coordinator, not from my own reading, and
+   the premise was refutable from the record the whole time (11.5 says row
+   1187's page was 129 characters; a 129-character page is not a cut one).
+   Nothing landed, but the order was wrong: a premise handed down as measured
+   still gets read at its source first.
+2. **The permuted fixture is not a reading.** `TRACK_ACTIONS_REORDERED` is the
+   measured four titles in an order no core has been seen to use. It is
+   evidence about what the CODE chooses on, not about what a core offers, and
+   the fixture's own comment says so. An arm that needed it to be a real page
+   would be worthless.
+3. **`offered_count` is unexercised against a real core** and is read off the
+   browse answer, which is a different call from the load that produced
+   `offered`. On the measured shapes they agree; a core that paginates between
+   the two would make them disagree and nothing here would notice.
+4. **`action_fired` is set after `_fire` returns, so an exception thrown
+   between the request and the assignment would lose it.** There is no such
+   path today (`_fire` returns a string or raises before sending), but the
+   ordering is a latent hole and is named rather than left.
+5. **The `Shuffle` preference is a judgement about meaning, not a measurement.**
+   "Shuffling an artist is playing an artist" is the planning session's ruling
+   (11.4a, the 04:28Z correction) and I took it; if it is wrong, an artist ask
+   shuffles where he wanted something else, and the mitigation is that the row
+   and the tool description both say which action was fired.
