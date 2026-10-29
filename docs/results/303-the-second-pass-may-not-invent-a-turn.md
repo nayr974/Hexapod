@@ -380,7 +380,10 @@ touched 08:45:00.270Z by the nightly, and the `opinions` event has 50 rows
 all-time, **0 since the boot**.
 
 **`stt_source`, the first unit of real work, and 303's first rows: ALL FOUR
-ABSENT — AND NOT FOR THE REASON THE PUBLISH WAS BRIEFED WITH.** The handover
+ABSENT — AND NOT FOR THE REASON THE PUBLISH WAS BRIEFED WITH.**
+**[SUPERSEDED 21:02Z BY §4.11: he spoke five turns at 20:58:44–20:59:37Z and
+the rows exist. This paragraph is true of its window, 20:40:00.339Z–20:57:02Z,
+and is NOT a verdict about the landing. Read §4.11.]** The handover
 said he was muted since 18:56:51Z. That is **stale**: `robot_action`
 (`source='console'`) records **`unmute` at 20:27:27.866Z** and he spoke **seven
 voice turns** from 20:27:30.959Z to 20:29:02.865Z. **The mic is open.** He has
@@ -464,3 +467,82 @@ recommended to Ryan.
 *(This section takes the file past the brief's 300 lines: gx10-2's eight
 sections already filled 285 and a results file is never rewritten to make room.
 The raw material is under `bench/303/` rather than here.)*
+
+### 4.11 ADDENDUM 21:02Z — he spoke, and the first rows exist. §4.8's ABSENT is SUPERSEDED.
+
+§4.8 reported all four first rows ABSENT at the watcher's 20:57:02Z ceiling.
+**Five minutes later he was talking.** He spoke **five voice turns from
+20:58:44.078Z to 20:59:37.283Z** (seq 10300–10308), writing **11 `turn_marks`
+rows** since the boot. Everything in §4.8 was true of its window and is wrong
+as a verdict about this landing; this section replaces it. Window:
+`brain_started` 20:40:00.339Z → 21:02:11Z, all-time controls beside every count.
+
+**THE RESTART DID NOT LAND INSIDE HIS CONVERSATION, and that is stated rather
+than assumed.** It fell in a 29.6-minute gap between two bursts: **650.8 s
+after his last turn before it** (20:29:02.865Z, seq 10296) and **1,122.4 s
+before his next** (20:58:44.078Z, seq 10300). **Seven of his turns fall before
+the cut and five after; none was cut.** The quiet gate measured that quiet as
+607.7 s and waived the courtesy — the waiver cost nothing here.
+
+**`stt_source`, owed since 285: PRESENT.** 11 `turn_marks` rows since the boot,
+**5 carrying `second_pass`** and 6 NULL; all-time 13,774 (NULL 11,712 /
+`second_pass` 1,894 / `second_pass_error` 136 / `second_pass_timeout` 32).
+
+**A second-pass clip with no VAD edge, now refused: NO INSTANCE, and the
+precondition is MEASURABLY absent rather than unobserved.** All five clips
+carry `second_pass_vad_peak` **0.9575, 0.9851, 0.9771, 0.9911, 0.9974** — every
+one far above the 0.5 threshold — and `second_pass_reason` is NULL on all 11.
+Nothing was refused because nothing qualified. **The positive control that the
+writer works is the peak field itself: measured on exactly these 5 rows and
+NULL on the other 13,769 all-time.** 302 §4 found `UtteranceBuffer.__slots__`
+carried no measure of speech at all, so a second of silence read as a second of
+his voice; that instrument is now live and reading 0.96–0.99 on real speech.
+This is an **absent subject**, not a blind instrument.
+
+**A left bound from something other than a VAD edge: NO INSTANCE.**
+`second_pass_bound='onset'` on all 5, **`no_onset` 0 of 5**, and those five are
+the only non-NULL values among 13,774 rows. `mark_onset` fired every time, so
+`MAX_NO_ONSET_CLIP_S` (10.0 s) never had to apply; `second_pass_truncated` 0 on
+all five, `second_pass_lead_s` 6.412–59.5. The field has already paid for
+itself as a discriminator: the **first pre-restart row** (20:27:30.847Z, old
+code) carries `second_pass_lead_s` **0.0** with `truncated` 0 — precisely the
+ambiguity step 2 names, where 0.0 could mean "onset marked, nothing in front"
+or "no onset, whole buffer sent". Post-fix that row would have said which.
+
+**The console rendering the binding: THE FIX IS OBSERVABLY LIVE, but the
+bug's own trigger did not recur.** `speaker_bindings` holds **`Ryan`** for
+three of his five turns — 10302 at **0.956**, 10304 at **0.831**, 10306 at
+**0.898**, all `bound_by='face'`, `face_id 450ed9` — so the chat panel now
+paints **Ryan** where before this landing it painted `speaker_1`. That is
+exactly results 301's complaint (a binding of `Ryan` at 0.982 for turn 10274
+while the console showed `speaker_1`), and it is fixed on three turns.
+**The `|| "you"` fault could not fire**: all five turns carry a NON-EMPTY tag
+`speaker_1`, and the pre-fix expression only fell back when the tag was absent.
+The two remaining turns exercise the fallbacks instead, and **both are correct**:
+10300 has **no binding row at all** and 10308 has a binding whose `name` is
+**NULL** (`typeof` null, not an empty string) — `turn/binder.py`'s `label_for`
+tests `if row and row.get("name")`, the **name's** presence and not the row's,
+so both fall through to the raw tag rather than to a blank. **That complement
+is not exotic: 136 of 1,304 bindings all-time have a NULL name, 10.4%**, so a
+fix that had tested the row's existence would have blanked one turn in ten.
+
+**THE PHANTOM: NO RED, over a denominator and not as a clean verdict.** Across
+**all 12 of his turns since the unmute**, **0 carry the phantom shape.** The
+seven pre-restart (old code, `ef19b9d99`): `streaming_chars` 48, 33, 10, 28,
+22, 42, 27 — **never 0** — and `truncated` 0 on all seven. The five
+post-restart: `streaming_chars` 53, 8, 12, 16, 28 — **never 0** — against VAD
+peaks 0.96–0.99, nowhere near the 0.0018 of 18:40:25.984Z. **The "must be 0"
+readings now have a real population**: second-pass turns with `streaming_chars`
+0 since the boot **0 of 5** (293 all-time, 14.2% of 2,057), and clips at the
+cap with no onset **0 of 5** (2 all-time). One clip committed on **8 streaming
+characters**, which is the brief's control case — a real short reply of his
+still goes through, because its VAD peak was 0.9575.
+
+**A fifth correction of mine.** I read `speaker_bindings` from the **`state`
+table** first, with `key LIKE '%binding%'`, and got nothing. It is a **table of
+its own**, named as such in `console/api.py`'s surface list. A zero from the
+wrong surface would have read as "no binding exists" and turned a working fix
+into an unobserved one — the same fault as §4.9's guessed `source=`, twice in
+one night, and both times the empty result agreed with what I expected. The
+cure both times was the same: census the surface before believing a zero from
+it (`.schema`, then the all-time control — 1,304 rows).
