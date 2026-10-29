@@ -18,8 +18,9 @@ on Ryan's word (tokens).
   (quiet gate clause 2 by tail; a tool, so in force at the pull), 296 (the
   reply window waits for the robot's speech END, 94 s floor), 297 (the
   second-pass clip starts at speech onset), 287, 284, 285 (Granite fp8 second
-  pass). UNTESTED BY HIM: he has not spoken since 04:30Z, so 296's and 297's
-  first Ryan-facing rows are ARRIVING (0 all-time); his word decides.
+  pass). HIS WORD at 18:40Z: the phantom "thank you" SURVIVES 297, now as a turn of
+  its own two seconds before his real words (answered by the robot), and his
+  real words were labelled `speaker_1`, not `you`; brief 301 reads those rows.
 - ON ORIGIN, NOT IN FORCE (next restart): 295 step 2 (c1a6e413: `GLANCE_CAP` 9
   from the census, inert at today's load, `open_by_budget` on every decay row;
   the fourth budget's drops no longer read `other`); 293's album leg (1ba4ad2d): one call
@@ -58,18 +59,19 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. Decision 116 (Ryan, 2026-10-29 17:39Z: "yes lower it to 1.0s"): `BRAIN_FIRST_CLAUSE_MIN_S=1.0`
+1. 301 (HIS ASK, ahead of the queue): the 18:40Z phantom "thank you" and the
+   `speaker_1` label on his next words, read from the store by key name;
+   read-only; verdict on the author, the occasion, whether 297's fix fired.
+2. Decision 116 (Ryan, 2026-10-29 17:39Z: "yes lower it to 1.0s"): `BRAIN_FIRST_CLAUSE_MIN_S=1.0`
    in `brain.env` is RYAN'S LINE (gx10-1's classifier refuses the file as a
    secret store; the exact edit is in his hand in gx10-1's session); on his
    "written", gx10-1 restarts once more, reads the value back from the child's
    environ by name (21 chars), results 291 step 3. 293's album leg and 295
    step 2 are publishing in the 17:19Z restart.
-2. 249's data half; 248 step 3.
-3. 292's RSS read at +24 h on child 3711371 (one tool read, short output:
+3. 249's data half; 248 step 3.
+4. 292's RSS read at +24 h on child 3711371 (one tool read, short output:
    RSS, threads, storm-row count), appended to results 292; the row 1187
    question is CLOSED (an artist page; album leg built).
-3. The next restart publishes 293's album leg and 295 step 2 (GLANCE_CAP 9),
-   batched with whatever lands next.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
@@ -81,9 +83,9 @@ before arming" binds the brief, not the announce.
 
 - The 113 delete of the 25 old object curiosities (gx10-1's script, refused by
   its classifier; his to approve or run).
-- His word on, after the batch restart: whether the phantom "Thank you" is
-  gone, whether the robot keeps listening through his quick replies, names
-  since Granite; album and artist play once the album leg is live.
+- His word, still owed after the batch restart: whether the robot keeps
+  listening through his quick replies; album and artist play. GIVEN 18:40Z:
+  the phantom is not gone (301).
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
