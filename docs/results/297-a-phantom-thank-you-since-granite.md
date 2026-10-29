@@ -289,3 +289,70 @@ Box: gx10-2, step 2, by gx10-2's subagent for brief 297, 2026-10-29; UTC stamps 
 `gates297a`, **LIGHT**, armed 13:39:58Z and green at 13:51:42Z on tree `5cabf4ff43a54c8f5ec2b1895ad9bddba34917ac`: **sum-of-exits 0 over 2 gates (lint 0, test 0)**, 10,813 passed / 15 skipped / 17 deselected / 1 xfailed, box census foreign=0 at every point, dirty-lines 0 either side. The classifier's reason, quoted: "LIGHT: no perception path, no replay-marked test, no shared test infrastructure, and nothing collected only by test-overlay". The replay set is OUT OF SCOPE and says so on the receipt (6 of 10,845 collected and not run, `REPLAY_GATE=0`, 283 step 5). `make precheck` certified the same tree first (2,677 passed over the span's 84 files). Raw: `bench/297/gx10-2/out/gates297a-receipt.txt` and `gates297a-watcher.log`. Landed as `48c9ce7a` at 2026-10-29T13:52:43Z, both take refs released in the push's own call.
 
 **Five arms and rebases cost this landing about 100 minutes and none of them were this span's.** The receipt was armed once and refused at its first edge (origin had moved), then held through 283's, 294's and 298's windows on the planning session's ordering; 298's own fix -- `make test REPLAY_GATE=0` reaching the nested make by BOTH the environment and `MAKEFLAGS` -- is the reason this LIGHT receipt is green rather than red on `tests/test_four_gates.py`, and it landed under this tree before the arm. A hold line announced BEFORE arming was retracted to both sessions when the arm refused, because a window nobody is in is a hold nobody should keep.
+
+---
+
+## 11. Step 3, gx10-1: the batch publish — the step line, the `.pyc` reads, the first rows
+
+**One restart published the whole batch.** 289, 295 step 1, 293 parts 1/3, 296 step 2 and 297 step 2 were all on origin and in the live tree, and none of them was in force: the brain child had been running since 03:23:03Z. 294 and 298 are in this batch but are NOT brain code (see 11.6) and did not wait on it.
+
+### 11.1 The step line
+
+**Span `b326367e6..56f3bfd68`** — `b326367e6` is the tree the outgoing child ran, taken from the live tree's own reflog (the `pull --ff-only` at 03:20:50Z, 2 m 13 s before the 03:23:03Z restart), not from CURRENT's prose. 135 paths changed; **55 code paths**; **18 of them are runtime modules the brain imports** (`brain/src/brain/{app,console/domain_views,gateway_voice/{marks,second_pass,session},integrations/roon,mind_loop/route_effects,row_keys,social/{addressing,moment,rows},speaking_state,tools/memory,turn/gates}.py`, `mind/src/mind/{curiosity,loom,preoccupation,residents}.py`). `marks.py` is new. `make units-install` was a **no-op**: no path under `deploy/` is in the span.
+
+**The quiet gate was OPEN, exit 0, all five clauses** (`python3 tools/quiet_gate.py --window-seconds 900`, run bare from the live tree with `$?` captured and nothing piped; full output `bench/297/gx10-1/quiet-gate-at-the-restart.txt`). **No exception was crossed and none was needed** — see 11.6 for why the predicted SHUT did not happen. `git status --porcelain --untracked-files=all` was empty in the restart's own call, HEAD `56f3bfd68`.
+
+**The restart instant is `2026-10-29T14:11:14.330Z`** (this box's clock, `Etc/UTC`), by `tools/restart_ordered.py`, exit 0: brain restarted 14:11:14.330Z and exited 0 at 14:11:19.708Z; the store socket at `/run/user/1000/hexapod/store.sock` **answered after 1.286 s** (2 probes); perception restarted 14:11:20.995Z and exited 0 at 14:11:23.274Z.
+
+**The new children.** The brain's `MainPID` is the `uv` LAUNCHER (`3711368`, `Name: uv`), which is not the brain: the real child resolved by `pgrep -P 3711368` is **pid `3711371`** (`comm: brain`), and every reading below is OF that pid. Its unit's `ExecMainStartTimestamp` is `Thu 2026-10-29 14:11:19 UTC`. Perception's launcher is `3711546`, its child **`3711584`** (`comm: perception-tick`), `ExecMainStartTimestamp` `Thu 2026-10-29 14:11:23 UTC`. **292 step 4's marks re-date from brain child `3711371` and the 14:11:14.330Z instant**; the child it was reading, `1461805`, is gone.
+
+**The boot's own first rows.** On child `3711371`, bounded on the left by its own first log line (`INFO: Started server process [3711371]`, `brain.log` line 61656 — the uvicorn lines are dateless, so the window is by POSITION) and on the right by `ExecMainStart + 60 s` = `14:12:19`: **206 lines, 4 WARNING, 0 ERROR, 0 CRITICAL**. The 4 warnings, all four chased: `mind_propose is not registered` (brief 173's standing fault, not this batch's); two `gaze_relay: stale` at 14:11:20,99x, which are perception being 2.3 s behind the brain BY DESIGN in the ordered restart; and `engine_boot did not land at boot`, which **landed at 14:11:22,524 after 0.0 s and 1 attempt**. There is one ` ERROR ` line inside the wall-clock minute — `brain.app: shutdown did not finish inside its 3.0 s budget` at 14:11:19,525 — and it is the **outgoing** child's, at `brain.log` line < 61656. A first pass of mine counted it against the new child; it is excluded here by position, not by judgement.
+
+### 11.2 IN FORCE, not merely restarted: the `.pyc` instrument
+
+For each of the 18 runtime modules, its `__pycache__` `.pyc` mtime against **that unit's own** `ExecMainStartTimestamp`, before and after (`bench/297/gx10-1/pyc-{before,after}-the-restart.txt`, tool `bench/297/gx10-1/inforce.sh`):
+
+| | before (child 1461805, start 03:23:03Z) | after (child 3711371, start 14:11:19Z) |
+|---|---|---|
+| STALE (`.pyc` older than its SOURCE) | **18 of 18** | 0 of 18 |
+| IN FORCE | 0 of 18 | **18 of 18** |
+
+Every one of the 18 is in force by the strong form — `.pyc` mtime ≥ source mtime **and** written at or after the child's start (14:11:19–14:11:20Z against sources stamped 12:42:08Z and 14:07:05Z). **No module needed the weaker clause**, so the "older than the child but newer than its source" argument is not load-bearing anywhere in this publish. The live venv's **`.pth` census is 5 files, all five sha256 unchanged** across the restart (`_editable_impl_{body,brain,mind,perception}.pth` and `_virtualenv.pth`).
+
+### 11.3 The first rows each fix produces: ABSENT, and what would produce one
+
+**Ryan has not spoken since `2026-10-29T04:30:03.198Z`** — 9 h 41 m before the restart, and **0 of his turns since** (`SELECT COUNT(*) FROM turns WHERE role='user' AND source IN ('voice','web') AND ts>='2026-10-29T14:11:14.330Z'`, against 4,699 all-time). Every Ryan-facing first row below is therefore **ABSENT, not zero**:
+
+- **297 — a clip that is not the 60 s cap.** ABSENT. The carrier is the `turn_marks` row (`source='gateway'`): **0 since the restart**, against 13,715 all-time and 2,034 carrying `stt_source`. 297's two new fields are **ARRIVING**: `second_pass_clip_s` and `second_pass_lead_s` have **0 rows all-time** — they have never been written by anything, so their first row IS the instrument. Pre-fix control, since Granite went live 2026-10-26T05:15Z: of 458 labelled clips, **30 `second_pass_truncated=1`** against 428 not, plus 88 unlabelled. **What would produce one: one spoken turn of his that runs the second pass.**
+- **296 — a reply of his no longer filed `addressing:overheard`.** ABSENT. The field is the `turns.source` COLUMN, not a `$.addressing` key (no ledger row carries one; I checked before quoting it). Pre-fix baseline: **417 `source='overheard'` rows since Granite**, newest 2026-10-29T04:29:38.165Z, against 900 all-time. **What would produce one: a quick reply of his landing after a LONG answer of the robot's** — the case whose 30 s window used to close early, now anchored on the robot's speech END with a 94 s floor.
+- **293 — a play chosen by title.** ABSENT. `offered` and `offered_count` on a roon row are **ARRIVING**: `0` roon rows carry either. A bare count of `$.offered` returns 135 and is the WRONG number — all 135 are `body.gaze_drop` (106) and `tool_not_offered` (29), a different surface spelling the same key. Denominator: 7 `roon_play` and 2 `roon_play_music` rows all-time, newest 03:50:44.833Z. **What would produce one: one `play_key` walk — him asking for an album or track by name.**
+- **285 — the `stt_source` row.** ABSENT, same carrier and same cause: newest is 2026-10-29T04:30:03.091Z, his last turn. **What would produce one: one real speech turn.**
+
+### 11.4 289 part 4's per-budget census, on the new child
+
+Owed since 289 landed; its subject is this child. Taken twice, **≥ 300 s apart** as results 289 section 4 requires — **14:12:08Z and 14:17:21Z, a gap of 313 s** — read-only, by PREFIX only (`bench/297/gx10-1/census289.sh`, `census289-sample1.txt`, `census289-sample2.txt`). Control first: `json_type` is `object` for all **384** rows in the `curiosity.` range, so the accessor is reading objects.
+
+The population is **stable, not churning** — the two samples are identical, which is the thing the two-sample rule exists to tell apart. Open rows only (`status NOT IN ('archived','abandoned','resolved')`): **durable (plain) 7, ephemeral (plain) 6, reflective loom- 4 / reverie- 3 / view.object. 1**. Against the same sample with 289's `view.%` line dropped from the `CASE` — the before picture from one read of one population — durable **8 → 7** and reflective **7 → 8**. No budget returned no rows, so none is reported absent.
+
+**The predicted figure is refuted as stated and true about the population.** Section 4 predicted the durable budget would shed **32** rows. There are **exactly 32** `curiosity.view.*` rows in the store — 284's 32, found — but **26 are archived and 5 resolved, leaving 1 open**, and the budget census counts open rows only. So the shed is **1 open row**, and 31 closed rows were reclassified where no budget can see them. The prediction was right about which rows exist and wrong about how many compete for a slot; the reflective budget is at **8 of its 10 slots**, not the 9-plus-glances section 6 reasoned about.
+
+### 11.5 What is in force now
+
+289 (glances are arms), 295 step 1 (arm-ness is the writer's `kind` field), 293 parts 1 and 3 (`play_key` by title, `offered` on the row), 296 step 2 (the unanswered window on the robot's speech END, 94 s floor) and 297 step 2 (the second-pass clip from the speech onset) are **in force on brain child 3711371**, by the `.pyc` reads in 11.2. Their Ryan-facing first rows are ABSENT per 11.3.
+
+### 11.6 294 and 298 never needed this restart, and that is why clause 2 did not shut
+
+The brief expected the quiet gate's clause 2 to SHUT on two stale 2026-10-26 ERROR runs, 294 being the fix for exactly that defect and not yet in force, and told me to argue the exception on the record before crossing it. **It did not shut, and no exception was crossed.** Two independent reasons, both read off the gate's own output:
+
+1. **294 is `tools/quiet_gate.py`, a TOOL, not a brain module.** It is executed from the working tree on every invocation, so it came into force at the `git pull --ff-only` at 14:07:05Z — **a restart was never its publish**. The gate I ran is already the fixed one, and says so: it read the serve line `by tail:4000`, reported `--since IS CONTRADICTED on this container`, and discarded a serve line stamped before `StartedAt` as a previous container run's. That is 294's behaviour, running.
+2. **The engine restarted at 12:29:24.725Z today and its serve line is 12:38:20.646Z**, so a 2026-10-26 ERROR run is three days outside clause 2's window regardless. Clause 2 read **0 engine-side ERROR runs since serve, of 251 all-time**.
+
+298 (`Makefile`) is the same shape: it is in force for every receipt from the pull, not from a restart. **The thing to carry forward is that "ON ORIGIN, NOT IN FORCE" means two different things** — for `brain/` and `mind/` code the publish is the restart, and for `tools/` and the `Makefile` the publish is the pull, which already happened. A batch described as "every brain restart publishes them" silently included two items a restart has nothing to do with.
+
+### 11.7 Faults and deviations, mine, named
+
+1. **I wrote five files into the LIVE TREE's `bench/297/gx10-1/`**, which my constraints forbid in the sentence I had already read — the live tree takes commits by `git pull --ff-only` alone. Caught on the next call, removed by name (five `rm -v`, one `rmdir -v`, each path printed), `git status --porcelain --untracked-files=all` asserted empty afterwards, and the work redone in `/home/ryan/b297pub/wt`. Nothing was ever `git add`ed there and no commit was made in the live tree.
+2. **My first `.pyc` verdict was right about the arithmetic and wrong in its order of tests.** It checked `pyc >= child_start` BEFORE `pyc >= src`, so `integrations/roon.py` — `.pyc` 03:23:04Z, source 12:42:08Z — printed **IN-FORCE** when it was nine hours stale. It was visible only because the printed mtimes were time-of-day with no date. Fixed before the baseline was used: STALE is now tested first and every stamp prints `%m-%d %H:%M:%SZ`. The before-table in 11.2 is from the corrected tool.
+3. **I counted the first-minute ERRORs with a pattern narrower than the log.** ` ERROR ` matches the logger's padded `ERROR   brain.app` but not uvicorn's `ERROR:    Exception in ASGI application`, so my first count was 1 ERROR from a pattern that could not see the two uvicorn ERROR lines in the same window. Recounted against both formats and bounded to the new child by line position; the answer is 0, and the lines the first pass missed are the outgoing child's.
+4. **I took "sample 2" three times before the gap was real** (195 s, 233 s, 256 s after sample 1) because the wall clock barely advances between my own calls. Only the fourth, scheduled against the clock, is ≥ 300 s and is the one reported.
+5. **I nearly published 293's `offered` as already arriving** on a bare `$.offered` count of 135. Two components spell that key: the roon row and `GAZE_DROP_OFFERED`. Filtered by surface, the roon count is 0.

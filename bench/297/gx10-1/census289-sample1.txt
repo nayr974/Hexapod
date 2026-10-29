@@ -1,0 +1,23 @@
+### 289 part 4 census, sample 1, at 2026-10-29T14:12:08Z
+-- control: json_type over the curiosity range
+object|384
+-- unbounded total
+384
+-- AFTER picture (289's view.% line IN the reflective CASE): budget|prefix|n
+┌────────────┬──────────────┬───┐
+│   budget   │    prefix    │ n │
+├────────────┼──────────────┼───┤
+│ durable    │ (plain)      │ 7 │
+│ ephemeral  │ (plain)      │ 6 │
+│ reflective │ loom-        │ 4 │
+│ reflective │ reverie-     │ 3 │
+│ reflective │ view.object. │ 1 │
+└────────────┴──────────────┴───┘
+-- BEFORE picture (view.% line DROPPED from the CASE), same sample
+┌────────────┬───┐
+│   budget   │ n │
+├────────────┼───┤
+│ durable    │ 8 │
+│ ephemeral  │ 6 │
+│ reflective │ 7 │
+└────────────┴───┘

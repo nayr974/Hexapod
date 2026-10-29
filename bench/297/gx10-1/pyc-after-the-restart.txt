@@ -1,0 +1,30 @@
+### inforce AFTER  taken 2026-10-29T14:11:32Z
+brain   MainPID(uv)=3711368 child=3711371 comm=brain ExecMainStart=Thu 2026-10-29 14:11:19 UTC (epoch 1793283079)
+percep  MainPID(uv)=3711546 child=3711584 comm=perception-tick ExecMainStart=Thu 2026-10-29 14:11:23 UTC (epoch 1793283083)
+readings below are OF the brain child 3711371 unless the path is perception/
+MODULE                                               SRC_MTIME            PYC_MTIME            VERDICT
+brain/src/brain/app.py                               10-29 12:42:08Z      10-29 14:11:19Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/console/domain_views.py              10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/gateway_voice/marks.py               10-29 14:07:05Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/gateway_voice/second_pass.py         10-29 14:07:05Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/gateway_voice/session.py             10-29 14:07:05Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/integrations/roon.py                 10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/mind_loop/route_effects.py           10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/row_keys.py                          10-29 14:07:05Z      10-29 14:11:19Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/social/addressing.py                 10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/social/moment.py                     10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/social/rows.py                       10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/speaking_state.py                    10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/tools/memory.py                      10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+brain/src/brain/turn/gates.py                        10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+mind/src/mind/curiosity.py                           10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+mind/src/mind/loom.py                                10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+mind/src/mind/preoccupation.py                       10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+mind/src/mind/residents.py                           10-29 12:42:08Z      10-29 14:11:20Z      IN-FORCE (pyc >= src, written at/after child start)
+--- .pth census in the live venv ---
+ecf7a632328ca39b016e827be9b26d6fcfd166517496e5134e237c34a0b858d2  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth
+74a52cf07e20ad19bb0adccd267b00ea3d6f1e631dd8eadd3b389a17637dd183  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth
+30109e33ee9b15014311c21d931af2c670e4f269b0ea3e0b0acd5509980c7867  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth
+52d413a589a5e3b76f23284b9f75aa4fb483e01dfc5e5d4532c483c942b5fced  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth
+69ac3d8f27e679c81b94ab30b3b56e9cd138219b1ba94a1fa3606d5a76a1433d  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth
+--- .pth count: 5 ---

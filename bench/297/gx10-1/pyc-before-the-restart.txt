@@ -1,0 +1,30 @@
+### inforce BEFORE  taken 2026-10-29T14:10:35Z
+brain   MainPID(uv)=1461800 child=1461805 comm=brain ExecMainStart=Thu 2026-10-29 03:23:03 UTC (epoch 1793244183)
+percep  MainPID(uv)=1002443 child=1002481 comm=perception-tick ExecMainStart=Mon 2026-10-26 05:15:37 UTC (epoch 1792991737)
+readings below are OF the brain child 1461805 unless the path is perception/
+MODULE                                               SRC_MTIME            PYC_MTIME            VERDICT
+brain/src/brain/app.py                               10-29 12:42:08Z      10-29 02:46:14Z      STALE (pyc OLDER than src by 35754s)
+brain/src/brain/console/domain_views.py              10-29 12:42:08Z      10-26 05:15:34Z      STALE (pyc OLDER than src by 285994s)
+brain/src/brain/gateway_voice/marks.py               10-29 14:07:05Z      10-26 05:15:34Z      STALE (pyc OLDER than src by 291091s)
+brain/src/brain/gateway_voice/second_pass.py         10-29 14:07:05Z      10-26 05:15:34Z      STALE (pyc OLDER than src by 291091s)
+brain/src/brain/gateway_voice/session.py             10-29 14:07:05Z      10-26 05:15:34Z      STALE (pyc OLDER than src by 291091s)
+brain/src/brain/integrations/roon.py                 10-29 12:42:08Z      10-29 03:23:04Z      STALE (pyc OLDER than src by 33544s)
+brain/src/brain/mind_loop/route_effects.py           10-29 12:42:08Z      10-23 10:45:43Z      STALE (pyc OLDER than src by 525385s)
+brain/src/brain/row_keys.py                          10-29 14:07:05Z      10-26 06:44:55Z      STALE (pyc OLDER than src by 285730s)
+brain/src/brain/social/addressing.py                 10-29 12:42:08Z      10-24 20:54:35Z      STALE (pyc OLDER than src by 402453s)
+brain/src/brain/social/moment.py                     10-29 12:42:08Z      10-26 05:15:36Z      STALE (pyc OLDER than src by 285992s)
+brain/src/brain/social/rows.py                       10-29 12:42:08Z      10-24 20:54:34Z      STALE (pyc OLDER than src by 402454s)
+brain/src/brain/speaking_state.py                    10-29 12:42:08Z      10-24 20:54:34Z      STALE (pyc OLDER than src by 402454s)
+brain/src/brain/tools/memory.py                      10-29 12:42:08Z      10-23 10:45:43Z      STALE (pyc OLDER than src by 525385s)
+brain/src/brain/turn/gates.py                        10-29 12:42:08Z      10-24 20:54:34Z      STALE (pyc OLDER than src by 402454s)
+mind/src/mind/curiosity.py                           10-29 12:42:08Z      10-16 09:51:41Z      STALE (pyc OLDER than src by 1133427s)
+mind/src/mind/loom.py                                10-29 12:42:08Z      10-18 02:28:58Z      STALE (pyc OLDER than src by 987190s)
+mind/src/mind/preoccupation.py                       10-29 12:42:08Z      10-24 01:40:18Z      STALE (pyc OLDER than src by 471710s)
+mind/src/mind/residents.py                           10-29 12:42:08Z      10-24 20:54:34Z      STALE (pyc OLDER than src by 402454s)
+--- .pth census in the live venv ---
+ecf7a632328ca39b016e827be9b26d6fcfd166517496e5134e237c34a0b858d2  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_body.pth
+74a52cf07e20ad19bb0adccd267b00ea3d6f1e631dd8eadd3b389a17637dd183  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_brain.pth
+30109e33ee9b15014311c21d931af2c670e4f269b0ea3e0b0acd5509980c7867  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_mind.pth
+52d413a589a5e3b76f23284b9f75aa4fb483e01dfc5e5d4532c483c942b5fced  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_editable_impl_perception.pth
+69ac3d8f27e679c81b94ab30b3b56e9cd138219b1ba94a1fa3606d5a76a1433d  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/_virtualenv.pth
+--- .pth count: 5 ---

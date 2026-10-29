@@ -448,3 +448,35 @@ name its own commit's tree.
    push refused at verdict 4 and the commit had to be rebuilt with flat,
    task-prefixed names. The gate caught it; I did not, and the pattern was
    already on the record in `bench/290/gx10-2/gates290b-lint.log`.
+
+---
+
+## 10. Part 4's census, taken (gx10-1, 2026-10-29)
+
+The census section 4 left as gx10-1's line at publish was **taken on brain child
+`3711371`**, the child of the 2026-10-29T14:11:14.330Z batch restart, which is
+its subject. Twice, **14:12:08Z and 14:17:21Z, a gap of 313 s** against the
+`DECAY_EVERY_S` 300 s the section requires. Read-only, by PREFIX only. The two
+samples are **identical**, so this population is stable and not churning — the
+distinction the two-sample rule exists to draw.
+
+Control: `json_type` is `object` for all **384** rows in the `curiosity.` range.
+Open rows (`status NOT IN ('archived','abandoned','resolved')`), after:
+durable (plain) **7**, ephemeral (plain) **6**, reflective loom- **4**,
+reverie- **3**, view.object. **1**. Same sample with the `view.%` line dropped
+from the first `CASE` — section 4's before picture — durable **8**,
+ephemeral **6**, reflective **7**. No budget returned no rows, so none is
+absent. Durable **8 → 7**, reflective **7 → 8**.
+
+**Section 4's predicted 32 is refuted as a budget figure and correct about the
+population.** There are exactly **32** `curiosity.view.*` rows in the store —
+284's 32 — but **26 are archived, 5 resolved and 1 open**, and the budget
+census counts open rows only. The durable budget therefore sheds **one** open
+row, not 32, and the other 31 were reclassified where no budget reads them.
+The reflective budget stands at **8 of 10 slots**, not the "9 designed arms
+plus the open glances" section 6 reasoned from, so **section 6.1's one spare
+slot is not the live picture today** — there are two.
+
+Raw and the tool: `bench/297/gx10-1/census289.sh`,
+`bench/297/gx10-1/census289-sample1.txt`, `census289-sample2.txt`. The publish
+that produced the child is results 297 section 11.
