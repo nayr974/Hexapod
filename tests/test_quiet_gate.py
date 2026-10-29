@@ -105,7 +105,7 @@ from brain.turn.engine import RunEngine
 from brain.turn.states import RunState
 from brain.turn.turns import Run, Turn, new_run_id
 
-from brain import speech_onset
+from brain import engine_boot, speech_onset
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TOOL_PATH = REPO_ROOT / "tools" / "quiet_gate.py"
@@ -2877,7 +2877,28 @@ def _plus(ts: str, seconds: float) -> str:
     return GATE._iso_ms(base + dt.timedelta(seconds=seconds))
 
 
-def _logs_stub(started: str, *, boot=(), tail=(), wide=(), argv=None, calls=None):
+def _tail_depth(args) -> int:
+    """The depth a `--tail` call asked for. The stub's own reader, so an arm
+    can answer each RUNG of 294's ladder differently."""
+    flat = [str(a) for a in args]
+    return int(flat[flat.index("--tail") + 1])
+
+
+def _wide_calls(calls) -> list[list[str]]:
+    """The `--since`-to-now reads 273 adds when the two cheap windows do not
+    meet: a `logs` call carrying neither `--until` nor `--tail`.
+
+    294: THE SHAPE, NEVER A COUNT OF THE WHOLE SURFACE. The arm that asked
+    "was the wide slice read" by counting every `logs` call went red when the
+    tail became a ladder -- a true number about a subject it was not asking
+    about.
+    """
+    return [c for c in ([str(a) for a in call] for call in calls)
+            if c[0] == "logs" and "--until" not in c and "--tail" not in c]
+
+
+def _logs_stub(started: str, *, boot=(), tail=(), wide=(), tails=None,
+               argv=None, calls=None):
     """A `_docker` double that answers the THREE slices separately.
 
     The slices are told apart the way `docker` itself would: `--until` present
@@ -2885,6 +2906,12 @@ def _logs_stub(started: str, *, boot=(), tail=(), wide=(), argv=None, calls=None
     `--until` is the wide read 273 adds when the first two leave a hole. Each
     is a list of `(stamp, text)` pairs, so an arm can put a line in exactly one
     of them -- which is the only way to drive the hole.
+
+    **294: `tails` ANSWERS ONE RUNG AT A TIME.** `{120_000: rows}` gives that
+    depth its own text and every other depth falls back to `tail`, which is
+    how an arm drives a log that only a DEEP read can see -- and how it drives
+    the shape measured on this container, where the deepest rung returns FEWER
+    entries than the one above it and lands in a previous boot's log.
     """
     def _docker(args, timeout):
         if calls is not None:
@@ -2894,7 +2921,8 @@ def _logs_stub(started: str, *, boot=(), tail=(), wide=(), argv=None, calls=None
         if args[0] == "inspect":
             return 0, started + "\n", ""
         if "--tail" in args:
-            rows = tail
+            depth = _tail_depth(args)
+            rows = tails[depth] if (tails and depth in tails) else tail
         elif "--until" in args:
             rows = boot
         else:
@@ -3079,8 +3107,18 @@ def test_273_the_wide_slice_is_read_ONLY_when_the_windows_do_not_meet(
     when the cheap pair leaves a hole costs nothing in the ordinary case.
 
     Two drives of the same stub shape, differing only in where the tail reaches
-    back to: windows that MEET make two `logs` calls, windows that do not make
-    three.
+    back to: windows that MEET read NO wide slice, windows that do not read
+    exactly one.
+
+    **294 NARROWED THIS ARM'S INSTRUMENT, and the reason is recorded rather
+    than quietly fixed.** It used to count the TOTAL number of `logs` calls (2
+    against 3) as a proxy for "the wide slice was read". Neither fixture has a
+    serve line anywhere, so 294's tail ladder now climbs on both of them and
+    the totals became 6 and 7 -- a true count about a subject this arm is not
+    asking about. The property it exists for is unchanged and is now asserted
+    DIRECTLY, by the shape of the call rather than by an arithmetic on the
+    whole surface: `_wide_calls` picks out the `--since` read that carries
+    neither `--until` nor `--tail`.
     """
     db = tmp_path / "runs.db"
     _store_open_on_a_finished_run(db)
@@ -3094,7 +3132,8 @@ def test_273_the_wide_slice_is_read_ONLY_when_the_windows_do_not_meet(
         calls=meets))
     run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
                       "--serve-scan-seconds", str(scan), *all_open])
-    assert [c[0] for c in meets].count("logs") == 2, meets
+    assert _wide_calls(meets) == [], meets
+    assert [c[0] for c in meets].count("logs") >= 2, "the two cheap reads still happen"
 
     apart: list[list[str]] = []
     monkeypatch.setattr(GATE, "_docker", _logs_stub(
@@ -3103,8 +3142,7 @@ def test_273_the_wide_slice_is_read_ONLY_when_the_windows_do_not_meet(
         calls=apart))
     code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
                                       "--serve-scan-seconds", str(scan), *all_open])
-    assert [c[0] for c in apart].count("logs") == 3, apart
-    wide = [c for c in apart if c[0] == "logs" and "--until" not in c and "--tail" not in c]
+    wide = _wide_calls(apart)
     assert len(wide) == 1 and "--since" in wide[0], wide
     note = clause(payload, 2)["serve_line_note"]
     assert "HOLE 30s" in note, note
@@ -3163,3 +3201,397 @@ def test_273_a_since_slice_that_reads_nothing_while_the_tail_reads_entries_is_CO
     #: depend on the log.
     assert clause(payload, 2)["serve_bound"] == started
     assert code == 0
+
+
+# ===== 294: THE SERVE LINE IS READ THE WAY 288 READS THE BOOT =================
+#
+# 273 made the gate SAY that its serve-line read was unmeasured. It could not
+# make the read succeed, and on this container it never does: every `--since`
+# window after the 2026-10-24T10:00:33Z power-cut line returns ZERO entries
+# (288 section 1.3) while a tail reads the same span. The 4,000-entry tail
+# reaches back about 1.5 h; the serve line clause 2 wanted was 2.8 DAYS old.
+# So the clause fell back to `StartedAt` on every read and swept two ERROR runs
+# from the engine's own cold load -- 16872 (2026-10-26T05:05:53.632Z) and 16874
+# (05:05:54.211Z), both 63 s BEFORE that boot's serve line at 05:06:56.590Z,
+# both inside gates280's outage window [03:34:24, 05:06:56]. That shut the gate
+# three times in three days and was ruled an exception three times.
+#
+# MEASURED ON THE LIVE CONTAINER 2026-10-29T02:48:45Z, by driving the gate's own
+# `_read_log_slice` at each rung (results 294 section 1):
+#
+#   tail   4,000:   4,000 entries  2026-10-29T01:20:24Z..now   0 serve lines
+#   tail   5,000:   5,000 entries  2026-10-29T00:28:53Z..now   0 serve lines
+#   tail  40,000:  40,000 entries  2026-10-28T01:05:54Z..now   0 serve lines
+#   tail 120,000: 120,394 entries  2026-10-25T06:57:01Z..now   6 serve lines,
+#                 ONE in [StartedAt, now]: 2026-10-26T05:06:56.590Z
+#   tail 200,000:  63,722 entries  2026-10-22T17:58:47Z..2026-10-24T10:00:33Z
+#                 4 serve lines, NONE in [StartedAt, now]
+#
+# Two facts the fixtures below are built from, and both of them are why the
+# ladder is a ladder: the DEEPEST read is BLIND (fewer entries than the rung
+# above it, stopping at the power-cut instant), and most of the serve lines a
+# deep read returns belong to a PREVIOUS container run.
+
+
+def _depths_read(calls) -> list[int]:
+    """Every `--tail` depth a drive actually asked docker for, in order."""
+    return [_tail_depth(c) for c in calls if str(c[0]) == "logs" and "--tail" in
+            [str(a) for a in c]]
+
+
+def test_294_A_a_serve_line_only_a_deep_tail_can_see_bounds_the_clause(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**THE STALE SWEEP, AND THE ARM THAT IS RED ON THE PRE-FIX FILE.**
+
+    The live shape: the serve line sits INSIDE the boot window (so a healthy
+    `--since` read would have found it), the `--since` slices return nothing,
+    the shallow tail reaches back only past it, and the engine-side ERROR runs
+    sit between `StartedAt` and that serve line -- which is where 16872 and
+    16874 sat. Bounded on the serve line the clause is OPEN; bounded on
+    `StartedAt` it SHUTS on the engine's own cold load.
+
+    PRE-FIX THIS IS `code == 1`, `serve_line is None`, `serve_bound_is
+    "StartedAt (serve line ABSENT)"` and `engine_side_since_serve == 3`: there
+    was one tail depth and it was 4,000.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_before"]          # the errors are AFTER StartedAt
+    serve = bounds["serve_after"]             # ... and BEFORE the serve line
+    scan = 60
+    calls: list[list[str]] = []
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started,
+        boot=[],                              # `--since` reads nothing: 288
+        wide=[],                              # ... and neither does the widening
+        tail=[(_plus(serve, 3600), "INFO:     the last 4000 lines, an hour on")],
+        tails={120_000: [(serve, SERVE_TEXT)]},
+        calls=calls))
+
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db),
+        "--serve-scan-seconds", str(scan), *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == serve, c2
+    assert c2["serve_bound"] == serve
+    assert c2["serve_bound_is"] == "the engine's own serve line"
+    assert c2["serve_line_route"] == "tail:120000", "the route the bound came by"
+    assert c2["verdict"] == "OPEN"
+    assert c2["engine_side_since_serve"] == 0, c2["breakdown"]
+    assert code == 0
+    #: THE WRONG GATE'S READING, ASSERTED AND NOT DESCRIBED: the same store
+    #: bounded on `StartedAt` is the SHUT this fix removes.
+    assert _wrong_shape(
+        db, "SELECT count(*) FROM runs WHERE state='ERROR' AND ts >= :bound",
+        bound=started) == 6
+    #: and the ladder stopped at the rung that answered.
+    assert _depths_read(calls) == [4000, 5000, 40_000, 120_000], calls
+    #: the contradiction 273 reports is STILL reported -- the fix does not
+    #: silence the instrument that found it.
+    assert "`--since` IS CONTRADICTED" in c2["serve_line_note"]
+
+
+def test_294_B_the_ladder_is_exhausted_before_an_ABSENCE_is_reported(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**THE DENOMINATOR OF THE WORD "ABSENT".** 273's fallback stays, and it
+    is now reached only when EVERY rung found nothing: the note prints which
+    depths were read, so "no serve line" carries the population it was read
+    over instead of being a sentence about one 4,000-line window.
+
+    The fallback's own behaviour is unchanged (273): `StartedAt`, labelled,
+    gated on clause 3's 200. What is new is that `serve_line_route is None` --
+    "no read answered" is a different claim from `since` or `tail:<n>`.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_after"]           # every engine-side row is older
+    calls: list[list[str]] = []
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[], wide=[],
+        tail=[(_plus(started, 10), "INFO:     no serve line at any depth")],
+        calls=calls))
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] is None
+    assert c2["serve_line_route"] is None, "no read answered, and the field says so"
+    assert c2["serve_bound"] == started
+    assert c2["serve_bound_is"] == "StartedAt (serve line ABSENT)"
+    assert c2["verdict"] == "OPEN"
+    assert code == 0
+    assert _depths_read(calls) == [4000, 5000, 40_000, 120_000, 200_000], calls
+    note = c2["serve_line_note"]
+    assert note.startswith("no 'Application startup complete' line."), note
+    assert "tail rungs read [4000, 5000, 40000, 120000, 200000]" in note, note
+    assert "UNMEASURED, not a quiet engine" in note, note
+
+
+def test_294_C_an_exhausted_ladder_with_no_200_is_a_REFUSAL_WITH_A_REASON(
+        capsys, monkeypatch, tmp_path, tier_a_ok):
+    """**THE ABSENT CASE FAILS CLOSED AND SAYS WHY.** A guard whose verdict is
+    a typed constant, or that prints only on success, fails into silence
+    (CLAUDE.md). With no serve line at any depth AND no 200 from Tier A there
+    is no evidence the engine is serving, so nothing licenses a bound: the
+    clause is FAILED, claims no window, and its reason names the read.
+
+    This is the arm that says the fix cannot open the gate on nothing. 273
+    pinned the same boundary against its own repair; 294 re-drives it with the
+    ladder behind it, because a fix that widened the read would be exactly the
+    way to reach past this refusal by accident.
+    """
+    db = tmp_path / "runs.db"
+    _store_open_on_a_finished_run(db)
+    started = "2026-09-26T00:00:00.000Z"
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[], wide=[],
+        tail=[(_plus(started, 10), "INFO:     nothing at any depth")]))
+
+    code, out = run_gate_text(capsys, [
+        "--window-seconds", "900", "--db", str(db),
+        "--tier-a-url", f"http://127.0.0.1:{dead_port()}",
+        "--stt-url", tier_a_ok, "--tts-url", tier_a_ok])
+
+    assert code == 1, out
+    assert "CLAUSE 2  FAILED" in out, out
+    assert "could not establish the engine's serve line" in out, out
+    assert "tail rungs read [4000, 5000, 40000, 120000, 200000]" in out, out
+
+
+def test_294_D_a_serve_line_BEFORE_StartedAt_is_a_previous_boots_and_is_dropped(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**THE SECOND ARM RED ON THE PRE-FIX FILE, and it is red for the OPPOSITE
+    reason from `test_294_A`: the old read would have found a serve line and
+    the stamp would have been WRONG.**
+
+    Measured on this container at depth 200,000: four `Application startup
+    complete` lines, every one of them stamped BEFORE this container's
+    `StartedAt`, the newest 2026-10-24T03:20:52Z -- 2.03 days too early. The
+    pre-fix reader pooled every slice's matches and took `max()`, so that stamp
+    is returned as "the engine's own serve line", with no ABSENT label, no
+    fallback, and clause 2's window silently widened by two days. A reading
+    about the wrong subject is worse than no reading, because it parses.
+
+    Here the deep rung holds exactly one such line. It must be DROPPED, COUNTED
+    in the note, and must not stop the ladder.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_after"]
+    stale_serve = _plus(started, -175_632)     # 2.03 days, this box's own case
+    calls: list[list[str]] = []
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[], wide=[],
+        tail=[(_plus(started, 10), "INFO:     no serve line here")],
+        tails={200_000: [(stale_serve, SERVE_TEXT)]},
+        calls=calls))
+
+    code, payload = run_gate(capsys, ["--window-seconds", "900", "--db", str(db),
+                                      *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] is None, "a previous boot's serve line is not this one's"
+    assert c2["serve_bound"] == started, c2
+    assert c2["serve_bound_is"] == "StartedAt (serve line ABSENT)"
+    note = c2["serve_line_note"]
+    assert f"1 serve line(s) read were stamped BEFORE StartedAt {started}" in note, note
+    assert "PREVIOUS container run's" in note, note
+    #: the drop did not stop the climb: every rung was read.
+    assert _depths_read(calls) == [4000, 5000, 40_000, 120_000, 200_000], calls
+    #: AND THE WRONG BOUND WOULD HAVE SHUT THE GATE. The pre-fix reader's
+    #: stamp admits every engine-side row in the store; the fixture is where
+    #: the two readers disagree, not where they agree.
+    sql = "SELECT count(*) FROM runs WHERE state='ERROR' AND ts >= :bound"
+    assert _wrong_shape(db, sql, bound=stale_serve) == 6
+    assert _wrong_shape(db, sql, bound=started) == 3
+    assert c2["verdict"] == "OPEN" and code == 0
+
+
+def test_294_E_the_first_rung_that_finds_one_wins_and_the_deeper_rungs_are_not_read(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**COVERAGE IS NOT MONOTONE IN THE DEPTH, so "deepest" is not "best".**
+
+    Measured on this container: `--tail 200000` returns 63,722 entries where
+    `--tail 120000` returns 120,394, and ends at the power-cut instant (288
+    section 1.3 found the same boundary at 132,000 against 133,000). A reader
+    that climbed to the bottom and pooled, or that preferred the deepest rung,
+    would read a blind window and -- with `test_294_D`'s shape underneath it --
+    a previous boot's stamp.
+
+    So the ladder stops at the first rung that finds an in-window serve line.
+    The instrument is the CALL LIST: the rungs past the answer are never asked
+    for. The fixture puts a DIFFERENT, older serve line at the depths below,
+    so a pooling reader would also be visibly wrong here.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_before"]
+    serve = bounds["serve_after"]
+    calls: list[list[str]] = []
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[], wide=[],
+        tail=[(_plus(serve, 3600), "INFO:     the shallow rung, no serve line")],
+        tails={40_000: [(serve, SERVE_TEXT)],
+               120_000: [(_plus(started, -3600), SERVE_TEXT)],
+               200_000: [(_plus(started, -7200), SERVE_TEXT)]},
+        calls=calls))
+
+    code, payload = run_gate(capsys, ["--window-seconds", "60", "--db", str(db),
+                                      "--serve-scan-seconds", "60", *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == serve
+    assert c2["serve_line_route"] == "tail:40000"
+    assert _depths_read(calls) == [4000, 5000, 40_000], calls
+    assert 120_000 not in _depths_read(calls), "the rungs past the answer were asked for"
+    assert c2["serve_bound_is"] == "the engine's own serve line"
+    assert code == 0
+
+
+def test_294_F_a_rung_that_fails_does_not_take_the_rungs_after_it_down(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**288 SECTION 2.1'S HOLE, IN THIS FUNCTION.** There, the primary
+    windowed read's exception propagated out of `read_window` and disabled the
+    fallback that existed FOR its failure. The same shape is available to every
+    rung of this ladder: a deep `docker logs` is the call most likely to time
+    out (29 MB at 120,000 entries, 1.157 s measured against a 15 s ceiling),
+    and a `return` where a `continue` belongs would make one slow rung the
+    reason the next one never ran.
+
+    The failing rung is NAMED in the note rather than swallowed: a rung that
+    could not be read and a rung that read nothing are different answers.
+    """
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_before"]
+    serve = bounds["serve_after"]
+    stub = _logs_stub(
+        started, boot=[], wide=[],
+        tail=[(_plus(serve, 3600), "INFO:     the shallow rung")],
+        tails={120_000: [(serve, SERVE_TEXT)]})
+
+    def _docker(args, timeout):
+        flat = [str(a) for a in args]
+        if "--tail" in flat and _tail_depth(flat) == 40_000:
+            return 1, "", "error: docker logs read failed on this rung\n"
+        return stub(args, timeout)
+
+    monkeypatch.setattr(GATE, "_docker", _docker)
+    code, payload = run_gate(capsys, [
+        "--window-seconds", "900", "--db", str(db),
+        "--serve-scan-seconds", "60", *all_open])
+
+    c2 = clause(payload, 2)
+    assert c2["serve_line"] == serve, "the rung after the failure was still read"
+    assert c2["serve_line_route"] == "tail:120000"
+    assert "rung errors: tail 40000:" in c2["serve_line_note"], c2["serve_line_note"]
+    assert code == 0
+
+
+def test_294_G_the_gate_and_the_brains_boot_reader_agree_on_one_table():
+    """**THE NAME THIS FILE AND THE BRAIN BOTH SPELL, HELD EQUAL BY THE TEST.**
+
+    `brain/src/brain/engine_boot.py` (288) asks the same question of the same
+    container: find a boot in a log docker's time filter cannot read. Brief 294
+    step 1 asks for ONE reader, imported. THE GATE CANNOT IMPORT IT, and the
+    refusal is this file's own standing contract, not a convenience:
+    `test_the_gate_imports_nothing_from_brain` pins it, the tool's docstring
+    carries the reason (a half-applied refactor leaves `brain` un-importable
+    for about a minute, and that is exactly the minute a gate is wanted), and
+    the arrangement for a shared name is "THE TESTS IMPORT THE WRITER; THE TOOL
+    DOES NOT" -- already used for the TTS probe (task 143 item 1,
+    `tests/rules/test_social_tts_probe.py`). So this arm is the import, and it
+    drives both readers over one table.
+
+    THE ONE INTENDED DIVERGENCE, NAMED RATHER THAN ASSERTED AWAY: the gate
+    works in the store's MILLISECOND shape (timestamp trap 3 -- a bound at a
+    finer precision than the column drops its own boundary row) and the brain
+    in microseconds. So the two agree exactly at millisecond granularity, and
+    below it the gate's verdict is a SUPERSET: it keeps a serve line stamped
+    inside `StartedAt`'s own millisecond, which is trap 3's safe direction --
+    an earlier bound is a WIDER window and the clause can only shut more
+    readily. The subset relation is asserted, not assumed.
+    """
+    #: 1. THE LADDER IS ONE TUPLE, in two files, asserted equal.
+    assert GATE.SERVE_TAIL_DEPTHS == engine_boot.TAIL_DEPTHS, (
+        GATE.SERVE_TAIL_DEPTHS, engine_boot.TAIL_DEPTHS)
+    #: 2. THE PATTERN IS ONE STRING. The brain's parser requires it by name.
+    brain_source = Path(engine_boot.__file__).read_text()
+    assert f"'{GATE.SERVE_PATTERN}' not in text" in brain_source, GATE.SERVE_PATTERN
+
+    def gate_in_window(started: str, stamp: str) -> bool:
+        return (GATE._as_time(GATE.normalise_store_ts(stamp))
+                >= GATE._as_time(GATE.normalise_store_ts(started)))
+
+    def brain_in_window(started: str, stamp: str) -> bool:
+        return engine_boot.stamp_of(stamp) >= engine_boot.stamp_of(started)
+
+    #: 3. ONE TABLE, BOTH READERS. `StartedAt` here is MILLISECOND-EXACT, which
+    #: is where the two readers have to agree exactly: docker's own nanosecond
+    #: spelling, a bare millisecond one, an offset instead of `Z`, and the two
+    #: stamps this box's own case turns on.
+    started = "2026-10-26T04:57:55.290000000Z"
+    table = [
+        ("2026-10-26T05:06:56.590556448Z", True),    # the live serve line
+        ("2026-10-24T03:20:52.161000000Z", False),   # 270's, 2.03 days early
+        ("2026-10-26T04:57:55.290000000Z", True),    # StartedAt itself
+        ("2026-10-26T04:57:55.289000000Z", False),   # one ms before it
+        ("2026-10-26T04:57:55.291000000Z", True),    # one ms after it
+        ("2026-10-26T04:57:55.289999999Z", False),   # just under that ms
+        ("2026-10-26T04:57:55.290000001Z", True),    # just over it
+        ("2026-10-26T05:06:56.590Z", True),          # millisecond spelling
+        ("2026-10-26T06:06:56.590000000+01:00", True),   # the same instant, offset
+        ("2026-10-26T04:57:55.290000000+01:00", False),  # an hour earlier, offset
+    ]
+    for stamp, expected in table:
+        assert gate_in_window(started, stamp) is expected, stamp
+        assert brain_in_window(started, stamp) is expected, stamp
+        assert gate_in_window(started, stamp) == brain_in_window(started, stamp), stamp
+
+    #: 4. AND THE DIVERGENCE, driven on the LIVE `StartedAt`, whose fraction is
+    #: sub-millisecond: `2026-10-26T04:57:55.290192328Z`, read off this
+    #: container 2026-10-29T02:48:45Z. The gate truncates it to `.290` (trap 3)
+    #: and the brain keeps `.290192`, so a serve line stamped inside that
+    #: millisecond but before `.290192` is IN-window for the gate and OUT for
+    #: the brain. `brain => gate` over the set, with the discriminating case
+    #: named so the claim is not vacuous.
+    live_started = "2026-10-26T04:57:55.290192328Z"
+    for stamp in ("2026-10-26T04:57:55.290100000Z",
+                  "2026-10-26T04:57:55.290900000Z",
+                  "2026-10-26T04:57:55.289900000Z",
+                  "2026-10-26T05:06:56.590556448Z"):
+        assert (not brain_in_window(live_started, stamp)) \
+            or gate_in_window(live_started, stamp), stamp
+    inside_the_boundary_ms = "2026-10-26T04:57:55.290100000Z"
+    assert brain_in_window(live_started, inside_the_boundary_ms) is False
+    assert gate_in_window(live_started, inside_the_boundary_ms) is True, (
+        "the gate's ms truncation keeps StartedAt's own millisecond, which is "
+        "trap 3's safe direction: a wider window, never a narrower one")
+
+
+def test_294_H_the_rendered_clause_line_carries_the_route_that_answered(
+        capsys, monkeypatch, tmp_path, all_open):
+    """**THE PRINTED LINE IS WHAT A READER OF A GATE ACTS ON.** 273 learned
+    that about `serve line: None`; the same holds for the route. A stamp with
+    no provenance beside it is the reading that cost three rulings: nobody
+    looking at `serve line: <stamp>` could tell whether docker's time filter
+    answered or whether the gate had to tail for it, and on this container only
+    the second ever will."""
+    db = tmp_path / "runs.db"
+    bounds = _store_with_errors_either_side_of_a_serve_line(db)
+    started = bounds["serve_before"]
+    serve = bounds["serve_after"]
+    monkeypatch.setattr(GATE, "_docker", _logs_stub(
+        started, boot=[], wide=[],
+        tail=[(_plus(serve, 3600), "INFO:     the shallow rung")],
+        tails={120_000: [(serve, SERVE_TEXT)]}))
+
+    code, out = run_gate_text(capsys, [
+        "--window-seconds", "900", "--db", str(db),
+        "--serve-scan-seconds", "60", *all_open])
+
+    assert code == 0, out
+    assert f"serve line: {serve}  [docker logs qwen38-flash]  read by tail:120000" in out, out
+    assert "clause 2 bound (the engine's own serve line): PASS" in out, out
