@@ -28,8 +28,10 @@ on Ryan's word (tokens).
   carries (`offered`, `action_fired`). 289 part 4's census on the new child (twice, 313 s apart,
   identical): 32 `curiosity.view.*` rows, 26 archived, 5 resolved, 1 OPEN; the
   reflective budget holds 8 of 10, so the predicted shed of 32 is refuted and
-  295 step 2 sizes the glance cap from that census. Threads on the new child:
-  292 step 4 reads +1/+3/+6 h from 14:11:14Z. The TTS first byte's tail is
+  295 step 2 sizes the glance cap from that census. The Roon leak is CLOSED (292:
+  0 storm lines over 13 h 21 m across three children against 411,270 cycles
+  in an equal pre-fix window; threads plateau at 71 on both children); RSS
+  trend OPEN at +30 MB/h, bounded at +3 h, the +24 h read queued. The TTS first byte's tail is
   the service's own, not contention (299: no second pass or decision call
   overlapped it on 30 turns; 291 had compared a brain-side quantity to a
   service-side one); with `chunk_size` spent the speech lag's remaining lever
@@ -56,9 +58,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 292 step 1 (the storm's shape from the log) and step 4 (threads at
-   +1/+3/+6 h on the current child).
-2. 249's data half; 248 step 3.
+1. 249's data half; 248 step 3.
+2. 292's RSS read at +24 h on child 3711371 (one tool read, short output:
+   RSS, threads, storm-row count), appended to results 292; the row 1187
+   question is CLOSED (an artist page; album leg built).
 3. The next restart publishes 293's album leg and 295 step 2 (GLANCE_CAP 9),
    batched with whatever lands next.
 
