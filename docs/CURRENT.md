@@ -78,10 +78,7 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 300's 3.1
-   part arm A: twenty of the robot's own spoken lines by id for gx10-2 (no
-   store there), the run itself at the restart that publishes 300.
-3. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
+1. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
    abandoned, error and timeout 0; 305 moved 7.3's row).
 4. At +24 h on child 4168949 (born 20:39:53Z; the subject is ANY post-292
    child, the fixed code, not the one first trended), one tool read: 292's RSS,
@@ -95,7 +92,13 @@ before arming" binds the brief, not the announce.
 1. 304: the speech engine's first chunk on its own box (can the engine ramp
    `chunk_size`; a smaller FIRST chunk benched against 8 with 291's method and
    a pre-registered threshold; the whole-synthesis lock counted over the log).
-   From results 299's 5 and 7 parts.
+   From results 299's 5 and 7 parts. Beside it, 300 arm A's RUN (the twenty
+   lines landed, e205b4d8; `ask_verdict.py --repeats 3` against the
+   pre-registered thresholds, appended to results 300).
+2. 306 (after 304): the verdict miner reads only what was voiced (the scan's
+   `where` carries `speech_outcome='spoken'`, `spoken_ms>0` and the live
+   session; `spoken_text`'s dead `meta` branches removed). Before the knob is
+   offered to Ryan.
 
 ## Open on Ryan
 
@@ -108,8 +111,8 @@ before arming" binds the brief, not the announce.
   worst 5% fell from 3.0 s to 1.3 s on ten replies); does the robot
   keep listening through his quick replies; album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
-- `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env` once 300 is published:
-  the robot starts forming likes and opinions from what it says (default off).
+- `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env`, NOT YET: 300 is
+  published but the miner's scan is too wide (306) and arm A's run is owed.
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
