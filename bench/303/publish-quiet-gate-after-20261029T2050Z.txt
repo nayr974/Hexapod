@@ -1,0 +1,53 @@
+quiet gate   at 2026-10-29T20:50:29.813Z  (this box's own clock, UTC)
+  store      /home/ryan/.local/share/hexapod/hexapod.db  (opened mode=ro)
+  window     900 s  ->  ts >= '2026-10-29T20:35:29.813Z'
+  courtesy   0 s  (clause 5: WAIVED by default -- his quiet is measured and printed, not waited on; --courtesy-seconds 600 asks for the ruled courtesy)
+  bound test clause 1 window bound: PASS (below=0 equal=1 above=1; column typeof=text len=24 bound len=24; max(ts)=2026-10-29T20:29:05.063Z)
+  bound test clause 2 bound (the engine's own serve line): PASS (below=0 equal=1 above=1; column typeof=text len=24 bound len=24; max(ts)=2026-10-29T20:29:05.063Z)
+
+CLAUSE 1  OPEN    no non-terminal run in the window
+            latest state per run_id in the window, non-terminal ['PENDING', 'STREAMING']: 0
+            runs rows in window 0 of 17342 all-time
+            diagnostic (NOT a clause): all-time run_ids whose latest state is non-terminal: 0
+            SQL: WITH touched AS ( SELECT run_id, MAX(id) AS last_id FROM runs WHERE ts >= :bound GROUP BY run_id ) SELECT r.run_id, r.state, r.ts FROM runs AS r JOIN touched AS t ON r.id = t.last_id WHERE r.state IN ('PENDING', 'STREAMING') ORDER BY r.id
+            params: {'bound': '2026-10-29T20:35:29.813Z'}
+
+CLAUSE 2  OPEN    no engine-side ERROR run since the engine last began serving
+            serve line: 2026-10-29T12:38:20.646Z  [docker logs qwen38-flash]  read by tail:40000
+            1 serve line(s) seen; latest taken, read by tail:40000. StartedAt 2026-10-29T12:29:24.725Z; windows read -- boot StartedAt..+3600s: 0 entries; tail 4000 entries: 4000 entries 2026-10-29T19:05:15.714Z..2026-10-29T20:50:30.714Z; wide StartedAt..now (the hole): 0 entries; tail 5000 entries: 5000 entries 2026-10-29T18:51:30.074Z..2026-10-29T20:50:32.117Z; tail 40000 entries: 40131 entries 2026-10-28T20:26:51.972Z..2026-10-29T20:50:32.117Z, 2 serve line(s); HOLE 20150s between the boot window's end 2026-10-29T13:29:24.725Z and the tail's oldest entry, so `--since StartedAt` (to now) was read as well; `--since` IS CONTRADICTED on this container (0 entries over a window the tail read entries inside), so an ABSENT serve line here is UNMEASURED, not a quiet engine; 1 serve line(s) read were stamped BEFORE StartedAt 2026-10-29T12:29:24.725Z, so they are a PREVIOUS container run's and are not this engine's serve line; tail rungs read [4000, 5000, 40000] (294: the ladder climbs only while no serve line has been found, and stops at the first rung that finds one -- coverage is NOT monotone in the depth on this container) (process start is NOT the serve line)
+            engine-side ERROR runs since serve: 0  (ERROR rows since serve 1 of 252 all-time)
+            breakdown (class names and counts, never the text): {'not engine-side AmbientHeld': 1}
+            SQL: SELECT id, ts, error FROM runs WHERE state = 'ERROR' AND ts >= :serve ORDER BY id
+            params: {'serve': '2026-10-29T12:38:20.646Z'}
+
+CLAUSE 3  OPEN    Tier A answers /v1/models 200 at the port read from its own argv
+            tier A url: http://127.0.0.1:18300  [docker inspect qwen38-flash]
+            --port 18300, --host 127.0.0.1  (43 argv tokens)
+            http://127.0.0.1:18300/v1/models -> answered 200
+
+CLAUSE 4  OPEN    STT and TTS answering, at the addresses read from the brain's own env
+            STT url: ws://192.168.88.3:18801/v1/realtime  [BRAIN_VOICE_STT_URL in /home/ryan/.config/hexapod/brain.env]
+                    /home/ryan/.config/hexapod/brain.env: BRAIN_VOICE_STT_URL, the last of 1 assignment(s) in 460 lines
+            TTS url: http://192.168.88.3:8013  [BRAIN_VOICE_TTS_URL in /home/ryan/.config/hexapod/brain.env]
+                    /home/ryan/.config/hexapod/brain.env: BRAIN_VOICE_TTS_URL, the last of 1 assignment(s) in 460 lines
+            http://192.168.88.3:18801/v1/realtime -> 401
+            http://192.168.88.3:8013 -> 401
+
+CLAUSE 5  OPEN    Ryan's own quiet since his last turn -- COURTESY WAIVED (0 s)
+            COURTESY WAIVED: the courtesy is 0 s, which is this gate's DEFAULT (Ryan, 2026-10-03: "nothing needs to consider my interactions before a restart"). His quiet is 1286.9 s, MEASURED and PRINTED and not waited on. --courtesy-seconds 600 asks for the ruled courtesy back.
+            elapsed 1286.94887 s  (HIS last turn 2026-10-29T20:29:02.865Z, read at 2026-10-29T20:50:29.813Z)
+            HIS turns (source IN ('voice', 'web')) 4720 of 6793 role='user' rows all-time; malformed stamps 0 of 6793
+            per-source census of all 6793 role='user' rows (lines sum to 6793):
+              overheard      902   [another human, not Ryan]
+              presence       117   [the robot's own]
+              social         342   [the robot's own]
+              voice         4715   [HIS]
+              web              5   [HIS]
+              (NULL)         712   [unlabelled -- brief 163 owns what these are]
+            diagnostic (NOT a clause): the NEWEST role='user' row of ANY source is 'voice' [HIS]
+            SQL: SELECT count(*), max(ts) FROM turns WHERE role = :role AND source IN (SELECT value FROM json_each(:sources))
+            params: {'role': 'user', 'sources': '["voice", "web"]'}
+            denominator SQL: SELECT count(*) FROM turns WHERE role = :role
+            census SQL: SELECT source, count(*) FROM turns WHERE role = :role GROUP BY source ORDER BY source IS NULL, source
+
+GATE OPEN   (exit 0)

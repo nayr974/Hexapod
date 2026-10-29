@@ -1,0 +1,28 @@
+# The two mind/ .pyc files have a FILE mtime older than the brain child.
+# The definitive instrument is the SOURCE mtime+size embedded in the .pyc
+# header, which is what CPython validates the cache against.
+
+mind/src/mind/becoming.py
+  pyc file mtime      2026-10-29T20:19:15Z
+  pyc header src mtime 1793300008 (2026-10-29T18:53:28Z) size=72193
+  source       mtime   1793300008 (2026-10-29T18:53:28Z) size=72193
+  CACHE VALID FOR CURRENT SOURCE: YES
+
+mind/src/mind/taste.py
+  pyc file mtime      2026-10-29T20:19:15Z
+  pyc header src mtime 1793300008 (2026-10-29T18:53:28Z) size=26699
+  source       mtime   1793300008 (2026-10-29T18:53:28Z) size=26699
+  CACHE VALID FOR CURRENT SOURCE: YES
+
+brain/src/brain/gateway_voice/second_pass.py
+  pyc file mtime      2026-10-29T20:39:59Z
+  pyc header src mtime 1793306044 (2026-10-29T20:34:04Z) size=27669
+  source       mtime   1793306044 (2026-10-29T20:34:04Z) size=27669
+  CACHE VALID FOR CURRENT SOURCE: YES
+
+perception/src/perception/row_keys.py
+  pyc file mtime      2026-10-29T20:40:02Z
+  pyc header src mtime 1793300008 (2026-10-29T18:53:28Z) size=153858
+  source       mtime   1793300008 (2026-10-29T18:53:28Z) size=153858
+  CACHE VALID FOR CURRENT SOURCE: YES
+

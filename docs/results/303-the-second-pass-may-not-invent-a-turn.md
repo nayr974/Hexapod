@@ -282,4 +282,185 @@ tree and the window armed again — the edge that refusal exists for.
 
 ## gx10-1, step 4: the publish
 
-*(gx10-1's section; left for that box.)*
+**ONE gated restart carried 300 and 303 at 2026-10-29T20:39:53.636Z**, gx10-1's
+clock (`Etc/UTC`), read in the restart's own call. Every figure here is
+**measured on gx10-1**. Raw: `bench/303/publish-*`.
+
+**The step line.** Span **`ef19b9d99..0be721b14`** — the previous tree is the one
+the outgoing brain child 3966080 started on at 17:50:42Z, taken from the live
+tree's reflog (`ef19b9d99` pulled 17:19:08Z, next pull 18:53:28Z), not from a
+record. 91 paths, **23 code paths**, **16 production modules**: 12 `brain/`, 2
+`mind/`, `perception/row_keys.py` (300's mirrored decision kind) and
+`console/index.html`; the other 7 (6 `tests/rules/`, `tools/job_grid.py`) were
+live at the pull. `ceea84395`, `955759285`, `c4eefffe6`, `3ed076356` all pass
+`merge-base --is-ancestor <h> HEAD` here. **`make units-install` is a no-op**:
+no unit file is in the span. Knobs printed: `BRAIN_MIND_TASTE_VERDICTS` has **0
+assignments in `brain.env`'s 460 lines** (non-executing parser, that one name)
+and is **absent from the brain child's environ**; `loop.py:384`'s `flag()` is
+the **allowlist** form over a `False` default, so **300's knob is OFF and
+publishing its code did not arm its behaviour.**
+
+**The gate.** `quiet_gate.py --window-seconds 900` ran **bare**, exit captured
+in `$?` and branched on — never in a pipeline — beside `git status --porcelain`
+(0 lines; another agent was live in the repo for 249). **All five clauses OPEN,
+`GATE OPEN (exit 0)`.** Clause 5 printed his quiet as **607.7 s, WAIVED at the
+gate's own 0 s default**. No clause shut, so no exception had to be argued.
+`job_grid.py --window-minutes 5`: **CLEAR**, next model fire `briefing_fetch`
+22:17:00Z. Then `restart_ordered.py`: brain 20:39:53.636Z → exit 0 at
+20:39:59.023Z → **the store socket ANSWERED after 1.360 s** (2 probes) at
+20:40:00.383Z → perception, exit 0 at 20:40:01.676Z.
+
+**Which pid every reading is of.** Each unit's `MainPID` is the **`uv`
+launcher** (`comm=uv`, 11 fds, 2 threads, both units, before and after), so the
+children come from `pgrep -P`: brain **3966080 → 4168949** (`comm=brain`,
+`ExecMainStartTimestamp` 17:50:42Z → **20:39:59Z**), perception **3966262 →
+4169137** (`comm=perception-tick`, 17:50:44Z → **20:40:01Z**). **Perception's
+new child is confirmed by its OWN `tick_started` at 20:40:05.246Z**
+(`source='perception'`, 113 all-time), not inferred from the brain; the brain's
+`brain_started` is 20:40:00.339Z.
+
+**IN FORCE, each module's `.pyc` against its own unit's child.** The 12
+`brain/` modules: `.pyc` **20:39:59Z**, at or after the brain child's start,
+every one newer than its source — in force in 4168949. **Stronger than the
+timestamp comparison the step asks for: the new child compiled them itself.**
+Both pulls (18:53:28Z and 20:34:04Z) landed after the previous child started at
+17:50:42Z, so its caches were stale; all twelve `.pyc` carry mtime epoch
+**1793306399 — the same second the child started** — with distinct sub-second
+stamps in import order (`app.py` .067 → `binder.py` .295 → `second_pass.py`
+.306 → `events.py` .386). The running process wrote this bytecode
+(`bench/303/publish-pyc-writer.txt`).
+`perception/row_keys.py`: **20:40:02Z**, after the perception child's start,
+newer than source — in force in 4169137. **`mind/becoming.py` and
+`mind/taste.py` have `.pyc` mtime 20:19:15Z, OLDER than the brain child**, so a
+file mtime proves nothing: the **source mtime and size embedded in the `.pyc`
+header** — the fields CPython validates the cache against — read `1793300008`
+/`72193` and `1793300008`/`26699`, **exactly equal** to each source's own
+`st_mtime`/`st_size` (18:53:28Z, the pull that brought them), and both are
+newer than their source. The child imported this source. **`console/index.html`
+needs no restart**: `CONSOLE_DIR` is unset in `brain.env` and in the child's
+environ, so `console_dir()`'s default applies and `StaticFiles` serves per
+request — `GET /console/` returns **200, 303,619 B, sha256 `6fada726…dd3a7`,
+byte-identical to the repo file** (not `e3b0c442`, so not empty). **The venv
+was not touched: every `.pth` in site-packages, sha256 before and after, FIVE
+both times and all five bytewise identical**, `_virtualenv.pth` among them.
+
+**The new child's first minute**, bounded on both sides, counts only: brain
+4168949 20:39:59–20:41:00 **WARNING 5, ERROR 0** over 304 lines (all-time
+control 239/16); perception 4169137 20:40:01–20:41:02 **WARNING 0, ERROR 0**
+over 10 lines (control 652/8). The five were chased and **none is 300's or
+303's**: three are `gaze_relay` reporting the gaze document stale and its seq
+backwards, which names itself ("perception restarted") and is the restart this
+tool deliberately sequences second; one is `boot_probes` re-attempting
+`engine_boot`; one is `mind_loop` reporting `mind_propose` unregistered, which
+predates this landing. `/health` answers 200 with **38 top-level keys**, the
+declared `HEALTH_WRITES` equality. **State asserted at the other end too**: the
+quiet gate re-run at 20:50Z is **OPEN on all five clauses, exit 0**, with the
+run field clean — `0` non-terminal `run_id`s in the window and **0 all-time**,
+so the restart left no orphan — and both children are still the restart's own
+(`bench/303/publish-quiet-gate-after-20261029T2050Z.txt`).
+
+**300's knob, read from the running child, and the job it gates.** Negative:
+absent from 4168949's environ, and **0 lines naming it in the child's log** —
+the ON branch logs either an INFO naming the `VerdictClassifier` or a WARNING
+about a missing client, and neither fired. **Positive, and this is the
+discriminator: `/health.mind.jobs.registered` lists 20 jobs and `mind_taste` is
+not among them**, nor among the 3 `superseded`; `knob_jobs` appends that
+`JobSpec` only `if self.config.taste_verdicts`, so its absence **is** the
+knob's liveness. **The `jobs` row is a trap, recorded as one:**
+`jobs.mind_taste` still reads `last_start=20:30:00.060Z`,
+`last_status=success`, `wall_cap_s=120.0` — the pre-300 **unconditional**
+registration, and 300 sets the cap to **60**, so `120.0` is itself proof the
+new child never rewrote it. A reader asking "is the miner armed?" of that row
+gets `success` and is wrong. Turned into a prediction and tested: the cron is
+`*/15 6-22 * * *`, so an armed job fires at **20:45:00Z** — across all 24
+samples, which straddle that instant, the row **never moved** off
+`20:30:00.060Z | success | 120.0`. 300 wrote nothing else either:
+`state` holds one `mind.taste*` key (the cursor), `mind.opinions` was last
+touched 08:45:00.270Z by the nightly, and the `opinions` event has 50 rows
+all-time, **0 since the boot**.
+
+**`stt_source`, the first unit of real work, and 303's first rows: ALL FOUR
+ABSENT — AND NOT FOR THE REASON THE PUBLISH WAS BRIEFED WITH.** The handover
+said he was muted since 18:56:51Z. That is **stale**: `robot_action`
+(`source='console'`) records **`unmute` at 20:27:27.866Z** and he spoke **seven
+voice turns** from 20:27:30.959Z to 20:29:02.865Z. **The mic is open.** He has
+simply not spoken since 20:29:02Z, so the gateway has written **0 `turn_marks`
+rows since `brain_started` 20:40:00.339Z** and `stt_source` has **no row yet**:
+**absent, not zero.** Watched to a ceiling rather than sampled once: 24 samples
+at 30 s from 20:43:32Z to **20:57:02Z**, every one `turn_marks_since_boot=0`
+and `his_turns_since_boot=0`, the watcher exiting non-zero on an empty or
+failed read so a blind sample could not pass for a clean one
+(`bench/303/publish-watch-first-rows.txt`). Seventeen minutes of an open mic
+and no speech. All-time controls were filed **before** the restart,
+which is what makes the zeros readable (`source='gateway'`, `$.event='turn_marks'`,
+**13,763** rows all-time):
+
+* **`stt_source='second_pass_no_speech'`** — ABSENT; control **0 of 13,763**
+  (`stt_source` is NULL 11,706 / `second_pass` 1,889 / `second_pass_error` 136
+  / `second_pass_timeout` 32: the new value has never been written). Produced
+  by a second-pass clip where the streaming pass returned no text **and** no
+  VAD frame scored over threshold — the 18:40:25.984Z shape — now **refused**
+  rather than transcribed, ending the capture with that one countable row and
+  **no `turns` row**.
+* **`second_pass_reason`** — ABSENT; control **NULL on all 13,763**. Same
+  refusal; a reason string, not a boolean, so the next refusal here stays
+  countable apart from it.
+* **`second_pass_bound='no_onset'`** — ABSENT; control **NULL on all 13,763**.
+  Produced by a turn whose left bound came from something other than a VAD
+  edge: `mark_onset` never fired, so **`MAX_NO_ONSET_CLIP_S` = 10.0 s** bounded
+  the clip instead of the 60 s cap.
+* **a console row rendering the binding** — ABSENT; control: all **7** of his
+  turns since the unmute carry `speaker='speaker_1'`, the raw engine tag.
+  Produced by his next voice turn, where the panel resolves
+  `<epoch>:<turn_seq>:<speaker_N>` in `speaker_bindings` and paints the **bound
+  name**, where pre-fix `row.speaker || "you"` painted **his** name onto an
+  empty tag; `you` is now reserved for `source='web'`.
+
+Two pre-fix base rates, so the "must be 0" readings will have a denominator
+when he next speaks. **Second-pass turns with `streaming_chars` 0 — the phantom
+shape — 293 all-time** against 2,057 `second_pass*` rows, **14.2%**: not a
+rarity. **Clips at the 60 s cap with no onset: 2 all-time**
+(`second_pass_lead_s` 0.0 **and** `second_pass_truncated` 1, the inference 301
+had to make; from now a **read**, `second_pass_bound='no_onset'`). Both are 0
+since the boot **over a population of 0**. **Nothing was spoken, played or
+unmuted to manufacture any of this** and the mic was left as he set it; his
+conversation is not a bench. **301's 16-row after-read is owed and was
+unrunnable tonight** — it needs voice turns on the new child and there are none.
+
+**Four corrections of mine**, long form in `bench/303/publish-corrections.txt`.
+(1) **A guessed `source=` read 0 on rows that hold the value**: the first
+baseline filtered `ledger` on `source='voice_marks'`, invented from the
+`MARKS_` prefix and never read at the writer; `turn_marks` is
+**`source='gateway'`**. Every census came back empty and `streaming_chars=0`
+came back **0 all-time** instead of **293** — and two of those three zeros were
+exactly the "must be 0" the brief predicts **after** the fix, so the wrong
+instrument agreed with the expected answer. Caught only because the same call
+carried an unfiltered `GROUP BY source` control printing `gateway|13763` two
+lines above them. (2) **I was handed a false premise and could have published
+it**: "muted since 18:56:51Z, so expect ABSENT" would have made ABSENT a right
+answer for a wrong reason and left the open mic — the one fact deciding whether
+the first rows are reachable — unreported. (3) **A `.pyc` file mtime was not
+sufficient** for the two `mind/` modules; only the header's embedded source
+mtime and size settle it. (4) **`jobs.mind_taste` reads `success` on a job that
+cannot fire**, and I read that row before discarding it for `/health`.
+
+**WHAT IS IN FORCE IS BOUNDED AT `0be721b14`, AND ORIGIN HAS SINCE MOVED PAST
+IT.** This record was pushed after gx10-2's 305 window released, onto
+`c0c091812`, which lands **code** — `mind/src/mind/nightly.py`. The live tree
+on gx10-1 was **not** pulled past `0be721b14` and that module is **NOT in
+force here**: every in-force reading above is about the span
+`ef19b9d99..0be721b14` and the children started at 20:39:59Z / 20:40:01Z. 305
+awaits its own gated restart; the pull is the publish, so neither happened for
+it here.
+
+**Owed.** 303's four first rows on his next voice turn, with 301's 16-row table
+re-run over the same filter — reader `bench/303/rows303.sh`, window bound
+`2026-10-29T20:40:00.339Z` (the new child's own `brain_started`), an all-time
+control beside every windowed count. **300's arm A** — the twenty-line
+reproducibility run on this box's `BRAIN_DECISION_URL`, pre-registered in 300
+§3.1 — is untouched by this publish and still owed before the knob is
+recommended to Ryan.
+
+*(This section takes the file past the brief's 300 lines: gx10-2's eight
+sections already filled 285 and a results file is never rewritten to make room.
+The raw material is under `bench/303/` rather than here.)*

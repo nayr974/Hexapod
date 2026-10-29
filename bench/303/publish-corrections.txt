@@ -1,0 +1,59 @@
+# gx10-1, 303+300 publish, 2026-10-29. The four corrections, long form.
+# The results file carries a four-line summary; this is the detail.
+
+1. A GUESSED `source=` READ 0 ON ROWS THAT HOLD THE VALUE.
+   The first baseline query filtered `ledger` on `source='voice_marks'` -- a
+   name invented from the row-key prefix `MARKS_`, never read at the writer.
+   `turn_marks` rows are `source='gateway'`: 13,763 of them.
+   The consequences, all of them silent and all of them confirmatory:
+     - the stt_source / second_pass_reason / second_pass_bound censuses came
+       back EMPTY (0 rows), which reads identically to "the field is new"
+     - `streaming_chars=0` among second-pass turns came back 0 ALL-TIME,
+       where the true figure is 293
+     - "clips at the cap with no onset" came back 0 all-time, true figure 2
+   Two of those three zeros were the numbers the brief predicts as "must be 0"
+   AFTER the fix. A wrong instrument agreeing with the expected answer is the
+   one to distrust, and it nearly published.
+   CAUGHT BY: the same call carried an unfiltered `SELECT source, COUNT(*)
+   ... GROUP BY source` control, which printed `gateway|13763` two lines above
+   the zeros. Without that line in the same output there was no signal.
+   RULE IT BREAKS: read the path (and the source) at the WRITER; a census
+   whose filter is guessed reports a pool, not a population.
+
+2. I WAS HANDED A FALSE PREMISE AND COULD HAVE PUBLISHED IT.
+   The handover: "He is muted since 18:56:51Z, so expect ABSENT -- if so, say
+   ABSENT". The mute at 18:56:51.345Z is real, but `robot_action`
+   (source='console') records `unmute` at 2026-10-29T20:27:27.866Z, and
+   `turns` holds seven of his voice turns from 20:27:30.959Z to 20:29:02.865Z.
+   The mic was OPEN at the moment of the restart.
+   Had I reported "ABSENT because he is muted" the verdict would have been
+   right and its reason wrong -- and the open mic, which is the one fact that
+   decides whether the first rows are reachable tonight, would have gone
+   unreported.
+   DISCRIMINATOR: one query over `turns WHERE source IN ('voice','web')` --
+   his own filter, not `role='user'` -- taken BEFORE the restart rather than
+   after the conclusion was drafted.
+   RULE IT BREAKS: verify the mechanism, not the conclusion; a premise's
+   version is read where it lives.
+
+3. A .pyc FILE MTIME WAS NOT SUFFICIENT.
+   `mind/becoming.py` and `mind/taste.py` have __pycache__ mtimes of
+   20:19:15Z, which is BEFORE the brain child started at 20:39:59Z. The
+   handover's own rule says such a .pyc must then be shown newer than its
+   source or it proves nothing -- both are (source 18:53:28Z) -- but "newer
+   than source" by FILE mtime is still a proxy. What CPython actually
+   validates is the source mtime and size written into the .pyc header.
+   Read: embedded 1793300008/72193 and 1793300008/26699, equal to each
+   source's own st_mtime/st_size. Only that read settles it.
+
+4. `jobs.mind_taste` READS `success` ON A JOB THAT CANNOT FIRE.
+   last_start=2026-10-29T20:30:00.060Z, last_status=success,
+   wall_cap_s=120.0. All three are the PRE-300 unconditional registration's,
+   written by a child that no longer exists. 300 sets the cap to 60, so the
+   120.0 is itself the proof the new child never re-registered the job.
+   I read this row first and had to discard it: the knob's state is
+   /health.mind.jobs.registered (20 jobs, mind_taste absent), which is
+   downstream of the knob, whereas the jobs row is downstream of a dead child.
+   Tested as a prediction rather than asserted: the cron is `*/15 6-22 * * *`,
+   so an armed job fires at 20:45:00Z. Watcher samples at 20:45:02Z and after:
+   the row never moved.

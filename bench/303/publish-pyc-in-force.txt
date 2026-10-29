@@ -1,0 +1,17 @@
+brain.service ExecMainStartTimestamp=Thu 2026-10-29 20:39:59 UTC epoch=1793306399
+perception.service ExecMainStartTimestamp=Thu 2026-10-29 20:40:01 UTC epoch=1793306401
+brain/src/brain/app.py: pyc_mtime=20:39:59Z src_mtime=18:53:28Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [app.cpython-312.pyc]
+brain/src/brain/console/api.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [api.cpython-312.pyc]
+brain/src/brain/console/events.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [events.cpython-312.pyc]
+brain/src/brain/decision/questions.py: pyc_mtime=20:39:59Z src_mtime=18:53:28Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [questions.cpython-312.pyc]
+brain/src/brain/gateway_voice/marks.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [marks.cpython-312.pyc]
+brain/src/brain/gateway_voice/second_pass.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [second_pass.cpython-312.pyc]
+brain/src/brain/gateway_voice/session.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [session.cpython-312.pyc]
+brain/src/brain/mind_loop/loop.py: pyc_mtime=20:39:59Z src_mtime=18:53:28Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [loop.cpython-312.pyc]
+brain/src/brain/mind_loop/taste_verdict.py: pyc_mtime=20:39:59Z src_mtime=18:53:28Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [taste_verdict.cpython-312.pyc]
+brain/src/brain/row_keys.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [row_keys.cpython-312.pyc]
+brain/src/brain/turn/binder.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [binder.cpython-312.pyc]
+brain/src/brain/turn/engine.py: pyc_mtime=20:39:59Z src_mtime=20:34:04Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc<child [engine.cpython-312.pyc]
+mind/src/mind/becoming.py: pyc_mtime=20:19:15Z src_mtime=18:53:28Z pyc_newer_than_src=YES brain:pyc<child perception:pyc<child [becoming.cpython-312.pyc]
+mind/src/mind/taste.py: pyc_mtime=20:19:15Z src_mtime=18:53:28Z pyc_newer_than_src=YES brain:pyc<child perception:pyc<child [taste.cpython-312.pyc]
+perception/src/perception/row_keys.py: pyc_mtime=20:40:02Z src_mtime=18:53:28Z pyc_newer_than_src=YES brain:pyc>=child perception:pyc>=child [row_keys.cpython-312.pyc]

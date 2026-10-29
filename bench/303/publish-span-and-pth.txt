@@ -1,0 +1,51 @@
+# 303+300 publish on gx10-1, 2026-10-29. Raw instrument output.
+# Every figure below is MEASURED HERE on gx10-1 unless marked otherwise.
+
+## span
+previous live tree (brain child 3966080, started 2026-10-29T17:50:42Z): ef19b9d99
+this tree: 0be721b1430d3f746da278e715f14fe6ed5787e9
+all paths: 91   code paths: 23   production modules: 16
+
+## code paths (git diff --name-only ef19b9d99 0be721b14, minus bench/ docs/ *.md)
+brain/src/brain/app.py
+brain/src/brain/console/api.py
+brain/src/brain/console/events.py
+brain/src/brain/decision/questions.py
+brain/src/brain/gateway_voice/marks.py
+brain/src/brain/gateway_voice/second_pass.py
+brain/src/brain/gateway_voice/session.py
+brain/src/brain/mind_loop/loop.py
+brain/src/brain/mind_loop/taste_verdict.py
+brain/src/brain/row_keys.py
+brain/src/brain/turn/binder.py
+brain/src/brain/turn/engine.py
+console/index.html
+mind/src/mind/becoming.py
+mind/src/mind/taste.py
+perception/src/perception/row_keys.py
+tests/rules/test_302_phantom_turn_and_stolen_label.py
+tests/rules/test_303_no_turn_from_nothing.py
+tests/rules/test_decision_off_the_loop.py
+tests/rules/test_mind_loop.py
+tests/rules/test_mind_taste.py
+tests/rules/test_taste_verdicts.py
+tools/job_grid.py
+
+## .pth before the restart (20:37Z)
+_editable_impl_body.pth sha256=ecf7a632328ca39b bytes=33
+_editable_impl_brain.pth sha256=74a52cf07e20ad19 bytes=34
+_editable_impl_mind.pth sha256=30109e33ee9b1501 bytes=33
+_editable_impl_perception.pth sha256=52d413a589a5e3b7 bytes=39
+_virtualenv.pth sha256=69ac3d8f27e679c8 bytes=18
+PTH COUNT=5
+site-packages=/home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages
+  _editable_impl_body.pth sha256=ecf7a632328ca39b bytes=33
+  _editable_impl_brain.pth sha256=74a52cf07e20ad19 bytes=34
+  _editable_impl_mind.pth sha256=30109e33ee9b1501 bytes=33
+  _editable_impl_perception.pth sha256=52d413a589a5e3b7 bytes=39
+  _virtualenv.pth sha256=69ac3d8f27e679c8 bytes=18
+PTH COUNT=5
+brain.service: MainPID=4168946 comm=uv fds=11 threads=2 ExecMainStart=Thu 2026-10-29 20:39:59 UTC
+    child pid=4168949 comm=brain fds=30 threads=37
+perception.service: MainPID=4169069 comm=uv fds=11 threads=2 ExecMainStart=Thu 2026-10-29 20:40:01 UTC
+    child pid=4169137 comm=perception-tick fds=33 threads=65

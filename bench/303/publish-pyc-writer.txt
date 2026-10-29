@@ -1,0 +1,30 @@
+# Who wrote the .pyc: the strongest in-force reading available.
+# brain child 4168949 ExecMainStartTimestamp 2026-10-29 20:39:59 UTC = epoch 1793306399
+# Sources changed at 18:53:28Z (300's pull) and 20:34:04Z (303's pull), both AFTER the
+# previous child started at 17:50:42Z -- so the previous child's caches were stale and
+# the new child had to recompile on import.
+
+1793306399  2026-10-29 20:39:59.067850731 +0000  brain/src/brain/__pycache__/app.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.096455590 +0000  brain/src/brain/__pycache__/row_keys.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.149779971 +0000  brain/src/brain/turn/__pycache__/engine.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.295444005 +0000  brain/src/brain/turn/__pycache__/binder.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.306139617 +0000  brain/src/brain/gateway_voice/__pycache__/second_pass.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.315803483 +0000  brain/src/brain/mind_loop/__pycache__/loop.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.330155793 +0000  brain/src/brain/mind_loop/__pycache__/taste_verdict.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.331933445 +0000  brain/src/brain/decision/__pycache__/questions.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.335096413 +0000  brain/src/brain/gateway_voice/__pycache__/marks.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.344741943 +0000  brain/src/brain/gateway_voice/__pycache__/session.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.377348701 +0000  brain/src/brain/console/__pycache__/api.cpython-312.pyc
+1793306399  2026-10-29 20:39:59.385992628 +0000  brain/src/brain/console/__pycache__/events.cpython-312.pyc
+
+# All twelve carry mtime epoch 1793306399 -- the SAME SECOND the child started --
+# with distinct sub-second stamps in import order (app .067 -> binder .295 ->
+# second_pass .306 -> events .386). The running process wrote this bytecode.
+
+# The two mind/ caches, by contrast, were written at 20:19:15Z by an earlier
+# interpreter from the SAME source bytes (unchanged since 18:53:28Z), which is why
+# their headers match the current source and why the child reused them rather than
+# recompiling. Same conclusion, different route.
+1793305155  2026-10-29 20:19:15.106231853 +0000  mind/src/mind/__pycache__/taste.cpython-312.pyc
+1793305155  2026-10-29 20:19:15.115473280 +0000  mind/src/mind/__pycache__/becoming.cpython-312.pyc
+1793306402  2026-10-29 20:40:02.113395229 +0000  perception/src/perception/__pycache__/row_keys.cpython-312.pyc

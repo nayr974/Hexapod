@@ -298,3 +298,45 @@ the DONE line is that same absence at the restore end, not a failure.
 Pre-registration honoured: section 3 was written to this file before section
 4's numbers were taken, and the one disagreement with it (clause B2 passing by
 construction) is recorded in section 4 as it fell.
+
+## 11. gx10-1's publish line (2026-10-29)
+
+Published at the **one gated restart carrying 300 and 303 at
+2026-10-29T20:39:53.636Z**, gx10-1's clock; the full step line, the in-force
+instruments and the pid resolution are in results 303 §"gx10-1, step 4", which
+is the same restart. Span `ef19b9d99..0be721b14`, 23 code paths, brain child
+**3966080 → 4168949**, perception **3966262 → 4169137** (perception confirmed
+by its own `tick_started` at 20:40:05.246Z). `mind/becoming.py` and
+`mind/taste.py` are **in force** in pid 4168949: their `__pycache__` mtime
+(20:19:15Z) predates the child, so the **source mtime and size embedded in each
+`.pyc` header** were read instead and match each source exactly
+(`1793300008`/`72193`, `1793300008`/`26699`).
+
+**`BRAIN_MIND_TASTE_VERDICTS` IS OFF AND THE FIRST LIVE TICK WROTE NOTHING,
+BECAUSE THERE WAS NO FIRST LIVE TICK.** Read from the running child, not from a
+default: the name has **0 assignments in `brain.env`'s 460 lines** and is
+**absent from pid 4168949's environ**; `loop.py:384`'s `flag()` is the
+allowlist form over a `False` default. The knob's liveness is the constructor
+it gates, and the positive instrument is
+**`/health.mind.jobs.registered`: 20 jobs, `mind_taste` not among them** (nor
+among the 3 `superseded`), exactly as `loop.py`'s own comment predicted.
+Counts, all **0 since `brain_started` 20:40:00.339Z**: `mind_taste` ledger rows
+0 (all-time control 0), `opinions` rows 0 (control 50, last written
+08:45:00.270Z by the nightly), `state` keys matching `mind.taste*` **1** — the
+miner's cursor, unmoved.
+
+**The stale `jobs` row is the trap this landing creates, and it is recorded.**
+`jobs.mind_taste` still reads `last_start=2026-10-29T20:30:00.060Z`,
+`last_status=success`, `wall_cap_s=120.0` — the pre-300 **unconditional**
+registration, written by the child that died at this restart. Step 3 sets the
+cap to **60**, so `120.0` is itself proof the new child never re-registered it.
+A reader asking "is the verdict miner armed?" of that row gets `success` and is
+wrong; `/health` is the surface that answers. Tested as a prediction rather
+than asserted: `TASTE_CRON` is `*/15 6-22 * * *`, so an armed job fires at
+**20:45:00Z** — across all 24 watcher samples from 20:43:32Z to 20:57:02Z,
+which straddle that instant, the row never moved off
+`20:30:00.060Z | success | 120.0` (`bench/303/publish-watch-first-rows.txt`).
+
+**Arm A is still owed** (§9): the twenty-line reproducibility run on this box's
+`BRAIN_DECISION_URL`, pre-registered in §3.1, was not part of this publish and
+must precede any recommendation of the `brain.env` line to Ryan.
