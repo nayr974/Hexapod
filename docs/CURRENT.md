@@ -16,8 +16,10 @@ on Ryan's word (tokens).
   (the engine boot read tails past the power-cut line), 293 one-call TRACK
   play, 287, 284, 285 (Granite fp8 second pass, deadline 1,000 ms). ON ORIGIN,
   NOT IN FORCE: 289 (glances are arms), 295 step 1 (arm-ness is the writer's
-  field), 294 (quiet gate clause 2 reads the serve line by tail). Every brain
-  restart publishes them.
+  field), 294 (quiet gate clause 2 reads the serve line by tail), 296 (the
+  reply window waits for the robot's speech END; 94 s floor), 293 parts 1/3
+  (`play_key` by title). Every brain restart publishes them. 298 (the Makefile
+  test scrubs REPLAY_GATE and MAKEFLAGS) is IN FORCE for every receipt.
 - Known faults, measured: the robot's 30 s `unanswered` window closes before a
   long answer ends, so a quick reply of Ryan's is filed overheard (296, fix on
   gx10-2); Granite's clip is every mic frame since the previous final, up to
@@ -40,7 +42,9 @@ The mode is the classifier's (LIGHT or FULL; the reason line quoted in
 results); a receipt announces one line and takes `refs/push-take/receipt-<box>-
 <id>` on origin for its window; every push chain reads those refs; two greens:
 the push that unblocks the most held work goes first, the other re-receipts on
-the union. `make precheck` (247) is required to arm. 283 is on origin
+the union. `make precheck` (247) is required to arm. A take ref's ABSENCE
+reads both "not yet taken" and "released": a waiter watches the ref appear,
+then go; an announce that outlives a refused arm is retracted (gx10-2, 13:05Z). 283 is on origin
 (78e89fbb): the push gate remembers its pre-rebase base, and a LIGHT receipt on
 gx10-1 runs no replay. RULED 2026-10-29 12:40Z: the announce line is sent AFTER arming,
 so it carries the classifier's mode (`--hold-from` records it); "no mode
@@ -50,28 +54,24 @@ stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
 1. Results 289 part 4's per-budget census at the next restart.
-2. 298 (283's Makefile test inherits the receipt's exported `REPLAY_GATE=0`, so
-   EVERY LIGHT receipt on both boxes is red; fix in the test), pushed with 294
-   (code c2189fef) on one receipt.
-3. 292 step 1 (the storm's shape from the log) and step 4 (threads at
+2. 292 step 1 (the storm's shape from the log) and step 4 (threads at
    +1/+3/+6 h on the current child).
-4. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
+3. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
    on his turns).
-5. Publishes as gx10-2's landings arrive (one restart per batch; the step line
+4. Publishes as gx10-2's landings arrive (one restart per batch; the step line
    with span, `.pyc` reads, first rows): 289 + 295 + the play_key fix + 296 +
    297 together when ready.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-296 STEP 2 DONE (91629276; gates296a LIGHT, 16 paths): the reply window was anchored on the END of the robot's PREVIOUS reply and nothing told it a sentence had started, so during a long answer it expired mid-sentence; now the speaking predicate has a producer, no close reads the window while the robot speaks, and the length is `REPLY_WINDOW_S = max(30, 94.344)` s, the floor from his 10 measured reply gaps (4.4 to 29.7 s) against an empty band to 300 s (results 296's 7.2 part); the recorded exchange is refused pre-fix and taken post-fix. 293 parts 1 and 3 DONE (6d9bf6ab). Both ride gx10-1's next restart. BOTH BOXES HIT RYAN'S WEEKLY USAGE LIMIT about 05:45-06:50Z (agents killed after green receipts, before their pushes; reset 08:00Z; parents pushed the certified trees). 1. 297 step 2 (running): the `unanswered` window anchored on the robot's speech END, its
-   length a floor from his reply-gap distribution (results 296).
-2. 297 step 2: the second-pass clip starts at the streaming pass's speech
+1. 297 step 2 (running; a receipt before 298 landed refused at its first edge,
+   re-armed on 8b3fd434): the second-pass clip starts at the streaming pass's speech
    onset, the buffer reset at each final (results 297).
-3. 293's album leg (unblocked, 293's correction of 04:28Z): the one-call album
+2. 293's album leg (unblocked, 293's correction of 04:28Z): the one-call album
    walk makes `play_key`'s descent, records `offered`; artist play is `Shuffle`
    by title with the reply saying so.
-4. 295 step 2 (the glance budget), once results 289 part 4's census lands.
-5. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
+3. 295 step 2 (the glance budget), once results 289 part 4's census lands.
+4. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
 
 ## Open on Ryan
 

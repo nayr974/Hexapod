@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 13:31Z: gx10-1 DONE 298 + 294 (8b3fd434; LIGHT green, 2 gates): 283's Makefile test now scrubs the override on BOTH channels it travels by (the environment and MAKEFLAGS; results 298 part 1), so LIGHT receipts are green again on both boxes; 294 (clause 2 by tail) rides the next restart. gx10-2's first 297 receipt refused at its first edge because origin moved, its announce retracted; ruled: a take ref's absence has two meanings, a waiter watches it appear then go. OPEN ON RYAN: the 113 delete; names since Granite; the standing five.
+
 ## 2026-10-29 13:04Z: gx10-1's 294 re-receipt RED on one arm that is not 294's: 283's Makefile test runs a nested make, and make exports the LIGHT receipt's `REPLAY_GATE=0` into it, so the test reads 0 where it asserts the default 1. Every LIGHT receipt on both boxes reds until fixed (gx10-2 confirms). Brief 298 to gx10-1: the test runs its default call with the name removed from the environment; pushed with 294. OPEN ON RYAN: the 113 delete; names since Granite; the standing five.
 
 ## 2026-10-29 12:40Z: gx10-1 DONE 283 (78e89fbb; gates283b FULL green on the union, Tier A back): the push gate remembers its pre-rebase base; a LIGHT receipt on gx10-1 runs no replay. Ruled on gx10-1's section 7: the announce line goes out after arming and so carries the classifier's mode (CLAUDE.md clause). gx10-1 NOW 294 re-receipt, then 292 steps 1 and 4. OPEN ON RYAN: the 113 delete; names since Granite; the standing five.
