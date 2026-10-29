@@ -392,6 +392,26 @@ class FacultyRun:
 #: still owed"; `abandoned` is "it was owed for RETRY_MAX_ATTEMPTS and is now a gap
 #: its dependants can see". Both are distinct from `error`, which keeps its
 #: meaning: the leg ran, reached a model, and did not do its job.
+#:
+#: **TASK 305 WIDENS `abandoned` IN WORDS, NOT IN ROWS.** The sentence above
+#: is the NARROWER ORIGINAL CASE and is kept rather than replaced: it is what
+#: the walk writes, and it is the reason the second case below was visible as
+#: a difference at all. `abandoned` is TERMINAL AND NOT SUCCESS, and a leg
+#: reaches it two ways: EXHAUSTED BY ATTEMPTS (`abandon_exhausted`'s own
+#: walk; `abandoned_after` is a count) or RETIRED BY A ONE-OFF REPAIR that
+#: names its reason in a per-leg `abandoned_reason`. 249's repair did the
+#: second on 2026-10-29T20:30:28.583Z to two legs that predate 232 and were
+#: never offered once -- `nightly:becoming@2026-09-28` and
+#: `nightly:people@2026-09-12` -- so each carries `abandoned_after: 0`,
+#: `attempts_of`'s own reading written as an integer with the `attempts` key
+#: still ABSENT. A reader meeting `abandoned_after: 0` is not meeting a bug;
+#: the row's `abandoned_reason` says which repair retired it.
+#:
+#: **THERE IS NO `retired` STATE AND THIS DICT STAYS AT SIX WORDS.** The
+#: amendment that proposed a seventh was withdrawn (origin `f048d2d27`); the
+#: rows stay `abandoned` and `abandoned_reason` carries the difference. Of
+#: the 1,016 `nightly:%` legs read at the repair, 1,014 are `success` and
+#: these 2 are the whole of `abandoned`; the walk itself has never fired.
 STATUS = {DONE: "success", FAILED: "error", TIMEOUT: "timeout", SKIPPED: "skipped",
           DEFERRED: "deferred", ABANDONED: "abandoned"}
 
@@ -773,6 +793,38 @@ def abandon_exhausted(store: StoreLike, today: date, *, writer: str,
     night: the promotion and the offer read the same `attempts`, and doing
     them in the other order would spend a fourth attempt on a leg the bound
     had already retired.
+
+    **`abandoned` IS WIDER THAN THIS FUNCTION'S OWN PATH (305).** The first
+    line of this docstring -- "every leg that used its last offer" -- is the
+    NARROWER ORIGINAL CASE, kept and not replaced: it describes what this
+    walk writes, and keeping it is what makes the second case legible as a
+    widening rather than as the definition having always been loose. The
+    state as a whole is terminal and not success, reached either way:
+
+    * **EXHAUSTED BY ATTEMPTS** -- this walk. `abandoned_after` is a genuine
+      count (`attempts_of(row)`, at or above `max_attempts`) and
+      `abandoned_reason` reads "owed for N attempts and never completed".
+    * **RETIRED BY A ONE-OFF REPAIR** that names its reason in
+      `abandoned_reason`. 249's repair retired two legs this way on
+      2026-10-29T20:30:28.583Z -- `nightly:becoming@2026-09-28` (held call,
+      nothing answered) and `nightly:people@2026-09-12` (a real 904.6 s
+      timeout) -- both of which predate 232 and were NEVER OFFERED, 31 and 47
+      days outside both walks. `abandoned_after` is whatever `attempts_of`
+      returns, which for them is **0**: that function's DEFAULT for an absent
+      `attempts` key, written as an integer with the key still absent. So
+      `abandoned_after: 0` is not a count of spent offers and not a defect;
+      it is the reading, and the row's own `abandoned_reason` names the
+      repair, the ruling behind it and that leg's reading.
+
+    **THE ROWS STAY AND NO `retired` STATE EXISTS.** An amendment proposing
+    one landed twenty seconds after the write and was withdrawn (origin
+    `f048d2d27`): the definition moved, the rows did not, and nothing was
+    migrated. This function is unchanged by 305 -- it still retires only the
+    first case, and nothing in the tree writes the second (the repair is a
+    one-off under `bench/249/`). What changed is that `retryable`, `stamped`
+    and the dependants' gap view now have a definition that is true of every
+    row they will meet. (Planning's ruling of 2026-10-29; results 232's 6.2
+    note, results 249's 5.1, 5.2 and 9.2, brief 305.)
 
     Returns `{date: [faculty, ...]}` for what it retired, for the caller's log.
     """

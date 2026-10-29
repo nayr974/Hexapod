@@ -1,0 +1,114 @@
+=== 305 vocabulary census: every TRACKED spelling of the nightly abandoned state ===
+Thu Oct 29 08:42:22 PM UTC 2026
+
+population: git ls-files (NOT a disk walk)
+$ git ls-files | wc -l
+10397
+
+--- 1. the symbol: ABANDONED / DEFERRED, tracked, src trees + tools + tests (bench excluded by path) ---
+$ git ls-files '*.py' | grep -v '^bench/' | xargs grep -n 'ABANDONED' 
+body/src/body/shell/app.py:945:            #: assert on, or was ABANDONED before the flag was set -- and in
+body/src/body/shell/app.py:1179:        AND AN ABANDONED STEP MAY NOT EDIT ITS OWN VERDICT. This is the
+body/src/body/shell/app.py:1237:            #: Whatever an ABANDONED step produced after its verdict. Empty
+body/src/body/shell/app.py:1281:                "start pose: the ABANDONED %s step produced %s %.3fs AFTER its "
+body/src/body/shell/teardown.py:55:  3. AN OVERRUNNING STEP IS ABANDONED, NOT AWAITED. Each step runs on its
+body/src/body/shell/teardown.py:194:            f"ABANDONED on thread {thread}; {self.carry_on}"
+body/src/body/shell/teardown.py:338:        start assert start_pose: OVERRAN its 4.00s bound and was ABANDONED
+brain/src/brain/integrations/roon.py:412:BROWSE_ABANDONED = "abandoned"
+brain/src/brain/integrations/roon.py:413:BROWSE_STATES = (BROWSE_ANSWERED, BROWSE_RETRIED, BROWSE_ABANDONED)
+brain/src/brain/integrations/roon.py:1125:        """One of `BROWSE_STATES`. **ABANDONED WINS**: a call that was
+brain/src/brain/integrations/roon.py:1129:            return BROWSE_ABANDONED
+brain/src/brain/integrations/roon.py:3237:    "BROWSE_ABANDONED",
+brain/src/brain/tools/registry.py:228:                #: this True is a call that was ABANDONED at 2.5 s and only
+mind/src/mind/nightly.py:130:ABANDONED = "abandoned"
+mind/src/mind/nightly.py:416:          DEFERRED: "deferred", ABANDONED: "abandoned"}
+mind/src/mind/nightly.py:773:    if row.get("last_status") == STATUS[ABANDONED]:
+mind/src/mind/nightly.py:845:            if status in (STATUS[DONE], STATUS[ABANDONED]):
+mind/src/mind/nightly.py:856:            value["last_status"] = STATUS[ABANDONED]
+perception/src/perception/camera_recovery.py:1228:                "camera recovery: rung 1 ABANDONED before the stop -- the camera came "
+tests/body/test_shell_motion_wiring.py:698:# what the bounds are ON, and what an ABANDONED step may not do afterwards
+tests/body/test_shell_motion_wiring.py:727:                  ABANDONED ...          <- `pose: None` at this moment
+tests/body/test_shell_teardown.py:726:        "camera: OVERRAN its 3.00s bound and was ABANDONED on thread "
+tests/body/test_shell_teardown.py:743:        "start_pose: OVERRAN its 0.05s bound and was ABANDONED on thread "
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py:146:        n.ABANDONED: "abandoned",
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py:173:def test_BOTH_SITES_DEFINE_ABANDONED_AS_BOTH_CASES(store):
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py:242:    assert after["last_status"] == n.STATUS[n.ABANDONED]
+tests/rules/test_roon_adapter_against_the_library.py:607:    assert stopped_marks.state == roon.BROWSE_ABANDONED
+tests/rules/test_roon_adapter_against_the_library.py:825:    assert stopped.state == roon.BROWSE_ABANDONED
+tests/rules/test_roon_music_skill.py:639:    assert marks.row()[roon.BROWSE_STATE_KEY] == roon.BROWSE_ABANDONED
+
+--- 2. the literal string, tracked .py, bench excluded ---
+$ git ls-files '*.py' | grep -v '^bench/' | xargs grep -n '"abandoned"' 
+body/src/body/shell/teardown.py:246:            "abandoned": list(self.abandoned),
+brain/src/brain/integrations/roon.py:412:BROWSE_ABANDONED = "abandoned"
+brain/src/brain/scheduler/nightly.py:459:            out["abandoned"] = retired
+mind/src/mind/curiosity.py:120:CLOSED_STATUSES = ("archived", "abandoned", "resolved")
+mind/src/mind/curiosity.py:537:    counts = {"decayed": 0, "abandoned": 0, "over_cap": 0}
+mind/src/mind/curiosity.py:557:        counts["abandoned"] += 1
+mind/src/mind/nightly.py:130:ABANDONED = "abandoned"
+mind/src/mind/nightly.py:416:          DEFERRED: "deferred", ABANDONED: "abandoned"}
+mind/src/mind/residents.py:676:        if row.get("status") in ("archived", "abandoned", "resolved"):
+mind/src/mind/residents.py:706:        if row.get("status") in ("archived", "abandoned", "resolved"):
+tests/rules/test_289_the_robots_own_glances_are_arms.py:115:            if r.get("status") not in ("archived", "abandoned", "resolved")]
+tests/rules/test_295_a_glance_has_its_own_budget.py:68:            if r.get("status") not in ("archived", "abandoned", "resolved")]
+tests/rules/test_295_a_glance_has_its_own_budget.py:421:            if status_of(store, key) in ("archived", "abandoned"):
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py:146:        n.ABANDONED: "abandoned",
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py:149:        "abandoned", "deferred", "error", "skipped", "success", "timeout"]
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py:273:    assert counts["abandoned"] == 2, counts
+tests/rules/test_mind_curiosity.py:328:    for k in ("decayed", "abandoned", "over_cap"):
+tests/rules/test_mind_curiosity.py:349:    assert rows[0]["decayed"] == 0 and rows[0]["abandoned"] == 0
+tests/rules/test_mind_curiosity.py:364:    assert row["abandoned"] == 1, row
+tests/rules/test_nightly_retry.py:266:    assert row["last_status"] == "abandoned"
+tools/arm_expiry_repair.py:84:CLOSED = ("archived", "abandoned", "resolved")
+
+--- 3. the two row fields, every tracked file of any type ---
+$ git ls-files | xargs grep -ln 'abandoned_after\|abandoned_reason'
+bench/249/apply-20261029T2032Z.txt
+bench/249/dry-run-20261029T2025Z.txt
+bench/249/dryrun-archive-20261029T2029Z.txt
+bench/249/readback-20261029T2033Z.txt
+bench/249/repair_frozen_legs.py
+docs/CURRENT.md
+docs/HANDOFF-PLANNING-SESSION.md
+docs/architecture/personality.md
+docs/results/232-the-one-nightly-leg-that-needs-the-model-waits-for-it-and-tries-again.md
+docs/results/249-the-nightly-s-retry-has-three-quantities-under-one-name.md
+docs/tasks/305-abandoned-widened-in-words.md
+mind/src/mind/nightly.py
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py
+tests/rules/test_nightly_retry.py
+
+--- 4. the word in docs/ outside results/ and tasks/ ---
+$ git ls-files 'docs/*.md' | grep -v 'docs/results/\|docs/tasks/' | xargs grep -n 'abandoned'
+docs/CURRENT.md:88:3. 249 CLOSED on gx10-1's side: both legs written `abandoned` at 20:30:28Z on
+docs/CURRENT.md:89:   the first ruling, each with its `abandoned_reason`; the amendment (a
+docs/CURRENT.md:98:1. 305 (small, first): `abandoned`'s definition widened in words to cover a
+docs/HANDOFF-PLANNING-SESSION.md:9:## 2026-10-29 20:33Z: 249's repair ran at 20:30:28Z on the first ruling (both legs `abandoned`, reasons written) before the amendment reached gx10-1; RULED the rows 
+docs/HANDOFF-PLANNING-SESSION.md:11:## 2026-10-29 20:30Z: gx10-2 DONE 303 (c4eefffe6, LIGHT green): no turn from nothing, a 10 s bound on clips with no onset (a margin, n=2), the console renders the b
+docs/HANDOFF-PLANNING-SESSION.md:13:## 2026-10-29 20:27Z: gx10-1 PUSHED 249's data half (4295235d0): only one leg is `error`, '39 of 42' is 39 of 50, the abandon path has NEVER fired (0 abandoned, 0 d
+docs/HANDOFF-PLANNING-SESSION.md:95:## 2026-10-26 05:23Z: gx10-2 DONE 287 (22e3ce0f, LIGHT green): a search browse the core is still answering is re-issued once (the library discards the abandoned ans
+docs/HANDOFF-PLANNING-SESSION.md:483:## 2026-10-22 08:32Z: gx10-1's ITEM 0 AND THREE READS (its report, 08:3xZ). THE BOX REBOOTED at 08:15:25Z to 08:16:32Z, a clean local power-off by `journalctl --li
+docs/HANDOFF-PLANNING-SESSION.md:563:## 2026-10-19 11:33Z: 225 DONE AND THE 225/227/229 RECORDS ON ORIGIN (gx10-1, 7ea5bf4a, tree 631ea8b9, 11:29:53Z; four docs-only commits rebased onto gx10-2's 232 
+docs/HANDOFF-PLANNING-SESSION.md:565:## 2026-10-19 11:30Z: 232 DONE (gx10-2; origin b136ea96 with results 232 and the 7.3 rows; gates232 LIGHT green on 19c8cb19, 9,545 passed plus 14 skipped reconcile
+docs/HANDOFF-PLANNING-SESSION.md:567:## 2026-10-19 10:48Z: 232 BUILDING ON gx10-2 (rebased on 8d8be5d3 at 09:23Z, not blocked), ITS DESIGN SETTLED AT ONE SEAM: no `Faculty` field (superseding gx10-2's
+docs/HANDOFF-PLANNING-SESSION.md:579:## 2026-10-19 06:09Z: 223 DONE (gx10-2: 6e261f29 the task, gates223 LIGHT green at 9,419 plus 14; d85ac294 results section 7; f7fbc3d5 7.2 amended after gx10-1's p
+docs/HANDOFF-PLANNING-SESSION.md:867:## 2026-10-16 10:01Z: 191 ON ORIGIN AND THE 191+195+197 RESTART PUBLISHED (gx10-1, 09:51:40Z; brain_started 09:51:41.731Z, previous 02:11:50.155Z; pid 2538639; /he
+docs/HANDOFF-PLANNING-SESSION.md:933:## 2026-10-16 02:30Z: CORRECTION (gx10-1's own, within the half hour): THE NEXT DECAY PASS DID NOT CARRY A NON-ZERO over_cap. The second pass after the restart rea
+docs/HANDOFF-PLANNING-SESSION.md:935:## 2026-10-16 02:28Z: gates190c GREEN AND THE GATED RESTART CARRIED 189, 190 AND 192 (gx10-1). Receipt end 01:59:25Z, sum-of-exits 0 over 5 gates on HEAD eb8315d6 
+docs/HANDOFF-PLANNING-SESSION.md:1171:## 2026-10-13 22:09Z: 166 BUILT ON gx10-2 AND ONE RULING TAKEN: A DEFERRED D2 ANSWER HAD NOTHING TO RECEIVE IT. bid.py:422-423 removes a due act from `_pending` i
+docs/HANDOFF-PLANNING-SESSION.md:2645:## 2026-09-25 03:07Z: TASK 104 PART A (gx10-1, a26100af) CHANGES THE TASK. THE GENERATOR OF THE PROMISE WITHOUT A CALL IS OUR OWN PROMPT: TOOLS.md:150-153 orders 
+docs/HANDOFF-PLANNING-SESSION.md:5895:whether Tier B abandoned the decode needs gx10-2's counters per
+docs/HANDOFF-PLANNING-SESSION.md:8771:build with nobody on a clock was announced and abandoned. So each
+docs/HANDOFF-PLANNING-SESSION.md:10701:not a motion); worse, the abandoned thread carried on, reached neutral
+docs/HANDOFF-PLANNING-SESSION.md:10704:abandoned meant unsupervised, not stopped. 0.5.1 building: the client
+docs/HANDOFF-PLANNING-SESSION.md:17505:   deletable. 246 DONE (code 3d41afef, results 44fbbe8a; gates246 FULL on the second receipt, 10,489 passed / 15 skipped / 1 xfailed, test-clock OK at three offs
+docs/architecture/personality.md:570:next window for up to three days, then abandoned with the count, so a bad
+docs/architecture/personality.md:853:| 6.2 | curiosity | LIVE | cannot act above rung 1 by its value scale. **195's DECAY ROW IS LIVE AND HAS APPEARED, 2026-10-16T09:56:41.784Z** (gx10-1, from the 09:
+docs/architecture/personality.md:859:| 7.3 | a failed nightly leg is retried for the same date | LIVE | **232 IS LIVE from 2026-10-19T16:35:36Z (gx10-1's gated ordered restart; `b136ea96` is an ancest
+docs/architecture/personality.md:865:| 9 | Roon play | LIVE | **PAIRED AND LIVE 2026-10-17 23:59Z** (gx10-1; Ryan's Enable click at 23:56Z, the token saved 0600, a brain-only restart under the quiet g
+docs/rules/body-motion.md:159:| `ConfusedShakeVoice` | `YAW_FREQ_HZ 1.8`, `N_CYCLES 2.0` → `TOTAL_S 1.11 s`; yaw amplitude `1.1` at weight `3.0`; antennas `1.2` @`1.25 Hz` weight `0.7`; roll `0.45` 
+docs/rules/mind-faculties.md:464:| Budgets | durable `ACTIVE_CAP=8`; reflective (`loom-`, `reverie-`, `preoccupation-` ids) `REFLECTIVE_CAP=10`; ephemeral `EPHEMERAL_CAP=10`; each sorted by salience, 
+docs/rules/mind-faculties.md:466:| Ephemeral | spike to 0.95, half-life 2700 s, abandoned after 10800 s untouched; promoted to durable at 2 spikes | `curiosity.py:42-46,569-573` | promote 3→2 on 202
+docs/rules/mind-faculties.md:483:| Caps and staleness | 5 active (stalest paused beyond); active untouched >14 d → paused; >45 d → abandoned; `ongoing` horizon multiplies both by 3 | `goals.py:38-
+docs/rules/sev-detector.md:303:The commit is `4d797ad` (2026-06-24 09:12:35 -0700), `cleanup: remove abandoned event_ledger
+docs/rules/sev-detector.md:308:> abandoned (**"anchoring rich SEV to weak pose is backwards"**) and superseded by

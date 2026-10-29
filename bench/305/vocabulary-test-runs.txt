@@ -1,0 +1,51 @@
+=== 305: the vocabulary test, seen to fail before it is trusted ===
+box gx10-2 (America/Vancouver); this box's clock, same call:
+Thu Oct 29 08:41:48 PM UTC 2026
+Thu Oct 29 01:41:48 PM PDT 2026
+tree under test: a3ddec683017cef09380642a5ea48ebcf8ce4007 + the uncommitted 305 edit
+PYTHONPATH=/home/ryan/build/wt-269/brain/src:/home/ryan/build/wt-269/perception/src:/home/ryan/build/wt-269/mind/src:/home/ryan/build/wt-269/body/src
+UV_PROJECT_ENVIRONMENT=/home/ryan/repos/Hexapod/.venv  UV_NO_SYNC=1
+mind.nightly blob (305 words):   1e1e2e413736b70618c9cb29cc3b4e377f6ae8fc
+
+--- ARM 1: PRE-305 nightly.py (git checkout -- the file), the planted red ---
+mind.nightly blob (pre-305):     c52ea8e8ed9c3dd6a87542cee9d1c4fdce1acdbc
+$ uv run --no-sync pytest tests/rules/test_305_abandoned_covers_a_repaired_leg.py -m 'not live' -p no:randomly
+phrases = ('used its last offer', 'narrower original case', 'exhausted by attempts', 'retired by a one-off repair', 'abandoned_reason', 'never offered', ...)
+where = "abandon_exhausted's docstring"
+
+    def _needs(text: str, phrases: tuple[str, ...], where: str) -> None:
+        missing = [p for p in phrases if p.lower() not in text.lower()]
+>       assert not missing, f"{where} no longer names: {missing}"
+E       AssertionError: abandon_exhausted's docstring no longer names: ['narrower original case', 'exhausted by attempts', 'retired by a one-off repair', 'abandoned_reason', 'never offered', 'attempts_of', 'terminal and not success']
+E       assert not ['narrower original case', 'exhausted by attempts', 'retired by a one-off repair', 'abandoned_reason', 'never offered', 'attempts_of', ...]
+
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py:170: AssertionError
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/rules/test_305_abandoned_covers_a_repaired_leg.py::test_BOTH_SITES_DEFINE_ABANDONED_AS_BOTH_CASES
+========================= 1 failed, 4 passed in 1.53s ==========================
+
+--- ARM 2: the 305 tree, restored ---
+mind.nightly blob (305 words):   1e1e2e413736b70618c9cb29cc3b4e377f6ae8fc
+$ uv run --no-sync pytest tests/rules/test_305_abandoned_covers_a_repaired_leg.py -m 'not live' -p no:randomly
+plugins: anyio-4.15.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 5 items
+
+tests/rules/test_305_abandoned_covers_a_repaired_leg.py .....            [100%]
+
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+============================== 5 passed in 0.36s ===============================
+
+--- the whole nightly set, both files, on the 305 tree ---
+$ uv run --no-sync pytest tests/rules/test_nightly_retry.py tests/rules/test_nightly_month.py tests/rules/test_305_abandoned_covers_a_repaired_leg.py -m 'not live' -p no:randomly
+  tests/rules/test_nightly_month.py:214: PytestWarning: The test <Function test_a_faculty_that_finishes_in_time_is_unaffected> is marked with '@pytest.mark.asyncio' but it is not an async function. Please remove the asyncio mark. If the test is not marked explicitly, check for global marks applied via 'pytestmark'.
+    def test_a_faculty_that_finishes_in_time_is_unaffected(store):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+======================= 43 passed, 5 warnings in 12.58s ========================
+
+NOTE: no store on this box. The fixture DB is tmp_path/nightly-305.db and is
+NEVER named hexapod.db; nothing here reads or writes the live brain store.
+Thu Oct 29 08:42:03 PM UTC 2026
