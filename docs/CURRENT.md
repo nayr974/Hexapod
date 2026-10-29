@@ -82,10 +82,7 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 306's arm A' selection: twenty VERDICT-BEARING lines of the robot's by a
-   stated keyword screen (the spread twenty all read `neither`, results 300's
-   13 part), exported as `bench/300/store-lines-verdicts.json`, ids to gx10-2.
-2. 307: the first clause of a conversation block pays a cold connection to the
+1. 307: the first clause of a conversation block pays a cold connection to the
    speech engine (299's piece a: `first` p95 341 ms against `later` 14 ms);
    read the client and httpx's idle expiry, measure on his turns, fix in a
    worktree; publishes in tomorrow's restart.
@@ -105,7 +102,9 @@ before arming" binds the brief, not the announce.
    `where` carries `speech_outcome='spoken'`, `spoken_ms>0` and the live
    session; `spoken_text`'s dead `meta` branches removed). Before the knob is
    offered to Ryan. Its amendment: arm A' rerun on gx10-1's verdict-bearing
-   twenty (the spread twenty all read `neither`; the positive control 6 of 6).
+   twenty (da3cb0dd: verdicts are 3.6% of the robot's speech, 88 of 2,446; nine
+   of the twenty are named in advance as plainly verdict-bearing, so an
+   all-`neither` rerun reads on the classifier, not the sample).
 2. 308: the census control bound is a space-stamped `datetime()` (every control
    16% too wide, 942 for 812); `window_cost.py` gains the tier clause.
 
