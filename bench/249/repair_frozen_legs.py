@@ -24,9 +24,7 @@ import os
 import sqlite3
 import sys
 
-DB = os.path.expanduser("~/.local/share/hexapod/hexapod.db")
-RO_URI = f"file:{DB}?mode=ro"
-RW_URI = f"file:{DB}"
+LIVE_DB = os.path.expanduser("~/.local/share/hexapod/hexapod.db")
 BUSY_TIMEOUT_MS = 5000
 
 #: Named LITERALLY, never matched by pattern. These two keys are the whole
@@ -34,6 +32,27 @@ BUSY_TIMEOUT_MS = 5000
 LEGS = ("nightly:becoming@2026-09-28", "nightly:people@2026-09-12")
 
 WRITER = "mind.nightly.repair249"
+
+#: THE RULING, 2026-10-29T20:27Z, planning, on origin at `fedf75064`
+#: (`docs/CURRENT.md`, gx10-1 queue item 2). Verbatim: "both legs retire by
+#: PRODUCTION's own `abandoned` row shape (`abandoned_after` as `attempts_of`
+#: returns it, no invented `attempts` field), each with its own
+#: `abandoned_reason` naming the repair, this ruling and its reading ('held',
+#: nothing answered, becoming@2026-09-28; real 904.6 s timeout,
+#: people@2026-09-12); no re-offer".
+RULING = "the planning session's ruling of 2026-10-29T20:27Z (origin fedf75064)"
+
+#: Per leg, because the ruling says each row carries ITS OWN reading and
+#: production's generic text would be false here: these legs never spent
+#: three offers, they were never offered at all.
+REASON_READING = {
+    "nightly:becoming@2026-09-28":
+        "the gateway HELD the call and no model ever answered "
+        "(outcome.error 'held', 369 ms at the scheduled 08:45Z grid)",
+    "nightly:people@2026-09-12":
+        "a real 904.6 s timeout against a 900 s cap (exit -15), work a model "
+        "may have been doing",
+}
 
 
 def _mind():
@@ -57,7 +76,7 @@ def read_leg(conn: sqlite3.Connection, key: str) -> dict | None:
     if row is None:
         return None
     cols = [d[0] for d in cur.description]
-    out = dict(zip(cols, row))
+    out = dict(zip(cols, row, strict=True))
     out["after_guards"] = json.loads(out["after_guards"] or "{}")
     return out
 
@@ -100,6 +119,22 @@ def proposed(row: dict, state: str, n) -> dict:
         guards["abandoned_reason"] = (
             f"owed for {n.RETRY_MAX_ATTEMPTS} attempts and never completed; "
             f"last status {status_before}")
+    elif state == "abandoned-ruled":
+        #: THE RULED STATE. Production's shape exactly: `abandoned_after` is
+        #: whatever `attempts_of` returns -- 0 on these legs, written as 0 and
+        #: NOT dressed up as a count -- and no `attempts` key is invented.
+        #: Only `abandoned_reason` differs from the walk's, because the walk's
+        #: text ("owed for 3 attempts and never completed") would be FALSE
+        #: here: these legs were never offered once.
+        guards["abandoned_after"] = n.attempts_of(row)
+        guards["abandoned_reason"] = (
+            f"retired by 249 step 2's data repair on {RULING}; frozen at "
+            f"{status_before} since {row['ts']}, outside every retry and "
+            f"abandon walk ({n.RETRY_LOOKBACK_DAYS}/"
+            f"{n.ABANDON_LOOKBACK_DAYS} days) so never offered and never "
+            f"retired; the leg's own reading: {REASON_READING[row['key']]}; "
+            f"abandoned_after is attempts_of's reading and the `attempts` key "
+            f"was ABSENT, not 0")
     elif state == "abandoned-with-attempts":
         #: The brief's wording ("retired as `abandoned` with `attempts`
         #: written"). Differs from production in one field: `attempts` is
@@ -118,20 +153,40 @@ def proposed(row: dict, state: str, n) -> dict:
             "last_status": n.STATUS[n.ABANDONED]}
 
 
+def _pv(guards: dict, name: str) -> str:
+    """PRESENT with the value, or ABSENT -- never a default standing in."""
+    if name in guards:
+        return f"PRESENT {guards[name]!r}"
+    return "ABSENT (no key)"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--state", choices=("abandoned-production",
+    ap.add_argument("--state", choices=("abandoned-ruled",
+                                        "abandoned-production",
                                         "abandoned-with-attempts"))
+    #: The place acted on is an ARGUMENT, and the resolved path is printed
+    #: beside the handed one: the ruling's order is "dry run against the
+    #: ARCHIVE first, then --apply against the live store", so the two runs
+    #: must differ in a value the record can see.
+    ap.add_argument("--db", default=LIVE_DB,
+                    help="the store to act on; defaults to the live one")
     args = ap.parse_args()
+    db = os.path.abspath(os.path.expanduser(args.db))
+    ro_uri, rw_uri = f"file:{db}?mode=ro", f"file:{db}"
     print(f"argv = {sys.argv}")
-    print(f"db   = {DB}")
+    print(f"db   handed {args.db!r}")
+    print(f"db   resolved {db}  ({os.stat(db).st_size} bytes)")
+    print(f"db   IS THE LIVE STORE: {db == os.path.abspath(LIVE_DB)}")
+    if args.apply and db != os.path.abspath(LIVE_DB):
+        raise SystemExit("REFUSED: --apply is for the live store only")
     if not args.dry_run and not args.apply:
         raise SystemExit("pass --dry-run or --apply")
 
     n = _mind()
-    ro = sqlite3.connect(RO_URI, uri=True)
+    ro = sqlite3.connect(ro_uri, uri=True)
     rows = {k: read_leg(ro, k) for k in LEGS}
     for k in LEGS:
         presence_print(k, rows[k], n)
@@ -159,12 +214,12 @@ def main() -> int:
 
     if not args.apply:
         print("\nDRY RUN ONLY. Nothing written. The target's mtime is the proof:")
-        print(f"  mtime = {os.stat(DB).st_mtime_ns}")
+        print(f"  mtime = {os.stat(db).st_mtime_ns}")
         ro.close()
         return 0
 
     #: ---- the write arm ----------------------------------------------------
-    rw = sqlite3.connect(RW_URI, uri=True, timeout=BUSY_TIMEOUT_MS / 1000.0)
+    rw = sqlite3.connect(rw_uri, uri=True, timeout=BUSY_TIMEOUT_MS / 1000.0)
     rw.execute(f"pragma busy_timeout = {BUSY_TIMEOUT_MS}")
     got = rw.execute("pragma busy_timeout").fetchone()[0]
     print(f"\nbusy_timeout requested {BUSY_TIMEOUT_MS} ms, reported {got} ms")
@@ -197,7 +252,8 @@ def main() -> int:
                 print(f"WROTE {k}")
     except sqlite3.OperationalError as exc:
         rw.close()
-        raise SystemExit(f"STOP: the write could not be taken cleanly: {exc}")
+        raise SystemExit(
+            f"STOP: the write could not be taken cleanly: {exc}") from exc
 
     print("\n=== READ BACK, by the same literal keys ===")
     for k in LEGS:
@@ -206,9 +262,10 @@ def main() -> int:
         print(f"\n--- {k} ---")
         print(f"  last_status   BEFORE {b['last_status']!r}  AFTER {after['last_status']!r}")
         for name in ("attempts", "abandoned_after", "abandoned_reason"):
-            bp = "PRESENT " + repr(b["after_guards"][name]) if name in b["after_guards"] else "ABSENT"
-            ap_ = "PRESENT " + repr(after["after_guards"][name]) if name in after["after_guards"] else "ABSENT"
-            print(f"  after_guards.{name:<16} BEFORE {bp}   AFTER {ap_}")
+            bp = _pv(b["after_guards"], name)
+            ap_ = _pv(after["after_guards"], name)
+            print(f"  after_guards.{name:<16} BEFORE {bp}")
+            print(f"  after_guards.{name:<16} AFTER  {ap_}")
         print(f"  updated_at    BEFORE {b['updated_at']}  AFTER {after['updated_at']}")
         print(f"  writer        BEFORE {b['writer']}  AFTER {after['writer']}")
     rw.close()

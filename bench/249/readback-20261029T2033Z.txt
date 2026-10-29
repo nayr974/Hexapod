@@ -1,0 +1,36 @@
+=== SECOND ROUTE: fresh read-only sqlite3 connection, 2026-10-29T20:30:51Z ===
+              key = nightly:becoming@2026-09-28
+      last_status = abandoned
+       updated_at = 2026-10-29T20:30:28.583Z
+           writer = mind.nightly.repair249
+  abandoned_after = 0
+          af_type = integer
+attempts_presence = 
+
+              key = nightly:people@2026-09-12
+      last_status = abandoned
+       updated_at = 2026-10-29T20:30:28.583Z
+           writer = mind.nightly.repair249
+  abandoned_after = 0
+          af_type = integer
+attempts_presence = 
+(attempts_presence blank = NULL = still ABSENT, as the ruling requires)
+
+=== the population after the repair, with its all-time control ===
+success|1014
+abandoned|2
+total nightly legs: 1016
+ONLY these two rows moved -- rows whose writer is the repair:
+2|nightly:people@2026-09-12 | nightly:becoming@2026-09-28
+
+=== DRIVE THE PRODUCTION PREDICATES against the repaired rows ===
+  nightly:becoming@2026-09-28
+    last_status        = 'abandoned'  (== STATUS[ABANDONED]: True)
+    attempts_of(row)   = 0   abandoned_after = 0
+    retryable()        = False   <-- must be False: abandoned is terminal
+    stamped() success? = False   <-- must be False: the GAP stays visible to /health.nightly and digest.gaps
+  nightly:people@2026-09-12
+    last_status        = 'abandoned'  (== STATUS[ABANDONED]: True)
+    attempts_of(row)   = 0   abandoned_after = 0
+    retryable()        = False   <-- must be False: abandoned is terminal
+    stamped() success? = False   <-- must be False: the GAP stays visible to /health.nightly and digest.gaps

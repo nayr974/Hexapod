@@ -298,3 +298,117 @@ candidates and 5.2's reading that neither row can be re-classified from
 itself. `bench/249/repair_frozen_legs.py --state <name> --apply` then runs
 with every guard above proven, the archive taken and nothing in the store
 moved.
+
+## 9. Both rows are `abandoned`, written 20:30:28.583Z, and they stay
+
+**Sections 5 and 8 are superseded by this one, left standing as the record of
+why the stop happened.** Three rulings landed inside four minutes, so the
+sequence is the record, past tense, on gx10-1's clock:
+
+1. **20:27Z, `fedf75064`** -- planning ruled `abandoned` in production's own
+   row shape.
+2. **20:30:28.583Z** -- `--apply` wrote it. Both legs `abandoned`.
+3. **~20:30:48Z, `013756512`** -- planning amended the ruling to a separate
+   new terminal state `retired`, about twenty seconds after the write; the
+   amendment reached this session after the write had completed.
+4. **`f048d2d27`** -- that amendment is **WITHDRAWN**: "the rows stay, 305
+   widens the definition". Brief 305 widens `abandoned`'s definition in
+   `nightly.py`'s own words instead, keeping the narrower original text as
+   the first case. **There is no migration.**
+
+Two independent read-only readings of the same two stamps agree exactly --
+gx10-1's at 20:31:39Z, the orchestrator's at 20:31:20Z: `abandoned`,
+`updated_at` 2026-10-29T20:30:28.583Z, `abandoned_after` 0, `attempts`
+ABSENT, `writer` `mind.nightly.repair249`, against a control of 1,016
+`nightly:%` keys. **Nothing was reverted and nothing re-repaired**: a revert
+of a write nobody has read is still a second write.
+
+### 9.1 What the two rows hold, before and after
+
+Written on `fedf75064`, quoted from origin: "both legs retire by PRODUCTION's
+own `abandoned` row shape (`abandoned_after` as `attempts_of` returns it, no
+invented `attempts` field), each with its own `abandoned_reason` ... no
+re-offer". Applied as given, order kept: dry run against the **archive**
+first (sha256 re-verified in the same call), then `--apply` against the live
+store. Raw: `bench/249/apply-20261029T2032Z.txt`,
+`bench/249/readback-20261029T2033Z.txt`.
+
+| | `nightly:becoming@2026-09-28` | `nightly:people@2026-09-12` |
+|---|---|---|
+| `last_status` | `error` -> **`abandoned`** | `timeout` -> **`abandoned`** |
+| `after_guards.attempts` | ABSENT -> **ABSENT** (none invented) | ABSENT -> **ABSENT** |
+| `after_guards.abandoned_after` | ABSENT -> **`0`** (`json_type` integer) | ABSENT -> **`0`** (integer) |
+| `updated_at` | `2026-09-29T08:45:00.773Z` -> `2026-10-29T20:30:28.583Z` | `2026-09-13T09:01:03.013Z` -> `2026-10-29T20:30:28.583Z` |
+| `writer` | `mind.nightly` -> `mind.nightly.repair249` | same |
+
+`after_guards.abandoned_reason` was ABSENT on both and after the write holds
+one string each, quoted whole in `bench/249/apply-20261029T2032Z.txt`: it
+names the repair and `fedf75064`, the status and date each leg was frozen at,
+the leg's own reading (the gateway HELD the call and no model ever answered,
+369 ms at the scheduled 08:45Z grid / a real 904.6 s timeout against a 900 s
+cap, `exit -15`), and that `abandoned_after` is `attempts_of`'s reading
+because the `attempts` key was ABSENT, not 0. The walk's own generic text
+("owed for 3 attempts and never completed") was NOT used: it would be false
+here, which is the same reading the amendment later acted on.
+
+**Counts, and the write.** Dry run **2 of 2** named keys against the archive;
+the refusing invariant inside the script re-read the live count on the
+**write** connection before the first statement and printed `INVARIANT HELD:
+live 2 == dry run 2`. `busy_timeout` requested 5000 ms and **reported
+5000 ms**, with the brain (pid 3966077) writing throughout; taken cleanly, no
+retry. Reads `mode=ro`, never `Store.open`. **Nothing else moved, counted not
+asserted**: exactly **2** `jobs` rows carry `writer =
+'mind.nightly.repair249'` and they are these two by name; the population is
+1,016 `nightly:%` legs, **success 1,014, abandoned 2**, with `error` and
+`timeout` both 0 -- these two were the whole non-success population. Nothing
+deleted, nothing restarted. **The mechanism driven not inferred**: against
+the repaired rows `retryable()` returns **False** (abandoned is terminal;
+`retryable` refuses it by name) and `stamped()` **False**, so the gap stays
+visible to `/health.nightly` and `digest.gaps`.
+
+### 9.2 The docstring disagreement, and where it got fixed
+
+gx10-2, as 232's author, objected to `abandoned` on exactly these rows:
+`abandon_exhausted`'s docstring defines the state as "every leg that used its
+last offer", and these two were **never offered at all** (31 and 47 days
+outside both walks, section 6), so an `abandoned_after` of 0 is a false
+reading of that definition rather than a count. This was first recorded here
+as a discrepancy to write down; `013756512` accepted the objection as a new
+state and `f048d2d27` withdrew that, ruling instead that **the definition
+moves and the rows do not**. Brief 305 (gx10-2) widens `abandoned` in the
+code's own words to cover a leg retired by a named repair, keeping the
+narrower original text as the first case. So the disagreement is fixed at the
+docstring, not at the rows -- and `abandoned` does now carry two populations:
+legs the walk retired after spending three offers (still **none**; the walk
+has never fired) and two legs a ruling retired having spent none.
+`mind/src/mind/nightly.py` is gx10-2's side of this brief; nothing in it was
+edited here.
+
+### 9.3 The archive, as a fact about what exists
+
+No migration is owed and nothing is pending restore. What exists is this:
+`~/bench-archive/249/hexapod-249-pre-repair-20261029T201702Z.db`, sha256
+`9e38d4e321e0e6ccc68b294065a3e82e4f5a4f59d4afb699ee014ecd8ab3f2b9`,
+2,755,112,960 bytes, **holds the exact pre-repair state of both rows** --
+`error`/`timeout`, `abandoned_after` and `attempts` both ABSENT, the original
+`updated_at` and `writer` -- and was read back read-only AFTER the live
+write to confirm it (`bench/249/dryrun-archive-20261029T2029Z.txt`, which is
+also the archive dry run the ruling ordered first). `VACUUM INTO` makes a
+standalone database, so the copy did not move when the live rows did.
+`bench/249/repair_frozen_legs.py` takes `--state` and `--db` and refuses
+`--apply` against anything but the live store.
+
+**The `personality.md` 7.3 row is NOT annotated by this push**, and that is
+a decision rather than an omission. The brief's acceptance asks for it; the
+row's prose is the planning session's, which has been editing these records
+through the three rulings above and wrote 232's 6.2 superseded note itself.
+More to the point, **305 changes the vocabulary the row would describe** --
+`abandoned`'s definition widens in `nightly.py`'s own words -- so a row
+written tonight states a definition that is about to move. Recorded as owed
+to planning, after 305.
+
+**This file is 414 lines against CLAUDE.md's 300.** Said rather than cured:
+sections 5-8 are already on origin at `4295235d0` as the account of why the
+stop happened, and the rule against rewriting a published results row
+outranks the length rule. The full dry-run, apply and read-back output is in
+`bench/249/` and not reproduced here.

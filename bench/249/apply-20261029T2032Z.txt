@@ -1,0 +1,74 @@
+argv = ['bench/249/repair_frozen_legs.py', '--apply', '--state', 'abandoned-ruled']
+db   handed '/home/ryan/.local/share/hexapod/hexapod.db'
+db   resolved /home/ryan/.local/share/hexapod/hexapod.db  (2722627584 bytes)
+db   IS THE LIVE STORE: True
+mind.nightly.__file__ = /home/ryan/Repos/Hexapod/mind/src/mind/nightly.py
+  RETRY_MAX_ATTEMPTS   = 3
+  RETRY_LOOKBACK_DAYS  = 3
+  ABANDON_LOOKBACK_DAYS= 4
+  STATUS[ABANDONED]    = 'abandoned'
+
+--- nightly:becoming@2026-09-28 ---
+  ROW: PRESENT   last_status='error'  ts=2026-09-29T08:45:00.773Z  updated_at=2026-09-29T08:45:00.773Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='failed'
+  after_guards.target_date      PRESENT  value='2026-09-28'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='becoming'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+--- nightly:people@2026-09-12 ---
+  ROW: PRESENT   last_status='timeout'  ts=2026-09-13T09:01:03.013Z  updated_at=2026-09-13T09:01:03.013Z  writer=mind.nightly
+  after_guards.attempts         ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_after  ABSENT   (no key; NOT 0, NOT None)
+  after_guards.abandoned_reason ABSENT   (no key; NOT 0, NOT None)
+  after_guards.state            PRESENT  value='timeout'
+  after_guards.target_date      PRESENT  value='2026-09-12'
+  after_guards.cadence          PRESENT  value='nightly'
+  after_guards.faculty          PRESENT  value='people'
+  attempts_of(row) -> 0   <-- the FUNCTION'S READING; it is the DEFAULT when the key is ABSENT
+  retryable-by-attempts? 0 < 3 = True
+
+DRY RUN COUNT (rows this repair would touch) = 2  of 2 named keys
+
+=== WOULD WRITE to nightly:becoming@2026-09-28 (state=abandoned-ruled) ===
+  after_guards = {"abandoned_after": 0, "abandoned_reason": "retired by 249 step 2's data repair on the planning session's ruling of 2026-10-29T20:27Z (origin fedf75064); frozen at error since 2026-09-29T08:45:00.773Z, outside every retry and abandon walk (3/4 days) so never offered and never retired; the leg's own reading: the gateway HELD the call and no model ever answered (outcome.error 'held', 369 ms at the scheduled 08:45Z grid); abandoned_after is attempts_of's reading and the `attempts` key was ABSENT, not 0", "cadence": "nightly", "deps": ["opinions", "daily_digest"], "detail": "held", "ended": 1790671500.773899, "exit_code": 0, "faculty": "becoming", "ms": 369.0, "name": "becoming", "outcome": {"action": "comprehend", "date": "2026-09-28", "deadline_s": 301.2, "error": "held", "ok": false}, "priority": 2, "started": 1790671500.4047449, "state": "failed", "target_date": "2026-09-28", "tier": "a", "window": "01:45-04:45"}
+  last_status = abandoned
+  (+ updated_at = <now>, writer = 'mind.nightly.repair249'; every other column untouched -- Store.set semantics)
+
+=== WOULD WRITE to nightly:people@2026-09-12 (state=abandoned-ruled) ===
+  after_guards = {"abandoned_after": 0, "abandoned_reason": "retired by 249 step 2's data repair on the planning session's ruling of 2026-10-29T20:27Z (origin fedf75064); frozen at timeout since 2026-09-13T09:01:03.013Z, outside every retry and abandon walk (3/4 days) so never offered and never retired; the leg's own reading: a real 904.6 s timeout against a 900 s cap (exit -15), work a model may have been doing; abandoned_after is attempts_of's reading and the `attempts` key was ABSENT, not 0", "cadence": "nightly", "deps": ["becoming"], "detail": "timed out after 900s", "ended": 1789290063.013594, "exit_code": 124, "faculty": "people", "ms": 904617.0, "name": "people", "outcome": {"error": "timed out after 900s", "exit": -15}, "priority": 2, "started": 1789289158.3962073, "state": "timeout", "target_date": "2026-09-12", "tier": "a", "window": "01:45-04:45"}
+  last_status = abandoned
+  (+ updated_at = <now>, writer = 'mind.nightly.repair249'; every other column untouched -- Store.set semantics)
+
+busy_timeout requested 5000 ms, reported 5000 ms
+INVARIANT HELD: live 2 == dry run 2
+WROTE nightly:becoming@2026-09-28
+WROTE nightly:people@2026-09-12
+
+=== READ BACK, by the same literal keys ===
+
+--- nightly:becoming@2026-09-28 ---
+  last_status   BEFORE 'error'  AFTER 'abandoned'
+  after_guards.attempts         BEFORE ABSENT (no key)
+  after_guards.attempts         AFTER  ABSENT (no key)
+  after_guards.abandoned_after  BEFORE ABSENT (no key)
+  after_guards.abandoned_after  AFTER  PRESENT 0
+  after_guards.abandoned_reason BEFORE ABSENT (no key)
+  after_guards.abandoned_reason AFTER  PRESENT "retired by 249 step 2's data repair on the planning session's ruling of 2026-10-29T20:27Z (origin fedf75064); frozen at error since 2026-09-29T08:45:00.773Z, outside every retry and abandon walk (3/4 days) so never offered and never retired; the leg's own reading: the gateway HELD the call and no model ever answered (outcome.error 'held', 369 ms at the scheduled 08:45Z grid); abandoned_after is attempts_of's reading and the `attempts` key was ABSENT, not 0"
+  updated_at    BEFORE 2026-09-29T08:45:00.773Z  AFTER 2026-10-29T20:30:28.583Z
+  writer        BEFORE mind.nightly  AFTER mind.nightly.repair249
+
+--- nightly:people@2026-09-12 ---
+  last_status   BEFORE 'timeout'  AFTER 'abandoned'
+  after_guards.attempts         BEFORE ABSENT (no key)
+  after_guards.attempts         AFTER  ABSENT (no key)
+  after_guards.abandoned_after  BEFORE ABSENT (no key)
+  after_guards.abandoned_after  AFTER  PRESENT 0
+  after_guards.abandoned_reason BEFORE ABSENT (no key)
+  after_guards.abandoned_reason AFTER  PRESENT "retired by 249 step 2's data repair on the planning session's ruling of 2026-10-29T20:27Z (origin fedf75064); frozen at timeout since 2026-09-13T09:01:03.013Z, outside every retry and abandon walk (3/4 days) so never offered and never retired; the leg's own reading: a real 904.6 s timeout against a 900 s cap (exit -15), work a model may have been doing; abandoned_after is attempts_of's reading and the `attempts` key was ABSENT, not 0"
+  updated_at    BEFORE 2026-09-13T09:01:03.013Z  AFTER 2026-10-29T20:30:28.583Z
+  writer        BEFORE mind.nightly  AFTER mind.nightly.repair249
