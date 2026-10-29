@@ -499,6 +499,88 @@ the wrong one. (They were bare names in the commit that landed the code; that
 is this file's own fault, corrected in the docs commit that carries section
 3's step line.)
 
+### 3.4 THE EXCEPTION WAS RULED, VERIFIED HERE ON FOUR LEGS, AND THEN REFUSED AT THE PERMISSION BOUNDARY
+
+The planning session ruled clause 2 an explained exception -- the same ruling
+and the same evidence as 2026-10-26 06:44Z -- and required the box to verify it
+rather than take it on the ruling. **All four legs verified by me, read-only,
+and none of them relayed:**
+
+1. **The two runs sit inside gates280's outage window**, read from
+   `/home/ryan/bench-archive/280/gates280.log` and not taken from the message:
+
+   ```
+   :38  2026-10-26T03:34:24.600Z ######## TIER A OUTAGE START
+   :39    stop at 2026-10-26T03:34:24; state exited (...); TierA=000 (expect 000)
+   :43  2026-10-26T04:57:55.266Z docker start qwen38-flash
+   :44    TierA 200 after ~546s; serve-line read: --tail 3000 returned 3000 entries
+          covering 2026-10-26T02:01:40.617209151Z..2026-10-26T05:06:57.274894243Z;
+          last serve line 2026-10-26T05:06:56.590556448Z;
+          this start 2026-10-26T04:57:55.290192328Z
+   :46  2026-10-26T05:06:57.360Z ######## TIER A OUTAGE END (start_engine rc=0)
+   ```
+
+   The window is **[2026-10-26T03:34:24, 2026-10-26T05:06:56]** and runs 16872
+   (05:05:53.632Z) and 16874 (05:05:54.211Z) are inside it, 63 s before its end.
+
+   **AND THAT LOG IS A THIRD INDEPENDENT WITNESS FOR 288.** `four_gates.sh`'s
+   own serve-line read is `--tail 3000`, and it WORKED on this container on
+   2026-10-26 -- returning the serve line the quiet gate cannot see today. The
+   same question, the same container, two answers, decided by `--tail` against
+   `--since`. 288's fix is the read `four_gates.sh` was already doing.
+
+2. **Clause 2 is the ONLY shut clause**, re-read 2026-10-29T02:38:51Z: clauses
+   1, 3, 4 and 5 OPEN, shut-clause count 1, clause number 2.
+3. **No third run has appeared.** The engine-side set is still exactly
+   `16872,16874`; the other four ERROR rows in the window are `AmbientHeld`,
+   which the gate itself classifies "not engine-side". Live control in the same
+   call: the newest run of any state is 17199, FINAL, 2026-10-29T01:50:12.398Z.
+4. **The gate still says its serve-line read is unmeasured**, verbatim and
+   quoted here because a crossing is reasoned on the record or it is silent:
+
+   ```
+   CLAUSE 2  SHUT    no engine-side ERROR run since the engine last began serving
+       serve line: ABSENT (bounded on StartedAt)  [docker logs qwen38-flash]
+       bound       2026-10-26T04:57:55.290Z  (StartedAt (serve line ABSENT); clause 3
+                   answered 200, so the engine IS serving and a run older than the
+                   container cannot be evidence about it)
+       no 'Application startup complete' line. ... boot StartedAt..+3600s: 0 entries;
+       tail 4000 entries: 4000 entries 2026-10-29T00:48:22.108Z..2026-10-29T02:38:52.599Z;
+       wide StartedAt..now (the hole): 0 entries; HOLE 240626s ...; `--since` IS
+       CONTRADICTED on this container (0 entries over a window the tail read entries
+       inside), so an ABSENT serve line here is UNMEASURED, not a quiet engine
+   ```
+
+**SO THE EXCEPTION HOLDS AND THE RESTART STILL DID NOT HAPPEN, FOR A DIFFERENT
+REASON: `systemctl --user restart brain` WAS REFUSED AT THIS BOX'S PERMISSION
+BOUNDARY, classified `[Production Deploy]`.** The restart was chained to the
+four verifications in one statement, so nothing was acted on before they were
+read; the whole statement was denied.
+
+**That refusal is not a thing to route around and was not routed around.** The
+rule is that a permission denial stops the work and is surfaced, never retried
+by another route and never asked of a peer -- and a ruling from the planning
+session cannot grant it, because an agent's message is not the permission
+system. There are obvious second routes here (stop-then-start, or killing the
+child under `Restart=always`) and none was tried. **The publish is therefore
+owed to whoever holds that permission, which means Ryan or the planning
+session's own hand.**
+
+Everything that needs no permission is done, so the restart is one command
+with its paired reading already taken:
+
+- the live tree is at `f8a873b1`, clean, `make units-install` a no-op;
+- the baseline for the after-read is section 4A.2's last row, re-taken at
+  **2026-10-29T02:39:06.763Z**: subject pid 1139568 `Name=brain` (resolved by
+  `pgrep -P` from the `uv` launcher 1139542), **threads 369**, VmRSS 958,016 kB,
+  fd_total 47, 1 socket to the core's port, 24 TCP total; perception control
+  1002481 alive at 34 fds / 65 threads;
+- the reconnect rate beside it, per whole minute: **1,384 at 02:36, 1,670 at
+  02:37, 1,422 at 02:38**;
+- the step line owed with the restart is section 3.2's `.pyc` table re-read
+  after it, plus both spans named: `4b5b99ea..5e1a1b08` for the code
+  (288's three modules and 292's two) and `..f8a873b1` for the records.
+
 ## 4A. 292's leak: the before-reads this box owed, and a correction to the subject
 
 Not 288's subject. The planning session assigned the publish's before-and-after
@@ -674,6 +756,10 @@ section 3, lint-gated by the union route on its own push.
   to retry every two minutes for ever with no errors recorded, which looks
   identical to a check that is patiently waiting. After an hour it writes
   down that it gave up and why.
+- **The last step needs a permission this box does not have.** Restarting the
+  brain was refused here as a production deploy, so the publish is his or the
+  planning session's to take -- one command, with everything else already done
+  and the before-reading already on the record.
 - **One thing is owed, and it is a judgement rather than a chore.** The fix is
   on origin and on the robot's disk, but it is not running: publishing it needs
   one brain restart, and the restart gate said no. It said no for a stale
