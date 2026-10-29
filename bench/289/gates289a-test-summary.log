@@ -1,0 +1,277 @@
+=============================== warnings summary ===============================
+tests/body/test_shell_audio.py::test_a_tts_error_ends_the_reply_and_keeps_the_session
+tests/rules/test_inner_life.py::test_the_scene_reader_takes_ENDED_FROM_THE_CONVERSATION_BLOCK
+tests/rules/test_inner_life.py::test_the_readings_are_empty_on_an_empty_store
+tests/rules/test_inner_life.py::test_THE_CONVERSATION_ENDING_ARMS_ONE_PASS_PER_FLIP_not_per_tick
+tests/rules/test_inner_life.py::test_A_CONVERSATION_STILL_RUNNING_IS_NOT_A_TRIGGER
+tests/rules/test_inner_life.py::test_A_NEW_OBJECT_IS_NO_LONGER_A_TRIGGER
+tests/rules/test_inner_life.py::test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it
+tests/rules/test_inner_life.py::test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE
+tests/rules/test_inner_life.py::test_A_BRIEFING_FILL_IS_A_TRIGGER_and_only_once
+tests/rules/test_inner_life.py::test_THE_TRIGGERS_HAVE_A_PRIORITY_AND_IT_IS_THE_ROOM_FIRST
+tests/rules/test_inner_life.py::test_HIS_TURN_IS_VOICE_OR_WEB_AND_NOT_THE_ROBOTS_OWN_ROW
+tests/rules/test_inner_life.py::test_his_sources_agree_with_the_quiet_gate
+tests/rules/test_inner_life.py::test_EVERY_GRAMMAR_LINE_LANDS_IN_THE_STORE_THAT_OWNS_IT
+tests/rules/test_inner_life.py::test_THE_FRAME_SHOWS_THE_MODEL_THE_MOMENTS_IT_MUST_CHOOSE_FROM
+tests/rules/test_inner_life.py::test_A_FEEL_WITH_A_TAG_THE_MOOD_ENGINE_DOES_NOT_HAVE_IS_DROPPED
+tests/rules/test_inner_life.py::test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA say hello | arrival-arrival-False]
+tests/rules/test_inner_life.py::test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA say hello | any-any-False]
+tests/rules/test_inner_life.py::test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA say hello | whenever he is free-any-True]
+tests/rules/test_inner_life.py::test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA say hello | whenever-any-True]
+tests/rules/test_inner_life.py::test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA say hello-any-True]
+tests/rules/test_inner_life.py::test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT[IDEA say hello |-any-True]
+tests/rules/test_inner_life.py::test_THE_DEFAULTED_MOMENT_IS_THE_AGENDAS_OWN_AND_TAKES_ANY_OPENING
+tests/rules/test_inner_life.py::test_AN_IDEA_WITH_NO_SUBJECT_IS_REFUSED_AT_THE_SHAPE_and_the_applier_guards_it
+tests/rules/test_inner_life.py::test_A_RESOLVE_WITHOUT_A_SOURCE_IS_REFUSED_AT_THE_PARSER[RESOLVE curiosity.kettle]
+tests/rules/test_inner_life.py::test_A_RESOLVE_WITHOUT_A_SOURCE_IS_REFUSED_AT_THE_PARSER[RESOLVE curiosity.kettle |]
+tests/rules/test_inner_life.py::test_A_RESOLVE_WITHOUT_A_SOURCE_IS_REFUSED_AT_THE_PARSER[RESOLVE | https://example.invalid]
+tests/rules/test_inner_life.py::test_A_RESOLVE_OF_A_CURIOSITY_NOBODY_ASKED_IS_REFUSED
+tests/rules/test_inner_life.py::test_A_RESOLVE_WITH_A_SOURCE_CLOSES_THE_CURIOSITY_IT_NAMES
+tests/rules/test_inner_life.py::test_THE_IDEA_BUDGET_IS_GONE_AND_EVERY_IDEA_LANDS
+tests/rules/test_inner_life.py::test_THE_SCHEDULER_DOUBLE_MIRRORS_THE_REAL_add_job
+tests/rules/test_inner_life.py::test_THE_KNOB_OFF_REGISTERS_NOTHING_AND_THE_TRIGGERS_FIRE_NOTHING
+tests/rules/test_inner_life.py::test_THE_KNOB_ON_REGISTERS_ONE_QUIET_POLLING_JOB
+tests/rules/test_inner_life.py::test_THE_INNER_LIFES_MOMENTS_ARE_REFLECTIVE_AND_NOT_LIVED
+tests/rules/test_inner_life.py::test_EVERY_SOURCE_THE_FACULTY_WRITES_IS_DECLARED
+tests/rules/test_inner_life.py::test_THE_PASS_RUNS_ON_A_SESSION_RECALL_DOES_NOT_READ
+tests/rules/test_inner_life.py::test_THE_DROPS_ARE_COUNTED_BY_REASON_not_as_a_bare_number
+tests/rules/test_inner_life.py::test_A_LINE_THE_PARSER_REFUSES_IS_COUNTED_so_the_row_can_say_IT_TRIED
+tests/rules/test_inner_life.py::test_THE_FRAME_ASKS_FOR_AN_IDEA_in_the_words_of_decision_71
+tests/rules/test_inner_life.py::test_THE_DISCHARGE_IS_FALSE_WITH_NO_MOOD_ROW_AND_INVENTS_NOTHING
+tests/rules/test_inner_life.py::test_MARK_ENGAGED_HAS_A_PRODUCTION_CALLER_AT_LAST
+tests/rules/test_inner_life_research.py::test_A_QUIET_ROOM_GETS_THE_RESEARCH_BUDGET_AND_A_BUSY_ONE_DOES_NOT
+tests/rules/test_inner_life_research.py::test_A_READING_THAT_IS_NONE_IS_NOT_QUIET[scene_runs_in_flight]
+tests/rules/test_inner_life_research.py::test_A_READING_THAT_IS_NONE_IS_NOT_QUIET[scene_speaking]
+tests/rules/test_inner_life_research.py::test_A_READING_THAT_IS_NONE_IS_NOT_QUIET[scene_onset_busy]
+tests/rules/test_inner_life_research.py::test_HE_HAS_NEVER_SPOKEN_IS_QUIET_AND_IT_IS_THE_ONE_NONE_THAT_IS
+tests/rules/test_inner_life_research.py::test_THE_DEFAULT_READINGS_ARE_NOT_QUIET
+tests/rules/test_inner_life_research.py::test_THE_FLOOR_IS_MOMENTS_OWN_CONSTANT_AND_NOT_A_SECOND_120
+tests/rules/test_inner_life_research.py::test_THE_FRAME_STATES_THE_BUDGET_THE_PASS_ACTUALLY_HAS
+tests/rules/test_inner_life_research.py::test_THE_RESEARCH_FRAME_SAYS_TAKE_THE_TIME_AND_THE_VOICE_ONE_DOES_NOT
+tests/rules/test_inner_life_research.py::test_BOTH_FRAMES_CARRY_THE_DETAIL_LINE_AND_ITS_SOURCE_RULE
+tests/rules/test_inner_life_research.py::test_THE_FRAME_THE_PASS_SENDS_IS_BUILT_FROM_THE_BUDGET_IT_RESOLVED
+tests/rules/test_inner_life_research.py::test_THE_BUDGET_COMES_FROM_THE_CONFIG_AND_FALLS_BACK_TO_THE_CONSTANT
+tests/rules/test_inner_life_research.py::test_A_CONFIGURED_BUDGET_REACHES_BOTH_THE_CEILING_AND_THE_DEADLINE
+tests/rules/test_inner_life_research.py::test_A_WELL_FORMED_DETAIL_PARSES[tides | the moon pulls twice a day | https://noaa.gov-expected0]
+tests/rules/test_inner_life_research.py::test_A_WELL_FORMED_DETAIL_PARSES[tides | a | b | c | https://x-expected1]
+tests/rules/test_inner_life_research.py::test_A_MALFORMED_DETAIL_IS_REFUSED[tides | the moon pulls twice a day]
+tests/rules/test_inner_life_research.py::test_A_MALFORMED_DETAIL_IS_REFUSED[tides | the moon pulls twice a day |]
+tests/rules/test_inner_life_research.py::test_A_MALFORMED_DETAIL_IS_REFUSED[tides |  | https://x]
+tests/rules/test_inner_life_research.py::test_A_MALFORMED_DETAIL_IS_REFUSED[ | text | https://x]
+tests/rules/test_inner_life_research.py::test_A_MALFORMED_DETAIL_IS_REFUSED[tides]
+tests/rules/test_inner_life_research.py::test_A_MALFORMED_DETAIL_IS_REFUSED[]
+tests/rules/test_inner_life_research.py::test_DETAIL_IS_IN_THE_INNER_LIFE_GRAMMAR_AND_NOT_THE_SHARED_ONE
+tests/rules/test_inner_life_research.py::test_A_DETAIL_LANDS_ON_THE_ROW_AND_LEAVES_THE_QUESTION_OPEN
+tests/rules/test_inner_life_research.py::test_DETAILS_ACCUMULATE_NEWEST_LAST_AND_ARE_BOUNDED
+tests/rules/test_inner_life_research.py::test_A_DETAIL_ON_A_QUESTION_NOBODY_ASKED_IS_REFUSED
+tests/rules/test_inner_life_research.py::test_A_DETAIL_ON_A_RESOLVED_QUESTION_IS_REFUSED
+tests/rules/test_inner_life_research.py::test_A_DETAIL_WITHOUT_A_SOURCE_NEVER_REACHES_THE_ROW
+tests/rules/test_inner_life_research.py::test_THE_LEDGER_ROW_CARRIES_THE_LENGTH_AND_THE_SOURCE_AND_NEVER_THE_TEXT
+tests/rules/test_inner_life_research.py::test_apply_effects_ROUTES_DETAIL_AND_COUNTS_A_MISS
+tests/rules/test_inner_life_research.py::test_RE_ASKING_A_QUESTION_DOES_NOT_ERASE_WHAT_WAS_LEARNED
+tests/rules/test_inner_life_research.py::test_THE_CARRIED_SET_HOLDS_ONLY_FIELDS_COPIED_VERBATIM
+tests/rules/test_inner_life_research.py::test_THE_BRIEF_READS_THE_NEWEST_DETAIL_BACK
+tests/rules/test_inner_life_research.py::test_A_CURIOSITY_WITH_NO_DETAILS_RENDERS_AS_IT_ALWAYS_DID
+tests/rules/test_mind_loop.py::test_presence_gate[no row at all fails OPEN until Phase 4]
+tests/rules/test_mind_loop.py::test_presence_gate[a fresh row with a person is present]
+tests/rules/test_mind_loop.py::test_presence_gate[a fresh row with only an unknown is present]
+tests/rules/test_mind_loop.py::test_presence_gate[an empty room is not present]
+tests/rules/test_mind_loop.py::test_presence_gate[a dark camera is not present]
+tests/rules/test_mind_loop.py::test_presence_gate[a stale row is not present]
+tests/rules/test_mind_loop.py::test_reorder_ships_unconditionally_and_fences_the_standing_lines
+tests/rules/test_mind_loop.py::test_the_fence_text_is_verbatim
+tests/rules/test_mind_loop.py::test_the_reorder_adds_no_number
+tests/rules/test_mind_loop.py::test_section_order_is_the_rules_order
+tests/rules/test_mind_loop.py::test_the_brief_names_who_is_present_and_what_was_heard
+tests/rules/test_mind_loop.py::test_an_empty_room_still_produces_a_brief
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[a relative age churns and must not re-trigger]
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[the wall clock in NOW is stripped]
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[the whole TIME line is stripped]
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[dwell seconds are collapsed]
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[(seen) clauses are object-presence churn]
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[ON MY MIND must not re-trigger on its own]
+tests/rules/test_mind_loop.py::test_brief_key_normalisation[RHYTHM I'VE LEARNED must not re-trigger on its own]
+tests/rules/test_mind_loop.py::test_brief_key_still_sees_real_news
+tests/rules/test_mind_loop.py::test_json_contract[the five the prompt requires are accepted]
+tests/rules/test_mind_loop.py::test_json_contract[a missing salience rejects the whole appraisal]
+tests/rules/test_mind_loop.py::test_json_contract[salience absent rejects the whole appraisal]
+tests/rules/test_mind_loop.py::test_json_contract[a drive outside the six is rejected]
+tests/rules/test_mind_loop.py::test_json_contract[a suggest outside the four is rejected]
+tests/rules/test_mind_loop.py::test_json_contract[a missing drive is rejected]
+tests/rules/test_mind_loop.py::test_json_contract[an empty impulse is allowed in code]
+tests/rules/test_mind_loop.py::test_json_contract[addressed absent defaults to False]
+tests/rules/test_mind_loop.py::test_json_contract[not an object at all is rejected]
+tests/rules/test_mind_loop.py::test_salience_is_clamped_not_rejected
+tests/rules/test_mind_loop.py::test_felt_unnamed_needs_both_fields
+tests/rules/test_mind_loop.py::test_instantiates_id_must_be_in_this_ticks_kinds
+tests/rules/test_mind_loop.py::test_the_schema_requires_the_prompts_five_and_no_more
+tests/rules/test_mind_loop.py::test_the_recorded_eval_bank_validates_under_the_contract
+tests/rules/test_mind_loop.py::test_a_feel_verdict_raises_the_drives_episode_at_the_salience_intensity
+tests/rules/test_mind_loop.py::test_the_feel_deltas_are_computed_and_ignored
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[0-0.2]
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[1-0.24]
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[5-0.4]
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[10-0.6]
+tests/rules/test_mind_loop.py::test_feel_intensity_curve[20-0.6]
+tests/rules/test_mind_loop.py::test_felt_unnamed_admits_a_moment_at_conf_08_regardless_of_tier
+tests/rules/test_mind_loop.py::test_a_low_confidence_felt_unnamed_admits_nothing
+tests/rules/test_mind_loop.py::test_the_curiosity_bubble_is_off_by_default_and_gated_when_on
+tests/rules/test_mind_loop.py::test_below_the_curiosity_floor_nothing_is_attempted
+tests/rules/test_mind_loop.py::test_a_dup_impulse_downgrades_a_note_to_hold
+tests/rules/test_mind_loop.py::test_an_act_marks_the_lane_and_writes_a_route_row
+tests/rules/test_mind_loop.py::test_told_silent_is_captured_from_what_was_heard
+tests/rules/test_mind_loop.py::test_mining_never_replays_history_on_first_sight
+tests/rules/test_mind_loop.py::test_mining_keeps_voice_and_web_and_drops_every_other_source
+tests/rules/test_mind_loop.py::test_mining_drops_overheard_because_it_is_another_human
+tests/rules/test_mind_loop.py::test_the_cursor_advances_past_a_rejected_row
+tests/rules/test_mind_loop.py::test_the_filter_has_one_spelling_not_three
+tests/rules/test_mind_loop.py::test_mining_drops_system_shaped_lines
+tests/rules/test_mind_loop.py::test_mining_is_forward_only_across_calls
+tests/rules/test_mind_loop.py::test_the_heard_window_is_1200_s_and_four_items
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[ok]
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[yeah]
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[thanks]
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[mm]
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[right]
+tests/rules/test_mind_loop.py::test_backchannels_are_not_sent_to_the_intent_extractor[hi]
+tests/rules/test_mind_loop.py::test_a_real_statement_is_sent_to_the_intent_extractor
+tests/rules/test_mind_loop.py::test_lane_election[below the floor elects nothing]
+tests/rules/test_mind_loop.py::test_lane_election[above the floor elects the lane]
+tests/rules/test_mind_loop.py::test_lane_election[restless is the stimulation lane]
+tests/rules/test_mind_loop.py::test_lane_election[competence is the growth lane]
+tests/rules/test_mind_loop.py::test_a_lane_is_held_until_025_and_stolen_only_after_the_dwell
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.75-None-high]
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.68-high-high]
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.68-low-moderate]
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.1-None-low]
+tests/rules/test_mind_loop.py::test_the_high_band_has_hysteresis[0.64-high-moderate]
+tests/rules/test_mind_loop.py::test_health_reports_the_loop_state_and_the_hold
+tests/rules/test_mind_loop.py::test_the_job_table_is_the_rules_cadences
+tests/rules/test_mind_loop.py::test_on_my_mind_renders_the_strongest_live_preoccupation
+tests/rules/test_mind_loop.py::test_on_my_mind_is_silent_with_no_live_concern
+tests/rules/test_mind_loop.py::test_on_my_mind_is_capped_at_120_chars
+tests/rules/test_mind_loop.py::test_mark_moment_and_admit_moment_write_the_same_payload
+tests/rules/test_mind_loop.py::test_mark_moment_keeps_its_own_high_default
+tests/rules/test_mind_loop_deliver.py::test_parse_output[a bare proposal]
+tests/rules/test_mind_loop_deliver.py::test_parse_output[a tagged proposal]
+tests/rules/test_mind_loop_deliver.py::test_parse_output[reasoning before the marker]
+tests/rules/test_mind_loop_deliver.py::test_parse_output[the LAST marker wins]
+tests/rules/test_mind_loop_deliver.py::test_parse_output[STAY_SILENT is not a proposal]
+tests/rules/test_mind_loop_deliver.py::test_parse_output[HEARTBEAT_OK is not a proposal]
+tests/rules/test_mind_loop_deliver.py::test_parse_output[no marker at all]
+tests/rules/test_mind_loop_deliver.py::test_parse_output[a malformed tag keeps the payload]
+tests/rules/test_mind_loop_deliver.py::test_self_effects_are_taken_from_the_whole_output
+tests/rules/test_mind_loop_deliver.py::test_a_malformed_goal_line_is_dropped_not_half_applied
+tests/rules/test_mind_loop_deliver.py::test_the_anti_silent_drop_tripwire_logs
+tests/rules/test_mind_loop_deliver.py::test_the_row_table_is_verbatim
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[no tag keeps the hint]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[a legal retag is taken]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[play <-> comment stays on the moment row]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[share-thought from play prices at the retag TTL]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[an unknown tag falls back to the hint]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[`do` is hint-only]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[`ritual-beat` is hint-only]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[ritual is locked from outside]
+tests/rules/test_mind_loop_deliver.py::test_shape_resolution[a bad hint falls back to comment]
+tests/rules/test_mind_loop_deliver.py::test_one_slot_per_row
+tests/rules/test_mind_loop_deliver.py::test_the_three_rows_coexist
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[comment-45.0]
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[play-45.0]
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[ask-1800.0]
+tests/rules/test_mind_loop_deliver.py::test_a_proposal_dies_at_its_rows_ttl[ritual-beat-900.0]
+tests/rules/test_mind_loop_deliver.py::test_a_moment_to_reflective_retag_prices_at_the_reduced_ttl
+tests/rules/test_mind_loop_deliver.py::test_the_referent_carries_tokens_and_family_tags
+tests/rules/test_mind_loop_deliver.py::test_a_family_overlap_supersedes
+tests/rules/test_mind_loop_deliver.py::test_two_shared_tokens_supersede
+tests/rules/test_mind_loop_deliver.py::test_a_superseded_proposal_is_cleared_at_pick
+tests/rules/test_mind_loop_deliver.py::test_the_pick_order_is_ritual_then_reflective_then_moment
+tests/rules/test_mind_loop_deliver.py::test_a_blocked_reflection_stays_pending_and_does_not_block_a_moment
+tests/rules/test_mind_loop_deliver.py::test_the_render_block_and_directive_are_the_rules_texts
+tests/rules/test_mind_loop_deliver.py::test_the_reflective_open_predicate_is_120_s_of_silence
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken moment is consumed]
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined moment is consumed]
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken reflection is consumed]
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined reflection is respooled]
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a spoken ritual is consumed]
+tests/rules/test_mind_loop_deliver.py::test_respool_or_consume[a declined ritual is consumed]
+tests/rules/test_mind_loop_deliver.py::test_a_reflection_survives_two_silent_declines_then_dies
+tests/rules/test_mind_loop_deliver.py::test_a_respool_keeps_the_original_expiry
+tests/rules/test_mind_loop_deliver.py::test_a_ritual_pushes_at_once
+tests/rules/test_mind_loop_deliver.py::test_a_moment_waits_for_a_25_s_lull
+tests/rules/test_mind_loop_deliver.py::test_the_push_cooldown_is_30_s
+tests/rules/test_mind_loop_deliver.py::test_the_storm_guard_is_one_push_per_signature_per_300_s
+tests/rules/test_mind_loop_deliver.py::test_an_empty_spool_never_pushes
+tests/rules/test_mind_loop_deliver.py::test_the_proposer_turn_carries_the_frame_the_directive_and_read_only
+tests/rules/test_mind_loop_deliver.py::test_the_delivery_turn_is_priority_15_on_the_voice_session
+tests/rules/test_mind_loop_deliver.py::test_the_self_effects_note_source_follows_the_carrier
+tests/rules/test_mind_loop_deliver.py::test_the_observation_templates_are_the_rules_texts
+tests/rules/test_mind_loop_deliver.py::test_health_lists_the_pending_proposals
+tests/rules/test_mind_loop_deliver.py::test_a_stale_proposal_is_cleared_when_it_is_read
+tests/rules/test_mind_loop_reflective.py::test_the_nine_jobs_and_their_shapes
+tests/rules/test_mind_loop_reflective.py::test_the_phases_are_the_rules_own_numbers
+tests/rules/test_mind_loop_reflective.py::test_the_knob_defaults_are_the_recorded_live_values
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_LOOM]
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REPLAY]
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_BELIEF]
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_PREDICT_CONSUME]
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_REST_BEATS]
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_WRITEBACK]
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_is_behind_its_own_knob[BRAIN_MIND_CURIOSITY_DECAY]
+tests/rules/test_mind_loop_reflective.py::test_every_faculty_module_agrees_with_the_job_table
+tests/rules/test_mind_loop_reflective.py::test_the_line_separates_a_knob_from_a_default
+tests/rules/test_mind_loop_reflective.py::test_an_injected_config_says_so_rather_than_guessing_a_provenance
+tests/rules/test_mind_loop_reflective.py::test_the_mind_loop_off_case_still_leaves_a_line
+tests/rules/test_mind_presence_wakes.py::test_the_wake_vocabulary_is_section_sevens_two_kinds
+tests/rules/test_mind_presence_wakes.py::test_a_wake_kind_cannot_smuggle_a_sentence_into_the_turn
+tests/rules/test_mind_presence_wakes.py::test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words
+tests/rules/test_nightly_month.py::test_the_week_key_is_the_sunday_the_week_ends
+tests/rules/test_nightly_month.py::test_a_weekly_stamp_is_keyed_on_the_week_not_the_date
+tests/rules/test_nightly_month.py::test_the_inline_runner_stops_waiting_at_the_timeout
+tests/rules/test_nightly_month.py::test_the_inline_runner_can_still_be_asked_to_block
+tests/rules/test_nightly_month.py::test_a_faculty_that_finishes_in_time_is_unaffected
+tests/rules/test_turn_route.py::test_a_bound_name_difference_refuses_the_merge
+tests/rules/test_turn_route.py::test_an_absent_label_permits_the_merge
+tests/rules/test_turn_route.py::test_the_cluster_differs_but_the_name_matches_0816_01z
+tests/rules/test_turn_route.py::test_a_cluster_difference_alone_is_not_a_veto
+tests/rules/test_turn_route.py::test_a_differing_epoch_disqualifies_the_witness_it_does_not_veto
+tests/rules/test_turn_route.py::test_the_window_and_the_cap
+tests/rules/test_turn_route.py::test_idle_is_new_and_empty_is_DROP_whatever_the_phase
+tests/rules/test_turn_route.py::test_NEW_is_structurally_unreachable_where_a_run_is_in_flight
+tests/rules/test_yield.py::test_the_hold_is_taken_once_and_dates_from_the_first_token
+tests/rules/test_yield.py::test_release_reports_the_duration_and_is_idempotent
+tests/rules/test_yield.py::test_a_leaked_hold_expires_rather_than_stopping_the_appraiser_for_ever
+tests/rules/test_yield.py::test_the_knob_off_makes_the_valve_a_no_op
+tests/rules/test_yield.py::test_configuring_the_knob_off_releases_a_hold_in_flight
+tests/rules/test_yield.py::test_the_health_object_carries_the_four_keys_the_brief_names
+tests/rules/test_yield.py::test_attaching_adopts_the_schedulers_valve_and_declares_the_ambient_job
+tests/rules/test_yield.py::test_attaching_pushes_the_knob_onto_the_shared_valve
+tests/rules/test_yield.py::test_the_knob_reads_off_the_environment
+tests/rules/test_yield.py::test_every_site_that_can_stamp_a_run_id_tag_is_declared
+tests/rules/test_yield.py::test_the_delivery_trigger_carries_the_priority_6_1_gives
+tests/rules/test_yield.py::test_reflective_open_is_asked_before_a_re_delivery
+=========================== short test summary info ============================
+SKIPPED [1] tests/rules/test_perception_sev.py:81: the detector's overlay: uv run --with opencv-python-headless==5.0.0.93
+SKIPPED [1] tests/deploy/test_d9d10_records.py:936: this box reproduces the generation evidence; nothing is not-run
+SKIPPED [1] tests/rules/test_align_head_candidate.py:64: declared nvidia/Qwen3.8-Flash-Next-FP4-Local: no snapshot on this box
+SKIPPED [1] tests/rules/test_perception_faces.py:618: perception declares no runtime deps; the unit supplies cv2 as a uv --with overlay
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:435: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:469: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:526: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:557: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [2] tests/rules/test_sev_speech_onset.py:587: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:620: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:680: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:833: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/rules/test_sev_speech_onset.py:970: perception's overlay: uv run --with opencv-python-headless==5.0.0.93 pytest
+SKIPPED [1] tests/test_receipt_mode.py:476: no interpreter at /home/ryan/build/wt-269/.venv/bin/python; this arm needs the real venv
+10732 passed, 15 skipped, 17 deselected, 1 xfailed, 252 warnings in 681.24s (0:11:21)
+=============================== warnings summary ===============================
+=========================== short test summary info ============================
+SKIPPED [1] tests/rules/test_perception_sev.py:81: the detector's overlay: uv run --with opencv-python-headless==5.0.0.93
+SKIPPED [1] tests/replay/test_perception_gate.py:165: no recording at /home/ryan/bench-archive/31/34-c3-enter-dwell-leave -- this gate runs on gx10-1, where the sequences live outside the repo (CLAUDE.md's 5 MB rule). Record one with `perception-tick --record 34-c3-enter-dwell-leave`.
+SKIPPED [1] tests/replay/test_perception_gate.py:165: no recording at /home/ryan/bench-archive/31/34-c3-one-person -- this gate runs on gx10-1, where the sequences live outside the repo (CLAUDE.md's 5 MB rule). Record one with `perception-tick --record 34-c3-one-person`.
+SKIPPED [1] tests/replay/test_perception_gate.py:448: no recording at /home/ryan/bench-archive/31/34-c3-enter-dwell-leave -- this gate runs on gx10-1, where the sequences live outside the repo (CLAUDE.md's 5 MB rule).
+SKIPPED [1] tests/replay/test_perception_gate.py:448: no recording at /home/ryan/bench-archive/31/34-c3-one-person -- this gate runs on gx10-1, where the sequences live outside the repo (CLAUDE.md's 5 MB rule).
+SKIPPED [1] tests/replay/test_perception_gate.py:636: no recording at /home/ryan/bench-archive/31/34-c3-enter-dwell-leave -- this gate runs on gx10-1, where the sequences live outside the repo (CLAUDE.md's 5 MB rule).
+SKIPPED [1] tests/replay/test_perception_gate.py:636: no recording at /home/ryan/bench-archive/31/34-c3-one-person -- this gate runs on gx10-1, where the sequences live outside the repo (CLAUDE.md's 5 MB rule).
+7 skipped, 10758 deselected, 2 warnings in 1.59s

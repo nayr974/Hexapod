@@ -1,0 +1,7 @@
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+/home/ryan/.local/bin/uv run python tools/shadow_lint.py
+shadow-lint: 687 files clean, from git ls-files (tracked files only; untracked are never linted); 2 line(s) carry `# shadow-lint: ignore`
+/home/ryan/.local/bin/uv run python tools/record_check.py
+record-check: 118 brief(s) and 111 results file(s) numbered 176+, 50 audit row(s), 37 mind/social knob(s), 45 section(s) in docs/architecture/personality.md
+record-check: clean

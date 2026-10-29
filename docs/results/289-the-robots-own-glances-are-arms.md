@@ -340,7 +340,81 @@ tool's own test file was owed.
 
 ### 8.1 The receipt
 
-RECEIPT_SECTION_PLACEHOLDER
+`gates289`, armed 2026-10-29T03:15:56Z (this box's clock, UTC; gx10-2 is
+America/Vancouver and the local date was 2026-10-28), through the chain the
+brief names:
+
+```
+tools/arm_watcher.sh --task 289 --unit gates289 --ceiling derive \
+  --workdir /home/ryan/build/wt-269 -- \
+  /home/ryan/build/wt-269/tools/window_receipt.sh /home/ryan/build/wt-269 \
+  /home/ryan/bench-archive/289/gates289a 90
+```
+
+* **MODE LIGHT**, the classifier's (`tools/receipt_mode.py`, rc=0), reason
+  quoted verbatim as the brief requires: *"LIGHT: no perception path, no
+  replay-marked test, no shared test infrastructure, and nothing collected
+  only by test-overlay"*, span 8 paths over `origin/main..HEAD`. No mode was
+  named before arming. The wrapper and the receipt header agree.
+* **HEAD `6321abb9819a19296ae6d15b8f1a4df0f05245ed`, TREE
+  `285b7ce184c379765e43e3f2a0f494b9acbec1a8`**, `dirty-lines-before 0`,
+  `dirty-lines-after 0`.
+* `make precheck` (247) CERTIFIED that tree before the arm — lint 0, 31 files
+  selected, 927 collected, pytest 0 — so the wrapper did not refuse at 98.
+  It was run once, green first time, and named nothing to fix.
+* **sum-of-exits 0 over 2 gates: lint 0, test 0.** `four_gates.sh` exited 0.
+* **10,732 passed, 15 skipped, 17 deselected** in 681 s. The 15 skips, by
+  name: 6 in `tests/replay/test_perception_gate.py` (the replay gate pins
+  `~/bench-archive/31` and runs on gx10-1 — **its skip is correct and is not
+  a finding**), 7 in `tests/rules/test_sev_speech_onset.py` and 2 in
+  `tests/rules/test_perception_sev.py` / `test_perception_faces.py` for
+  perception's `opencv-python-headless` overlay, 1 in
+  `tests/test_receipt_mode.py` (no `.venv` in a worktree), 1 in
+  `tests/rules/test_align_head_candidate.py` (no snapshot of
+  `nvidia/Qwen3.8-Flash-Next-FP4-Local` on this box) and 1 in
+  `tests/deploy/test_d9d10_records.py`. The orders gate's own invocation ran
+  7 skipped / 10,758 deselected. The previous gx10-2 receipt (`gates290b`)
+  read 10,714 passed; **+18 is exactly this landing's new file**, which is
+  the reconciliation per file.
+* **The census is clean at every sampling**, which is the point of sampling
+  it more than once: `foreign=0` before lint, after lint, before test, twice
+  DURING test and after test; `own-cgroup` 0, 0, 0, 0, **2**, 0 across those
+  six reads. A single read would have shown either a 0 or that 2 and neither
+  alone says anything; the series says the two were this receipt's own gate
+  and nothing foreign ever ran against the tree.
+* **No Tier A outage**: a LIGHT span stops nothing, so the restore guard was
+  not armed and the window cost is **NOT ZERO — not measured**, because
+  nothing was taken away. `TierA=000` is the pre-state for the whole
+  receipt and is what this box reads for an engine it does not serve.
+* The hold line sent to both sessions by bridge id, one line each, at arm
+  time: *receipt running on tree 285b7ce1…, due 2026-10-29T04:57:25Z
+  (released on this box's push, or at 2026-10-29T04:57:25Z if none), OWNS
+  gx10-2: the decision service, STT, TTS.* The take ref was
+  `refs/push-take/receipt-gx10-2-1793249965` and it was released by this
+  box's own push, not by expiry.
+* **Pushed `tools/push_gate.sh --push 285b7ce184c379765e43e3f2a0f494b9acbec1a8`**,
+  base `b326367e6`: **ON ORIGIN `6321abb9819a19296ae6d15b8f1a4df0f05245ed`,
+  tree `285b7ce184c379765e43e3f2a0f494b9acbec1a8`, 2026-10-29T03:28:18Z** —
+  byte-identical to the receipted tree, origin unmoved inside the window, and
+  `git merge-base --is-ancestor 6321abb98 origin/main` run after a fetch at
+  03:28:27Z by the session quoting it. The log is
+  `/home/ryan/bench-archive/289/gates289.log`, the gates under
+  `/home/ryan/bench-archive/289/gates289a/`, and the copies under
+  `bench/289/` with their sha256 against those originals.
+
+**The copies are flat and task-prefixed on purpose.** The first attempt put
+them at `bench/289/gates289a/receipt.txt` and the docs-only route REFUSED
+(outgoing verdict 4): `tools/push_gate.sh`'s read-dependency scan matched 44
+sites in `tests/test_four_gates.py` and 7 non-Python mentions in
+`tools/{arm_watcher,four_gates,window_receipt}.sh` that read a file named
+`receipt.txt`, `lint.log`, `midgate-census.txt` or `four_gates.stdout`, so a
+tracked file with that basename is a path something reads. The refusal is
+correct and the names were changed rather than the route overridden — which
+is also why 290 wrote `gates290b-lint.log`. Counted as my fifth fault
+(section 9).
+
+This section itself lands in a second, docs-only commit: the receipt cannot
+name its own commit's tree.
 
 ---
 
@@ -368,3 +442,9 @@ RECEIPT_SECTION_PLACEHOLDER
    284 and this box has no store; they are quoted with that provenance and
    the census in section 4 is the read that supersedes them. A number
    inherited across a box is not a number this box measured.
+5. **I gave the receipt copies the names the tooling reads.** `bench/289/
+   gates289a/receipt.txt` and its siblings collided with the basenames
+   `tests/test_four_gates.py` and three shell tools open, so the docs-only
+   push refused at verdict 4 and the commit had to be rebuilt with flat,
+   task-prefixed names. The gate caught it; I did not, and the pattern was
+   already on the record in `bench/290/gx10-2/gates290b-lint.log`.
