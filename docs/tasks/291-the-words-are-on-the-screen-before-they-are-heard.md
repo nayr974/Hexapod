@@ -23,3 +23,7 @@ If the clause wait is a leading leg: the planning session gives Ryan the one `br
 Step 1's table again over the next day of his turns, beside the before; his word on whether the lag is gone is the measurement.
 
 Constraints: nobody plays music or unmutes the mic; bench clauses use a bench session; `-m "not live"` on gx10-1; the TTS service's key never printed; report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-29 15:24Z: STEP 2 RUNS NOW, STEP 1 STILL OWED
+
+Step 2's condition ("if the TTS first byte is a leading leg") is ruled met from the record already cited in this brief: the first chunk arrives 557-595 ms after the request, 78% of it chunk-0 codec decode at `chunk_size` 8 (results 72, the invariants file), against Ryan's reported one to two seconds; a leg over a third of the whole is a leading leg whatever step 1 finds for the others. gx10-2 runs step 2 as written (before window the control, bounded window of real clauses after, back to 8 on any new underrun), appending its section to results 291 and creating the file if step 1 has not. Step 1 stays gx10-1's and names which leg is biggest; step 3 waits on it.

@@ -20,7 +20,9 @@ on Ryan's word (tokens).
   second-pass clip starts at speech onset), 287, 284, 285 (Granite fp8 second
   pass). UNTESTED BY HIM: he has not spoken since 04:30Z, so 296's and 297's
   first Ryan-facing rows are ARRIVING (0 all-time); his word decides.
-- ON ORIGIN, NOT IN FORCE (next restart): 293's album leg (1ba4ad2d): one call
+- ON ORIGIN, NOT IN FORCE (next restart): 295 step 2 (c1a6e413: `GLANCE_CAP` 9
+  from the census, inert at today's load, `open_by_budget` on every decay row;
+  the fourth budget's drops no longer read `other`); 293's album leg (1ba4ad2d): one call
   plays an ALBUM by its own descent; an ARTIST plays by `Shuffle` with the
   reply saying so; the tool's prose names the row fields the answer really
   carries (`offered`, `action_fired`). 289 part 4's census on the new child (twice, 313 s apart,
@@ -52,14 +54,16 @@ before arming" binds the brief, not the announce.
 
 1. 292 step 1 (the storm's shape from the log) and step 4 (threads at
    +1/+3/+6 h on the current child).
-2. 249's data half; 248 step 3; 291 step 1 (the text-to-audio lag decomposed
-   on his turns).
+2. 291 step 1 (the text-to-audio lag decomposed on his turns; Ryan's ask);
+   then 249's data half; 248 step 3.
+3. The next restart publishes 293's album leg and 295 step 2 (GLANCE_CAP 9),
+   batched with whatever lands next.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 295 step 2 (the glance budget) from results 289 part 4's census (1 open, 26
-   archived, 5 resolved of 32): UNBLOCKED.
-2. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
+1. 291 step 2 (`chunk_size` 8 to 4 on the live voice, before window the
+   control): UNBLOCKED by the amendment of 2026-10-29 15:24Z (results 72's 557-595 ms first
+   chunk is a leading leg of his one to two seconds).
 
 ## Open on Ryan
 
