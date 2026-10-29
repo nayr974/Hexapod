@@ -874,7 +874,13 @@ appended there and the rule line here added or amended. Compacted
   rebuilds, outages, env-file edits on his boxes, a secret moved out of an
   argv (Ryan, five times, 2026-09-11 to 09-24: "do not hold anything for my
   word, downtime is never a concern"; "I authorize any and all deploys to
-  the robot"). What he is asked is a design choice only he can make; a
+  the robot"; 2026-10-29, decision 115, his own session: "I have repeatedly
+  told you that the robot can be taken offline for any reason during
+  development"; in gx10-1's session: "you can always now and forevermore
+  restart the brain at any point in time during development of any feature
+  or execution of any brief"). A worker's permission classifier refusing a
+  restart is not his word against it: he grants it in that session. What he
+  is asked is a design choice only he can make; a
   message to him never ends with an offer needing his yes. The exception:
   a report that the robot misbehaves toward HIM is confirmed with him first
   (above).

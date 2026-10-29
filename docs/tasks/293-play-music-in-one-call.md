@@ -14,3 +14,7 @@ Brief 215 named RRRobot's surface as the one to build, from the clone's `roon_cl
 4. Tests: the one-call walk against the double answering results 290's recorded pages; each refusal; the filter; the stale-key case no longer reachable from the one-call path. Receipt, push, DONE in the fixed shape. gx10-1 publishes; Ryan's "play X" is the read, his word the measurement.
 
 Constraints: nobody plays music to prove the tool; the token and the core's address never printed; report once at DONE in the fixed shape.
+
+## AMENDMENT 2026-10-29 03:58Z: RYAN'S FIRST LIVE PLAY WORKED AND THE ROBOT SAID IT DID NOT (his words, his own session: "it was able to play - but ask gx10-1 to read the transcript it complained that it didn't work as expected offering shuffle instead of playing")
+
+Step 5 (gx10-1, a read, ahead of 283): his `roon_play_music` row(s) after the 03:23:03Z restart (arguments, the chosen title and action, `ok`, reason, latency), the `roon_now_playing` row after it, and the robot's reply text by key name for that turn: what the robot said about shuffle, and whether the action it fired was `Play Now` or whether the core's action list for that item led with a shuffle action it took by title or by position. The finding names which: a wrong action chosen, a right action misreported by the model, or an unanswered action read as failure (`play_unconfirmed`). gx10-2's fix follows from the row, not from the transcript alone.

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 115. A brain restart refused as a production deploy (asked 2026-10-29 02:4xZ; ANSWERED 2026-10-29 03:4xZ, his own session)
+
+**What.** gx10-1's permission classifier refused `systemctl --user restart brain` after the quiet-gate exception verified; gx10-1 relayed his grant from its session and the planning session asked him to confirm it here. **His words:** "Yes I told it that. I have repeatedly told you that the robot can be taken offline for any reason during development. Over and over again." (in gx10-1's session: "you can always now and forevermore restart the brain at any point in time during development of any feature or execution of any brief") **Effect:** a standing grant; CLAUDE.md's "nothing operational is held" line carries it; a classifier refusal on a worker is answered by his approval in that session, never by a relay.
+
 ### 114. Token usage between the boxes (asked 2026-10-25 21:22Z; ANSWERED 2026-10-25 21:22Z, his own session)
 
 **What.** His words: "any other options for reducing token usage between the boxes? maybe you can ask them to review their usage". Both boxes measured their own transcripts: gx10-1 context re-read 85%, subagents 13%, messages 0.03%; gx10-2 shell text 39%, results read back 31%, messages 9%. Offered: a fresh session per task so each turn carries the brief's context, not a day's. **His words:** "yes let's do a fresh session rule per task, you are the coordinating agent and can carry longer session context" **Effect:** CLAUDE.md rule added; a worker session ends at DONE, Ryan opens the next; the planning session keeps the long context and the address list. **AMENDED 2026-10-26 00:08Z, his own session.** He asked why the sessions could not clear themselves (they cannot; compaction is the cost). Offered: one subagent per brief inside a long-lived worker session. **His words:** "yes let's do that, I don't want to manually start sessions" **Effect:** the rule line is replaced: the worker session is a thin loop launching one fresh-context subagent per brief and relaying its DONE text; nobody opens sessions; the worker bridge ids are stable again.

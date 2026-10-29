@@ -31,3 +31,5 @@ Constraints: the token and the core's address never printed; no `0.0.0.0`; `-m "
 ## AMENDMENT 2026-10-29 03:02Z: STEP 4 ALSO READS THE ALBUM'S ACTION LEVEL (results 290's 2.10 and 4.3 parts)
 
 One call now plays a TRACK; an ALBUM still cannot, because the walk stopped at the album's level-2 `list` by its hard line and the core was never asked what sits below it (`action_titles` and `action_hints` null on the album walk). Step 4 (gx10-1), before the publishing restart or right after it, re-runs the probe walk with the two-line change 2.10 names: descend the album's level-2 list ONE more level and record every item's title, subtitle and hint, and if an `action_list` appears, its action titles; still no item with hint `action` is browsed. The page goes in results 290 part 2 and is the input for gx10-2's album leg (a follow-up step on 293: the album walk reaches `Play Now` the way the track walk does, tests from the recorded page). Ryan's play test tonight is a TRACK.
+
+## NOTE 2026-10-29 03:58Z: "Hexapod probe" is ENABLED again (Ryan: "Done"); step 4's album-level read runs now (gx10-1), the probe keeping its token this time.
