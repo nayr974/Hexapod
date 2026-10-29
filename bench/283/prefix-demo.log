@@ -1,0 +1,239 @@
+## pre-fix demo 2026-10-29T04:56:43Z
+## repo      /home/ryan/b282/wt
+## base      74578e6e75a9434e3e11708eca57e4df0e784bbf  (293 step 5: 11.13, the citation status of 290 section 6.10)
+## worktree  /dev/shm/hexapod-283-prefix
+## tools/push_gate.sh       pre-fix sha256 0f28deae987cc07f  (this tree) vs 4ef861c1b001019e  (the fix)
+## tools/union_check.py     pre-fix sha256 2ce3f31620a26723  (this tree) vs 400db768cee39605  (the fix)
+## tools/four_gates.sh      pre-fix sha256 8f6a00881fcb6f68  (this tree) vs ff0c7ca9a8bd2bc0  (the fix)
+## Makefile                 pre-fix sha256 18f6cce3ad067cc3  (this tree) vs b38cb8e2f36bb9da  (the fix)
+## ---- the 283 arms against the PRE-FIX tools (every one must FAIL) ----
+FFFFFFFFF.FFFF                                                           [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert '' == '29e034e80667...427a18ca81f13'
+      
+      - 29e034e80667bc51fa35eb311d1427a18ca81f13
+/dev/shm/hexapod-283-prefix/tests/test_push_gate.py:2869: AssertionError: assert '' == '29e034e80667...427a18ca81f13'
+E   AssertionError: ANNOUNCE  boxA  --push-docs-union  1 path(s)  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:45Z
+        base 72d46f2  (merge-base HEAD origin/main; fetched 2026-10-29T04:56:45Z)
+        owns NOT DECLARED -- the announcement named no served resources. That is NOT "owns nothing": ask the other box before restarting or dialling anything on it.
+        send this to the other box before or with the push; it is the gate's own
+        figures, and the base above is printed so they can be re-derived.
+      TAKEN  refs/push-take/boxA-1793250705  for 900s -- a docs push on the other box now yields
+      incoming paths (0):
+      scanned 57 tracked files under tests/ and tools/
+      READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+      incoming verdict 0 (must be 0: docs-only with no read dependency)
+        same    brain
+        same    mind
+        same    perception
+        same    body
+        same    console
+        same    tests
+        same    tools
+        same    deploy
+        same    prompts
+        same    Makefile
+        same    pyproject.toml
+        same    uv.lock
+      union lint guards: UV_PROJECT_ENVIRONMENT=/tmp/pytest-of-ryan/pytest-280/test_THE_UNION_ROUTE_USES_THE_0/work/.venv UV_NO_SYNC=1 (derived from --git-common-dir, not spelled)
+        LINT 
+      union lint exit 0  output-lines 1
+      union lint 0  no-venv-in-tree /tmp/pytest-of-ryan/pytest-280/test_THE_UNION_ROUTE_USES_THE_0/work/.venv  live-venv /tmp/pytest-of-ryan/pytest-280/test_THE_UNION_ROUTE_USES_THE_0/work/.venv
+      union mode FULL
+      union test SKIPPED: the span classifies FULL, whose receipt ran five gates
+      ON ORIGIN 987e7c697c20f065cb4e71828da6c05c63d217de  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:46Z
+      RELEASED  refs/push-take/boxA-1793250705
+      
+    assert 'incoming paths (1)' in 'ANNOUNCE  boxA  --push-docs-union  1 path(s)  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:45Z\...de  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:46Z\nRELEASED  refs/push-take/boxA-1793250705\n'
+     +  where 'ANNOUNCE  boxA  --push-docs-union  1 path(s)  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:45Z\...de  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:46Z\nRELEASED  refs/push-take/boxA-1793250705\n' = CompletedProcess(args=['bash', '/dev/shm/hexapod-283-prefix/tools/push_gate.sh', '--push-docs-union', '43074daea22132d...74daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:46Z\nRELEASED  refs/push-take/boxA-1793250705\n', stderr='').stdout
+/dev/shm/hexapod-283-prefix/tests/test_push_gate.py:2891: AssertionError: ANNOUNCE  boxA  --push-docs-union  1 path(s)  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:56:45Z
+E   AssertionError: nothing to clear: the fixture is wrong
+    assert ''
+     +  where '' = prepared(PosixPath('/tmp/pytest-of-ryan/pytest-280/test_A_CODE_PUSH_ALSO_CLEARS_T0/work'), 'base')
+/dev/shm/hexapod-283-prefix/tests/test_push_gate.py:2908: AssertionError: nothing to clear: the fixture is wrong
+E   AssertionError: ANNOUNCE  boxA  --push-docs-union  1 path(s)  tree b49cbbf8f214ada7fb4a5d9927a54dbf09d0f810  at 2026-10-29T04:56:46Z
+        base b7ffb9a  (merge-base HEAD origin/main; fetched 2026-10-29T04:56:46Z)
+        owns NOT DECLARED -- the announcement named no served resources. That is NOT "owns nothing": ask the other box before restarting or dialling anything on it.
+        send this to the other box before or with the push; it is the gate's own
+        figures, and the base above is printed so they can be re-derived.
+      TAKEN  refs/push-take/boxA-1793250706  for 900s -- a docs push on the other box now yields
+      incoming paths (0):
+      scanned 57 tracked files under tests/ and tools/
+      READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+      incoming verdict 0 (must be 0: docs-only with no read dependency)
+        same    brain
+        same    mind
+        same    perception
+        same    body
+        same    console
+        same    tests
+        same    tools
+        same    deploy
+        same    prompts
+        same    Makefile
+        same    pyproject.toml
+        same    uv.lock
+      union lint guards: UV_PROJECT_ENVIRONMENT=/tmp/pytest-of-ryan/pytest-280/test_THE_UNION_ROUTE_CHAINS_ON0/work/.venv UV_NO_SYNC=1 (derived from --git-common-dir, not spelled)
+        LINT 
+      union lint exit 0  output-lines 1
+      union lint 0  no-venv-in-tree /tmp/pytest-of-ryan/pytest-280/test_THE_UNION_ROUTE_CHAINS_ON0/work/.venv  live-venv /tmp/pytest-of-ryan/pytest-280/test_THE_UNION_ROUTE_CHAINS_ON0/work/.venv
+      union mode FULL
+      union test SKIPPED: the span classifies FULL, whose receipt ran five gates
+      ON ORIGIN c4512c440a737e227f8244eb1e19205b27a68eb3  tree b49cbbf8f214ada7fb4a5d9927a54dbf09d0f810  at 2026-10-29T04:56:46Z
+      RELEASED  refs/push-take/boxA-1793250706
+      
+    assert 0 == 5
+     +  where 0 = CompletedProcess(args=['bash', '/dev/shm/hexapod-283-prefix/tools/push_gate.sh', '--push-docs-union', 'b49cbbf8f214ada...cbbf8f214ada7fb4a5d9927a54dbf09d0f810  at 2026-10-29T04:56:46Z\nRELEASED  refs/push-take/boxA-1793250706\n', stderr='').returncode
+/dev/shm/hexapod-283-prefix/tests/test_push_gate.py:2964: AssertionError: ANNOUNCE  boxA  --push-docs-union  1 path(s)  tree b49cbbf8f214ada7fb4a5d9927a54dbf09d0f810  at 2026-10-29T04:56:46Z
+E   AssertionError: local-before   b7ffb9a0e4d1f64b0ad93e41af4c9a9d7ba969f3
+      origin/main    70d8a3a0e109b82429893ece6b11517d8856966d
+      merge-base     b7ffb9a0e4d1f64b0ad93e41af4c9a9d7ba969f3
+      incoming paths (1):
+          docs/other.md
+      scanned 57 tracked files under tests/ and tools/
+      READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+      incoming verdict 0 (0 docs-only, 3 CODE ARRIVED -> receipt AFTER this rebase, 4 a read dependency, 2 population)
+      RECEIPT-TREE   f72bca4505bb5140a08f65e5eaf70a8b01c9eb5e
+      RECEIPT-HEAD   70d8a3a0e109b82429893ece6b11517d8856966d
+      outgoing commits:
+      
+    assert ''
+     +  where '' = prepared(PosixPath('/tmp/pytest-of-ryan/pytest-280/test_THE_PREPARED_BASE_REFS_AR0/wt'), 'base')
+/dev/shm/hexapod-283-prefix/tests/test_push_gate.py:2987: AssertionError: local-before   b7ffb9a0e4d1f64b0ad93e41af4c9a9d7ba969f3
+E   AssertionError: incoming paths (0):
+      scanned 1 tracked files under tests/ and tools/
+      READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+      
+    assert 0 == 5
+/dev/shm/hexapod-283-prefix/tests/test_union_check.py:332: AssertionError: incoming paths (0):
+E   assert 'origin did not move' in "incoming paths (0):\nscanned 1 tracked files under tests/ and tools/\nREAD DEPENDENCIES (0) -- a path inside a read call's own expression:\n"
+/dev/shm/hexapod-283-prefix/tests/test_union_check.py:352: assert 'origin did not move' in "incoming paths (0):\nscanned 1 tracked files under tests/ and tools/\nREAD DEPENDENCIES (0) -- a path inside a read call's own expression:\n"
+E   AssertionError: usage: union_check.py <base> <head> [--min-tracked N]
+      
+    assert 2 == 0
+/dev/shm/hexapod-283-prefix/tests/test_union_check.py:366: AssertionError: usage: union_check.py <base> <head> [--min-tracked N]
+E   AssertionError: incoming paths (1):
+          docs/page.md
+      scanned 1 tracked files under tests/ and tools/
+      READ DEPENDENCIES (0) -- a path inside a read call's own expression:
+      
+    assert 0 == 1
+     +  where 0 = len([])
+/dev/shm/hexapod-283-prefix/tests/test_union_check.py:383: AssertionError: incoming paths (1):
+E   AssertionError: ['lint', 'test']
+    assert 'test REPLAY_GATE=0' in ['lint', 'test']
+/dev/shm/hexapod-283-prefix/tests/test_four_gates.py:5344: AssertionError: ['lint', 'test']
+E   AssertionError: mode: FULL
+      reason: pinned FULL by the test
+      RECEIPT start 2026-10-29T04:56:47Z
+      HEAD 021c30acf18d06ca7cc130e404e7076d7e96e37f
+      TREE 5e7052e164491d66397ba9086fb53001c400c44d
+      REPO /tmp/pytest-of-ryan/pytest-280/test_A_FULL_RECEIPT_STILL_RUNS0/sandbox (derived from BASH_SOURCE)
+        infra NOT APPLICABLE: this checkout has no 'origin' remote, so there is no
+        published copy for it to be behind. Nothing was compared; nothing is claimed.
+        precheck CERTIFIED tree 5e7052e164491d66397ba9086fb53001c400c44d -- /tmp/pytest-of-ryan/pytest-280/test_A_FULL_RECEIPT_STILL_RUNS0/sandbox/.precheck/5e7052e164491d66397ba9086fb53001c400c44d
+        precheck marker head deadbeef
+        precheck marker stamp 2026-10-26T00:00:00Z
+        precheck marker repo /tmp/pytest-of-ryan/pytest-280/test_A_FULL_RECEIPT_STILL_RUNS0/sandbox
+        precheck marker lint 0
+        precheck marker tests 0 file(s) selected
+      dirty-lines-before 0
+      grid: NOT CONSULTED -- no --window-minutes given, so this receipt makes no claim about the brain's job grid (declared outage: none; nothing to verify)
+      since-mechanism-check: 1722 kernel lines (NOT NVRM lines) since boot (@1792866056 = 2026-10-24T18:20:56Z) by the SAME --since form the window below uses; 0 here voids every NVRM row in this receipt
+      nvrm-prior-hour nvrm=0 kernel-lines=2 since=@1793246207
+      nvrm-window-start 2026-10-29T04:56:47Z
+      nvrm-this-boot 55  kernel-lines 1722  boot-start 2026-10-24T18:20:56Z
+      cgroup 0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-f1812319-9fb5-46c8-a811-b1378bb1b1e9.scope
+      import-site NOT APPLICABLE: 0 of 4 src dirs under /tmp/pytest-of-ryan/pytest-280/test_A_FULL_RECEIPT_STILL_RUNS0/sandbox -- this tree is not a checkout of this repo, so there are no packages to resolve and the gates below are not about them.
+      census before lint: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+      GATE lint exit 0  2026-10-29T04:56:48Z -> 2026-10-29T04:56:48Z
+      census after lint: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+        anchored-FAILED 0  anchored-ERROR 0
+        1 passed in 0.01s
+      census before test: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+      GATE test exit 0  2026-10-29T04:56:48Z -> 2026-10-29T04:56:48Z
+      census during test: foreign=0 matched=1 own-cgroup=1 ps-lines=483 unreadable=0
+        MIDGATE-OWN pid=1776592 ppid=1 etimes=2 argv[0..2]=/usr/bin/python /usr/bin/pytest -m matched=argv[0]=/usr/bin/pytest
+      MIDGATE PASS test: own-cgroup=1 on attempt 1 of 20 after 0s -- this receipt's own pytest was SEEN by the tracked matcher, so the ten bracket zeros are readings and not arithmetic
+      census after test: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+        anchored-FAILED 0  anchored-ERROR 0
+        1 passed in 0.01s
+        module-level-skips: not a directory: /tmp/pytest-of-ryan/pytest-280/test_A_FULL_RECEIPT_STILL_RUNS0/sandbox/tests
+        live-set UNREAD: no 'N deselected' in test.log. THIS IS NOT A ZERO: the selector may have stopped matching, which would put the live tests back inside the receipt against the serving engine.
+        per-file: the span changes no file under tests/, so there is nothing to
+        report per file. NOT ZERO TESTS -- no test FILE in the span.
+      census before test-overlay: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+      GATE test-overlay exit 0  2026-10-29T04:56:48Z -> 2026-10-29T04:56:48Z
+      census after test-overlay: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+        anchored-FAILED 0  anchored-ERROR 0
+        1 passed in 0.01s
+      census before test-orders: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+      GATE test-orders exit 0  2026-10-29T04:56:48Z -> 2026-10-29T04:56:48Z
+      census after test-orders: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+        anchored-FAILED 0  anchored-ERROR 0
+        1 passed in 0.01s
+      census before test-clock: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+      GATE test-clock exit 0  2026-10-29T04:56:48Z -> 2026-10-29T04:56:48Z
+      census after test-clock: foreign=0 matched=0 own-cgroup=0 ps-lines=482 unreadable=0
+        anchored-FAILED 0  anchored-ERROR 0
+        1 passed in 0.01s
+      dirty-lines-after 0
+      nvrm-in-window 0  (window 2026-10-29T04:56:47Z -> now)
+        in-window nvrm=0 kernel-lines=0 since=2026-10-29T04:56:47Z  (the window's own denominator; an idle box legitimately logs none)
+        nvrm-zero-check: 0 kernel lines in-window; 1722 since boot by the SAME --since mechanism (non-zero there means the bound works and the window really was quiet)
+      gpu 94 %, 17.95 W
+      RECEIPT end 2026-10-29T04:56:48Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0
+      
+    assert 'replay-set IN SCOPE' in 'mode: FULL\nreason: pinned FULL by the test\nRECEIPT start 2026-10-29T04:56:47Z\nHEAD 021c30acf18d06ca7cc130e404e7076...ECEIPT end 2026-10-29T04:56:48Z sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock 0\n'
+/dev/shm/hexapod-283-prefix/tests/test_four_gates.py:5372: AssertionError: mode: FULL
+E   AssertionError: ['run pytest -q -rs -m not replay and not live', 'run pytest -q -rs -m replay']
+    assert False
+     +  where False = <built-in method endswith of str object at 0xeb1457dad6b0>('-m replay --collect-only')
+     +    where <built-in method endswith of str object at 0xeb1457dad6b0> = 'run pytest -q -rs -m replay'.endswith
+/dev/shm/hexapod-283-prefix/tests/test_four_gates.py:5412: AssertionError: ['run pytest -q -rs -m not replay and not live', 'run pytest -q -rs -m replay']
+E   AssertionError: ['\t$(UV) run pytest -q -rs -m "not replay and not live"', '\t$(UV) run pytest -q -rs -m replay']
+    assert 0 == 1
+     +  where 0 = len([])
+/dev/shm/hexapod-283-prefix/tests/test_window_receipt.py:1670: AssertionError: ['\t$(UV) run pytest -q -rs -m "not replay and not live"', '\t$(UV) run pytest -q -rs -m replay']
+tokenizers: 5 declared, 2 resolved, 3 skipped by name on this box (Qwen/Qwen3.5-4B, unsloth/Qwen3.6-35B-A3B-NVFP4, unsloth/Qwen3.8-27B-NVFP4)
+=========================== short test summary info ============================
+FAILED tests/test_push_gate.py::test_PREPARE_PERSISTS_THE_BASE_IT_REBASED_FROM
+FAILED tests/test_push_gate.py::test_THE_UNION_ROUTE_USES_THE_PERSISTED_BASE_AND_SEES_THE_REAL_COUNT
+FAILED tests/test_push_gate.py::test_A_CODE_PUSH_ALSO_CLEARS_THE_PREPARED_BASE
+FAILED tests/test_push_gate.py::test_THE_UNION_ROUTE_CHAINS_ON_THE_EMPTY_SPAN_REFUSAL
+FAILED tests/test_push_gate.py::test_THE_PREPARED_BASE_REFS_ARE_PER_WORKTREE_AND_NOT_SHARED
+FAILED tests/test_union_check.py::test_AN_EMPTY_INCOMING_SET_OVER_A_MOVED_ORIGIN_IS_REFUSED
+FAILED tests/test_union_check.py::test_AN_EMPTY_INCOMING_SET_WHEN_ORIGIN_DID_NOT_MOVE_STILL_PASSES
+FAILED tests/test_union_check.py::test_THE_OUTGOING_DIRECTION_DOES_NOT_REFUSE_AN_EMPTY_SPAN
+FAILED tests/test_union_check.py::test_BOTH_POPULATIONS_ARE_ON_ONE_LINE - Ass...
+FAILED tests/test_four_gates.py::test_A_LIGHT_RECEIPT_PASSES_REPLAY_GATE_0_TO_THE_test_GATE
+FAILED tests/test_four_gates.py::test_A_FULL_RECEIPT_STILL_RUNS_THE_REPLAY_INVOCATION
+FAILED tests/test_four_gates.py::test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second
+FAILED tests/test_window_receipt.py::test_280_THE_SUITE_AND_THE_REPLAY_GATE_NAME_THEIR_SKIPS
+13 failed, 1 passed, 338 deselected in 3.93s
+## arms exit 1  (non-zero is the expected state here)
+## ---- and the ONE LINE the brief names, from the real sequence ----
+## done 2026-10-29T04:56:50Z
+
+## ---- THE PRE-FIX UNION ROUTE'S OWN LINES (one arm, --tb=long, 2026-10-29T04:57:17Z) ----
+E           base 2bb9ef6  (merge-base HEAD origin/main; fetched 2026-10-29T04:57:18Z)
+E         incoming paths (0):
+E         incoming verdict 0 (must be 0: docs-only with no read dependency)
+E           same    brain
+E           same    mind
+E           same    perception
+E           same    body
+E           same    console
+E           same    tests
+E           same    tools
+E           same    deploy
+E           same    prompts
+E           same    Makefile
+E           same    pyproject.toml
+E           same    uv.lock
+E         union lint guards: UV_PROJECT_ENVIRONMENT=/tmp/pytest-of-ryan/pytest-283/test_THE_UNION_ROUTE_USES_THE_0/work/.venv UV_NO_SYNC=1 (derived from --git-common-dir, not spelled)
+E         union lint exit 0  output-lines 1
+E         union lint 0  no-venv-in-tree /tmp/pytest-of-ryan/pytest-283/test_THE_UNION_ROUTE_USES_THE_0/work/.venv  live-venv /tmp/pytest-of-ryan/pytest-283/test_THE_UNION_ROUTE_USES_THE_0/work/.venv
+E         union mode FULL
+E         union test SKIPPED: the span classifies FULL, whose receipt ran five gates
+E         ON ORIGIN 26492eedef2eabdd7c6b56b54589f0e29d8325dc  tree 43074daea22132d1851608dade379568762ef719  at 2026-10-29T04:57:18Z
