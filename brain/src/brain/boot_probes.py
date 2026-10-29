@@ -49,6 +49,29 @@ BOOT_PROBE_PERIOD_S = 120.0
 #: between ticks is picked up within one of these rather than one period.
 BOOT_PROBE_TICK_S = 10.0
 
+#: ===================== TASK 288: THE BOUND, AND WHY A BOUND AT ALL
+#:
+#: 252 argued that a probe which is simply asked again cannot latch, and that
+#: is right about LATCHING and silent about GIVING UP. The 2026-10-24 instance
+#: is the other half: `engine_boot` was outstanding for FIVE DAYS -- 3,069
+#: `engine_boot_verified` rows from 2026-10-24T18:30:12Z to
+#: 2026-10-29T01:19:59Z, every one `unavailable`, `errors: 0` throughout --
+#: because its input could not succeed under the conditions it ran in
+#: (`engine_boot`'s header: docker's time-filtered log read stopped at the
+#: power cut). A probe that re-attempts for ever with no errors is a counter
+#: that cannot fail; the planning session's rule is to split it into numbers
+#: that discriminate, which is `outstanding` / `recovered` / `gave_up`.
+#:
+#: THE BOUND IS THE LONGEST DEFERRAL EITHER PROBE LEGITIMATELY WAITS OUT,
+#: times four. Both probes wait on the engine, and the engine's own readiness
+#: barrier is 877.2 s, measured over 42 served cold loads with a worst case of
+#: 584.5 s (results 265; results 270's evicted load took 508.690 s). Thirty
+#: attempts on the 120 s cadence is 3,600 s, 4.1 times that bound, so a cold
+#: load -- even one four times slower than any measured here -- lands well
+#: inside it. A probe still outstanding an hour after a boot is not waiting
+#: for the engine.
+BOOT_PROBE_MAX_ATTEMPTS = 30
+
 #: One row per probe transition, both directions, on the start row's source
 #: so a reader already looking at the boot finds them together.
 BOOT_PROBE_EVENT = "boot_probe"
@@ -72,10 +95,12 @@ class BootProbes:
 
     def __init__(self, brain: Any, *, period_s: float = BOOT_PROBE_PERIOD_S,
                  tick_s: float = BOOT_PROBE_TICK_S,
+                 max_attempts: int = BOOT_PROBE_MAX_ATTEMPTS,
                  clock: Any = None) -> None:
         self.brain = brain
         self.period_s = max(0.0, float(period_s))
         self.tick_s = max(0.1, float(tick_s))
+        self.max_attempts = max(1, int(max_attempts))
         self.clock = clock or time.time
         self._task: asyncio.Task[None] | None = None
         self._last_try: dict[str, float] = {}
@@ -85,6 +110,14 @@ class BootProbes:
         #: nobody measured is not zero.
         self._deferred_at: dict[str, float] = {}
         self.recovered: dict[str, float] = {}
+        #: 288. Probe -> the reason it stopped being ATTEMPTED, in the
+        #: reader's own closed vocabulary (`engine_boot.UNAVAILABLE_*`), never
+        #: docker's output. It is NOT a failure cache: `outstanding()` still
+        #: computes "has not landed" from the brain's attributes every tick,
+        #: and an entry here is dropped the moment the probe stops being
+        #: outstanding -- so a probe that lands by another route clears its own
+        #: give-up without anyone telling it, exactly as 252 required.
+        self.gave_up: dict[str, str] = {}
         self.attempts: dict[str, int] = {}
         self.errors = 0
 
@@ -124,7 +157,8 @@ class BootProbes:
             return verdict.get("status") not in ("unavailable", "pending")
         return False
 
-    def _row(self, probe: str, *, landed: bool, at: float) -> None:
+    def _row(self, probe: str, *, landed: bool, at: float,
+             gave_up: str | None = None) -> None:
         """One row per transition. **A DEFERRAL IS A ROW, which is the half
         `_align` never had**: its only trace was a `log.warning`, so the
         5 h 33 m window had to be established from the ABSENCE of a
@@ -139,6 +173,15 @@ class BootProbes:
             payload["delay_s"] = round(at - first, 3)
             payload["deferred_at"] = first
         payload["attempts"] = self.attempts.get(probe, 0)
+        if gave_up is not None:
+            #: 288. THE THIRD TRANSITION. A deferral and a recovery were the
+            #: only two rows a census could find, so "it never landed" was
+            #: readable only as the ABSENCE of the second -- which is the
+            #: absence 252 was written to abolish. This one says it in a row,
+            #: with the bound it hit and the reader's word for why.
+            payload["gave_up"] = True
+            payload["reason"] = gave_up
+            payload["max_attempts"] = self.max_attempts
         try:
             self.brain.store.append(
                 "ledger", {"source": BOOT_PROBE_SOURCE, "json": payload},
@@ -149,9 +192,32 @@ class BootProbes:
             log.warning("boot probes: the %s row could not be written", probe,
                         exc_info=True)
 
+    def _give_up_reason(self, probe: str) -> str:
+        """288. WHY it stopped, from the reader that knows.
+
+        For `engine_boot` that is `read_boot`'s own `reason_code`: a closed
+        vocabulary of five words (`engine_not_running`,
+        `boot_not_in_readable_log`, ...) which it sets beside the exception
+        type, so the row says which of the five without carrying one byte of
+        docker's output. `status` is the fallback for a verdict written before
+        288 landed; `alignment` has no such reader and says only that it did
+        not land, which is all this class knows about it.
+        """
+        if probe == ENGINE_BOOT:
+            verdict = getattr(self.brain, "engine_verification", None) or {}
+            return str(verdict.get("reason_code")
+                       or verdict.get("status") or "unknown")
+        return "did_not_land"
+
     async def tick(self, now: float | None = None) -> dict[str, Any]:
         at = float(self.clock() if now is None else now)
         pending = self.outstanding()
+        #: 288. A probe that stopped being outstanding takes its give-up with
+        #: it. `outstanding()` is computed fresh, so this is the same
+        #: no-cached-failure contract arm D drives: whoever landed it, the
+        #: give-up is gone and the loop would attempt again if it came back.
+        for landed_elsewhere in [p for p in self.gave_up if p not in pending]:
+            del self.gave_up[landed_elsewhere]
         for probe in pending:
             if probe not in self._deferred_at:
                 self._deferred_at[probe] = at
@@ -159,6 +225,8 @@ class BootProbes:
                     "boot probes: %s did not land at boot; re-attempting "
                     "every %.0f s until it does", probe, self.period_s)
                 self._row(probe, landed=False, at=at)
+            if probe in self.gave_up:
+                continue
             last = self._last_try.get(probe)
             if last is not None and at - last < self.period_s:
                 continue
@@ -168,8 +236,15 @@ class BootProbes:
                 landed = await self._attempt(probe)
             except Exception as exc:  # noqa: BLE001 - the tier is allowed to be down
                 self.errors += 1
+                landed = False
+                #: 288. THE BOUND APPLIES TO A RAISING PROBE TOO, so this path
+                #: falls through to the give-up check instead of `continue`.
+                #: It used to continue, which is a second way to re-attempt
+                #: for ever -- visible in `errors` rather than silent, but
+                #: unbounded all the same, and a bound that holds only for the
+                #: quiet failure is a bound with a hole in exactly the shape
+                #: of the loud one.
                 log.info("boot probes: %s still unreachable (%s)", probe, exc)
-                continue
             if landed:
                 self.recovered[probe] = at
                 first = self._deferred_at.get(probe)
@@ -178,8 +253,19 @@ class BootProbes:
                     probe, at - first if first is not None else -1.0,
                     self.attempts.get(probe, 0))
                 self._row(probe, landed=True, at=at)
+                continue
+            if self.attempts.get(probe, 0) >= self.max_attempts:
+                reason = self._give_up_reason(probe)
+                self.gave_up[probe] = reason
+                log.warning(
+                    "boot probes: %s did not land in %d attempts over %.0f s "
+                    "(%s); it will not be attempted again on this process",
+                    probe, self.attempts.get(probe, 0),
+                    at - self._deferred_at.get(probe, at), reason)
+                self._row(probe, landed=False, at=at, gave_up=reason)
         return {"outstanding": list(self.outstanding()),
-                "attempts": dict(self.attempts)}
+                "attempts": dict(self.attempts),
+                "gave_up": dict(self.gave_up)}
 
     # -- the loop ----------------------------------------------------------
 
@@ -219,12 +305,26 @@ class BootProbes:
         """`/health.boot_probes`. **`recovered` is ABSENT for a probe that
         never had to recover**, not 0 and not null: "landed at boot" and
         "recovered after 300 s" are different facts and a zero would read as
-        the second."""
+        the second.
+
+        **288: THREE NUMBERS THAT DISCRIMINATE, and each one's subject.**
+        `outstanding` is "has not landed", computed from the brain this
+        instant and never from anything remembered. `recovered` is "did not
+        land at boot and did later", with when. `gave_up` is "is no longer
+        being attempted", with the reader's word for why. `errors` counts
+        EXCEPTIONS only, as it always has -- which is precisely why the five
+        days of 2026-10-24 read `errors: 0`: nothing threw, the input simply
+        could not succeed. Before this, `attempts` rising with all three of
+        the others empty was the only sign, and it is not one a census can
+        act on.
+        """
         return {
             "period_s": self.period_s,
+            "max_attempts": self.max_attempts,
             "outstanding": list(self.outstanding()),
             "attempts": dict(self.attempts),
             "recovered": dict(self.recovered),
+            "gave_up": dict(self.gave_up),
             "deferred_at": dict(self._deferred_at),
             "errors": self.errors,
         }

@@ -233,3 +233,262 @@ def test_an_unavailable_verification_records_that_and_escalates_nothing(tmp_path
         assert rows[0]["block_agrees"] is None
         assert rows[0]["status"] == "unavailable"
         assert rows[0]["unavailable_reason"].startswith("TimeoutExpired")
+
+
+# ========================= TASK 288: the boot that is in the log and unreadable
+#
+# **THE MEASURED SHAPE, 2026-10-29, gx10-1, container `qwen38-flash`.** Docker's
+# time-filtered log read walks the json-file log FORWARD and stops at the last
+# entry it can decode; on this box that is 2026-10-24T10:00:33.376640517Z, the
+# final line written before the power cut at 10:00:00Z. The consequence, both
+# halves measured with the same container serving:
+#
+#   docker logs --timestamps --since 2026-10-24T09:00:00Z --until 09:30:00Z
+#                                                            915 lines
+#   docker logs --timestamps --since <StartedAt 2026-10-26T04:57:55Z> --until +30m
+#                                                              0 lines, 0 bytes
+#   docker logs --timestamps --tail 120000 | that same boot's three anchors
+#                     block 1600 @ 05:06:13.800Z, startup complete 05:06:56.590Z
+#
+# So `read_boot` returned `unavailable` with `ValueError: boot identity
+# unavailable` on every one of 3,069 `engine_boot_verified` rows from
+# 2026-10-24T18:30:12Z to 2026-10-29T01:19:59Z while the engine served, and
+# `BootProbes` re-attempted for five days with `errors: 0`.
+#
+# The double below IS that shape: a log the windowed read cannot see past and
+# the tail can. It is driven against the pre-fix step and the fixed reader in
+# the same arm, which is the only way the arm says anything.
+
+#: Two boots in one log, so the window filter has something to get wrong. The
+#: anchors are `parse_boot`'s own three, by content.
+def _boot_lines(stamp_prefix: str, block: int, snapshot: str) -> list[str]:
+    return [
+        f"{stamp_prefix}:00.100000000Z Initializing a V1 LLM engine "
+        f"model='/hf/hub/models--local-inference-lab--M/snapshots/{snapshot}'",
+        f"{stamp_prefix}:10.200000000Z Setting attention block size to {block} tokens",
+        f"{stamp_prefix}:20.300000000Z Application startup complete.",
+    ]
+
+
+OLD_BOOT = "2026-10-24T03:20"      # readable by the windowed read: before the stop
+NEW_BOOT = "2026-10-26T04:58"      # the live one: after it
+STOPS_AT = "2026-10-24T10:00:33"   # docker's forward read gets no further
+
+
+def _docker_double(started: str, *, serving_lines: int = 0,
+                   calls: list | None = None):
+    """A `run` double with docker's MEASURED log behaviour.
+
+    `--since/--until` delivers only lines stamped before `STOPS_AT`, whatever
+    the window asks for; `--tail n` delivers the last n lines of the whole
+    log. Both boots are in the log and only one is in any given window.
+    """
+    log = (_boot_lines(OLD_BOOT, 800, "0ld" + "a" * 37)
+           + [f"2026-10-24T09:5{i}:00.000000000Z serving" for i in range(5)]
+           + _boot_lines(NEW_BOOT, 1600, "new" + "b" * 37)
+           + [f"2026-10-26T06:0{i}:00.000000000Z serving"
+              for i in range(min(serving_lines, 10))])
+
+    def run(argv, **kw):
+        if calls is not None:
+            calls.append(list(argv[1:]))
+        if argv[1] == "inspect":
+            return subprocess.CompletedProcess(argv, 0, json.dumps({
+                "Id": "same", "Image": "image",
+                "State": {"Running": True, "StartedAt": started}}), "")
+        assert argv[1] == "logs"
+        if "--since" in argv:
+            kept = [ln for ln in log if ln[:len(STOPS_AT)] < STOPS_AT]
+            i = argv.index("--since") + 1
+            j = argv.index("--until") + 1
+            kept = [ln for ln in kept
+                    if argv[i][:19] <= ln[:19] <= argv[j][:19]]
+            return subprocess.CompletedProcess(argv, 0, "\n".join(kept), "")
+        depth = int(argv[argv.index("--tail") + 1])
+        return subprocess.CompletedProcess(argv, 0, "\n".join(log[-depth:]), "")
+
+    return run
+
+
+def test_288_A_THE_EMPTY_WINDOW_IS_THE_WHOLE_PRE_FIX_ANSWER_AND_THE_FIX_READS_IT():
+    """**THE DEFECT ON THE PRE-FIX CODE, AND THE FIX, ON ONE DOUBLE.**
+
+    Pre-fix, `read_boot`'s log step was one windowed read whose text went
+    straight to `parse_boot`; there was no second route, so the arm reproduces
+    it by taking that one read and parsing it, exactly as the pre-fix line
+    did. It raises on an empty string, which `read_boot` caught and published
+    as `unavailable` with the exception's type -- the 3,069 rows.
+    """
+    from brain.engine_boot import UNAVAILABLE_BOOT_NOT_IN_LOG, parse_boot, read_boot
+
+    started = NEW_BOOT + ":00.000000000Z"
+    run = _docker_double(started)
+
+    #: the pre-fix log step, verbatim in shape: one windowed read, parsed
+    windowed = run(["docker", "logs", "--timestamps", "--since", started,
+                    "--until", "2026-10-26T05:28:00+00:00", "x"], ).stdout
+    assert windowed == "", "the double no longer reproduces the empty window"
+    with pytest.raises(ValueError):
+        parse_boot(windowed)
+
+    #: and the fixed reader, same double, same container
+    got = read_boot("engine", run=run)
+    assert got["status"] == "verified", got
+    assert got["block"] == 1600 and got["snapshot"].startswith("new")
+    assert got["log_route"].startswith("tail:"), got["log_route"]
+    assert got["reason_code"] is None
+    assert UNAVAILABLE_BOOT_NOT_IN_LOG  # the name the failing case uses
+
+
+def test_288_B_THE_TAIL_ANSWERS_THE_WINDOW_IT_WAS_ASKED_AND_NOT_THE_NEWEST_BOOT():
+    """**THE TRAP THE PRE-288 COMMENT REFUSED `--tail` OVER, now pinned.**
+
+    Docker applies `--tail` BEFORE `--until`, so a tailed read can hand back a
+    NEWER boot's lines for an OLDER boot's question, and `parse_boot` takes
+    the last match it finds. Asked for the old boot, this must answer the old
+    boot -- block 800 and the `0ld` snapshot -- although the newer one is in
+    the same text and nearer the end of it.
+    """
+    from brain.engine_boot import read_boot
+
+    started = OLD_BOOT + ":00.000000000Z"
+    got = read_boot("engine", run=_docker_double(started))
+    assert got["status"] == "verified", got
+    assert got["block"] == 800, "the tail answered a boot nobody asked about"
+    assert got["snapshot"].startswith("0ld")
+
+
+def test_288_C_THE_WINDOWED_READ_STILL_COMES_FIRST_AND_NO_TAIL_IS_SPENT():
+    """A healthy forward reader costs exactly one log call, as before 288.
+
+    The old boot's window IS deliverable by `--since` on this double, so the
+    ladder must never be touched: the fallback is for the failure and not a
+    replacement for the thing that works.
+    """
+    from brain.engine_boot import read_boot
+
+    calls: list[list[str]] = []
+    started = OLD_BOOT + ":00.000000000Z"
+    got = read_boot("engine", run=_docker_double(started, calls=calls))
+    assert got["status"] == "verified" and got["log_route"] == "since"
+    logs = [c for c in calls if c[0] == "logs"]
+    assert len(logs) == 1, logs
+    assert "--tail" not in logs[0]
+
+
+def test_288_D_A_BOOT_IN_NO_READABLE_LOG_SAYS_SO_IN_ONE_WORD():
+    """The condition half: the boot is gone from every read the box can make.
+
+    `boot_not_in_readable_log` is the reason code a give-up carries, and it is
+    OUR word -- the row used to say `ValueError: boot identity unavailable`,
+    which was also what "the engine is not running" said.
+    """
+    from brain.engine_boot import UNAVAILABLE_BOOT_NOT_IN_LOG, read_boot
+
+    def run(argv, **kw):
+        if argv[1] == "inspect":
+            return subprocess.CompletedProcess(argv, 0, json.dumps({
+                "Id": "same", "Image": "image",
+                "State": {"Running": True,
+                          "StartedAt": "2026-10-26T04:58:00.000000000Z"}}), "")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    got = read_boot("engine", run=run)
+    assert got["status"] == "unavailable"
+    assert got["reason_code"] == UNAVAILABLE_BOOT_NOT_IN_LOG
+    assert got["reason"].startswith("ValueError")
+
+
+def test_288_E_THE_FIVE_REASONS_ARE_FIVE_WORDS_AND_NOT_ONE_EXCEPTION_TYPE():
+    """`engine is not running` and `the boot is unreadable` were ONE string.
+
+    Both raise `ValueError` inside `read_boot`, and the row carried the type
+    alone, so 3,069 rows could not say which had happened. The codes are a
+    closed vocabulary and this arm drives three of the five against the
+    production entry point (the fourth and fifth are the no-container case and
+    a docker call that fails, below).
+    """
+    from brain.engine_boot import (
+        UNAVAILABLE_DOCKER,
+        UNAVAILABLE_NO_CONTAINER,
+        UNAVAILABLE_NOT_RUNNING,
+        read_boot,
+    )
+
+    assert read_boot(None)["reason_code"] == UNAVAILABLE_NO_CONTAINER
+
+    def stopped(argv, **kw):
+        return subprocess.CompletedProcess(argv, 0, json.dumps({
+            "Id": "same", "Image": "image",
+            "State": {"Running": False,
+                      "StartedAt": "2026-10-26T04:58:00.000000000Z"}}), "")
+    got = read_boot("engine", run=stopped)
+    assert got["status"] == "unavailable"
+    assert got["reason_code"] == UNAVAILABLE_NOT_RUNNING
+
+    def refuses(argv, **kw):
+        raise subprocess.TimeoutExpired("docker", 2.0)
+    assert read_boot("engine", run=refuses)["reason_code"] == UNAVAILABLE_DOCKER
+
+
+def test_288_F_A_WINDOWED_READ_THAT_TIMES_OUT_DOES_NOT_TAKE_THE_FALLBACK_WITH_IT():
+    """The windowed call is 1.035 s on this container's log -- about 646,000
+    lines, 514,327 to the stopping point plus the 132,000 the tail reaches
+    past it -- against a 2.0 s ceiling (measured 2026-10-29, gx10-1), so it is
+    one slow day from raising
+    `TimeoutExpired` -- and before 288 that exception would have propagated
+    out of the route that exists for its failure."""
+    from brain.engine_boot import read_boot
+
+    inner = _docker_double(NEW_BOOT + ":00.000000000Z")
+
+    def run(argv, **kw):
+        if argv[1] == "logs" and "--since" in argv:
+            raise subprocess.TimeoutExpired("docker", 2.0)
+        return inner(argv, **kw)
+
+    got = read_boot("engine", run=run)
+    assert got["status"] == "verified" and got["log_route"].startswith("tail:")
+
+
+def test_288_G_A_LADDER_THAT_DELIVERS_LESS_AS_IT_GOES_DEEPER_STILL_LANDS():
+    """**THE DEPTH LADDER IS NOT MONOTONE, measured**: `--tail 132000` reached
+    2026-10-24T18:37:08Z and ran to the live line, `--tail 133000` collapsed
+    to 128 lines ending at the stopping point. So "did this read reach back far
+    enough" does not grow with the depth, and the ladder takes the first depth
+    whose WINDOW PARSES rather than the first that looks deep enough.
+    """
+    from brain.engine_boot import TAIL_DEPTHS, read_boot
+
+    started = NEW_BOOT + ":00.000000000Z"
+    inner = _docker_double(started)
+    collapse_at = TAIL_DEPTHS[-1]
+
+    def run(argv, **kw):
+        if argv[1] == "logs" and "--tail" in argv:
+            if int(argv[argv.index("--tail") + 1]) >= collapse_at:
+                #: the deepest read seeks past the stopping point and hands
+                #: back only the far side of it
+                return subprocess.CompletedProcess(argv, 0, "\n".join(
+                    _boot_lines(OLD_BOOT, 800, "0ld" + "a" * 37)), "")
+        return inner(argv, **kw)
+
+    got = read_boot("engine", run=run)
+    assert got["status"] == "verified" and got["block"] == 1600
+
+
+def test_288_H_THE_WINDOW_FILTER_KEEPS_AN_UNSTAMPED_CONTINUATION_WITH_ITS_LINE():
+    """The loader's progress bars write bare carriage returns, so a split on
+    `\\n` yields fragments carrying no stamp. A fragment is a continuation of
+    the line before it; `stamp_of` returns None and the filter inherits,
+    because None is not a time and is never treated as one."""
+    from brain.engine_boot import stamp_of, window_lines
+
+    begin = stamp_of("2026-10-26T05:00:00.000000000Z x")
+    until = stamp_of("2026-10-26T05:30:00.000000000Z x")
+    text = ("2026-10-26T04:00:00.000000000Z before\nbefore-fragment\n"
+            "2026-10-26T05:10:00.000000000Z inside\ninside-fragment\n"
+            "2026-10-26T06:00:00.000000000Z after\nafter-fragment")
+    kept = window_lines(text, begin, until).split("\n")
+    assert kept == ["2026-10-26T05:10:00.000000000Z inside", "inside-fragment"]
+    assert stamp_of("not a stamp at all") is None

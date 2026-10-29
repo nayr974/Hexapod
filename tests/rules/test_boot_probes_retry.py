@@ -242,3 +242,169 @@ async def test_252_G_REVERSE_APPLY_THE_PRE_FIX_PATH_HOLDS_None_FOR_EVER():
     brain.now = 5 * 3600.0 + 34 * 60.0
     await probes.tick()
     assert brain.aligned is not None
+
+
+# =============== TASK 288: a probe whose input cannot succeed stops asking
+#
+# 252's loop cannot LATCH, and that is a different property from being able to
+# GIVE UP. The 2026-10-24 instance is the second half: `engine_boot` stayed
+# outstanding for five days -- 3,069 `engine_boot_verified` rows from
+# 2026-10-24T18:30:12Z to 2026-10-29T01:19:59Z, every one `unavailable`, every
+# one with `errors: 0`, while the engine served -- because its input could not
+# succeed under the conditions it ran in. `attempts` rose and nothing else
+# moved, which is a counter that cannot fail.
+
+
+class _StuckBrain(_Brain):
+    """A brain whose engine_boot verification can never succeed.
+
+    It is the 2026-10-24 shape and not a dead engine: `_verify_engine_boot`
+    RETURNS, raises nothing, and leaves the status `unavailable` with the
+    reader's own reason code on it. That is why `errors` stayed 0.
+    """
+
+    def __init__(self, *, reason_code: str = "boot_not_in_readable_log"):
+        super().__init__(answers_at=1e9)
+        self.aligned = object()          # only engine_boot is outstanding
+        self.engine_verification = {"status": "unavailable", "warnings": [],
+                                    "reason_code": reason_code}
+
+    async def _verify_engine_boot(self):
+        self.verify_calls += 1           # returns, never raises, never lands
+
+
+@pytest.mark.asyncio
+async def test_288_A_THE_PRE_FIX_LOOP_IS_A_COUNTER_THAT_CANNOT_FAIL():
+    """**THE DEFECT, DRIVEN ON THE PRE-FIX BOUND.**
+
+    `max_attempts` is a constructor argument, so the pre-fix behaviour is this
+    class with the bound out of reach -- the same code path, with the one
+    number 288 adds set beyond the run. Five days on the 120 s cadence is
+    3,600 attempts; this drives 200 ticks of it and asserts the shape the live
+    brain published: `attempts` rising alone, `errors` 0, `recovered` empty,
+    `outstanding` unchanged, and not one row after the first deferral.
+    """
+    brain = _StuckBrain()
+    probes = BootProbes(brain, period_s=120.0, tick_s=1.0,
+                        max_attempts=10 ** 9, clock=lambda: brain.now)
+
+    for i in range(200):
+        brain.now = float(i) * 120.0
+        await probes.tick()
+
+    snap = probes.snapshot()
+    assert snap["attempts"][ENGINE_BOOT] == 200
+    assert snap["errors"] == 0, "nothing threw; that is the whole point"
+    assert snap["recovered"] == {}
+    assert snap["outstanding"] == [ENGINE_BOOT]
+    assert snap["gave_up"] == {}, "pre-fix there is no third number"
+    rows = [r["json"] for r in brain.store.rows]
+    assert [r["landed"] for r in rows] == [False], (
+        "pre-fix, 200 attempts wrote exactly one row -- the deferral")
+
+
+@pytest.mark.asyncio
+async def test_288_B_THE_BOUND_ENDS_IT_WITH_A_ROW_THAT_SAYS_WHY():
+    """The same brain under the real bound: it stops, and the row carries the
+    reader's reason code and the bound it hit.
+
+    THE BOUND'S VALUE IS ARGUED, NOT CHOSEN: 30 attempts on the 120 s cadence
+    is 3,600 s, 4.1 times the engine's own 877.2 s readiness barrier (results
+    265, 42 served cold loads, worst 584.5 s). A probe still outstanding an
+    hour after a boot is not waiting for the engine.
+    """
+    brain = _StuckBrain()
+    probes = BootProbes(brain, period_s=120.0, tick_s=1.0,
+                        max_attempts=30, clock=lambda: brain.now)
+
+    for i in range(40):
+        brain.now = float(i) * 120.0
+        await probes.tick()
+
+    snap = probes.snapshot()
+    assert snap["attempts"][ENGINE_BOOT] == 30, "it kept asking past the bound"
+    assert snap["gave_up"] == {ENGINE_BOOT: "boot_not_in_readable_log"}
+    assert snap["max_attempts"] == 30
+    assert snap["errors"] == 0
+    #: and `outstanding` still says the true thing: it has not landed
+    assert snap["outstanding"] == [ENGINE_BOOT]
+    assert brain.verify_calls == 30
+
+    rows = [r["json"] for r in brain.store.rows]
+    assert len(rows) == 2, rows
+    gave_up = rows[-1]
+    assert gave_up["gave_up"] is True and gave_up["landed"] is False
+    assert gave_up["reason"] == "boot_not_in_readable_log"
+    assert gave_up["attempts"] == 30 and gave_up["max_attempts"] == 30
+
+
+@pytest.mark.asyncio
+async def test_288_C_A_PROBE_THAT_RAISES_EVERY_TIME_IS_BOUNDED_TOO():
+    """A bound that holds only for the quiet failure has a hole in exactly the
+    shape of the loud one. The alignment probe raises while Tier A refuses, so
+    pre-288 that path `continue`d past everything and re-attempted for ever --
+    visible in `errors`, unbounded all the same."""
+    brain = _Brain(answers_at=1e9)
+    brain.engine_verification = {"status": "verified", "warnings": []}
+    probes = BootProbes(brain, period_s=120.0, tick_s=1.0, max_attempts=5,
+                        clock=lambda: brain.now)
+
+    for i in range(12):
+        brain.now = float(i) * 120.0
+        await probes.tick()
+
+    snap = probes.snapshot()
+    assert snap["attempts"][ALIGNMENT] == 5
+    assert snap["errors"] == 5, "every attempt raised and every one was counted"
+    assert snap["gave_up"] == {ALIGNMENT: "did_not_land"}
+    assert brain.align_calls == 5
+
+
+@pytest.mark.asyncio
+async def test_288_D_A_GIVE_UP_IS_DROPPED_THE_MOMENT_THE_PROBE_LANDS_ELSEWHERE():
+    """**NOT A FAILURE CACHE**, which is 252's whole argument and must survive
+    288. `outstanding()` is computed from the brain every tick; somebody else
+    aligning -- `_on_tools_changed`'s realign, the nightly rebuild -- clears
+    the give-up with it, and a probe that goes outstanding again is attempted
+    again."""
+    brain = _Brain(answers_at=1e9)
+    brain.engine_verification = {"status": "verified", "warnings": []}
+    probes = BootProbes(brain, period_s=120.0, tick_s=1.0, max_attempts=2,
+                        clock=lambda: brain.now)
+
+    for i in range(6):
+        brain.now = float(i) * 120.0
+        await probes.tick()
+    assert probes.snapshot()["gave_up"] == {ALIGNMENT: "did_not_land"}
+
+    #: somebody else aligned it
+    brain.aligned = object()
+    brain.now = 10_000.0
+    await probes.tick()
+    assert probes.snapshot()["gave_up"] == {}
+    assert probes.snapshot()["outstanding"] == []
+
+    #: and it is attempted again if it comes back
+    brain.aligned = None
+    tried = brain.align_calls
+    brain.now = 20_000.0
+    await probes.tick()
+    assert brain.align_calls == tried + 1, "the give-up outlived its subject"
+
+
+@pytest.mark.asyncio
+async def test_288_E_A_BOUND_PROBE_THAT_LANDS_INSIDE_IT_STILL_LANDS():
+    """The bound must not cost the thing 252 bought. The engine answers at
+    t=300 s, three attempts in, with the bound at 30."""
+    brain = _Brain(answers_at=300.0)
+    probes = BootProbes(brain, period_s=120.0, tick_s=1.0, max_attempts=30,
+                        clock=lambda: brain.now)
+
+    for t in (0.0, 120.0, 240.0, 360.0):
+        brain.now = t
+        await probes.tick()
+
+    snap = probes.snapshot()
+    assert snap["gave_up"] == {}
+    assert snap["outstanding"] == []
+    assert ALIGNMENT in snap["recovered"] and ENGINE_BOOT in snap["recovered"]

@@ -5876,6 +5876,14 @@ class Brain:
             "pid": os.getpid(),
             "status": verdict.get("status"),
             "unavailable_reason": verdict.get("reason"),
+            #: 288. The exception TYPE was the whole answer on 3,069 rows and
+            #: three different ValueErrors wore it, so neither of the two
+            #: questions a reader has -- which of the five, and which log read
+            #: answered -- could be asked of the sink at all. Both are our own
+            #: closed vocabularies (`engine_boot.UNAVAILABLE_*`, `since` or
+            #: `tail:<n>`); neither carries docker output.
+            "reason_code": verdict.get("reason_code"),
+            "log_route": verdict.get("log_route"),
             "boot_repo": verdict.get("repo"),
             "boot_snapshot": verdict.get("snapshot"),
             "boot_block": verdict.get("block"),
