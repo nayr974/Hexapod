@@ -1679,7 +1679,16 @@ RECEIPT_BLOCK_4_6
   `roon_volume` has no row all-time (section 1.4's family census).
   `VOLUME_DEFAULTS_OBSERVED` is `{}` and nothing was invented. Owner: Ryan's
   word, or a reading after he uses it once.
-- **The publish and the restart.** gx10-1's, and it rides with 292 and 288.
+- **The publish and the restart.** It rides with 292 and 288, and as of
+  2026-10-29 02:4xZ it is **Ryan's**, not gx10-1's: that box's
+  `systemctl --user restart brain` is refused as a production deploy and its
+  quiet gate returned exit 1, so neither 292 nor 288 is in force and all five
+  changed `brain/src` modules carry a `.pyc` older than their source. The
+  restart is therefore NOT a no-op -- it publishes three landings at once.
+  **And until it happens the step 3 reads cannot be taken**: the storm is
+  still running at about 1,400 reconnect lines a minute, so every Roon call
+  in that process fails before it reaches a browse and a `roon_play_music`
+  ask would answer `timeout` whatever this landing did. Results 293 part 7.1.
 
 ### 4.8 `docs/architecture/personality.md`
 

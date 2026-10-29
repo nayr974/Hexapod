@@ -335,6 +335,33 @@ Owed to gx10-1's publish and Ryan's own first ask, in order:
 4. **Nothing played from a bench.** No `roon_*` call from any harness; the
    robot's live session is Ryan's conversation.
 
+### 7.1 THE READ ABOVE CANNOT BE TAKEN UNTIL gx10-1 RESTARTS, AND THAT IS NOT
+THIS LANDING'S TO ARRANGE
+
+Stated explicitly because a reader of part 7 would otherwise plan a read that
+cannot produce an answer. As of 2026-10-29 02:4xZ, relayed from gx10-1:
+**neither 292's client-leak fix nor 288 is in force on that box.** Both are on
+origin, the live tree is fast-forwarded and clean, and all five changed
+`brain/src` modules -- `roon.py` among them -- carry a `.pyc` older than their
+source; the quiet gate returned exit 1 and `systemctl --user restart brain` is
+refused there as a production deploy, which is Ryan's command and nobody
+else's. The storm is still running at about 1,400 reconnect lines a minute.
+
+**Nothing in this landing depends on that fix being live.** The one-call walk,
+the four checked sites, the latch and the prompt are all independent of how
+many clients the brain holds; results 292's own section 3.4 already pinned
+that a search inside a storm reports `timeout` and not `library`, and the
+walk's reads are the same `read_twice` either way.
+
+**But the READING owed in part 7 does depend on it.** While the storm runs,
+every Roon call in that process fails before it reaches a browse, so Ryan's
+first `roon_play_music` ask would answer `timeout` whatever this landing did,
+and would say nothing about the walk. So the order is: the brain restart that
+publishes 292, 288 and this landing together -- which is **not a no-op and is
+Ryan's to take** -- and only then the four reads. A `timeout` row taken before
+that restart is a reading about the socket and must not be filed as one about
+the play.
+
 ## 8. `docs/architecture/personality.md`
 
 Section 9's **Roon play** row is MOVED (the row's status stays `LIVE` for what
