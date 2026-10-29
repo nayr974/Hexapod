@@ -1,0 +1,51 @@
+Thu Oct 29 10:16:34 PM UTC 2026
+# targets: spoken_text
+DEF      bench/109/gx10-1/instrument_109.py:76  def spoken_text
+CALL      bench/109/gx10-1/instrument_109.py:116  in markers  ::  spoken_text((text or '')[:upto] if upto is not None else text)
+name      bench/109/gx10-1/instrument_109.py:116  in markers  ::  spoken_text
+CALL      bench/109/gx10-1/instrument_109.py:166  in row_reading  ::  spoken_text(text)
+name      bench/109/gx10-1/instrument_109.py:166  in row_reading  ::  spoken_text
+CALL      bench/110/gx10-1/build_set_110.py:212  in sentences  ::  I109.spoken_text(text or '')
+attribute bench/110/gx10-1/build_set_110.py:212  in sentences  ::  I109.spoken_text
+CALL      bench/110/gx10-1/classify4.py:148  in tokens  ::  I109.spoken_text(text or '')
+attribute bench/110/gx10-1/classify4.py:148  in tokens  ::  I109.spoken_text
+CALL      bench/110/gx10-1/classify4.py:244  in first_sentence  ::  I109.spoken_text(text or '')
+attribute bench/110/gx10-1/classify4.py:244  in first_sentence  ::  I109.spoken_text
+CALL      bench/110/gx10-1/classify4.py:258  in reference_class  ::  I109.spoken_text(reply or '')
+attribute bench/110/gx10-1/classify4.py:258  in reference_class  ::  I109.spoken_text
+DEF      mind/src/mind/taste.py:470  def spoken_text
+CALL      mind/src/mind/taste.py:666  in tick  ::  spoken_text(row)
+name      mind/src/mind/taste.py:666  in tick  ::  spoken_text
+CALL      tests/rules/test_mind_taste.py:365  in test_spoken_text  ::  taste.spoken_text(turn)
+attribute tests/rules/test_mind_taste.py:365  in test_spoken_text  ::  taste.spoken_text
+CALL      tests/rules/test_taste_verdicts.py:553  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text(row)
+attribute tests/rules/test_taste_verdicts.py:553  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text
+CALL      tests/rules/test_taste_verdicts.py:558  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text({'text': 'I love this teapot', 'meta': {'spoken': 'SOMETHING ELSE ENTIRELY'}})
+attribute tests/rules/test_taste_verdicts.py:558  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text
+CALL      tests/rules/test_taste_verdicts.py:561  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text({'text': 'I love this teapot', 'meta': {'was_silent': True}})
+attribute tests/rules/test_taste_verdicts.py:561  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text
+CALL      tests/rules/test_taste_verdicts.py:565  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text({'text': '[EMOTION:happy] hi'})
+attribute tests/rules/test_taste_verdicts.py:565  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text
+CALL      tests/rules/test_taste_verdicts.py:566  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text({'text': ''})
+attribute tests/rules/test_taste_verdicts.py:566  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text
+CALL      tests/rules/test_taste_verdicts.py:567  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text({})
+attribute tests/rules/test_taste_verdicts.py:567  in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE  ::  taste.spoken_text
+
+FILES PARSED: 1574   REFERENCES: 30   TARGETS: ['spoken_text']
+
+# targets: the new symbols
+DEF      mind/src/mind/taste.py:497  def voiced_where
+name      mind/src/mind/taste.py:526  in voiced_where  ::  VOICED_OUTCOME
+name      mind/src/mind/taste.py:527  in voiced_where  ::  VOICED_MIN_SPOKEN_MS
+CALL      mind/src/mind/taste.py:657  in tick  ::  voiced_where(cursor, session_id)
+name      mind/src/mind/taste.py:657  in tick  ::  voiced_where
+attribute tests/rules/test_mind_taste.py:52  in seed_voiced  ::  taste.VOICED_OUTCOME
+attribute tests/rules/test_taste_verdicts.py:405  in test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code  ::  taste.VOICED_OUTCOME
+attribute tests/rules/test_taste_verdicts.py:406  in test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code  ::  taste.VOICED_MIN_SPOKEN_MS
+CALL      tests/rules/test_taste_verdicts.py:409  in test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code  ::  taste.voiced_where(17, 'a-session')
+attribute tests/rules/test_taste_verdicts.py:409  in test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code  ::  taste.voiced_where
+CALL      tests/rules/test_taste_verdicts.py:423  in test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code  ::  taste.voiced_where(0, SESSION)
+attribute tests/rules/test_taste_verdicts.py:423  in test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code  ::  taste.voiced_where
+
+FILES PARSED: 1574   REFERENCES: 12   TARGETS: ['VOICED_MIN_SPOKEN_MS', 'VOICED_OUTCOME', 'voiced_where']
+Thu Oct 29 10:16:44 PM UTC 2026

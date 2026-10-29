@@ -409,7 +409,10 @@ carries the column unmodified beside it (decision 107).
     7911, 8224, 8634, 9023, 9512, 9934, 10389, 10729, 11545, 12366
 
 **Span of `ts`: 2026-09-07T14:50:10.535Z .. 2026-10-29T21:08:17.006Z** -- 52
-days over **19 distinct days**; population indexes 0, 129, 257, 386, 514, 643,
+CALENDAR days, on **19 distinct days** (task 306 corrects this sentence in
+passing: "52 days over 19 distinct days" read as though 52 were a count of
+days with a line in them; it is the span between the endpoints, and the
+twenty fall on 19 days inside it); population indexes 0, 129, 257, 386, 514, 643,
 772, 900, 1029, 1158, 1286, 1415, 1544, 1672, 1801, 1930, 2058, 2187, 2316,
 2445; all twenty `session_id='reachy'`. Cleaned `line` lengths as counts (the
 text is in the export): min 12, median 148, max 1,663 characters, 2 to 319

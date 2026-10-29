@@ -156,7 +156,13 @@ _NON_ALNUM = re.compile(r"[^a-z0-9]+")
 def slug(text: object) -> str:
     """Rule 111 / rule 53: lowercase, non-alphanumerics to spaces, trimmed.
 
-    `taste.py:80-81` and `reachy_common.py:414-416` are the same three lines.
+    THE THREE LINES ARE THIS FUNCTION AND `_NON_ALNUM` ABOVE IT. The citation
+    here used to read `taste.py:80-81`, which named no line in this tree: the
+    port put the one `slug` in `mind.common` and `mind.taste` imports it, so
+    the pointer sent a reader to whatever happens to sit at those lines of
+    `taste.py` (results 300 section 12.5 found it stale; task 306 corrects it
+    by symbol, since a line number in either file goes out of date silently).
+    `reachy_common.py:414-416` is the pre-port original and stays as history.
     """
     return _NON_ALNUM.sub(" ", str(text or "").lower()).strip()
 

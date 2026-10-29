@@ -1,0 +1,76 @@
+# Brief 306 step 3: the new arms SEEN TO FAIL on the pre-306 code.
+# Pre-306 source restored from HEAD (git show HEAD:<path>); tree 6fdfe2b67.
+Thu Oct 29 10:12:37 PM UTC 2026
+
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/ryan/build/wt-269
+configfile: pyproject.toml
+plugins: anyio-4.15.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 34 items / 23 deselected / 11 selected
+
+tests/rules/test_taste_verdicts.py FFFFFFF.FFF                           [100%]
+
+=================================== FAILURES ===================================
+_________ test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code __________
+tests/rules/test_taste_verdicts.py:405: in test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code
+    assert taste.VOICED_OUTCOME == VOICED
+           ^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'mind.taste' has no attribute 'VOICED_OUTCOME'
+_______________ test_THE_SCAN_MINES_THE_VOICED_ROW_AND_NO_OTHER ________________
+tests/rules/test_taste_verdicts.py:437: in test_THE_SCAN_MINES_THE_VOICED_ROW_AND_NO_OTHER
+    summary = taste.tick(store, NOW, session_id=SESSION,
+E   TypeError: tick() got an unexpected keyword argument 'session_id'
+____________________ test_THE_CURSOR_ADVANCES_PAST_ALL_FIVE ____________________
+tests/rules/test_taste_verdicts.py:471: in test_THE_CURSOR_ADVANCES_PAST_ALL_FIVE
+    summary = taste.tick(store, NOW, session_id=SESSION,
+E   TypeError: tick() got an unexpected keyword argument 'session_id'
+_ test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[cut-audio was produced and the utterance did not finish: 141 such rows live] _
+tests/rules/test_taste_verdicts.py:497: in test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN
+    summary = taste.tick(store, NOW, session_id=SESSION,
+E   TypeError: tick() got an unexpected keyword argument 'session_id'
+_ test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[zero_ms-the outcome says spoken but no audio was produced: the live store's 1 row] _
+tests/rules/test_taste_verdicts.py:497: in test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN
+    summary = taste.tick(store, NOW, session_id=SESSION,
+E   TypeError: tick() got an unexpected keyword argument 'session_id'
+_ test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[bench-voiced, but not in the robot's own conversation] _
+tests/rules/test_taste_verdicts.py:497: in test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN
+    summary = taste.tick(store, NOW, session_id=SESSION,
+E   TypeError: tick() got an unexpected keyword argument 'session_id'
+_ test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[null_outcome-never reached the voice gateway: voicing CANNOT BE DETERMINED] _
+tests/rules/test_taste_verdicts.py:497: in test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN
+    summary = taste.tick(store, NOW, session_id=SESSION,
+E   TypeError: tick() got an unexpected keyword argument 'session_id'
+___________ test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE ____________
+tests/rules/test_taste_verdicts.py:553: in test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE
+    assert taste.spoken_text({"text": "I love this teapot",
+E   AssertionError: assert 'SOMETHING ELSE ENTIRELY' == 'I love this teapot'
+E     
+E     - I love this teapot
+E     + SOMETHING ELSE ENTIRELY
+___________ test_THE_SESSION_ID_IS_REQUIRED_AND_NOT_SPELLED_IN_MIND ____________
+tests/rules/test_taste_verdicts.py:576: in test_THE_SESSION_ID_IS_REQUIRED_AND_NOT_SPELLED_IN_MIND
+    param = signature.parameters["session_id"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'session_id'
+_______________ test_THE_LOOP_PASSES_ITS_OWN_CONFIGURED_SESSION ________________
+tests/rules/test_taste_verdicts.py:611: in test_THE_LOOP_PASSES_ITS_OWN_CONFIGURED_SESSION
+    assert summary["scanned"] == 0 and summary["minted"] == 0
+E   assert (1 == 0)
+------------------------------ Captured log call -------------------------------
+WARNING  mind.taste:taste.py:614 taste: classify failed; the cursor stays at 1
+tokenizers: 5 declared, 4 resolved, 1 skipped by name on this box (nvidia/Qwen3.8-Flash-Next-FP4-Local)
+=========================== short test summary info ============================
+FAILED tests/rules/test_taste_verdicts.py::test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code
+FAILED tests/rules/test_taste_verdicts.py::test_THE_SCAN_MINES_THE_VOICED_ROW_AND_NO_OTHER
+FAILED tests/rules/test_taste_verdicts.py::test_THE_CURSOR_ADVANCES_PAST_ALL_FIVE
+FAILED tests/rules/test_taste_verdicts.py::test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[cut-audio was produced and the utterance did not finish: 141 such rows live]
+FAILED tests/rules/test_taste_verdicts.py::test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[zero_ms-the outcome says spoken but no audio was produced: the live store's 1 row]
+FAILED tests/rules/test_taste_verdicts.py::test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[bench-voiced, but not in the robot's own conversation]
+FAILED tests/rules/test_taste_verdicts.py::test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN[null_outcome-never reached the voice gateway: voicing CANNOT BE DETERMINED]
+FAILED tests/rules/test_taste_verdicts.py::test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE
+FAILED tests/rules/test_taste_verdicts.py::test_THE_SESSION_ID_IS_REQUIRED_AND_NOT_SPELLED_IN_MIND
+FAILED tests/rules/test_taste_verdicts.py::test_THE_LOOP_PASSES_ITS_OWN_CONFIGURED_SESSION
+================= 10 failed, 1 passed, 23 deselected in 1.73s ==================
+Thu Oct 29 10:12:38 PM UTC 2026

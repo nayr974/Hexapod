@@ -1,0 +1,19 @@
+Thu Oct 29 10:13:33 PM UTC 2026
+tree:               /home/ryan/build/wt-269
+mind.taste.__file__ /home/ryan/build/wt-269/mind/src/mind/taste.py
+tick() signature:   (store, now, session_id, classify, objects, primed, limit)
+CODE UNDER TEST:    POST-306 (narrow scan)
+`voiced_where`:     present
+
+seeded, ascending: {'cut': 1, 'zero_ms': 2, 'bench': 3, 'null_outcome': 4, 'voiced': 5}
+rows the PRE-306 `where` selects: 5 (ids [1, 2, 3, 4, 5])
+
+LINES SHOWN TO THE CLASSIFIER: 1
+summary scanned/minted/dropped: 1/1/0
+charges minted:                 ['blue mug']
+evidence turn ids:              [5]
+shadow ledger turn ids:         [5]
+cursor:                         5 (voiced row is 5)
+
+OK: this tree showed the classifier 1 of the 5 rows; only the voiced one.
+Thu Oct 29 10:13:33 PM UTC 2026

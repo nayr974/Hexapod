@@ -1,0 +1,17 @@
+Thu Oct 29 10:16:34 PM UTC 2026
+tree: /home/ryan/build/wt-269
+mind.taste.__file__: /home/ryan/build/wt-269/mind/src/mind/taste.py
+
+turns columns (15): id, ts, writer, session_id, turn_seq, role, text, speaker, speaker_epoch, source, run_id, speech_outcome, spoken_ms, chunks, source_proposal_run
+'meta' in turns columns: False
+
+a queried turn's keys (15): chunks, id, role, run_id, session_id, source, source_proposal_run, speaker, speaker_epoch, speech_outcome, spoken_ms, text, ts, turn_seq, writer
+'meta' in a queried row: False
+
+where={'meta': ...} raises ColumnError: turns has no column 'meta'; columns are id, ts, writer, session_id, turn_seq, role, text, speaker, speaker_epoch, source, run_id, speech_outcome, spoken_ms, chunks, source_proposal_run
+
+speech_outcome's declared domain, from the CHECK:
+  cancelled, cut, silent, spoken, and NULL
+
+PROBE GREEN: turns has 15 columns, none of them `meta`.
+Thu Oct 29 10:16:34 PM UTC 2026

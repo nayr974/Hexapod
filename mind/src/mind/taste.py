@@ -95,6 +95,11 @@ VERDICT_MIN_CHARS = 4
 VERDICT_CANDIDATES = 40
 #: Rule 124, `taste_verdicts.py:42`: the magnitude a voiced verdict carries.
 VERDICT_MAG = 0.7
+#: TASK 306: the two halves of "voiced", as `voiced_where` spends them. Named
+#: rather than written into the dict so a test can pin the predicate EQUAL and
+#: so the floor is one quantity with one owner instead of a literal `0`.
+VOICED_OUTCOME = "spoken"
+VOICED_MIN_SPOKEN_MS = 0
 #: Task 300 step 4: the spoken line "cut at 120 chars" as the opinion's
 #: summary. 120 is the gloss budget rule 116 already uses, and the opinion's
 #: summary is read as a sentence by the same self-block renderers.
@@ -463,21 +468,65 @@ class Verdict:
 
 
 def spoken_text(turn: Mapping[str, Any]) -> str | None:
-    """Rule 122: what the miner is allowed to read.
+    """Rule 122: what the miner reads, from the columns `turns` actually HAS.
 
-    "reads VOICED speech ONLY ... the `text` column holds the private
-    inner-voice monologue" (M2), so `meta.spoken` wins whenever the key is
-    present **even when empty**, and a `was_silent` turn is skipped entirely.
+    The `text` column with `_TAG_RE` and `_CONTROL_RE` stripped, or None when
+    fewer than `VERDICT_MIN_CHARS` characters remain. Byte-equal to the voiced
+    line on 20 of 20 of the robot's own spoken turns (results 300 section 12.5,
+    driving this parser over `{"text": <the column>}`).
+
+    TASK 306: THIS FUNCTION DOES NOT DECIDE WHETHER THE LINE WAS VOICED, AND IT
+    NEVER COULD. It used to prefer `meta["spoken"]` whenever that key was
+    present and skip a `meta["was_silent"]` turn, which is the code rule 122's
+    "reads VOICED speech ONLY" was resting on. But `turns` has fifteen columns
+    and none of them is `meta`: a queried row never carries the key, and the
+    store client refuses the name outright (`where={"meta": ...}` raises
+    `ColumnError`) -- both established on this box by
+    `bench/306/schema_probe.py`, not taken from a brief. So over a store query
+    the two branches were unreachable and rule 122 was enforced by nothing.
+    Voicing is now the SCAN's predicate (`voiced_where`), which reads what the
+    voice gateway WROTE about the audio instead of inferring it from the text;
+    the `was_silent` case is `speech_outcome='silent'`, excluded there.
     """
-    meta = turn.get("meta")
-    meta = meta if isinstance(meta, Mapping) else {}
-    if meta.get("was_silent"):
-        return None
-    text = meta["spoken"] if "spoken" in meta else turn.get("text")
-    cleaned = _CONTROL_RE.sub(" ", _TAG_RE.sub(" ", str(text or ""))).strip()
+    cleaned = _CONTROL_RE.sub(" ", _TAG_RE.sub(" ", str(turn.get("text") or ""))).strip()
     if len(cleaned) < VERDICT_MIN_CHARS:
         return None
     return cleaned
+
+
+def voiced_where(cursor: int, session_id: str) -> dict[str, Any]:
+    """Rule 122's population, in the store client's own `where` grammar. TASK 306.
+
+    `role='assistant' AND session_id=<the live session> AND
+    speech_outcome='spoken' AND spoken_ms > 0 AND id > cursor`. A scalar is
+    `=` and a one-entry dict is an operator from the client's `_OPS`, which is
+    why `{">": 0}` needs no new grammar -- `{">": cursor}` was already here.
+
+    **THE CONJUNCTION IS THE PREDICATE, not either half.** Measured on the live
+    store (results 300 section 12.1): the two halves disagree on 382 rows --
+    one turn `spoken` at `spoken_ms` exactly 0, and 381 that produced audio but
+    whose outcome was `cut` or `cancelled`. Both are dropped, because a verdict
+    the robot did not finish voicing is not a voiced verdict (5.3).
+
+    `speech_outcome` NULL -- "every turn that never reached the gateway"
+    (migration 0009), 2,067 of them all-time -- is a THIRD state and not the
+    same as `cut`: the schema can tell "was not voiced" from "cannot be told
+    whether it was voiced". Both are excluded here, and that is a choice, not
+    an identity: mining a turn whose voicing is unknown would be asserting it.
+
+    `session_id` is this robot's live conversation. Bench sessions go by this
+    filter and NEVER by name -- the predicate without it caught `bench19-speak`
+    (62 rows) and `t21b8` (1) -- so a bench session invented tomorrow is
+    excluded for the same reason as those two. The value is not a literal in
+    `mind/`: the brain owns its session id and `tick` takes it (see `tick`).
+    """
+    return {
+        "role": "assistant",
+        "session_id": session_id,
+        "speech_outcome": VOICED_OUTCOME,
+        "spoken_ms": {">": VOICED_MIN_SPOKEN_MS},
+        "id": {">": cursor},
+    }
 
 
 def verdict_candidates(
@@ -562,6 +611,7 @@ def tick(
     store: StoreLike,
     now: float,
     *,
+    session_id: str,
     classify: Callable[[str, Sequence[str]], Verdict] | None = None,
     objects: Sequence[str] = (),
     primed: Sequence[str] = (),
@@ -573,6 +623,16 @@ def tick(
     without advancing the cursor" -- "classify failed (LAN down) -- DON'T
     advance past it" -- and a dry run (no classifier) never advances it either,
     which is why this is safe to call before task 14 Part C wires the model.
+
+    TASK 306: `session_id` is REQUIRED and keyword-only, with no default. The
+    brain knows its own session and `mind/` must not spell it: a default of
+    `"reachy"` here would be a second owner of that value and would silently
+    restore the wide scan for any caller that forgot it, which is the defect
+    this argument exists to close. `MindLoop._taste_tick` passes
+    `self.config.session_id` -- `MindConfig.session_id`, read from
+    `BRAIN_SESSION_ID` by `MindConfig.from_env` -- so the miner scans whatever
+    session the live brain is writing, and a box with a different session id
+    needs no change here.
     """
     state = load(store)
     cursor = read_cursor(store)
@@ -594,7 +654,7 @@ def tick(
 
     try:
         rows = store.query(
-            "turns", where={"role": "assistant", "id": {">": cursor}}, order="id asc", limit=limit
+            "turns", where=voiced_where(cursor, session_id), order="id asc", limit=limit
         )
     except Exception:  # noqa: BLE001
         log.warning("taste: turns could not be read", exc_info=True)

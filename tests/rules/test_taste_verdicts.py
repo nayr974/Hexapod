@@ -19,8 +19,10 @@ has an arm: an answer that mints, an answer that declines, an answer of
 
 from __future__ import annotations
 
+import asyncio
 import datetime as _dt
 import inspect
+import pathlib
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -41,6 +43,26 @@ NOW = _dt.datetime(2026, 9, 7, 12, tzinfo=TZ).timestamp()
 
 LINE = "I really love the blue mug on this desk, it is the best one"
 
+#: TASK 306: the fixture's session is the PRODUCTION DEFAULT, read off
+#: `MindConfig` rather than spelled, so the loop-driven arms below run on their
+#: own default config (CLAUDE.md: "a caller is driven with its default config";
+#: "a pipeline-selecting default is a fixture set from the LIVE value") and the
+#: scan's new session filter is exercised with the value the live brain passes.
+SESSION = MindConfig().session_id
+#: A bench session, excluded by the session FILTER and never by name. Spelled
+#: unlike any real one on either box, so an arm that passed because the name
+#: was recognised would be visible.
+BENCH_SESSION = "bench306-not-the-robot"
+#: What the voice gateway reports for a turn it finished speaking. Spelled here
+#: rather than imported from `mind.taste` at module scope so that this file
+#: still COLLECTS against the pre-306 code and every arm below is seen to fail
+#: on its own assertion instead of on one collection error. Both values are
+#: asserted equal to production's in
+#: `test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code`, and `VOICED`
+#: is one of `Store.SPEECH_OUTCOMES` (migration 0009's four).
+VOICED = "spoken"
+SPOKEN_MS = 1_200
+
 
 @pytest.fixture()
 def store(tmp_path):
@@ -50,15 +72,38 @@ def store(tmp_path):
         yield handle
 
 
-def seed_turn(store, text: str = LINE) -> int:
-    """`turns.ts` is written by the STORE, not the caller, so no stamp is
-    passed and no date is spelled: every date assertion below reads the row
-    back (CLAUDE.md: "A test derives its day from the row it seeds")."""
-    return store.append(
+def seed_turn(
+    store,
+    text: str = LINE,
+    *,
+    session_id: str = SESSION,
+    outcome: str | None = VOICED,
+    spoken_ms: int | None = SPOKEN_MS,
+) -> int:
+    """A turn the robot VOICED, by default. TASK 306.
+
+    `turns.ts` is written by the STORE, not the caller, so no stamp is passed
+    and no date is spelled: every date assertion below reads the row back
+    (CLAUDE.md: "A test derives its day from the row it seeds").
+
+    The voicing is applied BY CALLING THE PRODUCTION WRITER,
+    `Store.set_speech_outcome` -- the one the voice gateway calls at
+    `audio.end`/`audio.cancelled` -- and never by inserting the columns
+    directly (CLAUDE.md: "A reader's fixture is BUILT BY CALLING THE WRITER").
+    `outcome=None` leaves `speech_outcome` NULL by NOT calling it at all, which
+    is exactly how the live store gets its 2,067 NULLs: migration 0009's "NULL
+    on every turn that never reached the gateway".
+    """
+    turn_id = store.append(
         "turns",
-        {"session_id": "s", "role": "assistant", "text": text},
+        {"session_id": session_id, "role": "assistant", "text": text},
         writer="test",
     )
+    if outcome is not None:
+        store.set_speech_outcome(
+            turn_id, outcome=outcome, spoken_ms=spoken_ms, chunks=3, writer="test"
+        )
+    return turn_id
 
 
 def turn_day(store, turn_id: int) -> str:
@@ -119,7 +164,7 @@ def test_THE_PRE_FIX_CALL_MINTS_NOTHING_from_a_verdict_bearing_turn(store):
     """
     seed_turn(store)
 
-    summary = taste.tick(store, NOW)  # the pre-fix call, classify defaulted
+    summary = taste.tick(store, NOW, session_id=SESSION)  # the pre-fix call, classify defaulted
 
     assert summary["scanned"] == 0 and summary["minted"] == 0
     assert summary["classified"] is False
@@ -136,7 +181,7 @@ def test_THE_SAME_TURN_MINTS_A_CHARGE_AND_AN_OPINION_with_the_classifier(store):
     (5.3: "pinned to the moment that earned them")."""
     turn_id = seed_turn(store)
 
-    summary = taste.tick(store, NOW, classify=classifier(q.VERDICT_LIKES),
+    summary = taste.tick(store, NOW, session_id=SESSION, classify=classifier(q.VERDICT_LIKES),
                          objects=["blue mug"])
 
     assert summary["minted"] == 1 and summary["opinions"] == 1
@@ -160,7 +205,8 @@ def test_THE_OPINIONS_ROW_IS_WRITTEN_BY_BECOMING_and_not_by_the_miner(store):
     `writer` column -- which is what answers "who wrote this row" for every
     later census -- unanswerable."""
     seed_turn(store)
-    taste.tick(store, NOW, classify=classifier(q.VERDICT_LIKES), objects=["blue mug"])
+    taste.tick(store, NOW, session_id=SESSION,
+               classify=classifier(q.VERDICT_LIKES), objects=["blue mug"])
 
     row = store.get("state", "mind.opinions")
     assert row is not None
@@ -179,7 +225,7 @@ def test_NIGHTLY_OPINIONS_PROMOTES_TWO_MINTED_OPINIONS(store):
     seed_turn(store, "I really dislike the loud fan in here")
 
     summary = taste.tick(
-        store, NOW, classify=classifier(q.VERDICT_LIKES, q.VERDICT_DISLIKES),
+        store, NOW, session_id=SESSION, classify=classifier(q.VERDICT_LIKES, q.VERDICT_DISLIKES),
         objects=["blue mug", "loud fan"])
     assert summary["opinions"] == 2
 
@@ -206,7 +252,8 @@ def test_AN_ANSWER_THAT_DECLINES_ADVANCES_THE_CURSOR_and_mints_nothing(store, an
     rows. The cursor moves because the line WAS classified."""
     turn_id = seed_turn(store)
 
-    summary = taste.tick(store, NOW, classify=classifier(answer), objects=["blue mug"])
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier(answer), objects=["blue mug"])
 
     assert summary["minted"] == 0 and summary["dropped"] == 1
     assert summary["opinions"] == 0 and summary["classified"] is True
@@ -225,7 +272,7 @@ def test_THE_THREE_DECLINING_ANSWERS_ARE_DISTINGUISHABLE_IN_THE_ROWS(store):
     for text in ("line one here", "line two here", "line three here"):
         seed_turn(store, text)
 
-    taste.tick(store, NOW, classify=classifier(
+    taste.tick(store, NOW, session_id=SESSION, classify=classifier(
         q.VERDICT_NEITHER, q.VERDICT_NOT_SINCERE, q.VERDICT_UNCLEAR))
 
     rows = store.query("ledger", where={"source": "taste"}, order="id asc")
@@ -243,7 +290,8 @@ def test_NO_ANSWER_STOPS_THE_SCAN_AND_LEAVES_THE_CURSOR(store):
     seed_turn(store, "I love the blue mug")
     second = seed_turn(store, "and I love the red lamp too")
 
-    summary = taste.tick(store, NOW, classify=classifier(None), objects=["blue mug"])
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier(None), objects=["blue mug"])
 
     assert summary["minted"] == 0 and summary["scanned"] == 0
     assert taste.read_cursor(store) == 0, "the cursor must not advance past it"
@@ -252,7 +300,7 @@ def test_NO_ANSWER_STOPS_THE_SCAN_AND_LEAVES_THE_CURSOR(store):
 
     #: And the SAME turns are read again when the service is back, including
     #: the second one the stopped scan never reached.
-    again = taste.tick(store, NOW, classify=classifier(
+    again = taste.tick(store, NOW, session_id=SESSION, classify=classifier(
         q.VERDICT_LIKES, q.VERDICT_LIKES), objects=["blue mug", "red lamp"])
     assert again["minted"] == 2
     assert taste.read_cursor(store) == second
@@ -264,7 +312,7 @@ def test_A_FAILURE_PART_WAY_THROUGH_KEEPS_WHAT_IT_HAD(store):
     first = seed_turn(store, "I love the blue mug")
     seed_turn(store, "and the red lamp")
 
-    summary = taste.tick(store, NOW, classify=classifier(q.VERDICT_LIKES, None),
+    summary = taste.tick(store, NOW, session_id=SESSION, classify=classifier(q.VERDICT_LIKES, None),
                          objects=["blue mug", "red lamp"])
 
     assert summary["minted"] == 1 and summary["opinions"] == 1
@@ -280,7 +328,7 @@ def test_THE_CLASSIFIER_NEVER_RAISES_INTO_THE_LOOP(store):
     def always_raises(text, candidates):
         raise RuntimeError("the service exploded")
 
-    summary = taste.tick(store, NOW, classify=always_raises)
+    summary = taste.tick(store, NOW, session_id=SESSION, classify=always_raises)
     assert summary["scanned"] == 0 and summary["cursor"] == 0
 
 
@@ -298,12 +346,317 @@ def test_THE_PRIMED_SET_DROPS_A_VERDICT(store):
     """
     seed_turn(store)
 
-    summary = taste.tick(store, NOW, classify=classifier(q.VERDICT_LIKES),
+    summary = taste.tick(store, NOW, session_id=SESSION, classify=classifier(q.VERDICT_LIKES),
                          objects=["blue mug"], primed=["blue mug"])
 
     assert summary["minted"] == 0 and summary["dropped"] == 1
     assert charges(store) == {} and opinions(store) == {}
 
+
+# ------------------------------- TASK 306: the scan reads only what was voiced
+
+
+#: The five rows brief 306 step 3 names, and what distinguishes each from the
+#: one row that must be mined. Seeded in this order, so the VOICED row has the
+#: HIGHEST id and the cursor's advance past all five is observable: the cursor
+#: is the largest id the scan processed, and a row the predicate excludes is
+#: never processed, so an excluded row above the voiced one would stay above
+#: the cursor forever (harmlessly -- the WHERE excludes it on every later tick
+#: too -- but it would make this assertion false, which is why the order is
+#: stated rather than left to chance).
+FIVE_ROWS = (
+    #: label, kwargs for `seed_turn`, why it is NOT a voiced verdict
+    ("cut", {"outcome": "cut", "spoken_ms": 900},
+     "audio was produced and the utterance did not finish: 141 such rows live"),
+    ("zero_ms", {"outcome": VOICED, "spoken_ms": 0},
+     "the outcome says spoken but no audio was produced: the live store's 1 row"),
+    ("bench", {"session_id": BENCH_SESSION},
+     "voiced, but not in the robot's own conversation"),
+    ("null_outcome", {"outcome": None},
+     "never reached the voice gateway: voicing CANNOT BE DETERMINED"),
+    ("voiced", {}, "the only voiced verdict of the five"),
+)
+
+
+@pytest.fixture()
+def five_rows(store):
+    """The five rows, returned as {label: turn_id}. Every one is
+    `role='assistant'` and carries the same verdict-bearing LINE, so the only
+    thing that separates them is what the gateway recorded about the audio and
+    which session they are in -- which is the point: on the pre-306 scan all
+    five are indistinguishable and all five get classified."""
+    ids = {}
+    for label, kwargs, _why in FIVE_ROWS:
+        ids[label] = seed_turn(store, **kwargs)
+    assert sorted(ids.values()) == list(ids.values()), "ids ascend in seed order"
+    assert ids["voiced"] == max(ids.values()), "the voiced row is the newest"
+    return ids
+
+
+def test_THE_PREDICATE_IS_THE_CONJUNCTION_and_is_pinned_as_code(store):
+    """BRIEF 306 STEP 1. The scan's `where`, asserted EQUAL rather than
+    described, so a later edit that drops a clause reds here and not in
+    production (CLAUDE.md: "a literal where a designed quantity belongs is
+    pinned by a test asserting the unreachable set EQUAL").
+
+    Results 300 section 12.1 measured the two halves disagreeing on 382 live
+    rows, so neither half alone is the predicate.
+    """
+    assert taste.VOICED_OUTCOME == VOICED
+    assert taste.VOICED_MIN_SPOKEN_MS == 0
+    assert VOICED in Store.SPEECH_OUTCOMES
+
+    assert taste.voiced_where(17, "a-session") == {
+        "role": "assistant",
+        "session_id": "a-session",
+        "speech_outcome": "spoken",
+        "spoken_ms": {">": 0},
+        "id": {">": 17},
+    }
+
+    #: The grammar is the store client's own, not a new one: every operator
+    #: used here is in its `_OPS`, and the predicate is driven THROUGH the
+    #: real client below rather than only compared as a dict.
+    from brain.store.store import _OPS
+
+    assert ">" in _OPS
+    assert store.query("turns", where=taste.voiced_where(0, SESSION)) == []
+
+
+def test_THE_SCAN_MINES_THE_VOICED_ROW_AND_NO_OTHER(store, five_rows):
+    """BRIEF 306 STEP 3, THE WHOLE ARM. The knob's classifier stubbed to
+    answer `likes` for EVERY line it is shown, so anything the scan hands it
+    mints: the count of charges is therefore a count of what the scan READ.
+
+    ON THE PRE-306 CODE THIS MINTS FIVE AND ASKS FIVE TIMES (seen to fail:
+    results 306 section 4). The classifier is given exactly one answer, so a
+    second call would also raise `IndexError`-shaped behaviour through the
+    fake -- but the count assertions below are what discriminate.
+    """
+    client = FakeDecisionClient([q.VERDICT_LIKES])
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=tv.VerdictClassifier(client),
+                         objects=["blue mug"])
+
+    #: One line reached the classifier, and it was the voiced row's.
+    assert len(client.states) == 1, "the scan showed the service one line"
+    assert summary["scanned"] == 1 and summary["minted"] == 1
+    assert summary["dropped"] == 0 and summary["opinions"] == 1
+
+    #: Exactly one charge, and its evidence names the voiced turn.
+    assert set(charges(store)) == {"blue mug"}
+    assert charges(store)["blue mug"]["evidence"] == [five_rows["voiced"]]
+
+    #: The shadow ledger is the other place the population is countable: one
+    #: row per line the scan processed, so four excluded rows means four
+    #: absent rows and not four rows marked dropped.
+    shadow = [r["json"] for r in store.query("ledger", where={"source": "taste"},
+                                             order="id asc")
+              if r["json"]["event"] == "verdict_shadow"]
+    assert [r["id"] for r in shadow] == [five_rows["voiced"]]
+
+    #: And the opinion is pinned to that same turn (300 step 4's walk). The
+    #: turn id reaches the opinion as `ref=` and `becoming.opinion_add` files
+    #: it in the row's `evidence` list -- read where the WRITER puts it, not
+    #: where the argument is named.
+    opinion, = opinions(store).values()
+    assert opinion["evidence"] == [five_rows["voiced"]]
+    assert opinion["source"] == "verdict" and opinion["subject"] == "reachy"
+
+
+def test_THE_CURSOR_ADVANCES_PAST_ALL_FIVE(store, five_rows):
+    """BRIEF 306 STEP 3's cursor clause: rule 125's semantics UNCHANGED.
+
+    The cursor is still "the last turn id the scan processed", and the scan
+    still never advances it past a line it failed to classify. What 306
+    changes is which rows it is offered -- so the cursor lands on the voiced
+    row, which is the newest of the five, and a second tick finds nothing
+    rather than re-reading the four.
+    """
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier(q.VERDICT_LIKES), objects=["blue mug"])
+
+    assert summary["cursor"] == five_rows["voiced"] == max(five_rows.values())
+    assert taste.read_cursor(store) == five_rows["voiced"]
+
+    #: Idempotent: nothing left to read, and nothing minted twice.
+    again = taste.tick(store, NOW, session_id=SESSION,
+                       classify=classifier(q.VERDICT_LIKES), objects=["blue mug"])
+    assert again["scanned"] == 0 and again["minted"] == 0
+    assert again["cursor"] == five_rows["voiced"]
+    assert charges(store)["blue mug"]["n"] == 1, "the voiced row was mined once"
+
+
+@pytest.mark.parametrize(
+    ("label", "why"),
+    [(label, why) for label, _kwargs, why in FIVE_ROWS if label != "voiced"],
+)
+def test_EACH_EXCLUDED_ROW_IS_EXCLUDED_ON_ITS_OWN(store, label, why):
+    """One arm per excluded row, each ALONE in the store, so a pass cannot be
+    the voiced row masking it. Every row here is `role='assistant'` and carries
+    the same verdict-bearing line, which is what the pre-306 scan selected on.
+    """
+    _label, kwargs, _why = next(r for r in FIVE_ROWS if r[0] == label)
+    turn_id = seed_turn(store, **kwargs)
+
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier(q.VERDICT_LIKES), objects=["blue mug"])
+
+    assert summary["scanned"] == 0, f"{label} was read: {why}"
+    assert summary["minted"] == 0 and summary["classified"] is False
+    assert charges(store) == {} and opinions(store) == {}
+    #: The row IS in the store and IS an assistant turn -- the arm would be
+    #: vacuous if the seed had failed, so the population is shown non-empty.
+    row, = store.query("turns", where={"id": turn_id})
+    assert row["role"] == "assistant" and row["text"] == LINE
+
+
+def test_THE_UNDETERMINED_ROW_IS_A_THIRD_STATE_THE_SCHEMA_CAN_SEE(store, five_rows):
+    """Brief 306's caution, answered in the data rather than in prose: "a line
+    that was voiced, a line that was not, and a line whose voicing cannot be
+    determined are not two cases".
+
+    `speech_outcome` NULL is migration 0009's "every turn that never reached
+    the gateway" -- 2,067 live rows -- and the schema DOES tell it apart from
+    `cut`. The scan excludes both, and this arm pins that as a CHOICE: the
+    three states are distinguishable in the rows after the tick, so a later
+    reader can count "not voiced" separately from "unknown" without a new
+    column.
+    """
+    outcomes = {
+        label: store.query("turns", where={"id": turn_id})[0]["speech_outcome"]
+        for label, turn_id in five_rows.items()
+    }
+    assert outcomes["voiced"] == "spoken"
+    assert outcomes["cut"] == "cut"
+    assert outcomes["null_outcome"] is None
+    assert outcomes["zero_ms"] == "spoken", "its disqualifier is spoken_ms, not the outcome"
+
+    #: Three distinct readings, not two: `cut` and NULL are different values,
+    #: and `None is not "cut"` is the whole point of the sentence above.
+    assert len({"spoken", outcomes["cut"], str(outcomes["null_outcome"])}) == 3
+
+
+def test_SPOKEN_TEXT_READS_THE_TEXT_COLUMN_AND_NOTHING_ELSE(store):
+    """BRIEF 306 STEP 2. `spoken_text` on a row with no `meta` key -- which is
+    EVERY row a store query yields -- behaves as it does on today's store.
+
+    The row is taken from the real store through the real `query`, so the dict
+    shape is production's and not a hand-built one; `bench/306/schema_probe.py`
+    establishes on this box that `turns` has fifteen columns, none named
+    `meta`, and that the client raises `ColumnError` on the name.
+    """
+    turn_id = seed_turn(store, "[EMOTION:happy] I love this teapot [LOOK:left]")
+    row, = store.query("turns", where={"id": turn_id})
+
+    assert "meta" not in row
+    assert taste.spoken_text(row) == "I love this teapot"
+
+    #: A `meta` key CANNOT arrive from the store, but if some future caller
+    #: hands one in it is ignored rather than preferred: the function reads
+    #: `text`, and the removed branches are not hiding behind a `.get`.
+    assert taste.spoken_text({"text": "I love this teapot",
+                              "meta": {"spoken": "SOMETHING ELSE ENTIRELY"}}) \
+        == "I love this teapot"
+    assert taste.spoken_text({"text": "I love this teapot",
+                              "meta": {"was_silent": True}}) == "I love this teapot"
+
+    #: And the parser itself is unchanged: the strip and the floor still hold.
+    assert taste.spoken_text({"text": "[EMOTION:happy] hi"}) is None
+    assert taste.spoken_text({"text": ""}) is None
+    assert taste.spoken_text({}) is None
+
+
+def test_THE_SESSION_ID_IS_REQUIRED_AND_NOT_SPELLED_IN_MIND(store):
+    """BRIEF 306 STEP 1's wiring, pinned. `mind/` owns no session id: `tick`
+    requires one, so a caller that forgets it fails loudly instead of
+    inheriting a default that would restore the wide scan.
+
+    The wiring itself is `MindLoop._taste_tick` passing
+    `self.config.session_id`; this arm pins the two halves that make it the
+    only wiring -- the argument has NO default, and the live default value
+    comes from `MindConfig`, not from a literal in this package.
+    """
+    signature = inspect.signature(taste.tick)
+    param = signature.parameters["session_id"]
+    assert param.kind is inspect.Parameter.KEYWORD_ONLY
+    assert param.default is inspect.Parameter.empty, "a default would be a second owner"
+
+    with pytest.raises(TypeError):
+        taste.tick(store, NOW)  # type: ignore[call-arg]
+
+    #: Not a literal in `mind/`: the only spelling of the live session on this
+    #: path is the brain's own config default.
+    assert SESSION == MindConfig().session_id
+
+    #: BY AST, NOT BY GREP, and over PARAMETER DEFAULTS rather than over the
+    #: text "reachy" -- which in `mind/` is also the opinion SUBJECT
+    #: (`becoming.OPINION_SUBJECTS`) and part of the pre-port filename
+    #: `reachy_common.py` in a dozen citations. A text search conflates all
+    #: three and would red on prose (CLAUDE.md: "`LIKE '%arm%'` over state
+    #: keys is a crossing"; "a name is searched in every spelling").
+    import ast
+
+    source = pathlib.Path(taste.__file__).read_text(encoding="utf-8")
+    defaulted = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        args = node.args
+        #: `strict=True` on both: the defaults slice is cut to the same length
+        #: by construction, and Python guarantees `kw_defaults` is as long as
+        #: `kwonlyargs` (None where there is no default).
+        pairs = list(zip(args.args[len(args.args) - len(args.defaults):],
+                         args.defaults, strict=True))
+        pairs += [(a, d) for a, d in zip(args.kwonlyargs, args.kw_defaults, strict=True)
+                  if d is not None]
+        for arg, default in pairs:
+            if arg.arg == "session_id" and isinstance(default, ast.Constant):
+                defaulted.append(f"{node.name}(session_id={default.value!r})")
+    assert defaulted == [], (
+        f"`mind/taste.py` defaults a session id, which is a second owner of the "
+        f"live session and silently restores the wide scan: {defaulted}")
+
+
+def test_THE_LOOP_PASSES_ITS_OWN_CONFIGURED_SESSION(store, five_rows):
+    """The wiring driven through the PRODUCTION entry point, on a config whose
+    session is NOT the default -- so an arm that passed because both sides
+    happened to say "reachy" would fail here.
+
+    `MindLoop.tick_taste` is what `jobs.yaml` fires; the five rows are seeded
+    in the default session, and a loop configured for a different session must
+    mine NONE of them.
+    """
+    client = FakeDecisionClient([q.VERDICT_LIKES])
+    elsewhere = MindLoop(
+        store=store, gateway=None,
+        config=MindConfig(enabled=True, taste_verdicts=True,
+                          session_id="some-other-session"),
+        clock=lambda: NOW, decision_client=lambda: client)
+
+    summary = asyncio.run(elsewhere.tick_taste())
+
+    assert summary["scanned"] == 0 and summary["minted"] == 0
+    assert client.states == [], "no line was shown to the service"
+    assert charges(store) == {}
+
+    #: The same loop on the session the rows ARE in mines exactly the one.
+    #: `objects` is the LOOP's own read of `state.room_now` (rule 123), so the
+    #: candidate has to be in the room or the verdict is dropped by
+    #: `accept_verdict` and the arm would pass for the wrong reason.
+    store.set("state", "room_now",
+              {"json": {"objects": [{"key": "mug", "label": "blue mug"}]}},
+              writer="test")
+    client2 = FakeDecisionClient([q.VERDICT_LIKES])
+    here = MindLoop(
+        store=store, gateway=None,
+        config=MindConfig(enabled=True, taste_verdicts=True, session_id=SESSION),
+        clock=lambda: NOW, decision_client=lambda: client2)
+
+    summary2 = asyncio.run(here.tick_taste())
+
+    assert summary2["scanned"] == 1 and summary2["minted"] == 1
+    assert set(charges(store)) == {"blue mug"}
 
 # --------------------------------------------------- step 1: the question
 

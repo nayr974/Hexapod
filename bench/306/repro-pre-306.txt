@@ -1,0 +1,20 @@
+Thu Oct 29 10:13:15 PM UTC 2026
+tree:               /home/ryan/build/wt-269
+mind.taste.__file__ /home/ryan/build/wt-269/mind/src/mind/taste.py
+tick() signature:   (store, now, classify, objects, primed, limit)
+CODE UNDER TEST:    PRE-306 (wide scan)
+`voiced_where`:     ABSENT
+
+seeded, ascending: {'cut': 1, 'zero_ms': 2, 'bench': 3, 'null_outcome': 4, 'voiced': 5}
+rows the PRE-306 `where` selects: 5 (ids [1, 2, 3, 4, 5])
+
+LINES SHOWN TO THE CLASSIFIER: 5
+summary scanned/minted/dropped: 5/5/0
+charges minted:                 ['blue mug']
+evidence turn ids:              [1, 2, 3, 4, 5]
+shadow ledger turn ids:         [1, 2, 3, 4, 5]
+cursor:                         5 (voiced row is 5)
+
+OK: this tree showed the classifier 5 of the 5 rows; every assistant turn, voiced or not.
+THE DEFECT: four of the five were never voiced in the robot's own conversation, and all five were mined.
+Thu Oct 29 10:13:15 PM UTC 2026

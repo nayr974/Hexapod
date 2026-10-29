@@ -10,6 +10,7 @@ import datetime as _dt
 from zoneinfo import ZoneInfo
 
 import pytest
+from brain.mind_loop.loop import MindConfig
 from brain.store import Store
 from mind.taste import Verdict
 
@@ -28,8 +29,29 @@ NOW = at(12)
 
 @pytest.fixture()
 def store(tmp_path):
-    with Store.open(tmp_path / "hexapod.db") as handle:
+    #: NOT `hexapod.db`: gx10-2 has no brain store and must never hold a file
+    #: by that name, so the test DB is named for the suite (task 306; the same
+    #: correction `tests/rules/test_taste_verdicts.py` already carried).
+    with Store.open(tmp_path / "mind-taste-rules.db") as handle:
         yield handle
+
+
+#: TASK 306: the miner scans `role='assistant' AND session_id=<live> AND
+#: speech_outcome='spoken' AND spoken_ms>0`, so a turn seeded for it must be
+#: VOICED. The voicing is applied by calling the production writer
+#: `Store.set_speech_outcome` -- the voice gateway's own call at `audio.end` --
+#: and the session is `MindConfig`'s default, read off the class rather than
+#: spelled here.
+SESSION = MindConfig().session_id
+
+
+def seed_voiced(store, text: str, *, session_id: str = SESSION) -> int:
+    turn_id = store.append(
+        "turns", {"session_id": session_id, "role": "assistant", "text": text},
+        writer="test")
+    store.set_speech_outcome(turn_id, outcome=taste.VOICED_OUTCOME, spoken_ms=1_200,
+                             chunks=3, writer="test")
+    return turn_id
 
 
 def day_index(date: str) -> float:
@@ -313,17 +335,33 @@ def test_lines_are_empty_when_nothing_is_gated():
     ("turn", "expected"),
     [
         ({"text": "I love this teapot"}, "I love this teapot"),
-        ({"text": "x", "meta": {"spoken": "I love this teapot"}}, "I love this teapot"),
-        ({"text": "the private monologue", "meta": {"spoken": ""}}, None),   # spoken wins, even ""
-        ({"text": "anything", "meta": {"was_silent": True}}, None),
         ({"text": "[EMOTION:happy] hi [LOOK:left]"}, None),                   # under four chars
         ({"text": "[EMOTION:happy] I love this teapot"}, "I love this teapot"),
         ({"text": "SAY: I love this teapot"}, "I love this teapot"),
+        ({"text": "STAY_SILENT"}, None),
+        ({"text": None}, None),
+        ({}, None),
+        #: TASK 306: a `meta` key cannot reach here from a store query, and if
+        #: a future caller hands one in it is IGNORED rather than preferred.
+        #: These four used to be the `meta` branches' arms; they are kept,
+        #: inverted, so the removal is pinned and not merely absent.
+        ({"text": "I love this teapot", "meta": {"spoken": "SOMETHING ELSE"}},
+         "I love this teapot"),
+        ({"text": "I love this teapot", "meta": {"spoken": ""}}, "I love this teapot"),
+        ({"text": "I love this teapot", "meta": {"was_silent": True}}, "I love this teapot"),
+        ({"text": "hi", "meta": {"spoken": "I love this teapot"}}, None),  # still under four
     ],
 )
 def test_spoken_text(turn, expected):
-    """[rule 122] "reads VOICED speech ONLY ... the `text` column holds the
-    private inner-voice monologue" (M2)."""
+    """[rule 122, TASK 306] the `text` column after the tag and control strip.
+
+    `turns` has fifteen columns and none is `meta` (`bench/306/schema_probe.py`
+    on this box; results 300 section 12.1 on the live store), so the branches
+    that preferred `meta["spoken"]` and skipped a `meta["was_silent"]` turn were
+    unreachable over a store query and rule 122's "reads VOICED speech ONLY"
+    rested on nothing. Voicing is the SCAN's predicate now
+    (`taste.voiced_where`), tested in `tests/rules/test_taste_verdicts.py`.
+    """
     assert taste.spoken_text(turn) == expected
 
 
@@ -359,16 +397,17 @@ def test_accept_verdict(verdict, primed, accepted):
 def test_miner_mints_and_advances_the_cursor(store):
     """[rules 122, 124, 125] the scan, the shadow ledger, and the cursor."""
     for text in ("I really love this teapot", "the wall clock is awful"):
-        store.append("turns", {"session_id": "s", "role": "assistant", "text": text},
-                     writer="test")
-    store.append("turns", {"session_id": "s", "role": "user", "text": "hm"}, writer="test")
+        seed_voiced(store, text)
+    store.append("turns", {"session_id": SESSION, "role": "user", "text": "hm"},
+                 writer="test")
 
     def classify(text, candidates):
         if "teapot" in text:
             return Verdict("teapot", 1, True)
         return Verdict("wall clock", -1, True)
 
-    summary = taste.tick(store, NOW, classify=classify, objects=["teapot", "wall clock"])
+    summary = taste.tick(store, NOW, session_id=SESSION, classify=classify,
+                         objects=["teapot", "wall clock"])
     assert summary["minted"] == 2
     assert summary["cursor"] == 2
     shadow = store.query("ledger", where={"source": "taste"})
@@ -384,8 +423,7 @@ def test_miner_mints_and_advances_the_cursor(store):
 def test_a_failed_classify_does_not_advance_the_cursor(store):
     """[rule 125] "classify failed (LAN down) -- DON'T advance past it"."""
     for text in ("first line here", "second line here"):
-        store.append("turns", {"session_id": "s", "role": "assistant", "text": text},
-                     writer="test")
+        seed_voiced(store, text)
 
     calls = {"n": 0}
 
@@ -395,15 +433,16 @@ def test_a_failed_classify_does_not_advance_the_cursor(store):
             raise RuntimeError("LAN down")
         return Verdict("teapot", 1, True)
 
-    summary = taste.tick(store, NOW, classify=classify, objects=["teapot"])
+    summary = taste.tick(store, NOW, session_id=SESSION, classify=classify,
+                         objects=["teapot"])
     assert summary["cursor"] == 1
     assert taste.read_cursor(store) == 1
 
 
 def test_a_dry_run_never_advances_the_cursor(store):
     """[rule 125] no classifier is a dry run: it writes nothing."""
-    store.append("turns", {"session_id": "s", "role": "assistant", "text": "a line"}, writer="test")
-    summary = taste.tick(store, NOW)
+    seed_voiced(store, "a line")
+    summary = taste.tick(store, NOW, session_id=SESSION)
     #: TASK 300 added `opinions` -- a minted verdict is also an opinion -- and
     #: the dry run mints neither, so the key is 0 and not absent: a reader
     #: counting opinions must not have to tell "none minted" from "this

@@ -734,8 +734,17 @@ class MindLoop:
         """
         classifier = self._verdict_classifier()
         objects = taste_verdict.objects_in_room(gates_mod.read_room(self.store))
+        #: TASK 306: `session_id` is the miner's scan predicate, not a label.
+        #: `taste.tick` requires it and `mind/` spells no session id, so this
+        #: line is the whole wiring: `MindConfig.session_id`, which
+        #: `MindConfig.from_env` reads from `BRAIN_SESSION_ID` (default
+        #: `"reachy"`), the same value every other turn-writing path on this
+        #: loop already passes. The miner therefore scans the session the
+        #: brain is actually writing and bench sessions are excluded by the
+        #: filter rather than by name.
         summary = taste_engine.tick(
-            self.store, now, classify=classifier, objects=objects)
+            self.store, now, session_id=self.config.session_id,
+            classify=classifier, objects=objects)
         summary["objects"] = len(objects)
         if not self.config.taste_verdicts:
             return summary
