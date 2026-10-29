@@ -45,20 +45,23 @@ from .common import (
 from .residents import (
     ACTIVE_CAP,
     ARM_SALIENCE,
+    BUDGET_CAPS,
     DECAY_STATE,
     DURABLE_ABANDON_S,
     EPHEMERAL_ABANDON_S,
     EPHEMERAL_CAP,
     EPHEMERAL_HALFLIFE_S,
+    GLANCE_CAP,
     KIND_FIELD,
     KIND_QUESTION,
     KIND_SOURCES,
     REFLECTIVE_CAP,
     SALIENCE_HALFLIFE_D,
+    curiosity_budget,
+    curiosity_keep_rank,
     curiosity_key,
     curiosity_kind,
     drop_curiosity,
-    is_arm,
     read_curiosities,
 )
 from .residents import (
@@ -578,24 +581,36 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
         _write_row(store, key, row)
         live.append((key, row, row["salience"]))
 
-    #: **295: THE ROW DECIDES, NOT THE KEY.** `is_arm` takes the payload this
-    #: pass already holds, so a question of Ryan's that slugs onto a faculty
-    #: prefix (`loom weaving` -> `curiosity.loom-weaving`) stays in the
-    #: durable budget where his questions live, and a row with no `kind` --
-    #: written before 295 -- falls back to the prefix exactly as before.
-    budgets = {
-        "ephemeral": ([r for r in live if r[1].get("ephemeral")], EPHEMERAL_CAP),
-        "reflective": (
-            [r for r in live if not r[1].get("ephemeral") and is_arm(r[0], r[1])],
-            REFLECTIVE_CAP,
-        ),
-        "durable": (
-            [r for r in live if not r[1].get("ephemeral") and not is_arm(r[0], r[1])],
-            ACTIVE_CAP,
-        ),
+    #: **295: THE ROW DECIDES, NOT THE KEY**, and STEP 2 adds the fourth
+    #: budget. `curiosity_budget` is the one owner of "which budget is this
+    #: row in" -- `residents.drop_curiosity` reads the same function for the
+    #: `curiosity.drop` ledger row, so the enforcer and the record can never
+    #: disagree. A question of Ryan's that slugs onto a faculty prefix
+    #: (`loom weaving` -> `curiosity.loom-weaving`) stays in the durable
+    #: budget where his questions live; a row with no `kind` -- written before
+    #: 295 -- falls back to the prefix exactly as before; and a GLANCE now
+    #: falls in `glance`, where the only thing it can evict is another glance.
+    #:
+    #: **A PARTITION, NOT FOUR FILTERS.** Each row is classified ONCE and
+    #: appended to one list, so "every open row is in exactly one budget" is a
+    #: property of the loop rather than of four comprehensions agreeing; the
+    #: sum is asserted below and again in the test file.
+    by_budget: dict[str, list[tuple[str, dict[str, Any], float]]] = {
+        name: [] for name in BUDGET_CAPS
     }
-    for name, (rows, cap) in budgets.items():
-        for key, _row, _sal in sorted(rows, key=lambda t: -t[2])[cap:]:
+    for entry in live:
+        #: An unknown budget name is a `KeyError` here and not a silently
+        #: unbudgeted row: the partition is total because this dict has no
+        #: default, which is the guard, and the test file asserts the sum.
+        by_budget[curiosity_budget(entry[0], entry[1])].append(entry)
+    for name, cap in BUDGET_CAPS.items():
+        rows = by_budget[name]
+        #: `curiosity_keep_rank` is salience for three of the four budgets and
+        #: the `first_seen` stamp for the glance budget, where the OLDEST
+        #: glance is the one archived: a glance is about novelty, and age read
+        #: off `updated_at` would be the age of this very pass (brief 284).
+        ranked = sorted(rows, key=lambda t: -curiosity_keep_rank(name, t[1], t[2]))
+        for key, _row, _sal in ranked[cap:]:
             #: THE KIND IS THE BUDGET'S NAME, not the formatted sentence: the
             #: row groups by kind and `over the ephemeral budget (10)` would
             #: make the cap's VALUE part of the key, so a cap change would
@@ -633,6 +648,16 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
             "archived": dict(sorted(archived_kinds.items())),
             #: 295: three states over `open_before`, never a key.
             "kind_source": dict(kind_source),
+            #: **295 STEP 2: THE INERT CAP'S OWN INSTRUMENT.** `GLANCE_CAP` is
+            #: 9 against the 1 open glance gx10-1's census found (results 289
+            #: s10), so it archives nothing today -- and a bound nobody can
+            #: see being approached is the 2026-10-15 fault task 190 was
+            #: about. These are the four budgets' OPEN counts at the end of
+            #: the pass, after the overflow, so the pass at which the glance
+            #: budget first bites is a read of this series. Counts by budget
+            #: NAME, never a key.
+            "open_by_budget": {name: len(by_budget[name]) - archived_kinds.get(
+                f"over_cap:{name}", 0) for name in BUDGET_CAPS},
         }, writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the pass
         log.warning("curiosity: the decay row was not written", exc_info=True)
@@ -667,6 +692,7 @@ def _warm(people: Any, about: str, warm: float) -> None:
 __all__ = [
     "ACTIVE_CAP",
     "EPHEMERAL_CAP",
+    "GLANCE_CAP",
     "NEAR_DUP_CONTAINMENT",
     "NEAR_DUP_MIN_KEYWORDS",
     "PROGRESS_LOG",

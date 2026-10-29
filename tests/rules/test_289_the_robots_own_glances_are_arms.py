@@ -243,28 +243,38 @@ def test_a_two_word_question_CAN_collide_with_a_hyphenated_prefix(question, pref
 # ----------------------------------------------- the sites whose branch moved
 
 
-def test_the_drop_row_calls_a_dropped_glance_reflective(store):
-    """`residents.drop_curiosity`'s ledger `budget` field is the third reader
-    of `is_arm` and it moved with the other two. **RED ON THE PRE-FIX CODE**,
-    where an overflowing glance was recorded as a `durable` drop.
+def test_the_drop_row_names_the_budget_the_row_was_actually_in(store):
+    """`residents.drop_curiosity`'s ledger `budget` field moved with the
+    readers, TWICE, and this arm has been re-aimed each time.
 
-    The series is not renamed: `budget` still means "which budget this row was
-    in", and it is the MEMBERSHIP that this landing changes. Results 289 s5
-    records the cut so a reader of `curiosity.drop` over time knows where the
-    step is.
+    289 made it red on the pre-289 code, where an overflowing glance was
+    recorded as a `durable` drop, and asserted `reflective`. **295 STEP 2
+    MOVES IT AGAIN, to `glance`**, and the field is read through
+    `residents.curiosity_budget` so the enforcer and the record cannot say
+    different words. The series is not renamed at either step: `budget` has
+    always meant "which budget this row was in", and what steps is its
+    POPULATION -- 289 s5 records the first cut and results 295 s12 the second,
+    so a reader of `curiosity.drop` over time knows where both are.
     """
-    for i in range(residents.REFLECTIVE_CAP + 1):
-        glance(store, "object", f"label-{i}", salience=0.90 - i * 0.01)
+    #: Distinct `first_seen` stamps, oldest first: the glance budget sheds by
+    #: AGE, so a fixture whose rows share a stamp would be asserting a stable
+    #: sort rather than the rule.
+    keys = [glance(store, "object", f"label-{i}", salience=0.90 - i * 0.01,
+                   at=NOW - 60.0 * (residents.GLANCE_CAP + 1 - i))
+            for i in range(residents.GLANCE_CAP + 1)]
 
     residents.decay_curiosities(store, NOW + 1.0)
 
     drops = [r["json"] for r in store.query("ledger", where={"source": residents.MEMORY_SOURCE})
              if r["json"].get("event") == "curiosity.drop"]
     assert len(drops) == 1, drops
-    assert drops[0]["budget"] == "reflective"
-    assert drops[0]["kind"] == "over_cap:reflective"
+    assert drops[0]["budget"] == "glance"
+    assert drops[0]["kind"] == "over_cap:glance"
+    #: The OLDEST, although it carries the HIGHEST salience of the ten.
+    assert status_of(store, keys[0]) == "archived"
+    assert [k for k in keys[1:] if status_of(store, k) != "open"] == []
     #: And never the key: a `curiosity.<slug>` body is his content.
-    assert "key" not in drops[0] and "label-10" not in str(drops[0])
+    assert "key" not in drops[0] and "label-0" not in str(drops[0])
 
 
 def test_every_console_bucket_agrees_with_the_budget_class():
@@ -313,18 +323,29 @@ def test_every_console_bucket_agrees_with_the_budget_class():
 
 
 def test_the_reflective_budget_has_one_slot_of_designed_headroom(store):
-    """**A MEASUREMENT, NOT A RULING** (results 289 s6, routed to planning).
+    """**RE-AIMED BY 295 STEP 2, AND THE MEASUREMENT IT MADE IS KEPT.**
 
-    `REFLECTIVE_CAP` is 10 and was set on 2026-07-03 for three faculties:
-    loom's `ARM_CAP` 4, reverie's 3 and preoccupation's `MAX_ALIVE` 2 come to
-    9, so the budget was designed with ONE slot spare. Brief 289 puts every
-    open glance into that budget, and a glance that outranks a faculty arm
-    now evicts it -- 284 counted 25 `view.object` and 7 `view.activity` rows
-    on the live store against that one slot.
+    This arm was written for 289 and asserted the defect: `REFLECTIVE_CAP` is
+    10, the three faculties' own caps are loom's `ARM_CAP` 4, reverie's 3 and
+    preoccupation's `MAX_ALIVE` 2 -- nine designed arms in ten slots -- and
+    289 put every open glance into that one spare slot, so three glances that
+    outranked a faculty arm evicted TWO of them. The number was read rather
+    than assumed, and the eviction was reproducible. That was the finding
+    routed to planning, and brief 295 step 2 is the answer to it.
 
-    This arm exists so the number is read rather than assumed, and so the
-    eviction is reproducible if the planning session re-derives the cap. It
-    asserts what the code DOES, not what it should do.
+    What is asserted here now:
+
+      * the arithmetic is unchanged -- 4 + 3 + 2 = 9 against a cap of 10, one
+        slot of headroom, which the brief requires to stay true and which a
+        fourth budget is not allowed to quietly repair by moving;
+      * and the SAME fixture, which used to lose two faculty arms, now loses
+        none, because the three glances are counted against `GLANCE_CAP` and
+        the only thing a glance can evict is another glance.
+
+    The before-picture is not deleted: `tests/rules/test_295_*`'s
+    `test_a_glance_over_its_cap_evicts_a_glance_and_never_a_faculty_arm`
+    drives the same shape past the glance cap, and `is_glance` is what both
+    read. Results 295 s12.
     """
     assert (loom.ARM_CAP, reverie.ARM_CAP, preoccupation.MAX_ALIVE) == (4, 3, 2)
     assert residents.REFLECTIVE_CAP == 10
@@ -337,22 +358,26 @@ def test_the_reflective_budget_has_one_slot_of_designed_headroom(store):
         for i in range(n):
             key = f"{residents.CURIOSITY_PREFIX}{prefix}{i}"
             row(store, key, question=f"{prefix}{i}", salience=residents.ARM_SALIENCE,
-                status="open", ephemeral=False, last_decay_ts=NOW, last_touched_ts=NOW)
+                status="open", ephemeral=False, last_decay_ts=NOW, last_touched_ts=NOW,
+                kind=prefix.rstrip("-"))
             faculty.append(key)
     assert len(faculty) == designed
 
     #: Three glances the robot keeps returning to, so they outrank arms minted
-    #: at `ARM_SALIENCE` and never touched again.
+    #: at `ARM_SALIENCE` and never touched again. Before 295 step 2 this is
+    #: exactly what evicted two of the nine.
     glances = [glance(store, "object", f"thing-{i}", salience=0.90) for i in range(3)]
+    assert all(residents.is_glance(k, _row(store, k)) for k in glances)
+    assert len(glances) <= residents.GLANCE_CAP, (
+        "the fixture must sit INSIDE the glance budget, or this arm would be "
+        "measuring the glance cap instead of the faculties' headroom")
 
     residents.decay_curiosities(store, NOW + 1.0)
 
-    dropped = [k for k in faculty if status_of(store, k) == "archived"]
-    assert [k for k in glances if status_of(store, k) != "open"] == []
-    assert len(dropped) == 2, (
-        "two faculty arms lose their place to a glance: the budget held nine "
-        "designed arms in ten slots and three glances arrived above them"
+    assert [k for k in faculty if status_of(store, k) != "open"] == [], (
+        "a faculty arm paid for a glance: the glance budget is not separate"
     )
+    assert [k for k in glances if status_of(store, k) != "open"] == []
 
 
 # ------------------------------------------------- the site list, pinned
@@ -361,21 +386,25 @@ def test_the_reflective_budget_has_one_slot_of_designed_headroom(store):
 #: Brief 289 step 1: every reader of `is_arm` and `ARM_PREFIXES` in production
 #: source, by AST, with the branch each drives. A reader that arrives without
 #: a line here fails this test rather than inheriting the class in silence.
+#:
+#: **AMENDED BY 295 STEP 2, AND THE AMENDMENT IS THE POINT OF THE ARM.** Both
+#: of the two readers outside the owner are gone from this list, and neither
+#: was deleted: `drop_curiosity` and `decay_curiosities` now ask
+#: `residents.curiosity_budget`, the ONE owner of "which of the four budgets
+#: is this row in", which asks `is_arm` once on their behalf. This census is
+#: scoped to `is_arm`/`ARM_PREFIXES` by name, so it sees the move as readers
+#: leaving; `tests/rules/test_295_*`'s census watches the budget names too and
+#: holds the full after-picture.
 EXPECTED_SITES = {
     ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES"):
         "the owner: the membership test itself",
-    ("mind/src/mind/residents.py", "drop_curiosity", "is_arm"):
-        "the `curiosity.drop` ledger row's `budget` field, reflective vs durable",
-    ("mind/src/mind/curiosity.py", "decay_curiosities", "is_arm"):
-        "the reflective budget, REFLECTIVE_CAP 10",
+    ("mind/src/mind/residents.py", "curiosity_budget", "is_arm"):
+        "295 step 2: the reflective budget -- an arm that is not a glance",
 }
 
-#: `decay_curiosities` reads it TWICE, once for each budget, and a census that
-#: folded them into one site would lose the durable half.
 EXPECTED_READS = {
     ("mind/src/mind/residents.py", "is_arm", "ARM_PREFIXES"): 1,
-    ("mind/src/mind/residents.py", "drop_curiosity", "is_arm"): 1,
-    ("mind/src/mind/curiosity.py", "decay_curiosities", "is_arm"): 2,
+    ("mind/src/mind/residents.py", "curiosity_budget", "is_arm"): 1,
 }
 
 PRODUCTION_SRC = ("brain/src", "mind/src", "perception/src", "body/src")
@@ -408,7 +437,7 @@ def _reader_sites() -> dict[tuple[str, str, str], int]:
     return found
 
 
-def test_the_readers_of_the_arm_class_are_the_three_this_brief_read():
+def test_the_readers_of_the_arm_class_are_the_two_that_survived_step_2():
     """Step 1's census, as an assertion. The denominator comes first: the
     walk must find the owner's own read, or it is reading nothing.
     """
@@ -446,9 +475,15 @@ def test_no_module_spells_an_arm_prefix_beside_the_owner():
 def test_the_arm_class_and_the_faculty_specs_still_agree():
     """Each faculty `Spec.prefix` is an arm by the owner's test, so a renamed
     faculty prefix that forgot the tuple is caught here and not by a row
-    quietly changing budget. `curiosity_mod.is_arm` is the same object.
+    quietly changing budget.
+
+    **295 STEP 2 RE-AIMED THE IDENTITY CLAUSE.** It used to read
+    `curiosity_mod.is_arm is residents.is_arm`; `mind.curiosity` no longer
+    imports `is_arm` at all, because it asks `curiosity_budget` instead, so
+    the same claim -- the budget enforcer and the owner are one object, not
+    two copies that drift -- is made about the function it does import.
     """
-    assert curiosity_mod.is_arm is residents.is_arm
+    assert curiosity_mod.curiosity_budget is residents.curiosity_budget
     for prefix in (loom.LOOM.prefix, reverie.REVERIE.prefix):
         assert prefix in residents.ARM_PREFIXES, prefix
     assert "preoccupation-" in residents.ARM_PREFIXES

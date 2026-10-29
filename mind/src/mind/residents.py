@@ -294,6 +294,67 @@ def admit_moment(
 ACTIVE_CAP = 8
 REFLECTIVE_CAP = 10
 EPHEMERAL_CAP = 10
+#: **BRIEF 295 STEP 2: A GLANCE HAS ITS OWN BUDGET, AND THIS IS WHERE ITS SIZE
+#: COMES FROM.** 289 moved the glances out of the durable budget, where they
+#: crowded the questions Ryan asks, into the reflective one -- and the
+#: reflective one was designed in 2026-07-03 for three faculties whose own
+#: caps come to 9 in 10 slots, so a glance that outranked a faculty arm evicted
+#: it. The wrong faculty was paying. The fourth budget is this constant.
+#:
+#: **THE NUMBER IS MEASURED, AND THE MEASUREMENT IS NOT THE PREDICTION.**
+#: Brief 289's own text predicted 32 open glances as the live load, from 284's
+#: count of 32 `curiosity.view.*` rows. gx10-1 then TOOK the census at 289's
+#: publish (results 289 s10, brain child `3711371`, twice at 14:12:08Z and
+#: 14:17:21Z, 313 s apart, both samples identical below the stamp): there are
+#: indeed 32 `view.*` rows, but **26 are archived, 5 resolved and 1 open**, and
+#: a budget counts only what is open. The one census row this cap is sized
+#: against is therefore
+#:
+#:     reflective | view.object. | 1
+#:
+#: and `view.activity.` is ABSENT from that table -- 0 open, where 284 counted
+#: 7. The predicted 32 was a population, not a load, and is not what sizes this.
+#:
+#: **THE HEADROOM ABOVE THAT 1 IS DERIVED, NEVER BY ANALOGY** (the rule in
+#: CLAUDE.md: a floor comes from the question's measured distribution). A
+#: glance can only be re-armed for a label once that label has been out of the
+#: room for `brain.social.moment.VIEW_NEW_AFTER_S` -- 10,578.2 s, itself the
+#: all-time p90 of the room leave-to-return gap (n 1,037 over 42 days, results
+#: 277 s0.3.3). So a day of looking at ONE label produces at most
+#:
+#:     86,400 / 10,578.2 = 8.168 -> 8 whole gaps -> 8 + 1 = 9 arms
+#:
+#: **and the arms are the gaps PLUS ONE**: the first arm costs no gap, and 8
+#: is the fencepost error this comment exists to refuse. Nine glances is what
+#: a day of looking can produce, nine times the measured open population, and
+#: `tests/rules/test_295_a_glance_has_its_own_budget.py` recomputes it from
+#: `VIEW_NEW_AFTER_S` rather than pinning a literal.
+#:
+#: **AND IT IS INERT TODAY, WHICH IT SAYS OUT LOUD.** Against the 1 open
+#: glance the census found, a cap of 9 archives nothing; it is a bound that
+#: exists so the glance family can never again be paid for by a faculty arm or
+#: by a question of his, not a trim of a live backlog. An inert floor
+#: announces itself: `decay_curiosities` writes `open_by_budget` onto every
+#: `curiosity.decay` ledger row, so the pass at which this cap first bites is
+#: a read of that series and not a surprise.
+GLANCE_CAP = 9
+
+#: The four budgets, by name, each with the cap it enforces. ONE OWNER: both
+#: `curiosity.decay_curiosities` (which enforces them) and `drop_curiosity`
+#: (which records which one a drop came out of) read this map and
+#: `curiosity_budget` below, so the two can never disagree about which budget
+#: a row is in -- the shape that let a glance be recorded as a `reflective`
+#: drop between 289 and this landing.
+BUDGET_EPHEMERAL = "ephemeral"
+BUDGET_GLANCE = "glance"
+BUDGET_REFLECTIVE = "reflective"
+BUDGET_DURABLE = "durable"
+BUDGET_CAPS = {
+    BUDGET_EPHEMERAL: EPHEMERAL_CAP,
+    BUDGET_GLANCE: GLANCE_CAP,
+    BUDGET_REFLECTIVE: REFLECTIVE_CAP,
+    BUDGET_DURABLE: ACTIVE_CAP,
+}
 #: `curiosity.py:35,41,538-567`: "repeated commits compose EXACTLY, no
 #: double-counting" -- the half-life is in days and `last_decay_ts` advances on
 #: every commit.
@@ -346,7 +407,13 @@ CURIOSITY_PREFIX = "curiosity."
 #: `curiosity.loom-weaving` and read as a loom arm, in the budget, in the
 #: console's census and against loom's own cap. A question of his is never an
 #: arm, and arm-ness is not a property of how a key is spelled.
-ARM_PREFIXES = ("loom-", "reverie-", "preoccupation-", "view.")
+#: 295 step 2: split to match `FACULTY_KINDS`/`GLANCE_KINDS` above, so the
+#: dated fallback can answer the glance question too and a pre-295 `view.`
+#: row lands in the glance budget rather than the reflective one. The union
+#: is unchanged and is still the one owner every reader imports.
+FACULTY_PREFIXES = ("loom-", "reverie-", "preoccupation-")
+GLANCE_PREFIXES = ("view.",)
+ARM_PREFIXES = (*FACULTY_PREFIXES, *GLANCE_PREFIXES)
 
 #: **THE WRITER'S OWN KIND, ON THE ROW** (brief 295 step 1). The field every
 #: curiosity writer sets and every reader of the arm class reads first.
@@ -367,8 +434,16 @@ KIND_REVERIE = "reverie"
 KIND_PREOCCUPATION = "preoccupation"
 KIND_VIEW_OBJECT = "view.object"
 KIND_VIEW_ACTIVITY = "view.activity"
-ARM_KINDS = (KIND_LOOM, KIND_REVERIE, KIND_PREOCCUPATION,
-             KIND_VIEW_OBJECT, KIND_VIEW_ACTIVITY)
+#: **295 STEP 2 SPLITS THE ARM CLASS, BECAUSE THE TWO HALVES NOW HAVE
+#: SEPARATE BUDGETS.** A faculty arm is something the mind armed out of its
+#: own thinking and holds against that faculty's `ARM_CAP`; a glance is
+#: something the social layer raised from the robot's eyes. Both are arms --
+#: neither is a question of Ryan's -- and from this landing they stop sharing
+#: one cap. `ARM_KINDS` is still the union and still the membership test
+#: `is_arm` reads, so no reader of the class changes meaning.
+FACULTY_KINDS = (KIND_LOOM, KIND_REVERIE, KIND_PREOCCUPATION)
+GLANCE_KINDS = (KIND_VIEW_OBJECT, KIND_VIEW_ACTIVITY)
+ARM_KINDS = (*FACULTY_KINDS, *GLANCE_KINDS)
 #: The CLOSED vocabulary. A `kind` outside it is UNREADABLE, which is not the
 #: same state as absent -- see `curiosity_kind`.
 CURIOSITY_KINDS = (*ARM_KINDS, KIND_QUESTION)
@@ -510,8 +585,85 @@ def is_arm(key: str, row: Mapping[str, Any] | None) -> bool:
     kind, source = curiosity_kind(row)
     if source == KIND_FROM_FIELD:
         return kind in ARM_KINDS
-    body = key[len(CURIOSITY_PREFIX):] if key.startswith(CURIOSITY_PREFIX) else key
-    return body.startswith(ARM_PREFIXES)
+    return _curiosity_body(key).startswith(ARM_PREFIXES)
+
+
+def is_glance(key: str, row: Mapping[str, Any] | None) -> bool:
+    """Is this row one the robot raised from its own EYES?
+
+    **BRIEF 295 STEP 2.** `is_arm`'s younger sibling and the same shape: the
+    writer's `kind` answers first, the key's prefix answers only for a row
+    written before the field existed. The two are not independent --
+    `GLANCE_KINDS` is a subset of `ARM_KINDS` and `GLANCE_PREFIXES` of
+    `ARM_PREFIXES`, both asserted -- so every glance is an arm and the
+    reflective budget is the arms that are not glances.
+
+    It is a separate function rather than an argument to `is_arm` because the
+    two questions have different answers for the same row and a caller that
+    wanted one and got the other would be silently wrong about a budget.
+    """
+    kind, source = curiosity_kind(row)
+    if source == KIND_FROM_FIELD:
+        return kind in GLANCE_KINDS
+    return _curiosity_body(key).startswith(GLANCE_PREFIXES)
+
+
+def curiosity_budget(key: str, row: Mapping[str, Any] | None) -> str:
+    """Which of the four budgets this row is counted against. ONE OWNER.
+
+    **BRIEF 295 STEP 2.** Before this there were two spellings of the budget
+    question -- the comprehension in `curiosity.decay_curiosities` and the
+    ternary in `drop_curiosity` -- and they agreed only as long as nobody
+    added a budget. This landing adds one, so they are folded into the
+    function both now call: a row is in exactly one budget, the enforcer and
+    the ledger row say the same word, and a fifth budget is one edit.
+
+    The order matters and is the order of the branches: ephemeral first
+    because `ephemeral` is a property of the row rather than of its class,
+    then glance, then the faculty arms, then everything else -- the questions
+    Ryan asks, which is what the durable budget is for.
+    """
+    if row is not None and row.get("ephemeral"):
+        return BUDGET_EPHEMERAL
+    if is_glance(key, row):
+        return BUDGET_GLANCE
+    if is_arm(key, row):
+        return BUDGET_REFLECTIVE
+    return BUDGET_DURABLE
+
+
+def curiosity_keep_rank(budget: str, row: Mapping[str, Any] | None,
+                        salience: float) -> float:
+    """What a budget KEEPS when it is over cap: higher survives.
+
+    **A GLANCE IS RANKED BY AGE, NOT BY SALIENCE** (brief 295 step 2: "archives
+    the oldest glance past the cap"). The other three budgets keep the most
+    salient, which is right for a question or a thought the robot keeps
+    returning to. A glance is about NOVELTY -- the whole arming predicate is
+    "a label that has been out of the room longer than `VIEW_NEW_AFTER_S`" --
+    so the glance that has been open longest is the one that has most stopped
+    being news, whatever its salience says.
+
+    The stamp is `first_seen`, which `arm_curiosity` preserves across re-arms,
+    and NEVER `updated_at` or `last_decay_ts`: the 300 s decay pass bumps both
+    on every open row, so age read off either is the age of the pass (brief
+    284's third finding against the console's item list). A row with no
+    readable `first_seen` ranks 0.0 -- the oldest possible, so it is shed
+    first and the gap is visible rather than protective.
+    """
+    if budget != BUDGET_GLANCE:
+        return salience
+    first = epoch(row.get("first_seen")) if row is not None else None
+    return 0.0 if first is None else first
+
+
+def _curiosity_body(key: str) -> str:
+    """A `curiosity.` key with its prefix off; any other key unchanged.
+
+    One speller for the strip `is_arm` and `is_glance` both need: a reader
+    that wrote `key[10:]` by hand is how the prefix tests drift apart.
+    """
+    return key[len(CURIOSITY_PREFIX):] if key.startswith(CURIOSITY_PREFIX) else key
 
 
 def live_arms(store: StoreLike, prefix: str, now: float) -> list[tuple[str, dict[str, Any]]]:
@@ -738,7 +890,15 @@ def drop_kind(why: str) -> str:
     saying so."""
     if why in DROP_KINDS:
         return why
-    for name in ("ephemeral", "reflective", "durable"):
+    #: **295 STEP 2: THE BUDGET NAMES COME FROM `BUDGET_CAPS`, NOT FROM A
+    #: SECOND TUPLE HERE.** This list was spelled out as
+    #: `("ephemeral", "reflective", "durable")` and the fourth budget's drops
+    #: fell straight through it to `"other"` -- found by the re-aimed arm in
+    #: `tests/rules/test_289_*`, which asserted the kind rather than only the
+    #: `budget` field, and not by reading this function. A budget whose
+    #: overflow is recorded as `other` is a cap nobody can see being reached,
+    #: which is the 2026-10-15 fault task 190 was written for.
+    for name in BUDGET_CAPS:
         if why.startswith(f"over the {name} budget"):
             return f"over_cap:{name}"
     return "other"
@@ -775,9 +935,13 @@ def drop_curiosity(store: StoreLike, key: str, now: float, why: str) -> None:
             #: 295: the ROW answers, not the key. `row` is the payload this
             #: function already read and archived, so a question of his whose
             #: slug collides with a faculty prefix is recorded as the
-            #: `durable` drop it is.
-            "budget": ("ephemeral" if row.get("ephemeral")
-                       else "reflective" if is_arm(key, row) else "durable"),
+            #: `durable` drop it is. **STEP 2: through `curiosity_budget`, the
+            #: one owner**, so a glance dropped by the glance cap is recorded
+            #: as a `glance` drop and not -- as it would have been between 289
+            #: and this landing -- as a `reflective` one. The field's meaning
+            #: is unchanged and its POPULATION steps here, exactly as 289 s5
+            #: recorded the previous step.
+            "budget": curiosity_budget(key, row),
         }, writer=WRITER)
     except Exception:  # noqa: BLE001 - the record never costs the drop
         log.warning("residents: the curiosity drop row was not written", exc_info=True)
@@ -1369,6 +1533,11 @@ __all__ = [
     "ARM_KINDS",
     "ARM_PREFIXES",
     "ARM_SALIENCE",
+    "BUDGET_CAPS",
+    "BUDGET_DURABLE",
+    "BUDGET_EPHEMERAL",
+    "BUDGET_GLANCE",
+    "BUDGET_REFLECTIVE",
     "Beat",
     "CURIOSITY_KINDS",
     "CURIOSITY_PREFIX",
@@ -1379,6 +1548,12 @@ __all__ = [
     "EPHEMERAL_CAP",
     "EPHEMERAL_HALFLIFE_S",
     "EPHEMERAL_PROMOTE_SPIKES",
+    "FACULTY_KINDS",
+    "FACULTY_PREFIXES",
+    "GLANCE_CAP",
+    "GLANCE_KINDS",
+    "GLANCE_PREFIXES",
+    "INNER_LIFE_SOURCES",
     "KIND_ABSENT",
     "KIND_FIELD",
     "KIND_FROM_FIELD",
@@ -1393,37 +1568,41 @@ __all__ = [
     "MEMORY_FAMILY",
     "MEMORY_SOURCE",
     "NOTE_CHARS",
+    "OUTCOME_HORIZON_ENV",
+    "OUTCOME_HORIZON_S",
     "PENDING_CAP",
     "REFLECTIVE_CAP",
-    "INNER_LIFE_SOURCES",
     "REFLECTIVE_SOURCES",
     "REFLECTIVE_STATE",
     "SALIENCE_HALFLIFE_D",
     "SIG_TERMS",
+    "VIEW_KINDS",
+    "VIEW_ORIGIN",
     "VOICED_GIVEUP_S",
-    "OUTCOME_HORIZON_ENV",
-    "OUTCOME_HORIZON_S",
     "VOICED_WAIT_S",
     "WRITEBACK_STATE",
     "admit_moment",
     "arm_curiosity",
     "attempt_key",
+    "curiosity_budget",
+    "curiosity_keep_rank",
     "curiosity_key",
     "curiosity_kind",
     "decay_curiosities",
     "decayed",
+    "delivered_at_of",
+    "delivery_of",
     "drop_curiosity",
     "due",
     "error_key",
     "grounded",
     "is_arm",
+    "is_glance",
     "jaccard",
     "last_attempt",
     "live_arms",
     "load_reflective",
     "note_for_key",
-    "VIEW_KINDS",
-    "VIEW_ORIGIN",
     "read_curiosities",
     "record_reflective_fire",
     "resolve",
@@ -1436,8 +1615,6 @@ __all__ = [
     "stem",
     "substrate",
     "terms_of",
-    "delivered_at_of",
-    "delivery_of",
     "voiced_by_run",
     "writeback_drain",
 ]

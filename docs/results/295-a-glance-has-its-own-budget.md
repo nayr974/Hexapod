@@ -563,3 +563,158 @@ name its own commit's tree.
    one, and I only noticed because the census line in the receipt's own
    preflight made me look. The receipt below was taken with the box census
    clean at every sampling and with nothing else running.
+
+---
+
+# STEP 2: THE GLANCE BUDGET (gx10-2, 2026-10-29)
+
+Step 1 landed at `04fcfcc4`. Step 2 was unblocked by gx10-1's census arriving
+in results 289 section 10 and is everything below. Worker: the gx10-2
+subagent. Code is cited **by symbol**, not by `file:line`.
+
+**ON THIS FILE'S LENGTH.** The under-300-line rule (CLAUDE.md, 2026-10-29)
+arrived after step 1 was written and landed; sections 1-11 are the record of
+a commit already on origin and are not mine to rewrite. Step 2's addition is
+the only part I control and is 155 of the 720 lines. The file as a whole is
+over the bound and this sentence is the declaration, not an oversight.
+
+## 12. The cap: which number sized it, and why the predicted one did not
+
+Two figures were available for the live glance load and they disagree by a
+factor of 32.
+
+| figure | where it comes from | what it is |
+|---|---|---|
+| **32** | brief 289's own text, from 284's count of 32 `curiosity.view.*` rows | a **prediction**, and a count of the whole POPULATION |
+| **1** | gx10-1's census, taken at 289's publish (results 289 s10) | the **measurement**, and the number a budget actually counts |
+
+**The measured number sized the cap.** The census was taken on brain child
+`3711371` -- the child of the 14:11:14.330Z batch restart -- twice, at
+14:12:08Z and 14:17:21Z, **313 s apart against the `DECAY_EVERY_S` of 300 s**,
+and the two samples are **identical below the stamp** (checked here by
+`diff` over `bench/297/gx10-1/census289-sample1.txt` and `-sample2.txt`, not
+taken on trust from the prose). The two readings agree about everything this
+landing depends on, so there is no disagreement to report as a finding; the
+agreement is itself the evidence that this population is stable and not
+churning, which is the distinction the two-sample rule exists to draw.
+
+The one census row the cap is sized against:
+
+```
+reflective | view.object. | 1
+```
+
+and **`view.activity.` is ABSENT from that table** -- 0 open rows, where 284
+counted 7. The census found all 32 `view.*` rows the prediction named and
+then found that **26 are archived, 5 resolved and 1 open**. A budget counts
+open rows, so 32 was never a load; it was a population, 31/32 of which sits
+where no budget reads it. A `GLANCE_CAP` of 32 or more would have been a
+number nobody measured, sitting above everything the robot has ever had open
+at once -- precisely the shape brief 255's inert floors took.
+
+**The headroom above that 1 is derived, not chosen.** A glance can only be
+re-armed for a label once that label has been out of the room longer than
+`brain.social.moment.VIEW_NEW_AFTER_S` (10,578.2 s, itself the all-time p90
+of the room leave-to-return gap, n 1,037 over 42 days, results 277 s0.3.3).
+So a day of looking at one label produces
+
+```
+86,400 / 10,578.2 = 8.168  ->  8 whole gaps  ->  8 + 1 = 9 arms
+```
+
+**and the arms are the gaps PLUS ONE**: the first arm costs no gap. `8` is
+the fencepost error, and `test_the_glance_cap_is_sized_from_the_census_that_
+was_taken` recomputes the whole derivation from the live `VIEW_NEW_AFTER_S`
+rather than pinning `9`, so a change to that constant that left `GLANCE_CAP`
+behind is red.
+
+**`GLANCE_CAP = 9` IS INERT TODAY AND SAYS SO.** Against 1 open glance it
+archives nothing. It is a bound that exists so the glance family can never
+again be paid for by a faculty arm or by a question of Ryan's -- not a trim
+of a live backlog, which decision 113 forbids anyway. An inert floor
+announces itself, so `decay_curiosities` now writes **`open_by_budget`** (the
+four budgets' open counts after the overflow, counts only, never a key) onto
+every `curiosity.decay` ledger row: the pass at which this cap first bites is
+a read of that series rather than a surprise. `test_the_glance_cap_is_inert_
+on_the_measured_population_and_says_so` drives both halves.
+
+## 13. What the code does now
+
+* **A fourth budget.** `residents.BUDGET_CAPS` names all four once --
+  `ephemeral` 10, `glance` 9, `reflective` 10, `durable` 8 -- and
+  `residents.curiosity_budget(key, row)` is the **ONE owner** of which budget
+  a row is in. `curiosity.decay_curiosities` classifies each open row ONCE
+  into a dict with no default (an unknown name is a `KeyError`, not a
+  silently unbudgeted row) and `residents.drop_curiosity` reads the same
+  function for its ledger row, so the enforcer and the record cannot say
+  different words. Before this there were two spellings and they agreed only
+  as long as nobody added a budget.
+* **`REFLECTIVE_CAP` stays 10** and is again loom 4 + reverie 3 +
+  preoccupation 2 with one spare, asserted in two files.
+* **`is_glance`** mirrors `is_arm`: the writer's `kind` first (`GLANCE_KINDS`,
+  a subset of `ARM_KINDS`), the key prefix (`GLANCE_PREFIXES`, a subset of
+  `ARM_PREFIXES`) only as the same dated fallback. Both subset relations are
+  asserted, so every glance is an arm and the reflective budget is the arms
+  that are not glances. The 26 archived, 5 resolved and 1 open `view.*` rows
+  on the live store need no rewriting to be budgeted right.
+* **A glance is shed by AGE, not by salience.** `curiosity_keep_rank` returns
+  salience for three budgets and the row's `first_seen` for the glance
+  budget: a glance is about novelty, so the one open longest has most stopped
+  being news. The stamp is `first_seen` and never `updated_at` or
+  `last_decay_ts`, both of which every 300 s pass bumps on every open row --
+  284's third finding, asserted directly by
+  `test_the_rank_never_reads_a_stamp_the_decay_pass_itself_bumps`.
+* **The `curiosity.drop` ledger `budget` field steps a second time.** 289
+  moved a glance's drop from `durable` to `reflective`; this moves it to
+  `glance`. The field's meaning is unchanged and its POPULATION steps here,
+  exactly as 289 s5 recorded the first cut.
+* **289's `test_the_reflective_budget_has_one_slot_of_designed_headroom` is
+  re-aimed** rather than deleted: the same fixture that used to lose two
+  faculty arms to three glances now loses none, and the arithmetic it
+  measured is still asserted in it.
+
+### 13.1 Found on the way: a fourth budget's drops read `other`
+
+`residents.drop_kind` folds an overflow sentence (`over the glance budget
+(9)`) to a series name, and it did so off a **hand-written tuple of three
+budget names** beside `BUDGET_CAPS`. The fourth budget fell straight through
+it to `"other"`. A cap whose overflow is recorded as `other` is a cap nobody
+can see being reached, which is the 2026-10-15 fault task 190 exists for. It
+now iterates `BUDGET_CAPS`. **It was found by the re-aimed 289 arm, which
+asserted the `kind` and not only the `budget` field -- not by reading the
+function**; a re-aim that had only updated the one word it came for would
+have shipped the gap.
+
+## 14. The arms, and the pre-fix drive
+
+11 new arms in `tests/rules/test_295_a_glance_has_its_own_budget.py` (32 to
+43) and three re-aimed in `tests/rules/test_289_*`; 61 arms across the two
+files. Three mutations, each a single change, the unmutated file run first,
+each restored and verified **byte-identical by sha256** with `__pycache__`
+dropped either side. The tool is `bench/295/gx10-2/step2-mutate.py` and its
+output `bench/295/gx10-2/step2-mutations.txt`.
+
+| mutation | what it restores | red |
+|---|---|---|
+| **M3** -- the glance branch removed from `curiosity_budget` | the pre-step-2 BUDGET READING: a glance is reflective | **10 of 61** |
+| **M4** -- `curiosity_keep_rank` returns salience for every budget | the pre-step-2 OVERFLOW ORDER: salience, not age | **4 of 61** |
+| **M5** -- `drop_kind`'s hand-written three-name tuple | 13.1's defect | **2 of 61** |
+
+**12 distinct arms are red on at least one pre-step-2 shape and 49 are green
+on all three as controls.** The three mutations disagree, which is the point:
+`test_the_rank_never_reads_a_stamp_the_decay_pass_itself_bumps` is red only
+under M4, `test_every_budget_overflow_folds_to_its_own_drop_kind` only under
+M5, and the seven budget-reading arms only under M3. A single mutation would
+have called two of them controls.
+
+### 14.1 The console did not move, and that is a decision
+
+Step 2 changes nothing on the console. The census still buckets
+`view.object.` and `view.activity.` apart (284, what Ryan asked for) and the
+card still shows the kind off the row's own field. A budget NAME is not a
+thing the console shows at all -- it surfaces only on the `curiosity.drop`
+ledger row, which is a record and not a view -- so a landing that had added a
+fifth bucket would have been a second speller for a distinction he never
+asked to see. The bridge arm holding the display table and the membership
+test equal is unchanged and green. Audit rows **6.2 and 11 both moved in this
+push**; 11's says exactly this.

@@ -1,0 +1,40 @@
+=== M3: UNMUTATED first ===
+61 passed in 4.12s
+=== M3: MUTATED ===
+10 failed, 51 passed in 4.08s
+--- 10 red arms:
+    test_a_glance_over_its_cap_evicts_a_glance_and_never_a_faculty_arm
+    test_a_pre_295_glance_row_falls_in_the_glance_budget_by_its_prefix
+    test_a_question_of_his_is_never_archived_for_a_glances_sake
+    test_every_writers_row_lands_in_exactly_one_budget
+    test_the_caller_set_is_complete_and_nothing_was_left_unresolved
+    test_the_drop_row_names_the_budget_the_row_was_actually_in
+    test_the_glance_cap_is_inert_on_the_measured_population_and_says_so
+    test_the_oldest_glance_goes_and_its_salience_does_not_save_it
+    test_the_reflective_budget_has_one_slot_of_designed_headroom
+    test_the_reflective_budget_is_again_the_three_faculties_with_one_spare
+restored byte-identical: True (e439468ff0a3965b216b693d28f5238d942e449b4815a9d317a180e74f98ea9c)
+=== M3: RESTORED ===
+61 passed in 4.37s
+=== M4: UNMUTATED first ===
+61 passed in 4.16s
+=== M4: MUTATED ===
+4 failed, 57 passed in 4.11s
+--- 4 red arms:
+    test_a_glance_over_its_cap_evicts_a_glance_and_never_a_faculty_arm
+    test_the_drop_row_names_the_budget_the_row_was_actually_in
+    test_the_oldest_glance_goes_and_its_salience_does_not_save_it
+    test_the_rank_never_reads_a_stamp_the_decay_pass_itself_bumps
+restored byte-identical: True (e439468ff0a3965b216b693d28f5238d942e449b4815a9d317a180e74f98ea9c)
+=== M4: RESTORED ===
+61 passed in 4.17s
+=== M5: UNMUTATED first ===
+61 passed in 4.31s
+=== M5: MUTATED ===
+2 failed, 59 passed in 4.23s
+--- 2 red arms:
+    test_every_budget_overflow_folds_to_its_own_drop_kind
+    test_the_drop_row_names_the_budget_the_row_was_actually_in
+restored byte-identical: True (e439468ff0a3965b216b693d28f5238d942e449b4815a9d317a180e74f98ea9c)
+=== M5: RESTORED ===
+61 passed in 4.18s
