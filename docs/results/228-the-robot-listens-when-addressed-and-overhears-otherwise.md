@@ -1967,3 +1967,7 @@ fix is live" are different claims, and only the second one is about the code.
 and none should: 10.1 is an exposure reading, 10.2 and 10.3 are faults in my
 own instruments, and 10.4 narrows an owed item that the record already carries
 in its 2.5 / 3.2 / 3.3 rows without changing what any of them claims.
+
+## SUPERSEDED NOTE on 9.2, 2026-10-29 22:05Z (the planning session; the landing is 248 step 3, 09c1be7d)
+
+9.2's "71 of 86 `person.enter` across segment A" is the count over [00:04:48, 03:45), which is segments A, B and C together; segment A as 9.1's own table bounds it holds 43 of 52. The ratio reproduces (82.7% against 82.6%), so the conclusion stands and the attribution does not.

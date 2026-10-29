@@ -82,8 +82,16 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 248 step 3 (249 is DONE, a3ddec683: 1,016 legs = 1,014 success + 2
-   abandoned, error and timeout 0; 305 moved 7.3's row).
+1. 306's arm A' selection: twenty VERDICT-BEARING lines of the robot's by a
+   stated keyword screen (the spread twenty all read `neither`, results 300's
+   13 part), exported as `bench/300/store-lines-verdicts.json`, ids to gx10-2.
+2. 307: the first clause of a conversation block pays a cold connection to the
+   speech engine (299's piece a: `first` p95 341 ms against `later` 14 ms);
+   read the client and httpx's idle expiry, measure on his turns, fix in a
+   worktree; publishes in tomorrow's restart.
+3. RULED: 305 (and 306, 307 once landed) publish in ONE restart AFTER the
+   +24 h read below, not before: the restart destroys the read's subject and
+   nothing waits on 305's words.
 4. At +24 h on child 4168949 (born 20:39:53Z; the subject is ANY post-292
    child, the fixed code, not the one first trended), one tool read: 292's RSS,
    threads and storm-row count, AND 303's day table (301's 16-row filter:
@@ -93,13 +101,13 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 300 arm A's RUN (the twenty
-   lines landed, e205b4d8; `ask_verdict.py --repeats 3` against the
-   pre-registered thresholds, appended to results 300).
-2. 306: the verdict miner reads only what was voiced (the scan's
+1. 306: the verdict miner reads only what was voiced (the scan's
    `where` carries `speech_outcome='spoken'`, `spoken_ms>0` and the live
    session; `spoken_text`'s dead `meta` branches removed). Before the knob is
-   offered to Ryan.
+   offered to Ryan. Its amendment: arm A' rerun on gx10-1's verdict-bearing
+   twenty (the spread twenty all read `neither`; the positive control 6 of 6).
+2. 308: the census control bound is a space-stamped `datetime()` (every control
+   16% too wide, 942 for 812); `window_cost.py` gains the tier clause.
 
 ## Open on Ryan
 

@@ -14,3 +14,7 @@ Results 300's 12 part, reading the live store: the production miner's scan in `t
 4. Results: the predicate as code, the rows the fixture distinguishes, the wiring of the session id, 5.3's audit row moved ("miner reads voiced turns only; knob off"). The 12 part's span sentence is corrected in passing: the twenty span 52 calendar days on 19 distinct days.
 
 Constraints: no store on this box; nothing spoken, played or unmuted; `-m "not live"`; one DONE under 120 words.
+
+## AMENDMENT 2026-10-29 22:05Z: ARM A' (the twenty carried no verdict)
+
+Results 300's 13 part: all sixty answers over the twenty spread-selected lines were `neither`, so 3.1's two clauses passed by construction and the arm did not observe its subject; an interleaved positive control answered 6 of 6, so the classifier reads verdicts when there are any. Step 5, added: gx10-1 selects twenty VERDICT-BEARING lines from the same population by a stated keyword screen (like, love, hate, favourite, prefer, can't stand, and the robot's own evaluative shapes read from ten of its replies first), the screen printed before the ids, bench sessions excluded as before, exported beside `store-lines.json` as `store-lines-verdicts.json`; gx10-2 reruns `ask_verdict.py --repeats 3` on them against the SAME pre-registered thresholds, and the knob is offered to Ryan only if both clauses pass on lines that carry a verdict. gx10-1's half is its queue item; gx10-2's rerun rides this brief.
