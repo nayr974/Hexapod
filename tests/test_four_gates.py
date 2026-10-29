@@ -5390,10 +5390,28 @@ def test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second(tm
     ]) + NL)
     uv.chmod(0o755)
 
-    def calls(*extra):
+    #: **298: THIS ARM'S OWN CALLER SET THE DEFAULT IT WAS MEASURING, SO BOTH
+    #: CHANNELS ARE SCRUBBED.** GNU make puts a command-line variable assignment
+    #: into the recipe's ENVIRONMENT *and* into MAKEFLAGS, and either one alone
+    #: beats the Makefile's `REPLAY_GATE ?= 1`: an environment variable satisfies
+    #: `?=`, and a MAKEFLAGS override outranks every assignment in the file. Under
+    #: `tools/four_gates.sh`'s LIGHT branch (`make test REPLAY_GATE=0`) pytest
+    #: inherits both, so the "default" call below read its CALLER's shape and the
+    #: `default[1]` assertion redded every LIGHT receipt on both boxes (gx10-1's
+    #: gates294b). Measured here on gx10-1 2026-10-29 under GNU Make 4.3: dropping
+    #: REPLAY_GATE alone leaves the override in MAKEFLAGS and the nested recipe
+    #: still sees 0, while MFLAGS is never read back from the environment. The
+    #: LIGHT arm keeps passing `REPLAY_GATE=0` where the receipt puts it -- on the
+    #: command line -- so the two arms still differ by the ARGUMENT and nothing
+    #: else, and the Makefile is untouched by this fix.
+    DROP = ("REPLAY_GATE", "MAKEFLAGS")
+
+    def calls(*extra, environ=None):
         rec.write_text("")
+        src = os.environ if environ is None else environ
         got = subprocess.run(["make", "-C", str(REPO), "test", f"UV={uv}", *extra],
-                             capture_output=True, text=True)
+                             capture_output=True, text=True,
+                             env={k: v for k, v in src.items() if k not in DROP})
         assert got.returncode == 0, got.stdout + got.stderr
         return [ln for ln in rec.read_text().splitlines() if "pytest" in ln], got.stdout
 
@@ -5412,3 +5430,14 @@ def test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second(tm
     assert light[1].endswith("-m replay --collect-only"), light
     assert "replay gate OMITTED" in out_light
     assert "the replay gate, alone" not in out_light
+
+    #: **THE SCRUB IS DRIVEN UNDER A CALLER THAT EXPORTED THE OVERRIDE**, not left
+    #: to the receipt mode that happens to export one: a FULL receipt passes no
+    #: override, so without this arm the fixed branch would go unexercised on
+    #: exactly the receipts that are green today, and a bare `make test` by hand
+    #: would read identically with the scrub removed. Dropping either name from
+    #: `DROP` reds this, whoever the caller is.
+    forced, out_forced = calls(environ={**os.environ, "REPLAY_GATE": "0",
+                                        "MAKEFLAGS": " --no-print-directory -- REPLAY_GATE=0"})
+    assert forced == default, (forced, default)
+    assert "the replay gate, alone" in out_forced
