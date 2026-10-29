@@ -921,3 +921,26 @@ page under it — see 290 section 6.10c for what an album's level actually did.
 corrections above before gx10-2 starts the album leg, and `docs/CURRENT.md`'s
 "so it shuffled and reported success" needs the same. This section is the
 answer the 04:19Z correction parked the leg for.
+
+### 11.13 CITATION STATUS: 290 SECTION 6.10 IS COMMITTED AND NOT YET ON ORIGIN
+
+11.12 cites `docs/results/290-...` section 6.10 twice, and at the moment this
+file reached origin **that section was not on origin**
+(`git show origin/main:docs/results/290-...` matched 0 `### 6.` headings at
+04:24Z, read by me). Recorded rather than left to resolve later, because a
+published citation that does not resolve is the fault it looks like.
+
+6.10 is written, linted and committed as **`fb55fd91`** on branch
+`wt/290-part6-amend`, which is based on **`ca521520`** — 290 part 6's own
+commit, written by another agent on this box and **also not yet on origin**.
+Pushing my amendment would publish that agent's commit along with it, which is
+theirs to publish and not mine, so **I did not push it.** Its content is
+summarised where it bears on this file: an album DID play tonight (row 1190,
+`browse:3:78:9`, `Harvest`, from a `browse`-hierarchy key), so an album's
+action level exists and is reachable, and what remains ABSENT is that level's
+TITLES and their order, because `play_key` records only `{ok, zone, played}`.
+
+**Owed:** when `ca521520` lands, `fb55fd91` rebases onto origin and 11.12's
+citation resolves. Until then read 6.10's claims as committed-not-published,
+and this file's own findings (11.1-11.12) stand on their own rows and need no
+part of it.
