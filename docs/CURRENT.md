@@ -22,9 +22,11 @@ on Ryan's word (tokens).
   long answer ends, so a quick reply of Ryan's is filed overheard (296, fix on
   gx10-2); Granite's clip is every mic frame since the previous final, up to
   60 s, which makes phantom heads like "Thank you" (297, fix on gx10-2); an
-  ALBUM's action list offers no `Play Now` on a page cut at 200 chars, so the
-  album leg of 293 waits on gx10-1's reading of row 1187; `play_key` fires an
-  action by position (fix on gx10-2 now). Threads on the 03:23Z child are
+  ARTIST's action page offers `Shuffle` and `Start Radio`, no `Play Now` (row
+  1187, a real absence); an album PLAYED by browse key (row 1190, Harvest),
+  its action titles unrecorded; nothing fired Shuffle. The album leg is
+  unblocked (293 corrected); `play_key` chooses by title and records what it
+  offered (fix on gx10-2 now). Threads on the 03:23Z child are
   UNMEASURED against a steady state: 292 step 4 reads +1/+3/+6 h.
 - gx10-2 (America/Vancouver): decision service, STT (Nemotron streaming :18801,
   Parakeet :18804 still up), Granite `stt-granite.service` :18806 keyed, TTS.
@@ -45,9 +47,7 @@ stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. The album row check (is row 1187 an album; could the 200-char cut hide
-   `Play Now`) into results 290 part 6; then results 289 part 4's per-budget
-   census at the next restart.
+1. Results 289 part 4's per-budget census at the next restart.
 2. 283 (the push gate remembers its pre-rebase base; step 5: LIGHT runs no
    replay) FULL by the classifier.
 3. 294 re-receipt LIGHT (code c2189fef built, red only on replays).
@@ -66,7 +66,9 @@ stale 2026-10-26 runs until 294 is live; the ruled exception is recorded.
    length a floor from his reply-gap distribution (results 296).
 3. 297 step 2: the second-pass clip starts at the streaming pass's speech
    onset, the buffer reset at each final (results 297).
-4. 293's album leg, once gx10-1's row 1187 answer lands.
+4. 293's album leg (unblocked, 293's correction of 04:28Z): the one-call album
+   walk makes `play_key`'s descent, records `offered`; artist play is `Shuffle`
+   by title with the reply saying so.
 5. 295 step 2 (the glance budget), once results 289 part 4's census lands.
 6. 291 step 2 (`chunk_size` 8 to 4), once results 291 part 1 lands.
 

@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-10-29 04:28Z: gx10-1 settled the album row: 1187 was an ARTIST query, whose page truly offers Shuffle and Start Radio and no Play Now; the album Harvest played by browse key (1190), its action titles unrecorded; nothing fired Shuffle and my 04:09Z amendment is withdrawn. The album leg is unblocked for gx10-2: the one-call walk makes play_key's descent and records what the core offered; an artist's play is Shuffle by title, said aloud. OPEN ON RYAN: the 113 delete; the standing five.
+
 ## 2026-10-29 04:25Z: Ryan: the last 10% of his usage went in two hours. Cause named: every subagent read the 542-line CURRENT, re-read CLAUDE.md, and 1,000-line results files, and re-ran log reads by hand; parents added commentary. Done now: CURRENT compacted to ~110 lines (old page archived here), rule lines added (prompt = brief + queue section; results under 300 lines; repeated reads become tools; parents relay DONE only), both workers told. OPEN ON RYAN: the 113 delete; the standing five.
 
 ## 2026-10-29 04:23Z: gx10-1 DONE 296 and 297 step 1 (75508828). Listening: the robot's 30 s 'unanswered' window is anchored so it closed 11 s before the robot finished a long answer; Ryan's reply 6.7 s after the last frame was filed as overheard; 3 of 10 of his quick replies refused that day. Phantom 'Thank you': the mic buffer never resets, so Granite reads everything since the previous turn, up to 60 s; 20 of 22 capped clips phantom, 7 of 314 others; Parakeet 0 of 377. gx10-2 fixes both (speech-end anchor, floor from his gaps; clip from speech onset). OPEN ON RYAN: the 113 delete; the standing five.
