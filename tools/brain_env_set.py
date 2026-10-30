@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""SET ONE KEY IN `brain.env`, AND BE UNABLE TO DO ANYTHING ELSE TO THE FILE.
+
+**WHY THIS FILE EXISTS.** `~/.config/hexapod/brain.env` is gx10-1's secret
+store: `CONSOLE_TOKEN`, the Roon token, service keys, beside every `BRAIN_*`
+knob. Every knob flip in it has cost a round trip through Ryan, because the only
+permission rule anyone could write named either `python` -- which is every
+script on the box -- or the FILE, which is every byte in it. This tool exists so
+a `permissions.allow` rule can name THE TOOL, and the blast radius becomes the
+contract below instead of the file.
+
+**WHY THERE IS NO ALLOWLIST, NO NAMESPACE AND NO DENYLIST OF KEYS.** Ryan,
+2026-10-30, direct and superseding two earlier shapes of this tool: *"I do not
+want to hand edit the .env file at any point, you need to own it."* A tool that
+REFUSES a class of keys does not make that class safe -- it hands that class
+back to a human editing a file full of secrets in a text editor, which is
+strictly worse than a tool that can write it. (The two shapes this replaced: a
+frozenset of nine knobs, which made an ordinary knob change a commit; and a
+`BRAIN_*` namespace plus a credential-suffix denylist, which still refused
+`CONSOLE_TOKEN` and so still required the hand edit.) So ANY syntactically valid
+key is settable here.
+
+**WHAT REPLACES IT IS A FLAG, NOT A REFUSAL.** A key whose last segment is
+credential-shaped -- `_TOKEN`, `_KEY`, `_SECRET`, `_PASSWORD`, `_URL`, matched
+case-insensitively -- is settable only with an explicit `--secret`. The flag
+exists so a credential cannot be written by a slip in a one-word command, not to
+make writing it impossible. Under `--secret` the value pattern widens (a token
+is not knob-shaped) and the tool stops echoing the value ALTOGETHER, printing
+`sha256:<first 12 hex>` instead -- so a rotation can be verified as matching
+without the secret ever entering a transcript, a log or a scrollback.
+
+The rest of the contract is what the permission rule is actually trusting, and
+every clause of it is armed in `tests/test_brain_env_set.py`:
+
+  * **A NARROW VALUE.** Without `--secret`: letters, digits, dot, underscore,
+    colon, plus, minus; 1..64 characters. With `--secret`: any printable
+    non-whitespace, 1..512. Both anchored `\\A`/`\\Z`, which is the load-bearing
+    part -- a value carrying a newline would write a SECOND assignment into the
+    store through the one tool that promises a single line moves.
+  * **AMBIGUITY IS A REFUSAL, NEVER A GUESS.** If the key already appears more
+    than once, `systemd`'s `EnvironmentFile=` parser decides which wins by
+    position, and that precedence is what bit this box on the first clause
+    floor. This tool names the LINE NUMBERS and changes nothing.
+  * **ONE LINE MOVES.** The matching line is replaced in place; the key is
+    APPENDED only when it is absent. Every other byte of the file, and the
+    file's mode, survive unchanged, and a symlink path is refused.
+  * **THE WRITE IS ATOMIC.** A temp file in the SAME directory, `fsync`, then
+    `os.replace`, so no crash can leave a half-written secret store and no
+    reader can see a truncated one. The temp is removed on every refusal and on
+    every exception.
+  * **IT PRINTS COUNTS, NEVER CONTENT.** The key, replaced/appended counts, the
+    line count before and after, present-exactly-once, and whether the key NOW
+    READS the requested value -- a yes/no, not the value read back. No line or
+    value FROM THE FILE is printed, logged or returned on any path, including
+    every refusal. Without `--secret` the tool may echo the value it was handed
+    on argv, which is the caller's own string; with `--secret` it echoes nothing
+    but the digest prefix.
+
+Usage:
+    tools/brain_env_set.py KEY VALUE [--secret] [--path FILE] [--dry-run]
+
+Exit codes, each its own event because a caller that cannot tell them apart
+retries with the same argv:
+
+    0  WROTE (or, under --dry-run, would have written) and the key now reads the
+       requested value.
+    2  usage: argparse's own code for a malformed command line.
+    3  REFUSED, and NOTHING WAS WRITTEN: the key is not a valid env name, the
+       key is credential-shaped and `--secret` was not given, the value does not
+       match its pattern, the path is a symlink or not a regular file, the file
+       is not UTF-8, or the key appears more than once.
+    4  the write itself failed, or the file did not read back as asked. The
+       original file is intact: `os.replace` is the only step that can change
+       it, and it is the last one.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import pathlib
+import re
+import sys
+import tempfile
+
+#: **THE DEFAULT PATH, THE ONE PLACE IT IS SPELLED, AND DERIVED FROM `~`.**
+#: `os.path.expanduser` rather than an absolute literal: the box's own home is
+#: the subject, this repo has two boxes, and
+#: `tests/test_no_worktree_root_is_spelled.py` is the standing arm against a
+#: tool that can only be right in one tree. The tests never use this default --
+#: they pass `--path` into `tmp_path` -- which is the second reason it is a
+#: named constant and not an inline string.
+DEFAULT_PATH = os.path.join(os.path.expanduser("~"), ".config", "hexapod", "brain.env")
+
+#: A valid environment variable name, and the ONLY shape test a key gets. 64
+#: characters is the ceiling because `systemd` has no shorter one and a name
+#: longer than that is a typo.
+KEY_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]{0,63}\Z")
+
+#: **THE SHAPE OF A CREDENTIAL'S NAME**, matched against the key's LAST SEGMENT
+#: (everything after the final `_`), case-insensitively. These are not refused:
+#: they need `--secret`. `CONSOLE_TOKEN` -> `TOKEN`; `BRAIN_PI_SSH_KEY` ->
+#: `KEY`; `ROON_CORE_URL` -> `URL`. A name is matched rather than a value
+#: because the SHAPE OF A NAME IS STABLE and a value's is not -- `1` is a legal
+#: knob setting and a legal password.
+CREDENTIAL_SEGMENTS = frozenset({"TOKEN", "KEY", "SECRET", "PASSWORD", "URL"})
+
+#: THE KNOB VALUE PATTERN. Letters, digits, dot, underscore, colon, plus, minus;
+#: 1 to 64 characters; anchored `\A`/`\Z` so a newline cannot ride in behind a
+#: `$`, which matches BEFORE a trailing `\n`. `#` and whitespace are excluded at
+#: the other end for the same reason: they are how a value turns the rest of its
+#: own line into something else.
+VALUE_RE = re.compile(r"\A[A-Za-z0-9._:+-]{1,64}\Z")
+
+#: THE SECRET VALUE PATTERN. Any printable non-whitespace, up to 512 -- a token
+#: is not knob-shaped, and refusing one would force the hand edit this tool
+#: exists to retire. Still anchored, and still no whitespace and no newline,
+#: which are the only characters that could break the one-line promise.
+SECRET_VALUE_RE = re.compile(r"\A[\x21-\x7e]{1,512}\Z")
+
+
+#: How `systemd`'s `EnvironmentFile=` sees an assignment, and the same anchor
+#: `deploy/speech-arm.sh:171` has used since task 19: optional leading blanks,
+#: the key, `=`. A commented `#KEY=` does not match, because `#` is not a blank.
+def _assign_re(key: str) -> re.Pattern[str]:
+    return re.compile(r"^[ \t]*" + re.escape(key) + r"=")
+
+
+def is_credential_shaped(key: str) -> bool:
+    """Is this key's last segment credential-shaped? A BOOLEAN about the NAME."""
+    return key.rsplit("_", 1)[-1].upper() in CREDENTIAL_SEGMENTS
+
+
+def _matches(text: str, key: str) -> list[int]:
+    """The 1-based line numbers that assign `key`. Line numbers, never lines."""
+    pattern = _assign_re(key)
+    return [n for n, line in enumerate(text.splitlines(), start=1)
+            if pattern.search(line)]
+
+
+def _reads_requested(text: str, key: str, value: str) -> bool:
+    """Does `key` resolve to `value` in `text`? A BOOLEAN, and nothing else.
+
+    The last assignment wins, which is `systemd`'s precedence -- and is only
+    ever consulted after the single-assignment check has passed, so the "last"
+    is also the only one. Nothing about the value read is returned: a function
+    that handed its caller the old value would be a hole in the printing
+    contract one `print()` wide.
+    """
+    hits = [line for line in text.splitlines() if _assign_re(key).search(line)]
+    if not hits:
+        return False
+    return hits[-1].split("=", 1)[1] == value
+
+
+def digest(value: str) -> str:
+    """`sha256:<first 12 hex>` -- how a secret write is verified without the secret.
+
+    Twelve hex characters is 48 bits: enough that two rotations of the same knob
+    do not collide by accident, and far too few to be a cracking target for a
+    value with any entropy at all.
+    """
+    return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="brain_env_set.py",
+        description="Set ONE key in brain.env. Prints counts, never the file's content.")
+    ap.add_argument("key", help="the env variable name")
+    ap.add_argument("value", help="the new value")
+    ap.add_argument("--secret", action="store_true",
+                    help="required for a credential-shaped name; widens the value "
+                         "pattern and prints a digest instead of the value")
+    ap.add_argument("--path", default=DEFAULT_PATH,
+                    help=f"the env file (default: {DEFAULT_PATH})")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="report what would happen and write nothing")
+    args = ap.parse_args(argv)
+
+    key: str = args.key
+    value: str = args.value
+    secret: bool = args.secret
+    path = pathlib.Path(args.path)
+
+    def refuse(reason: str) -> int:
+        print(f"brain_env_set: REFUSED: {reason}", file=sys.stderr)
+        print("brain_env_set: nothing was written", file=sys.stderr)
+        return 3
+
+    #: **EVERY KEY AND VALUE CHECK HAPPENS BEFORE THE FILE IS OPENED AT ALL.** A
+    #: refusal must not cost a read of the secret store.
+    if not KEY_RE.match(key):
+        return refuse(f"{key!r} is not a valid environment variable name "
+                      f"({KEY_RE.pattern})")
+
+    #: THE FLAG, NOT A REFUSAL. The message names the flag, because a refusal
+    #: that does not say the way forward is the hand edit by another route.
+    if is_credential_shaped(key) and not secret:
+        return refuse(
+            f"{key} is credential-shaped (last segment "
+            f"{key.rsplit('_', 1)[-1].upper()!r}) and needs --secret. "
+            "Re-run with --secret; under it the value is never echoed, only its "
+            "sha256 prefix")
+
+    pattern = SECRET_VALUE_RE if secret else VALUE_RE
+    if not pattern.match(value):
+        return refuse(
+            f"the value for {key} does not match {pattern.pattern} "
+            f"(length {len(value)}); the value itself is not echoed here")
+
+    #: A symlink is SEEN rather than followed: following one would write through
+    #: to a file the caller never named, `os.replace` would REPLACE THE LINK
+    #: with a regular file, and the mode this tool preserves would be the link's.
+    if path.is_symlink():
+        return refuse(f"{path} is a symlink")
+    if not path.is_file():
+        return refuse(f"{path} is not a regular file")
+
+    try:
+        raw = path.read_bytes()
+        mode = os.stat(path).st_mode
+    except OSError as exc:
+        return refuse(f"cannot read {path}: {exc.strerror}")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return refuse(f"{path} is not UTF-8")
+
+    hits = _matches(text, key)
+    if len(hits) > 1:
+        return refuse(
+            f"{key} is assigned {len(hits)} times in {path}, at lines "
+            f"{', '.join(str(n) for n in hits)}. Two assignments mean the "
+            "parser's precedence decides; resolve it by hand")
+
+    lines_before = len(text.splitlines())
+
+    #: ONE new text, built in memory, and `--dry-run` is the one branch that
+    #: does not write it -- never a second code path that can drift from the
+    #: real one (`deploy/speech-arm.sh`'s `run ()`, task 19 Part A.4).
+    assignment = f"{key}={value}"
+    if hits:
+        replaced, appended = 1, 0
+        out: list[str] = []
+        for n, line in enumerate(text.split("\n"), start=1):
+            if n == hits[0]:
+                #: A trailing `\r` is carried over rather than dropped: this
+                #: tool preserves the file, it does not reformat it.
+                out.append(assignment + ("\r" if line.endswith("\r") else ""))
+            else:
+                out.append(line)
+        new_text = "\n".join(out)
+    else:
+        replaced, appended = 0, 1
+        #: The APPEND adds bytes and changes none: a file with no final newline
+        #: gets one before the new line, which is the only way to append at all.
+        sep = "" if (text == "" or text.endswith("\n")) else "\n"
+        new_text = f"{text}{sep}{assignment}\n"
+
+    lines_after = len(new_text.splitlines())
+    now_once = len(_matches(new_text, key)) == 1
+
+    if args.dry_run:
+        verified = _reads_requested(new_text, key, value)
+    else:
+        tmp_name: str | None = None
+        try:
+            fd, tmp_name = tempfile.mkstemp(
+                #: THE SAME DIRECTORY, because `os.replace` is only atomic
+                #: within one filesystem, and a temp in `/tmp` would also put a
+                #: copy of the secret store on another mount.
+                dir=str(path.parent), prefix=f".{path.name}.brain_env_set.", suffix=".tmp")
+            with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+                handle.write(new_text)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(tmp_name, mode & 0o7777)
+            os.replace(tmp_name, path)
+        except OSError as exc:
+            print(f"brain_env_set: WRITE FAILED: {exc.strerror}", file=sys.stderr)
+            print(f"brain_env_set: {path} is unchanged", file=sys.stderr)
+            return 4
+        finally:
+            #: THE TEMP IS CLEANED UP ON EVERY PATH, UNCONDITIONALLY, and the
+            #: unconditional form is the fix and not a simplification. The first
+            #: version cleared `tmp_name` after a successful `os.replace` so the
+            #: `finally` would not unlink the file it had just renamed into
+            #: place -- and `test_a_REPLACE_THAT_SILENTLY_DOES_NOTHING` then
+            #: found the hole: a `replace` that returns WITHOUT consuming the
+            #: temp leaves a half-written copy of the secret store in the
+            #: store's own directory, which is the exact leak the atomic write
+            #: exists to prevent. Unlinking the temp PATH after a real rename
+            #: cannot touch the store, because that path no longer exists -- the
+            #: `FileNotFoundError` is swallowed below -- so the guard was
+            #: deleted rather than armed around.
+            if tmp_name is not None:
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
+        #: VERIFIED FROM DISK, not from the buffer that was just written: the
+        #: question "does the key now read the requested value" is about the
+        #: file, and only a re-read answers it.
+        try:
+            verified = _reads_requested(path.read_bytes().decode("utf-8"), key, value)
+        except (OSError, UnicodeDecodeError):
+            verified = False
+
+    #: **COUNTS ONLY.** Under `--secret` not even the argv string is echoed --
+    #: the digest is what a rotation is verified against. Without it, `value` is
+    #: the caller's own knob string and never something read from the file.
+    print(f"brain_env_set: path={path}")
+    print(f"brain_env_set: key={key}")
+    print(f"brain_env_set: secret={'yes' if secret else 'no'}")
+    if secret:
+        print(f"brain_env_set: value={digest(value)} length={len(value)} (NOT echoed)")
+    else:
+        print(f"brain_env_set: value(from argv)={value}")
+    print(f"brain_env_set: dry-run={'yes' if args.dry_run else 'no'}")
+    print(f"brain_env_set: replaced={replaced} appended={appended}")
+    print(f"brain_env_set: lines before={lines_before} after={lines_after}")
+    print(f"brain_env_set: present exactly once={'yes' if now_once else 'no'}")
+    print(f"brain_env_set: reads requested value={'yes' if verified else 'no'}"
+          f" ({'predicted' if args.dry_run else 'read back from disk'})")
+
+    return 0 if (now_once and verified) else 4
+
+
+if __name__ == "__main__":
+    sys.exit(main())
