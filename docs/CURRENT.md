@@ -203,7 +203,8 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   time, its confidence does not predict being right, and it calls 49% of the
   turns the robot rightly answered "not for the robot". It costs 85 ms on each of
   your turns (335 takes that off the path either way). Floor it, keep it as a
-  shadow, or stop asking; the numbers say stop, and gx10-1 says the same.
+  shadow, or stop asking; the numbers say stop, and gx10-1 says the same. On your
+  word, gx10-1 writes the line itself now (decision 130, `tools/brain_env_set.py`).
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.

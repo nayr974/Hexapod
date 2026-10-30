@@ -22,6 +22,10 @@ each section.
 
 ## Answered
 
+### 130. gx10-1 owns `brain.env` through one tool (his own session, gx10-1, recorded 2026-10-30 20:09Z from commit dcf09d9bc)
+
+**What.** Until today a knob in gx10-1's `~/.config/hexapod/brain.env` was his line to write (decisions 100, 314's taste knob): gx10-1's classifier refused the file. He asked, not by brief, for a tool a `permissions.allow` rule can name. **His words:** "I want you to be able to add keys either way" (striking a nine-knob allowlist) and "I do not want to hand edit the .env file at any point, you need to own it" (striking a namespace-plus-denylist). **Effect:** `tools/brain_env_set.py` (dcf09d9bc, gx10-1): any valid env name, one key at a time, replace in place or append, atomic, duplicates refused, counts only on every path, a credential-shaped name needs `--secret` and its value is never echoed (a sha256 prefix stands in). From now a knob line in `brain.env` is gx10-1's to write on a brief or on his word in that session, and the next restart picks it up; decision 129's option (a) no longer needs his hand.
+
 ### 127. The reply window after a spoken raise (his own session, 2026-10-30 15:53Z)
 
 **His words:** "Learning from your replies: four seconds for a reply is too short, make it 10 seconds." **Effect:** brief 329 (gx10-1, after 328): `SPOKEN_OUTCOME_WINDOW_S = 10.0` for every speech-end entry (the row, the decider's read and the reply branch alike); a glance keeps 4 s. Prose 3.4.
