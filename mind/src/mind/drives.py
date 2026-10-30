@@ -32,6 +32,7 @@ from .common import (
     as_float,
     circadian_effective_minutes,
     epoch,
+    iso,
     quiet_hours,
     ramp,
     read_state,
@@ -453,6 +454,134 @@ def read_presence_samples(
     return out
 
 
+@dataclass(frozen=True)
+class GrowthSources:
+    """What the growth need was READ FROM, beside the stamps it was read as.
+
+    **TASK 338. THE NEED HAD NO LEDGER UNTIL THIS EXISTED.** `tick` below
+    handed `levels` `growth_timestamps=()` with the comment "curiosities and
+    goals are task 15's faculties", so `competence_level` took its
+    missing-ledger branch on every tick the robot has ever run and "the most
+    starved need colours which candidates win" has never had a growth reading
+    to colour with. Both faculties are now built: 6.1's goals stamp
+    `last_progressed` on every real step (`mind/goals.py:572, :602`) and a
+    resolved curiosity stamps `resolved_at` (`mind/curiosity.py:463`,
+    `brain/mind_loop/inner_life.py:1324`).
+
+    **THE TWO COUNTS ARE THE POINT AND NOT DECORATION.** `competence_level`'s
+    rule 103 is "a MISSING growth ledger must not fake a mid need", so an empty
+    read and a robot that genuinely progressed nothing BOTH read 0.0 at the
+    level -- the same collapse 335 had to publish an `enabled` flag for. The
+    counts are the denominator that separates them: `{goals: 0, curiosities: 0,
+    newest_at: None}` is an EMPTY read (the missing-ledger branch, and the level
+    is 0 by rule and not by measurement), and any non-zero count is a reading.
+    They count what CONTRIBUTED a stamp, not what exists: a goals row holding
+    five goals none of which was ever progressed contributes nothing and says
+    so, because the ledger the need reads is the stamps and not the rows.
+
+    `newest_at` is ISO on the row (`as_row`) and epoch seconds here, which is
+    `common.epoch`/`common.iso`'s line and the one place this module crosses it.
+    """
+
+    timestamps: tuple[float, ...] = ()
+    goals: int = 0
+    curiosities: int = 0
+    newest_at: float | None = None
+
+    def as_row(self) -> dict[str, Any]:
+        """The trio `state.mind.drives`, the `mood_history` row and
+        `/health.mind.drives` all publish, spelled ONCE here.
+
+        Three readers of one quantity, so the dict is built by its owner --
+        three literals would be three spellings of it, which is how two of
+        them come to disagree.
+        """
+        return {
+            "goals": self.goals,
+            "curiosities": self.curiosities,
+            "newest_at": None if self.newest_at is None else iso(self.newest_at),
+        }
+
+
+def read_growth(store: StoreLike) -> GrowthSources:
+    """The growth ledger: every goal's progress stamp and the newest resolution.
+
+    TASK 338, and ONE READ PER SOURCE per tick: `residents.drives_tick` calls
+    this once and hands the result to `tick` below, so the levels, the durable
+    row and the history row are all one reading of one instant rather than
+    three reads of a moving store.
+
+    **EVERY GOAL ON THE ROW, WITH NO STATUS FILTER**, which is the brief's
+    "active, paused and done alike, because progress is progress": a goal that
+    was finished was still worked on, and the day it was worked on is the day
+    the need is counting from. `done` and `abandoned` goals do not stay in
+    `goals[]` -- `goals.archive_closed` moves them to `archived[]` -- so both
+    members are read, and `abandoned` is not filtered out either. Numerically
+    it cannot matter: a goal is abandoned only after 45 days untouched
+    (`goals.ABANDON_AFTER_D`), so its stamp can be the newest only when every
+    other stamp is older still, and `COMPETENCE_FULL_DAYS` is 1.5 -- the level
+    is already at its ceiling either way. It is left in because filtering it
+    would be a status filter arguing against the sentence above.
+
+    **THE CURIOSITY SIDE CONTRIBUTES ITS NEWEST STAMP AND NOTHING ELSE**, which
+    is what the brief asked for and is max-equivalent: `competence_level` reads
+    `max(stamps)`, so the other 45 resolutions cannot move the level and the
+    tuple stays small. The COUNT still carries all of them, because the count's
+    job is to say whether the read was empty.
+
+    A LOCAL IMPORT of `mind.goals`, for `mood._focus_goal`'s reason: `mind.goals`
+    imports `mind.agenda` which imports `mind.cooling`, and a module-level edge
+    from the drives engine onto that chain would make the three levels depend on
+    the agenda's imports to tick. `mind.residents` imports only `mind.common`,
+    so its import is cheap, but it is taken in the same place for one shape.
+
+    **NEVER RAISES, AND WITH NO `try` OF ITS OWN -- WHICH IS A DELETION AND NOT
+    AN OMISSION.** The first cut wrapped each read in `except Exception`, and
+    338's mutation sweep could find NO arm that entered either clause: every
+    reader below is already total. `goals.load` is documented "The row, with
+    every key present. Never raises" and COERCES both members to lists, so a
+    row holding `"not a list"`, a bare string, a number or a list of integers
+    all come back as empty lists (probed, all six forms); `isinstance(goal,
+    Mapping)` drops a non-row entry; `residents.read_curiosities` logs and
+    returns `[]` on a failed query and yields only dict payloads; and
+    `common.epoch` returns `None` for anything it cannot parse, including a
+    nested object. An `except` nothing can enter is a guard that only LOOKS
+    like one -- it would make the next reader believe this function had been
+    hardened against a failure mode that does not exist -- so it is gone and
+    the reason the function cannot raise is written down instead. The stamp
+    MUST keep going through `epoch`: `float()` on a nested object is the one
+    way to make this function raise, and
+    `test_an_unreadable_goals_row_reads_as_an_empty_ledger_and_never_raises`
+    is the arm.
+    """
+    from . import goals as goals_engine
+    from .residents import read_curiosities
+
+    row = goals_engine.load(store)
+    goal_stamps: list[float] = []
+    for member in (goals_engine.ITEMS_MEMBER, goals_engine.ARCHIVE_MEMBER):
+        for goal in row.get(member) or []:
+            if not isinstance(goal, Mapping):
+                continue
+            at = epoch(goal.get("last_progressed"))
+            if at is not None:
+                goal_stamps.append(at)
+
+    resolutions: list[float] = []
+    for _key, payload in read_curiosities(store):
+        at = epoch(payload.get("resolved_at"))
+        if at is not None:
+            resolutions.append(at)
+
+    stamps = (*goal_stamps, *([max(resolutions)] if resolutions else []))
+    return GrowthSources(
+        timestamps=stamps,
+        goals=len(goal_stamps),
+        curiosities=len(resolutions),
+        newest_at=max(stamps) if stamps else None,
+    )
+
+
 def read_last_exchange_ts(store: StoreLike) -> float:
     """Rule 101 re-derived: the newest `turns` row, in place of the JSONL tail."""
     try:
@@ -480,7 +609,12 @@ def read_history(store: StoreLike, now: float, *, days: int = CHRONIC_DAYS, limi
 
 
 def tick(
-    store: StoreLike, now: float, *, tz: str = DEFAULT_TZ, circadian: bool = False
+    store: StoreLike,
+    now: float,
+    *,
+    tz: str = DEFAULT_TZ,
+    circadian: bool = False,
+    growth: GrowthSources | None = None,
 ) -> dict[str, float]:
     """Compute the three levels from the store. Writes nothing: rule 97's engine
     owns no state, and the snapshot into `mind.mood` is the mood tick's write.
@@ -493,13 +627,23 @@ def tick(
     carries the levels), because a `state` row keeps no history and a night's
     series cannot be read from one.
     """
+    #: **TASK 338: THE GROWTH LEDGER ARRIVES AS A PARAMETER, read ONCE A TICK
+    #: by the caller that also publishes its counts.** `residents.drives_tick`
+    #: needs `GrowthSources.as_row()` for `state.mind.drives` as well as the
+    #: stamps for the levels, and a second `read_growth` there would be two
+    #: reads of one quantity at two instants -- the two-spellings fault with a
+    #: clock in it. `None` reads the store here, so a caller of this function
+    #: alone (a bench arm, a test) gets a real reading rather than silently
+    #: falling back to the empty tuple that was this line until 338.
+    if growth is None:
+        growth = read_growth(store)
     mood_state = read_state(store, "mind.mood") or {}
     return levels(
         now,
         samples=read_presence_samples(store, now),
         last_exchange_ts=read_last_exchange_ts(store),
         last_engaged_at=epoch(mood_state.get("last_engaged_at")),
-        growth_timestamps=(),  # curiosities and goals are task 15's faculties
+        growth_timestamps=growth.timestamps,
         tz=tz,
         circadian=circadian,
     )

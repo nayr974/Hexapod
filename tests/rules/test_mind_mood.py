@@ -697,9 +697,15 @@ def test_tick_writes_the_state_row_and_the_history_ledger(store):
     #: beside it grew under, read through `state.mind.drives`. `None` here
     #: because this tick's `MoodInputs` were built by hand and carry none,
     #: which is the honest reading for a row with no drives row behind it.
+    #: TASK 338: `growth_sources` -- the growth need's two counts and its
+    #: newest stamp, read through the same `state.mind.drives` row. `None` for
+    #: the same reason `circadian_mult` is: these inputs were built by hand and
+    #: carry none, and a row with no drives row behind it must not publish a
+    #: measured-looking empty ledger.
     assert set(payload) == {"event", "ts", "v", "a", "label", "bored", "r",
-                            "drives", "circadian_mult"}
+                            "drives", "circadian_mult", "growth_sources"}
     assert payload["circadian_mult"] is None, payload["circadian_mult"]
+    assert payload["growth_sources"] is None, payload["growth_sources"]
     assert payload["drives"] == {"social": 0.4}
     assert state["suggested_emotion"] in ("", *mood.EMOTION_TAGS)
 

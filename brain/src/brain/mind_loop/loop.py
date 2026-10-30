@@ -1687,10 +1687,44 @@ class MindLoop:
             #: instrument, and `held` beside `rows` is the only thing that tells
             #: them apart. ABSENT until the first nightly pass writes the row.
             "motive_gains": self._motive_gains_health(),
+            #: BRIEF 338: **WHAT THE GROWTH NEED WAS READ FROM, ON THE SURFACE
+            #: READ FROM THE RUNNING CHILD.** `competence` has been 0.0 on
+            #: every row the robot has ever written, and rule 103 makes
+            #: "nothing to read" and "progressed just now" the same number, so
+            #: the levels alone cannot say which one the box is in. The trio
+            #: answers it: all zero with a null stamp is an EMPTY read, any
+            #: non-zero count is a measurement. Off the drives row and not
+            #: recomputed, so it is the same reading the level was computed
+            #: from.
+            "drives": self._drives_health(),
             "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
+
+    def _drives_health(self) -> dict[str, Any]:
+        """`/health.mind.drives`: the growth need's two counts and its stamp.
+
+        READ FROM `state.mind.drives`, which `residents.drives_tick` writes,
+        and NOT by calling `drives.read_growth` here: `/health` is served on
+        every `curl` and a store read per request would be a second reading of
+        the quantity at a different instant from the level it is published
+        beside -- the fault the row field exists to prevent.
+
+        A row with no `growth_sources` (a box that has not ticked yet, or one
+        running code older than 338) reads all three as `None`, which is ABSENT
+        and not a zero: `{"goals": 0, "curiosities": 0}` is a MEASURED empty
+        ledger and the two must not print the same. A NESTED key, so no
+        `HEALTH_WRITES` entry -- that surface is asserted equal to
+        `Brain.health()`'s TOP-LEVEL keys.
+        """
+        sources = (read_state(self.store, residents.DRIVES_STATE) or {}).get(
+            "growth_sources")
+        if not isinstance(sources, dict):
+            return {"goals": None, "curiosities": None, "newest_at": None}
+        return {"goals": sources.get("goals"),
+                "curiosities": sources.get("curiosities"),
+                "newest_at": sources.get("newest_at")}
 
     def _motive_gains_health(self) -> dict[str, Any]:
         """`/health.mind.motive_gains`: the knob, and each origin's gain and rows.

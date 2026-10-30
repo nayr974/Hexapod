@@ -630,11 +630,33 @@ def drives_tick(
     this very field so the number on a history row is literally the multiplier
     those levels grew under, not one recomputed at the mood tick's own clock).
     1.0 with the knob off, which is the honest reading and not a placeholder.
+
+    **`growth_sources` IS THE GROWTH NEED'S DENOMINATOR** (task 338). It is a
+    `state` field for the same reason `circadian_mult` is -- "what is it now"
+    -- and it is read through onto the append-only `mood_history` row by
+    `mood.read_inputs`, because a `state` row keeps no history and "did the
+    growth need ever have anything to read" is a question about a series.
     """
-    levels = drive_engine.tick(store, now, tz=tz, circadian=circadian)
+    #: **TASK 338: THE GROWTH LEDGER, GATHERED ONCE AND USED TWICE.** The
+    #: stamps go to `drive_engine.tick` (which handed `levels` an empty tuple
+    #: until 338, so `competence` read rule 103's missing-ledger branch on
+    #: every tick the robot has run) and the counts go on the row beside the
+    #: levels. One read, so the level and the `goals`/`curiosities`/`newest_at`
+    #: trio beside it describe the SAME instant of the store -- a second read
+    #: inside `tick` would put a number on the row that the level was not
+    #: computed from.
+    growth = drive_engine.read_growth(store)
+    levels = drive_engine.tick(store, now, tz=tz, circadian=circadian, growth=growth)
     chronic = drive_engine.chronic(drive_engine.read_history(store, now), now)
     mult = circadian_mult_at(now, tz=tz) if circadian else 1.0
-    row = {"ts": now, "levels": levels, "chronic": chronic, "circadian_mult": mult}
+    row = {"ts": now, "levels": levels, "chronic": chronic, "circadian_mult": mult,
+           #: **THE DENOMINATOR BESIDE THE LEVEL**, which is the whole reason
+           #: this trio exists: `competence` 0.0 means "nothing to read" OR
+           #: "progressed just now", and rule 103 makes those two the same
+           #: number on purpose. `{goals: 0, curiosities: 0, newest_at: null}`
+           #: is the empty read; anything else is a measurement. The same
+           #: distinction 335 had to publish an `enabled` flag for.
+           "growth_sources": growth.as_row()}
     write_state(store, DRIVES_STATE, row, writer=WRITER)
     return row
 

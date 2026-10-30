@@ -602,6 +602,12 @@ def fresh_state(now: float, *, alone: bool, tz: str = DEFAULT_TZ) -> dict[str, A
         #: `None` until a drives row has been read, never 1.0, because "not
         #: measured" and "1x" are different facts (the three-zeros rule).
         "circadian_mult": None,
+        #: Task 338: the growth need's two counts and its newest stamp, as the
+        #: drives row published them. `None` until a drives row has been read,
+        #: never `{}` -- "no drives row yet" and "a drives row saying the
+        #: ledger is empty" are the two facts the trio exists to separate, and
+        #: an empty dict would be a third spelling of one of them.
+        "growth_sources": None,
         "stance": {"vector": dict(NEUTRAL_STANCE), "bands": {}, "line": ""},
         "label": "",
         "energy": "",
@@ -871,6 +877,18 @@ class MoodInputs:
     #: which `integrate` leaves off the state rather than filling with 1.0: a
     #: pre-212 row and a 1x row are different facts.
     circadian_mult: float | None = None
+    #: **WHAT THE GROWTH NEED WAS READ FROM** (task 338). Read through from
+    #: `state.mind.drives.growth_sources`, where `residents.drives_tick`
+    #: writes it, for `circadian_mult`'s reason one line up: the trio and the
+    #: `competence` level beside it are ONE reading of the store, and
+    #: recomputing the counts at the mood tick's own clock (900 s against the
+    #: drives tick's 600 s) would put a different instant's denominator beside
+    #: those levels. `None` means the drives row carried none -- a store
+    #: written before 338, or a tick before the first drives tick -- which
+    #: `integrate` leaves off the state rather than filling with zeros: an
+    #: unmeasured read and a measured `{goals: 0, curiosities: 0}` are the two
+    #: facts this field exists to keep apart.
+    growth_sources: Mapping[str, Any] | None = None
 
 
 def standing_appraisal(
@@ -1144,6 +1162,10 @@ def read_inputs(
     #: the same call, so the pair on a `mood_history` row is one reading. A
     #: missing key reads None (a store written before 212), not 1.0.
     row_mult = drives_row.get("circadian_mult")
+    #: TASK 338: the growth need's denominator, off the SAME row in the same
+    #: call, so the `competence` level and the counts it was computed from
+    #: travel to the history row together.
+    row_growth = drives_row.get("growth_sources")
     #: **TASK 324: `focus_goal` HAS A PRODUCER.** It was a declared field with
     #: no writer -- this constructor omitted it, so it took its `None` default
     #: on every tick ever run, and appraisals 43 (`focused`, "deep in <title>")
@@ -1172,6 +1194,7 @@ def read_inputs(
         drives={str(k): as_float(v) for k, v in levels.items()}
         if isinstance(levels, dict) and levels else None,
         circadian_mult=float(row_mult) if isinstance(row_mult, (int, float)) else None,
+        growth_sources=dict(row_growth) if isinstance(row_growth, dict) else None,
     )
 
 
@@ -1334,6 +1357,13 @@ def tick(
     #: producer never runs reads as "never measured" for the life of the table.
     if inputs.circadian_mult is not None:
         state["circadian_mult"] = float(inputs.circadian_mult)
+    #: TASK 338, and SEPARATELY from `drives` above for 212's reason read one
+    #: line up: the drives row carries the growth counts whether or not the
+    #: levels are informative, and gating this on `inputs.drives` would hide
+    #: the growth need's denominator in exactly the window where "has it ever
+    #: had anything to read" is the question being asked.
+    if inputs.growth_sources is not None:
+        state["growth_sources"] = dict(inputs.growth_sources)
 
     # Derived, in the order the consumers read them.
     vb = valence_baseline(
@@ -1424,12 +1454,33 @@ def history_row(state: Mapping[str, Any], now: float) -> dict[str, Any]:
         #: Collapsing the two would be the three-zeros fault (a zero meaning
         #: "not measured" beside zeros that were measured).
         "circadian_mult": _mult_or_none(state.get("circadian_mult")),
+        #: **THE GROWTH NEED'S DENOMINATOR, ON THE ROWS THAT KEEP A SERIES**
+        #: (task 338). `$.drives.competence` has read 0.0 on every one of
+        #: these rows since the table was born, and until this key there was
+        #: no way to tell rule 103's missing-ledger 0.0 from a goal stepped
+        #: minutes ago -- the same reading for opposite facts, which is the
+        #: three-zeros family. `None` is a reading and says this row predates
+        #: 338 or no drives row had been written yet; `{goals: 0,
+        #: curiosities: 0, newest_at: null}` says the ledger was read and was
+        #: empty, which is a measurement.
+        "growth_sources": _sources_or_none(state.get("growth_sources")),
     }
 
 
 def _mult_or_none(value: Any) -> float | None:
     """`round(value, 4)` for a number, `None` for anything else."""
     return round(float(value), 4) if isinstance(value, (int, float)) else None
+
+
+def _sources_or_none(value: Any) -> dict[str, Any] | None:
+    """Task 338's trio for a dict, `None` for anything else.
+
+    A COPY and not the state's own dict, because `history_row` builds a ledger
+    payload that is appended and kept while the state row is mutated on the
+    next tick -- the aliasing `"drives": dict(...)` above already guards
+    against.
+    """
+    return dict(value) if isinstance(value, dict) else None
 
 
 # Rule 23's day offset is NOT here, and mood has no nightly half. It runs as the

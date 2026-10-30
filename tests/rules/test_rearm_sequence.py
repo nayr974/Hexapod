@@ -1023,7 +1023,13 @@ def test_STAGES_3_TO_7_THE_GLANCE_THE_IDLE_RELEASE_AND_THE_WAY_BACK(
     #: TASK 212 added `circadian_mult` to the production writer's row (the
     #: multiplier the levels grew under). 1.0 is the knob-off reading, which
     #: is what `drives_tick` writes for the `reference` below.
-    row = {"ts": noon, "levels": levels, "chronic": {}, "circadian_mult": 1.0}
+    #: TASK 338 added `growth_sources` -- what the growth need was read from.
+    #: `{0, 0, None}` is the MEASURED EMPTY LEDGER a store with no goals row
+    #: and no resolved curiosity yields, which is what `drives_tick` writes
+    #: for the `reference` below; three `None`s would be the ABSENT reading of
+    #: a box that has not ticked, and the two must not be confused here either.
+    row = {"ts": noon, "levels": levels, "chronic": {}, "circadian_mult": 1.0,
+           "growth_sources": {"goals": 0, "curiosities": 0, "newest_at": None}}
     reference = residents_mod.drives_tick(
         Store.open(tmp_path / "drives-shape.db"), noon)
     assert set(row) == set(reference), set(row) ^ set(reference)
