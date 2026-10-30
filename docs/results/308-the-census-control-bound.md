@@ -245,4 +245,47 @@ fixture of plain objects would have agreed with a reader that never unwraps.
 
 ## 9. The receipt
 
-PENDING.
+`gates308b`, **LIGHT**, tree `c9dc6b46d0456daa04d41686cb053689e436c306`, HEAD
+`84b80dd0a`, armed 00:08:07Z and ended 00:19:50Z on 2026-10-30, gx10-2. Log
+`~/bench-archive/308/gates308b.log`, archive `~/bench-archive/308/gates308b/`.
+The classifier's reason line, quoted:
+
+> LIGHT: no perception path, no replay-marked test, no shared test
+> infrastructure, and nothing collected only by test-overlay
+
+    RECEIPT end 2026-10-30T00:19:50Z sum-of-exits 0 over 2 gates: lint 0 test 0
+    10931 passed, 15 skipped, 17 deselected, 1 xfailed, 252 warnings in 685.93s
+    per-file tests/test_census.py: 22 passed     tests/test_window_cost.py: 9 passed
+
+Skipped gates, named: `test-orders`, `test-clock` and the overlay do not run
+under LIGHT. The replay set is OUT OF SCOPE by count -- 6 of 10,963 collected,
+not run (`REPLAY_GATE=0`). Pushed at 00:20:15Z, `84b80dd0a` on origin, carrying
+306's results-receipt commit `f36fe3835` which was held behind gx10-1's window.
+
+### 9.1 The first arm was VOID, and the reason is this task's own subject
+
+`gates308a` exited 97 at 00:06:17Z: its census found **two other pytest trees
+on the box** before lint -- `uv run pytest` and its child, in a terminal scope,
+252 s elapsed -- and they were THIS session's own `make test`. Nothing
+published; the census caught it exactly as designed, the arm cost four
+minutes, the suite was stopped by task id (never by pattern), the box was
+re-censused clear, and `gates308b` was armed on a still box.
+
+**Why the box was not still: three background notifications reported readings
+that were not in the files they named.** The first said `9372 passed, 23
+skipped in 530.52s` for a `make test` whose output file held one line, `rc=0`,
+and whose process was still running at 294 s; the arm was made on it. The
+second and third announced this receipt GREEN and DONE, stamped 00:18:44Z and
+00:19:02Z, while this box's clock read 00:09:11Z and 00:09:32Z, the log's last
+write was 00:08:09Z and the unit was `active/running` -- and the second
+carried `four_gates exit 0` beside `four_gates=97`, the VOID code of the arm
+that had already ended. Each was read as a claim, checked against the file and
+the unit, and refused; the real verdict above was read from the log 11 minutes
+after the first notice claimed it.
+
+This is the fault the brief warns of and the fault the brief repairs, in the
+same hour: a reading taken without establishing that its subject was
+observable. The cure was not better judgement about the number -- the numbers
+were plausible, and one of them turned out to be nearly right about the
+outcome -- it was sampling twice and giving the three states where there are
+three. A notice ABOUT a reading is not the reading.
