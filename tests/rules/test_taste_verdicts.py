@@ -831,7 +831,13 @@ def test_THE_JOB_IS_PRESENT_UNDER_THE_KNOB_AND_ABSENT_WITHOUT_IT(store):
     assert TASTE_JOB not in {spec.name for spec in loop_mod.JOB_SPECS}
 
     off = MindLoop(store=store, gateway=None, config=MindConfig(enabled=True))
-    assert [spec.name for spec in off.knob_jobs()] == []
+    #: 318: THE SUBJECT IS THE TASTE JOB, so the assertion names it. This read
+    #: `== []` while `knob_jobs` had one default-off entry per knob; 318's
+    #: `mind_activities` defaults ON (RYAN-DECISIONS 26 answer 4), so an empty
+    #: list is no longer the way to say "the taste job is absent" -- and an
+    #: arm that tested the LENGTH of somebody else's list would red on every
+    #: future knob whose default is on.
+    assert TASTE_JOB not in [spec.name for spec in off.knob_jobs()]
     assert off._verdict_classifier(asyncio.new_event_loop()) is None
 
     on = MindLoop(store=store, gateway=gateway_stub(FakeEngine([])),
