@@ -559,9 +559,10 @@ give the robot the ability to search it's own memories?"). The automatic half: a
 conversation's spoken turns only, and a warm cache between turns that
 distils the most relevant memories into first-person lines, injected with
 decay so a fact cannot resurface turn after turn. The inner life's and any
-work session's text is excluded from conversational recall. The day and week
-summaries (7.4) are a further leg of recall on request, ranked after facts,
-moments and conversation, and are not read by the automatic half (317).
+work session's text is excluded from conversational recall. The autobiography
+(7.4: day episodes, week chapters, threads) is a further leg of recall on
+request, ranked after facts, moments and conversation, and is not read by the
+automatic half (317).
 
 **7.3 The nightly becoming.** Once a night the day is comprehended once: the
 deterministic digest (who was around, what played, what the mood did, which
@@ -589,11 +590,10 @@ default, a fuller card, typed decaying facts, and an archive that honours
 "forget" completely. The identity file is to be self-authored weekly under a
 human-owned floor, a marker-bounded region the pass may realign toward but
 never edit (intended; today the file is a hand's and the guard has no caller,
-audit 7.4). The robot also writes a plain summary of each day and each week,
-kept by date and searchable by text, so a question about a past day or week
-is answered from its own account of it and not only from facts and marked
-moments; these summaries are reached on request only (7.2), never by the
-automatic recall on the turn's path (Ryan, 2026-10-30: "I would like daily and weekly summeries written and stored and available if specific recall is requested (probably not included in the current contextual search, or the lowest priority given the time to return)"; brief 317).
+audit 7.4). The day episodes and the week chapters are the robot's own
+account of its past and answer recall on request (7.2) by date, week or text,
+never the automatic recall on the turn's path; a week's chapter is written
+when the week closes, so a week is recallable from its Monday (Ryan, 2026-10-30: "I would like daily and weekly summeries written and stored and available if specific recall is requested (probably not included in the current contextual search, or the lowest priority given the time to return)"; brief 317).
 
 The conversation forgets at the session rollover; the character remembers.
 
