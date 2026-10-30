@@ -7,10 +7,17 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 22:36Z)
+## The robot (2026-10-30 23:51Z)
 
-- gx10-1 (Etc/UTC): brain live tree 295a868c since the 2026-10-30 22:17:51Z restart
-  (child 180605; first minute WARNING 4, ERROR 0), publishing 338: the growth need
+- gx10-1 (Etc/UTC): brain live tree 0412d0dc since the 2026-10-30 23:29:23Z restart
+  (child 475421; first minute WARNING 5, ERROR 0, the fifth a `mind_presence`
+  timeout that predates the boot), publishing 339 (Ryan's report: `has_content_word`
+  over 22 empty words refuses a pronoun target in `accept_verdict`, the Self line
+  and the briefing's kinds block; refusals ride as `declined_pronoun`; the live
+  line already reads "drawn to: coffee"; `concept::that` 4 nights, `concept::it` 3,
+  `concept::that one` 1 of 194 concepts stand undeleted and unrendered) and 336
+  (gx10-2: the turn's `run_id` minted at `submit` rides the addressing transition,
+  the shadow decision row and `turn_dropped`). Since 22:17:51Z, 338: the growth need
   reads goals' `last_progressed` and curiosities' `resolved_at`; `growth_sources`
   on the drives row, `mood_history` and `/health.mind.drives` read `{goals: 0,
   curiosities: 46, newest_at: 2026-10-27T19:00Z}`, a REAL zero (`state.mind.goals`
@@ -166,10 +173,9 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 339: a pronoun is not a taste (REASSIGNED here 2026-10-30 22:36Z; Ryan's report of "that"
-   and "it" in the Self block; `accept_verdict` refuses a target with no content
-   word, the classifier names what the pronoun stands for, the renderer hides the
-   rows already minted; nothing deleted; its restart publishes).
+1. 341: the first live rows of replay, belief and goals (after tonight's nightly
+   window: the owed firsts of 4.3's two faculties and 6.1's first real nightly, read
+   once and written into the rows; one sleeping command to the window's close).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
@@ -199,8 +205,6 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 - Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
   Tier B call every 600 s at most; belief runs no model. A word from you turns
   either off; gx10-1 writes the line (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
-- HIS WORD 2026-10-30 21:57Z: "in the robot's Self lines, "Kinds of moments you've come to feel — drawn to: coffee, that, it" "that" and "it" seem like things that shouldn't have made it there" Brief 339 (gx10-2, ahead of 337); the rows stop
-  rendering at gx10-1's publishing restart; the stray keys are listed in the DONE.
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.
