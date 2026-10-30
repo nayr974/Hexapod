@@ -9,11 +9,15 @@ on Ryan's word (tokens).
 
 ## The robot (2026-10-30 00:28Z)
 
-- gx10-1 (Etc/UTC): brain live tree 275761843 since the 2026-10-30 01:42:37Z
-  restart (child 652209; first minute WARNING 4, ERROR 1 = the old child's
-  shutdown-budget line), publishing 310 (the cooling, arm dedup, 5-day curiosity
-  half-life) and 314 (the taste miner takes the robot's own target: 27 of 27
-  mints on the nine verdict lines, 0 of 9 before). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
+- gx10-1 (Etc/UTC): brain live tree 564faa973 (docs 1eba15d9a) since the
+  2026-10-30 02:20:37Z restart (child 745263; first minute WARNING 4, ERROR 3, all
+  the old child's shutdown), publishing 310 (the cooling, arm dedup, 5-day
+  curiosity half-life), 314 (the taste miner takes the robot's own target: 27 of
+  27 mints on the nine verdict lines, 0 of 9 before) and 315 (intentions written
+  to `state.mind.intentions`, fired before the words, retracted after; nothing to
+  promote until the extractor next captures a deferred commitment of his).
+  `BRAIN_MIND_TASTE_VERDICTS=1` is ON since Ryan's line and the 01:50:41Z restart
+  (child 656060; `mind_taste` among 21 registered jobs). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
   29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
   PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
   (293 of 2,057 all-time, 14.2%; a zero over five has a 47% chance with no fix,
@@ -21,9 +25,10 @@ on Ryan's word (tokens).
   clip), VAD peaks 0.96 to 0.99 now written, bound
   `onset` on all five, the console paints Ryan on three face-bound turns where
   it painted `speaker_1` before; a day's table is the remaining read), 300
-  (the verdict miner, KNOB OFF: `/health.mind.jobs.registered` lists 20 jobs,
-  `mind_taste` not among them; the `jobs.mind_taste` row's `success` is the
-  dead child's record), decision 116 (first-clause floor 1.0 s), 295 step 2 (`GLANCE_CAP` 9, live and
+  (the verdict miner, KNOB ON since 01:50:41Z; its first read names the voiced
+  lines the scan saw and how many the screen calls verdict-bearing BEFORE the
+  mint count: verdicts are 3.6% of the robot's speech, so a zero over a quiet day
+  is not a finding), decision 116 (first-clause floor 1.0 s), 295 step 2 (`GLANCE_CAP` 9, live and
   inert: 1 open glance; `open_by_budget` first row 17:28:59Z), 293's album leg
   (album by descent, artist by `Shuffle`; its first rows ARRIVING, 0 of 339
   roon rows carry `offered`), 292 (one Roon client per
@@ -83,23 +88,21 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 315: intentions are written where they are read (`state.mind.intentions`)
-   and fire when raised; the console page shows them.
+1. 316: a ritual is claimed when raised and honoured when spoken (6.4's
+   claim-and-honour had no caller on the raise path; the shape of 315).
+STANDING: the box whose restart publishes a landing flips EVERY audit row that
+landing moved, whichever box wrote it, in the restart's docs push (three rows
+were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 310 (AMENDED from 309: the agenda repeats, loom arms near-duplicates, the subject is a store key; dedup at the arm, keep the raised mark, match loom's shelf, cool by referent hash): a topic he does not answer cools off (value halved per unanswered
-   raise, pressure dropped, decaying back over a day; the same-day rule by
-   subject; the inner voice told what it raised today). Reads results 309 first
-   if landed. Ryan's design, decision 119. Step 8: curiosity salience half-life
-   10 to 5 days (decision 120).
-2. 311: expectation reaches the mind (decision 121): rhythm's ripened
+1. 311: expectation reaches the mind (decision 121): rhythm's ripened
    deviations and predict's fresh surprise become an inner-life trigger and
    frame line, and a sixth agenda writer (`expectation`, value 5, 30 min
    shelf); never speech directly. Build, not measure.
-3. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
+2. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
    ref, announcement or precheck for a LIGHT diff; FULL unchanged.
-4. 313: a test's budget is not a wall clock (the crop-cost test reds under two
+3. 313: a test's budget is not a wall clock (the crop-cost test reds under two
    concurrent suites by 0.06%).
 
 ## Open on Ryan
@@ -115,9 +118,6 @@ before arming" binds the brief, not the announce.
   "picks the same topic over and over" (brief 309). Still owed: does the robot
   keep listening through his quick replies; album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
-- `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env` MAY BE SET NOW (314 is
-  live); his line (gx10-1's classifier refuses `brain.env` writes), then a brain
-  restart. The robot then forms likes and opinions from what it says.
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
@@ -142,4 +142,7 @@ Downtime is never a concern and nothing operational waits on his word (decision
 a subagent's prompt is its brief path and this file's queue section; the parent
 loop sends the DONE text and nothing else; a subagent never messages the
 planning session; a receipt announces to the OTHER BOX only; a wait is one
-sleeping command or a detached unit; a brief past 150 calls says so.
+sleeping command or a detached unit; a brief past 150 calls says so. AUDIT
+ROWS: the publishing box flips every row the restart's span moved, whichever
+box wrote it, in that restart's docs push; a row's status word is derived from
+`git merge-base --is-ancestor <landing> <live tree>`, never remembered.
