@@ -143,11 +143,16 @@ it is present. **No items.**
 `{chars, words, age_s}` plus short enumerated labels (`label`, `kind`,
 `topic`, `state`, `status`) and an `id`. Whitelist; an unknown name is 404
 naming what exists. Domains: `preoccupation`, `curiosity`, `opinions`,
-`intentions`, `reverie`, `belief`. **`goals` and `interests` are gone**
-(task 112 B.5 group 4): nothing in this store writes `mind.goals` or
-`mind.interests`, and a whitelisted name that can never fill is worse than
-a 404, because the 404 names what exists and the empty page implies a
-writer. `curiosity` and `reverie` are **scan-served**: their items are not a
+`intentions`, `reverie`, `belief`, `goals`. **`interests` is gone**
+(task 112 B.5 group 4): nothing in this store writes `mind.interests`, and a
+whitelisted name that can never fill is worse than a 404, because the 404
+names what exists and the empty page implies a writer. **`goals` was gone for
+the same reason and came back in task 324, because `mind/goals.py` now writes
+`state.mind.goals`.** It is the only domain with TWO containers: `goals`
+(active and paused) then `archived` (done and let go), active first because
+that is what the page asks, and every item carries its own `status` so a
+reader tells them apart off the item rather than off its position. Its `total`
+counts both. `curiosity` and `reverie` are **scan-served**: their items are not a
 container on their own `state` row but the `curiosity.<slug>` and
 `curiosity.reverie-<id>` rows, read by prefix, so their `items` come from the
 same scan `GET /api/mind/curiosities/items` performs and their `total` is

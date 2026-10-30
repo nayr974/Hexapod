@@ -1,0 +1,1079 @@
+"""Goals: the few things the robot is working toward, and what moves them.
+
+`docs/rules/mind-faculties.md` s12 is the spec, and `personality.md` 6.1 is the
+design: "A few self-set goals with horizons and kinds (project, practice,
+relational). Every next step is a concrete revisit cue, never a holding
+posture, and a project goal closes only on a real artefact: prose cannot
+complete a project. The focus goal rides the self block; raising a goal with
+Ryan is an agenda item that needs a good moment and a bright mood."
+
+WHAT LIVES HERE. The state row (`state.mind.goals`), the deterministic rules
+(`decay_goals`: the active cap, the staleness ladder, the archive), the one
+nightly model call (`nightly`), `_activate_next_step`'s inverted rule on every
+step written, the focus pick and the self block's line, and the agenda offer.
+
+WHAT IS DELIBERATELY NOT HERE.
+
+* **No `GOALS.md`.** s12 names one beside the state row; this stack has no
+  markdown tier -- every faculty's surface is its `state` row and the console
+  reads that (task 77 Part B removed the last file-backed self lines). The
+  rendering s12 put in `GOALS.md` is the console's `goals` domain.
+* **No standalone model `run`.** s12: "standalone model `run` not scheduled".
+  `nightly` below is the pass's integrator, which is that replacement -- the
+  same bargain `curiosity.py` records for s11.
+* **No `--quiet` flag.** s12's quiet form exists so the inner voice can close a
+  goal without a perceivable emote; nothing in this stack closes a goal from
+  the inner voice, so the parameter would be a knob with no caller. `done`
+  takes its hooks as callables, and a caller that wants silence passes none.
+* **No artefact FIELD.** s12 verifies a project's close against a workspace
+  file on disk or a resolved curiosity id (`goals.py:_verify_artifact`). Brief
+  324 moves that test onto the `progress_note` -- "names an artefact: a file, a
+  row, a thing said or made" -- because this stack has no workspace directory
+  and the model is told the rule in the prompt. **That is a deviation from s12
+  and it is recorded in the DONE, not hidden here.** The direction is the same
+  in both: prose cannot complete a project.
+
+THE LEDGER SOURCE IS `becoming` AND NOT `goals`. `ledger.source` is
+CHECK-constrained (`migrations/0018_ledger_social.sql:52-58`) and `goals` is
+not one of the twenty-six values; widening it is a full table rebuild that
+brief 324 does not ask for. `mind/reflect.py:47` sets the precedent for a
+nightly faculty writing under `becoming`, and every event name here carries the
+faculty, so a census separates them by `$.event` exactly as curiosity's do
+under `memory`.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import time
+from collections.abc import Mapping
+from datetime import date as _date
+from typing import Any
+
+from . import agenda, cooling
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    as_float,
+    clamp,
+    epoch,
+    iso,
+    read_state,
+    slug,
+    truncate,
+    write_state,
+)
+
+log = logging.getLogger("mind.goals")
+
+WRITER = "mind.goals"
+#: s12: `state/goals.json`. Here, `state.mind.goals` -- the key
+#: `becoming._corpus_goals`, `mood.read_inputs`, the self block and the console
+#: all already name, which is why none of them needed a new spelling.
+STATE = "mind.goals"
+#: See the module docstring: the `goals` source does not exist in the ledger's
+#: CHECK and this is `reflect.py`'s precedent, not a guess.
+LEDGER_SOURCE = "becoming"
+#: The two containers on the row and the field that says what a goal IS, named
+#: as constants because the console imports them rather than respelling them --
+#: a rename here is a NameError there, which is why `domain_views.py` takes
+#: every other faculty's field names by import too.
+ITEMS_MEMBER = "goals"
+ARCHIVE_MEMBER = "archived"
+SENTENCE_FIELD = "title"
+PASS_EVENT = "goals.pass"
+DECAY_EVENT = "goals.decay"
+
+#: s12, Caps and staleness: "5 active (stalest paused beyond); active untouched
+#: >14 d -> paused; >45 d -> abandoned; `ongoing` horizon multiplies both by 3".
+ACTIVE_CAP = 5
+PAUSE_AFTER_D = 14.0
+ABANDON_AFTER_D = 45.0
+ONGOING_MULT = 3.0
+#: s12's archive bound. The row is one `state` value and an unbounded archive
+#: would grow it without anybody seeing the bound, which is 190's fault.
+ARCHIVE_KEEP = 100
+#: s12, Progress: the per-goal progress trail.
+LOG_KEEP = 4
+
+HORIZONS: tuple[str, ...] = ("near", "ongoing", "long")
+KINDS: tuple[str, ...] = ("project", "practice", "relational")
+#: s12's own default: a goal with no `kind` is read as a practice. Declared
+#: rather than left to `.get()` so the artefact rule's subject is never
+#: ambiguous -- only a PROJECT is held to it.
+KIND_DEFAULT = "practice"
+ORIGINS: tuple[str, ...] = ("self", "pass", "ryan")
+ACTIVE = "active"
+PAUSED = "paused"
+DONE = "done"
+ABANDONED = "abandoned"
+OPEN_STATUSES: tuple[str, ...] = (ACTIVE, PAUSED)
+CLOSED_STATUSES: tuple[str, ...] = (DONE, ABANDONED)
+
+#: s12, Progress: "delta clamped +-0.3 in the model path; only a positive delta
+#: refreshes `last_progressed`".
+DELTA_CLAMP = 0.3
+#: s12, Progress: "done -> archived, mood nudge (0.2, 0.1), emote excited 0.6".
+DONE_NUDGE = (0.2, 0.1)
+DONE_EMOTE = ("excited", 0.6)
+#: s12, Progress: "a positive live delta emotes focused 0.15".
+STEP_EMOTE = ("focused", 0.15)
+
+#: Brief 324 clause 1: "`new`: [<= 1]". s12's own prompt said "at most 1-2";
+#: the brief narrows it and the brief is the later ruling. One a night against
+#: a cap of five is already a goal list that turns over in a week.
+NEW_MAX = 1
+
+#: Brief 324 clause 5: "not raised within 3 days (`last_proactive_at`)".
+PROACTIVE_COOLDOWN_S = 3 * 86400.0
+
+#: Brief 324 clause 5 and `personality.md` 6.1's "a good moment and a bright
+#: mood". The moment is the agenda's; the mood is this bound, and it is
+#: `attentive_episode` for `loom`'s reason: a goal is a thing about the robot's
+#: own direction and saying it to a room that is not attending is talking at
+#: the room.
+BEST_MOMENT = agenda.MOMENT_ATTENTIVE
+
+#: **THE KNOB, AND IT IS ON.** Brief 324: "`BRAIN_MIND_GOALS=1`, allowlist form,
+#: default ON". Read HERE because `register_faculties` is the one place the
+#: whole faculty can be withheld: off, nothing registers at ORDER 46, nothing
+#: writes `state.mind.goals`, `becoming._corpus_goals` reads an absent row,
+#: `mood.read_inputs` finds no focus goal, the self block drops line 11 and
+#: `becoming.agenda_items` resumes offering the digest's `intentions` -- the
+#: pre-324 robot exactly. `brain/mind_loop/loop.py` reads the SAME NAME through
+#: this constant (never a second spelling) to gate the agenda writer and to
+#: publish the value on `/health.mind`.
+ENABLED_ENV = "BRAIN_MIND_GOALS"
+ENABLED_DEFAULT = True
+
+#: The allowlist, not a denylist: a typo must leave the knob where it was and
+#: never turn it on. The same four words `MindConfig.from_env`'s `flag` takes.
+_TRUE_WORDS = ("1", "true", "yes", "on")
+
+
+def enabled(env: Mapping[str, str] | None = None) -> bool:
+    """`BRAIN_MIND_GOALS`, allowlist form, default ON."""
+    raw = (os.environ if env is None else env).get(ENABLED_ENV)
+    if raw is None or raw == "":
+        return ENABLED_DEFAULT
+    return raw.strip().lower() in _TRUE_WORDS
+
+
+# ------------------------------------------------------ the inverted step rule
+
+#: s12, Active next step, and the reason is Ryan's own (2026-06-17): "force a
+#: revisit rather than let a goal decay into an inert dwelling ... a blocklist
+#: leaks on every paraphrase, so we INVERT". A step is active iff it names an
+#: ACTION or a CUE; neither, and it is replaced by the one fixed sentence.
+#: Carried from s12's source verbatim rather than re-derived -- it is a
+#: regression surface, not a design choice this task gets to make.
+_ACTION_VERB_RE = re.compile(
+    r"\b(check|draft|ask|run|read|compar|e?mail|note|jot|try|tri|build|test|measur|open|writ|wrot|"
+    r"send|sent|pick|play|queue|cue|review|finish|wrap|start|begin|call|messag|text|find|found|"
+    r"decid|choos|chose|schedul|plan|prep|record|log|track|revisit|circl|follow|reach|sketch|"
+    r"outlin|list|pull|push|ship|fix|add|remov|updat|shar|show|bring|brought|gather|collect|count|"
+    r"tell|told|explain|suggest|offer|map|draw|drew|design|wire|name|catch|caught|return|repl|"
+    r"respond|book|order|buy|bought|cook|sav|calibrat|debug|deploy|commit|merg|refactor|clean|sort|"
+    r"label|tag|renam|move|mov|cop|install|configur|enabl|disabl|restart|swap|replac|adjust|tun|"
+    r"verif|confirm|inspect|examin|scan|search|explor|visit|attend|join|meet|met|greet|thank|"
+    r"remind|watch|listen|notic|observ|captur|identif|learn|practic|rehears|surfac|rais|mention|"
+    r"compos|trace|gauge|weigh|revis)\w*\b",
+    re.I,
+)
+_CUE_RE = re.compile(
+    r"\b(when|once|after|before|next time|tomorrow|tonight|"
+    r"this (week|weekend|morning|evening|month)|"
+    r"by (mon|tue|wed|thu|fri|sat|sun)|on (mon|tues|wednes|thurs|fri|satur|sun)day|"
+    r"\d{1,2}\s?(am|pm)|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s?\d)\b",
+    re.I,
+)
+#: Idioms that CONTAIN an action verb and are inert. Stripped before the probe
+#: so their stray verbs ("play it by ear", "watch and wait") do not read as
+#: actions -- s12's own note, and the strip-then-probe shape this module reuses
+#: for the artefact rule below.
+_INERT_IDIOM_RE = re.compile(
+    r"\b(play it by ear|watch and wait|wait and see|let'?s see|see how it (goes|plays out)|"
+    r"sit with (it|this)|"
+    r"let it (rest|sit|be|ride|go|arrive|settle|simmer|marinate|breathe|unfold|lie)|"
+    r"nothing (to \w+|much|new|concrete|for now|yet|else))\b",
+    re.I,
+)
+#: s12's fixed sentence, verbatim. One sentence and not a family of them: it is
+#: the thing the model reads back tomorrow, and a rotating phrasing would make
+#: "did the backstop fire" unanswerable from the row.
+ACTIVE_FALLBACK = "Name one concrete thing I can do or check next, and a cue for when."
+
+#: The bound on a step, a note and a title. A `state` row with no per-field cap
+#: is a row whose size nobody chose.
+STEP_CHARS = 200
+NOTE_CHARS = 300
+TITLE_CHARS = 120
+MOTIVATION_CHARS = 300
+ID_CHARS = 48
+
+
+def _activate_next_step(text: object) -> str:
+    """s12's INVERTED rule: keep a step that names an action or a cue, else
+    replace it with `ACTIVE_FALLBACK`.
+
+    Erring toward the fallback is the SAFE direction -- the fallback still
+    forces a revisit -- which is why the probe is an allowlist of action and cue
+    shapes rather than a blocklist of holding postures.
+    """
+    body = truncate(str(text or "").strip(), STEP_CHARS)
+    if not body:
+        return ACTIVE_FALLBACK
+    probe = _INERT_IDIOM_RE.sub(" ", body)
+    if _ACTION_VERB_RE.search(probe) or _CUE_RE.search(probe):
+        return body
+    return ACTIVE_FALLBACK
+
+
+# --------------------------------------------------------- the artefact rule
+
+#: A FILE: a path-like token carrying an extension. The one goal that ever
+#: completed in s12's own store produced `memory/playlist_sunday_morning.md`,
+#: and this is that shape.
+_ARTEFACT_FILE_RE = re.compile(r"\b[\w][\w./-]*\.[a-z]{1,6}\b", re.I)
+#: A ROW: the store's own vocabulary. `curiosity:<id>` is s12's second accepted
+#: form verbatim; the rest are the names a row goes by in this stack.
+_ARTEFACT_ROW_RE = re.compile(
+    r"(\bcuriosity:\S+|\bstate\.[\w.]+|\bledger\b|\brow\b|\brows\b|\bentry\b|\bcommit\b)", re.I
+)
+#: A THING SAID OR MADE: a residue-leaving verb, followed somewhere in the note
+#: by a determiner or possessive, which is what turns a verb into a NAMED
+#: object. "wrote the playlist note" and "told him the plan" pass; "kept at it"
+#: has no verb and "made progress" has no object once the strip below has run.
+_ARTEFACT_MADE_RE = re.compile(
+    r"\b(wrote|written|writing|drafted|built|made|making|recorded|saved|added|created|"
+    r"published|posted|logged|sent|filed|committed|shipped|sketched|outlined|played|"
+    r"cooked|printed|photographed|said|told|asked|showed|gave|read|finished)\b",
+    re.I,
+)
+#: **NO `this` OR `that`.** They are determiners, and they are also how a time
+#: phrase ends ("made a real effort THIS week"), so including them let the
+#: strip below be undone by the words it had just stripped around. The eight
+#: that remain introduce a thing and not a when.
+_ARTEFACT_OBJECT_RE = re.compile(r"\b(the|a|an|my|his|her|our|their|one|two|three)\b",
+                                 re.I)
+#: STRIPPED BEFORE THE PROBE, exactly as `_INERT_IDIOM_RE` is stripped before
+#: the step probe, and for the same reason: "made progress" and "made a real
+#: effort" are the prose a project cannot close on, and their determiner would
+#: otherwise read as an object. The strip can only ever make this test
+#: STRICTER, so a paraphrase it does not know costs a close and never grants
+#: one -- the safe direction for a rule whose whole point is that prose cannot
+#: complete a project.
+#: The determiner is OPTIONAL and the adjectives are a RUN, because "a real
+#: effort" and "much more steady progress" are the same phrase with words in
+#: between -- a strip that required the determiner to sit directly on the noun
+#: matched "made progress" and missed "made a real effort", which is one of the
+#: two notes this rule exists to refuse.
+_ABSTRACT_OBJECT_RE = re.compile(
+    r"\b(?:the|a|an|some|much|more)?\s*"
+    r"(?:(?:real|good|great|steady|solid|genuine|serious|proper|slow|little|bit of)\s+)*"
+    r"(?:progress|headway|strides?|efforts?|ground|time|space|room|sense|"
+    r"start|attempt|try|go|movement|traction|momentum)\b",
+    re.I,
+)
+
+
+def names_artefact(note: object) -> bool:
+    """Brief 324 clause 2: does this `progress_note` NAME an artefact?
+
+    Three admissible forms, which are s12's two widened by the brief's own
+    words -- "a file, a row, a thing said or made". A note that matches none of
+    them keeps a PROJECT goal active, with the note kept, because 6.1's rule is
+    that prose cannot complete a project.
+
+    Only a project is held to this. A practice or a relational goal closes on
+    its own say-so: there is no artefact a practice is supposed to leave.
+    """
+    body = str(note or "").strip()
+    if not body:
+        return False
+    if _ARTEFACT_FILE_RE.search(body) or _ARTEFACT_ROW_RE.search(body):
+        return True
+    probe = _ABSTRACT_OBJECT_RE.sub(" ", body)
+    return bool(_ARTEFACT_MADE_RE.search(probe) and _ARTEFACT_OBJECT_RE.search(probe))
+
+
+# ------------------------------------------------------------------- the row
+
+
+def goal_id(title: str) -> str:
+    """s12's id: the slugified title, bounded. Ids are joinable by construction
+    -- `agenda.Item.as_row` stores `slug(subject)`, so an id that is already a
+    slug survives the trip and `perform` can look the goal up again."""
+    return slug(title)[:ID_CHARS] or "goal"
+
+
+def empty_state() -> dict[str, Any]:
+    """The row's shape, declared in one place.
+
+    s12's `goal_line` is kept: it is the self block's own source
+    (`docs/rules/mind-inner-voice.md` s6 line 11, "`goals.json.goal_line`"), so
+    the line is rendered by its writer and read as one string -- the precedent
+    `mind.mood.mood_line` and `mind.taste.line` already set. Brief 324's shape
+    list omits it; keeping it is a deviation recorded in the DONE, and the
+    alternative was the self block re-deriving the focus pick, which is the
+    two-spellings fault.
+    """
+    return {"goals": [], "archived": [], "focus_id": None, "last_proactive_at": None,
+            "goal_line": "", "version": 1}
+
+
+def load(store: StoreLike) -> dict[str, Any]:
+    """The row, with every key present. Never raises."""
+    row = read_state(store, STATE)
+    state = empty_state()
+    if isinstance(row, Mapping):
+        for key in state:
+            if key in row:
+                state[key] = row[key]
+        for key, value in row.items():
+            state.setdefault(key, value)
+    if not isinstance(state.get("goals"), list):
+        state["goals"] = []
+    if not isinstance(state.get("archived"), list):
+        state["archived"] = []
+    return state
+
+
+def save(store: StoreLike, state: dict[str, Any], *, now: float) -> bool:
+    """Re-pick the focus, re-render the line, write. The ONE write path.
+
+    Every mutator below goes through here so `focus_id` and `goal_line` cannot
+    drift from `goals[]`: they are derived, and a derived field written at two
+    sites is how two readers of one quantity disagree.
+
+    **IT MUTATES THE DICT IT WAS HANDED, and that is the point rather than a
+    side effect.** The two derived fields are decided here, so a caller that
+    kept its own copy would hold a state whose `focus_id` is one pass behind
+    the row it just wrote -- and the first thing that cost was the pass's own
+    ledger row, which read `focus: false` about a row carrying a focus.
+    """
+    state["focus_id"] = pick_focus(state)
+    state["goal_line"] = render_goal_line(state)
+    state["archived"] = list(state.get("archived") or [])[-ARCHIVE_KEEP:]
+    state["ts"] = now
+    state["at"] = iso(now)
+    state["version"] = 1
+    return write_state(store, STATE, state, writer=WRITER)
+
+
+def active_goals(state: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [g for g in (state.get("goals") or [])
+            if isinstance(g, Mapping) and str(g.get("status") or ACTIVE) == ACTIVE]
+
+
+def find(state: Mapping[str, Any], ident: object) -> dict[str, Any] | None:
+    """The goal with this id, or None. Exact match only.
+
+    s12's `forgiving_find` resolved a prefix or a slugified title when
+    unambiguous, because a RESIDENT typed the id by hand. Nothing types an id
+    here: the model is handed the ids and told to use only those, and an
+    unknown id is DROPPED AND COUNTED (brief clause 1) -- a forgiving match
+    would turn a hallucinated id into an edit to a real goal, which is the
+    opposite of what the count is for.
+    """
+    want = str(ident or "").strip()
+    if not want:
+        return None
+    for g in (state.get("goals") or []):
+        if isinstance(g, Mapping) and str(g.get("id") or "") == want:
+            return g  # type: ignore[return-value]
+    return None
+
+
+def days_untouched(goal: Mapping[str, Any], now: float) -> float:
+    """Days since `last_progressed`. A row with no stamp reads 0 days.
+
+    0 AND NOT INFINITY: an unstamped row is one this faculty has not written
+    yet, and abandoning a goal because its stamp is missing would make a
+    store-shape gap look like 46 days of neglect.
+    """
+    at = epoch(goal.get("last_progressed")) or epoch(goal.get("created"))
+    if at is None:
+        return 0.0
+    return max(0.0, (now - at) / 86400.0)
+
+
+def _mult(goal: Mapping[str, Any]) -> float:
+    """s12: "`ongoing` horizon multiplies both by 3".
+
+    HORIZON ONLY. s12's own source carries a second multiplier by KIND
+    (`KIND_DECAY_MULT`, project 3.0, applied as `max(horizon, kind)`) from a
+    later B1-lite revision that the rules TABLE does not record, and brief 324
+    says "`ongoing` triples both" with no mention of kind. The rules file is
+    the spec, so this is the rules table's rule; the deviation from s12's
+    source code is recorded in the DONE.
+    """
+    return ONGOING_MULT if str(goal.get("horizon") or "") == "ongoing" else 1.0
+
+
+# --------------------------------------------------- the deterministic rules
+
+
+def decay_goals(state: dict[str, Any], now: float) -> dict[str, int]:
+    """s12's caps and staleness. DETERMINISTIC, NO MODEL, AND IT RUNS FIRST.
+
+    Brief 324 clause 2: "the rules are DETERMINISTIC AND RUN BEFORE THE CALL".
+    Before, so the model is shown the list the rules have already settled --
+    and so a night whose call fails still leaves the ladder applied, which is
+    the reason `curiosity.nightly` runs its decay unconditionally too.
+
+    Order inside the pass, and it is not an implementation detail:
+
+    1. the staleness ladder, abandon before pause, because a goal past 45 days
+       is past 14 as well and the first test to match must be the terminal one;
+    2. then the active cap, on what the ladder LEFT active -- running the cap
+       first would pause a goal the ladder was about to abandon and spend the
+       cap's one slot on a row that is leaving.
+    """
+    counts = {"paused": 0, "abandoned": 0, "over_cap": 0}
+    kept: list[dict[str, Any]] = []
+    archived = list(state.get("archived") or [])
+    for goal in (state.get("goals") or []):
+        if not isinstance(goal, Mapping):
+            continue
+        row = dict(goal)
+        status = str(row.get("status") or ACTIVE)
+        if status in CLOSED_STATUSES:
+            archived.append(row)
+            continue
+        days, mult = days_untouched(row, now), _mult(row)
+        if status in OPEN_STATUSES and days > ABANDON_AFTER_D * mult:
+            row["status"] = ABANDONED
+            row["closed_at"] = iso(now)
+            archived.append(row)
+            counts["abandoned"] += 1
+            continue
+        if status == ACTIVE and days > PAUSE_AFTER_D * mult:
+            row["status"] = PAUSED
+            counts["paused"] += 1
+        kept.append(row)
+
+    #: THE STALEST FIRST, so `[:overflow]` is the ones that go. A goal with no
+    #: stamp sorts as 0 days untouched and is therefore the LAST to be paused:
+    #: a row this faculty has not written yet is not evidence of neglect.
+    active = sorted((g for g in kept if str(g.get("status") or ACTIVE) == ACTIVE),
+                    key=lambda g: -days_untouched(g, now))
+    overflow = len(active) - ACTIVE_CAP
+    for goal in active[:max(0, overflow)]:
+        goal["status"] = PAUSED
+        counts["over_cap"] += 1
+    state["goals"] = kept
+    state["archived"] = archived
+    return counts
+
+
+# ----------------------------------------------------------- the focus + line
+
+
+def pick_focus(state: Mapping[str, Any]) -> str | None:
+    """s12, Focus: "explicit id, else the most recently progressed active goal".
+
+    An explicit `focus_id` that is no longer ACTIVE loses its claim: the whole
+    point of the field is to name a goal the robot is working on now.
+    """
+    active = active_goals(state)
+    want = str(state.get("focus_id") or "")
+    if want and any(str(g.get("id") or "") == want for g in active):
+        return want
+    if not active:
+        return None
+    return str(sorted(active, key=lambda g: -(epoch(g.get("last_progressed")) or 0.0)
+                      )[0].get("id") or "") or None
+
+
+def focus_goal(state: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The focus goal's row, or None. The one resolver; every consumer uses it."""
+    ident = pick_focus(state)
+    if not ident:
+        return None
+    for g in active_goals(state):
+        if str(g.get("id") or "") == ident:
+            return dict(g)
+    return None
+
+
+def render_goal_line(state: Mapping[str, Any]) -> str:
+    """Brief 324 clause 4: `Working toward: <title> (next: <step>)`.
+
+    **s12's LINE HAS A THIRD CLAUSE AND IT IS LEFT OFF.** Its form is
+    `"Working toward: title (next: ...) · I can act: ..."`, whose tail reads a
+    goal's `action` field -- the thing the robot could do unprompted -- and
+    `docs/rules/mind-inner-voice.md` s6 gates that half behind the reach-out
+    budget (`proactivity.json.reach_out`). **Nothing in this tree has ever
+    written that budget**, which `brain/context/self_block.py`'s own docstring
+    has said since task 77 Part B. A clause gated on a row with no writer would
+    be a line that can never appear, so the brief's two-clause form is what is
+    rendered and the deviation is recorded in the DONE.
+    """
+    goal = focus_goal(state)
+    if goal is None:
+        return ""
+    title = str(goal.get("title") or "").strip()
+    if not title:
+        return ""
+    line = f"Working toward: {title}"
+    step = str(goal.get("next_step") or "").strip()
+    if step:
+        line += f" (next: {step})"
+    return line
+
+
+# ------------------------------------------------------------- the mutators
+
+
+def mint(state: dict[str, Any], *, title: str, now: float, horizon: str = "near",
+         kind: str = "", motivation: str = "", next_step: object = "",
+         origin: str = "pass") -> dict[str, Any] | None:
+    """One new goal, or None when there is no title.
+
+    **THE ACTIVE CAP IS NOT CHECKED HERE, AND THAT IS s12's OWN DIVISION.** Its
+    `op_set` -- the live route, a resident setting a goal -- applies no cap at
+    all; only `apply_model` does, and `decay_all` is what enforces it on the
+    whole list afterwards. Keeping the cap out of the writer leaves ONE enforcer
+    (`decay_goals`) for every route into the list, which is the property the
+    sixth-goal rule needs: a sixth active goal can also arrive by a paused goal
+    being worked on again or by the cap itself moving, and a cap applied only at
+    the door would never see either.
+
+    `nightly` below applies it to the MODEL's `new` rows, where it belongs: the
+    night must not spend its one new goal on a row the ladder demotes the same
+    second.
+    """
+    title = truncate(str(title or "").strip(), TITLE_CHARS)
+    if not title:
+        return None
+    base = goal_id(title)
+    ident, n = base, 2
+    while find(state, ident) is not None:
+        ident, n = f"{base}-{n}", n + 1
+    goal = {
+        "id": ident,
+        "title": title,
+        "kind": kind if kind in KINDS else KIND_DEFAULT,
+        "horizon": horizon if horizon in HORIZONS else "near",
+        "motivation": truncate(str(motivation or "").strip(), MOTIVATION_CHARS),
+        #: EVERY `next_step` WRITE PASSES THROUGH, including a mint with none:
+        #: a goal born without a step is the holding posture the rule exists to
+        #: prevent, and it is born with the fallback instead.
+        "next_step": _activate_next_step(next_step),
+        "progress": 0.0,
+        "progress_note": "",
+        "status": ACTIVE,
+        "origin": origin if origin in ORIGINS else "pass",
+        "created": iso(now),
+        "last_progressed": iso(now),
+        "log": [],
+    }
+    state["goals"] = [*(state.get("goals") or []), goal]
+    return goal
+
+
+def apply_update(state: dict[str, Any], goal: dict[str, Any], item: Mapping[str, Any],
+                 *, now: float) -> dict[str, Any]:
+    """One `update` row from the model, with s12's arithmetic and the artefact
+    rule. Returns `{delta, noted, step_replaced, status, artefact_refused}`.
+
+    The order is forced: the note lands BEFORE the status is read, because the
+    artefact rule is a test on the note this very call carried, and a `done`
+    judged against yesterday's note would close on prose written last night.
+    """
+    out: dict[str, Any] = {"delta": 0.0, "noted": False, "step_replaced": False,
+                           "status": str(goal.get("status") or ACTIVE),
+                           "artefact_refused": False}
+
+    raw = item.get("progress_delta")
+    if raw is not None:
+        #: s12: "delta clamped +-0.3 in the model path; only a positive delta
+        #: refreshes `last_progressed`". The clamp is on the DELTA and the
+        #: progress is then clamped to [0, 1] -- two bounds on two quantities,
+        #: and collapsing them would let a +0.9 arrive as +0.3 of headroom.
+        delta = clamp(as_float(raw), -DELTA_CLAMP, DELTA_CLAMP)
+        goal["progress"] = round(clamp(as_float(goal.get("progress")) + delta, 0.0, 1.0), 3)
+        out["delta"] = delta
+        if delta > 0:
+            goal["last_progressed"] = iso(now)
+
+    note = truncate(str(item.get("progress_note") or "").strip(), NOTE_CHARS)
+    if note:
+        goal["progress_note"] = note
+        goal["log"] = [*(goal.get("log") or []), {"at": iso(now), "note": note}][-LOG_KEEP:]
+        out["noted"] = True
+
+    step = str(item.get("next_step") or "").strip()
+    if step:
+        active = _activate_next_step(step)
+        goal["next_step"] = active
+        out["step_replaced"] = active != step
+
+    want = str(item.get("status") or "").strip()
+    if want in (ACTIVE, PAUSED, DONE, ABANDONED):
+        #: **BRIEF 324 CLAUSE 2: A PROJECT CLOSES ONLY ON AN ARTEFACT.** The
+        #: note is already on the row above, so refusing the close KEEPS THE
+        #: NOTE -- "a note without one keeps the goal active with the note
+        #: kept", which is the whole shape of the rule: the robot's account of
+        #: what it did is worth keeping even when it does not finish anything.
+        if want == DONE and str(goal.get("kind") or KIND_DEFAULT) == "project" \
+                and not names_artefact(goal.get("progress_note")):
+            out["artefact_refused"] = True
+            goal["status"] = ACTIVE
+            goal["artefact_refused_at"] = iso(now)
+        else:
+            goal["status"] = want
+            if want == DONE:
+                goal["progress"] = 1.0
+    out["status"] = str(goal.get("status") or ACTIVE)
+    return out
+
+
+def archive_closed(state: dict[str, Any], *, now: float, mood: Any = None,
+                   emote: Any = None) -> list[dict[str, Any]]:
+    """Move every `done`/`abandoned` goal into `archived` and nudge on a done.
+
+    **THE MOOD NUDGE GOES THROUGH 5.1's EXISTING TWO HOOKS AND THIS MODULE ADDS
+    NO THIRD.** `mood` and `emote` are CALLABLES the caller supplies -- the same
+    shape `curiosity.resolve` takes -- so this faculty never opens
+    `state.mind.mood` itself. Design 5.1: "Everything nudges mood through two
+    shared hooks ... a curiosity resolved, a goal stepped". The two hooks are
+    `mood.nudge` and the emote; a faculty that wrote the mood row directly
+    would be the third.
+
+    Neither hook can cost the archive: a nudge that raises is logged and the
+    goal still closes.
+    """
+    closed: list[dict[str, Any]] = []
+    kept: list[dict[str, Any]] = []
+    for goal in (state.get("goals") or []):
+        row = dict(goal) if isinstance(goal, Mapping) else None
+        if row is None:
+            continue
+        if str(row.get("status") or ACTIVE) in CLOSED_STATUSES:
+            row.setdefault("closed_at", iso(now))
+            closed.append(row)
+        else:
+            kept.append(row)
+    state["goals"] = kept
+    state["archived"] = [*(state.get("archived") or []), *closed]
+    for row in closed:
+        if str(row.get("status")) != DONE:
+            continue
+        title = truncate(str(row.get("title") or ""), 60)
+        _hook(mood, "the mood nudge", *DONE_NUDGE, f"finished a goal: {title}")
+        _hook(emote, "the emote", *DONE_EMOTE)
+    return closed
+
+
+def raised(store: StoreLike, ident: str, *, now: float | None = None,
+           note: str = "") -> dict[str, Any] | None:
+    """A goal was RAISED with Ryan. Stamps `last_proactive_at`; no progress.
+
+    s12, Raise/defer: "stamps `proactivity.json reach_out` and
+    `last_proactive_at`; does not refresh staleness", with the reason quoted in
+    the rules table -- "raising is proactive timing, not progress". So this
+    writes the timing stamp and touches neither `last_progressed` nor
+    `progress`: a goal mentioned every day and never worked on still goes
+    stale, which is the point.
+
+    `proactivity.json`'s half is NOT written: nothing in this tree has ever
+    written `proactivity.reach_out` (`brain/context/self_block.py` says so),
+    and inventing the first writer of a budget three other rules read would be
+    a knob this brief did not ask for.
+
+    Returns the goal row as it now stands, or None when no goal answers -- the
+    miss is returned rather than swallowed so `perform` can log it.
+    """
+    now = time.time() if now is None else now
+    state = load(store)
+    goal = find(state, ident)
+    if goal is None:
+        return None
+    state["last_proactive_at"] = iso(now)
+    if note:
+        goal["last_raised_note"] = truncate(note, NOTE_CHARS)
+    goal["last_raised_at"] = iso(now)
+    save(store, state, now=now)
+    return dict(goal)
+
+
+def _hook(hook: Any, what: str, *args: Any) -> None:
+    """One of 5.1's shared hooks, called defensively. Never raises."""
+    if hook is None:
+        return
+    try:
+        hook(*args)
+    except Exception:  # noqa: BLE001 - a nudge never costs the close
+        log.warning("goals: %s failed", what, exc_info=True)
+
+
+# ------------------------------------------------------------- the agenda
+
+
+def agenda_items(store: StoreLike, *, now: float,
+                 tz: str = DEFAULT_TZ) -> list[agenda.Item]:
+    """Brief 324 clause 5: raising the focus goal with Ryan, as an agenda item.
+
+    Origin `goal` at `VALUE_BY_ORIGIN["goal"] = 6.0` -- equal to `becoming`'s
+    BY DECLARATION, which is the brief's own word for it: it is the robot's own
+    sense of what it is working toward, the same register as its sense of what
+    it is turning into.
+
+    TWO GATES, AND BOTH ARE ABOUT WHEN AND NOT ABOUT WORTH:
+
+    * **mood's valence above its baseline.** 6.1's "a bright mood". Read from
+      `state.mind.mood` as `valence` against `valence_baseline`, the pair the
+      tick derived in ONE reading at ONE instant (`mood.tick` writes both).
+      A row that carries no baseline -- written before 324 -- FAILS CLOSED and
+      offers nothing: that is `mind-inner-voice.md` s6's own rule for the
+      reach-out gate ("fail CLOSED on a missing/corrupt budget (anti-nag)"),
+      and the alternative is a robot that raises goals because a field is
+      absent.
+    * **not raised in 3 days** (`last_proactive_at`), which `raised` above
+      stamps and `brain/social/perform.py` calls on the raise that spoke.
+
+    ONE ITEM AT MOST, the FOCUS goal. Offering all five would put the agenda's
+    cap and the gate's choice in competition with the focus pick, and the focus
+    pick is the faculty's own answer to "which one is alive right now".
+
+    `agenda_items` OFFERS and never claims: nothing here stamps
+    `last_proactive_at`, which is the line `rituals.agenda_items` draws in its
+    own docstring and the reason this function is safe to call every `collect`.
+    """
+    del tz  # the gates here are durations, not days: no local date is read
+    state = load(store)
+    goal = focus_goal(state)
+    if goal is None:
+        return []
+    last = epoch(state.get("last_proactive_at"))
+    if last is not None and (now - last) < PROACTIVE_COOLDOWN_S:
+        return []
+    if not _bright(store):
+        return []
+    ident = str(goal.get("id") or "")
+    if not ident:
+        return []
+    return [agenda.Item(
+        #: THE ID, which is already a slug, so it survives `as_row`'s own
+        #: `slug(subject)` unchanged and `perform` can look the goal up again
+        #: -- the one property 315 needed from an intention's subject.
+        subject=ident,
+        origin=ORIGIN,
+        target=None,
+        best_moment=BEST_MOMENT,
+        why="goal",
+        #: The TITLE's topic identity, not the id's: 310's cooling table is
+        #: keyed by what the want is ABOUT, and an id is a minted token.
+        topic_key=cooling.topic_key(str(goal.get("title") or "")),
+    )]
+
+
+#: The agenda origin, spelled ONCE. `brain/social/perform.py` reads it off the
+#: DECISION and pins itself equal to this constant, which is 315's bargain.
+ORIGIN = "goal"
+
+
+def _bright(store: StoreLike) -> bool:
+    """Is valence above its baseline? Fails CLOSED on anything it cannot read.
+
+    Both numbers come off ONE `mind.mood` row because `mood.tick` derived them
+    in one pass at one instant; recomputing the baseline here would be a second
+    spelling of rule 9 reading a different clock.
+    """
+    row = read_state(store, "mind.mood")
+    if not isinstance(row, Mapping):
+        return False
+    valence, baseline = row.get("valence"), row.get("valence_baseline")
+    if not isinstance(valence, (int, float)) or not isinstance(baseline, (int, float)):
+        return False
+    return float(valence) > float(baseline)
+
+
+# ----------------------------------------------------- the one nightly call
+
+#: Brief 324 clause 1's answer shape, verbatim.
+NIGHTLY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "update": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "progress_delta": {"type": "number"},
+                    "progress_note": {"type": "string"},
+                    "next_step": {"type": "string"},
+                    "status": {"type": "string"},
+                },
+                "required": ["id"],
+            },
+        },
+        "new": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string"},
+                    "kind": {"type": "string"},
+                    "horizon": {"type": "string"},
+                    "motivation": {"type": "string"},
+                    "next_step": {"type": "string"},
+                },
+                "required": ["title"],
+            },
+        },
+        "focus": {"type": "string"},
+    },
+    "required": [],
+}
+
+#: How much of the digest reaches the prompt. Caps, because the digest's lists
+#: are unbounded and a prompt whose size nobody chose is a deadline nobody can
+#: size (`becoming.comprehend_deadline_s`'s whole subject).
+PROMPT_EVENTS = 12
+PROMPT_THEMES = 8
+PROMPT_INTENTIONS = 8
+
+
+def current_goals_str(state: Mapping[str, Any]) -> str:
+    rows = [g for g in (state.get("goals") or []) if isinstance(g, Mapping)]
+    if not rows:
+        return "(none yet)"
+    return "\n".join(
+        f"- [{g.get('id')}] \"{g.get('title')}\" "
+        f"({g.get('kind') or KIND_DEFAULT}, {g.get('horizon')}, "
+        f"{int(round(as_float(g.get('progress')) * 100))}%, {g.get('status')}) "
+        f"next: {g.get('next_step') or ''}"
+        for g in rows)
+
+
+def nightly_messages(state: Mapping[str, Any], digest: Any) -> list[dict[str, Any]]:
+    """The one call's messages: s12's prompt, grounded in the digest's four fields.
+
+    `day_summary`, `events`, `themes` and `intentions` and nothing else (brief
+    clause 1). s12's own prompt gathered interests, opinions, mood nudges and
+    three days of logs by reading six files; in this stack the digest IS that
+    gathering -- `becoming.gather_corpus` already read them -- and a second
+    reader would be the same corpus assembled twice with two caps.
+    """
+    from .becoming import persona_note
+
+    system = "\n".join([
+        persona_note(),
+        "You are reviewing your own GOALS after a day: a few forward-looking "
+        "intentions of your OWN, grounded in what actually happened.",
+        "Return bare JSON.",
+        "`update`: only goals that genuinely MOVED. `progress_delta` between "
+        f"{-DELTA_CLAMP} and {DELTA_CLAMP}, and above 0 only when real progress "
+        "happened.",
+        "EVERY next_step is a concrete thing to DO or CHECK with a cue for WHEN "
+        "-- never a holding posture ('let it rest', 'wait and see').",
+        #: **THE MODEL IS TOLD THE ARTEFACT RULE**, which brief 324 requires in
+        #: so many words. The deterministic test is still the authority -- a
+        #: prose contract does not hold on these models (#31) -- but a model
+        #: told the rule proposes a closeable note, and one that is not told
+        #: has its close refused with no idea why.
+        "A `project` goal may be marked `done` ONLY if its `progress_note` "
+        "NAMES THE ARTEFACT it produced -- a file, a row, a thing you said or "
+        "made. A note that names nothing keeps the goal active.",
+        f"`new`: at most {NEW_MAX}, and only if a real new intention is evident.",
+        "`focus`: the single goal most alive right now, by id.",
+        "Use only the ids listed. Never invent an id.",
+    ])
+    user = "\n".join([
+        f"Day: {getattr(digest, 'day_summary', '') or ''}",
+        "Events:",
+        *(f"- {e}" for e in (getattr(digest, "events", None) or ())[:PROMPT_EVENTS]),
+        "Themes:",
+        *(f"- {t}" for t in (getattr(digest, "themes", None) or ())[:PROMPT_THEMES]),
+        "What I said I was working toward:",
+        *(f"- {i}" for i in (getattr(digest, "intentions", None) or ())[:PROMPT_INTENTIONS]),
+        "My current goals:",
+        current_goals_str(state),
+    ])
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def nightly(store: StoreLike, digest: Any, target_date: _date, *,
+            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """s4.4's `goals` slot, ORDER 46: the rules, then one model call.
+
+    THE SKIP IS A STATE, NOT A SILENCE (brief clause 1): "the call SKIPPED AND
+    STAMPED when there are no goals and nothing to mint from". It is stamped in
+    two places on purpose -- the outcome dict, which reaches the `jobs` row and
+    `/health.nightly`, and the row's own `last_pass`, which is what a reader of
+    `state.mind.goals` has. A night that skipped and a night that never ran
+    look identical from the row alone, and that is the zero-means-absent family.
+    """
+    from .becoming import Digest, call_json, record_gap, ref_epoch
+
+    day = target_date.isoformat()
+    now = ref_epoch(target_date, tz=tz)
+    d = Digest.of(store, digest, target_date)
+    state = load(store)
+
+    #: **FIRST, AND BEFORE THE SKIP TEST.** The ladder is deterministic and owes
+    #: nothing to the digest, so a night with no digest at all still pauses and
+    #: abandons -- which is the arm brief 324 names ("paused and abandoned BY
+    #: `decay` ALONE WITH NO MODEL CALL").
+    decayed = decay_goals(state, now)
+    out: dict[str, Any] = {"ok": True, "date": day, "decay": decayed}
+
+    mintable = bool(d.intentions or d.events)
+    if not (state.get("goals") or []) and not mintable:
+        why = "no goals and nothing to mint from (no intentions, no events)"
+        state["last_pass"] = {"at": iso(now), "date": day, "skipped": why}
+        save(store, state, now=now)
+        _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
+                                 "skipped": why, **decayed})
+        return {**out, "skipped": why}
+
+    payload, why = call_json(
+        digest, nightly_messages(state, d), NIGHTLY_SCHEMA,
+        schema_name="goals", consumer="goals.nightly",
+    )
+    counts = {"updated": 0, "minted": 0, "dropped_ids": 0, "steps_replaced": 0,
+              "artefact_refused": 0, "archived": 0, "new_over_cap": 0}
+    if payload is None:
+        record_gap(store, "goals.nightly", why)
+        out["gap"] = why
+    else:
+        #: THE KNOWN IDS ARE TAKEN BEFORE ANYTHING IS APPLIED, so an id minted
+        #: by THIS call cannot be "updated" by the same call -- an update
+        #: against a goal that did not exist when the model answered is an
+        #: unknown id however the dict is ordered.
+        known = {str(g.get("id") or "") for g in (state.get("goals") or [])
+                 if isinstance(g, Mapping)}
+        for item in (payload.get("update") or []):
+            ident = str((item or {}).get("id") or "")
+            goal = find(state, ident) if ident in known else None
+            if goal is None:
+                counts["dropped_ids"] += 1
+                continue
+            applied = apply_update(state, goal, item or {}, now=now)
+            counts["updated"] += 1
+            counts["steps_replaced"] += int(bool(applied["step_replaced"]))
+            counts["artefact_refused"] += int(bool(applied["artefact_refused"]))
+        for item in (payload.get("new") or [])[:NEW_MAX]:
+            #: s12's `apply_model`: "new goals (respect the active cap)". The
+            #: cap is re-read each time round rather than once before the loop,
+            #: so a `NEW_MAX` above 1 would still stop at the cap.
+            if len(active_goals(state)) >= ACTIVE_CAP:
+                counts["new_over_cap"] = counts.get("new_over_cap", 0) + 1
+                continue
+            made = mint(state, now=now,
+                        title=str((item or {}).get("title") or ""),
+                        kind=str((item or {}).get("kind") or ""),
+                        horizon=str((item or {}).get("horizon") or "near"),
+                        motivation=str((item or {}).get("motivation") or ""),
+                        next_step=(item or {}).get("next_step"),
+                        origin="pass")
+            counts["minted"] += int(made is not None)
+        want = str(payload.get("focus") or "").strip()
+        if want and find(state, want) is not None:
+            state["focus_id"] = want
+        elif want:
+            counts["dropped_ids"] += 1
+
+    #: The archive runs whatever the call did, so a `done` the model set and a
+    #: `done` a live caller set leave by the same door and nudge by the same
+    #: two hooks.
+    counts["archived"] = len(archive_closed(state, now=now))
+    state["last_pass"] = {"at": iso(now), "date": day, "skipped": "", **counts}
+    save(store, state, now=now)
+    _row(store, PASS_EVENT, {"at": now, "ts": iso(now), "date": day,
+                             **counts, **{f"decay_{k}": v for k, v in decayed.items()},
+                             "active": len(active_goals(state)),
+                             "archived_total": len(state.get("archived") or []),
+                             "focus": bool(state.get("focus_id"))})
+    return {**out, **counts, "active": len(active_goals(state)),
+            "focus": str(state.get("focus_id") or "")}
+
+
+def _row(store: StoreLike, event: str, payload: Mapping[str, Any]) -> None:
+    """One ledger row per pass. COUNTS AND FLAGS, never a title.
+
+    A goal's title is the robot's own sentence about its direction and the row
+    is a series: `focus` is a BOOL, not an id, so the series says whether there
+    is a focus without the keys that would make this table a second copy of the
+    state row. Never raising -- accounting must not cost a pass.
+    """
+    try:
+        append_ledger(store, LEDGER_SOURCE, {"event": event, **dict(payload)}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the pass
+        log.warning("goals: the %s row was not written", event, exc_info=True)
+
+
+def register_faculties() -> None:
+    """s4.4's `goals` slot: ORDER 46, after `interests` and before `curiosity`.
+
+    `deps=("becoming",)` because the pass reads the digest, and the knob is read
+    HERE: off, nothing is registered at 46 and every consumer sees the pre-324
+    robot, including `becoming.agenda_items`, whose E1 offer resumes because it
+    keys on this registration and not on a module name.
+    """
+    from .becoming import FACULTY_TIMEOUT_S
+    from .nightly import Faculty, register
+
+    if not enabled():
+        log.info("goals: %s is off; the faculty is not registered", ENABLED_ENV)
+        return
+    register(Faculty(name="goals", run=nightly, timeout_s=FACULTY_TIMEOUT_S,
+                     deps=("becoming",), tier="a", priority=2, order=46))
+
+
+def registered() -> bool:
+    """Is a goals faculty in the registry? `becoming.agenda_items` E1's test.
+
+    A FUNCTION AND NOT AN IMPORT CHECK. The overlap E1's docstring promises to
+    settle is "once a goals faculty is registered", and a module that exists
+    but was withheld by its knob is not a consumer of the digest's
+    `intentions`. `assemble()` is what decides; this reads its answer.
+    """
+    from .nightly import get
+
+    return get("goals") is not None
+
+
+__all__ = [
+    "ACTIVE_CAP",
+    "ACTIVE_FALLBACK",
+    "ABANDON_AFTER_D",
+    "DELTA_CLAMP",
+    "DONE_EMOTE",
+    "DONE_NUDGE",
+    "ENABLED_ENV",
+    "ARCHIVE_MEMBER",
+    "ITEMS_MEMBER",
+    "ORIGIN",
+    "PAUSE_AFTER_D",
+    "PROACTIVE_COOLDOWN_S",
+    "SENTENCE_FIELD",
+    "STATE",
+    "WRITER",
+    "active_goals",
+    "agenda_items",
+    "apply_update",
+    "archive_closed",
+    "decay_goals",
+    "empty_state",
+    "enabled",
+    "find",
+    "focus_goal",
+    "goal_id",
+    "load",
+    "mint",
+    "names_artefact",
+    "nightly",
+    "pick_focus",
+    "raised",
+    "registered",
+    "render_goal_line",
+    "save",
+]

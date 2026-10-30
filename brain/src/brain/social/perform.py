@@ -32,6 +32,8 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from mind.goals import ORIGIN as GOAL_ORIGIN
+
 from . import rows
 
 log = logging.getLogger("brain.social.perform")
@@ -69,6 +71,12 @@ INTENTION_ORIGIN = "intention"
 #: equal to the faculty's by driving the faculty in
 #: `tests/rules/test_316_a_ritual_is_claimed_and_honoured.py`.
 RITUAL_ORIGIN = "ritual"
+
+#: TASK 324: the third such origin is `GOAL_ORIGIN`, and it is IMPORTED at the
+#: top of this file (`mind.goals.ORIGIN`) rather than spelled as a literal
+#: here. 315 and 316 each wrote their origin out because `brain` reads it off
+#: the DECISION, and each then needed a test to pin the two strings equal; one
+#: import makes that equality structural instead of asserted.
 
 #: TASK 316: the raise that found its beat unselectable. It is this module's own
 #: name and a SEPARATE one from every refusal above, deliberately: the gate chose
@@ -435,6 +443,27 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: as evidence the guard was working.
         if spoke:
             _mark_raised(store, decision, at=row_at, session_id=session_id)
+        #: **TASK 324: A RAISED GOAL STAMPS `last_proactive_at`, HERE, GATED ON
+        #: `spoke`.**
+        #:
+        #: Brief 324 clause 5: the offer returns only when the goal was "not
+        #: raised within 3 days (`last_proactive_at`)", and s12's rule for the
+        #: stamp is "raising is proactive timing, not progress" -- so this
+        #: writes the timing and touches neither `progress` nor
+        #: `last_progressed`, and a goal mentioned every day and never worked on
+        #: still goes stale.
+        #:
+        #: GATED ON `spoke` AND BESIDE `_mark_raised`, not before the await
+        #: where 315's intention fires. The two rules pull opposite ways and
+        #: both are quoted: design 6.3 wants an intention's refractory spent
+        #: "before the act so nothing fires twice", while this stamp is a
+        #: three-day ANTI-NAG window over something actually said to him -- and
+        #: `_mark_raised`'s own comment is the argument, verbatim: "a remark
+        #: that was admitted and then answered STAY_SILENT did not raise the
+        #: want and must not spend its day". A silent run leaves the goal
+        #: offerable at the next `collect`, which is right: it was not raised.
+        if spoke and str(decision.get("origin") or "") == GOAL_ORIGIN:
+            _stamp_goal_raise(store, decision, at=row_at)
         #: **TASK 315: A CLOSED INTENTION'S ITEM LEAVES THE AGENDA, AND IT LEAVES
         #: HERE RATHER THAN AT THE FIRE.**
         #:
@@ -626,6 +655,39 @@ def _fire_intention(store: Any, decision: Mapping[str, Any], *,
     return row
 
 
+def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
+                      at: float) -> Mapping[str, Any] | None:
+    """TASK 324: stamp the raised goal's three-day timing window. Never raises.
+
+    **THE ID IS THE DECISION'S `subject`, FOR 315's REASON EXACTLY.** A goal's
+    agenda item carries `subject=<goal id>` (`goals.agenda_items`) and a goal id
+    is already `slug(title)[:48]` (`goals.goal_id`), so it is one of the two
+    kinds of subject that survive `agenda.as_row`'s own `slug(subject)[:48]`
+    unchanged and can be looked up again here. `agenda_id` cannot serve: it is
+    `origin:target:subject` and its own docstring says nothing ever parses it
+    back apart.
+
+    A miss returns None and costs the remark nothing -- and is logged rather
+    than swallowed, because an unstamped raise means the anti-nag window did not
+    close and the same goal is offerable at the next `collect`.
+    """
+    ident = str(decision.get("subject") or "").strip()
+    if not ident:
+        return None
+    try:
+        from mind import goals
+
+        row = goals.raised(store, ident, now=float(at),
+                           note=str(decision.get("why") or "gate"))
+    except Exception:  # noqa: BLE001 - a missing stamp never costs the act
+        log.warning("perform: the goal's proactive window could not be stamped",
+                    exc_info=True)
+        return None
+    if row is None:
+        log.warning("perform: no goal row answered to the raised subject")
+    return row
+
+
 def _claim_ritual(store: Any, *, present: Sequence[str],
                   at: float) -> Mapping[str, Any] | None:
     """TASK 316: claim the raised beat, or None. Never raises.
@@ -775,5 +837,5 @@ def _iso(epoch: float) -> str:
             .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
 
 
-__all__ = ["INTENTION_ORIGIN", "REFUSALS", "RITUAL_ORIGIN", "WRITER", "perform",
+__all__ = ["GOAL_ORIGIN", "INTENTION_ORIGIN", "REFUSALS", "RITUAL_ORIGIN", "WRITER", "perform",
            "rows_act"]

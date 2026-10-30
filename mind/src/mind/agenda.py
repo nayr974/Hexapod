@@ -156,6 +156,19 @@ SHELF_LIFE_S: dict[str, float] = {
     #: docstring carries the whole reasoning; it coincides with `spool`'s 1800
     #: and the two numbers mean different things.
     "expectation": 1800.0,
+    #: TASK 324: ONE DAY, and it is `becoming`'s number for `becoming`'s
+    #: reason: goals is a NIGHTLY faculty, what last night's pass settled is
+    #: today's to raise, and tomorrow night settles its own.
+    #:
+    #: **IT IS NOT AN ARM'S TTL AND IT DOES NOT CHURN** (310's lesson, which is
+    #: what made loom and reverie take five days and two). `goals.agenda_items`
+    #: re-derives its one item from the live state every `collect` while the
+    #: offer's two gates are open, so the item is kept alive by being re-offered
+    #: rather than by its shelf; and once it is raised, `last_proactive_at`
+    #: shuts the offer for three days, so the expiry fires ONCE and is not
+    #: followed ten minutes later by a re-add -- the exact pair 309 measured
+    #: (one `agenda.created`, five `agenda.expired`, ten `agenda.raised`).
+    "goal": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
@@ -192,6 +205,19 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: equal to reverie's: both are the robot noticing something about what it
     #: has observed, and nothing here distinguishes them.
     "expectation": 5.0,
+    #: TASK 324: SIX, EQUAL TO `becoming`'S, AND BY DECLARATION -- the brief's
+    #: own word for it. The ordering rule above is "by WHOSE want it is", and a
+    #: goal is the robot's own sense of what it is working toward, which is the
+    #: same register as its sense of what it is turning into (`becoming`, 6.0)
+    #: and above a realisation about the record (`loom`, 5.0) or an idle drift
+    #: (`reverie`, 4.0). Nothing here distinguishes it from `becoming`: 6.1 and
+    #: 4.4 are two readings of one direction, so the equality is the claim and
+    #: not a coincidence to be discovered later (which is what `inner_life`
+    #: taking `DEFAULT_VALUE` by fallback was).
+    #:
+    #: It is below every want of HIS -- an intention he stated is 12 -- which is
+    #: the property the spread exists to hold.
+    "goal": 6.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

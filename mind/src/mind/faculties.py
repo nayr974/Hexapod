@@ -48,6 +48,13 @@ log = logging.getLogger("mind.faculties")
 #: brief's list (task 18 Parts B, C and D); absence is not an error.
 ENGINE_MODULES = (
     "becoming",
+    #: TASK 324: s12's engine, ORDER 46, between `interests` and `curiosity`.
+    #: Imported BEFORE the faculties that read its row is not a requirement --
+    #: `deps` orders the run and this tuple only orders the import -- but it is
+    #: listed next to `becoming` because its `register_faculties` reads a knob,
+    #: and a withheld registration must be visible in the same place as a
+    #: missing module.
+    "goals",
     "rituals",
     "episodic",
     "people",

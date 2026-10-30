@@ -66,6 +66,9 @@ from mind.common import (
     write_state,
 )
 
+#: TASK 324: for `ENABLED_ENV` and `ENABLED_DEFAULT`. The knob's name and its
+#: default have one owner and this is the import that keeps it that way.
+from mind import goals as goals_engine
 from mind import mood as mood_engine
 from mind import rhythm as rhythm_engine
 from mind import route as route_engine
@@ -440,6 +443,28 @@ class MindConfig:
     #: carry the reason it is safe -- one name, one form, so the two readers
     #: cannot disagree about what the operator set.
     story_recall: bool = True
+    #: **TASK 324: `BRAIN_MIND_GOALS`, DEFAULT ON, AND THE NAME HAS ONE OWNER.**
+    #: `personality.md` 6.1 reaching its consumers: the nightly faculty at ORDER
+    #: 46, the self block's goal line, `mood.focus_goal` (appraisals 43 and 44),
+    #: and a SEVENTH agenda writer at origin `goal`, value 6.0.
+    #:
+    #: The default is `mind.goals.ENABLED_DEFAULT` and the env name is
+    #: `mind.goals.ENABLED_ENV`, IMPORTED rather than respelled. The faculty
+    #: reads the same knob in its own `register_faculties` -- it has to, because
+    #: the registry is assembled in `mind` where this config does not reach --
+    #: and `rest_circadian` above states the precedent and the reason: two
+    #: readers of ONE name cannot disagree about what the operator set, while
+    #: two spellings of one name can.
+    #:
+    #: ON because every one of those four consumers has been reading an absence
+    #: since it was written (section 14's 6.1 row read "NOT BUILT"), so the
+    #: knob's purpose is the way BACK: off, nothing registers at 46, nothing
+    #: writes `state.mind.goals`, and `becoming.agenda_items` resumes offering
+    #: the digest's `intentions` -- the pre-324 robot exactly.
+    #:
+    #: `flag` below IS the allowlist form (1/true/yes/on), never `app._flag`,
+    #: which is a DENYLIST where a typo turns a knob on.
+    goals: bool = goals_engine.ENABLED_DEFAULT
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -486,6 +511,7 @@ class MindConfig:
                                   cls.activities_music),
             expectation=flag("BRAIN_MIND_EXPECTATION", cls.expectation),
             story_recall=flag("BRAIN_MIND_STORY_RECALL", cls.story_recall),
+            goals=flag(goals_engine.ENABLED_ENV, cls.goals),
         )
 
 
@@ -1617,6 +1643,16 @@ class MindLoop:
             #: surface read from the running child, for `expectation`'s own
             #: reason one line up.
             "story_recall": {"enabled": self.config.story_recall},
+            #: TASK 324: **THE KNOB, ON THE SURFACE READ FROM THE RUNNING
+            #: CHILD.** CLAUDE.md's evidence rule: a knob's state is read from
+            #: the running child, never a brief or a default -- and
+            #: `BRAIN_MIND_GOALS` is ABSENT from the brain child's environ when
+            #: it takes the code default, so without this line establishing
+            #: what the robot is running would mean re-running `from_env` by
+            #: hand. One field, because it is one knob with four consumers (the
+            #: ORDER-46 faculty, the self block's line 11, `mood.focus_goal`
+            #: and this agenda writer).
+            "goals": {"enabled": self.config.goals},
             "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
@@ -1834,6 +1870,7 @@ class MindLoop:
             agenda,
             becoming,
             expectation,
+            goals,
             intentions,
             loom,
             reverie,
@@ -1855,10 +1892,19 @@ class MindLoop:
         #: faculties the agenda collects from is a fact about this tree that a
         #: reader (and `tests/rules/test_expectation_reaches_the_mind.py`,
         #: by AST) should be able to read off one line.
+        #: **TASK 324: THE SEVENTH WRITER, AND ITS KNOB SUBTRACTS THE SAME
+        #: WAY.** `personality.md` 6.1: "raising a goal with Ryan is an agenda
+        #: item that needs a good moment and a bright mood". Off, the tuple is
+        #: the six it was, `mind/goals.py` is never called, and
+        #: `becoming.agenda_items` resumes offering the digest's `intentions`
+        #: -- which is the pre-324 agenda exactly, and the reason that offer
+        #: keys on the FACULTY'S REGISTRATION and not on this tuple.
         writers: tuple[Any, ...] = (rituals, intentions, becoming, loom,
-                                    reverie, expectation)
+                                    reverie, expectation, goals)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
+        if not self.config.goals:
+            writers = tuple(w for w in writers if w is not goals)
         return await asyncio.to_thread(
             agenda.collect, self.store, now=now,
             writers=writers,

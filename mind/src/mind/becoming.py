@@ -58,6 +58,13 @@ from typing import Any
 
 from . import agenda
 from . import drives as drives_engine
+
+#: TASK 324. A MODULE-LEVEL IMPORT IS SAFE IN THIS DIRECTION ONLY: `goals`
+#: imports `agenda` and `cooling` at module level and `becoming` lazily inside
+#: its own functions, exactly so this edge can exist -- the corpus section and
+#: E1's offer both need the faculty's own constants, and spelling `mind.goals`
+#: or `BRAIN_MIND_GOALS` here would be a second owner of two names.
+from . import goals as goals_engine
 from . import mood as mood_engine
 from . import taste as taste_engine
 from .common import (
@@ -791,14 +798,23 @@ def _corpus_story(store: StoreLike, target_date: _date, tz: str) -> dict[str, An
 def _corpus_goals(store: StoreLike, target_date: _date, tz: str) -> dict[str, Any]:
     """s4.2 §6: the active and paused goals, "to RECOGNISE goal-connected events".
 
-    There is no goals engine in this slice (s12 is unported), so this is
-    always the empty list with its reason attached, and the reason reaches the
-    outcome as a gap rather than reading as "no goals today".
+    **TASK 324: THE GAP CLAUSE IS GONE AND THIS READS THE REAL LIST.** It said
+    "no goals engine in this slice (rules s12)" on every night since task 18,
+    and it was true: `faculties.py` reserved ORDER 46 and nothing registered
+    there. `mind/goals.py` now does, so the absence of a row is an ABSENCE
+    again -- a night before the faculty's first pass, or its knob off -- and
+    not a standing declaration about the stack.
+
+    THE GAP IS STILL WRITTEN FOR AN ABSENT ROW, and it says which of the two it
+    is, because "no goals yet" and "no engine" are different facts and a bare
+    empty list is the zero-that-means-absent.
     """
     del target_date, tz
-    state = read_state(store, "mind.goals")
+    state = read_state(store, goals_engine.STATE)
     if not isinstance(state, Mapping):
-        return {"goals": [], "gap": "no goals engine in this slice (rules s12)"}
+        gap = ("no goals row yet" if goals_engine.enabled() else
+               f"the goals faculty is off ({goals_engine.ENABLED_ENV})")
+        return {"goals": [], "gap": gap}
     goals = [
         str(g.get("title") or "")
         for g in (state.get("goals") or [])
@@ -944,11 +960,27 @@ def agenda_items(store: StoreLike, *, now: float,
     offers only the orphan -- and if a goals faculty is ever built, this function
     is where the overlap would have to be settled.
 
+    **TASK 324 SETTLES IT, AND THIS FUNCTION IS WHERE ITS OWN DOCSTRING SAID IT
+    WOULD BE.** `mind/goals.py` is registered at ORDER 46 and CONSUMES
+    `intentions` -- they are the four fields its one model call reads -- so the
+    field is no longer an orphan and this offer STOPS. It stops on the
+    REGISTRATION and not on the module existing: a goals faculty withheld by
+    `BRAIN_MIND_GOALS=0` consumes nothing, and the pre-324 robot is the one
+    where this offer is still the field's only reader.
+
+    THE OFFER IS NOT MERGED INTO GOALS'. Goals offers ONE item, the focus goal,
+    gated on a bright mood and a three-day cooldown; the digest's intentions
+    were offered one item per line with no gate. They are different wants about
+    the same field, and the brief's ruling is that the faculty that reads the
+    field owns what reaches the agenda from it.
+
     THE DAY IS THE DIGEST ROW'S OWN. `load_row` carries the date the digest
     describes; this never asks the clock what day it is, because a digest for
     another date is not today's agenda (s4.4's own re-run guard turns on exactly
     that comparison).
     """
+    if goals_engine.registered():
+        return []
     row = load_row(store)
     digest = Digest.from_payload(row)
     if not digest.date or digest.date != local_date(now, tz):
@@ -1107,9 +1139,25 @@ def nightly(store: StoreLike, digest: Any, target_date: _date) -> dict[str, Any]
     built = Digest.coerce(payload, date=target_date.isoformat(), generated_at=now,
                           persona=persona)
     gaps = dict.fromkeys(sorted(set(RUN_ORDER) - IMPLEMENTED), "no engine in this slice")
+    #: **TASK 324: GOALS IS BUILT, SO ITS GENERIC GAP IS A FALSE CLAIM.**
+    #: `IMPLEMENTED` is the set of integrators becoming runs AS ITS OWN
+    #: CHILDREN, and `goals` is not one -- it is a PEER at ORDER 46, exactly as
+    #: `curiosity` is a peer at 48 -- so `RUN_ORDER - IMPLEMENTED` still names
+    #: it and the generic "no engine in this slice" would still be written. It
+    #: is not true any more. The corpus section is the authority on what is
+    #: missing: a reason when the row is absent or the knob is off, and NO GAP
+    #: AT ALL when the row is there, because then nothing was done without it.
+    #: `goals` is deliberately NOT added to `IMPLEMENTED`: `resume_plan` reads
+    #: `LIVE_SYSTEMS & IMPLEMENTED` as the faculties whose stamps must be in
+    #: becoming's own `integrated{}`, and the pool stamps a peer separately, so
+    #: adding it would make every night resume on a stamp nothing writes.
     goals = sections.get("goals") or {}
-    if isinstance(goals, Mapping) and goals.get("gap"):
-        gaps["goals"] = goals["gap"]  # the specific reason beats the generic one
+    if isinstance(goals, Mapping):
+        gap = str(goals.get("gap") or "")
+        if gap:
+            gaps["goals"] = gap  # the specific reason beats the generic one
+        else:
+            gaps.pop("goals", None)
     save_digest(store, built, integrated={}, gaps=gaps)
     ledger(store, "digest", {
         "date": target_date.isoformat(),

@@ -563,6 +563,12 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     "people": (900.0, "s4.4, becoming.py:307-322"),
     "rituals": (900.0, "s4.4, becoming.py:307-322"),
     "intentions": (900.0, "s4.4, becoming.py:307-322"),
+    # Task 324. s4.4's `goals` slot is one of becoming's children in RUN_ORDER
+    # ("interests before goals"), so it takes the same per-child cap as its
+    # peers; s12's model call has no deadline of its own, and `MODEL_TIMEOUT_S`
+    # (90 s) is what `call_json` gives it -- the call's give-up, not the
+    # faculty's kill, exactly as for `curiosity` below.
+    "goals": (900.0, "s4.4, becoming.py:307-322"),
     # Task 20 Part B.4. s4.4's `curiosity` slot is one of becoming's children in
     # RUN_ORDER, so it takes the same per-child cap as its peers; s11's own
     # "timeout 90" is the model call's deadline, not the faculty's kill.

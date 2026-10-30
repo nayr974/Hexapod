@@ -27,6 +27,7 @@ as the store rows `drives.chronic` reads back.
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -51,6 +52,8 @@ from .common import (
     truncate,
     write_state,
 )
+
+log = logging.getLogger("mind.mood")
 
 #: `writer` on every row this module writes (`docs/contracts/store.md`: the
 #: module name, where `source` is the kind).
@@ -1141,7 +1144,24 @@ def read_inputs(
     #: the same call, so the pair on a `mood_history` row is one reading. A
     #: missing key reads None (a store written before 212), not 1.0.
     row_mult = drives_row.get("circadian_mult")
+    #: **TASK 324: `focus_goal` HAS A PRODUCER.** It was a declared field with
+    #: no writer -- this constructor omitted it, so it took its `None` default
+    #: on every tick ever run, and appraisals 43 (`focused`, "deep in <title>")
+    #: and 44 (`confused`, "stuck on <title>") have therefore NEVER FIRED. The
+    #: same shape as `drives` before task 192 step 0a: a field that exists,
+    #: whose readers were written, and which nothing filled.
+    #:
+    #: Read through `goals.focus_goal`, which is the faculty's own answer to
+    #: "explicit id, else the most recently progressed active goal" (s12's
+    #: Focus rule), so this does not re-derive the pick. A row with no focus,
+    #: an absent row and a withheld faculty all read `None`, which is what the
+    #: appraisals already treat as "no goal to be deep in".
+    #:
+    #: `last_progressed` is converted to epoch seconds HERE, because `Goal`'s
+    #: field is a float and the row's stamp is ISO: 43 and 44 are a days-since
+    #: test, and a string there would compare as text.
     return MoodInputs(
+        focus_goal=_focus_goal(store),
         present=present,
         unknowns=unknowns,
         objects=objects,
@@ -1153,6 +1173,28 @@ def read_inputs(
         if isinstance(levels, dict) and levels else None,
         circadian_mult=float(row_mult) if isinstance(row_mult, (int, float)) else None,
     )
+
+
+def _focus_goal(store: StoreLike) -> Goal | None:
+    """TASK 324: the focus goal as rules 43/44 want it, or None. Never raises.
+
+    A LOCAL IMPORT, and deliberately: `mind.goals` imports `mind.agenda` which
+    imports `mind.cooling`, and a module-level edge from mood onto that chain
+    would make the affect engine depend on the agenda's imports to tick.
+    """
+    from . import goals as goals_engine
+
+    try:
+        goal = goals_engine.focus_goal(goals_engine.load(store))
+    except Exception:  # noqa: BLE001 - a bad goals row never costs the tick
+        log.warning("mood: the focus goal could not be read", exc_info=True)
+        return None
+    if goal is None:
+        return None
+    title = str(goal.get("title") or "")
+    if not title:
+        return None
+    return Goal(title=title, last_progressed=epoch(goal.get("last_progressed")))
 
 
 def _entity_objects(store: StoreLike, now: float) -> tuple[str, ...] | None:
@@ -1330,6 +1372,20 @@ def tick(
         why=state.get("why"),
         episode=None if top is None else (top, episodes[top].get("nuance")),
     )
+    #: **TASK 324: THE BASELINE BESIDE THE VALENCE, FROM THIS TICK'S OWN
+    #: DERIVATION.** `valence` has always been on the row and `vb` never was,
+    #: so "is the mood above its baseline" -- 6.1's "a bright mood", the gate
+    #: on the goals faculty's agenda offer -- could not be answered by a reader
+    #: of this row at all. A reader that recomputed rule 9 would be a second
+    #: spelling of it reading a different clock: `alone` and `weather` are
+    #: inputs to THIS tick and are not on the row, so the recomputation would
+    #: silently use different terms.
+    #:
+    #: Written in the same statement block that derived it, which is 212's rule
+    #: for `circadian_mult` -- the pair on one row is ONE reading. A row written
+    #: before 324 carries no `valence_baseline`, and the goals offer reads that
+    #: absence as ABSENT and fails closed rather than treating it as 0.0.
+    state["valence_baseline"] = round(vb, 4)
     state["updated_at"] = now
     state["version"] = STATE_VERSION
 

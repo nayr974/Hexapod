@@ -138,9 +138,10 @@ def test_a_dict_keyed_by_id_is_a_collection_too(seeded):
 
 
 def test_an_empty_domain_says_why_rather_than_showing_zero(seeded):
-    #: `goals` was this test's domain and is GONE (task 112 B.5): nothing writes
-    #: `mind.goals`, so a whitelisted name for it implied a writer that does not
-    #: exist. `belief` is a real domain with no row in this fixture.
+    #: `goals` was this test's domain and was GONE (task 112 B.5): nothing wrote
+    #: `mind.goals`, so a whitelisted name for it implied a writer that did not
+    #: exist. It is back with its writer in task 324 and is NOT used here again:
+    #: the arm needs a domain with no row in this fixture, and `belief` is one.
     body = domain_views.mind_domain(seeded, "belief")
     #: 269 step 4, and this arm's own name finally holds: a domain whose
     #: row does not exist carries NO container, so its population is
@@ -307,14 +308,28 @@ def test_a_domain_needing_a_capability_IS_NOW_SERVED_BY_IT(seeded):
     assert domain_views.mind_domain(seeded, "curiosity")["n"] == 1
 
 
-def test_goals_and_interests_are_not_whitelisted_at_all(seeded):
-    """Nothing writes `mind.goals` or `mind.interests` -- checked against every
-    writer, and `becoming.py:1445`'s own gap text says "no interests engine in
-    this slice". A whitelisted name that can never fill is worse than a 404:
-    the 404 names what exists, an empty page implies a writer."""
-    assert "goals" not in domain_views.MIND_DOMAINS
+def test_INTERESTS_is_not_whitelisted_and_GOALS_IS_because_it_has_a_writer(seeded):
+    """A whitelisted name that can never fill is worse than a 404: the 404 names
+    what exists, an empty page implies a writer.
+
+    **TASK 324 SPLIT THIS PAIR.** It was `test_goals_and_interests_are_not_
+    whitelisted_at_all`, on the premise that "nothing writes `mind.goals` or
+    `mind.interests`" -- true of both when task 112 B.5 removed them together,
+    and now true of only one. `mind/goals.py` is registered at ORDER 46 and
+    writes `state.mind.goals` on every pass, so the name names a writer; the
+    interests engine is still unported and `becoming`'s own gap text still says
+    so, which is the discriminator this arm turns on rather than a list of two
+    names that happened to move together.
+    """
     assert "interests" not in domain_views.MIND_DOMAINS
-    assert "goals" not in domain_views.DOMAIN_NAMES
+    assert "interests" not in domain_views.DOMAIN_NAMES
+    #: THE WRITER IS THE REASON, and it is asserted rather than assumed: the
+    #: domain is whitelisted iff a faculty writes its key.
+    from mind import goals as goals_engine
+
+    assert "goals" in domain_views.MIND_DOMAINS
+    assert domain_views.MIND_DOMAINS["goals"]["key"] == goals_engine.STATE
+    assert goals_engine.WRITER == "mind.goals"
 
 
 # ------------------------------------------- task 112 C.5: the rhythm grid

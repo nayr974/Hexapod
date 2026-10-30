@@ -398,13 +398,20 @@ def test_ONE_DEVIATION_IS_ONE_ITEM_FOR_ITS_SHELF_LIFE(store):
     assert one.ident() != two.ident()
 
 
-def test_THE_WRITER_IS_THE_SIXTH_IN_THE_LOOPS_TUPLE():
-    """`loop.tick_agenda` hands the collect six writers, by AST and not by grep.
+def test_THE_WRITER_IS_IN_THE_LOOPS_TUPLE_AT_ITS_OWN_POSITION():
+    """`loop.tick_agenda` hands the collect its writers, by AST and not by grep.
 
     The tuple is what makes this faculty's items exist at all: a module with an
     `agenda_items` nobody passes to `collect` is the declared-and-unwired shape
     CLAUDE.md names, and it is how `Gate.decide` went a fortnight with no
     production caller.
+
+    **THE POPULATION IS THE WHOLE TUPLE AND IT IS ASSERTED EQUAL**, which is
+    why task 324 moved this arm's name off the word "sixth": `goals` became the
+    seventh writer, and an arm named for a COUNT reads as "a writer was lost"
+    when a writer arrives. The count is still pinned, one statement down, as a
+    count -- what is not pinned in the name is which ordinal this faculty holds,
+    because that is the thing another landing legitimately changes.
     """
     source = (REPO / "brain/src/brain/mind_loop/loop.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
@@ -417,7 +424,12 @@ def test_THE_WRITER_IS_THE_SIXTH_IN_THE_LOOPS_TUPLE():
     assert len(literals) == 1, f"{len(literals)} `writers` tuples in the mind loop"
     names = [e.id for e in literals[0].elts if isinstance(e, ast.Name)]
     assert names == ["rituals", "intentions", "becoming", "loom", "reverie",
-                     "expectation"], names
+                     "expectation", "goals"], names
+    #: THE COUNT, SEPARATELY: the list above would read a writer replaced as a
+    #: writer renamed, and this says how many there are.
+    assert len(names) == 7, names
+    #: AND THIS FACULTY IS IN IT, by name, which is the claim the arm is about.
+    assert "expectation" in names
 
 
 # ------------------------------------------- step 3: never speech directly

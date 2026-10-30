@@ -172,9 +172,16 @@ def lines(rows: dict[str, Any], *, now: float = NOW, **kw: Any) -> list[str]:
 def test_the_order_is_section_sixes_order():
     """§6's order, then task 12 Part D's integration lines.
 
-    Line 12 (the question) has no source in this slice. Lines 6, 9, 10, 11 and
-    14 were removed by TASK 77 PART B -- a `self.*` bench fixture row was their
-    only source -- so eight of the fourteen kinds render here.
+    Line 12 (the question) has no source in this slice. Lines 6, 9, 10 and 14
+    were removed by TASK 77 PART B -- a `self.*` bench fixture row was their
+    only source -- so nine of the fourteen kinds render here.
+
+    **LINE 11 CAME BACK IN TASK 324 with the writer 77 Part B said it would
+    need** (`mind/goals.py`'s `goal_line`). It is in the ORDER list below in
+    §6's own position, between the concept line and `Holding an intent:`, and
+    it renders NOTHING here because `mind_rows()` carries no goals row -- which
+    is the same property the briefing line is asserted for two statements down,
+    and the reason the nine rendered lines are unchanged by its arrival.
     """
     rows = mind_rows()
     rows["integration.roon"] = {"name": "roon", "reachable": False,
@@ -199,9 +206,13 @@ def test_the_order_is_section_sixes_order():
     #: the summarise job's own row, and it sits last so `_cap_lines` -- which
     #: drops from the end -- gives it up before any of §6's.
     assert [spec.section for spec in LINES] == [
-        *(f"§6 line {n}" for n in (1, 2, 3, 4, 5, 7, 8, 13)),
+        *(f"§6 line {n}" for n in (1, 2, 3, 4, 5, 7, 8, 11, 13)),
         "task 170 step 2",
     ]
+    #: TASK 324: and it renders nothing without its row, for the briefing
+    #: line's reason.
+    assert "mind.goals" not in rows
+    assert not any("Working toward" in line for line in got)
     #: It renders NOTHING without its row, which is why the eight lines above
     #: are unchanged by its arrival (`mind_rows()` carries no briefing row).
     assert "briefing.summary" not in rows

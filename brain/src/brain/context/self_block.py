@@ -122,6 +122,12 @@ TASTE_KEY = "mind.taste"
 DURABLE_INTENT_KEY = _route.DURABLE_STATE
 DURABLE_INTENT_MEMBER = _route.DURABLE_MEMBER
 REST_KEY = "rest"
+#: TASK 324: §6 line 11's row. `mind/goals.py` writes `goal_line` on every save
+#: -- the same precomputed-line bargain `mind.mood.mood_line` and
+#: `mind.taste.line` strike -- so this block reads ONE string and does not
+#: re-derive the focus pick, which would be a second spelling of s12's Focus
+#: rule living in `brain`.
+GOALS_KEY = "mind.goals"
 #: TASK 170 STEP 2: the summarise job's row, read through
 #: `integrations.briefing.summary_state` so the sentence, the tool and the
 #: family's registration cannot disagree about "is there a briefing".
@@ -352,6 +358,39 @@ def _concept(ctx: Ctx) -> str:
     return _text(row.get("concept_line")) if row is not None else ""
 
 
+def _goal(ctx: Ctx) -> str:
+    """§6 line 11, the goal line: `Working toward: <title> (next: <step>)`.
+
+    **TASK 324 GIVES THIS LINE ITS WRITER.** Task 77 Part B removed it because a
+    `self.*` bench fixture row was its only source, and said what it would take
+    to come back: "task 15, plus Part C's reach-out gate. Nothing has ever
+    written `proactivity.reach_out`, which this module's own `_goal` docstring
+    already said." Half of that has arrived and half has not, so:
+
+    * the LINE is `mind.goals.goal_line`, written by `mind/goals.py`'s one save
+      path from the focus goal (s12's Focus rule, "explicit id, else the most
+      recently progressed active goal"). It is a real writer, it is rewritten by
+      every pass and by every live progress, and it carries no fixture;
+    * §6's SUFFIX (" — a good moment to share if it fits") is still withheld,
+      because it is gated on the reach-out budget and **nothing writes
+      `proactivity.reach_out` to this day**. A suffix gated on a row with no
+      writer could never appear, and printing it unconditionally would be the
+      gate's words without the gate.
+
+    NO FRESHNESS WINDOW, which is §6's own reading for this line (it gives one
+    only to lines 4, 5, 6 and 10). A goal is a standing thing: the row is
+    rewritten nightly and on every progress, and "what I am working toward" does
+    not go stale in a day the way a degraded vital or a doze does. The 77 Part B
+    rule it has to satisfy is that the brain verified it -- and this row's writer
+    is the faculty, every night, not a bench run seventeen days ago.
+
+    §6 line 12 (the question on your mind) still has no writer and still shares
+    this line's gate; when it arrives it takes a slot beside this one.
+    """
+    row = ctx.row(GOALS_KEY)
+    return _text(row.get("goal_line")) if row is not None else ""
+
+
 def _intent(ctx: Ctx) -> str:
     """§6 line 13: `Holding an intent: <who> said they'd <what[:90]> (<when>)
     — gently follow up if the moment fits.`, "not quiet; oldest `open` + `due`
@@ -451,6 +490,12 @@ LINES: tuple[LineSpec, ...] = (
     LineSpec("rest", "§6 line 5", (REST_KEY,), _rest),
     LineSpec("taste", "§6 line 7", (TASTE_KEY,), _taste),
     LineSpec("concept", "§6 line 8", (TASTE_KEY,), _concept),
+    #: TASK 324: §6's own position for the goal line, between the concept line
+    #: and `Holding an intent:`. The order is a PRIORITY order (`_cap_lines`
+    #: drops from the end), so putting it here rather than appending it says
+    #: that what the robot is working toward outranks a commitment it is
+    #: tracking for someone else -- which is §6's ordering, not a new one.
+    LineSpec("goal", "§6 line 11", (GOALS_KEY,), _goal),
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
     LineSpec("briefing", "task 170 step 2", (BRIEFING_KEY,), _briefing),
 )

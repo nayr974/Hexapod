@@ -2281,8 +2281,23 @@ class CameraHealWatcher:
             #: happened nine times since the restart" are the difference
             #: between a transient and a pattern, and a boolean cannot carry
             #: it. `daemon_stopped_app` next to `daemon_log` is the pair that
-            #: matters: a 0 beside a `reason` means NOT MEASURED, and a 0
-            #: beside `reason: null` means measured and none.
+            #: matters: a 0 beside a `reason` means NOT MEASURED.
+            #:
+            #: **TASK 324 CORRECTS THE OTHER HALF OF THIS CLAIM, which was 322's
+            #: own note against itself.** It read "a 0 beside `reason: null`
+            #: means measured and none", and that is NOT what null means on its
+            #: own: `daemon_log_reason` is initialised to `None` in `__init__`
+            #: and is only ever written by `scan_daemon_stops`, so before the
+            #: first scan -- and on a process where no journal reader was wired
+            #: at all, which is every brain child on this box today -- the
+            #: block reads `reason: null` with `daemon_stopped_app: 0` and
+            #: NOTHING HAS BEEN MEASURED. The discriminator is the two fields
+            #: beside it: `wired` false means no reader exists, and
+            #: `last_scan_s_ago` null means no scan has run yet. Only `wired`
+            #: true AND a non-null `last_scan_s_ago` AND `reason: null` is
+            #: measured-and-none. A zero that means "not measured" reading as
+            #: a measurement is the family this file's own comments name twice
+            #: above.
             "readings": {
                 "never_started": self.never_started_observations,
                 "daemon_wedged": self.daemon_wedged_seen,

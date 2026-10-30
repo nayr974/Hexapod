@@ -965,6 +965,12 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
     ("mind.soma", "Body"),                # §6 line 4, `mind.soma`
     ("rest", "Rest"),                     # §6 line 5, `state.rest`
     ("mind.taste", "Taste"),              # §6 lines 7-8, `mind.taste`
+    #: TASK 324: §6 line 11, `mind.goals.goal_line`. THIS TUPLE IS THE READ
+    #: SET -- `LiveBlockSource.self_block` fetches exactly these keys -- so
+    #: the line could not appear without an entry here however `self_block.py`
+    #: rendered it, which is the half of task 77 Part B's removal that lived
+    #: in this file.
+    ("mind.goals", "Working toward"),     # §6 line 11, `mind.goals`
     ("mind.route_intents_durable", "Holding an intent"),  # §6 line 13
     #: TASK 170 STEP 2. NOT a §6 line and not an integration line: the
     #: briefing's sentence is keyed on `state.briefing.summary`, the row the

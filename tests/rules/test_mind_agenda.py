@@ -737,12 +737,24 @@ def test_NO_INTENTION_IS_AN_OBLIGATION_because_that_faculty_has_no_deadline(stor
 
 
 def test_BECOMING_offers_the_digests_INTENTIONS_the_one_field_nothing_reads(store):
-    """**Why that field: `digest.py` declares it `consumed_by ("goals",)` and there
-    is no goals module.** `faculties.py:85` reserves the slot and nothing registers
-    under it, so the field has been written nightly with no reader since it was
-    declared -- a WRITER with no reader, found by following the reads. The agenda is
-    its first consumer. Built by calling `becoming.save_digest`.
+    """**Why that field: `digest.py` declares it `consumed_by ("goals",)`.**
+    E1 offered it because nothing else read it: `faculties.py` reserved ORDER 46
+    and nothing registered under it, so the field had been written nightly with
+    no reader since it was declared -- a WRITER with no reader, found by
+    following the reads. Built by calling `becoming.save_digest`.
+
+    **TASK 324 GAVE THE FIELD ITS CONSUMER, SO THIS ARM NOW DECLARES ITS
+    PRECONDITION.** `becoming.agenda_items` returns nothing once a `goals`
+    faculty is registered, and `mind.nightly.FACULTIES` is MODULE GLOBAL: five
+    other test files call `faculties.assemble()` and none of them puts the
+    registry back, so under `pytest-randomly` this arm's answer depended on
+    which file ran first. It is unregistered here, by name, as a stated premise
+    -- which is the pre-324 state this arm is about. The registered state has
+    its own arm in `tests/rules/test_324_the_robot_has_a_few_goals_of_its_own.py`.
     """
+    from mind import nightly as nightly_mod
+
+    nightly_mod.unregister("goals")
     digest = Digest(date="2026-10-02", intentions=["get better at noticing when he is tired",
                                                    "finish the window thread"],
                     questions=["why does the kettle click twice"])
@@ -760,9 +772,23 @@ def test_BECOMING_offers_the_digests_INTENTIONS_the_one_field_nothing_reads(stor
 def test_BECOMING_ignores_a_digest_for_ANOTHER_DAY(store):
     """A digest for another date is not today's agenda -- s4.4's own re-run guard
     turns on exactly that comparison, and reading a stale one is how a faculty
-    raises last week's intentions."""
+    raises last week's intentions.
+
+    THE SAME PRECONDITION AS THE ARM ABOVE, stated for the same reason: this
+    arm's expected answer is `[]`, so a registered `goals` faculty would make
+    it pass without the date rule being read at all -- a negative arm passing by
+    construction (task 324).
+    """
+    from mind import nightly as nightly_mod
+
+    nightly_mod.unregister("goals")
     becoming.save_digest(store, Digest(date="2026-09-28", intentions=["old news"]))
     assert becoming.agenda_items(store, now=BASE, tz=TZ) == []
+    #: AND THE CONTROL: today's digest IS offered, so the `[]` above is the date
+    #: rule's answer and not the guard's.
+    becoming.save_digest(store, Digest(date=local_date(BASE, TZ),
+                                       intentions=["today's news"]))
+    assert len(becoming.agenda_items(store, now=BASE, tz=TZ)) == 1
 
 
 def test_LOOM_and_REVERIE_offer_their_LIVE_ARMS_by_their_own_prefix(store):

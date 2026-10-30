@@ -46,6 +46,10 @@ from typing import Any
 from mind.becoming import OPINION_SENTENCE_FIELD
 from mind.belief import SENTENCE_FIELD as BELIEF_SENTENCE_FIELD
 from mind.belief import cell_sentence as belief_cell_sentence
+from mind.goals import ARCHIVE_MEMBER as GOALS_ARCHIVE
+from mind.goals import ITEMS_MEMBER as GOALS_ITEMS
+from mind.goals import SENTENCE_FIELD as GOAL_SENTENCE_FIELD
+from mind.goals import STATE as GOALS_STATE
 from mind.intentions import SENTENCE_FIELD as INTENTION_SENTENCE_FIELD
 from mind.preoccupation import SENTENCE_FIELD as PREOCCUPATION_SENTENCE_FIELD
 from mind.residents import KIND_FROM_FIELD as CURIOSITY_KIND_FROM_FIELD
@@ -158,13 +162,26 @@ MIND_DOMAINS: dict[str, dict[str, Any]] = {
                #: one rule, which is how `pcm_sec` happened.
                "sentence": belief_cell_sentence,
                "what": "what it takes to be so"},
-    #: `goals` and `interests` ARE GONE. Nothing in this store writes
-    #: `mind.goals` or `mind.interests` -- checked against every writer, and
-    #: `becoming.py:1445` says so in its own gap text ("no interests engine in
-    #: this slice"). What exists is gap PROSE inside
-    #: `state["mind.becoming"].gaps`, which is his words and not a list of
-    #: items. A whitelisted name that can never fill is worse than a 404: the
-    #: 404 names what exists, and the empty page implies a writer.
+    #: **TASK 324: `goals` IS BACK, BECAUSE IT HAS A WRITER.** The comment that
+    #: stood here said "nothing in this store writes `mind.goals` or
+    #: `mind.interests` ... a whitelisted name that can never fill is worse
+    #: than a 404", and it was right on both counts when task 112 B.5 removed
+    #: it. `mind/goals.py` is registered at ORDER 46 and writes
+    #: `state.mind.goals` on every pass and every live progress, so the name
+    #: now names a writer. **`interests` STAYS GONE** -- `becoming`'s own gap
+    #: text still reads "no interests engine in this slice" -- and the two were
+    #: removed together only because they were absent together.
+    #:
+    #: **IT IS THE ONLY DOMAIN WITH TWO CONTAINERS**, and the brief asked for
+    #: both: "the console's view lists active and archived goals". `also` is
+    #: read in `mind_domain` below; the active list comes first because that is
+    #: the question ("what is it working toward"), and each item carries its own
+    #: `status`, which `_text_shape` already promotes -- so a reader tells an
+    #: active goal from a paused one and from a `done` one off the item, not off
+    #: which list it came from.
+    "goals": {"key": GOALS_STATE, "items": GOALS_ITEMS, "also": GOALS_ARCHIVE,
+              "says": (GOAL_SENTENCE_FIELD,),
+              "what": "what it is working toward, and what it finished or let go"},
 }
 DOMAIN_NAMES = tuple(sorted(MIND_DOMAINS))
 
@@ -456,12 +473,36 @@ def mind_domain(store: Any, name: str, *, now: float | None = None,
             pairs = [(str(k), v) for k, v in raw.items()]
         elif isinstance(raw, list):
             pairs = [(None, v) for v in raw]
+        #: **TASK 324: A SECOND CONTAINER ON THE SAME ROW, declared by the spec
+        #: and not by this function.** `goals` is the only domain with one:
+        #: `state.mind.goals` carries `goals` (active and paused) and
+        #: `archived` (done and let go), and brief 324 asks the console to list
+        #: both. The ACTIVE list comes first because that is what the page is
+        #: asking, and every item carries its own `status`, so the join is on
+        #: the item and not on which list it arrived in.
+        #:
+        #: It extends `pairs` BEFORE the population is taken below, so `total`
+        #: counts both containers -- a population that counted one of two
+        #: containers would be a denominator narrower than its own page.
+        also = spec.get("also")
+        if also:
+            extra = body.get(also)
+            if isinstance(extra, dict):
+                pairs += [(str(k), v) for k, v in extra.items()]
+            elif isinstance(extra, list):
+                pairs += [(None, v) for v in extra]
         #: PRESENT-BUT-EMPTY IS NOT ABSENT, and the total must keep the two
         #: apart: a row carrying an empty container has a population of 0,
         #: which is a reading, and a row carrying no container at all has
         #: none, which is not. `pairs` is [] in both cases, so the
         #: discriminator is `raw`, not `pairs`.
-        population = len(pairs) if isinstance(raw, dict | list) else None
+        #: TASK 324: `also` counts toward the discriminator too. Without it a
+        #: row carrying `archived` and no `goals` would answer `total: None`
+        #: beside a non-empty page -- present-but-empty and absent kept apart
+        #: for one container and collapsed for the other.
+        present = isinstance(raw, dict | list) or (
+            bool(also) and isinstance(body.get(also), dict | list))
+        population = len(pairs) if present else None
         if pairs:
             said = spec.get("sentence")
             for item_key, item in pairs[:want]:

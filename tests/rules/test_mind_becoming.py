@@ -385,12 +385,21 @@ def test_the_faculties_this_slice_does_not_have_are_recorded_not_dropped(store):
     """[D1] "a failed dependency means 'run with what exists and record the
     gap'" -- and a faculty that was never built is the same case."""
     missing = set(becoming.RUN_ORDER) - becoming.IMPLEMENTED
+    #: `goals` and `curiosity` ARE built and are PEERS at ORDER 46 and 48, not
+    #: becoming's own children, so they stay in this set: `IMPLEMENTED` is
+    #: "the integrators becoming runs itself", which is what `resume_plan`
+    #: reads it as.
     assert missing == {"lived", "interests", "goals", "curiosity"}
     add_turn(store, "hello", at(14))
     becoming.nightly(store, ctx(Gateway(DIGEST)), DAY)
     gaps = becoming.load_row(store)["gaps"]
     assert missing <= set(gaps)
-    assert gaps["goals"].startswith("no goals engine")
+    #: **TASK 324: THE GOALS GAP IS ABOUT THE ROW AND NOT THE ENGINE.** It read
+    #: "no goals engine in this slice" for every night since task 18 and the
+    #: sentence was true; now the engine exists and this store has no goals row
+    #: yet, so the gap says THAT. With a row, there is no `goals` gap at all --
+    #: asserted in `tests/rules/test_324_the_robot_has_a_few_goals_of_its_own.py`.
+    assert gaps["goals"] == "no goals row yet"
 
 
 @pytest.mark.parametrize(

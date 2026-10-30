@@ -113,8 +113,18 @@ VALUE_ALONE_UNREACHABLE: set[str] = set()
 #: It is listed explicitly and not matched by a prefix, for 213's reason one
 #: line up: a source that can only be seen because somebody declared it is a
 #: source an instrument built over the declarations can read.
-NEEDS_PRESSURE = {"agenda:becoming", "agenda:expectation", "agenda:inner_life",
-                  "agenda:loom", "agenda:reverie"}
+#: **`agenda:goal` ARRIVES 2026-10-30 (task 324) AS A SIXTH MEMBER, AND LEVEL
+#: WITH `becoming` BY DECLARATION.** The seventh agenda writer is priced 6.0 --
+#: equal to `becoming`'s, because 6.1's sense of what the robot is working
+#: toward is the same register as 4.4's sense of what it is turning into -- so
+#: it lands in this set for the same reason `becoming` is in it: rung 4's floor
+#: is what no agenda origin at or below `ritual`'s 9.0 clears on a first
+#: offering. It is REACHABLE (absent from `VALUE_ALONE_UNREACHABLE`, which
+#: stays empty), so a goal the robot keeps being refused is eventually raised.
+#:
+#: Listed explicitly and not by prefix, for 213's reason above.
+NEEDS_PRESSURE = {"agenda:becoming", "agenda:expectation", "agenda:goal",
+                  "agenda:inner_life", "agenda:loom", "agenda:reverie"}
 
 
 
@@ -260,7 +270,7 @@ def test_the_value_table_every_source_against_the_floor_it_must_clear(store, cap
         "the set of sources that can never clear their own lowest rung's cost has "
         f"changed: {sorted(unreachable)} against the pinned "
         f"{sorted(VALUE_ALONE_UNREACHABLE)}")
-    #: AND THE THREE THAT NEED PRESSURE still do, which is what s7d's degeneracy clause
+    #: AND THE SIX THAT NEED PRESSURE still do, which is what s7d's degeneracy clause
     #: rests on: if one of them starts clearing on value alone, its measured time in
     #: `test_social_pressure.py` is the gain's and not the integral's.
     assert needs_pressure == NEEDS_PRESSURE, (

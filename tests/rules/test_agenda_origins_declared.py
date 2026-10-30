@@ -38,6 +38,7 @@ from mind.agenda import (
 )
 
 from mind import expectation as expectation_mod
+from mind import goals as goals_mod
 from mind import loom as loom_mod
 from mind import reverie as reverie_mod
 
@@ -101,10 +102,12 @@ def _item_origins() -> dict[str, set[str]]:
 #: the file that writes them. Keyed by file and not by bare name because the
 #: whole point of this walk is that a name means nothing without the thing it
 #: belongs to -- the `origin=`-in-four-files lesson in this module's docstring,
-#: applied to the resolver itself. TASK 311 added the second entry.
+#: applied to the resolver itself. TASK 311 added the second entry and TASK 324
+#: the third.
 NAMED_ORIGINS: dict[tuple[str, str], str] = {
     ("brain/mind_loop/inner_life.py", "SOURCE"): INNER_LIFE_SOURCE,
     ("mind/expectation.py", "ORIGIN"): expectation_mod.ORIGIN,
+    ("mind/goals.py", "ORIGIN"): goals_mod.ORIGIN,
 }
 
 
@@ -213,6 +216,11 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: different moments, so they are built separately and the count
         #: below says 2 on purpose.
         "expectation": ["mind/expectation.py"],
+        #: TASK 324: the seventh writer. ONE site, because the faculty offers
+        #: ONE item -- the focus goal -- and the focus pick is its own answer
+        #: to "which goal is alive right now"; a second site here would mean
+        #: the faculty had started deciding that twice.
+        "goal": ["mind/goals.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -222,7 +230,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     #: count first").
     assert {o: len(ss) for o, ss in found.items()} == {
         "becoming": 1, "intention": 1, "inner_life": 1,
-        "loom|reverie": 1, "ritual": 1, "expectation": 2}, found
+        "loom|reverie": 1, "ritual": 1, "expectation": 2, "goal": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".
