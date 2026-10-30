@@ -175,6 +175,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 1. 336: a row a turn caused carries the turn's key (334 finding 3: the addressing
    transition, the shadow decision row and `turn_dropped` carry `run_id`, and
    `turn_id` where known, so reads join by key, not by a two-second window).
+2. 337: a code land yields to a receipt it would void (before pushing, `--land`
+   refuses a CODE span against a peer's live receipt, naming the ref and its due
+   time, arming nothing; docs spans pass; incidents.md 2026-10-30).
 
 ## Open on Ryan
 
