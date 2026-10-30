@@ -296,3 +296,123 @@ first (`567f669d`; it unblocked more). `task-307` was rebased onto **`7cf2cae2`*
 and **RE-RECEIPTED on the union**, because a rebase bringing code voids the
 receipt before it: tree `0532a84f`'s green says nothing about a tree holding
 their six code paths. **Receipt 2: LIGHT, green** — the classifier's reason line unchanged, `RECEIPT end 2026-10-29T23:47:07Z sum-of-exits 0 over 2 gates: lint 0 test 0` on tree `83e7df3de79e0f32414196d46b6303fa034940d9`, dirty 0 both ends, **10,921 passed**, 16 skipped, 17 deselected, 1 xfailed (15 more tests than receipt 1: gx10-2's 306 arms arrived with the rebase). Pushed on that tree: **`3de152a8` is ON ORIGIN** at 23:47:46Z, base `7cf2cae2`, 17 paths, asserted by `merge-base --is-ancestor` after a fetch. Logs `bench/307/receipt-union.txt`, `test-union.log`, `gates307b.log`.
+
+## 10. PUBLISHED — the step line (2026-10-30T00:02:21Z restart)
+
+**Commit in force: `d50c3ddac317669c853ef8e5e9568d8bc4b40ef4`**; 307's code is
+`e8932870` and this file's last section landed at `6445e29e`, both asserted
+`git merge-base --is-ancestor <hash> origin/main` = YES after a fetch. Span
+from the dead child `0be721b14..d50c3dda`: 30 commits, 5 changed code paths,
+of which 307 owns `brain/src/brain/gateway_voice/tts.py` and
+`tests/rules/test_tts_connection_reuse.py`.
+
+**Quiet gate run BARE with `$?` captured and branched on**, never in a
+pipeline (`gate | grep && restart` tests grep): `python3 tools/quiet_gate.py
+--window-seconds 900` → **exit 0, OPEN on all five clauses** at 00:02:01.337Z.
+Clause 4 read the engine addresses out of `brain.env` and both answered 401.
+`tools/restart_ordered.py` exit 0: brain 00:02:26Z, the store socket
+**ANSWERED after 1.109 s** (2 probes), perception 00:02:28Z.
+
+**The children.** `brain.service` MainPID **356585 is the `uv` LAUNCHER**
+(`Name: uv`, 11 fds, 3 threads), not the brain; `pgrep -P 356585` resolves the
+real child **356588** (`.venv/bin/python3 .venv/bin/brain`), started
+00:02:26.827Z from `/proc/356588/stat`, and **every reading here is OF 356588**.
+Perception's child **356719** (started 00:02:28.557Z) is confirmed by its own
+`tick_started` row at 00:02:31.446Z, `writer='perception.tick'`, 1 row since
+its start against the dead child's at 2026-10-29T20:40:05.246Z.
+
+**307 IN FORCE.** `brain/src/brain/gateway_voice/__pycache__/tts.cpython-312.pyc`,
+mtime **00:02:26.885Z**, is **NEWER than brain.service's
+`ExecMainStartTimestamp`** (00:02:26 UTC) and newer than the child's own
+00:02:26.827Z start — it was compiled BY this child — and its pyc header's
+embedded source mtime and size equal the source's on disk (1793317774,
+113,312 bytes). The five `.pth` files in site-packages were sha256'd before
+and after the restart: **count 5 both times, all five digests identical**.
+Full table in results 305 section 13.
+
+**307's four new stamps: ABSENT, and the absence is the one this file
+predicted.** `t_connect_start_ms`, `t_connect_done_ms`, `t_send_headers_ms`,
+`t_response_headers_ms` ride the `tts_trace` ledger row's `clauses[]`
+(`TtsTrace.row`, `tts.py:806`; `ClauseMark.as_row`). Censused on the live store
+read-only (`?mode=ro`) by `json_extract(json,'$.event')='tts_trace'` — the path
+read at the writer, not guessed, the ledger having no `event` column:
+
+- **0 of 3,474** `tts_trace` rows all-time carry any of the four, each key
+  counted separately. That is the baseline absence the code comment asserts.
+- **0 rows since the brain child started** at 00:02:26.827Z; the newest
+  `tts_trace` row of any kind is 2026-10-29T21:36:30.188Z, the dead child's.
+
+**The hook is armed and only his speech is missing.** The stamps fire only
+while a trace is open (`tts.py:2256`: `extensions = None if
+current_trace.get() is None else {"trace": note_engine_trace}`), i.e. only with
+`BRAIN_TTS_TRACE=1`. Read from the running child 356588, that one name and
+only that name printed: **`BRAIN_TTS_TRACE=1`**. There are **0 rows in `turns`
+since the restart** and his last turn was 2026-10-29T21:34:09.403Z — he has
+been quiet 2 h 28 m. **What would produce the first one: a single reply the
+robot speaks.** The first `tts_trace` row after 00:02:26.827Z is the
+instrument; until it exists the fix is in force and unmeasured, and any reading
+that spans this publish is cut at the first row carrying the four keys.
+
+**`stt_source`, the first unit of real work: ABSENT**, same cause and same
+carrier family — 0 `turn_marks` rows (`source='gateway'`) since the restart,
+newest all-time 2026-10-29T21:36:30.187Z, newest with a non-null `stt_source`
+2026-10-29T21:34:09.300Z.
+
+**First minute, COUNTS and never lines**, from the unit's own log file
+(`brain.service:570` `StandardOutput=append:`, not the journal, which holds
+only 4 systemd lifecycle lines for this window), filtered on a parsed
+timestamp and never a string compare: brain 00:02:26.827Z..00:03:26.827Z =
+**297 lines, WARNING 5, ERROR 0**, CRITICAL 0 (3 `brain.body.gaze_relay`, 1
+`brain.mind_loop`, 1 `brain.boot_probes`). Perception
+00:02:28.557Z..00:03:28.557Z = 8 lines, **WARNING 0, ERROR 0**.
+
+**300's knob stays OFF** (no line from Ryan): `BRAIN_MIND_TASTE_VERDICTS`
+ABSENT from `/proc/356588/environ`, `/health` lists 20
+`mind.jobs.registered` without `mind_taste`.
+
+**Origin, the live tree, and which commit each one is.** Nothing was pushed
+for this publish but this step line; the live tree was already at `origin/main`
+when the task opened, so there was no pull to take.
+
+- **The commit the running child LOADED: `d50c3ddac317669c853ef8e5e9568d8bc4b40ef4`**
+  (on disk from the pull of 2026-10-29T23:58:33Z, the last pull before the
+  00:02:26Z restart). That is what the bytecode proof above is about.
+- **The commit the live tree READS now: `22dffe5b9bc906c3b0a3919e62e00f82787b8f5b`.**
+  Origin moved FOUR times under this one task — `7e2cef0f` (309's results and
+  `bench/309/`), `7ed83a44` (309 landed, 310 amended), `bcf8cdb79` (gx10-2's
+  306 receipt section, then 308) and `22dffe5b9` (308 landed) — and the live
+  tree was pulled forward each time by `git pull --ff-only` and nothing else.
+- **The gap between those two is not a pending publish.**
+  `git diff --name-only d50c3dda..22dffe5b9 | grep -vE '^(docs/|bench/)'`
+  returns exactly four paths: `tools/census.py`, `tools/window_cost.py`,
+  `tests/test_census.py`, `tests/test_window_cost.py`. A grep for
+  `import census|from census|import window_cost|from window_cost` across
+  `brain/src/`, `perception/src/` and `mind/src/` is **EMPTY**, and neither
+  unit file names them — so they are tools and tests, **in force at the pull**
+  and not at a restart, which is the same ruling 294 already took. 309's and
+  310's landings carry **zero** code paths at all. **No second restart was
+  taken, and none is owed**: `git diff --name-only d50c3dda..22dffe5b9` over
+  the five modules the restart put in force is empty, so they are
+  byte-identical and all five pyc headers were re-checked against the sources
+  now on disk (match True, five of five). 309's files and `bench/309/` were
+  never touched.
+
+**The push waited out a window rather than crossing it.** The record was ready
+at 00:11Z, when `tools/push_gate.sh --takes` reported `LIVE WINDOW
+refs/push-take/receipt-gx10-2-1793325183` (LIGHT, tree `c9dc6b46`, due
+2026-10-30T01:53:03Z). The docs-only route was run anyway to get the gate's own
+verdict rather than infer it, and **refused at exit 14** — "the other box's
+RECEIPT WINDOW is open" — with my local hold record reading `NO HOLD`, so the
+refusal came off origin's ref alone. The refusal text went to gx10-2 by bridge
+id. **Not crossed with `--cross-hold`.** One sleeping command waited it out;
+the ref went at **00:21:43Z**, before its ceiling and with no done-ref, and
+`--takes` then read `TAKES EMPTY` with no newer ref in its place.
+
+**A correction of my own, recorded because it happened.** The first draft of
+this step line was appended into gx10-1's **LIVE TREE**, which the live-tree
+rule forbids outright. It was caught before any commit: the three files were
+reverted by name with `git checkout --`, `git status` confirmed clean, and the
+work was redone in the worktree `/home/ryan/b305pub/wt` on branch
+`pub/305-306-307-gx10-1`. No commit was ever made in the live tree and nothing
+in force was touched, but the edit was made and the rule says never, not
+never-with-a-commit.

@@ -259,3 +259,127 @@ written green at 20:46:08Z, 631 tests over the span's own files.
 
 The hold line went to both sessions by bridge id once the unit was armed and
 the take ref was on origin, carrying the classifier's mode.
+
+## 13. PUBLISHED — the step line (2026-10-30T00:02:21Z restart)
+
+**Commit in force: `d50c3ddac317669c853ef8e5e9568d8bc4b40ef4`** (the live
+tree's pull of 23:58:33Z; span from the previous child `0be721b14..d50c3dda`,
+30 commits, 5 changed code paths). 305's own path is `mind/src/mind/nightly.py`
+— words only, no behaviour.
+
+**Quiet gate, run BARE with `$?` captured and branched on** (never in a
+pipeline): `python3 tools/quiet_gate.py --window-seconds 900`, **exit 0, OPEN
+on all five clauses** at 00:02:01.337Z. Clause 1 non-terminal 0; clause 2
+engine-side ERROR runs since serve 0; clause 3 Tier A `/v1/models` 200 at
+:18300 off its own argv; clause 4 STT/TTS 401 (answering) at the addresses in
+`brain.env`; clause 5 courtesy waived by default, his quiet **8,871.9 s**
+measured and printed. `git status` clean in the same call.
+
+**The restart**: `tools/restart_ordered.py`, exit 0 — brain restarted
+00:02:26Z, the store socket at `/run/user/1000/hexapod/store.sock` **ANSWERED
+after 1.109 s** (2 probes), then perception 00:02:28Z.
+
+**The children, and which pid each reading is OF.** `brain.service` MainPID
+**356585 is the `uv` LAUNCHER** (`Name: uv`, 11 fds, 3 threads); the real child
+is **356588** (`.venv/bin/python3 .venv/bin/brain`), started 00:02:26.827Z by
+`/proc/356588/stat`. `perception.service` MainPID 356683 is also `uv`; its real
+child is **356719**, started 00:02:28.557Z. Perception's new child is confirmed
+**by its own `tick_started` row** — `source='perception'`,
+`writer='perception.tick'`, ts **00:02:31.446Z**, 15 stages, decoder
+`nvimgcodec` 0.9.0 on the GPU; exactly **1** such row since 00:02:28.557Z and
+the one before it is the dead child's at 2026-10-29T20:40:05.246Z.
+
+**IN FORCE, not merely restarted.** Every changed module's
+`__pycache__/*.cpython-312.pyc` was read against **brain.service's own**
+`ExecMainStartTimestamp` (00:02:26 UTC; the child's own start 00:02:26.827Z)
+— all five belong to `brain.service`, and `perception/` imports no `mind`
+module, so perception owns none of them:
+
+| module | pyc mtime | vs child | pyc > src | pyc header's embedded src mtime+size |
+|---|---|---|---|---|
+| `brain/.../gateway_voice/tts.py` | 00:02:26.885Z | newer — compiled by this child | yes | MATCH (1793317774, 113312) |
+| `brain/.../mind_loop/loop.py` | 00:02:27.033Z | newer — compiled by this child | yes | MATCH (1793317774, 103929) |
+| `mind/src/mind/nightly.py` | 00:02:27.904Z | newer — compiled by this child | yes | MATCH (1793308258, 67110) |
+| `mind/src/mind/common.py` | 2026-10-29T23:53:24.670Z | **older than the child** | yes (src 23:49:34.482Z) | MATCH (1793317774, 26497) |
+| `mind/src/mind/taste.py` | 2026-10-29T23:53:24.704Z | **older than the child** | yes (src 23:49:34.483Z) | MATCH (1793317774, 30236) |
+
+The two older `.pyc` files are shown newer than their sources AND their
+headers' embedded source mtime and size are asserted equal to the source's on
+disk, which is the check CPython itself makes before reusing bytecode — so the
+bytecode this child loaded is this source's, not a stale compile. The five
+`.pth` files in `.venv/lib/python3.12/site-packages` were sha256'd before and
+after: **count 5 both times, all five digests identical** (`_editable_impl_body`,
+`_editable_impl_brain`, `_editable_impl_mind`, `_editable_impl_perception`,
+`_virtualenv`).
+
+**The boot's first minute, COUNTS and never lines**, read from the units' own
+log files (`StandardOutput=append:` at `brain.service:570` and
+`perception.service:256`, NOT the journal — the journal holds only 4
+systemd lifecycle lines per unit for this window), filtered by a parsed
+timestamp and not a string compare:
+- brain child 356588, 00:02:26.827Z..00:03:26.827Z: **297 lines, WARNING 5,
+  ERROR 0**, CRITICAL 0 (the 5 are 3 `brain.body.gaze_relay`, 1
+  `brain.mind_loop`, 1 `brain.boot_probes`).
+- perception child 356719, 00:02:28.557Z..00:03:28.557Z: **8 lines, WARNING 0,
+  ERROR 0**, CRITICAL 0.
+
+**`stt_source`, the first unit of real work: ABSENT.** Its carrier is the
+`turn_marks` ledger row (`source='gateway'`): **0 rows since the restart**,
+newest all-time 2026-10-29T21:36:30.187Z and newest carrying a non-null
+`stt_source` 2026-10-29T21:34:09.300Z. **0 rows in `turns` since the restart**
+and his last turn is 2026-10-29T21:34:09.403Z — he has been quiet 2 h 28 m, so
+the absence is no-reading, not a fault. **What would produce one: one spoken
+turn of his.**
+
+**300's knob stays OFF**, read from the running child and not from a brief or a
+default: `BRAIN_MIND_TASTE_VERDICTS` is **ABSENT** from `/proc/356588/environ`
+(that one name read, that one name printed), and `/health` on 356588 lists
+**20** `mind.jobs.registered` with `mind_taste` **not among them**. Ryan has
+not given the knob's line.
+
+**Origin, the live tree, and which commit each one is.** Nothing was pushed
+for this publish but this step line; the live tree was already at `origin/main`
+when the task opened, so there was no pull to take.
+
+- **The commit the running child LOADED: `d50c3ddac317669c853ef8e5e9568d8bc4b40ef4`**
+  (on disk from the pull of 2026-10-29T23:58:33Z, the last pull before the
+  00:02:26Z restart). That is what the bytecode proof above is about.
+- **The commit the live tree READS now: `22dffe5b9bc906c3b0a3919e62e00f82787b8f5b`.**
+  Origin moved FOUR times under this one task — `7e2cef0f` (309's results and
+  `bench/309/`), `7ed83a44` (309 landed, 310 amended), `bcf8cdb79` (gx10-2's
+  306 receipt section, then 308) and `22dffe5b9` (308 landed) — and the live
+  tree was pulled forward each time by `git pull --ff-only` and nothing else.
+- **The gap between those two is not a pending publish.**
+  `git diff --name-only d50c3dda..22dffe5b9 | grep -vE '^(docs/|bench/)'`
+  returns exactly four paths: `tools/census.py`, `tools/window_cost.py`,
+  `tests/test_census.py`, `tests/test_window_cost.py`. A grep for
+  `import census|from census|import window_cost|from window_cost` across
+  `brain/src/`, `perception/src/` and `mind/src/` is **EMPTY**, and neither
+  unit file names them — so they are tools and tests, **in force at the pull**
+  and not at a restart, which is the same ruling 294 already took. 309's and
+  310's landings carry **zero** code paths at all. **No second restart was
+  taken, and none is owed**: `git diff --name-only d50c3dda..22dffe5b9` over
+  the five modules the restart put in force is empty, so they are
+  byte-identical and all five pyc headers were re-checked against the sources
+  now on disk (match True, five of five). 309's files and `bench/309/` were
+  never touched.
+
+**The push waited out a window rather than crossing it.** The record was ready
+at 00:11Z, when `tools/push_gate.sh --takes` reported `LIVE WINDOW
+refs/push-take/receipt-gx10-2-1793325183` (LIGHT, tree `c9dc6b46`, due
+2026-10-30T01:53:03Z). The docs-only route was run anyway to get the gate's own
+verdict rather than infer it, and **refused at exit 14** — "the other box's
+RECEIPT WINDOW is open" — with my local hold record reading `NO HOLD`, so the
+refusal came off origin's ref alone. The refusal text went to gx10-2 by bridge
+id. **Not crossed with `--cross-hold`.** One sleeping command waited it out;
+the ref went at **00:21:43Z**, before its ceiling and with no done-ref, and
+`--takes` then read `TAKES EMPTY` with no newer ref in its place.
+
+**A correction of my own, recorded because it happened.** The first draft of
+this step line was appended into gx10-1's **LIVE TREE**, which the live-tree
+rule forbids outright. It was caught before any commit: the three files were
+reverted by name with `git checkout --`, `git status` confirmed clean, and the
+work was redone in the worktree `/home/ryan/b305pub/wt` on branch
+`pub/305-306-307-gx10-1`. No commit was ever made in the live tree and nothing
+in force was touched, but the edit was made and the rule says never, not
+never-with-a-commit.
