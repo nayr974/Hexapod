@@ -141,7 +141,9 @@ before arming" binds the brief, not the announce.
 
 1. 328: a falling edge belongs to the run that rose (the speaking writer ignores a
    falling edge from a socket that does not own the busy run; `skipped_foreign_run`).
-2. NEXT TO BRIEF: turn end to first heard (task 40's three `playback` fields, on
+2. 329: a spoken act waits ten seconds for his reply (decision 127; a glance
+   keeps four).
+3. NEXT TO BRIEF: turn end to first heard (task 40's three `playback` fields, on
    the wire since 2026-09-18 and OWED a brain reader by 321's table).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
@@ -151,6 +153,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 1. 323: a FULL receipt takes an outage only where the engine is (gx10-2's FULL
    receipts arm a restore timer for an outage they cannot take; `engine=skipped`).
+2. 330: the last thought, in one line, in the next prompt (decision 128: the pass
+   ends in a THOUGHT line; shown once in the tail as a thought of its own, not
+   said aloud; never a turn row).
 
 ## Open on Ryan
 

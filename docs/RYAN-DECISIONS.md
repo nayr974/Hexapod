@@ -18,6 +18,13 @@ each section.
 
 ## Answered
 
+### 127. The reply window after a spoken raise (his own session, 2026-10-30 15:53Z)
+
+**His words:** "Learning from your replies: four seconds for a reply is too short, make it 10 seconds." **Effect:** brief 329 (gx10-1, after 328): `SPOKEN_OUTCOME_WINDOW_S = 10.0` for every speech-end entry (the row, the decider's read and the reply branch alike); a glance keeps 4 s. Prose 3.4.
+
+### 128. The last internal thought in the next prompt (his own session, 2026-10-30 15:53Z)
+
+**His words:** "Can we include a very short summery of the last internal thought in the next reply prompt? I can appear woven in the conversation log as a distinct internal thought perhaps?" **The reading:** today nothing of a pass reaches the next turn but its effects on state and what it later says aloud. **Effect:** brief 330 (gx10-2, after 323): the pass closes with one THOUGHT line kept on its row and state; the prompt renders it once, in the tail before his words, as a distinct block "a thought of its own (not said aloud)" when newer than the last turn; never a `turns` row, so it is not history and not conversational recall. Prose 4.1.
 ### 126. The antennas move fast in the bid for attention (his own session, 2026-10-30 04:47Z)
 
 **His words:** "when the robot does it's bid for attention, it's antennas move very fast and don't seem to adhere to the speed limit we put in" **The reading:** the speed budget (145) caps head.yaw only; the antennas' `rate_limit` never binds; the bid's rung 1 emotion and the emotion specs drive the antennas unbounded. **Effect:** brief 319 (gx10-1, before 318): the two antenna channels join the budget at the head's own cap (one speed limit, his), the finite gestures leased as the head's are; body 0.8.11 to the Pi. A separate antenna number is his to set if the one cap reads wrong. **His verdict, 2026-10-30 ~07:47Z, in gx10-1's session, after the deploy and a power cycle:** "the motion looks natural and not too restrained". CLOSED at one cap; the second number is not wanted.

@@ -270,7 +270,10 @@ LIVE, gx10-1 publishes; the floor is PROVISIONAL until step 3's
 reproducibility run, which this box cannot make -- it has no decision
 service).
 
-**3.4 Motives and the agenda (L2).** Wants are candidates with a value in one
+**3.4 Motives and the agenda (L2).** A spoken act of the robot's own waits ten
+seconds after its speech ends for his reply, a glance four (Ryan, 2026-10-30,
+decision 127: "four seconds for a reply is too short, make it 10 seconds"; 329).
+Wants are candidates with a value in one
 cost unit: connection (from the needs), curiosity (a new object, a changed
 activity, an open question), an **agenda item** to raise, care (a long absence,
 a missed routine), an own activity to continue, rest. A candidate states its
@@ -387,7 +390,11 @@ self-limits without counting. (Before 2026-10-16 the inner life was built
 beside the gate: event triggers behind a restless floor, a 30-minute gap, six
 passes an hour, eight ideas a day and a two-minute silence after his voice,
 with the need itself zeroed at night; results 200 names each and the term that
-replaces it; briefs 201 and 202 are the move.) The pass runs on its own hidden
+replaces it; briefs 201 and 202 are the move.) A pass ends in one line of
+thought in the robot's own voice, and that line, when it is newer than the last
+turn, is shown once in the next turn's prompt as a thought of its own not said
+aloud, distinct from the conversation and never a turn of it (Ryan, 2026-10-30,
+decision 128; 330). The pass runs on its own hidden
 session with the full tool list (RYAN-DECISIONS 70; read-only is enforced where
 a tool would run, not by hiding the tool) and the memory, briefing and research
 tools. It reads what was said, what it noticed and what it feels, and produces
