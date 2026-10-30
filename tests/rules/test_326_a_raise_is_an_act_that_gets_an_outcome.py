@@ -19,7 +19,7 @@ KEY PRESENCE and never on `""`.
 **THE FOUR CLAUSES, AND THE ONE EACH ARM BELOW IS ABOUT.** (1) a DELIVERED
 rung-4/5 raise registers through `Answerer.register` as `initiated`, carrying
 the raise's `origin`; an undelivered one registers nothing. (2) the window opens
-at the SPEECH's END and not the act's start -- `OUTCOME_WINDOW_S` is 4 s, sized
+at the SPEECH's END and not the act's start -- the window was 4 s, sized
 for a glance, and a remark runs twenty, so an act-start window would score the
 robot's own talking as the answer; a `reply_cancelled` edge withdraws it. (3) a
 voice turn of HIS inside the window is positive whatever the attentive level
@@ -27,6 +27,12 @@ says. (4) nothing else moves.
 
 Each arm names the MUTATION that reds it, which is the only thing that makes a
 green here mean something.
+
+BRIEF 329 MOVED THE SPEECH-END WINDOW TO `rows.SPOKEN_OUTCOME_WINDOW_S`
+(10.0 s, Ryan's decision 127); a FRAME's is still `OUTCOME_WINDOW_S` at 4.0.
+Every arm below that advances past a speech end advances by the spoken one, and
+the frame arms by the frame's -- which is what keeps this file's rung-0/2
+byte-pin about a frame.
 """
 
 from __future__ import annotations
@@ -271,7 +277,7 @@ def test_a_DELIVERED_RUNG_4_RAISE_WITH_ORIGIN_loom_EARNS_ONE_OUTCOME_ROW(store):
 
     assert rig.speech_ends() is True
     assert rig.answerer.describe()["awaiting"] == 0
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     written = rig.score(attentive={"id:Ryan": True})
 
     assert len(written) == 1, written
@@ -377,7 +383,8 @@ def test_a_DELIVERED_RAISE_WITH_NO_RUN_ID_IS_NOT_REGISTERED():
 
 
 def test_the_WINDOW_DOES_NOT_OPEN_UNTIL_THE_RUN_S_SPEECH_ENDS(store):
-    """**`OUTCOME_WINDOW_S` IS 4 s AND A REMARK RUNS TWENTY.** A registration
+    """**THE WINDOW IS SHORTER THAN A REMARK AND A REMARK RUNS TWENTY.** A
+    registration
     made at the act would be scored four seconds into the robot's own sentence,
     reading its own talking as the answer.
 
@@ -399,7 +406,7 @@ def test_the_WINDOW_DOES_NOT_OPEN_UNTIL_THE_RUN_S_SPEECH_ENDS(store):
     #: The terminal lands. NOW the four seconds mean something.
     assert rig.speech_ends() is True
     assert rig.score(attentive={"id:Ryan": True}) == [], "the window is running"
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     written = rig.score(attentive={"id:Ryan": True})
     assert len(written) == 1
     assert written[0]["window_from"] == rows.OUTCOME_FROM_SPEECH_END
@@ -520,7 +527,7 @@ def test_THE_EDGE_MAY_LAND_BEFORE_THE_REGISTRATION_AND_THE_WINDOW_STILL_OPENS(st
     rig.raise_once("I keep thinking about that window.")
     assert rig.answerer.describe()["awaiting"] == 0
     assert rig.answerer.describe()["speech_end_opened"] == 1
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     written = rig.score(attentive={"id:Ryan": True})
     assert len(written) == 1
     assert written[0]["window_from"] == rows.OUTCOME_FROM_SPEECH_END
@@ -571,7 +578,7 @@ def test_THE_REAL_RESPONSE_DECIDER_DOES_NOT_CONSUME_AND_THE_REPLY_DECIDES(store)
     rig.raise_once("I keep thinking about that window.")
     assert rig.speech_ends() is True
     rig.his_turn("Oh, the one in the hallway.")
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     real = decide_mod.ResponseDecider(
         client=None, store=store,
         get=lambda name, default="": ("1" if name == decide_mod.KNOB_RESPONSE
@@ -603,7 +610,7 @@ def test_HIS_VOICE_TURN_INSIDE_THE_WINDOW_IS_POSITIVE_WHILE_THE_LEVEL_READS_INAT
     rig.raise_once("I keep thinking about that window.")
     assert rig.speech_ends() is True
     rig.his_turn("Oh, the one in the hallway.")
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
 
     #: THE LEVEL SAYS INATTENTIVE, and the level is what this overrides.
     assert bid_mod.verdict_for(attentive_after=False) == rows.OUTCOME_NEGATIVE
@@ -628,7 +635,7 @@ def test_a_ROLE_USER_ROW_THAT_IS_NOT_HIS_IS_NOT_A_REPLY(store):
     rig.raise_once("I keep thinking about that window.")
     assert rig.speech_ends() is True
     rig.his_turn("A thing the robot said to itself.", source="social")
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     written = rig.score(attentive={"id:Ryan": False})
     assert len(written) == 1
     assert written[0]["verdict"] == rows.OUTCOME_NEGATIVE
@@ -646,7 +653,7 @@ def test_NO_TURN_AND_AN_INATTENTIVE_LEVEL_SCORES_AS_TODAY_BY_LEVEL(store):
     rig = Rig(store)
     rig.raise_once("I keep thinking about that window.")
     assert rig.speech_ends() is True
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     written = rig.score(attentive={"id:Ryan": False})
     assert len(written) == 1
     assert written[0]["verdict"] == rows.OUTCOME_NEGATIVE
@@ -699,7 +706,7 @@ def test_THE_DECIDER_S_ANSWER_WINS_AND_THE_ROW_SAYS_SO(store, store2):
     rig.raise_once("I keep thinking about that window.")
     assert rig.speech_ends() is True
     rig.his_turn("Oh, the one in the hallway.")
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     decider = _Decider(rows.OUTCOME_NEGATIVE)
     written = rig.score(attentive={"id:Ryan": True}, decider=decider)
     assert len(written) == 1
@@ -715,7 +722,7 @@ def test_THE_DECIDER_S_ANSWER_WINS_AND_THE_ROW_SAYS_SO(store, store2):
     rig2.raise_once("Another thing.", origin="reverie")
     assert rig2.speech_ends() is True
     rig2.his_turn("Mm, go on.")
-    rig2.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig2.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     quiet = _Decider(None)
     row2 = rig2.score(attentive={"id:Ryan": False}, decider=quiet)[0]
     assert quiet.consumed == 0 and len(quiet.asked) == 1

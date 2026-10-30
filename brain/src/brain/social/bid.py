@@ -226,6 +226,20 @@ class _Waiting(NamedTuple):
     A pair would have let the word and the instant disagree -- the two-spellings
     fault in one tuple -- so they are set together at the one site that opens a
     window and never computed again.
+
+    **BRIEF 329 ADDS THE THIRD FIELD OF THAT SAME FACT: `window_s`.** The two
+    windows are no longer one number -- a spoken act waits
+    `rows.SPOKEN_OUTCOME_WINDOW_S` (10.0, decision 127) and a frame keeps
+    `rows.OUTCOME_WINDOW_S` (4.0) -- so "which window is this act's" is a
+    question with an answer per entry. It is set in the same breath as the word
+    and the instant, and `score`, `_utterances` and the decider's call all read
+    it off the entry: a module constant read at any of those three would be a
+    second spelling of this field, which is the fault this tuple was built
+    against, and the quiet form of it is a row that LABELS ten seconds of
+    evidence four.
+
+    NO DEFAULT, deliberately: a default would be right for one of the two
+    windows and silently wrong for the other.
     """
 
     deadline: float
@@ -233,6 +247,7 @@ class _Waiting(NamedTuple):
     posterior: str
     window_from: str
     from_ts: str
+    window_s: float
 
 
 class _Awaiting(NamedTuple):
@@ -629,9 +644,14 @@ class Answerer:
         """
         rid = str(run_id or "")
         if not rid:
+            #: **BRIEF 329: A FRAME KEEPS FOUR SECONDS.** Decision 127 is about
+            #: replies, and this branch is the one a glance, an emotion and a
+            #: composed act with no run take. Widening it would have changed
+            #: what 2,489 live rows' successors mean with no ruling behind it.
             self._pending.append(_Waiting(
                 self._clock() + rows.OUTCOME_WINDOW_S, act, posterior,
-                rows.OUTCOME_FROM_ACT, str(act.get("ts") or "")))
+                rows.OUTCOME_FROM_ACT, str(act.get("ts") or ""),
+                rows.OUTCOME_WINDOW_S))
             return
         #: THE EDGE MAY ALREADY HAVE LANDED. See `_ended_runs`: the registration
         #: and the falling edge are produced by two different awaits and the
@@ -723,9 +743,15 @@ class Answerer:
         if reason == SPEAKING_REASON_CANCELLED:
             self.speech_end_withdrawn += 1
             return False
+        #: **BRIEF 329: TEN SECONDS, AND IT IS RYAN'S OWN RULING.** Decision
+        #: 127, his words: "Learning from your replies: four seconds for a reply
+        #: is too short, make it 10 seconds." This is the one site that opens a
+        #: SPEECH-END window, so it is the one site that names the constant --
+        #: the row's label and the window's read both come off the entry.
         self._pending.append(_Waiting(
-            self._clock() + rows.OUTCOME_WINDOW_S, act, posterior,
-            rows.OUTCOME_FROM_SPEECH_END, _iso(self._wall())))
+            self._clock() + rows.SPOKEN_OUTCOME_WINDOW_S, act, posterior,
+            rows.OUTCOME_FROM_SPEECH_END, _iso(self._wall()),
+            rows.SPOKEN_OUTCOME_WINDOW_S))
         self.speech_end_opened += 1
         return True
 
@@ -819,7 +845,13 @@ class Answerer:
                 try:
                     verdict = decider.verdict(
                         act, live_verdict=verdict,
-                        window_s=rows.OUTCOME_WINDOW_S, at=self._wall(),
+                        #: BRIEF 329: THE ENTRY'S WINDOW AND NOT THE MODULE'S.
+                        #: Reached only by the fallback inside `verdict` (the
+                        #: production path reads `window`), and a wrong span
+                        #: here would be a second answer to "which window is
+                        #: this act's" sitting one branch away from the right
+                        #: one.
+                        window_s=entry.window_s, at=self._wall(),
                         session_id=self._session_id, window=window)
                 except Exception:  # noqa: BLE001 - an opinion never costs a row
                     log.warning("bid: the response decider raised", exc_info=True)
@@ -897,7 +929,12 @@ class Answerer:
             row = outcome_row(
                 ts=_iso(self._wall()), act=act.get("why") or "", kind=act["kind"],
                 rung=act["rung"], who=who, verdict=verdict,
-                level=level, window_s=rows.OUTCOME_WINDOW_S, posterior=posterior,
+                #: BRIEF 329: **THE WINDOW THIS ROW WAS ACTUALLY SCORED
+                #: OVER**, off the entry: 10.0 for a spoken act (decision 127)
+                #: and 4.0 for a frame. A constant read here would be the
+                #: label-not-the-arithmetic fault at the one field a census of
+                #: the two populations depends on.
+                level=level, window_s=entry.window_s, posterior=posterior,
                 #: BRIEF 325: **FROM THE ACT ROW, WHICH CARRIED IT FROM THE
                 #: DECISION.** `act` here is the `act_row` dict this answerer
                 #: registered, not a row fetched back out of the ledger, so this
@@ -934,6 +971,12 @@ class Answerer:
         speech and for a frame is the act's own `ts`. `_Waiting` set the word and
         the instant together, so neither this nor D2 computes one.
 
+        **AND THE SPAN IS THE ENTRY's TOO** (brief 329): 10 s from a speech
+        end (decision 127, "four seconds for a reply is too short, make it 10
+        seconds") and 4 s from a frame. The read and the row's `window_s` come
+        off the same field, so a row can never label a window this read did
+        not take.
+
         **THE SESSION IS THE ANSWERER'S**, which owns it (`app.py` passes
         `cfg.session_id`), for the reason the response decider gives at its own
         read: a second copy would be a second source of truth for the one field
@@ -950,7 +993,7 @@ class Answerer:
 
             return first_utterance_in_window(
                 self._store, session_id=self._session_id,
-                after_ts=entry.from_ts, window_s=rows.OUTCOME_WINDOW_S)
+                after_ts=entry.from_ts, window_s=entry.window_s)
         except Exception:  # noqa: BLE001 - an unreadable store is a blind read
             log.warning("bid: the window's turns could not be read", exc_info=True)
             return "", 0
@@ -1101,7 +1144,16 @@ class Answerer:
                 #: row, and a day of one reads nothing like a day of the other.
                 "speech_end_closed": self.speech_end_closed,
                 "speech_end_abandoned": self.speech_end_abandoned,
-                "verdict_by_reply": self.verdict_by_reply}
+                "verdict_by_reply": self.verdict_by_reply,
+                #: BRIEF 329: **BOTH WINDOWS, BY NAME, IN ONE GET.** A knob's
+                #: state is read from the running child and never from a brief
+                #: (CLAUDE.md, EVIDENCE), and a constant that decides how long
+                #: the robot waits for his answer is no different. Named in
+                #: pairs because one key would leave a reader of a
+                #: `window_s: 4.0` row unable to tell a FRAME from a remark on
+                #: a box that does not have this landing.
+                "spoken_window_s": rows.SPOKEN_OUTCOME_WINDOW_S,
+                "frame_window_s": rows.OUTCOME_WINDOW_S}
 
 
 __all__ = [

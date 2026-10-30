@@ -1278,7 +1278,30 @@ OUTCOME_VERDICT_BYS: tuple[str, ...] = (OUTCOME_BY_REPLY, OUTCOME_BY_LEVEL,
 #: evidence about how he received it.
 AWAIT_SPEECH_END_S = 180.0
 #: How long after a delivered act its outcome is read, on the LEVEL.
+#:
+#: **THIS IS THE FRAME'S WINDOW SINCE BRIEF 329 AND IT IS STILL 4.0.** A rung 0
+#: to 3 act is sent and it is over, so the act and the end of the act are one
+#: instant, and a turn of his four seconds after a GLANCE is him talking rather
+#: than him answering (`bid.score`'s own precedence note). Decision 127 is about
+#: replies; see `SPOKEN_OUTCOME_WINDOW_S`.
 OUTCOME_WINDOW_S = 4.0
+#: **BRIEF 329: HOW LONG A SPOKEN ACT WAITS FOR HIS REPLY.**
+#:
+#: RYAN, DECISION 127, HIS OWN WORDS: "Learning from your replies: four seconds
+#: for a reply is too short, make it 10 seconds."
+#:
+#: Used for every SPEECH-END entry -- the registration's due instant, the row's
+#: `window_s`, and the one `_WindowRead` 327 hands to the decider and to the
+#: reply branch alike -- and for nothing else. The number it replaced was
+#: `OUTCOME_WINDOW_S`, which `bid.register`'s own note says was sized for a
+#: glance, so the window a remark was scored over had never had a ruling of its
+#: own behind it.
+#:
+#: IT IS NOT THE NO-AUDIO ABANDON. `AWAIT_SPEECH_END_S` (180 s) bounds a
+#: registration whose speech never ENDED and writes no row; this bounds a
+#: window that is open. The two are read together often enough that the
+#: distinction is written at both.
+SPOKEN_OUTCOME_WINDOW_S = 10.0
 
 #: TASK 166: how many TICKS an act may wait for the response decider's answer
 #: before its posterior is scored on the live verdict anyway.
@@ -1520,6 +1543,8 @@ __all__ = [
     "OUTCOME_POSITIVE",
     "OUTCOME_VERDICTS",
     "OUTCOME_WINDOW_S",
+    #: BRIEF 329: the frame's window above, the spoken act's here.
+    "SPOKEN_OUTCOME_WINDOW_S",
     "OUTCOME_WINDOW_FROMS",
     "OUTCOME_FROM_ACT",
     "OUTCOME_FROM_SPEECH_END",

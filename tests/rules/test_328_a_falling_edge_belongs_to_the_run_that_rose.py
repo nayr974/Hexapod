@@ -285,7 +285,7 @@ def test_THE_OWNING_SOCKETS_DRAIN_OPENS_THE_WINDOW_AFTER_A_FOREIGN_CLOSE(store):
     assert writer.ended_fired == 1 and writer.skipped_unchanged == 0
     assert writer.describe()["skipped_foreign_run"] == 1
 
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     written = rig.score(attentive={"id:Ryan": True})
     assert len(written) == 1, "the raise earns its row"
     assert written[0]["window_from"] == rows.OUTCOME_FROM_SPEECH_END

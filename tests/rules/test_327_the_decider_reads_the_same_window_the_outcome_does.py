@@ -183,18 +183,24 @@ class Rig327(Rig):
 
 @contextlib.contextmanager
 def _reads_recorded():
-    """Record every `after_ts` the PRODUCTION reader is called with, in order.
+    """Record every call the PRODUCTION reader is given, in order, WHOLE.
 
     It wraps `decide.first_utterance_in_window` itself rather than counting a
     double's calls, so what it reports is what the production path did -- and
     the list is the instrument: a length of 2 is the two-reads fault and a
-    wrong element is the two-starts one, told apart by the same reading.
+    wrong `after_ts` is the two-starts one, told apart by the same reading.
+
+    **BRIEF 329 WIDENED IT FROM THE START TO THE WHOLE CALL.** It recorded
+    `after_ts` alone, which is the only argument 327 moved; 329 moves the SPAN
+    as well, and a recorder that keeps one argument cannot see a read taken
+    over the wrong window from the right instant. The entries are the kwargs
+    dicts, so this file's own arms read `c["after_ts"]`.
     """
     real = decide_mod.first_utterance_in_window
-    calls: list[str] = []
+    calls: list[dict] = []
 
     def counted(store_, **kw):
-        calls.append(str(kw["after_ts"]))
+        calls.append(dict(kw))
         return real(store_, **kw)
 
     decide_mod.first_utterance_in_window = counted
@@ -236,7 +242,7 @@ def test_A_REMARK_HIS_REPLY_LANDS_IN_IS_CONSUMED_BY_THE_REAL_DECIDER(store):
 
     decider = rig.real_decider(probs=ENGAGED)
     assert max(ENGAGED.values()) > decider.min_p(), "the answer must clear the floor"
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     written = rig.score(attentive={"id:Ryan": False}, decider=decider)
 
     assert len(written) == 1
@@ -271,11 +277,11 @@ def test_ONE_READ_OF_HIS_UTTERANCES_PER_ACT_WITH_ONE_START(store, store2):
 
     with _reads_recorded() as calls:
         decider = rig.real_decider(probs=ENGAGED)
-        rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+        rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
         written = rig.score(attentive={"id:Ryan": False}, decider=decider)
 
     assert len(written) == 1
-    assert calls == [entry_from_ts], \
+    assert [c["after_ts"] for c in calls] == [entry_from_ts], \
         f"one read from the entry's start, got {calls} (act ts {act_ts})"
 
     #: ---- AND WHERE BOTH CONSUMERS RUN, WHICH IS WHERE THE SHARING SHOWS.
@@ -293,12 +299,13 @@ def test_ONE_READ_OF_HIS_UTTERANCES_PER_ACT_WITH_ONE_START(store, store2):
     entry2 = rig2.answerer._pending[-1].from_ts
     with _reads_recorded() as calls2:
         quiet = rig2.real_decider()
-        rig2.advance(rows.OUTCOME_WINDOW_S + 0.1)
+        rig2.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
         row2 = rig2.score(attentive={"id:Ryan": False}, decider=quiet)[0]
     assert quiet.asked == 1 and quiet.consumed == 0 and quiet.rows == 1
     assert row2["verdict_by"] == rows.OUTCOME_BY_REPLY, \
         "the reply branch has to have run, or the sharing is untested"
-    assert calls2 == [entry2], f"two consumers, one read; got {calls2}"
+    assert [c["after_ts"] for c in calls2] == [entry2], \
+        f"two consumers, one read; got {calls2}"
 
 
 def test_A_FRAME_IS_READ_FROM_ITS_OWN_ts_AND_ITS_ROW_IS_UNCHANGED(store, store2):
@@ -343,7 +350,7 @@ def test_A_FRAME_IS_READ_FROM_ITS_OWN_ts_AND_ITS_ROW_IS_UNCHANGED(store, store2)
         decider = rig.real_decider(probs=ENGAGED)
         rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
         written = rig.score(attentive={"id:Ryan": True}, decider=decider)
-    assert calls == [str(act["ts"])], \
+    assert [c["after_ts"] for c in calls] == [str(act["ts"])], \
         f"a frame must be read from its own ts, got {calls}"
     assert decider.no_utterance == 1 and decider.consumed == 0
 
@@ -383,7 +390,7 @@ def test_A_FRAME_IS_READ_FROM_ITS_OWN_ts_AND_ITS_ROW_IS_UNCHANGED(store, store2)
         decider2 = live.real_decider(probs=ENGAGED)
         live.advance(rows.OUTCOME_WINDOW_S + 0.1)
         row2 = live.score(attentive={"id:Ryan": False}, decider=decider2)[0]
-    assert calls2 == [str(act2["ts"])], calls2
+    assert [c["after_ts"] for c in calls2] == [str(act2["ts"])], calls2
     assert decider2.consumed == 1
     assert row2["window_from"] == rows.OUTCOME_FROM_ACT
     assert row2["verdict_by"] == rows.OUTCOME_BY_DECIDER
@@ -569,7 +576,7 @@ def test_A_SOCKET_THAT_GOES_AWAY_MID_REPLY_WRITES_socket_closed(store):
     assert counts["speech_end_closed"] == 1
     assert counts["speech_end_withdrawn"] == 0, "the two words are DISJOINT"
     assert counts["speech_end_opened"] == 0 and counts["awaiting"] == 0
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     assert rig.score(attentive={"id:Ryan": True}) == []
     assert rig.outcomes() == [], "no sound reached him, so no row"
 
@@ -599,7 +606,7 @@ def test_socket_closed_WITHDRAWS_EXACTLY_AS_reply_cancelled_DOES(store, store2):
     assert (barged["speech_end_closed"], barged["speech_end_withdrawn"]) == (0, 1)
 
     for rig in (closed_rig, barged_rig):
-        rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+        rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
         assert rig.score(attentive={"id:Ryan": True}) == []
         assert rig.outcomes() == []
 
@@ -712,7 +719,7 @@ def test_THE_DECIDER_S_FIVE_COUNTERS_KEEP_THEIR_MEANINGS(store):
     gaps = rig.gaps()
     assert gaps["his_after_speech_end"] < 0.0, gaps
     decider = rig.real_decider()
-    rig.advance(rows.OUTCOME_WINDOW_S + 0.1)
+    rig.advance(rows.SPOKEN_OUTCOME_WINDOW_S + 0.1)
     row = rig.score(attentive={"id:Ryan": True}, decider=decider)[0]
     assert decider.no_utterance == 1
     assert decider.asked == 0 and decider.consumed == 0
