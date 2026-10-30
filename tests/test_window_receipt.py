@@ -29,6 +29,7 @@ three days going straight to `four_gates.sh` instead.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -133,6 +134,18 @@ case "$*" in
       printf 'NEXT                        LEFT      LAST PASSED UNIT\n'
       printf 'Mon 2026-10-19 15:05:00 UTC 1h 5min   n/a  n/a    hexapod-tier-a-restore.timer\n'
     fi ;;
+  #: 323: `ActiveState` PER NAMED UNIT, which is how the engine-skipped close
+  #: finds a phantom restore unit. `WR_FAILED_UNITS` is a space-separated list
+  #: of unit names that read `failed`; EVERY OTHER NAME READS `inactive`,
+  #: including one that does not exist -- which is what real `systemctl show`
+  #: answers for an unknown unit, and the reason the sweep cannot be written
+  #: against an exit code.
+  *"show -p ActiveState"*)
+    _u="${!#}"
+    case " ${WR_FAILED_UNITS:-} " in
+      *" $_u "*) printf 'failed\n' ;;
+      *)         printf 'inactive\n' ;;
+    esac ;;
 esac
 exit 0
 '''
@@ -601,44 +614,47 @@ def stop_line(out: str) -> str:
 def test_A_000_BECAUSE_STOPPED_AND_A_000_BECAUSE_ABSENT_DO_NOT_READ_ALIKE(box):
     """**THE CLAUSE WHOSE SUBJECT IS ABSENT, in the line a receipt is read by.**
 
-    `window_receipt.sh` stops `qwen38-flash` unconditionally under FULL and then
-    logs `state $(docker inspect ...) TierA=... (expect 000)`. On a box where the
-    container DOES NOT EXIST -- gx10-2 today -- `docker inspect` writes to stderr
-    and exits 1, so the capture is empty and the line reads
-    `state  TierA=000 (expect 000)`: the verdict words are IDENTICAL and the only
-    tell is a collapsed space a reader does not see. A receipt that took no
-    outage at all and a receipt that stopped the engine publish the same
-    sentence.
+    `window_receipt.sh` stopped `qwen38-flash` unconditionally under FULL and
+    then logged `state $(docker inspect ...) TierA=... (expect 000)`. On a box
+    where the container DOES NOT EXIST -- gx10-2 -- `docker inspect` writes to
+    stderr and exits 1, so the capture was empty and the line read
+    `state  TierA=000 (expect 000)`: the verdict words were IDENTICAL and the
+    only tell was a collapsed space a reader does not see.
 
-    **THE LOAD-BEARING ASSERTIONS ARE THE TWO NAMING ONES, not the inequality.**
-    The two lines already DIFFER before the fix (one carries `exited`), so an arm
-    asserting only `absent != stopped` is green under the unfixed subject -- a
-    green-first arm, indistinguishable from one that cannot fail. What is absent
-    before the fix is a word the ABSENT line says about itself, and that is what
-    is asserted first.
+    **323 MOVED THIS ARM'S SUBJECT AND NOT ITS PROPERTY.** 251 made the two
+    cases read differently in the stop line; 323 stops there being a stop at
+    all where the container is absent -- because the words "nothing was
+    stopped and this receipt took NO outage" were printed by a receipt that
+    had nonetheless armed a restore timer and would publish `engine=3`. So the
+    discriminating line is now the engine-presence reading taken BEFORE the
+    stop, and the property asserted is the one this arm was always about: a
+    receipt that stopped the robot's engine and a receipt that stopped nothing
+    must not publish the same sentence.
     """
     _, stopped_out = box("--window-minutes", "70", "--engine-outage", "tier-a",
                          WR_MODE="FULL", WR_MODE_RC="1")
     _, absent_out = box("--window-minutes", "70", "--engine-outage", "tier-a",
                         WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1")
-    stopped, absent = stop_line(stopped_out), stop_line(absent_out)
 
-    #: (1) THE ABSENT LINE SAYS SO, IN ITSELF.
-    assert "NO SUCH CONTAINER" in absent, (
-        "a receipt on a box without qwen38-flash still prints a line a reader "
-        f"quotes as an outage taken:\n  {absent}")
+    #: (1) THE ABSENT RUN SAYS SO, IN ITSELF, AND HAS NO STOP LINE TO MISREAD.
+    absent = engine_line(absent_out)
+    assert "NO SUCH CONTAINER" in absent, absent
     assert "qwen38-flash" in absent, absent
-    #: and it does NOT keep the verdict phrase that means "the engine this
-    #: receipt stopped answered 000": the denominator belongs IN the verdict.
-    assert "(expect 000)" not in absent, (
-        "the ABSENT case still carries the STOPPED case's verdict phrase, so a "
-        f"reader quoting it reads an outage that never happened:\n  {absent}")
+    assert [ln for ln in absent_out.splitlines()
+            if " stop at " in ln and "TierA=" in ln] == [], (
+        "the absent run still prints a stop/state line, so there is still a "
+        "sentence about a stop that did not happen:\n" + absent_out)
+    assert "(expect 000)" not in absent_out, (
+        "the ABSENT run still carries the STOPPED case's verdict phrase, so a "
+        "reader quoting it reads an outage that never happened:\n" + absent_out)
 
-    #: (2) THE STOPPED LINE STILL SAYS WHAT IT ALWAYS SAID, positively: a fix
+    #: (2) THE STOPPED RUN STILL SAYS WHAT IT ALWAYS SAID, positively: a fix
     #: that made both cases unreadable would satisfy (1) alone.
+    stopped = stop_line(stopped_out)
     assert "exited" in stopped, stopped
     assert "expect 000" in stopped, stopped
     assert "NO SUCH CONTAINER" not in stopped, stopped
+    assert "not on this box" not in stopped_out, stopped_out
 
     #: (3) and only now, the inequality -- recorded as the weakest of the three.
     assert " ".join(absent.split()) != " ".join(stopped.split()), (absent, stopped)
@@ -646,50 +662,58 @@ def test_A_000_BECAUSE_STOPPED_AND_A_000_BECAUSE_ABSENT_DO_NOT_READ_ALIKE(box):
 
 def test_NO_DOCKER_AND_NO_CONTAINER_ARE_TWO_READINGS_AND_NOT_ONE(box):
     """**THE ABSENT BRANCH ITSELF HAD TWO SUBJECTS**, which is the same fault
-    one level down from the one this item fixes.
+    one level down from the one 251 fixed.
 
     gx10-2 measured its own box rather than agreeing with the wording: `command
     -v docker` RESOLVES there and only the CONTAINER is missing. A line saying
     "no such container" where docker is gone -- or the reverse -- is a
     conflation a later reader ACTS on, by installing something that is already
-    installed or by hunting a container on a box with no daemon. The existing
-    `four_gates.sh` message, "(no docker, or no such container: ...)", conflates
-    exactly these two and this branch is not allowed to inherit it.
+    installed or by hunting a container on a box with no daemon.
 
     Driven by REMOVING the stub from `PATH`, because `PATH` is replaced with
     the stub directory alone: that is the only way to reach the branch's real
     discriminator rather than a flag the stub itself reads.
+
+    **323: the discriminator moved from the stop line to the presence read**,
+    for the reason the arm above gives, and the distinction had to travel with
+    it rather than be collapsed on the way.
     """
     (box.bindir / "docker").unlink()
     rc, out = box("--window-minutes", "70", "--engine-outage", "tier-a",
                   WR_MODE="FULL", WR_MODE_RC="1")
-    line = stop_line(out)
+    assert rc == 0, out
+    line = engine_line(out)
     assert "NO DOCKER ON THIS BOX" in line, line
     assert "NO SUCH CONTAINER" not in line, (
         "a box with no docker must not be reported as a box whose CONTAINER is "
         "missing: that is the conflation this arm exists for\n" + line)
-    assert "(expect 000)" not in line, (
+    assert "(expect 000)" not in out, (
         "the satisfied-clause wording must not appear where nothing was "
-        "stopped\n" + line)
-    assert "NO ENGINE HERE" in line, line
+        "stopped\n" + out)
+    #: AND NOTHING WAS ARMED OR STOPPED, which is 323's half: the old subject
+    #: printed these words with the restore timer already armed behind them.
+    assert _calls(box.calls(), "systemd-run") == [], "\n".join(box.calls())
+    assert _calls(box.calls(), "docker stop") == [], "\n".join(box.calls())
 
 
 def test_THE_TELL_IS_NOT_A_COLLAPSED_SPACE(box):
     """**The fault's exact mechanism, pinned so a revert cannot pass quietly.**
 
-    Strip every run of whitespace out of both lines -- which is what a reader
+    Strip every run of whitespace out of the line -- which is what a reader
     pasting into a message, a terminal re-wrapping, or `_flat()` all do -- and
-    the ABSENT line must STILL name its own case. Before the fix the empty
+    the ABSENT reading must STILL name its own case. Before 251 the empty
     `state` field was the entire difference in the absent direction, and it is
-    the one difference that does not survive being read by a human.
+    the one difference that does not survive being read by a human. Since 323
+    the reading lives on the presence line, which is taken before anything is
+    armed or stopped.
     """
     _, absent_out = box("--window-minutes", "70", "--engine-outage", "tier-a",
                         WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1")
-    flat = _flat(stop_line(absent_out))
+    flat = _flat(engine_line(absent_out))
     assert "NO SUCH CONTAINER" in flat, flat
     #: and the line states the consequence, not only the condition: what the
-    #: 000 means here is that nothing was stopped, which is the denominator.
-    assert "nothing was stopped" in flat.lower(), flat
+    #: absence MEANS here is that no outage was taken, which is the denominator.
+    assert "no outage taken" in flat, flat
 
 
 # ------------------------- 251: the wrapper declares the outage it performs
@@ -1827,3 +1851,273 @@ def test_LIGHT_IS_PRE_CHECKED_TOO(box):
     assert rc == 98, out
     assert "NOT CERTIFIED" in out, out
     assert _calls(box.calls(), "four_gates.sh") == [], box.calls()
+
+
+# ===================================================================== 323
+# **A FULL RECEIPT TAKES AN OUTAGE ONLY WHERE THE ENGINE IS.**
+#
+# THE FACT, measured on gx10-2 2026-10-30 (receipt gates313a and the two before
+# it): a FULL receipt here declared a Tier A outage it cannot take. The log read
+# `NO SUCH CONTAINER qwen38-flash on this box ... TierA=000 ... this receipt took
+# NO outage`, `start_engine` returned rc=3 for the same reason, the green run
+# reported `engine=3`, and `hexapod-tier-a-restore.timer` was left ARMED.
+#
+# **AND THE PHANTOM TIMER FIRES.** Deliberately let fire on 2026-10-30 at
+# 02:04:29 PDT:
+#
+#   Started hexapod-tier-a-restore.service - /usr/bin/docker start qwen38-flash.
+#   docker: Error response from daemon: No such container: qwen38-flash
+#   Main process exited, code=exited, status=1/FAILURE
+#   Failed with result 'exit-code'
+#
+# `ActiveState=failed`, `Result=exit-code`, `ExecMainStatus=1`, and three FULL
+# receipts in one day left three of them sitting in `systemctl --user --failed`,
+# where the next reader takes them for a real engine failure on this box. The
+# before-state is kept at `~/bench-archive/323/before-state.txt`.
+#
+# **THREE STATES WHERE THERE ARE THREE, AND THIS IS THE WHOLE CAUTION.** An
+# ABSENT engine, a PRESENT engine stopped and restored, and a PRESENT engine that
+# failed to restore are not two cases. `engine=skipped`, `engine=0` and
+# `engine=<N>` must be distinguishable from each other, and collapsing the first
+# into either of the others is how this shipped. The absence is asserted FROM THE
+# BOX -- `docker inspect` resolving or not -- and never from a hostname.
+#
+# gx10-1's FULL receipts DO take a real outage with a real engine, and the arms
+# below pin the PRESENT side as hard as the ABSENT one: the asymmetry is the
+# point, since the same code runs on both boxes and only one has an outage to
+# take.
+
+
+def engine_line(out: str) -> str:
+    """The ONE line the brief names, found by its own words.
+
+    A closed count with its denominator, like `stop_line`: two of these would
+    mean the decision was printed twice and the arm says so.
+    """
+    hits = [ln for ln in out.splitlines()
+            if "engine: not on this box, no outage taken" in ln]
+    assert len(hits) == 1, (
+        f"expected exactly one engine-skipped line, got {len(hits)}:\n" + out)
+    return hits[0]
+
+
+def done_line(out: str) -> str:
+    hits = [ln for ln in out.splitlines() if "######## DONE (mode=" in ln]
+    assert len(hits) == 1, (
+        f"expected exactly one DONE line, got {len(hits)}:\n" + out)
+    return hits[0]
+
+
+def test_323_A_FULL_RECEIPT_WITHOUT_THE_ENGINE_TAKES_NO_OUTAGE_AND_ARMS_NO_TIMER(box):
+    """**THE DEFECT, DRIVEN THROUGH THE ENTRY POINT.**
+
+    The assertion that matters is on the `systemd-run` stub's CALL LIST, and it
+    is that the list is EMPTY: a receipt that arms nothing cannot leave a
+    phantom restore unit behind, and nothing else in this file can witness that.
+    An arm checking only the printed words would be green over a subject that
+    still armed the timer and merely stopped saying so.
+    """
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1")
+    assert rc == 0, out
+    lines = box.calls()
+    assert lines, "no stub was called at all -- this arm's denominator is empty"
+
+    #: (1) NO TIMER. The effect, not the sentence.
+    assert _calls(lines, "systemd-run") == [], (
+        "a FULL receipt on a box with no engine ARMED THE RESTORE TIMER; that "
+        "timer fires `docker start qwen38-flash` against a container that has "
+        "never existed here and leaves a FAILED unit behind:\n" + "\n".join(lines))
+    #: (2) NOTHING WAS STOPPED, and not even attempted: the decision is taken
+    #: BEFORE the stop now, where 251 decided it after.
+    assert _calls(lines, "docker stop") == [], "\n".join(lines)
+    #: (3) NOTHING WAS STARTED either -- `start_engine` is the half that
+    #: returned rc=3 and put `engine=3` in the green run's verdict.
+    assert _calls(lines, "docker start") == [], "\n".join(lines)
+    #: (4) THE ONE LINE THE BRIEF NAMES, verbatim.
+    assert "engine: not on this box, no outage taken" in engine_line(out)
+    #: (5) and the word, which is neither 0 nor 3.
+    assert "engine=skipped" in done_line(out), done_line(out)
+    #: (6) THE GATES STILL RAN: this is a receipt that skipped an outage, not a
+    #: receipt that refused. A subject that exited early would satisfy 1-5.
+    assert _calls(lines, "four_gates.sh") != [], "\n".join(lines)
+
+
+def test_323_WITH_THE_CONTAINER_PRESENT_THE_TIMER_IS_ARMED_AND_THE_ENGINE_STOPPED(box):
+    """**THE COMPLEMENT, WHICH IS gx10-1, AND IT MUST NOT WEAKEN.**
+
+    The same receipt code runs on a box with an engine and a box without one.
+    The narrowing above is the kind whose complement goes unwritten, and the
+    complement here is the robot's own engine: a change that stopped arming the
+    timer where the engine IS present is the 62-hour outage.
+    """
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 0, out
+    lines = box.calls()
+    arm = _one(lines, "systemd-run ")
+    stop = _one(lines, "docker stop ")
+    assert arm < stop, "\n".join(lines)
+    assert "/usr/bin/docker start qwen38-flash" in lines[arm], lines[arm]
+    assert "GUARD ARMED" in out and "TIER A OUTAGE START" in out
+    #: AND THE SKIP WORD IS NOWHERE NEAR THIS PATH.
+    assert "engine: not on this box" not in out, out
+    assert "engine=0" in done_line(out), done_line(out)
+
+
+def test_323_THE_THREE_ENGINE_STATES_ARE_THREE_DISTINCT_WORDS(box, tmp_path: Path):
+    """**THREE STATES WHERE THERE ARE THREE** -- the caution this brief is inside.
+
+    * ABSENT: nothing was stopped, so nothing was restored -> `engine=skipped`
+    * PRESENT, stopped, confirmed up -> `engine=0`
+    * PRESENT, stopped, NOT confirmed up -> `engine=<N>`, here 6 (the blind
+      log reader of 274 step 0a, which is a reading about the READER)
+
+    Driven as three runs and compared as three VALUES, because the fault was a
+    collapse: `engine=3` was printed on this box for an engine that was never
+    there, which is the third state wearing the second's clothes.
+    """
+    _, absent = box(WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1")
+    _, present_ok = box(WR_MODE="FULL", WR_MODE_RC="1")
+    logs = _log(tmp_path, "blind323.log",
+                ("2026-10-19T09:00:00.000000000Z", SERVE_TEXT))
+    _, present_bad = box(WR_MODE="FULL", WR_MODE_RC="1",
+                         WR_STARTED_AT="2026-10-19T12:00:00.000000000Z",
+                         WR_LOG_FILE=logs)
+
+    def word(out: str) -> str:
+        return done_line(out).split("engine=")[1].rstrip(") ")
+
+    got = (word(absent), word(present_ok), word(present_bad))
+    assert got == ("skipped", "0", "6"), got
+    assert len(set(got)) == 3, got
+    #: AND THE SKIP WORD IS NOT A NUMBER, so no reader can sum it, compare it
+    #: against 0, or quote it as an exit status.
+    assert not word(absent).isdigit(), word(absent)
+
+
+def test_323_THE_ENGINE_SKIPPED_CLOSE_RESETS_THE_PHANTOM_RESTORE_UNIT(box):
+    """**AMENDMENT ITEM 5: the standing false alarm is swept, NAMED and COUNTED.**
+
+    Three FULL receipts on 2026-10-30 left three failed
+    `hexapod-tier-a-restore.service` units in `systemctl --user --failed`. The
+    fix above stops making new ones; this sweeps the ones already there, so the
+    landing's own first FULL receipt on gx10-2 ends with none.
+    """
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1",
+                  WR_FAILED_UNITS="hexapod-tier-a-restore.service")
+    assert rc == 0, out
+    lines = box.calls()
+    resets = [ln for ln in lines
+              if ln.startswith("systemctl ") and "reset-failed" in ln]
+    assert any("hexapod-tier-a-restore.service" in ln for ln in resets), (
+        "the engine-skipped close did not reset-failed the phantom restore "
+        "unit:\n" + "\n".join(lines))
+    #: NAMED AND COUNTED IN THE STEP LINE, because "swept some units" is the
+    #: same sentence whether one or none were found.
+    flat = _flat(out)
+    assert "hexapod-tier-a-restore.service" in flat, out
+    assert "reset-failed 1" in flat, (
+        "the step line does not carry the COUNT of what it swept:\n" + out)
+
+
+def test_323_THE_SWEEP_FINDING_NOTHING_SAYS_SO_AND_IS_NOT_A_SILENT_PASS(box):
+    """A zero is a reading, and an absent line is not a zero.
+
+    With no phantom unit on the box the close must still print its step line
+    with a 0, so a sweep that silently stopped looking is legible.
+    """
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1")
+    assert rc == 0, out
+    assert "reset-failed 0" in _flat(out), out
+
+
+def test_323_THE_SWEEP_TOUCHES_ONLY_THE_RESTORE_UNIT_AND_ONLY_BY_NAME(box):
+    """**THE BOX HAS OTHER FAILED UNITS AND THEY ARE NOT THIS RECEIPT'S.**
+
+    Measured on gx10-2 2026-10-30T14:09Z before a line of this was written:
+    `systemctl --user --failed` listed THREE units --
+    `hexapod-tier-a-restore.service`, `hexapod-nightly-receipt.service` and
+    `update-notifier-crash.service`. A sweep written as a blanket
+    `reset-failed` would have erased two failures that are somebody's evidence,
+    which is the stop-by-pattern rule one subsystem over.
+    """
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1", WR_NO_CONTAINER="1",
+                  WR_FAILED_UNITS=("hexapod-tier-a-restore.service "
+                                   "hexapod-nightly-receipt.service "
+                                   "update-notifier-crash.service"))
+    assert rc == 0, out
+    resets = [ln for ln in box.calls()
+              if ln.startswith("systemctl ") and "reset-failed" in ln]
+    assert resets, "nothing was reset at all"
+    for ln in resets:
+        assert "hexapod-tier-a-restore." in ln, (
+            "the sweep reset a unit that is not the receipt's restore guard:\n"
+            + "\n".join(resets))
+    assert "reset-failed 1" in _flat(out), out
+
+
+def test_323_THE_ENGINE_PRESENT_PATH_TAKES_NO_SWEEP_AT_ITS_CLOSE(box):
+    """**ITS ABSENCE ON THE ENGINE-PRESENT BRANCH, and the discriminator is
+    WHERE the call sits -- not whether one exists.**
+
+    `arm_guard` has always run `systemctl --user reset-failed <guard>.service`
+    BEFORE arming, so an arm asserting "no reset-failed anywhere" would be red
+    on the correct subject. The sweep is a step of the CLOSE: on the
+    engine-present path every `reset-failed` recorded must precede the stop,
+    and the close's own step line must be absent.
+    """
+    rc, out = box(WR_MODE="FULL", WR_MODE_RC="1",
+                  WR_FAILED_UNITS="hexapod-tier-a-restore.service")
+    assert rc == 0, out
+    lines = box.calls()
+    stop = _one(lines, "docker stop ")
+    late = [i for i, ln in enumerate(lines)
+            if i > stop and ln.startswith("systemctl ") and "reset-failed" in ln]
+    assert late == [], (
+        "a reset-failed ran AFTER the stop on the engine-present path, so the "
+        "engine-skipped close's sweep is reachable where the engine is real:\n"
+        + "\n".join(lines))
+    assert "engine-skipped close" not in out, out
+
+
+def test_323_THE_ENGINE_NAME_IS_THE_ONE_THE_LIVE_ARGV_TOOL_RESOLVES():
+    """**THE NAME HAS THREE SPELLERS AND THEY ARE HELD EQUAL BY THIS ARM.**
+
+    `tools/quiet_gate.py`'s `DEFAULT_CONTAINER` is the name the live-argv read
+    resolves (`read_engine_argv` asks `docker inspect` for that container's own
+    `Path` and `Args`); `tools/four_gates.sh` maps the `tier-a` token to it; and
+    this wrapper decides the outage by inspecting it. A rename of one is caught
+    here rather than by a receipt that silently reads an absent engine on the
+    box that has one -- the same arrangement `brain/row_keys.py` and
+    `perception/row_keys.py` are held in.
+    """
+    wrapper = re.search(r"^ENGINE_NAME=(\S+)$", TOOL.read_text(), re.M)
+    assert wrapper, "tools/window_receipt.sh has no ENGINE_NAME assignment"
+    live = re.search(r'^DEFAULT_CONTAINER = "([^"]+)"$',
+                     (REPO / "tools/quiet_gate.py").read_text(), re.M)
+    assert live, "tools/quiet_gate.py has no DEFAULT_CONTAINER"
+    gates = re.search(r'tier-a\|tiera\)\s*_name="([^"]+)"',
+                      (REPO / "tools/four_gates.sh").read_text())
+    assert gates, "tools/four_gates.sh no longer maps tier-a to a container"
+    assert wrapper.group(1) == live.group(1) == gates.group(1), (
+        wrapper.group(1), live.group(1), gates.group(1))
+
+
+def test_323_THE_DECISION_IS_READ_FROM_THE_BOX_AND_NOT_FROM_A_HOSTNAME():
+    """**A SOURCE ARM, because the wrong implementation is the plausible one.**
+
+    "gx10-2 has no engine" is true today and is not the subject: the subject is
+    whether `docker inspect` resolves. A receipt keyed on a hostname reads
+    wrongly the day a container is created here, and reads wrongly on gx10-1 the
+    day its own container is recreated under another name.
+    """
+    code = [ln for ln in TOOL.read_text().splitlines()
+            if not ln.lstrip().startswith("#")]
+    for word in ("hostname", "uname -n", "gx10-1", "gx10-2", "HOSTNAME"):
+        assert not any(word in ln for ln in code), (
+            f"{word!r} appears in an executable line of the wrapper; the engine's "
+            "presence is a reading of the box, never of its name:\n"
+            + "\n".join(ln for ln in code if word in ln))
+    #: AND THE READING EXISTS, positively: an arm that only forbids a spelling
+    #: is green over a subject that reads nothing at all.
+    assert any("ENGINE_HERE=yes" in ln for ln in code), \
+        "nothing in the wrapper ever decides the engine IS here"

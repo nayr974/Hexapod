@@ -2594,3 +2594,72 @@ def test_312c_wait_TIMING_OUT_SAYS_SO_AND_IS_NOT_A_GREEN(box):
     rc, out = box("--wait", "--unit", "t312", "--log", str(log), "--timeout", "1")
     assert rc == 18, out
     assert "NO NOTICE" in out, out
+
+
+# ===================================================================== 323
+# **THE CARRIER READS THE SAME DECISION THE RECEIPT TOOK.**
+#
+# This file's own comment at the verdict read spells the receipt's terminal line
+# as `######## DONE (mode=<m> four_gates=<N> engine=<N>)`, and from 323 the
+# engine field is a WORD on a box with no engine: `skipped`. A reader that
+# assumes a number there reads nothing, and the absence of a reading is exactly
+# what let three failed restore units accumulate unremarked on gx10-2.
+#
+# `green` stays keyed on `four_gates=` alone, which this arm pins: a skipped
+# engine is not a red receipt, and a receipt whose outage never happened is
+# pushable.
+
+SKIPPED_LOG = "######## DONE (mode=FULL four_gates=0 engine=skipped)\n"
+
+
+def test_323_THE_END_REPORTS_THE_ENGINE_WORD_IT_READ(box):
+    log = box.archive / "323" / "e323.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text(SKIPPED_LOG)
+    rc, _ = box("--end", "--unit", "e323", "--log", str(log), "--take-ref", "none",
+                SERVICE_RESULT="success", EXIT_CODE="exited")
+    assert rc == 0
+    text = log.read_text()
+    assert "ENGINE skipped" in text, (
+        "the carrier did not report the engine decision it was handed:\n" + text)
+    assert "DONE" in text, text
+
+
+def test_323_A_SKIPPED_ENGINE_IS_STILL_A_GREEN_RECEIPT(box):
+    """A receipt that took no outage because there is no engine here is green
+    on its gates and must be pushed, not re-run. `green` is a verdict about the
+    GATES; reading the engine field into it would have made every gx10-2 FULL
+    receipt unpushable."""
+    rc, _log = _ended(box, log_body=SKIPPED_LOG)
+    assert rc == 0
+    argv = box.gate_argv()
+    assert "--restamp-window" in argv, argv
+    assert "--release-window" not in argv, argv
+
+
+def test_323_THE_NOTICE_NAMES_THE_ENGINE_DECISION(box):
+    log = box.archive / "323" / "n323.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    notice = box.archive / "323" / "n323.log.notice"
+    log.write_text(SKIPPED_LOG)
+    rc, _ = box("--end", "--unit", "n323", "--log", str(log),
+                "--take-ref", "none", "--notice-file", str(notice),
+                SERVICE_RESULT="success", EXIT_CODE="exited")
+    assert rc == 0
+    text = notice.read_text()
+    assert "GREEN" in text, text
+    assert "engine" in text and "skipped" in text, (
+        "the wakeup does not say which engine decision the receipt took, so a "
+        "reader cannot tell a skipped outage from a confirmed one:\n" + text)
+
+
+def test_323_A_NUMERIC_ENGINE_FIELD_IS_STILL_READ(box):
+    """The complement: gx10-1's receipts carry `engine=0` and `engine=6`, and a
+    reader built for the new word must not stop reading the old number."""
+    log = box.archive / "323" / "num323.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("######## DONE (mode=FULL four_gates=0 engine=6)\n")
+    rc, _ = box("--end", "--unit", "num323", "--log", str(log),
+                "--take-ref", "none", SERVICE_RESULT="success", EXIT_CODE="exited")
+    assert rc == 0
+    assert "ENGINE 6" in log.read_text(), log.read_text()

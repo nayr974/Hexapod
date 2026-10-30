@@ -273,6 +273,16 @@ shift 3 2>/dev/null || shift $#
 #: starting", on the box that stops the robot's engine).
 GRID_ARGS=("$@")
 GUARD=hexapod-tier-a-restore
+#: ======================= THE ENGINE'S NAME, ONE SPELLING IN THIS FILE (323)
+#: The name the LIVE ARGV read resolves: `tools/quiet_gate.py`'s
+#: `DEFAULT_CONTAINER`, which `read_engine_argv` hands to `docker inspect` to
+#: get the engine's own `Path`/`Args` and from them Tier A's port.
+#: `tools/four_gates.sh` maps its `tier-a` token to the same literal. Three
+#: spellers, held equal by `tests/test_window_receipt.py` -- the arrangement
+#: `brain/row_keys.py` and `perception/row_keys.py` are in (CLAUDE.md) -- so a
+#: rename reds a test instead of silently reading an absent engine on the box
+#: that has one.
+ENGINE_NAME=qwen38-flash
 #: ============= THE SERVE-LINE READ'S BOUND (274 step 0a), CHOSEN BY MEASUREMENT
 #: **THE READER IS NOT MONOTONIC IN N, SO "GROW N UNTIL IT COVERS THE START" IS
 #: UNSOUND.** Measured on gx10-1 2026-10-25 against the live `qwen38-flash`
@@ -617,6 +627,51 @@ arm_guard() {
 }
 disarm_guard() { systemctl --user stop "$GUARD.timer" 2>/dev/null; log "guard disarmed (clean finish)"; }
 
+#: ============ 323 AMENDMENT: THE PHANTOM RESTORE UNIT, SWEPT WHERE IT CANNOT
+#: HAVE A SUBJECT
+#:
+#: **THE TIMER DID NOT JUST SIT THERE: IT FIRED.** Measured on gx10-2, let fire
+#: deliberately so this would be behaviour and not a guess --
+#: `hexapod-tier-a-restore.service` at 2026-10-30 02:04:29 PDT ran
+#: `/usr/bin/docker start qwen38-flash`, got "No such container", exited 1, and
+#: sat `ActiveState=failed Result=exit-code ExecMainStatus=1`. Three FULL
+#: receipts in one day left three of them in `systemctl --user --failed`, where
+#: the next reader takes them for a real engine failure on this box -- exactly
+#: the wrong conclusion, since nothing was ever stopped here.
+#:
+#: The fix above stops making new ones. This sweeps the ones already made, and
+#: it runs ONLY on the engine-skipped branch: a leftover on a box WITH an engine
+#: is the one thing standing between that box and a dead engine (the 62-hour
+#: outage), and clearing it there is the fault the guard exists to prevent.
+#:
+#: **BY NAME, NEVER BY PATTERN, AND NEVER AS A BLANKET `reset-failed`.** gx10-2
+#: carried THREE failed user units at 2026-10-30T14:09Z -- this one,
+#: `hexapod-nightly-receipt.service` and `update-notifier-crash.service` -- and
+#: the other two are somebody's evidence. Two named units are read with
+#: `show -p ActiveState`, which answers `inactive` for a unit that does not
+#: exist, so the sweep needs no exit code to interpret and cannot widen.
+#:
+#: COUNTED AND NAMED IN THE STEP LINE, including the zero: "swept the restore
+#: units" is the same sentence whether one was found or none, and a sweep that
+#: silently stopped looking would read as a clean box.
+sweep_phantom_restore() {
+  local u st swept=0 found=""
+  for u in "$GUARD.service" "$GUARD.timer"; do
+    st=$(systemctl --user show -p ActiveState --value "$u" 2>/dev/null)
+    if [ "$st" = failed ]; then
+      found="${found:+$found }$u"
+      systemctl --user reset-failed "$u" 2>/dev/null
+      swept=$(( swept + 1 ))
+    fi
+  done
+  log "  engine-skipped close: reset-failed $swept phantom restore unit(s): ${found:-<none failed; $GUARD.service and $GUARD.timer both read ActiveState != failed>}"
+  if [ "$swept" -gt 0 ]; then
+    log "  each was an earlier receipt's \`docker start $ENGINE_NAME\` against a container that"
+    log "  has never resolved on this box; left in \`systemctl --user --failed\` it reads as a"
+    log "  real engine failure here. Only $GUARD.* was touched, by name."
+  fi
+}
+
 start_engine() {
   log "docker start qwen38-flash"
   docker start qwen38-flash >/dev/null 2>&1
@@ -813,6 +868,57 @@ WHEAD=$(git -C "$W" rev-parse HEAD)
 log "######## tree $WTREE HEAD $WHEAD dirty $(git -C "$W" status --porcelain | wc -l)"
 for o in 30 180 400; do log "  clock SOURCE before: test-clock.$o.log $(stat -c %y /tmp/test-clock.$o.log 2>/dev/null | cut -d. -f1)"; done
 
+#: ============== THE ENGINE'S PRESENCE, READ FROM THE BOX (323) ==============
+#: **A FULL RECEIPT TAKES AN OUTAGE ONLY WHERE THE ENGINE IS.** Until today the
+#: outage was a function of `$MODE` ALONE, so on gx10-2 -- where
+#: `docker inspect qwen38-flash` has never resolved -- every FULL receipt
+#: declared a Tier A outage it could not take: the stop line read
+#: `NO SUCH CONTAINER ... TierA=000 ... this receipt took NO outage`,
+#: `start_engine` returned rc=3 for the same reason, the green run published
+#: `engine=3`, and the restore timer was ARMED over a stop that never happened.
+#: A declared state with no subject, plus a standing false alarm that FIRES
+#: (see `sweep_phantom_restore`).
+#:
+#: **THE SUBJECT IS `docker inspect`, NOT THE HOSTNAME.** "gx10-2 has no
+#: engine" is true today and is not the question; a receipt keyed on a box's
+#: NAME reads wrongly the day a container is created here, and wrongly on
+#: gx10-1 the day its own is recreated under another name. So the decision is a
+#: READING, taken here, once, above every branch that depends on it.
+#:
+#: **AND IT IS TAKEN BEFORE ANYTHING IS ARMED OR STOPPED**, for the reason the
+#: pre-check gate is: the cheap question comes first, so an absent engine costs
+#: nothing rather than being discovered by `start_engine` on the way out.
+#:
+#: TWO ABSENCES, KEPT APART (251's finding, one level along): `command -v
+#: docker` RESOLVES on gx10-2 and only the CONTAINER is missing. A reader told
+#: "no such container" on a box with no daemon hunts a container; one told "no
+#: docker" on gx10-2 installs what is already installed. The discriminator is
+#: read on its own line, never through a pipe, and THREE readings are captured
+#: before a word is printed -- the `command -v`, the inspect's exit, and the
+#: status text -- because an unchecked `$(...)` cannot report ABSENT.
+ENGINE_HERE=no
+ENGINE_WHY=""
+_eng_docker=yes; command -v docker >/dev/null 2>&1 || _eng_docker=no
+if [ "$_eng_docker" = no ]; then
+  ENGINE_WHY="NO DOCKER ON THIS BOX (command -v docker found nothing), so $ENGINE_NAME was never read here"
+else
+  _eng_st=""; _eng_rc=0
+  _eng_st=$(docker inspect "$ENGINE_NAME" --format '{{.State.Status}}' 2>/dev/null) || _eng_rc=$?
+  if [ "$_eng_rc" -ne 0 ] || [ -z "$_eng_st" ]; then
+    ENGINE_WHY="docker IS present and there is NO SUCH CONTAINER $ENGINE_NAME here (docker inspect rc=$_eng_rc, status text empty)"
+  else
+    ENGINE_HERE=yes
+    ENGINE_WHY="docker inspect resolves $ENGINE_NAME on this box (status $_eng_st)"
+  fi
+fi
+log "######## engine presence: $ENGINE_HERE -- $ENGINE_WHY"
+#: **ONE WRITER, EVERY READER DOWNSTREAM.** `$MODE = FULL` is no longer the
+#: question any later branch asks about the outage; `$OUTAGE_TAKEN` is, and it
+#: is set in the one branch that performs the stop. A second condition that
+#: could drift apart from the stop is how a FULL run loses the half bound to
+#: it, which is the same argument the arm/stop `if` rests on.
+OUTAGE_TAKEN=no
+
 #: ============================================ THE OUTAGE, CONDITIONAL (193/6)
 #: **THE TWO CASES ARE WRITTEN OUT SEPARATELY AND NEITHER FALLS THROUGH THE
 #: OTHER.** THE GUARD'S ROLE, stated because it is the easy thing to get wrong:
@@ -835,7 +941,12 @@ for o in 30 180 400; do log "  clock SOURCE before: test-clock.$o.log $(stat -c 
 #: dead engine; a LIGHT run cancelling a window it knows nothing about would be
 #: the fault that guard was written to prevent. LIGHT touches the guard in
 #: neither direction.
-if [ "$MODE" = FULL ]; then
+#: **THE CONDITION IS THE MODE *AND* THE BOX** (323). Both halves are
+#: necessary and neither is sufficient: a LIGHT span has no replay arm to keep
+#: off the GPU, and a FULL span on a box with no container has nothing to take
+#: away. Written as one `if` with the three outcomes as three branches, none
+#: falling through another.
+if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ]; then
   #: ============== 251 AMENDMENT ITEM 3: THE BRANCH THAT STOPS IT DECLARES IT
   #:
   #: **`GRID_ARGS` WAS INITIALISED FROM THE OPERATOR'S ARGV AT `:150` AND NEVER
@@ -940,19 +1051,46 @@ if [ "$MODE" = FULL ]; then
   #: this branch is not allowed to inherit that. `command -v docker` is the
   #: discriminator and it is read on its own line, never through a pipe.
   _have_docker=yes; command -v docker >/dev/null 2>&1 || _have_docker=no
+  #: **THESE TWO ABSENCE ARMS HAVE A NEW SUBJECT SINCE 323, AND IT IS NOT
+  #: "THIS BOX HAS NO ENGINE".** The presence read above is what decides that,
+  #: and this branch is only entered where it answered YES -- so an absence
+  #: HERE means the container resolved minutes ago and does not now: it was
+  #: removed, renamed or the daemon went away UNDER this receipt. That is a
+  #: rarer and quite different reading from the one these words used to carry,
+  #: and it is stated rather than deleted, because a stop whose subject
+  #: vanished mid-receipt is a thing a reader must be told about by name.
   if [ "$_have_docker" = no ]; then
-    log "  stop at $STOP_TS; state NO DOCKER ON THIS BOX (command -v docker found nothing; docker stop rc=$_stop_rc); TierA=$_tier -- 000 HERE MEANS NO ENGINE HERE: nothing was stopped and this receipt took NO outage"
+    log "  stop at $STOP_TS; state DOCKER WENT AWAY UNDER THIS RECEIPT (the presence read above resolved $ENGINE_NAME and command -v docker now finds nothing; docker stop rc=$_stop_rc); TierA=$_tier -- THE STOP'S SUBJECT CHANGED MID-RECEIPT: what this window took away is UNMEASURED, not zero"
   elif [ "$_st_rc" -ne 0 ] || [ -z "$_st" ]; then
-    log "  stop at $STOP_TS; state NO SUCH CONTAINER qwen38-flash on this box (docker IS present; docker stop rc=$_stop_rc, docker inspect rc=$_st_rc, status empty); TierA=$_tier -- 000 HERE MEANS ABSENT: nothing was stopped and this receipt took NO outage"
+    log "  stop at $STOP_TS; state CONTAINER GONE UNDER THIS RECEIPT (the presence read above resolved $ENGINE_NAME and docker, which IS still present, no longer does; docker stop rc=$_stop_rc, docker inspect rc=$_st_rc, status empty); TierA=$_tier -- THE STOP'S SUBJECT CHANGED MID-RECEIPT: removed or renamed since the read, so what this window took away is UNMEASURED, not zero"
   else
-    log "  stop at $STOP_TS; state $_st (qwen38-flash present on this box, stopped by this receipt: docker stop rc=$_stop_rc, docker inspect rc=0); TierA=$_tier (expect 000)"
+    log "  stop at $STOP_TS; state $_st ($ENGINE_NAME present on this box, stopped by this receipt: docker stop rc=$_stop_rc, docker inspect rc=0); TierA=$_tier (expect 000)"
   fi
+  #: SET HERE AND NOWHERE ELSE: after the stop, in the stop's own branch.
+  OUTAGE_TAKEN=yes
+elif [ "$MODE" = FULL ]; then
+  #: ===== 323: FULL, AND THERE IS NO ENGINE HERE. THE THIRD STATE, AND A WORD.
+  #: **ONE LINE, carrying its own subject.** The receipt's own rule is that the
+  #: denominator goes IN the verdict line, because the reader quotes ONE line:
+  #: `engine=skipped` with the `docker inspect` reading beside it cannot be
+  #: read as an engine that failed, and `engine=3` could.
+  log "engine: not on this box, no outage taken -- $ENGINE_WHY"
+  log "  NOTHING WAS ARMED, STOPPED OR STARTED. No restore timer: the timer exists only"
+  log "  to undo a stop, and an armed one with no stop behind it is the false alarm this"
+  log "  item removes -- it FIRED on this box at 2026-10-30 02:04:29 PDT and left a"
+  log "  FAILED unit (see sweep_phantom_restore). No outage is declared to the gates"
+  log "  either: the branch that performs the stop is the branch that declares it (251),"
+  log "  and this branch performs none."
+  log "  THIS IS NOT A LIGHT RECEIPT: the span classifies $MODE and gets FULL's five"
+  log "  gates. Only the engine step is skipped, and only because its subject is absent."
 else
   log "######## NO TIER A OUTAGE -- this span classifies $MODE"
   log "  The engine is NOT stopped, the restore guard is NOT armed, and no window opens."
   log "  There is nothing to restore because nothing is being taken away; the guard is"
   log "  armed by the same branch that does the stopping, so a FULL run cannot lose it."
   log "  pre-state above is the engine's state for the whole of this receipt."
+  log "  (engine presence read above: $ENGINE_HERE -- a LIGHT receipt does not depend on"
+  log "  it, and touches a guard left armed by a previous FULL run in NEITHER direction.)"
 fi
 
 #: THE RECOVERY IS ALSO CONDITIONAL. `start_engine` here exists to undo the
@@ -968,7 +1106,7 @@ if ! cd "$W"; then
   #: guard is deliberately NOT disarmed on this path even on rc 0: this exit is
   #: an abort, not a clean finish, and a redundant `docker start` against a
   #: running container is harmless where a cancelled timer is a 62-hour outage.
-  if [ "$MODE" = FULL ]; then
+  if [ "$OUTAGE_TAKEN" = yes ]; then
     start_engine; _crc=$?
     log "  restore attempted on the way out: start_engine rc=$_crc"
     if [ "$_crc" -eq 6 ]; then
@@ -978,7 +1116,7 @@ if ! cd "$W"; then
       log "  the guard is left armed regardless: this is an abort, not a clean finish."
     fi
   else
-    log "  (nothing was stopped, so nothing to restore)"
+    log "  (nothing was stopped, so nothing to restore -- mode=$MODE, engine here=$ENGINE_HERE)"
   fi
   exit 90
 fi
@@ -995,7 +1133,11 @@ export PYTHONPATH
 #: THE LABEL FOLLOWS THE FACT. "engine down" was unconditional, and on a
 #: LIGHT run it would have been a line claiming an outage this receipt did
 #: not take -- prose that sets a later reader's published claim.
-if [ "$MODE" = FULL ]; then log "######## four gates, engine down"
+#: **AND THE LABEL HAS THREE FACTS TO FOLLOW SINCE 323**, because "ENGINE UP"
+#: over a box that has no engine is the same clause-with-no-subject one layer
+#: up: nothing here is up, down, or measured.
+if [ "$OUTAGE_TAKEN" = yes ]; then log "######## four gates, engine down"
+elif [ "$MODE" = FULL ]; then log "######## four gates, NO ENGINE ON THIS BOX (FULL gates, engine step skipped -- $ENGINE_WHY)"
 else log "######## four gates, ENGINE UP (no outage taken -- $MODE receipt)"; fi
 #: **THE INSTRUMENT SITS DOWNSTREAM OF ITS SUBJECT** (CLAUDE.md): the "AS
 #: GIVEN" line far above is printed before the FULL branch can append this
@@ -1026,7 +1168,7 @@ fi
 #: THE MIRROR OF THE BRANCH ABOVE, on the same condition. `ERC=na` and not 0 on
 #: the LIGHT path: a 0 here would read as "the engine was confirmed up by
 #: start_engine", which is a measurement nobody took.
-if [ "$MODE" = FULL ]; then
+if [ "$OUTAGE_TAKEN" = yes ]; then
   start_engine; ERC=$?
   log "######## TIER A OUTAGE END (start_engine rc=$ERC)"
   #: **THREE OUTCOMES, WRITTEN AS THREE BRANCHES** (274 step 0a). This was
@@ -1048,6 +1190,24 @@ if [ "$MODE" = FULL ]; then
   else
     log "GUARD LEFT ARMED on purpose: the engine is not confirmed up"
   fi
+elif [ "$MODE" = FULL ]; then
+  #: ===== 323: THE THIRD WORD, AND IT IS NOT 0 AND NOT A NUMBER AT ALL.
+  #: `start_engine` is not called, so there is no rc to report and inventing a
+  #: 0 would read as "the engine was confirmed up", a measurement nobody took.
+  #: `3` is what this box published before today -- `start_engine`'s
+  #: died-during-load code, over a container that never existed -- and a reader
+  #: of `engine=3` on gx10-1 is reading a real dead engine. One word cannot
+  #: mean both, so the absent case gets its own and it is not spellable as an
+  #: exit status.
+  ERC=skipped
+  log "######## NO OUTAGE TO END, engine=skipped (nothing was stopped because the"
+  log "  engine is not on this box, so nothing is started and no timer is disarmed;"
+  log "  this is NOT engine=0, which would claim a confirmed-up engine, and NOT"
+  log "  engine=3, which is start_engine's died-during-load code on a real engine)"
+  #: AND THE CLOSE SWEEPS WHAT EARLIER RUNS LEFT. Here and not earlier: the
+  #: gates have run, so the receipt is ending, and a reset at the start would
+  #: have cleared the evidence before anything read it.
+  sweep_phantom_restore
 else
   ERC=na
   log "######## NO OUTAGE TO END (nothing was stopped, so nothing is started and the"
@@ -1147,15 +1307,26 @@ log "######## WINDOW COST (193 step 7)"
 #: prints both, with its queries, its denominators and an all-time control
 #: beside each windowed count, so a zero is a reading and not a dead query.
 COST_TOOL="$W/tools/window_cost.py"
-if [ "$MODE" != FULL ]; then
+#: **THE CONDITION IS THE OUTAGE AND NOT THE MODE** (323). A FULL receipt on a
+#: box with no engine has no stop and no serve line either, and reporting a
+#: zero there is the same false-ZERO in a mode that used to guarantee a window.
+if [ "$OUTAGE_TAKEN" != yes ]; then
   #: **NO OUTAGE WAS TAKEN, SO THERE IS NO WINDOW** -- and a zero here would be
   #: exactly the false-ZERO this receipt keeps being burnt by. The window is
   #: [stop, serve line] and a LIGHT receipt has NEITHER bound: not a zero-length
   #: window, no window. "Not measured" and "measured zero" are different
   #: readings and this prints the first.
-  log "  cost: NO OUTAGE TAKEN. The window is [stop, serve line]; a $MODE receipt has"
+  log "  cost: NO OUTAGE TAKEN. The window is [stop, serve line]; this receipt has"
   log "  no stop and no serve line, so there is no window to cost. NOT ZERO -- not"
-  log "  measured, because nothing was taken away. Tier A served throughout."
+  log "  measured, because nothing was taken away."
+  if [ "$MODE" = FULL ]; then
+    log "  WHY NOT: the span classifies FULL and the engine is NOT ON THIS BOX"
+    log "  ($ENGINE_WHY). Tier A did not serve here either -- there is no Tier A here"
+    log "  to serve, which is a different sentence from \"Tier A served throughout\"."
+  else
+    log "  WHY NOT: the span classifies $MODE, which stops nothing. Tier A served"
+    log "  throughout (engine presence read: $ENGINE_HERE)."
+  fi
 elif [ ! -f "$COST_TOOL" ]; then
   log "  cost: NOT MEASURED -- no $COST_TOOL in this worktree (it landed with 193)."
   log "  The outage WAS taken and its cost is unrecorded. This is an absence, not a zero."

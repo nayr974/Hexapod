@@ -1284,8 +1284,11 @@ if [ "$MODE" = end ]; then
   #:
   #: **THE REAL DISCRIMINATOR IS THE RECEIPT'S OWN LAST LINE**, which
   #: `window_receipt.sh:978` writes as
-  #: `######## DONE (mode=<m> four_gates=<N> engine=<N>)` -- 0 green, 1 a red
-  #: gate, 97 a census VOID. That file already argues it is the instrument,
+  #: `######## DONE (mode=<m> four_gates=<N> engine=<N|skipped|na>)` -- 0 green,
+  #: 1 a red gate, 97 a census VOID. **THE ENGINE FIELD IS NOT ALWAYS A NUMBER
+  #: SINCE 323**: on a box where `docker inspect` does not resolve the engine's
+  #: container the receipt takes no outage and writes `engine=skipped`, and a
+  #: LIGHT receipt writes `engine=na`. That file already argues it is the instrument,
   #: in its own words: "only a shell that reached the end can print it". So
   #: it is read here rather than a fourth thing being invented, and its
   #: ABSENCE is not green: a receipt killed before it printed has no verdict,
@@ -1299,6 +1302,32 @@ if [ "$MODE" = end ]; then
       four_gates=0) green=yes ;;
     esac
   fi
+  #: ============ 323: THE SAME LINE'S ENGINE FIELD, READ AND REPORTED
+  #: **THE CARRIER READS THE DECISION THE RECEIPT TOOK, rather than leaving it
+  #: in a log nobody opens.** Three FULL receipts on gx10-2 on 2026-10-30 each
+  #: declared a Tier A outage over a container that has never existed there,
+  #: left a restore timer armed, and published `engine=3`; the timer fired,
+  #: failed, and sat in `systemctl --user --failed`. Nothing downstream was
+  #: reading the field, so the whole of that was invisible to the one process
+  #: systemd guarantees to run at every ending.
+  #:
+  #: `[A-Za-z0-9]*` AND NOT `[0-9]*`, which is the fix: a numeric reader over
+  #: `engine=skipped` matches `engine=` and prints an empty verdict, and an
+  #: empty reading that looks like a clean one is this repo's most-repeated
+  #: fault. UNREAD is said out loud -- an absent field is not a zero.
+  #:
+  #: **IT IS NOT FOLDED INTO `green`.** `green` is a verdict about the GATES.
+  #: A receipt whose outage never happened because there is no engine here is
+  #: perfectly pushable, and reading the engine field into the release decision
+  #: would have made every FULL receipt on this box unpushable -- the opposite
+  #: of 240 (b)'s ruling, and a far worse fault than the one being fixed.
+  #:
+  #: Read from the LAST such line, for the same reason `four_gates` is: a unit
+  #: name can be reused and this log appended to.
+  engine_word=$(grep -o 'engine=[A-Za-z0-9]*' "$LOG" 2>/dev/null | tail -1)
+  engine_word=${engine_word#engine=}
+  printf 'ARM_WATCHER ENGINE %s (323: the receipt'"'"'s own engine field; skipped means the engine is not on this box and NO outage was taken, na means a LIGHT span took none, 0 means a real engine was stopped and confirmed up again, and any other number is start_engine'"'"'s rc over a real engine)\n' \
+    "${engine_word:-UNREAD -- no engine= field in $LOG; this is not a zero}" >> "$LOG"
   #: ============ 312 (c): THE COMPLETION NOTICE, WRITTEN HERE AND NOWHERE ELSE
   #:
   #: **A WAKEUP, NOT A NAME.** Stall 5 of 2026-10-30 was not a ref that read
@@ -1320,6 +1349,9 @@ if [ "$MODE" = end ]; then
         "$UNIT" "$verdict" "$([ "$green" = yes ] && echo GREEN || echo "NOT GREEN")" \
         "$(date -u +%FT%TZ)"
       printf '  log   %s\n' "$LOG"
+      #: 323: THE ENGINE DECISION IN THE WAKEUP, so a reader can tell a
+      #: skipped outage from a confirmed one without opening the log.
+      printf '  engine %s\n' "${engine_word:-UNREAD}"
       if [ "$verdict" = DONE ] && [ "$green" = yes ]; then
         printf '  next  the receipt is GREEN: push it now.\n'
         printf '        tools/push_gate.sh --push <receipted-tree-id>\n'

@@ -1208,6 +1208,40 @@ fi
 #: command whose exit gates a branch must not be piped (CLAUDE.md).
 _have_docker=yes
 command -v docker >/dev/null 2>&1 || _have_docker=no
+#: ============ THE ENGINE'S PRESENCE ON THIS BOX, READ HERE AND NOT INFERRED (323)
+#: **A GATE THAT NEEDS THE ENGINE IS SKIPPED FOR A DIFFERENT REASON ON A BOX
+#: WITH NO ENGINE, AND THIS RECEIPT SAID NOTHING ABOUT IT.** The `live` set
+#: SENDS REQUESTS to the serving engine, and the line below has always ended
+#: "`make test-live` runs the live set on purpose with the engine up (162)" --
+#: a command that can never run on gx10-2, where `docker inspect qwen38-flash`
+#: has never resolved. So a gx10-2 receipt and a gx10-1 receipt carried the
+#: same sentence over two different states.
+#:
+#: **READ FROM THE BOX, NEVER FROM THE HOSTNAME.** `docker inspect` resolving
+#: or not is the subject. The name is the one the live-argv read resolves
+#: (`tools/quiet_gate.py`'s `DEFAULT_CONTAINER`) and the same one the `tier-a`
+#: token maps to in the loop below; `tests/test_window_receipt.py` holds the
+#: three spellers equal.
+#:
+#: **THIS DECISION IS THIS FILE'S OWN, taken independently of the wrapper's**,
+#: exactly as each asks the classifier once: two readers, each printing what it
+#: read, so a disagreement is visible rather than inherited. It is read ONCE
+#: here and never through a pipe.
+ENGINE_NAME=qwen38-flash
+ENGINE_HERE=no
+ENGINE_WHY=""
+if [ "$_have_docker" = no ]; then
+  ENGINE_WHY="no docker on this box (command -v docker found nothing), so $ENGINE_NAME was never read here"
+else
+  _eng_st=""; _eng_rc=0
+  _eng_st=$(docker inspect "$ENGINE_NAME" --format '{{.State.Status}}' 2>/dev/null) || _eng_rc=$?
+  if [ "$_eng_rc" -ne 0 ] || [ -z "$_eng_st" ]; then
+    ENGINE_WHY="docker IS present and there is no such container $ENGINE_NAME here (docker inspect rc=$_eng_rc, status text empty)"
+  else
+    ENGINE_HERE=yes
+    ENGINE_WHY="docker inspect resolves $ENGINE_NAME on this box (status $_eng_st)"
+  fi
+fi
 OUTAGE_SEEN=""
 OUTAGE_DECLARED=0
 OUTAGE_VERIFIED=0
@@ -1311,6 +1345,14 @@ fi
   #: the same HEAD, so a reader cannot tell them apart without this. Derived from
   #: BASH_SOURCE, like the wrapper's own "this script's tree" line, so the two agree.
   echo "REPO $REPO (derived from BASH_SOURCE)"
+  #: ---- THE ENGINE'S PRESENCE, IN THE HEADER BECAUSE THE SKIP SET DOWNSTREAM
+  #: IS A FUNCTION OF IT (323). PRESENT/ABSENT and then the reading that
+  #: produced it, so the word a reader quotes carries its own subject.
+  if [ "$ENGINE_HERE" = yes ]; then
+    echo "engine: PRESENT -- $ENGINE_WHY. This box has an engine, so a FULL receipt's outage has a subject and the live set is runnable by \`make test-live\` with it up."
+  else
+    echo "engine: ABSENT -- $ENGINE_WHY. NOT a failure and not a defect of this tree: this box serves no engine, so a FULL receipt here takes NO outage and the engine-dependent sets below are skipped for want of a subject rather than held back by a selector."
+  fi
   #: ---- THE SHARED-INFRASTRUCTURE PRE-FLIGHT RUNS HERE, BEFORE ANY GATE (246 step 1)
   #: In the header, so its pairs are in the receipt a reader quotes, and before the
   #: first gate, so a refusal costs nothing. NAMED LINE: `infra_preflight` is called
@@ -1790,6 +1832,36 @@ for m in (brain, perception, mind, body):
              "the selector may have stopped matching, which would put the live" \
              "tests back inside the receipt against the serving engine."
       fi
+      #: ---- **THE ENGINE-DEPENDENT SET, NAMED SKIPPED WHERE ITS SUBJECT IS ABSENT** (323)
+      #:
+      #: The two lines above say the live set is OUT OF SCOPE for this receipt and
+      #: runnable on purpose by `make test-live` with the engine up. On a box where
+      #: `docker inspect` does not resolve the container, that second half names a
+      #: command with nothing to send to: the set is held back for a SECOND reason,
+      #: and a receipt silent about it reads exactly like gx10-1's, where the only
+      #: reason is the selector.
+      #:
+      #: It is a SEPARATE LINE and the OUT OF SCOPE wording above is untouched: that
+      #: line's count is what 162, 204 and 204c pinned, and widening it would put two
+      #: readings in one sentence -- which is the whole family of fault this receipt
+      #: exists to refuse.
+      #:
+      #: BOX-DEPENDENT BY DESIGN. This line differs between gx10-1 and gx10-2 because
+      #: the boxes differ; it is a reading, not a constant, and the evidence that
+      #: produced it travels with it.
+      if [ "$ENGINE_HERE" = yes ]; then
+        echo "  live-set engine: PRESENT on this box ($ENGINE_WHY), so the set above is" \
+             "held back by the SELECTOR alone and \`make test-live\` can run it for real" \
+             "with the engine up (162)."
+      else
+        echo "  live-set SKIPPED: no engine on this box -- $ENGINE_WHY. The \`live\` tests" \
+             "SEND REQUESTS to the serving engine (\`make test-live\` is" \
+             "\`pytest -q -m live --live\`), so on this box they are skipped for want of" \
+             "a SUBJECT and not only by the selector: there is nothing here to send to," \
+             "and no run of this receipt on this box can ever cover them. THIS RECEIPT" \
+             "MAKES NO CLAIM ABOUT THE LIVE SET. On a box where the container resolves" \
+             "the same line reads PRESENT, and the asymmetry is the point."
+      fi
       #: ---- **THE REPLAY SET, NAMED BY COUNT, IN WHICHEVER STATE IT IS IN** (283 step 5)
       #:
       #: The live-set lines above are the pattern: a set held back by a receipt is named
@@ -1820,10 +1892,27 @@ for m in (brain, perception, mind, body):
                "exists to make visible."
         fi
       else
-        echo "  replay-set IN SCOPE: this receipt is $MODE, which stops the engine" \
-             "before its gates, so \`make test\`'s SECOND invocation ran the replay arm" \
-             "for real; its own summary line is among those above and the whole log is" \
-             "at $DIR/$g.log."
+        #: **AND WHETHER IT REALLY STOPPED ONE** (323). "this receipt is FULL,
+        #: which stops the engine before its gates" is FALSE on a box with no
+        #: container: nothing was stopped, because there was nothing to stop. The
+        #: arm RAN either way -- that part is unchanged -- but the reason it was
+        #: unopposed on the GPU is different, and a receipt that states the wrong
+        #: one is a published claim about an outage that never happened.
+        if [ "$ENGINE_HERE" = yes ]; then
+          echo "  replay-set IN SCOPE: this receipt is $MODE, which stops the engine" \
+               "before its gates, so \`make test\`'s SECOND invocation ran the replay arm" \
+               "for real; its own summary line is among those above and the whole log is" \
+               "at $DIR/$g.log."
+        else
+          echo "  replay-set IN SCOPE, NO ENGINE ON THIS BOX: this receipt is $MODE, so" \
+               "\`make test\`'s SECOND invocation ran the replay arm for real and its" \
+               "summary line is among those above ($DIR/$g.log). It did NOT run inside an" \
+               "engine outage: $ENGINE_WHY, so nothing was stopped before these gates and" \
+               "the arm had no live engine to compete with for the GPU in the first place." \
+               "The gates241b/gates294 hazard the outage exists for cannot arise here;" \
+               "the NVRM count above remains the replay arm's own detector and never" \
+               "evidence about an engine."
+        fi
       fi
       #: ---- WHAT THIS GATE PROVED, PER FILE IN THE SPAN (246 step 6)
       #:

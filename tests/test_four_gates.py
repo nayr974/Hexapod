@@ -3690,15 +3690,45 @@ def test_A_DECLARED_OUTAGE_REFUSES_WHEN_THE_CONTAINER_IS_RUNNING(tmp_path):
 
 
 def test_NO_DECLARED_OUTAGE_IS_UNCHANGED(tmp_path):
-    """The common path pays nothing: no flag, no inspect, no refusal."""
+    """The common path takes ONE READ and does nothing else: no flag, no
+    refusal, and nothing touched.
+
+    **323 CHANGED WHAT THIS ARM CAN CLAIM, AND THE CHANGE IS DELIBERATE.** It
+    read "no inspect" and asserted the sentinel file did not exist. The receipt
+    now reads the engine's presence on EVERY path, declared outage or not,
+    because the skip set depends on it and not on the flag: on gx10-2 no outage
+    is declared at all after 323 -- there is nothing to declare -- and the
+    receipt must still name the live set skipped for want of an engine. Keyed
+    on the flag, the read would have been absent in exactly the case it exists
+    for.
+
+    So the property is restated rather than dropped, and it is now the stronger
+    of the two: `docker` is asked ONE READ-ONLY QUESTION and the recorded argv
+    is the whole denominator. `inspect` cannot stop, start or remove anything,
+    and this file's subject does not own the engine -- the stop is the caller's.
+    An arm asserting "docker was never called" would now be red on the correct
+    subject; an arm asserting only "no refusal printed" would be green over a
+    script that stopped the container.
+    """
     stub = _stub_docker(tmp_path, DOCKER_RUNNING)
     out = _run_gates(tmp_path, stub, [])
-    #: AND `docker` WAS NEVER ASKED, which is the half this arm could not state
-    #: before 251: the absence of the refusal string is also what a script that
-    #: inspected the container and misread it would print.
-    assert not _docker_calls(tmp_path).exists(), (
-        _docker_calls(tmp_path).read_text())
+    calls = (_docker_calls(tmp_path).read_text().splitlines()
+             if _docker_calls(tmp_path).exists() else [])
+    assert len(calls) == 1, (
+        f"the undeclared path asked `docker` {len(calls)} times; one read is "
+        f"the engine-presence question and there is nothing else to ask:\n"
+        + NL.join(calls))
+    assert calls[0].split()[0] == "inspect", calls
+    #: THE VERBS THAT CHANGE THINGS, ABSENT -- the assertion that carries the
+    #: weight, since this script has never owned the engine.
+    for verb in ("stop", "start", "rm", "kill", "restart", "exec"):
+        assert not any(ln.split()[:1] == [verb] for ln in calls), (verb, calls)
     assert "IS RUNNING" not in out.stdout, out.stdout
+    #: AND THE READING IT TOOK IS PUBLISHED, so the one call is not a silent
+    #: cost: a read nothing reports is a read nobody can check. In the RECEIPT
+    #: and not stdout -- the header block is redirected into the output
+    #: directory, and only the pre-block refusals reach stdout.
+    assert "engine: PRESENT" in out.receipt, out.receipt
 
 
 # ------------------------------------- 251: the planted container, three states
@@ -5441,3 +5471,80 @@ def test_THE_MAKEFILE_IS_WHAT_DROPS_THE_SECOND_INVOCATION_and_only_the_second(tm
                                         "MAKEFLAGS": " --no-print-directory -- REPLAY_GATE=0"})
     assert forced == default, (forced, default)
     assert "the replay gate, alone" in out_forced
+
+
+# ===================================================================== 323
+# **THE GATES THAT NEED THE ENGINE ARE NAMED SKIPPED WHERE THERE IS NO ENGINE.**
+#
+# The `live` set SENDS REQUESTS to the serving engine (`make test-live` is
+# `pytest -q -m live --live`), and this receipt's line about it has always ended
+# "`make test-live` runs the live set on purpose with the engine up (162)". On
+# gx10-2 that sentence names a command that can never run: `docker inspect
+# qwen38-flash` has never resolved there. The set is held back for a SECOND
+# reason on that box and the receipt said nothing about it, so a reader of a
+# gx10-2 receipt and a reader of a gx10-1 receipt drew the same conclusion from
+# two different states.
+#
+# **THE LINE IS A READING OF THE BOX AND SO IS BOX-DEPENDENT BY DESIGN**, which
+# is why both arms below pin the engine's state through `_stub_make`'s own
+# `docker=` seam rather than inheriting whichever box runs the suite. That seam
+# is 251's, built after nine arms in this file read the live `qwen38-flash`.
+
+
+def test_323_THE_RECEIPT_NAMES_THE_ENGINE_DEPENDENT_SET_SKIPPED_WITH_ITS_REASON(tmp_path):
+    env = _stub_make(tmp_path, mode="FULL", docker=DOCKER_NO_CONTAINER)
+    got, out = _receipt(tmp_path, env=env, name="eng-absent")
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    flat = " ".join(text.split())
+    #: THE SET, BY NAME, AND THE REASON IN THE SAME LINE.
+    assert "live-set SKIPPED: no engine on this box" in flat, text
+    #: THE EVIDENCE IS THE READING, not the box's name: `docker inspect` is
+    #: what was asked and its answer is what the line carries.
+    assert "docker inspect" in flat, text
+    assert "qwen38-flash" in flat, text
+    #: AND THE HEADER CARRIES THE DECISION, so the skip and the outage agree.
+    assert "engine: ABSENT" in flat, text
+
+
+def test_323_WHERE_THE_ENGINE_IS_PRESENT_THE_LIVE_SET_IS_NOT_CALLED_SKIPPED(tmp_path):
+    """**THE COMPLEMENT, WHICH IS gx10-1.** Its live set is deselected by the
+    selector and runnable by `make test-live`; calling it skipped for want of an
+    engine would be a false reading in the other direction."""
+    env = _stub_make(tmp_path, mode="FULL", docker=DOCKER_STOPPED)
+    got, out = _receipt(tmp_path, env=env, name="eng-present")
+    assert got.returncode == 0, got.stdout + got.stderr
+    text = (out / "receipt.txt").read_text()
+    flat = " ".join(text.split())
+    assert "live-set SKIPPED" not in flat, text
+    assert "engine: PRESENT" in flat, text
+    #: AND THE REPLAY ARM'S OWN CLAUSE STILL READS AS IT DID: FULL stops the
+    #: engine before its gates HERE, and that is true only where there is one.
+    assert "replay-set IN SCOPE" in text, text
+
+
+def test_323_THE_REPLAY_CLAUSE_DOES_NOT_CLAIM_AN_OUTAGE_ON_A_BOX_WITH_NO_ENGINE(tmp_path):
+    """`replay-set IN SCOPE: this receipt is FULL, which stops the engine before
+    its gates` is FALSE on gx10-2 -- nothing was stopped, because there is
+    nothing there to stop. The arm runs either way; the reason it is unopposed
+    is different, and the line must say which."""
+    env = _stub_make(tmp_path, mode="FULL", docker=DOCKER_NO_CONTAINER)
+    _got, out = _receipt(tmp_path, env=env, name="eng-absent-replay")
+    flat = " ".join((out / "receipt.txt").read_text().split())
+    assert "replay-set IN SCOPE" in flat, flat
+    assert "NO ENGINE ON THIS BOX" in flat, (
+        "the receipt still claims the engine was stopped before its gates on a "
+        "box where no container exists:\n" + flat)
+
+
+def test_323_WITH_NO_DOCKER_AT_ALL_THE_READING_SAYS_SO_AND_IS_NOT_AN_ABSENT_CONTAINER(tmp_path):
+    """**TWO READINGS, NOT ONE**, which is 251's finding one level along: a
+    reader told "no such container" on a box with no daemon goes hunting a
+    container; a reader told "no docker" on gx10-2 installs something that is
+    already installed."""
+    env = _no_docker_env(tmp_path, mode="FULL")
+    _got, out = _receipt(tmp_path, env=env, name="eng-no-docker")
+    flat = " ".join((out / "receipt.txt").read_text().split())
+    assert "engine: ABSENT" in flat, flat
+    assert "no docker on this box" in flat, flat
+    assert "no such container" not in flat.lower(), flat
