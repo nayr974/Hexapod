@@ -10,14 +10,15 @@ on Ryan's word (tokens).
 ## The robot (2026-10-30 00:28Z)
 
 - gx10-1 (Etc/UTC): brain live tree 564faa973 (docs 1eba15d9a) since the
-  2026-10-30 02:20:37Z restart (child 745263; first minute WARNING 4, ERROR 3, all
-  the old child's shutdown), publishing 310 (the cooling, arm dedup, 5-day
+  2026-10-30 02:20:37Z restart (brain child 745268 under launcher 745263; first minute WARNING 4,
+  ERROR 1, the old child's shutdown-budget line, which lands inside or outside
+  the minute by milliseconds), publishing 310 (the cooling, arm dedup, 5-day
   curiosity half-life), 314 (the taste miner takes the robot's own target: 27 of
   27 mints on the nine verdict lines, 0 of 9 before) and 315 (intentions written
   to `state.mind.intentions`, fired before the words, retracted after; nothing to
   promote until the extractor next captures a deferred commitment of his).
-  `BRAIN_MIND_TASTE_VERDICTS=1` is ON since Ryan's line and the 01:50:41Z restart
-  (child 656060; `mind_taste` among 21 registered jobs). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
+  `BRAIN_MIND_TASTE_VERDICTS=1` is ON since Ryan's line and the 01:50:35Z restart
+  (child 656063; `mind_taste` among 21 registered jobs). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
   29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
   PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
   (293 of 2,057 all-time, 14.2%; a zero over five has a 47% chance with no fix,
@@ -25,7 +26,7 @@ on Ryan's word (tokens).
   clip), VAD peaks 0.96 to 0.99 now written, bound
   `onset` on all five, the console paints Ryan on three face-bound turns where
   it painted `speaker_1` before; a day's table is the remaining read), 300
-  (the verdict miner, KNOB ON since 01:50:41Z; its first read names the voiced
+  (the verdict miner, KNOB ON since 01:50:35Z; its first read names the voiced
   lines the scan saw and how many the screen calls verdict-bearing BEFORE the
   mint count: verdicts are 3.6% of the robot's speech, so a zero over a quiet day
   is not a finding), decision 116 (first-clause floor 1.0 s), 295 step 2 (`GLANCE_CAP` 9, live and
