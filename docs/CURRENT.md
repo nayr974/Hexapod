@@ -9,10 +9,11 @@ on Ryan's word (tokens).
 
 ## The robot (2026-10-30 00:28Z)
 
-- gx10-1 (Etc/UTC): brain live tree d50c3dda since the 2026-10-30 00:02:21Z
-  restart (brain child 356588, perception 356719; quiet gate exit 0 on five
-  clauses; first minute WARNING 5 ERROR 0), publishing 305, 306 and 307 (307's
-  four connect stamps arm on his first spoken reply). 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
+- gx10-1 (Etc/UTC): brain live tree 275761843 since the 2026-10-30 01:42:37Z
+  restart (child 652209; first minute WARNING 4, ERROR 1 = the old child's
+  shutdown-budget line), publishing 310 (the cooling, arm dedup, 5-day curiosity
+  half-life) and 314 (the taste miner takes the robot's own target: 27 of 27
+  mints on the nine verdict lines, 0 of 9 before). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
   29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
   PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
   (293 of 2,057 all-time, 14.2%; a zero over five has a 47% chance with no fix,
@@ -82,9 +83,8 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 314: a verdict's target is what the robot said it was about (results 306's
-   8 part ruled: the constrained object target is the wrong design); then the
-   taste knob may be set.
+1. 315: intentions are written where they are read (`state.mind.intentions`)
+   and fire when raised; the console page shows them.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
@@ -115,8 +115,9 @@ before arming" binds the brief, not the announce.
   "picks the same topic over and over" (brief 309). Still owed: does the robot
   keep listening through his quick replies; album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
-- `BRAIN_MIND_TASTE_VERDICTS=1`: after 314 lands (the miner's target was
-  constrained to room objects; the robot's verdicts are about situations).
+- `BRAIN_MIND_TASTE_VERDICTS=1` in gx10-1's `brain.env` MAY BE SET NOW (314 is
+  live); his line (gx10-1's classifier refuses `brain.env` writes), then a brain
+  restart. The robot then forms likes and opinions from what it says.
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
