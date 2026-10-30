@@ -173,7 +173,11 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 1. 336: BUILT AND GREEN on gx10-2 (4abc8ef4), held behind gx10-1's live receipt; RULED 2026-10-30 21:12Z: the turn's `run_id` is minted at `submit`, before the gate, so a dropped or merged turn's id joins its gate rows and names no run (precedent `dropped_run_id`); `turn_id` is unknowable at the gate and was not added. The brief as written: a row a turn caused carries the turn's key (334 finding 3: the addressing
    transition, the shadow decision row and `turn_dropped` carry `run_id`, and
    `turn_id` where known, so reads join by key, not by a two-second window).
-2. 337: a code land yields to a receipt it would void (before pushing, `--land`
+2. 339: a pronoun is not a taste (Ryan, 2026-10-30 21:57Z: "that" and "it" in the Self block's
+   drawn-to line; `accept_verdict` refuses a target with no content word, the
+   classifier is asked to name what the pronoun stands for, the renderer hides
+   the rows already minted; nothing deleted). AHEAD OF 337.
+3. 337: a code land yields to a receipt it would void (before pushing, `--land`
    refuses a CODE span against a peer's live receipt, naming the ref and its due
    time, arming nothing; docs spans pass; incidents.md 2026-10-30).
 
@@ -191,6 +195,8 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 - Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
   Tier B call every 600 s at most; belief runs no model. A word from you turns
   either off; gx10-1 writes the line (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
+- HIS WORD 2026-10-30 21:57Z: "in the robot's Self lines, "Kinds of moments you've come to feel — drawn to: coffee, that, it" "that" and "it" seem like things that shouldn't have made it there" Brief 339 (gx10-2, ahead of 337); the rows stop
+  rendering at gx10-1's publishing restart; the stray keys are listed in the DONE.
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.
