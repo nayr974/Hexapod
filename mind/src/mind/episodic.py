@@ -985,6 +985,19 @@ def curate_messages(state: Mapping[str, Any], episode: Mapping[str, Any]) -> lis
 # ----------------------------------------------------------------- recall
 
 
+def episode_text(episode: Mapping[str, Any]) -> str:
+    """One day's searchable text: its summary AND its beats. 320.
+
+    **ONE SPELLER FOR ONE CORPUS.** `recall`'s L1 leg and its archive leg both
+    score a day, and the day is the same object on either side of the 21-day
+    prune -- `apply_consolidation` copies it whole. Spelling the corpus twice
+    is how they came to differ (317 found it, 320 fixed it); spelling it once
+    is why they cannot differ again.
+    """
+    return " ".join([str(episode.get("summary") or ""),
+                     *(str(b) for b in episode.get("beats") or ())])
+
+
 def recall(store: StoreLike, query: str, *, limit: int = RECALL_TOP) -> list[dict[str, Any]]:
     """s6: deterministic keyword or date-prefix search across L1, vivid, L3, L2.
 
@@ -993,17 +1006,36 @@ def recall(store: StoreLike, query: str, *, limit: int = RECALL_TOP) -> list[dic
     rely on having.
 
     **BRIEF 317 GAVE THIS FUNCTION ITS FIRST CALLER** (`recall_memory`'s `day`
-    and `week` kinds) and read it against its own name before wiring it. ONE
-    DISAGREEMENT, RECORDED HERE AND NOT FIXED HERE: the `vivid` leg below
-    passes the archived day's `summary` ALONE, where the L1 leg above it
-    passes the summary AND the beats. A day's beats therefore stop being
-    findable on the night it is pruned into the archive -- and it is pruned
-    into the archive *because it was vivid*, so the days this loses are the
-    memorable ones. `apply_consolidation` copies the whole episode, beats
-    included, so the text is there and only the search declines to read it.
-    Left as it is because brief 320 owns the never-called-function sweep and
-    changing the corpus a hit is scored over changes the ranking of every
-    `day` answer; 317 wires what this DOES rather than what it says.
+    and `week` kinds), read it against its own name, found ONE disagreement and
+    deferred it to 320. **320 DECIDED IT: THE IMPLEMENTATION WAS WRONG, AND
+    BOTH DAY LEGS NOW SCORE OVER `episode_text`.**
+
+    The disagreement, as 317 recorded it: the `vivid` leg passed the archived
+    day's `summary` ALONE where the L1 leg above it passed the summary AND the
+    beats, so a day's beats stopped being findable on the night it was pruned
+    into the archive -- and it is pruned into the archive *because it was
+    vivid*, so the days it lost were the memorable ones.
+    `apply_consolidation` copies the whole episode, beats included
+    (`vivid.append(dict(episode))`), so the text was there and only the search
+    declined to read it.
+
+    **WHY THE IMPLEMENTATION AND NOT THE DOCSTRING WAS THE DEFECT.** One day
+    is one day. L1 and the archive hold the SAME object -- the prune moves it,
+    it does not summarise it -- so a search that reads the whole episode on
+    one side of the prune and a third of it on the other is not a policy, it
+    is two spellings of one corpus. `episode_text` is now the single speller
+    and both legs pass through it, so they cannot drift apart again.
+
+    **AND THE RERANKING 317 WAS RIGHT TO WORRY ABOUT IS BOUNDED, in a
+    direction that cannot lose an answer.** `consider` scores
+    `len(words & terms)` and keeps a hit only `if overlap`, so adding text to
+    an episode's corpus can only RAISE its overlap: every day findable before
+    this change is still findable, with a score at least as high. What can
+    change is ORDER -- a vivid day whose beats match can now outrank a chapter
+    or a thread, and can reach the `limit` cut that a weaker match used to
+    hold. That is the ranking moving toward the better match by the function's
+    own metric, which is the only sense in which it could move at all.
+    `tests/rules/test_tool_contracts.py` pins both halves.
     """
     state, archive = load(store), load_archive(store)
     terms = {w for w in slug(query).split() if len(w) > 2}
@@ -1020,12 +1052,14 @@ def recall(store: StoreLike, query: str, *, limit: int = RECALL_TOP) -> list[dic
                                          "salience": sal}))
 
     for episode in state.get("episodes") or ():
-        consider("day", str(episode.get("date")),
-                 " ".join([str(episode.get("summary") or ""),
-                           *(str(b) for b in episode.get("beats") or ())]),
+        consider("day", str(episode.get("date")), episode_text(episode),
                  as_float(episode.get("salience")))
+    #: **THE SAME CORPUS AS THE LEG ABOVE, AND 320 IS WHY.** See this
+    #: function's docstring: the prune MOVES a day, it does not summarise it,
+    #: so scoring the archived copy over less than the live one lost exactly
+    #: the memorable days.
     for episode in archive.get("vivid_days") or ():
-        consider("vivid", str(episode.get("date")), str(episode.get("summary") or ""),
+        consider("vivid", str(episode.get("date")), episode_text(episode),
                  as_float(episode.get("salience")))
     for chapter in archive.get("chapters") or ():
         consider("chapter", str(chapter.get("week")),
@@ -1116,6 +1150,7 @@ __all__ = [
     "apply_curation",
     "apply_merges",
     "beats_for",
+    "episode_text",
     "chapter_due",
     "chapter_messages",
     "consolidation_due",

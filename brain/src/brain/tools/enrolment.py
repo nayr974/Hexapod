@@ -126,7 +126,7 @@ from typing import Any
 from ..store.acl import ENROLMENT
 from . import reserved_names
 from .config import ToolsConfig
-from .registry import Tool
+from .registry import Tool, unknown_arguments
 
 log = logging.getLogger(__name__)
 
@@ -369,9 +369,16 @@ def _flag(arguments: Mapping[str, Any], key: str) -> bool:
 
 
 def _unknown(arguments: Mapping[str, Any], allowed: Mapping[str, Any]) -> None:
-    extra = sorted(set(arguments) - set(allowed))
-    if extra:
-        raise SchemaError(f"unknown field(s): {', '.join(extra)}; allowed: {', '.join(allowed)}")
+    """`additionalProperties: false`, enforced. See `memory._unknown` and 320.
+
+    Formats from `registry.UNKNOWN_ARGUMENT`: this refusal reaches the model
+    from here, from `memory._unknown` and from `ToolRegistry.execute`, and one
+    refusal with three wordings is three things for the model to learn.
+    """
+    message = unknown_arguments(arguments, {"properties": dict(allowed),
+                                            "additionalProperties": False})
+    if message:
+        raise SchemaError(message)
 
 
 # --------------------------------------------------------------------------

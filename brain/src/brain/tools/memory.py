@@ -92,7 +92,7 @@ from typing import Any
 from mind.residents import KIND_FIELD, KIND_QUESTION
 
 from .config import ToolsConfig
-from .registry import Tool
+from .registry import Tool, unknown_arguments
 
 log = logging.getLogger(__name__)
 
@@ -499,10 +499,19 @@ def _unknown(arguments: Mapping[str, Any], allowed: Sequence[str]) -> None:
     case: it reported a call to a tool that was never offered), so a field the
     schema forbids arrives here as a plain dict key. Telling the model which
     key it invented is the fastest way for it to fix the call.
+
+    **320 MOVED THE GATE TO `ToolRegistry.execute`** -- this family and
+    `enrol_face` were the only two of five surfaces that enforced the closed
+    schema they all declare, so nineteen tools took an undeclared key and
+    dropped it. This stays, because the executor is called directly by its own
+    arms and by `brain/turn/engine.py`'s enrolment path, and it now formats
+    from `registry.UNKNOWN_ARGUMENT` so the model never reads two wordings for
+    one refusal.
     """
-    extra = sorted(set(arguments) - set(allowed))
-    if extra:
-        raise SchemaError(f"unknown field(s): {', '.join(extra)}; allowed: {', '.join(allowed)}")
+    message = unknown_arguments(arguments, {"properties": dict.fromkeys(allowed),
+                                            "additionalProperties": False})
+    if message:
+        raise SchemaError(message)
 
 
 # --------------------------------------------------------------------------

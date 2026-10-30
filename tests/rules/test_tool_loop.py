@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Sequence
 
 import pytest
 from brain.context import history as history_mod
@@ -117,11 +118,23 @@ def clock():
 
 
 def tool(name: str, executor, *, family: str = "demo", timeout_s: float = 5.0,
-         read_only: bool = False) -> Tool:
+         read_only: bool = False, takes: Sequence[str] = ()) -> Tool:
+    """A stub tool. **`takes` IS NOT DECORATION (320).**
+
+    The schema is CLOSED, like every real tool's, and since 320
+    `ToolRegistry.execute` enforces that -- so a stub that declares no
+    properties and is then handed `{"text": "hi"}` is a double disagreeing
+    with itself, and the registry refuses the call rather than the arm
+    asserting on an executor that never ran. Five arms here were exactly
+    that. `takes` names the fields the arm sends, so each stub's schema says
+    what the arm hands it.
+    """
     return Tool(
         name=name,
         description=f"the {name} tool",
-        parameters={"type": "object", "properties": {}, "additionalProperties": False},
+        parameters={"type": "object",
+                    "properties": {f: {"type": "string"} for f in takes},
+                    "additionalProperties": False},
         executor=executor,
         timeout_s=timeout_s,
         family=family,
@@ -314,7 +327,7 @@ async def test_the_executor_is_handed_the_arguments_and_the_context():
         seen["ctx"] = ctx
         return {"said": args["text"]}
 
-    registry = ToolRegistry([tool("echo", echo, timeout_s=3.0)])
+    registry = ToolRegistry([tool("echo", echo, timeout_s=3.0, takes=("text",))])
     context = ToolContext(store="S", gateway="G", session_id="reachy", run_id="r1")
     result = await registry.execute("echo", '{"text": "hi"}', context)
     assert seen["args"] == {"text": "hi"}
@@ -367,6 +380,9 @@ def echo_registry(calls: list | None = None, **kwargs) -> ToolRegistry:
         seen.append(dict(args))
         return {"saw": "a kitchen", "n": len(seen)}
 
+    #: 320: the arms below hand `look` a `where` or a `what`; its schema says
+    #: so, because the registry now enforces the closed schema it declares.
+    kwargs.setdefault("takes", ("where", "what"))
     return ToolRegistry([tool("look", look, **kwargs)])
 
 
@@ -741,7 +757,7 @@ async def test_the_tool_call_frame_precedes_the_post_tool_deltas(store, clock):
         order.append("executed")
         return "ok"
 
-    registry = ToolRegistry([tool("look", look)])
+    registry = ToolRegistry([tool("look", look, takes=("where",))])
     gateway = ScriptedGateway(
         [[*text("Let me look."), call("look", '{"where": "kitchen"}')], text(" A kitchen.")]
     )
@@ -1364,7 +1380,8 @@ async def test_a_full_length_camera_result_reaches_the_model_whole(store, clock)
                 "frame": "1920x1080 -> 640x360, 90000 -> 44000 bytes"}
 
     registry = ToolRegistry()
-    registry.register_family("camera", [tool("camera", look, family="camera")])
+    registry.register_family(
+        "camera", [tool("camera", look, family="camera", takes=("question",))])
     gateway = ScriptedGateway(
         [
             [*text("Let me take a look."), call("camera", '{"question": "is the lamp on?"}', "c1")],
@@ -1406,7 +1423,8 @@ async def test_a_long_string_tool_result_is_not_clamped_either(store, clock):
         return description
 
     registry = ToolRegistry()
-    registry.register_family("camera", [tool("camera", look, family="camera")])
+    registry.register_family(
+        "camera", [tool("camera", look, family="camera", takes=("question",))])
     gateway = ScriptedGateway(
         [[call("camera", "{}", "c1")], text("Right.")],
     )

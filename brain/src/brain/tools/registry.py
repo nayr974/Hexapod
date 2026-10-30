@@ -81,6 +81,53 @@ DEFAULT_FAMILY = "core"
 #: from `registry.py:62-63`.
 UNKNOWN_TOOL = "unknown tool: {name}"
 
+#: **320: WHAT THE MODEL IS TOLD ABOUT AN ARGUMENT ITS SCHEMA DOES NOT
+#: DECLARE**, and the one wording for it. Every tool in the tree declares
+#: `additionalProperties: false` and until 320 five of the twenty-four
+#: ENFORCED it -- the memory family and `enrol_face`, each with its own copy of
+#: the same four lines -- while the other nineteen took the key, dropped it,
+#: and answered `{"ok": true}`.
+#:
+#: **AN IGNORED ARGUMENT IS A SILENTLY WRONG ANSWER.** `roon_volume(zone,
+#: percent, mute=true)` reported the volume set and muted nothing, and the
+#: model had no way to learn that half its call went in the bin. That is the
+#: `search_input` fault family (286: a browse field Roon did not understand
+#: was IGNORED by the core and every music search ran on the empty string for
+#: eight days) with us as the core. So the schema is right and the nineteen
+#: executors were wrong, and the gate goes HERE rather than into nineteen
+#: executors: `execute` is the one place that reads every tool's schema and
+#: runs before every executor, so the closed schema means the same thing for
+#: all of them and a tool registered tomorrow inherits it.
+#:
+#: Requiredness deliberately does NOT move here: each executor's own refusal
+#: names what it wanted and often what was available ("no zone given; the
+#: zones are Kitchen", "entity_id must look like 'light.kitchen'"), which a
+#: generic message would replace with less. `tests/rules/test_tool_contracts.py`
+#: reads both halves over every registered tool.
+#:
+#: `brain.tools.memory._unknown` and `brain.tools.enrolment._unknown` format
+#: from this same constant, so the model never sees two wordings for one
+#: refusal.
+UNKNOWN_ARGUMENT = "unknown field(s): {fields}; allowed: {allowed}"
+
+
+def unknown_arguments(arguments: Mapping[str, Any],
+                      parameters: Mapping[str, Any]) -> str:
+    """The refusal for keys a CLOSED schema does not declare, or `""`. 320.
+
+    A schema that does not say `additionalProperties: false` is not asking for
+    this and gets nothing: the gate enforces what each tool declared, and
+    never a policy of its own.
+    """
+    if parameters.get("additionalProperties") is not False:
+        return ""
+    allowed = parameters.get("properties") or {}
+    extra = sorted(set(arguments) - set(allowed))
+    if not extra:
+        return ""
+    return UNKNOWN_ARGUMENT.format(fields=", ".join(extra),
+                                   allowed=", ".join(allowed) or "(none)")
+
 #: **THE WALL ON A TURN THE ROBOT STARTED ITSELF** (task 177, Ryan's decision
 #: 70: "Show the full list"). From this task every turn is OFFERED every tool,
 #: because the tool list sits at the HEAD of the chat template and a bid
@@ -638,6 +685,17 @@ class ToolRegistry:
             unparsed = error_result(name, bad, arguments=arguments)
             _record_tool_call(context or ToolContext(), tool, unparsed)
             return unparsed
+        #: **320: THE CLOSED SCHEMA, ENFORCED.** See `UNKNOWN_ARGUMENT`. The
+        #: refusal is a result the model can fix, like every other failure
+        #: here, and it is RECORDED for 221's reason: the call named a real
+        #: tool and did not run, which is a thing a census about this tool
+        #: wants to count.
+        undeclared = unknown_arguments(arguments, tool.parameters)
+        if undeclared:
+            log.info("tool %s refused: %s", name, undeclared)
+            refused_args = error_result(name, undeclared, arguments=arguments)
+            _record_tool_call(context or ToolContext(), tool, refused_args)
+            return refused_args
         ctx = dataclasses.replace(
             context or ToolContext(), tool_name=name, timeout_s=tool.timeout_s
         )

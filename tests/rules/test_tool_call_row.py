@@ -67,13 +67,23 @@ class Store:
 
 
 def tool(name="roon_search", *, family="roon", read_only=True, fn=None,
-         timeout_s=5.0):
+         timeout_s=5.0, takes=("query", "zone")):
+    """A stub `roon_search`. **`takes` IS NOT DECORATION (320).**
+
+    The schema is CLOSED, as every real tool's is, and since 320
+    `ToolRegistry.execute` enforces that -- so a stub declaring no properties
+    and then handed `{"query": "x", "zone": "Kitchen"}` is refused before its
+    executor runs, and the row this file is about would be a refusal's. The
+    default names the two fields the real `roon_search` requires, which is
+    what the arms here send.
+    """
     async def ok(args, ctx):
         del args, ctx
         return {"ok": True}
 
     return Tool(name=name, description="d",
-                parameters={"type": "object", "properties": {},
+                parameters={"type": "object",
+                            "properties": {f: {"type": "string"} for f in takes},
                             "additionalProperties": False},
                 executor=fn or ok, timeout_s=timeout_s, family=family,
                 read_only=read_only)

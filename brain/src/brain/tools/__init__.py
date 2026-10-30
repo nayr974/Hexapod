@@ -53,6 +53,7 @@ from .registry import (
     DEFAULT_PLACEHOLDER,
     DEFAULT_TOOL_TIMEOUT_S,
     SLOW_TOOL_S,
+    UNKNOWN_ARGUMENT,
     UNKNOWN_TOOL,
     Executor,
     Tool,
@@ -61,6 +62,7 @@ from .registry import (
     ToolResult,
     error_result,
     parse_arguments,
+    unknown_arguments,
 )
 
 __all__ = [
@@ -69,6 +71,7 @@ __all__ = [
     "DEFAULT_PLACEHOLDER",
     "DEFAULT_TOOL_TIMEOUT_S",
     "SLOW_TOOL_S",
+    "UNKNOWN_ARGUMENT",
     "UNKNOWN_TOOL",
     "Executor",
     "Tool",
@@ -80,4 +83,5 @@ __all__ = [
     "error_result",
     "parse_arguments",
     "register_core_families",
+    "unknown_arguments",
 ]
