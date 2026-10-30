@@ -124,6 +124,8 @@ MAX_TEXT = 2_000
 
 _NOT_SLUG = re.compile(r"[^a-z0-9]+")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+#: 317: the ISO week key `mind.episodic` writes on a chapter (`_iso_week`).
+_WEEK = re.compile(r"^(\d{4})-W(\d{2})$")
 
 
 class SchemaError(Exception):
@@ -312,6 +314,128 @@ def _recall_turns(store: Any, source: str, query: str, session_id: str,
             continue
         out.append(recall_mod._line(hit))
         counts["conversation"] += 1
+        if len(out) >= RECALL_MAX_LINES:
+            break
+    return out
+
+
+def _week_span(week: str) -> tuple[str, str] | None:
+    """`YYYY-Www` to the Monday and the Sunday it covers, both inclusive.
+
+    DERIVED, never a table and never a literal: `date.fromisocalendar` is the
+    inverse of the `isocalendar()` that `mind.episodic._iso_week` used to make
+    the key, so the two cannot drift and a week at a year boundary is right
+    without a special case.
+    """
+    match = _WEEK.match(str(week or ""))
+    if match is None:
+        return None
+    try:
+        monday = _dt.date.fromisocalendar(int(match.group(1)), int(match.group(2)), 1)
+    except ValueError:
+        return None
+    return monday.isoformat(), (monday + _dt.timedelta(days=6)).isoformat()
+
+
+def _in_range(kind: str, key: str, since: str | None, until: str | None) -> bool:
+    """317's range rule: a DAY by its date, a WEEK by the span it covers.
+
+    Both bounds are inclusive. A week is kept when its seven days OVERLAP the
+    range -- asking for the three days in the middle of a week is asking about
+    that week -- where a day is kept only when the day itself is inside it.
+
+    A key that cannot be read as a date or a week is DROPPED when a bound is
+    asked for, which is `_since_ok`'s rule one level up: a bound nothing can
+    be shown to satisfy must exclude.
+    """
+    if since is None and until is None:
+        return True
+    if kind == "week":
+        span = _week_span(key)
+        if span is None:
+            return False
+        start, end = span
+        return (until is None or start <= until) and (since is None or end >= since)
+    if not _DATE.match(str(key or "")):
+        return False
+    return (since is None or key >= since) and (until is None or key <= until)
+
+
+#: `episodic.recall`'s four levels mapped onto this tool's two kinds, in ONE
+#: place. `vivid` is a day the archive kept verbatim past the 21-day prune, so
+#: it is a `day` and not a third thing a caller has to know about; `thread` is
+#: the storyline layer, which has no date and reaches a caller through `any`
+#: alone (brief 317: "threads ride `any`").
+_STORY_LEVELS = {"day": "day", "vivid": "day", "chapter": "week", "thread": "thread"}
+
+
+def _recall_episodes(store: Any, kind: str, query: str, since: str | None,
+                     until: str | None, counts: dict[str, int]) -> list[str]:
+    """BRIEF 317: the autobiography, through `episodic.recall`.
+
+    **THE SEARCH IS `episodic.recall`'s AND NOT A SECOND ONE.** That function
+    is `mind-faculties.md` s6's "PRIMARY autobiographical recall path" and it
+    had no caller at all before this; issuing our own keyword scan here would
+    have left it with none, and two searches over one autobiography is two
+    places for a day to become unfindable.
+
+    **WHAT IT CANNOT DO IS LIST.** `episodic.recall("")` is empty by
+    construction -- no terms, no prefix, no overlap -- so a RANGE WITH NO TERM
+    ("what were the days of that week") cannot go through it. That arm reads
+    the two state rows directly and sorts newest first. Both arms render from
+    the SAME rows, so a day reads identically whether it was searched for or
+    listed.
+
+    **AND ITS CONTRACT WAS NEVER EXERCISED BEFORE TODAY.** Driven here on a
+    seeded store, `episodic.recall` searches a live L1 day's SUMMARY AND ITS
+    BEATS but an archived vivid day's summary ONLY (`episodic.py`, the
+    `consider("vivid", ...)` call passes no beats) -- so a day's beats stop
+    being findable on the night it is archived, which is the night it was kept
+    for being vivid. Reported with brief 317 rather than fixed here: the
+    never-called-function sweep is brief 320's and this leg wires what the
+    function DOES.
+    """
+    from mind import episodic
+
+    want = ("day", "week") if kind == "any" else (kind,)
+    rows: dict[tuple[str, str], str] = {}
+    state = episodic.load(store)
+    archive = episodic.load_archive(store)
+    if "day" in want:
+        for episode in (*(state.get("episodes") or ()),
+                        *(archive.get("vivid_days") or ())):
+            rows.setdefault(("day", str(episode.get("date"))),
+                            str(episode.get("summary") or ""))
+    if "week" in want:
+        for chapter in archive.get("chapters") or ():
+            rows.setdefault(("week", str(chapter.get("week"))), " · ".join(
+                p for p in (str(chapter.get("title") or ""),
+                            str(chapter.get("summary") or "")) if p))
+    if kind == "any":
+        for key, thread in (state.get("threads") or {}).items():
+            if isinstance(thread, Mapping):
+                rows.setdefault(("thread", str(key)), " · ".join(
+                    p for p in (str(thread.get("title") or ""),
+                                str(thread.get("summary") or "")) if p))
+
+    if query:
+        order = [key for key in
+                 ((_STORY_LEVELS.get(str(hit.get("kind"))), str(hit.get("key")))
+                  for hit in episodic.recall(store, query, limit=STORY_TOP))
+                 if key in rows]
+    else:
+        #: Newest first, and `sorted` on the key is chronological for both
+        #: shapes: `YYYY-MM-DD` and `YYYY-Www` are both fixed-width and
+        #: zero-padded, which is the whole reason `_iso_week` pads.
+        order = sorted(rows, key=lambda key: key[1], reverse=True)
+
+    out: list[str] = []
+    for key in order:
+        level, name = key
+        if not _in_range(level, name, since, until):
+            continue
+        out.append(" · ".join(p for p in (name, rows[key]) if p))
+        counts[level] += 1
         if len(out) >= RECALL_MAX_LINES:
             break
     return out
@@ -507,14 +631,35 @@ RECALL_DESCRIPTION = (
 #: for those rows is that they are counted by prefix and never listed, so a
 #: tool that returned them would be the one surface that reads them out. A
 #: `kind` enum is a closed set and this is the closed set.
-RECALL_KINDS = ("fact", "moment", "conversation", "any")
+#: **BRIEF 317 ADDED `day` AND `week`, THE AUTOBIOGRAPHY'S TWO LEVELS.**
+#: `mind.episodic` has written L1 days, L2 threads and L3 week chapters since
+#: task 18, and `episodic.recall` -- "the PRIMARY autobiographical recall
+#: path" -- HAD NO CALLER until this. A `day` hit is an L1 episode or an
+#: archived vivid day; a `week` hit is a chapter. Threads ride `any` through
+#: neither: they are the storyline layer and have no date to range over, so
+#: they reach a caller only as the day and week text they are made of.
+RECALL_KINDS = ("fact", "moment", "conversation", "day", "week", "any")
+
+#: The two episodic kinds, named once: the `query`-optional rule, the
+#: `until` rule and the rank-last rule all key off this set.
+STORY_KINDS = ("day", "week")
+
+#: `episodic.recall`'s own `RECALL_TOP` is 12 and this read is then cut to
+#: `RECALL_MAX_LINES`; asking for more than the renderer can show would spend
+#: the scan and throw the tail away.
+STORY_TOP = 12
 
 RECALL_PARAMETERS: Mapping[str, Any] = {
     "type": "object",
     "properties": {
         "query": {
             "type": "string",
-            "description": "What to look for, in your own words.",
+            "description": (
+                "What to look for, in your own words. Required for every kind "
+                "but 'day' and 'week', where a date range alone is enough. A "
+                "date (2026-09-01) or a week (2026-W36) here is a direct "
+                "lookup of that day or that week."
+            ),
         },
         "about": {
             "type": "string",
@@ -525,15 +670,29 @@ RECALL_PARAMETERS: Mapping[str, Any] = {
             "enum": list(RECALL_KINDS),
             "description": (
                 "Which memory to search: facts you were told, moments you "
-                "marked, this conversation, or all three."
+                "marked, this conversation, a day of your own life, a week of "
+                "it, or all of them."
             ),
         },
         "since": {
             "type": "string",
             "description": "Only things from this date onward, YYYY-MM-DD.",
         },
+        "until": {
+            "type": "string",
+            "description": (
+                "Only things up to and including this date, YYYY-MM-DD. With "
+                "'since' it is a range over your days and weeks."
+            ),
+        },
     },
-    "required": ["query"],
+    #: **317 EMPTIED THIS LIST AND THE REQUIREMENT MOVED INTO THE CODE.**
+    #: `query` is required for four of the six kinds and optional for two,
+    #: which no JSON-Schema `required` list can say. `_recall_bounds` below
+    #: enforces it and names the kind in the refusal, so a model that omits
+    #: it is told what the call needed rather than silently getting the
+    #: whole store.
+    "required": [],
     "additionalProperties": False,
 }
 
@@ -542,6 +701,15 @@ RECALL_PARAMETERS: Mapping[str, Any] = {
 #: because its caller is a model reading an answer rather than an assembler
 #: filling a slot, and a count is what the description can promise.
 RECALL_MAX_LINES = 10
+
+#: The `scope` the answer carries. Two spellings because the 317 knob can take
+#: the two episodic legs away, and a scope line that promised days on a box
+#: that does not search them is worse than no line at all.
+SCOPE_LINE_NO_STORY = ("facts and moments are searched across all time; "
+                       "conversation is this session only")
+SCOPE_LINE = (SCOPE_LINE_NO_STORY
+              + "; your own days and weeks are searched across all time and "
+                "come last")
 
 #: **THREE, AGAINST `recall()`'s OWN 24.** That floor's subject is whether an
 #: UTTERANCE is worth a recall on the critical path; this caller's subject is
@@ -593,6 +761,29 @@ def build(config: ToolsConfig) -> list[Tool]:
     thirteen rows already in the store stay -- deleting memory is Ryan's call.
     """
     source = config.memory_ledger_source
+    #: **BRIEF 317's KNOB, `BRAIN_MIND_STORY_RECALL`, DEFAULT ON.** Read in
+    #: `ToolsConfig`'s own `_flag`, which is the ALLOWLIST form (1/true/yes/
+    #: on) -- never a denylist, where a typo turns a knob on. OFF is the
+    #: pre-317 tool exactly: no `day`, no `week`, no `until`, and the scope
+    #: line that was there before. The same name is read on `MindConfig` so
+    #: `/health.mind` can say which way it is set in the running child.
+    story_recall = bool(getattr(config, "story_recall", True))
+    recall_kinds = RECALL_KINDS if story_recall else tuple(
+        k for k in RECALL_KINDS if k not in STORY_KINDS)
+    if story_recall:
+        recall_parameters = RECALL_PARAMETERS
+    else:
+        properties = {k: v for k, v in RECALL_PARAMETERS["properties"].items()
+                      if k != "until"}
+        properties["kind"] = {**properties["kind"], "enum": list(recall_kinds),
+                              "description": (
+                                  "Which memory to search: facts you were "
+                                  "told, moments you marked, this "
+                                  "conversation, or all three.")}
+        properties["query"] = {**properties["query"],
+                               "description": "What to look for, in your own words."}
+        recall_parameters = {**RECALL_PARAMETERS, "properties": properties,
+                             "required": ["query"]}
     #: Empty is "no scope configured": every session may write, which is what
     #: every caller got before this task and what a test that does not care
     #: about sessions wants.
@@ -798,17 +989,32 @@ def build(config: ToolsConfig) -> list[Tool]:
                      getattr(ctx, "session_id", None))
             return {"ok": False, "status": "refused", "error": NOT_MY_SESSION}
         try:
-            _unknown(arguments, RECALL_PARAMETERS["properties"])
-            query = _text(arguments, "query")
+            _unknown(arguments, recall_parameters["properties"])
+            query = _text(arguments, "query", required=False)
             about = _text(arguments, "about", required=False)
-            kind = _enum(arguments, "kind", RECALL_KINDS, "any")
+            kind = _enum(arguments, "kind", recall_kinds, "any")
             since = _date(arguments, "since")
+            until = _date(arguments, "until") if story_recall else None
+            #: **317: `query` IS OPTIONAL FOR `day` AND `week` AND REQUIRED
+            #: FOR EVERYTHING ELSE**, which no `required` list can say. A
+            #: `day` or `week` call with neither a term nor a bound is a
+            #: schema error and not a dump of the autobiography.
+            if kind in STORY_KINDS and story_recall:
+                if not query and since is None and until is None:
+                    raise SchemaError(
+                        f"{kind} needs a query, a date range (since and/or "
+                        f"until), or both")
+            elif not query:
+                raise SchemaError("query is required")
+            if since and until and until < since:
+                raise SchemaError("until is before since")
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
 
         def _read() -> tuple[list[str], dict[str, int]]:
             lines: list[str] = []
-            counts = {"fact": 0, "moment": 0, "conversation": 0}
+            counts = {"fact": 0, "moment": 0, "conversation": 0,
+                      "day": 0, "week": 0, "thread": 0}
             if kind in ("fact", "any"):
                 lines += _recall_facts(ctx.store, query, about, since, counts)
             if kind in ("moment", "any"):
@@ -816,6 +1022,15 @@ def build(config: ToolsConfig) -> list[Tool]:
             if kind in ("conversation", "any"):
                 lines += _recall_turns(
                     ctx.store, source, query, ctx.session_id, counts)
+            #: **LAST, AND THAT IS THE BRIEF'S RULE AND NOT AN ORDERING
+            #: ACCIDENT** (Ryan, decision 125: "probably not included in the
+            #: current contextual search, or the lowest priority given the
+            #: time to return"). `lines` is cut to `RECALL_MAX_LINES` after
+            #: this, so a day only reaches the model when the facts, the
+            #: moments and the conversation have not already filled the ten.
+            if story_recall and kind in (*STORY_KINDS, "any"):
+                lines += _recall_episodes(
+                    ctx.store, kind, query, since, until, counts)
             return lines[:RECALL_MAX_LINES], counts
 
         try:
@@ -831,21 +1046,23 @@ def build(config: ToolsConfig) -> list[Tool]:
                  #: THE LENGTH AND THE COUNTS. Never `query`, never `about`
                  #: (a roster key is a person), never a line of the answer.
                  "query_chars": len(query), "kind": kind,
-                 "since": bool(since), "about": bool(about),
+                 "since": bool(since), "until": bool(until),
+                 "about": bool(about),
                  "hits": len(lines), "by_kind": counts, "at": _now()})
 
         return {"ok": True, "found": len(lines), "memories": lines,
                 #: SAID IN THE ANSWER AND NOT ONLY IN A DOCSTRING, because the
                 #: model is the reader who would otherwise conclude from an
-                #: empty result that nothing was ever said.
-                "scope": ("facts and moments are searched across all time; "
-                          "conversation is this session only")}
+                #: empty result that nothing was ever said. 317 adds the two
+                #: episodic levels BY NAME and says where they rank, for the
+                #: same reason the reach caveat is here.
+                "scope": SCOPE_LINE if story_recall else SCOPE_LINE_NO_STORY}
 
     return [
         Tool(
             name="recall_memory",
             description=RECALL_DESCRIPTION,
-            parameters=RECALL_PARAMETERS,
+            parameters=recall_parameters,
             executor=recall_memory,
             timeout_s=10.0,
             #: **NOT ANNOUNCED, AND `expected_s` IS WHAT DECIDES IT.** The

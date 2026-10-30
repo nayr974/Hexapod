@@ -3399,8 +3399,41 @@ const DOMAINS = [
       //: faculty by faculty, the digest, and spoken against attempted.
       ["Becoming", withOver(Object.assign(stateRow("mind.becoming"), { view: "nights" }), o => glRows([
         ovRow(o, "remember", "becoming_date", "becoming")]))],
-      ["Episodes", withOver(stateRow("mind.episodic"), o => glRows([
+      //: BRIEF 317: THE DAYS AND THE WEEKS, BY DATE, NEWEST FIRST. The panel
+      //: used to render the row as a key/value list, which put the whole
+      //: `episodes` array into one `j0` blob -- the autobiography present on
+      //: the page and unreadable. `recall_memory` answers the same two levels
+      //: on request now, and this is where somebody checks what is THERE.
+      //: The raw row stays underneath, because a state panel showing a
+      //: derived view and not the row is how a reader stops being able to
+      //: tell the console's opinion from the store's content.
+      ["Episodes", withOver(stateRow("mind.episodic", (j, kv) => el("div", null,
+        table(["day", "summary"],
+              (Array.isArray(j.episodes) ? j.episodes.slice() : [])
+                .sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))),
+              (r, c) => c === "day" ? el("td", { class: "mono" }, r.date || "?")
+                                    : el("td", { class: "wrap" }, r.summary || "")),
+        kv)), o => glRows([
         ovRow(o, "remember", "episodes_n", "episodes")]))],
+      //: The L3 half, its own row (`mind.episodic_archive`): the week
+      //: chapters newest first, and under them the vivid days the 21-day
+      //: prune kept verbatim. Two tables and not one, because a week and a
+      //: day are different things and a merged list by date would read as a
+      //: fortnight of days with an odd row in it.
+      ["Chapters", stateRow("mind.episodic_archive", (j, kv) => el("div", null,
+        table(["week", "title", "summary"],
+              (Array.isArray(j.chapters) ? j.chapters.slice() : [])
+                .sort((a, b) => String(b.week || "").localeCompare(String(a.week || ""))),
+              (r, c) => c === "week" ? el("td", { class: "mono" }, r.week || "?")
+                     : c === "title" ? el("td", { class: "wrap" }, r.title || "")
+                                     : el("td", { class: "wrap" }, r.summary || "")),
+        el("p", { class: "note dim2" }, "vivid days kept past the 21-day prune:"),
+        table(["day", "summary"],
+              (Array.isArray(j.vivid_days) ? j.vivid_days.slice() : [])
+                .sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))),
+              (r, c) => c === "day" ? el("td", { class: "mono" }, r.date || "?")
+                                    : el("td", { class: "wrap" }, r.summary || "")),
+        kv))],
       ["People", withOver(stateRow("mind.people"), o => glRows([
         ovRow(o, "remember", "people_n", "people")]))]
     ] }

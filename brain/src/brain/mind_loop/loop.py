@@ -428,6 +428,19 @@ class MindConfig:
     #: above states the rule and the reason.
     expectation: bool = True
 
+    #: **BRIEF 317: `BRAIN_MIND_STORY_RECALL`, ON BY DEFAULT.** The knob that
+    #: arms `recall_memory`'s `day` and `week` kinds -- the autobiography
+    #: answering on request. It is ACTED ON in `brain/tools/config.py`
+    #: (`ToolsConfig.story_recall`, same name, same ALLOWLIST form) and read
+    #: HERE so `/health.mind` can say which way it is set in the running
+    #: child: CLAUDE.md's evidence rule is that "a knob's state is read from
+    #: the running child (`/health`, environ), never a brief or a default",
+    #: and a knob taking its code default is ABSENT from the child's environ.
+    #: `social_moment` and `rest_circadian` above are the same arrangement and
+    #: carry the reason it is safe -- one name, one form, so the two readers
+    #: cannot disagree about what the operator set.
+    story_recall: bool = True
+
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
         import os
@@ -472,6 +485,7 @@ class MindConfig:
             activities_music=flag("BRAIN_MIND_ACTIVITIES_MUSIC",
                                   cls.activities_music),
             expectation=flag("BRAIN_MIND_EXPECTATION", cls.expectation),
+            story_recall=flag("BRAIN_MIND_STORY_RECALL", cls.story_recall),
         )
 
 
@@ -1599,6 +1613,10 @@ class MindLoop:
             #: position task 100 D was written against for the reflective set.
             #: One field, because it is one knob with two consumers.
             "expectation": {"enabled": self.config.expectation},
+            #: BRIEF 317: the autobiography's recall-on-request knob, on the
+            #: surface read from the running child, for `expectation`'s own
+            #: reason one line up.
+            "story_recall": {"enabled": self.config.story_recall},
             "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,

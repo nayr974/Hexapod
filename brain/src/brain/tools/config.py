@@ -383,6 +383,23 @@ class ToolsConfig:
     #: Empty means "no scope configured", which admits every session -- the
     #: behaviour before this task, and what a test that does not care gets.
     memory_sessions: tuple[str, ...] = ()
+    #: **BRIEF 317: `BRAIN_MIND_STORY_RECALL`, AND IT IS ON.** `recall_memory`
+    #: gains the autobiography's two levels -- `kind="day"` (an L1 episode or
+    #: an archived vivid day) and `kind="week"` (a chapter) -- backed by
+    #: `mind.episodic.recall`, which had no caller at all before this. They
+    #: rank LAST inside `any` and they are never on the turn's automatic path
+    #: (`brain/context/recall.py` reads no `episodic` row).
+    #:
+    #: ON because the three levels have been WRITTEN nightly since task 18
+    #: with nothing able to read them back, so the knob's whole purpose is the
+    #: way BACK: off, `recall_memory` is the pre-317 tool exactly -- the four
+    #: old kinds, no `until`, the old scope line -- and the nightly keeps
+    #: writing days and chapters that nobody asks for.
+    #:
+    #: Read through `_flag`, the ALLOWLIST (1/true/yes/on), and read under the
+    #: SAME NAME on `MindConfig` so `/health.mind` publishes it from the
+    #: running child. `social_moment` states that precedent and the reason.
+    story_recall: bool = True
 
     # -- enrolment ---------------------------------------------------------
     enrolment_faces_path: str = DEFAULT_ENROLMENT_FACES_PATH
@@ -470,6 +487,7 @@ class ToolsConfig:
             ),
             token=get("BRAIN_TOKEN") or "",
             memory_sessions=memory_sessions(get("BRAIN_SESSION_ID") or DEFAULT_SESSION_ID),
+            story_recall=_flag(get("BRAIN_MIND_STORY_RECALL"), True),
         )
 
     @classmethod

@@ -587,6 +587,102 @@ def _iso_week(date: str) -> str:
     return f"{year}-W{week:02d}"
 
 
+#: **BRIEF 317: THE WEEK CHAPTER'S OWN MODEL CALL.** Two fields, because a
+#: chapter is a title and a summary and the brief says so; the rest of the
+#: chapter row (`week`, `from`, `to`, `kind`) is derived from the episodes and
+#: is never the model's to invent.
+CHAPTER_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "properties": {
+        "title": {"type": "string"},
+        "summary": {"type": "string"},
+    },
+    "required": ["title", "summary"],
+}
+
+
+def chapter_messages(episodes: Sequence[Mapping[str, Any]]) -> list[dict[str, str]]:
+    """317: the closing week's days, asked for one title and one summary."""
+    week = _iso_week(str(episodes[0].get("date")))
+    body = [f"The week {week}, day by day:"]
+    for episode in episodes:
+        body.append(f"- {episode.get('date')}: {episode.get('summary')}")
+        body.extend(f"    {b}" for b in (episode.get("beats") or ())[:4])
+    return [
+        {"role": "system", "content":
+         "You keep the story of a life. This week has just ended. Give it a"
+         " short title and say in a few sentences what the week was -- what"
+         " changed, what recurred, what it felt like. Not a list of days."},
+        {"role": "user", "content": "\n".join(body)},
+    ]
+
+
+def chapter_due(state: Mapping[str, Any], archive: Mapping[str, Any], *,
+                date: str) -> list[dict[str, Any]]:
+    """317: the episodes of the oldest CLOSED ISO week that has no chapter yet.
+
+    **THE WEEK IS CHAPTERED WHEN IT CLOSES, NOT 21 DAYS LATER** (Ryan's ask,
+    decision 125: "daily and weekly summeries written and stored and available
+    if specific recall is requested"). A chapter written at `L3_AFTER_DAYS`
+    meant a week was unrecallable for three weeks after it ended -- which is
+    precisely the stretch somebody asks "what was last week like".
+    `L3_AFTER_DAYS` keeps its own job unchanged: it is when the RAW episodes
+    are pruned out of L1 into the archive and the vivid days are kept.
+
+    **THE BOUNDARY IS DERIVED, NEVER COMPARED AS A STRING.** A week has closed
+    when its ISO Sunday is before the target date, read through
+    `date.fromisocalendar`, so the test that drives this seeds a row and the
+    boundary follows the row rather than a literal somebody typed.
+    """
+    today = _dt.date.fromisoformat(date)
+    written = {str(c.get("week")) for c in (archive.get("chapters") or ())}
+    closed: dict[str, list[dict[str, Any]]] = {}
+    for episode in state.get("episodes") or ():
+        try:
+            day = _dt.date.fromisoformat(str(episode.get("date")))
+        except ValueError:
+            continue
+        year, week_no, _ = day.isocalendar()
+        if _dt.date.fromisocalendar(year, week_no, 7) >= today:
+            continue
+        week = _iso_week(str(episode["date"]))
+        if week in written:
+            continue
+        closed.setdefault(week, []).append(episode)
+    if not closed:
+        return []
+    week = sorted(closed)[0]
+    return sorted(closed[week], key=lambda e: str(e.get("date")))
+
+
+def apply_chapter(archive: dict[str, Any], episodes: Sequence[Mapping[str, Any]], *,
+                  title: str, summary: str) -> dict[str, Any]:
+    """317: append one week chapter, idempotent per ISO week.
+
+    Returns the chapter it wrote, or `{}` when the week already has one -- the
+    "a date already written is not rewritten" half of the brief, held in the
+    one place that appends, so neither caller has to remember it.
+    """
+    if not episodes:
+        return {}
+    week = _iso_week(str(episodes[0]["date"]))
+    chapters = list(archive.get("chapters") or ())
+    if any(c.get("week") == week for c in chapters):
+        return {}
+    chapter = {
+        "week": week,
+        "title": truncate(title, 120),
+        "summary": truncate(summary, 1200),
+        "from": str(episodes[0]["date"]),
+        "to": str(episodes[-1]["date"]),
+        "kind": "week",
+    }
+    chapters.append(chapter)
+    archive["chapters"] = chapters
+    return chapter
+
+
 def consolidation_due(state: Mapping[str, Any], *, date: str) -> list[dict[str, Any]]:
     """s6's L3: the episodes of the oldest ISO week older than 21 days."""
     today = _dt.date.fromisoformat(date)
@@ -608,28 +704,35 @@ def consolidation_due(state: Mapping[str, Any], *, date: str) -> list[dict[str, 
 def apply_consolidation(state: dict[str, Any], archive: dict[str, Any],
                         episodes: Sequence[Mapping[str, Any]], *,
                         title: str, summary: str) -> dict[str, Any]:
-    """s6: one chapter per ISO week, idempotent; vivid days kept verbatim."""
+    """s6: the 21-day PRUNE -- vivid days kept verbatim, the raw episodes gone.
+
+    **317 SPLIT THE CHAPTER OFF FROM THE PRUNE AND THAT CHANGED THIS
+    FUNCTION'S EARLY RETURN.** It used to answer `{}` the moment the week
+    already had a chapter, which was safe only while the chapter and the prune
+    happened in the same call. With the chapter written at week close
+    (`chapter_due`), that guard would have made the prune UNREACHABLE for
+    every week -- the archive filling with chapters while L1 kept every raw
+    episode for ever. So the chapter write is delegated to `apply_chapter`
+    (still idempotent per week, and still the fallback for a week whose
+    model call never landed) and the prune runs regardless.
+
+    The vivid list is deduplicated by date for the same reason: this is now a
+    function that may be called on a week whose archive entry already exists,
+    and an un-guarded `append` would keep a second copy of the same day.
+    """
     if not episodes:
         return {}
     week = _iso_week(str(episodes[0]["date"]))
-    chapters = list(archive.get("chapters") or ())
-    if any(c.get("week") == week for c in chapters):
-        return {}
-    chapter = {
-        "week": week,
-        "title": truncate(title, 120),
-        "summary": truncate(summary, 1200),
-        "from": str(episodes[0]["date"]),
-        "to": str(episodes[-1]["date"]),
-        "kind": "week",
-    }
-    chapters.append(chapter)
-    archive["chapters"] = chapters
+    apply_chapter(archive, episodes, title=title, summary=summary)
+    chapter = next((c for c in (archive.get("chapters") or ())
+                    if c.get("week") == week), {})
     vivid = list(archive.get("vivid_days") or ())
+    held = {str(v.get("date")) for v in vivid}
     keep_dates = set()
     for episode in episodes:
         if as_float(episode.get("salience")) >= VIVID_SALIENCE or episode.get("pinned"):
-            vivid.append(dict(episode))
+            if str(episode.get("date")) not in held:
+                vivid.append(dict(episode))
             keep_dates.add(str(episode.get("date")))
     archive["vivid_days"] = vivid[-VIVID_CAP:]
     consumed = {str(e.get("date")) for e in episodes}
@@ -693,6 +796,12 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
                      first=bool(firsts), marks=marks)
 
     episode = episode_for(state, day)
+    #: 317: whether THIS pass is the date's first write, read before the row
+    #: is created. It decides the one `ledger` row at the foot: "a date
+    #: already written is not rewritten", so a re-integrate of the same night
+    #: refreshes the episode (which it has always done) without putting a
+    #: second copy of the day into the console and the FTS index.
+    first_write = episode is None
     if episode is None:
         episode = {"date": day}
         state.setdefault("episodes", []).append(episode)
@@ -743,6 +852,30 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             merged = apply_merges(state, payload.get("merge") or (), date=day)
     heated = heat_step(state, date=day, advanced=list(episode.get("threads") or ()))
 
+    #: **317: THE WEEK CHAPTER, AT WEEK CLOSE.** One model call over the
+    #: closing week's episodes, before the 21-day prune below and entirely
+    #: independent of it. A failed call records its gap and writes nothing, so
+    #: the week is simply asked again tomorrow; `apply_chapter` is idempotent
+    #: per week, so the retry cannot produce two.
+    chapter: dict[str, Any] = {}
+    closing = chapter_due(state, archive, date=day)
+    if closing:
+        chapter_call = chapter_messages(closing)
+        payload, why = call_json(
+            digest, chapter_call, CHAPTER_SCHEMA, schema_name="chapter",
+            deadline_s=sized_deadline_s(chapter_call, MODEL_MAX_TOKENS,
+                                        floor=MODEL_TIMEOUT_S),
+            max_tokens=MODEL_MAX_TOKENS, consumer="episodic.chapter",
+        )
+        if payload is None:
+            record_gap(store, "episodic.chapter", why)
+        else:
+            chapter = apply_chapter(
+                archive, closing,
+                title=str(payload.get("title")
+                          or f"The week of {closing[0]['date']}"),
+                summary=str(payload.get("summary") or ""))
+
     consolidated: dict[str, Any] = {}
     episodes = consolidation_due(state, date=day)
     if episodes:
@@ -762,9 +895,27 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         "ok": True, "date": day, "salience": score, "beats": len(beats),
         "who": kept, "dropped": dropped, "firsts": firsts, "marks": len(marks),
         "curated": curated, "dormant": dormant, "merged": merged, "heated": heated,
-        "consolidated": consolidated.get("week"), "gap": gap,
+        "consolidated": consolidated.get("week"),
+        #: 317: the week this pass CHAPTERED, which is not the week it pruned.
+        "chapter": chapter.get("week"), "gap": gap,
     }
-    append_ledger(store, LEDGER_SOURCE, {"event": "episode", **outcome}, writer=WRITER)
+    #: **317: ONE `ledger` ROW PER DAY AND ONE PER CHAPTER, CARRYING THE
+    #: TEXT.** The row existed before 317 and carried the pass's outcome only
+    #: -- counts, names, flags -- so neither the console nor `ledger_fts` had
+    #: the day's own words. The summary rides it now, and `first_write` keeps
+    #: it to one row per date. `source` stays `episodic`, which is NOT in
+    #: `brain/context/recall.py`'s `LEDGER_SOURCES`: the autobiography is
+    #: findable on purpose and never on the turn's automatic path.
+    if first_write:
+        append_ledger(store, LEDGER_SOURCE,
+                      {"event": "episode", "summary": d.day_summary, **outcome},
+                      writer=WRITER)
+    if chapter:
+        append_ledger(store, LEDGER_SOURCE,
+                      {"event": "chapter", "week": chapter["week"],
+                       "title": chapter["title"], "summary": chapter["summary"],
+                       "from": chapter["from"], "to": chapter["to"],
+                       "date": day}, writer=WRITER)
     return outcome
 
 
@@ -840,6 +991,19 @@ def recall(store: StoreLike, query: str, *, limit: int = RECALL_TOP) -> list[dic
     "the PRIMARY autobiographical recall path" -- deterministic on purpose: a
     memory that needs a model call to be found is a memory the robot cannot
     rely on having.
+
+    **BRIEF 317 GAVE THIS FUNCTION ITS FIRST CALLER** (`recall_memory`'s `day`
+    and `week` kinds) and read it against its own name before wiring it. ONE
+    DISAGREEMENT, RECORDED HERE AND NOT FIXED HERE: the `vivid` leg below
+    passes the archived day's `summary` ALONE, where the L1 leg above it
+    passes the summary AND the beats. A day's beats therefore stop being
+    findable on the night it is pruned into the archive -- and it is pruned
+    into the archive *because it was vivid*, so the days this loses are the
+    memorable ones. `apply_consolidation` copies the whole episode, beats
+    included, so the text is there and only the search declines to read it.
+    Left as it is because brief 320 owns the never-called-function sweep and
+    changing the corpus a hit is scored over changes the ranking of every
+    `day` answer; 317 wires what this DOES rather than what it says.
     """
     state, archive = load(store), load_archive(store)
     terms = {w for w in slug(query).split() if len(w) > 2}
@@ -947,10 +1111,13 @@ __all__ = [
     "STORY_DAYS",
     "THREAD_DORMANT_DAYS",
     "VIVID_SALIENCE",
+    "apply_chapter",
     "apply_consolidation",
     "apply_curation",
     "apply_merges",
     "beats_for",
+    "chapter_due",
+    "chapter_messages",
     "consolidation_due",
     "curate_messages",
     "empty_state",

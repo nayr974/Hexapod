@@ -393,9 +393,22 @@ def test_consolidation_takes_the_oldest_iso_week_older_than_three_weeks():
     assert chapter["week"] == "2026-W32" and chapter["vivid"] == ["2026-08-03"]
     assert [e["date"] for e in state["episodes"]] == ["2026-08-17", "2026-09-05"]
     assert [e["date"] for e in archive["vivid_days"]] == ["2026-08-03"]
-    # idempotent per week
-    assert episodic.apply_consolidation(state, archive, due, title="x", summary="y") == {}
+    #: **IDEMPOTENT PER WEEK, AND BRIEF 317 MOVED WHERE THAT IS ENFORCED.**
+    #: A second call used to answer `{}` and do nothing at all, because the
+    #: chapter and the prune happened together and the chapter's existence
+    #: stood for both. 317 writes the chapter at WEEK CLOSE and leaves the
+    #: prune here, so an early return on "the week has a chapter" would have
+    #: made the prune unreachable for every week. The chapter append is
+    #: `apply_chapter`'s and is still once per week; the vivid list is
+    #: deduplicated by date for the same reason; the prune is already done
+    #: and re-running it changes nothing.
+    again = episodic.apply_consolidation(state, archive, due, title="x", summary="y")
+    assert again["week"] == "2026-W32" and again["title"] == "The week"
     assert len(archive["chapters"]) == 1
+    assert [e["date"] for e in archive["vivid_days"]] == ["2026-08-03"]
+    assert [e["date"] for e in state["episodes"]] == ["2026-08-17", "2026-09-05"]
+    #: and `apply_chapter` alone says so by answering nothing
+    assert episodic.apply_chapter(archive, due, title="x", summary="y") == {}
 
 
 def test_the_month_rollup_needs_two_chapters_older_than_seventy_five_days():
