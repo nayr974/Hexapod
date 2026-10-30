@@ -132,6 +132,22 @@ class SpeakingWriter:
         self.writes = 0
         self.write_errors = 0
         self.skipped_unchanged = 0
+        #: BRIEF 328: the run whose RISING edge is the reason this row is busy,
+        #: and the subject of every falling edge's refusal below. `None` means
+        #: the rising edge named no run -- see `note`.
+        self._busy_run: str | None = None
+        #: The run the refusal was last logged for, so the line is once per run
+        #: and not once per refused edge: a session whose sockets churn would
+        #: otherwise write a line per close into `brain.log`.
+        #:
+        #: IT IS NEVER RESET, AND THE SWEEP IS WHY. It was reset on a rising
+        #: edge and on an accepted fall, and neither line could be told from
+        #: its absence by any arm (mutation M6) -- because the guard below
+        #: compares it with `_busy_run`, which both of those events have
+        #: already moved, and the refusal branch is unreachable while
+        #: `_busy_run` is None. One statement of the fact, not three.
+        self._foreign_logged: str | None = None
+        self.skipped_foreign_run = 0
         self.last: dict[str, Any] | None = None
         self._ended: Any = None
         self.ended_fired = 0
@@ -212,16 +228,69 @@ class SpeakingWriter:
         ended = False
         started = False
         ended_run: str | None = None
+        #: BRIEF 328: set under the lock and logged after it is dropped, for
+        #: `_note_ended`'s reason -- this lock is held by every clause of every
+        #: reply and nothing that can block belongs inside it.
+        foreign_of: str | None = None
         try:
             busy = bool(busy)
             with self._lock:
                 store = self._store
                 if store is None:
                     return
+                #: **BRIEF 328: A FALLING EDGE BELONGS TO THE RUN THAT ROSE.**
+                #: This writer is ONE PER PROCESS (the class docstring says why)
+                #: while `gateway_voice/session.py`'s `_finish_turn` runs PER
+                #: SOCKET, so a socket closing while ANOTHER socket of the
+                #: session is mid-reply used to write a falling edge for a reply
+                #: that is still speaking. Before 327 that edge said
+                #: `reply_drained` and OPENED 326's outcome window in the middle
+                #: of the robot's own speech; since 327 it says `socket_closed`
+                #: and WITHDRAWS the registration -- the conservative wrong
+                #: answer, where a real raise earns no outcome row at all and
+                #: the scene gist and the gaze read the robot as silent while it
+                #: talks.
+                #:
+                #: **THE REFUSAL NEEDS A SUBJECT.** `_busy_run` is the run the
+                #: accepted rising edge named; with nothing remembered there is
+                #: no discriminator, and refusing then would be the SAME failure
+                #: one direction worse -- the row would stay busy to the ceiling
+                #: and the speech-end hook would never fire. So the test is
+                #: "this row is busy FOR a named run, and this edge is not it".
+                #:
+                #: **THE CEILING IS UNTOUCHED AND IS STILL THE WAY BACK.** A run
+                #: whose owning socket never writes its edge -- and now a run
+                #: whose only falling edge was refused here -- leaves the busy
+                #: row standing, and `SPEAKING_DEADLINE_WALL` on that very row
+                #: is what the read side bounds it by (`perception/gist.py`).
+                #: Nothing here weakens it.
+                if not busy and self._busy_run \
+                        and str(run_id or "") != self._busy_run:
+                    self.skipped_foreign_run += 1
+                    if self._foreign_logged != self._busy_run:
+                        self._foreign_logged = self._busy_run
+                        foreign_of = self._busy_run
+                    return
+                if busy:
+                    #: **THE NEWER REPLY OWNS THE STATE**, whether or not this
+                    #: edge is a change: the next reply's first clause is
+                    #: enqueued before the last one's socket has finished
+                    #: draining, which the gateway's own ordering already
+                    #: implies. Taken BEFORE the change test, because a rising
+                    #: edge while busy is an UNCHANGED edge and would otherwise
+                    #: leave the remembered run naming a reply that is over --
+                    #: and the run that is really speaking would then have its
+                    #: own ending refused.
+                    self._busy_run = str(run_id) if run_id else None
                 if busy == self._busy:
                     self.skipped_unchanged += 1
                     return
                 self._busy = busy
+                if not busy:
+                    #: Accepted, so there is no busy run to protect any more: a
+                    #: second falling edge after this one is UNCHANGED, which is
+                    #: the reading it had before this brief.
+                    self._busy_run = None
                 ended = not busy
                 #: 296: the rising edge, taken inside the lock with the
                 #: falling one so the pair cannot be read apart.
@@ -256,6 +325,15 @@ class SpeakingWriter:
                 self.write_errors += 1
             log.exception("voice: publishing %s failed", SPEAKING_STATE_KEY)
         finally:
+            #: BRIEF 328: at DEBUG and once per run, outside the lock. It is a
+            #: wiring reading and not an incident -- the shape is ordinary on a
+            #: session whose sockets churn -- and `skipped_foreign_run` is the
+            #: counter a reader censuses.
+            if foreign_of is not None:
+                log.debug(
+                    "voice: a falling edge named run %r while %r is speaking; "
+                    "not a change of state (brief 328)",
+                    str(run_id or ""), foreign_of)
             #: IN A `finally`, so a publish that raised still tells the hook.
             #: The robot's mouth stopped whether or not the row recording it
             #: reached the store, and the reply window's base is a fact about
@@ -323,6 +401,19 @@ class SpeakingWriter:
                 "writes": self.writes,
                 "write_errors": self.write_errors,
                 "skipped_unchanged": self.skipped_unchanged,
+                #: BRIEF 328: BESIDE `skipped_unchanged` AND DISJOINT FROM IT.
+                #: An unchanged edge is a second write of a state the row
+                #: already has; this is a falling edge from a socket that does
+                #: not own the busy run, which before this brief was taken as
+                #: the reply's end. Its unit is the EDGE, as
+                #: `skipped_unchanged`'s is: `aclose` writes two (`_finish_turn`
+                #: then `_cancel_tts`) and before 328 the second was swallowed
+                #: by the change test the first had satisfied.
+                "skipped_foreign_run": self.skipped_foreign_run,
+                #: The run the busy row belongs to, so a reader can tell "busy
+                #: for a named reply" from "busy with no run named" -- the two
+                #: the refusal above branches on.
+                "busy_run": self._busy_run,
                 #: 260 step 2: wired, and how often it has fired. `bound`
                 #: above says the same thing for the store, and for the same
                 #: reason -- an unwired producer is the fault, not a quiet one.

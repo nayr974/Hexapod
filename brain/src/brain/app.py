@@ -137,6 +137,7 @@ from .row_keys import (
     WARM_TAIL_FALLBACK,
     system_sha,
 )
+from .speaking_state import writer as speaking_writer
 from .speech_onset import writer as onset_writer
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
 from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
@@ -6914,6 +6915,25 @@ class Brain:
                 # onset -- the quantity results 54 A.1 records as never having
                 # been instrumented, and whose 96 ms floor is arithmetic.
                 "speech_onset": onset_writer().snapshot(),
+                # BRIEF 328: THE SPEAKING WRITER'S OWN COUNTERS, which had no
+                # reader at all. `SpeakingWriter.describe()` had exactly one
+                # caller in `brain/` -- `social/scene.py`, for `busy` alone --
+                # so `writes`, `write_errors`, `skipped_unchanged`, the two
+                # hooks' `bound`/`fired`/`errors` and 328's own
+                # `skipped_foreign_run` were written, correct and readable
+                # nowhere: `MomentTask.describe()`'s task 139 fault, one module
+                # over. `skipped_foreign_run` above zero is a session whose
+                # sockets overlapped and whose reply kept its end; `ended_bound`
+                # false with `writes` climbing is the unwired-hook fault 260's
+                # own docstring names. A NESTED key, so no `HEALTH_WRITES`
+                # entry: that surface is asserted equal to this method's
+                # TOP-LEVEL keys.
+                #
+                # UNCONDITIONAL, as `speech_onset` above is: the writer is the
+                # process's and exists whether or not the gateway is mounted,
+                # and a `None` here would make "no socket ever opened"
+                # indistinguishable from "the publisher is unbound".
+                "speaking": speaking_writer().describe(),
             },
         }
 
