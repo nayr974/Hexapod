@@ -13,6 +13,10 @@ on Ryan's word (tokens).
   restart (child 1470336; first minute WARNING 4, ERROR 1, the old child's
   shutdown-budget line), publishing 311 (expectation reaches the inner life and
   the agenda; `/health.mind.expectation` enabled) and 318's reason-label fix;
+  318 (own activities: watch, read, doze, music under his rule; picker by
+  pressure, a gaze signature each) live since the 05:50:13Z restart, 5
+  `activity.*` rows in its first boot, no music yet (his window is 17:00 to
+  22:00 Vancouver, next opening 2026-10-31T00:00Z);
   since the 04:11:31Z restart, 316 (a
   ritual is claimed before its words and honoured once on every exit; two seed
   rituals confirmed, `morning-greeting` and `welcome-back`, never yet fired) and,
@@ -96,9 +100,6 @@ before arming" binds the brief, not the announce.
 1. 319: the antennas are under the speed budget too (the body's cap binds
    head.yaw only; the bid's antenna emotion is unbounded in effect; Ryan,
    decision 126; body 0.8.11 to the Pi). FIRST: his report of live behaviour.
-2. 318: alone, the robot has its own business (4.4: watching, reading, dozing,
-   music under his rule of decision 26; an activity picker by pressure, a gaze
-   signature per activity, residue to the agenda).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
