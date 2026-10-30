@@ -1,0 +1,25 @@
+sqlite 3.45.1
+
+bench/248/turns.txt
+  window              [2026-10-22T21:41:03, 2026-10-29T21:41:03]   span 7 days, 0:00:00
+  bound, datetime()   '2026-10-15 21:41:03'
+  bound, strftime %f  '2026-10-15T21:41:03.000'
+  bound, strftime %SZ '2026-10-15T21:41:03Z'   <- drops its own boundary second:
+      '2026-10-15T21:41:03.123Z' >= '2026-10-15T21:41:03Z' is False
+  the SPACE bound admits from 2026-10-15T00:00:00: '2026-10-15T00:00:00.000Z' >= '2026-10-15 21:41:03' is True
+  control it NAMES    [2026-10-15T21:41:03.000, 2026-10-22T21:41:03)   7 days, 0:00:00
+  control it SPANS    [2026-10-15T00:00:00, 2026-10-22T21:41:03)   7 days, 21:41:03
+  widening            21:41:03 = 78063 s, 12.91% more TIME, 1.1x the named interval
+  printed control     942 rows (a single take on gx10-1's store; not re-takeable here)
+
+bench/248/turns-291-window.txt
+  window              [2026-10-29T18:12:15.437, 2026-10-29T18:56:46.360]   span 0:44:30.923000
+  bound, datetime()   '2026-10-29 17:27:44'
+  bound, strftime %f  '2026-10-29T17:27:44.514'
+  bound, strftime %SZ '2026-10-29T17:27:44Z'   <- drops its own boundary second:
+      '2026-10-29T17:27:44.123Z' >= '2026-10-29T17:27:44Z' is False
+  the SPACE bound admits from 2026-10-29T00:00:00: '2026-10-29T00:00:00.000Z' >= '2026-10-29 17:27:44' is True
+  control it NAMES    [2026-10-29T17:27:44.514, 2026-10-29T18:12:15.437)   0:44:30.923000
+  control it SPANS    [2026-10-29T00:00:00, 2026-10-29T18:12:15.437)   18:12:15.437000
+  widening            17:27:44.514000 = 62865 s, 2353.66% more TIME, 24.5x the named interval
+  printed control     126 rows (a single take on gx10-1's store; not re-takeable here)

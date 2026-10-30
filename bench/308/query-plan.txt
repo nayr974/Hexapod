@@ -1,0 +1,7 @@
+308 step 3: the tier read's query plan, on the REAL schema (ledger_source_ts is why there is one).
+
+SELECT COALESCE(json_extract(CASE WHEN json_type(json) = 'text' THEN json_extract(json, '$') ELSE json END, '$.tier'), '(null or absent)'), COUNT(*) FROM ledger WHERE source = ? AND ts >= ? AND ts <= ? AND json_extract(CASE WHEN json_type(json) = 'text' THEN json_extract(json, '$') ELSE json END, '$.error') IS NOT NULL GROUP BY 1 ORDER BY 2 DESC, 1
+
+  SEARCH ledger USING INDEX ledger_source_ts (source=? AND ts>? AND ts<?)
+  USE TEMP B-TREE FOR GROUP BY
+  USE TEMP B-TREE FOR ORDER BY

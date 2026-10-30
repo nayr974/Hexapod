@@ -1,0 +1,29 @@
+CHECK: 60 role='user' rows, one every 6 h, from 2026-10-15T00:00:00.000Z -- a UNIFORM density across both intervals
+TURNS by day and source  [2026-10-22T21:41:03, 2026-10-29T21:41:03]
+  buckets from quiet_gate: his=('voice', 'web') overheard=('overheard',) robot=('social', 'presence', 'iv_proposal', 'iv_proposal_deliver')
+  query: select substr(ts, 1, 10) as day, source, count(*) from turns where role='user' and ts >= ? and ts < ? group by day, source order by day, source
+  params: ('2026-10-22T21:41:03', '2026-10-29T21:41:03')
+    day         source  bucket  rows
+    2026-10-23  voice   HIS     4   
+    2026-10-24  voice   HIS     4   
+    2026-10-25  voice   HIS     4   
+    2026-10-26  voice   HIS     4   
+    2026-10-27  voice   HIS     4   
+    2026-10-28  voice   HIS     4   
+    2026-10-29  voice   HIS     4   
+  query: select count(*) from turns where role='user'
+  denominator (all role='user' turns, all time): 60
+  control (the equal-length interval before this one):
+  query: select julianday(?) - julianday(?)
+  params: ('2026-10-29T21:41:03', '2026-10-22T21:41:03')
+  query: select count(*) from turns where role='user' and ts >= ? and ts < ?
+  params: ('2026-10-15T21:41:03.000', '2026-10-22T21:41:03')
+    control interval [2026-10-15T21:41:03.000, 2026-10-22T21:41:03)  span 7.000000 d = 604800.0 s, the window's own span
+    role='user' turns in the preceding equal interval: 28
+
+  THE BOUND, BOTH SPELLINGS, ON THE SAME SEEDED ROWS:
+    window            [2026-10-22T21:41:03, 2026-10-29T21:41:03)            28
+    control (fixed)   [2026-10-15T21:41:03.000, 2026-10-22T21:41:03)    28
+    control (pre-fix) [2026-10-15 21:41:03, 2026-10-22T21:41:03)     32   <- a SPACE, so it reaches back to that day's 00:00
+    the pre-fix control overstates by 4 rows, 14.3%
+  OK: the control equals the window at an equal seeded density, and the pre-fix bound does not

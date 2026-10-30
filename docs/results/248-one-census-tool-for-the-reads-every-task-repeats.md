@@ -504,6 +504,27 @@ preceding equal interval". The figure is a real count and the sentence is wider
 than its input. Cure: `strftime('%Y-%m-%dT%H:%M:%S', ?, ? || ' days')`, or
 epoch arithmetic, in the one place `bounds()` already owns.
 
+> **SUPERSEDED IN PART by 308 (gx10-2, 2026-10-29, results
+> `docs/results/308-the-census-control-bound.md`).** The defect is repaired:
+> the bound is `window_cost.control_bound`, which both tools import, and the
+> control prints its two ISO bounds beside its count. Three corrections to
+> the paragraph above, derived on gx10-2 from this file's own raw material
+> (`bench/248/turns.txt`, params `('2026-10-22T21:41:03', '-7.0')`) and not
+> re-taken from the store, which this box does not have: (1) the widened
+> interval is 7 d **21 h 41 m 03 s**, 78,063 s, which is **12.91%** more TIME,
+> where the **+16.0%** above is in ROWS — the extra slice was busier than the
+> window's own average and the two percentages are not the same quantity;
+> (2) the widening is always exactly the TIME OF DAY of the true bound, so the
+> defect is zero on a window anchored at midnight and 23:59:59 on one anchored
+> a second before it — the span, not the figure, is what generalises;
+> (3) the **812** has no raw file anywhere in the tree (`bench/248/` holds the
+> 942 print and nothing for 812), so the +130 and the +16.0% rest on one
+> unrepeated read whose query was not kept. The second instance in the same
+> raw material is larger and was not noticed: `bench/248/turns-291-window.txt`
+> asks for a **44 m 31 s** control and gets **18 h 12 m 15 s**, **24.5x** too
+> wide, printing 126 against the 15 rows in the window itself.
+
+
 **(B) The window is half-open in five subcommands and CLOSED in the sixth.**
 `census.py` reads `ts >= lo AND ts < hi`; the delegated `window_cost.read`
 reads `ts >= lo AND ts <= hi`. Two conventions behind one `--start/--end` pair:
@@ -545,6 +566,14 @@ population and are not comparable to a bounded census.
 
 1. `model_gateway` errors by tier for a window — clause 3 of the window-cost
    rule, absent from `window_cost.py` and from `window_receipt.sh` (§8.3c).
+   **CLOSED by 308 (gx10-2, 2026-10-29):** `window_cost.read` prints the tier
+   table with an equal-length control immediately before the window, the
+   double-encoded `json` unwrapped and `json_type(json)` printed as the
+   control for that shape, the plan pinned on `ledger_source_ts`;
+   `window_receipt.sh` prints the whole output, so its cost line carries it
+   with no change there. The phrase "193 step 7 as landed" is corrected where
+   this repo states it as fact (`tools/census.py`'s header and its
+   `window-cost` banner): it named a landing and was read as naming the rule.
 2. `person.enter` split by `retired_from` — arrivals against re-keys (§8.4(C)).
 3. An all-time figure without inventing bounds: every subcommand requires
    `--start/--end`, so all-time is spelled `2000-01-01..2030-01-01` (used in

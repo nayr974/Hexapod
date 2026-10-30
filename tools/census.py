@@ -17,11 +17,20 @@ them rather than re-deriving them:
   `OVERHEARD_SOURCES` / `ROBOT_SOURCES`. A value a later migration appends
   to the schema CHECK lands in NO bucket and reads `UNCLASSIFIED` here, by
   that module's own design.
-* `window-cost` is `tools/window_cost.py`'s `read()`, which is 193 step 7 as
-  landed. **The brief asked for this read "as landed"; it is landed as a
-  tool, so the subcommand is a delegation and not a re-implementation.**
-  Re-typing its SQL here would have been exactly the fault 248 exists to
-  end, committed by 248 itself.
+* `window-cost` is `tools/window_cost.py`'s `read()`. **248's brief asked for
+  this read "as landed"; it is landed as a tool, so the subcommand is a
+  delegation and not a re-implementation.** Re-typing its SQL here would have
+  been exactly the fault 248 exists to end, committed by 248 itself.
+
+  **AND "AS LANDED" WAS TWO CLAUSES SHORT OF THE RULE IT SERVES, UNTIL 308.**
+  The window-cost rule names three populations -- his turns, ERROR runs by
+  `runs.gate` and `session_id`, and `model_gateway` errors by tier, each with
+  an equal-length control. What landed with 193 step 7 answered the first two;
+  the third had ZERO reads in `window_cost.py`, in this file and in
+  `window_receipt.sh` (results 248 section 8.3(c)). 308 gave the tool the
+  third clause, so the delegation now covers the rule; the phrase "193 step 7
+  as landed" is not reused, because it named a landing and was read as naming
+  the rule.
 
 **A NAME THREE COMPONENTS SPELL IS SPELLED THREE WAYS, AND THIS FILE ADDS NO
 FOURTH.** `("voice", "web")` -- his channels -- is independently spelled at
@@ -155,12 +164,29 @@ def turns(db: sqlite3.Connection, start: str, end: str) -> None:
                 "all role='user' turns, all time")
     #: THE CONTROL: the same query one window-length earlier. A zero in the
     #: window is only a finding beside a non-zero somewhere.
+    #:
+    #: **ITS BOUND WAS `datetime(?, ? || ' days')` AND THE INTERVAL WAS NOT
+    #: EQUAL (308).** That returns a SPACE-separated stamp and `' '` sorts
+    #: below `'T'`, so against this column's ISO `T` stamps the bound admitted
+    #: every row from the START of that day: on the one run in the record
+    #: (`bench/248/turns.txt`, `('2026-10-22T21:41:03', '-7.0')`) "the
+    #: preceding equal interval" spanned 7 d 21 h 41 m 03 s. The bound is now
+    #: `window_cost.control_bound`, which both tools import so there is ONE
+    #: spelling, and which REFUSES a stamp that is not ISO `T`.
+    #:
+    #: **AND THE TWO BOUNDS PRINT BESIDE THE COUNT** (308 step 2). The count
+    #: alone was readable as 7 days for a month because nothing in the output
+    #: said which interval produced it; an instrument of record states its
+    #: window.
     print("  control (the equal-length interval before this one):")
     span = q(db, "select julianday(?) - julianday(?)", (hi, lo))[0][0]
+    before = wc.control_bound(db, lo, span)
     prior = q(db, """
         select count(*) from turns where role='user'
-        and ts >= datetime(?, ? || ' days') and ts < ?
-    """, (lo, f"-{span}", lo))[0][0]
+        and ts >= ? and ts < ?
+    """, (before, lo))[0][0]
+    print(f"    control interval [{before}, {lo})  span {span:.6f} d "
+          f"= {span * 86400.0:.1f} s, the window's own span")
     print(f"    role='user' turns in the preceding equal interval: {prior}")
 
 
@@ -276,27 +302,122 @@ def events(db: sqlite3.Connection, start: str, end: str, source: str) -> None:
                 (source, lo, hi), f"all {source} rows in the window")
 
 
+# ------------------------------------------------------------------- --check
+
+
+#: The `--check` fixture's shape. A stamp every six hours at a UNIFORM density
+#: across both intervals, so "the control equals the window" is a property of
+#: the BOUND and not of the data: any difference the check prints is the bound
+#: widening, with nothing else that could have produced it.
+CHECK_STEP_HOURS = 6
+#: ANCHORED OFF MIDNIGHT ON PURPOSE. The widening is exactly the TIME OF DAY of
+#: the true control bound, so a window anchored at 00:00:00 reproduces NOTHING
+#: and a check built on one would have gone green over the defect. 21:41:03 is
+#: the anchor of the one run in the record (`bench/248/turns.txt`).
+CHECK_ANCHOR = "21:41:03"
+
+
+def check() -> int:
+    """Prove the control bound on a store built in memory, and PRINT ITS TWO
+    BOUNDS AS ISO BESIDE THE COUNT (308 step 2).
+
+    **IT NEEDS NO STORE, WHICH IS THE POINT ON THIS BOX.** gx10-2 has no
+    `hexapod.db` and must never have one, so until 308 nothing here could be
+    exercised where the tool is maintained: the defect was found on gx10-1's
+    live store and could only have been found there. This builds its own
+    subject, in memory, and prints the pre-fix count beside the fixed one so a
+    reader sees the overstatement rather than being told about it.
+    """
+    import datetime as _dt
+
+    #: THE DATES ARE DERIVED FROM THE ROWS THIS SEEDS, never from the calendar:
+    #: a date literal in a check that `make test` drives is a fuse (248, and the
+    #: four calendar findings `tests/test_census.py` already carries).
+    end = _dt.datetime.fromisoformat(f"2026-10-29T{CHECK_ANCHOR}")
+    lo = end - _dt.timedelta(days=7)
+    first = (lo - _dt.timedelta(days=7)).replace(hour=0, minute=0, second=0)
+    db = sqlite3.connect(":memory:")
+    db.execute("create table turns (id integer primary key, ts text, "
+               "role text, source text)")
+    at, rows = first, []
+    while at <= end:
+        rows.append((at.strftime("%Y-%m-%dT%H:%M:%S.000Z"), "user", "voice"))
+        at += _dt.timedelta(hours=CHECK_STEP_HOURS)
+    db.executemany("insert into turns (ts, role, source) values (?,?,?)", rows)
+    db.commit()
+    start_iso, end_iso = lo.isoformat(), end.isoformat()
+    print(f"CHECK: {len(rows)} role='user' rows, one every {CHECK_STEP_HOURS} h, "
+          f"from {rows[0][0]} -- a UNIFORM density across both intervals")
+    turns(db, start_iso, end_iso)
+
+    span = db.execute("select julianday(?) - julianday(?)",
+                      (end_iso, start_iso)).fetchone()[0]
+    before = wc.control_bound(db, start_iso, span)
+    fixed = db.execute("select count(*) from turns where role='user' "
+                       "and ts >= ? and ts < ?", (before, start_iso)).fetchone()[0]
+    window = db.execute("select count(*) from turns where role='user' "
+                        "and ts >= ? and ts < ?", (start_iso, end_iso)).fetchone()[0]
+    #: THE PRE-FIX SPELLING, RUN HERE ON PURPOSE. A fix whose test never drives
+    #: the broken branch pins nothing; this is the one place the old bound still
+    #: executes, and it executes so the two numbers can be printed together.
+    stale = db.execute("select datetime(?, ? || ' days')",
+                       (start_iso, f"-{span}")).fetchone()[0]
+    over = db.execute("select count(*) from turns where role='user' "
+                      "and ts >= ? and ts < ?", (stale, start_iso)).fetchone()[0]
+    print()
+    print("  THE BOUND, BOTH SPELLINGS, ON THE SAME SEEDED ROWS:")
+    print(f"    window            [{start_iso}, {end_iso})            {window}")
+    print(f"    control (fixed)   [{before}, {start_iso})    {fixed}")
+    print(f"    control (pre-fix) [{stale}, {start_iso})     {over}"
+          f"   <- a SPACE, so it reaches back to that day's 00:00")
+    pct = 100.0 * (over - fixed) / fixed if fixed else float("nan")
+    print(f"    the pre-fix control overstates by {over - fixed} rows, {pct:.1f}%")
+    ok = (fixed == window) and (over > fixed) and ("T" in before) and (" " not in before)
+    print(f"  {'OK' if ok else 'FAILED'}: the control equals the window at an "
+          f"equal seeded density, and the pre-fix bound does not")
+    return 0 if ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="census.py",
         description="the reads every task repeats, each with its query, "
                     "its denominator and a control")
-    ap.add_argument("--store", required=True,
+    ap.add_argument("--store",
                     help="the brain's store (read-only; required, never derived)")
-    ap.add_argument("--start", required=True, help="window start, ISO")
-    ap.add_argument("--end", required=True, help="window end, ISO")
-    ap.add_argument("subcommand",
+    ap.add_argument("--start", help="window start, ISO")
+    ap.add_argument("--end", help="window end, ISO")
+    ap.add_argument("subcommand", nargs="?",
                     choices=("turns", "gates", "presence", "window-cost",
                              "nightly", "events"))
     ap.add_argument("--source", default="perception",
                     help="for `events`: the ledger source to census")
+    ap.add_argument("--check", action="store_true",
+                    help="prove the control bound on a store built in memory, "
+                         "printing the control interval's two ISO bounds "
+                         "beside its count; needs no store")
     a = ap.parse_args(argv)
+
+    if a.check:
+        return check()
+    #: THE THREE ARE REQUIRED FOR EVERY SUBCOMMAND and are checked here rather
+    #: than by `required=True`, so `--check` can run on a box with no store.
+    missing = [n for n in ("store", "start", "end") if not getattr(a, n)]
+    if missing or not a.subcommand:
+        print("census: --store, --start, --end and a subcommand are required "
+              "(or --check alone); missing: "
+              + ", ".join(["--" + m for m in missing]
+                          + ([] if a.subcommand else ["subcommand"])))
+        return 2
 
     if a.subcommand == "window-cost":
         #: DELEGATED, NOT RE-IMPLEMENTED. `window_cost.read` prints its own
         #: queries and returns an exit code; 193 step 7 has one owner.
-        print("WINDOW-COST: delegating to tools/window_cost.py (193 step 7 "
-              "as landed; this file does not re-spell its SQL)")
+        print("WINDOW-COST: delegating to tools/window_cost.py (the window-cost "
+              "rule's three clauses -- his turns, ERROR runs by gate and "
+              "session_id, and model_gateway errors by tier, each with a "
+              "control; the third landed with 308, 2026-10-29. This file does "
+              "not re-spell its SQL)")
         return wc.read(Path(a.store).expanduser(), start=a.start, end=a.end)
 
     db = connect(Path(a.store))

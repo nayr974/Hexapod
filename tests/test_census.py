@@ -315,3 +315,173 @@ def test_THE_STORE_IS_READ_ONLY_AND_A_MISSING_ONE_IS_NOT_CREATED(tmp_path):
     assert out.returncode != 0
     assert "no store at" in (out.stdout + out.stderr)
     assert not missing.exists(), "the census created the store it was pointed at"
+
+
+# ------------------------------------------- 308: the control bound is a bound
+
+
+def _straddle(store: pathlib.Path) -> tuple[str, str, str]:
+    """Re-stamp the seeded rows to straddle a 7-day control boundary.
+
+    **THE ROWS ARE THE WRITER'S AND ONLY `ts` IS MOVED, DELIBERATELY.** The
+    convention in this file is that every fixture row is written by
+    `Store.append`, so the column set and the CHECK constraints are the
+    brain's; but `ts` is the one column the writer takes from the clock, and
+    `ts` is this arm's whole subject. A 14-day spread cannot be produced by
+    calling the writer sixty times in one test run, so the rows are the
+    writer's and the stamps are moved afterwards, one UPDATE per row.
+
+    **THE DAY COMES FROM A SEEDED ROW AND THE TIME OF DAY IS FIXED AT
+    21:41:03.** A literal date here would be a fuse; a clock-derived time of
+    day would be one too, in the other direction -- the widening this arm has
+    to see is EXACTLY the time of day of the control bound, so a run that
+    happened to start at midnight would reproduce nothing and go green over
+    the defect. 21:41:03 is the anchor of the one run in the record
+    (`bench/248/turns.txt`).
+    """
+    import sqlite3
+    conn = sqlite3.connect(store)
+    day = conn.execute("select substr(max(ts), 1, 10) from turns").fetchone()[0]
+    end = dt.datetime.fromisoformat(f"{day}T21:41:03")
+    ids = [r[0] for r in conn.execute("select id from turns order by id")]
+    #: ONE EVERY SIX HOURS, so the density either side of the boundary is equal
+    #: and any difference between the control and the window is the BOUND.
+    at = end - dt.timedelta(hours=6 * (len(ids) - 1))
+    for row_id in ids:
+        conn.execute("update turns set ts = ? where id = ?",
+                     (at.strftime("%Y-%m-%dT%H:%M:%S.000Z"), row_id))
+        at += dt.timedelta(hours=6)
+    conn.commit()
+    conn.close()
+    lo = end - dt.timedelta(days=7)
+    return (lo - dt.timedelta(days=7)).isoformat(), lo.isoformat(), end.isoformat()
+
+
+@pytest.fixture
+def straddling(tmp_path):
+    path = tmp_path / "straddle-store.sqlite3"
+    with Store.open(path) as store:
+        for seq in range(1, 61):
+            store.append("turns", {"session_id": "census-308", "role": "user",
+                                   "turn_seq": seq, "source": "voice"},
+                         writer="test-census")
+    return path, _straddle(path)
+
+
+def test_THE_CONTROL_IS_THE_EQUAL_INTERVAL_AND_THE_PRE_FIX_BOUND_IS_NOT(straddling):
+    """**308's DEFECT, REPRODUCED IN MINIATURE AND THEN FIXED.**
+
+    `datetime(?, ? || ' days')` returns a SPACE-separated stamp and `' '`
+    (0x20) sorts below `'T'` (0x54), so against this column's ISO `T` stamps
+    the control bound admitted every row from the START of that day: on the
+    one run in the record the "preceding equal interval" spanned 7 d 21 h
+    41 m 03 s and printed 942 where the equal 7 days held 812, +16.0%.
+
+    The rows here are at an equal density either side of the boundary, so the
+    control MUST equal the window -- and the pre-fix bound, run below on the
+    same rows, must not. A fix whose test never drives the broken branch pins
+    nothing.
+    """
+    import sqlite3
+    store, (_before, lo, hi) = straddling
+    out = subprocess.run(
+        [sys.executable, str(REPO / "tools" / "census.py"), "--store", str(store),
+         "--start", lo, "--end", hi, "turns"],
+        capture_output=True, text=True, cwd=REPO)
+    assert out.returncode == 0, out.stdout + out.stderr
+    control = int(out.stdout.split("preceding equal interval:")[1].split()[0])
+
+    conn = sqlite3.connect(f"file:{store}?mode=ro", uri=True)
+    rows = lambda a, b: conn.execute(  # noqa: E731
+        "select count(*) from turns where role='user' and ts >= ? and ts < ?",
+        (a, b)).fetchone()[0]
+    span = conn.execute("select julianday(?) - julianday(?)", (hi, lo)).fetchone()[0]
+    fixed = wc.control_bound(conn, lo, span)
+    stale = conn.execute("select datetime(?, ? || ' days')",
+                         (lo, f"-{span}")).fetchone()[0]
+
+    assert control == rows(lo, hi), (control, rows(lo, hi))
+    assert control == rows(fixed, lo)
+    #: SEEN TO FAIL ON THE PRE-FIX BOUND, on these very rows.
+    assert rows(stale, lo) > control, (stale, rows(stale, lo), control)
+    assert " " in stale and "T" not in stale[10:11]
+
+
+def test_THE_CONTROL_PRINTS_ITS_TWO_BOUNDS_AS_ISO_BESIDE_ITS_COUNT(straddling):
+    """308 step 2. The count alone read as seven days for a month because
+    nothing in the output said which interval produced it."""
+    store, (_before, lo, hi) = straddling
+    out = subprocess.run(
+        [sys.executable, str(REPO / "tools" / "census.py"), "--store", str(store),
+         "--start", lo, "--end", hi, "turns"],
+        capture_output=True, text=True, cwd=REPO).stdout
+    line = [ln for ln in out.splitlines() if "control interval" in ln]
+    assert len(line) == 1, out
+    assert f", {lo})" in line[0], line
+    assert "T" in line[0].split("[")[1].split(",")[0], line
+    assert "span 7.000000 d" in line[0], line
+
+
+def test_THE_CHECK_PROVES_THE_BOUND_WITH_NO_STORE_AT_ALL():
+    """`--check` is runnable on gx10-2, which has no `hexapod.db` and must
+    never have one: until 308 the defect could only have been found on the
+    box with the store, and was."""
+    got = subprocess.run(
+        [sys.executable, str(REPO / "tools" / "census.py"), "--check"],
+        capture_output=True, text=True, cwd=REPO)
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "OK: the control equals the window" in got.stdout
+    assert "control (pre-fix)" in got.stdout
+    assert "the pre-fix control overstates by 4 rows, 14.3%" in got.stdout
+
+
+def test_A_SPACE_SEPARATED_BOUND_IS_REFUSED_NOT_RETURNED(monkeypatch):
+    """**THE SEPARATOR REGRESSION ARM.** Naming a fault family does not
+    inoculate; only an assertion at the site does. Edit the spelling back to
+    `datetime()` and the tool refuses here instead of quietly widening every
+    control drawn through it."""
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    monkeypatch.setattr(wc, "CONTROL_BOUND_SQL", "datetime(?, ? || ' days')")
+    with pytest.raises(SystemExit) as caught:
+        wc.control_bound(conn, "2026-10-22T21:41:03", 7.0)
+    assert "not an ISO T stamp" in str(caught.value)
+    assert "2026-10-15 21:41:03" in str(caught.value)
+
+
+def test_NEITHER_TOOL_BUILDS_A_BOUND_WITH_A_BARE_datetime():
+    """The walk, pinned. `datetime(` as a SQL date function appears in neither
+    tool: `census.py` holds no bound of its own at all (it calls
+    `window_cost.control_bound`, so the spelling has ONE owner both import),
+    and `window_cost.py`'s only occurrences are the refusal's own message and
+    the arm that drives the broken spelling on purpose."""
+    import ast
+
+    #: **BY AST, NOT BY TEXT.** Both files DISCUSS the broken spelling at
+    #: length and `window_cost.py` executes it once on purpose, in the arm
+    #: that has to see it fail; a text grep would red on the prose and teach
+    #: the next reader to delete the explanation. This reads the SQL.
+    def sql_literals(node):
+        return [n.value for n in ast.walk(node)
+                if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                and "select" in n.value.lower()]
+
+    census_text = (REPO / "tools" / "census.py").read_text()
+    tree = ast.parse(census_text)
+    inside = [f for f in tree.body
+              if isinstance(f, ast.FunctionDef) and f.name == "check"]
+    assert len(inside) == 1, "census.check() is the one place the old bound runs"
+    reading = [sql for f in tree.body if f not in inside for sql in sql_literals(f)]
+    for sql in reading:
+        assert "datetime(" not in sql, sql
+    #: AND EXACTLY ONE INSIDE `check()`, which is the arm that drives the
+    #: broken spelling so its overstatement can be printed beside the fixed
+    #: count. A pin that forbade it everywhere would delete the proof.
+    stale = [s for s in sql_literals(inside[0]) if "datetime(" in s]
+    assert stale == ["select datetime(?, ? || ' days')"], stale
+    assert "wc.control_bound(" in census_text
+    assert census.wc.CONTROL_BOUND_SQL.startswith("strftime('%Y-%m-%dT")
+    #: AND NOT A TRAILING `Z`: this column's stamps carry a fraction, so a `Z`
+    #: bound drops its own boundary second -- the trap `bounds()` exists for.
+    assert "Z'" not in census.wc.CONTROL_BOUND_SQL
+    assert not ("2026-10-15T21:41:03.123Z" >= "2026-10-15T21:41:03Z")
