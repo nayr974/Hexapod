@@ -113,6 +113,13 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  332 (d73d3dc6c, gx10-2, 2026-10-30 19:37Z; decision 83): `mind_replay` and `mind_belief` default
+  ON after never once running; both driven end to end through the real scheduler
+  on fixtures first (18 arms, 11,399 green). CORRECTED COST: replay is a TIER B
+  call at priority 1 every 600 s under a 90 s wall cap; belief runs NO MODEL at
+  all (it tiles the predict window every 900 s under 30 s). Neither is in the
+  reflective arm budget, so neither crowds loom, reverie or preoccupation. The
+  first live replay pass is what proves the live model answers `replay.SCHEMA`.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -165,8 +172,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 332: replay and the hypothesis ledger run (4.3's two BUILT-OFF faculties default
-   ON under decision 83, driven end to end on fixtures first; Ryan may veto).
+1. 336: a row a turn caused carries the turn's key (334 finding 3: the addressing
+   transition, the shadow decision row and `turn_dropped` carry `run_id`, and
+   `turn_id` where known, so reads join by key, not by a two-second window).
 
 ## Open on Ryan
 
@@ -179,9 +187,13 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   exits; harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
-- VETO WINDOW (decision 83's authority, 2026-10-30 17:26Z): brief 332 flips `mind_replay` and
-  `mind_belief` to default ON; they have never run; each is a Tier A call on its
-  own refractory (600 s and 900 s). A word from you turns either off (`=0`).
+- VETO WINDOW (decision 83's authority, 2026-10-30 17:26Z; COST CORRECTED 2026-10-30 19:37Z on
+  gx10-2's source read, the earlier line was wrong): brief 332 flips `mind_replay`
+  and `mind_belief` to default ON; they have never run. Replay is one TIER B call
+  (the small model, not the main engine) every 600 s at most, 90 s cap; belief
+  makes NO model call at all, it tiles the prediction window every 900 s. It is
+  on origin (d73d3dc6c) and goes live at gx10-1's next restart. A word from you
+  turns either off (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
 - DECISION 129 (2026-10-30 18:39Z, results 334, b3f75263): the "is he talking to me" question
   you switched on 2026-10-24 has been asked 1,276 times over 222 of your turns.
   At its 0.9 floor it agrees with what actually decided the turn 17.9% of the
