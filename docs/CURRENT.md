@@ -97,6 +97,11 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  323 (7384c92ee, gx10-2, 2026-10-30 16:04Z; tools only, nothing to publish on the robot): a
+  FULL receipt reads the engine's presence before arming and takes the outage
+  only where it is (`engine=skipped` / `0` / non-zero, three states); the skipped
+  branch `reset-failed`s the phantom `hexapod-tier-a-restore` unit by name; proven
+  by its own receipt's lines on gx10-2 (failed units 3 to 2, the other two untouched).
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -151,9 +156,7 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 323: a FULL receipt takes an outage only where the engine is (gx10-2's FULL
-   receipts arm a restore timer for an outage they cannot take; `engine=skipped`).
-2. 330: the last thought, in one line, in the next prompt (decision 128: the pass
+1. 330: the last thought, in one line, in the next prompt (decision 128: the pass
    ends in a THOUGHT line; shown once in the tail as a thought of its own, not
    said aloud; never a turn row).
 
