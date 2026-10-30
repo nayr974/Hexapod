@@ -166,8 +166,13 @@ def test_health_carries_a_social_key_and_names_the_disabled_case():
     #: uncleared floor for nine days with nothing saying so; a block that
     #: appeared only when the moment was up would leave that unanswerable on
     #: exactly the boxes where it mattered.
+    #: TASK 335: and so is `addressed_shadow`, for the third instance of the
+    #: same reason. The shadow ask is the turn GATE's and not the moment
+    #: task's, so "is a question still being asked on every turn of his, and
+    #: is anything being written" has to be answerable on a box where the
+    #: moment is off -- which is this box's live value.
     assert set(health["social"]) == {"enabled", "reason", "addressing",
-                                     "decision"}
+                                     "decision", "addressed_shadow"}
     assert health["social"]["addressing"]["mode"] is None, (
         "no gate stack before start(), and the block says so rather than lying"
     )
@@ -223,6 +228,11 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         #: TASK 255 STEP 4: every floor, whether it has ever cleared, and the
         #: highest `top_p` it has seen. Also outside the early return.
         "decision",
+        #: TASK 335: the shadow ask's four counters -- `asked`, `written`,
+        #: `failed`, `inflight` -- outside the early return for the same
+        #: reason as the two above, and the place a leaked background task
+        #: shows up as a number that does not come back down.
+        "addressed_shadow",
         "enabled", "notified", "skipped", "ticks", "answered", "scored",
         "focus_raised", "migrated", "migration_rows", "migrations_empty",
         "migrations_stale",

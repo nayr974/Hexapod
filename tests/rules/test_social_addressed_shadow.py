@@ -21,6 +21,7 @@ to change rather than a flag that quietly flipped.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 
 import brain.row_keys as bk
@@ -85,8 +86,27 @@ def addressed_rows(store):
 
 
 async def drive(stack, text, **kw):
-    return await stack.decide(Turn(text=text, trigger="voice",
-                                   speaker="id:Ryan", **kw))
+    """One voice turn, THEN the shadow ask this file reads the rows of.
+
+    **TASK 335: THE ROW IS WRITTEN BY A BACKGROUND TASK NOW.** The turn no
+    longer waits for the ask -- that was its whole cost, p50 85 ms on every
+    turn of his (results 334) -- so a test that reads the row waits for the
+    TASK. Not for a duration: a sleep here would be a race somebody else
+    inherits. Every assertion in this file is about what the row says and none
+    is about when it is written, so the wait belongs in this helper and the
+    arms are unchanged; 335's own file is where the timing is asserted.
+    """
+    out = await stack.decide(Turn(text=text, trigger="voice",
+                                  speaker="id:Ryan", **kw))
+    for _ in range(4):
+        pending = tuple(stack.addressed_asks)
+        if not pending:
+            return out
+        #: A done callback runs through `call_soon`, so the set can still
+        #: hold a finished task when `gather` returns -- hence the second
+        #: pass rather than one `gather` and a hope.
+        await asyncio.gather(*pending, return_exceptions=True)
+    raise AssertionError(f"shadow asks never drained: {stack.addressed_asks}")
 
 
 # --------------------------------------------------------------------------

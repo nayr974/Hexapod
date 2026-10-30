@@ -49,6 +49,20 @@ unchanged**: at each engine swap the resident set is read with `mincore` and
 both notes re-dated, and a write's outage is decided by that reading rather
 than by the rule's old figure.
 
+**2026-10-30 (335, gx10-1): A QUESTION NOTHING CONSUMES IS OFF THE CHAIN.**
+The `addressed` shadow ask was an `await` inside the turn gate, ahead of the
+addressing ruling and of `_apply`, on every voice turn -- p50 **85 ms**, p90
+112 ms, max 456 ms over 1,276 asks, 5.75 asks per turn (results 334) --
+while nothing consumed its answer (RYAN-DECISIONS 61), so it was additive on
+the eos-to-first-heard leg of every turn of his. The ruling and `_apply` now
+run first and the ask is a background task
+(`GateStack._start_addressed_shadow`) that writes the same `social.decision`
+row late from the ruling it was handed; the four counters are on
+`/health.social.addressed_shadow`. Any per-leg figure in this file taken
+before this stamp on a turn that was asked carries those milliseconds, and
+the knob (`BRAIN_DECIDE_ADDRESSED`) is unchanged -- whichever way decision
+129 goes, this leg is already off the path.
+
 ## Invariants
 
 1. **The brain's block pin equals the engine's attention block.**

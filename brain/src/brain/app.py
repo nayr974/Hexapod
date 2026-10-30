@@ -6149,16 +6149,52 @@ class Brain:
         #: that appears only under one knob cannot tell "no answer" from "not
         #: published".
         decision = self._decision_health()
+        #: TASK 335, AND OUTSIDE THE EARLY RETURN FOR THE TWO REASONS ABOVE:
+        #: the shadow ask is the turn GATE's, not the moment task's, so "is a
+        #: question still being asked on every turn of his, and is anything
+        #: being written" has to be answerable on a box where the moment is
+        #: off. It is also where a leaked background task becomes visible.
+        shadow = self._addressed_shadow_health()
         if task is None:
             return {"enabled": False,
                     "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable",
-                    "addressing": addressing, "decision": decision}
+                    "addressing": addressing, "decision": decision,
+                    "addressed_shadow": shadow}
         try:
             return {"enabled": True, "addressing": addressing,
-                    "decision": decision, **task.describe()}
+                    "decision": decision, "addressed_shadow": shadow,
+                    **task.describe()}
         except Exception as exc:
             return {"enabled": True, "addressing": addressing,
-                    "decision": decision, "error": repr(exc)}
+                    "decision": decision, "addressed_shadow": shadow,
+                    "error": repr(exc)}
+
+    def _addressed_shadow_health(self) -> dict[str, Any]:
+        """`/health.social.addressed_shadow`: 335's four counters.
+
+        The gate owns them (`GateStack.addressed_shadow_health`) and this is
+        the surface; a second accounting here would be a second spelling of
+        four numbers one object already holds.
+
+        **THE FOUR KEYS ARE PUBLISHED WITH NO GATE STACK TOO, AS NULLS.** A
+        process with no gates has not asked zero questions, it cannot ask one
+        -- and a 0 there is the absent-versus-zero fault this page has been
+        bitten by twice (`leased_ticks`, `camera_heal.readings`). None says
+        ABSENT and the `reason` says why; the keys never disappear, because a
+        key that comes and goes leaves a reader unable to tell "no answer"
+        from "not published" (228's conditional-key fault).
+
+        Never raises: this runs under `deploy/brain.service`'s `ExecStartPre`
+        barriers, where an exception turns a warm-up into a start failure.
+        """
+        absent = {"enabled": None, "asked": None, "written": None,
+                  "failed": None, "inflight": None}
+        if self.gates is None:
+            return {**absent, "reason": "no gate stack on this process"}
+        try:
+            return self.gates.addressed_shadow_health()
+        except Exception as exc:  # noqa: BLE001 - /health never fails a start
+            return {**absent, "error": repr(exc)}
 
     def _decision_health(self) -> dict[str, Any]:
         """`/health.social.decision`: every floor, and whether it has cleared.
@@ -7069,6 +7105,14 @@ class Brain:
                 self._social_scene_task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await self._social_scene_task
+        self._shutdown_step = "gates"
+        if self.gates is not None:
+            #: TASK 335: the gate's shadow asks are background tasks whose
+            #: last act is a `store.append`, so they are cancelled HERE --
+            #: above `stop()`, which closes the store underneath them. The
+            #: cancel lands in a `to_thread` await or in the row write and
+            #: `aclose()` always returns, which is this teardown's one rule.
+            await self.gates.aclose()
         self._shutdown_step = "stop"
         await self.stop()
 

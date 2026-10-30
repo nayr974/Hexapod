@@ -128,6 +128,10 @@ Frame = dict[str, Any]
 
 MODE_OFF = "off"
 MODE_SHADOW = "shadow"
+#: TASK 335: the name every background shadow ask carries on the loop, so
+#: a leaked one is findable by name in `asyncio.all_tasks()` and the name
+#: has ONE spelling rather than one per call site.
+ADDRESSED_SHADOW_TASK = "gates.addressed_shadow"
 MODE_ENFORCE = "enforce"
 MODES = (MODE_OFF, MODE_SHADOW, MODE_ENFORCE)
 
@@ -2046,6 +2050,27 @@ class GateStack:
         #: question was put and this box cannot answer it" is what makes the
         #: absence countable rather than silent.
         self.ask_addressed: Callable[[str], Any] | None = None
+        #: TASK 335: THE SHADOW ASK'S LIVE TASKS, AND WHY THEY ARE HELD.
+        #: `asyncio.create_task` keeps no strong reference of its own, so a
+        #: task nobody holds can be garbage-collected mid-flight and its
+        #: exception never retrieved -- the classic swallow for exactly this
+        #: shape. The set is the strong reference, the `inflight` reading and
+        #: the thing `aclose` cancels, all three from one place.
+        #:
+        #: **IT IS NOT A BOOLEAN, AND THAT IS DELIBERATE.** One turn starts
+        #: one task, but turns overlap (a second socket, a merged fragment
+        #: arriving while the first ask is still in its thread), so `len` here
+        #: can legitimately exceed 1 and a number is a leak detector where a
+        #: flag is not: `asked` minus `written` minus `failed` is what is
+        #: still owed, and this is what it should equal.
+        self.addressed_asks: set[asyncio.Task[None]] = set()
+        #: TASK 335: `asked` at creation, then exactly one of `written` or
+        #: `failed` per task that was not cancelled -- so the three account
+        #: for every ask and `asked - written - failed - len(addressed_asks)`
+        #: is 0 on a process that has not been torn down. Process-local, like
+        #: every other `/health` counter; the durable count is the rows.
+        self._addressed_counts: dict[str, int] = {
+            "asked": 0, "written": 0, "failed": 0}
         self.rest.load(self.store)
 
     def bind(
@@ -2216,22 +2241,39 @@ class GateStack:
         #: is bounded by the phrase rate and not the turn rate, and a turn with
         #: no candidate in it does not touch a thread.
         confirmed = await self._dismissal_confirmed(turn, wall)
-        #: TASK 255 step 1: D1 ASKED IN SHADOW, AT THE SITE ITS CONSUMER WILL
-        #: OCCUPY. The ask is taken here and the row written below, AFTER the
-        #: live path has answered, so the row carries both answers and the
-        #: night's rows are a labelled population rather than a histogram.
-        #: Putting it anywhere else would measure a different set of turns
-        #: than the one a floor set from it would govern -- which is the fault
-        #: results 253 section 7.1 found IN the floor it is replacing.
-        addressed = await self._addressed_shadow(turn)
+        #: TASK 255 step 1, AND TASK 335 TOOK IT OFF THE TURN'S PATH. D1 is
+        #: still asked on every voice turn and its row still carries both
+        #: answers; what changed is that the turn no longer waits for it.
+        #: This was `addressed = await self._addressed_shadow(turn)` right
+        #: here, ahead of the ruling, and NOTHING CONSUMES THE ANSWER
+        #: (RYAN-DECISIONS 61), so the ask's own latency was additive on every
+        #: turn of his: p50 85 ms, p90 112 ms, max 456 ms over 1,276 asks,
+        #: 5.75 asks per turn (results 334, the measurement this is built off).
+        #:
+        #: **THE PLACEMENT'S REASON SURVIVES THE MOVE, WHICH IS WHY THE TASK
+        #: IS HANDED THE RULING.** The row has to carry the shadow's answer
+        #: AND the live path's, or the night's rows are a histogram instead of
+        #: the labelled population 255 wanted -- and the ruling is computed
+        #: WITHOUT the shadow's result: `_addressing` has no parameter for it,
+        #: it was only ever read by `_addressed_row`, and `_addressed_shadow`
+        #: assigns nothing on this object, so the await could not reach the
+        #: ruling by data or by side effect. `now` and `wall` are the reads
+        #: taken at the top of `_decide`, before any await, so the late row's
+        #: `ts` is the same number it would have carried. The late row is the
+        #: same row, written later.
         ruling = self._addressing(turn, room, now, wall, details,
                                   dismissal_confirmed=confirmed)
-        #: Before the `_apply`, because `_apply` can return and this row must
-        #: be written on every turn that asked -- including the ones the gate
-        #: suppresses, which are the only turns where the two answers differ.
-        if addressed is not None:
-            self._addressed_row(addressed, turn=turn, wall=wall, ruling=ruling)
         stands = self._apply(ruling, self.config.addressing_mode, trace)
+        #: AFTER `_apply` AND ABOVE ITS RETURN, so the ask still happens on
+        #: every turn that reached this gate -- including the ones the gate
+        #: suppresses, which are the only turns where the two answers differ.
+        #: Starting it before `_apply` would be the same ask on the same
+        #: turns; it is here because the ruling the row records is what
+        #: `_apply` has just been given, and reading it from one variable at
+        #: one instant is how the two cannot drift apart. The addressing
+        #: ruling carries no `on_drop`, so `_apply` changes nothing the row
+        #: reads.
+        self._start_addressed_shadow(turn, wall=wall, ruling=ruling)
         if stands is not None:
             return stands
 
@@ -3300,9 +3342,149 @@ class GateStack:
             answer = type(exc).__name__
         return (answer, int(round((self.wall_clock() - started) * 1000.0)))
 
+    def _start_addressed_shadow(self, turn: Turn, *, wall: float,
+                                ruling: Ruling) -> asyncio.Task[None] | None:
+        """TASK 335: put the shadow ask on the loop and get out of the way.
+
+        ONE TASK PER TURN BY CONSTRUCTION: this has exactly one call site and
+        that site runs once per voice turn below the three gates' returns, so
+        the per-turn bound is structural rather than a check. It returns the
+        task for the one caller that needs it -- a test proving the
+        cancellation -- and None when the knob is off, which is also when it
+        counts nothing: a question nobody asked is not a sample (158's rule).
+
+        **NOTHING HERE AWAITS.** `create_task` schedules; the coroutine's
+        first line does not run until the caller next yields, which is after
+        `decide` has returned. That is the whole of the fix.
+
+        **THERE IS NO OFF-LOOP GUARD, AND THAT IS ON PURPOSE.** The first
+        version wrapped `create_task` in `except RuntimeError` for "called
+        off the loop" -- which cannot happen: the one call site is inside the
+        `_decide` COROUTINE, so a running loop is a precondition of reaching
+        this line at all. An unreachable handler is redundant code with a
+        plausible docstring, which is worse than none; 335's mutation sweep
+        found it by having no arm that could red it.
+        """
+        if not self.config.addressed_shadow:
+            return None
+        task = asyncio.get_running_loop().create_task(
+            self._addressed_late(turn, wall=wall, ruling=ruling),
+            name=ADDRESSED_SHADOW_TASK,
+        )
+        #: THE REFERENCE FIRST, THE CALLBACK SECOND, and both before any
+        #: await: `add_done_callback` on an already-finished task fires
+        #: through `call_soon`, so the discard cannot race the add.
+        self.addressed_asks.add(task)
+        task.add_done_callback(self.addressed_asks.discard)
+        self._addressed_counts["asked"] += 1
+        return task
+
+    async def _addressed_late(self, turn: Turn, *, wall: float,
+                              ruling: Ruling) -> None:
+        """TASK 335: ask, then write the same row with the handed ruling.
+
+        **`live_answer` COMES FROM THE RULING THIS WAS HANDED AT CREATION**
+        and never from a fresh read: by the time the ask returns the state
+        machine may have taken another turn, and a row pairing this turn's
+        engine answer with a later turn's live answer would be a labelled
+        population whose labels are off by one turn -- worse than no label,
+        because it reads as a sound join.
+
+        **EXACTLY ONE OF `written` OR `failed` PER TASK, AND THAT IS THE
+        INSTRUMENT.** A background task nobody awaits is the classic place
+        for a swallowed exception, so the counter is the surface rather than
+        the log line: `asked - written - failed` is what is still in flight,
+        and it should equal `len(self.addressed_asks)`. A cancellation counts
+        as NEITHER -- it is re-raised here, and a task cancelled before its
+        first step never reaches this handler at all -- so only a torn-down
+        process can leave `asked` above the other three, and a live one that
+        does has leaked.
+
+        A turn whose ask fails WRITES NOTHING AND COUNTS ONCE. An ask that
+        RAISES is not that case: `_addressed_shadow` turns the exception into
+        the row's `fallback_reason` and that row is a reading 255 wants kept,
+        so it counts `written` -- the two are told apart on the row, which is
+        the only place that can tell them apart.
+        """
+        wrote = False
+        try:
+            asked = await self._addressed_shadow(turn)
+            if asked is not None:
+                wrote = self._addressed_row(asked, turn=turn, wall=wall,
+                                            ruling=ruling)
+        except asyncio.CancelledError:
+            #: RE-RAISED AND NOT COUNTED: the task was cancelled by `aclose`,
+            #: which is not a failure of the question. Swallowing it here
+            #: would leave `aclose` awaiting a task that reports success.
+            raise
+        except Exception:  # noqa: BLE001 - an opinion is never an outage
+            log.debug("the late addressed shadow row raised", exc_info=True)
+            wrote = False
+        self._addressed_counts["written" if wrote else "failed"] += 1
+
+    async def aclose(self) -> None:
+        """TASK 335: cancel every shadow ask in flight. Idempotent.
+
+        Called from the brain's teardown ABOVE the store's close, because the
+        task's last act is a `store.append` and a write into a closed store is
+        the one way this background task could cost something at exit.
+
+        A cancel lands in one of THREE places, and the third was found by
+        335's mutation sweep rather than reasoned: `asyncio.to_thread`'s
+        await, the row write, or -- for a task created in the turn that is
+        being torn down and never given a step -- before the coroutine's
+        first line, in which case its `try` is never entered at all. All
+        three write no row, which is what this method is for.
+
+        **The THREAD is not cancelled** -- nothing can cancel a thread -- so
+        a decision call in flight runs to its own end and its answer is
+        dropped, which is the same bargain `camera_heal.stop()` takes and the
+        reason a teardown must not wait on it.
+
+        It always returns, like every other step in that teardown.
+        """
+        #: A SNAPSHOT, AND NOTHING IS CLEARED AFTERWARDS. Each task's done
+        #: callback discards it, and those callbacks have run by the time the
+        #: `await` below returns (they are `call_soon`ed before our
+        #: resumption), so the set empties itself. A `clear()` here would also
+        #: drop the reference of a task some concurrent turn started during
+        #: these awaits, which is the leak this set exists to prevent.
+        #: `cancel()` on a task that has already finished is a no-op, so it
+        #: needs no `done()` guard either.
+        for task in tuple(self.addressed_asks):
+            task.cancel()
+        for task in tuple(self.addressed_asks):
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await task
+
+    def addressed_shadow_health(self) -> dict[str, Any]:
+        """TASK 335: `/health.social.addressed_shadow`'s four counters.
+
+        `enabled` is the knob, and it is here because four zeros mean two
+        different things without it: the ask switched off, or switched on and
+        no voice turn yet. `inflight` is `len` of the live set and not a flag,
+        so `asked - written - failed - inflight` is an identity a reader can
+        check and a leaked task is a number that does not come back down.
+
+        Process-local, like every other `/health` counter; a restart zeroes
+        all four and the durable count is the `social.decision` rows.
+        """
+        return {"enabled": bool(self.config.addressed_shadow),
+                "asked": self._addressed_counts["asked"],
+                "written": self._addressed_counts["written"],
+                "failed": self._addressed_counts["failed"],
+                "inflight": len(self.addressed_asks)}
+
     def _addressed_row(self, asked: tuple[Any, int], *, turn: Turn,
-                       wall: float, ruling: Ruling) -> None:
+                       wall: float, ruling: Ruling) -> bool:
         """One `social.decision` row per asked turn, `consumed` always false.
+
+        **TASK 335: THE CALLER IS NOW A BACKGROUND TASK AND THE ROW IS LATE.**
+        Nothing in here changed with the move: `ruling` is the one the gate
+        computed for this turn, `wall` is the read from the top of `_decide`,
+        and the row is therefore byte-identical to the one this wrote when the
+        turn awaited the ask. Returns True iff a row reached the store, which
+        is the `written` counter's one source.
 
         **158's ROW AND NOT A FOURTH ONE.** `kind` is `addressed`, which
         `row_keys.DECISION_KINDS` has carried since 158, and the builder
@@ -3326,7 +3508,7 @@ class GateStack:
         what this does.
         """
         if self.store is None:
-            return
+            return False
         answer, ms = asked
         questions = _questions_mod()
         decision = answer if not isinstance(answer, str) else None
@@ -3394,7 +3576,7 @@ class GateStack:
             )
         except Exception:  # noqa: BLE001 - a row never costs the turn
             log.debug("the addressed shadow row could not be built", exc_info=True)
-            return
+            return False
         try:
             self.store.append(
                 "ledger",
@@ -3403,6 +3585,15 @@ class GateStack:
             )
         except Exception:
             log.debug("the addressed shadow row failed", exc_info=True)
+            return False
+        #: TASK 335: THE RETURN IS THE `written` COUNTER'S ONLY SOURCE, and it
+        #: is True here and nowhere else -- a build failure and an append
+        #: failure both return False above, so `written` counts rows that are
+        #: IN the store rather than attempts at one. The inert watch's
+        #: `observe` above is deliberately NOT conditional on it (255 step 4:
+        #: the fact being counted there is that the question was asked and
+        #: answered, which a ledger hiccup does not undo).
+        return True
 
     def _addressing_withdraw(self, who: str | None) -> None:
         """RYAN-DECISIONS 94, amended under 98: a CONFIRMED hard dismissal
