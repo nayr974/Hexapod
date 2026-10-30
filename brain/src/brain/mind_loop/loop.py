@@ -163,6 +163,17 @@ FIELD_JOB: dict[str, str] = {
 #: not a reason to move theirs.
 TICK_S = 10
 
+#: **318: THE ACTIVITY PICKER'S OWN TICK**, behind `BRAIN_MIND_ACTIVITIES`.
+#: `TICK_S` -- the cadence `mind_route`, `mind_appraise` and `mind_presence`
+#: already run at -- because 4.4's one timing requirement is that an activity
+#: stops "within one tick of a conversation opening", and that tick is this
+#: one. The cap is Roon's own: a music start is at most four calls through the
+#: tool registry at `roon.NOW_TIMEOUT_S` (30 s), and a cap below that would
+#: cancel the handler mid-play and lose the row that says what it played.
+ACTIVITIES_JOB = "mind_activities"
+ACTIVITIES_S = TICK_S
+ACTIVITIES_WALL_CAP_S = 130
+
 #: TASK 143 ITEM 2: THE WAKE CONSUMER'S OWN PERIOD, and the reason it is not
 #: `TICK_S`.
 #:
@@ -374,6 +385,22 @@ class MindConfig:
     #: so the lever is live there; the restart's step line prints the value it
     #: is actually running with rather than this default.
     rest_circadian: bool = False
+    #: **318's TWO KNOBS, BOTH ON BY HIS RULING** (RYAN-DECISIONS 26 answer 4,
+    #: "All four activities. Music under RRRobot's rule"). Read in `from_env`'s
+    #: own `flag`, which IS the allowlist form (1/true/yes/on) -- never through
+    #: `app._flag`, a denylist where a typo turns a knob on.
+    #:
+    #: **DEFAULT TRUE, which is the opposite of every knob above, and it is his
+    #: decision and not a convenience.** The way back is one env line
+    #: (`BRAIN_MIND_ACTIVITIES=0`), and with it off `knob_jobs` registers no
+    #: activity job at all, nothing writes `state.mind.activity`, and the box is
+    #: the pre-318 box.
+    #:
+    #: `activities_music` is SEPARATE because music reaches into his house: the
+    #: robot may watch, read and doze with the transport knob off, and arming
+    #: the picker must not be the same act as arming the speakers.
+    activities: bool = True
+    activities_music: bool = True
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -415,6 +442,9 @@ class MindConfig:
             inner_life_research_calls=_research_calls(get),
             inner_life_research_timeout_s=_research_timeout_s(get),
             rest_circadian=flag("BRAIN_REST_CIRCADIAN", cls.rest_circadian),
+            activities=flag("BRAIN_MIND_ACTIVITIES", cls.activities),
+            activities_music=flag("BRAIN_MIND_ACTIVITIES_MUSIC",
+                                  cls.activities_music),
         )
 
 
@@ -535,6 +565,35 @@ class MindLoop:
         #: reason: the mind loop does not hold the stack and should not
         #: learn to.
         addressing_arrival: Any = None,
+        #: **318's FOUR SEAMS, declared for `knob_jobs`' own reason**: a
+        #: `getattr(self, "gaze_set", None)` would read None for ever if one
+        #: were renamed, which is the reader-with-no-writer fault wearing a
+        #: seam's clothes. Each is None on a brain built without the thing
+        #: behind it, which leaves that half of an activity inert rather than
+        #: raising inside a call made every ten seconds.
+        #:
+        #: `gaze_set` is `GazeRelay.set_policy` -- the ONE brain-side writer of
+        #: the gaze slot, which writes the existing `social.gaze_policy` row
+        #: through its own `on_change`; `gaze_read` is what is in force, so the
+        #: policy an activity displaced can be put back when it ends; `doze` is
+        #: 3.1's rest path; `music_tool` is one call into the brain's own tool
+        #: registry, so the music goes through `roon_volume`,
+        #: `roon_play_music` and `roon_transport` exactly as the robot's own
+        #: turn would.
+        gaze_set: Any = None,
+        gaze_read: Any = None,
+        doze: Any = None,
+        music_tool: Any = None,
+        #: `() -> float`, the rest scalar's DEPTH (the doze activity's own
+        #: pressure term). A callable and not the scalar, for `asleep`'s
+        #: reason: the mind loop does not hold the gate stack.
+        rest_depth: Any = None,
+        #: His OFFICE ZONE BY NAME, resolved by `app.py` from the brain's
+        #: integrations env (`MUSIC_ZONE`, default `Office`). **THE NAME AND
+        #: NOT THE ENV MAPPING**: that file also holds `HA_TOKEN` and the Roon
+        #: token path, and the only thing this loop needs from it is one zone
+        #: name, so the secrets never enter the mind at all.
+        music_zone: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -546,6 +605,16 @@ class MindLoop:
         self.asleep = asleep
         self.arrival_wake = arrival_wake
         self.addressing_arrival = addressing_arrival
+        self.gaze_set = gaze_set
+        self.gaze_read = gaze_read
+        self.doze = doze
+        self.music_tool = music_tool
+        self.rest_depth = rest_depth
+        self.music_zone = music_zone
+        #: 318: built lazily by `activities_task`, so a loop whose knob is off
+        #: never constructs it and `/health` says `enabled: false` from the
+        #: config rather than from an object that exists and does nothing.
+        self._activities: Any = None
         #: Set by `attach` (brief 173 step 2): what this process actually
         #: registered and what it withheld, so "the inner voice retired" is a
         #: `/health` key and not a `jobs.updated_at` comparison against the
@@ -1485,6 +1554,14 @@ class MindLoop:
             # their knobs, their phases, their stamps and, the point of the
             # part, the per-outcome counters that say whether a faculty is
             # firing or declining and why.
+            #: 318: the picker's knobs, the row in force and the body
+            #: signature under it. The knobs come off `MindConfig`, which
+            #: `from_env` read from THIS child's environment, so the surface
+            #: says what the running process is doing.
+            "activities": (self.activities_task.health()
+                           if self.activities_task is not None else
+                           {"enabled": False,
+                            "music_enabled": self.config.activities_music}),
             "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
@@ -1716,6 +1793,32 @@ class MindLoop:
             his_sources=HIS_TURN_SOURCES,
         )
 
+    @property
+    def activities_task(self) -> Any:
+        """318's picker, built once on this loop. `None` when the knob is off."""
+        if not self.config.activities:
+            return None
+        if self._activities is None:
+            from .activities import Activities
+
+            self._activities = Activities(
+                self, gaze_set=self.gaze_set, gaze_read=self.gaze_read,
+                doze=self.doze, tool=self.music_tool)
+        return self._activities
+
+    async def tick_activities(self) -> dict[str, Any]:
+        """318: alone, the robot has its own business. `personality.md` 4.4.
+
+        One tick: read the room, choose by pressure, push the body signature,
+        do the thing, write `state.mind.activity` and one `activity.start` or
+        `activity.stop` row. The module owns all of it; this is the seam that
+        puts it on the scheduler's clock.
+        """
+        task = self.activities_task
+        if task is None:
+            return {"status": "off"}
+        return await task.tick()
+
     def handlers(self) -> dict[str, Any]:
         return {
             MOOD_JOB: self.tick_mood,
@@ -1731,6 +1834,7 @@ class MindLoop:
             PRESENCE_JOB: self.tick_presence,
             AGENDA_JOB: self.tick_agenda,
             INTERPRET_JOB: self.tick_interpret,
+            ACTIVITIES_JOB: self.tick_activities,
         }
 
     def knob_jobs(self) -> tuple[Any, ...]:
@@ -1774,6 +1878,14 @@ class MindLoop:
         if self.config.taste_verdicts:
             out.append(JobSpec(name=TASTE_JOB, cron=TASTE_CRON, handler=TASTE_JOB,
                                misfire="skip", wall_cap_s=60))
+        #: **318: THE ACTIVITY PICKER.** Its knob defaults ON (his ruling), so
+        #: this is the one `knob_jobs` entry that registers on a box with no
+        #: env line at all -- and the OFF arm is still the tested one, because
+        #: `BRAIN_MIND_ACTIVITIES=0` has to be a way back and not a hope.
+        if self.config.activities:
+            out.append(JobSpec(name=ACTIVITIES_JOB, every_s=ACTIVITIES_S,
+                               handler=ACTIVITIES_JOB, misfire="skip",
+                               wall_cap_s=ACTIVITIES_WALL_CAP_S, quiet=True))
         if self.config.social_interpret:
             #: TASK 138: quiet, like every job that ticks often (contract rule 2):
             #: the `jobs` row says what it is and when it last ran, and its own

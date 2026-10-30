@@ -2193,9 +2193,56 @@ class RoonAdapter:
         return bool(api.playback_control(self._zone_id(api, zone), action))
 
     def volume(self, zone: str, percent: int) -> bool:
+        """Set the zone's level to `percent`. **ABSOLUTE, and it was RELATIVE.**
+
+        **318 FOUND THIS BY NEEDING IT.** `roon_volume`'s own schema says "Set
+        a zone's volume, 0 to {cap} percent", the comment above
+        `VOLUME_CAP_KEY` says "`roon_volume` takes an ABSOLUTE", and this line
+        called `change_volume_percent`, whose vendored docstring reads "Change
+        the volume of an output by a RELATIVE amount"
+        (`roonapi/roonapi.py:286-297`, roonapi 0.1.6) and whose last argument
+        to `change_volume_raw` is the string `"relative"`. So a tool that
+        promised "set it to 8" would have raised the room by 8 instead -- the
+        label-not-the-arithmetic fault, on the one call Ryan's own music rule
+        rests on ("volume 8", RYAN-DECISIONS 26 answer 4).
+
+        **NOTHING LIVE CHANGES BY FIXING IT.** `roon_volume` has never been
+        called on this store: measured read-only on gx10-1 2026-10-30 over
+        `ledger` `source='gateway'`, `$.event='tool_call'`, grouped by
+        `$.tool` -- `roon_search` 31, `roon_play` 10, `roon_browse` 8,
+        `roon_zones` 5, `roon_play_music` 3, `roon_now_playing` 2,
+        `roon_transport` 1, and `roon_volume` ABSENT from the grouping. So
+        this corrects an arithmetic before its first use rather than changing a
+        behaviour anybody has seen.
+
+        `set_volume_percent` returns None for a fixed-volume endpoint, which
+        is False here: a zone with no volume control refuses rather than
+        reporting a level it cannot set.
+        """
         api = self.connect()
         output = self._output_id(api, zone)
-        return bool(api.change_volume_percent(output, percent)) if output else False
+        return bool(api.set_volume_percent(output, percent)) if output else False
+
+    def zone_volume(self, zone: str) -> int | None:
+        """The zone's level now, 0 to 100, or None. 318's restore needs it.
+
+        His rule sets the volume BEFORE the first note and puts it back when
+        the music stops, and until now nothing in this module could read a
+        level: the zone rows carry `state`, `title` and `artist` and no
+        volume, so a restore had nothing to aim at. The library has had the
+        reader all along (`get_volume_percent`, roonapi 0.1.6), scaled to the
+        same 0-100 `volume` writes against.
+
+        **None IS ABSENT AND NEVER A ZERO**: no output for the zone, or an
+        endpoint with fixed volume (the library's own `None`). A caller that
+        read 0 for either would turn his speakers off trying to be polite.
+        """
+        api = self.connect()
+        output = self._output_id(api, zone)
+        if not output:
+            return None
+        level = api.get_volume_percent(output)
+        return None if level is None else int(level)
 
     @staticmethod
     def _zone_id(api: Any, zone: str) -> Any:
@@ -2764,8 +2811,15 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
             zone, bad = await _zone_for(str(args.get("zone") or ""))
             if bad:
                 return bad
+            #: **318: THE LEVEL RIDES ALONG**, because the volume is part of
+            #: what a zone is doing and nothing could read it before. It is
+            #: `None` for a fixed-volume endpoint or a zone with no output --
+            #: absent, not zero (`RoonAdapter.zone_volume`). A reader that
+            #: cannot be told apart from a muted room is what the rule against
+            #: a `getattr` default is about.
             return {"ok": True, "zone": zone,
-                    "playing": await _call(adapter.now_playing, zone)}
+                    "playing": await _call(adapter.now_playing, zone),
+                    "volume": await _call(adapter.zone_volume, zone)}
         except Exception as exc:  # noqa: BLE001
             return _refusal(exc)
 

@@ -4307,6 +4307,21 @@ class Brain:
                 arrival_wake=self._arrival_rest_wake,
                 #: 228 step 1b: opener 2, on the greeting and not on the wake.
                 addressing_arrival=self._addressing_arrival,
+                #: **318's SEAMS (personality.md 4.4).** Each is a bound
+                #: method or a lambda over an object this brain already holds,
+                #: and each is LATE-BOUND for `_arrival_rest_wake`'s reason:
+                #: `_build_mind` runs at `start()` after the relay and the gate
+                #: stack exist, but a reference captured here could not be
+                #: re-pointed and the three constructions are hundreds of lines
+                #: apart. `gaze_set` is the relay's own `set_policy`, which is
+                #: the one brain-side writer of the gaze slot and writes the
+                #: `social.gaze_policy` row itself -- 318 adds no second writer.
+                gaze_set=self._activity_gaze_set,
+                gaze_read=self._activity_gaze_read,
+                doze=self._activity_doze,
+                music_tool=self._activity_tool,
+                rest_depth=lambda: self.gates.rest.depth if self.gates else 0.0,
+                music_zone=self._music_zone(),
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and
@@ -4361,6 +4376,86 @@ class Brain:
             tokens,
         )
         return loop
+
+    # ---------------------------------------------------- 318: the activities
+
+    def _music_zone(self) -> str:
+        """His office zone BY NAME, from the brain's integrations env.
+
+        One reading at build, because `MUSIC_ZONE` cannot change under a
+        running brain without an env edit and the restart that follows it --
+        unlike the Roon TOKEN above, which appears when he clicks Enable and
+        is therefore read on every call. Only the zone NAME leaves this
+        method: the env mapping it comes from also holds `HA_TOKEN` and the
+        token's path, and the mind has no business with either.
+        """
+        from .integrations.secrets import load_integration_env
+        from .mind_loop.activities import zone_from_env
+
+        try:
+            return zone_from_env(load_integration_env(self.config.integrations_env))
+        except Exception as exc:  # noqa: BLE001 - his rule's default is his office
+            from .mind_loop.activities import MUSIC_ZONE
+
+            log.warning("activities: the music zone could not be read (%s: %s); "
+                        "his rule's own default %r stands",
+                        type(exc).__name__, exc, MUSIC_ZONE)
+            return MUSIC_ZONE
+
+    def _activity_gaze_set(self, policy: Any) -> bool:
+        """Offer one body signature to the relay. False when there is no relay."""
+        if self.gaze_relay is None:
+            return False
+        return bool(self.gaze_relay.set_policy(policy))
+
+    def _activity_gaze_read(self) -> Any:
+        """The policy in force, so an activity can put back what it displaced."""
+        if self.gaze_relay is None:
+            return None
+        return self.gaze_relay.policy.policy
+
+    def _activity_doze(self) -> bool:
+        """3.1's rest path, both halves, in this one call.
+
+        `RestScalar.request_doze` ARMS the one-shot and `consume_doze_intent`
+        honours it; the intent exists because a RUN that spoke would otherwise
+        snap the body awake at its terminal (`gates.py:1213-1229`). **An
+        activity has no run**, so there is no terminal to honour it at and a
+        bare `request_doze` here would be a writer with no consumer -- armed,
+        expired at `DOZE_INTENT_TTL_S`, and nothing in the record to say the
+        robot never lay down. So this call is the terminal: arm, then consume,
+        in the gate's own public order, with the TTL trivially satisfied.
+        """
+        if self.gates is None:
+            return False
+        self.gates.rest.request_doze("doze")
+        return bool(self.gates.rest.consume_doze_intent())
+
+    async def _activity_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """One call into the brain's OWN tool registry. Never raises.
+
+        The music goes through `roon_volume`, `roon_play_music` and
+        `roon_transport` exactly as the robot's own turn would -- the same zone
+        resolution, the same volume cap, the same `tool_calls` row -- so the
+        first play is readable afterwards by the census that reads every other
+        Roon call. `read_only` is False because this one DOES change the world,
+        which is the whole point of it.
+        """
+        import json as _json
+
+        from .tools import ToolContext
+
+        if self.tools is None:
+            return {"ok": False, "reason": "no tool registry"}
+        result = await self.tools.execute(
+            name, _json.dumps(dict(args)),
+            ToolContext(store=self.store, gateway=self.gateway,
+                        session_id=self.config.session_id, tool_name=name,
+                        read_only=False))
+        if not result.ok:
+            return {"ok": False, "reason": str(result.error or "")}
+        return (dict(result.result) if isinstance(result.result, dict)
+                else {"ok": False, "reason": "the tool answered no object"})
 
     def _arrival_rest_wake(self, reason: str) -> None:
         """TASK 210 RULING 1: a person arrived; wake, and push the awake frame.

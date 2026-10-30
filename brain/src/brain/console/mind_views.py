@@ -53,7 +53,13 @@ AFFECT_SOURCES = ("mood", "soma", "appraiser")
 AFFECT_STATE = ("mind.mood", "mind.soma", "mind.drives", "mind.taste")
 #: The route page's ledger sources: the decision, and the intents it minted.
 ROUTE_SOURCES = ("route", "intent")
-ROUTE_STATE = ("mind.route", DURABLE_INTENT_STATE)
+#: 318: `mind.activity` joins them -- what the robot is DOING when nobody is
+#: talking to it is the same question this page answers for what it decided,
+#: and the row is the picker's own (`mind_loop/activities.py:STATE`). It
+#: arrives under `now`, like the other two, so the page gains a reading and no
+#: new route. Absent until the first activity starts, which this view reports
+#: as `missing` rather than as an empty activity.
+ROUTE_STATE = ("mind.route", DURABLE_INTENT_STATE, "mind.activity")
 
 #: How far back the 24-hour half of the affect page looks, and how many rows it
 #: will pull to fill it. The cap is a guard, not a window: a busy day writes a

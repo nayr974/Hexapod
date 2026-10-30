@@ -1747,6 +1747,44 @@ class Moment:
             return default
         return max(0.0, min(1.0, float(value)))
 
+    def _own_activity(self) -> tuple[str, Policy] | None:
+        """318: the activity in force and its BODY SIGNATURE, or None.
+
+        **THIS IS WHAT MAKES `OPENNESS_ABSORBED` REACHABLE.** `openness_for`'s
+        own comment has said since results 132's addendum that the absorbed arm
+        waits for "a later faculty with a stable reading", the `interruptible`
+        one having agreed with itself 3 times in 19 on byte-identical frames.
+        `state.mind.activity` is that reading and it is not a model's: one
+        writer (`mind_loop/activities.py`), one name out of a closed set of
+        four, rewritten only when the activity changes.
+
+        **AND IT IS WHY THE TWO LAYERS DO NOT FIGHT OVER THE HEAD.** The
+        picker pushes its signature the instant it chooses, through this
+        relay's own `set_policy`; this tick would otherwise push `render`'s
+        `Explore` straight back over it within 100 ms and the signature would
+        be a thing that is true in a test and false in the room. Reading the
+        row here means the decider RENDERS the signature, so the push is
+        idempotent (`GazePolicyDriver.set` answers False for a policy already
+        in force) and no second writer exists.
+
+        The signature table is the picker's own (`activities.SIGNATURES`),
+        imported rather than restated: two spellings of one body signature
+        would be two signatures. The import is inside the call because
+        `brain.mind_loop` imports the whole inner voice and this module is
+        imported by it -- the same reason `_interesting_view` imports
+        `turn.gates` here and not at the top.
+        """
+        from mind.common import read_state
+
+        from ..mind_loop import activities as activities_mod
+
+        row = read_state(self._store, activities_mod.STATE)
+        name = str((row or {}).get("activity") or "") if isinstance(row, dict) else ""
+        signature = activities_mod.SIGNATURES.get(name)
+        if not name or signature is None:
+            return None
+        return (name, signature)
+
     def _interesting_view(self) -> tuple[bool, str | None, str | None]:
         """`interesting_view` against `state.room_now`, holding the edge.
 
@@ -1986,9 +2024,21 @@ class Moment:
             self._view_noted = None
         if dwelling:
             self.views_held += 1
+        #: **318: THE ROBOT'S OWN BUSINESS, WHICH THE TABLE HAS ALWAYS HAD A
+        #: ROW FOR.** `absorbed` only ever outranks `available` here --
+        #: `resting`, `withdrawn` and `engaged` are all above it in
+        #: `openness_for`'s order and none of them is touched -- so a person
+        #: the robot is attending to still takes the head, and the activity's
+        #: signature reaches the relay only when nobody has it. See
+        #: `_own_activity` for why the render and not a second push.
+        own = self._own_activity()
+        if own is not None and openness == rows.OPENNESS_AVAILABLE:
+            openness = rows.OPENNESS_ABSORBED
         policy = render(openness=openness, who=withdrawn_who or who,
                         best_f=best, robot_speaking=robot_speaking,
                         rest_factor=factor, restless=restless, dwell=dwelling)
+        if own is not None and openness == rows.OPENNESS_ABSORBED and policy is not None:
+            policy = own[1]
         self._discharge_on_explore(policy)
         previous_openness = self.openness
         if openness != previous_openness:
