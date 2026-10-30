@@ -18,6 +18,10 @@ each section.
 
 ## Answered
 
+### 124. The Coral Edge TPU (his own session, 2026-10-30 03:07Z)
+
+**What.** He asked whether the Coral TPU was in use; the planning session answered from the code that the body's Coral tracker is a fallback behind `BODY_MOTION_CORAL_*`, OFF and unarmed, gaze coming from perception over the link. **His words:** "I've removed the Coral from the robot for now" **Effect:** recorded in CURRENT; the fallback stays unarmed; no brief touches it while the device is out.
+
 ### 122. The process itself: months of porting against weeks of original writing (asked 2026-10-29 23:52Z; ANSWERED 2026-10-29 23:57Z, his own session)
 
 **What.** His words: "following up on my previous direction, the original codebase for this project was done in a matter of weeks, but we've not spent months _porting_ the old code, something seems super inefficient for the dev process". The planning session's diagnosis: 281 briefs, 307 results files (about 256,000 lines), 5,037 commits since September, a 67 KB rules file loaded on every one of about 10,000 daily calls; the cost is the process around the port, not the port. Six cuts proposed: (1) results files only for measurements; (2) one-paragraph briefs; (3) freeze and shrink CLAUDE.md; (4) drop the receipt ceremony for `mind/` and `brain/` changes; (5) stop the per-landing planning records and SUPERSEDED notes; (6) one restart per landing. **His words:** "Agree in full" **Effect:** all six. CLAUDE.md condensed to the damage rules (the full set archived at `docs/rules/CLAUDE-full-2026-10-29.md`), no new rule line until 2026-11-29; brief 312 (gx10-2) makes the LIGHT receipt lint, test, push; gx10-1 restarts now publishing 305 to 307, the +24 h read withdrawn; CURRENT's standing orders rewritten; the handoff file gets its last entry.

@@ -18,7 +18,7 @@ on Ryan's word (tokens).
   to `state.mind.intentions`, fired before the words, retracted after; nothing to
   promote until the extractor next captures a deferred commitment of his).
   `BRAIN_MIND_TASTE_VERDICTS=1` is ON since Ryan's line and the 01:50:35Z restart
-  (child 656063; `mind_taste` among 21 registered jobs). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
+  (child 656063; `mind_taste` among 21 registered jobs). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE CORAL EDGE TPU IS REMOVED from the robot (Ryan, 2026-10-30 03:07Z: "I've removed the Coral from the robot for now"); the body's Coral fallback was already OFF and unarmed, so nothing changes in code; no brief arms `BODY_MOTION_CORAL_*` while it is out. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
   29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
   PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
   (293 of 2,057 all-time, 14.2%; a zero over five has a 47% chance with no fix,
