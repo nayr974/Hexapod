@@ -61,6 +61,15 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  317 (ecb7c9c8b, gx10-2, 2026-10-30 11:09Z): `recall_memory` gains `day` and `week` on
+  `episodic.recall`, its first caller, by term and/or `since`/`until`, ranked last
+  in `any`, pinned out of the automatic recall block; the week chapter is written
+  at week close (`chapter_due`/`apply_chapter`; the 21-day prune now runs
+  regardless, so L1 does not keep every raw episode for ever); one `episodic`
+  ledger row per day and chapter; `BRAIN_MIND_STORY_RECALL=1` on `/health.mind`.
+  Found and left: the search reads a vivid archived day's summary alone, not its
+  beats, so a memorable day's beats stop being findable the night it is pruned
+  (320's call; recorded in audit row 7.4).
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -113,10 +122,10 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 317: the autobiography answers recall on request (`episodic.recall`, ported
-   and never called, becomes `recall_memory`'s `day` and `week` legs, ranked
-   last; the week chapter written at week close; never in the automatic recall
-   block). Ryan's ask, decision 125.
+1. (in hand, gx10-2's own finding, no brief) `push_gate.sh --land` exports
+   PYTHONPATH so a bare `--land` from a worktree tests the worktree and not the
+   live tree (312 removed precheck from the LIGHT path without replacing the
+   guard); the two usage strings with it; tests.
 2. 320: a tool never called has an unverified contract (every registered tool
    driven once from its own schema against a stub; the roon_volume case).
 3. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
