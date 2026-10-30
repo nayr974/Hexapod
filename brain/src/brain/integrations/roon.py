@@ -2817,9 +2817,21 @@ def build_transport(status: IntegrationStatus, address: str, adapter: Any,
             #: absent, not zero (`RoonAdapter.zone_volume`). A reader that
             #: cannot be told apart from a muted room is what the rule against
             #: a `getattr` default is about.
+            #: THE LEVEL IS AN EXTRA AND NEVER THE SUBJECT, so its own
+            #: failure cannot cost the answer: an endpoint whose volume read
+            #: raises reports `None` -- absent -- while "what is playing"
+            #: still answers. Before this guard an `AttributeError` on an
+            #: older adapter refused the whole tool, which is how the arm in
+            #: `test_roon_transport.py` found it.
+            level: Any = None
+            try:
+                level = await _call(adapter.zone_volume, zone)
+            except Exception as exc:  # noqa: BLE001 - the extra never costs the read
+                log.info("roon: the volume of %s could not be read (%s)",
+                         zone, type(exc).__name__)
             return {"ok": True, "zone": zone,
                     "playing": await _call(adapter.now_playing, zone),
-                    "volume": await _call(adapter.zone_volume, zone)}
+                    "volume": level}
         except Exception as exc:  # noqa: BLE001
             return _refusal(exc)
 

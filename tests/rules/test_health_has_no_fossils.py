@@ -76,6 +76,9 @@ HANDLER_JOBS = {
     "run_propose": "mind_propose", "run_deliver": "mind_deliver",
     "tick_presence": "mind_presence", "tick_agenda": "mind_agenda",
     "tick_interpret": "social_interpret",
+    #: 318: the activity picker's tick, which writes `/health.mind.activities`
+    #: and `state.mind.activity`.
+    "tick_activities": "mind_activities",
 }
 
 

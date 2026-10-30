@@ -161,6 +161,17 @@ class FakeAdapter:
         self.calls.append(("volume", zone, percent))
         return True
 
+    #: 318: the level the restore aims at. `None` is a fixed-volume endpoint or
+    #: a zone with no output -- absent, never a zero -- and the arm below
+    #: asserts this fake carries every method the tools call, which is how this
+    #: one came to be written at all.
+    def zone_volume(self, zone):
+        self.calls.append(("zone_volume", zone))
+        for row in self._zones:
+            if row["zone"] == zone:
+                return int(row.get("volume", 35))
+        return None
+
 
 def tools(adapter=None, *, cap: int = roon.VOLUME_CAP_DEFAULT):
     return {t.name: t for t in roon.build_transport(

@@ -951,7 +951,8 @@ def test_the_job_table_is_the_rules_cadences():
     assert set(loop.handlers()) - set(by_name) == {
         spec.name for spec in armed.knob_jobs()}
     assert set(loop.handlers()) - set(by_name) == {
-        "mind_agenda", "social_interpret", "mind_taste"}
+        "mind_agenda", "social_interpret", "mind_taste",
+        "mind_activities"}
     #: TASK 300: the cadence the mind-affect preamble gives, asserted where
     #: the spec now lives (`jobs.yaml:53`), with the wall cap brief 300 step 3
     #: names.
@@ -981,7 +982,10 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     # (`brain/mind_loop/briefing_music.py`, the scrobble), each registered from
     # its own additive call site at the end of `attach`.
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
-    assert len(registered) == 20
+    #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
+    #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
+    #: arm whose config does not turn it off -- the first knob job that is.
+    assert len(registered) == 21
     assert "mind_music_scrobble" in registered
     names = {j["name"] for j in scheduler.health()["jobs"]}
     assert {"mind_appraise", "mind_deliver", "mind_loom", "mind_predict"} <= names
@@ -1114,7 +1118,10 @@ async def test_the_knob_OFF_registers_exactly_the_jobs_it_always_did(store):
     registered = loop.attach(scheduler)
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
     assert ROUTE_JOB in registered and APPRAISE_JOB in registered
-    assert len(registered) == 20, "the knob-off arm changed the registration count"
+    #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
+    #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
+    #: arm whose config does not turn it off -- the first knob job that is.
+    assert len(registered) == 21, "the knob-off arm changed the registration count"
 
 
 async def test_the_knob_ON_withholds_route_and_appraise_and_NOTHING_ELSE(store):
@@ -1310,37 +1317,46 @@ async def test_the_SPEECH_KNOB_OFF_registers_NO_agenda_job(store):
     This is every box today. `knob_jobs()` is empty, the registration count is the
     same 21 the knob-off arm has had since 136, and `mind_agenda` is nowhere.
     """
-    from brain.mind_loop.loop import AGENDA_JOB, JOB_SPECS
+    from brain.mind_loop.loop import ACTIVITIES_JOB, AGENDA_JOB, JOB_SPECS
 
     loop = make_loop(store, StubGateway())
     assert loop.config.social_speech is False, "the default must be off"
-    assert loop.knob_jobs() == ()
+    #: 318: NO LONGER EMPTY, and the arm says what is in it. `mind_activities`
+    #: arrives with its own default-ON knob; `mind_agenda` is still nowhere,
+    #: which is what this arm is about.
+    assert [spec.name for spec in loop.knob_jobs()] == [ACTIVITIES_JOB]
 
     scheduler = _FakeScheduler()
     registered = loop.attach(scheduler)
     assert AGENDA_JOB not in registered
     assert {spec.name for spec, _handler in scheduler.added}.isdisjoint({AGENDA_JOB})
-    assert len(registered) == 20, "the knob-off arm changed the registration count"
+    #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
+    #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
+    #: arm whose config does not turn it off -- the first knob job that is.
+    assert len(registered) == 21, "the knob-off arm changed the registration count"
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
 
 
 async def test_the_SPEECH_KNOB_ON_adds_the_agenda_job_and_NOTHING_ELSE(store):
     """The assertion is on the DIFFERENCE between the two arms, not on a list, so a
     knob that took something else with it is caught."""
-    from brain.mind_loop.loop import AGENDA_JOB, AGENDA_S
+    from brain.mind_loop.loop import ACTIVITIES_JOB, AGENDA_JOB, AGENDA_S
 
     off = make_loop(store, StubGateway())
     off_names = set(off.attach(_FakeScheduler()))
 
     on = make_loop(store, StubGateway())
     on.config.social_speech = True
-    assert [spec.name for spec in on.knob_jobs()] == [AGENDA_JOB]
+    assert [spec.name for spec in on.knob_jobs()] == [AGENDA_JOB, ACTIVITIES_JOB]
     scheduler = _FakeScheduler()
     on_names = set(on.attach(scheduler))
 
     assert on_names - off_names == {AGENDA_JOB}
     assert off_names - on_names == set()
-    assert len(on_names) == 21
+    #: 318: TWENTY-TWO, one more than before, because `mind_activities` is in
+    #: BOTH arms -- its knob defaults ON. The assertion that matters here is
+    #: the DIFFERENCE two lines up, which is unchanged.
+    assert len(on_names) == 22
     #: And it reached the SCHEDULER, not merely the returned list: a job that is
     #: registered-but-unscheduled is a different state (`mind_deliver` lives in it),
     #: and the inverse mistake would be a job nothing ever fires.
@@ -1377,7 +1393,10 @@ async def test_the_INTERPRET_KNOB_OFF_registers_NO_interpret_job(store):
     assert loop.config.social_interpret is False, "the default must be off"
     registered = loop.attach(_FakeScheduler())
     assert INTERPRET_JOB not in registered
-    assert len(registered) == 20
+    #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
+    #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
+    #: arm whose config does not turn it off -- the first knob job that is.
+    assert len(registered) == 21
     assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
 
 
@@ -1421,7 +1440,10 @@ async def test_the_SPEECH_AND_INTERPRET_KNOBS_are_INDEPENDENT(store):
     both = make_loop(store, StubGateway())
     both.config.social_speech = True
     both.config.social_interpret = True
-    assert len(set(both.attach(_FakeScheduler()))) == 22
+    #: 318: TWENTY-ONE. `mind_activities` is registered from `knob_jobs` and
+    #: its knob DEFAULTS ON (RYAN-DECISIONS 26 answer 4), so it is in every
+    #: arm whose config does not turn it off -- the first knob job that is.
+    assert len(set(both.attach(_FakeScheduler()))) == 23
 
 
 async def test_the_INTERPRET_HANDLER_reads_the_SCENE_ROW_and_refuses_an_empty_store(store):
