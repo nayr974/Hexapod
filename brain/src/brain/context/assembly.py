@@ -56,7 +56,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ..row_keys import ROOM_GIST
+from ..row_keys import MIND_INNER_LIFE_STATE_KEY, MIND_LAST_THOUGHT, ROOM_GIST
 from . import bootstrap as _bootstrap
 from .align import (
     BLOCK_TOKENS,
@@ -78,10 +78,12 @@ from .blocks import (
     approx_tokens,
     as_epoch,
     fit_tail,
+    last_thought_on,
     render_now,
     render_room,
     render_self,
     render_tail,
+    render_thought,
     room_sight_of,
     scene_line,
 )
@@ -667,6 +669,32 @@ class LiveBlockSource:
         """
         return provisional_names(self._state(ENROLMENT_PROVISIONAL_KEY), now)
 
+    def last_thought(self) -> Mapping[str, Any] | None:
+        """`state.mind.inner_life.last_thought`, or None. **BRIEF 330.**
+
+        One keyed `get`, like every other read here, and read on every turn
+        rather than cached for this class's own stated reason.
+
+        **None COVERS TWO DIFFERENT FACTS ON PURPOSE** -- no row at all (the
+        faculty has never run, or is off) and a cursor row with no
+        `last_thought` (it has run and no pass closed with a line) -- because
+        nothing downstream acts differently on them: both mean no pass has a
+        thought to carry. What is NOT merged into None is a `last_thought`
+        payload that is present and unusable (blank text, no `at`): that comes
+        back as the mapping it is and `render_thought` refuses it, so a future
+        writer of a malformed row is refused by the renderer's own arms rather
+        than hidden by this read.
+
+        It takes no `now`: unlike the room and the self block this is not a
+        rendering, and the freshness rules belong to `render_thought`, which is
+        where the turn the thought is compared against is known.
+        """
+        row = self._state(MIND_INNER_LIFE_STATE_KEY)
+        if not isinstance(row, Mapping):
+            return None
+        thought = row.get(MIND_LAST_THOUGHT)
+        return thought if isinstance(thought, Mapping) else None
+
     def self_block(self, now: float) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
         return render_self(rows, now=now, budget=self.self_budget,
@@ -708,6 +736,11 @@ class AssembledContext:
 #: repeats them BELOW the alignment boundary where nothing is cached. ~50 to
 #: 150 uncached tokens a turn, ~30 to 90 ms on the fit. The alignment does not
 #: move -- the tail is below it -- so there is no re-align and no re-warm.
+#: **BRIEF 330's tail slot**, named once here like `RECAP_SLOT` and
+#: `ROOM_SLOT`: `build` writes it, the console's prompt tab shows it under this
+#: name, and nothing spells it twice.
+THOUGHT_SLOT = "thought"
+
 RECAP_TAIL_ENV = "BRAIN_RECAP_TAIL_LINES"
 RECAP_SLOT = "recap"
 RECAP_HEAD = "The last thing said, immediately before this:"
@@ -1096,6 +1129,14 @@ class ContextAssembler:
         store's rows; passing them explicitly is the test seam and the way a
         caller with rows already in hand avoids a second read.
 
+        **BRIEF 330** adds one more slot between the live blocks and the
+        user's words, and it is the only slot built from a row this method
+        reads for itself: the inner life's last THOUGHT line
+        (`state.mind.inner_life.last_thought`), rendered once -- when it is
+        newer than this session's last assistant turn -- as "a thought of its
+        own (not said aloud)". `render_thought` holds the rules and the
+        comment at the insertion below holds the reasons.
+
         `recall` is Part C's rendered block, handed in rather than fetched:
         recall is an awaited call under a 0.4 s deadline and "recall is
         garnish" (section 11) -- an empty string is the failure mode, and
@@ -1208,6 +1249,45 @@ class ContextAssembler:
             if recap:
                 slots.insert([s.name for s in slots].index("user"),
                              TailBlock(RECAP_SLOT, recap))
+            #: **BRIEF 330: THE ROBOT'S OWN LAST THOUGHT, ONCE.** Inserted at
+            #: the recall slot's index, so it lands AFTER the three live blocks
+            #: (`## Now`, the room, `## Self (live)`) and before his words,
+            #: which is where the brief puts it -- in the tail, below the
+            #: alignment boundary, so the cached prefix and the sealed history
+            #: region are byte-identical whether it is there or not (driven by
+            #: 330's own test, which compares the two system messages).
+            #:
+            #: THE SLOT IS NOT CREATED AT ALL WHEN THERE IS NOTHING TO SHOW,
+            #: which is 110 B.2's rule above and stronger than an empty slot:
+            #: the knob is ON by default, so this is what makes the DEFAULT
+            #: provably change nothing for a brain whose inner life has no
+            #: thought newer than its last reply --
+            #: `test_live_blocks_are_read_from_the_store_in_the_rules_order`
+            #: and the prompt tab's slot-sequence arm pass untouched.
+            #:
+            #: NOT PROTECTED, so under budget pressure it gives ground with
+            #: the unprotected slots -- and `fit_tail` trims those in ASSEMBLY
+            #: ORDER, front to back, so this one goes after the room and the
+            #: self block and before recall. It is one line and the smallest
+            #: thing in the tail, so in practice the overflow that reaches
+            #: here (a long user turn, `fit_tail`'s own note) spends the room
+            #: first and never gets this far; his words and the clock are
+            #: protected and outrank it either way.
+            #:
+            #: The knob is read before the store is touched, so OFF costs no
+            #: read at all; `hasattr` is the seam guard
+            #: `room_and_gist` above already needs -- a `live` double that
+            #: predates this method must not fail to build a prompt
+            #: (`tests/test_warm_sealed_tail.py:Live`).
+            thought = ""
+            if last_thought_on() and self.live is not None and hasattr(
+                    self.live, "last_thought"):
+                thought = render_thought(
+                    self.live.last_thought(), now=stamp,
+                    last_turn_at=region.last_turn_at if region is not None else None)
+            if thought:
+                slots.insert([s.name for s in slots].index("recall"),
+                             TailBlock(THOUGHT_SLOT, thought))
             fitted, tail_tokens, truncated = fit_tail(
                 slots, budget=self.tail_budget, count_tokens=self.count_tokens)
             directive = next(b.text for b in fitted if b.name == SYSTEM_CONTEXT_SLOT)

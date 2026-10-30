@@ -694,10 +694,20 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: below drive it: the shape with the new keys IS a pass, and a decline
     #: carrying the same three (which `_row`'s `**extra` would happily write)
     #: is still NOT one.
+    #: **ONE MORE KEYWORD ON THE PASS, FROM 330** (gx10-2, 2026-10-30), and
+    #: this census is what caught it: the suite was green on every file 330
+    #: touched and the red came from here, in a file 330 never opened -- first
+    #: as a `TypeError` on a `**{...}` spread this walk cannot read (the
+    #: keyword's `arg` is None), then, once the caller spelled it, as the
+    #: shape printing its own line. The pass's closing THOUGHT line is on the
+    #: row as `gist` when the model wrote one (decision 128), and `_row` drops
+    #: it when it did not -- so the ROW has the key or has nothing, while the
+    #: CALL always names it. Both directions are driven below.
     shapes = {
         "an admission refusal": {"now", "admission", "discharged"},
         "a pass": {"now", "run_id", "state", "counts", "ms", "malformed",
-                   "discharged", "research", "max_tool_calls", "timeout_s"},
+                   "discharged", "research", "max_tool_calls", "timeout_s",
+                   "gist"},
         "a decline: the ended trigger over a conversation of the robot's own":
             {"now", "declined", "discharged"},
         "an arming, which is not a `_row` row at all": {"now"},
@@ -773,6 +783,18 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
          "declined": _iv_mod.DECLINE_NO_TURN_OF_HIS, "discharged": False,
          "research": True, "max_tool_calls": _iv_mod.MAX_TOOL_CALLS_RESEARCH,
          "timeout_s": _iv_mod.PASS_TIMEOUT_RESEARCH_S}) is False
+    #: **330's `gist`, BOTH DIRECTIONS.** A pass that closed with a thought is
+    #: still a pass and nothing about the line changes the predicate ...
+    assert mind_views._is_pass(
+        {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1},
+         "gist": "The kettle is the loudest thing he owns."}) is True
+    #: ... and carrying one does not MAKE one: a decline wearing a gist (which
+    #: `_row`'s `**extra` would happily write onto it) is still refused, so a
+    #: line of the robot's own thinking cannot promote a refusal into his chat.
+    assert mind_views._is_pass(
+        {"trigger": "conversation_ended", "effects": {},
+         "declined": _iv_mod.DECLINE_NO_TURN_OF_HIS, "discharged": False,
+         "gist": "The kettle is the loudest thing he owns."}) is False
     assert mind_views._is_pass({"capped": "passes"}) is False
     assert mind_views._is_pass({"capped": "cleared", "ticks": 50}) is False
     assert mind_views._is_pass({"admission": "a synthesised refusal"}) is False

@@ -416,6 +416,60 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
     return {"kind": kind, "text": rest[:1000]}
 
 
+#: **BRIEF 330, decision 128: the pass's own closing line.** `THOUGHT <one
+#: plain sentence>` is NOT an effect kind and must not be one: an effect is
+#: applied to the world (a mood episode, an agenda item, a curiosity), and this
+#: changes nothing -- it is a gist of the pass, for the next prompt to carry
+#: once. Putting it in `INNER_LIFE_KINDS` would route it through
+#: `parse_self_effect`, `apply_effects` and the `effects` counts, where every
+#: reader of those counts would then see a "kind" that applies nothing.
+#:
+#: It is read with its own matcher for the same reason `PROPOSE_RE` has one,
+#: and it is PERMISSIVE after the keyword (`\b` then anything) so a line the
+#: model wrote with a colon or in bold still lands -- the house's thrice-paid
+#: silent-parser-drop failure.
+THOUGHT_RE = re.compile(r"^THOUGHT\b[ \t]*:?[ \t]*(.*)$")
+
+#: The bound the FRAME states, so the two cannot disagree: `frame()`
+#: interpolates this number and the parser clips to it. A longer line is
+#: clipped rather than dropped -- the thought is a gist and a clipped gist is
+#: still the robot's own words, where a dropped one is silence the row cannot
+#: explain.
+THOUGHT_MAX_CHARS = 160
+
+
+def parse_thought(full: str) -> str:
+    """The pass's closing THOUGHT line, or `""` when it wrote none.
+
+    **THE LAST ONE WINS**, `parse_output`'s own rule for `PROPOSE`: a model
+    that restates its thought has settled on the restatement, and keeping the
+    first draft would put a line it moved on from into the next prompt.
+
+    `""` for every absence, and the absences are DIFFERENT INPUTS with one
+    answer: no THOUGHT line at all, and a THOUGHT line with no words after the
+    keyword. Neither is a thought, so neither is written -- and because nothing
+    is written, `state.mind.inner_life` carries no `last_thought` key in either
+    case, which is what the prompt side tells apart from a thought that is
+    merely stale (a key with an `at` older than the last reply).
+
+    **NOTHING IS SYNTHESISED.** The effects of the pass are right there and a
+    summary of them would read to the model as the robot's own voice while
+    being this module's prose.
+    """
+    found = ""
+    for line in (full or "").strip().splitlines():
+        match = THOUGHT_RE.match(line.strip())
+        if match:
+            #: Wrapping quotes and emphasis stripped, nothing else: the line
+            #: reaches a prompt as a sentence in the robot's voice, and
+            #: `**"like this"**` is the model's formatting rather than its
+            #: words.
+            text = match.group(1).strip().strip("*").strip().strip('"').strip()
+            if text:
+                found = text
+    return found[:THOUGHT_MAX_CHARS]
+
+
 def malformed_effects(full: str, *, effect_re: re.Pattern[str] | None = None) -> int:
     """How many lines NAMED an effect kind and did not parse. TASK 186.
 

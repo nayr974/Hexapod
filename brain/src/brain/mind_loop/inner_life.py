@@ -51,11 +51,13 @@ log = logging.getLogger("brain.mind_loop.inner_life")
 
 JOB = "mind_inner_life"
 WRITER = "mind.inner_life"
-#: `state.mind.inner_life`: the trigger cursors and nothing else. It is a
-#: keyed row, so it answers "what has this faculty already seen" and never
+#: `state.mind.inner_life`: the trigger cursors, and -- since BRIEF 330 -- the
+#: LAST thought the pass closed with (`last_thought`, `note_thought` below). It
+#: is a keyed row, so it answers "what has this faculty already seen" and never
 #: "how often has it run" -- that question goes to the ledger, below, because
 #: a `state.*` row cannot be re-read once its next writer has been (CLAUDE.md's
-#: destructive-source rule).
+#: destructive-source rule). The same rule is why the thought is on the ledger
+#: row as well: this field is overwritten by the next pass that has a line.
 STATE = "mind.inner_life"
 #: The ledger row: `source='route'`, `event='mind.inner_life'`. One per PASS,
 #: never per tick.
@@ -402,6 +404,11 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "  RESOLVE <curiosity> | <source>   a question you answered, WITH where\n"
         "  DETAIL <curiosity> | <what you found> | <source>   something "
         "LEARNED about an open question, which keeps it open\n"
+        #: BRIEF 330, decision 128. LISTED WITH THE GRAMMAR AND ASKED FOR
+        #: BELOW, because a line that is only listed is a line the model
+        #: treats as optional among nine others -- which is how task 186's
+        #: IDEA went unwritten for six passes.
+        "  THOUGHT <one sentence>    what you are left thinking, LAST\n"
         #: TASK 258. The grammar had one line for a curiosity and it CLOSED
         #: it, and the measurement is that the model used it zero times in 74
         #: passes (results 189 Part II). A pass that read three articles and
@@ -424,6 +431,28 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
         "something you thought about becomes something you might raise later. "
         "If anything here is worth returning to in conversation, write it as an "
         "IDEA. If nothing is, do not.\n"
+        #: **BRIEF 330, AND IT IS THE ONE LINE OF A PASS THAT REACHES THE NEXT
+        #: REPLY.** Ryan, decision 128: "Can we include a very short summery of
+        #: the last internal thought in the next reply prompt? I can appear
+        #: woven in the conversation log as a distinct internal thought
+        #: perhaps?"
+        #:
+        #: THE BOUND IS INTERPOLATED FROM THE PARSER'S OWN CONSTANT, never
+        #: typed: a frame that said 160 while the parser clipped at 120 would
+        #: be a promise the robot's own words were silently cut against, and
+        #: `_moments()` above is the same rule for the same reason.
+        #:
+        #: It also tells the pass WHAT BECOMES OF IT -- shown once to the
+        #: speaking self, never quotable as speech -- because a model asked for
+        #: a private line that is in fact published writes a different line.
+        "CLOSE WITH ONE THOUGHT LINE, last of all: one plain sentence under "
+        f"{deliver.THOUGHT_MAX_CHARS} characters, in your own voice, for what "
+        "this leaves you thinking. It is your own private thought between "
+        "turns -- nobody said it and nobody heard it -- and your speaking self "
+        "may be shown it once on the next reply, to speak from if it fits and "
+        "never to quote as something anyone said. If it leaves you thinking "
+        "nothing, leave the line out: nothing is invented from the lines "
+        "above.\n"
         #: TASK 214, AND IT IS THE CONTRADICTION THE PASS ITSELF NOTICED. The frame
         #: says the robot cannot speak or move, and the shared prompt head (decision
         #: 70: the pass carries his prefix) plus the pass's own past replies carry
@@ -1472,6 +1501,16 @@ class InnerLife:
         counts = await asyncio.to_thread(
             apply_effects, self.store, effects, now=now
         )
+        #: **BRIEF 330: THE CLOSING LINE.** Taken from the SAME output the
+        #: effects came from and never from them: `parse_thought` reads the
+        #: model's own last sentence, so a pass that wrote no line has no gist
+        #: and nothing stands in for one.
+        gist = deliver.parse_thought(outcome.text)
+        #: The state row BEFORE the ledger row, which is `run()`'s order and
+        #: its reason: the row is a record of a thought that was kept, and a
+        #: thought that failed to persist was not kept.
+        if gist:
+            note_thought(self.store, gist, trigger=trigger.kind, now=now)
         ms = int((time.monotonic() - started) * 1000)
         #: **THE DISCHARGE** (202 step 3). On the loop thread and not inside the
         #: `to_thread` above, because this is a read-modify-write of the mood's
@@ -1488,10 +1527,22 @@ class InnerLife:
         self._row(trigger, now=now, run_id=run_id, state=outcome.state,
                   counts=counts, ms=ms, malformed=malformed,
                   discharged=discharged, research=research,
-                  max_tool_calls=max_calls, timeout_s=timeout_s)
+                  max_tool_calls=max_calls, timeout_s=timeout_s,
+                  #: PASSED ALWAYS, KEPT ONLY WHEN THERE IS ONE. `_row` drops
+                  #: an empty gist, so the ROW is absent the key rather than
+                  #: carrying `""` -- "it wrote no line" and "it wrote an
+                  #: empty one" are different findings about the model. The
+                  #: keyword is here unconditionally because
+                  #: `tests/contract/test_console_mind_views.py` censuses this
+                  #: call's KEYWORD SET by AST to know every row shape that
+                  #: can reach his chat, and a `**{...}` spread is a shape
+                  #: that census cannot read (it found this change's first
+                  #: version by failing on exactly that).
+                  gist=gist)
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
                 "effects": counts, "ms": ms, "discharged": discharged,
-                "research": research, "max_tool_calls": max_calls}
+                "research": research, "max_tool_calls": max_calls,
+                "gist": gist}
 
     def _discharge(self, now: float) -> bool:
         """The stimulation need, met. Never costs a pass.
@@ -1753,8 +1804,20 @@ class InnerLife:
         at = deliver._turn_epoch({"ts": scene.get("ts")})
         return (at if at is not None else float(now)) - float(since)
 
-    def _row(self, trigger: Trigger, *, now: float, **extra: Any) -> None:
-        """One ledger row per pass: kinds and counts, never a word of text."""
+    def _row(self, trigger: Trigger, *, now: float, gist: str = "",
+             **extra: Any) -> None:
+        """One ledger row per pass: kinds and counts, and ONE line of text.
+
+        **BRIEF 330 CHANGED THE SECOND HALF OF THAT SENTENCE**, which read
+        "never a word of text". The pass's closing THOUGHT line is on the row
+        as `gist` when there was one, because the row is where "what did the
+        robot think, and when" is answerable after the fact: `state.*` cannot
+        be re-read once its next writer has been (CLAUDE.md's
+        destructive-source rule), so the state row holds only the LAST thought
+        and the ledger holds the sequence. The effects still carry no text at
+        all -- the words of a NOTE or an IDEA live in the rows those effects
+        wrote, and `effects` here stays counts.
+        """
         payload: dict[str, Any] = {
             "event": LEDGER_EVENT,
             "at": now,
@@ -1765,6 +1828,12 @@ class InnerLife:
         counts = extra.pop("counts", None)
         if counts is not None:
             payload["effects"] = {k: v for k, v in counts.items() if v}
+        #: BRIEF 330: an EXPLICIT parameter rather than one more `**extra`
+        #: key, so the empty case is dropped here, once, where the rule can be
+        #: read -- and so the caller can name the keyword unconditionally for
+        #: the AST census of row shapes.
+        if gist:
+            payload["gist"] = gist
         payload.update(extra)
         try:
             append_ledger(self.store, LEDGER_SOURCE, payload, writer=WRITER)
@@ -1854,6 +1923,56 @@ def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, A
     return out
 
 
+#: **BRIEF 330: the key the pass's closing line lands under**, on the faculty's
+#: own cursor row. One name, spelled here and read by
+#: `brain/context/assembly.py` through `row_keys.MIND_LAST_THOUGHT` -- the
+#: brain's context package never imports the mind (`blocks.py`'s own rule), so
+#: the two sides share a declared constant rather than two string literals.
+LAST_THOUGHT = "last_thought"
+
+
+def note_thought(store: Any, gist: str, *, trigger: str, now: float) -> dict[str, Any] | None:
+    """The pass's one closing line, onto `state.mind.inner_life.last_thought`.
+
+    **BRIEF 330, decision 128.** Returns what was written, or None when there
+    was nothing to write or the write did not land.
+
+    IT WRITES ONE `state` ROW AND NOTHING ELSE -- in particular **no `turns`
+    row**. A thought is not a turn: a `turns` row would put it in the history
+    region, in conversational recall and in the robot's own transcript as
+    something that was said, which is the one thing decision 128 asks it not to
+    be. The prompt carries it as a TAIL BLOCK instead, below the cached
+    boundary, where it is paid for once and vanishes on its own.
+
+    **READ-MODIFY-WRITE, not a replacement**: this row is the faculty's trigger
+    cursor (`armed`, `levels`), and a writer that put a bare `last_thought`
+    payload here would blind every trigger -- the `run()` tick would re-arm
+    every standing level on its next pass and the ended-conversation edge would
+    fire again on an exchange already thought about.
+
+    **A PASS WITH NO LINE WRITES NOTHING AND CLEARS NOTHING.** The previous
+    thought stays where it was: it is already older than the last reply, so the
+    prompt side shows it exactly never, and a clearing writer would be a second
+    writer of one field for no reading anybody takes.
+    """
+    text = (gist or "").strip()
+    if not text:
+        return None
+    payload: dict[str, Any] = {
+        "text": text[: deliver.THOUGHT_MAX_CHARS],
+        #: ISO-8601 UTC with milliseconds, the store contract's stamp, so the
+        #: row reads like every other and the brain's own `as_epoch` (which
+        #: takes either form) does the comparison.
+        "at": iso(now),
+        "trigger": trigger,
+    }
+    cursor = read_state(store, STATE) or {}
+    cursor[LAST_THOUGHT] = payload
+    if not write_state(store, STATE, cursor, writer=WRITER):
+        return None
+    return payload
+
+
 # ------------------------------------------------------------ registration
 
 
@@ -1883,6 +2002,8 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 __all__ = [
     "DISCHARGING_STATES",
     "FRAME",
+    "LAST_THOUGHT",
+    "note_thought",
     "QUIET_OBSERVATION",
     "JOB",
     "MAX_TOOL_CALLS",

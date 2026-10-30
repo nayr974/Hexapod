@@ -328,6 +328,8 @@ __all__ = [
     "ROOM_N_PRESENT",
     "ROOM_ROSTER",
     "ROOM_ROSTER_FRAME",
+    "MIND_INNER_LIFE_STATE_KEY",
+    "MIND_LAST_THOUGHT",
     "MOOD_STATE_KEY",
     "ROOM_STATE_KEY",
     "ROOM_UNKNOWNS",
@@ -1859,6 +1861,23 @@ ROOM_STATE_KEY = "room_now"
 #: now takes the key from here.
 MOOD_STATE_KEY = "mind.mood"
 
+#: **BRIEF 330: `state.mind.inner_life`, read by the PROMPT.** The row
+#: `brain/mind_loop/inner_life.py` writes (`STATE = "mind.inner_life"`), and
+#: `MIND_LAST_THOUGHT` is the key on it that the pass's closing line lands
+#: under (`inner_life.LAST_THOUGHT`).
+#:
+#: They are here, on the reading side, for `MOOD_STATE_KEY`'s recorded reason
+#: and by its precedent: `brain/context/` renders from the store and **never
+#: imports the mind** (`blocks.py`'s rule, and `mind/pyproject.toml` declares
+#: no dependencies either way), so reader and writer share a declared constant
+#: rather than two string literals -- the fault family this module exists
+#: against (task 34's `pcm_sec`, task 35's `present_duration_s`, task 43's
+#: `state.mood`: three readers with no writer).
+#: `tests/rules/test_330_the_last_thought_in_the_next_prompt.py` drives the
+#: reader over a row the WRITER wrote, which is the other half of the rule.
+MIND_INNER_LIFE_STATE_KEY = "mind.inner_life"
+MIND_LAST_THOUGHT = "last_thought"
+
 ROOM_TS = "ts"
 ROOM_CAMERA_OK = "camera_ok"
 ROOM_PEOPLE = "people"
@@ -2455,6 +2474,11 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     #: inert until a gated restart -- so the running sha is the only thing
     #: that says whether the restart has happened.
     "bootstrap_files",
+    #: BRIEF 330: the prompt's own knobs, `last_thought` being the first.
+    #: Declared because `/health` is a SURFACE in `brain/app.py` and an
+    #: undeclared TOP-LEVEL key fails
+    #: `test_the_writer_writes_exactly_what_is_declared`.
+    "context",
     "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
     # Task 46 item 3: the periodic warm's loop -- `ticks`, `warms`, `held` by
     # reason, and the last row's measured `uncached`. NOT in `HEALTH_READS`:

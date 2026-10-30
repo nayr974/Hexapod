@@ -1092,6 +1092,143 @@ def render_tail(blocks: Sequence[TailBlock]) -> str:
     return "\n\n".join(b.text.strip() for b in blocks if b.text.strip())
 
 
+# ------------------------------------------- the robot's own last thought
+
+#: **BRIEF 330, decision 128, in Ryan's words: "Can we include a very short
+#: summery of the last internal thought in the next reply prompt? I can appear
+#: woven in the conversation log as a distinct internal thought perhaps?"**
+#:
+#: The header says what it is and, in the same breath, what it is not: the
+#: inner life cannot speak, so a line of its thinking carried into a reply
+#: prompt with no such label is a line the model may read as something it
+#: already said out loud.
+THOUGHT_HEADER = "## A thought of its own (not said aloud)"
+
+#: TWO HOURS. The block is the thought the robot had BETWEEN TURNS, and after
+#: two hours "between turns" is no longer true of it -- the conversation it
+#: would be spoken into is a different one. It is also the bound that keeps a
+#: thought from a dead session reaching the first turn of a live one, where the
+#: newer-than-the-last-reply rule alone would admit it (that session's
+#: `last_turn_at` is its own and may be older still).
+THOUGHT_MAX_AGE_S = 7200.0
+
+#: **THE STANDING INSTRUCTION, AND IT IS THE HALF THAT STOPS A MISREADING.**
+#: Without it the line is an unattributed sentence sitting under a heading
+#: between the room and his words, and the two failures are symmetrical: the
+#: model quotes it back as something HE said, or it re-says its own thought as
+#: if the thought had been speech. The age is in minutes because that is the
+#: resolution the thing has -- a pass is minutes old by the time a turn arrives
+#: -- and a per-second stamp would change the tail's bytes every second for no
+#: reader.
+THOUGHT_STANDING_LINE = (
+    "Your own private thought from between turns, {age} -- nobody said it and "
+    "nobody heard it. Speak from it if it fits; never quote it as something "
+    "anyone said."
+)
+
+#: `BRAIN_CONTEXT_LAST_THOUGHT`, the ALLOWLIST form (`app._on`'s four words),
+#: and **DEFAULT ON**: decision 128 is Ryan's own ask about his own prompt, so
+#: the knob's purpose is the way BACK -- off, the pass still writes its line to
+#: `state.mind.inner_life` and the ledger, and no prompt carries it, which is
+#: the pre-330 robot exactly.
+LAST_THOUGHT_ENV = "BRAIN_CONTEXT_LAST_THOUGHT"
+LAST_THOUGHT_DEFAULT = True
+
+
+def last_thought_on(env: Mapping[str, str] | None = None) -> bool:
+    """Whether the prompt carries the inner life's last line. Default ON.
+
+    Read at CALL TIME, like `assembly.recap_tail_lines`: an arm is selected by
+    the environment of the process running it, and `/health.context` has to be
+    able to say which way the RUNNING CHILD has it (CLAUDE.md's evidence rule:
+    never a brief and never a default).
+
+    The ALLOWLIST and not `app._flag`'s denylist, with a default: unset or
+    empty is ON, and a SET value is only ON if it is one of the four words --
+    so `BRAIN_CONTEXT_LAST_THOUGHT=flase` reads OFF rather than ON, which is
+    the polarity `MindConfig.from_env`'s `flag` already uses for every knob
+    that is on by default.
+    """
+    import os
+
+    raw = (env if env is not None else os.environ).get(LAST_THOUGHT_ENV)
+    if raw is None or not str(raw).strip():
+        return LAST_THOUGHT_DEFAULT
+    return str(raw).strip().lower() in ("1", "true", "yes", "on")
+
+
+def minutes_ago(seconds: float | None) -> str:
+    """An age in whole minutes. `ago` above is coarser than this block needs:
+    it buckets everything under 90 s to seconds and everything over 90 min to
+    hours, and the thought's own line is about minutes."""
+    if seconds is None:
+        return "at an unknown time"
+    minutes = int(max(0.0, seconds) // 60)
+    if minutes <= 0:
+        return "less than a minute ago"
+    return f"{minutes} minute{'s' if minutes != 1 else ''} ago"
+
+
+def render_thought(thought: Mapping[str, Any] | None, *, now: float,
+                   last_turn_at: float | None,
+                   max_age_s: float = THOUGHT_MAX_AGE_S) -> str:
+    """The thought block, or `""` -- which means NO BLOCK, not an empty one.
+
+    **THE COMPARISON, AND WHERE BOTH SIDES COME FROM.** `thought` is
+    `state.mind.inner_life.last_thought` as `inner_life.note_thought` wrote it
+    (`text`, `at`, `trigger`); `last_turn_at` is
+    `SessionHistory.last_turn_at`, which `append_rows` sets from the terminal
+    ASSISTANT row of this session and this session only. A thought is shown
+    only when it is NEWER than that -- which is the whole of "shown once":
+    nothing marks the thought as spent, the robot's own reply does it, because
+    the reply's row moves `last_turn_at` past the thought for ever. There is no
+    flag to go stale and no second writer.
+
+    THE STATES, EACH DECIDED HERE AND NONE OF THEM MERGED:
+
+    * no row, or a cursor row with no `last_thought` -- the caller hands None,
+      and no pass has ever written a line. Nothing.
+    * a row whose `text` is blank. Nothing, and it is a DIFFERENT fact from
+      the above: `parse_thought` answers `""` for a THOUGHT line with no words
+      and `note_thought` then writes nothing at all, so this brain never makes
+      such a row -- it is refused here so that a future writer which did could
+      not put an empty heading in front of his words.
+    * a row with no readable `at`. Nothing: the comparison has no left-hand
+      side, and a thought that cannot be dated cannot be shown ONCE.
+    * older than `max_age_s`. Nothing.
+    * `at <= last_turn_at`. Nothing: the robot has spoken since, so this
+      thought has either had its turn or belongs to a conversation that is
+      over.
+    * `last_turn_at` is None -- no reply of the robot's in this session at all.
+      SHOWN. The right-hand side does not exist, so nothing can have carried
+      the thought yet, which is the condition the rule is about; the first
+      reply of the session then moves `last_turn_at` past it.
+
+    A FUTURE `at` (a clock that moved, or a pass dated ahead of the reply it
+    raced) renders with "less than a minute ago" rather than a negative age:
+    the block is about recency and a negative number on this surface would be
+    the model's problem to interpret.
+    """
+    if not isinstance(thought, Mapping):
+        return ""
+    text = str(thought.get("text") or "").strip()
+    if not text:
+        return ""
+    at = as_epoch(thought.get("at"))
+    if at is None:
+        return ""
+    age = max(0.0, float(now) - at)
+    if age > max(0.0, float(max_age_s)):
+        return ""
+    if last_turn_at is not None and at <= float(last_turn_at):
+        return ""
+    return "\n".join([
+        THOUGHT_HEADER,
+        THOUGHT_STANDING_LINE.format(age=minutes_ago(age)),
+        text,
+    ])
+
+
 # ------------------------------------------------- the people the robot knows
 
 #: **281: THE NAMES, IN THE STABLE PREFIX, NOT IN THE TAIL.** Ryan, 2026-10-25:

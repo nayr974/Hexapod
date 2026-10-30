@@ -87,6 +87,7 @@ from zoneinfo import ZoneInfo
 
 from . import __version__
 from .boot_probes import BootProbes
+from .context import blocks as _blocks
 from .context.align import DEFAULT_TIER_A_LOG
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
 from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
@@ -6617,6 +6618,16 @@ class Brain:
                 "camera_heal": (self.camera_heal.snapshot()
                                 if self.camera_heal else None),
             },
+            #: **BRIEF 330: the prompt's own knobs, read from THIS CHILD.**
+            #: CLAUDE.md's evidence rule -- "a knob's state is read from the
+            #: running child (`/health`, environ), never a brief or a default"
+            #: -- and `BRAIN_CONTEXT_LAST_THOUGHT` defaults ON, so a child
+            #: taking the code default has the name ABSENT from its environ and
+            #: there is nowhere else the setting could be read from. The
+            #: reader is `brain.context.blocks.last_thought_on`, the same
+            #: function `ContextAssembler.build` calls, so the surface and the
+            #: behaviour cannot disagree about what the operator set.
+            "context": {"last_thought": _blocks.last_thought_on()},
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.
             "prelude": {
