@@ -104,10 +104,9 @@ before arming" binds the brief, not the announce.
 
 ## Open on Ryan
 
-- The 113 delete of the 25 old object curiosities: REAFFIRMED 23:35Z ("delete the
-  25 old curiosities"); the write was refused by gx10-1's classifier and only his
-  hand in gx10-1's own session (or at a terminal on the box) can run it; the
-  planning session cannot relay a grant.
+- Decision 123: object curiosities are still minted after the narrowing (two in
+  the ten minutes before the 113 delete, which he approved and gx10-1 executed at
+  00:47:58Z): drop the writer, cap it, or leave it.
 - HIS WORD 21:09Z on the phantom fix: "it seems good so far". The statistical
   read needs 20 of his turns on child 4168949 (p<0.05 against the 14.2% base
   rate); his ordinary use supplies them.
