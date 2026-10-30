@@ -29,7 +29,7 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from . import rows
@@ -63,9 +63,25 @@ REFUSAL_MULL_FAILED = "mull_failed"
 #: to the faculty's by `tests/rules/test_315_intentions_written_where_read.py`.
 INTENTION_ORIGIN = "intention"
 
+#: TASK 316: the agenda origin whose raise is a CLAIM-AND-HONOUR transaction.
+#: `mind.rituals.agenda_items`' own `origin=`, spelled here for 315's reason --
+#: `brain` reads it off the DECISION and never off the faculty -- and pinned
+#: equal to the faculty's by driving the faculty in
+#: `tests/rules/test_316_a_ritual_is_claimed_and_honoured.py`.
+RITUAL_ORIGIN = "ritual"
+
+#: TASK 316: the raise that found its beat unselectable. It is this module's own
+#: name and a SEPARATE one from every refusal above, deliberately: the gate chose
+#: the act and `rituals.claim` then said "not this beat, not now" -- the window,
+#: the 1800 s spacing, a blocked spool, or nobody named present. Folding it into
+#: `not_chosen` would lose the one reading that tells "the agenda offered a beat
+#: rituals would not fire" from "the gate refused".
+REFUSAL_RITUAL_UNCLAIMED = "ritual_unclaimed"
+
 REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung",
                              REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP,
-                             REFUSAL_NO_MULLER, REFUSAL_MULL_FAILED)
+                             REFUSAL_NO_MULLER, REFUSAL_MULL_FAILED,
+                             REFUSAL_RITUAL_UNCLAIMED)
 
 
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
@@ -94,6 +110,17 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                   #: rather than guessed at.
                   muller: Any = None,
                   in_conversation: bool = False,
+                  #: TASK 316: WHO IS IN THE ROOM, threaded from the one site
+                  #: that computes it exactly as `in_conversation` and `asleep`
+                  #: are, and for the same stated reason -- a second reader of
+                  #: the scene row would be the two-spellings fault. These are
+                  #: the social layer's ROSTER KEYS (`id:Ryan`, `anon:<pid>`);
+                  #: `rituals.claim`'s vocabulary is `slug(name)` and the two
+                  #: meet at `people.record_key_for` and nowhere else
+                  #: (`mind/people.py:310`). Empty is a legitimate reading and
+                  #: it drops a ritual raise, which is correct: a beat about a
+                  #: named person cannot be claimed for nobody.
+                  present: Sequence[str] = (),
                   now: float | None = None,
                   wall: float | None = None) -> dict[str, Any]:
     """Perform one gate decision. Returns what happened; never raises.
@@ -148,6 +175,7 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
                             session_id=session_id, opening=opening, valence=valence,
                             decider=decider, openness=openness,
                             in_conversation=in_conversation,
+                            present=present,
                             at=at, wall=wall)
 
     #: RUNGS 0 TO 3 ARE `bid`'s, unchanged. It composed them, it writes their row, and
@@ -173,7 +201,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                  session_id: str,
                  opening: str | None, valence: float, decider: Any,
                  openness: str, at: float, wall: float | None,
-                 in_conversation: bool = False) -> dict[str, Any]:
+                 in_conversation: bool = False,
+                 present: Sequence[str] = ()) -> dict[str, Any]:
     """Rungs 4 and 5: the words job, then the act row from what it reports.
 
     **THE KNOB IS CHECKED HERE AND THE REFUSAL IS RECORDED**, because a decision the
@@ -292,104 +321,167 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     intention = None
     if str(decision.get("origin") or "") == INTENTION_ORIGIN:
         intention = _fire_intention(store, decision, at=row_at)
-    #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
-    #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
-    #: `instead_declined` and the smaller act never happens. "Answer with a lower
-    #: rung, honoured" means PERFORMED, and `bid` is what performs it.
-    said = await l4.words(engine, store, enabled=True, rest_factor=rest_factor,
-                          asleep=asleep,
-                          hold=hold, tts_ok=tts_ok, answerer=answerer,
-                          valence=valence,
-                          session_id=session_id, who=who,
-                          agenda_id=str(decision.get("agenda_id") or ""),
-                          why=str(decision.get("why") or "gate"),
-                          #: TASK 213: THE WANT, forwarded. The gate's decision has
-                          #: carried `subject` and `origin` since 158 D3
-                          #: (`moment.py:2246`) and this call dropped them, so the
-                          #: model was asked to say the one thing it had been
-                          #: meaning to say and was never told what that was. Three
-                          #: keywords, not a re-read of the candidate: `l4` has no
-                          #: agenda and a second reader of the item would be the
-                          #: two-spellings fault.
-                          subject=str(decision.get("subject") or ""),
-                          origin=str(decision.get("origin") or ""),
-                          source=str(decision.get("source") or ""),
-                          #: TASK 219 step 1: THE NOTE, RESOLVED HERE, ONCE.
-                          #: `store_key` is the key verbatim and `note` is the
-                          #: faculty's own `question` text for it, resolved just
-                          #: above by the one resolver that lives beside the
-                          #: row's writer. `l4` is handed both and reads the key
-                          #: only as present-or-absent: with a key and no note
-                          #: the frame refuses structurally, with no key it
-                          #: quotes the subject as it did before 219.
-                          store_key=store_key, note=note,
-                          #: TASK 310 step 5: counts only, read just above.
-                          raised_today=raised_today, unanswered=unanswered,
-                          in_conversation=in_conversation, now=at)
-    #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
-    #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
-    #: `capped` or one of E2's five refusals otherwise. An act row that read
-    #: `delivered: true` because a turn was submitted would be the
-    #: queued-count-versus-spoken fault in a new place.
-    spoke = said.get("admitted") is True and said.get("reason") == ""
-    #: D3's row is written HERE and not before the call, because `live_answer` is
-    #: the one column H4 scores the engine against and it does not exist until the
-    #: words job has reported. A row written at `ask` time would have carried the
-    #: engine's answer with nothing to compare it to.
-    if consulted is not None:
-        decider.record(consulted, live_answer=decide_mod.live_answer_for(said),
-                       at=row_at, run_id=said.get("run_id"))
-    #: **TASK 213 ITEMS 1 AND 2: THE SPEECH PATH MARKS THE ITEM RAISED.**
+    #: **TASK 316: A RITUAL BEAT IS CLAIMED HERE, BEFORE THE WORDS ARE ASKED
+    #: FOR, AND HONOURED ON EVERY EXIT BELOW.**
     #:
-    #: Until this, `agenda.mark_raised` had exactly one caller -- `Decider._drop`,
-    #: on the DECLINE path -- so nothing anywhere marked an item raised when the
-    #: robot actually said it. `agenda.once_per_day_per_person` reads that map as
-    #: design 3.5's habituation, the double-greet guard, and it was therefore
-    #: inert in both directions at once: empty in the store, and structurally
-    #: unable to see a success even when one happened. An item that genuinely
-    #: reached speech was re-offered and eligible again the same day, which is
-    #: exactly what the guard exists to stop (gx10-1's finding, 2026-10-17).
+    #: Design 6.4, verbatim: rituals are "honoured by a claim-and-honour
+    #: transaction so a beat cannot fire twice, starved if claimed and never
+    #: spoken". Both halves have to be here and nowhere else:
     #:
-    #: **GATED ON `spoke`, WHICH IS THE RUN'S OWN OUTCOME**, not on submission.
-    #: A remark that was admitted and then answered `STAY_SILENT` did not raise
-    #: the want and must not spend its day -- marking it there would turn the
-    #: robot's choosing not to speak into a day-long silence about that item,
-    #: which is the opposite of what the guard is for.
+    #: * THE CLAIM IS BEFORE THE AWAIT for 315's reason one line up -- a claim
+    #:   taken after the terminal leaves exactly the double-greet window the
+    #:   transaction exists to close, and the two orders are indistinguishable
+    #:   from the end state. `claim` is also the ONE write that carries the
+    #:   heartbeat, the reconcile, the accrual and the lifecycle, so this call
+    #:   is what makes any of those run in service at all.
+    #: * AND IT IS AFTER THE WORTH DECIDER'S hold/drop above, for 315's reason
+    #:   too: those return without acting and a beat must not be spent by a
+    #:   decision that never reached speech.
     #:
-    #: THE STATE WRITE IS THE BEHAVIOURAL HALF AND THE ROW IS ONLY THE RECORD,
-    #: and they land together for a reason worth keeping: an accurate
-    #: `agenda.raised` series over a guard that still could not fire would read
-    #: as evidence the guard was working.
-    if spoke:
-        _mark_raised(store, decision, at=row_at, session_id=session_id)
-    #: **TASK 315: A CLOSED INTENTION'S ITEM LEAVES THE AGENDA, AND IT LEAVES
-    #: HERE RATHER THAN AT THE FIRE.**
-    #:
-    #: Two orderings are forced and they pull opposite ways. The fire is before
-    #: the act (design 6.3); the retraction is AFTER `_mark_raised`, because
-    #: that is what arms 310's response check and it resolves the item through
-    #: `agenda.from_row` -- retracting first would hand it a missing row and the
-    #: raise would cool nothing, which is a shared mechanism losing a reading to
-    #: fix this faculty's.
-    #:
-    #: NOT GATED ON `spoke`. The refractory was spent before the act whatever
-    #: the run then answered, so an item left behind by a silent run would be
-    #: re-offered tomorrow against a row that is already closed.
-    #:
-    #: The cost is one extra agenda load and save on the raise that closes an
-    #: intention, which is rare by construction (`once`, and then the row is
-    #: gone).
-    if intention is not None and intention.get("status") != "open":
-        _drop_item(store, decision)
-    row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
-                   opening=opening, delivered=spoke, decision=decision,
-                   openness=openness, run_id=said.get("run_id"), at=row_at)
+    #: **None IS NOT A FAILURE, IT IS "NOT THIS BEAT, NOT NOW"** -- outside the
+    #: window, inside the 1800 s spacing, a blocked proposal spool, or nobody
+    #: named present. The raise is dropped without asking for words, because
+    #: `agenda_items` OFFERS and `claim` is the authority on whether a beat
+    #: fires (the faculty's own docstring draws that line). The item is left on
+    #: the agenda: not-selectable-now is not spent.
+    ritual = None
+    if str(decision.get("origin") or "") == RITUAL_ORIGIN:
+        ritual = _claim_ritual(store, present=present, at=row_at)
+        if ritual is None:
+            return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
+                    "rung": rung, "gate_reason": str(decision.get("why") or "")}
+    #: TASK 316: the sentence the honour needs, "" until there is one. The
+    #: `finally` is what makes `rituals.honor` run on EVERY exit of this path --
+    #: spoken, silent, every refusal `l4.words` reports, and an exception -- and
+    #: run exactly ONCE, which a honour per return path could not promise. A
+    #: beat left holding a claim nobody honours is 6.4's starvation state, and
+    #: `reconcile` is deliberately left to be the only thing that ever reverts
+    #: one: it has the 360 s evidence this site does not.
+    spoken = ""
     try:
-        store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
-    except Exception:  # noqa: BLE001 - a row never costs the act
-        log.warning("perform: the act row failed", exc_info=True)
-    return {"performed": spoke, "reason": said.get("reason") or "", "rung": rung,
-            "act": row, "words": said}
+        #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
+        #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
+        #: `instead_declined` and the smaller act never happens. "Answer with a lower
+        #: rung, honoured" means PERFORMED, and `bid` is what performs it.
+        said = await l4.words(engine, store, enabled=True, rest_factor=rest_factor,
+                              asleep=asleep,
+                              hold=hold, tts_ok=tts_ok, answerer=answerer,
+                              valence=valence,
+                              session_id=session_id, who=who,
+                              agenda_id=str(decision.get("agenda_id") or ""),
+                              why=str(decision.get("why") or "gate"),
+                              #: TASK 213: THE WANT, forwarded. The gate's decision has
+                              #: carried `subject` and `origin` since 158 D3
+                              #: (`moment.py:2246`) and this call dropped them, so the
+                              #: model was asked to say the one thing it had been
+                              #: meaning to say and was never told what that was. Three
+                              #: keywords, not a re-read of the candidate: `l4` has no
+                              #: agenda and a second reader of the item would be the
+                              #: two-spellings fault.
+                              subject=str(decision.get("subject") or ""),
+                              origin=str(decision.get("origin") or ""),
+                              source=str(decision.get("source") or ""),
+                              #: TASK 219 step 1: THE NOTE, RESOLVED HERE, ONCE.
+                              #: `store_key` is the key verbatim and `note` is the
+                              #: faculty's own `question` text for it, resolved just
+                              #: above by the one resolver that lives beside the
+                              #: row's writer. `l4` is handed both and reads the key
+                              #: only as present-or-absent: with a key and no note
+                              #: the frame refuses structurally, with no key it
+                              #: quotes the subject as it did before 219.
+                              store_key=store_key, note=note,
+                              #: TASK 310 step 5: counts only, read just above.
+                              raised_today=raised_today, unanswered=unanswered,
+                              in_conversation=in_conversation, now=at)
+        #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
+        #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
+        #: `capped` or one of E2's five refusals otherwise. An act row that read
+        #: `delivered: true` because a turn was submitted would be the
+        #: queued-count-versus-spoken fault in a new place.
+        spoke = said.get("admitted") is True and said.get("reason") == ""
+        #: TASK 316: THE SENTENCE, from the one branch of `l4.words` that
+        #: reports one. It is read under `spoke` rather than unconditionally
+        #: because that is the same predicate the words branch is, and a text
+        #: carried off any other outcome would be a line nobody heard.
+        if spoke:
+            spoken = str(said.get("text") or "")
+        #: D3's row is written HERE and not before the call, because `live_answer` is
+        #: the one column H4 scores the engine against and it does not exist until the
+        #: words job has reported. A row written at `ask` time would have carried the
+        #: engine's answer with nothing to compare it to.
+        if consulted is not None:
+            decider.record(consulted, live_answer=decide_mod.live_answer_for(said),
+                           at=row_at, run_id=said.get("run_id"))
+        #: **TASK 213 ITEMS 1 AND 2: THE SPEECH PATH MARKS THE ITEM RAISED.**
+        #:
+        #: Until this, `agenda.mark_raised` had exactly one caller -- `Decider._drop`,
+        #: on the DECLINE path -- so nothing anywhere marked an item raised when the
+        #: robot actually said it. `agenda.once_per_day_per_person` reads that map as
+        #: design 3.5's habituation, the double-greet guard, and it was therefore
+        #: inert in both directions at once: empty in the store, and structurally
+        #: unable to see a success even when one happened. An item that genuinely
+        #: reached speech was re-offered and eligible again the same day, which is
+        #: exactly what the guard exists to stop (gx10-1's finding, 2026-10-17).
+        #:
+        #: **GATED ON `spoke`, WHICH IS THE RUN'S OWN OUTCOME**, not on submission.
+        #: A remark that was admitted and then answered `STAY_SILENT` did not raise
+        #: the want and must not spend its day -- marking it there would turn the
+        #: robot's choosing not to speak into a day-long silence about that item,
+        #: which is the opposite of what the guard is for.
+        #:
+        #: THE STATE WRITE IS THE BEHAVIOURAL HALF AND THE ROW IS ONLY THE RECORD,
+        #: and they land together for a reason worth keeping: an accurate
+        #: `agenda.raised` series over a guard that still could not fire would read
+        #: as evidence the guard was working.
+        if spoke:
+            _mark_raised(store, decision, at=row_at, session_id=session_id)
+        #: **TASK 315: A CLOSED INTENTION'S ITEM LEAVES THE AGENDA, AND IT LEAVES
+        #: HERE RATHER THAN AT THE FIRE.**
+        #:
+        #: Two orderings are forced and they pull opposite ways. The fire is before
+        #: the act (design 6.3); the retraction is AFTER `_mark_raised`, because
+        #: that is what arms 310's response check and it resolves the item through
+        #: `agenda.from_row` -- retracting first would hand it a missing row and the
+        #: raise would cool nothing, which is a shared mechanism losing a reading to
+        #: fix this faculty's.
+        #:
+        #: NOT GATED ON `spoke`. The refractory was spent before the act whatever
+        #: the run then answered, so an item left behind by a silent run would be
+        #: re-offered tomorrow against a row that is already closed.
+        #:
+        #: The cost is one extra agenda load and save on the raise that closes an
+        #: intention, which is rare by construction (`once`, and then the row is
+        #: gone).
+        if intention is not None and intention.get("status") != "open":
+            _drop_item(store, decision)
+        #: **TASK 316: A CLAIMED BEAT'S ITEM LEAVES THE AGENDA TOO**, after
+        #: `_mark_raised` and not gated on `spoke`, both for 315's reasons
+        #: above: the mark is what arms 310's response check and resolves the
+        #: item, and the claim was spent before the act whatever the run then
+        #: answered. `claim` stamped `last_fired`, so `selectable` refuses this
+        #: beat for the rest of its cooldown either way, and the faculty offers
+        #: it again at the next `collect` once it is selectable -- the drop is
+        #: about this raise, not about the beat.
+        if ritual is not None:
+            _drop_item(store, decision)
+        row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
+                       opening=opening, delivered=spoke, decision=decision,
+                       openness=openness, run_id=said.get("run_id"), at=row_at)
+        try:
+            store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - a row never costs the act
+            log.warning("perform: the act row failed", exc_info=True)
+        return {"performed": spoke, "reason": said.get("reason") or "", "rung": rung,
+                "act": row, "words": said}
+    finally:
+        if ritual is not None:
+            #: `was_silent` IS "no line to quote", which is the same reading
+            #: `honor` itself takes: a non-empty `spoken` is the honoured day,
+            #: and everything else is `silent` -- `skip_recent += 1`, no honour
+            #: day, no `said` row for the relational judge. The `reverted`
+            #: outcome is NOT reachable from here on purpose (see above).
+            _honor_ritual(store, ritual, spoken=spoken,
+                          was_silent=not spoken, at=row_at)
 
 
 async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
@@ -534,6 +626,73 @@ def _fire_intention(store: Any, decision: Mapping[str, Any], *,
     return row
 
 
+def _claim_ritual(store: Any, *, present: Sequence[str],
+                  at: float) -> Mapping[str, Any] | None:
+    """TASK 316: claim the raised beat, or None. Never raises.
+
+    **THE TWO PERSON VOCABULARIES MEET AT `people.record_key_for` AND NOWHERE
+    ELSE** (`mind/people.py:310`). `present` is the social layer's roster keys,
+    which is what the scene carries; `rituals.claim` does `person = slug(name)`
+    over what it is handed and its own rows say `"person": "ryan"`. The mapping
+    is the `entities` table: `key.split(":", 1)[1]` is NOT it, because the key
+    carries the label as WRITTEN (`id:Ryan`) and a slug is lowercased with its
+    punctuation stripped -- the invented join this repo has paid for twice.
+
+    An `anon:` or `tr:` key, a key with no row and a row with no label all
+    resolve to None and are left out: a stranger has no name, and a beat about a
+    named person must not be claimed for one.
+
+    **THE CALL HAPPENS EVEN WITH NOTHING RESOLVED**, which is deliberate rather
+    than an oversight: `claim` is the only site that runs `reconcile` (which
+    starves a claim whose honour never came) and the heartbeat, and both are
+    worth doing on a raise that then claims nothing. It returns None on an empty
+    roster by construction -- its selection loop is over `present`.
+    """
+    names: list[str] = []
+    try:
+        from mind import people as mind_people
+        from mind import rituals
+    except Exception:  # noqa: BLE001 - an unbuilt faculty is a refusal, not a crash
+        log.warning("perform: the rituals faculty could not be reached", exc_info=True)
+        return None
+    for key in present or ():
+        if not isinstance(key, str) or not key:
+            continue
+        try:
+            name = mind_people.record_key_for(store, key)
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("perform: the roster key %s did not resolve", key, exc_info=True)
+            name = None
+        if name and name not in names:
+            names.append(name)
+    try:
+        return rituals.claim(store, now=float(at), present=names)
+    except Exception:  # noqa: BLE001 - a failed claim is a refusal, not a crash
+        log.warning("perform: the beat could not be claimed", exc_info=True)
+        return None
+
+
+def _honor_ritual(store: Any, ritual: Mapping[str, Any], *, spoken: str,
+                  was_silent: bool, at: float) -> None:
+    """TASK 316: settle the claimed beat. Never raises, and called exactly once.
+
+    `fire_id` is the claim's own stamp and `honor` is a no-op against any other,
+    so an honour that arrives for a beat `reconcile` already reverted changes
+    nothing -- which is why this site does not re-read the row first.
+    """
+    fire_id = str((ritual or {}).get("fire_id") or "")
+    if not fire_id:
+        log.warning("perform: a claimed beat carried no fire_id to honour")
+        return
+    try:
+        from mind import rituals
+
+        rituals.honor(store, fire_id, now=float(at), spoken=str(spoken or ""),
+                      was_silent=bool(was_silent))
+    except Exception:  # noqa: BLE001 - a missing honour never costs the act
+        log.warning("perform: the claimed beat's honour was not written", exc_info=True)
+
+
 def _drop_item(store: Any, decision: Mapping[str, Any]) -> bool:
     """TASK 315: take the raised item off the agenda. Never raises.
 
@@ -616,4 +775,5 @@ def _iso(epoch: float) -> str:
             .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
 
 
-__all__ = ["INTENTION_ORIGIN", "REFUSALS", "WRITER", "perform", "rows_act"]
+__all__ = ["INTENTION_ORIGIN", "REFUSALS", "RITUAL_ORIGIN", "WRITER", "perform",
+           "rows_act"]

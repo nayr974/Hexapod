@@ -2484,6 +2484,14 @@ class MomentTask:
         #: default 156(b) argues for -- a process that has never read the scene
         #: animates in full.
         self._in_conversation = False
+        #: TASK 316: WHO IS IN THE ROOM, STASHED FOR `_perform` for the same
+        #: reason the line above is -- `_perform` runs out of `run`, one await
+        #: after the tick that read the scene, so the roster it needs does not
+        #: exist in its own scope. EMPTY until the first tick, and empty is the
+        #: honest default here (unlike `in_conversation`'s): a ritual beat about
+        #: a named person must not be claimed for a room this process has never
+        #: looked at.
+        self._present_keys: list[str] = []
         self._loop: Any = None
         self.queue: Any = None
         self.notified = 0
@@ -2726,6 +2734,10 @@ class MomentTask:
         #: wired consumer could never animate and `facing: false` was never sent
         #: by anything (results 152 section 1.2, measured through this tick).
         self._in_conversation = in_conversation
+        #: TASK 316: the same tick's roster, stashed beside it and for the same
+        #: reason. These are ROSTER KEYS, which is what the scene's `people`
+        #: carry and what `_note_spoke` already reads off a decision's `target`.
+        self._present_keys = [w for w in present if isinstance(w, str)]
         openings: list[tuple[int, dict[str, Any]]] = []
         answered: set[str] = set()
         if self._answerer is not None:
@@ -3435,6 +3447,11 @@ class MomentTask:
             #: the scene row is only re-read on the next tick, so there is no
             #: newer answer to prefer.
             in_conversation=self._in_conversation,
+            #: TASK 316: THE LAST TICK'S ROSTER, for the ritual claim. The read
+            #: is the same one `in_conversation` above travels on and is the
+            #: freshest that exists: the scene row is only re-read on the next
+            #: tick, so there is no newer answer to prefer.
+            present=self._present_keys,
             now=self._moment._wall())
 
     def _note_spoke(self, decision: Mapping[str, Any]) -> None:

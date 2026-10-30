@@ -863,10 +863,26 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: WORDS. The row carries the LENGTH and never the sentence: the words are the
     #: robot's own and may be recorded as lengths and kinds, and the history they
     #: render beside is HIS.
-    return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True, reason="",
+    said = _record(store, rows.L4_WORDS, gate, ts=at, admitted=True, reason="",
                    kind="words", note_chars=len(text.strip()), run_id=run_id,
                    who=who, call_ms=call_ms,
                    subject_chars=len(subject or ""), origin=origin, want=want)
+    #: **TASK 316: THE SENTENCE IS REPORTED TO THE CALLER AND STILL NOT WRITTEN
+    #: TO THE ROW.** The bargain above is about the `social` ROW -- kinds, times
+    #: and lengths -- and it is untouched: `_record`'s payload has no text key
+    #: and this line adds none. What it adds is the in-process return, because
+    #: 6.4's honour is "an honoured day needs a SPOKEN LINE" and
+    #: `rituals.honor`'s `said` column is what the relational mint's judge reads
+    #: ("these are lines you actually said on this beat"). `perform` is the one
+    #: caller that needs it and the alternative was for it to honour on a
+    #: sentence nobody said, which is extraction bug 2 in a new place.
+    #:
+    #: ONLY ON THIS BRANCH. Every refusal above returns without it, so a caller
+    #: reading `text` on a `stay_silent`, `instead`, `capped` or `call_failed`
+    #: outcome gets "" -- absent and silent are the same answer here because
+    #: neither of them is a line the robot said.
+    said["text"] = text.strip()
+    return said
 
 
 # ------------------------------------------------------------------- the row
