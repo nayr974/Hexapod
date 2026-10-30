@@ -108,17 +108,17 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 313: a test's budget is not a wall clock (the crop-cost test reds under two
-   concurrent suites by 0.06%).
-2. 317: the autobiography answers recall on request (`episodic.recall`, ported
+1. 317: the autobiography answers recall on request (`episodic.recall`, ported
    and never called, becomes `recall_memory`'s `day` and `week` legs, ranked
    last; the week chapter written at week close; never in the automatic recall
    block). Ryan's ask, decision 125.
-3. 320: a tool never called has an unverified contract (every registered tool
+2. 320: a tool never called has an unverified contract (every registered tool
    driven once from its own schema against a stub; the roon_volume case).
-4. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
+3. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
    per-channel speed counters; a rule test that every key the body's writer emits
    under an open schema point is shown or dropped on purpose by name).
+4. 323: a FULL receipt takes an outage only where the engine is (gx10-2's FULL
+   receipts arm a restore timer for an outage they cannot take; `engine=skipped`).
 
 ## Open on Ryan
 
