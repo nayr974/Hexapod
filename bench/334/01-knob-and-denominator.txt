@@ -1,0 +1,49 @@
+### 2a: addressed rows since BOOT=1792817460.867108 (json ts, the row's own epoch), and all-time, so the boot bound is visible
+QUERY: SELECT (SELECT COUNT(*) FROM ledger WHERE source='social' AND json_extract(json,'$.event')='social.decision' AND json_extract(json,'$.kind')='addressed') AS all_time, (SELECT COUNT(*) FROM ledger WHERE source='social' AND json_extract(json,'$.event')='social.decision' AND json_extract(json,'$.kind')='addressed' AND json_extract(json,'$.ts') >= 1792817460.867108) AS since_boot, (SELECT COUNT(*) FROM ledger WHERE source='social' AND json_extract(json,'$.event')='social.decision' AND json_extract(json,'$.kind')='addressed' AND json_extract(json,'$.ts') < 1792817460.867108) AS before_boot;
+1273|1273|0
+
+### 2b: bench sessions EXCLUDED FIRST: which session_ids are dropped and how many turns each
+QUERY: SELECT session_id, COUNT(*) FROM turns WHERE unixepoch(ts) >= 1792817460.867108 AND session_id <> 'reachy' GROUP BY session_id ORDER BY session_id;
+bench-286-steps34-gx10-1|3
+bench-286-steps34-gx10-1-control|2
+bench-286-steps34-gx10-1-replicate|2
+reachy-iv|164
+
+### 2c: DENOMINATOR -- his voice turns, live session 'reachy', role='user', source IN ('voice','web'), phantom id 12315 excluded by id, since BOOT
+QUERY: SELECT COUNT(*) AS his_turns, MIN(ts), MAX(ts) FROM turns WHERE session_id='reachy' AND role='user' AND source IN ('voice','web') AND id <> 12315 AND unixepoch(ts) >= 1792817460.867108;
+219|2026-10-24T05:00:18.585Z|2026-10-30T16:16:36.530Z
+
+### 2d: the same population WITHOUT the phantom exclusion, so the exclusion is one row and visible
+QUERY: SELECT COUNT(*) FROM turns WHERE session_id='reachy' AND role='user' AND source IN ('voice','web') AND unixepoch(ts) >= 1792817460.867108;
+220
+
+### 2e: the WIDER population the gate actually sees: every user utterance on 'reachy' that reached the addressing gate (voice, web, overheard), phantom excluded
+QUERY: SELECT COALESCE(source,'(NULL)') AS src, COUNT(*) FROM turns WHERE session_id='reachy' AND role='user' AND source IN ('voice','web','overheard') AND id <> 12315 AND unixepoch(ts) >= 1792817460.867108 GROUP BY src ORDER BY src;
+overheard|1006
+voice|217
+web|2
+
+### 2f: CONTROL that the span is not dead -- worth and response rows over the SAME bound
+QUERY: SELECT json_extract(json,'$.kind') AS kind, COUNT(*) FROM ledger WHERE source='social' AND json_extract(json,'$.event')='social.decision' AND json_extract(json,'$.ts') >= 1792817460.867108 GROUP BY kind ORDER BY kind;
+addressed|1273
+response|6
+worth|159
+
+### 2g: fallbacks among the addressed rows (an ask that got no answer): fallback flag and reason census
+QUERY: SELECT json_extract(json,'$.fallback') AS fb, COALESCE(json_extract(json,'$.fallback_reason'),'(NULL)') AS reason, COUNT(*) FROM ledger WHERE source='social' AND json_extract(json,'$.event')='social.decision' AND json_extract(json,'$.kind')='addressed' AND json_extract(json,'$.ts') >= 1792817460.867108 GROUP BY fb, reason;
+0|(NULL)|1273
+
+### 2h: min_p ON THE ROWS (the floor in force when they were written) and the options vocabulary
+QUERY: SELECT json_extract(json,'$.min_p') AS floor, json_extract(json,'$.options') AS options, COUNT(*) FROM ledger WHERE source='social' AND json_extract(json,'$.event')='social.decision' AND json_extract(json,'$.kind')='addressed' AND json_extract(json,'$.ts') >= 1792817460.867108 GROUP BY floor, options;
+0.9|["robot","room","other_person","self"]|1273
+
+### 2i: asks per day, so the rate is not one lump
+QUERY: SELECT substr(ts,1,10) AS day, COUNT(*) FROM ledger WHERE source='social' AND json_extract(json,'$.event')='social.decision' AND json_extract(json,'$.kind')='addressed' AND json_extract(json,'$.ts') >= 1792817460.867108 GROUP BY day ORDER BY day;
+2026-10-24|60
+2026-10-25|418
+2026-10-26|67
+2026-10-27|259
+2026-10-28|23
+2026-10-29|152
+2026-10-30|294
+

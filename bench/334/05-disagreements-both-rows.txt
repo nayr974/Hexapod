@@ -1,0 +1,105 @@
+### 4k: EVERY disagreement at or above 0.9 that would SILENCE an admitted turn -- both rows' fields, the addressing row matched by nearest ts within 2 s (neither row carries turn_id: 5d), '-' / NULL = no transition row, i.e. the state machine wrote none for that utterance
+QUERY: WITH d AS (
+  SELECT l.ts AS dts, json_extract(l.json,'$.ts') AS depoch,
+         json_extract(l.json,'$.chosen') AS chosen,
+         ROUND(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"'),4) AS top_p,
+         json_extract(l.json,'$.live_answer') AS live,
+         json_extract(l.json,'$.state_chars') AS chars,
+         json_extract(l.json,'$.latency_ms') AS ms
+  FROM ledger l
+  WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision'
+    AND json_extract(l.json,'$.kind')='addressed'
+    AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709
+    AND json_extract(l.json,'$.chosen') IN ('room','other_person','self')
+    AND json_extract(l.json,'$.live_answer')='robot'),
+a AS (
+  SELECT a.ts AS ats, unixepoch(a.ts) AS aepoch,
+         json_extract(a.json,'$.from')||' -> '||json_extract(a.json,'$.to') AS transition,
+         json_extract(a.json,'$.reason') AS reason,
+         COALESCE(json_extract(a.json,'$.token'),'-') AS token,
+         json_extract(a.json,'$.overheard') AS overheard,
+         COALESCE(json_extract(a.json,'$.roster'),'-') AS roster,
+         json_extract(a.json,'$.chars') AS achars
+  FROM ledger a
+  WHERE a.source='social' AND json_extract(a.json,'$.event')='social.addressing' AND a.id <= 3743709),
+j AS (
+  SELECT d.*, a.ats, a.transition, a.reason, a.token, a.overheard, a.roster, a.achars,
+         ROW_NUMBER() OVER (PARTITION BY d.dts ORDER BY ABS(a.aepoch - d.depoch)) AS rn
+  FROM d LEFT JOIN a ON ABS(a.aepoch - d.depoch) <= 2) SELECT dts, chosen, top_p, live, chars, ms, ats AS addr_ts, transition, reason, token, overheard, roster FROM j WHERE rn=1 AND top_p >= 0.9 ORDER BY dts;
+dts                       chosen        top_p   live   chars  ms  addr_ts  transition  reason  token  overheard  roster
+------------------------  ------------  ------  -----  -----  --  -------  ----------  ------  -----  ---------  ------
+2026-10-29T18:18:27.572Z  other_person  0.9235  robot  13     75                                                       
+
+### 4l: THE TEN MOST RECENT disagreements at or above 0.5 that would silence an admitted turn, by timestamp
+QUERY: WITH d AS (
+  SELECT l.ts AS dts, json_extract(l.json,'$.ts') AS depoch,
+         json_extract(l.json,'$.chosen') AS chosen,
+         ROUND(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"'),4) AS top_p,
+         json_extract(l.json,'$.live_answer') AS live,
+         json_extract(l.json,'$.state_chars') AS chars,
+         json_extract(l.json,'$.latency_ms') AS ms
+  FROM ledger l
+  WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision'
+    AND json_extract(l.json,'$.kind')='addressed'
+    AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709
+    AND json_extract(l.json,'$.chosen') IN ('room','other_person','self')
+    AND json_extract(l.json,'$.live_answer')='robot'),
+a AS (
+  SELECT a.ts AS ats, unixepoch(a.ts) AS aepoch,
+         json_extract(a.json,'$.from')||' -> '||json_extract(a.json,'$.to') AS transition,
+         json_extract(a.json,'$.reason') AS reason,
+         COALESCE(json_extract(a.json,'$.token'),'-') AS token,
+         json_extract(a.json,'$.overheard') AS overheard,
+         COALESCE(json_extract(a.json,'$.roster'),'-') AS roster,
+         json_extract(a.json,'$.chars') AS achars
+  FROM ledger a
+  WHERE a.source='social' AND json_extract(a.json,'$.event')='social.addressing' AND a.id <= 3743709),
+j AS (
+  SELECT d.*, a.ats, a.transition, a.reason, a.token, a.overheard, a.roster, a.achars,
+         ROW_NUMBER() OVER (PARTITION BY d.dts ORDER BY ABS(a.aepoch - d.depoch)) AS rn
+  FROM d LEFT JOIN a ON ABS(a.aepoch - d.depoch) <= 2) SELECT dts, chosen, top_p, live, chars, ms, ats AS addr_ts, transition, reason, token, overheard FROM j WHERE rn=1 AND top_p >= 0.5 ORDER BY dts DESC LIMIT 10;
+dts                       chosen        top_p   live   chars  ms   addr_ts                   transition       reason  token  overheard
+------------------------  ------------  ------  -----  -----  ---  ------------------------  ---------------  ------  -----  ---------
+2026-10-30T18:21:44.198Z  other_person  0.7355  robot  22     75                                                                      
+2026-10-30T16:16:36.524Z  room          0.5526  robot  27     94                                                                      
+2026-10-30T16:16:34.646Z  other_person  0.6376  robot  136    101  2026-10-30T16:16:34.646Z  opening -> open  reply   -      0        
+2026-10-30T16:02:51.586Z  other_person  0.5017  robot  11     80                                                                      
+2026-10-30T15:54:33.236Z  self          0.5826  robot  34     83                                                                      
+2026-10-30T15:53:44.613Z  self          0.5059  robot  6      79                                                                      
+2026-10-30T15:53:21.377Z  other_person  0.5452  robot  27     80                                                                      
+2026-10-30T15:36:00.222Z  self          0.5879  robot  40     110                                                                     
+2026-10-30T15:34:02.617Z  other_person  0.5042  robot  39     100                                                                     
+2026-10-30T15:33:40.196Z  other_person  0.5244  robot  14     78                                                                      
+
+### 4n: the full count of that disagreement class by floor, so the ten above have a denominator
+QUERY: WITH d AS (
+  SELECT l.ts AS dts, json_extract(l.json,'$.ts') AS depoch,
+         json_extract(l.json,'$.chosen') AS chosen,
+         ROUND(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"'),4) AS top_p,
+         json_extract(l.json,'$.live_answer') AS live,
+         json_extract(l.json,'$.state_chars') AS chars,
+         json_extract(l.json,'$.latency_ms') AS ms
+  FROM ledger l
+  WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision'
+    AND json_extract(l.json,'$.kind')='addressed'
+    AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709
+    AND json_extract(l.json,'$.chosen') IN ('room','other_person','self')
+    AND json_extract(l.json,'$.live_answer')='robot'),
+a AS (
+  SELECT a.ts AS ats, unixepoch(a.ts) AS aepoch,
+         json_extract(a.json,'$.from')||' -> '||json_extract(a.json,'$.to') AS transition,
+         json_extract(a.json,'$.reason') AS reason,
+         COALESCE(json_extract(a.json,'$.token'),'-') AS token,
+         json_extract(a.json,'$.overheard') AS overheard,
+         COALESCE(json_extract(a.json,'$.roster'),'-') AS roster,
+         json_extract(a.json,'$.chars') AS achars
+  FROM ledger a
+  WHERE a.source='social' AND json_extract(a.json,'$.event')='social.addressing' AND a.id <= 3743709),
+j AS (
+  SELECT d.*, a.ats, a.transition, a.reason, a.token, a.overheard, a.roster, a.achars,
+         ROW_NUMBER() OVER (PARTITION BY d.dts ORDER BY ABS(a.aepoch - d.depoch)) AS rn
+  FROM d LEFT JOIN a ON ABS(a.aepoch - d.depoch) <= 2) SELECT COUNT(*) AS all_sup_and_admitted, SUM(CASE WHEN top_p>=0.5 THEN 1 ELSE 0 END) AS at_0_5, SUM(CASE WHEN top_p>=0.7 THEN 1 ELSE 0 END) AS at_0_7, SUM(CASE WHEN top_p>=0.8 THEN 1 ELSE 0 END) AS at_0_8, SUM(CASE WHEN top_p>=0.9 THEN 1 ELSE 0 END) AS at_0_9, SUM(CASE WHEN ats IS NULL THEN 1 ELSE 0 END) AS no_transition_row FROM j WHERE rn=1;
+all_sup_and_admitted  at_0_5  at_0_7  at_0_8  at_0_9  no_transition_row
+--------------------  ------  ------  ------  ------  -----------------
+112                   67      14      6       1       84               
+

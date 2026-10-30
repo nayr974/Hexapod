@@ -1,0 +1,41 @@
+TURNS CAP (same instant as the ledger cap): id <= 12815
+
+### 2c-capped: DENOMINATOR -- his voice turns, 'reachy', role='user', source IN ('voice','web'), phantom id 12315 excluded BY ID, since BOOT, turns id <= 12815
+QUERY: SELECT COUNT(*) AS his_turns, MIN(ts), MAX(ts) FROM turns WHERE session_id='reachy' AND role='user' AND source IN ('voice','web') AND id <> 12315 AND unixepoch(ts) >= 1792817460.867108 AND id <= 12815;
+222|2026-10-24T05:00:18.585Z|2026-10-30T18:21:44.203Z
+
+### 2e-capped: the wider utterance stream the addressing gate judges on 'reachy' (voice/web/overheard), phantom excluded
+QUERY: SELECT COALESCE(source,'(NULL)') AS src, COUNT(*) FROM turns WHERE session_id='reachy' AND role='user' AND source IN ('voice','web','overheard') AND id <> 12315 AND unixepoch(ts) >= 1792817460.867108 AND id <= 12815 GROUP BY src ORDER BY src;
+overheard|1006
+voice|220
+web|2
+
+### 4e: DOES CONFIDENCE PREDICT CORRECTNESS? top_p on the rows where the engine's folded answer AGREES with the live path vs where it DISAGREES (the whole of ruling 61's worry, results 157's n=1)
+QUERY: SELECT CASE WHEN (CASE WHEN json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 'not_robot' ELSE 'robot' END)=COALESCE(json_extract(l.json,'$.live_answer'),'(NULL)') THEN 'agree' ELSE 'disagree' END AS verdict, COUNT(*) AS n, ROUND(AVG(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')),4) AS mean_tp, ROUND(MIN(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')),4) AS min_tp, ROUND(MAX(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')),4) AS max_tp, SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.8 THEN 1 ELSE 0 END) AS at_or_above_0_8, SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.9 THEN 1 ELSE 0 END) AS at_or_above_0_9 FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 GROUP BY verdict;
+agree|926|0.5571|0.2798|0.9945|65|45
+disagree|350|0.5357|0.3005|0.9904|11|2
+
+### 4f: the same split's medians, nearest-rank, computed separately so the two distributions are comparable
+QUERY: WITH r AS (SELECT json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"') AS tp, CASE WHEN (CASE WHEN json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 'not_robot' ELSE 'robot' END)=COALESCE(json_extract(l.json,'$.live_answer'),'(NULL)') THEN 'agree' ELSE 'disagree' END AS verdict FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709) SELECT 'agree' AS verdict, (SELECT COUNT(*) FROM r WHERE verdict='agree') AS n, (SELECT ROUND(tp,6) FROM r WHERE verdict='agree' ORDER BY tp LIMIT 1 OFFSET (SELECT COUNT(*)/2 FROM r WHERE verdict='agree')) AS p50 UNION ALL SELECT 'disagree', (SELECT COUNT(*) FROM r WHERE verdict='disagree'), (SELECT ROUND(tp,6) FROM r WHERE verdict='disagree' ORDER BY tp LIMIT 1 OFFSET (SELECT COUNT(*)/2 FROM r WHERE verdict='disagree'));
+agree|926|0.529815
+disagree|350|0.524258
+
+### 4g: TWO-BY-TWO AT 0.5 (the best-separating floor among the brief's four candidates, by 4d)
+QUERY: SELECT COALESCE(json_extract(l.json,'$.live_answer'),'(NULL)') AS live, CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.5 AND json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 'not_robot' ELSE 'robot' END AS engine_effect, COUNT(*) AS n FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 GROUP BY live, engine_effect ORDER BY live, engine_effect;
+not_robot|not_robot|451
+not_robot|robot|598
+robot|not_robot|67
+robot|robot|160
+
+### 5c: CONTROL for the latency figure -- worth rows' own latency_ms over the same span, the other live question on the same service
+QUERY: SELECT json_extract(l.json,'$.kind') AS kind, COUNT(*) AS n, SUM(CASE WHEN json_extract(l.json,'$.latency_ms') IS NULL THEN 1 ELSE 0 END) AS null_ms, MIN(json_extract(l.json,'$.latency_ms')), ROUND(AVG(json_extract(l.json,'$.latency_ms')),1), MAX(json_extract(l.json,'$.latency_ms')) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind') IN ('worth','response') AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 GROUP BY kind;
+response|6|3|103|173.7|215
+worth|159|4|102|111.9|210
+
+### 5d: is a PER-TURN total carried anywhere on these rows? the full key list again, with turn_id/run_id's types (a NULL cannot join a turn)
+QUERY: SELECT je.key, je.type, COUNT(*) FROM ledger l, json_each(l.json) je WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 AND je.key IN ('turn_id','run_id','latency_ms','state_chars') GROUP BY je.key, je.type ORDER BY je.key;
+latency_ms|integer|1276
+run_id|null|1276
+state_chars|integer|1276
+turn_id|null|1276
+

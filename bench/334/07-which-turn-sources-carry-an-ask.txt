@@ -1,0 +1,10 @@
+### 2j: the 1,276 asks against the utterance rows on 'reachy' -- which turn SOURCES have an addressed row within 2 s of their ts (so the excess of asks over voice+web+overheard rows is measured, not guessed)
+QUERY: WITH t AS (SELECT id, ts, unixepoch(ts) AS te, COALESCE(source,'(NULL)') AS src FROM turns WHERE session_id='reachy' AND role='user' AND id <> 12315 AND unixepoch(ts) >= 1792817460.867108 AND id <= 12815), a AS (SELECT json_extract(l.json,'$.ts') AS ae FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709) SELECT t.src, COUNT(*) AS turn_rows, SUM(CASE WHEN EXISTS (SELECT 1 FROM a WHERE ABS(a.ae - t.te) <= 2) THEN 1 ELSE 0 END) AS with_an_ask_within_2s FROM t GROUP BY t.src ORDER BY turn_rows DESC;
+src        turn_rows  with_an_ask_within_2s
+---------  ---------  ---------------------
+overheard  1006       1006                 
+voice      220        219                  
+social     78         0                    
+presence   47         0                    
+web        2          0                    
+

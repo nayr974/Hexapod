@@ -1,0 +1,48 @@
+### THE KNOB, READ FROM THE RUNNING CHILD (CLAUDE.md: a knob's state is read from
+### the running child, never a brief or a default). The brain's MainPID is the `uv`
+### LAUNCHER; the real child is resolved with `pgrep -P`.
+
+$ systemctl --user show brain.service -p MainPID -p ActiveState -p ExecMainStartTimestamp -p NRestarts
+MainPID=3232963
+NRestarts=0
+ExecMainStartTimestamp=Fri 2026-10-30 17:49:21 UTC
+ActiveState=active
+
+$ ps -o pid,ppid,cmd -p 3232963
+3232963  2304  /home/ryan/.local/bin/uv run brain      <- the LAUNCHER, not the app
+
+$ pgrep -P 3232963
+3232968                                                <- the real child
+
+### The read is of pid 3232968, for THESE TWO NAMES ONLY and with only those two
+### printed (CLAUDE.md's secrets rule), through a non-executing parser:
+$ python3 -I -c '... open("/proc/3232968/environ","rb") ... filter to the two names ...'
+pid read: 3232968
+BRAIN_DECIDE_ADDRESSED = '1'
+BRAIN_DECIDE_ADDRESSED_MIN_P = ABSENT
+
+### /health DOES NOT PUBLISH THE KNOB. 888 leaf paths; 24 match address|decide and
+### none of them is the knob. `.gates` has no addressed field at all:
+$ curl -s http://127.0.0.1:18792/health | <path census>
+.gates paths: presence, rest, floor, addressing, wake_names, addressing_openers,
+              silence_hold, asleep        <- no addressed_shadow
+.social.decision.questions.addressed.state     = not_usable
+.social.decision.questions.addressed.floor     = 0.9
+.social.decision.questions.addressed.asked     = 0      <- THIS BOOT only (process-local)
+.social.decision.questions.addressed.max_top_p = None
+.social.decision.questions.addressed.by_design = "no consumer by ruling 61: the
+    shadow ask accumulates a distribution and nothing spends it"
+
+### THE FIRST BOOT THAT CARRIED IT, from the journal's own timestamp (never typed).
+### brain.env's mtime is NOT his edit (it has been written since: mtime
+### 2026-10-30 01:50:06Z), so the boot is bracketed by the first row the knob can
+### have produced -- rows cannot exist before the boot that carried it.
+$ journalctl --user -u brain.service --since '2026-10-24 04:00:00 UTC' --until '2026-10-24 10:00:00 UTC' --utc -o short-iso-precise | grep ': Started brain.service'
+2026-10-24T04:51:00.867108+00:00 gx10-1 systemd[2279]: Started brain.service ...
+2026-10-24T09:28:32.960994+00:00 gx10-1 systemd[2279]: Started brain.service ...
+
+first `addressed` row in the store: 2026-10-24T04:59:52.165Z  (8 m 51 s after the
+04:51:00.867108Z start; the next start is 4 h 37 m later, so the 04:51 boot is the one)
+
+$ date -u -d '2026-10-24T04:51:00.867108+00:00' +%s.%6N
+1792817460.867108     <- BOOT, the lower bound every query below uses

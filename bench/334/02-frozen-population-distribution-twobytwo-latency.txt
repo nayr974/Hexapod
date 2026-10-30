@@ -1,0 +1,76 @@
+POPULATION FROZEN: ledger id <= 3743709 (max id at 2026-10-30T18:22:11Z), json $.ts >= 1792817460.867108 (the first boot that carried the knob)
+
+### P1: the frozen population, and that NOTHING precedes the boot
+QUERY: SELECT (SELECT COUNT(*) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND l.id <= 3743709) AS all_time_capped, (SELECT COUNT(*) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709) AS since_boot, (SELECT COUNT(*) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') < 1792817460.867108) AS before_boot, (SELECT MIN(l.ts) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709) AS first_ts, (SELECT MAX(l.ts) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709) AS last_ts;
+1276|1276|0|2026-10-24T04:59:52.165Z|2026-10-30T18:21:44.198Z
+
+### 3a: CONTROL -- chosen IS the argmax on every row and probs sums to 1 (top_p is probs[chosen], client.py:167)
+QUERY: SELECT COUNT(*) AS n, SUM(CASE WHEN ABS(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"') - (SELECT MAX(je.value) FROM json_each(l.json,'$.probs') je)) < 1e-9 THEN 1 ELSE 0 END) AS chosen_is_argmax, ROUND(MIN((SELECT SUM(je.value) FROM json_each(l.json,'$.probs') je)),6) AS min_sum, ROUND(MAX((SELECT SUM(je.value) FROM json_each(l.json,'$.probs') je)),6) AS max_sum, SUM(CASE WHEN (SELECT COUNT(*) FROM json_each(l.json,'$.probs') je)=4 THEN 1 ELSE 0 END) AS four_options FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709;
+1276|1276|0.999999|1.000001|1276
+
+### 3b: chosen census with its top_p range
+QUERY: SELECT json_extract(l.json,'$.chosen') AS chosen, COUNT(*) AS n, ROUND(MIN(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')),4) AS min_tp, ROUND(AVG(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')),4) AS mean_tp, ROUND(MAX(json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')),4) AS max_tp FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 GROUP BY chosen ORDER BY n DESC;
+self|540|0.2933|0.5584|0.9052
+other_person|377|0.3006|0.4991|0.9444
+robot|353|0.3005|0.5988|0.9945
+room|6|0.2798|0.3851|0.5526
+
+### 3c: posterior distribution of top_p: p10/p50/p90 nearest-rank, min, max
+QUERY: WITH d AS (SELECT json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"') AS tp FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 ORDER BY tp), n AS (SELECT COUNT(*) c FROM d) SELECT (SELECT c FROM n) AS n, (SELECT ROUND(tp,6) FROM d LIMIT 1 OFFSET CAST((SELECT c FROM n)*0.10 AS INT)) AS p10, (SELECT ROUND(tp,6) FROM d LIMIT 1 OFFSET CAST((SELECT c FROM n)*0.50 AS INT)) AS p50, (SELECT ROUND(tp,6) FROM d LIMIT 1 OFFSET CAST((SELECT c FROM n)*0.90 AS INT)) AS p90, (SELECT ROUND(MIN(tp),6) FROM d) AS mn, (SELECT ROUND(MAX(tp),6) FROM d) AS mx;
+1276|0.380768|0.527558|0.750186|0.279765|0.994505
+
+### 3d: floor counts: cleared, would-suppress (cleared AND chosen in ADDRESSED_SUPPRESSING, questions.py:131), cleared-but-robot (can never suppress)
+QUERY: SELECT 0.5 AS floor, SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.5 THEN 1 ELSE 0 END) AS cleared, SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.5 AND json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 1 ELSE 0 END) AS would_suppress FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709
+UNION ALL SELECT 0.7, SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.7 THEN 1 ELSE 0 END), SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.7 AND json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 1 ELSE 0 END) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709
+UNION ALL SELECT 0.8, SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.8 THEN 1 ELSE 0 END), SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.8 AND json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 1 ELSE 0 END) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709
+UNION ALL SELECT 0.9, SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.9 THEN 1 ELSE 0 END), SUM(CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.9 AND json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 1 ELSE 0 END) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709;
+0.5|745|518
+0.7|196|114
+0.8|76|19
+0.9|47|3
+
+### 4a: live_answer census (gates.py's two-valued live vocabulary; NULL = the gate did not judge)
+QUERY: SELECT COALESCE(json_extract(l.json,'$.live_answer'),'(NULL)') AS live, COUNT(*) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 GROUP BY live ORDER BY live;
+not_robot|1049
+robot|227
+
+### 4b: ANSWER AGREEMENT, FLOOR-FREE -- the engine's four options folded to the live path's two (robot vs not_robot). This is the CEILING any floor can reach
+QUERY: SELECT COALESCE(json_extract(l.json,'$.live_answer'),'(NULL)') AS live, CASE WHEN json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 'not_robot' ELSE 'robot' END AS engine, COUNT(*) AS n FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 GROUP BY live, engine ORDER BY live, engine;
+not_robot|not_robot|811
+not_robot|robot|238
+robot|not_robot|112
+robot|robot|115
+
+### 4c: THE TWO-BY-TWO AT 0.9 -- the engine's EFFECT as a consumer (suppress only when cleared AND suppressing; otherwise the live path stands, which in effect answers 'robot')
+QUERY: SELECT COALESCE(json_extract(l.json,'$.live_answer'),'(NULL)') AS live, CASE WHEN json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"')>=0.9 AND json_extract(l.json,'$.chosen') IN ('room','other_person','self') THEN 'not_robot' ELSE 'robot' END AS engine_effect, COUNT(*) AS n FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 GROUP BY live, engine_effect ORDER BY live, engine_effect;
+not_robot|not_robot|2
+not_robot|robot|1047
+robot|not_robot|1
+robot|robot|226
+
+### 4d: AGREEMENT SWEEP -- the floor's agreement with the live path, 0.30 to 1.00 in 0.05 steps, so 'best separating' is a number and not a choice
+QUERY: WITH f(v) AS (VALUES(0.30),(0.35),(0.40),(0.45),(0.50),(0.55),(0.60),(0.65),(0.70),(0.75),(0.80),(0.85),(0.90),(0.95),(1.00)), r AS (SELECT json_extract(l.json,'$.probs."' || json_extract(l.json,'$.chosen') || '"') AS tp, json_extract(l.json,'$.chosen') IN ('room','other_person','self') AS sup, COALESCE(json_extract(l.json,'$.live_answer'),'(NULL)') AS live FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709) SELECT f.v AS floor, COUNT(*) AS n, SUM(CASE WHEN (CASE WHEN r.tp>=f.v AND r.sup THEN 'not_robot' ELSE 'robot' END)=r.live THEN 1 ELSE 0 END) AS agree, ROUND(100.0*SUM(CASE WHEN (CASE WHEN r.tp>=f.v AND r.sup THEN 'not_robot' ELSE 'robot' END)=r.live THEN 1 ELSE 0 END)/COUNT(*),2) AS agree_pct, SUM(CASE WHEN r.tp>=f.v AND r.sup AND r.live='robot' THEN 1 ELSE 0 END) AS would_silence_an_admitted_turn FROM r CROSS JOIN f GROUP BY f.v ORDER BY f.v;
+0.3|1276|923|72.34|112
+0.35|1276|882|69.12|107
+0.4|1276|793|62.15|103
+0.45|1276|698|54.7|84
+0.5|1276|611|47.88|67
+0.55|1276|531|41.61|41
+0.6|1276|446|34.95|26
+0.65|1276|374|29.31|18
+0.7|1276|313|24.53|14
+0.75|1276|268|21.0|8
+0.8|1276|234|18.34|6
+0.85|1276|232|18.18|1
+0.9|1276|228|17.87|1
+0.95|1276|227|17.79|0
+1.0|1276|227|17.79|0
+
+### 5a: LATENCY -- do the rows carry their own timing? latency_ms on the addressed rows
+QUERY: SELECT COUNT(*) AS n, SUM(CASE WHEN json_extract(l.json,'$.latency_ms') IS NULL THEN 1 ELSE 0 END) AS null_ms, MIN(json_extract(l.json,'$.latency_ms')) AS min_ms, ROUND(AVG(json_extract(l.json,'$.latency_ms')),1) AS mean_ms, MAX(json_extract(l.json,'$.latency_ms')) AS max_ms FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709;
+1276|0|74|94.8|456
+
+### 5b: latency percentiles of the extra question, nearest-rank
+QUERY: WITH d AS (SELECT json_extract(l.json,'$.latency_ms') AS ms FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709 ORDER BY ms), n AS (SELECT COUNT(*) c FROM d) SELECT (SELECT c FROM n) AS n, (SELECT ms FROM d LIMIT 1 OFFSET CAST((SELECT c FROM n)*0.50 AS INT)) AS p50_ms, (SELECT ms FROM d LIMIT 1 OFFSET CAST((SELECT c FROM n)*0.90 AS INT)) AS p90_ms, (SELECT ms FROM d LIMIT 1 OFFSET CAST((SELECT c FROM n)*0.99 AS INT)) AS p99_ms;
+1276|85|112|222
+

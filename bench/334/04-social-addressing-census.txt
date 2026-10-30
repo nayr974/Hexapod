@@ -1,0 +1,48 @@
+### 4h: social.addressing key list with each member's type (the first move on this key), over the same span
+QUERY: SELECT je.key, je.type, COUNT(*) FROM ledger l, json_each(l.json) je WHERE l.source='social' AND json_extract(l.json,'$.event')='social.addressing' AND unixepoch(l.ts) >= 1792817460.867108 AND l.id <= 3743709 GROUP BY je.key, je.type ORDER BY je.key;
+absent_for_s|null|1934
+absent_for_s|real|76
+chars|integer|2117
+event|text|2117
+from|text|2117
+overheard|integer|2117
+reason|text|2117
+roster|null|2032
+roster|text|85
+to|text|2117
+token|null|2066
+token|text|51
+ts|text|2117
+who|null|1920
+who|text|197
+
+### 4i: social.addressing transition census over the span: from -> to by reason, with the token
+QUERY: SELECT json_extract(l.json,'$.from') AS frm, json_extract(l.json,'$.to') AS too, json_extract(l.json,'$.reason') AS reason, COALESCE(json_extract(l.json,'$.token'),'(NULL)') AS token, COUNT(*) AS n FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.addressing' AND unixepoch(l.ts) >= 1792817460.867108 AND l.id <= 3743709 GROUP BY frm, too, reason, token ORDER BY n DESC;
+closed|opening|remark|(NULL)|732
+opening|closed|silence|(NULL)|659
+opening|opening|remark|(NULL)|463
+opening|closed|departure|(NULL)|75
+open|closed|unanswered|(NULL)|51
+closed|opening|arrival|(NULL)|43
+opening|open|reply|(NULL)|30
+closed|open|name|robot|18
+open|open|name|robot|10
+opening|open|name|robot|9
+closed|open|name|reachy|5
+open|open|name|reachy|5
+open|closed|departure|(NULL)|4
+open|closed|dismissal|(NULL)|3
+open|closed|dismissal|reachy|2
+closed|closed|dismissal|(NULL)|1
+closed|closed|dismissal|reachy|1
+closed|open|wake|(NULL)|1
+open|closed|decay|(NULL)|1
+open|open|wake|(NULL)|1
+open|opening|arrival|(NULL)|1
+opening|closed|dismissal|reachy|1
+opening|opening|arrival|(NULL)|1
+
+### 4j: WHY A JOIN BY TURN IS NOT AVAILABLE -- how many addressing rows exist at all against 1,276 asks (a transition writes a row; an utterance inside one open conversation does not)
+QUERY: SELECT (SELECT COUNT(*) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.addressing' AND unixepoch(l.ts) >= 1792817460.867108 AND l.id <= 3743709) AS addressing_rows, (SELECT COUNT(*) FROM ledger l WHERE l.source='social' AND json_extract(l.json,'$.event')='social.decision' AND json_extract(l.json,'$.kind')='addressed' AND json_extract(l.json,'$.ts') >= 1792817460.867108 AND l.id <= 3743709) AS asks;
+2117|1276
+
