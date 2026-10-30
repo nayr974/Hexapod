@@ -7,11 +7,21 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 10:25Z)
+## The robot (2026-10-30 11:36Z)
 
-- gx10-1 (Etc/UTC): brain live tree 6a0d6ef9d since the 2026-10-30 10:17:57Z
-  restart (child 1935129; first minute WARNING 4, ERROR 1, the old child's
-  shutdown-budget line), publishing 322 (the heal ladder reads `never_started`
+- gx10-1 (Etc/UTC): brain live tree 567bee1d9 since the 2026-10-30 11:29:40Z
+  restart (child 2143379; first minute WARNING 4, ERROR 2: one is the old child's
+  shutdown-budget line, the second is NOT NAMED in the DONE and is owed with
+  gx10-1's next restart), publishing 324 (the goals faculty at ORDER 46; the self
+  block's goal line; mood's `focus_goal`; agenda origin `goal` at 6.0; `mood.tick`
+  now writes `valence_baseline`; `state.mind.goals` is ABSENT until the first
+  nightly pass writes it, 01:45 to 04:45 Vancouver; `/health.nightly.faculties`
+  shows `goals` pending among 24) and 317 (`recall_memory` gains `day` and `week`
+  on `episodic.recall`, by term and/or `since`/`until`, ranked last in `any`, never
+  in the automatic recall block; the week chapter at week close; the 21-day prune
+  now runs regardless; `BRAIN_MIND_STORY_RECALL=1`; found and left for 320: the
+  search reads a vivid archived day's summary alone, not its beats); since
+  10:17:57Z, 322 (the heal ladder reads `never_started`
   and `daemon_wedged`; a wedge goes straight to the root rung and the
   classifier's refusal is the row's reason; `daemon_stopped_app` rows; counts on
   `/health.body.camera_heal.readings`, all 0; the brain's watcher stays DISARMED,
@@ -61,15 +71,6 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  317 (ecb7c9c8b, gx10-2, 2026-10-30 11:09Z): `recall_memory` gains `day` and `week` on
-  `episodic.recall`, its first caller, by term and/or `since`/`until`, ranked last
-  in `any`, pinned out of the automatic recall block; the week chapter is written
-  at week close (`chapter_due`/`apply_chapter`; the 21-day prune now runs
-  regardless, so L1 does not keep every raw episode for ever); one `episodic`
-  ledger row per day and chapter; `BRAIN_MIND_STORY_RECALL=1` on `/health.mind`.
-  Found and left: the search reads a vivid archived day's summary alone, not its
-  beats, so a memorable day's beats stop being findable the night it is pruned
-  (320's call; recorded in audit row 7.4).
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -112,10 +113,11 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 324: the robot has a few goals of its own (6.1 NOT BUILT: a goals faculty at
-   ORDER 46 from RRRobot's section 12 rules; the self block's goal line, mood's
-   `focus_goal`, an agenda offer origin `goal`; 322's `daemon_log` comment nit
-   rides it).
+1. 325: what was answered is worth more tomorrow (3.8 motive gains: the outcome
+   row carries the agenda origin; a nightly Beta fold per origin, neutral moves
+   nothing, discounted; a bounded gain on the candidate's value, obligations and
+   self-priced items untouched). ALSO OWED at the next restart: the second ERROR
+   line of the 11:29:40Z boot, named.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
