@@ -12,8 +12,19 @@ the rules are explicit that they are not the same thing:
   `integrate_intents` (s4.5). That ledger is already in the store as
   `mind.route_intents_durable` (task 14, `mind/route.py`, rule 147) and its
   rows are `ledger` rows with `source = "intent"`. `reconcile_durable` below is
-  becoming's integrator for it, and it writes nothing under this module's own
-  source, because the row it touches is the route's.
+  becoming's integrator for it, and its OWN row stays the route's, because the
+  row it reconciles is the route's.
+
+**TASK 315: THE ONE CROSSING BETWEEN THEM, AND IT IS A PROMOTION.** The two
+ledgers stay two, and `promote_durable` writes a row of THIS module's from each
+still-open durable entry, under this module's own source. Before it, the write
+and the read had never met: the extraction ran nightly and reconciled into
+`mind.route_intents_durable`, while `agenda_items`, `fired`, `sweep` and the
+console's intentions page all read `mind.intentions`, which had never existed on
+this robot (results 263 section 4.5). The durable key is NOT dropped and is not
+an unread key -- `brain/context/self_block.py::_intent` renders section 6 line
+13 from its oldest open row on every turn -- so it stays the archive it already
+is and the promotion leaves it open.
 
 Migration 0007's header drew the same line for `intent` ("the *spoken* intent
 ... emphatically NOT soma's robot on/off intent"); 0008 draws it once more
@@ -236,6 +247,34 @@ def cap(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return open_rows + other[-budget:] if budget else open_rows
 
 
+def in_refractory(row: Mapping[str, Any], *, now: float) -> bool:
+    """Is this row inside the refractory its last firing stamped?
+
+    **TASK 315: THE FIELD WAS WRITTEN AND NOTHING READ IT.** `fired` has
+    stamped `last_fired_ts` since the port and `new_intention` has defaulted
+    `trigger.refractory_s` to 3600 s, and a census of this tree found NO reader
+    of either -- so design 6.3's "the refractory stamped before the act so
+    nothing fires twice" was a write with no consumer, which is the same shape
+    as the defect this task exists to close one layer up. This is the reader,
+    and `agenda_items` below is its one caller: an intention inside its
+    refractory is not offered, so a `recurring` one cannot be raised twice in
+    an hour.
+
+    A row that has never fired is never in refractory. A refractory of zero or
+    less -- which `new_intention` cannot produce but a model-minted trigger
+    could -- falls back to the faculty's own default rather than meaning "no
+    refractory at all", because a trigger that asked for none is a trigger that
+    did not answer.
+    """
+    last = as_float(row.get("last_fired_ts"))
+    if not last:
+        return False
+    refractory = as_float((row.get("trigger") or {}).get("refractory_s"))
+    if refractory <= 0:
+        refractory = DEFAULT_REFRACTORY_S
+    return now < last + refractory
+
+
 def agenda_items(store: StoreLike, *, now: float,
                  tz: str = DEFAULT_TZ) -> list[agenda.Item]:
     """TASK 137 E1: the OPEN intentions, as agenda items.
@@ -251,6 +290,12 @@ def agenda_items(store: StoreLike, *, now: float,
     and something owed to a person belongs in a moment where that person is
     actually attending rather than at an ambient gate.
 
+    **TASK 315: AN OPEN ROW INSIDE ITS REFRACTORY IS NOT OFFERED.** `in_refractory`
+    above is the reader `last_fired_ts` and `trigger.refractory_s` never had; a
+    `recurring` intention therefore comes off the agenda for its refractory and
+    comes back when it lapses, which is design 6.3's "nothing fires twice" with
+    a consumer rather than only a stamp.
+
     No `must_by` is set, because this faculty has no deadline field: `MAX_AGE_DAYS`
     is a sweep horizon, not a promise to the person, and reading it as one would
     turn every open intention into an obligation worth 30. When a faculty gains a
@@ -261,6 +306,10 @@ def agenda_items(store: StoreLike, *, now: float,
     out: list[agenda.Item] = []
     for row in state.get("intentions") or ():
         if row.get("status") != "open":
+            continue
+        #: TASK 315: a row inside its refractory is open and NOT available, and
+        #: this is the one place that distinction is acted on.
+        if in_refractory(row, now=now):
             continue
         ident = str(row.get("id") or "")
         if not ident:
@@ -582,6 +631,82 @@ def durable_rows(store: StoreLike) -> tuple[dict[str, Any], list[dict[str, Any]]
     return state, rows
 
 
+#: TASK 315: `created_by` on a promoted row, so the mind's own ledger says
+#: which durable entry it came from and a reader can join the two ledgers
+#: without parsing the sentence.
+PROMOTED_FROM = "durable"
+
+
+def promote_durable(store: StoreLike, rows: Sequence[Mapping[str, Any]], *,
+                    day: str, now: float) -> list[str]:
+    """TASK 315: each still-open durable intent, as one of this faculty's rows.
+
+    **THE WRITE AND THE READ THAT NEVER MET.** The extraction runs
+    (`mind_loop/residents.extract_intents`, `BRAIN_MIND_INTENT` on by default)
+    and `reconcile_durable` below reconciles what it wrote, but both of them
+    only ever touched `mind.route_intents_durable` -- while `agenda_items`,
+    `fired`, `sweep` and the console's intentions page all read
+    `mind.intentions`, which **had never existed** on this robot (absent from
+    `state` all-time, 0 ledger rows under source `intentions`; results 263
+    section 4.5, re-measured 2026-10-30). `add` had one production caller,
+    `nightly_mint`, and it is unreachable: `lived_plans` reads `mind.lived`,
+    which nothing writes, so the mint returns before it. This function is the
+    crossing, and `add` now has a caller that runs.
+
+    **THE DURABLE KEY IS NOT DROPPED, AND IT IS NOT AN UNREAD KEY EITHER.**
+    `brain/context/self_block.py::_intent` renders section 6 line 13 ("Holding
+    an intent") from its oldest OPEN row on every turn, and `route.add_durable`
+    is its live writer; what results 263 found was that no console DOMAIN route
+    reads it. It stays exactly as it is -- the record of **what somebody else
+    said they would do**, which migrations 0007 and 0008 both insist is not the
+    same ledger as the robot's own -- and a promotion READS it and leaves it
+    open. So it is the archive it already is, and the robot's own intention is a
+    separate row with its own lifecycle.
+
+    **ACCEPTED MEANS STILL OPEN.** The caller hands this the rows the reconcile
+    left open: a `resolved` one was decided done tonight and must not arrive on
+    the agenda as something still to do, and an `expired` one is five weeks old.
+
+    **THE ROW IS DATED THE DAY IT WAS SAID.** `created_at` is the durable
+    entry's own `date`, not the night that promoted it, because `sweep` measures
+    `MAX_AGE_DAYS` from `created_at`: dating it tonight would give a commitment
+    made thirteen days ago a fresh fourteen, and "no immortal triggers" is s8's
+    own rule for this field.
+
+    The id is `intention_id(do)` -- deliberately NOT an override. `agenda.as_row`
+    stores `slug(subject)`, so only an already-slugged id survives the trip to
+    the raise site, which is where `fired` has to find this row again by it.
+    """
+    promoted: list[str] = []
+    for entry in rows:
+        if entry.get("status") != "open":
+            continue
+        do = str(entry.get("intent") or entry.get("text") or "").strip()
+        if not do:
+            continue
+        said_on = str(entry.get("date") or "").strip() or day
+        stamp = as_float(entry.get("ts")) or now
+        row = new_intention(
+            do, date=said_on, now=stamp,
+            #: No `person` and no `expires_ts`. The trigger's `person` has no
+            #: reader in this tree and `agenda_items` targets nobody, so design
+            #: 6.3's "an unknown actor triggers nothing aimed at a person" holds
+            #: without a field to keep in step; `MAX_AGE_DAYS` from `created_at`
+            #: is already this faculty's horizon and a second one beside it is a
+            #: second number to hold equal.
+            trigger={"kind": "event", "verbs": [], "classes": [],
+                     "refractory_s": DEFAULT_REFRACTORY_S},
+            #: `once`, because a stated commitment is done once; `resident`,
+            #: because somebody else stated it; `relational`, because it is owed
+            #: to a person and `agenda_items` reads that as asking for a moment
+            #: where they are actually attending.
+            fire_mode="once", origin="resident", stakes="relational",
+            created_by=f"{PROMOTED_FROM}:{entry.get('id')}",
+        )
+        promoted.append(str(add(store, row).get("id")))
+    return promoted
+
+
 def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
                       tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """s4.5's `intents`: becoming's reconcile of the durable intent ledger.
@@ -621,8 +746,12 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
         state[DURABLE_MEMBER] = kept
         write_state(store, DURABLE_STATE, state, writer=WRITER)
         stamp_integrated(store, "intents", now)
+        #: TASK 315: `promoted` is on EVERY outcome, including this one. A key
+        #: that appears only on some nights is a parser surprise, and an empty
+        #: list here is a reading ("nothing was open to promote") rather than
+        #: the absence of one.
         return {"ok": True, "date": day, "expired": expired, "done": [], "due": [],
-                "open": 0, "why": "nothing open"}
+                "open": 0, "promoted": [], "why": "nothing open"}
 
     reconcile = [
         {"role": "system", "content":
@@ -661,9 +790,16 @@ def reconcile_durable(store: StoreLike, digest: Any, target_date: _date, *,
     still_open = [r for r in rows if r.get("status") == "open"][-DURABLE_OPEN_KEEP:]
     state[DURABLE_MEMBER] = history + still_open
     write_state(store, DURABLE_STATE, state, writer=WRITER)
+    #: **TASK 315: THE CROSSING, AFTER THE DURABLE WRITE AND ONLY THE OPEN
+    #: ROWS.** After, so the archive is settled before anything is derived from
+    #: it; only the open ones, because `resolved` was decided done tonight. A
+    #: failed model call leaves every row open and still promotes: the
+    #: extraction accepted them, and a reconcile that could not run is no reason
+    #: for a commitment to miss the agenda.
+    promoted = promote_durable(store, still_open, day=day, now=now)
     stamp_integrated(store, "intents", now)
     outcome = {"ok": True, "date": day, "expired": expired, "done": done, "due": due,
-               "open": len(still_open)}
+               "open": len(still_open), "promoted": promoted}
     append_ledger(store, DURABLE_LEDGER_SOURCE, {"event": "reconcile", **outcome},
                   writer=WRITER)
     return outcome
@@ -705,15 +841,18 @@ __all__ = [
     "accept_mint",
     "add",
     "cap",
+    "PROMOTED_FROM",
     "durable_rows",
     "empty_state",
     "fired",
+    "in_refractory",
     "intention_id",
     "load",
     "lived_plans",
     "mint_messages",
     "new_intention",
     "nightly_mint",
+    "promote_durable",
     "reconcile_durable",
     "register_faculties",
     "save",

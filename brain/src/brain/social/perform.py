@@ -57,6 +57,12 @@ REFUSAL_WORTH_DROP = "worth_drop"
 REFUSAL_NO_MULLER = "no_muller"
 REFUSAL_MULL_FAILED = "mull_failed"
 
+#: TASK 315: the agenda origin whose raise has a refractory to stamp. It is
+#: `mind.intentions.agenda_items`' own `origin=` argument, spelled here because
+#: `brain` reads it off the DECISION and not off the faculty, and pinned equal
+#: to the faculty's by `tests/rules/test_315_intentions_written_where_read.py`.
+INTENTION_ORIGIN = "intention"
+
 REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung",
                              REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP,
                              REFUSAL_NO_MULLER, REFUSAL_MULL_FAILED)
@@ -267,6 +273,25 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         except Exception:  # noqa: BLE001 - a missing count is a quieter frame, not a crash
             log.warning("perform: the day's raises could not be read", exc_info=True)
             raised_today, unanswered = 0, 0
+    #: **TASK 315: AN INTENTION'S REFRACTORY IS STAMPED HERE, BEFORE THE ACT.**
+    #:
+    #: Design 6.3, verbatim: "the refractory stamped before the act so nothing
+    #: fires twice". So the call is on this side of the await and not beside
+    #: `_mark_raised` below -- a stamp taken after the terminal leaves open
+    #: exactly the window the rule exists to close, and the two orders are
+    #: indistinguishable from the end state.
+    #:
+    #: It is AFTER the worth decider's hold/drop returns above, because those
+    #: return without acting at all and an intention must not be spent by a
+    #: decision that never reached speech. What it IS spent by is a run that
+    #: then answered `STAY_SILENT`: that is the cost of 6.3's order, it is
+    #: pinned by its own arm, and it is not hidden behind `spoke`.
+    #:
+    #: `fired` CLOSES A `once` ROW and only stamps a `recurring` one, so the
+    #: lifecycle is the faculty's and this site decides nothing about it.
+    intention = None
+    if str(decision.get("origin") or "") == INTENTION_ORIGIN:
+        intention = _fire_intention(store, decision, at=row_at)
     #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
     #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
     #: `instead_declined` and the smaller act never happens. "Answer with a lower
@@ -337,6 +362,25 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: as evidence the guard was working.
     if spoke:
         _mark_raised(store, decision, at=row_at, session_id=session_id)
+    #: **TASK 315: A CLOSED INTENTION'S ITEM LEAVES THE AGENDA, AND IT LEAVES
+    #: HERE RATHER THAN AT THE FIRE.**
+    #:
+    #: Two orderings are forced and they pull opposite ways. The fire is before
+    #: the act (design 6.3); the retraction is AFTER `_mark_raised`, because
+    #: that is what arms 310's response check and it resolves the item through
+    #: `agenda.from_row` -- retracting first would hand it a missing row and the
+    #: raise would cool nothing, which is a shared mechanism losing a reading to
+    #: fix this faculty's.
+    #:
+    #: NOT GATED ON `spoke`. The refractory was spent before the act whatever
+    #: the run then answered, so an item left behind by a silent run would be
+    #: re-offered tomorrow against a row that is already closed.
+    #:
+    #: The cost is one extra agenda load and save on the raise that closes an
+    #: intention, which is rare by construction (`once`, and then the row is
+    #: gone).
+    if intention is not None and intention.get("status") != "open":
+        _drop_item(store, decision)
     row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
                    opening=opening, delivered=spoke, decision=decision,
                    openness=openness, run_id=said.get("run_id"), at=row_at)
@@ -455,6 +499,63 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         render=None)
 
 
+def _fire_intention(store: Any, decision: Mapping[str, Any], *,
+                    at: float) -> Mapping[str, Any] | None:
+    """TASK 315: stamp the raised intention's refractory. Never raises.
+
+    **THE ID IS THE DECISION'S `subject` AND THAT IS NOT A COINCIDENCE.** An
+    intention's agenda item carries `subject=row["id"]`
+    (`intentions.agenda_items`) and the id is `slug(do)[:48]`
+    (`intentions.intention_id`), so it is the one kind of subject that survives
+    `agenda.as_row`'s own `slug(subject)[:48]` unchanged and can be looked up
+    again here. `agenda_id` cannot serve: it is `origin:target:subject` and its
+    own docstring says nothing ever parses it back apart.
+
+    A miss returns None and costs the remark nothing -- but it also means the
+    refractory was not stamped, so it is logged rather than swallowed: the one
+    row shape that would miss is an intention whose id was overridden with
+    something `slug` rewrites (`nightly_mint`'s `self-lived-<turn_id>`, whose
+    own path is unreachable today because `lived_plans` has no engine).
+    """
+    ident = str(decision.get("subject") or "").strip()
+    if not ident:
+        return None
+    try:
+        from mind import intentions
+
+        row = intentions.fired(store, ident, now=float(at),
+                               note=str(decision.get("why") or "gate"))
+    except Exception:  # noqa: BLE001 - a missing stamp never costs the act
+        log.warning("perform: the intention's refractory could not be stamped",
+                    exc_info=True)
+        return None
+    if row is None:
+        log.warning("perform: no intention row answered to the raised subject")
+    return row
+
+
+def _drop_item(store: Any, decision: Mapping[str, Any]) -> bool:
+    """TASK 315: take the raised item off the agenda. Never raises.
+
+    Only for a want whose faculty has closed its own row -- today that is a
+    `once` intention that has fired. `agenda.drop`'s docstring carries the
+    reason the agenda needed a retraction at all; this is its one caller.
+    """
+    ident = str(decision.get("agenda_id") or "")
+    if not ident:
+        return False
+    from mind import agenda
+
+    try:
+        state = agenda.load(store)
+        if not agenda.drop(state, ident):
+            return False
+        return bool(agenda.save(store, state))
+    except Exception:  # noqa: BLE001 - a stale item never costs the act
+        log.warning("perform: the spent item could not be retracted", exc_info=True)
+        return False
+
+
 def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
                  session_id: str = "") -> bool:
     """Spend the agenda item's day and record the raise. Never raises.
@@ -515,4 +616,4 @@ def _iso(epoch: float) -> str:
             .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
 
 
-__all__ = ["REFUSALS", "WRITER", "perform", "rows_act"]
+__all__ = ["INTENTION_ORIGIN", "REFUSALS", "WRITER", "perform", "rows_act"]

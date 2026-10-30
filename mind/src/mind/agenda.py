@@ -459,6 +459,37 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
     return state
 
 
+def drop(state: dict[str, Any], ident: str) -> bool:
+    """Take one item off the agenda by its id. Returns whether it was there.
+
+    **TASK 315: THIS MODULE COULD ADD AND SWEEP AND HAD NO WAY TO RETRACT.**
+    `collect` upserts whatever each faculty offers and `sweep` drops whatever ran
+    out of shelf; an item whose faculty has STOPPED offering it stays on the list
+    for the whole of its shelf life, and for an intention that is FOURTEEN DAYS
+    (`SHELF_LIFE_S`). Nothing in `due`'s four refusals asks the faculty whether
+    the want is still live, so a `once` intention that has already been raised
+    and closed would be offered again tomorrow and the same spent thing said
+    again -- which is the "nothing fires twice" rule failing one layer out from
+    where it is written.
+
+    **IT IS A PRIMITIVE AND NOT A POLICY.** Whether an item should go when its
+    faculty stops offering it is a question for each faculty: rituals offer only
+    a due occasion and loom's items are tuned to their arm's life (results 309),
+    so a blanket retraction inside `collect` would change four faculties'
+    behaviour to fix one's. The one closed case today is an intention whose row
+    is no longer open, and its caller is the site that closed it
+    (`brain/social/perform.py::_words`).
+
+    NO LEDGER ROW OF ITS OWN. The raise already writes `agenda.raised` and the
+    faculty writes its own `fired` row with the status change; a third row
+    saying the same event happened would be a vocabulary nobody needs.
+    """
+    rows = [dict(r) for r in (state.get("items") or ())]
+    kept = [r for r in rows if str(r.get("id")) != str(ident)]
+    state["items"] = kept
+    return len(kept) != len(rows)
+
+
 def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[str]:
     """Drop every expired item; return the ids dropped, for the ledger row.
 
@@ -934,6 +965,7 @@ __all__ = [
     "collect",
     "cooling_factor",
     "count",
+    "drop",
     "key_for",
     "spent_today",
     "due",
