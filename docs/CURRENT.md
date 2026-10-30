@@ -79,6 +79,18 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  320 (3a107e244, gx10-2, 2026-10-30 13:10Z): `ToolRegistry.execute` refuses an undeclared
+  argument key (all 24 schemas say `additionalProperties: false`; 19 silently
+  ignored one); the tool sweep drives the real `RoonAdapter` over a double
+  generated from the installed `RoonApi`, which is the level 318's defect lived
+  at (the premise "nothing calls it" was false: every tool is entered by the
+  suite; the untested thing was the library seam); `episodic.recall`'s vivid-day
+  leg now scores summary AND beats (317's deferred finding: the implementation,
+  not the schema). Two schemas kept wider than their executors on purpose
+  (`ha_call_service` domain/service pairs, `web_fetch` url), each refusing in
+  one sentence. With it, 8b879eda: `push_gate.sh --land` exports PYTHONPATH
+  over the worktree and refuses at exit 18 unless all four packages resolve
+  inside the tree (`LAND-IMPORTS` lines); the usage strings name the window ref.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -131,16 +143,10 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. (BUILT, GREEN; 324's fix landed b3eb6b56b, so this lands next) `push_gate.sh --land` exports
-   PYTHONPATH so a bare `--land` from a worktree tests the worktree and not the
-   live tree (312 removed precheck from the LIGHT path without replacing the
-   guard); the two usage strings with it; tests.
-2. 320: a tool never called has an unverified contract (every registered tool
-   driven once from its own schema against a stub; the roon_volume case).
-3. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
+1. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
    per-channel speed counters; a rule test that every key the body's writer emits
    under an open schema point is shown or dropped on purpose by name).
-4. 323: a FULL receipt takes an outage only where the engine is (gx10-2's FULL
+2. 323: a FULL receipt takes an outage only where the engine is (gx10-2's FULL
    receipts arm a restore timer for an outage they cannot take; `engine=skipped`).
 
 ## Open on Ryan
