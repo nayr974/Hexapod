@@ -7,11 +7,16 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 20:49Z)
+## The robot (2026-10-30 22:36Z)
 
-- gx10-1 (Etc/UTC): brain live tree ae668042 (code c011758a) since the 2026-10-30
-  20:26:44Z restart (child 3863251; first minute 214 lines, WARNING 5, ERROR 0),
-  publishing 335 (the shadow `addressed` ask is a background task after the ruling,
+- gx10-1 (Etc/UTC): brain live tree 295a868c since the 2026-10-30 22:17:51Z restart
+  (child 180605; first minute WARNING 4, ERROR 0), publishing 338: the growth need
+  reads goals' `last_progressed` and curiosities' `resolved_at`; `growth_sources`
+  on the drives row, `mood_history` and `/health.mind.drives` read `{goals: 0,
+  curiosities: 46, newest_at: 2026-10-27T19:00Z}`, a REAL zero (`state.mind.goals`
+  exists, minted 0 on the 10-29 nightly), so `competence` went 0.0 to 1.0 at its
+  ceiling and GROWTH IS NOW THE STARVED LANE, a behaviour change: it colours which
+  candidates win and never pushes speech (5.2). Since 20:26:44Z, 335 (the shadow `addressed` ask is a background task after the ruling,
   `/health.social.addressed_shadow` with `enabled`; inert, see next), 332 (replay
   and belief LIVE, both among the 22 registered jobs, `reflective.enabled` true;
   first live pass of each and `belief.fired` still to be seen) and decision 130's
@@ -161,9 +166,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 338: the growth need has something to read (the production call hands `levels`
-   an empty `growth_timestamps`; goals' `last_progressed` and curiosities'
-   `resolved_at` feed it; `growth_sources` beside the levels; row 5.2 moves).
+1. 339: a pronoun is not a taste (REASSIGNED here 2026-10-30 22:36Z; Ryan's report of "that"
+   and "it" in the Self block; `accept_verdict` refuses a target with no content
+   word, the classifier names what the pronoun stands for, the renderer hides the
+   rows already minted; nothing deleted; its restart publishes).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
@@ -173,13 +179,11 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 1. 336: BUILT AND GREEN on gx10-2 (4abc8ef4), held behind gx10-1's live receipt; RULED 2026-10-30 21:12Z: the turn's `run_id` is minted at `submit`, before the gate, so a dropped or merged turn's id joins its gate rows and names no run (precedent `dropped_run_id`); `turn_id` is unknowable at the gate and was not added. The brief as written: a row a turn caused carries the turn's key (334 finding 3: the addressing
    transition, the shadow decision row and `turn_dropped` carry `run_id`, and
    `turn_id` where known, so reads join by key, not by a two-second window).
-2. 339: a pronoun is not a taste (Ryan, 2026-10-30 21:57Z: "that" and "it" in the Self block's
-   drawn-to line; `accept_verdict` refuses a target with no content word, the
-   classifier is asked to name what the pronoun stands for, the renderer hides
-   the rows already minted; nothing deleted). AHEAD OF 337.
-3. 337: a code land yields to a receipt it would void (before pushing, `--land`
+2. 337: a code land yields to a receipt it would void (before pushing, `--land`
    refuses a CODE span against a peer's live receipt, naming the ref and its due
    time, arming nothing; docs spans pass; incidents.md 2026-10-30).
+3. 340: a precheck says what it ran (N of M test files, selected by span; the
+   whole-tree rule arms always in the span; the exit-98 text names the span).
 
 ## Open on Ryan
 
