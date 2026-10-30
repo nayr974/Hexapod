@@ -103,6 +103,8 @@ before arming" binds the brief, not the announce.
    shelf); never speech directly. Build, not measure.
 3. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
    ref, announcement or precheck for a LIGHT diff; FULL unchanged.
+4. 313: a test's budget is not a wall clock (the crop-cost test reds under two
+   concurrent suites by 0.06%).
 
 ## Open on Ryan
 
