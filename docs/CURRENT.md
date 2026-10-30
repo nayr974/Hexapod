@@ -7,11 +7,17 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 16:58Z)
+## The robot (2026-10-30 17:57Z)
 
-- gx10-1 (Etc/UTC): brain live tree 237ff6f1 since the 2026-10-30 16:52:01Z
-  restart (child 2957982; first minute WARNING 5, ERROR 1, the outgoing child's
-  shutdown-budget line), publishing 328 (the speaking writer remembers the rising
+- gx10-1 (Etc/UTC): brain live tree 4056ee33 since the 2026-10-30 17:49:21Z
+  restart (child 3232968; first minute WARNING 4, ERROR 1, the outgoing child's
+  shutdown-budget line), publishing 331 (`/health.body.playback` carries task 40's
+  three device fields and the two derived milliseconds by the gateway's one
+  implementation; `camera_detail.dead`; 321's `OWED` set is EMPTY and pinned so;
+  the key is live and null until his next reply) and 330 (decision 128: the pass's
+  one THOUGHT line, shown once in the next prompt's tail as a thought of its own,
+  not said aloud, when newer than the last turn; `BRAIN_CONTEXT_LAST_THOUGHT=1`).
+  Since 16:52:01Z, 328 (the speaking writer remembers the rising
   edge's run id and takes no falling edge from another run while one is busy,
   `skipped_foreign_run` on `/health.voice.speaking`; the premise was corrected: a
   foreign edge used to take the CHANGE so the owner's real drain was swallowed and
@@ -107,17 +113,6 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  330 (432df4fb, gx10-2, 2026-10-30 17:26Z; decision 128): the pass ends in one THOUGHT line,
-  kept as `gist` on the pass row and `state.mind.inner_life.last_thought`; the
-  prompt's tail renders it once as a thought of its own, not said aloud, when
-  newer than the session's last assistant turn and under 2 h (a session with no
-  turn yet shows it); never a `turns` row on HIS session (the pass's own
-  `reachy-iv` rows stand, ruled on gx10-2's finding); `BRAIN_CONTEXT_LAST_THOUGHT=1`.
-  323 (7384c92ee, gx10-2, 2026-10-30 16:04Z; tools only, nothing to publish on the robot): a
-  FULL receipt reads the engine's presence before arming and takes the outage
-  only where it is (`engine=skipped` / `0` / non-zero, three states); the skipped
-  branch `reset-failed`s the phantom `hexapod-tier-a-restore` unit by name; proven
-  by its own receipt's lines on gx10-2 (failed units 3 to 2, the other two untouched).
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -160,10 +155,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 331: the four owed keys are shown, and the count reads zero (321's `OWED` set
-   to empty: the three `playback` fields and `camera_detail.dead` on `/health.body`;
-   the gateway already reads the three and writes `eos_to_first_heard_ms`, so the
-   planner's "no brain reader" premise was wrong and the brief says so).
+1. 333: did the robot keep listening through his quick replies (296 step 3, never
+   taken: his replies inside the 94 s window since 296 went live, taken against
+   refused against dropped, with the reasons; a MEASUREMENT, appended to results
+   296). Answers the owed question below.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
