@@ -93,6 +93,10 @@ def test_it_is_under_fifty_milliseconds_on_a_seeded_store(seeded):
     runs every few seconds has to be cheap or it becomes the load."""
     overview_views.overview(seeded)                  # warm any lazy import
     best = min(_timed(seeded) for _ in range(5))
+    #: 313 KEPT THIS WALL CLOCK, WITH ITS HEADROOM MEASURED: 0.058 ms quiet
+    #: and 0.321 ms under 24 concurrent memory-bandwidth hogs on gx10-2
+    #: 2026-10-30, which is 156x under the ceiling, and the `min` of five takes
+    #: the cleanest window. A budget a page's poll must fit, not a cost.
     assert best < 50.0, f"overview took {best:.1f} ms on a seeded store"
 
 

@@ -122,6 +122,10 @@ def test_the_hook_does_not_compute_and_is_fast_under_a_SLOW_CONSUMER(store):
         #: the whole point: 200 writes with a 200-deep backlog stay quick. The
         #: bound is loose because this asserts "it does not compute", not a
         #: latency figure -- the figure is the landing's measure.
+        #: 313 KEPT IT, and the docstring above already gives the reason --
+        #: it asserts "it does not compute", not a latency. Measured on gx10-2
+        #: 2026-10-30: 2.5 ms quiet, 10.4 ms under 24 concurrent bandwidth
+        #: hogs, 192x under the ceiling.
         assert elapsed_ms < 2000, f"{elapsed_ms:.0f} ms for 200 writes"
     asyncio.run(run())
 

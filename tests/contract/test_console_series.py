@@ -166,6 +166,13 @@ def test_it_is_under_fifty_milliseconds_on_a_seeded_store(seeded):
                ts=f"2026-09-25T10:{i // 60:02d}:{i % 60:02d}.000Z")
     series_views.series(seeded, "first_sound.speech_end")       # warm
     best = min(_timed(seeded) for _ in range(5))
+    #: 313 KEPT A WALL CLOCK HERE, WITH ITS HEADROOM MEASURED. On gx10-2
+    #: 2026-10-30 this reads 1.62 ms quiet and 5.67 ms under 24 concurrent
+    #: memory-bandwidth hogs on a 20-core box -- 8.8x under the ceiling at a
+    #: load no test suite produces -- and the `min` of five already takes the
+    #: cleanest window, so contention cannot red it the way it red the crop
+    #: budget. The number is a page's poll budget, not a cost ratio, and
+    #: nothing to divide it by would mean anything.
     assert best < 50.0, f"series took {best:.1f} ms"
 
 

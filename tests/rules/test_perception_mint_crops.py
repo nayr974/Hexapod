@@ -17,7 +17,7 @@ and four more the building of it turned up:
 
     a MERGE does not drop -- the load-bearing exception (`test_a_merge_...`)
     the room's 42 s expiry does not drop -- the ledger's 14-day sweep does
-    the tick pays less than a millisecond -- the brief's own stop condition
+    the tick pays no more than the copies it promises -- the stop condition
     a pid is never trusted as a path
 
 SEEN TO FAIL FIRST (CLAUDE.md: "a check is seen to fail before it is trusted",
@@ -33,8 +33,8 @@ landed code, one per line of the brief:
   * the resolve branch left without its drop -> "the crops outlived the resolve"
   * `enforce_bound` turned into a no-op      -> "the bound did not hold"
 
-RE-SEEN TO FAIL 2026-09-24 (task 97 Part C), because the RIG of
-`test_the_crop_costs_the_tick_less_than_a_millisecond` changed under those
+RE-SEEN TO FAIL 2026-09-24 (task 97 Part C), because the RIG of the crop-cost
+test (then `test_the_crop_costs_the_tick_less_than_a_millisecond`) changed under those
 mutations and a rig change that quietly makes an old mutation survivable is
 exactly the risk. All three were re-applied to this tree and produced the same
 red, test for test, as on 2026-09-13. A fourth was added, because none of the
@@ -46,6 +46,16 @@ that refuses every call would have made that timing PASS, faster than ever, on
 a loop that captured nothing -- and the `captured == 60` assertion that closes
 it was driven red with the writer disabled. Receipts:
 `bench/97/gx10-1/97c-tests-seen-to-fail.txt`.
+
+AND RE-SEEN TO FAIL AGAIN 2026-10-30 (brief 313), because the crop-cost test
+no longer asserts a wall clock at all. It failed `2.001147950068116 < 2.0` on
+gx10-2 under two concurrent pytest suites -- 0.06 percent over, green quiet and
+green in its own landing's receipt -- and a gate that reds under load is a gate
+people learn to RE-RUN. It now asserts a RATIO against the two array copies the
+module bills the tick for, measured in the same run, plus a COUNT of minor page
+faults; neither can be moved by what else the box is doing. Five mutations were
+driven red against the new assertion, the 97C-4 area-average among them, and
+the figures each one read are in the test's own docstring.
 
 NO PID LITERAL IS EVER ASSERTED. `persons.py` mints with
 `secrets.token_hex(3)`, so the string is not reproducible between runs (task 35
@@ -713,142 +723,294 @@ def _box_conditions() -> str:
             f"{_gpu_utilisation()}]")
 
 
-def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None:
-    """THE BRIEF'S STOP CONDITION, as an assertion: "if writing a crop costs
-    the tick more than a millisecond at p95, say so and stop".
+#: THE CEILING ON THE RATIO BELOW, AND IT IS A MEASURED NUMBER (brief 313).
+#: Measured on gx10-2 2026-10-30 by RUNNING THIS TEST, 32 times, at four load
+#: levels: a quiet box, and 10, 20 and 28 concurrent memory-bandwidth hogs on a
+#: 20-core box (64 MiB `bytearray` copies in a loop -- the traffic
+#: `_memcpy_gbps` reads, and the quantity task 97 Part C proved is the one
+#: behind this test's intermittency). The loaded run is the interesting one and
+#: it was CREATED rather than waited for.
+#:
+#:   the old WALL CLOCK   p95 0.567 ms quiet -> 3.249 ms loaded, a span of
+#:                        5.7x, over its old 2.0 ms ceiling in 14 of the 32
+#:   this RATIO           0.910 to 1.064 over the same 32 runs, a span of
+#:                        0.154, and it does NOT trend with load: the worst
+#:                        run of all four levels was 1.064, at ten hogs
+#:
+#: So the headroom is the measurement's own: the worst run (1.064) plus THREE
+#: times the whole measured spread (0.154), which is 1.526, rounded DOWN to
+#: 1.5 because down is the tightening direction. Three spreads and not one
+#: because 32 runs inside one hour is one box's weather, not every weather it
+#: will have. It is not a round number chosen to clear a failure, and raising
+#: it is a change to this comment.
+#:
+#: IT ALSO HOLDS THE BRIEF'S OWN STOP CONDITION, from the other end. The
+#: deployed cv2 path measures 0.363 ms p95 (`bench/35/gx10-1/35d-crop-cost.json`)
+#: at a ratio of about 1.0, so 1.5 is 0.545 ms -- a crop may grow by half and
+#: still be inside the 1 ms the brief gave this part, and it would take a ratio
+#: near 2.8 to spend the whole budget. The two derivations meet, which is the
+#: only reason this number is trusted from one box's hour.
+CROP_RATIO_CEILING = 1.5
 
-    The tick's budget is 97 ms p50 for eight stages and Part D is the cheapest
-    thing in it to drop, so the encode (~0.6 ms for a 640x360 JPEG) and the
-    write (to a disk that is 94 % full) happen on a worker thread and the TICK
-    pays two array copies on a 1920x1080 frame. This measures exactly what the
-    tick pays -- `MintCrops.capture` up to the `put` -- at p95 over 60 mints.
+#: THE SECOND LEG, AND IT IS A COUNT, SO CONTENTION CANNOT MOVE IT AT ALL.
+#: Minor page faults per capture over each measured block. Read 0.0 in every
+#: measured block of all 32 runs above, quiet and 28 hogs alike (the arena
+#: growth costs 1.7 a capture and it is paid in the warm-up block) -- it is a
+#: count of fresh anonymous pages, not a duration, which is exactly why it is
+#: here beside a ratio. What it guards is the rig and the allocation behaviour
+#: together: the retained rig task 97 Part C retired read 279 faults per
+#: capture and was measuring the kernel zeroing pages rather than the tick, and
+#: a `capture` that started copying the 6.2 MB frame into the job instead of the
+#: two small arrays would read in the hundreds as well. The ceiling sits two
+#: orders above what the healthy rig reads and more than an order below the
+#: fault, which is the whole range there is to split.
+CROP_FAULTS_CEILING = 10.0
 
-    THE RIG DRAINS, BECAUSE THE ROBOT DRAINS (2026-09-24, task 97 Part C).
-    The worker thread is stubbed out so nothing touches a disk inside the
-    clock, and until today the jobs it never collected stayed on the queue:
-    all 60 crops alive at once, so every iteration faulted brand-new
-    anonymous pages and the KERNEL ZEROING THEM was what the clock measured.
-    Measured both ways on this box 2026-09-24: **279 minor faults per capture
-    retained against 4.4 drained**, p95 0.93-0.96 ms against 0.57-0.65 ms with
-    the engine quiet, and -- fired inside the engine's own decode bursts --
-    5 crossings of this ceiling in 10 retained against 0 in 50 drained
-    (`bench/97/gx10-1/97c-measurements.txt`). In production `_run` pops each
-    job and the arrays are freed, so the allocator hands the same buffers back
-    on the next mint and no page is fresh. The `get_nowait()` below is OUTSIDE
-    the timed region and is the whole of the difference: it makes this measure
-    `capture` on the robot's heap instead of on a heap no tick ever has.
+#: Five discarded iterations before the measured ones. Measured cold, over
+#: three processes each: with no warm-up the ratio read 1.746 / 1.150 / 1.637
+#: because the FIRST loop through `capture` pays the arena growth the baseline
+#: then finds already paid; with one it read 1.303 / 1.292 / 1.265; with three,
+#: 1.039 / 1.032 / 1.049; with five, 1.021 / 1.030 / 1.061, which is the warm
+#: figure. Production is warm -- the tick has run for hours before the mint
+#: this measures -- so warming is what makes the rig the robot's, exactly as
+#: the drain does.
+CROP_WARMUP = 5
 
-    IT IS NOT A TOLERANCE. The ceiling did not move, and the claim that a
-    `reduce_frame` regression still fails this was DRIVEN rather than
-    asserted: with the no-cv2 fallback area-averaging instead of decimating
-    (the "better downscale" `reduce_frame`'s own docstring declined to pay
-    for) this read p95 31.362 ms and went red, receipt in
-    `bench/97/gx10-1/97c-tests-seen-to-fail.txt` as mutation 97C-4. The
-    sensitivity that buys is about 3.5x on the numpy path (0.57 ms measured
-    against a 2.0 ms ceiling) and it is a BUDGET guard, not a correctness one:
-    the same file records `reduce_frame` returning `bgr.copy()` -- the frame
-    not reduced at all -- reading FOUR TIMES FASTER, because a contiguous
-    6.2 MB memcpy beats a strided gather of a ninth the bytes. What catches
-    that one is `test_the_frame_written_is_no_larger_than_the_faces_feeds_frame`.
+
+def the_tick_work_the_module_promises(frame: Any, box: Any, max_px: int) -> Any:
+    """THE BASELINE, measured in the same run as the thing it bounds.
+
+    `mint_crops`'s module docstring states the tick's whole bill: "the TICK
+    pays only two array copies: the face crop, and one `cv2.resize` of the
+    frame to 640 px on its longest edge". This function is that sentence as
+    code. It is deliberately a COPY of `reduce_frame`'s branch and not a call
+    to it: a baseline that called the thing it bounds would move with every
+    regression it exists to catch, and the ratio would read 1.0 for ever.
+
+    It mirrors BOTH of `reduce_frame`'s paths, so the same instrument runs on
+    the deployed box (cv2, `INTER_LINEAR`) and in the brain's venv (the
+    integer-stride fallback) and the ratio means the same thing on each --
+    which is why this test no longer needs the two ceilings it used to carry.
+
+    `face_box`'s padding is MIRRORED here too, not called, for the same reason
+    -- it reads `mc.FACE_PAD` because a changed constant is a legitimate change
+    and a changed formula is not -- and the shape assertion in the test is what
+    holds the mirror to the original. It caught this on the first run: the
+    first draft cropped the detector's raw box and `capture` crops the padded
+    one, 260x200 against 442x340, and the ratio would have been about a
+    different quantity for ever.
+
+    THE cv2 PROBE IS INSIDE THE TIMED WORK ON PURPOSE. `reduce_frame` pays it
+    on every single call, and on a box without cv2 that is a FAILED import --
+    not cached, so it re-walks `sys.path` every time, 0.05 ms quiet. It is a
+    filesystem stat storm, and under contention it inflates far harder than
+    the copies do: leaving it out of the baseline left about 0.3x of pure
+    load-sensitivity in the ratio (1.07 quiet against 1.40 under hogs,
+    measured 2026-10-30), which is the defect this whole brief is about.
+    """
+    h, w = frame.shape[:2]
+    x1, y1, x2, y2 = (float(v) for v in box)
+    dx, dy = (x2 - x1) * mc.FACE_PAD, (y2 - y1) * mc.FACE_PAD
+    left, top = max(0, int(round(x1 - dx))), max(0, int(round(y1 - dy)))
+    right, bottom = min(w, int(round(x2 + dx))), min(h, int(round(y2 + dy)))
+    face = frame[top:bottom, left:right].copy()
+    longest = max(h, w)
+    try:
+        import cv2
+    except ImportError:
+        step = max(1, int(longest // max_px) + (1 if longest % max_px else 0))
+        return face, frame[::step, ::step].copy()
+    scale = max_px / float(longest)
+    return face, cv2.resize(frame, (max(1, round(w * scale)), max(1, round(h * scale))),
+                            interpolation=cv2.INTER_LINEAR)
+
+
+def _reduce_path() -> str:
+    """Which branch of `reduce_frame` this box runs. Printed, never asserted:
+    the ratio means the same thing on both, which is the point of the baseline
+    mirroring the branch."""
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        return "numpy"
+    return "cv2"
+
+
+def test_the_crop_costs_the_tick_no_more_than_the_copies_it_promises(tmp_path: Path) -> None:
+    """THE BRIEF'S STOP CONDITION -- "if writing a crop costs the tick more
+    than a millisecond at p95, say so and stop" -- AS SOMETHING A BUSY BOX
+    CANNOT FAIL (brief 313).
+
+    WHAT THIS USED TO BE AND WHY IT CHANGED. It asserted a wall clock: p95
+    under 2.0 ms on the numpy path, 1.0 on the cv2 one. On 2026-10-30 it failed
+    `2.001147950068116 < 2.0` on gx10-2 -- 0.06 percent over -- with two pytest
+    suites running beside it, and passed on a quiet box and in its own
+    landing's receipt. **A gate that reds under load is a gate people learn to
+    RE-RUN, and a re-run that turns a red green teaches the box to disbelieve
+    its own receipts**, which is worse than this test not existing. Raising the
+    constant has the same defect at a higher load. So the ceiling is gone and
+    what is asserted is a RATIO: what `capture` costs against what the module
+    says it should cost, measured in the same run, on the same frame, in the
+    same process, under whatever the box is doing at the time.
+
+    WHAT THE RATIO IS A MEASURE OF. The numerator is `MintCrops.capture` up to
+    the `put`; the denominator is `the_tick_work_the_module_promises`, the two
+    array copies the module's own docstring bills the tick for, written out in
+    this file. Both are memory-bound work on the SAME 1920x1080 frame, so the
+    machine's state -- its DRAM bandwidth, which task 97 Part C established is
+    the quantity behind this test's intermittency, and not its load, pressure
+    or GPU percentage -- is in both terms and divides out. It reads about 1.02.
+
+    AND THAT WAS ESTABLISHED, NOT ASSUMED. The loaded run is the interesting
+    one and it was CREATED rather than waited for: see `CROP_RATIO_CEILING` for
+    the 32 runs of this test at four load levels. Across them the wall clock
+    moved 5.7x and crossed its old ceiling 14 times; this ratio stayed inside
+    0.910 to 1.064 and its worst did not trend with load. That is the evidence
+    that it follows the crop and not the box, and the ceiling's headroom is
+    that measured spread rather than a rounder number.
+
+    SEEN TO FAIL, DRIVEN AND NOT ARGUED, 2026-10-30 on gx10-2, every mutation
+    applied to this tree and reverted (the ratio each one read is the receipt):
+
+      * `reduce_frame`'s no-cv2 fallback AREA-AVERAGING instead of decimating,
+        which is task 97 Part C's mutation 97C-4 and the one the old ceiling
+        was kept sensitive for: **46.256**, red
+      * a deliberately slow crop, two extra `frame.copy()` calls inside
+        `capture`'s timed region: **1.556**, red
+      * a deliberately slow crop, `time.sleep(0.0005)` in the same place:
+        **1.974**, red
+      * `capture` refusing every call -- the hole that would make a timing
+        PASS faster than ever on a rig that captured nothing: red on the
+        `captured` count below, 0 of 185
+      * THE RIG RETAINED, the `get_nowait()` drain removed: **279.1 faults per
+        capture**, red on the fault count -- and that is task 97 Part C's own
+        279 reproduced to one decimal, which is what says this leg reads the
+        quantity that file named. Its ratio went DOWN to 0.479 under that
+        mutation, because the baseline pays the kernel's page-zeroing too.
+        A ratio alone would have called the retired rig an improvement.
+
+    AND WHAT IT DOES NOT CATCH, measured in the same hour: ONE extra
+    `frame.copy()` inside `capture` reads 1.268 and PASSES. That is this gate's
+    sensitivity floor and it is stated rather than discovered -- 0.165 ms added
+    to a 0.573 ms crop, still a sixth of the millisecond the brief gave this
+    part. The other thing a RATIO cannot see is a slowdown that hits numerator
+    and denominator equally, a numpy or a kernel that made every array copy
+    five times slower. That is accepted knowingly: it is not a regression of
+    this module, no instrument in this file could tell it from a busy box, and
+    the absolute milliseconds are printed on every run, pass or fail, for a
+    reader who wants them. NOTHING IS ASSERTED ON THEM -- the same rule
+    `_box_conditions` has carried since task 97 Part C, for the same reason.
+
+    THE SAME GREP OVER `tests/`, WHICH BRIEF 313 ALSO ASKED FOR. An assert on
+    an elapsed duration against a constant finds about twenty lines. Most are
+    not budgets at all: `>= 0.0` sanity checks on a recorded figure, and the
+    "it did not block" family (`test_gates`, `test_decision_off_the_loop`,
+    `test_shell_eyes`, `test_shell_motion_wiring`, `test_body_gaze_relay`,
+    `test_shell_teardown`, `test_brain_shutdown`, `test_unit_barriers`,
+    `test_shell_camera`), which tell a returned call from a hung one across
+    one to three orders of magnitude -- a gap no contention closes. Five were
+    real wall-clock bounds and each now carries its own one-line reason to
+    stay, with a figure measured under 24 concurrent bandwidth hogs beside it:
+    `test_console_series` (1.62 -> 5.67 ms, ceiling 50),
+    `test_console_overview` (0.058 -> 0.321 ms, ceiling 50),
+    `test_social_scene_feed` (2.5 -> 10.4 ms, ceiling 2000),
+    `test_console_api`'s SSE hand-off (a liveness bound), and
+    `test_perception_sev`'s `per_tick_ms < 10.0`, which is this test's closest
+    sibling and is LEFT NAMED rather than fixed: its module is
+    `importorskip("cv2")` and has never run on gx10-2, so the loaded run that
+    would establish a baseline cannot be taken on the box 313 was given.
+
+    THE SECOND LEG IS A COUNT. Minor page faults per capture, `CROP_FAULTS_CEILING`,
+    and a count is the one thing contention cannot inflate at all. It holds the
+    rig to the drained shape task 97 Part C established -- the retained rig, all
+    60 crops alive at once, read 279 faults a capture and was measuring the
+    kernel zeroing fresh anonymous pages rather than anything the tick pays.
+
+    THE RIG DRAINS, BECAUSE THE ROBOT DRAINS (2026-09-24, task 97 Part C). The
+    worker thread is stubbed out so nothing touches a disk inside the clock, and
+    the `get_nowait()` below is OUTSIDE the timed region: in production `_run`
+    pops each job and the arrays are freed, so the allocator hands the same
+    buffers back on the next mint and no page is fresh. Measured both ways on
+    this box 2026-09-24: 279 minor faults per capture retained against 4.4
+    drained, p95 0.93-0.96 ms against 0.57-0.65 ms.
+
+    IT IS THREE BLOCKS AND THE MINIMUM RATIO WINS. Interference only ever ADDS,
+    so the cleanest of three windows is the one that is about the code; this is
+    `test_console_overview`'s `min(_timed() for _ in range(5))` applied to a
+    ratio. It is what absorbs a single contention spike inside one block: at 20
+    hogs one block read 1.219 while its two siblings read 1.031 and 1.064.
     """
     box = _box_conditions()
     crops = mc.MintCrops(tmp_path / "mints", queue_max=10**6)
     crops._ensure_thread = lambda: None       # type: ignore[method-assign]
     frame = a_frame(DECODED)
-    samples = []
-    usage_before = resource.getrusage(resource.RUSAGE_SELF)
-    for i in range(60):
-        t0 = time.perf_counter()
-        queued = crops.capture(f"{i:06x}", frame, (820, 380, 1020, 640))
-        samples.append((time.perf_counter() - t0) * 1000.0)
-        if queued:                            # the drain, off the clock
-            crops._queue.get_nowait()
-    usage_after = resource.getrusage(resource.RUSAGE_SELF)
+    bbox = (820, 380, 1020, 640)
+    blocks: list[dict[str, float]] = []
+    minted = 0
+    for block_n, n in enumerate((CROP_WARMUP, 60, 60, 60)):
+        cost, promised = [], []
+        before = resource.getrusage(resource.RUSAGE_SELF)
+        for _ in range(n):
+            t0 = time.perf_counter()
+            queued = crops.capture(f"{minted:06x}", frame, bbox)
+            cost.append((time.perf_counter() - t0) * 1000.0)
+            minted += 1
+            if queued:                        # the drain, off the clock
+                crops._queue.get_nowait()
+            t0 = time.perf_counter()
+            pair = the_tick_work_the_module_promises(frame, bbox, crops.max_px)
+            promised.append((time.perf_counter() - t0) * 1000.0)
+            del pair
+        after = resource.getrusage(resource.RUSAGE_SELF)
+        if block_n:                           # block 0 is the warm-up
+            cost.sort()
+            promised.sort()
+            at95 = int(0.95 * n)
+            blocks.append({"cost": cost[at95], "promised": promised[at95],
+                           "ratio": cost[at95] / promised[at95],
+                           "faults": (after.ru_minflt - before.ru_minflt) / n})
     # AND THE LOOP DID THE WORK. `capture` counts every refusal and raises
     # nothing, so a regression that made it refuse (a bad box, a pid it will
-    # not take, `PERCEPTION_MINT_CROPS=0`) would leave this timing 60 early returns
-    # at a few microseconds each and PASS -- faster than ever, on a rig that
-    # captured nothing. The old retained rig had the same hole. The drain is
-    # conditional above so that this line, and not a bare `queue.Empty` from
-    # inside the loop, is what a reader sees.
-    assert crops.counters.captured == 60, (
-        f"only {crops.counters.captured} of 60 captures were queued, so the "
-        f"timing above measured refusals, not crops: {crops.counters}")
-    user_ms = (usage_after.ru_utime - usage_before.ru_utime) * 1000.0 / 60.0
-    sys_ms = (usage_after.ru_stime - usage_before.ru_stime) * 1000.0 / 60.0
-    faults = (usage_after.ru_minflt - usage_before.ru_minflt) / 60.0
-    samples.sort()
-    p95 = samples[int(0.95 * len(samples))]
-    p50 = samples[len(samples) // 2]
-    # TWO CEILINGS, BECAUSE THERE ARE TWO PATHS AND ONLY ONE OF THEM IS THE
-    # ROBOT'S. The deployed unit runs with `opencv-python-headless` in its
-    # overlay (`deploy/perception.service`), where the frame is reduced by
-    # `cv2.resize` and the whole capture measures 0.326 ms p50 / 0.363 ms p95
-    # on a 1920x1080 frame (`bench/35/gx10-1/35d-crop-cost.json`). The venv the
-    # tests run in has no cv2 -- it is the brain's, and CLAUDE.md forbids
-    # `uv sync --all-extras` on a box serving the brain -- so here the numpy
-    # stride fallback runs instead, at 0.88 / 1.02 ms. Asserting the deployed
-    # ceiling against the fallback would fail for a reason that is not about
-    # the robot; asserting the fallback's ceiling everywhere would let the
-    # deployed path regress by a factor of five unnoticed. So each path is
-    # asserted against its own number and the branch says which ran.
-    try:
-        import cv2  # noqa: F401
-        deployed = True
-    except ImportError:
-        deployed = False
-    ceiling = 1.0 if deployed else 2.0
-    # 2026-09-24: RECORDED ON EVERY RUN, PASS OR FAIL, AND THE CAUSE IS NOW
-    # ESTABLISHED (task 97 Part C). This test failed three times in fifteen
-    # minutes on 2026-09-24 (01:17, 01:22, 01:30Z) with clean whole-tree runs
-    # either side, and the suite was never involved: run SOLO it failed 14 of
-    # 14 while the GPU decoded at 96 percent, and the six earlier solo greens
-    # that read as "it passes alone" had been taken on an idle GPU.
-    #
-    # THE MECHANISM. gx10-1 is one 121 GiB unified pool with no separate VRAM,
-    # so `VLLM::Worker` decoding starves CPU memory traffic. Under the old
-    # retained rig `capture` took 279 minor page faults; the 6.2 MB frame
-    # stays in cache, so the copies are not the bandwidth-bound part -- what
-    # is, is the KERNEL ZEROING about 1.1 MB of fresh anonymous pages per
-    # capture, pure DRAM write traffic, and it lands in SYSTEM time. Measured
-    # here: retained 0.25-0.90 ms/capture of system time, drained 0.00-0.05.
-    # The Part C investigation's wider sweep put crop p95 over this ceiling
-    # 0 times in 98 windows above 25 GB/s of CPU bandwidth and 22 times in 70
-    # below 22 GB/s. `/proc/pressure/{cpu,memory,io}`, the load average and
-    # `free` read clean through every one of them -- which is why they are
-    # still printed above, as the negative control.
-    #
-    # WHAT DID NOT HAPPEN: the assertion was not weakened. The xfail above a
-    # load threshold was ruled and then REVERSED, and it stays reversed. Load
-    # is now positively measured NOT to be the driver, so a load threshold
-    # would be the qualifier-that-cannot-fail; and a bandwidth or GPU
-    # threshold, now that the driver IS known, would retire the signal exactly
-    # the same way -- it would excuse the failure on the ground that the box
-    # was busy, which is the reading, not the licence. What changed is the
-    # RIG (see the docstring): it now drains as production drains, so what is
-    # timed is what the tick pays on the robot's heap. The margin under the
-    # ceiling is measured, not chosen: with the engine quiet, p50 0.551-0.616
-    # and p95 0.567-0.653 ms over 20 consecutive runs; through pytest with the
-    # GPU at 94 percent and the memcpy at 10-12 GB/s, p95 0.617-0.686 ms.
-    # IT IS NOT FLAT, and this is the number to watch: in the tightest
-    # bandwidth windows found (memcpy 7-11 GB/s) the drained rig's p95 reached
-    # 1.963 ms, 98 percent of the ceiling, with single captures over 3 ms. It
-    # did not cross in 50 such windows, but a future failure here is more
-    # likely to be that tail than a regression, and the reading now prints the
-    # bandwidth that tells them apart.
-    reading = (f"crop cost: p95 {p95:.3f} ms, p50 {p50:.3f} ms, "
-               f"{'cv2' if deployed else 'numpy'} path, ceiling {ceiling} ms; "
-               f"per capture {user_ms:.3f} ms user / {sys_ms:.3f} ms sys / "
-               f"{faults:.1f} minor faults; "
-               f"box at start {box}, at end {_box_conditions()}")
+    # not take, `PERCEPTION_MINT_CROPS=0`) would leave this timing 185 early
+    # returns at a few microseconds each and PASS -- faster than ever, on a rig
+    # that captured nothing, and the RATIO would pass hardest of all because
+    # the baseline still does the copies. The old wall-clock rig had the same
+    # hole and closed it the same way.
+    assert crops.counters.captured == minted, (
+        f"only {crops.counters.captured} of {minted} captures were queued, so the "
+        f"measurement above compared refusals against crops: {crops.counters}")
+    # The frame the baseline reduces is the frame `capture` reduced, by shape
+    # and not by hope: if `reduce_frame`'s geometry ever moves, this says so
+    # loudly instead of letting the ratio drift and mean something else.
+    crops.capture(f"{minted:06x}", frame, bbox)
+    job = crops._queue.get_nowait()
+    face, small = the_tick_work_the_module_promises(frame, bbox, crops.max_px)
+    assert (job.face.shape, job.frame.shape) == (face.shape, small.shape), (
+        f"the baseline no longer does the same work as `capture`: "
+        f"{job.face.shape}/{job.frame.shape} against {face.shape}/{small.shape}")
+    ratio = min(b["ratio"] for b in blocks)
+    faults = max(b["faults"] for b in blocks)
+    reading = (
+        f"crop cost: ratio {ratio:.3f} of the two copies it promises "
+        f"(ceiling {CROP_RATIO_CEILING}), {faults:.1f} minor faults per capture "
+        f"(ceiling {CROP_FAULTS_CEILING}); per block "
+        + ", ".join(f"{b['ratio']:.3f} ({b['cost']:.3f} ms against "
+                    f"{b['promised']:.3f} ms p95)" for b in blocks)
+        + f"; NOT ASSERTED ON, printed for a reader: the "
+          f"{_reduce_path()} path, box at start {box}, "
+          f"at end {_box_conditions()}")
     print(reading)
-    assert p95 < ceiling, (
-        f"the tick pays {p95:.3f} ms p95 for a crop ({'cv2' if deployed else 'numpy'} "
-        f"path, ceiling {ceiling} ms, the brief's stop condition is 1 ms on the "
-        f"deployed path); p50 {p50:.3f} ms. {reading}")
+    assert faults < CROP_FAULTS_CEILING, (
+        f"{faults:.1f} minor faults per capture: the rig is retaining the crops "
+        f"and is measuring the kernel zeroing pages, not the tick. {reading}")
+    assert ratio < CROP_RATIO_CEILING, (
+        f"the tick pays {ratio:.3f} times what `mint_crops` says a crop costs it "
+        f"-- two array copies -- against a ceiling of {CROP_RATIO_CEILING} whose "
+        f"headroom is the measured spread of this ratio from a quiet box to 28 "
+        f"concurrent bandwidth hogs. {reading}")
     # And the deployed path is the cv2 one by construction, not by luck: this
     # is the line that would have to change if `reduce_frame` ever stopped
-    # preferring it.
+    # preferring it, and the baseline above mirrors that branch.
     assert "cv2" in mc.reduce_frame.__doc__
 
 

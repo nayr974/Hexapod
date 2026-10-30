@@ -1550,6 +1550,10 @@ def test_the_stream_delivers_a_run_state_within_100ms_of_the_engine_emitting_one
     assert seen["event"] == "run_state"
     assert seen["data"]["data"]["run_id"] == "run-9"
     assert seen["data"]["data"]["session"] == "reachy"
+    #: 313 KEPT IT: this is not a cost budget but a LIVENESS one -- it says
+    #: the frame was pushed and not buffered -- and the gap it has to tell
+    #: apart is three orders of magnitude (a sub-millisecond hand-off against
+    #: a stream that never delivers), which no contention closes.
     assert elapsed < 0.1, f"{elapsed:.3f}s"
     # The robot got the frame too, and got it first.
     assert list(robot.queue)[-1]["type"] == "run_state"

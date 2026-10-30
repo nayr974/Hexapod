@@ -734,6 +734,14 @@ def test_the_tick_side_is_cheap_and_the_trigger_arms(tmp_path):
     assert stage.buffer.bytes_held()["gray_frames"] == 3
     # The first tick has no `_last_fire_at`, so the low-motion trigger arms it.
     assert stage._armed is not None
+    #: 313 LOOKED AT THIS ONE AND LEFT IT, WITH THE REASON STATED RATHER
+    #: THAN THE FIX APPLIED. It is the crop budget's closest sibling -- a
+    #: per-tick cost against a wall clock -- and it is a candidate for the
+    #: ratio treatment `test_perception_mint_crops` now carries. It was not
+    #: done here because the whole module is `importorskip("cv2")` and so has
+    #: never run on gx10-2 at all, which means the loaded run that would
+    #: establish the baseline cannot be taken on this box; 313's span is the
+    #: crop test and a rig this box cannot measure is not one to land blind.
     assert per_tick_ms < 10.0, f"{per_tick_ms:.2f} ms on the tick thread"
     print(f"SEV TICK MS: {per_tick_ms:.3f}")
 
