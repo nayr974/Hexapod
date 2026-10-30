@@ -92,19 +92,16 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 308: the census control bound is a space-stamped `datetime()` (every control
-   16% too wide, 942 for 812); `window_cost.py` gains the tier clause. No
-   results file beyond the fix's tests (decision 122).
-2. 310 (AMENDED from 309: the agenda repeats, loom arms near-duplicates, the subject is a store key; dedup at the arm, keep the raised mark, match loom's shelf, cool by referent hash): a topic he does not answer cools off (value halved per unanswered
+1. 310 (AMENDED from 309: the agenda repeats, loom arms near-duplicates, the subject is a store key; dedup at the arm, keep the raised mark, match loom's shelf, cool by referent hash): a topic he does not answer cools off (value halved per unanswered
    raise, pressure dropped, decaying back over a day; the same-day rule by
    subject; the inner voice told what it raised today). Reads results 309 first
    if landed. Ryan's design, decision 119. Step 8: curiosity salience half-life
    10 to 5 days (decision 120).
-3. 311: expectation reaches the mind (decision 121): rhythm's ripened
+2. 311: expectation reaches the mind (decision 121): rhythm's ripened
    deviations and predict's fresh surprise become an inner-life trigger and
    frame line, and a sixth agenda writer (`expectation`, value 5, 30 min
    shelf); never speech directly. Build, not measure.
-4. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
+3. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
    ref, announcement or precheck for a LIGHT diff; FULL unchanged.
 
 ## Open on Ryan
