@@ -7,11 +7,21 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 14:39Z)
+## The robot (2026-10-30 16:58Z)
 
-- gx10-1 (Etc/UTC): brain live tree adee299ca since the 2026-10-30 14:30:10Z
-  restart (child 2656764; first minute WARNING 4, ERROR 1, the outgoing child's
-  shutdown-budget line), publishing 327 (one window read per act over the entry's
+- gx10-1 (Etc/UTC): brain live tree 237ff6f1 since the 2026-10-30 16:52:01Z
+  restart (child 2957982; first minute WARNING 5, ERROR 1, the outgoing child's
+  shutdown-budget line), publishing 328 (the speaking writer remembers the rising
+  edge's run id and takes no falling edge from another run while one is busy,
+  `skipped_foreign_run` on `/health.voice.speaking`; the premise was corrected: a
+  foreign edge used to take the CHANGE so the owner's real drain was swallowed and
+  the raise starved to the 180 s abandon) and 329 (decision 127: a spoken act's
+  window is `SPOKEN_OUTCOME_WINDOW_S` 10.0 s from speech end for the row, the
+  decider's read and the reply branch; a frame keeps 4.0; both on
+  `/health.social.answerer`). 326's FIRST LIVE ROWS EXIST: three `window_from:
+  speech_end` rows at 15:48:02Z, 16:20:50Z and 16:35:19Z, all rung 4, all scored
+  neutral on the level over the old four seconds with no reply found; the first
+  10 s row is the next delivered raise's. Since 14:30:10Z, 327 (one window read per act over the entry's
   own start, handed to D2 and to the reply branch alike, so `verdict_by: decider`
   is reachable for a remark; a dying socket now writes `socket_closed` from
   `_finish_turn` and withdraws the registration, where before it wrote
@@ -144,12 +154,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 328: a falling edge belongs to the run that rose (the speaking writer ignores a
-   falling edge from a socket that does not own the busy run; `skipped_foreign_run`).
-2. 329: a spoken act waits ten seconds for his reply (decision 127; a glance
-   keeps four).
-3. NEXT TO BRIEF: turn end to first heard (task 40's three `playback` fields, on
-   the wire since 2026-09-18 and OWED a brain reader by 321's table).
+1. 331: the four owed keys are shown, and the count reads zero (321's `OWED` set
+   to empty: the three `playback` fields and `camera_detail.dead` on `/health.body`;
+   the gateway already reads the three and writes `eos_to_first_heard_ms`, so the
+   planner's "no brain reader" premise was wrong and the brief says so).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
