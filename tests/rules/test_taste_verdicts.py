@@ -1089,3 +1089,79 @@ def test_THE_STORE_DOUBLES_APPEND_CARRIES_THE_PRODUCTION_SIGNATURE():
     assert list(fake.parameters) == list(true.parameters)
     assert _asyncio.iscoroutinefunction(stub)
     assert _asyncio.iscoroutinefunction(ModelGateway.complete_json)
+
+
+# ------------------------------- TASK 339: a pronoun is not a taste
+
+
+def test_339_A_PRONOUN_TARGET_IS_DECLINED_AND_THE_ROW_SAYS_WHICH_NOTHING(store):
+    """TASK 339, on Ryan's report of his own Self lines: "'that' and 'it' seem
+    like things that shouldn't have made it there".
+
+    The engine answers `likes` with the PRONOUN the robot used, which 314
+    accepted, minted under the concept prefix and rendered. It is refused
+    here, and THE REFUSAL GETS ITS OWN WORD ON THE SHADOW ROW: `answer=""`,
+    `answer="neither"` and `answer="declined_pronoun"` are three different
+    nothings, the same distinction 335 had to publish an `enabled` flag for
+    and 338 a `growth_sources` trio. `polarity` cannot carry it -- the engine
+    answered `likes`, so the row's polarity is 1 and only `answer` separates
+    "the robot voiced no verdict" from "it voiced one about a word that names
+    nothing".
+    """
+    seed_turn(store, "I love that, it is the best one here")
+
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier((q.VERDICT_LIKES, "that")),
+                         objects=[TARGET])
+
+    assert summary["minted"] == 0 and summary["dropped"] == 1
+    assert summary["concepts"] == 0 and summary["opinions"] == 0
+    assert charges(store) == {}, "nothing under the concept prefix either"
+    assert opinions(store) == {}
+    shadow, = store.query("ledger", where={"source": "taste"})
+    assert shadow["json"]["answer"] == taste.DECLINED_PRONOUN
+    assert shadow["json"]["answer"] != q.VERDICT_LIKES
+    assert taste.DECLINED_PRONOUN not in q.VERDICT.options, (
+        "the decline is a word of the MINER's, not a sixth option of the "
+        "question: the engine can never answer it")
+    #: The declined phrase itself stays on the row, so a reader sees WHICH
+    #: word was declined and not only that one was.
+    assert shadow["json"]["target"] == "that"
+    assert shadow["json"]["minted"] is False and shadow["json"]["polarity"] == 1
+    #: And the cursor still advances: a refused target is an ANSWER, not the
+    #: fourth state (rule 125 stops the scan only for no answer at all).
+    assert taste.read_cursor(store) == 1
+
+
+def test_339_THE_SAME_ANSWER_MINTS_WHEN_THE_ENGINE_NAMES_THE_THING(store):
+    """339 clause 2's point: this is a FIX and not a mute. The instruction now
+    asks the engine to name the thing the pronoun stands for when the robot's
+    own line says it, and such a target is kept exactly as 314 left it -- the
+    concept store, the engine's own word on the row."""
+    seed_turn(store, "I love that, that smell is the best thing in here")
+
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier((q.VERDICT_LIKES, "that smell")),
+                         objects=[TARGET])
+
+    assert summary["minted"] == 1 and summary["concepts"] == 1
+    assert f"{taste.CONCEPT_PREFIX}that smell" in charges(store)
+    shadow, = store.query("ledger", where={"source": "taste"})
+    assert shadow["json"]["answer"] == q.VERDICT_LIKES
+
+
+def test_339_THE_INSTRUCTION_ASKS_FOR_THE_THING_THE_PRONOUN_STANDS_FOR():
+    """339 clause 2, PINNED. One line in the target ask, so the engine is
+    asked to resolve the pronoun from the robot's own sentence before the
+    miner has to refuse it -- and to answer no target when it cannot, which is
+    the answer that keeps a nameless verdict out of the store at the source.
+    """
+    assert "pronoun" in tv.TARGET_ASK
+    assert "name the thing it stands for" in tv.TARGET_ASK
+    assert "I love that smell" in tv.TARGET_ASK
+    assert "empty string" in tv.TARGET_ASK, (
+        "the no-target answer has to be named, or a model that cannot resolve "
+        "the pronoun will send the pronoun")
+    #: The one place the engine reads it from is `SYSTEM`, so the ask cannot
+    #: be present in the module and absent from the call.
+    assert tv.TARGET_ASK in tv.SYSTEM

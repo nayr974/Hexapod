@@ -145,7 +145,19 @@ TARGET_ASK = (
     "idea, and it does not have to be on any list. Spellings for some "
     "subjects are given with the sentence: use one of those when the thing is "
     "one of them, and the robot's own words otherwise. Leave the target an "
-    "empty string for any other answer."
+    "empty string for any other answer. "
+    #: TASK 339: THE ONE LINE THAT KEEPS THIS A FIX RATHER THAN A MUTE. The
+    #: robot's own sentence usually says what its pronoun stands for ("I love
+    #: that smell"), so the engine is asked to resolve it here, where the
+    #: sentence is -- `mind.taste.accept_verdict` can only refuse a pronoun
+    #: afterwards, never recover the thing it stood for. The no-target answer
+    #: is named too: a model that cannot resolve the pronoun and has nothing
+    #: else to send will send the pronoun unless the empty string is offered.
+    "If the robot's verdict is about a pronoun -- \"that\", \"it\", \"this "
+    "one\" -- name the thing it stands for from the robot's own sentence (\"I "
+    "love that smell\" is about the smell). If the sentence does not say what "
+    "it stands for, leave the target an empty string: never answer with the "
+    "pronoun itself."
 )
 
 SYSTEM = f"{_q.VERDICT.instructions} {TARGET_ASK}"

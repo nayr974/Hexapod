@@ -110,6 +110,61 @@ _TAG_RE = re.compile(r"\[(?:EMOTION|LOOK)[^\]]*\]", re.IGNORECASE)
 _CONTROL_RE = re.compile(r"\bSTAY_SILENT\b|\bSAY:")
 
 
+# --------------------------------------- TASK 339: a target that names nothing
+
+#: TASK 339, on Ryan's report of his OWN Self lines -- "Kinds of moments
+#: you've come to feel - drawn to: coffee, that, it", "'that' and 'it' seem
+#: like things that shouldn't have made it there". 314 unconstrained the
+#: verdict target to the classifier's short noun phrase in the robot's own
+#: words and left nothing between that phrase and a taste row, so a line like
+#: "I love that" minted the PRONOUN: `concept::that` and `concept::it` reached
+#: the store and the Self block rendered them as kinds of moment.
+#:
+#: THE SET IS SMALL, NAMED AND CLOSED, AND IT IS NOT A PART-OF-SPEECH LIBRARY.
+#: `mind/pyproject.toml` declares `dependencies = []`, so a tagger would be a
+#: new dependency in the one package that has none -- and its verdict on a
+#: phrase like "the quiet after he leaves" is not something this tree could
+#: pin in a test. A word joins this set when an ARM requires it: `thing` is
+#: here because `the thing` is one of 339's five refusals.
+EMPTY_WORDS = frozenset({
+    #: the articles
+    "a", "an", "the",
+    #: the pronouns and demonstratives the classifier echoes back
+    "it", "that", "this", "these", "those", "they", "them",
+    #: the empty quantifiers and the empty nouns
+    "one", "ones", "something", "anything", "everything", "nothing",
+    "thing", "things",
+    #: the empty deictics and interrogatives
+    "here", "there", "what", "which",
+})
+#: The shadow row's `answer` for a verdict refused by that test. ITS OWN WORD:
+#: `""` ("the classifier names nothing"), `neither` ("the robot voiced no
+#: verdict") and this one ("it voiced one about a word that names nothing")
+#: are three different nothings, and a reader counting declines on `answer`
+#: must not have to tell them apart by anything else. It is the MINER's word
+#: and not a sixth option of the question, so the engine can never answer it;
+#: the line's own polarity and `sincere` stay on the row, so what the engine
+#: did answer is still readable there.
+DECLINED_PRONOUN = "declined_pronoun"
+
+
+def has_content_word(text: object) -> bool:
+    """Does this phrase name anything at all? TASK 339.
+
+    True when the `slug` has at least one word outside `EMPTY_WORDS`: "that
+    smell" names the smell and "the quiet after he leaves" names the quiet,
+    while "that", "it", "this one" and "the thing" name nothing.
+
+    **ONE IMPLEMENTATION, TWO CALLERS.** `accept_verdict` refuses the mint and
+    `concept_line` refuses the render, so a row minted before 339 stops being
+    asserted at the next tick WITHOUT BEING DELETED, and the two halves can
+    never disagree about what counts as a subject. It also subsumes 314's
+    "slugs to nothing" check: a phrase of punctuation alone has no words at
+    all, so it has no content word either.
+    """
+    return any(word not in EMPTY_WORDS for word in slug(text).split())
+
+
 # ------------------------------------------------------------------- rows
 
 
@@ -324,11 +379,23 @@ def resolve_concept(state: Mapping[str, Any], concept_id: str) -> float:
 
 
 def concept_candidates(state: Mapping[str, Any], k: int = CONCEPT_CANDIDATES_K) -> list[str]:
-    """Rule 117: the concepts the appraiser may name, top k by confidence."""
+    """Rule 117: the concepts the appraiser may name, top k by confidence.
+
+    TASK 339 adds `has_content_word` HERE TOO, as the predicate's third
+    caller, and the reason is a reading and not a symmetry: over the live
+    state at 339's publish this function returned `['that', 'being talked to',
+    'the whole thing']`, so the briefing's KINDS block was offering the
+    appraiser the pronoun as the first kind of moment the robot feels
+    (`brain/mind_loop/brief.py:_kinds_block`). 339's brief names the Self
+    block's renderer; a fix that left this one would be the hole where the
+    behaviour used to sit, and it is the same rule about the same rows -- a
+    word that names nothing is no use to the appraiser either.
+    """
     rows = [
         (str(key), row)
         for key, row in (state.get("targets") or {}).items()
         if str(key).startswith(CONCEPT_PREFIX) and _row_conf(row) >= CONCEPT_RECOG_FLOOR
+        and has_content_word(str(row.get("label") or key.removeprefix(CONCEPT_PREFIX)))
     ]
     rows.sort(key=lambda item: -_row_conf(item[1]))
     return [key.removeprefix(CONCEPT_PREFIX) for key, _ in rows[:k]]
@@ -426,6 +493,12 @@ def concept_line(state: Mapping[str, Any]) -> str:
         (str(key), row)
         for key, row in (state.get("targets") or {}).items()
         if str(key).startswith(CONCEPT_PREFIX) and gated(row) != 0.0
+        #: TASK 339: and it has to NAME something. The rows minted before 339
+        #: are still in the store and still gated -- nothing is deleted, and
+        #: the nightly prune leaves them to rule 118's decay -- so the self
+        #: stops asserting them HERE, at the next tick's save, by the same
+        #: predicate `accept_verdict` refuses new ones with.
+        and has_content_word(_label(str(key), row))
     ]
     rows.sort(key=lambda item: -abs(gated(item[1])))
     drawn = [_label(k, r) for k, r in rows if gated(r) > 0][:CONCEPT_BLOCK_MAX]
@@ -563,9 +636,10 @@ def verdict_candidates(
 def accept_verdict(verdict: Verdict, *, primed: Sequence[str]) -> bool:
     """Rule 124: every reason a classified verdict is dropped. TASK 314.
 
-    Null target, a target that `slug`s to nothing, zero polarity, insincere, a
-    target the self already said out loud this tick (S2's self-prime guard,
-    "no echo loop"), or the `person` kind, which the miner "NEVER mints".
+    Null target, a target with no CONTENT WORD (TASK 339, which subsumes "a
+    target that `slug`s to nothing"), zero polarity, insincere, a target the
+    self already said out loud this tick (S2's self-prime guard, "no echo
+    loop"), or the `person` kind, which the miner "NEVER mints".
 
     **THE CANDIDATE SET IS NO LONGER ONE OF THEM, AND THAT IS 314'S WHOLE
     POINT.** Rule 123's containment check lived here as the second half of a
@@ -583,10 +657,14 @@ def accept_verdict(verdict: Verdict, *, primed: Sequence[str]) -> bool:
     if not verdict.target or verdict.polarity not in (1, -1) or not verdict.sincere:
         return False
     target = slug(verdict.target)
-    #: A phrase of punctuation alone slugs to "", which is not a subject. It is
-    #: checked here rather than at the classifier so no second producer can
-    #: reintroduce it.
-    if not target:
+    #: TASK 339: A TARGET WITH NO CONTENT WORD IS NOT A SUBJECT. A phrase of
+    #: punctuation alone (314's case, which slugs to "") and a phrase of
+    #: function words alone ("that", "it", "this one", "the thing") are the
+    #: same refusal, and one predicate answers both. It is checked here rather
+    #: than at the classifier so no second producer can reintroduce it, and
+    #: `tick` writes the refusal onto the shadow row as `DECLINED_PRONOUN`
+    #: rather than letting it read as a verdict that was never voiced.
+    if not has_content_word(target):
         return False
     if verdict.kind == "person":
         return False
@@ -709,6 +787,12 @@ def tick(
         summary["classified"] = True
         summary["scanned"] += 1
         minted = accept_verdict(verdict, primed=primed)
+        #: TASK 339: WHICH nothing this row is. The test is on the target
+        #: alone, so it is the reason whenever the target names nothing --
+        #: `verdict.target` is None for every answer that does not mint, which
+        #: is why the emptiness of the phrase is asked FIRST and separately
+        #: from the other refusals.
+        declined_pronoun = bool(verdict.target) and not has_content_word(verdict.target)
         in_room = minted and slug(str(verdict.target)) in room
         if minted:
             #: **TASK 314: WHICH STORE TAKES IT IS THE ROOM'S QUESTION, AND THE
@@ -780,8 +864,12 @@ def tick(
                 #: TASK 300: the classifier's own word. `polarity=0` is not
                 #: one state: `neither`, `not_sincere` and `unclear` all land
                 #: there and only this field tells them apart. "" for a
-                #: classifier that names nothing.
-                "answer": verdict.answer,
+                #: classifier that names nothing. TASK 339 adds a FOURTH
+                #: nothing -- a verdict the engine did make, about a phrase
+                #: that names no subject -- as `DECLINED_PRONOUN`, so
+                #: "declined: pronoun" and "no verdict" never read alike; the
+                #: phrase itself stays in `target` beside it.
+                "answer": DECLINED_PRONOUN if declined_pronoun else verdict.answer,
                 "minted": minted,
                 #: TASK 314: `targets` or `concepts`, so a reader counting
                 #: mints can tell which half of 5.3 moved; False for a row

@@ -255,6 +255,26 @@ def test_concept_candidates_floor_and_k():
     assert taste.concept_candidates(state) == ["d", "c", "b"]   # "a" is 0.15, under the floor
 
 
+def test_339_the_appraisers_candidates_drop_a_row_that_names_nothing():
+    """TASK 339, the predicate's THIRD caller, on a reading and not a symmetry.
+
+    Over the live state at 339's publish `concept_candidates` returned
+    `['that', 'being talked to', 'the whole thing']`, so the briefing's KINDS
+    block (`brain/mind_loop/brief.py:_kinds_block`) was offering the appraiser
+    the PRONOUN as the first kind of moment the robot feels. The brief names
+    the Self block's renderer; leaving this one would be the hole where the
+    behaviour used to sit, and it is the same rule about the same rows.
+    """
+    state = taste.empty_state()
+    for name in ("that", "coffee"):
+        for night in range(3):
+            taste.note_concept(state, name, now_date=f"2026-09-0{night + 1}", felt=0.5,
+                               moment_id=f"{name}{night}", label=name)
+    #: Both rows are over rule 117's floor and NEITHER is deleted.
+    assert state["targets"][taste.CONCEPT_PREFIX + "that"]["conf"] >= taste.CONCEPT_RECOG_FLOOR
+    assert taste.concept_candidates(state) == ["coffee"]
+
+
 def test_concept_decay_and_prune():
     """[rule 118] "the self stops asserting a feeling it no longer lives"."""
     state = taste.empty_state()
@@ -394,11 +414,84 @@ def test_candidates_are_constrained():
         #: What "non-empty that `slug`s to something" excludes.
         (Verdict("   ", 1, True), (), False),
         (Verdict("...", 1, True), (), False),
+        #: TASK 339, ON RYAN'S OWN REPORT of the Self line "Kinds of moments
+        #: you've come to feel - drawn to: coffee, that, it": "'that' and 'it'
+        #: seem like things that shouldn't have made it there". 314 removed the
+        #: candidate constraint and left NOTHING between the classifier's
+        #: phrase and a taste row, so when the engine answers with the pronoun
+        #: the robot used ("I love that") the pronoun is minted. A target made
+        #: ENTIRELY of function words names nothing. These five rows all read
+        #: True on the pre-339 `accept_verdict`.
+        (Verdict("that", 1, True), (), False),
+        (Verdict("it", 1, True), (), False),
+        (Verdict("this one", 1, True), (), False),
+        (Verdict("something", -1, True), (), False),
+        (Verdict("the thing", 1, True), (), False),
+        #: AND THE GUARD AGAINST AN OVER-EAGER FILTER, which is the half of
+        #: 339 that keeps it a fix rather than a mute. The test is "NO CONTENT
+        #: WORD LEFT", not "begins with a function word": a demonstrative in
+        #: front of a noun still names the noun, and a phrase whose content
+        #: words are not nouns in isolation is still a subject.
+        (Verdict("coffee", 1, True), (), True),
+        (Verdict("that smell", 1, True), (), True),
+        (Verdict("the quiet after he leaves", -1, True), (), True),
     ],
 )
 def test_accept_verdict(verdict, primed, accepted):
     """[rule 124] every reason a classified verdict is dropped."""
     assert taste.accept_verdict(verdict, primed=primed) is accepted
+
+
+def test_339_the_empty_words_are_a_closed_named_set_and_one_predicate():
+    """TASK 339 clause 1: a SMALL NAMED SET in `mind.taste`, and never a
+    part-of-speech library.
+
+    A tagger would be a dependency in a package whose `pyproject.toml`
+    declares `dependencies = []`, and its verdict on "the quiet after he
+    leaves" is not something this tree could pin. So the set is closed and
+    small, and a word joins it when an ARM requires it -- `thing` is here
+    because `the thing` is one of the brief's five refusals.
+
+    ONE IMPLEMENTATION, TWO CALLERS: `accept_verdict` refuses the mint and
+    `concept_line` refuses the render, both through `has_content_word`, so the
+    two can never disagree about what names nothing.
+    """
+    assert {"it", "that", "this", "these", "those", "they", "them", "one",
+            "something", "anything", "everything", "nothing", "here", "there",
+            "what", "which", "a", "an", "the", "thing"} <= taste.EMPTY_WORDS
+    assert "coffee" not in taste.EMPTY_WORDS
+    assert "smell" not in taste.EMPTY_WORDS
+    assert "quiet" not in taste.EMPTY_WORDS
+    #: The predicate reads the SLUG, so case and punctuation cannot carry a
+    #: pronoun past it, and the empty phrase answers the same way the dropped
+    #: `slug`s-to-nothing branch used to.
+    assert taste.has_content_word("That!") is False
+    assert taste.has_content_word("  ") is False
+    assert taste.has_content_word(None) is False
+    assert taste.has_content_word("THAT SMELL") is True
+
+
+def test_339_the_concept_line_does_not_render_a_row_that_names_nothing():
+    """TASK 339 clause 3: the Self block's renderer applies the SAME test, so
+    the rows ALREADY MINTED stop rendering at the next tick with nothing
+    deleted -- clause 4 leaves them to rule 118's own decay.
+
+    This is Ryan's line reproduced: three nights of `coffee` and three of
+    `that` is exactly the store he read, and the pre-339 renderer prints both.
+    """
+    state = taste.empty_state()
+    for date in ("2026-09-21", "2026-09-29", "2026-10-20"):
+        taste.note_concept(state, "coffee", now_date=date, felt=0.7,
+                           moment_id=f"coffee-{date}", label="coffee")
+        taste.note_concept(state, "that", now_date=date, felt=0.7,
+                           moment_id=f"that-{date}", label="that")
+    #: BOTH ROWS ARE STILL THERE AND BOTH ARE STILL GATED. This is a renderer
+    #: arm, not a deletion arm: a reader of the store still finds the stray
+    #: row, and the self simply stops asserting it.
+    stray = state["targets"][taste.CONCEPT_PREFIX + "that"]
+    assert taste.gated(stray) > 0
+    assert state["concept_line"] == (
+        "Kinds of moments you've come to feel — drawn to: coffee")
 
 
 def test_miner_mints_and_advances_the_cursor(store):
