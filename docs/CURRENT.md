@@ -155,10 +155,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 334: is he talking to me, the baseline (255 step 3's read six days after decision
-   100: the knob from the running child, the `addressed` ask fraction and posterior
-   distribution, its agreement with 228's addressing state; a MEASUREMENT; row 2.5
-   moves to the truth). Sets up Ryan's choice: floor it, keep it shadow, or stop.
+1. 335: a shadow question is not in the turn's path (334 found the unconsumed
+   `addressed` ask AWAITED before the ruling on every voice turn, p50 85 ms; it
+   becomes a background task writing the same row late; holds under any ruling on
+   decision 129).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
@@ -182,6 +182,13 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 - VETO WINDOW (decision 83's authority, 2026-10-30 17:26Z): brief 332 flips `mind_replay` and
   `mind_belief` to default ON; they have never run; each is a Tier A call on its
   own refractory (600 s and 900 s). A word from you turns either off (`=0`).
+- DECISION 129 (2026-10-30 18:39Z, results 334, b3f75263): the "is he talking to me" question
+  you switched on 2026-10-24 has been asked 1,276 times over 222 of your turns.
+  At its 0.9 floor it agrees with what actually decided the turn 17.9% of the
+  time, its confidence does not predict being right, and it calls 49% of the
+  turns the robot rightly answered "not for the robot". It costs 85 ms on each of
+  your turns (335 takes that off the path either way). Floor it, keep it as a
+  shadow, or stop asking; the numbers say stop, and gx10-1 says the same.
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.
