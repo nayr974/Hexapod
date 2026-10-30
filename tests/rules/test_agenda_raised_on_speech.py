@@ -46,7 +46,17 @@ from mind import agenda
 
 SESSION = "reachy"
 SUBJECT = "the dripping kitchen tap he keeps forgetting"
-ORIGIN = "ritual"
+#: **TASK 316 CHANGED THIS ONE LINE AND NOTHING ELSE IN THIS FILE.** It read
+#: `"ritual"`, as an arbitrary agenda origin -- this file's subject is the
+#: once-a-day guard and never rituals. From 316 a `ritual` raise is a
+#: claim-and-honour transaction (`rituals.claim` before the words, honoured on
+#: every exit), so a ritual-origin decision performed outside its beat's window
+#: is correctly refused `ritual_unclaimed` and six arms here went red on a
+#: faculty they are not about. `loom` is the origin this repo's other `perform`
+#: fixtures already use and it carries no faculty-side transaction, so every
+#: assertion below is about what it was always about: `once_per_day_per_person`
+#: matches by the `origin:` prefix and does not care which word it is.
+ORIGIN = "loom"
 WHO = "id:Ryan"
 
 #: A fixed instant with a known robot-zone day, so "the same day" is a fact
