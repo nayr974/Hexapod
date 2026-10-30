@@ -118,6 +118,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
    block). Ryan's ask, decision 125.
 4. 320: a tool never called has an unverified contract (every registered tool
    driven once from its own schema against a stub; the roon_volume case).
+5. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
+   per-channel speed counters; a rule test that every key the body's writer emits
+   under an open schema point is shown or dropped on purpose by name).
 
 ## Open on Ryan
 
