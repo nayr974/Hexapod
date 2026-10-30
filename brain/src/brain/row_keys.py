@@ -163,6 +163,7 @@ __all__ = [
     "TURN_DROPPED_READS",
     "TURN_DROPPED_WRITES",
     "TURN_ID",
+    "TURN_KEY_RUN_ID",
     "TURN_MERGED_EVENT",
     "TURN_MERGED_READS",
     "TURN_MERGED_WRITES",
@@ -4381,9 +4382,39 @@ DROPPED_EMPTY_REASON = "empty"
 #: start and the idle path started a run for one.
 DROPPED_PHASE_IDLE = "phase_idle"
 
+#: **336: THE KEY A ROW A TURN CAUSED CARRIES, NAMED ONCE.**
+#:
+#: Results 334 finding 3: every row the gate chain writes BECAUSE of a voice
+#: turn -- the `social.addressing` transition, the shadow `social.decision`
+#: row and `turn_dropped` -- carried no key at all (`turn_id`/`run_id`
+#: json-null on 1,276 of 1,276 decision rows), so "what became of his turn"
+#: was answered by a two-second time window, and 333 measured a time join
+#: picking a different population than a key join (21 outside against 6).
+#: Only 91 of 1,276 asks even had a transition row inside that window.
+#:
+#: **IT IS THE SPELLING THE BODY'S ROWS ALREADY USE** (`BODY_SPEAKER_EVENT`,
+#: `TOOL_LOOP_RUN_ID`, `CUT_RUN_ID`), so the console's existing join --
+#: "the body's rows to a turn by `run_id`" -- reaches these rows with no
+#: second vocabulary. `brain/social/rows.py` ALIASES this name rather than
+#: spelling it again, the arrangement `ADDRESSING_BASE_KEY` already uses
+#: across the same boundary.
+#:
+#: **THE VALUE IS THE TURN'S, NOT WHATEVER RUN IS IN SCOPE AT THE WRITER.**
+#: `RunEngine.submit` mints the id before the gate chain runs and the turn
+#: carries it (`turn/turns.py:Turn.run_id`), so an admitted turn's rows join
+#: to `runs` and `turns` on it and a DROPPED turn's rows join to each other.
+#: NULL means "no turn caused this row" -- a departure, a tick, the robot
+#: opening its own conversation -- and never "the key was not passed".
+TURN_KEY_RUN_ID = "run_id"
+
 TURN_DROPPED_WRITES: frozenset[str] = frozenset({
     EVENT, "session_id", "reason", DROPPED_PHASE_IDLE,
     DROPPED_TEXT_CHARS, DROPPED_TEXT_WORDS, "trigger", "via", "client_msg_id",
+    #: 336. A dropped turn never becomes a run, so this id is in no `runs`
+    #: row -- it is the key its sibling rows (the shadow decision row, the
+    #: addressing transition) carry for the same turn, which is the join
+    #: results 334 had to make by timestamp.
+    TURN_KEY_RUN_ID,
 })
 TURN_DROPPED_READS: frozenset[str] = frozenset({
     EVENT, "reason", DROPPED_PHASE_IDLE,

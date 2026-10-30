@@ -58,6 +58,7 @@ from brain.turn.rows import (
     build_speech_cancelled_row,
     build_turn_admitted_row,
     build_turn_coalesced_row,
+    build_turn_dropped_row,
     build_turn_merged_row,
 )
 from perception.ingest_head import FrameSlot
@@ -314,6 +315,16 @@ def queued_dropped_row() -> dict:
         via="voice", client_msg_id="m2")
 
 
+def turn_dropped_row() -> dict:
+    """336: the row gained a key (`run_id`, the turn's own), and nothing held
+    the declaration to the writer -- `turn_dropped` was the one surface in
+    `SURFACES` with no fixture here."""
+    return build_turn_dropped_row(
+        session_id="reachy", reason="addressing:overheard", phase_idle=True,
+        text="did you see the game last night", trigger="voice", via="voice",
+        client_msg_id="m1", run_id="r8cdae8b65c7a")
+
+
 def turn_admitted_row() -> dict:
     return build_turn_admitted_row(
         session_id="reachy", run_id="rabc", turn_id=81421, turn_seq=6647,
@@ -352,6 +363,7 @@ FIXTURES = {
     "turn_merged": turn_merged_row,
     "turn_coalesced": turn_coalesced_row,
     "queued_run_dropped": queued_dropped_row,
+    "turn_dropped": turn_dropped_row,
     "turn_admitted": turn_admitted_row,
     "swallowed_exception": swallowed_exception_row,
 }

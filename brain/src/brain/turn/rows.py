@@ -44,7 +44,7 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from ..row_keys import SYSTEM_SHA_CHARS, system_sha
+from ..row_keys import SYSTEM_SHA_CHARS, TURN_KEY_RUN_ID, system_sha
 
 #: The event names. One constant each, mirrored in `brain/row_keys.py`.
 SPEECH_CANCELLED_EVENT = "speech_cancelled"
@@ -245,6 +245,7 @@ def build_turn_dropped_row(
     trigger: str | None = None,
     via: str | None = None,
     client_msg_id: str | None = None,
+    run_id: str | None = None,
 ) -> dict[str, Any]:
     """A turn that was refused admission. **A DROP THAT LEAVES NO ROW CANNOT BE
     COUNTED**, and until 2026-09-25 none of them did.
@@ -259,6 +260,16 @@ def build_turn_dropped_row(
     paths, which is the distinction that made next-slice 26 invisible: the
     in-flight path refused an empty final from the start, and the idle path
     started a run for one, and nothing recorded either.
+
+    **336: `run_id` IS THE TURN'S KEY AND NOT A RUN THAT HAPPENED.** The id is
+    minted by `RunEngine.submit` before the gate chain runs, so the two other
+    rows this turn causes -- the shadow `social.decision` row and the
+    `social.addressing` transition -- carry the same value and the three join
+    by key. A dropped turn never starts its run, so the id is in NO `runs`
+    row: that is the honest reading ("this turn had no run of its own") and it
+    is distinguishable from null, which here would mean the writer was handed
+    nothing. Results 334 finding 3 had to join these rows by timestamp, and a
+    two-second window was wrong on 93% of the asks.
 
     TEXT IS A LENGTH, NEVER THE TEXT. A dropped turn is still Ryan speaking, so
     this row carries `text_chars` and `text_words` like every other row on this
@@ -275,6 +286,7 @@ def build_turn_dropped_row(
         "trigger": trigger,
         "via": via,
         "client_msg_id": client_msg_id,
+        TURN_KEY_RUN_ID: run_id,
     }
 
 

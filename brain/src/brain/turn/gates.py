@@ -2814,6 +2814,15 @@ class GateStack:
                 #: `_dismissal_confirmed`. The state machine is handed a bool
                 #: and never a client.
                 dismissal_confirmed=dismissal_confirmed,
+                #: **336: THE TURN'S KEY, SO THE ROW THIS TURN CAUSES CAN BE
+                #: JOINED TO IT.** `RunEngine.submit` minted it before this
+                #: gate ran. Results 334 finding 3: without it every read of
+                #: "what did the addressing layer do with this turn" joined
+                #: by a two-second window, and 93% of the asks had no
+                #: transition inside one. The producers that are NOT a turn
+                #: (`note_arrival`, `note_robot_spoke`, the speech edges,
+                #: `tick`) pass nothing and their rows keep the null.
+                run_id=turn.run_id,
             )
             self._addressing_apply(step)
             detail = {
@@ -3573,6 +3582,19 @@ class GateStack:
                 ),
                 latency_ms=(None if decision is None else ms),
                 state_chars=len(turn.text or ""),
+                #: **336: THE KEY THE BUILDER HAS TAKEN SINCE 158 AND NOBODY
+                #: PASSED.** `run_id` was json-null on 1,276 of 1,276 of
+                #: these rows (results 334 finding 3, 5d), so the shadow
+                #: verdict for a turn could not be joined to that turn at
+                #: all -- not to its timing, not to the addressing
+                #: transition it caused, not to its `turn_dropped` row.
+                #:
+                #: `turn_id` STAYS UNPASSED AND IT IS NOT THE SAME ABSENCE:
+                #: this gate runs BEFORE admission, so the `turns` row does
+                #: not exist yet, and a dropped turn never gets one. That
+                #: null is a fact about when the row is written; the one
+                #: above was a field nobody filled.
+                run_id=turn.run_id,
             )
         except Exception:  # noqa: BLE001 - a row never costs the turn
             log.debug("the addressed shadow row could not be built", exc_info=True)

@@ -797,6 +797,20 @@ class RunEngine:
         abort, re-admit) and a requirement here: `_finalize` ends in
         `_promote`, which takes the same non-reentrant lock.
         """
+        #: **336: THE TURN'S KEY IS MINTED HERE, BEFORE THE GATE.** Every row
+        #: the gate chain writes for this turn (the `social.addressing`
+        #: transition, the shadow `social.decision` row, `turn_dropped`) takes
+        #: it, and `_start_run` starts the run under it -- so a reader joins
+        #: those rows to the turn by key instead of by the two-second window
+        #: results 334 finding 3 was reduced to. Minted even for a turn this
+        #: method is about to drop, because the rows it causes still have to
+        #: join to each other; `_promote_locked`'s reuse of `queued_run_id`
+        #: is the same arrangement one step later in the turn's life.
+        #:
+        #: `or` and not an unconditional assignment: a re-admitted preempting
+        #: turn comes back through here and must keep the id its gate rows
+        #: already carry.
+        turn.run_id = turn.run_id or new_run_id()
         decision = await self._gate_decision(turn)
         if not decision.admit:
             # Contract 4.1 and invariant 1: the null-run ack is the only frame
@@ -1214,7 +1228,10 @@ class RunEngine:
             turn.enqueued_at = self.clock.now()
             session.queued = turn
             session.queued_decision = decision
-            session.queued_run_id = new_run_id()
+            #: 336: the id `submit` already minted for this turn, so the ack
+            #: the body gets, the gate rows this turn caused and the run that
+            #: eventually starts are all one key.
+            session.queued_run_id = turn.run_id or new_run_id()
             return session.queued_run_id, Admission.QUEUED
 
         age = self.clock.now() - session.queued.enqueued_at
@@ -1255,7 +1272,7 @@ class RunEngine:
         turn.enqueued_at = self.clock.now()
         session.queued = turn
         session.queued_decision = decision
-        session.queued_run_id = new_run_id()
+        session.queued_run_id = turn.run_id or new_run_id()
         return session.queued_run_id, Admission.QUEUED
 
     async def _gate_decision(self, turn: Turn) -> GateDecision:
@@ -1397,7 +1414,10 @@ class RunEngine:
 
     def _start_run(self, session: _Session, turn: Turn, decision: GateDecision) -> Run:
         run = Run(
-            run_id=new_run_id(),
+            #: 336: the id the turn has carried since `submit` minted it, so
+            #: the gate's rows and this run's are one key. `new_run_id()`
+            #: stays as the fallback for a caller that built the turn itself.
+            run_id=turn.run_id or new_run_id(),
             session_id=session.session_id,
             turn=turn,
             generation=session.generation,
@@ -1928,6 +1948,12 @@ class RunEngine:
                 trigger=turn.trigger,
                 via=turn.via,
                 client_msg_id=turn.client_msg_id,
+                #: 336: the turn's key, minted in `submit` before the gate
+                #: that refused this turn ran. It joins this row to the other
+                #: two the same turn caused -- the shadow `social.decision`
+                #: row and, when there was one, the addressing transition --
+                #: which results 334 could only do by timestamp.
+                run_id=turn.run_id,
             ),
             writer=self.writer,
         )

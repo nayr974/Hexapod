@@ -593,10 +593,37 @@ ADDRESSING_ROSTER = "roster"
 #: a dismissal judged no absence, and 0.0 there would read as "they were
 #: present", which is a measurement nobody took.
 ADDRESSING_ABSENT_FOR_S = "absent_for_s"
+#: **336: WHICH TURN CAUSED THIS TRANSITION, OR NULL BECAUSE NONE DID.**
+#:
+#: Results 334 finding 3: this row carried no joinable key at all, and
+#: `social.addressing` is a TRANSITION row rather than a per-turn record --
+#: 2,117 of them over the span against 1,276 asks, with only 91 of those asks
+#: holding a transition inside the two-second window every read had to use.
+#: So the read "what did the addressing layer do with this turn" was wrong on
+#: 93% of the asks, and 333 measured that a time join picks a different
+#: population than a key join.
+#:
+#: **ALIASED FROM `row_keys` AND NOT SPELLED AGAIN**, the arrangement
+#: `ADDRESSING_BASE_KEY` above already uses: the same literal is on the body's
+#: rows and on `turn_dropped`, so one join reaches all of them.
+#:
+#: **NULL IS A VALUE HERE AND IT IS THE HONEST ONE.** A departure, a decay, a
+#: tick's timeout and the robot opening its own conversation are transitions
+#: no turn caused, and they keep the null; a reader therefore counts "the
+#: transitions his turns caused" without any date arithmetic. The robot's
+#: speech edges are handed a `run_id` of their own and it does not reach this
+#: row -- that id is the audio's, not the turn's.
+#:
+#: **THERE IS NO `turn_id` BESIDE IT, DELIBERATELY.** The gate chain runs
+#: BEFORE admission, so no `turns` row exists when this row is written, and a
+#: dropped turn never gets one at all. A `turn_id` column here would be null
+#: in production on every row, which is worse than no column: the next reader
+#: joins on it and gets silence.
+ADDRESSING_RUN_ID = _row_keys.TURN_KEY_RUN_ID
 ADDRESSING_ROW_KEYS: frozenset[str] = frozenset({
     ADDRESSING_FROM, ADDRESSING_TO, ADDRESSING_REASON, ADDRESSING_WHO,
     ADDRESSING_TOKEN, ADDRESSING_CHARS, ADDRESSING_ROSTER,
-    ADDRESSING_OVERHEARD, ADDRESSING_ABSENT_FOR_S,
+    ADDRESSING_OVERHEARD, ADDRESSING_ABSENT_FOR_S, ADDRESSING_RUN_ID,
 })
 
 #: `robot`, added to the wake list by opener 1 and declared here rather than
@@ -1357,6 +1384,7 @@ __all__ = [
     "ADDRESSING_ABSENT_FOR_S",
     "ADDRESSING_ROSTER",
     "ADDRESSING_ROW_KEYS",
+    "ADDRESSING_RUN_ID",
     "DISMISSAL_EVENT",
     "DISMISSAL_PHRASE_INDEX",
     "DISMISSAL_CHARS",

@@ -33,6 +33,31 @@ class Turn:
     client_msg_id: str | None = None
     system_context: str | None = None
     supersedes_run_id: str | None = None
+    #: **336: THE TURN'S OWN KEY, MINTED BEFORE THE GATE CHAIN RUNS.**
+    #:
+    #: Results 334 finding 3: the rows the gate chain writes BECAUSE of a turn
+    #: carried no key -- `turn_id`/`run_id` json-null on 1,276 of 1,276
+    #: `social.decision` rows -- so every read of "what became of his turn"
+    #: joined by a two-second time window, and only 91 of those 1,276 asks had
+    #: an addressing transition inside one. `RunEngine.submit` sets this on
+    #: every turn it is handed, BEFORE `_gate_decision`, and `_start_run` then
+    #: starts the run under it, so the id on the gate's rows is the id on
+    #: `runs` and `turns` and the join is a key join.
+    #:
+    #: **IT IS "THE RUN THIS TURN WOULD HAVE" AND NOT "A RUN THAT RAN".** A
+    #: turn that is dropped, merged into the active run or coalesced into the
+    #: queued one never starts it, so its id reaches no `runs` row; what the
+    #: key still does for those turns is join the gate chain's OWN rows to
+    #: each other (`turn_dropped` to the shadow decision row, both to the
+    #: addressing transition), which is precisely the join 334 had to make by
+    #: timestamp. `queued_run_dropped.dropped_run_id` has carried an id for a
+    #: turn that never ran since task 48, so this is that row's convention and
+    #: not a new one.
+    #:
+    #: None only on a turn no engine has admitted -- a `Turn` built in a test
+    #: or handed straight to a gate -- which is why every writer treats None
+    #: as "no turn caused this row" rather than as a missing value.
+    run_id: str | None = None
     trigger: str = "voice"
     via: str | None = "voice"
     #: TASK 45. What the microphone actually said, when `text` is not it.

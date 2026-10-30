@@ -465,6 +465,16 @@ class Transition:
     #: because a second subtraction against a second clock is how one
     #: quantity becomes two.
     absent_for_s: float | None = None
+    #: **336: THE KEY OF THE TURN THAT CAUSED THIS TRANSITION.** None when no
+    #: turn caused it -- a tick's decay or departure, an arrival, the robot
+    #: opening its own conversation -- which is the honest value and the one
+    #: that lets a reader count his turns' transitions without a time window.
+    #: Results 334 finding 3: only 91 of 1,276 asks had a transition row
+    #: within the two seconds every read of this row had to use.
+    #:
+    #: It is DATA here, like `dismissal_confirmed`: the machine stays pure and
+    #: the caller (`turn/gates.py`) is the only thing that knows a turn.
+    run_id: str | None = None
 
     def as_row(self) -> dict[str, Any]:
         return {
@@ -477,6 +487,7 @@ class Transition:
             rows.ADDRESSING_ROSTER: self.roster,
             rows.ADDRESSING_OVERHEARD: self.overheard,
             rows.ADDRESSING_ABSENT_FOR_S: self.absent_for_s,
+            rows.ADDRESSING_RUN_ID: self.run_id,
         }
 
 
@@ -609,6 +620,7 @@ def step_voice(
     roster: str | None = None,
     in_flight: bool = False,
     dismissal_confirmed: bool = False,
+    run_id: str | None = None,
 ) -> Step:
     """A `voice` turn arrives. The one question this module exists to answer.
 
@@ -640,6 +652,15 @@ def step_voice(
     while telling them to stop is ordinary English, so the sentence that
     carries both is the NORMAL way to say it, not a rare one. The clause that
     ends the conversation now outranks the clause that starts one.
+
+    **336: THE TURN'S KEY RIDES ON THE TRANSITION THIS TURN CAUSES.**
+    `run_id` is the caller's -- `RunEngine.submit` mints it before the gate --
+    and it is DATA here in exactly the sense `dismissal_confirmed` is: this
+    module learns nothing from it and only puts it where the row can carry
+    it. It reaches the two transitions THIS UTTERANCE causes (the open and
+    the dismissal's close) and NOT the `silence` close below, which the clock
+    caused and this turn merely discovered: a key on that row would credit
+    his turn with a timeout that had already happened.
 
     **ONLY A CONFIRMED ONE WINS.** An unconfirmed candidate still falls
     through to the name, exactly as before: 253 put the engine between a
@@ -691,6 +712,7 @@ def step_voice(
             who=who or state.who,
             admit=True,
             token=token,
+            run_id=run_id,
         )
 
     if token is not None:
@@ -702,6 +724,7 @@ def step_voice(
             token=token,
             chars=chars,
             roster=word,
+            run_id=run_id,
         )
 
     if state.open:
@@ -718,6 +741,7 @@ def step_voice(
                 token=None,
                 chars=chars,
                 roster=word,
+                run_id=run_id,
             )
         #: PAST THE WINDOW. The close is written with `silence` -- the robot
         #: spoke, nobody replied in time -- and THEN this utterance is judged
@@ -734,6 +758,7 @@ def step_voice(
             now=now,
             roster=roster,
             in_flight=False,
+            run_id=run_id,
         )
         return dataclasses.replace(after, transition=shut.transition or after.transition)
 
@@ -1113,6 +1138,7 @@ def _open(
     token: str | None,
     chars: int,
     roster: str | None = None,
+    run_id: str | None = None,
 ) -> Step:
     opened = Addressing(
         state=rows.ADDRESSING_OPEN,
@@ -1142,6 +1168,7 @@ def _open(
             chars=chars,
             roster=roster,
             overheard=state.overheard,
+            run_id=run_id,
         ),
         admit=True,
         why=reason,
@@ -1200,6 +1227,7 @@ def _close(
     admit: bool = True,
     token: str | None = None,
     absent_for_s: float | None = None,
+    run_id: str | None = None,
 ) -> Step:
     """A close KEEPS the overheard count on the row and resets it on the state.
 
@@ -1228,6 +1256,7 @@ def _close(
             roster=roster,
             overheard=state.overheard,
             absent_for_s=absent_for_s,
+            run_id=run_id,
         ),
         admit=admit,
         why=reason,
