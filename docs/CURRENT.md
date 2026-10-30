@@ -106,19 +106,15 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
-   ref, announcement or precheck for a LIGHT diff; FULL's hold applies only to
-   a LIVE window (the amendment: due time in the ref and the local record, a
-   detached receipt arms its own release, one tool owns the ref namespace).
-2. 313: a test's budget is not a wall clock (the crop-cost test reds under two
+1. 313: a test's budget is not a wall clock (the crop-cost test reds under two
    concurrent suites by 0.06%).
-3. 317: the autobiography answers recall on request (`episodic.recall`, ported
+2. 317: the autobiography answers recall on request (`episodic.recall`, ported
    and never called, becomes `recall_memory`'s `day` and `week` legs, ranked
    last; the week chapter written at week close; never in the automatic recall
    block). Ryan's ask, decision 125.
-4. 320: a tool never called has an unverified contract (every registered tool
+3. 320: a tool never called has an unverified contract (every registered tool
    driven once from its own schema against a stub; the roon_volume case).
-5. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
+4. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
    per-channel speed counters; a rule test that every key the body's writer emits
    under an open schema point is shown or dropped on purpose by name).
 
@@ -163,3 +159,9 @@ sleeping command or a detached unit; a brief past 150 calls says so. AUDIT
 ROWS: the publishing box flips every row the restart's span moved, whichever
 box wrote it, in that restart's docs push; a row's status word is derived from
 `git merge-base --is-ancestor <landing> <live tree>`, never remembered.
+THE LANDER (312, d70d89a53): a LIGHT diff lands by `tools/push_gate.sh --land`
+(lint, test, push, verify at origin; no ref, record, precheck or announcement);
+a hold is a LIVE window, read by `tools/push_take.py`. RULED: `push_gate.sh` and
+`push_take.py` are NOT in `SHARED_INFRA`; a change to the lander is certified by
+its own stubbed-entry-point tests (the call list asserted, seen to fail first),
+which a FULL receipt would not exercise any better.
