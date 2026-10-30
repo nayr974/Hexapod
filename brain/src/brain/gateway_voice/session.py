@@ -81,6 +81,7 @@ from ..row_keys import (
     MARKS_STT_SOURCE,
     MARKS_TEXTS_DIFFER,
     SPEAKING_REASON_CANCELLED,
+    SPEAKING_REASON_CLOSED,
     SPEAKING_REASON_DRAINED,
     SPEAKING_REASON_ENQUEUE,
 )
@@ -3008,6 +3009,13 @@ class VoiceSession:
         # TASK 75 PART B.2: a cancelled reply makes no more audio, and its
         # `_finish_turn` may be a whole run terminal away. Taken after the
         # drain so the row cannot say quiet while a lane is still sending.
+        #
+        # BRIEF 327 LOOKED HERE FIRST AND THE EDGE IS NOT HERE. `aclose` calls
+        # `_finish_turn` BEFORE this method, `_finish_turn` takes the falling
+        # edge, and `SpeakingWriter.note`'s change test swallows the second
+        # write -- so the word a closing socket's reply actually gets is
+        # `_finish_turn`'s, and that is where `socket_closed` is written. The
+        # reason this cancel carries is unchanged.
         self._note_speaking(False, SPEAKING_REASON_CANCELLED)
 
     def _stop_sending(self) -> None:
@@ -4268,7 +4276,28 @@ class VoiceSession:
         # TASK 75 PART B.2: the falling edge. Here and not in
         # `_maybe_finish_turn`, because `aclose` and the undriven path reach
         # the end of a reply through this method and not through that one.
-        self._note_speaking(False, SPEAKING_REASON_DRAINED)
+        #
+        # BRIEF 327 CLAUSE 2: **AND BECAUSE `aclose` REACHES IT HERE, THIS IS
+        # WHERE `socket_closed` BELONGS.** `row_keys.SPEAKING_REASON_CLOSED` is
+        # one of the four closed words of the speaking row's `reason` and had NO
+        # WRITER until this brief, so a reply whose socket went away mid-speech
+        # fell under `reply_drained` -- "the reply finished" -- and 326's
+        # consumer OPENED a four-second outcome window on speech nobody heard
+        # the end of. `_cancel_tts`'s `reply_cancelled` never got the chance to
+        # correct it: it runs after this line and `note`'s change test swallows
+        # the second write.
+        #
+        # **THE DISCRIMINATOR IS `self.closed`, WHICH `aclose` SETS BEFORE IT
+        # GETS HERE**, and not a new parameter threaded down from one call site:
+        # a parameter would be a second spelling of the same fact for the eight
+        # other callers to keep in step with, and `closed` IS the fact. It is
+        # also the honest subject -- whatever reason brought the turn to an end,
+        # if this socket has gone away then the reply ended because the socket
+        # ended, which is `mind_loop/speech_outcome.py`'s own "the same thing
+        # from the other side".
+        self._note_speaking(
+            False,
+            SPEAKING_REASON_CLOSED if self.closed else SPEAKING_REASON_DRAINED)
         # TASK 44. Read BEFORE `marks` is taken, because it adds one.
         # TASK 95 (2026-09-25): `self._turn_run_id` ONLY. The fallback to
         # `_audio_run_id` that stood here dated this turn's first sound

@@ -247,6 +247,46 @@ class _Awaiting(NamedTuple):
     posterior: str
 
 
+class _WindowRead:
+    """BRIEF 327 CLAUSE 1: **ONE read of his utterances per act, with ONE start.**
+
+    Before 327 one scored act could produce TWO reads of `turns` bounded on TWO
+    different instants: 158 D2 read from the ACT's `ts` (`decide.py`'s
+    `after_ts=act["ts"]`) while 326's reply branch read from the entry's
+    `from_ts`. For a frame those are the same instant and the two agreed; for a
+    SPOKEN act the act's `ts` is the moment the words were committed, some
+    twenty seconds before the speech ends, so D2 was reading the robot's own
+    talking time -- `no_utterance` every time, never consumed, and
+    `verdict_by: decider` unreachable on exactly the acts 326 built it for.
+
+    **THE START IS THE ENTRY's, BECAUSE THE ENTRY IS WHAT KNOWS IT.** `_Waiting`
+    already carries `from_ts` beside the word the row prints (`window_from`),
+    set together at the one site that opens a window -- so there is nothing to
+    derive here and nothing that can disagree.
+
+    **AND IT IS LAZY, WHICH IS NOT AN OPTIMISATION.** The decider's own contract
+    is that a knob nobody turned on "writes nothing and opens no socket, because
+    a question nobody asked is not a sample"; and a frame scored with no decider
+    wired read `turns` zero times before this brief. An eager read in `score`
+    would add a store read to both of those paths. So the read happens at the
+    first consumer that asks for it, at most once, and both consumers get the
+    same pair -- including the DENOMINATOR, because `""` from "he said nothing"
+    and `""` from "this read is blind" are the same value and mean opposite
+    things.
+    """
+
+    __slots__ = ("_read", "_got")
+
+    def __init__(self, read: Callable[[], tuple[str, int]]) -> None:
+        self._read = read
+        self._got: tuple[str, int] | None = None
+
+    def __call__(self) -> tuple[str, int]:
+        if self._got is None:
+            self._got = self._read()
+        return self._got
+
+
 def _deferred_count(decider: Any) -> int:
     """The decider's own `deferred` fallback count, or 0 if it keeps none.
 
@@ -384,6 +424,14 @@ class Answerer:
         #: unwired edge reads exactly like a robot that never speaks.
         self.speech_end_opened = 0
         self.speech_end_withdrawn = 0
+        #: BRIEF 327 CLAUSE 3: the SOCKET's own word, counted apart from the
+        #: barge's. `reply_cancelled` and `socket_closed` are withdrawn for the
+        #: same reason -- no sound reached him -- and they are two different
+        #: faults: the first is him interrupting, the second is the gateway
+        #: losing its socket mid-reply. One counter for both would make a day of
+        #: dropped sockets read as a day of barge-ins, so the two are DISJOINT
+        #: and a reader who wants "withdrawn at all" adds them.
+        self.speech_end_closed = 0
         self.speech_end_abandoned = 0
         #: Verdicts a voice turn of HIS decided (326 clause 3).
         self.verdict_by_reply = 0
@@ -646,9 +694,32 @@ class Answerer:
 
     def _open_at_speech_end(self, act: dict[str, Any], posterior: str, *,
                             reason: str) -> bool:
-        """Open the window NOW, or withdraw it. Under `note_speech_end`'s rules."""
-        from ..row_keys import SPEAKING_REASON_CANCELLED
+        """Open the window NOW, or withdraw it. Under `note_speech_end`'s rules.
 
+        **BRIEF 327 CLAUSE 2: `socket_closed` WITHDRAWS EXACTLY AS
+        `reply_cancelled` DOES, AND IT IS A SECOND WORD AND NOT A SECOND
+        RULE.** The bargain is the one 326 struck: a reply nobody heard is not
+        evidence about how he received it, so it earns no row. The two words
+        differ only in whose fault the silence was -- his barge, or this
+        gateway losing the socket mid-reply (`session.aclose`) -- and that
+        difference is kept in the COUNTERS and not in the behaviour.
+
+        Of `row_keys`' four closed `SPEAKING_REASON_*` words, `clause_enqueued`
+        is the RISING edge and never reaches here, `reply_drained` opens the
+        window, and the other two withdraw. Before 327 the fourth had no writer
+        at all, and the brief's premise about what a dropped socket arrived here
+        spelled was wrong in the direction that matters: it was NOT
+        `reply_cancelled` (that write happens in `_cancel_tts`, which `aclose`
+        reaches after `_finish_turn`, and `SpeakingWriter.note`'s change test
+        swallows the second edge). It was `reply_drained` -- so a reply whose
+        socket died mid-speech OPENED a four-second window and earned a row
+        scored on an answer to speech nobody heard the end of.
+        """
+        from ..row_keys import SPEAKING_REASON_CANCELLED, SPEAKING_REASON_CLOSED
+
+        if reason == SPEAKING_REASON_CLOSED:
+            self.speech_end_closed += 1
+            return False
         if reason == SPEAKING_REASON_CANCELLED:
             self.speech_end_withdrawn += 1
             return False
@@ -709,6 +780,13 @@ class Answerer:
                 else attentive.get(who)
             verdict = verdict_for(attentive_after=level)
             verdict_by = rows.OUTCOME_BY_LEVEL
+            #: BRIEF 327 CLAUSE 1: the window THIS ENTRY is being scored on,
+            #: read at most once and handed to both consumers. See
+            #: `_WindowRead`: the start is `entry.from_ts` -- the speech-end
+            #: instant for a spoken act, the act's own `ts` for a frame -- so
+            #: 158 D2 and the reply branch can no longer be looking at two
+            #: different four-second windows for one act.
+            window = _WindowRead(lambda e=entry: self._utterances(e))
             if decider is not None:
                 #: **TASK 166: THE DECIDER'S CALL IS OFF THE LOOP, SO ITS
                 #: ANSWER CAN ARRIVE ON A LATER TICK -- AND THIS ACT HAS TO
@@ -742,7 +820,7 @@ class Answerer:
                     verdict = decider.verdict(
                         act, live_verdict=verdict,
                         window_s=rows.OUTCOME_WINDOW_S, at=self._wall(),
-                        session_id=self._session_id)
+                        session_id=self._session_id, window=window)
                 except Exception:  # noqa: BLE001 - an opinion never costs a row
                     log.warning("bid: the response decider raised", exc_info=True)
                     verdict = verdict_for(attentive_after=level)
@@ -812,7 +890,7 @@ class Answerer:
             #: them the population.
             if (entry.window_from == rows.OUTCOME_FROM_SPEECH_END
                     and verdict_by == rows.OUTCOME_BY_LEVEL
-                    and self._replied_in(entry)):
+                    and self._replied_in(window)):
                 verdict = rows.OUTCOME_POSITIVE
                 verdict_by = rows.OUTCOME_BY_REPLY
                 self.verdict_by_reply += 1
@@ -839,8 +917,8 @@ class Answerer:
         self._pending.extend(held)
         return written
 
-    def _replied_in(self, entry: _Waiting) -> bool:
-        """BRIEF 326: did a voice turn of HIS land inside this window?
+    def _utterances(self, entry: _Waiting) -> tuple[str, int]:
+        """THE one read of his turns inside this entry's window, and its denominator.
 
         **THE POPULATION IS THE RULE'S AND THE READER IS THE ONE THAT EXISTS.**
         `decide.first_utterance_in_window` is already the tree's reader of this
@@ -851,29 +929,46 @@ class Answerer:
         it again here would be a second population for one question, which is
         the fault that module's own docstring was written about.
 
-        **IT RETURNS THE DENOMINATOR AND THE ZERO IS READ WITH IT.** `""` from
-        "he said nothing" and `""` from "this read is blind" are the same value
-        and mean opposite things: a blind read is NOT a silent window, so it
-        falls through to the level exactly as the pre-326 code did.
+        **THE START IS THE ENTRY's `from_ts` AND NOTHING ELSE** (brief 327): the
+        instant the window opened, which for a spoken act is the end of the
+        speech and for a frame is the act's own `ts`. `_Waiting` set the word and
+        the instant together, so neither this nor D2 computes one.
 
         **THE SESSION IS THE ANSWERER'S**, which owns it (`app.py` passes
         `cfg.session_id`), for the reason the response decider gives at its own
         read: a second copy would be a second source of truth for the one field
         that decides whose turns are counted, and an unfiltered population is
-        this repository's oldest fault. With no session id this returns False --
-        a box that cannot say whose turn it is does not get to call it a reply.
+        this repository's oldest fault. With no session id this returns a BLIND
+        read -- `("", 0)` -- and not a silent window: a box that cannot say
+        whose turn it is does not get to call anything a reply, and it does not
+        get to tell the engine he said nothing either.
         """
         if not self._session_id or not entry.from_ts:
-            return False
+            return "", 0
         try:
             from .decide import first_utterance_in_window
 
-            utterance, seen = first_utterance_in_window(
+            return first_utterance_in_window(
                 self._store, session_id=self._session_id,
                 after_ts=entry.from_ts, window_s=rows.OUTCOME_WINDOW_S)
-        except Exception:  # noqa: BLE001 - an unreadable store is not a reply
+        except Exception:  # noqa: BLE001 - an unreadable store is a blind read
             log.warning("bid: the window's turns could not be read", exc_info=True)
-            return False
+            return "", 0
+
+    def _replied_in(self, window: _WindowRead) -> bool:
+        """BRIEF 326: did a voice turn of HIS land inside this window?
+
+        **BRIEF 327: THE READ IS NO LONGER TAKEN HERE**, it is asked for. The
+        population, the reader and the session are all `_utterances`'s now, and
+        the pair this receives is the SAME pair 158 D2 was handed -- one read of
+        his turns per act, from one start. What is left here is the predicate.
+
+        **IT READS THE DENOMINATOR WITH THE ZERO.** `""` from "he said nothing"
+        and `""` from "this read is blind" are the same value and mean opposite
+        things: a blind read is NOT a silent window, so it falls through to the
+        level exactly as the pre-326 code did.
+        """
+        utterance, seen = window()
         #: `bool(seen)` IS BELT AND BRACE AND THE SWEEP SAYS SO: a non-empty
         #: utterance implies a non-zero denominator, so dropping it changes no
         #: answer (mutation M15 found no arm). It stays because the pair is the
@@ -999,6 +1094,12 @@ class Answerer:
                 "awaiting": len(self._awaiting),
                 "speech_end_opened": self.speech_end_opened,
                 "speech_end_withdrawn": self.speech_end_withdrawn,
+                #: BRIEF 327 CLAUSE 3: beside `withdrawn` and DISJOINT from it.
+                #: `withdrawn` is his barge (`reply_cancelled`); this is the
+                #: gateway losing the socket mid-reply (`socket_closed`, whose
+                #: writer this brief added). Both withdrew and neither wrote a
+                #: row, and a day of one reads nothing like a day of the other.
+                "speech_end_closed": self.speech_end_closed,
                 "speech_end_abandoned": self.speech_end_abandoned,
                 "verdict_by_reply": self.verdict_by_reply}
 

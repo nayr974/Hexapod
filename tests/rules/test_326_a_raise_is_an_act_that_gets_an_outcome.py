@@ -199,13 +199,22 @@ class Rig:
         return out
 
     def raise_once(self, said: str, *, origin: str = "loom",
-                   rung: int = rows.RUNG_WORDS) -> dict:
-        engine = _SubmitEngine(self.store, said)
+                   rung: int = rows.RUNG_WORDS, now: float = BASE_WALL,
+                   run_id: str = RUN) -> dict:
+        """BRIEF 327: `now` and `run_id` are OPTIONAL and default to 326's.
+
+        Every arm in this file passes neither, so their acts are stamped and
+        keyed exactly as they were. 327 needs an act whose `ts` is a known
+        distance BEHIND the store's own clock -- the whole of its clause 1 is
+        that the decider stopped reading from that instant -- and an act keyed
+        to the run a real gateway socket is speaking.
+        """
+        engine = _SubmitEngine(self.store, said, run_id=run_id)
         out = asyncio.run(perform_mod.perform(
             self.decision(rung=rung, origin=origin), store=self.store,
             engine=engine, answerer=self.answerer, speech_enabled=True,
             tts_ok=lambda: True, session_id=SESSION, opening=None,
-            now=BASE_WALL))
+            now=now))
         assert out.get("act") is not None, out
         return out
 
@@ -648,16 +657,25 @@ def test_NO_TURN_AND_AN_INATTENTIVE_LEVEL_SCORES_AS_TODAY_BY_LEVEL(store):
 class _Decider:
     """158 D2's `ResponseDecider` contract, as `score` reads it: one method and
     the two COUNTERS the answerer reads rather than re-deriving (`fallbacks` for
-    the deferral, `consumed` for "the engine's answer was the one written")."""
+    the deferral, `consumed` for "the engine's answer was the one written").
+
+    BRIEF 327: `window` is the fifth keyword and it is taken, not ignored --
+    this double READS it, so the arms below also prove the one read reaches
+    whatever `score` hands it. A double that dropped the keyword would pass the
+    level above and say nothing about the level below.
+    """
 
     def __init__(self, answer: str | None):
         self.answer = answer
         self.fallbacks: dict[str, int] = {}
         self.consumed = 0
         self.asked: list[dict] = []
+        self.windows: list[tuple[str, int]] = []
 
-    def verdict(self, act, *, live_verdict, window_s, at, session_id):
+    def verdict(self, act, *, live_verdict, window_s, at, session_id, window=None):
         self.asked.append(dict(act))
+        if window is not None:
+            self.windows.append(window())
         if self.answer is None:
             return live_verdict
         self.consumed += 1

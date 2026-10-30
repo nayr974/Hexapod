@@ -56,7 +56,7 @@ deliberately left out.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -664,7 +664,8 @@ class ResponseDecider:
                           DEFAULT_MIN_P[RESPONSE.kind])
 
     def verdict(self, act: Mapping[str, Any], *, live_verdict: str,
-               window_s: float, at: float, session_id: str) -> str:
+               window_s: float, at: float, session_id: str,
+               window: Callable[[], tuple[str, int]] | None = None) -> str:
         """The verdict to write: the engine's where it decided, else the writer's.
 
         ONE RETURN VALUE and the row written inside, because the outcome writer's
@@ -672,6 +673,23 @@ class ResponseDecider:
         remember to close. The live verdict is returned unchanged on every path
         that does not consume -- the knob off (no row either), no utterance, a
         blind read, a failure, an answer under the floor.
+
+        **BRIEF 327 CLAUSE 1: `window` IS THE READ, AND IT IS THE OUTCOME
+        WINDOW'S OWN.** This method used to read `turns` from the ACT's `ts`.
+        For a frame that is the instant the act happened and the right bound;
+        for a SPOKEN act it is the moment the words were committed, some twenty
+        seconds before the robot stopped talking, while the outcome window 326
+        opens starts at the speech's END. So D2 was asked about four seconds of
+        the robot's own speech, counted `no_utterance`, and never consumed --
+        `verdict_by: decider` was reachable for a glance and effectively never
+        for a remark, which is a dead top rung on the acts the precedence was
+        built for.
+
+        `Answerer.score` now passes the window it is scoring (`_WindowRead` over
+        `entry.from_ts`), so the start is the entry's and the read is made ONCE
+        per act and shared with the reply branch. The fallback below is the
+        pre-327 bound and is reached only by a caller that passes no window: it
+        keeps this class usable on its own and it is NOT the production path.
         """
         if not self.on():
             return live_verdict
@@ -681,9 +699,12 @@ class ResponseDecider:
         #: that decides whose turns are read -- and an unfiltered or wrongly
         #: filtered population is this repository's oldest fault (the bench
         #: sessions pooled with Ryan's).
-        utterance, seen = first_utterance_in_window(
-            self._store, session_id=session_id,
-            after_ts=str(act.get("ts") or ""), window_s=window_s)
+        if window is not None:
+            utterance, seen = window()
+        else:
+            utterance, seen = first_utterance_in_window(
+                self._store, session_id=session_id,
+                after_ts=str(act.get("ts") or ""), window_s=window_s)
         if seen == 0:
             #: A BLIND READ, NOT A SILENT WINDOW. No row: there is no sample here
             #: and a fallback row would say the engine was asked when it was not.
