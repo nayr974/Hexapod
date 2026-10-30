@@ -207,15 +207,25 @@ import asyncio
 import contextlib
 import datetime as _dt
 import hashlib
+import json
 import logging
+import os
+import re
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from ..row_keys import CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT, EVENT
+from ..row_keys import (
+    CAMERA_HEAL_DECIDED_EVENT,
+    CAMERA_HEAL_OUTCOME_EVENT,
+    DAEMON_STOPPED_APP_EVENT,
+    EVENT,
+)
 from . import v2
 
 log = logging.getLogger(__name__)
@@ -350,6 +360,81 @@ FETCH_TIMEOUT_S = 3.0
 #: assumed.
 AFTER_SETTLE_S = 45.0
 
+#: BRIEF 322's `/status` URL, the shell's own status route on the same port as
+#: the camera. The app's start stamp lives nowhere else: `camera/latest.jpg`'s
+#: headers carry `X-Body-Uptime-S`, but a camera that never served has no
+#: header to read it off, which is the whole fault.
+DEFAULT_STATUS_URL = "http://192.168.88.2:8765/status"
+
+#: BRIEF 322: HOW LONG A STARTED APP MAY SERVE NOTHING BEFORE IT IS A FAULT.
+#: 15.0 s, and it is PERCEPTION'S OWN FIGURE for the same question on the same
+#: route (`perception/src/perception/ingest_head.py`'s `DARK_AFTER_S`): the
+#: interval past which a camera that answers nothing is `dark` rather than
+#: between frames. It is mirrored here rather than imported because `brain`
+#: must not import `perception`, and
+#: `tests/rules/test_camera_heal.py::test_the_never_started_bound_is_
+#: perceptions_own_dark_bound` holds the two equal.
+#:
+#: AND IT IS NOT THE WHOLE FLOOR, WHICH MATTERS BECAUSE THE DEVICE TAKES
+#: LONGER THAN THIS TO OPEN. The shell's camera reopen measured ~29 s (results
+#: 37 C.9, the figure `AFTER_SETTLE_S` is sized from), so a decision taken at
+#: 15 s of uptime would be a decision taken on an app still opening its
+#: camera. It cannot be: `consecutive_required` observations are required for
+#: any decision, which at the shipped constants puts the earliest possible
+#: `never_started` decision at `DARK_AFTER_S + 2 * (WATCH_PERIOD_S +
+#: PAIR_GAP_S)` = 77 s of app uptime, comfortably past the open.
+#: `test_the_never_started_floor_clears_the_cameras_own_device_open` is that
+#: arithmetic as a guard, so neither constant can be lowered into the open
+#: window without a red that explains itself.
+DARK_AFTER_S = 15.0
+
+#: The measured device open, here only so the guard above has its subject as a
+#: number rather than as prose (results 37 C.9).
+DEVICE_OPEN_S = 29.0
+
+#: BRIEF 322: THE WINDOW A DAEMON-SIDE APP STOP IS MATCHED AGAINST OUR OWN
+#: POSTS IN. The daemon writes `Stopping app <name>` at `manager.py:311`, which
+#: is the statement immediately after the route accepts the POST, so the honest
+#: gap is one HTTP round trip on this link -- RTT p50 21 ms, one 1.04 s outlier
+#: in 1,800 requests (results 15 E.2).
+#:
+#: 30 s IS THEREFORE DELIBERATELY GENEROUS, AND THE ASYMMETRY IS THE REASON. A
+#: window too tight files one of OUR stops as the daemon's, and that row's
+#: whole purpose is to say "this outage was not ours" -- a false one is the
+#: attribution error this row exists to prevent, pointed the other way. A
+#: window too loose only ever misses a daemon stop that happened inside half a
+#: minute of a stop of ours, which is the one case a reader can resolve from
+#: the `outcome` row sitting beside it. 30 s is also past the daemon's own 20 s
+#: `asyncio.wait_for` stop budget (`manager.py:329`), so a line written late in
+#: a slow stop of ours is still ours.
+POST_MATCH_S = 30.0
+
+#: The unit whose journal carries those lines, and the lookback one scan reads.
+#: `journalctl -u reachy-mini-daemon.service -o short-iso`, which is the
+#: read-only form every bench measurement of the Pi has used
+#: (`bench/10/pi_summary.py:35`, `bench/26/.../measure.md:7`).
+DAEMON_UNIT = "reachy-mini-daemon.service"
+#: How often the journal is read, and how far back one read looks. The period
+#: is ten watch periods: an app stop is a once-in-weeks event and the row is
+#: for the RECORD, not for an alarm, so it is read at a tenth of the camera's
+#: pace. The lookback is six periods, so a scan that fails or a brain that
+#: restarts cannot lose a stop between two reads; the dedup below is what makes
+#: the overlap free.
+DAEMON_LOG_PERIOD_S = 300.0
+DAEMON_LOG_LOOKBACK_S = 1800.0
+
+#: BRIEF 322's ROOT RUNG: THE TWO NAMES, WITH **NO CODE DEFAULT**. A key path
+#: or a `user@host` comes from the environment with no code default (CLAUDE.md,
+#: incident 162) so that a box without the grant cannot fire by inheriting one.
+#: With either absent the rung is UNAVAILABLE, no argv is built, and the row
+#: says which name was missing.
+ROOT_SSH_KEY_ENV = "BRAIN_PI_SSH_KEY"
+ROOT_SSH_TARGET_ENV = "BRAIN_PI_SSH_TARGET"
+#: The one root command, spelled as CLAUDE.md spells it: "gx10-1's way back is
+#: the app stop/start route, then ONE root command (`sudo -n systemctl restart
+#: reachy-mini-daemon`) from its own Pi login; no other `sudo` by any route."
+ROOT_SYSTEMCTL = "sudo -n systemctl restart reachy-mini-daemon"
+
 #: `ledger.source`, the same `gateway` every other `body.*` row this process
 #: writes wears; the argument is in `brain/row_keys.py` above
 #: `BODY_POSE_EVENT`.
@@ -366,6 +451,16 @@ READING_NOT_HEALED = "not_healed"
 READING_CEILING = "ceiling"
 READING_WEDGED = "wedged"
 READING_BLIND = "blind"
+#: BRIEF 322's two new readings, and each is a fault the ladder CLIMBS rather
+#: than a state it reports. `never_started` is a camera that has served no
+#: frame since the app's own start -- 2026-10-30, body 0.8.11 running 193 s
+#: with motion clean and `jpeg_sink`/`lores_sink` at 0 frames for the app's
+#: whole life -- which the `frozen` detector cannot see, because freezing
+#: requires a frame to freeze ON. `daemon_wedged` is the daemon's own lock
+#: stuck with the two 400s contradicting each other; it outranks everything
+#: for the reason `wedged` always did.
+READING_NEVER_STARTED = "never_started"
+READING_DAEMON_WEDGED = "daemon_wedged"
 
 #: `decided.reason`. One query separates the heals from the refusals and the
 #: refusals from each other.
@@ -374,6 +469,48 @@ REASON_DISARMED = "disarmed"
 REASON_REFUSED_INTERVAL = "refused_min_interval"
 REASON_REFUSED_CEILING = "refused_ceiling"
 REASON_REFUSED_WEDGED = "refused_wedged"
+#: BRIEF 322. `never_started` sits beside `frozen` as a FAULT reason -- the
+#: reason a heal was chosen -- and `daemon_wedged` beside `refused_wedged` as a
+#: refusal, told apart from it by its EVIDENCE (the two 400s against a status
+#: stuck at "stopping"); both end at the same lever and a reader asking which
+#: of the two the robot has seen needs them separable in one query.
+REASON_NEVER_STARTED = "never_started"
+REASON_DAEMON_WEDGED = "daemon_wedged"
+
+#: THE FAULT KINDS THE LADDER CLIMBS FOR, as the field `Observation.fault`
+#: carries. Closed: a `None` fault is "nothing to decide", and these two are
+#: MUTUALLY EXCLUSIVE BY CONSTRUCTION -- `frozen` requires two served frames
+#: to compare and `never_started` requires that none was served at all -- so no
+#: observation can be both and no third value can arrive without this tuple
+#: moving.
+FAULT_FROZEN = "frozen"
+FAULT_NEVER_STARTED = "never_started"
+FAULTS: tuple[str, ...] = (FAULT_FROZEN, FAULT_NEVER_STARTED)
+
+#: `decided.rung` / `outcome.rung`: WHICH LEVER THE DECISION REACHED FOR. The
+#: app rungs are the two-call way back this module has always taken; the root
+#: rung is the daemon PROCESS, the one lever past them, and it is the only one
+#: that can clear a wedged daemon. A wedge goes STRAIGHT to the root rung
+#: because the app rungs are the thing that is broken: `pi-daemon.md` 1.2
+#: enumerates all four API calls and not one of them recovers it.
+RUNG_APP = "app"
+RUNG_ROOT = "root"
+
+#: `outcome.reason` for a root rung that did NOT run, and the two are told
+#: apart because their cures are different people. `root_unavailable` is this
+#: box lacking the grant -- one of the two environment names is absent, so no
+#: argv was built and the cure is a line in the unit's env file.
+#: `root_held` is the classifier refusing a command it is not allowed to issue:
+#: the lever was REACHED, the argv exists, and the cure is the person who holds
+#: it. CLAUDE.md: the one root command comes from gx10-1's own Pi login and no
+#: other `sudo` by any route; a worker's own permission refusal is answered by
+#: Ryan in that session.
+ROOT_UNAVAILABLE = "root_unavailable"
+ROOT_HELD = "root_held"
+#: WHO HOLDS IT, on the row. Written out rather than left to a reader's
+#: inference, because the whole point of rowing a refusal is that the record
+#: shows the lever was reached and whose it is.
+ROOT_HOLDER = "Ryan, in gx10-1's own session"
 
 #: `decided.run_row`. THE CHANGE-OF-REASON RULE'S TWO ROW SHAPES, and the
 #: reason there are two of them rather than one.
@@ -532,6 +669,122 @@ def probe_camera(
 
 
 @dataclass(frozen=True)
+class AppStatus:
+    """BRIEF 322: the shell's own `/status`, read for the APP's start stamp.
+
+    THREE FIELDS AND A READING INSTANT, and every one of them is a quantity
+    measured ON THE PI. `uptime_s` is the shell clock's own
+    `max(0.0, mono() - started_mono)` -- "since the PROCESS started", contract
+    3.10, `body/src/body/shell/clock.py:103-105` -- so it never crosses the two
+    boxes' clocks, exactly as `X-Frame-Age-Ms` never does. `frames_seen` is the
+    frame source's counter since the app constructed it
+    (`body/src/body/shell/framesource.py:300,351`), so it answers "has this
+    camera ever served, in THIS app's life" with no inference. `app` is
+    `$.app`, read by the same rule `perception/camera_recovery.py:_shell_app`
+    reads it by: None is ABSENT and nothing falls back to a name.
+
+    SHAPE READ OFF THE LIVE ROBOT 2026-10-30 (GET
+    `http://192.168.88.2:8765/status`, body 0.8.11): `app` "body", `clock`
+    `{"uptime_s": 4609.358, "mono_s": 4640.375895, "wall_clock_synced": true,
+    ...}`, `camera` `{"frames_seen": 69207, "seq": 69207, "age_ms": 48.929,
+    ...}`.
+
+    EVERY FIELD IS OPTIONAL AND `None` MEANS ABSENT. A `/status` that did not
+    answer, or answered without a key, is a missing READING and never a zero --
+    a `frames_seen` of 0 and a `frames_seen` that could not be read are
+    opposite facts, and the first is the whole fault this reader exists for.
+    """
+
+    at: float
+    status: int | None
+    app: str | None = None
+    uptime_s: float | None = None
+    frames_seen: int | None = None
+    error: str | None = None
+
+    @property
+    def answered(self) -> bool:
+        """200, and the app's own start stamp readable off it."""
+        return self.status == 200 and self.uptime_s is not None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "status": self.status,
+            "app": self.app,
+            "uptime_s": None if self.uptime_s is None else round(self.uptime_s, 3),
+            "frames_seen": self.frames_seen,
+            "error": self.error,
+        }
+
+
+def _status_url_for(camera_url: str) -> str:
+    """`/status` on the shell that serves this camera URL.
+
+    DERIVED, NOT A SECOND CONSTANT. The camera route and the status route are
+    the same server on the same port (`body/src/body/shell/httpapi.py`'s four
+    routes, and the live `/status`'s own `http.routes` lists both), so the one
+    URL a caller gives fixes the other. A watcher built against a fake robot on
+    an ephemeral loopback port must not silently probe the real Pi's clock, and
+    a default constant is exactly how it would.
+    """
+    base = camera_url.split("/camera/", 1)[0] if "/camera/" in camera_url else (
+        camera_url.rstrip("/").rsplit("/", 1)[0])
+    return base.rstrip("/") + "/status"
+
+
+def _node_number(node: Any, key: str) -> float | None:
+    if not isinstance(node, dict):
+        return None
+    raw = node.get(key)
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def probe_app_status(
+    url: str = DEFAULT_STATUS_URL,
+    *,
+    timeout_s: float = FETCH_TIMEOUT_S,
+    clock: Callable[[], float] = time.monotonic,
+    opener: Callable[..., Any] = urllib.request.urlopen,
+) -> AppStatus:
+    """One GET of the shell's `/status`. Never raises.
+
+    The same `urllib` path, timeout and never-raises contract as
+    `probe_camera`: an unreachable shell is a RESULT, and the result is an
+    `AppStatus` whose every field is None, which `answered` reports as false.
+    """
+    at = clock()
+    request = urllib.request.Request(url, method="GET")  # noqa: S310 -- http to the robot
+    try:
+        with opener(request, timeout=timeout_s) as response:  # noqa: S310
+            raw = response.read()
+            status = response.status
+    except urllib.error.HTTPError as exc:
+        return AppStatus(at=at, status=exc.code, error=f"HTTPError {exc.code}")
+    except Exception as exc:  # noqa: BLE001 -- an unreachable shell is a result
+        return AppStatus(at=at, status=None, error=f"{type(exc).__name__}: {exc}")
+    try:
+        node = json.loads(raw.decode("utf-8", "replace"))
+    except ValueError as exc:
+        return AppStatus(at=at, status=status, error=f"not JSON: {exc}")
+    if not isinstance(node, dict):
+        return AppStatus(at=at, status=status, error="not a JSON object")
+    app = node.get("app")
+    frames = _node_number(node.get("camera"), "frames_seen")
+    return AppStatus(
+        at=at,
+        status=status,
+        app=(None if app is None or not str(app).strip() else str(app).strip()),
+        uptime_s=_node_number(node.get("clock"), "uptime_s"),
+        frames_seen=None if frames is None else int(frames),
+    )
+
+
+@dataclass(frozen=True)
 class Observation:
     """One pair of fetches and the verdict of the two independent signals."""
 
@@ -543,6 +796,16 @@ class Observation:
     #: The two bodies are byte-identical.
     confirmed: bool
     why: str
+    #: BRIEF 322: WHICH FAULT THIS OBSERVATION IS, one of `FAULTS` or None for
+    #: "nothing to decide". It is a FIELD and not a second property beside
+    #: `frozen` because the ladder now climbs for two different faults and the
+    #: decision has to carry which: a `decided` row whose reason is derived
+    #: from a property would make the two indistinguishable in the one query
+    #: that asks "what has this camera been doing".
+    fault: str | None = None
+    #: The `/status` reading the `never_started` verdict rests on, or None when
+    #: `/status` was not consulted (a served frame answers the question).
+    app: AppStatus | None = None
 
     @property
     def frozen(self) -> bool:
@@ -553,6 +816,201 @@ class Observation:
     def blind(self) -> bool:
         """Neither signal is readable: not frozen, and not this heal's fault."""
         return not (self.first.served and self.second.served)
+
+
+def _with_fault(obs: Observation, fault: str | None, *,
+               app: AppStatus | None = None, why: str | None = None
+               ) -> Observation:
+    """The same observation with its fault and its `/status` reading attached.
+
+    `Observation` is frozen on purpose -- it is the record of one pair of
+    fetches -- so the classification is a REPLACEMENT and not a mutation, which
+    keeps "what was observed" and "what it was called" one object with one
+    writer.
+    """
+    return replace(obs, fault=fault, app=app,
+                   why=obs.why if why is None else why)
+
+
+# ------------------------------------- the root rung, and the journal it reads
+
+
+def under_test() -> bool:
+    """Is this process a test run? Deliberately generous, deliberately unliftable.
+
+    The same three signals, for the same reason, as
+    `perception/src/perception/ingest_head.py:under_test`: `PYTEST_CURRENT_TEST`,
+    `pytest` imported into this interpreter at all, or an argv[0] that is a
+    pytest entry point. No environment variable turns it off.
+
+    SPELLED HERE AND NOT IMPORTED because `brain` must not import `perception`.
+    `tests/rules/test_camera_heal.py::test_the_two_under_test_gates_agree`
+    drives both functions rather than comparing two bodies.
+    """
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return True
+    if "pytest" in sys.modules:
+        return True
+    return os.path.basename(sys.argv[0] or "") in {
+        "pytest", "py.test", "_jb_pytest_runner.py"}
+
+
+def root_argv(env: Any = None) -> tuple[str, ...] | None:
+    """The root rung's one command, or None when this box has no grant.
+
+    `None` IS A READING AND NOT A FAILURE: neither name has a code default
+    (CLAUDE.md, incident 162), so a box that was never granted the Pi login
+    builds no argv and the rung reports `root_unavailable` with the missing
+    name on the row. Nothing here falls back to a host, a user or a key.
+    """
+    env = os.environ if env is None else env
+    key = (env.get(ROOT_SSH_KEY_ENV) or "").strip()
+    target = (env.get(ROOT_SSH_TARGET_ENV) or "").strip()
+    if not key or not target:
+        return None
+    return ("ssh", "-o", "BatchMode=yes", "-i", key, target, ROOT_SYSTEMCTL)
+
+
+def hold_root_command(argv: tuple[str, ...] | None) -> dict[str, Any]:
+    """THE DEFAULT CLASSIFIER FOR THE ROOT RUNG, AND IT REFUSES.
+
+    THIS IS THE SHIPPED BEHAVIOUR, NOT A STUB. The root command is the one
+    `sudo` CLAUDE.md permits on this robot and it is NOT the brain's to issue:
+    *"gx10-1's way back is the app stop/start route, then ONE root command
+    (`sudo -n systemctl restart reachy-mini-daemon`) from its own Pi login; no
+    other `sudo` by any route"*, and a worker's own permission refusal is
+    answered by Ryan in that session. It was answered that way on 2026-10-30:
+    both this box's classifier and brief 319's agent refused the command, Ryan
+    ran it himself at about 07:40Z, it returned *"Job for
+    reachy-mini-daemon.service canceled"*, the Pi dropped off the network and
+    he power-cycled it at 07:45Z.
+
+    SO WHAT THE RUNG PRODUCES IS A ROW, AND THE ROW IS THE POINT. The refusal
+    is written as the outcome row's `reason` with `holder` beside it, so the
+    record shows the lever was REACHED and whose it is -- which is the one
+    thing a CRITICAL log line left to be inferred, and the thing nobody could
+    reconstruct this morning without reading two sessions.
+
+    A caller with the grant and a decision to spend it injects its own `root`;
+    this signature is what it must match.
+    """
+    return {
+        "ok": False,
+        "refused": True,
+        "reason": ROOT_UNAVAILABLE if argv is None else ROOT_HELD,
+        "holder": None if argv is None else ROOT_HOLDER,
+        "why": (
+            f"{ROOT_SSH_KEY_ENV} or {ROOT_SSH_TARGET_ENV} is absent, so no "
+            "root command was built: this box has no Pi login to run it from"
+            if argv is None else
+            f"the root command ({ROOT_SYSTEMCTL}) is the one `sudo` this robot "
+            f"permits and it is not the brain's to issue; it is {ROOT_HOLDER}'s"
+        ),
+    }
+
+
+def run_root_command(argv: tuple[str, ...], timeout_s: float = 60.0
+                     ) -> dict[str, Any]:
+    """Run the root command. `(ok, returncode, text)` on a dict. Never raises.
+
+    **A TEST CAN NEVER REACH THE REAL PI THROUGH THIS FUNCTION**, and the
+    refusal is here rather than in `tests/conftest.py` because that file's
+    outbound-socket guard says in its own text that it is this interpreter's
+    only and does not reach a subprocess. Being under pytest blocks it
+    unconditionally and no environment variable lifts it; a test that drives
+    the root rung injects its own `root`.
+
+    NOT WIRED AS THE DEFAULT. `hold_root_command` is, for the reason written on
+    it. This exists so that the day Ryan grants the box the lever, what gets
+    wired is a function that was written and read, and not one invented in the
+    minute the robot is down.
+    """
+    if under_test():
+        raise RuntimeError(
+            "this is a test run (pytest); the root command is never spawned "
+            "from one, and no environment variable lifts this. A test drives "
+            "the root rung through an injected `root`.")
+    try:
+        #: A LIST, NEVER A SHELL, and `shell=` is not passed.
+        done = subprocess.run(  # noqa: S603 -- an argv built from two env names
+            list(argv), capture_output=True, text=True, timeout=timeout_s,
+            check=False)
+    except Exception as exc:  # noqa: BLE001 -- a spawn that failed is a result
+        return {"ok": False, "refused": False, "reason": ROOT_HELD,
+                "holder": ROOT_HOLDER, "why": f"{type(exc).__name__}: {exc}"}
+    text = ((done.stdout or "") + (done.stderr or "")).strip()[:500]
+    return {"ok": done.returncode == 0, "refused": False,
+            "returncode": done.returncode, "why": text or None,
+            "reason": None if done.returncode == 0 else ROOT_HELD,
+            "holder": None if done.returncode == 0 else ROOT_HOLDER}
+
+
+#: `journalctl -o short-iso`'s leading stamp, and then the daemon's own
+#: sentence. THE STAMP IS PARSED, NEVER GREPPED AND NEVER TAKEN BY OFFSET: the
+#: line's shape is `2026-10-30T06:52:25+0000 reachy-mini ...[pid]: Stopping app
+#: body`, and a line whose leading field does not parse as a time is not a
+#: dated event and is skipped rather than filed under the scan's own clock.
+#:
+#: `Stopping app <name>` IS THE DAEMON'S OWN LINE, at `manager.py:311` --
+#: `docs/rules/pi-daemon.md` section 2 item 5 reads the same journal for the
+#: same string. It is written on every stop, ours and the daemon's alike, which
+#: is exactly why the discriminator is the JOIN against our POSTs and never a
+#: word on the line itself.
+_JOURNAL_LINE = re.compile(
+    r"^(?P<ts>\S+)\s+.*?Stopping app\s+(?P<app>[^\s,;]+)", re.IGNORECASE)
+
+
+def parse_daemon_stops(text: str) -> list[dict[str, Any]]:
+    """Every `Stopping app <name>` line, as `{at: epoch, app, line}`.
+
+    `at` IS AN EPOCH FLOAT from the line's own parsed stamp, so the window the
+    caller matches against our POSTs is measured in the same units on both
+    sides. A stamp with no timezone is read as UTC, which is what
+    `-o short-iso` gives on a box whose journal is UTC; the Pi runs BST and
+    `short-iso` carries `+0100` explicitly, so the offset is never assumed.
+    """
+    out: list[dict[str, Any]] = []
+    for line in text.splitlines():
+        match = _JOURNAL_LINE.match(line.strip())
+        if match is None:
+            continue
+        raw = match.group("ts").replace("Z", "+00:00")
+        try:
+            when = _dt.datetime.fromisoformat(raw)
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=_dt.UTC)
+        out.append({"at": when.timestamp(), "app": match.group("app"),
+                    "line": line.strip()[:300]})
+    return out
+
+
+def read_daemon_journal(since_epoch: float, *, env: Any = None,
+                        timeout_s: float = 20.0) -> str:
+    """The daemon's journal since `since_epoch`, read over the Pi login.
+
+    READ-ONLY, and the same form every bench reading of this unit has used:
+    `journalctl -u reachy-mini-daemon.service -o short-iso --no-pager
+    --since @<epoch>`. No `sudo`, no write, no app call.
+
+    Refused under pytest for the reason written on `run_root_command`, and
+    returns `""` when the box has no Pi login -- an absent grant is an absent
+    reading, and the caller reports it as the reason rather than as no stops.
+    """
+    if under_test():
+        raise RuntimeError(
+            "this is a test run (pytest); the Pi's journal is never read by "
+            "spawning ssh from one. A test injects its own `journal`.")
+    argv = root_argv(env)
+    if argv is None:
+        return ""
+    ssh = list(argv[:-1]) + [
+        f"journalctl -u {DAEMON_UNIT} -o short-iso --no-pager "
+        f"--since @{int(since_epoch)}"]
+    done = subprocess.run(  # noqa: S603 -- an argv built from two env names
+        ssh, capture_output=True, text=True, timeout=timeout_s, check=False)
+    return done.stdout or ""
 
 
 # ------------------------------------------------------------------ the heal
@@ -571,9 +1029,14 @@ class CameraHealWatcher:
         self,
         *,
         fetch: Callable[[], Probe] | None = None,
+        status_fetch: Callable[[], AppStatus] | None = None,
         call: Callable[..., tuple[int | None, Any]] | None = None,
         restart: Callable[..., dict[str, Any]] | None = None,
+        root: Callable[[tuple[str, ...] | None], dict[str, Any]] | None = None,
+        journal: Callable[[float], str] | None = None,
+        env: Any = None,
         camera_url: str = DEFAULT_CAMERA_URL,
+        status_url: str | None = None,
         daemon_base: str | None = None,
         arm: bool = False,
         ledger: Callable[[dict[str, Any]], Any] | None = None,
@@ -582,12 +1045,14 @@ class CameraHealWatcher:
         sleep: Callable[[float], None] = time.sleep,
         lock: Any = None,
         bound_s: float = FROZEN_BOUND_S,
+        dark_after_s: float = DARK_AFTER_S,
         pair_gap_s: float = PAIR_GAP_S,
         consecutive_required: int = CONSECUTIVE_REQUIRED,
         min_heal_gap_s: float = MIN_HEAL_GAP_S,
         heals_per_hour: int = HEALS_PER_HOUR,
         period_s: float = WATCH_PERIOD_S,
         after_settle_s: float = AFTER_SETTLE_S,
+        daemon_log_period_s: float = DAEMON_LOG_PERIOD_S,
         session_id: str = "",
     ) -> None:
         from ..console import danger  # local: the console package pulls fastapi
@@ -605,6 +1070,29 @@ class CameraHealWatcher:
         self._current_app = danger.current_app
         self._fetch = fetch if fetch is not None else (
             lambda: probe_camera(self.camera_url, clock=clock))
+        #: BRIEF 322. `/status` DEFAULTS OFF THE CAMERA URL, not off a second
+        #: constant: they are the same port on the same shell, and a watcher
+        #: built against a fake robot (or a second robot) would otherwise probe
+        #: one box's camera and another's app clock. The explicit `status_url`
+        #: overrides it.
+        self.status_url = status_url or _status_url_for(camera_url)
+        self._status_fetch = status_fetch if status_fetch is not None else (
+            lambda: probe_app_status(self.status_url, clock=clock))
+        #: THE ROOT RUNG'S EXECUTOR, AND THE DEFAULT REFUSES. See
+        #: `hold_root_command`: the refusal is the shipped behaviour and what
+        #: it produces is the row.
+        self._root = root if root is not None else hold_root_command
+        #: The daemon's journal reader. `None` here does NOT mean "read it with
+        #: the default": it means this watcher reads no journal at all unless a
+        #: caller hands it one, because the read spawns ssh and the arming
+        #: decision belongs to the wiring and not to a constructor default.
+        self._journal = journal
+        #: The environment the root rung's grant is read from, INJECTED so a
+        #: test can grant or withhold it without touching this process's own.
+        #: Read at DECISION time, never at construction, for
+        #: `recovery_arm_reason`'s stated reason: a long-running process must
+        #: not carry an arming decision taken hours earlier.
+        self._env = os.environ if env is None else env
         self.arm = bool(arm)
         self.ledger = ledger
         self.clock = clock
@@ -618,14 +1106,21 @@ class CameraHealWatcher:
         self.sleep = sleep
         self.lock = lock
         self.bound_s = float(bound_s)
+        self.dark_after_s = float(dark_after_s)
         self.pair_gap_s = float(pair_gap_s)
         self.consecutive_required = int(consecutive_required)
         self.min_heal_gap_s = float(min_heal_gap_s)
         self.heals_per_hour = int(heals_per_hour)
         self.period_s = max(1.0, float(period_s))
         self.after_settle_s = float(after_settle_s)
+        self.daemon_log_period_s = max(1.0, float(daemon_log_period_s))
         self.session_id = session_id
         self.wedge_repair = danger.WEDGE_REPAIR
+        #: `danger`'s own word for brief 322's wedge, bound here for the same
+        #: reason `wedge_repair` and `current_app` are: the daemon surface has
+        #: ONE speller and this module is not a second one.
+        self.wedge_two_400s = danger.WEDGE_TWO_400S
+        self.wedge_stopping = danger.WEDGE_STOPPING
 
         #: `/health`.
         self.observations = 0
@@ -645,6 +1140,52 @@ class CameraHealWatcher:
         self.errors = 0
         self.last_error: str | None = None
         self.wedged = False
+        #: WHICH WEDGE, and it is a separate field from `wedged` because the
+        #: two have the same lever and different evidence
+        #: (`danger.WEDGE_STOPPING` / `danger.WEDGE_TWO_400S`). `None` while
+        #: `wedged` is false.
+        self.wedge_kind: str | None = None
+        #: BRIEF 322's THREE READINGS, AS THREE COUNTERS, for the reason the
+        #: three failures are three counters above: a `never_started` camera, a
+        #: wedged daemon and a stop the daemon took by itself are different
+        #: faults with different fixes and different owners, and one number
+        #: over all three would be the attempt-not-the-result fault wearing a
+        #: counter. They are what `/health.body.camera_heal.readings` carries.
+        #:
+        #: `never_started_observations` IS NOT A PARTITION WITH
+        #: `blind_observations` AND THAT IS DELIBERATE: a `never_started`
+        #: observation really did fail to read a frame, so it counts in both,
+        #: and `never_started_observations <= blind_observations` holds for
+        #: every run. Subtracting them gives "blind for some other reason",
+        #: which is the quantity a reader actually wants.
+        self.never_started_observations = 0
+        self.daemon_wedged_seen = 0
+        self.daemon_stopped_app_rows = 0
+        #: The root rung's own two counters: reached, and refused. A rung
+        #: reached and refused is the state the record has to show, so the
+        #: refusal has a number of its own and not an absence.
+        self.root_rungs = 0
+        self.root_refusals = 0
+        self.last_root: dict[str, Any] | None = None
+        self.last_app_status: AppStatus | None = None
+        #: The monotonic instant the last SERVED frame was seen, and `None` for
+        #: "this process has never seen one". It is the fallback discriminator
+        #: for `never_started` when `/status` carries no `frames_seen`; the
+        #: Pi's own counter is preferred because it reaches back to the APP's
+        #: start and this field only reaches back to the brain's.
+        self._served_at: float | None = None
+        #: The fault kind of the run of consecutive observations in progress,
+        #: so a change of fault restarts the hysteresis instead of continuing
+        #: another fault's count.
+        self._fault_kind: str | None = None
+        #: WALL stamps of the app-route POSTs this process has issued, pruned
+        #: to `DAEMON_LOG_LOOKBACK_S`. The join behind `daemon_stopped_app`.
+        self._our_posts: list[float] = []
+        #: `(iso, app)` of every daemon-side stop already rowed, so an
+        #: overlapping scan costs nothing and no stop is rowed twice.
+        self._stops_rowed: set[tuple[str, str]] = set()
+        self._last_log_scan: float | None = None
+        self.daemon_log_reason: str | None = None
         self.last_probe: Probe | None = None
         self.last_observation: Observation | None = None
         self.last_outcome: dict[str, Any] | None = None
@@ -730,10 +1271,30 @@ class CameraHealWatcher:
             obs = Observation(at=second.at, first=first, second=second,
                               trigger=trigger, confirmed=confirmed, why=why)
 
-        if obs.frozen:
+        if first.served or second.served:
+            # THE ONE WRITER OF `_served_at`, and it is the OBSERVATION half:
+            # a served frame is the only evidence that this camera has ever
+            # worked, and it is recorded whichever of the pair carried it.
+            self._served_at = obs.at
+        obs = self._classify(obs)
+
+        if obs.fault is not None:
+            if obs.fault != self._fault_kind:
+                # A DIFFERENT FAULT IS A DIFFERENT EPISODE, so the hysteresis
+                # starts again rather than inheriting a count earned by the
+                # other one. The two faults are mutually exclusive per
+                # observation (`FAULTS`), and a transition between them means
+                # the camera's behaviour changed under the watcher -- which is
+                # the one thing three consecutive observations exist to be
+                # sure of.
+                self._close_run(RUN_CLOSED_RECOVERED)
+                self.consecutive = 0
+                self._episode_outcome = None
+                self._fault_kind = obs.fault
             self.consecutive += 1
         else:
             self.consecutive = 0
+            self._fault_kind = None
             self._episode_outcome = None
             # THE EPISODE ENDED, SO THE RUN ENDED. This is the one place the
             # consecutive count resets on an observation, so it is the honest
@@ -748,6 +1309,84 @@ class CameraHealWatcher:
                 RUN_CLOSED_BLIND if obs.blind else RUN_CLOSED_RECOVERED)
         self.last_observation = obs
         return obs
+
+    def _classify(self, obs: Observation) -> Observation:
+        """BRIEF 322: WHICH FAULT, IF ANY -- the one place `fault` is decided.
+
+        `frozen` IS UNCHANGED and is still decision 1's conjunction. The new
+        branch is the one the 2026-10-30 outage walked through untouched:
+
+        A CAMERA THAT HAS SERVED NO FRAME SINCE THE APP'S OWN START. Body
+        0.8.11 ran 193 s from 06:49:14Z with motion clean -- 0 faults, 8,462 of
+        8,462 sends acknowledged, 0 clamped -- and produced NO frame from its
+        first 10 s window: libcamera registered, both branches configured,
+        `jpeg_sink` and `lores_sink` at 0 frames per window for the app's whole
+        life. Perception wrote 20 `camera_fault` rows in that window and this
+        watcher read `heals: 0, armed: false`, because every detector pointed
+        at the camera needed a frame to compare against: `frozen` needs two
+        served frames to find identical, and `blind` is a route that will not
+        answer, which this watcher owns as explicitly NOT its fault (decision
+        1, perception's DARK path). A camera that never serves falls between
+        them, and fell between them for the length of the outage.
+
+        SO THE DISCRIMINATOR IS THE APP'S OWN CLOCK, AND IT IS READ ONLY WHEN
+        THERE IS A QUESTION. `/status` is consulted on an observation that read
+        no frame and never on one that did -- a served frame answers "has this
+        camera started" with no second call -- so a healthy robot pays nothing
+        for this branch.
+
+        THE THREE THINGS THAT MUST ALL HOLD, and each `None` is ABSENT:
+
+          1. `/status` ANSWERED with the app's own `uptime_s`. A shell that
+             did not answer is not evidence about its camera: that is `blind`,
+             and `blind` is what this returns.
+          2. The app has been up at least `dark_after_s`. Under it, a camera
+             with no frame yet is a camera opening its device.
+          3. NO FRAME SINCE THAT START. Preferred reading: the Pi's own
+             `camera.frames_seen` is 0 -- the frame source's counter since the
+             app constructed it, so it is literally "in this app's life".
+             Fallback, when `/status` carries no counter: this process has seen
+             no served frame since the instant the app started, computed as
+             `status.at - uptime_s` on THIS box's monotonic. The fallback is
+             second because it reaches back only to the brain's own start,
+             which is why a `frames_seen` of 69,207 beats it: a brain restarted
+             mid-outage would otherwise read a camera that served for hours as
+             one that never started.
+        """
+        if obs.frozen:
+            return _with_fault(obs, FAULT_FROZEN)
+        if obs.first.served or obs.second.served:
+            return obs
+        status = self._read_app_status()
+        if status is None or not status.answered:
+            return _with_fault(obs, None, app=status)
+        uptime = float(status.uptime_s or 0.0)
+        if uptime < self.dark_after_s:
+            return _with_fault(obs, None, app=status)
+        if status.frames_seen is not None:
+            if status.frames_seen > 0:
+                return _with_fault(obs, None, app=status)
+        elif not (self._served_at is None
+                  or self._served_at < (status.at - uptime)):
+            return _with_fault(obs, None, app=status)
+        self.never_started_observations += 1
+        served = ("the Pi's own frames_seen is 0"
+                  if status.frames_seen is not None else
+                  "this process has seen no served frame since the app started")
+        why = (f"the app {status.app!r} has been up {uptime:.1f} s, past the "
+               f"{self.dark_after_s:.0f} s bound, and has served NO frame: "
+               f"{served} (status {obs.second.status}/{obs.first.status})")
+        return _with_fault(obs, FAULT_NEVER_STARTED, app=status, why=why)
+
+    def _read_app_status(self) -> AppStatus | None:
+        """One `/status`, never raising, remembered for `/health`."""
+        try:
+            status = self._status_fetch()
+        except Exception as exc:  # noqa: BLE001 -- an unreadable status is a result
+            self._fault("status", exc)
+            return None
+        self.last_app_status = status
+        return status
 
     # -- one tick ----------------------------------------------------------
 
@@ -767,7 +1406,7 @@ class CameraHealWatcher:
         except Exception as exc:  # noqa: BLE001 -- the loop outlives any one probe
             self._fault("observe", exc)
             return None
-        if not obs.frozen or self.consecutive < self.consecutive_required:
+        if obs.fault is None or self.consecutive < self.consecutive_required:
             return None
         return obs
 
@@ -798,10 +1437,19 @@ class CameraHealWatcher:
         """
         now = self.clock()
         self._heal_times = [t for t in self._heal_times if now - t < HOUR_S]
+        #: THE FAULT NAMES THE REASON, AND THE FLOOR AND THE CEILING DO NOT
+        #: CARE WHICH IT IS. Brief 322: `never_started` climbs the SAME ladder
+        #: as `frozen` -- the wedge gate, then the floor, then the ceiling,
+        #: then the arm, in that order -- because the lever is the same lever
+        #: (an app restart), the cost of pulling it is the same cost, and a
+        #: second rate budget would be two budgets spending one robot.
+        fault = obs.fault or FAULT_FROZEN
         decided: dict[str, Any] = {
             EVENT: CAMERA_HEAL_DECIDED_EVENT,
             "session_id": self.session_id,
-            "reason": REASON_FROZEN,
+            "reason": (REASON_NEVER_STARTED if fault == FAULT_NEVER_STARTED
+                       else REASON_FROZEN),
+            "fault": fault,
             "why": obs.why,
             "bound_s": self.bound_s,
             "consecutive": self.consecutive,
@@ -814,16 +1462,44 @@ class CameraHealWatcher:
             "heals_per_hour": self.heals_per_hour,
             "armed": self.arm,
             "healing": False,
+            "rung": RUNG_APP,
         }
+        if fault == FAULT_NEVER_STARTED:
+            # THE READING RIDES ON ITS OWN DECIDED ROW. `age_ms`, `seq` and
+            # `sha16` are all None on this fault by construction -- there was
+            # no frame -- so a row that carried only those would say nothing
+            # about why a heal was chosen. These four fields are the evidence.
+            status = obs.app
+            decided["dark_after_s"] = self.dark_after_s
+            decided["app"] = None if status is None else status.app
+            decided["app_uptime_s"] = (
+                None if status is None or status.uptime_s is None
+                else round(status.uptime_s, 3))
+            decided["frames_seen"] = None if status is None else status.frames_seen
+            decided["served_since_app_start"] = False
 
         if self.wedged:
-            decided["reason"] = REASON_REFUSED_WEDGED
+            #: BRIEF 322: A WEDGE GOES STRAIGHT TO THE ROOT RUNG, and it is the
+            #: gate order that makes that true rather than a second branch: the
+            #: wedge is read FIRST, so the floor, the ceiling and the arm are
+            #: never consulted and NO APP RUNG IS ATTEMPTED. `pi-daemon.md` 1.2
+            #: enumerates every call in the daemon's API and not one of them
+            #: recovers this state, so trying one is an outage we would be
+            #: causing on a robot that is already down.
+            decided["reason"] = (
+                REASON_DAEMON_WEDGED if self.wedge_kind == self.wedge_two_400s
+                else REASON_REFUSED_WEDGED)
+            decided["wedge"] = self.wedge_kind
             decided["repair"] = self.wedge_repair
+            decided["rung"] = RUNG_ROOT
+            self.daemon_wedged_seen += 1
             log.critical(
-                "camera heal: the camera is frozen (%s) and the daemon is WEDGED; "
-                "healing has stopped. The only lever is the daemon process: %s",
-                obs.why, self.wedge_repair)
+                "camera heal: the camera has a %s fault (%s) and the daemon is WEDGED "
+                "(%s); the app rungs cannot help, so the ladder is at its root rung. "
+                "The only lever is the daemon process: %s",
+                fault, obs.why, self.wedge_kind, self.wedge_repair)
             self._decided_row(decided)
+            decided["outcome"] = self._root_rung(obs, now, fault=fault)
             return decided
 
         last = self._heal_times[-1] if self._heal_times else None
@@ -831,8 +1507,9 @@ class CameraHealWatcher:
             self.refused_interval += 1
             decided["reason"] = REASON_REFUSED_INTERVAL
             decided["next_allowed_in_s"] = round(self.min_heal_gap_s - (now - last), 3)
-            log.warning("camera heal: frozen, but the last heal was %.0f s ago and the "
-                        "floor is %.0f s; not healing", now - last, self.min_heal_gap_s)
+            log.warning("camera heal: %s, but the last heal was %.0f s ago and the "
+                        "floor is %.0f s; not healing", fault, now - last,
+                        self.min_heal_gap_s)
             self._decided_row(decided)
             return decided
 
@@ -857,7 +1534,7 @@ class CameraHealWatcher:
             # would have caught it.
             taken = len(self._heal_times)
             log.critical(
-                "camera heal: CEILING HIT -- the camera is STILL frozen (%s) after %d app "
+                "camera heal: CEILING HIT -- the camera is STILL faulted (%s) after %d app "
                 "restarts inside the last hour, at a ceiling of %d an hour. Healing has "
                 "STOPPED: a camera that %d app restarts did not fix is not a camera a "
                 "restart fixes. This needs a person.",
@@ -924,20 +1601,36 @@ class CameraHealWatcher:
             self.last_outcome = self._episode_outcome = row
             return row
 
+        # BRIEF 322: OUR OWN POST, ON THE RECORD BEFORE IT IS ISSUED. The
+        # `daemon_stopped_app` join rests on "every stop this brain took is one
+        # of ours", and a stamp written after the call would miss a POST that
+        # the process died inside -- which is exactly the stop a reader would
+        # then file against the daemon.
+        self._note_post(app)
         result = self._restart(app=app, base=self.daemon_base,
                                call=self._call, sleep=self.sleep)
         row["restart_ok"] = bool(result.get("ok"))
         row["why"] = result.get("why")
         row["steps"] = len(result.get("steps") or ())
+        row["rung"] = RUNG_APP
         repair = result.get("repair")
         if repair:
             # THE WEDGE. Fail loudly into it; never retry into it.
             self.wedged = True
+            #: WHICH WEDGE, from `restart_app`'s own field. `stopping` is task
+            #: 111's; `daemon_wedged` is brief 322's two contradicting 400s,
+            #: and this morning's outage was the second with the first's
+            #: detector pointed at it -- the state never read `stopping`, so
+            #: `repair` never came back and nothing recorded a wedge at all.
+            self.wedge_kind = result.get("wedge") or self.wedge_stopping
+            if self.wedge_kind == self.wedge_two_400s:
+                self.daemon_wedged_seen += 1
             row["repair"] = repair
+            row["wedge"] = self.wedge_kind
             log.critical(
-                "camera heal: the daemon's own state is wedged (%s). Healing has STOPPED. "
-                "The only lever is the daemon PROCESS and it is sudo on the Pi: %s",
-                result.get("why"), repair)
+                "camera heal: the daemon's own state is wedged (%s: %s). Healing has "
+                "STOPPED. The only lever is the daemon PROCESS and it is sudo on the "
+                "Pi: %s", self.wedge_kind, result.get("why"), repair)
 
         if not row["restart_ok"]:
             self.restarts_failed += 1
@@ -945,6 +1638,19 @@ class CameraHealWatcher:
             log.error("camera heal: the two-call restart of %r failed: %s", app, row["why"])
             self._row(row)
             self.last_outcome = self._episode_outcome = row
+            if repair:
+                # THE LADDER DOES NOT STOP AT A FAILED APP RUNG WHEN THE
+                # FAILURE IS THE WEDGE: the app route is exhausted the moment
+                # the two 400s contradict, so the root rung is reached in the
+                # SAME decision rather than on the next tick. On 2026-10-30 the
+                # next tick is where the robot spent 53 minutes.
+                #
+                # AFTER the app rung's row, so the ledger reads app-then-root
+                # and a reader walking it forwards sees the ladder climb. ONE
+                # ROW PER RUNG ATTEMPTED, which is `camera_recovery`'s shape
+                # for the same question.
+                row["root"] = self._root_rung(obs, started,
+                                              fault=obs.fault or FAULT_FROZEN)
             return row
 
         self.heals += 1
@@ -1001,6 +1707,161 @@ class CameraHealWatcher:
         # answer `not_healed` for the life of the process after one success.
         self._episode_outcome = None if row["healed"] else row
         return row
+
+    def _root_rung(self, obs: Observation, started: float, *, fault: str
+                   ) -> dict[str, Any]:
+        """THE ROOT RUNG: the one lever past the app route, and its own row.
+
+        WHAT IT IS. `sudo -n systemctl restart reachy-mini-daemon`, run from
+        gx10-1's own Pi login. It is the only thing that clears a wedged app
+        manager: `docs/rules/pi-daemon.md` 1.2 enumerates all four routes the
+        daemon's API has -- the second stop, the start, `restart-current-app`
+        and `POST /api/daemon/restart` -- and the first three answer 400 by the
+        same `is_app_running()` while the fourth answers 200 and *"does not fix
+        it"*, because it restarts the backend in-process and leaves
+        `AppManager.current_app` untouched.
+
+        AND THE REFUSAL IS THE ROW, WHICH IS THE WHOLE POINT. The default
+        executor REFUSES (`hold_root_command`), because this command is not the
+        brain's to issue, and the refusal is written as THIS ROW'S `reason`
+        with `holder` beside it. On 2026-10-30 both this box's classifier and
+        brief 319's agent refused it and Ryan ran it in his own session; the
+        ledger held nothing at all about that, so reconstructing who held the
+        lever meant reading two sessions. One row now answers it: the rung was
+        reached, the command exists, and here is whose it is.
+
+        IT ACTUATES NOTHING BY DEFAULT AND COSTS NOTHING TO REACH. No POST, no
+        spawn, no sleep -- one call to the injected classifier.
+        """
+        argv = root_argv(self._env)
+        result = self._root(argv)
+        self.root_rungs += 1
+        refused = bool(result.get("refused")) or not result.get("ok")
+        if refused:
+            self.root_refusals += 1
+        row: dict[str, Any] = {
+            EVENT: CAMERA_HEAL_OUTCOME_EVENT,
+            "session_id": self.session_id,
+            "rung": RUNG_ROOT,
+            "fault": fault,
+            "app": None if obs.app is None else obs.app.app,
+            "wedge": self.wedge_kind,
+            #: THE REFUSAL, AS THE REASON. Not a log line, not an absence.
+            "reason": result.get("reason"),
+            "holder": result.get("holder"),
+            "why": result.get("why"),
+            "root_ok": bool(result.get("ok")),
+            "root_refused": refused,
+            "root_available": argv is not None,
+            #: THE COMMAND, AND NOT THE ARGV. The argv carries the key path and
+            #: the `user@host` this box was granted; the row carries the one
+            #: command and the names the grant comes from, which is everything
+            #: a reader needs and nothing a row should not hold.
+            "root_command": ROOT_SYSTEMCTL,
+            "root_grant": [ROOT_SSH_KEY_ENV, ROOT_SSH_TARGET_ENV],
+            "repair": self.wedge_repair,
+            "elapsed_s": round(self.clock() - started, 3),
+        }
+        log.critical(
+            "camera heal: the ladder is at its ROOT RUNG for a %s fault and the "
+            "command was %s -- %s. The lever is held by: %s",
+            fault, "refused" if refused else "run",
+            result.get("why"), result.get("holder") or ROOT_HOLDER)
+        self._row(row)
+        self.last_root = row
+        return row
+
+    # -- brief 322: the stop that was not ours -----------------------------
+
+    def _note_post(self, app: str) -> None:
+        """Record that THIS process is about to POST at the daemon's app route.
+
+        WALL TIME, because the thing it is joined against is a journal stamp,
+        and the journal's stamps are wall time on the Pi. The monotonic clock
+        every bound in this module uses has no shared epoch with it.
+        """
+        self._our_posts.append(self.wall())
+        cutoff = self.wall() - DAEMON_LOG_LOOKBACK_S - POST_MATCH_S
+        self._our_posts = [t for t in self._our_posts if t >= cutoff]
+        log.info("camera heal: posting the two-call way back for %r", app)
+
+    def scan_daemon_stops(self) -> list[dict[str, Any]]:
+        """BRIEF 322's THIRD READING: an app stop with no POST of ours.
+
+        THE FAULT THIS MAKES COUNTABLE. At 06:52:25Z on 2026-10-30 the daemon's
+        app manager stopped the body app with no HTTP POST logged against it --
+        the app had run 193 s with motion clean -- its teardown abandoned
+        motion and camera on their 3 s bounds, and its lock wedged. The robot
+        was down for 53 minutes and the outage was very nearly attributed to
+        whichever landing was in the air: brief 319's body 0.8.11 had gone on
+        the Pi that morning and was the obvious suspect, and it was innocent.
+
+        THE DISCRIMINATOR IS A JOIN, NOT A WORD ON THE LINE. `Stopping app
+        <name>` is written on EVERY stop (`manager.py:311`), ours included, so
+        nothing on the line itself says whose it was. What separates them is
+        that every stop this brain takes is one of its own POSTs and every one
+        of those is on the record -- so a line with no POST of ours inside
+        `POST_MATCH_S` is the daemon's by elimination. `our_posts_in_window`
+        rides on the row because the claim rests on a ZERO, and a zero an
+        instrument never prints cannot be told from an instrument that looked
+        in the wrong place.
+
+        NOTHING IS READ UNLESS A JOURNAL READER WAS HANDED IN. The read spawns
+        ssh at the Pi's own login; with no reader this returns `[]`, sets a
+        reason a `/health` reader can see, and the counter stays 0 -- an ABSENT
+        reading, named as absent.
+
+        DEDUPED BY `(stamp, app)`, so the lookback can overlap the period
+        freely and no stop is rowed twice.
+        """
+        if self._journal is None:
+            self.daemon_log_reason = (
+                "no journal reader was wired; the Pi's daemon log is not read "
+                "from this process")
+            return []
+        now_wall = self.wall()
+        since = now_wall - DAEMON_LOG_LOOKBACK_S
+        try:
+            text = self._journal(since)
+        except Exception as exc:  # noqa: BLE001 -- the loop outlives one read
+            self._fault("journal", exc)
+            self.daemon_log_reason = f"{type(exc).__name__}: {exc}"
+            return []
+        self._last_log_scan = self.clock()
+        self.daemon_log_reason = None
+        written: list[dict[str, Any]] = []
+        for stop in parse_daemon_stops(text):
+            at = float(stop["at"])
+            if at < since:
+                continue
+            key = (_iso(at), str(stop["app"]))
+            if key in self._stops_rowed:
+                continue
+            ours = [t for t in self._our_posts if abs(t - at) <= POST_MATCH_S]
+            self._stops_rowed.add(key)
+            if ours:
+                continue
+            row = {
+                EVENT: DAEMON_STOPPED_APP_EVENT,
+                "session_id": self.session_id,
+                "app": str(stop["app"]),
+                "at": _iso(at),
+                "line": stop["line"],
+                "our_posts_in_window": 0,
+                "match_window_s": POST_MATCH_S,
+                "unit": DAEMON_UNIT,
+                "why": ("the daemon's journal carries this app stop and no POST "
+                        "of ours is within the window, so the stop was the "
+                        "daemon's own"),
+            }
+            self.daemon_stopped_app_rows += 1
+            log.warning(
+                "camera heal: the Pi daemon stopped app %r at %s with no POST of "
+                "ours against it (window %.0f s); this outage is not a landing of "
+                "ours", row["app"], row["at"], POST_MATCH_S)
+            self._row(row)
+            written.append(row)
+        return written
 
     # -- the record: the change-of-reason rule ------------------------------
 
@@ -1244,7 +2105,34 @@ class CameraHealWatcher:
                 raise
             except Exception as exc:  # noqa: BLE001 -- both halves already swallow
                 self._fault("loop", exc)
+            try:
+                await self.scan_step()
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                self._fault("scan", exc)
             await asyncio.sleep(self.period_s)
+
+    async def scan_step(self) -> list[dict[str, Any]]:
+        """The journal scan, at its own period and on a worker thread.
+
+        ON A THREAD because the read spawns ssh, and OUTSIDE THE LOCK because
+        it is a read: the lock exists so the console's route and this loop
+        cannot both be mid-RESTART, and nothing here restarts anything.
+
+        ITS OWN PERIOD, read against the monotonic clock every other bound here
+        uses. An app stop is a once-in-weeks event and this row is for the
+        RECORD, not for an alarm, so it is read at a tenth of the camera's
+        pace; `DAEMON_LOG_LOOKBACK_S` is six periods, so a failed scan or a
+        brain restart cannot drop a stop between two reads.
+        """
+        if self._journal is None:
+            return []
+        now = self.clock()
+        if (self._last_log_scan is not None
+                and (now - self._last_log_scan) < self.daemon_log_period_s):
+            return []
+        return await asyncio.to_thread(self.scan_daemon_stops)
 
     def start(self) -> Any:
         """Create the watch task on the running loop. Idempotent."""
@@ -1311,7 +2199,13 @@ class CameraHealWatcher:
         the failure is not lost -- it is simply not the CURRENT state.
         """
         if self.wedged:
-            return READING_WEDGED
+            #: BRIEF 322: WHICH WEDGE, because the evidence differs and the two
+            #: are not one state. `daemon_wedged` is the two contradicting 400s
+            #: and is what this morning's outage really was; `wedged` stays the
+            #: word for a status stuck at "stopping". Both are terminal and
+            #: both end at the root rung.
+            return (READING_DAEMON_WEDGED
+                    if self.wedge_kind == self.wedge_two_400s else READING_WEDGED)
         now = self.clock()
         if len([t for t in self._heal_times if now - t < HOUR_S]) >= self.heals_per_hour:
             return READING_CEILING
@@ -1320,7 +2214,8 @@ class CameraHealWatcher:
                 return READING_NOT_HEALED
             if not self.arm and self.consecutive >= self.consecutive_required:
                 return READING_DISARMED
-            return READING_FROZEN
+            return (READING_NEVER_STARTED
+                    if self._fault_kind == FAULT_NEVER_STARTED else READING_FROZEN)
         if self.last_observation is not None and self.last_observation.blind:
             return READING_BLIND
         if self.last_outcome is not None and self.last_outcome.get("healed"):
@@ -1353,8 +2248,10 @@ class CameraHealWatcher:
             "restart_lock_shared": self.lock is not None,
             "camera_url": self.camera_url,
             "daemon_base": self.daemon_base,
+            "status_url": self.status_url,
             # the bound, printed
             "bound_s": self.bound_s,
+            "dark_after_s": self.dark_after_s,
             "pair_gap_s": self.pair_gap_s,
             "period_s": self.period_s,
             # the hysteresis and the ceiling, printed beside what they hold
@@ -1367,6 +2264,7 @@ class CameraHealWatcher:
             # what has happened
             "observations": self.observations,
             "blind_observations": self.blind_observations,
+            "never_started_observations": self.never_started_observations,
             "heals": self.heals,
             "restarts_failed": self.restarts_failed,
             "heals_not_healed": self.heals_not_healed,
@@ -1374,7 +2272,47 @@ class CameraHealWatcher:
             "refused_ceiling": self.refused_ceiling,
             "refused_interval": self.refused_interval,
             "wedged": self.wedged,
+            "wedge": self.wedge_kind,
             "repair": self.wedge_repair if self.wedged else None,
+            #: BRIEF 322 ITEM 4: THE THREE READINGS' COUNTS, in one block so a
+            #: reader asking "has this robot had any of these three faults"
+            #: gets three numbers and not a scan of twenty keys. Each is a
+            #: COUNT and not a flag, because "it happened once" and "it has
+            #: happened nine times since the restart" are the difference
+            #: between a transient and a pattern, and a boolean cannot carry
+            #: it. `daemon_stopped_app` next to `daemon_log` is the pair that
+            #: matters: a 0 beside a `reason` means NOT MEASURED, and a 0
+            #: beside `reason: null` means measured and none.
+            "readings": {
+                "never_started": self.never_started_observations,
+                "daemon_wedged": self.daemon_wedged_seen,
+                "daemon_stopped_app": self.daemon_stopped_app_rows,
+            },
+            "daemon_log": {
+                "wired": self._journal is not None,
+                "reason": self.daemon_log_reason,
+                "unit": DAEMON_UNIT,
+                "period_s": self.daemon_log_period_s,
+                "lookback_s": DAEMON_LOG_LOOKBACK_S,
+                "match_window_s": POST_MATCH_S,
+                "our_posts": len(self._our_posts),
+                "stops_seen": len(self._stops_rowed),
+                "last_scan_s_ago": (None if self._last_log_scan is None
+                                    else round(now - self._last_log_scan, 3)),
+            },
+            #: THE ROOT RUNG, AND ITS REFUSALS. `root_available` is read from
+            #: the environment at READ time, never from a construction-time
+            #: decision, so a grant added to the unit's env file shows up
+            #: without a code change being claimed for it.
+            "root": {
+                "rungs": self.root_rungs,
+                "refusals": self.root_refusals,
+                "available": root_argv(self._env) is not None,
+                "command": ROOT_SYSTEMCTL,
+                "grant": [ROOT_SSH_KEY_ENV, ROOT_SSH_TARGET_ENV],
+                "holder": ROOT_HOLDER,
+                "last": self.last_root,
+            },
             # the last reading, and the last OUTCOME rather than the last attempt
             "last_frame_age_ms": None if probe is None or probe.age_ms is None
             else round(probe.age_ms, 3),
@@ -1382,6 +2320,10 @@ class CameraHealWatcher:
             "last_frame_sha16": None if probe is None else probe.sha16,
             "last_observation_why": (None if self.last_observation is None
                                      else self.last_observation.why),
+            "last_fault": (None if self.last_observation is None
+                           else self.last_observation.fault),
+            "last_app_status": (None if self.last_app_status is None
+                                else self.last_app_status.as_dict()),
             "last_heal": self.last_outcome,
             "rows": self.rows,
             # THE CHANGE-OF-REASON RULE, READABLE. `rows` alone no longer says
@@ -1406,7 +2348,16 @@ class CameraHealWatcher:
 __all__ = [
     "AFTER_SETTLE_S",
     "CONSECUTIVE_REQUIRED",
+    "DAEMON_LOG_LOOKBACK_S",
+    "DAEMON_LOG_PERIOD_S",
+    "DAEMON_UNIT",
+    "DARK_AFTER_S",
     "DEFAULT_CAMERA_URL",
+    "DEFAULT_STATUS_URL",
+    "DEVICE_OPEN_S",
+    "FAULTS",
+    "FAULT_FROZEN",
+    "FAULT_NEVER_STARTED",
     "FETCH_TIMEOUT_S",
     "FROZEN_BOUND_S",
     "HEALS_PER_HOUR",
@@ -1414,16 +2365,21 @@ __all__ = [
     "LEDGER_SOURCE",
     "MIN_HEAL_GAP_S",
     "PAIR_GAP_S",
+    "POST_MATCH_S",
     "READING_BLIND",
     "READING_CEILING",
+    "READING_DAEMON_WEDGED",
     "READING_DISARMED",
     "READING_FROZEN",
     "READING_HEALED",
+    "READING_NEVER_STARTED",
     "READING_NOT_HEALED",
     "READING_WATCHING",
     "READING_WEDGED",
+    "REASON_DAEMON_WEDGED",
     "REASON_DISARMED",
     "REASON_FROZEN",
+    "REASON_NEVER_STARTED",
     "REASON_REFUSED_CEILING",
     "REASON_REFUSED_INTERVAL",
     "REASON_REFUSED_WEDGED",
@@ -1431,13 +2387,29 @@ __all__ = [
     "RUN_CLOSED_HEALED",
     "RUN_CLOSED_RECOVERED",
     "RUN_CLOSED_STOPPED",
+    "ROOT_HELD",
+    "ROOT_HOLDER",
+    "ROOT_SSH_KEY_ENV",
+    "ROOT_SSH_TARGET_ENV",
+    "ROOT_SYSTEMCTL",
+    "ROOT_UNAVAILABLE",
+    "RUNG_APP",
+    "RUNG_ROOT",
     "RUN_ROW_CLOSE",
     "RUN_ROW_OPEN",
     "RUN_ROW_SUPPRESSED",
     "WATCH_PERIOD_S",
     "WRITER",
+    "AppStatus",
     "CameraHealWatcher",
     "Observation",
     "Probe",
+    "hold_root_command",
+    "parse_daemon_stops",
+    "probe_app_status",
     "probe_camera",
+    "read_daemon_journal",
+    "root_argv",
+    "run_root_command",
+    "under_test",
 ]

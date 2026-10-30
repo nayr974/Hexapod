@@ -181,6 +181,7 @@ __all__ = [
     "BODY_REST_EVENT",
     "CAMERA_HEAL_DECIDED_EVENT",
     "CAMERA_HEAL_OUTCOME_EVENT",
+    "DAEMON_STOPPED_APP_EVENT",
     "BODY_SFX_EVENT",
     "BODY_SFX_SUPPRESSED_EVENT",
     "BODY_SPEAKER_EVENT",
@@ -3215,6 +3216,30 @@ BODY_REST_EVENT = "body.rest"
 #: itself a reading: the process died mid-heal.
 CAMERA_HEAL_DECIDED_EVENT = "body.camera_heal_decided"
 CAMERA_HEAL_OUTCOME_EVENT = "body.camera_heal_outcome"
+#: BRIEF 322, 2026-10-30. THE THIRD ROW OF THE SAME WATCHER, and it is about
+#: an actor that is NOT this brain. At 06:52:25Z the Pi daemon's app manager
+#: stopped the body app with **no HTTP POST of ours logged against it** --
+#: body 0.8.11 had run 193 s from 06:49:14Z with motion clean -- and the
+#: outage that followed was nearly attributed to whichever landing was in the
+#: air, which is the attribution error this row exists to make impossible.
+#:
+#: THE DISCRIMINATOR IS A JOIN, NOT A WORD ON THE SUBJECT'S OWN ROW. Every
+#: stop this brain issues is one of its own POSTs, and every one of those is
+#: already on the record (`camera_heal`'s own `outcome` row, the console
+#: route's, `app_restart_requested`). So a `Stopping app <name>` line in
+#: `journalctl -u reachy-mini-daemon` with NO POST of ours inside
+#: `camera_heal.POST_MATCH_S` of it is the daemon's own stop, by elimination,
+#: and this row says so once per stop: `app`, `at` (the journal's own parsed
+#: stamp), `line`, `our_posts_in_window`, `match_window_s` and `unit`.
+#: `our_posts_in_window` is on the row because the claim rests on a ZERO and a
+#: zero that is never printed cannot be told from an instrument that looked
+#: nowhere.
+#:
+#: BRAIN-ONLY, AND DELIBERATELY NOT MIRRORED into `perception/row_keys.py`:
+#: the writer is `brain/body/camera_heal.py` and perception has no reader, so
+#: a copy there would be a second spelling with nothing behind it (the
+#: `KEY_RUNG_PREFIXES` arrangement).
+DAEMON_STOPPED_APP_EVENT = "body.daemon_stopped_app"
 #: TASK 73, 2026-09-23. One row per `sfx` frame the brain SENDS
 #: (`brain/body/sfx.py:SfxTap._write_row`): `bank`, `variant`, `stop`,
 #: `run_id`, `session_id` and the frame's own wire stamp. Written because the
@@ -3445,6 +3470,7 @@ BODY_EVENTS: frozenset[str] = frozenset({
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
+    DAEMON_STOPPED_APP_EVENT,
     BODY_GAZE_DROP_EVENT, BODY_GAZE_ASIDES_EVENT,
 })
 

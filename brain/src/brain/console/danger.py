@@ -316,6 +316,83 @@ DEFAULT_APP = "body"
 #: sticks at "stopping" (task 111, 2026-09-28): only Ryan can run it.
 WEDGE_REPAIR = "ssh pollen@<the Pi> 'sudo systemctl restart reachy-mini-daemon'"
 
+#: BRIEF 322: THE WEDGE'S FINGERPRINT, AND IT IS THE PAIR. `docs/rules/pi-daemon.md`
+#: section 2 item 4, which is the record read off `reachy_mini` 1.10.0 on the
+#: Pi itself: in the wedged state `stop-current-app` answers **400 "No app is
+#: currently running"** (`manager.py:305-307` refuses a DONE or STOPPING app)
+#: and `start-app/<any>` answers **400 "An app is already running"**
+#: (`manager.py:144`, `is_app_running()` at `:99-106` counting STOPPING as
+#: running). The file's own sentence is the rule: *"That pair is the
+#: fingerprint; neither message alone is."*
+#:
+#: NEITHER ALONE, AND THE RECORD SAYS WHY FOR EACH. A 400 from the stop on its
+#: own is AMBIGUOUS BY CONSTRUCTION (section 1.3): `apps.py` renders a
+#: `RuntimeError` raised out of the daemon's return-to-zero block in the shape
+#: of an ordinary rejection, so "there was nothing to stop" and "the app
+#: stopped and the daemon then broke" arrive as the same status. And a 400
+#: from the start on its own is what a healthy daemon answers to a start
+#: issued while an app really is running -- the two-call form's own
+#: `test_the_stop_is_confirmed_before_the_start_is_issued` turns on exactly
+#: that. Only the CONTRADICTION is diagnostic.
+#:
+#: MATCHED ON THE BODY, LOWERCASED, AS A SUBSTRING. The daemon's `detail`
+#: string is Pollen's and may gain a period or a name; the status alone is not
+#: enough (above) and an equality on prose we do not own would make the
+#: fingerprint fail silently on a punctuation change. Read 2026-10-30 from
+#: this morning's outage -- `stop-current-app` 400 "No app is currently
+#: running", `start-app/body` 400 "An app is already running" -- and
+#: 2026-09-15 from results 39 F.1 through `docs/rules/pi-daemon.md`.
+WEDGE_STOP_400_DETAIL = "no app is currently running"
+WEDGE_START_400_DETAIL = "an app is already running"
+
+#: `restart_app`'s `wedge` field: WHICH wedge, because the two are told apart
+#: by their evidence and not by their repair. `stopping` is task 111's --
+#: `current-app-status` stuck at "stopping" past the stop budget, which is the
+#: shape `pi-daemon.md` section 2 item 1 records. `daemon_wedged` is brief
+#: 322's: the two 400s contradict while the status says anything at all,
+#: including "no current app". ONE REPAIR, TWO READINGS: both end at the
+#: daemon process, and a reader asking "which of these have we seen" needs the
+#: evidence named, not the lever.
+WEDGE_STOPPING = "stopping"
+WEDGE_TWO_400S = "daemon_wedged"
+
+
+def _detail(body: Any) -> str:
+    """The daemon's `detail` prose, lowercased, or the raw text it answered.
+
+    `_call` hands back a parsed object when the answer was JSON and the first
+    500 characters of text when it was not, and an `HTTPError`'s body arrives
+    as text either way -- so both shapes are read here rather than at each of
+    the two call sites.
+    """
+    if isinstance(body, dict):
+        detail = body.get("detail")
+        return str(detail).strip().lower() if detail is not None else ""
+    return str(body or "").strip().lower()
+
+
+def stop_says_no_app(status: int | None, body: Any) -> bool:
+    """`stop-current-app` answered 400 "No app is currently running"."""
+    return status == 400 and WEDGE_STOP_400_DETAIL in _detail(body)
+
+
+def start_says_app_running(status: int | None, body: Any) -> bool:
+    """`start-app/<name>` answered 400 "An app is already running"."""
+    return status == 400 and WEDGE_START_400_DETAIL in _detail(body)
+
+
+def wedged_by_two_400s(stop: tuple[int | None, Any],
+                       start: tuple[int | None, Any]) -> bool:
+    """THE CONJUNCTION, and it is the whole reading (`pi-daemon.md` 2.4).
+
+    `stop` and `start` are each the `(status, body)` pair `_call` returns for
+    that POST. True only when the two answers contradict each other: the stop
+    says no app is running and the start says one already is. One of them is
+    false and the daemon cannot say which, which is why no further API call
+    recovers it and why the only lever left is the daemon PROCESS.
+    """
+    return stop_says_no_app(*stop) and start_says_app_running(*start)
+
 
 def daemon_base() -> str:
     return (os.environ.get("CONSOLE_PI_DAEMON_BASE") or DEFAULT_DAEMON_BASE).rstrip("/")
@@ -425,10 +502,26 @@ def restart_app(*, app: str = DEFAULT_APP, base: str | None = None,
     if before is not None and before.startswith("http-"):
         return {"ok": False, "steps": steps, "why": "the daemon did not answer",
                 "base": base}
-    step("stop", f"{APPS}/stop-current-app", "POST")
+    stop_answer = step("stop", f"{APPS}/stop-current-app", "POST")
+    #: THE BODY IS READ, AND IT DECIDES WHETHER THE STOP IS POLLED AT ALL.
+    #: `pi-daemon.md` 1.3's instruction for this exact status is "read the
+    #: body, and then read `current-app-status`": a 400 saying *no app is
+    #: currently running* is the daemon stating there is nothing to stop, so
+    #: polling for a stop to complete is waiting for an event the daemon has
+    #: already said will not happen -- 30 s of budget spent to arrive at the
+    #: same place. The only question left is whether a START is accepted, and
+    #: THAT ANSWER IS THE DIAGNOSIS: 200 and the walk is an ordinary start of
+    #: an app that was already down; 400 "an app is already running" and the
+    #: two answers contradict each other, which is the wedge.
+    #:
+    #: IT CANNOT STOP A HEALTHY APP BY TAKING THIS PATH. The branch is entered
+    #: only on a 400 whose body says no app is running, and what it issues is
+    #: a START of the name that was read before anything was touched -- the
+    #: walk's own next step either way.
+    stop_no_app = stop_says_no_app(*stop_answer)
     stopped_twice = False
     waited = 0.0
-    while True:
+    while not stop_no_app:
         state = status_now("poll-stop")
         if state in (None, "done", "stopped"):
             break
@@ -438,10 +531,23 @@ def restart_app(*, app: str = DEFAULT_APP, base: str | None = None,
         elif waited >= stop_budget_s:
             return {"ok": False, "steps": steps, "base": base,
                     "why": f"the app did not stop in {stop_budget_s:.0f} s (state {state!r})",
+                    "wedge": WEDGE_STOPPING if state == "stopping" else None,
                     "repair": WEDGE_REPAIR if state == "stopping" else None}
         sleep(poll_s)
         waited += poll_s
-    step("start", f"{APPS}/start-app/{app}", "POST")
+    start_answer = step("start", f"{APPS}/start-app/{app}", "POST")
+    if wedged_by_two_400s(stop_answer, start_answer):
+        # THE FINGERPRINT, AND THE WALK STOPS HERE. Nothing further in this
+        # API clears it (`pi-daemon.md` 1.2: the third call answers 400 by the
+        # same `is_app_running()` and `POST /api/daemon/restart` answers 200
+        # and does not fix it), so a retry is an outage we would be causing.
+        return {"ok": False, "steps": steps, "base": base, "app": app,
+                "wedge": WEDGE_TWO_400S, "repair": WEDGE_REPAIR,
+                "why": ("the daemon's two answers contradict each other: "
+                        f"stop-current-app says {WEDGE_STOP_400_DETAIL!r} and "
+                        f"start-app/{app} says {WEDGE_START_400_DETAIL!r}. One of "
+                        "them is false, the daemon cannot say which, and no route "
+                        "in its API clears it (docs/rules/pi-daemon.md 1.2, 2.4)")}
     waited = 0.0
     while True:
         state = status_now("poll-start")
@@ -460,6 +566,7 @@ def restart_app(*, app: str = DEFAULT_APP, base: str | None = None,
             return {"ok": False, "steps": steps, "base": base,
                     "why": f"{app} did not read running in {start_budget_s:.0f} s "
                            f"(state {state!r})",
+                    "wedge": WEDGE_STOPPING if state == "stopping" else None,
                     "repair": WEDGE_REPAIR if state == "stopping" else None}
         sleep(poll_s)
         waited += poll_s
@@ -496,7 +603,10 @@ if __name__ == "__main__":
 
 __all__ = [
     "BRAIN_UNIT", "DEFAULT_APP", "DEFAULT_DAEMON_BASE", "KEPT_TABLES", "PERCEPTION_UNIT",
-    "WEDGE_REPAIR", "WIPE_ENTITY_KIND", "WIPE_FAILED", "WIPE_OK", "WIPE_STATE_PREFIXES",
+    "WEDGE_REPAIR", "WEDGE_START_400_DETAIL", "WEDGE_STOPPING",
+    "WEDGE_STOP_400_DETAIL", "WEDGE_TWO_400S",
+    "WIPE_ENTITY_KIND", "WIPE_FAILED", "WIPE_OK", "WIPE_STATE_PREFIXES",
+    "start_says_app_running", "stop_says_no_app", "wedged_by_two_400s",
     "WIPE_TABLES", "WIPE_WHOLE", "WipeRefused", "backup", "daemon_base", "default_backup_dir",
     "current_app", "execute", "launch_argv", "main", "note_launch", "plan", "read_verdict",
     "restart_app",

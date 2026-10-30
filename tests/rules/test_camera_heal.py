@@ -40,10 +40,12 @@ without waiting gets a 400 from this fake, exactly as it would from the robot.
 from __future__ import annotations
 
 import asyncio
+import datetime as _dt
 import http.server
 import json
 import pathlib
 import threading
+import time
 from typing import Any
 
 import pytest
@@ -104,6 +106,33 @@ class FakeRobot:
         self.app = app
         self.state = "running"
         self.heals_camera = heals_camera
+        #: BRIEF 322. `/status`'s two fields the never-started reading rests
+        #: on, with the SHAPE AND THE VALUES read off the live robot on
+        #: 2026-10-30 (GET `http://192.168.88.2:8765/status`, body 0.8.11):
+        #: `clock.uptime_s` 4609.358, `camera.frames_seen` 69207. `uptime_s`
+        #: is the shell clock's "since the PROCESS started" and `frames_seen`
+        #: the frame source's count since the app built it, so the pair says
+        #: "this app has been up this long and served this many frames".
+        self.uptime_s = 4_609.358
+        self.frames_seen: int | None = 69_207
+        #: THE DAEMON'S LOCK WEDGED, as 2026-10-30 06:52:25Z left it: the two
+        #: 400s contradict each other. `stop-current-app` answers 400 "No app
+        #: is currently running" and `start-app/<any>` answers 400 "An app is
+        #: already running", and `current-app-status` goes on naming the app it
+        #: is holding -- which is why NEITHER MESSAGE ALONE is the fingerprint
+        #: and why the state field is not the discriminator: this fake's state
+        #: stays `running` throughout, so a detector that needs `stopping`
+        #: (task 111's) sees nothing at all, exactly as it saw nothing on the
+        #: live robot that morning.
+        self.wedged = False
+        #: THE BENIGN HALF OF THE SAME STATUS. A 400 from the stop saying "No
+        #: app is currently running" is also what a daemon with genuinely
+        #: nothing running answers (`docs/rules/pi-daemon.md` 1.3: the status is
+        #: ambiguous BY CONSTRUCTION), and in that state the START succeeds.
+        #: It is a separate lever from `wedged` precisely so one arm can prove
+        #: the fingerprint is the PAIR: with this set and `wedged` clear, a
+        #: detector keyed on the stop alone calls a healthy start a wedge.
+        self.stop_400_no_app = False
         #: frozen: the age climbs, the sequence stands still, the bytes repeat.
         self.frozen = False
         self.age_ms = FRESH_AGE_MS
@@ -164,6 +193,9 @@ class FakeRobot:
                     return
                 if self.path.endswith("/current-app-status"):
                     robot._status(self)
+                    return
+                if self.path == "/status":
+                    robot._shell_status(self)
                     return
                 self._send(404, b"", {})
 
@@ -226,8 +258,43 @@ class FakeRobot:
         }).encode()
         handler._send(200, body, {"Content-Type": "application/json"})
 
+    def _shell_status(self, handler: Any) -> None:
+        """The shell's own `/status`, with the three fields brief 322 reads.
+
+        The whole document on the live robot carries nineteen top-level keys;
+        these are the ones `probe_app_status` parses, plus `health.camera`
+        because `tools/camera_wayback.sh` reads it off the same route and a
+        fake that served a narrower document than the hand tool reads would
+        let the two drift.
+        """
+        camera: dict[str, Any] = {"age_ms": self.age_ms, "seq": self.seq,
+                                  "source": "push:jpeg_sink"}
+        if self.frames_seen is not None:
+            camera["frames_seen"] = self.frames_seen
+        body = json.dumps({
+            "app": self.app,
+            "version": "0.8.11",
+            "clock": {"uptime_s": round(self.uptime_s, 3),
+                      "mono_s": round(self.uptime_s + 31.0, 6),
+                      "wall_clock_synced": True},
+            "camera": camera,
+            "health": {"camera": "ok" if not self.never_served else "fault"},
+        }).encode()
+        handler._send(200, body, {"Content-Type": "application/json"})
+
+    @property
+    def never_served(self) -> bool:
+        return self.status != 200 and self.frames_seen == 0
+
     def _stop(self, handler: Any) -> None:
         self.stops += 1
+        if self.wedged or self.stop_400_no_app:
+            # `manager.py:305-307` refuses a DONE or STOPPING app, and the
+            # wedged manager's app is one. The state does NOT move.
+            handler._send(400, json.dumps(
+                {"detail": "No app is currently running"}).encode(),
+                {"Content-Type": "application/json"})
+            return
         # The real daemon takes a moment: one poll reads `stopping`, the next
         # reads the app gone. A stop confirmed in zero polls would not be a
         # confirmation.
@@ -237,7 +304,7 @@ class FakeRobot:
 
     def _start(self, handler: Any, name: str) -> None:
         self.state_when_started.append(self.state)
-        if self.state in ("running", "stopping"):
+        if self.wedged or self.state in ("running", "stopping"):
             # `is_app_running()` counts STOPPING as running: 400, "An app is
             # already running" (docs/rules/pi-daemon.md 1.2).
             self.start_refusals += 1
@@ -267,6 +334,25 @@ class FakeRobot:
         self.age_ms = age_ms
         self.seq = seq
         self.body = b"\xff\xd8" + b"s" * (STALL_BYTES - 2)
+
+    def never_start_camera(self, *, uptime_s: float) -> None:
+        """BRIEF 322's FAULT: an app that is up and a camera that never served.
+
+        `status = 503` IS THE ROBOT'S OWN NO-FRAME ANSWER and not a stand-in:
+        `body/src/body/shell/httpapi.py:366-384` sends 503 with
+        `{"error": "no frame"}` and no age and no intake, *"because perception
+        already reads 503 as"* the absent-frame case. `frames_seen = 0` is the
+        frame source's counter never having been offered a frame
+        (`framesource.py:300,351`), which is what `jpeg_sink` and `lores_sink`
+        at 0 frames for the app's whole life produces.
+        """
+        self.status = 503
+        self.frames_seen = 0
+        self.uptime_s = float(uptime_s)
+
+    def wedge(self) -> None:
+        """The daemon's lock wedged: the two 400s, and a state that never moves."""
+        self.wedged = True
 
     def stop_server(self) -> None:
         self._server.shutdown()
@@ -1813,3 +1899,567 @@ async def test_stopping_the_watcher_closes_the_open_run(robot):
     assert closed["run_ticks"] == 6 - (ch.CONSECUTIVE_REQUIRED - 1)
     assert closed["run_first_ts"] and closed["run_last_ts"]
     assert closed["run_s"] > 0
+
+
+# ===========================================================================
+# BRIEF 322: a camera that never starts, and a daemon that wedges its lock
+#
+# THE OUTAGE THIS SECTION IS WRITTEN FROM (gx10-1, 2026-10-30, measured on the
+# box). Body 0.8.11 ran 193 s from 06:49:14Z with motion CLEAN -- 0 faults,
+# 8,462 of 8,462 sends acknowledged, 0 clamped -- and the camera produced NO
+# frame from its first 10 s window: libcamera registered, both branches
+# configured, `jpeg_sink` and `lores_sink` at 0 frames per window for the app's
+# whole life. Perception wrote 20 `camera_fault` rows in that window (20 of its
+# 36 rows in the span, 0 from brain, gateway or social) and nothing acted:
+# `camera_heal` read `heals: 0, armed: false`, because every detector pointed at
+# that camera needed a frame to compare against. At 06:52:25Z the daemon's app
+# manager stopped the app with no HTTP POST logged against it and its lock
+# wedged: `stop-current-app` answered 400 "No app is currently running" while
+# `start-app/body` answered 400 "An app is already running". The app route was
+# exhausted, the one root command was all that was left, both this box's
+# classifier and brief 319's agent refused it, Ryan ran it himself, it returned
+# "Job for reachy-mini-daemon.service canceled", the Pi dropped off the network
+# and he power-cycled it at 07:45Z. 53 minutes, and the outage was very nearly
+# attributed to brief 319's landing, which was innocent.
+# ===========================================================================
+
+
+class Wall:
+    """A settable wall clock, so a journal stamp and a POST stamp are joinable.
+
+    ITS EPOCH IS THE BOX'S OWN CLOCK, READ IN THE SAME CALL that builds it, and
+    every stamp in these tests is derived from it -- a date literal in a fixture
+    is a fuse (CLAUDE.md), and this file has one other reason to avoid one: the
+    journal line's day has to be the day of the POST it is joined against, so it
+    must come FROM that POST and not from a typed string.
+    """
+
+    def __init__(self) -> None:
+        self.at = time.time()
+
+    def __call__(self) -> float:
+        return self.at
+
+    def advance(self, seconds: float) -> None:
+        self.at += float(seconds)
+
+
+#: The root rung's grant, as a watcher is HANDED it rather than as this
+#: process's own environment. Neither name has a code default, so a test that
+#: wants the rung REACHED (and refused by its holder) rather than UNAVAILABLE
+#: has to supply both -- which is the behaviour under test in
+#: `test_the_two_400s_are_one_condition_and_the_ladder_climbs_to_its_root_rung`.
+#: The key path is a path this box does not have; nothing here is a secret, and
+#: the same test asserts it never reaches a row.
+GRANTED = {"BRAIN_PI_SSH_KEY": "/home/ryan/.ssh/not-a-real-key-322",
+           "BRAIN_PI_SSH_TARGET": "pollen@reachy-mini"}
+
+
+def short_iso(epoch: float) -> str:
+    """One `journalctl -o short-iso` line's leading stamp, from an epoch.
+
+    The Pi runs BST and `short-iso` carries the offset explicitly, so the
+    fixture writes a stamp WITH an offset rather than a bare one: a parser that
+    read the offset-carrying form as local time would be wrong by an hour and
+    the window is thirty seconds wide.
+    """
+    return _dt.datetime.fromtimestamp(epoch, _dt.UTC).strftime(
+        "%Y-%m-%dT%H:%M:%S+0000")
+
+
+def journal_text(*stops: tuple[float, str]) -> str:
+    """`journalctl -u reachy-mini-daemon.service -o short-iso` lines.
+
+    THE DAEMON'S OWN SENTENCE, `Stopping app <name>` from `manager.py:311`,
+    which `docs/rules/pi-daemon.md` section 2 item 5 reads the same journal for.
+    Two lines of noise around it, because the parser's job is to find the stops
+    in a journal and not to read a file of nothing but stops.
+    """
+    lines = [f"{short_iso(at)} reachy-mini daemon_main.py[2298875]: "
+             f"-- Boot --" for at, _ in stops[:1]]
+    for at, app in stops:
+        lines.append(f"{short_iso(at)} reachy-mini daemon_main.py[2298875]: "
+                     f"Stopping app {app}")
+    lines.append(f"{short_iso(stops[-1][0])} reachy-mini daemon_main.py[2298875]: "
+                 f"control loop 49.68 Hz, nb_error: 0")
+    return "\n".join(lines)
+
+
+def test_an_app_that_is_up_and_a_camera_that_never_served_is_never_started(robot):
+    """BRIEF 322 ITEM 1. The fault that walked through every detector untouched.
+
+    `frozen` CANNOT SEE THIS, and the reason is structural rather than a missing
+    threshold: freezing is two served frames that are byte-identical past an
+    age bound, so it needs a frame to freeze ON. `blind` cannot see it either,
+    because `blind` is this module's word for a route that will not answer --
+    explicitly NOT its own fault (decision 1; perception's DARK path owns it).
+    A camera that never serves falls between the two, and fell between them for
+    53 minutes.
+
+    THE DISCRIMINATOR IS THE APP'S OWN CLOCK, and the fixture is the robot's
+    own no-frame answer: 503 with `{"error": "no frame"}`
+    (`body/src/body/shell/httpapi.py:366-384`) over a `/status` whose
+    `clock.uptime_s` says the app has been up and whose `camera.frames_seen`
+    says it has served nothing.
+
+    SEEN TO FAIL: with `_classify`'s `never_started` branch returning the
+    observation unclassified -- which is the pre-322 code exactly -- three ticks
+    write NO decided row and `tick()` returns None, because `observe_step`
+    never earns a decision. That is what `heals: 0, armed: false` was.
+    """
+    bot = robot()
+    clock = Clock()
+    rows: list[dict[str, Any]] = []
+    watcher = build_watcher(bot, clock, rows, min_heal_gap_s=1.0)
+    drive_stop(bot, clock)
+    #: 193.0 s is the measured life of body 0.8.11 that morning, and it is past
+    #: `DARK_AFTER_S` by more than the three-observation hysteresis costs.
+    bot.never_start_camera(uptime_s=193.0)
+
+    assert watcher.tick() is None, "one observation is never a decision"
+    assert watcher.reading() == ch.READING_NEVER_STARTED
+    assert watcher.tick() is None, "two is not three"
+    out = watcher.tick()
+
+    assert out is not None, "three consecutive never-started observations decide"
+    assert out["reason"] == ch.REASON_NEVER_STARTED
+    assert out["fault"] == ch.FAULT_NEVER_STARTED
+    assert watcher.never_started_observations == 3
+    assert watcher.blind_observations == 3, (
+        "a never-started observation really did read no frame, so it counts "
+        "blind too; the two counters are not a partition")
+
+    # THE DECIDED ROW CARRIES THE READING, and it has to: `age_ms`, `seq` and
+    # `sha16` are all absent on this fault by construction, so a row carrying
+    # only those would say nothing about why a heal was chosen.
+    row = decided(rows)[-1]
+    assert row["reason"] == ch.REASON_NEVER_STARTED
+    assert row["app_uptime_s"] == 193.0
+    assert row["dark_after_s"] == ch.DARK_AFTER_S
+    assert row["frames_seen"] == 0
+    assert row["served_since_app_start"] is False
+    assert row["app"] == "body"
+    assert row["armed"] is True and row["healing"] is True
+    assert row["rung"] == ch.RUNG_APP, "the app rung is the right lever for this"
+    assert row["sha16"] is None and row["seq"] is None
+
+    # AND IT CLIMBS THE SAME LADDER: the app way back really was taken, with
+    # the name the daemon named.
+    assert bot.stops == 1 and bot.started == ["body"]
+    assert outcomes(rows)[-1]["app"] == "body"
+
+
+def test_the_same_fixture_inside_the_bound_decides_nothing(robot):
+    """BRIEF 322 ITEM 1's OTHER HALF, and it is the arm that sizes the bound.
+
+    An app whose camera has served nothing for less than `dark_after_s` is an
+    app OPENING ITS DEVICE, not a fault: the shell's camera reopen measured
+    ~29 s (results 37 C.9) and 503 is documented as the answer for exactly the
+    *"29 s after an app switch"* window. So the same fixture, with the only
+    difference being the app's own uptime, must decide nothing and must not
+    count a reading.
+
+    THE UPTIME IS DERIVED FROM THE CONSTANT, never typed: a literal here would
+    pass for ever against a bound somebody later moved.
+
+    SEEN TO FAIL: with `_classify`'s `uptime < self.dark_after_s` gate removed,
+    this reds on the first assertion -- three decided rows and a heal taken
+    against a camera that was still opening.
+    """
+    bot = robot()
+    clock = Clock()
+    rows: list[dict[str, Any]] = []
+    watcher = build_watcher(bot, clock, rows, min_heal_gap_s=1.0)
+    bot.never_start_camera(uptime_s=ch.DARK_AFTER_S / 2.0)
+
+    for _ in range(3):
+        assert watcher.tick() is None
+
+    assert decided(rows) == []
+    assert outcomes(rows) == []
+    assert watcher.never_started_observations == 0
+    assert watcher.heals == 0 and bot.stops == 0
+    # it is BLIND, which is the honest reading for a camera that is not
+    # answering and has not yet earned a fault of its own
+    assert watcher.reading() == ch.READING_BLIND
+    assert watcher.snapshot()["readings"]["never_started"] == 0
+    # and `/status` really was consulted, so the zero above is a MEASURED zero
+    # and not an instrument that looked nowhere
+    assert watcher.snapshot()["last_app_status"]["uptime_s"] == ch.DARK_AFTER_S / 2.0
+
+
+def test_the_two_400s_are_one_condition_and_the_ladder_climbs_to_its_root_rung(
+        robot, caplog):
+    """BRIEF 322 ITEM 2. The fingerprint, and the rung past the app route.
+
+    THE PAIR IS THE READING AND NEITHER MESSAGE ALONE IS
+    (`docs/rules/pi-daemon.md` 2.4, read off `reachy_mini` 1.10.0 on the Pi). A
+    400 from the stop alone is ambiguous BY CONSTRUCTION -- `apps.py` renders a
+    `RuntimeError` out of the daemon's return-to-zero block in the shape of an
+    ordinary rejection (1.3) -- and a 400 from the start alone is what a
+    healthy daemon answers to a start issued while an app is running, which
+    `test_the_stop_is_confirmed_before_the_start_is_issued` turns on.
+
+    AND THE STATE FIELD IS NOT THE DISCRIMINATOR, which is why this was not
+    already detected. Task 111's wedge detector reads `current-app-status` stuck
+    at "stopping" past the stop budget; this fake's state stays `running`
+    throughout, exactly as the live daemon's did on 2026-10-30, so that
+    detector returns no `repair` and nothing records a wedge at all.
+
+    SEEN TO FAIL, TWICE OVER: with `danger.wedged_by_two_400s`'s conjunction
+    replaced by `False`, `restart_app` returns `ok: False` with no `wedge` and
+    no `repair`, `watcher.wedged` stays False, the reading stays
+    `not_healed` and the next decision attempts the app rung AGAIN -- which is
+    the pre-322 behaviour and is what the live ladder did. With
+    `stop_says_no_app` alone standing in for the pair, the fingerprint fires on
+    an ordinary "nothing was running".
+    """
+    from brain.console import danger
+
+    bot = robot()
+    clock = Clock()
+    rows: list[dict[str, Any]] = []
+    watcher = build_watcher(bot, clock, rows, min_heal_gap_s=1.0, env=GRANTED)
+    bot.freeze()
+    bot.wedge()
+
+    watcher.tick()
+    watcher.tick()
+    with caplog.at_level("CRITICAL"):
+        first = watcher.tick()
+
+    assert first is not None
+    assert watcher.wedged is True
+    assert watcher.wedge_kind == danger.WEDGE_TWO_400S, (
+        "the two 400s are their own wedge, told apart from a status stuck at "
+        "'stopping' by their evidence")
+    assert bot.stops == 1 and bot.start_refusals == 1, (
+        "the fingerprint is the pair, so both POSTs were really issued once")
+
+    # THE APP RUNG'S ROW, and then THE ROOT RUNG'S, in that order.
+    app_row, root_row = outcomes(rows)[-2], outcomes(rows)[-1]
+    assert app_row["rung"] == ch.RUNG_APP
+    assert app_row["restart_ok"] is False
+    assert app_row["wedge"] == danger.WEDGE_TWO_400S
+    assert "systemctl restart reachy-mini-daemon" in app_row["repair"]
+    assert danger.WEDGE_STOP_400_DETAIL in app_row["why"]
+    assert danger.WEDGE_START_400_DETAIL in app_row["why"]
+
+    # THE REFUSAL IS THE OUTCOME ROW'S REASON. Not a log line, not an absence:
+    # the record shows the lever was REACHED and whose it is.
+    assert root_row["rung"] == ch.RUNG_ROOT
+    assert root_row["reason"] == ch.ROOT_HELD
+    assert root_row["holder"] == ch.ROOT_HOLDER
+    assert root_row["root_refused"] is True and root_row["root_ok"] is False
+    assert root_row["root_available"] is True, (
+        "the grant was handed in, so the rung was reached rather than absent")
+    assert root_row["root_command"] == ch.ROOT_SYSTEMCTL
+    assert watcher.root_rungs == 1 and watcher.root_refusals == 1
+    # and the argv's key path never reaches a row
+    assert GRANTED["BRAIN_PI_SSH_KEY"] not in json.dumps(rows)
+
+    # THE NEXT DECISION GOES STRAIGHT TO THE ROOT RUNG: no app rung attempted.
+    clock.advance(1_000.0)
+    stops_before, refusals_before = bot.stops, bot.start_refusals
+    bot.freeze()
+    again = watcher.tick()
+
+    assert again is not None
+    assert again["reason"] == ch.REASON_DAEMON_WEDGED
+    assert again["rung"] == ch.RUNG_ROOT
+    assert again["wedge"] == danger.WEDGE_TWO_400S
+    assert bot.stops == stops_before, "a wedged daemon must not be retried into"
+    assert bot.start_refusals == refusals_before
+    assert again["outcome"]["rung"] == ch.RUNG_ROOT
+    assert again["outcome"]["reason"] == ch.ROOT_HELD
+    assert watcher.reading() == ch.READING_DAEMON_WEDGED
+    assert watcher.snapshot()["wedge"] == danger.WEDGE_TWO_400S
+
+
+def test_an_unavailable_root_rung_is_absent_and_not_refused(robot):
+    """The two root refusals are DIFFERENT PEOPLE'S, so they are two words.
+
+    `root_unavailable` is this box lacking the grant: neither environment name
+    is set, no argv was built, and the cure is a line in the unit's env file.
+    `root_held` is the lever REACHED and refused by whoever holds it. Collapsing
+    them would make "we cannot run it" and "we may not run it" one row, and the
+    second is the one that needs a person's name on it.
+    """
+    bot = robot()
+    clock = Clock()
+    rows: list[dict[str, Any]] = []
+    watcher = build_watcher(bot, clock, rows, min_heal_gap_s=1.0, env={})
+    bot.freeze()
+    bot.wedge()
+    for _ in range(3):
+        watcher.tick()
+
+    root_row = outcomes(rows)[-1]
+    assert root_row["rung"] == ch.RUNG_ROOT
+    assert root_row["reason"] == ch.ROOT_UNAVAILABLE
+    assert root_row["root_available"] is False
+    assert root_row["holder"] is None
+    assert ch.ROOT_SSH_KEY_ENV in root_row["why"]
+    assert watcher.snapshot()["root"]["available"] is False
+
+
+def test_a_daemon_side_stop_is_rowed_and_one_of_ours_is_not(robot):
+    """BRIEF 322 ITEM 3. A recurrence countable BY CAUSE.
+
+    WHY IT MATTERS AND NOT JUST THAT IT IS TIDY. On 2026-10-30 the daemon
+    stopped a healthy app by itself and the outage was nearly attributed to
+    brief 319's body 0.8.11, which had landed on the Pi that morning and had
+    run 193 s with motion clean. Nothing in the record could separate "the
+    landing broke it" from "the daemon stopped it", because `Stopping app
+    <name>` is the daemon's line for EVERY stop (`manager.py:311`) and carries
+    nothing about who asked.
+
+    SO THE DISCRIMINATOR IS A JOIN, and this drives both sides of it ON ONE
+    WATCHER WITH ONE JOURNAL -- which is strictly stronger than two tests,
+    because what is being asserted is that the WINDOW separates them and not
+    the mere existence of a POST somewhere.
+
+    THE POST STAMP IS WRITTEN BY THE PRODUCTION WRITER. `_note_post` is called
+    from `_heal`, so the fixture takes a real heal and the journal line is then
+    derived from the stamp that writer recorded. Nothing assigns `_our_posts`
+    and no day is typed.
+
+    SEEN TO FAIL: with `scan_daemon_stops`'s `if ours: continue` removed, our
+    own stop is rowed as the daemon's -- two rows where one belongs -- and the
+    row's whole claim ("this outage was not ours") is inverted.
+    """
+    bot = robot()
+    clock, wall = Clock(), Wall()
+    rows: list[dict[str, Any]] = []
+    stops_seen: list[float] = []
+
+    def journal(since: float) -> str:
+        stops_seen.append(since)
+        return journal_text(*planned)
+
+    watcher = build_watcher(bot, clock, rows, min_heal_gap_s=1.0, wall=wall,
+                            journal=journal)
+    drive_stop(bot, clock)
+
+    # ONE REAL HEAL, so the production writer records one POST of ours.
+    ours_at = wall.at
+    bot.freeze()
+    for _ in range(3):
+        watcher.tick()
+    assert watcher.heals == 1, "the fixture's POST has to be a real one"
+
+    #: One stop AT our POST's instant, and one two match-windows later. Both
+    #: stamps are derived: the first from the writer's own record, the second
+    #: from the declared window.
+    planned = [(ours_at, "body"), (ours_at + 2.0 * ch.POST_MATCH_S, "body")]
+    written = watcher.scan_daemon_stops()
+
+    assert [r["event"] for r in written] == [ch.DAEMON_STOPPED_APP_EVENT]
+    row = written[0]
+    assert row["app"] == "body"
+    #: THE ROW'S STAMP IS THE LINE'S OWN, re-derived from the line the parser
+    #: read rather than from the float the fixture started with: `-o short-iso`
+    #: carries SECONDS and an offset, so a comparison against the unrounded
+    #: epoch would be a test of the fixture's arithmetic and not of the parse.
+    #: Going through `strptime` on the line's leading field also asserts the
+    #: `+0000` was honoured -- the Pi runs BST and the window is 30 s wide.
+    line_stamp = short_iso(ours_at + 2.0 * ch.POST_MATCH_S)
+    assert row["line"].startswith(line_stamp)
+    assert row["at"] == ch._iso(_dt.datetime.strptime(
+        line_stamp, "%Y-%m-%dT%H:%M:%S%z").timestamp())
+    assert row["our_posts_in_window"] == 0, (
+        "the claim rests on a zero, so the zero is on the row")
+    assert row["match_window_s"] == ch.POST_MATCH_S
+    assert row["unit"] == ch.DAEMON_UNIT
+    assert "Stopping app body" in row["line"]
+    assert watcher.daemon_stopped_app_rows == 1
+    # the lookback really was passed to the reader, and it is a wall stamp
+    assert stops_seen == [wall.at - ch.DAEMON_LOG_LOOKBACK_S]
+
+    # AND SCANNING AGAIN WRITES NOTHING: the lookback overlaps the period on
+    # purpose, so the dedup is what makes the overlap free.
+    assert watcher.scan_daemon_stops() == []
+    assert watcher.daemon_stopped_app_rows == 1
+
+
+def test_health_carries_the_three_readings_counts(robot):
+    """BRIEF 322 ITEM 4. Three counts, in one block, and a CLOSED set.
+
+    EACH IS A COUNT AND NOT A FLAG, because "once" and "nine times since the
+    restart" are the difference between a transient and a pattern. The set is
+    asserted closed so a fourth reading cannot arrive without this test moving,
+    and each count is driven by its OWN reading so no one of them could pass by
+    standing in for another.
+
+    SEEN TO FAIL: with any one key dropped from `snapshot()`'s `readings`
+    block, the closed-set assertion reds and names the missing word; with the
+    three keys present but wired to one counter, the three driven arms below
+    disagree.
+    """
+    blocks: dict[str, dict[str, int]] = {}
+
+    # never_started
+    bot = robot()
+    clock = Clock()
+    rows: list[dict[str, Any]] = []
+    never = build_watcher(bot, clock, rows, min_heal_gap_s=1.0, arm=False)
+    bot.never_start_camera(uptime_s=193.0)
+    for _ in range(3):
+        never.tick()
+    blocks["never_started"] = never.snapshot()["readings"]
+
+    # daemon_wedged
+    bot2 = robot()
+    clock2 = Clock()
+    rows2: list[dict[str, Any]] = []
+    wedged = build_watcher(bot2, clock2, rows2, min_heal_gap_s=1.0, env=GRANTED)
+    bot2.freeze()
+    bot2.wedge()
+    for _ in range(3):
+        wedged.tick()
+    blocks["daemon_wedged"] = wedged.snapshot()["readings"]
+
+    # daemon_stopped_app
+    bot3 = robot()
+    clock3, wall3 = Clock(), Wall()
+    rows3: list[dict[str, Any]] = []
+    stopped = build_watcher(
+        bot3, clock3, rows3, min_heal_gap_s=1.0, wall=wall3,
+        journal=lambda since: journal_text((wall3.at, "body")))
+    stopped.scan_daemon_stops()
+    blocks["daemon_stopped_app"] = stopped.snapshot()["readings"]
+
+    expected = {"never_started", "daemon_wedged", "daemon_stopped_app"}
+    for name, block in blocks.items():
+        assert set(block) == expected, (name, block)
+        assert block[name] > 0, (name, block)
+        for other in expected - {name}:
+            assert block[other] == 0, (name, other, block)
+    assert blocks["never_started"]["never_started"] == 3
+    assert blocks["daemon_stopped_app"]["daemon_stopped_app"] == 1
+    # and the absent reading is named as absent rather than read as a zero
+    assert never.snapshot()["daemon_log"]["wired"] is False
+    assert never.snapshot()["daemon_log"]["reason"] is None
+    never.scan_daemon_stops()
+    assert "no journal reader" in never.snapshot()["daemon_log"]["reason"]
+
+
+def test_the_never_started_bound_is_perceptions_own_dark_bound():
+    """One fact, two spellings, one test that cannot let them drift.
+
+    `brain` must not import `perception`, so `DARK_AFTER_S` is written twice --
+    the `row_keys` arrangement. The two are held equal here rather than in
+    prose, because the claim "it is perception's own figure for the same
+    question on the same route" is the whole justification for the constant
+    having no derivation of its own in this module.
+    """
+    from perception import ingest_head
+
+    assert ch.DARK_AFTER_S == ingest_head.DARK_AFTER_S
+    assert ch.FROZEN_BOUND_S == ingest_head.RESTART_AFTER_DARK_S, (
+        "and the frozen bound is still the other one they agree on")
+
+
+def test_the_never_started_floor_clears_the_cameras_own_device_open():
+    """THE INVARIANT, AND IT IS THE HYSTERESIS THAT CARRIES IT, NOT THE BOUND.
+
+    `DARK_AFTER_S` is 15 s and the shell's camera device reopen measured ~29 s
+    (results 37 C.9, the figure `AFTER_SETTLE_S` is sized from). Read alone,
+    those two numbers say the never-started reading fires on an app that is
+    still opening its camera -- and it would, if one observation decided
+    anything. It does not: `consecutive_required` observations are required,
+    each costing a watch period plus a pair gap, so the EARLIEST POSSIBLE
+    never-started DECISION lands at
+
+        DARK_AFTER_S + (CONSECUTIVE_REQUIRED - 1) * (WATCH_PERIOD_S + PAIR_GAP_S)
+
+    which is 77 s of app uptime at the shipped constants, against a 29 s open.
+
+    This is the `test_the_floor_and_the_cap_leave_the_ceiling_reachable`
+    arrangement and it is here for the same reason: the margin is a PRODUCT of
+    four constants, so lowering any one of them alone gets a red that spells the
+    arithmetic out instead of a camera restarted while it was opening.
+    """
+    earliest = ch.DARK_AFTER_S + (ch.CONSECUTIVE_REQUIRED - 1) * (
+        ch.WATCH_PERIOD_S + ch.PAIR_GAP_S)
+    assert earliest > ch.DEVICE_OPEN_S, (
+        f"the earliest never-started decision is {earliest:.1f} s of app uptime "
+        f"({ch.DARK_AFTER_S} + ({ch.CONSECUTIVE_REQUIRED} - 1) * "
+        f"({ch.WATCH_PERIOD_S} + {ch.PAIR_GAP_S})), which must stay STRICTLY "
+        f"past the shell's own {ch.DEVICE_OPEN_S} s camera device open "
+        f"(results 37 C.9) or a camera that is merely opening gets restarted")
+    assert earliest == 77.0, "the arithmetic, printed, so the margin is auditable"
+    #: And the two faults cannot both be claimed of one observation.
+    assert set(ch.FAULTS) == {ch.FAULT_FROZEN, ch.FAULT_NEVER_STARTED}
+
+
+def test_the_root_commands_two_names_have_no_code_default():
+    """INCIDENT 162. A key path or a `user@host` comes from the environment with
+    no code default, so a box that was never granted the Pi login cannot fire by
+    inheriting one -- and the absence is a READING (`root_unavailable`) rather
+    than a crash or a guess.
+
+    AND THE DEFAULT EXECUTOR REFUSES, which is the shipped behaviour and not a
+    stub: the root command is the one `sudo` CLAUDE.md permits on this robot and
+    it is not the brain's to issue.
+    """
+    assert ch.root_argv({}) is None
+    assert ch.root_argv({ch.ROOT_SSH_KEY_ENV: "/k"}) is None
+    assert ch.root_argv({ch.ROOT_SSH_TARGET_ENV: "u@h"}) is None
+    argv = ch.root_argv(GRANTED)
+    assert argv is not None and argv[-1] == ch.ROOT_SYSTEMCTL
+    assert "sudo -n systemctl restart reachy-mini-daemon" == ch.ROOT_SYSTEMCTL
+
+    held = ch.hold_root_command(argv)
+    assert held["ok"] is False and held["refused"] is True
+    assert held["reason"] == ch.ROOT_HELD and held["holder"] == ch.ROOT_HOLDER
+    absent = ch.hold_root_command(None)
+    assert absent["reason"] == ch.ROOT_UNAVAILABLE and absent["holder"] is None
+
+    # and neither the root command nor the journal is ever spawned from a test
+    assert ch.under_test() is True
+    for spawn in (lambda: ch.run_root_command(argv),
+                  lambda: ch.read_daemon_journal(0.0)):
+        with pytest.raises(RuntimeError, match="test run"):
+            spawn()
+
+
+def test_a_stop_that_says_nothing_was_running_starts_the_app_and_is_no_wedge(robot):
+    """THE FINGERPRINT IS THE PAIR, AND THIS IS THE ARM THAT PROVES IT.
+
+    `docs/rules/pi-daemon.md` 1.3: a 400 from `stop-current-app` is ambiguous
+    BY CONSTRUCTION -- it is either "there was nothing to stop" or "the app
+    stopped and the daemon then broke" -- and its instruction for exactly this
+    status is *"read the body, and then read `current-app-status`"*. So the walk
+    reads the body: a 400 saying no app is running means polling for a stop to
+    complete is waiting for an event the daemon has already said will not
+    happen, and the only question left is whether a START is accepted.
+
+    HERE IT IS. Nothing was running, the start succeeds, the walk returns `ok`
+    and NO WEDGE is claimed. Pre-322 this same fake burned the whole 30 s stop
+    budget and returned a failure for an app that started fine.
+
+    SEEN TO FAIL: with `wedged_by_two_400s`'s conjunction reduced to
+    `stop_says_no_app(*stop)` -- the one-signal version -- this reds on
+    `ok`: a healthy start is reported as the wedge whose only lever is Ryan's,
+    which is the most expensive false positive this module can produce.
+    """
+    from brain.console import danger
+
+    bot = robot()
+    clock = Clock()
+    bot.state = None               # the daemon's bare `null`: no current app
+    bot.stop_400_no_app = True
+
+    result = danger.restart_app(app="body", base=f"http://127.0.0.1:{bot.port}",
+                                sleep=clock.sleep)
+
+    assert result["ok"] is True, result
+    assert result.get("wedge") is None and result.get("repair") is None
+    assert bot.started == ["body"] and bot.start_refusals == 0
+    assert result["app_confirmed"] is True
+    # and the stop poll was SKIPPED rather than burned: the only
+    # `current-app-status` reads are the `before` and the post-start polls.
+    polls = [s for s in result["steps"] if s["step"] == "poll-stop"]
+    assert polls == [], "a daemon that says nothing is running is not polled for a stop"
+    assert clock.slept == [], "and no budget was spent waiting for it"
