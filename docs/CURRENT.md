@@ -105,6 +105,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
    ref, announcement or precheck for a LIGHT diff; FULL unchanged.
 3. 313: a test's budget is not a wall clock (the crop-cost test reds under two
    concurrent suites by 0.06%).
+4. 317: the robot writes a daily and a weekly summary it can recall on request
+   (new `recall_memory` legs `day` and `week`, ranked last; never in the automatic
+   recall block). Ryan's ask, decision 125.
 
 ## Open on Ryan
 

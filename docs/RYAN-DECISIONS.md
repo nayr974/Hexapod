@@ -18,6 +18,9 @@ each section.
 
 ## Answered
 
+### 125. Daily and weekly summaries the robot can recall on request (asked and ANSWERED 2026-10-30 03:58Z, his own session)
+
+**What.** He asked whether the robot can search its own memory and whether that reaches its long-term archive. The planning session: `recall_memory` (254) reaches facts, marked moments and this session's conversation; the episodes, eras and portrait reach the robot only as standing context, not by query. **His words:** "That is a gap, I would like daily and weekly summeries written and stored and available if specific recall is requested (probably not included in the current contextual search, or the lowest priority given the time to return)" **Effect:** brief 317 (gx10-2, after 313): a nightly day summary and a weekly week summary stored by date and FTS-indexed; `recall_memory` gains `day` and `week` legs ranked last inside `any`; the automatic recall block never reads them; design 7.4 and 7.2 amended.
 ### 124. The Coral Edge TPU (his own session, 2026-10-30 03:07Z)
 
 **What.** He asked whether the Coral TPU was in use; the planning session answered from the code that the body's Coral tracker is a fallback behind `BODY_MOTION_CORAL_*`, OFF and unarmed, gaze coming from perception over the link. **His words:** "I've removed the Coral from the robot for now" **Effect:** recorded in CURRENT; the fallback stays unarmed; no brief touches it while the device is out.
