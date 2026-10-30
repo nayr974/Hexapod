@@ -641,6 +641,27 @@ async def dispatch(
         # consumer is a live gate, not a record.
         if playback is not None:
             _note_playback(playback, session_id, frame)
+        # BRIEF 331. The SECOND reader, and it is a surface rather than a
+        # gate: `v2.parse` now carries task 40's three device-side fields
+        # (`first_speech_sample`, `buffered_samples_at_start`,
+        # `device_rate`), and `/health.body.playback` shows them with the two
+        # milliseconds the gateway derives from them. Until this line a
+        # reader of `/health.body` could not see the device figures the
+        # reply's `eos_to_first_heard_ms` was computed from -- 321 declared
+        # all three OWED, dropped by the brain with no decision behind it.
+        #
+        # `v2.parse` and NOT `frame`, unlike `_note_playback` above: the
+        # parse is where an absent field becomes `None` instead of a zero,
+        # and the gateway reads the raw frame because its own stamp predates
+        # that parse. The registry's behaviour is unchanged.
+        #
+        # STILL NO ROW. `playback` is lossy by declaration (contract 2.6,
+        # invariant 18) and arrives several times a second;
+        # `note_playback` replaces five held fields and writes nothing.
+        if telemetry is not None:
+            parsed = v2.parse(frame)
+            if parsed is not None:
+                telemetry.note_playback(parsed.data, session_id=session_id)
     elif kind == "status":
         # Contract 3.10. STILL accepted by doing nothing with the frame itself
         # -- slice 2's behaviour is unchanged -- with one read added: the

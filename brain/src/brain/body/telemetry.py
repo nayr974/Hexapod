@@ -109,6 +109,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from ..gateway_voice.playback import device_ms
 from ..row_keys import (
     BODY_DOA_EVENT,
     BODY_IMU_EVENT,
@@ -131,8 +132,24 @@ from ..row_keys import (
     POSE_YAW_DEG,
 )
 from ..turn.played import PLAYED
+from .v2 import _count_or_none
 
 log = logging.getLogger(__name__)
+
+#: BRIEF 331: `device_ms` above is IMPORTED, never re-implemented. It is the
+#: gateway's one definition of "samples on the device's axis, in
+#: milliseconds" (`gateway_voice/playback.py`), called by
+#: `FirstSound._device_ms` for the reply's `eos_to_first_heard_ms` marks and
+#: by `playback_detail` below for `/health.body.playback`. The import makes
+#: it `brain.body.telemetry.device_ms`, and
+#: `tests/rules/test_body_keys_reach_health.py` asserts the two names are the
+#: SAME function object rather than two copies of one division -- which is
+#: the defect clause 1 of the brief exists to prevent and the shape of this
+#: repo's label-is-not-the-arithmetic fault family.
+#:
+#: The import direction is body -> gateway_voice and not back:
+#: `gateway_voice/playback.py` imports nothing from `brain.body`, so there is
+#: no cycle, and `app.py` already imports both.
 
 #: `ledger.source` these rows wear. See the module docstring for why it is not
 #: a new value.
@@ -213,6 +230,30 @@ HEAD_SPEED_CHANNEL_KEYS = (
     "clamped_moves",
     "leased_ticks",
     "peak_refused_deg_per_s",
+)
+
+#: BRIEF 331. THE FIVE KEYS OF `/health.body.playback` THAT ARE THE DEVICE'S
+#: OWN FIGURES: the three task 40 put on the wire on 2026-09-18, as the body
+#: sent them, and the two milliseconds `device_ms` derives from them.
+#:
+#: Ordered sent-then-derived on purpose, because that is how they are read: a
+#: `filler_ahead_ms` with no `first_speech_sample` beside it is a figure
+#: nobody can check, and a `device_rate` is what says which axis the other
+#: four are on (16 kHz on this robot; the gateway's `sample_rate` is 24 kHz
+#: and reading one against the other is wrong by 1.5x, silently).
+#:
+#: A tuple and not a hand-written list in the console, for
+#: `HEAD_SPEED_CHANNEL_KEYS`' reason: the console is a consumer like any
+#: other, and one reading `filler_ms` where the brain publishes
+#: `filler_ahead_ms` would render a dash for ever and pass every other test.
+#: `tests/rules/test_body_keys_reach_health.py` reads THIS tuple and asserts
+#: the bundle names each member.
+PLAYBACK_DEVICE_KEYS = (
+    "first_speech_sample",
+    "buffered_samples_at_start",
+    "device_rate",
+    "filler_ahead_ms",
+    "buffered_at_start_ms",
 )
 
 #: `last_reason` is a free string built by the body and this is a surface a
@@ -496,6 +537,32 @@ class BodyTelemetry:
         self.head_speed_frames = 0
         self.head_speed_refused = 0
         self.last_head_speed_refusal: str | None = None
+        #: BRIEF 331. The `playback` frame's DEVICE-SIDE figures, held for
+        #: `/health` and for nothing else: no row is written (contract 2.6
+        #: invariant 18 -- `playback` is lossy by declaration and arrives
+        #: several times a second) and no decision is taken on them. The
+        #: live gate that reads this frame is the gateway's
+        #: `PlaybackRegistry`, which is untouched.
+        #:
+        #: Held on this object, which outlives every reconnect, for the
+        #: reason `_head_speed` is: the body reconnects with a 250 ms to 5 s
+        #: backoff and a figure that reset with the socket would read as a
+        #: speaker that had just started.
+        self.playbacks = 0
+        #: `None` UNTIL A FRAME CARRIES ONE, and `None` for ever against a
+        #: body older than task 40 (2026-09-18), which sends none of the
+        #: three. Never 0: a zero is an answer to each of the three
+        #: questions these fields ask, and that confusion is this repo's
+        #: `played_s` fault (results 118 8.5) one frame over.
+        self._playback_first_speech: int | None = None
+        self._playback_buffered: int | None = None
+        self._playback_device_rate: int | None = None
+        #: The last frame's run and state, so a figure can be read against
+        #: the reply it belongs to rather than floating. `run_id` is the
+        #: join every other playback consumer uses.
+        self._playback_run_id: str | None = None
+        self._playback_state: str | None = None
+        self.playback_at: float | None = None
 
     # -- the three frames ---------------------------------------------------
 
@@ -950,6 +1017,105 @@ class BodyTelemetry:
             #: that never bound, and the second is the healthy robot.
             out["head_speed"] = dict(self._head_speed)
         return out
+
+    # -- the `playback` frame's device figures, for `/health` ---------------
+
+    def note_playback(
+        self,
+        data: dict[str, Any],
+        *,
+        session_id: str = "",
+        now: float | None = None,
+    ) -> None:
+        """BRIEF 331. Contract 3.8's device figures, kept for `/health`.
+
+        `data` is `v2.parse`'s OUTPUT and not the raw frame, for
+        `note_status`' reason and one more: the parse is where
+        `_count_or_none` turns an absent field into `None` instead of a zero,
+        and reading the raw frame here would put that judgement in a second
+        place. **WRITES NO ROW**, and takes no decision: the live gates that
+        read this frame are the gateway's (`gateway_voice/playback.py`), and
+        they are untouched by this method.
+
+        Every field is REPLACED by every frame, including one that carries
+        none of the three -- a figure that outlived the frames that produced
+        it would survive a Pi rolled back below task 40 and show a live
+        looking filler figure for a body that reports none, which is
+        `gaze_relay`'s `last_push_age_s` argument one surface over.
+        """
+        at = self.clock() if now is None else float(now)
+        self.playbacks += 1
+        self.playback_at = at
+        run_id = data.get("run_id")
+        self._playback_run_id = None if run_id is None else str(run_id)
+        state = data.get("state")
+        self._playback_state = state if isinstance(state, str) else None
+        #: READ WITH NO DEFAULT, through `v2`'S OWN VALIDATOR and not a
+        #: second copy of it. `v2.parse` has already made each of these an
+        #: `int` or `None`; `_count_or_none` is idempotent over that and is
+        #: the one place in the tree that decides what a sample count is, so
+        #: a caller that ever hands this method a raw frame gets the same
+        #: judgement rather than a different one. A `data.get(k, 0)` here
+        #: would reintroduce the zero the parse was careful to avoid, and a
+        #: `get` default cannot report ABSENT at all.
+        self._playback_first_speech = _count_or_none(
+            data.get("first_speech_sample")
+        )
+        self._playback_buffered = _count_or_none(
+            data.get("buffered_samples_at_start")
+        )
+        self._playback_device_rate = _count_or_none(data.get("device_rate"))
+
+    def playback_detail(self, *, now: float | None = None) -> dict[str, Any] | None:
+        """`/health.body.playback`. THE READER of task 40's three fields.
+
+        THREE READINGS THIS SURFACE TELLS APART, and they were one silence
+        before it:
+
+          `None`
+              no `playback` frame has reached this process at all. The
+              deployed app sends none while nothing is speaking, so this is
+              the ordinary state of a quiet robot -- and it is not a zero.
+
+          the five keys all `null`
+              frames are arriving and carry none of the three fields. That
+              is a body older than task 40 (2026-09-18) and is HONEST;
+              nothing to fix.
+
+          `first_speech_sample` 0 with a `device_rate`
+              the filler flush is working: the device played no audio of any
+              kind before the first speech sample. **This is the healthy
+              robot**, and it is the reading a zero default would have made
+              indistinguishable from the one above.
+
+        The two milliseconds are `device_ms`'s, which is the SAME function
+        `FirstSound._device_ms` uses for the reply's `eos_to_first_heard_ms`
+        marks. Called and not re-derived: a second definition here is how the
+        gateway's 24 kHz gets into a figure about a 16 kHz device, and the
+        brief that added this surface says so as its own first clause.
+        """
+        if self.playbacks == 0:
+            return None
+        at = self.clock() if now is None else float(now)
+        return {
+            "playbacks": self.playbacks,
+            "run_id": self._playback_run_id,
+            "state": self._playback_state,
+            "last_playback_age_s": _age(at, self.playback_at),
+            #: AS THE BODY SENT THEM, in `PLAYBACK_DEVICE_KEYS`' order, and
+            #: the two derived milliseconds beside them rather than instead
+            #: of them: a `filler_ahead_ms` with no sample count and no rate
+            #: beside it is a figure no reader can check.
+            "first_speech_sample": self._playback_first_speech,
+            "buffered_samples_at_start": self._playback_buffered,
+            "device_rate": self._playback_device_rate,
+            "filler_ahead_ms": device_ms(
+                self._playback_first_speech, self._playback_device_rate
+            ),
+            "buffered_at_start_ms": device_ms(
+                self._playback_buffered, self._playback_device_rate
+            ),
+        }
 
     def _head_speed_expected(self) -> bool | None:
         got = _version_tuple(self.status_app_version)

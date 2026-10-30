@@ -2002,6 +2002,50 @@ function headSpeedPanel(body) {
       ? "last refusal: " + hs.last_reason
       : "the cap has never bound"));
 }
+//: BRIEF 331: THE DEVICE'S OWN SPEECH FIGURES, on the Body card.
+//: Task 40 put `first_speech_sample`, `buffered_samples_at_start` and
+//: `device_rate` on the body's `playback` frame on 2026-09-18 so the brain
+//: could write turn-end -> first-heard. It does -- the latency series' own
+//: `eos_to_first_heard_ms` is derived from exactly these -- but until this
+//: card nothing showed the figures the derived number came FROM, so a reader
+//: looking at a slow first word could see the result and not the evidence.
+//:
+//: `filler_ahead_ms` IS THE COMPLAINT'S OWN SIZE: how much audio of any kind
+//: the speaker played between this reply's `audio.start` and its first real
+//: speech sample. With the filler flush working it is ~0; before it, it was
+//: whatever was queued ahead, up to the speaker's 3.0 s high-water mark.
+//:
+//: EVERY FIGURE IS DRAWN AS A DASH WHEN IT IS NULL AND NEVER AS A ZERO. The
+//: three absences are different statements and the card says which: no frame
+//: at all (a quiet robot), frames from a body older than task 40, and a real
+//: 0 (nothing played before the first word -- the healthy robot). `num`
+//: renders 0 as 0, so the null check has to be the panel's own.
+function playbackPanel(body) {
+  const p = (body || {}).playback;
+  if (!p) return el("p", { class: "note" },
+    "no playback frame has reached this brain process; the body sends them " +
+    "only while it is speaking");
+  const dash = v => (v === null || v === undefined) ? "-" : num(v);
+  const older = p.device_rate === null || p.device_rate === undefined;
+  return el("div", null,
+    el("h2", null, "the speaker's own speech figures"),
+    el("div", { class: "tiles" },
+      tile("filler ahead ms", dash(p.filler_ahead_ms),
+           p.filler_ahead_ms ? "warn" : "ok"),
+      tile("buffered at start ms", dash(p.buffered_at_start_ms)),
+      tile("first speech sample", dash(p.first_speech_sample)),
+      tile("buffered samples", dash(p.buffered_samples_at_start)),
+      tile("device rate", dash(p.device_rate)),
+      tile("frames", num(p.playbacks)),
+      tile("age", p.last_playback_age_s === null ? "-" : num(p.last_playback_age_s) + " s"),
+      tile("run", p.run_id || "-"),
+      tile("state", p.state || "-")),
+    el("p", { class: "note" }, older
+      ? "this body sends no device rate, so it is older than task 40 " +
+        "(2026-09-18) and the five figures are absent, not zero"
+      : "the two milliseconds are on the DEVICE's axis (device rate), not " +
+        "the gateway's 24 kHz; read against the wrong one they are wrong by 1.5x"));
+}
 function brainTiles(h) {
   return el("div", { class: "tiles" },
     tile("status", h.status, h.status === "ok" ? "ok" : "warn"),
@@ -5581,7 +5625,9 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
         sub("voice", h.voice), sub("tools", h.tools), sub("prefix", h.prefix),
         sub("store", h.store), sub("perception", h.perception), sub("events", h.events),
         sub("integrations", h.integrations)));
-    fill(bodyCard, headSpeedPanel((h.brain || {}).body));
+    fill(bodyCard, el("div", null,
+      headSpeedPanel((h.brain || {}).body),
+      playbackPanel((h.brain || {}).body)));
     fill(raw, el("pre", { style: "max-height:34rem" }, j(h)));
   };
   const sub = (name, obj) => el("div", null, el("h2", null, name), el("pre", null, obj === null || obj === undefined ? "null" : j(obj)));

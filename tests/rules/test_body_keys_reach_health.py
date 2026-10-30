@@ -80,18 +80,32 @@ WHAT THE SWEEP FOUND BESIDES 319, AND IT IS WHY THE SWEEP WAS ASKED FOR
     2026-09-18 so the brain could write turn-end -> first-heard. The
     producer's own docstring says they are what "lets the brain write
     turn-end -> first-heard, and until it existed the quantity the user
-    complains about was not measurable anywhere". The brain has never read
-    one of them.
+    complains about was not measurable anywhere".
 
-  Those four are DECLARED and COUNTED here as gaps (`OWED`), not justified:
-  each one's drop needs a brain-side reader, which is a brief that owns the
-  row it would go on, not a line in this file. The point of naming them is
-  that they are now in a table a test reads instead of in nobody's head.
+    AND 321 SAID OF THESE THREE "the brain has never read one of them",
+    WHICH WAS FALSE. It is corrected here because a wrong premise left in a
+    rule file is the half a later reader trusts: the brain has read all
+    three since task 44, on the gateway's playback path.
+    `PlaybackTracker._note_first_sound` takes them off the RAW frame
+    (`body/server.py` hands the registry `frame`, not `parsed.data`, which
+    is why it worked while this branch dropped them), `FirstSound` turns two
+    of them into milliseconds on the device's own axis, and
+    `gateway_voice/marks.py` writes `eos_to_first_heard_ms` on every reply,
+    which the console's latency series already shows. What was missing was
+    the `/health.body` RENDERING alone -- the figures the published number
+    was computed from.
+
+  BRIEF 331 (2026-10-30) SHOWED ALL FOUR, so `OWED` is now EMPTY and a test
+  asserts it stays empty. That is the difference between a table and a rule:
+  the next key the brain drops with nobody's decision behind it cannot be
+  parked here with an `OWED:` line and a clean suite. It is shown, or it is
+  justified in a sentence that does not begin `OWED:`, or the suite is red.
 """
 
 from __future__ import annotations
 
 import ast
+import asyncio
 import inspect
 import json
 import pathlib
@@ -105,7 +119,12 @@ from body.motion.channels import CH_ANT_LEFT, CH_ANT_RIGHT, CH_HEAD_YAW
 from body.motion.health import MotionHealth
 from body.shell.camera import CameraHealth
 from brain.body import v2
-from brain.body.telemetry import BodyTelemetry, head_speed_counters
+from brain.body.server import dispatch
+from brain.body.telemetry import (
+    PLAYBACK_DEVICE_KEYS,
+    BodyTelemetry,
+    head_speed_counters,
+)
 
 # ===========================================================================
 # 1. THE OPEN POINTS, WALKED OUT OF THE SCHEMA DOCUMENT
@@ -366,29 +385,43 @@ DROPPED_ON_PURPOSE: dict[str, str] = {
     "wire:sensors.ts": "the body's clock; the brain stamps its own receipt time",
     "wire:speaker_report.ts": "the body's clock; the brain stamps its own receipt time",
     "wire:status.ts": "the body's clock; the brain stamps its own receipt time",
-    # -- GAPS, DECLARED AND NOT JUSTIFIED. See `OWED`. ---------------------
-    "wire:status.camera_detail.dead": (
-        "OWED: a dead pipeline's words, kept by `_motion_detail` for its own "
-        "`dead` and not by `_camera_detail`; an asymmetry, not a decision"
-    ),
-    "wire:playback.first_speech_sample": (
-        "OWED: task 40 put it on the wire for turn-end -> first-heard and no "
-        "brain-side reader was ever written"
-    ),
-    "wire:playback.buffered_samples_at_start": (
-        "OWED: task 40's queued-ahead depth, the complaint's own size; no "
-        "brain-side reader was ever written"
-    ),
-    "wire:playback.device_rate": (
-        "OWED: the device axis task 40's two counts are in; without it they "
-        "would be read against the gateway's 24 kHz and be wrong by 1.5x"
-    ),
+    # -- THE GAP SECTION, NOW EMPTY. BRIEF 331. -----------------------------
+    #
+    # 321 declared four keys OWED here and this brief shows all four, so
+    # there is nothing in this section and `OWED` below is empty. The four,
+    # and where each one now goes:
+    #
+    #   `status.camera_detail.dead` -> `v2._camera_detail` keeps it, as
+    #       `_motion_detail` always kept its own. The asymmetry was the whole
+    #       of that entry.
+    #   `playback.first_speech_sample`, `playback.buffered_samples_at_start`,
+    #   `playback.device_rate` -> `v2.parse`'s `playback` branch keeps all
+    #       three with `_count_or_none`, `BodyTelemetry.note_playback` holds
+    #       them, and `/health.body.playback` renders them beside the two
+    #       milliseconds `gateway_voice.playback.device_ms` derives.
+    #
+    # AND 321'S REASON FOR THOSE THREE WAS WRONG, which is worth the lines
+    # because the wrong half is the half a later reader would trust: it said
+    # "the brain has never read one of them". The brain HAS read them since
+    # task 44, on the gateway's path -- `PlaybackTracker._note_first_sound`
+    # takes them off the RAW frame (`body/server.py` hands the registry
+    # `frame`, not `parsed.data`), `FirstSound` turns two of them into
+    # milliseconds, and `gateway_voice/marks.py` writes
+    # `eos_to_first_heard_ms` on every reply, which the console's latency
+    # series shows. What was owed was the `/health.body` RENDERING alone.
+    # The brief corrects its own author's premise in as many words.
 }
 
 #: The subset of the table whose reason is a GAP rather than a justification.
 #: Named so the count is machine-readable and section 12's audit row can
 #: carry it: "dropped on purpose" and "dropped and nobody decided" must not
 #: be one number, which is the whole lesson of this brief.
+#:
+#: **EMPTY SINCE BRIEF 331**, and
+#: `test_the_owed_set_is_empty_and_a_new_owed_key_is_a_red_test` is what
+#: keeps it that way. DERIVED from the table and never typed, so the zero is
+#: a reading of the rows rather than a second copy of a count -- which is
+#: this file's own first discipline.
 OWED: frozenset[str] = frozenset(
     key for key, why in DROPPED_ON_PURPOSE.items() if why.startswith("OWED:")
 )
@@ -838,3 +871,358 @@ class _NoStore:
 
     def append(self, table: str, payload: dict, *, writer: str) -> None:
         raise AssertionError("note_status writes no row")
+
+
+# ===========================================================================
+# 7. BRIEF 331: THE FOUR OWED KEYS, SHOWN -- AND THE COUNT THAT READS ZERO
+# ===========================================================================
+#
+# 321 declared four keys OWED: dropped by the brain and NOT justified. Each
+# one's drop needed a brain-side reader, which is this brief. The planning
+# session's own premise for the three `playback` fields was wrong and is
+# corrected in the brief: the brain DOES read them, on the gateway's playback
+# path -- `gateway_voice/playback.py`'s `PlaybackTracker._note_first_sound`
+# reads `first_speech_sample`, `buffered_samples_at_start` and `device_rate`
+# off the RAW frame (`body/server.py:643` hands it `frame`, not
+# `parsed.data`), `FirstSound` turns the first two into milliseconds on the
+# device's axis, and `gateway_voice/marks.py` writes
+# `eos_to_first_heard_ms` on every reply. What was owed is only the
+# `/health.body` RENDERING: `v2.parse`'s `playback` branch dropped all three,
+# so a reader of `/health.body` could not see the device-side figures the
+# marks were computed from.
+
+
+def _playback_health(frame: dict[str, Any]) -> dict[str, Any] | None:
+    """One `playback` frame driven down the REAL path to `/health.body`.
+
+    **THROUGH `server.dispatch`, NOT THROUGH `v2.parse` DIRECTLY.** The whole
+    chain is the subject: the dispatcher's `playback` branch parses the
+    frame, `BodyTelemetry.note_playback` holds the figures and
+    `playback_detail()` renders them. Calling `v2.parse` here instead would
+    leave the WIRING with no arm -- a renderer nothing calls is this repo's
+    `request_success_total{finished_reason="abort"}`, and it is the one
+    mutation (delete the `telemetry.note_playback` call from the dispatcher)
+    that a test of the pieces alone goes green over.
+
+    Driven and not reasoned about: three of the last five briefs on this box
+    had a premise wrong in the direction that mattered, and the real object
+    is right here.
+    """
+    sink = BodyTelemetry(store=_NoStore(), clock=lambda: 1000.0)
+    asyncio.run(dispatch(None, "reachy", frame, telemetry=sink))
+    assert sink.playbacks == 1, (
+        "the dispatcher's `playback` branch did not reach the telemetry sink"
+    )
+    return sink.playback_detail()
+
+
+def test_health_body_playback_carries_the_three_fields_and_the_two_milliseconds(
+) -> None:
+    """BRIEF 331 ITEM 1. The device-side figures, on `/health.body.playback`.
+
+    SEEN TO FAIL on the pre-331 code: `v2.parse`'s `playback` branch keeps
+    six fields and none of these three, `BodyTelemetry` has no
+    `note_playback` and no `playback_detail`, and `/health.body` has no
+    `playback` key at all -- so this reds at the first attribute.
+
+    THE TWO MILLISECONDS ARE THE GATEWAY'S OWN ARITHMETIC, NOT A SECOND
+    COPY. `device_ms` is one function with two callers:
+    `FirstSound._device_ms` (the gateway's reply marks) and this surface.
+    Asserted by IDENTITY below, because a second implementation here is
+    exactly how the gateway's 24 kHz gets into a figure about a 16 kHz
+    device -- the fault `DEVICE_RATE`'s own comment was written against.
+    """
+    from brain.body import telemetry as bt
+    from brain.gateway_voice import playback as gw
+
+    assert bt.device_ms is gw.device_ms, (
+        "the brain's body surface must CALL the gateway's one implementation; "
+        "a second definition of samples -> ms is this brief's own defect"
+    )
+
+    shown = _playback_health(bf.playback(
+        "position", run_id="r-1", samples_played=48_000, sample_rate=24_000,
+        position_source="device", clauses_played=2, text_played="hello",
+        first_speech_sample=512, buffered_samples_at_start=4096,
+        device_rate=16_000,
+    ))
+    assert shown is not None, "a playback frame arrived and /health shows nothing"
+
+    # 1. AS THE BODY SENT THEM. Not re-scaled, not rounded, not defaulted.
+    assert shown["first_speech_sample"] == 512
+    assert shown["buffered_samples_at_start"] == 4096
+    assert shown["device_rate"] == 16_000
+
+    # 2. The two derived milliseconds, on the DEVICE's axis. 512 and 4096
+    #    samples at 16 kHz; against the gateway's 24 kHz they would read
+    #    21.333 and 170.667 -- wrong by 1.5x, which is the whole reason
+    #    `device_rate` is on the wire beside them.
+    assert shown["filler_ahead_ms"] == 32.0
+    assert shown["buffered_at_start_ms"] == 256.0
+
+    # 3. AND THE SAME NUMBERS THE REPLY'S MARKS CARRY, off the gateway's own
+    #    object rather than off this test's arithmetic.
+    stamp = gw.FirstSound(
+        run_id="r-1", at=0.0, source=gw.FIRST_SOUND_BODY,
+        first_speech_samples=512, buffered_at_start=4096, device_rate=16_000,
+    )
+    assert shown["filler_ahead_ms"] == stamp.filler_ahead_ms
+    assert shown["buffered_at_start_ms"] == stamp.buffered_at_start_ms
+
+
+def test_a_playback_frame_without_the_device_fields_renders_null_for_all_five(
+) -> None:
+    """BRIEF 331 ITEM 1, THE ARM THAT CATCHES A ZERO COERCION.
+
+    A body before task 40 (2026-09-18) sends none of the three, and the
+    brain must read `null`. `int(frame.get(k) or 0)` -- the spelling every
+    other field in that branch uses -- would publish `0`, and `0` is an
+    ANSWER to all three questions: "no filler played before the first word",
+    "nothing was queued at `audio.start`", "the device runs at 0 Hz". Three
+    zeros meaning "not measured" is a recorded fault of this repo
+    (`_number_or_none`'s docstring, results 118 8.5).
+
+    SEEN TO FAIL on the pre-331 code at `note_playback`, like the arm above;
+    and it is the arm that reds if the fix is written with `_int_or` instead
+    of `_count_or_none`, which is the mutation that looks right.
+    """
+    built = bf.playback("position", run_id="r-1", samples_played=0,
+                        sample_rate=24_000)
+    older = {
+        key: value for key, value in built.items()
+        if key not in ("first_speech_sample", "buffered_samples_at_start",
+                       "device_rate")
+    }
+    assert "device_rate" not in older
+
+    shown = _playback_health(older)
+    assert shown is not None, "a playback frame arrived and /health shows nothing"
+    for key in ("first_speech_sample", "buffered_samples_at_start",
+                "device_rate", "filler_ahead_ms", "buffered_at_start_ms"):
+        assert shown[key] is None, (
+            f"{key} reads {shown[key]!r} on a body that sent no such field; "
+            "an absent reading is not a zero"
+        )
+
+    #: AND NOTHING HAS ARRIVED IS THE THIRD READING, kept apart from both:
+    #: `None` for the whole object means no `playback` frame has reached this
+    #: process, which is `motion_detail`'s rule one key over.
+    empty = BodyTelemetry(store=_NoStore(), clock=lambda: 1000.0)
+    assert empty.playback_detail() is None
+
+
+def test_camera_detail_dead_reaches_the_brain_as_motions_own_does() -> None:
+    """BRIEF 331 ITEM 2. The asymmetry, closed.
+
+    `CameraHealth.dead` is "the pipeline would not start, or its bus posted
+    an ERROR" -- fatal for the life of the process. `_motion_detail` keeps
+    its own `dead` two functions down; `_camera_detail` dropped it. Not a
+    decision: an asymmetry.
+
+    SEEN TO FAIL on the pre-331 code: `_camera_detail`'s pass-through loop is
+    `("branches", "unavailable")` and this reds on the first assertion.
+    """
+    camera = _camera_writer()
+    motion, _budget = _motion_writer()
+    assert camera.detail()["dead"], "the fixture's camera is not dead"
+
+    parsed = v2.parse(bf.status(
+        app_version="0.8.8", uptime_s=1.0, camera="fault", motion="ok",
+        camera_detail=camera.detail(), motion_detail=motion.detail(),
+    ))
+    assert parsed is not None
+    assert parsed.data["camera_detail"]["dead"] == camera.detail()["dead"]
+    #: THE SYMMETRY IS THE POINT, so both are read in one assertion rather
+    #: than the camera's alone: the reason this key was owed is that the two
+    #: functions disagreed about the same field.
+    assert parsed.data["motion_detail"]["dead"] == motion.detail()["dead"]
+
+    #: AND A LIVE CAMERA STILL CARRIES NO `dead`. Absent, never an empty
+    #: string: `CameraHealth.detail` omits the key until something sets it,
+    #: and a `"dead": None` on every healthy frame would make the field
+    #: unreadable for the one thing it says.
+    alive = _live_camera()
+    assert "dead" not in alive.detail()
+    live = v2.parse(bf.status(app_version="0.8.8", uptime_s=1.0, camera="ok",
+                              camera_detail=alive.detail()))
+    assert live is not None
+    assert "dead" not in live.data["camera_detail"]
+
+
+def _live_camera() -> CameraHealth:
+    """A camera that started and is not dead. `_camera_writer` minus the kill."""
+    health = CameraHealth(_Clock())
+    health.note_start(0.0)
+    return health
+
+
+def test_the_owed_set_is_empty_and_a_new_owed_key_is_a_red_test() -> None:
+    """BRIEF 331 ITEM 3. The count reads zero, and it is PINNED at zero.
+
+    321 named four keys the brain dropped with no decision behind them and
+    put the count in a table a test reads. This brief shows all four, so the
+    set is empty -- and the assertion is that it STAYS empty. That is the
+    difference between a table and a rule: the next key dropped without a
+    reader cannot be parked here with an `OWED:` line and a clean suite. It
+    is either shown, or justified in one sentence that does not begin
+    `OWED:`, or this test is red.
+
+    SEEN TO FAIL on the pre-331 code: `OWED` holds the four 321 declared and
+    this reds naming them.
+
+    `HEALTH_WRITES` IS UNTOUCHED, and
+    `test_health_writes_does_not_move_because_the_key_is_nested` above is
+    why: that equality is over `/health`'s TOP-LEVEL keys and every key this
+    brief adds is nested under `body`.
+    """
+    assert OWED == frozenset(), (
+        "a key is dropped by the brain with no decision behind it: "
+        f"{sorted(OWED)}. Show it on `/health`, or replace its `OWED:` line "
+        "with the one sentence that justifies the drop. A gap does not live "
+        "in this table."
+    )
+    #: THE DENOMINATOR TRAVELS WITH THE ZERO. A zero over an empty table is
+    #: not a reading: it is what this file would print if every entry had
+    #: been deleted, which is the "empty instrument exits 0" fault this repo
+    #: has recorded eight times.
+    assert len(DROPPED_ON_PURPOSE) >= 21, (
+        "the justified drops are gone too; this zero would then be an empty "
+        f"instrument rather than a reading ({len(DROPPED_ON_PURPOSE)} rows)"
+    )
+    assert not [why for why in DROPPED_ON_PURPOSE.values() if why.startswith("OWED:")]
+
+
+def test_the_console_body_card_lists_the_playback_device_figures() -> None:
+    """BRIEF 331: the five keys on a human surface, not only in Raw JSON.
+
+    The level-crossing check of
+    `test_the_console_reads_the_keys_the_brain_actually_publishes`, applied
+    to this brief's keys: the key list is the BRAIN's own tuple, read off the
+    module and never typed here, so a console reading `filler_ms` where the
+    brain publishes `filler_ahead_ms` cannot be green.
+
+    SEEN TO FAIL on the pre-331 bundle: `playbackPanel` does not exist and
+    none of the five keys is named in 4,900 lines.
+    """
+    code = _code()
+    assert "function playbackPanel(" in code, "no renderer for the playback figures"
+    #: WIRED, not merely defined.
+    assert "playbackPanel((h.brain || {}).body)" in code, (
+        "`playbackPanel` is defined and never called with the body block"
+    )
+    missing = [key for key in PLAYBACK_DEVICE_KEYS if f"p.{key}" not in code]
+    assert not missing, (
+        "the brain publishes these playback keys and the console names none "
+        f"of them: {missing}"
+    )
+    assert len(PLAYBACK_DEVICE_KEYS) == 5, PLAYBACK_DEVICE_KEYS
+
+
+def test_the_health_body_block_names_the_playback_reader() -> None:
+    """BRIEF 331: `/health.body` CALLS `playback_detail`. The wiring, armed.
+
+    A reader defined and never called is this repo's most-repeated fault --
+    `request_success_total{finished_reason="abort"}`, registered and exported
+    and never incremented -- and it is the one mutation every other arm here
+    goes green over: `BodyTelemetry.playback_detail` can be perfect while
+    `Brain.health()`'s body block has no `playback` key, and nothing but
+    this would say so.
+
+    BY AN AST WALK OF `app.py` AND NOT A GREP, for the reason this file's
+    own `_source_key_literals` exists: the body block is wrapped in forty
+    lines of comment that quote the key's name, and a grep would pass on the
+    comment that describes the code. The subject is the dict literal.
+
+    SEEN TO FAIL on the pre-331 code: the body block has fourteen keys and
+    `playback` is not among them, so this reds naming the keys it found.
+    """
+    import brain.app as app_module
+
+    tree = ast.parse(pathlib.Path(app_module.__file__).read_text())
+    blocks = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Dict)
+        and "motion_detail" in [
+            k.value for k in node.keys
+            if isinstance(k, ast.Constant) and isinstance(k.value, str)
+        ]
+    ]
+    assert len(blocks) == 1, (
+        f"the `/health` body block is not one dict literal any more ({len(blocks)} "
+        "carry `motion_detail`); this arm's subject moved"
+    )
+    block = blocks[0]
+    #: PAIRED BY POSITION, never two filtered lists zipped by index. The
+    #: block's first entry is `**(self.identity.as_dict() ...)`, whose key is
+    #: `None` in the AST, so a `[k.value for k in keys if isinstance(...)]`
+    #: list is one shorter than `values` and every lookup is off by one --
+    #: which this arm did on its first run, and it pointed at
+    #: `motion_detail`'s call and reported it as `playback`'s. A confident
+    #: wrong subject, in the instrument.
+    pairs = {
+        key.value: value
+        for key, value in zip(block.keys, block.values, strict=True)
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    }
+    keys = sorted(pairs)
+    assert "playback" in pairs, (
+        "`/health.body` carries no `playback` key, so `playback_detail` is a "
+        f"reader nothing calls. The block's keys: {keys}"
+    )
+    value = pairs["playback"]
+    called = {
+        node.func.attr for node in ast.walk(value)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+    }
+    assert "playback_detail" in called, (
+        "`/health.body.playback` is built by something other than "
+        f"`BodyTelemetry.playback_detail`: {sorted(called)}"
+    )
+
+
+def test_every_playback_frame_replaces_the_held_figures() -> None:
+    """BRIEF 331: a figure never outlives the frames that produced it.
+
+    The reading must follow the body down as well as up. A Pi rolled back
+    below task 40 (2026-09-18) sends no such fields, and a surface that kept
+    the last figures it ever saw would show a live-looking `filler_ahead_ms`
+    for a body that reports none -- which is `gaze_relay`'s
+    `last_push_age_s` argument one surface over, and the same shape as
+    `_head_speed`, which is REPLACED BY EVERY STATUS FRAME including one
+    carrying no budget.
+
+    SEEN TO FAIL on a `note_playback` that writes each field only when the
+    frame carries one (`if x is not None:`), which is the natural-looking
+    mutation: the second frame then still reads 512 and 32.0.
+    """
+    sink = BodyTelemetry(store=_NoStore(), clock=lambda: 1000.0)
+    modern = bf.playback("position", run_id="r-1", samples_played=48_000,
+                         sample_rate=24_000, first_speech_sample=512,
+                         buffered_samples_at_start=4096, device_rate=16_000)
+    asyncio.run(dispatch(None, "reachy", modern, telemetry=sink))
+    assert sink.playback_detail()["filler_ahead_ms"] == 32.0
+
+    older = {
+        key: value for key, value in
+        bf.playback("position", run_id="r-2", samples_played=0,
+                    sample_rate=24_000).items()
+        if key not in ("first_speech_sample", "buffered_samples_at_start",
+                       "device_rate")
+    }
+    asyncio.run(dispatch(None, "reachy", older, telemetry=sink))
+    shown = sink.playback_detail()
+    assert shown["playbacks"] == 2
+    assert shown["run_id"] == "r-2", "the held run did not follow the frame"
+    assert shown["state"] == "position", "the held state did not follow the frame"
+    #: THE AGE, armed because an unarmed field is a field nobody has checked.
+    #: Zero against this sink's fixed clock, which is the reading that says
+    #: the figures beside it are current; `motion_detail`'s
+    #: `last_status_age_s` is the same field one key over, and its argument
+    #: is that a large age says NO FRAME ARRIVED and says nothing at all
+    #: about the figures.
+    assert shown["last_playback_age_s"] == 0.0
+    for key in PLAYBACK_DEVICE_KEYS:
+        assert shown[key] is None, (
+            f"{key} still reads {shown[key]!r} from the PREVIOUS frame; a "
+            "figure must not outlive the frames that produced it"
+        )

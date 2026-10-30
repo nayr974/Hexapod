@@ -190,6 +190,31 @@ FIRST_SOUND_BODY = "body_stamp"
 FIRST_SOUND_ARRIVAL = "brain_arrival"
 
 
+def device_ms(samples: int | None, device_rate: int | None) -> float | None:
+    """**Samples on the DEVICE's axis, in milliseconds.** The one definition.
+
+    BRIEF 331. This was `FirstSound._device_ms` and nothing else could call
+    it; the method now delegates here and `brain/body/telemetry.py` imports
+    this function by name, so `/health.body.playback` and the reply's
+    `eos_to_first_heard_ms` marks carry the same arithmetic rather than two
+    copies of it. `tests/rules/test_body_keys_reach_health.py` asserts the
+    two are the SAME function object, because a second implementation on the
+    health surface is precisely how the gateway's 24 kHz gets into a figure
+    about a 16 kHz device -- see `DEVICE_RATE` above, where that error is
+    recorded as 1.5x and silent.
+
+    **`None`, NEVER ZERO, for both absences.** `samples is None` is a body
+    that sent no such field (anything before task 40, 2026-09-18) and a
+    `device_rate` of zero or less is a rate nobody reported: in either case
+    there is no reading, and `0.0` would be an answer to "how much audio
+    played before the first word". Three zeros meaning "not measured" is a
+    recorded fault of this repo (`brain/body/v2.py:_number_or_none`).
+    """
+    if samples is None or not device_rate or device_rate <= 0:
+        return None
+    return round(samples * 1000.0 / device_rate, 3)
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class FirstSound:
     """**When this run's first SPEECH sample was heard**, and who says so.
@@ -222,9 +247,10 @@ class FirstSound:
     device_rate: int = 0
 
     def _device_ms(self, samples: int | None) -> float | None:
-        if samples is None or self.device_rate <= 0:
-            return None
-        return round(samples * 1000.0 / self.device_rate, 3)
+        #: BRIEF 331: the arithmetic moved OUT to `device_ms` above so the
+        #: `/health.body` surface can call it instead of writing it twice.
+        #: This method stays as the two properties' spelling.
+        return device_ms(samples, self.device_rate)
 
     @property
     def filler_ahead_ms(self) -> float | None:

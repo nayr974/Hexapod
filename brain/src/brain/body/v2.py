@@ -882,6 +882,36 @@ def parse(frame: Any) -> Inbound | None:
                 ),
                 "clauses_played": int(frame.get("clauses_played") or 0),
                 "text_played": frame.get("text_played") or "",
+                # BRIEF 331. Task 40's three fields (contract 3.8, on the
+                # wire since 2026-09-18), parsed here at last. They were read
+                # by the gateway off the RAW frame -- `body/server.py` hands
+                # `_note_playback` the frame and not `parsed.data`, which is
+                # why `eos_to_first_heard_ms` has worked all along -- and
+                # dropped by this branch, so a reader of `/health.body` could
+                # not see the device-side figures those marks were computed
+                # from. 321 declared all three OWED.
+                #
+                # `_count_or_none` AND NEVER `int(... or 0)`, which is the
+                # spelling every field above uses: a body before task 40
+                # sends none of the three, and a zero is an ANSWER to each of
+                # the questions they ask -- "no filler played before the
+                # first word", "nothing was queued at `audio.start`", "the
+                # device runs at 0 Hz". `_number_or_none`'s docstring is this
+                # rule in full, and three zeros meaning "not measured" is a
+                # recorded fault of this repo.
+                #
+                # THEY ARE ON THE DEVICE'S AXIS (`device_rate`, 16 kHz on
+                # this robot) and NOT on `sample_rate` (the gateway's 24
+                # kHz): read against the wrong one they are wrong by 1.5x
+                # and silently so. `body/frames.py:348-366` says it at the
+                # writer and `gateway_voice/playback.py:DEVICE_RATE` here.
+                "first_speech_sample": _count_or_none(
+                    frame.get("first_speech_sample")
+                ),
+                "buffered_samples_at_start": _count_or_none(
+                    frame.get("buffered_samples_at_start")
+                ),
+                "device_rate": _count_or_none(frame.get("device_rate")),
             },
         )
     if kind == "speaker_report":
@@ -1058,7 +1088,22 @@ def _camera_detail(value: Any) -> dict[str, Any] | None:
     if last is not None and not isinstance(last, str):
         return None
     out: dict[str, Any] = {"faults": faults, "last_fault": last}
-    for key in ("branches", "unavailable"):
+    for key in (
+        "branches",
+        "unavailable",
+        # BRIEF 331. `dead` is "the pipeline would not reach PLAYING, or its
+        # bus posted an ERROR" (`body/shell/camera.py:CameraHealth.dead`),
+        # which is fatal for the life of the body process. The body has put
+        # it on the wire since contract 3.10 and `_motion_detail` keeps its
+        # own `dead` two functions down; this loop did not, and 321 declared
+        # that an ASYMMETRY rather than a decision. Passed through
+        # unvalidated like its two neighbours: `camera` is the health flag
+        # and nothing is derived here. ABSENT on a healthy camera, because
+        # `CameraHealth.detail` omits the key until something sets it -- a
+        # `"dead": None` on every frame would make the field unreadable for
+        # the one thing it says.
+        "dead",
+    ):
         if key in value:
             out[key] = value[key]
     return out

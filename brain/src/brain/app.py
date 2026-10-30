@@ -6606,6 +6606,32 @@ class Brain:
                 # as the hole) that is three readers, none of them a grep.
                 "motion_detail": (self.body_telemetry.motion_detail()
                                   if self.body_telemetry else None),
+                # BRIEF 331: THE DEVICE'S OWN SPEECH FIGURES. Task 40 put
+                # `first_speech_sample`, `buffered_samples_at_start` and
+                # `device_rate` on the `playback` frame on 2026-09-18 so the
+                # brain could write turn-end -> first-heard, and it does:
+                # the gateway's `FirstSound` reads them off the raw frame and
+                # `gateway_voice/marks.py` writes `eos_to_first_heard_ms` on
+                # every reply, which the console's latency series shows. What
+                # did not exist was any way to read the figures THAT NUMBER
+                # WAS COMPUTED FROM: `v2.parse` dropped all three, so
+                # `/health.body` had the counters and not the evidence. 321's
+                # rule test declared them OWED by name.
+                #
+                # `None` means no `playback` frame has reached this process,
+                # which is the ordinary state of a quiet robot and is NOT a
+                # zero. The five figures `null` inside it means frames are
+                # arriving from a body older than task 40 -- honest, nothing
+                # to fix. And `first_speech_sample: 0` with a `device_rate`
+                # beside it is the HEALTHY reading: no audio of any kind
+                # played before the first word, the filler flush working. A
+                # zero default would have made the last two one silence,
+                # which is `played_s` and results 118 8.5 over again.
+                #
+                # The two milliseconds are `device_ms`'s, the same function
+                # the reply's marks use. One division, two callers.
+                "playback": (self.body_telemetry.playback_detail()
+                             if self.body_telemetry else None),
                 # TASK 140: THE CAMERA FREEZE WATCHER'S READING. `null` means
                 # `BRAIN_CAMERA_HEAL` is off and no process on this box is
                 # watching for the fault that twice left the robot blind for
