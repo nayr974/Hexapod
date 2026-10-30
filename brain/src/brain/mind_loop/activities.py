@@ -43,6 +43,7 @@ that chooses nothing writes NO row at all and moves no anchor.
 
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import logging
 from collections.abc import Callable, Mapping
@@ -512,6 +513,9 @@ class Activities:
         #: a dataclass and the row carries `describe()` of it, which is the
         #: ledger's vocabulary and not a constructor.
         self._displaced: Policy | None = None
+        #: The reading pass in flight, or None. HELD so the event loop cannot
+        #: collect a task nobody references (see `_read`).
+        self._reading: Any = None
 
     # ------------------------------------------------------------- helpers
 
@@ -773,7 +777,7 @@ class Activities:
             return False
 
     async def _read(self) -> dict[str, Any]:
-        """The inner life's EXISTING research pass, and nothing of our own.
+        """Start the inner life's EXISTING research pass. **NOT AWAITED HERE.**
 
         `InnerLife.mull` is the entry the social gate already uses; it picks
         the trigger, spends the research budget when `research_budget` says
@@ -781,16 +785,52 @@ class Activities:
         residue becomes a curiosity (`route_effects.note_curiosity`) or an
         agenda item (`agenda.add`) through the writers that own them. This
         module adds no residue writer and never a word.
+
+        **WHY IT IS A TASK AND NOT AN AWAIT, and this is the one place the
+        shape of the whole tick is forced.** A research pass is a model call
+        with `PASS_TIMEOUT_RESEARCH_S` (300 s) behind it. Awaiting it here
+        would cost two things the brief states as requirements:
+
+          * the scheduler cancels a handler at `wall_cap_s` and the pass's own
+            row goes with it (`inner_life.register_jobs` says exactly this
+            about its own cap), so the cap would have to exceed 300 s;
+          * and this job is ONE-INSTANCE at a 10 s cadence, so a tick holding
+            its slot for five minutes could not stop an activity "within one
+            tick of a conversation opening" -- the one timing requirement 4.4
+            has. The conversation branch would simply not run.
+
+        So the pass runs beside the tick, exactly as the music plays beside
+        it. The handle is KEPT (an unreferenced task can be garbage-collected
+        mid-flight) and its exception is read by the callback rather than
+        vanishing into the loop's handler.
+
+        **IT IS NOT CANCELLED WHEN THE ACTIVITY STOPS.** Thinking is not
+        audible: the pass is already held behind the speech valve
+        (`SpeechHold`) and bounded by its own timeout, and cancelling it at a
+        conversation would throw away the row that says what it read. Music,
+        which IS audible, is stopped.
         """
         faculty = getattr(self.mind, "inner_life", None)
         if faculty is None:
             return {"read": False, "why": "the inner life is not wired"}
         try:
-            out = await faculty.mull(why="its own reading")
+            self._reading = asyncio.ensure_future(faculty.mull(why="its own reading"))
         except Exception as exc:  # noqa: BLE001 - a pass never costs the tick
-            log.warning("activities: the reading pass raised", exc_info=True)
+            log.warning("activities: the reading pass could not be started",
+                        exc_info=True)
             return {"read": False, "why": f"{type(exc).__name__}: {exc}"}
-        return {"read": True, "pass": dict(out) if isinstance(out, Mapping) else {}}
+        self._reading.add_done_callback(self._reading_done)
+        return {"read": True, "awaited": False}
+
+    def _reading_done(self, task: Any) -> None:
+        """Read the pass's outcome so a failure is a line and not a silence."""
+        if task.cancelled():
+            log.info("activities: the reading pass was cancelled")
+            return
+        exc = task.exception()
+        if exc is not None:
+            log.warning("activities: the reading pass raised (%s: %s)",
+                        type(exc).__name__, exc)
 
     # --------------------------------------------------------------- the job
 

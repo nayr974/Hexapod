@@ -204,6 +204,27 @@ def build(store: Any, now: float, *, relay: FakeRelay | None = None,
         doze=doze, tool=tools)
 
 
+def run_tick(task: act.Activities) -> dict[str, Any]:
+    """One tick, AND the reading pass it may have started, in one loop.
+
+    `activities._read` starts the pass as a task and deliberately does not
+    await it (a 300 s model call inside a one-instance 10 s job could not stop
+    an activity within one tick of a conversation opening). An arm that wants
+    the pass's residue has to drain the handle before the loop closes --
+    `asyncio.run` would otherwise destroy it pending -- so the draining lives
+    here, in one place, rather than in each arm.
+    """
+
+    async def go() -> dict[str, Any]:
+        out = await task.tick()
+        if task._reading is not None:
+            await task._reading
+            task._reading = None
+        return out
+
+    return asyncio.run(go())
+
+
 def readings(**kw: Any) -> act.Readings:
     """A `Readings` with the fields an arm cares about and no others."""
     return act.Readings(**kw)
@@ -281,11 +302,11 @@ def test_an_open_conversation_stops_a_running_activity_within_one_tick(store):
     seed_restless(store, now, level=0.0)
     relay = FakeRelay()
     task = build(store, now, relay=relay)
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "started" and out["activity"] == act.WATCH
     task.mind.clock = now + 10.0
     open_conversation(store, now + 10.0)
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "stopped"
     assert out["reason"] == act.REASON_CONVERSATION
     row = read_state(store, act.STATE) or {}
@@ -410,7 +431,7 @@ def test_the_volume_goes_down_before_the_play_and_back_when_he_speaks(store):
     seed_room(store, now, people=1)
     tools = FakeTools(volume=42)
     task = build(store, now, relay=FakeRelay(), tools=tools)
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "started" and out["activity"] == act.MUSIC
     #: The ORDER, off the one recording: look, set, play.
     assert [n for n, _ in tools.calls] == [
@@ -425,7 +446,7 @@ def test_the_volume_goes_down_before_the_play_and_back_when_he_speaks(store):
 
     task.mind.clock = now + 10.0
     open_conversation(store, now + 10.0)
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "stopped" and out["reason"] == act.REASON_CONVERSATION
     assert [n for n, _ in tools.calls[3:]] == ["roon_transport", "roon_volume"]
     assert tools.calls[3][1]["action"] == "stop"
@@ -443,10 +464,10 @@ def test_a_zone_with_no_volume_reading_says_so_and_never_restores_a_zero(store):
     seed_room(store, now, people=1)
     tools = FakeTools(volume=None)
     task = build(store, now, relay=FakeRelay(), tools=tools)
-    asyncio.run(task.tick())
+    run_tick(task)
     task.mind.clock = now + 10.0
     open_conversation(store, now + 10.0)
-    asyncio.run(task.tick())
+    run_tick(task)
     stop = ledger_rows(store, act.EVENT_STOP)[-1]
     assert stop["music"]["volume_before"] is None
     assert stop["music"]["volume_restored"] is False
@@ -489,7 +510,7 @@ def test_the_pushed_policy_is_the_signature_and_reverts_when_it_ends(store):
     before = Explore(period_s=(3.0, 4.0))
     relay = FakeRelay(before)
     task = build(store, now, relay=relay, reading=FakeReading(store, now))
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["activity"] == act.READ
     assert relay.policy == act.SIGNATURES[act.READ]
     row = read_state(store, act.STATE) or {}
@@ -498,7 +519,7 @@ def test_the_pushed_policy_is_the_signature_and_reverts_when_it_ends(store):
 
     task.mind.clock = now + 10.0
     open_conversation(store, now + 10.0)
-    asyncio.run(task.tick())
+    run_tick(task)
     assert relay.policy == before, "the displaced policy comes back"
     assert ledger_rows(store, act.EVENT_STOP)[-1]["reverted"] is True
 
@@ -540,7 +561,7 @@ def test_the_moment_renders_the_signature_instead_of_pushing_over_it(store):
     assert moment.openness == social_rows.OPENNESS_AVAILABLE
 
     task = build(store, now, relay=relay, reading=FakeReading(store, now))
-    asyncio.run(task.tick())
+    run_tick(task)
     moment.tick(present=[])
     assert live.last == act.SIGNATURES[act.READ]
     assert moment.openness == social_rows.OPENNESS_ABSORBED
@@ -562,7 +583,7 @@ def test_a_reading_pass_leaves_an_agenda_item_and_never_a_proposal_row(store):
     assert agenda.count(agenda.load(store)) == 0
     reading = FakeReading(store, now)
     task = build(store, now, relay=FakeRelay(), reading=reading)
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["activity"] == act.READ and out["read"] is True
     assert reading.calls == 1
     items = (agenda.load(store).get("items") or [])
@@ -573,6 +594,52 @@ def test_a_reading_pass_leaves_an_agenda_item_and_never_a_proposal_row(store):
 
     assert deliver.read_spool(store, now) == {}
     assert ledger_rows(store, "mind.proposal") == []
+
+
+def test_the_tick_does_not_wait_for_the_reading_pass(store):
+    """MUTATION: `await faculty.mull(...)` in `_read` instead of a task.
+
+    A research pass is a 300 s model call. Awaited inside a ONE-INSTANCE 10 s
+    job, it would hold the slot for five minutes -- and the branch that stops
+    an activity "within one tick of a conversation opening", which is 4.4's
+    one timing requirement, would simply not run. So the arm is on the TICK
+    RETURNING with the pass still in flight, not on a duration.
+    """
+    now = IN_WINDOW
+    seed_restless(store, now, level=0.9)
+    quiet_scene(store, now)
+
+    class SlowReading:
+        def __init__(self) -> None:
+            self.entered = False
+
+        async def mull(self, why: str = "", **kw: Any) -> dict[str, Any]:
+            self.entered = True
+            await asyncio.sleep(3600)
+            return {}
+
+    reading = SlowReading()
+    task = build(store, now, relay=FakeRelay(), reading=reading)
+
+    async def go() -> dict[str, Any]:
+        out = await task.tick()
+        #: THE TICK IS BACK while the pass is not: one loop iteration lets the
+        #: task actually enter `mull`, and it is still unfinished afterwards.
+        assert task._reading is not None
+        await asyncio.sleep(0)
+        assert reading.entered is True and not task._reading.done()
+        #: And the handle is HELD, which is what keeps the loop from
+        #: collecting a task nobody references mid-flight.
+        task._reading.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task._reading
+        return out
+
+    out = asyncio.run(go())
+    assert out["activity"] == act.READ and out["read"] is True
+    #: THE ROW IS ALREADY WRITTEN -- the activity started, the pass is its
+    #: doing and not its precondition.
+    assert (read_state(store, act.STATE) or {})["activity"] == act.READ
 
 
 def test_the_read_activity_is_unavailable_when_nothing_can_read():
@@ -607,7 +674,7 @@ def test_restlessness_falls_on_an_activity_and_not_on_a_none_tick(store):
 
     #: A NONE TICK FIRST: asleep, so every activity is unavailable.
     task = build(store, now, relay=FakeRelay(), asleep=True)
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "nothing"
     assert float((read_state(store, mood.STATE) or {}).get(
         "last_engaged_at") or 0.0) == was
@@ -616,7 +683,7 @@ def test_restlessness_falls_on_an_activity_and_not_on_a_none_tick(store):
 
     #: NOW ONE THAT DOES SOMETHING.
     task = build(store, now, relay=FakeRelay())
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "started" and out["discharged"] is True
     after = float((read_state(store, mood.STATE) or {}).get(
         "last_engaged_at") or 0.0)
@@ -639,7 +706,7 @@ def test_the_knob_off_arm_chooses_nothing_and_writes_no_row(store):
     seed_restless(store, now, level=0.9)
     relay = FakeRelay()
     task = build(store, now, relay=relay, config=Config(activities=False))
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out == {"status": "off"}
     assert read_state(store, act.STATE) is None
     assert ledger_rows(store, act.EVENT_START) == []
@@ -713,10 +780,10 @@ def test_the_window_closing_stops_the_music_with_its_own_reason(store):
     seed_room(store, now, people=1)
     tools = FakeTools(volume=30)
     task = build(store, now, relay=FakeRelay(), tools=tools)
-    assert asyncio.run(task.tick())["activity"] == act.MUSIC
+    assert run_tick(task)["activity"] == act.MUSIC
     task.mind.clock = AFTER_WINDOW
     seed_room(store, AFTER_WINDOW, people=1)
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "stopped"
     assert out["reason"] == act.REASON_EXPIRED
     assert tools.named("roon_transport")[0]["action"] == "stop"
@@ -728,9 +795,9 @@ def test_sleep_stops_an_activity_with_the_rest_reason(store):
     now = IN_WINDOW
     seed_restless(store, now, level=0.0)
     task = build(store, now, relay=FakeRelay())
-    assert asyncio.run(task.tick())["status"] == "started"
+    assert run_tick(task)["status"] == "started"
     task.mind.asleep = lambda: True
-    out = asyncio.run(task.tick())
+    out = run_tick(task)
     assert out["status"] == "stopped" and out["reason"] == act.REASON_REST
     assert act.REASON_REST in act.REASONS
 
@@ -740,7 +807,7 @@ def test_an_activity_in_force_is_kept_and_writes_no_second_row(store):
     now = IN_WINDOW
     seed_restless(store, now, level=0.0)
     task = build(store, now, relay=FakeRelay())
-    assert asyncio.run(task.tick())["status"] == "started"
+    assert run_tick(task)["status"] == "started"
     task.mind.clock = now + 10.0
-    assert asyncio.run(task.tick()) == {"status": "kept", "activity": act.WATCH}
+    assert run_tick(task) == {"status": "kept", "activity": act.WATCH}
     assert len(ledger_rows(store, act.EVENT_START)) == 1

@@ -167,12 +167,19 @@ TICK_S = 10
 #: `TICK_S` -- the cadence `mind_route`, `mind_appraise` and `mind_presence`
 #: already run at -- because 4.4's one timing requirement is that an activity
 #: stops "within one tick of a conversation opening", and that tick is this
-#: one. The cap is Roon's own: a music start is at most four calls through the
-#: tool registry at `roon.NOW_TIMEOUT_S` (30 s), and a cap below that would
-#: cancel the handler mid-play and lose the row that says what it played.
+#: one. The cap is Roon's own: a tick that stops music and starts it elsewhere
+#: makes at most six calls through the tool registry at `roon.NOW_TIMEOUT_S`
+#: (30 s), and a cap below that would cancel the handler mid-play and lose the
+#: row that says what it played.
+#:
+#: **THE READING PASS IS NOT IN THAT SUM, AND THAT IS WHY THE CAP CAN BE SMALL
+#: ENOUGH TO MEAN ANYTHING.** `activities._read` starts the inner life's pass
+#: as a task and does not await it: a 300 s model call inside a one-instance
+#: 10 s job could not stop an activity "within one tick of a conversation
+#: opening", which is 4.4's one timing requirement. See `_read`.
 ACTIVITIES_JOB = "mind_activities"
 ACTIVITIES_S = TICK_S
-ACTIVITIES_WALL_CAP_S = 130
+ACTIVITIES_WALL_CAP_S = 200
 
 #: TASK 143 ITEM 2: THE WAKE CONSUMER'S OWN PERIOD, and the reason it is not
 #: `TICK_S`.
