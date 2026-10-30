@@ -2015,6 +2015,15 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         #: the land was run from, and gx10-1's agents branch on these
         #: numbers. Added here first, as the docstring instructs.
         18: "--land's imports did not resolve inside the tree it would push",
+        #: 337, 2026-10-30: a CODE `--land` waited on a peer receipt to the
+        #: ceiling of that ref's own hold and it was STILL at origin. **Its
+        #: own code and NOT 14**, although 14 is the same family: 14 means
+        #: "the other box holds origin and nothing was attempted", and this
+        #: means "the gates ran, this tree is green, and the wait ran out" --
+        #: the remedy is a MESSAGE and a quiet window, not a retry. gx10-1's
+        #: agents branch on 14, so widening it would change what they were
+        #: told. Added here first, as the docstring instructs.
+        19: "--land waited on a peer receipt to its ceiling and it still holds",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
@@ -3329,9 +3338,23 @@ def test_312_A_LIGHT_DIFF_IS_LINT_TEST_PUSH_AND_NOTHING_ELSE(work, tmp_path, gat
     pushes = [c for c in git_calls(calls) if c.startswith("push")]
     assert len(pushes) == 1, pushes
     assert "HEAD:main" in pushes[0], pushes
-    #: THREE: the namespace is never read and never written.
-    assert "refs/push-take" not in calls, calls
-    assert not any(c.startswith("ls-remote") for c in git_calls(calls)), calls
+    #: THREE: **337 CHANGED THIS CLAUSE AND ONLY THIS CLAUSE.** The namespace
+    #: is now READ once, at the push boundary, because a CODE land that cannot
+    #: see a peer's live receipt voids it (332, 2026-10-30, twelve minutes of
+    #: gx10-1's gates). It is still never WRITTEN: this route takes no ref,
+    #: releases none and sweeps none, so a reader on the other box sees exactly
+    #: what it saw before. The read is `ls-remote` through the namespace's own
+    #: owner and nothing is fetched from it -- a reader handed no object cannot
+    #: resolve one, which is the structural half of "there is no ancestry test".
+    #: THE OWNER IS A SEPARATE PROCESS, so its call reads `-C <repo> ls-remote
+    #: ...` and a `startswith` would see none of it -- and "push" is a
+    #: SUBSTRING OF `refs/push-take`, so a write is told from a read by the
+    #: REFSPEC and never by the word.
+    take = [c for c in git_calls(calls) if "refs/push-take" in c]
+    assert [c for c in take if "ls-remote" in c], calls
+    assert not [c for c in take
+                if "--delete" in c or ":refs/push-take" in c], calls
+    assert not [c for c in take if "fetch" in c], calls
     #: FOUR: it landed, read from the remote and not from the script's word.
     assert git(work, "ls-remote", "origin", "refs/heads/main").split()[0] == head
     assert take_refs(work) == [], take_refs(work)
@@ -3990,3 +4013,615 @@ def test_312f_THE_HOLD_FROM_USAGE_IS_DRIVEN_FROM_ITS_OWN_SHAPE(work, gate_iso, g
     #: merely both present somewhere in the output.
     owns = [ln for ln in shown.stdout.splitlines() if ln.strip().startswith("owns ")]
     assert owns and "refs/push-take" not in owns[0], (owns, shown.stdout)
+
+
+# ============ BRIEF 337: A CODE LAND YIELDS TO A RECEIPT IT WOULD VOID ======
+#
+# **THE FACT** (`docs/rules/incidents.md`, 2026-10-30 ~18:50Z): 312's LIGHT
+# land takes no `refs/push-take/*` window and announces nothing, so it is
+# invisible to the other box's live receipt until it has voided it. 332 landed
+# while gx10-1 held a live window; that receipt went green (11,445 passed) and
+# was correctly discarded by `--prepare`'s incoming verdict 3. Twelve minutes
+# of gates, and nothing either box did was wrong. The asymmetry was the wrong
+# way round: a DOCS push, retakable for nothing, yields at exit 14, while a
+# CODE land -- the one thing that can void a receipt -- did not.
+#
+# **EVERY ARM BELOW DRIVES THE ROUTE AND NONE OF THEM READS A VARIABLE.** The
+# brief's own caution: a test that asserts the yield by checking a flag proves
+# nothing about the land. So each state is planted at a real bare remote, the
+# land is driven, and the ASSERTION IS WHETHER ORIGIN MOVED -- which is the
+# only reading the other box ever takes of this box.
+#
+# The seams: `PUSH_LAND_POLL_S` and `PUSH_LAND_MARGIN_S`, so the wait and the
+# ceiling are reachable in a test. Without them the ceiling arm costs two
+# minutes per run and a test nobody runs is the gate that lived in /tmp.
+
+
+def commit_code_in(w: pathlib.Path, pkg: str, text: str) -> str:
+    """A code commit in a NAMED package, so an arm that also moves origin's
+    `brain/keep.txt` does not turn a rebase into a conflict and measure that."""
+    (w / pkg / "keep.txt").write_text(text + NL)
+    git(w, "add", f"{pkg}/keep.txt")
+    git(w, "commit", "-q", "-m", f"code in {pkg}")
+    return git(w, "rev-parse", "HEAD^{tree}")
+
+
+def land337(work: pathlib.Path, tmp_path: pathlib.Path, *,
+            make_body: str | None = None, poll: str = "1", margin: str = "1",
+            **env_extra: str) -> subprocess.CompletedProcess:
+    """`--land` with the LIGHT classifier, the two seams, and an optional
+    `make` that DOES SOMETHING -- which is how "a peer window appeared and
+    cleared mid-gate" and "origin moved under the gates" are driven at all."""
+    import os
+
+    bindir = tmp_path / f"bin337_{next(_DRIVE)}"
+    bindir.mkdir()
+    (bindir / "make").write_text(make_body or ("#!/bin/sh" + NL + "exit 0" + NL))
+    (bindir / "make").chmod(0o755)
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env.update({
+        "PUSH_HOLD_DIR": str(work.parent / "hold"),
+        "PUSH_BOX": "boxA",
+        "PUSH_GATE_REPO": str(work),
+        "PUSH_RECEIPT_MODE": str(classifier(tmp_path, "LIGHT")),
+        "PATH": str(bindir) + ":" + env.get("PATH", ""),
+        "PYTHONPATH": "",
+        "PUSH_LAND_POLL_S": poll,
+        "PUSH_LAND_MARGIN_S": margin,
+    })
+    env.update(env_extra)
+    #: **BOUNDED, AND THE BOUND IS A FINDING RATHER THAN HOUSEKEEPING.** The
+    #: first run of these arms hung for three minutes in `land_yield` on an arm
+    #: whose span was not what the arm believed (see the docs-span arm below),
+    #: and a route that waits correctly is indistinguishable from a suite that
+    #: has stopped. Every ceiling driven here is seconds away, so anything past
+    #: a minute is a defect in the arm or in the wait.
+    return subprocess.run(["bash", str(SCRIPT), "--land"], capture_output=True,
+                          text=True, cwd=work, env=env, timeout=90)
+
+
+def after(work: pathlib.Path, seconds: float, *args: str) -> subprocess.Popen:
+    """Something the OTHER box does `seconds` into this box's wait.
+
+    A detached `sh -c` and not a Python thread: the subject is a shell tool
+    reading a real remote, and the clock the wait compares against is bash's.
+    """
+    real_git = shutil.which("git")
+    assert real_git
+    quoted = " ".join(args)
+    return subprocess.Popen(
+        ["sh", "-c", f"sleep {seconds}; {real_git} -C {work} {quoted} >/dev/null 2>&1"])
+
+
+def origin_main(work: pathlib.Path) -> str:
+    return git(work, "ls-remote", "origin", "refs/heads/main").split()[0]
+
+
+# ------------------------------------- the four states, each driven SEPARATELY
+
+
+def test_337_A_CODE_LAND_REFUSES_AT_THE_CEILING_NAMING_THE_REF_AND_ITS_DUE(
+        work, tmp_path, gate_now):
+    """**THE REFUSAL NAMES THE REF AND ITS DUE TIME, ALWAYS**, because the
+    waiting box can only choose between waiting and asking if the text says
+    what is holding and until when. Every hand-release between the two boxes on
+    2026-10-30 was possible only because the refusal named its subject.
+
+    **AND REACHING A CEILING TOOK A RENEWAL, WHICH IS A FINDING AND NOT A
+    FIXTURE TRICK.** The first version of this arm planted one window and
+    expected 19: it got a landing, because a hold that simply EXPIRES ends the
+    wait by holding nothing -- the permissive direction, and correct. So the
+    ceiling is reachable only by a peer that RENEWS (a re-stamped window, or
+    one receipt after another), which is precisely the starvation case the
+    brief sends to a message. The window below ends fifteen seconds out, the
+    peer takes a second one two seconds in, and the ceiling of the FIRST is
+    what stops this box -- never extended, or a busy peer would hold origin
+    for ever.
+    """
+    land_probe(work, four_inside(work))
+    due = gate_now() - 885
+    ref = window_ref(work, "boxB", due)
+    commit_code(work, "a LIGHT change that would void that receipt")
+    before = origin_main(work)
+    renewed = f"refs/push-take/receipt-boxB-{gate_now() + 600}"
+    peer = after(work, 2, "push", "-q", "origin", f"HEAD:{renewed}")
+
+    got = land337(work, tmp_path)
+    peer.wait()
+
+    assert got.returncode == 19, got.stdout + got.stderr
+    #: THE REF IT STARTED ON IS NAMED WITH ITS DUE TIME...
+    assert ref in got.stdout, got.stdout
+    import datetime as dt
+    iso = dt.datetime.fromtimestamp(due, dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert iso in got.stdout, (iso, got.stdout)
+    #: ...AND SO IS WHAT IS HOLDING AT THE CEILING, which is what the message
+    #: to the other box has to be about.
+    assert renewed in got.stdout, got.stdout
+    #: THE OUTCOME, read from the remote and never from the script's word.
+    assert origin_main(work) == before, "it pushed anyway"
+    #: AND IT TOOK, ARMED AND ANNOUNCED NOTHING: the only refs at origin are
+    #: the two the other box planted.
+    assert sorted(take_refs(work)) == sorted([ref, renewed]), take_refs(work)
+
+
+def test_337_A_LIVE_PEER_WINDOW_MAKES_THE_LAND_WAIT_AND_THEN_PUSH(
+        work, tmp_path, gate_now):
+    """**THE ACTION AT THE BOUNDARY IS WAIT, NOT ABORT** (gx10-1's correction,
+    2026-10-30 21:13Z): a peer receipt going live mid-gate does not invalidate
+    this tree, only origin MOVING does, and several of that day's windows ended
+    spent with no push at all. The gates are already green here, so the wait
+    costs wall clock and nothing else.
+    """
+    land_probe(work, four_inside(work))
+    ref = window_ref(work, "boxB", gate_now() + 600)
+    commit_code(work, "mine, behind the other box's window")
+    head = git(work, "rev-parse", "HEAD")
+
+    releaser = after(work, 2, "push", "-q", "origin", "--delete", ref)
+    got = land337(work, tmp_path)
+    releaser.wait()
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "WAITING" in got.stdout and "CLEARED" in got.stdout, got.stdout
+    assert origin_main(work) == head, got.stdout
+    assert take_refs(work) == [], take_refs(work)
+
+
+def test_337_A_BARE_PUSH_LOCK_IS_WAITED_OUT_AND_THE_LAND_FOLLOWS_IT(
+        work, tmp_path, gate_now):
+    """A bare lock means a push IN FLIGHT, which clears in seconds -- and it is
+    the state that made 312's stall 4 the one not to "fix". It is waited out,
+    never swept by this route: the lander writes nothing to the namespace."""
+    land_probe(work, four_inside(work))
+    lock = f"refs/push-take/boxB-{gate_now() + 600}"
+    git(work, "push", "-q", "origin", f"HEAD:{lock}")
+    commit_code(work, "mine, behind a push in flight")
+    head = git(work, "rev-parse", "HEAD")
+
+    releaser = after(work, 2, "push", "-q", "origin", "--delete", lock)
+    got = land337(work, tmp_path)
+    releaser.wait()
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert lock in got.stdout and "CLEARED" in got.stdout, got.stdout
+    assert origin_main(work) == head
+
+
+def test_337_A_PEER_DONE_REF_INSIDE_ITS_DUE_HOLDS_AND_PAST_IT_IS_ABANDONED(
+        work, tmp_path, gate_now):
+    """**THE ONE STATE 312 READ THE OTHER WAY, AND WHY IT MOVED.** Under 312 a
+    `receipt-done-*` was SPENT at every instant and held nothing -- right while
+    a done ref could outlive the push it was taken for. The publishing push now
+    swaps that ref for its lock in ONE ref update, so a done ref still at
+    origin means a green whose push HAS NOT BEGUN, and the land WAITS on it.
+
+    Past its due it is ABANDONED: permissive, NAMED OUT LOUD, and waited on by
+    nobody, because that is the one state a human says to another human.
+    Nothing clears it by hand -- the expiry is in the ref's name and the read
+    parses it.
+    """
+    land_probe(work, four_inside(work))
+    inside = done_window_ref(work, "boxB", gate_now() + 8)
+    commit_code(work, "mine")
+    head = git(work, "rev-parse", "HEAD")
+
+    held = land337(work, tmp_path)
+
+    #: IT WAITED, and it waited ON THAT REF: the hold ends at the due time, so
+    #: the land goes through after it and not before.
+    assert held.returncode == 0, held.stdout
+    assert f"WAITING  {inside}" in held.stdout, held.stdout
+    assert "still held after" in held.stdout, held.stdout
+    assert "CLEARED" in held.stdout and "ABANDONED" in held.stdout, held.stdout
+    assert origin_main(work) == head, held.stdout
+    #: AND IT WAS NOT DELETED: the lander writes nothing to the namespace, and
+    #: the ref expires by its own name.
+    assert take_refs(work) == [inside], take_refs(work)
+
+    #: AND A REF ALREADY PAST ITS DUE IS NOT WAITED ON AT ALL.
+    git(work, "push", "-q", "origin", "--delete", inside)
+    past = done_window_ref(work, "boxB", gate_now() - 1)
+    commit_code(work, "mine, a second time")
+    head2 = git(work, "rev-parse", "HEAD")
+
+    got = land337(work, tmp_path)
+
+    assert got.returncode == 0, got.stdout
+    assert "WAITING" not in got.stdout, got.stdout
+    assert f"ABANDONED  {past}" in got.stdout, got.stdout
+    assert origin_main(work) == head2
+    assert past in take_refs(work), take_refs(work)
+
+
+def test_337_AN_EXPIRED_PEER_RECEIPT_LANDS_AND_THE_BOXS_OWN_RECEIPT_LANDS(
+        work, tmp_path, gate_now):
+    """The two permissive cases the brief names beside the docs span: an
+    expired ref holds nothing, and the box's own ref holds nothing against the
+    box -- a window of mine open during my own land is my own business, which
+    is `assert_no_take`'s rule for a push read into this route."""
+    land_probe(work, four_inside(work))
+    dead = window_ref(work, "boxB", gate_now() - 1200)
+    mine = window_ref(work, "boxA", gate_now() + 600)
+    mine_done = done_window_ref(work, "boxA", gate_now() + 600)
+    commit_code(work, "mine")
+    head = git(work, "rev-parse", "HEAD")
+
+    got = land337(work, tmp_path)
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert origin_main(work) == head
+    assert "MINE" in got.stdout and "DEAD" in got.stdout, got.stdout
+    #: NOTHING WAS SWEPT: all three refs stand, because this route reads the
+    #: namespace and never writes it.
+    assert sorted(take_refs(work)) == sorted([dead, mine, mine_done])
+
+
+def test_337_A_DOCS_SPAN_LANDS_AGAINST_THE_SAME_LIVE_PEER_RECEIPT(
+        work, tmp_path, gate_now):
+    """Only a CODE span can void a receipt, so only a CODE span yields. A
+    docs-only land proceeds exactly as it did before 337 -- and the arm is the
+    control for every refusal above: the same ref, the same instant, a
+    different span."""
+    land_probe(work, four_inside(work))
+    #: **THE PROBE'S OWN COMMIT IS LANDED FIRST, AND THAT IS THE FINDING THIS
+    #: ARM PAID FOR.** `land_probe` commits a `.gitignore`, which is not under
+    #: `docs/`, so the OUTGOING span of a "docs" arm that leaves it unpushed is
+    #: CODE -- and the first run of this arm sat in the wait for three minutes
+    #: doing exactly what 337 says to do. The span a test believes it has is
+    #: not a reading; this makes it one.
+    git(work, "push", "-q", "origin", "HEAD:main")
+    ref = window_ref(work, "boxB", gate_now() + 600)
+    commit_docs(work, "a note, which cannot void anyone's receipt")
+    head = git(work, "rev-parse", "HEAD")
+
+    got = land337(work, tmp_path)
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "span DOCS" in got.stdout, got.stdout
+    assert "YIELD not required" in got.stdout and ref in got.stdout, got.stdout
+    assert origin_main(work) == head
+    assert take_refs(work) == [ref]
+
+
+def test_337_A_PEER_WINDOW_THAT_APPEARED_AND_CLEARED_MID_GATE_COSTS_NOTHING(
+        work, tmp_path, gate_now):
+    """**THE RE-READ IS AT THE BOUNDARY, WHICH IS WHY THIS COSTS NOTHING.** A
+    check taken once BEFORE the gates would have refused this land for a window
+    that was over before the push -- and a check taken only before them would
+    have caught NEITHER of 2026-10-30's two actual failures, because the gates
+    run some twelve minutes and origin moved every few minutes that night.
+
+    The window is created and released by the `make` the route itself runs, so
+    it is live for exactly the span of the gates.
+    """
+    land_probe(work, four_inside(work))
+    ref = f"refs/push-take/receipt-boxB-{gate_now() + 600}"
+    real_git = shutil.which("git")
+    body = (
+        "#!/bin/sh" + NL
+        + f'if [ "$1" = lint ]; then {real_git} -C {work} push -q origin '
+        + f'HEAD:{ref}; fi' + NL
+        + f'if [ "$1" = test ]; then {real_git} -C {work} push -q origin '
+        + f'--delete {ref}; fi' + NL
+        + "exit 0" + NL)
+    commit_code(work, "mine")
+    head = git(work, "rev-parse", "HEAD")
+
+    got = land337(work, tmp_path, make_body=body)
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "WAITING" not in got.stdout, got.stdout
+    #: **AND THE READ HAPPENED**, which is what makes this arm evidence rather
+    #: than a route that ignores the namespace passing by default: the boundary
+    #: says it read the set and found nothing holding.
+    assert "boundary: re-reading" in got.stdout, got.stdout
+    assert "YIELD none" in got.stdout, got.stdout
+    assert origin_main(work) == head
+    assert take_refs(work) == []
+
+
+def test_337_ORIGIN_MOVING_WITH_CODE_WHILE_THE_LAND_WAITS_RE_PREPARES(
+        work, tmp_path, gate_now):
+    """**THE THIRD OUTCOME OF THE WAIT, AND THE BRIEF NAMES IT SEPARATELY**:
+    the ref clears, and origin has MOVED while this box waited on it. A peer
+    receipt going live mid-gate does not invalidate this tree -- only origin
+    moving does -- so the wait's three endings are push (unmoved), re-prepare
+    (moved with code), and exit 19 (the ceiling).
+
+    The peer does here exactly what a peer does: it finishes its receipt, drops
+    its window and lands its code, in that order, two seconds into this box's
+    wait.
+    """
+    land_probe(work, four_inside(work))
+    ref = window_ref(work, "boxB", gate_now() + 600)
+    commit_code_in(work, "mind", "mine, which will not land")
+    other = work.parent / "waitmover"
+    subprocess.run(["git", "clone", "-q", str(work.parent / "origin.git"),
+                    str(other)], check=True, capture_output=True)
+    for k, v in (("user.email", "o@example.invalid"), ("user.name", "o"),
+                 ("commit.gpgsign", "false")):
+        git(other, "config", k, v)
+    (other / "brain" / "keep.txt").write_text("the peer's code" + NL)
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "their code, pushed while we waited")
+    theirs = git(other, "rev-parse", "HEAD")
+    peer = subprocess.Popen(
+        ["sh", "-c",
+         f"sleep 2; {shutil.which('git')} -C {other} push -q origin HEAD:main; "
+         f"{shutil.which('git')} -C {work} push -q origin --delete {ref}"])
+
+    got = land337(work, tmp_path)
+    peer.wait()
+
+    assert got.returncode == 5, got.stdout + got.stderr
+    assert "WAITING" in got.stdout and "CLEARED" in got.stdout, got.stdout
+    assert "RE-PREPARING" in got.stdout, got.stdout
+    assert "incoming verdict 3" in got.stdout, got.stdout
+    #: ORIGIN IS THE PEER'S COMMIT AND NOTHING OF THIS BOX'S IS ON IT.
+    assert origin_main(work) == theirs, got.stdout
+
+
+# ----------------------------- the exit-8 churn: rebase and retry INSIDE
+
+
+def test_337_A_DOCS_ONLY_MOVE_AT_THE_BOUNDARY_IS_REBASED_AND_RETRIED_HERE(
+        work, tmp_path):
+    """**336 WENT GREEN ON THREE BASES AND LOST THE PUSH EACH TIME** to a docs
+    commit that moved origin, two of them the planning session's: five gate
+    runs, about 61 minutes of green tests, for one landing. A docs commit
+    cannot invalidate a green, so it must not cost one.
+
+    Origin moves while the GATES run here, which is the real shape -- the
+    twelve-minute window the churn happened in -- rather than a move arranged
+    before the route starts.
+    """
+    land_probe(work, four_inside(work))
+    commit_code_in(work, "mind", "mine")
+    head_before = git(work, "rev-parse", "HEAD")
+    tree = git(work, "rev-parse", "HEAD^{tree}")
+    #: The other box's docs commit, pushed by the `make` the route runs, so it
+    #: arrives INSIDE the gates.
+    other = work.parent / "mover"
+    subprocess.run(["git", "clone", "-q", str(work.parent / "origin.git"),
+                    str(other)], check=True, capture_output=True)
+    for k, v in (("user.email", "o@example.invalid"), ("user.name", "o"),
+                 ("commit.gpgsign", "false")):
+        git(other, "config", k, v)
+    (other / "docs" / "theirs.md").write_text("the planning session" + NL)
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "their docs")
+    body = ("#!/bin/sh" + NL
+            + f'[ "$1" = test ] && {shutil.which("git")} -C {other} push -q '
+            + "origin HEAD:main" + NL
+            + "exit 0" + NL)
+
+    got = land337(work, tmp_path, make_body=body)
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "DOCS-ONLY MOVE (1 of 3)" in got.stdout, got.stdout
+    assert "exit 8" not in got.stdout, got.stdout
+    #: IT LANDED, and it landed REBASED: the head that is on origin is not the
+    #: head the gates ran on, and its TREE still carries this box's code.
+    landed = origin_main(work)
+    assert landed != head_before
+    assert git(work, "rev-parse", "HEAD") == landed
+    assert "same    mind" in got.stdout, got.stdout
+    assert git(work, "rev-parse", f"{landed}:mind") == git(
+        work, "rev-parse", f"{tree}:mind")
+
+
+def test_337_A_CODE_MOVE_AT_THE_BOUNDARY_RE_PREPARES_AND_DOES_NOT_PUSH(
+        work, tmp_path):
+    """**A CODE MOVE STILL RE-PREPARES**, and that is the other half of the
+    rule rather than an exception to it: a rebase cannot carry a green over
+    code that arrived, so the existing `--prepare` verdict is printed and the
+    route refuses at 5 -- the code that already means "origin moved, re-prepare
+    and re-receipt", with the same remedy.
+    """
+    land_probe(work, four_inside(work))
+    commit_code_in(work, "mind", "mine")
+    other = work.parent / "codemover"
+    subprocess.run(["git", "clone", "-q", str(work.parent / "origin.git"),
+                    str(other)], check=True, capture_output=True)
+    for k, v in (("user.email", "o@example.invalid"), ("user.name", "o"),
+                 ("commit.gpgsign", "false")):
+        git(other, "config", k, v)
+    (other / "brain" / "keep.txt").write_text("the other box's code" + NL)
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "their code")
+    body = ("#!/bin/sh" + NL
+            + f'[ "$1" = test ] && {shutil.which("git")} -C {other} push -q '
+            + "origin HEAD:main" + NL
+            + "exit 0" + NL)
+    theirs = git(other, "rev-parse", "HEAD")
+
+    got = land337(work, tmp_path, make_body=body)
+
+    assert got.returncode == 5, got.stdout + got.stderr
+    assert "RE-PREPARING" in got.stdout, got.stdout
+    #: THE EXISTING VERDICT, not a second wording of it.
+    assert "incoming verdict 3" in got.stdout, got.stdout
+    assert "RECEIPT-TREE" in got.stdout, got.stdout
+    #: origin still holds only the other box's commit.
+    assert origin_main(work) == theirs
+
+
+# ------------------------- the atomicity of the publishing push, OBSERVED
+
+
+def watchbin(tmp_path: pathlib.Path, bare: pathlib.Path
+             ) -> tuple[pathlib.Path, pathlib.Path]:
+    """`git` that LISTS THE NAMESPACE BEFORE AND AFTER EVERY CALL, then delegates.
+
+    **THIS IS THE ONLY WAY TO ASSERT "AT EVERY INSTANT" WITHOUT FAKING IT.**
+    The hole 337 closes is BETWEEN two ref updates, so the observation has to
+    be taken between them -- and every instant in which this process is not
+    inside a `git` call is an instant in which the namespace cannot change,
+    because the route's only writer is `git`. So a reading on both sides of
+    every call is a reading at every instant that matters.
+
+    It reads the bare remote's refs DIRECTLY with `for-each-ref --git-dir`, not
+    `ls-remote` through the wrapper, because a wrapper that called itself would
+    not terminate.
+    """
+    bindir = tmp_path / f"watch_{next(_DRIVE)}"
+    bindir.mkdir()
+    log = tmp_path / f"watch_{next(_DRIVE)}.log"
+    real_git = shutil.which("git")
+    assert real_git
+    peek = (f'{real_git} --git-dir={bare} for-each-ref '
+            '--format="%(refname)" refs/push-take/ | tr "\\n" " "')
+    (bindir / "git").write_text(
+        "#!/bin/sh" + NL
+        + '{ printf "BEFORE "; ' + peek + '; printf "| git %s' + chr(92)
+        + 'n" "$*"; } >> ' + str(log) + NL
+        + f"{real_git} " + '"$@"; rc=$?' + NL
+        + '{ printf "AFTER  "; ' + peek + '; printf "| git %s' + chr(92)
+        + 'n" "$*"; } >> ' + str(log) + NL
+        + "exit $rc" + NL)
+    (bindir / "git").chmod(0o755)
+    (bindir / "make").write_text("#!/bin/sh" + NL + "exit 0" + NL)
+    (bindir / "make").chmod(0o755)
+    return bindir, log
+
+
+def observations(log: str) -> list[tuple[set[str], str]]:
+    out = []
+    for line in log.splitlines():
+        refs, _, label = line.partition("| ")
+        body = refs.split(None, 1)
+        out.append((set(body[1].split()) if len(body) > 1 else set(), label))
+    return out
+
+
+@pytest.mark.parametrize("route,docs_arrived", [
+    ("--push", False),
+    ("--push-docs-union", True),
+])
+def test_337_THE_RELEASE_AND_THE_LOCK_ARE_ONE_REF_UPDATE_ON_BOTH_PUBLISHES(
+        work, tmp_path, gate_now, route, docs_arrived):
+    """**THE ATOMICITY PROOF, AND IT IS WHY PRESENCE SUFFICES.**
+
+    Measured hole, 2026-10-30 22:01:08Z: this box read an EMPTY
+    `refs/push-take/` while gx10-1's push was 17 seconds into flight, because
+    312 deleted the spent done ref and took the push lock as two pushes. A land
+    that reads that instant sees nothing and lands on top of an unlanded green
+    -- so the yield rule, which has no ancestry test to fall back on, would be
+    unsound for seconds at a time on every publish.
+
+    So the listing is taken on BOTH SIDES OF EVERY `git` CALL the route makes,
+    and the invariant is that none of them, up to the release of the lock, sees
+    NEITHER a done ref nor a lock. Driven on both publishing routes, because
+    the union route publishes a receipt too -- with the ref of the receipt it
+    is publishing.
+    """
+    import os
+
+    done = done_window_ref(work, "boxA", gate_now() + 900)
+    tree = commit_code(work, "the receipted tree")
+    if docs_arrived:
+        land_on_origin(work, code=False)
+    bindir, log = watchbin(tmp_path, work.parent / "origin.git")
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env.update({"PUSH_HOLD_DIR": str(work.parent / "hold"), "PUSH_BOX": "boxA",
+                "PUSH_GATE_REPO": str(work), "PYTHONPATH": "",
+                "PATH": str(bindir) + ":" + env.get("PATH", "")})
+
+    got = subprocess.run(["bash", str(SCRIPT), route, tree],
+                         capture_output=True, text=True, cwd=work, env=env)
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    obs = observations(log.read_text())
+    #: THE DENOMINATOR FIRST: an empty log would make the loop below vacuous,
+    #: and a vacuous invariant is the printed-listing fault in a test.
+    assert len(obs) > 10, obs
+    assert any(done in refs for refs, _ in obs), (
+        "the done ref was never observed, so this arm did not watch its subject")
+    #: WHERE THE WINDOW ENDS: the release of this push's own lock, which is the
+    #: last ref update of the route. Everything before it must hold something.
+    rel = [i for i, (_, label) in enumerate(obs)
+           if "--delete refs/push-take/boxA-" in label]
+    assert rel, [label for _, label in obs]
+    for i, (refs, label) in enumerate(obs[:rel[0]]):
+        held = [r for r in refs
+                if r.startswith("refs/push-take/receipt-done-boxA-")
+                or r.startswith("refs/push-take/boxA-")]
+        assert held, (
+            "an instant with NEITHER a done ref nor a lock -- the 22:01:08Z hole",
+            i, label, sorted(refs), log.read_text())
+    #: AND NOTHING AFTER: the lock is dropped and the done ref is gone.
+    assert take_refs(work) == [], take_refs(work)
+    assert "SWAPPED" in got.stdout, got.stdout
+
+
+# ------------------------------------------ what the brief PINS as absent
+
+
+def test_337_NO_ANCESTRY_TEST_EXISTS_IN_THE_LANDER(work, tmp_path, gate_now):
+    """**PINNED ABSENT, AND BOTH HALVES ARE HERE.**
+
+    An earlier 337 compared the done ref's target to `origin/main`. It is
+    deleted: `--push-docs-union` composes a NEW commit over the peer's docs, so
+    neither the sha nor the tree matches what lands -- measured, gx10-1's done
+    ref pointed at d573a623 / tree d0c1b7da and what landed was 295a868c /
+    tree f0418853 -- and an ancestry test reads "unlanded for ever" after every
+    union push.
+
+    **THE DRIVEN HALF IS THE ONE THAT DISCRIMINATES**, and it is the brief's
+    own caution about taking a reading whose subject was not observable: a
+    lander that tested ancestry would SKIP a done ref whose target is already
+    an ancestor of `origin/main` -- "it landed, so it holds nothing". So two
+    done refs are driven, same due, one pointing at ORIGIN'S OWN TIP and one at
+    a commit origin has never seen, and the observation is that both are WAITED
+    ON. A test that only checked the exit code would read 0 for both and prove
+    nothing, because both lands succeed once the hold ends.
+    """
+    land_probe(work, four_inside(work))
+    commit_code(work, "mine")
+    before = origin_main(work)
+
+    #: (1) a done ref pointing at origin's own tip -- "already landed" to any
+    #: ancestry test, and a hold here.
+    landed_ref = f"refs/push-take/receipt-done-boxB-{gate_now() + 6}"
+    git(work, "push", "-q", "origin", f"{before}:{landed_ref}")
+    first = land337(work, tmp_path)
+    assert first.returncode == 0, first.stdout
+    assert f"WAITING  {landed_ref}" in first.stdout, first.stdout
+    git(work, "push", "-q", "origin", "--delete", landed_ref)
+
+    #: (2) the same shape, the same due, pointing at a commit origin has never
+    #: seen. IDENTICALLY waited on, because presence is the whole condition.
+    commit_code(work, "mine, a second time")
+    unlanded_ref = done_window_ref(work, "boxB", gate_now() + 6)
+    second = land337(work, tmp_path)
+    assert second.returncode == 0, second.stdout
+    assert f"WAITING  {unlanded_ref}" in second.stdout, second.stdout
+    git(work, "push", "-q", "origin", "--delete", unlanded_ref)
+
+    #: THE SOURCE HALF: the lander's reader is handed no object to resolve, so
+    #: it could not run an ancestry test even by accident. `holders` prints no
+    #: sha and the lander fetches nothing from the namespace.
+    src = SCRIPT.read_text()
+    code = NL.join(ln for ln in src.splitlines()
+                   if not ln.lstrip().startswith(("#:", "#")))
+    assert "push_take holders" in code, "the lander no longer asks the owner"
+    for ln in code.splitlines():
+        if "is-ancestor" in ln:
+            assert "origin/main HEAD" in ln or "HEAD origin/main" in ln, ln
+    assert not [ln for ln in code.splitlines()
+                if "fetch" in ln and "push-take" in ln], (
+        "the lander fetches the namespace, which is what an ancestry test needs")
+
+
+def test_337_THE_USAGE_NAMES_THE_NEW_EXIT_CODE(work):
+    """A code a chainer must branch on and cannot read anywhere is a code
+    nobody branches on. The table in
+    `test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE` is the
+    other half, and it is the one that would catch a collision."""
+    got = gate(work, "--not-a-route")
+    assert got.returncode == 2
+    assert "exit 19" in got.stdout, got.stdout
+    assert "--land" in got.stdout

@@ -25,6 +25,15 @@
 #       a pure docs-only push with no receipt at all: the OUTGOING span must itself be
 #       docs-only with no read dependency.
 #
+#   tools/push_gate.sh --land
+#       312 / decision 122: lint, test, push, for a span the classifier calls LIGHT
+#       (17 on FULL). **AND, SINCE 337, THE ONE ROUTE THAT YIELDS AT ITS PUSH
+#       BOUNDARY**: after the gates and immediately before `git push` it re-reads
+#       `refs/push-take/*` and WAITS on a peer receipt a CODE span would void,
+#       refusing at exit 19 at that ref's ceiling with the ref and its due time
+#       named. A docs-only move of origin is rebased and retried inside the tool
+#       instead of being handed back as exit 8.
+#
 #   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO> [<window ref>] [<owns>...]"   (209; 251; 312)
 #   tools/push_gate.sh --hold-line "<tree> <due ISO> [<window ref>] [<owns>...]"          (280 step 1; 312)
 #       the line the ARMING box sends, printed from the one place the release
@@ -1421,6 +1430,33 @@ assert_no_take() {
     if [ "$state" != LIVE ]; then
       case "$state" in
         SPENT)
+          #: **337: MY OWN DONE REF IS NOT SWEPT BY THE ROUTE THAT PUBLISHES
+          #: IT -- IT IS SWAPPED.** 312 deleted it here and `take_origin` took
+          #: the lock a moment later, and between the two origin was held by
+          #: NEITHER: measured 2026-10-30 22:01:08Z, an empty namespace read
+          #: while gx10-1's push was 17 seconds into flight. A land that reads
+          #: that instant sees nothing and lands on top of an unlanded green,
+          #: which is what makes PRESENCE unusable as a condition. So the ref
+          #: travels in `WINDOW_TO_RELEASE` and `take_origin` releases it in
+          #: the SAME ref update that creates the lock.
+          #:
+          #: ONLY THE TWO ROUTES THAT TAKE A LOCK, because only they have a
+          #: second half of the swap: `--push-docs` moves origin without
+          #: taking anything, so for it a done ref of mine is swept exactly as
+          #: 312 left it (and `tests/test_push_gate.py::test_240b_MY_OWN_DONE_
+          #: WINDOW_NO_LONGER_REFUSES_MY_DOCS_PUSH` is that arm).
+          case "$route" in
+            --push|--push-docs-union)
+              case "$ref" in
+                "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-$BOX-"*)
+                  WINDOW_TO_RELEASE="$ref"
+                  say "SPENT  $ref -- MINE, and THIS route is the publish it was taken"
+                  say "       for, so it is not deleted here: it is released in the SAME"
+                  say "       ref update that takes this push's lock (337), and there is"
+                  say "       no instant in which this green holds neither marker."
+                  continue ;;
+              esac ;;
+          esac
           say "SPENT  $ref -- a finished receipt holds nothing (there is nothing"
           say "       left to retake), so it is not a hold and the waiter deletes it" ;;
         UNREADABLE)
@@ -1507,8 +1543,41 @@ TAKEN_REF=""
 #: race lost, not a reason to refuse a receipted push -- the gate's own ancestry check
 #: is still the thing that keeps the push correct.
 take_origin() {
-  local ref
-  ref=$(take_name "$(( $(date -u +%s) + TAKE_TTL_S ))")
+  local ref due
+  due=$(( $(date -u +%s) + TAKE_TTL_S ))
+  ref=$(take_name "$due")
+  #: **337: ONE ATOMIC REF UPDATE, AND THIS IS WHY PRESENCE SUFFICES.** When
+  #: this route is publishing a green receipt, `assert_no_take` handed the
+  #: done ref over instead of deleting it, and the release and the take go to
+  #: origin as ONE transaction. A reader of the namespace at any instant then
+  #: sees the done ref or the lock, never neither -- which is the whole of the
+  #: yield condition, since 337 has no ancestry test to fall back on.
+  #:
+  #: THE OWNER DOES THE WRITE (312 (d)), because the deletion spelling is not
+  #: obvious: `--delete` applies to every refspec in a push, so the atomic
+  #: form is `:<ref>` beside `<sha>:<ref>` and `--atomic --delete <a> <b>:<c>`
+  #: dies at `fatal: --delete only accepts plain target ref names`. A spelling
+  #: that subtle belongs with the forms and not in two files.
+  #:
+  #: EVERY FAILURE LEAVES THE DONE REF STANDING and says so: it keeps holding
+  #: origin and `release_crossed_window` drops it after `verify_at_origin`.
+  #: Holding origin too long is the safe direction; the opposite failure is
+  #: the gap itself (`restamp_window`'s own rule, one state along).
+  if [ -n "${WINDOW_TO_RELEASE:-}" ]; then
+    if push_take swap "$WINDOW_TO_RELEASE" --form push --box "$BOX" \
+         --due "$due" --sha "$(git rev-parse HEAD)" >/dev/null 2>&1; then
+      say "SWAPPED  $WINDOW_TO_RELEASE -> $ref  in ONE ref update (337): this green's"
+      say "         done ref is released and this push's lock is taken together, so no"
+      say "         reader can see an instant with neither."
+      TAKEN_REF="$ref"
+      WINDOW_TO_RELEASE=""
+      trap 'release_origin' EXIT
+      return 0
+    fi
+    say "ATOMIC SWAP FAILED  $WINDOW_TO_RELEASE -> $ref -- the done ref STANDS and still"
+    say "  holds origin (the safe direction); it is released after this push is verified"
+    say "  at origin. Taking the lock on its own now."
+  fi
   if git push --quiet origin "HEAD:$ref" 2>/dev/null; then
     TAKEN_REF="$ref"
     trap 'release_origin' EXIT
@@ -1965,6 +2034,293 @@ land_mode() {
   esac
 }
 
+#: ===== BRIEF 337: A CODE LAND YIELDS TO A RECEIPT IT WOULD VOID ============
+#:
+#: **THE FACT.** 312's LIGHT land takes no `refs/push-take/*` window and
+#: announces nothing, so it is invisible to the other box's live receipt until
+#: it has voided it. 2026-10-30: gx10-2's 332 (code in `brain/`, `mind/`,
+#: `tests/rules/`) landed while gx10-1 held a live receipt window; that receipt
+#: went green (11,445 passed) and was correctly discarded by `--prepare`'s
+#: incoming verdict 3. Twelve minutes of gates, and nothing either box did was
+#: wrong. The asymmetry was the wrong way round: a DOCS push, retakable for
+#: nothing, yields (`assert_no_take`, exit 14), while a CODE land -- the one
+#: thing that can void a receipt -- did not.
+#:
+#: **FOUR THINGS WERE LEARNT BY USING IT, each of which deleted a rule written
+#: before it**, and they are the whole design:
+#:
+#:   1. THE RE-READ IS AT THE PUSH BOUNDARY, INSIDE THE TOOL. A check taken
+#:      once before the gates is stale by the push: the gates run some twelve
+#:      minutes and origin moved every few minutes on 2026-10-30. The rule as
+#:      first written -- check, then gate, then push -- would have caught
+#:      NEITHER of that night's two actual failures.
+#:   2. THE ACTION AT THE BOUNDARY IS WAIT, NOT ABORT (gx10-1's correction): a
+#:      peer receipt going live mid-gate does not invalidate this tree, only
+#:      origin MOVING does, and several of that day's windows ended spent with
+#:      no push at all. So the gates run to completion and the wait is at the
+#:      boundary, where it costs wall clock and nothing else. A peer window
+#:      that appeared and cleared mid-gate costs exactly one `ls-remote`.
+#:   3. PRESENCE IS THE WHOLE CONDITION, AND THERE IS NO ANCESTRY TEST. An
+#:      earlier form compared the done ref's target to `origin/main`;
+#:      `--push-docs-union` composes a NEW commit over the peer's docs, so
+#:      neither the sha nor the tree matches what lands (measured: gx10-1's
+#:      done ref pointed at d573a623 / tree d0c1b7da and what landed was
+#:      295a868c / tree f0418853) and an ancestry test reads "unlanded for
+#:      ever" after every union push. The publishing push swaps the done ref
+#:      for its lock in ONE ref update (`take_origin`), so presence is enough:
+#:      there is no instant in which an unlanded green has neither marker.
+#:   4. A MOVED ORIGIN WHOSE INCOMING SPAN IS DOCS-ONLY IS REBASED AND RETRIED
+#:      HERE, never handed back as exit 8. 336 went green on three bases and
+#:      lost the push each time to a docs commit, two of them the planning
+#:      session's: five gate runs, about 61 minutes of green tests, for one
+#:      landing.
+#:
+#: So a reader sees exactly one of four, and `push_take.py holders` is the
+#: reading: a live `receipt-*` (gates running: WAIT), a `receipt-done-*` inside
+#: its due (green, unpushed, its push not yet begun: WAIT), a bare lock (a push
+#: in flight: WAIT it out, seconds), or nothing (landed or abandoned: LAND). A
+#: done ref PAST its due is ABANDONED -- permissive, and said out loud naming
+#: the ref, because that is the one state a human says to another human.
+#:
+#: **AND THE REFUSAL NAMES THE REF AND ITS DUE TIME, ALWAYS.** The waiting box
+#: can only choose between waiting and asking if the text says what is holding
+#: and until when: every hand-release between the two boxes on 2026-10-30 was
+#: possible only because the refusal named its subject.
+
+#: The margin past a hold's own end. A hold's `until` is already the number
+#: both carriers of that window agree on (a window's due plus the inter-box
+#: rule's 900 s, a done ref's or a lock's own due); this is the slack for a
+#: push that is landing AT its ceiling, and it is small because the remedy at
+#: the ceiling is a message and not a longer wait.
+#: `PUSH_LAND_MARGIN_S` BESIDE `PUSH_LAND_POLL_S`, AND BOTH ARE TEST SEAMS AND
+#: NOTHING ELSE. The ceiling arm has to reach a ceiling: at the real margin
+#: every run of it would cost two minutes of wall clock, and a test nobody runs
+#: is the gate that lived in /tmp. Named, so an operator who moves either is
+#: choosing to.
+LAND_WAIT_MARGIN_S=${PUSH_LAND_MARGIN_S:-120}
+#: THE POLL, AND `PUSH_LAND_POLL_S` IS THE TEST SEAM AND NOTHING ELSE -- the
+#: same role `PRECHECK_UV` and `FOUR_GATES_MODE_TOOL` play. A wait whose
+#: contended path cannot be driven is a wait nobody has seen work.
+LAND_POLL_S=${PUSH_LAND_POLL_S:-10}
+#: How many docs-only rebases this route will do before it gives up and hands
+#: back the push rejection. THREE because 336 lost three in a row on one
+#: evening and a bound that cannot be reached by the measured case is not a
+#: bound; past it the honest answer is exit 8 and a message.
+LAND_REBASE_RETRIES=3
+
+#: ONE `ls-remote`, IN THE OWNER, WITH THE LANDER'S OWN QUESTION (312 (d)).
+#: `holders` prints `<verdict> <form> <box> <due> <until> <ref>` and NO SHA, so
+#: this route cannot resolve an object even by accident -- which is the
+#: structural half of "there is no ancestry test".
+land_holders() { push_take holders --box "$BOX" --remote origin 2>/dev/null; }
+
+#: The hold in force, or nothing. **THE ONE THAT ENDS LAST**, because every
+#: hold must clear before this push may go and the ceiling has to be the one
+#: that outlasts the others.
+land_hold_subject() { awk '$1 == "HOLD"' | sort -k5,5n | tail -1; }
+
+#: CODE or DOCS, into `LAND_SPAN_KIND`. Only a CODE span can void a peer's
+#: receipt, so only a CODE span yields; a docs-only land proceeds exactly as
+#: today. The base is the MERGE-BASE and not `origin/main`: this runs BEFORE
+#: any rebase, where the two are different commits, and `--push-docs`'s
+#: comment is the record of a check whose soundness depended on where it ran.
+LAND_SPAN_KIND=CODE
+land_span_kind() {
+  local base rc
+  base=$(git merge-base HEAD origin/main 2>/dev/null)
+  if [ -z "$base" ]; then
+    LAND_SPAN_KIND=CODE
+    say "  span CODE -- the merge-base with origin/main is UNREADABLE, so the"
+    say "       expensive side is taken (union_mode's rule, not a default here)"
+    return 0
+  fi
+  union_verdict "$base" HEAD --direction outgoing >/dev/null 2>&1
+  rc=$?
+  case "$rc" in 0) LAND_SPAN_KIND=DOCS ;; *) LAND_SPAN_KIND=CODE ;; esac
+  say "  span $LAND_SPAN_KIND -- outgoing verdict $rc over $base..HEAD (0 is docs-only"
+  say "       with no read dependency; anything else can void a receipt)"
+}
+
+#: The boundary read's own lines, printed once per attempt: what is at origin
+#: and what this box is doing about each of them. ABANDONED is here and not in
+#: the wait loop because it is a statement, not a wait.
+land_boundary_lines() {
+  local verdict form box due until ref n=0
+  while read -r verdict form box due until ref; do
+    n=$((n + 1))
+    case "$verdict" in
+      HOLD)
+        say "  HOLD       $ref  ($form, $box, due $(take_iso "$due"))" ;;
+      ABANDONED)
+        say "  ABANDONED  $ref -- a green receipt of $box whose own due time"
+        say "             $(take_iso "$due") has passed with no push. Treating it as"
+        say "             PERMISSIVE and landing: the expiry is in the ref's name and"
+        say "             this read parses it, so nothing has to clear it by hand." ;;
+      MINE)
+        say "  MINE       $ref -- this box's own ref holds nothing against this box" ;;
+      UNREADABLE)
+        say "  UNREADABLE $ref -- its due does not parse, so this box cannot date it"
+        say "             and will not wait on it. Ask the box that wrote it." ;;
+      DEAD)
+        say "  DEAD       $ref -- past its own expiry, so it holds nothing" ;;
+    esac
+  done < <(printf '%s\n' "$1")
+  test "$n" -gt 0 || say "  (the namespace is EMPTY: nothing at origin holds anything)"
+}
+
+#: WAIT, THEN LAND -- or refuse at the ceiling naming the ref and its due.
+land_yield() {
+  local rows row verdict form box due until ref ceiling now waited=0 gone
+  say "boundary: re-reading $TAKE_PREFIX/ immediately before the push (the gates are"
+  say "  already green; a check taken before them is stale by twelve minutes)"
+  land_span_kind
+  #: **ONE `ls-remote` PER ATTEMPT, AND THE LINES AND THE VERDICT READ THE SAME
+  #: ONE.** The brief's words are "`ls-remote` on the namespace is the whole
+  #: read"; two calls would also be two instants, and a report that named one
+  #: instant while the decision was taken in another is this repo's own
+  #: printed-listing fault with a clock in it.
+  rows=$(land_holders)
+  land_boundary_lines "$rows"
+  row=$(printf '%s\n' "$rows" | land_hold_subject)
+  if [ -z "$row" ]; then
+    say "YIELD none -- no peer ref holds origin at this instant, and PRESENCE is the"
+    say "  whole condition (337: no ancestry test, because a union push composes a new"
+    say "  commit and an ancestry test would read 'unlanded' for ever)."
+    return 0
+  fi
+  read -r verdict form box due until ref <<<"$row"
+  if [ "$LAND_SPAN_KIND" != CODE ]; then
+    say "YIELD not required -- $ref ($form, $box, due $(take_iso "$due")) is holding"
+    say "  origin, and this span is DOCS-ONLY: it cannot void that receipt. A docs span"
+    say "  proceeds exactly as it did before 337."
+    return 0
+  fi
+  #: **THE CEILING IS THE FIRST SUBJECT'S AND IS NEVER EXTENDED, and that is
+  #: the starvation bound rather than an oversight.** A hold that simply
+  #: EXPIRES ends the wait by holding nothing -- so the only way to reach this
+  #: ceiling is a peer that RENEWS: a re-stamped window, or one receipt taken
+  #: after another. That is exactly the case the brief sends to a message
+  #: ("two boxes both yielding to continuous receipts would starve one"), so
+  #: the wait stops at the ceiling of the hold it started on and says what is
+  #: holding NOW.
+  ceiling=$(( until + LAND_WAIT_MARGIN_S ))
+  say "WAITING  $ref"
+  say "  held by  $box     form $form"
+  say "  due      $(take_iso "$due")"
+  say "  holds to $(take_iso "$until"), so this land waits to $(take_iso "$ceiling")"
+  say "           (that plus the ${LAND_WAIT_MARGIN_S}s margin), polling every ${LAND_POLL_S}s"
+  say "  why      this span is CODE and would void that receipt. The gates above are"
+  say "           already green, so the wait costs this box wall clock and nothing"
+  say "           else -- and a peer window that ends spent costs one ls-remote."
+  say "  the tiebreak is a MESSAGE between the boxes: 'the push that unblocks the most"
+  say "  held work goes first' is the negotiated override, since two boxes both"
+  say "  yielding to continuous receipts would starve one."
+  while :; do
+    now=$(date -u +%s)
+    if [ "$now" -ge "$ceiling" ]; then
+      say "REFUSING (exit 19): the peer receipt is STILL at origin at its ceiling."
+      say "  ref      $ref"
+      say "  form     $form   held by $box"
+      say "  due      $(take_iso "$due")"
+      say "  held to  $(take_iso "$until")  (ceiling $(take_iso "$ceiling"), waited ${waited}s)"
+      say "  This tree is still green and nothing was taken, armed or announced. Send"
+      say "  the message: the ref and its due time above are what the other box needs"
+      say "  to release it or to say it is pushing, and the tiebreak is 'the push that"
+      say "  unblocks the most held work goes first'."
+      exit 19
+    fi
+    sleep "$LAND_POLL_S"
+    waited=$((waited + LAND_POLL_S))
+    rows=$(land_holders)
+    row=$(printf '%s\n' "$rows" | land_hold_subject)
+    if [ -z "$row" ]; then
+      #: **WHY IT CLEARED, AND NOT ONLY THAT IT DID.** A ref that was RELEASED
+      #: and a ref that merely ran out are different facts about the other box
+      #: -- the first says its push went, the second says its window ended
+      #: spent -- and the reader of this log is choosing whether to send a
+      #: message. The verdict is read back from the same listing the decision
+      #: was taken on, never re-derived here.
+      gone=$(printf '%s\n' "$rows" | awk -v r="$ref" '$6 == r { print $1 }')
+      if [ -n "$gone" ]; then
+        say "CLEARED  after ${waited}s -- $ref is still at origin and now reads $gone,"
+        say "  which holds nothing, and no other ref holds: this lands."
+      else
+        say "CLEARED  after ${waited}s -- $ref is GONE from origin (released) and no"
+        say "  other ref holds: this lands."
+      fi
+      return 0
+    fi
+    read -r verdict form box due until ref <<<"$row"
+    say "  still held after ${waited}s: $ref ($form, $box, due $(take_iso "$due"))"
+  done
+}
+
+#: THE PUSH BOUNDARY, WITH THE YIELD AND THE DOCS-ONLY RETRY INSIDE IT.
+#:
+#: `$1` is the tree the gates were green about, and it is asserted again after
+#: every rebase: an incoming docs-only span cannot move a code subtree, so the
+#: assertion costs nothing and is what makes "rebase and retry" a claim about
+#: the tested tree rather than about a tree with the same name.
+land_push() {
+  local want_tree="$1" tries=0 base inc head
+  while :; do
+    git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
+    land_yield
+    #: **ORIGIN'S POSITION IS RE-READ AFTER THE WAIT, AND THE FIRST VERSION OF
+    #: THIS LOOP READ IT BEFORE.** `land_yield` can sit for minutes; the ref
+    #: fetched above it is then exactly the stale reading 337 exists to end --
+    #: FOUND BY THE ARM THAT DRIVES A PEER LANDING CODE WHILE THIS BOX WAITS
+    #: (`tests/test_push_gate.py::test_337_ORIGIN_MOVING_WITH_CODE_WHILE_THE_
+    #: LAND_WAITS_RE_PREPARES`): the ancestry check passed against a ref from
+    #: before the wait, the push was rejected, and the span was then computed
+    #: against that same stale ref and came back DOCS-ONLY over a code move.
+    #: One fetch per decision, taken at the instant of the decision.
+    git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
+    if git merge-base --is-ancestor origin/main HEAD; then
+      head=$(git rev-parse HEAD)
+      say "pushing  $head  tree $(tree_now)"
+      if git push --quiet origin HEAD:main; then
+        verify_at_origin
+        return 0
+      fi
+      say "PUSH REJECTED -- origin moved between the ancestry check and the push itself"
+    else
+      say "ORIGIN MOVED: origin/main is not an ancestor of HEAD"
+    fi
+    #: AND AGAIN HERE, for the same reason one line up: a push that lost the
+    #: race lost it to a commit this process has not fetched.
+    git fetch --quiet origin || { say "FETCH FAILED"; exit 2; }
+    #: WHAT ARRIVED decides, and it is the union route's OWN verdict rather
+    #: than a second idea of "docs-only" in this function.
+    base=$(git merge-base HEAD origin/main)
+    union_verdict "$base" origin/main
+    inc=$?
+    say "incoming verdict $inc (0 docs-only, 3 CODE ARRIVED, 4 a read dependency)"
+    if [ "$inc" -ne 0 ]; then
+      say "RE-PREPARING: CODE arrived, so the green above is about another base and no"
+      say "  rebase can carry it. The existing --prepare verdict follows."
+      do_prepare
+      say "REFUSING (exit 5): origin/main is not an ancestor of HEAD -- it moved and"
+      say "  CODE arrived. The rebase is done and its verdict is above; run --land"
+      say "  again on this tree and the gates run on the base that is now origin's."
+      exit 5
+    fi
+    tries=$((tries + 1))
+    if [ "$tries" -gt "$LAND_REBASE_RETRIES" ]; then
+      say "PUSH REJECTED after $LAND_REBASE_RETRIES docs-only rebases inside this one"
+      say "  run. Origin is moving faster than this route can land; the remedy is a"
+      say "  quiet window negotiated by message, which is how 336 landed."
+      exit 8
+    fi
+    say "DOCS-ONLY MOVE ($tries of $LAND_REBASE_RETRIES): rebasing and retrying INSIDE"
+    say "  the tool. This is the exit-8 churn 336 paid five gate runs for: a docs commit"
+    say "  that moves origin cannot invalidate a green, so it must not cost one."
+    git pull --rebase --quiet origin main || { say "REBASE FAILED"; exit 3; }
+    assert_clean
+    assert_code_subtrees_match "$want_tree"
+  done
+}
+
 do_land() {
   local mode venv src out rc head
   local -a guards
@@ -2042,10 +2398,12 @@ do_land() {
     say "  did not hold and the tree being pushed is not the tree that was linted"
     exit 12
   fi
-  head=$(git rev-parse HEAD)
-  say "pushing  $head  tree $(tree_now)"
-  git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
-  verify_at_origin
+  #: **337: THE BOUNDARY RE-READ LIVES HERE, AFTER THE GATES AND IMMEDIATELY
+  #: BEFORE THE PUSH.** Everything above is the green; everything in
+  #: `land_push` is about the instant it is published into. The yield, the
+  #: wait, the abandoned line and the docs-only rebase-and-retry are all one
+  #: function away and none of them is reachable before the gates have run.
+  land_push "$(tree_now)"
   #: A LANDING IS A LANDING: a base recorded before it is a base from before
   #: one, and clearing only where the value is READ is how a stale instrument
   #: survives.
@@ -2127,6 +2485,10 @@ case "${1:-}" in
   --restamp-window)   shift; restamp_window "${1:-}" "${2:-}" ;;
   *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
      say "       $0 --land     (312: lint, test, push when the classifier says LIGHT; 17 on FULL)"
+     say "                     (337: a CODE land re-reads $TAKE_PREFIX/ at the push boundary and"
+     say "                      WAITS on a peer receipt, refusing at exit 19 at its ceiling with the"
+     say "                      ref and its due time named; a docs-only move of origin is rebased and"
+     say "                      retried here rather than handed back as exit 8)"
      say "       $0 --hold-from \"<tree> <mode> <due ISO> [<window ref>] [<owns>...]\" | --hold-done | --hold-show | --takes"
      say "       $0 --hold-line \"<tree> <due ISO> [<window ref>] [<owns>...]\"   (280; the line the arming box sends)"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"

@@ -52,12 +52,39 @@ set READABLE -- one parser, three named forms, a liveness anyone can re-derive
 channel. Every one of the seven stalls was ultimately resolved by a message,
 and that is still true after this file exists.
 
+BRIEF 337 (2026-10-30) ADDS TWO VERBS AND CHANGES NO EXISTING ONE.
+
+`holders` answers a SECOND question about the same set -- "what does this ref
+mean to a LAND that is about to push" -- and it is a second NAMED question in
+the one parser rather than a second parser. The yield rule it serves is
+PRESENCE and nothing else: a peer ref present means wait, absent means land,
+and there is NO ancestry test. An earlier form of 337 compared a done ref's
+target to `origin/main`; that reading is deleted, because `--push-docs-union`
+composes a NEW commit over the peer's docs (measured 2026-10-30: gx10-1's
+done-ref pointed at d573a623 with tree d0c1b7da and what landed was 295a868c
+with tree f0418853), so an ancestry test reads "unlanded for ever" after any
+union push. **`holders` THEREFORE PRINTS NO SHA**: a reader that cannot name an
+object cannot resolve one, and `ls-remote` is the whole read.
+
+Its verdicts differ from `state_of`'s on ONE form, deliberately: a peer
+`receipt-done-*` INSIDE its due is a HOLD to a land (a green that has not
+pushed yet), and past its due it is ABANDONED -- permissive, named out loud,
+and nothing has to clear it by hand because the expiry is in its name. That
+does not reopen the stalls 312 closed, because the publishing push now swaps
+the done ref for its push lock in ONE ref update (`swap`), so a done ref still
+at origin means a green whose push has NOT BEGUN, and there is no instant in
+which an unlanded green has neither marker.
+
+`swap` is that one ref update: release this ref and take that one, atomically.
+
 USAGE
     tools/push_take.py forms
     tools/push_take.py classify <ref> [--now EPOCH]
     tools/push_take.py read    [--repo DIR] [--remote NAME] [--now EPOCH]
+    tools/push_take.py holders --box BOX [--repo DIR] [--remote NAME] [--now EPOCH]
     tools/push_take.py name    --form window|done|push --box BOX --due EPOCH
     tools/push_take.py take    --form window|push --box BOX --due EPOCH --sha SHA
+    tools/push_take.py swap    <ref-to-release> --form push --box BOX --due EPOCH --sha SHA
     tools/push_take.py release <ref> [--repo DIR] [--remote NAME]
 
 `read` prints one line per ref at the remote, five fields:
@@ -69,6 +96,14 @@ SPENT, DEAD or UNREADABLE and **only LIVE is a hold**; everything else is
 sweepable. `classify` prints `<STATE> <FORM> <box> <due> <ref>` and exits 0 on
 LIVE, 1 otherwise, 2 on a ref outside the namespace -- a status a shell can
 branch on without parsing.
+
+`holders` prints one line per ref at the remote, SIX fields and no sha:
+
+    <VERDICT> <FORM> <box> <due> <until> <ref>
+
+VERDICT is HOLD, ABANDONED, DEAD, MINE or UNREADABLE and **only HOLD is a
+wait**; `until` is the instant that hold ends (a window's due plus its grace,
+a done ref's or a lock's own due), which is what a caller adds its margin to.
 """
 from __future__ import annotations
 
@@ -160,6 +195,43 @@ def state_of(form: str, due: int | None, now: int) -> str:
     return "LIVE" if now < due else "DEAD"
 
 
+def holder_verdict(form: str, box: str, due: int | None, now: int,
+                   me: str) -> tuple[str, int | None]:
+    """337: what this ref means to a LAND about to push. `(verdict, until)`.
+
+    **A SECOND NAMED QUESTION, NOT A SECOND PARSER.** `state_of` answers "is
+    this a hold against a PUSH ROUTE" and is unchanged, because gx10-1's
+    agents branch on what it produces (exit 14 and the sweep). This answers
+    "must a LAND wait", and it differs on exactly one form:
+
+      * MINE first, and before the due is even read: the box's own ref holds
+        nothing against the box's own land (the brief's own case list), and a
+        ref of mine whose tail does not parse is still mine.
+      * A peer `receipt-done-*` INSIDE its due is a HOLD. Under 312 it was
+        SPENT at every instant, which was right while a done ref could outlive
+        the push it was taken for; `swap` ends that -- the publishing push
+        releases the done ref and takes its lock in one ref update -- so a
+        done ref at origin now means a green whose push HAS NOT BEGUN.
+      * Past its due it is ABANDONED: permissive, and the caller says so out
+        loud naming the ref. Nothing clears it by hand; the expiry is in the
+        name and this reads it.
+
+    A WINDOW keeps its 900 s grace and a PUSH lock gets none, both exactly as
+    `state_of` has them, because those two were never the thing that was wrong
+    (stall 4 was a lock that worked).
+    """
+    if box == me:
+        return "MINE", due
+    if due is None:
+        return "UNREADABLE", None
+    if form == "WINDOW":
+        until = due + WINDOW_GRACE_S
+        return ("HOLD" if now < until else "DEAD"), until
+    if form == "DONE":
+        return ("HOLD" if now < due else "ABANDONED"), due
+    return ("HOLD" if now < due else "DEAD"), due
+
+
 def name_for(form: str, box: str, due: int) -> str:
     infix = dict((f, i) for f, i in FORMS)[form]
     return f"{NAMESPACE}/{infix}{box}-{due}"
@@ -185,8 +257,8 @@ def _now(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("verb", choices=("forms", "classify", "read", "name",
-                                     "take", "release"))
+    ap.add_argument("verb", choices=("forms", "classify", "read", "holders",
+                                     "name", "take", "swap", "release"))
     ap.add_argument("ref", nargs="?", default=None)
     ap.add_argument("--now", type=int, default=None)
     ap.add_argument("--repo", default=None)
@@ -238,6 +310,27 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{state} {form} {ref} {due if due is not None else 'none'} {sha}")
         return 0
 
+    if args.verb == "holders":
+        if not args.box:
+            print("holders wants --box (the box asking; its own refs are MINE)",
+                  file=sys.stderr)
+            return 2
+        now = _now(args)
+        #: SORTED BY THE REF NAME so two reads of one remote print in one
+        #: order: a caller that picks "the hold that ends last" sorts by
+        #: `until` itself, and a caller comparing two listings must not be
+        #: reading `ls-remote`'s order.
+        for _sha, ref in sorted(ls_remote(repo, args.remote), key=lambda r: r[1]):
+            try:
+                form, box, due = parse(ref)
+            except NotATake:
+                continue
+            verdict, until = holder_verdict(form, box, due, now, args.box)
+            print(f"{verdict} {form} {box} "
+                  f"{due if due is not None else 'none'} "
+                  f"{until if until is not None else 'none'} {ref}")
+        return 0
+
     if args.verb == "take":
         if not (args.form and args.box and args.due is not None and args.sha):
             print("take wants --form, --box, --due and --sha", file=sys.stderr)
@@ -250,6 +343,40 @@ def main(argv: list[str] | None = None) -> int:
             print(got.stderr.strip(), file=sys.stderr)
             return 1
         print(ref)
+        return 0
+
+    if args.verb == "swap":
+        #: **337: THE PUBLISHING PUSH RELEASES ITS DONE REF AND TAKES ITS PUSH
+        #: LOCK IN ONE REF UPDATE.** Two pushes leave a hole between them, and
+        #: the hole was measured: 2026-10-30 22:01:08Z, an empty namespace read
+        #: while gx10-1's push was 17 seconds into flight. Presence can only be
+        #: the whole condition if there is no instant at which an unlanded green
+        #: has neither marker.
+        #:
+        #: **AND IT IS THE `:ref` DELETION FORM, NOT `--delete`**, which is a
+        #: measured refusal and not a style: `git push --atomic origin --delete
+        #: <a> <b>:<c>` dies at `fatal: --delete only accepts plain target ref
+        #: names`, because `--delete` applies to every refspec in the call. One
+        #: transaction, both updates, or neither.
+        if not (args.ref and args.form and args.box and args.due is not None
+                and args.sha):
+            print("swap wants a ref to release and --form, --box, --due, --sha",
+                  file=sys.stderr)
+            return 2
+        try:
+            parse(args.ref)
+        except NotATake as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        new = name_for(args.form.upper(), args.box, args.due)
+        got = subprocess.run(["git", "-C", str(repo), "push", "--atomic",
+                              "--quiet", args.remote,
+                              f":{args.ref}", f"{args.sha}:{new}"],
+                             capture_output=True, text=True)
+        if got.returncode != 0:
+            print(got.stderr.strip(), file=sys.stderr)
+            return 1
+        print(new)
         return 0
 
     #: release
