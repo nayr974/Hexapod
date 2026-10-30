@@ -96,22 +96,21 @@ before arming" binds the brief, not the announce.
 2. 318: alone, the robot has its own business (4.4: watching, reading, dozing,
    music under his rule of decision 26; an activity picker by pressure, a gaze
    signature per activity, residue to the agenda).
-3. The restart publishing 311 (expectation) when gx10-2's push lands.
+3. The restart publishing 311 (expectation; on origin 6bcd38471) with 318's
+   reason-label fix, flipping 2.4 in that boot.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 311: expectation reaches the mind (decision 121): rhythm's ripened
-   deviations and predict's fresh surprise become an inner-life trigger and
-   frame line, and a sixth agenda writer (`expectation`, value 5, 30 min
-   shelf); never speech directly. Build, not measure.
-2. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
-   ref, announcement or precheck for a LIGHT diff; FULL unchanged.
-3. 313: a test's budget is not a wall clock (the crop-cost test reds under two
+1. 312: the LIGHT receipt is lint, test, push (decision 122): no hold, take
+   ref, announcement or precheck for a LIGHT diff; FULL's hold applies only to
+   a LIVE window (the amendment: due time in the ref and the local record, a
+   detached receipt arms its own release, one tool owns the ref namespace).
+2. 313: a test's budget is not a wall clock (the crop-cost test reds under two
    concurrent suites by 0.06%).
-4. 317: the autobiography answers recall on request (`episodic.recall`, ported
+3. 317: the autobiography answers recall on request (`episodic.recall`, ported
    and never called, becomes `recall_memory`'s `day` and `week` legs, ranked
    last; the week chapter written at week close; never in the automatic recall
    block). Ryan's ask, decision 125.
