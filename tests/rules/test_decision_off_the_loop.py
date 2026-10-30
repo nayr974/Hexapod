@@ -427,28 +427,19 @@ def test_A_DEFERRED_ANSWER_IS_COLLECTED_BY_THE_NEXT_ASK_FOR_THE_SAME_ACT():
 # ------------------------------------------------------- the pins
 
 
-#: **THE ONE ALLOWED CALLER OF THE BLOCKING PRIMITIVE, BY PATH, WITH ITS
-#: REASON (TASK 300).**
+#: **EMPTY AGAIN FROM TASK 314, AND THE ASSERTION BELOW IS WHAT MADE IT
+#: LEAVE.** Task 300 put `mind_loop/taste_verdict.py` here with its reason:
+#: the verdict miner ran inside `asyncio.to_thread`, so the blocking primitive
+#: had no loop under it to stall. 314 moved that ask off the decision service
+#: altogether -- a target in the robot's own words is generated text, which
+#: `client.Question`'s 2-to-6 closed options cannot carry -- so the miner now
+#: calls the model gateway through `taste_verdict.gateway_ask` and this file
+#: calls `decide` nowhere.
 #:
-#: `client.decide`'s own docstring already carves this out -- "a sync caller
-#: that is not on the loop may use it" -- and until 300 nothing was in that
-#: position, so the pin below could be an absolute. `mind_loop/taste_verdict.py`
-#: is: `MindLoop.tick_taste` runs the whole verdict miner inside
-#: `asyncio.to_thread`, so the caller is already a worker thread and there is
-#: no loop under it to stall.
-#:
-#: **AND `decide_nowait` WOULD BE WRONG HERE RATHER THAN MERELY SLOWER.** It
-#: defers and answers None, and at this seam a None is rule 125's "classify
-#: failed -- stop the scan, do not advance the cursor". Every first pass over
-#: a batch would therefore read as a dead service and the miner's cursor would
-#: never move: the deferral's cost, which `ResponseDecider` pays as one lost
-#: posterior, is total here.
-#:
-#: BY PATH AND NOT BY A COUNT, so a second caller appearing in this file is
-#: still a red, and the allowlist names what it excuses.
-ALLOWED_BLOCKING_CALLERS: frozenset[str] = frozenset({
-    "brain/src/brain/mind_loop/taste_verdict.py",
-})
+#: The allowlist is asserted LIVE below, which is why this is empty rather
+#: than left naming a path that no longer calls it: a name that no longer
+#: means anything is a hiding place for the next real caller.
+ALLOWED_BLOCKING_CALLERS: frozenset[str] = frozenset()
 
 
 def test_NO_PRODUCTION_PATH_CALLS_THE_BLOCKING_PRIMITIVE():

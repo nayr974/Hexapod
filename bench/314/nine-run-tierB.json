@@ -1,0 +1,824 @@
+{
+ "box": "gx10-1",
+ "arm": "nine-x3",
+ "lines_file": "bench/300/store-lines-verdicts.json",
+ "ids": "3478,4204,4372,4394,6240,6706,6770,9241,9551",
+ "repeats": 3,
+ "tier": "b",
+ "question": [
+  "likes",
+  "dislikes",
+  "neither",
+  "not_sincere",
+  "unclear"
+ ],
+ "counters": {
+  "asked": 27,
+  "answered": 27,
+  "unavailable": 0,
+  "malformed": 0,
+  "by_answer": {
+   "likes": 18,
+   "dislikes": 8,
+   "not_sincere": 1
+  }
+ },
+ "summary": {
+  "arm": "nine-x3",
+  "calls": 27,
+  "minted": 26,
+  "minted_with_a_target": 26,
+  "lines_minted": 9,
+  "to_concepts": 26,
+  "to_targets": 0,
+  "by_answer": {
+   "likes": 18,
+   "dislikes": 8,
+   "not_sincere": 1
+  },
+  "wall_ms_min_max": [
+   400,
+   650
+  ]
+ },
+ "items": [
+  {
+   "id": 3478,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 4204,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 4372,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 4394,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 6240,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 6706,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 6770,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 9241,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 9551,
+   "kind": "store",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "that film",
+   "state_chars": 1075,
+   "wall_ms": 442
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "that film",
+   "state_chars": 1075,
+   "wall_ms": 429
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "that film",
+   "state_chars": 1075,
+   "wall_ms": 435
+  },
+  {
+   "rep": 0,
+   "chosen": "dislikes",
+   "target": "a robot nobody's arguing with",
+   "state_chars": 930,
+   "wall_ms": 494
+  },
+  {
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "a robot nobody's arguing with",
+   "state_chars": 930,
+   "wall_ms": 495
+  },
+  {
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "a robot nobody's arguing with",
+   "state_chars": 930,
+   "wall_ms": 515
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "the noticing",
+   "state_chars": 951,
+   "wall_ms": 429
+  },
+  {
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "being the one who knows something's wrong and having no hand",
+   "state_chars": 951,
+   "wall_ms": 613
+  },
+  {
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "being the one who knows something's wrong and having no hand",
+   "state_chars": 951,
+   "wall_ms": 615
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "your voice on a whole sentence at last",
+   "state_chars": 719,
+   "wall_ms": 500
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "your voice on a whole sentence at last",
+   "state_chars": 719,
+   "wall_ms": 506
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "your voice on a whole sentence at last",
+   "state_chars": 719,
+   "wall_ms": 521
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "audio",
+   "state_chars": 486,
+   "wall_ms": 403
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "audio",
+   "state_chars": 486,
+   "wall_ms": 401
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "audio",
+   "state_chars": 486,
+   "wall_ms": 405
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "they",
+   "state_chars": 673,
+   "wall_ms": 401
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "they",
+   "state_chars": 673,
+   "wall_ms": 404
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "they",
+   "state_chars": 673,
+   "wall_ms": 406
+  },
+  {
+   "rep": 0,
+   "chosen": "not_sincere",
+   "target": null,
+   "state_chars": 825,
+   "wall_ms": 438
+  },
+  {
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "the answer",
+   "state_chars": 825,
+   "wall_ms": 442
+  },
+  {
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "the answer",
+   "state_chars": 825,
+   "wall_ms": 454
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "a robot with opinions",
+   "state_chars": 428,
+   "wall_ms": 443
+  },
+  {
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "a rodent with a workload",
+   "state_chars": 428,
+   "wall_ms": 650
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "a robot with opinions",
+   "state_chars": 428,
+   "wall_ms": 524
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "it",
+   "state_chars": 451,
+   "wall_ms": 403
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "it",
+   "state_chars": 451,
+   "wall_ms": 400
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "it",
+   "state_chars": 451,
+   "wall_ms": 422
+  }
+ ],
+ "rows": [
+  {
+   "id": 3478,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "that film",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 1075,
+   "wall_ms": 442
+  },
+  {
+   "id": 3478,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "that film",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 1075,
+   "wall_ms": 429
+  },
+  {
+   "id": 3478,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "that film",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 1075,
+   "wall_ms": 435
+  },
+  {
+   "id": 4204,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "dislikes",
+   "target": "a robot nobody's arguing with",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 930,
+   "wall_ms": 494
+  },
+  {
+   "id": 4204,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "a robot nobody's arguing with",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 930,
+   "wall_ms": 495
+  },
+  {
+   "id": 4204,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "a robot nobody's arguing with",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 930,
+   "wall_ms": 515
+  },
+  {
+   "id": 4372,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "the noticing",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 951,
+   "wall_ms": 429
+  },
+  {
+   "id": 4372,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "being the one who knows something's wrong and having no hand",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 951,
+   "wall_ms": 613
+  },
+  {
+   "id": 4372,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "being the one who knows something's wrong and having no hand",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 951,
+   "wall_ms": 615
+  },
+  {
+   "id": 4394,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "your voice on a whole sentence at last",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 719,
+   "wall_ms": 500
+  },
+  {
+   "id": 4394,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "your voice on a whole sentence at last",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 719,
+   "wall_ms": 506
+  },
+  {
+   "id": 4394,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "your voice on a whole sentence at last",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 719,
+   "wall_ms": 521
+  },
+  {
+   "id": 6240,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "audio",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 486,
+   "wall_ms": 403
+  },
+  {
+   "id": 6240,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "audio",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 486,
+   "wall_ms": 401
+  },
+  {
+   "id": 6240,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "audio",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 486,
+   "wall_ms": 405
+  },
+  {
+   "id": 6706,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "they",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 673,
+   "wall_ms": 401
+  },
+  {
+   "id": 6706,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "they",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 673,
+   "wall_ms": 404
+  },
+  {
+   "id": 6706,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "they",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 673,
+   "wall_ms": 406
+  },
+  {
+   "id": 6770,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "not_sincere",
+   "target": null,
+   "minted": false,
+   "store": null,
+   "state_chars": 825,
+   "wall_ms": 438
+  },
+  {
+   "id": 6770,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "the answer",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 825,
+   "wall_ms": 442
+  },
+  {
+   "id": 6770,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "the answer",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 825,
+   "wall_ms": 454
+  },
+  {
+   "id": 9241,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "a robot with opinions",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 428,
+   "wall_ms": 443
+  },
+  {
+   "id": 9241,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "a rodent with a workload",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 428,
+   "wall_ms": 650
+  },
+  {
+   "id": 9241,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "a robot with opinions",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 428,
+   "wall_ms": 524
+  },
+  {
+   "id": 9551,
+   "kind": "store",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "it",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 451,
+   "wall_ms": 403
+  },
+  {
+   "id": 9551,
+   "kind": "store",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "it",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 451,
+   "wall_ms": 400
+  },
+  {
+   "id": 9551,
+   "kind": "store",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "it",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 451,
+   "wall_ms": 422
+  }
+ ]
+}

@@ -27,7 +27,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from brain.decision import questions as q
-from brain.decision.client import Decision
 from brain.mind_loop import taste_verdict as tv
 from brain.mind_loop.loop import TASTE_JOB, MindConfig, MindLoop
 from brain.store import Store
@@ -111,35 +110,71 @@ def turn_day(store, turn_id: int) -> str:
     return str(row["ts"])[:10]
 
 
-class FakeDecisionClient:
-    """A decision client with a scripted answer per call.
+#: The default target the one-word answers below carry. It is in `LINE` and is
+#: the room object every arm seeds, so an arm written before 314 keeps meaning
+#: what it meant: a verdict about a thing that is HERE goes to `note`.
+TARGET = "blue mug"
 
-    Built from the REAL `Decision` type rather than a stand-in namespace, so
-    `consume` and the inert watch run their own arithmetic over it (CLAUDE.md:
-    "Every stub of a writer's type builds from the real class").
+
+class FakeEngine:
+    """TASK 314: a stubbed engine, scripted one reply per call.
+
+    The producer this stands in for is `gateway.complete_json` under
+    `taste_verdict.VERDICT_SCHEMA`, whose answer is a PARSED OBJECT and not a
+    `Decision` -- the verdict ask is a generated `{verdict, target}` from 314,
+    so there is no `probs` and no floor (see `questions.DEFAULT_MIN_P`).
+
+    **THE STUB IS HELD TO THE PRODUCTION SCHEMA** rather than free to answer
+    anything, which is CLAUDE.md's "every stub of a writer's type builds from
+    the real class" for a reply that has no class: every scripted verdict is
+    asserted to be one of `VERDICT_SCHEMA`'s own enum before it is handed
+    back, so a test cannot pass by scripting a word the engine could not say.
+    A scripted `None` is the engine not answering at all -- timeout, speech
+    hold, bad JSON, no gateway -- which is the fourth state.
     """
+
+    #: The enum READ OFF the production schema, never a second list.
+    OPTIONS = tuple(tv.VERDICT_SCHEMA["properties"][tv.ANSWER_KEY]["enum"])
 
     def __init__(self, answers) -> None:
         self.answers = list(answers)
         self.states: list[str] = []
-        self.kinds: list[str] = []
 
-    def decide(self, state: str, question) -> Decision | None:
+    def __call__(self, state: str):
         self.states.append(state)
-        self.kinds.append(question.kind)
-        chosen = self.answers.pop(0) if self.answers else None
-        if chosen is None:
-            #: The client's OWN failure answer. Every reason -- timeout, 401,
-            #: malformed, no client -- arrives here as exactly this.
-            return None
-        probs = {option: 0.0 for option in question.options}
-        probs[chosen] = 1.0
-        return Decision(kind=question.kind, chosen=chosen, probs=probs,
-                        latency_ms=7, state_chars=len(state))
+        answer = self.answers.pop(0) if self.answers else None
+        if answer is None:
+            raise TimeoutError("the engine did not answer")
+        chosen, target = answer if isinstance(answer, tuple) else (answer, TARGET)
+        assert chosen in self.OPTIONS, f"{chosen!r} is not an option of the question"
+        return {tv.ANSWER_KEY: chosen, tv.TARGET_KEY: target}
 
 
 def classifier(*answers) -> tv.VerdictClassifier:
-    return tv.VerdictClassifier(FakeDecisionClient(answers))
+    """A classifier over a stubbed engine. An answer is a verdict word (the
+    target defaults to `TARGET`), a `(verdict, target)` pair, or None."""
+    return tv.VerdictClassifier(FakeEngine(answers))
+
+
+def gateway_stub(engine) -> object:
+    """A stand-in for the one thing `MindLoop` now needs: `complete_json`.
+
+    `MindLoop._verdict_classifier` builds `taste_verdict.gateway_ask` over
+    this, so the loop-driven arms below exercise the REAL bridge --
+    `run_coroutine_threadsafe` onto the loop from the miner's worker thread --
+    and not a short-circuit around it.
+    """
+
+    class _Gateway:
+        def __init__(self) -> None:
+            self.requests: list[object] = []
+
+        async def complete_json(self, req):
+            self.requests.append(req)
+            state = req.messages[-1]["content"]
+            return engine(state)
+
+    return _Gateway()
 
 
 def charges(store) -> dict:
@@ -225,7 +260,9 @@ def test_NIGHTLY_OPINIONS_PROMOTES_TWO_MINTED_OPINIONS(store):
     seed_turn(store, "I really dislike the loud fan in here")
 
     summary = taste.tick(
-        store, NOW, session_id=SESSION, classify=classifier(q.VERDICT_LIKES, q.VERDICT_DISLIKES),
+        store, NOW, session_id=SESSION,
+        classify=classifier((q.VERDICT_LIKES, "blue mug"),
+                            (q.VERDICT_DISLIKES, "loud fan")),
         objects=["blue mug", "loud fan"])
     assert summary["opinions"] == 2
 
@@ -301,7 +338,8 @@ def test_NO_ANSWER_STOPS_THE_SCAN_AND_LEAVES_THE_CURSOR(store):
     #: And the SAME turns are read again when the service is back, including
     #: the second one the stopped scan never reached.
     again = taste.tick(store, NOW, session_id=SESSION, classify=classifier(
-        q.VERDICT_LIKES, q.VERDICT_LIKES), objects=["blue mug", "red lamp"])
+        (q.VERDICT_LIKES, "blue mug"), (q.VERDICT_LIKES, "red lamp")),
+        objects=["blue mug", "red lamp"])
     assert again["minted"] == 2
     assert taste.read_cursor(store) == second
 
@@ -433,7 +471,7 @@ def test_THE_SCAN_MINES_THE_VOICED_ROW_AND_NO_OTHER(store, five_rows):
     second call would also raise `IndexError`-shaped behaviour through the
     fake -- but the count assertions below are what discriminate.
     """
-    client = FakeDecisionClient([q.VERDICT_LIKES])
+    client = FakeEngine([q.VERDICT_LIKES])
     summary = taste.tick(store, NOW, session_id=SESSION,
                          classify=tv.VerdictClassifier(client),
                          objects=["blue mug"])
@@ -627,12 +665,12 @@ def test_THE_LOOP_PASSES_ITS_OWN_CONFIGURED_SESSION(store, five_rows):
     in the default session, and a loop configured for a different session must
     mine NONE of them.
     """
-    client = FakeDecisionClient([q.VERDICT_LIKES])
+    client = FakeEngine([q.VERDICT_LIKES])
     elsewhere = MindLoop(
-        store=store, gateway=None,
+        store=store, gateway=gateway_stub(client),
         config=MindConfig(enabled=True, taste_verdicts=True,
                           session_id="some-other-session"),
-        clock=lambda: NOW, decision_client=lambda: client)
+        clock=lambda: NOW)
 
     summary = asyncio.run(elsewhere.tick_taste())
 
@@ -647,11 +685,11 @@ def test_THE_LOOP_PASSES_ITS_OWN_CONFIGURED_SESSION(store, five_rows):
     store.set("state", "room_now",
               {"json": {"objects": [{"key": "mug", "label": "blue mug"}]}},
               writer="test")
-    client2 = FakeDecisionClient([q.VERDICT_LIKES])
+    client2 = FakeEngine([q.VERDICT_LIKES])
     here = MindLoop(
-        store=store, gateway=None,
+        store=store, gateway=gateway_stub(client2),
         config=MindConfig(enabled=True, taste_verdicts=True, session_id=SESSION),
-        clock=lambda: NOW, decision_client=lambda: client2)
+        clock=lambda: NOW)
 
     summary2 = asyncio.run(here.tick_taste())
 
@@ -682,35 +720,66 @@ def test_THE_QUESTION_IS_DECLARED_ONCE_with_a_kind_the_rows_know():
     assert q.VERDICT.kind not in q.NOT_USABLE, "it HAS a consumer"
 
 
-def test_THE_TARGET_IS_CONSTRAINED_TO_THE_CANDIDATE_LIST():
-    """Rule 123. The service cannot answer this half -- `Question` admits 2 to
-    6 options and the candidate list is up to 40 -- so it is resolved here,
-    and `accept_verdict` re-checks it on the way in either way."""
-    assert tv.resolve_target("I love the blue mug", ["blue mug", "fan"]) == "blue mug"
-    #: Longest match wins, so a candidate that is a substring of another does
-    #: not steal it.
-    assert tv.resolve_target("the blue mug is great", ["mug", "blue mug"]) == "blue mug"
-    #: Nothing in the line is nothing resolved -- never the first candidate.
-    assert tv.resolve_target("what a day", ["blue mug", "fan"]) is None
-    assert tv.resolve_target("", ["blue mug"]) is None
-    #: A declining answer resolves no target at all, even when the line names
+def test_THE_TARGET_IS_THE_ENGINES_OWN_PHRASE_AND_NOT_THE_CANDIDATE_LIST():
+    """TASK 314, and `resolve_target` is GONE rather than unused.
+
+    Results 306 part 8 measured the constrained resolver at 3 of 20 over lines
+    screened FOR a verdict, so the target is now asked for and taken as given:
+    a phrase that is on no list is a target, and the only thing done to it is
+    a strip and a cut.
+    """
+    assert not hasattr(tv, "resolve_target"), (
+        "the constrained resolver must not survive as dead code: a reader who "
+        "finds it will believe the target is still constrained")
+    off_list = "being the one who knows something's wrong"
+    assert tv.verdict_of(q.VERDICT_LIKES, off_list).target == off_list
+    #: Stripped and cut, so a row key stays a subject and not a sentence.
+    assert tv.verdict_of(q.VERDICT_DISLIKES, "  the dark  ").target == "the dark"
+    assert len(tv.verdict_of(q.VERDICT_LIKES, "x" * 500).target) == tv.TARGET_CHARS
+    #: An empty phrase is None and not "", so `accept_verdict`'s first clause
+    #: reads the same for "no target" however the engine spelled it.
+    assert tv.verdict_of(q.VERDICT_LIKES, "").target is None
+    assert tv.verdict_of(q.VERDICT_LIKES, None).target is None
+    #: A declining answer carries no target at all, even when the engine sent
     #: one: a target with polarity 0 would read as a verdict that was dropped
     #: for its polarity rather than one that was never made.
-    assert tv.verdict_of(q.VERDICT_UNCLEAR, LINE, ["blue mug"]).target is None
-    assert tv.verdict_of(q.VERDICT_LIKES, LINE, ["blue mug"]).target == "blue mug"
+    assert tv.verdict_of(q.VERDICT_UNCLEAR, "the dark").target is None
+    assert tv.verdict_of(q.VERDICT_NEITHER, "the dark").target is None
 
 
-def test_THE_STATE_CARRIES_THE_LINE_AND_THE_CANDIDATES():
+def test_THE_SCHEMA_AND_THE_SYSTEM_PROMPT_SPELL_THE_QUESTION_ONCE():
+    """253's shape under 314's consumer: the engine's enum IS
+    `VERDICT.options`, and the system prompt IS the question's instructions
+    plus the target ask -- so a sixth option or a reworded question cannot be
+    half-applied."""
+    assert tv.VERDICT_SCHEMA["properties"][tv.ANSWER_KEY]["enum"] == list(
+        q.VERDICT.options)
+    assert tv.VERDICT_SCHEMA["required"] == [tv.ANSWER_KEY, tv.TARGET_KEY]
+    assert tv.VERDICT_SCHEMA["additionalProperties"] is False
+    assert tv.SYSTEM.startswith(q.VERDICT.instructions)
+    assert tv.TARGET_ASK in tv.SYSTEM
+    #: The wording no longer asks for one of a list -- the clause whose removal
+    #: is 314's design change.
+    assert "one of those things" not in q.VERDICT.instructions
+    assert "does not have to be on any list" in q.VERDICT.instructions
+    #: Tier A, and `taste_verdict`'s docstring carries the measurement that
+    #: put it there against `mind/`'s Tier B convention. Pinned so a change
+    #: back to "b" is a decision somebody makes and not a drift.
+    assert tv.TIER == "a"
+
+
+def test_THE_STATE_CARRIES_THE_LINE_AND_THE_CANDIDATES_AS_A_SPELLING_HINT():
     """`build_state` is its own function so this can be a byte comparison, the
-    way `client.request_body` is."""
+    way `client.request_body` is. TASK 314: the list is announced as
+    SPELLINGS, which is what demotes it from a vocabulary to a hint."""
     state = tv.build_state("I love it", ["blue mug", "fan"])
     assert state == (
         "The robot said out loud: I love it\n"
-        "Things in the room and subjects the robot has had feelings about: "
-        "blue mug, fan")
+        "Spellings for things in the room and subjects the robot has had "
+        "feelings about: blue mug, fan")
     assert tv.build_state("hi", []).endswith("(none)")
-    #: Capped, so one pathological taste store cannot push the state over
-    #: `DECISION_MAX_STATE_CHARS` and turn every call into `state_too_long`.
+    #: Capped, so one pathological taste store cannot push the prompt's hint
+    #: past the line it is a hint about.
     many = [f"thing{n}" for n in range(80)]
     assert tv.build_state("hi", many).count(",") == tv.STATE_CANDIDATES_MAX - 1
 
@@ -720,7 +789,7 @@ def test_THE_CLASSIFIERS_COUNTERS_DISCRIMINATE(store):
     neither=3` are the same "nothing minted" and completely different faults.
     """
     shim = classifier(q.VERDICT_LIKES, q.VERDICT_UNCLEAR, None)
-    assert shim(LINE, ["blue mug"]).target == "blue mug"
+    assert shim(LINE, ["blue mug"]).target == TARGET
     assert shim("another line", ["blue mug"]).answer == q.VERDICT_UNCLEAR
     with pytest.raises(tv.VerdictUnavailable):
         shim("a third line", ["blue mug"])
@@ -730,7 +799,25 @@ def test_THE_CLASSIFIERS_COUNTERS_DISCRIMINATE(store):
     assert counters["answered"] == 2
     assert counters["unavailable"] == 1
     assert counters["by_answer"] == {q.VERDICT_LIKES: 1, q.VERDICT_UNCLEAR: 1}
-    assert counters["min_p"] == 0.0
+    #: TASK 314: `malformed` replaces 300's `not_consumed`, and it is the
+    #: counter a floor cannot be read from: a generated answer has no `top_p`.
+    assert counters["malformed"] == 0
+    assert "min_p" not in counters, (
+        "a floor that cannot be spent must not be reported as one")
+
+    #: An answer the schema could not have produced is an ANSWER -- the cursor
+    #: advances -- and it is `unclear`, not `neither`.
+    rogue = tv.VerdictClassifier(lambda state: {tv.ANSWER_KEY: "sideways",
+                                                tv.TARGET_KEY: "the dark"})
+    assert rogue(LINE, []).answer == q.VERDICT_UNCLEAR
+    assert rogue.counters()["malformed"] == 1
+    assert rogue.counters()["answered"] == 1
+
+    #: A reply that is not an object at all is the FOURTH state, not an answer.
+    nothing = tv.VerdictClassifier(lambda state: None)
+    with pytest.raises(tv.VerdictUnavailable):
+        nothing(LINE, [])
+    assert nothing.counters()["unavailable"] == 1
 
 
 # ----------------------------------------------------- step 3: the job
@@ -745,11 +832,10 @@ def test_THE_JOB_IS_PRESENT_UNDER_THE_KNOB_AND_ABSENT_WITHOUT_IT(store):
 
     off = MindLoop(store=store, gateway=None, config=MindConfig(enabled=True))
     assert [spec.name for spec in off.knob_jobs()] == []
-    assert off._verdict_classifier() is None
+    assert off._verdict_classifier(asyncio.new_event_loop()) is None
 
-    on = MindLoop(store=store, gateway=None,
-                  config=MindConfig(enabled=True, taste_verdicts=True),
-                  decision_client=lambda: FakeDecisionClient([]))
+    on = MindLoop(store=store, gateway=gateway_stub(FakeEngine([])),
+                  config=MindConfig(enabled=True, taste_verdicts=True))
     specs = {spec.name: spec for spec in on.knob_jobs()}
     assert TASTE_JOB in specs
     spec = specs[TASTE_JOB]
@@ -758,30 +844,37 @@ def test_THE_JOB_IS_PRESENT_UNDER_THE_KNOB_AND_ABSENT_WITHOUT_IT(store):
     assert TASTE_JOB in on.handlers()
 
 
-def test_THE_KNOBS_LIVENESS_IS_THE_CONSTRUCTOR_IT_GATES(store, caplog):
+@pytest.mark.asyncio
+async def test_THE_KNOBS_LIVENESS_IS_THE_CONSTRUCTOR_IT_GATES(store, caplog):
     """CLAUDE.md: "a knob's liveness is the constructor it gates ... named in
     the child's log". Before 300 this knob was parsed and consulted nowhere.
+
+    TASK 314: driven on a RUNNING loop, because the constructor now takes the
+    loop its ask hands coroutines back to.
     """
     import logging
 
-    on = MindLoop(store=store, gateway=None,
-                  config=MindConfig(enabled=True, taste_verdicts=True),
-                  decision_client=lambda: FakeDecisionClient([]))
+    loop = asyncio.get_running_loop()
+    on = MindLoop(store=store, gateway=gateway_stub(FakeEngine([])),
+                  config=MindConfig(enabled=True, taste_verdicts=True))
     with caplog.at_level(logging.INFO, logger="brain.mind_loop"):
-        built = on._verdict_classifier()
+        built = on._verdict_classifier(loop)
     assert isinstance(built, tv.VerdictClassifier)
-    assert on._verdict_classifier() is built, "built once, not per tick"
+    assert on._verdict_classifier(loop) is built, "built once, not per tick"
     assert any("BRAIN_MIND_TASTE_VERDICTS" in r.getMessage()
                for r in caplog.records)
+    #: The log line names the dependency the knob now has, so a reader of the
+    #: child's boot can tell WHICH engine answers.
+    assert any("model gateway" in r.getMessage() for r in caplog.records)
 
-    #: THE KNOB ON WITH NO CLIENT IS ITS OWN STATE and says so at WARNING:
+    #: THE KNOB ON WITH NO GATEWAY IS ITS OWN STATE and says so at WARNING:
     #: "armed" and "answering" are different readings (158).
     caplog.clear()
     lonely = MindLoop(store=store, gateway=None,
                       config=MindConfig(enabled=True, taste_verdicts=True))
     with caplog.at_level(logging.WARNING, logger="brain.mind_loop"):
-        assert lonely._verdict_classifier() is None
-    assert any("no decision client" in r.getMessage() for r in caplog.records)
+        assert lonely._verdict_classifier(loop) is None
+    assert any("no model gateway" in r.getMessage() for r in caplog.records)
 
 
 @pytest.mark.asyncio
@@ -793,16 +886,22 @@ async def test_THE_TICK_READS_THE_ROOMS_OBJECTS_AND_WRITES_ONE_COUNTABLE_ROW(sto
     store.set("state", "room_now",
               {"json": {"objects": [{"key": "mug", "label": "blue mug"}]}},
               writer="test")
-    client = FakeDecisionClient([q.VERDICT_LIKES])
-    loop = MindLoop(store=store, gateway=None,
+    client = FakeEngine([q.VERDICT_LIKES])
+    gateway = gateway_stub(client)
+    loop = MindLoop(store=store, gateway=gateway,
                     config=MindConfig(enabled=True, taste_verdicts=True),
-                    clock=lambda: NOW, decision_client=lambda: client)
+                    clock=lambda: NOW)
 
     summary = await loop.tick_taste()
 
     assert summary["objects"] == 1 and summary["minted"] == 1
     assert "blue mug" in client.states[0], "the room's label reached the state"
-    assert client.kinds == [q.VERDICT.kind]
+    #: TASK 314: the production REQUEST, through the production bridge --
+    #: the mind's tier, the question's own schema name, and the json schema.
+    request, = gateway.requests
+    assert request.tier == tv.TIER and request.schema == tv.VERDICT_SCHEMA
+    assert request.schema_name == q.VERDICT.kind
+    assert request.messages[0]["content"] == tv.SYSTEM
     assert set(charges(store)) == {"blue mug"}
 
     rows = store.query("ledger", where={"source": "taste"}, order="id asc")
@@ -818,7 +917,7 @@ async def test_THE_TICK_READS_THE_ROOMS_OBJECTS_AND_WRITES_ONE_COUNTABLE_ROW(sto
 async def test_THE_KNOB_ON_WITH_NO_CLIENT_STILL_WRITES_THE_ROW(store):
     """The case that otherwise looks exactly like a tick that found nothing.
     `client: false` is the discriminator and the row is the only place it is
-    countable."""
+    countable. TASK 314: the missing dependency is the GATEWAY."""
     seed_turn(store)
     loop = MindLoop(store=store, gateway=None,
                     config=MindConfig(enabled=True, taste_verdicts=True),
@@ -847,6 +946,104 @@ async def test_THE_KNOB_OFF_WRITES_NO_ROW_AT_ALL(store):
     assert store.query("ledger", where={"source": "taste"}) == []
 
 
+# ------------------------- TASK 314: an off-room target reaches the concepts
+
+
+def test_AN_OFF_LIST_TARGET_IS_ACCEPTED_AND_REACHES_THE_CONCEPT_STORE(store):
+    """BRIEF 314's unit arm, with a stubbed engine and no engine of any kind.
+
+    The line voices a verdict about the robot's own condition, which is what
+    results 306 part 8 measured the robot's verdicts to be about: the target
+    is on NO list -- not in the room, not a label the taste store holds -- and
+    before 314 `accept_verdict` dropped it on exactly that ground.
+
+    **THE MUTATION THAT REDS THIS ARM** (driven, not asserted): in
+    `taste.tick`, routing the minted verdict to `note` instead of
+    `note_concept` -- the branch under `if in_room:` taken unconditionally --
+    leaves `targets` holding a bare topic row and the three assertions on the
+    `concept.` row below fail. Restoring 300's `return target in {slug(c) for
+    c in candidates}` at the end of `accept_verdict` reds it one line earlier,
+    at `minted == 1`.
+    """
+    turn_id = seed_turn(store, "I hate being the one who knows something's wrong")
+    phrase = "being the one who knows something's wrong"
+
+    summary = taste.tick(
+        store, NOW, session_id=SESSION,
+        classify=classifier((q.VERDICT_DISLIKES, phrase)),
+        #: The room holds something ELSE, so the arm cannot pass by an empty
+        #: room matching an empty discriminator: the target is off THIS list.
+        objects=["blue mug"])
+
+    assert summary["minted"] == 1 and summary["dropped"] == 0
+    assert summary["concepts"] == 1, "it went to the concept store"
+
+    rows = charges(store)
+    key = taste.CONCEPT_PREFIX + taste.slug(phrase)
+    assert key in rows, f"no concept row for the phrase: {sorted(rows)}"
+    #: And NOT as a topic row beside it: one subject, one row.
+    assert taste.slug(phrase) not in rows
+    concept = rows[key]
+    assert concept["kind"] == "concept"
+    assert concept["label"] == phrase, "the robot's own words, not the slug"
+    #: Rule 124's magnitude, unchanged by 314, carried as the concept's felt.
+    receipt, = concept["receipts"]
+    assert receipt["felt"] == pytest.approx(-taste.VERDICT_MAG)
+    assert receipt["moment_id"] == turn_id
+    #: Rule 116: a concept's confidence counts NIGHTS, and this is night one,
+    #: so the self does not assert it yet. The arm pins the store it reached,
+    #: not a feeling it has not earned.
+    assert concept["nights"] == [turn_day(store, turn_id)]
+    assert concept["conf"] == pytest.approx(taste.K_CONCEPT)
+    assert taste.resolve_concept(taste.load(store), phrase) == 0.0
+
+    #: The opinion is still minted and still pinned to the moment.
+    assert summary["opinions"] == 1
+    assert opinions(store)[taste.slug(phrase)]["evidence"] == [turn_id]
+
+    #: And the shadow row says which half of 5.3 moved.
+    shadow, = [r for r in store.query("ledger", where={"source": "taste"})
+               if r["json"]["event"] == "verdict_shadow"]
+    assert shadow["json"]["concept"] is True
+    assert shadow["json"]["target"] == phrase
+
+
+def test_A_ROOM_OBJECT_STILL_GOES_THROUGH_NOTE_AND_NOT_THE_CONCEPTS(store):
+    """The room-object case UNCHANGED, which is the half of 314 that is a
+    promise not to break anything: the same tick, the same classifier, a
+    target that IS in the room."""
+    seed_turn(store, "I love the blue mug")
+
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier((q.VERDICT_LIKES, "blue mug")),
+                         objects=["blue mug"])
+
+    assert summary["minted"] == 1 and summary["concepts"] == 0
+    rows = charges(store)
+    assert set(rows) == {"blue mug"}
+    assert rows["blue mug"]["kind"] == "topic" and rows["blue mug"]["src"] == "verdict"
+    assert not any(k.startswith(taste.CONCEPT_PREFIX) for k in rows)
+    shadow, = [r for r in store.query("ledger", where={"source": "taste"})
+               if r["json"]["event"] == "verdict_shadow"]
+    assert shadow["json"]["concept"] is False
+
+
+def test_A_TASTE_LABEL_THAT_IS_NOT_IN_THE_ROOM_IS_A_CONCEPT(store):
+    """The discriminator is `objects` and NOT `candidates`, and this is the
+    arm that tells them apart: `verdict_candidates` offers the room PLUS every
+    non-person taste label (rule 123), so a label from a night the pen was on
+    the desk is in the candidate list while the pen is nowhere in frame. A
+    target is a thing that is HERE or it is a concept."""
+    seed_turn(store, "I still love that pen")
+
+    summary = taste.tick(store, NOW, session_id=SESSION,
+                         classify=classifier((q.VERDICT_LIKES, "pen")),
+                         objects=[])
+
+    assert summary["minted"] == 1 and summary["concepts"] == 1
+    assert taste.CONCEPT_PREFIX + "pen" in charges(store)
+
+
 def test_OBJECTS_IN_ROOM_IS_TOTAL_OVER_WHAT_THE_ROW_CAN_HOLD():
     """An absent row, an absent key and a malformed entry are all the empty
     list: the miner then runs on the taste store's own labels, which is a
@@ -865,17 +1062,24 @@ def test_THE_STORE_DOUBLES_APPEND_CARRIES_THE_PRODUCTION_SIGNATURE():
     """CLAUDE.md, after 256: a two-positional double let the `tool_call` row
     never be written once in production, the TypeError swallowed by fail-open.
 
-    This file uses a REAL `Store`, so the double under test is the decision
-    client -- and the same rule applies to it: its `decide` is asserted
-    against `DecisionClient.decide` rather than eyeballed.
+    This file uses a REAL `Store`, so the double under test is the engine --
+    and the same rule applies to it: from 314 the production producer is
+    `ModelGateway.complete_json`, and `gateway_stub`'s is asserted against it
+    rather than eyeballed. A stub that took the request positionally in a
+    different order, or that was not a coroutine, would be awaited by
+    `gateway_ask` and fail inside a thread.
     """
-    from brain.decision.client import DecisionClient
+    import asyncio as _asyncio
+
+    from brain.gateway.gateway import ModelGateway
 
     real = inspect.signature(Store.append)
     assert list(real.parameters) == ["self", "table", "value", "writer"]
     assert real.parameters["writer"].kind is inspect.Parameter.KEYWORD_ONLY
 
-    fake = inspect.signature(FakeDecisionClient.decide)
-    true = inspect.signature(DecisionClient.decide)
+    stub = type(gateway_stub(FakeEngine([]))).complete_json
+    fake = inspect.signature(stub)
+    true = inspect.signature(ModelGateway.complete_json)
     assert list(fake.parameters) == list(true.parameters)
-    assert fake.return_annotation == true.return_annotation
+    assert _asyncio.iscoroutinefunction(stub)
+    assert _asyncio.iscoroutinefunction(ModelGateway.complete_json)

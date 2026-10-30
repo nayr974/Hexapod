@@ -450,7 +450,17 @@ def _label(key: str, row: Mapping[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class Verdict:
-    """Rule 124's classify output: a constrained target and a polarity."""
+    """Rule 124's classify output: a target and a polarity.
+
+    TASK 314: the target is NO LONGER CONSTRAINED to the candidate list. It is
+    the classifier's short noun phrase in the robot's own words -- a thing in
+    the room, a situation, the robot's own condition or an idea -- because
+    results 306 part 8 measured that the robot's verdicts are almost never
+    about an object in the room's list (the constrained resolver hit 3 of 20).
+    `accept_verdict` takes any non-empty phrase that `slug`s to something and
+    `tick` routes it: a thing in the room to `note`, anything else to
+    `note_concept`.
+    """
 
     target: str | None
     polarity: int
@@ -550,21 +560,37 @@ def verdict_candidates(
     return out[:limit]
 
 
-def accept_verdict(verdict: Verdict, *, candidates: Sequence[str], primed: Sequence[str]) -> bool:
-    """Rule 124: every reason a classified verdict is dropped.
+def accept_verdict(verdict: Verdict, *, primed: Sequence[str]) -> bool:
+    """Rule 124: every reason a classified verdict is dropped. TASK 314.
 
-    Null target, zero polarity, insincere, a target the self already said out
-    loud this tick (S2's self-prime guard, "no echo loop"), a target outside
-    the candidate set, or the `person` kind, which the miner "NEVER mints".
+    Null target, a target that `slug`s to nothing, zero polarity, insincere, a
+    target the self already said out loud this tick (S2's self-prime guard,
+    "no echo loop"), or the `person` kind, which the miner "NEVER mints".
+
+    **THE CANDIDATE SET IS NO LONGER ONE OF THEM, AND THAT IS 314'S WHOLE
+    POINT.** Rule 123's containment check lived here as the second half of a
+    constrained resolve; results 306 part 8 measured the cost -- the lines
+    that voice a verdict and the lines that mention a candidate are almost
+    disjoint sets, so the check dropped seven of nine verdicts the robot
+    plainly voiced. The ROOM-OBJECT CASE IS UNCHANGED: a target that is a
+    thing in the room is accepted exactly as before and `tick` still writes it
+    through `note`. What is new is that everything else is accepted too, and
+    goes to the concept store instead of being thrown away.
+
+    `candidates` is gone from the signature rather than kept and ignored: a
+    parameter nothing reads is the next reader's false premise.
     """
     if not verdict.target or verdict.polarity not in (1, -1) or not verdict.sincere:
         return False
     target = slug(verdict.target)
+    #: A phrase of punctuation alone slugs to "", which is not a subject. It is
+    #: checked here rather than at the classifier so no second producer can
+    #: reintroduce it.
+    if not target:
+        return False
     if verdict.kind == "person":
         return False
-    if target in {slug(p) for p in primed}:
-        return False
-    return target in {slug(c) for c in candidates}
+    return target not in {slug(p) for p in primed}
 
 
 # ------------------------------------------------------------------- store
@@ -637,7 +663,12 @@ def tick(
     state = load(store)
     cursor = read_cursor(store)
     summary = {"scanned": 0, "minted": 0, "dropped": 0, "cursor": cursor,
-               "classified": False, "opinions": 0}
+               "classified": False, "opinions": 0,
+               #: TASK 314: of `minted`, how many went to the concept store
+               #: rather than to a room object's row. Its own number because
+               #: "the miner minted four" and "the miner minted four, all four
+               #: concepts" are different readings of the same tick.
+               "concepts": 0}
     if classify is None:
         return summary  # dry run: the model call is Part C's
 
@@ -661,6 +692,8 @@ def tick(
         return summary
 
     candidates = verdict_candidates(objects, state)
+    #: TASK 314's routing set: the ROOM, slugged once per tick.
+    room = {slug(label) for label in objects if slug(label)}
     for row in rows:
         turn_id = row.get("id")
         text = spoken_text(row)
@@ -675,17 +708,45 @@ def tick(
             break
         summary["classified"] = True
         summary["scanned"] += 1
-        minted = accept_verdict(verdict, candidates=candidates, primed=primed)
+        minted = accept_verdict(verdict, primed=primed)
+        in_room = minted and slug(str(verdict.target)) in room
         if minted:
-            note(
-                state,
-                str(verdict.target),
-                verdict.kind or "topic",
-                verdict.polarity * VERDICT_MAG,
-                "verdict",
-                now=now,
-                turn_id=turn_id,
-            )
+            #: **TASK 314: WHICH STORE TAKES IT IS THE ROOM'S QUESTION, AND THE
+            #: DISCRIMINATOR IS `objects` AND NOT `candidates`.** The candidate
+            #: list is the room PLUS the taste store's own labels (rule 123),
+            #: so a label left over from a night the pen was on the desk would
+            #: send a target to `note` while the pen is nowhere in frame. The
+            #: room's own list is the only one that answers "is this a thing
+            #: that is here".
+            if in_room:
+                note(
+                    state,
+                    str(verdict.target),
+                    verdict.kind or "topic",
+                    verdict.polarity * VERDICT_MAG,
+                    "verdict",
+                    now=now,
+                    turn_id=turn_id,
+                    label=str(verdict.target),
+                )
+            else:
+                #: The concept store ALREADY EXISTS for this (rule 116): a
+                #: situation, the robot's own condition or an idea is a "kind
+                #: of moment", its confidence counts NIGHTS and not hits, and
+                #: its key is prefixed so it can never collide with a thing in
+                #: the room. `felt` is the same `VERDICT_MAG` a room object
+                #: gets -- 314 leaves the magnitude alone -- and `moment_id`
+                #: is the turn, which is what dedupes a re-scan.
+                note_concept(
+                    state,
+                    str(verdict.target),
+                    now_date=_turn_date(row, now),
+                    felt=verdict.polarity * VERDICT_MAG,
+                    moment_id=turn_id,
+                    label=str(verdict.target),
+                    gloss=truncate(text, OPINION_SUMMARY_CHARS),
+                )
+                summary["concepts"] += 1
             summary["minted"] += 1
             #: TASK 300 step 4. The SAME turn id goes on the taste row's
             #: evidence (above, `turn_id=`) and on the opinion's `ref`, so a
@@ -722,6 +783,10 @@ def tick(
                 #: classifier that names nothing.
                 "answer": verdict.answer,
                 "minted": minted,
+                #: TASK 314: `targets` or `concepts`, so a reader counting
+                #: mints can tell which half of 5.3 moved; False for a row
+                #: that minted nothing.
+                "concept": minted and not in_room,
                 "ts": now,
             },
             writer=WRITER,

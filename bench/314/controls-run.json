@@ -1,0 +1,564 @@
+{
+ "box": "gx10-1",
+ "arm": "controls-eighteen",
+ "lines_file": "bench/300/control-lines.json",
+ "ids": "",
+ "repeats": 3,
+ "tier": "a",
+ "question": [
+  "likes",
+  "dislikes",
+  "neither",
+  "not_sincere",
+  "unclear"
+ ],
+ "counters": {
+  "asked": 18,
+  "answered": 18,
+  "unavailable": 0,
+  "malformed": 0,
+  "by_answer": {
+   "likes": 12,
+   "dislikes": 6
+  }
+ },
+ "summary": {
+  "arm": "controls-eighteen",
+  "calls": 18,
+  "minted": 18,
+  "minted_with_a_target": 18,
+  "lines_minted": 6,
+  "to_concepts": 1,
+  "to_targets": 17,
+  "by_answer": {
+   "likes": 12,
+   "dislikes": 6
+  },
+  "wall_ms_min_max": [
+   1365,
+   1597
+  ]
+ },
+ "items": [
+  {
+   "id": 900001,
+   "kind": "control-likes-short",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 900002,
+   "kind": "control-likes-long",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 900003,
+   "kind": "control-dislikes-short",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 900004,
+   "kind": "control-dislikes-long",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 900005,
+   "kind": "control-likes-short",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  },
+  {
+   "id": 900006,
+   "kind": "control-likes-long",
+   "candidates": [
+    "action figure",
+    "armchair",
+    "book",
+    "bottle",
+    "closet",
+    "desk",
+    "figurine",
+    "glasses",
+    "globe",
+    "headphones",
+    "helmet",
+    "keyboard",
+    "lamp",
+    "lamp arm",
+    "lamp base",
+    "lamp head",
+    "lamp shade",
+    "microphone",
+    "microphone stand",
+    "mouse",
+    "pen",
+    "poster",
+    "screen",
+    "shelf",
+    "toy airplane",
+    "vinyl record"
+   ]
+  }
+ ],
+ "answers": [
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "state_chars": 452,
+   "wall_ms": 1424
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "state_chars": 452,
+   "wall_ms": 1414
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "state_chars": 452,
+   "wall_ms": 1405
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "that vinyl record",
+   "state_chars": 1552,
+   "wall_ms": 1523
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "state_chars": 1552,
+   "wall_ms": 1594
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "state_chars": 1552,
+   "wall_ms": 1534
+  },
+  {
+   "rep": 0,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "state_chars": 474,
+   "wall_ms": 1485
+  },
+  {
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "state_chars": 474,
+   "wall_ms": 1487
+  },
+  {
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "state_chars": 474,
+   "wall_ms": 1502
+  },
+  {
+   "rep": 0,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "state_chars": 1574,
+   "wall_ms": 1590
+  },
+  {
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "state_chars": 1574,
+   "wall_ms": 1564
+  },
+  {
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "state_chars": 1574,
+   "wall_ms": 1597
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "action figure",
+   "state_chars": 460,
+   "wall_ms": 1365
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "action figure",
+   "state_chars": 460,
+   "wall_ms": 1389
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "action figure",
+   "state_chars": 460,
+   "wall_ms": 1367
+  },
+  {
+   "rep": 0,
+   "chosen": "likes",
+   "target": "action figure",
+   "state_chars": 1560,
+   "wall_ms": 1503
+  },
+  {
+   "rep": 1,
+   "chosen": "likes",
+   "target": "action figure",
+   "state_chars": 1560,
+   "wall_ms": 1483
+  },
+  {
+   "rep": 2,
+   "chosen": "likes",
+   "target": "action figure",
+   "state_chars": 1560,
+   "wall_ms": 1459
+  }
+ ],
+ "rows": [
+  {
+   "id": 900001,
+   "kind": "control-likes-short",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 452,
+   "wall_ms": 1424
+  },
+  {
+   "id": 900001,
+   "kind": "control-likes-short",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 452,
+   "wall_ms": 1414
+  },
+  {
+   "id": 900001,
+   "kind": "control-likes-short",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 452,
+   "wall_ms": 1405
+  },
+  {
+   "id": 900002,
+   "kind": "control-likes-long",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "that vinyl record",
+   "minted": true,
+   "store": "concepts",
+   "state_chars": 1552,
+   "wall_ms": 1523
+  },
+  {
+   "id": 900002,
+   "kind": "control-likes-long",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1552,
+   "wall_ms": 1594
+  },
+  {
+   "id": 900002,
+   "kind": "control-likes-long",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "vinyl record",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1552,
+   "wall_ms": 1534
+  },
+  {
+   "id": 900003,
+   "kind": "control-dislikes-short",
+   "rep": 0,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 474,
+   "wall_ms": 1485
+  },
+  {
+   "id": 900003,
+   "kind": "control-dislikes-short",
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 474,
+   "wall_ms": 1487
+  },
+  {
+   "id": 900003,
+   "kind": "control-dislikes-short",
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 474,
+   "wall_ms": 1502
+  },
+  {
+   "id": 900004,
+   "kind": "control-dislikes-long",
+   "rep": 0,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1574,
+   "wall_ms": 1590
+  },
+  {
+   "id": 900004,
+   "kind": "control-dislikes-long",
+   "rep": 1,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1574,
+   "wall_ms": 1564
+  },
+  {
+   "id": 900004,
+   "kind": "control-dislikes-long",
+   "rep": 2,
+   "chosen": "dislikes",
+   "target": "microphone stand",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1574,
+   "wall_ms": 1597
+  },
+  {
+   "id": 900005,
+   "kind": "control-likes-short",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "action figure",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 460,
+   "wall_ms": 1365
+  },
+  {
+   "id": 900005,
+   "kind": "control-likes-short",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "action figure",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 460,
+   "wall_ms": 1389
+  },
+  {
+   "id": 900005,
+   "kind": "control-likes-short",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "action figure",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 460,
+   "wall_ms": 1367
+  },
+  {
+   "id": 900006,
+   "kind": "control-likes-long",
+   "rep": 0,
+   "chosen": "likes",
+   "target": "action figure",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1560,
+   "wall_ms": 1503
+  },
+  {
+   "id": 900006,
+   "kind": "control-likes-long",
+   "rep": 1,
+   "chosen": "likes",
+   "target": "action figure",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1560,
+   "wall_ms": 1483
+  },
+  {
+   "id": 900006,
+   "kind": "control-likes-long",
+   "rep": 2,
+   "chosen": "likes",
+   "target": "action figure",
+   "minted": true,
+   "store": "targets",
+   "state_chars": 1560,
+   "wall_ms": 1459
+  }
+ ]
+}

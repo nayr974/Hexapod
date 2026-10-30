@@ -386,12 +386,19 @@ def test_candidates_are_constrained():
         (Verdict("teapot", 1, False), (), False),
         (Verdict("teapot", 1, True), ("teapot",), False),          # S2 self-prime guard
         (Verdict("ryan", 1, True, kind="person"), (), False),      # M4: never a person
-        (Verdict("something else", 1, True), (), False),           # outside the candidates
+        #: TASK 314: a target OUTSIDE the candidate list is now ACCEPTED -- the
+        #: row above this one was `False` until 314 and is the whole change
+        #: (results 306 part 8: the lines that voice a verdict and the lines
+        #: that mention a candidate are almost disjoint sets).
+        (Verdict("being the one who knows", 1, True), (), True),
+        #: What "non-empty that `slug`s to something" excludes.
+        (Verdict("   ", 1, True), (), False),
+        (Verdict("...", 1, True), (), False),
     ],
 )
 def test_accept_verdict(verdict, primed, accepted):
     """[rule 124] every reason a classified verdict is dropped."""
-    assert taste.accept_verdict(verdict, candidates=["teapot"], primed=primed) is accepted
+    assert taste.accept_verdict(verdict, primed=primed) is accepted
 
 
 def test_miner_mints_and_advances_the_cursor(store):
@@ -448,7 +455,11 @@ def test_a_dry_run_never_advances_the_cursor(store):
     #: counting opinions must not have to tell "none minted" from "this
     #: version does not mint".
     assert summary == {"scanned": 0, "minted": 0, "dropped": 0, "cursor": 0,
-                       "classified": False, "opinions": 0}
+                       #: TASK 314: `concepts` is 0 and not absent, for the
+                       #: same reason `opinions` is -- a reader counting the
+                       #: concept half must not have to tell "none" from
+                       #: "this version does not route there".
+                       "classified": False, "opinions": 0, "concepts": 0}
     assert store.query("ledger", where={"source": "taste"}) == []
 
 

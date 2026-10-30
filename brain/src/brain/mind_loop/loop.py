@@ -535,28 +535,11 @@ class MindLoop:
         #: reason: the mind loop does not hold the stack and should not
         #: learn to.
         addressing_arrival: Any = None,
-        #: TASK 300: `() -> DecisionClient | None`, the app's ONE decision
-        #: client, read through a callable for `asleep`'s reason and for one
-        #: more: `app.py` binds `self._decision_client` at
-        #: `_bind_social_deciders` and builds the mind at `_build_mind`, and a
-        #: loop that captured the attribute would hold whichever of the two
-        #: ran first for the life of the process. A callable is read at the
-        #: ask. `None` -- every test that does not care, and a brain with no
-        #: service configured -- means no classifier, which is the pre-300
-        #: dry run.
-        #:
-        #: ONE CLIENT, not a second one built here: `app.py:_bind_social_
-        #: deciders` says why ("giving them one client each would open two
-        #: connections to one service and make the fallback counts unreadable
-        #: as a total"), and the verdict miner is this client's FOURTH
-        #: consumer.
-        decision_client: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
         self.engine = engine
         self.config = config or MindConfig()
-        self._decision_client = decision_client
         #: Built once, by `_verdict_classifier`, and only behind the knob.
         self._taste_classifier: Any = None
         self.clock = clock or time.time
@@ -671,8 +654,15 @@ class MindLoop:
                 circadian=self.config.rest_circadian,
             )
 
-    def _verdict_classifier(self) -> Any:
+    def _verdict_classifier(self, loop: Any) -> Any:
         """TASK 300: THE CONSTRUCTOR `BRAIN_MIND_TASTE_VERDICTS` GATES.
+
+        TASK 314: `loop` is the caller's RUNNING loop and is required, because
+        the classifier's ask is a coroutine on it and the miner runs in a
+        worker thread with no loop under it (`taste_verdict.gateway_ask`).
+        `tick_taste` builds this before `to_thread` for exactly that reason;
+        taking the loop as an argument rather than reading it here is what
+        keeps the dependency visible at the one call site that can supply it.
 
         CLAUDE.md: "a knob\'s liveness is the constructor it gates ... named in
         the child\'s log". Before 300 this knob was parsed into `MindConfig`
@@ -693,24 +683,24 @@ class MindLoop:
             return None
         if self._taste_classifier is not None:
             return self._taste_classifier
-        getter = self._decision_client
-        client = getter() if callable(getter) else getter
-        if client is None:
+        if self.gateway is None:
             log.warning(
-                "mind: BRAIN_MIND_TASTE_VERDICTS is ON and there is no decision "
-                "client (BRAIN_DECISION_URL/KEY); the verdict miner runs as the "
-                "dry run and mints nothing")
+                "mind: BRAIN_MIND_TASTE_VERDICTS is ON and there is no model "
+                "gateway; the verdict miner runs as the dry run and mints "
+                "nothing")
             return None
         from ..decision import questions as _q
-        from .taste_verdict import VerdictClassifier
+        from .taste_verdict import VerdictClassifier, gateway_ask
 
-        self._taste_classifier = VerdictClassifier(client)
+        self._taste_classifier = VerdictClassifier(
+            gateway_ask(self.gateway, loop))
         log.info(
             "mind: taste verdicts ON (BRAIN_MIND_TASTE_VERDICTS) -- "
-            "VerdictClassifier built on the decision service, question=%s, "
-            "options=%s, floor=%.2f (not spent: the acting set is %s)",
+            "VerdictClassifier built on the model gateway (TASK 314), "
+            "question=%s, options=%s, tier=%s, deadline=%.1fs, acting set=%s "
+            "(no floor: a generated answer carries no distribution)",
             _q.VERDICT.kind, ",".join(_q.VERDICT.options),
-            self._taste_classifier.min_p,
+            taste_verdict.TIER, taste_verdict.DEADLINE_S,
             ",".join(sorted(_q.VERDICT_MINTING)))
         return self._taste_classifier
 
@@ -718,21 +708,25 @@ class MindLoop:
         """The verdict miner. `classify=None` is the dry run (see `MindConfig`).
 
         TASK 300: the classifier is a model call per spoken line, so the whole
-        miner runs in `asyncio.to_thread` -- which is also what makes
-        `DecisionClient.decide` (the BLOCKING primitive) the right entry here
-        rather than `decide_nowait`: this thread is not the event loop.
+        miner runs in `asyncio.to_thread`.
+
+        TASK 314: and the classifier is BUILT HERE, on the loop, because its
+        ask hands a coroutine back to this loop from inside that thread. A
+        build inside `_taste_tick` would run where `asyncio.get_running_loop`
+        raises.
         """
         async with self._lock:
-            return await asyncio.to_thread(self._taste_tick, self.now())
+            classifier = self._verdict_classifier(asyncio.get_running_loop())
+            return await asyncio.to_thread(self._taste_tick, self.now(),
+                                           classifier)
 
-    def _taste_tick(self, now: float) -> dict[str, Any]:
+    def _taste_tick(self, now: float, classifier: Any = None) -> dict[str, Any]:
         """The miner\'s body, on the worker thread. TASK 300.
 
         `objects` is rule 123\'s room half, read through `turn/gates.read_room`
         -- the one reader CLAUDE.md names -- and never through a second
         spelling of `state.room_now`.
         """
-        classifier = self._verdict_classifier()
         objects = taste_verdict.objects_in_room(gates_mod.read_room(self.store))
         #: TASK 306: `session_id` is the miner's scan predicate, not a label.
         #: `taste.tick` requires it and `mind/` spells no session id, so this
@@ -759,6 +753,8 @@ class MindLoop:
             "objects": len(objects),
             "scanned": summary.get("scanned"),
             "minted": summary.get("minted"),
+            #: TASK 314: of the minted, how many went to the concept store.
+            "concepts": summary.get("concepts"),
             "dropped": summary.get("dropped"),
             "opinions": summary.get("opinions"),
             "cursor": summary.get("cursor"),

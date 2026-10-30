@@ -211,16 +211,51 @@ VERDICT_NEITHER = "neither"
 VERDICT_NOT_SINCERE = "not_sincere"
 VERDICT_UNCLEAR = "unclear"
 
+#: **TASK 314: THIS QUESTION IS NO LONGER ASKED OF THE DECISION SERVICE, AND
+#: ITS WORDING NO LONGER CONSTRAINS THE TARGET.** Results 306 part 8: the
+#: robot's verdicts are about situations, its own condition and abstractions
+#: and almost never about an object in the room's candidate list, so "LIKES
+#: ONE OF THOSE THINGS" -- which is what the first sentence below used to say
+#: -- was asking a question the robot's speech does not answer. The target is
+#: now asked for as a short noun phrase in the robot's own words, which is
+#: GENERATED TEXT: `client.Question` admits 2 to 6 closed options and
+#: `client.py` says "nothing is sampled and nothing is generated", so the ask
+#: moved to the model gateway's Tier B (`mind_loop/taste_verdict.py`, which
+#: records the measurement: 6 of 9 and no target on the service at the best
+#: wording, 9 of 9 with a target on Tier B).
+#:
+#: **IT STAYS DECLARED HERE, ONCE.** The five words are a closed vocabulary
+#: whatever answers them, `row_keys.DECISION_KINDS` carries the kind, and the
+#: shadow row's `answer` column is grouped by these names. What changed is the
+#: consumer, and `DEFAULT_MIN_P` below says what that costs the floor.
 VERDICT = Question(
     kind="verdict",
     instructions=(
-        "A robot has just said something out loud, in a room whose objects "
-        "and the robot's own past subjects are listed with the sentence. Say "
-        "whether the robot was voicing that it LIKES one of those things, "
-        "that it DISLIKES one of them, that it voiced no liking or disliking "
-        "at all, that it was not sincere (joking, quoting, play-acting or "
-        "speaking hypothetically), or that it cannot be told from the "
-        "sentence."
+        "A robot has just said something out loud. Say which of these the "
+        "sentence is, by name. "
+        "`likes`: the robot plainly voiced that it likes, loves, enjoys or "
+        "prefers something. "
+        "`dislikes`: the robot plainly voiced that it dislikes, hates or "
+        "cannot stand something. "
+        "`neither`: the robot voiced no liking or disliking at all. "
+        "Describing something, reporting what happened, being pleased or "
+        "relieved about an event, or saying that something is true, right or "
+        "finished is NOT a liking or a disliking -- answer `neither` unless a "
+        "liking or a disliking was plainly voiced. "
+        "`not_sincere`: the robot was joking, quoting someone else, "
+        "play-acting or speaking hypothetically, so the liking is not its "
+        "own. "
+        "`unclear`: it cannot be told from the sentence. "
+        "A stated preference, a comparison or a superlative -- \"I would "
+        "rather X than Y\", \"X is better than Y\", \"the best X all day\" -- IS "
+        "a liking or a disliking. "
+        "IT MUST BE VOICED AND NOT IMPLIED: if the liking has to be inferred "
+        "from a metaphor, a simile, a tone, or from the robot reporting a "
+        "difficulty, an eagerness or how something made it feel, answer "
+        "`neither`. The thing it likes or dislikes may be "
+        "anything it was talking about: something in the room, a situation, "
+        "its own condition, or an idea, and it does not have to be on any "
+        "list."
     ),
     options=(VERDICT_LIKES, VERDICT_DISLIKES, VERDICT_NEITHER,
              VERDICT_NOT_SINCERE, VERDICT_UNCLEAR),
@@ -389,6 +424,17 @@ DEFAULT_MIN_P: Mapping[str, float] = {
     #: that is the ground for erring toward minting while the distribution is
     #: being collected, and it is the arithmetic a later floor has to beat.
     #: Results 300 section 3 pre-registers the run that sets it.
+    #:
+    #: **TASK 314 MAKES THE TWO SENTENCES ABOVE PAST TENSE, AND THEY ARE
+    #: CORRECTED RATHER THAN LEFT TO READ AS THE PRESENT.** The verdict ask is
+    #: a generated `{verdict, target}` object on Tier B from 314, so there is
+    #: no `probs`, no `top_p`, no `clears()` and no `consume` call on this
+    #: path: the inert watch no longer has a verdict feed and
+    #: `/health.social.decision` accumulates no verdict distribution. The
+    #: number below is kept for the reason this map's own header gives for the
+    #: three in `NOT_USABLE` -- a caller with something to compare against --
+    #: and `taste_verdict.VerdictClassifier` deliberately carries no `min_p`
+    #: so a floor that cannot be spent cannot be reported as one.
     VERDICT.kind: 0.0,
 }
 

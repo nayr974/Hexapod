@@ -1,50 +1,81 @@
-"""TASK 300: the taste verdict miner's classifier, on the decision service.
+"""TASK 300: the taste verdict miner's classifier. TASK 314: and its target.
 
 `mind/taste.py`'s `tick` has taken a `classify` callable since task 14 and
 never had one -- "the model call is Part C's" -- so the robot has had a taste
 store for 44 nights and has never liked or disliked anything (results 263).
 This module is the producer, and it lives in `brain/` rather than in `mind/`
 for the reason `mind/pyproject.toml` states: `dependencies = []`, so `mind`
-can import neither `brain` nor `perception` and cannot reach a decision
-client. The loop hands the callable down; the miner stays dependency-free.
+can import neither `brain` nor `perception` and cannot reach a model client.
+The loop hands the callable down; the miner stays dependency-free.
 
-**ONE CLOSED-VOCABULARY QUESTION, 253'S SHAPE.** `questions.VERDICT` is
-declared once beside the other four, its acting set is data
-(`questions.VERDICT_MINTING`), and nothing about the question is spelled a
-second time here.
+**TASK 314: ONE CALL ASKS FOR THE VERDICT AND ITS TARGET, AND IT GOES TO THE
+MODEL GATEWAY RATHER THAN TO THE DECISION SERVICE.** Results 306 part 8: the
+robot's verdicts are about situations, its own condition and abstractions and
+almost never about an object in the room's candidate list (`resolve_target`
+hit 3 of 20), so 300's CONSTRAINED target was the wrong design rather than a
+broken classifier. A target "in the robot's own words" is GENERATED TEXT, and
+the decision service cannot carry it by its own shape: `client.Question`
+admits 2 to 6 closed options and `client.py` says "nothing is sampled and
+nothing is generated". Measured on this box over the nine lines named plainly
+verdict-bearing in `bench/300/store-lines-verdicts.json` before anything was
+built (2026-10-30 00:4xZ, `bench/314/ask_verdict_target.py`'s two predecessors
+in the scratchpad):
 
-**THE TARGET IS NOT A QUESTION ON THE SERVICE, AND THAT IS A STRUCTURAL FACT
-RATHER THAN A PREFERENCE.** `client.Question.__post_init__` admits 2 to 6
-options -- the engine's own shape -- and rule 123's candidate list is up to
-FORTY (`taste.VERDICT_CANDIDATES`). A forty-option closed vocabulary does not
-exist on this service, so the target is resolved HERE, constrained to the
-candidate list the miner built, by the same containment rule
-`taste.matches` uses on the receiving side; the service answers the part that
-is genuinely a closed vocabulary. `accept_verdict` re-checks the target
-against the candidate set either way, so a resolver fault cannot mint
-something off the list. Results 300 section 2 records this and what it costs
-(a line that praises one thing and damns another in one breath is resolved to
-one target).
+  * the decision service, VERDICT's five options with the candidate
+    constraint taken OUT of the wording -- 6 of 9 minting, and no target at
+    all, so the brief's "at least seven" is not reachable on that service at
+    any wording;
+  * Tier B's engine, one `complete_json` with `{verdict, target}` -- 9 of 9
+    minting with a target at 393-610 ms a call, BUT 3 of arm A's twenty
+    `neither` lines minted too ("the beans are winning", "like a kid with a
+    wrapped present"), which is the brief's "the twenty mint NONE" failing;
+  * Tier A's engine, the same call -- 9 of 9 on the nine AND 20 of 20
+    `neither` on arm A's twenty, at 1.28-2.01 s a call.
+
+So the question's five options stay declared exactly once
+(`questions.VERDICT`, still 253's shape, still what the shadow row is grouped
+by) and the ASK moves.
+
+**`TIER` IS "a" AGAINST THE CONVENTION, AND THE READING IS WHY.** Every other
+model call `mind/` makes is Tier B (`mind/predict.py`, `loom.py`, `replay.py`,
+`reverie.py`, `preoccupation.py` all declare `TIER = "b"`), and a per-line
+ambient classification would belong there on cost alone. It is here because
+Tier B cannot tell a voiced verdict from an implied one on this box's own
+lines and Tier A can: the twenty of arm A are the robot's ordinary speech, and
+a classifier that mints on three of them writes feelings the robot never
+voiced into a store that decays over three weeks. The cost is paid where it
+can be seen: ~1.3-2.0 s an ambient call on the engine that carries his voice,
+up to `VERDICT_BATCH` of them a tick, every call refusable by the speech hold
+(`AmbientHeld` below) and every refusal a stopped scan rather than a skipped
+line.
+
+**THE FLOOR IS GONE RATHER THAN SET TO ZERO.** A generated answer carries no
+distribution, so there is nothing for `consume` to compare against and no
+`min_p` on this classifier. `DEFAULT_MIN_P["verdict"]` keeps its 0.0 for the
+reason the map's own comment gives for the three in `NOT_USABLE` -- a caller
+with something to compare against -- and nothing reads it here. The counter
+that replaces `not_consumed` is `malformed`: an answer whose verdict word is
+not one of the five.
 
 **THREE STATES, AND THE THIRD DOES NOT COLLAPSE INTO THE SECOND.**
 
   1. `likes` / `dislikes`   -- an answer that mints. Cursor advances.
   2. `neither` / `not_sincere` -- an answer that declines. Cursor advances.
   3. `unclear`              -- the engine CANNOT TELL. Cursor advances, and
-     the shadow row says `unclear`, not `neither`.
-  4. NO ANSWER (no client, timeout, 401, malformed) -- `VerdictUnavailable`,
-     which `taste.tick` catches as rule 125's "stop the scan without advancing
-     the cursor". It is not an option of the question and can never be read as
-     one.
+     the shadow row says `unclear`, not `neither`. A reply that parsed but
+     named no option of the question lands here too, counted as `malformed`.
+  4. NO ANSWER (no gateway, a timeout, a speech hold, bad JSON) --
+     `VerdictUnavailable`, which `taste.tick` catches as rule 125's "stop the
+     scan without advancing the cursor". It is not an option of the question
+     and can never be read as one.
 
-States 3 and 4 are the two this box keeps paying for. `consume` returns None
-for BOTH "below the floor" and "there was no decision", so it is deliberately
-not the thing that distinguishes them here: the client's own `None` is what
-raises, and `consume` is called afterwards for its answer and for the inert
-watch's feed.
+**A SPEECH HOLD IS NOT AN ANSWER.** The gateway refuses an ambient call while
+the robot is speaking (`AmbientHeld`), which arrives here as state 4: the
+cursor stays and the next tick reads the same line. That is `mind.intent`'s
+own rule ("a held call is 'not now', not 'no'") expressed through rule 125.
 
 **NOTHING THE ROBOT SAID LEAVES THIS MODULE IN A LOG LINE.** The spoken line
-goes to the service as the question's state and nowhere else; the counters
+goes to the engine as the question's state and nowhere else; the counters
 below carry classes and lengths. (The repo has no privacy rule -- decision 107
 -- so results may quote a line when a finding needs it; this is the token
 rule, not a privacy one.)
@@ -52,29 +83,76 @@ rule, not a privacy one.)
 
 from __future__ import annotations
 
+import asyncio
 import logging
-import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from mind.common import slug
-from mind.taste import MATCH_WORD_MIN, Verdict
+from mind.taste import Verdict
 
 from ..decision import questions as _q
-from ..decision.client import Decision
+from ..gateway import JsonRequest
 
 log = logging.getLogger("brain.mind_loop.taste_verdict")
 
-#: How many candidates are shown to the service with the line. The miner's
-#: list is up to 40 slugs; all of them fit well inside
-#: `DECISION_MAX_STATE_CHARS` (8000), and the cap exists so one pathological
-#: taste store cannot push the state over the bound and turn every call into a
-#: `state_too_long` fallback -- which would read as an unreachable service.
+#: How many candidate spellings are shown with the line. The miner's list is
+#: up to 40 slugs (`taste.VERDICT_CANDIDATES`); the cap exists so one
+#: pathological taste store cannot push the prompt's hint past the line it is
+#: a hint about.
 STATE_CANDIDATES_MAX = 40
+
+#: Tier A, against `mind/`'s convention, for the measured reason in the module
+#: docstring: Tier B minted on three of arm A's twenty non-verdict lines.
+TIER = "a"
+#: Ambient priority, the same number `mind.intent` sends.
+PRIORITY = 1
+#: The wall deadline for one ask, on both sides of the bridge. Measured 1.28
+#: to 2.01 s a call on Tier A over the nine lines, so this is ~5x the slowest
+#: sample and not a guess; a line that cannot be classified inside it stops
+#: the scan rather than advancing past an unread turn.
+DEADLINE_S = 10.0
+#: The reply is `{"verdict": <one of five>, "target": "<a short phrase>"}`.
+#: The longest target the nine produced was 70 characters; 96 tokens leaves
+#: the JSON and a long noun phrase room without paying for an essay.
+MAX_TOKENS = 96
+#: The target is cut here, by the same reasoning `OPINION_SUMMARY_CHARS` is:
+#: a taste row's key is a subject, not a sentence.
+TARGET_CHARS = 60
+
+ANSWER_KEY = "verdict"
+TARGET_KEY = "target"
+
+#: The engine's reply shape. The enum is `VERDICT.options` and NOT a second
+#: list of the five words: 253's "declared once" is what keeps the shadow
+#: row's `answer` column groupable by the same vocabulary the question has.
+VERDICT_SCHEMA: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        ANSWER_KEY: {"type": "string", "enum": list(_q.VERDICT.options)},
+        TARGET_KEY: {"type": "string"},
+    },
+    "required": [ANSWER_KEY, TARGET_KEY],
+    "additionalProperties": False,
+}
+
+#: The target half of the question, beside the five options' own instructions
+#: rather than inside them: `VERDICT.instructions` is what the five words
+#: mean, and this is what the second field is for.
+TARGET_ASK = (
+    "When the robot does voice a liking or a disliking, also name WHAT the "
+    "verdict was about, as a short noun phrase in the robot's own words. It "
+    "may be a thing in the room, a situation, the robot's own condition or an "
+    "idea, and it does not have to be on any list. Spellings for some "
+    "subjects are given with the sentence: use one of those when the thing is "
+    "one of them, and the robot's own words otherwise. Leave the target an "
+    "empty string for any other answer."
+)
+
+SYSTEM = f"{_q.VERDICT.instructions} {TARGET_ASK}"
 
 
 class VerdictUnavailable(Exception):
-    """The service gave no answer. Rule 125: stop the scan, keep the cursor.
+    """The engine gave no answer. Rule 125: stop the scan, keep the cursor.
 
     Raised INTO `taste.tick`, which catches it, logs and breaks -- so it never
     reaches the scheduler and never raises into the mind loop. The brief's
@@ -83,72 +161,41 @@ class VerdictUnavailable(Exception):
     """
 
 
-def resolve_target(text: str, candidates: Sequence[str]) -> str | None:
-    """Rule 123's constrained resolve: which candidate the line is about.
-
-    Containment either way, or a whole word of at least `MATCH_WORD_MIN`
-    characters -- `taste.matches`' rule, applied against the SPOKEN LINE
-    rather than against a stored row, because here the candidate is known and
-    the subject is the sentence.
-
-    **THE LONGEST MATCH WINS, AND TIES GO TO THE EARLIER CANDIDATE.**
-    `verdict_candidates` puts the room's objects first (rule 123), so a tie
-    between a thing that is here and a thing the robot once had a feeling
-    about resolves to the one in the room. A line that matches nothing
-    resolves to None, which `accept_verdict` drops.
-    """
-    line = slug(text)
-    if not line:
-        return None
-    best: tuple[int, int] | None = None
-    best_key: str | None = None
-    for index, candidate in enumerate(candidates):
-        key = slug(candidate)
-        if not key:
-            continue
-        hit = key in line
-        if not hit:
-            for word in key.split():
-                if len(word) >= MATCH_WORD_MIN and re.search(
-                        rf"\b{re.escape(word)}\b", line):
-                    hit = True
-                    break
-        if not hit:
-            continue
-        score = (len(key), -index)
-        if best is None or score > best:
-            best, best_key = score, key
-    return best_key
-
-
 def build_state(text: str, candidates: Sequence[str]) -> str:
-    """The question's state: the spoken line, then the candidate list.
+    """The question's state: the spoken line, then the spelling hint. TASK 314.
 
     Its own function so a test can byte-compare it, the way
-    `client.request_body` is. The candidates are the resolver's vocabulary and
-    they are shown to the service too, because "the robot likes it" is not
-    answerable without knowing what `it` could be.
+    `client.request_body` is. The candidate list is a HINT AND NOT A
+    VOCABULARY from 314: the robot's verdicts are mostly not about anything on
+    it, and a list presented as the answer's options is what made the service
+    answer `neither` on seven of the nine lines it should have minted.
     """
-    shown = [slug(c) for c in candidates[:STATE_CANDIDATES_MAX] if slug(c)]
+    shown = [str(c).strip() for c in candidates[:STATE_CANDIDATES_MAX]
+             if str(c).strip()]
     return (
         f"The robot said out loud: {text}\n"
-        f"Things in the room and subjects the robot has had feelings about: "
-        f"{', '.join(shown) if shown else '(none)'}"
+        f"Spellings for things in the room and subjects the robot has had "
+        f"feelings about: {', '.join(shown) if shown else '(none)'}"
     )
 
 
-def verdict_of(chosen: str, text: str, candidates: Sequence[str]) -> Verdict:
+def verdict_of(chosen: str, target: Any) -> Verdict:
     """One answer, mapped onto the type the miner already has.
 
     The mapping is HERE and not at the call site for the reason
     `RESPONSE_TO_VERDICT` is in `questions.py`: it is part of the question's
     meaning. `answer` carries the engine's own word onto the shadow row, which
     is what keeps `unclear` from reading as `neither` to anybody counting.
+
+    TASK 314: the target is the engine's own phrase, trimmed and cut, and it
+    is kept ONLY for the two answers that mint -- a target under polarity 0
+    would read as a verdict dropped for its polarity rather than one that was
+    never made. `accept_verdict` is what decides whether the phrase is usable.
     """
     polarity = int(_q.VERDICT_POLARITY.get(chosen, 0))
-    target = resolve_target(text, candidates) if chosen in _q.VERDICT_MINTING else None
+    phrase = str(target or "").strip()[:TARGET_CHARS].strip()
     return Verdict(
-        target=target,
+        target=phrase or None if chosen in _q.VERDICT_MINTING else None,
         polarity=polarity,
         #: `not_sincere` is the only option that says so. `unclear` is NOT
         #: insincere -- it is unknown -- and it declines on polarity 0
@@ -159,18 +206,60 @@ def verdict_of(chosen: str, text: str, candidates: Sequence[str]) -> Verdict:
     )
 
 
+def gateway_ask(gateway: Any, loop: Any, *, tier: str = TIER,
+                deadline_s: float = DEADLINE_S) -> Callable[[str], Any]:
+    """The SYNC ask the classifier takes, bridged onto the loop's gateway.
+
+    TASK 314, and the shape is `reflective._preoccupation_recheck`'s: the
+    miner runs in `asyncio.to_thread`, the model call is a coroutine on the
+    captured loop, and there is no loop under the worker to hand it to, so the
+    bridge is explicit and the deadline is applied on BOTH sides -- as the
+    request's own and as the wait on the future -- so a gateway that never
+    answers cannot pin the miner's thread open.
+
+    One function, used by `MindLoop._verdict_classifier` and by
+    `bench/314/ask_verdict_target.py`, so the bench arm drives the production
+    call and not a second spelling of it.
+    """
+    def ask(state: str) -> Any:
+        async def call() -> Mapping[str, Any]:
+            return await gateway.complete_json(
+                JsonRequest(
+                    tier=tier,
+                    priority=PRIORITY,
+                    deadline_s=deadline_s,
+                    messages=[
+                        {"role": "system", "content": SYSTEM},
+                        {"role": "user", "content": state},
+                    ],
+                    schema=VERDICT_SCHEMA,
+                    schema_name=_q.VERDICT.kind,
+                    max_tokens=MAX_TOKENS,
+                    temperature=0.0,
+                    tags={"consumer": "mind.taste_verdict"},
+                )
+            )
+
+        future = asyncio.run_coroutine_threadsafe(call(), loop)
+        return future.result(timeout=deadline_s)
+
+    return ask
+
+
 class VerdictClassifier:
     """The callable `taste.tick` takes as `classify`. One call per line.
 
-    Constructed ONLY behind `BRAIN_MIND_TASTE_VERDICTS` (`MindLoop._classifier`),
-    which is what makes the knob's liveness a constructor the child's log
-    names, rather than a field nobody reads.
+    Constructed ONLY behind `BRAIN_MIND_TASTE_VERDICTS`
+    (`MindLoop._verdict_classifier`), which is what makes the knob's liveness a
+    constructor the child's log names, rather than a field nobody reads.
+
+    `ask` is a SYNC callable taking the state and returning the engine's
+    parsed object -- `gateway_ask` in production, a stub in a test. Anything it
+    raises, and anything that is not a mapping, is state 4.
     """
 
-    def __init__(self, client: Any, *, min_p: float | None = None) -> None:
-        self._client = client
-        self.min_p = (float(_q.DEFAULT_MIN_P[_q.VERDICT.kind])
-                      if min_p is None else float(min_p))
+    def __init__(self, ask: Callable[[str], Any]) -> None:
+        self._ask = ask
         #: Calls attempted, answers received, and the per-option tally. Four
         #: numbers that discriminate rather than one that cannot fail: a tick
         #: with `asked=12, answered=0` and a tick with `asked=12,
@@ -179,7 +268,7 @@ class VerdictClassifier:
         self.asked = 0
         self.answered = 0
         self.unavailable = 0
-        self.not_consumed = 0
+        self.malformed = 0
         self.by_answer: dict[str, int] = {}
 
     def counters(self) -> dict[str, Any]:
@@ -188,40 +277,35 @@ class VerdictClassifier:
             "asked": self.asked,
             "answered": self.answered,
             "unavailable": self.unavailable,
-            "not_consumed": self.not_consumed,
-            "min_p": self.min_p,
+            "malformed": self.malformed,
             "by_answer": dict(self.by_answer),
         }
 
     def __call__(self, text: str, candidates: Sequence[str]) -> Verdict:
         self.asked += 1
         state = build_state(text, candidates)
-        #: **THE BLOCKING PRIMITIVE, ON PURPOSE AND OFF THE LOOP.**
-        #: `MindLoop.tick_taste` runs the whole miner inside
-        #: `asyncio.to_thread`, so this thread is not the event loop and
-        #: `client.py`'s own rule -- "a sync caller that is not on the loop
-        #: may use it" -- is met. `decide_nowait` would be wrong here rather
-        #: than merely slower: it defers and answers None, and a None from a
-        #: deferral is indistinguishable at this seam from a dead service, so
-        #: rule 125 would stop the scan on every first pass and the cursor
-        #: would never move. Allowlisted by name in
-        #: `tests/rules/test_decision_off_the_loop.py`.
-        decision: Decision | None = self._client.decide(state, _q.VERDICT)
-        if decision is None:
+        try:
+            reply = self._ask(state)
+        except Exception as exc:  # noqa: BLE001 - every failure is state 4
             self.unavailable += 1
-            raise VerdictUnavailable("the decision service did not answer")
+            raise VerdictUnavailable(
+                f"the engine did not answer ({type(exc).__name__})") from exc
+        if not isinstance(reply, Mapping):
+            self.unavailable += 1
+            raise VerdictUnavailable("the engine's reply was not an object")
         self.answered += 1
-        chosen = _q.consume(decision, min_p=self.min_p)
-        if chosen is None:
-            #: The floor is 0.0 today, so this cannot fire -- and it is
-            #: written anyway, with its own counter, because the day a
-            #: measured floor is set it is the number that says how much the
-            #: floor costs. A rejected answer is still an ANSWER: the cursor
-            #: advances past the line rather than stopping the scan.
-            self.not_consumed += 1
+        chosen = str(reply.get(ANSWER_KEY) or "").strip()
+        if chosen not in _q.VERDICT.options:
+            #: The schema is `strict`, so this is the reply a server that
+            #: ignored it would send. It is an ANSWER -- the cursor advances
+            #: past the line rather than stopping the scan -- and it is
+            #: `unclear` rather than `neither`, because "the engine said
+            #: something this question has no word for" is not the robot
+            #: voicing no verdict.
+            self.malformed += 1
             chosen = _q.VERDICT_UNCLEAR
         self.by_answer[chosen] = self.by_answer.get(chosen, 0) + 1
-        return verdict_of(chosen, text, candidates)
+        return verdict_of(chosen, reply.get(TARGET_KEY))
 
 
 def objects_in_room(room: Mapping[str, Any] | None) -> list[str]:
@@ -233,6 +317,11 @@ def objects_in_room(room: Mapping[str, Any] | None) -> list[str]:
     absent row, an absent key and a malformed entry are all the empty list:
     the miner then runs on the taste store's own labels, which is a smaller
     candidate set and never a wrong one.
+
+    TASK 314: this list is also `tick`'s discriminator between `note` and
+    `note_concept`, so an empty room sends every minted target to the concept
+    store -- which is the right way round: a target cannot be a thing in a
+    room nobody can see.
     """
     if not isinstance(room, Mapping):
         return []
@@ -249,11 +338,18 @@ def objects_in_room(room: Mapping[str, Any] | None) -> list[str]:
 
 
 __all__ = [
+    "DEADLINE_S",
+    "MAX_TOKENS",
+    "PRIORITY",
     "STATE_CANDIDATES_MAX",
+    "SYSTEM",
+    "TARGET_CHARS",
+    "TIER",
+    "VERDICT_SCHEMA",
     "VerdictClassifier",
     "VerdictUnavailable",
     "build_state",
+    "gateway_ask",
     "objects_in_room",
-    "resolve_target",
     "verdict_of",
 ]
