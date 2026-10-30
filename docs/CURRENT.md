@@ -7,12 +7,18 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 00:28Z)
+## The robot (2026-10-30 10:25Z)
 
-- gx10-1 (Etc/UTC): brain live tree 6bcd38471 since the 2026-10-30 06:22:59Z
-  restart (child 1470336; first minute WARNING 4, ERROR 1, the old child's
-  shutdown-budget line), publishing 311 (expectation reaches the inner life and
-  the agenda; `/health.mind.expectation` enabled) and 318's reason-label fix;
+- gx10-1 (Etc/UTC): brain live tree 6a0d6ef9d since the 2026-10-30 10:17:57Z
+  restart (child 1935129; first minute WARNING 4, ERROR 1, the old child's
+  shutdown-budget line), publishing 322 (the heal ladder reads `never_started`
+  and `daemon_wedged`; a wedge goes straight to the root rung and the
+  classifier's refusal is the row's reason; `daemon_stopped_app` rows; counts on
+  `/health.body.camera_heal.readings`, all 0; the brain's watcher stays DISARMED,
+  `armed: false`; `danger.restart_app` no longer polls a stop that answered 400
+  and reads the start's answer instead); since 06:22:59Z, 311 (expectation
+  reaches the inner life and the agenda; `/health.mind.expectation` enabled) and
+  318's reason-label fix;
   318 (own activities: watch, read, doze, music under his rule; picker by
   pressure, a gaze signature each) live since the 05:50:13Z restart, 5
   `activity.*` rows in its first boot, no music yet (his window is 17:00 to
@@ -97,11 +103,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 322: a camera that never starts, and a daemon that wedges its lock, are
-   faults the ladder climbs (`never_started`, `daemon_wedged`, a
-   `daemon_stopped_app` row). 319 landed (fd0619e47, body 0.8.11 on the Pi):
-   the rung over the cap was rung 3's valence emotion (`sad` 0.4 at 177 deg/s),
-   not rungs 1 and 2; all three channels are capped now.
+1. 324: the robot has a few goals of its own (6.1 NOT BUILT: a goals faculty at
+   ORDER 46 from RRRobot's section 12 rules; the self block's goal line, mood's
+   `focus_goal`, an agenda offer origin `goal`; 322's `daemon_log` comment nit
+   rides it).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
