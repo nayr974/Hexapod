@@ -1943,6 +1943,65 @@ function enginesTable(engines) {
     return el("td", { class: "mono dim" }, e.health ? ms(e.health.ms) : "-");
   });
 }
+//: BRIEF 321: THE BODY'S HEAD-SPEED BUDGET, PER CAPPED CHANNEL.
+//: Ryan, 2026-10-30 (decision 126): "when the robot does it's bid for
+//: attention, it's antennas move very fast and don't seem to adhere to the
+//: speed limit we put in". One `clamped_ticks` summed over head.yaw, ant_left
+//: and ant_right cannot answer that -- an aggregate that cannot be split
+//: reads as an answer about whichever channel the reader had in mind -- so
+//: the body splits it (`body/motion/budget.py:detail`, task 319) and this is
+//: the first NAMED renderer any key of the `/health` body block has ever had.
+//: Until now the whole block was readable only in the Raw card's JSON, which
+//: is why 319's key could be dropped by the brain and nobody see it.
+//:
+//: The rows are the BODY's channel names, read off the object and never typed
+//: here: the key set IS the population of capped channels, so a channel that
+//: has never moved is a row of zeros and not an absence.
+//:
+//: `moving_ticks` is the DENOMINATOR and is drawn beside every count. A
+//: `clamped_ticks` of 311 is a fault with no `moving_ticks` beside it and a
+//: rounding error with 20,418. `leased` is the counted hole: a finite gesture
+//: (the antennas' wag, the surprised jolt's one tick) runs uncapped under a
+//: lease, and the whole justification for that hole is that it is counted.
+function headSpeedPanel(body) {
+  const hs = ((body || {}).motion_detail || {}).head_speed;
+  if (!hs) {
+    //: ABSENT, never zeroed, and the two absences read differently: see
+    //: `head_speed_expected`/`head_speed_missing` on the block itself.
+    const md = (body || {}).motion_detail;
+    return el("p", { class: "note" }, !md
+      ? "no status frame has arrived from the body in this process"
+      : (md.head_speed_missing
+          ? "this body shipped the speed budget (" + (md.app_version || "?") +
+            " >= " + (md.head_speed_since || "?") + ") and is NOT reporting it"
+          : "this body reports no speed budget (app_version " +
+            (md.app_version || "?") + ")"));
+  }
+  const rows = Object.keys(hs.per_channel || {}).map(name =>
+    Object.assign({ channel: name }, hs.per_channel[name]));
+  const cols = ["channel", "cap", "moving", "clamped", "episodes", "leased", "peak refused"];
+  return el("div", null,
+    el("div", { class: "tiles" },
+      tile("cap deg/s", num(hs.cap_deg_per_s)),
+      tile("headroom", num(hs.headroom)),
+      tile("moving ticks", num(hs.moving_ticks)),
+      tile("clamped ticks", num(hs.clamped_ticks), hs.clamped_ticks ? "warn" : "ok"),
+      tile("episodes", num(hs.clamped_moves)),
+      tile("leased ticks", num(hs.leased_ticks))),
+    table(cols, rows, (r, c) => {
+      if (c === "channel") return el("td", null, el("strong", { class: "mono" }, r.channel));
+      if (c === "cap") return el("td", { class: "mono" }, num(r.cap_deg_per_s));
+      if (c === "moving") return el("td", { class: "mono" }, num(r.moving_ticks));
+      if (c === "clamped") return el("td", { class: "mono" },
+        badge(num(r.clamped_ticks), r.clamped_ticks ? "warn" : "ok"));
+      if (c === "episodes") return el("td", { class: "mono" }, num(r.clamped_moves));
+      if (c === "leased") return el("td", { class: "mono" }, num(r.leased_ticks));
+      return el("td", { class: "mono" }, num(r.peak_refused_deg_per_s));
+    }),
+    el("p", { class: "note" }, hs.last_reason
+      ? "last refusal: " + hs.last_reason
+      : "the cap has never bound"));
+}
 function brainTiles(h) {
   return el("div", { class: "tiles" },
     tile("status", h.status, h.status === "ok" ? "ok" : "warn"),
@@ -5482,9 +5541,14 @@ function readEditor(k, node) {
 
 // ------------------------------------------------------------------- 5. HEALTH
 VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
-  const top = card("Health"), engines = card("Units and engines"), rest = card("Brain"), raw = card("Raw");
+  const top = card("Health"), engines = card("Units and engines"), rest = card("Brain"),
+        bodyCard = card("Body \u2014 head-speed budget per channel"), raw = card("Raw");
   root.appendChild(top); root.appendChild(engines);
-  root.appendChild(el("div", { class: "grid" }, rest)); root.appendChild(raw);
+  root.appendChild(el("div", { class: "grid" }, rest));
+  //: BRIEF 321: before this card the body block had NO named renderer at all
+  //: and was readable only in Raw's JSON, which is exactly why a key the
+  //: brain dropped could go unnoticed for as long as it did.
+  root.appendChild(bodyCard); root.appendChild(raw);
   const load = async force => {
     let h;
     try { h = await api("/api/health" + (force ? "?force=1" : "")); } catch (e) { fail(root, e); return; }
@@ -5517,6 +5581,7 @@ VIEWS.push({ id: "health", mode: "settings", label: "Health", render(root) {
         sub("voice", h.voice), sub("tools", h.tools), sub("prefix", h.prefix),
         sub("store", h.store), sub("perception", h.perception), sub("events", h.events),
         sub("integrations", h.integrations)));
+    fill(bodyCard, headSpeedPanel((h.brain || {}).body));
     fill(raw, el("pre", { style: "max-height:34rem" }, j(h)));
   };
   const sub = (name, obj) => el("div", null, el("h2", null, name), el("pre", null, obj === null || obj === undefined ? "null" : j(obj)));

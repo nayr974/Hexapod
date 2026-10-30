@@ -174,6 +174,45 @@ HEAD_SPEED_KEYS = (
     "leased_ticks",
     "peak_refused_deg_per_s",
     "last_reason",
+    #: BRIEF 321, and the fact it is the fix for: task 319 added this to the
+    #: body's writer (`body/motion/budget.py:detail`), the v2 schema's
+    #: `head_speed` is `additionalProperties: true` so the frame VALIDATED,
+    #: `v2._motion_detail` passed it through whole -- and this tuple did not
+    #: name it, so `/health` never showed it and NOTHING SAID NO. The ruling
+    #: (planning session, 2026-10-30): `/health` carries it.
+    #:
+    #: A single `clamped_ticks` over three capped channels cannot answer the
+    #: question Ryan's 2026-10-30 report asks ("its antennas move very fast
+    #: and don't seem to adhere to the speed limit we put in", decision 126),
+    #: and an aggregate that cannot be split reads as an answer about
+    #: whichever channel the reader had in mind. The flat counters above stay
+    #: and are the SUM, so no existing reader changes meaning.
+    "per_channel",
+)
+
+#: ONE CAPPED CHANNEL'S ROW, selected by name for the same reason the tuple
+#: above is: `per_channel` is an object and copying it wholesale would move
+#: the privacy gate up one level and leave this one open, which is "moving
+#: the single point of failure rather than removing it". A future producer
+#: key that is a PLACE cannot reach `/health` by arriving inside a row.
+#:
+#: The body's own spelling (`body/motion/budget.py:detail`'s comprehension).
+#: `headroom` and `last_reason` are deliberately NOT here: the headroom is
+#: one number for all three channels by construction and is already on the
+#: flat object, and the reason's words name their own channel.
+#:
+#: Selecting by name means a key added inside a row is DROPPED, and that drop
+#: must never be silent -- which is what
+#: `tests/rules/test_body_keys_reach_health.py` is for: it walks the writer's
+#: real output against this surface's real output and reds on any key neither
+#: shown nor given a written reason.
+HEAD_SPEED_CHANNEL_KEYS = (
+    "cap_deg_per_s",
+    "moving_ticks",
+    "clamped_ticks",
+    "clamped_moves",
+    "leased_ticks",
+    "peak_refused_deg_per_s",
 )
 
 #: `last_reason` is a free string built by the body and this is a surface a
@@ -227,6 +266,16 @@ def head_speed_counters(value: Any) -> dict[str, Any] | None:
     Every other key is optional and passed through in the body's spelling,
     so `/health.body.motion_detail.head_speed` can be diffed field for field
     against the frame the robot put on the wire.
+
+    `per_channel` (brief 321, from task 319) is the one key whose value is an
+    OBJECT, and it is rebuilt row by row rather than passed through: each
+    channel's row is selected by `HEAD_SPEED_CHANNEL_KEYS` for the reason the
+    key list exists at all, and a row that is not a dict is skipped rather
+    than published -- a hostile or half-written frame must not be able to put
+    a string where a reader expects counters. A channel whose row survives to
+    nothing is still PRESENT with an empty row: the key set IS the population
+    of capped channels (the body's own rule), and dropping a channel would
+    read as a channel that is not capped.
     """
     if not isinstance(value, dict):
         return None
@@ -240,9 +289,42 @@ def head_speed_counters(value: Any) -> dict[str, Any] | None:
         got = value[key]
         if key == "last_reason":
             out[key] = None if got is None else str(got)[:REASON_MAX]
+        elif key == "per_channel":
+            rows = _per_channel(got)
+            if rows is not None:
+                out[key] = rows
         else:
             out[key] = got
     return out
+
+
+def _per_channel(value: Any) -> dict[str, dict[str, Any]] | None:
+    """`head_speed.per_channel` as `/health` will carry it, or `None`.
+
+    `None` -- the key ABSENT -- for anything that is not an object, which is
+    `head_speed_counters`' own rule one level down: a body that reported no
+    per-channel split and a body that reported an unreadable one must not
+    both read as "no split", but neither may be published as counters. The
+    FLAT counters are still there in both cases and are still the sum, so the
+    surface never loses the reading it had before task 319.
+
+    The channel NAME is the body's (`head.yaw`, `ant_left`, `ant_right`:
+    `body/motion/channels.py:CHANNEL_NAMES`, the spelling `last_reason`
+    already uses) and is taken as given rather than checked against a list
+    here -- a list of channel names in the brain would be the third copy of a
+    fact the body owns, which is this brief's own lesson. It is coerced to
+    `str` and bounded like `last_reason`, because it reaches a human surface.
+    """
+    if not isinstance(value, dict):
+        return None
+    rows: dict[str, dict[str, Any]] = {}
+    for name, row in value.items():
+        if not isinstance(row, dict):
+            continue
+        rows[str(name)[:REASON_MAX]] = {
+            key: row[key] for key in HEAD_SPEED_CHANNEL_KEYS if key in row
+        }
+    return rows
 
 
 #: NOT `None`, WHICH IS A VALUE THIS FIELD TAKES. `_pose_who` starts here so
@@ -897,6 +979,7 @@ class BodyTelemetry:
 
 
 __all__ = [
+    "HEAD_SPEED_CHANNEL_KEYS",
     "HEAD_SPEED_KEYS",
     "HEAD_SPEED_SINCE",
     "IMU_KIND",
