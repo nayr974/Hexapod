@@ -309,7 +309,12 @@ def test_EVERY_VALUE_OF_THE_MAPPING_IS_A_VERDICT_THE_WRITER_ACCEPTS():
                             who="id:Ryan",
                             verdict=verdict, level=True,
                             window_s=social_rows.OUTCOME_WINDOW_S,
-                            posterior="initiated")
+                            posterior="initiated",
+                            #: BRIEF 326 made these two required, for
+                            #: `posterior`'s own reason (a default would let a
+                            #: new caller mislabel a row silently).
+                            window_from=social_rows.OUTCOME_FROM_ACT,
+                            verdict_by=social_rows.OUTCOME_BY_LEVEL)
 
 
 def test_BELOW_THE_FLOOR_THE_WRITERS_CLASS_STANDS_AND_BOTH_ARE_ON_THE_ROW(store):

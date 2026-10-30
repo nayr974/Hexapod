@@ -53,8 +53,9 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import time
+from collections import OrderedDict
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 from mind import receptivity
 
@@ -73,6 +74,13 @@ ANSWER_ENV = "BRAIN_SOCIAL_ANSWER"
 #: `interested` onto (`body/emotion.py:185-187`).
 RUNG1_TAG = "curious"
 RUNG1_INTENSITY = 0.2
+
+#: BRIEF 326: how many already-ended runs are remembered for the race described
+#: on `Answerer._ended_runs`. The race is milliseconds wide and the robot
+#: performs one raise at a time (`submit`'s `run_in_flight` refusal), so one
+#: entry would do; 32 is a bound on a wiring fault rather than a cut on real
+#: traffic, and an entry is a run id and one word.
+ENDED_RUNS_CAP = 32
 
 
 def answerable(*, kind: str, speaking: bool, resting: bool,
@@ -155,7 +163,8 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
                 verdict: str, level: Any, window_s: float,
-                posterior: str, origin: str = "") -> dict[str, Any]:
+                posterior: str, window_from: str, verdict_by: str,
+                origin: str = "") -> dict[str, Any]:
     """`social.outcome`: only for a DELIVERED act, and on the LEVEL.
 
     `posterior` is ANSWERED and never pooled with initiations (design 3.4,
@@ -177,6 +186,15 @@ def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
     Nothing anywhere matches an outcome to an act by `ts`, which is the point:
     the two sides of such a join are not in one clock domain.
 
+    **BRIEF 326: `window_from` AND `verdict_by` ARE REQUIRED, FOR `posterior`'s
+    REASON AND NOT FOR SYMMETRY.** Each of them has a value that is right for
+    most rows and wrong for the rows this brief exists to add: a default
+    `window_from` of `act` would silently claim a remark's window opened before
+    its own speech, which is exactly the mislabel clause 2 removes, and a
+    default `verdict_by` of `level` would attribute a reply's verdict to the
+    roster. One caller passes both today (`Answerer.score`), and what the
+    absence of a default buys is the SECOND caller.
+
     IT DOES HAVE A DEFAULT, unlike `posterior` one paragraph up, and the
     difference is that `""` is a READING here rather than a mislabel. Every rung
     0 to 3 act legitimately carries it -- a glance is not about an agenda item --
@@ -187,10 +205,46 @@ def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
         raise ValueError(f"not a verdict: {verdict!r}")
     if posterior not in rows.POSTERIORS:
         raise ValueError(f"not a posterior: {posterior!r}")
+    if window_from not in rows.OUTCOME_WINDOW_FROMS:
+        raise ValueError(f"not a window base: {window_from!r}")
+    if verdict_by not in rows.OUTCOME_VERDICT_BYS:
+        raise ValueError(f"not a verdict author: {verdict_by!r}")
     return {"event": rows.OUTCOME, "ts": ts, "act": act, "kind": kind,
             "rung": int(rung), "who": who, "verdict": verdict,
             "posterior": posterior, "window_s": float(window_s),
-            "level": level, "origin": str(origin or "")}
+            "level": level, "origin": str(origin or ""),
+            "window_from": window_from, "verdict_by": verdict_by}
+
+
+class _Waiting(NamedTuple):
+    """One act whose outcome window is RUNNING, and what the row will say.
+
+    BRIEF 326 REPLACED A THREE-TUPLE WITH THIS, and the two fields it adds are
+    both about the WINDOW rather than the act: `window_from` is the word the row
+    carries and `from_ts` is the instant it names, as the store writes a
+    timestamp (ISO wall), because that is what the reply read is bounded by.
+    A pair would have let the word and the instant disagree -- the two-spellings
+    fault in one tuple -- so they are set together at the one site that opens a
+    window and never computed again.
+    """
+
+    deadline: float
+    act: dict[str, Any]
+    posterior: str
+    window_from: str
+    from_ts: str
+
+
+class _Awaiting(NamedTuple):
+    """BRIEF 326: one act whose window has NOT OPENED YET, keyed by its run.
+
+    `abandon_at` is the leak bound and not a deadline to score at: a run whose
+    speech never ends writes no outcome row (`rows.AWAIT_SPEECH_END_S`).
+    """
+
+    abandon_at: float
+    act: dict[str, Any]
+    posterior: str
 
 
 def _deferred_count(decider: Any) -> int:
@@ -301,12 +355,38 @@ class Answerer:
         self.outcomes = 0
         #: How many answers the ANSWERED posterior made plainer, for the census.
         self.plainer = 0
-        #: Acts awaiting their outcome window: (deadline, act row, posterior).
+        #: Acts whose outcome window is RUNNING (`_Waiting`).
         #: THE POSTERIOR IS CARRIED FROM THE ACT AND NOT DERIVED AT SCORING TIME
         #: (task 141 commit 2): by the time the window closes the act row looks the
         #: same either way -- a rung 2 is a rung 2 -- and only the method that made
         #: it knows whether it was answering or starting.
-        self._pending: list[tuple[float, dict[str, Any], str]] = []
+        self._pending: list[_Waiting] = []
+        #: BRIEF 326: acts whose window has NOT OPENED, keyed by the run whose
+        #: speech will open it. A remark is twenty seconds long and the window is
+        #: four, so this map is what stops the robot scoring its own talking as
+        #: the answer. Bounded by `rows.AWAIT_SPEECH_END_S` and not by a count:
+        #: one entry per raise and a raise is rare (294 delivered rung-4 acts in
+        #: the store's whole life, gx10-1 2026-10-30).
+        self._awaiting: dict[str, _Awaiting] = {}
+        #: BRIEF 326: runs whose speech END HAS ALREADY LANDED, with the edge's
+        #: own reason. **IT EXISTS FOR AN ORDER, NOT FOR A CACHE.** `l4.words`
+        #: returns at the RUN's terminal and the first PCM arrives 0.41 to 0.59 s
+        #: after it (task 75 Part B), so a reply cancelled at its very start can
+        #: reach its falling edge while `perform` is still writing the agenda
+        #: marks that precede the registration. Without this the edge would find
+        #: no entry, the registration would then wait for a second edge that
+        #: never comes, and the act would be abandoned 180 s later -- silently
+        #: and only for the cancelled replies, which is the half of the
+        #: population the withdrawal is about.
+        self._ended_runs: OrderedDict[str, str] = OrderedDict()
+        #: Registrations the window opened for at the speech's end, and the two
+        #: ways one never gets a row. Counters rather than logs, because an
+        #: unwired edge reads exactly like a robot that never speaks.
+        self.speech_end_opened = 0
+        self.speech_end_withdrawn = 0
+        self.speech_end_abandoned = 0
+        #: Verdicts a voice turn of HIS decided (326 clause 3).
+        self.verdict_by_reply = 0
         #: TASK 166: acts held for one more tick because the response decider
         #: DEFERRED (its call is off the loop now, so an answer that is not
         #: ready yet arrives on a later tick). Keyed by the act's own stamp,
@@ -460,7 +540,8 @@ class Answerer:
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
 
-    def register(self, act: dict[str, Any], *, posterior: str) -> None:
+    def register(self, act: dict[str, Any], *, posterior: str,
+                 run_id: Any = None) -> None:
         """Put one DELIVERED act on the window, to be scored when it closes.
 
         **ONE NAMED SEAM INSTEAD OF THREE `_pending.append` LINES**, extracted by
@@ -468,18 +549,134 @@ class Answerer:
         through here, so "which acts get an outcome row" is one question with one
         answer a reader can find.
 
-        **AND IT IS WHERE THE ANSWER IS CURRENTLY NO FOR A RAISE.** The agenda's
+        **AND UNTIL BRIEF 326 THE ANSWER WAS NO FOR A RAISE.** The agenda's
         own acts are rung 4 and 5 -- `agenda.to_candidate` asks for
         `RUNG_RAISE` -- and those are performed by `social/perform.py`, which
-        writes its act row straight to the ledger and registers nothing here. So
-        every `social.outcome` row the live store holds is rung 0 or 2 (2,489 of
-        2,489 on gx10-1, 2026-10-30) and carries `origin: ""`, while 351 rung-4
-        act rows carry a real origin and no outcome at all. 325 builds the join
-        and the fold; the raise path's own registration is not this brief's and
-        is reported with it.
+        wrote its act row straight to the ledger and registered nothing here. So
+        every `social.outcome` row written before 326 is rung 0 or 2 (2,489 of
+        2,489 on gx10-1, 2026-10-30; 47 rung 0 and 2,442 rung 2), while 351
+        rung-4 act rows carry a real origin and 294 of them are delivered.
+        **AND THE `origin` ON THOSE 2,489 ROWS IS ABSENT, NOT `""`** -- re-read
+        on the live store 2026-10-30 12:5xZ, `json_type(json,'$.origin')` null
+        on 2,489 of 2,489: 325 landed at the 12:38:41Z restart and the newest
+        outcome row is 08:12:58Z, so no row has yet been written by the code
+        that carries the key. A reader of that window branches on KEY PRESENCE
+        and never on `""`.
+
+        **BRIEF 326: `run_id` MAKES THIS THE RAISE'S REGISTRATION TOO.**
+        `perform._words` calls it from the one place it writes the act row. A
+        run id means "this act is a SPOKEN one": the window does not open now,
+        it opens at the end of that run's speech (`note_speech_end`), because
+        `rows.OUTCOME_WINDOW_S` is 4 s and was sized for a glance -- a remark
+        scored four seconds into its own twenty would read its own talking as
+        the answer.
+
+        **A GLANCE STILL OPENS ITS WINDOW HERE, AND THAT IS NOT AN OVERSIGHT.**
+        A rung 0 to 3 act is a FRAME: it is sent and it is over, so the act and
+        the end of the act are one instant and `OUTCOME_FROM_ACT` is the true
+        word for its row. The discriminator is the run id -- a thing only a
+        spoken act has -- and not a rung test, which is what a reader would
+        reach for and which would then have to be kept in step with
+        `rows.KIND_FOR_RUNG` for ever.
         """
-        self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, act,
-                              posterior))
+        rid = str(run_id or "")
+        if not rid:
+            self._pending.append(_Waiting(
+                self._clock() + rows.OUTCOME_WINDOW_S, act, posterior,
+                rows.OUTCOME_FROM_ACT, str(act.get("ts") or "")))
+            return
+        #: THE EDGE MAY ALREADY HAVE LANDED. See `_ended_runs`: the registration
+        #: and the falling edge are produced by two different awaits and the
+        #: order is not guaranteed for a reply cancelled at its start.
+        ended = self._ended_runs.pop(rid, None)
+        if ended is not None:
+            self._open_at_speech_end(act, posterior, reason=ended)
+            return
+        self._awaiting[rid] = _Awaiting(
+            self._clock() + rows.AWAIT_SPEECH_END_S, act, posterior)
+
+    def note_speech_end(self, run_id: Any, *, reason: str = "") -> bool:
+        """BRIEF 326: **THIS RUN'S SPEECH HAS STOPPED.** Never raises.
+
+        The producer is `speaking_state.SpeakingWriter`'s FALLING EDGE, bound in
+        `app._addressing_speech_ended` beside 260's own consumer of it. Returns
+        whether a window was opened, for the test and for the caller.
+
+        **WHY THAT EDGE AND NOT `turns.speech_outcome`.** The brief names the
+        column and the column cannot answer: on the live driven path the first
+        PCM chunk arrives 0.41 to 0.59 s AFTER the run's terminal, so
+        `RECORDER.note_run_end` writes `speech_outcome = 'silent'` over a reply
+        that has not made a sound yet and `audio.end` corrects it seconds later
+        (`speaking_state.py`'s own measured paragraph, task 75 Part B). A reader
+        of that column at this instant would withdraw the registrations of
+        replies that were about to be spoken. The falling edge IS the state: it
+        fires once per reply whichever edge ended it, it is already deduped by
+        `note`'s change test, and it carries the run id the audio belonged to.
+
+        **`reply_cancelled` WITHDRAWS AND NOTHING ELSE DOES.** It is one of a
+        closed set of four words declared in `row_keys` (`SPEAKING_REASON_*`),
+        it is the gateway's own name for the barge-in and abort paths, and it is
+        NOT constant over the live population: of 294 delivered rung-4 acts on
+        gx10-1, their runs' `turns.speech_outcome` reads `spoken` 259,
+        `cancelled` 19, `silent` 13, none 3 (joined on the act row's run id,
+        2026-10-30). A reply nobody heard is not evidence about how he received
+        it, so it earns no row at all -- the same bargain the "delivered only"
+        rule strikes one rung lower.
+        """
+        rid = str(run_id or "")
+        if not rid:
+            return False
+        try:
+            entry = self._awaiting.pop(rid, None)
+            if entry is None:
+                #: Remembered for the race above, and ONLY when nothing was
+                #: waiting: a run whose entry was just consumed must not leave a
+                #: word behind for a second registration to find.
+                self._ended_runs[rid] = str(reason or "")
+                self._ended_runs.move_to_end(rid)
+                while len(self._ended_runs) > ENDED_RUNS_CAP:
+                    self._ended_runs.popitem(last=False)
+                return False
+            return self._open_at_speech_end(entry.act, entry.posterior,
+                                            reason=str(reason or ""))
+        except Exception:  # noqa: BLE001 - an edge never breaks a reply
+            log.warning("bid: the speech end of run %s was not consumed", rid,
+                        exc_info=True)
+            return False
+
+    def _open_at_speech_end(self, act: dict[str, Any], posterior: str, *,
+                            reason: str) -> bool:
+        """Open the window NOW, or withdraw it. Under `note_speech_end`'s rules."""
+        from ..row_keys import SPEAKING_REASON_CANCELLED
+
+        if reason == SPEAKING_REASON_CANCELLED:
+            self.speech_end_withdrawn += 1
+            return False
+        self._pending.append(_Waiting(
+            self._clock() + rows.OUTCOME_WINDOW_S, act, posterior,
+            rows.OUTCOME_FROM_SPEECH_END, _iso(self._wall())))
+        self.speech_end_opened += 1
+        return True
+
+    def _abandon_stale(self, now: float) -> None:
+        """BRIEF 326: drop registrations whose speech never ended. No rows.
+
+        13 of 294 delivered rung-4 acts have `turns.speech_outcome = 'silent'`
+        and 3 have no mark at all (gx10-1, 2026-10-30): a run whose words were
+        admitted and whose audio never opened never turns `_busy` True, so
+        `SpeakingWriter.note` has no change to make and NO EDGE EVER FIRES.
+        Counted, because 5.4% of raises waiting for ever is a wiring reading and
+        not a detail -- and no row is written, because "the audio never
+        happened" is not evidence about how he received it.
+        """
+        stale = [rid for rid, entry in self._awaiting.items()
+                 if now >= entry.abandon_at]
+        for rid in stale:
+            self._awaiting.pop(rid, None)
+            self.speech_end_abandoned += 1
+        if stale:
+            log.info("bid: %d registration(s) abandoned; their speech never "
+                     "ended inside %.0f s", len(stale), rows.AWAIT_SPEECH_END_S)
 
     def score(self, *, attentive: dict[str, bool] | None = None,
               decider: Any = None) -> list[dict[str, Any]]:
@@ -498,15 +695,20 @@ class Answerer:
         are a labelled pair rather than one number replacing another.
         """
         now = self._clock()
-        due = [entry for entry in self._pending if now >= entry[0]]
-        self._pending = [entry for entry in self._pending if now < entry[0]]
+        #: BRIEF 326: the leak bound on the awaiting map, taken here because
+        #: this is the one method the social tick already calls every tick.
+        self._abandon_stale(now)
+        due = [entry for entry in self._pending if now >= entry.deadline]
+        self._pending = [entry for entry in self._pending if now < entry.deadline]
         written: list[dict[str, Any]] = []
-        held: list[tuple[float, dict[str, Any], str]] = []
-        for deadline, act, posterior in due:
+        held: list[_Waiting] = []
+        for entry in due:
+            deadline, act, posterior = entry.deadline, entry.act, entry.posterior
             who = act.get("who")
             level = None if attentive is None or not isinstance(who, str) \
                 else attentive.get(who)
             verdict = verdict_for(attentive_after=level)
+            verdict_by = rows.OUTCOME_BY_LEVEL
             if decider is not None:
                 #: **TASK 166: THE DECIDER'S CALL IS OFF THE LOOP, SO ITS
                 #: ANSWER CAN ARRIVE ON A LATER TICK -- AND THIS ACT HAS TO
@@ -527,6 +729,15 @@ class Answerer:
                 #: the same return value.
                 key = str(act.get("ts") or deadline)
                 before_deferred = _deferred_count(decider)
+                #: WHETHER THE ENGINE'S ANSWER WAS THE ONE WRITTEN IS READ FROM
+                #: THE DECIDER'S OWN `consumed` COUNTER, for `_deferred_count`'s
+                #: reason above and not as a second derivation: `verdict`
+                #: returns the LIVE verdict unchanged on every path that did not
+                #: consume (the knob off, no utterance, a blind read, a failure,
+                #: an answer under the floor), so a comparison of the two
+                #: strings cannot tell "the engine agreed" from "the engine was
+                #: never asked".
+                before_consumed = int(getattr(decider, "consumed", 0) or 0)
                 try:
                     verdict = decider.verdict(
                         act, live_verdict=verdict,
@@ -542,7 +753,7 @@ class Answerer:
                             #: HELD, and no row is written this tick: the row
                             #: is still written exactly once per act.
                             self._deferred_asks[key] = asks
-                            held.append((deadline, act, posterior))
+                            held.append(entry)
                             continue
                         #: THE BOUND. The service has had its chances; the
                         #: live verdict is the honest answer and the giving up
@@ -555,6 +766,56 @@ class Answerer:
                     elif self._deferred_asks.pop(key, None):
                         #: The answer arrived on a later tick and was used.
                         self.verdict_deferred += 1
+                if int(getattr(decider, "consumed", 0) or 0) > before_consumed:
+                    verdict_by = rows.OUTCOME_BY_DECIDER
+            #: **BRIEF 326 CLAUSE 3: A VOICE TURN OF HIS INSIDE THE WINDOW IS
+            #: POSITIVE, WHATEVER THE ATTENTIVE LEVEL SAYS.** Design 3.8's
+            #: answered moment is the lived one: a person who REPLIED answered,
+            #: and scoring that negative because the roster's level read False
+            #: at the window's close -- he looked at his screen while speaking
+            #: -- teaches the posterior the opposite of what happened.
+            #:
+            #: **IT IS THE LEVEL THIS REPLACES AND NEVER 158 D2**, which is why
+            #: it is below the decider's block and not above it. The brief's
+            #: clause names the level ("regardless of the attentive level") and
+            #: says D2 is untouched; and pre-empting D2 here would not soften it
+            #: but KILL it, because the one case D2 writes a row at all is an
+            #: utterance in the act's window -- the same read, so every row it
+            #: would ever write is a row this branch would have taken first.
+            #: An engine answer consumed above its own floor is a verdict ABOUT
+            #: that reply and strictly better informed than "there was one".
+            #:
+            #: **AND IT IS ASKED FOR A SPOKEN ACT ONLY, WHICH IS A NARROWING
+            #: THE EXISTING SUITE FORCED AND NOT A SOFTENING.** Asked for every
+            #: row, this reds `test_social_decide_response.py`'s
+            #: `test_A_DECIDER_THAT_RAISES_LEAVES_THE_WRITERS_CLASS_UNTOUCHED`:
+            #: that arm seeds a turn of his AND an inattentive level on a rung-2
+            #: act and asserts NEGATIVE, so a reply branch over frames would
+            #: have flipped a landed 158 D2 expectation -- and brief 326's
+            #: clause 4 says in two places that nothing but the row count moves
+            #: for rungs 0 to 3 ("rung 0 and 2 rows are byte-identical to before
+            #: except the two new fields"). The arm is EVIDENCE and this code is
+            #: what moved.
+            #:
+            #: It is also the right line on the merits. 3.8's answered moment is
+            #: a reply to something the robot SAID; for a glance the robot said
+            #: nothing, and a turn of his in the four seconds after one is not
+            #: an answer to it -- it is him talking, which is what an
+            #: `ambient_gate` opening is made of. This module's own header is
+            #: explicit for that case: "OUTCOMES ARE SCORED ON THE LEVEL, never
+            #: the edge."
+            #:
+            #: ASKED EVEN WHERE THE LEVEL ALREADY READS POSITIVE, deliberately:
+            #: a short-circuit there would make `verdict_by: reply` appear only
+            #: on the rows where the two DISAGREED, and a census of "how many
+            #: outcomes a reply decided" would read the disagreements and call
+            #: them the population.
+            if (entry.window_from == rows.OUTCOME_FROM_SPEECH_END
+                    and verdict_by == rows.OUTCOME_BY_LEVEL
+                    and self._replied_in(entry)):
+                verdict = rows.OUTCOME_POSITIVE
+                verdict_by = rows.OUTCOME_BY_REPLY
+                self.verdict_by_reply += 1
             row = outcome_row(
                 ts=_iso(self._wall()), act=act.get("why") or "", kind=act["kind"],
                 rung=act["rung"], who=who, verdict=verdict,
@@ -564,7 +825,11 @@ class Answerer:
                 #: registered, not a row fetched back out of the ledger, so this
                 #: is a field read off an object in hand and not a join. `""`
                 #: for every act with no agenda item behind it.
-                origin=str(act.get("origin") or ""))
+                origin=str(act.get("origin") or ""),
+                #: BRIEF 326: both read off the entry, which is the one place
+                #: that knows which instant the window opened at and which
+                #: decider spoke for this row.
+                window_from=entry.window_from, verdict_by=verdict_by)
             self._append(row)
             self.outcomes += 1
             written.append(row)
@@ -573,6 +838,49 @@ class Answerer:
         #: the deadline's and not this loop's.
         self._pending.extend(held)
         return written
+
+    def _replied_in(self, entry: _Waiting) -> bool:
+        """BRIEF 326: did a voice turn of HIS land inside this window?
+
+        **THE POPULATION IS THE RULE'S AND THE READER IS THE ONE THAT EXISTS.**
+        `decide.first_utterance_in_window` is already the tree's reader of this
+        exact question -- `session_id` plus `role='user'` plus
+        `source IN ('voice','web')` off `row_keys.HIS_TURN_SOURCES`, with the
+        window applied in Python because this store's `ts` is ISO text and three
+        different SQL bounds against it have each cost a wrong answer. Spelling
+        it again here would be a second population for one question, which is
+        the fault that module's own docstring was written about.
+
+        **IT RETURNS THE DENOMINATOR AND THE ZERO IS READ WITH IT.** `""` from
+        "he said nothing" and `""` from "this read is blind" are the same value
+        and mean opposite things: a blind read is NOT a silent window, so it
+        falls through to the level exactly as the pre-326 code did.
+
+        **THE SESSION IS THE ANSWERER'S**, which owns it (`app.py` passes
+        `cfg.session_id`), for the reason the response decider gives at its own
+        read: a second copy would be a second source of truth for the one field
+        that decides whose turns are counted, and an unfiltered population is
+        this repository's oldest fault. With no session id this returns False --
+        a box that cannot say whose turn it is does not get to call it a reply.
+        """
+        if not self._session_id or not entry.from_ts:
+            return False
+        try:
+            from .decide import first_utterance_in_window
+
+            utterance, seen = first_utterance_in_window(
+                self._store, session_id=self._session_id,
+                after_ts=entry.from_ts, window_s=rows.OUTCOME_WINDOW_S)
+        except Exception:  # noqa: BLE001 - an unreadable store is not a reply
+            log.warning("bid: the window's turns could not be read", exc_info=True)
+            return False
+        #: `bool(seen)` IS BELT AND BRACE AND THE SWEEP SAYS SO: a non-empty
+        #: utterance implies a non-zero denominator, so dropping it changes no
+        #: answer (mutation M15 found no arm). It stays because the pair is the
+        #: convincing-zero rule written down at the one place a zero here would
+        #: reach a posterior, and a later reader of that function's contract
+        #: should find both halves asked.
+        return bool(seen) and bool(utterance)
 
     # ---- the seams ---------------------------------------------------
 
@@ -682,7 +990,17 @@ class Answerer:
     def describe(self) -> dict[str, Any]:
         return {"acts": self.acts, "delivered": self.delivered,
                 "declined": self.declined, "outcomes": self.outcomes,
-                "pending": len(self._pending), "plainer": self.plainer}
+                "pending": len(self._pending), "plainer": self.plainer,
+                #: BRIEF 326: the raise's own four. `awaiting` non-zero is a
+                #: remark being spoken right now; `abandoned` non-zero is a run
+                #: whose speech never ended, and `opened` at zero over a day
+                #: with raises is an unwired edge -- which is the one fault a
+                #: deferred registration can have and which no row would show.
+                "awaiting": len(self._awaiting),
+                "speech_end_opened": self.speech_end_opened,
+                "speech_end_withdrawn": self.speech_end_withdrawn,
+                "speech_end_abandoned": self.speech_end_abandoned,
+                "verdict_by_reply": self.verdict_by_reply}
 
 
 __all__ = [

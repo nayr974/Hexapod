@@ -500,6 +500,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
         except Exception:  # noqa: BLE001 - a row never costs the act
             log.warning("perform: the act row failed", exc_info=True)
+        #: **BRIEF 326: THE RAISE IS REGISTERED FOR AN OUTCOME, HERE, FROM THE
+        #: ONE PLACE THIS MODULE WRITES ITS ACT ROW.**
+        _register_outcome(answerer, row, run_id=said.get("run_id"))
         return {"performed": spoke, "reason": said.get("reason") or "", "rung": rung,
                 "act": row, "words": said}
     finally:
@@ -567,6 +570,55 @@ async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
         return {"performed": False, "reason": str(got.get("admission") or "no_run"),
                 "rung": rung, "pass": dict(got)}
     return {"performed": True, "reason": "", "rung": rung, "pass": dict(got)}
+
+
+def _register_outcome(answerer: Any, row: Mapping[str, Any], *,
+                      run_id: Any) -> bool:
+    """BRIEF 326: put the DELIVERED raise on the outcome window. Never raises.
+
+    **THE PREDICATE IS THE ROW'S OWN `delivered`, NOT A SECOND READING OF THE
+    SAME FACT.** `spoke` is in scope at the call site and would have done the
+    same thing today; the row's field is preferred because the row is what
+    claims the act was delivered, so a registration taken off it cannot
+    disagree with the record of what it registered. And it is checked here
+    rather than at the call site so the "nothing is registered" arms -- refused,
+    `stay_silent`, `instead`, `overlong`, `capped`, every E2 refusal -- are one
+    returned False and not seven call sites to keep in step.
+
+    **MEASURED AGAINST THE ROWS THE LIVE PATH ACTUALLY WRITES, NOT AGAINST A
+    FIXTURE** (brief 325's near-miss: `value_asked is not None` exempted every
+    item because `from_row` set the field on every row). On gx10-1's store,
+    2026-10-30, 3,055 act rows at rung 4 or 5: 294 carry `delivered: true` and
+    2,761 do not, so the field is a discriminator here and not a constant. And
+    `parts` is non-empty on 294 of those 294 and on only 56 of the 2,761, so
+    the run id this defers on is never missing on the population that reaches
+    this function. Rung 5 is 0 of 3,055: nothing asks for it
+    (`candidates.Candidate.lowest_rung`'s own note).
+
+    **A DELIVERED RAISE WITH NO RUN ID IS NOT REGISTERED AND IS LOGGED.** It
+    cannot be: the window has to open at the END of the speech and the run is
+    the only key the falling edge carries. Registering it on the act's own
+    instant would score the remark four seconds into its own twenty, which is
+    the fault clause 2 exists to remove -- so the honest answer is no row and a
+    line in the log, not a row measured against the wrong window.
+    """
+    if answerer is None or not hasattr(answerer, "register"):
+        return False
+    if row.get("delivered") is not True:
+        return False
+    rid = str(run_id or "")
+    if not rid:
+        log.warning("perform: a delivered raise carried no run id; its outcome "
+                    "window cannot open at the speech's end and it is not scored")
+        return False
+    try:
+        answerer.register(dict(row), posterior=rows.POSTERIOR_INITIATED,
+                          run_id=rid)
+    except Exception:  # noqa: BLE001 - a missing outcome never costs the act
+        log.warning("perform: the raise could not be registered for an outcome",
+                    exc_info=True)
+        return False
+    return True
 
 
 def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,

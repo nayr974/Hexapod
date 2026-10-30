@@ -3151,7 +3151,24 @@ class Brain:
 
     def _addressing_speech_ended(self, reason: str,
                                  run_id: str | None = None) -> str | None:
-        """The robot's audio stopped. Re-stamps the window's base (260)."""
+        """The robot's audio stopped. Re-stamps the window's base (260).
+
+        **AND SINCE BRIEF 326 IT ALSO OPENS THE RAISE'S OUTCOME WINDOW.** The
+        two consumers are one edge and they are bound in one place for the
+        reason `_bind_speech_edges` is a method at all: a second
+        `bind_speech_ended` would silently replace the first, since
+        `SpeakingWriter` keeps ONE callback in `self._ended`. So the answerer is
+        told here, FIRST and inside its own guard -- a social layer that is not
+        built (`BRAIN_SOCIAL_ANSWER` off) is a no-op, and a raise's lost window
+        must never cost 260 its base.
+        """
+        answerer = getattr(self, "social_answerer", None)
+        if answerer is not None:
+            try:
+                answerer.note_speech_end(run_id, reason=reason)
+            except Exception:  # noqa: BLE001 - never costs 260 its base
+                log.warning("social: the raise's outcome window did not open "
+                            "at the speech's end", exc_info=True)
         if self.gates is None:
             return None
         return self.gates.note_speech_ended(reason, run_id)

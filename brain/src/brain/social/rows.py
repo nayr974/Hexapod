@@ -1221,7 +1221,62 @@ OUTCOME_KEYS = frozenset({
     #: absence, and present on every row because a key that appears only
     #: sometimes is a parser surprise.
     "origin",
+    #: BRIEF 326: **WHICH INSTANT THE WINDOW OPENED AT**, one of
+    #: `OUTCOME_WINDOW_FROMS`. A glance's window opens at the act, because the
+    #: act IS the frame and it is over the moment it is sent. A REMARK's does
+    #: not: `OUTCOME_WINDOW_S` is 4 s and a remark runs twenty, so a window
+    #: opened at the act would score the robot's own talking as the answer.
+    #: The field is on every row, not only the remark's, for the key-that-
+    #: appears-sometimes reason one paragraph up -- and because the two
+    #: populations are only comparable if a reader can tell which is which.
+    "window_from",
+    #: BRIEF 326: **WHICH OF THE THREE DECIDED THIS VERDICT**, one of
+    #: `OUTCOME_VERDICT_BYS`. Before 326 there were two (the level, and the
+    #: response decider above the floor) and the row named neither, so a
+    #: census could not tell an engine verdict from a roster reading. 326 adds
+    #: the third and the strongest -- a voice turn of HIS inside the window --
+    #: and the field is what keeps the three legible rather than pooled.
+    "verdict_by",
 })
+
+#: BRIEF 326: **THE TWO INSTANTS A WINDOW CAN OPEN AT.** Spelled as constants
+#: and validated in `outcome_row`, in the same discipline as `OUTCOME_VERDICTS`
+#: and `POSTERIORS`: a free string here would be two spellings of one fact the
+#: first time a second caller appears.
+OUTCOME_FROM_ACT = "act"
+OUTCOME_FROM_SPEECH_END = "speech_end"
+OUTCOME_WINDOW_FROMS: tuple[str, ...] = (OUTCOME_FROM_ACT, OUTCOME_FROM_SPEECH_END)
+
+#: BRIEF 326: **THE THREE DECIDERS OF A VERDICT, IN PRECEDENCE ORDER.** A reply
+#: beats the level and beats the engine: design 3.8's answered moment is the
+#: lived one, and a person who ANSWERED cannot be scored negative because the
+#: roster's attentive level happened to read False at the window's close (he
+#: looked at his screen while replying). `level` is `verdict_for`, unchanged
+#: since 141. `decider` is 158 D2's answer, used only where it was used before
+#: -- consumed above its own floor.
+OUTCOME_BY_REPLY = "reply"
+OUTCOME_BY_LEVEL = "level"
+OUTCOME_BY_DECIDER = "decider"
+OUTCOME_VERDICT_BYS: tuple[str, ...] = (OUTCOME_BY_REPLY, OUTCOME_BY_LEVEL,
+                                        OUTCOME_BY_DECIDER)
+
+#: BRIEF 326: **HOW LONG A REGISTRATION WAITS FOR ITS RUN'S SPEECH TO END
+#: BEFORE IT IS ABANDONED.** A remark's window opens at the falling edge of the
+#: robot's own speech, and there are runs that never produce one: measured on
+#: gx10-1's live store 2026-10-30, 13 of 294 delivered rung-4 acts have
+#: `turns.speech_outcome = 'silent'` and 3 have none at all -- a run whose words
+#: were admitted and whose audio never opened, so `SpeakingWriter.note` never
+#: changed and no edge fired. Without a horizon those 5.4% would sit on the
+#: awaiting map for the life of the process.
+#:
+#: **180 s, AND THE MARGIN IS THE MEASURED ONE.** The longest reply measured on
+#: either box is 137.31 s of wall clock from the turn row to `audio.end`
+#: (`bench/21/partB/12-turn-rows.txt` turn 2898, quoted by
+#: `mind/residents.py`'s own speech-mark horizon), so this abandons nothing that
+#: was still being spoken. It is a LEAK BOUND and never a verdict: an abandoned
+#: registration writes no outcome row, because "the audio never happened" is not
+#: evidence about how he received it.
+AWAIT_SPEECH_END_S = 180.0
 #: How long after a delivered act its outcome is read, on the LEVEL.
 OUTCOME_WINDOW_S = 4.0
 
@@ -1465,6 +1520,14 @@ __all__ = [
     "OUTCOME_POSITIVE",
     "OUTCOME_VERDICTS",
     "OUTCOME_WINDOW_S",
+    "OUTCOME_WINDOW_FROMS",
+    "OUTCOME_FROM_ACT",
+    "OUTCOME_FROM_SPEECH_END",
+    "OUTCOME_BY_REPLY",
+    "OUTCOME_BY_LEVEL",
+    "OUTCOME_BY_DECIDER",
+    "OUTCOME_VERDICT_BYS",
+    "AWAIT_SPEECH_END_S",
     "POSTERIORS",
     "POSTERIOR_ANSWERED",
     "POSTERIOR_INITIATED",

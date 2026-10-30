@@ -257,14 +257,18 @@ def test_the_outcome_goes_to_the_ANSWERED_posterior_and_never_a_pooled_one(store
     with pytest.raises(ValueError):
         bid_mod.outcome_row(ts="t", act="a", kind=rows.ACT_GLANCE, rung=0,
                             who=None, verdict="good", level=None, window_s=4.0,
-                            posterior=rows.POSTERIOR_ANSWERED)
+                            posterior=rows.POSTERIOR_ANSWERED,
+                            window_from=rows.OUTCOME_FROM_ACT,
+                            verdict_by=rows.OUTCOME_BY_LEVEL)
     #: TASK 141 commit 2 made the posterior a required PARAMETER (it was the
     #: literal ANSWERED on every row, so the initiated posterior could not have
     #: had one). A bad kind is refused like a bad verdict, and there is no default.
     with pytest.raises(ValueError):
         bid_mod.outcome_row(ts="t", act="a", kind=rows.ACT_GLANCE, rung=0,
                             who=None, verdict=rows.OUTCOME_POSITIVE, level=None,
-                            window_s=4.0, posterior="pooled")
+                            window_s=4.0, posterior="pooled",
+                            window_from=rows.OUTCOME_FROM_ACT,
+                            verdict_by=rows.OUTCOME_BY_LEVEL)
     with pytest.raises(TypeError):
         bid_mod.outcome_row(ts="t", act="a", kind=rows.ACT_GLANCE, rung=0,
                             who=None, verdict=rows.OUTCOME_POSITIVE, level=None,

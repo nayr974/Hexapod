@@ -52,6 +52,9 @@ class _Answerer:
         #: TASK 156 (b): the double RECORDS the new keyword rather than merely
         #: tolerating it, so a test can assert what production passed.
         self.conversations: list = []
+        #: BRIEF 326: the raises registered for an outcome, with the run whose
+        #: speech will open their window.
+        self.registered: list = []
 
     def answer(self, opening, *, speaking=False, episode_s=None,
                in_conversation=False):
@@ -63,6 +66,23 @@ class _Answerer:
                  in_conversation=False):
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
+
+    def register(self, act, *, posterior, run_id=None):
+        """**AND `register` IS THE THIRD METHOD THIS GUARD HAS CAUGHT.** Brief
+        326 gave `perform._words` an `answerer.register(...)` call -- the
+        registration of a delivered raise for an outcome -- and the AST read in
+        `test_the_ANSWERER_DOUBLE_carries_every_method_the_TASK_CALLS_ON_IT`
+        found it in `perform.py` on the first receipt, with this double lacking
+        it. The guard is the thing working, not a failure to be routed around.
+
+        RECORDED AND NOT MERELY TOLERATED, for `answer`'s stated reason: a
+        double that accepted the call and remembered nothing could not tell "the
+        registration happened" from "the registration was dropped", which is the
+        one fact 326 adds. And both keywords are MIRRORED rather than absorbed
+        by a `**kw`.
+        """
+        self.registered.append({"act": dict(act), "posterior": posterior,
+                                "run_id": run_id})
 
     def score(self, *, attentive=None, decider=None):
         """TASK 141 commit 2 gave the tick a `score` call and this double lacked it.

@@ -189,7 +189,8 @@ def test_OUTCOME_KEYS_EQUALS_WHAT_THE_WRITER_EMITS(store):
     direct = bid_mod.outcome_row(
         ts="2026-10-30T11:00:00.000Z", act="gate", kind=rows.ACT_GLANCE, rung=0,
         who=None, verdict=rows.OUTCOME_NEUTRAL, level=None,
-        window_s=rows.OUTCOME_WINDOW_S, posterior=rows.POSTERIOR_ANSWERED)
+        window_s=rows.OUTCOME_WINDOW_S, posterior=rows.POSTERIOR_ANSWERED,
+        window_from=rows.OUTCOME_FROM_ACT, verdict_by=rows.OUTCOME_BY_LEVEL)
     assert set(raise_row) == set(direct) == rows.OUTCOME_KEYS
     assert direct["origin"] == ""
 
