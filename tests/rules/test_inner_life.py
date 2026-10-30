@@ -221,6 +221,12 @@ def test_A_NEW_OBJECT_IS_NO_LONGER_A_TRIGGER(store):
 def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it():
     """Brief 189 step 0: the trigger set EQUALS the three.
 
+    **FOUR SINCE TASK 311**, and the name of this test is kept: what it pins is
+    the EQUALITY and the order, not the cardinality, and renaming it would lose
+    the link to brief 189 step 0 that put it here. `expectation` sits second --
+    a deviation or a surprise is about this room and this hour, so it outranks
+    the briefing's outside world and not a conversation that just ended.
+
     Equality, not `scene_change not in TRIGGERS`: a containment check passes on
     a tuple that has lost `briefing` as readily as on the right one, and the
     priority order is itself the contract (what just happened in the room
@@ -230,7 +236,8 @@ def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it():
     carry the spelling and a census of past passes needs it -- so this asserts
     the two things separately: the name exists, and it is not in the set.
     """
-    assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_BRIEFING, il.TRIGGER_QUIET)
+    assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_EXPECTATION,
+                           il.TRIGGER_BRIEFING, il.TRIGGER_QUIET)
     assert il.TRIGGER_SCENE == "scene_change", "the spelling is kept for the census"
     assert il.TRIGGER_SCENE not in il.TRIGGERS
 

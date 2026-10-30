@@ -37,6 +37,7 @@ from mind.agenda import (
     VALUE_BY_ORIGIN,
 )
 
+from mind import expectation as expectation_mod
 from mind import loom as loom_mod
 from mind import reverie as reverie_mod
 
@@ -84,7 +85,7 @@ def _item_origins() -> dict[str, set[str]]:
                 if (rel, where) in REHYDRATORS:
                     continue
                 site = f"{rel}:{node.lineno}"
-                value = _origin_of(node)
+                value = _origin_of(node, rel)
                 if value is None:
                     unresolved.append(site)
                     continue
@@ -96,16 +97,28 @@ def _item_origins() -> dict[str, set[str]]:
     return resolved
 
 
-def _origin_of(node: ast.Call) -> str | None:
+#: `origin=<NAME>` sites whose constant this test resolves BY IMPORT, keyed by
+#: the file that writes them. Keyed by file and not by bare name because the
+#: whole point of this walk is that a name means nothing without the thing it
+#: belongs to -- the `origin=`-in-four-files lesson in this module's docstring,
+#: applied to the resolver itself. TASK 311 added the second entry.
+NAMED_ORIGINS: dict[tuple[str, str], str] = {
+    ("brain/mind_loop/inner_life.py", "SOURCE"): INNER_LIFE_SOURCE,
+    ("mind/expectation.py", "ORIGIN"): expectation_mod.ORIGIN,
+}
+
+
+def _origin_of(node: ast.Call, rel: str = "") -> str | None:
     """The `origin=` keyword's VALUE, by literal or by import."""
     for kw in node.keywords:
         if kw.arg != "origin":
             continue
         if isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, str):
             return kw.value.value
-        #: `origin=SOURCE` -- a module constant, read by import.
-        if isinstance(kw.value, ast.Name) and kw.value.id == "SOURCE":
-            return INNER_LIFE_SOURCE
+        #: `origin=SOURCE`, `origin=ORIGIN` -- a module constant in a file this
+        #: test can name, read by import and never by reading its literal.
+        if isinstance(kw.value, ast.Name) and (rel, kw.value.id) in NAMED_ORIGINS:
+            return NAMED_ORIGINS[(rel, kw.value.id)]
         #: `origin=spec.name` -- the loom/reverie Spec, both read by import.
         #: Resolved to BOTH, because one site serves two faculties and a test
         #: that resolved it to one would declare half a population.
@@ -195,6 +208,11 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         "inner_life": ["brain/mind_loop/inner_life.py"],
         "loom|reverie": ["mind/loom.py"],
         "ritual": ["mind/rituals.py"],
+        #: TASK 311, and it is the ONE origin with TWO sites in one file: a
+        #: ripened deviation and a fresh surprise are different readings and
+        #: different moments, so they are built separately and the count
+        #: below says 2 on purpose.
+        "expectation": ["mind/expectation.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -204,7 +222,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     #: count first").
     assert {o: len(ss) for o, ss in found.items()} == {
         "becoming": 1, "intention": 1, "inner_life": 1,
-        "loom|reverie": 1, "ritual": 1}, found
+        "loom|reverie": 1, "ritual": 1, "expectation": 2}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".

@@ -818,6 +818,13 @@ def _trigger_words() -> dict[str, str]:
         _iv.TRIGGER_ENDED: "conversation ended",
         _iv.TRIGGER_BRIEFING: "the briefing filled",
         _iv.TRIGGER_QUIET: "a quiet stretch",
+        #: TASK 311. One word for both readings behind the trigger, because
+        #: the trigger is one: a ripened rhythm deviation and a fresh
+        #: prediction surprise are the same event to this faculty -- the day
+        #: not going the way it expected. The pass's own frame says WHICH; a
+        #: console line that guessed between them from the trigger spelling
+        #: alone would be naming a distinction the row does not carry.
+        _iv.TRIGGER_EXPECTATION: "the day went differently than expected",
         #: DISABLED since RYAN-DECISIONS 75 and kept because the HISTORY
         #: carries it: 50 of the 76 passes on gx10-1 (2026-10-16) were armed
         #: by it, and they are the ones his conversation view will show most

@@ -100,8 +100,21 @@ VALUE_ALONE_UNREACHABLE: set[str] = set()
 #: "213 added a source" -- it is "an undeclared origin is invisible to every
 #: instrument built over the declarations", which is the undeclared-origin fault one
 #: level up from where 2b found it.
-NEEDS_PRESSURE = {"agenda:becoming", "agenda:inner_life", "agenda:loom",
-                  "agenda:reverie"}
+#: **`agenda:expectation` ARRIVES 2026-10-30 (task 311), AND IT ARRIVES AS A
+#: FIFTH MEMBER RATHER THAN AS A SURPRISE.** The sixth agenda writer is priced
+#: 5.0, level with `loom`, and every agenda origin at or below `ritual`'s 9.0
+#: is in this set: rung 4's floor is what none of them clears on a first
+#: offering. So expectation needing pressure is the table agreeing with its own
+#: ordering, not a scale nobody checked -- and the thing this line pins is that
+#: it needs pressure and is still REACHABLE (it is absent from
+#: `VALUE_ALONE_UNREACHABLE`, which stays empty, so a deviation the robot keeps
+#: being refused does eventually get raised rather than never).
+#:
+#: It is listed explicitly and not matched by a prefix, for 213's reason one
+#: line up: a source that can only be seen because somebody declared it is a
+#: source an instrument built over the declarations can read.
+NEEDS_PRESSURE = {"agenda:becoming", "agenda:expectation", "agenda:inner_life",
+                  "agenda:loom", "agenda:reverie"}
 
 
 

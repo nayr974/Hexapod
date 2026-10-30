@@ -409,6 +409,25 @@ class MindConfig:
     activities: bool = True
     activities_music: bool = True
 
+    #: **TASK 311: `BRAIN_MIND_EXPECTATION`, AND IT IS ON BY DEFAULT.**
+    #: `personality.md` 2.4's pair -- rhythm's ripened deviations and
+    #: prediction's fresh surprise -- reaching the inner life (the
+    #: `expectation` trigger and its frame line) and the agenda (the sixth
+    #: writer, `mind/expectation.py`). ONE knob for both halves, because 2.4
+    #: names one behaviour with two consumers and two knobs would let the box
+    #: sit in a state the design does not describe.
+    #:
+    #: ON because the two producers have been ticking with no consumer since
+    #: they were written (section 14's row read "both tick; neither reaches a
+    #: consumer"), so the knob's whole purpose is the way BACK: off, rhythm
+    #: and predict keep writing their rows exactly as they do today and
+    #: nothing reads them, which is the pre-311 robot.
+    #:
+    #: `flag` below IS the allowlist form (1/true/yes/on), never `app._flag`,
+    #: which is a DENYLIST where a typo turns a knob on -- `rest_circadian`
+    #: above states the rule and the reason.
+    expectation: bool = True
+
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
         import os
@@ -452,6 +471,7 @@ class MindConfig:
             activities=flag("BRAIN_MIND_ACTIVITIES", cls.activities),
             activities_music=flag("BRAIN_MIND_ACTIVITIES_MUSIC",
                                   cls.activities_music),
+            expectation=flag("BRAIN_MIND_EXPECTATION", cls.expectation),
         )
 
 
@@ -1569,6 +1589,16 @@ class MindLoop:
                            if self.activities_task is not None else
                            {"enabled": False,
                             "music_enabled": self.config.activities_music}),
+            #: TASK 311: **THE KNOB, ON THE SURFACE THAT IS READ FROM THE
+            #: RUNNING CHILD.** CLAUDE.md's evidence rule: "a knob's state is
+            #: read from the running child (`/health`, environ), never a
+            #: brief or a default". `BRAIN_MIND_EXPECTATION` is absent from
+            #: the brain child's environ when it takes the code default, so
+            #: without this line the only way to establish what the robot is
+            #: running is to re-run `from_env` by hand -- which is exactly the
+            #: position task 100 D was written against for the reflective set.
+            #: One field, because it is one knob with two consumers.
+            "expectation": {"enabled": self.config.expectation},
             "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
@@ -1782,14 +1812,38 @@ class MindLoop:
         failures into its row), so a half-written faculty costs one origin's items
         and not the agenda.
         """
-        from mind import agenda, becoming, intentions, loom, reverie, rituals
+        from mind import (
+            agenda,
+            becoming,
+            expectation,
+            intentions,
+            loom,
+            reverie,
+            rituals,
+        )
 
         from ..row_keys import HIS_TURN_SOURCES
 
         now = self.now()
+        #: **TASK 311: THE SIXTH WRITER, AND THE KNOB IS SPENT BY LEAVING IT
+        #: OUT.** `personality.md` 2.4: rhythm's deviations and prediction's
+        #: surprise "feed the agenda (6) and the inner life (4)". Off, the
+        #: tuple is the five it was and `mind/expectation.py` is never called,
+        #: which is the pre-311 agenda exactly -- rather than a writer that
+        #: runs and returns nothing, which would read as a faculty with no
+        #: items instead of a faculty that is off.
+        #: The SIX are named in one literal and the knob SUBTRACTS, rather
+        #: than the tuple being assembled from a condition: the set of
+        #: faculties the agenda collects from is a fact about this tree that a
+        #: reader (and `tests/rules/test_expectation_reaches_the_mind.py`,
+        #: by AST) should be able to read off one line.
+        writers: tuple[Any, ...] = (rituals, intentions, becoming, loom,
+                                    reverie, expectation)
+        if not self.config.expectation:
+            writers = tuple(w for w in writers if w is not expectation)
         return await asyncio.to_thread(
             agenda.collect, self.store, now=now,
-            writers=(rituals, intentions, becoming, loom, reverie),
+            writers=writers,
             #: TASK 310 step 3: **WHOSE TURN COUNTS AS AN ANSWER, HANDED DOWN.**
             #: `agenda.collect` runs the cooling's response watcher, which asks
             #: whether a turn of HIS landed in the window after a raise.

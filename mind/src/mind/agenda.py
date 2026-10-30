@@ -144,6 +144,18 @@ SHELF_LIFE_S: dict[str, float] = {
     #: cannot import `brain/`. Held equal by a test that imports both, the same
     #: bargain `brain/row_keys.py` and `perception/row_keys.py` strike.
     "inner_life": 6 * 3600.0,
+    #: TASK 311: HALF AN HOUR, AND IT IS NOT AN ARM'S TTL. 310 gave loom and
+    #: reverie their arm's life because those faculties HAVE arms and the
+    #: shorter shelf was expiring the item under a still-live one. Expectation
+    #: arms nothing: a deviation is a level `rhythm.tick` rewrites every minute
+    #: while the day departs from the baseline, and a surprise is fresh for
+    #: `predict.SURPRISE_FRESH_S` (360 s). So the quantity is "still current
+    #: enough to raise", and 1800 s is longer than that freshness and than
+    #: `collect`'s ten-minute cadence on purpose -- an item is never swept
+    #: between the ticks that could raise it. `mind/expectation.py`'s module
+    #: docstring carries the whole reasoning; it coincides with `spool`'s 1800
+    #: and the two numbers mean different things.
+    "expectation": 1800.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
@@ -171,6 +183,15 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: moves. A value that is right by fallback is a value nobody chose, and the
     #: largest live bucket on the agenda (6 of 15) was taking one.
     "inner_life": 4.0,
+    #: TASK 311: FIVE, BETWEEN LOOM AND BECOMING, and the ordering rule above
+    #: is what places it: the spread is "by WHOSE want it is". A deviation or a
+    #: surprise is the robot's own reading of the day -- more than a drifting
+    #: reverie (4) and level with a realisation about the lived record (5),
+    #: below becoming's sense of what it is turning into (6), and far below
+    #: anything of HIS. Equal to loom's by declaration, as `inner_life` is
+    #: equal to reverie's: both are the robot noticing something about what it
+    #: has observed, and nothing here distinguishes them.
+    "expectation": 5.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

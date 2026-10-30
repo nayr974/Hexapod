@@ -108,6 +108,18 @@ MOMENT_SOURCES = (SOURCE, f"{SOURCE}_reflect", f"{SOURCE}_remember", f"{SOURCE}_
 TRIGGER_ENDED = "conversation_ended"
 TRIGGER_BRIEFING = "briefing"
 TRIGGER_QUIET = "quiet_pressure"
+#: **TASK 311: EXPECTATION, THE FOURTH THING THAT CAN ARM A PASS.**
+#: `personality.md` 2.4: rhythm's ripened deviations and prediction's fresh
+#: surprise "feed the agenda (6) and the inner life (4), never speech
+#: directly". This is the inner-life half; `mind/expectation.py` is the
+#: agenda's.
+#:
+#: ONE TRIGGER FOR BOTH SOURCES, not two. A deviation and a surprise are the
+#: same event to this faculty -- what the robot expected did not happen -- and
+#: two trigger names would be two refractories, two priority slots and two
+#: cursor keys for one kind of thinking, with no question either could answer
+#: that this one cannot (the pass's row carries which reading was set).
+TRIGGER_EXPECTATION = "expectation"
 #: **THE CAP'S OWN NAME, BECAUSE IT WAS BORROWING THE QUIET TRIGGER'S** (197).
 #: `_cap_cleared` filed its row as `Trigger(TRIGGER_QUIET, "the cap cleared")`,
 #: so the trigger-by-why cross-tab was 1:1 over all 33 rows --
@@ -162,7 +174,15 @@ TRIGGER_SCENE = "scene_change"
 #: The order is the PRIORITY order when two are due in one tick, and it is
 #: deliberate: what just happened in the room outranks what it read, which
 #: outranks having nothing to do.
-TRIGGERS = (TRIGGER_ENDED, TRIGGER_BRIEFING, TRIGGER_QUIET)
+#:
+#: **TASK 311 PUTS EXPECTATION SECOND**, between the room and the briefing, and
+#: the existing sentence is what places it. A deviation or a surprise is about
+#: THIS room and this hour -- somebody here who usually is not, the music gone
+#: quiet, a forecast of the next quarter hour that was wrong -- so it outranks
+#: the briefing, which is the outside world arriving on a feed. It does not
+#: outrank a conversation that just ended, because that is a thing that
+#: happened WITH somebody and this is a thing the robot noticed by itself.
+TRIGGERS = (TRIGGER_ENDED, TRIGGER_EXPECTATION, TRIGGER_BRIEFING, TRIGGER_QUIET)
 
 #: How often the tick asks whether a trigger is due. Not a cadence for passes:
 #: six passes an hour is the cap and the triggers are what spend it.
@@ -294,7 +314,35 @@ def _moments() -> str:
     return ", ".join(MOMENTS)
 
 
-def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False) -> str:
+def expectation_lines(readings: Readings | None) -> str:
+    """TASK 311: what the robot expected and what surprised it, in words.
+
+    `personality.md` 2.4's pair, as the two lines the brief specifies. Empty
+    when neither reading is set, which is what keeps `frame()` byte-identical
+    to `FRAME` for every other trigger and for every quiet pass.
+
+    **THE PROBABILITY IS THE FORECASTER'S OWN NUMBER AND IS PRINTED AS ONE.**
+    "you gave it 0.04" is the whole point of surfacing a surprise rather than
+    a stream of guesses (2.4): the model is being shown that it was confident
+    and wrong, not merely that something happened. A surprise whose `p` the
+    row did not carry says so rather than printing a zero -- the
+    zero-that-means-absent family, declared.
+    """
+    if readings is None:
+        return ""
+    out: list[str] = []
+    if readings.rhythm_deviation is not None:
+        out.append("what you expected and did not get: "
+                   f"{readings.rhythm_deviation.text}")
+    if readings.surprise is not None:
+        s = readings.surprise
+        odds = "no probability on the row" if s.p is None else f"{s.p:.2f}"
+        out.append(f"what surprised you: {s.event} at {s.at}, you gave it {odds}")
+    return "\n".join(out)
+
+
+def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
+          readings: Readings | None = None) -> str:
     """The pass's frame, built around the budget it actually has.
 
     **ONE BUILDER, NOT TWO TEXTS** (task 258). The budget became two numbers
@@ -335,7 +383,7 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False) -> st
             "something up unless you did it this turn. At most "
             f"{max_tool_calls} tool calls.\n"
         )
-    return (
+    text = (
         "You are the robot's inner life: the thinking it does between "
         "conversations, for itself. Nobody is waiting and nobody will hear "
         "this. You cannot speak and you cannot move -- what you want to say "
@@ -387,6 +435,13 @@ def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False) -> st
         "([EMOTION:...], [LOOK:...]) belong to a turn somebody hears and never to "
         "a pass."
     )
+    #: TASK 311: THE EXPECTATION LINES, APPENDED AND NEVER INTERPOLATED. They
+    #: are readings about this instant and the text above is the faculty's
+    #: standing instructions; keeping them at the end means `frame()` with no
+    #: readings is byte-identical to what every caller got before this task,
+    #: which is what `FRAME` below is and what the existing frame tests pin.
+    lines = expectation_lines(readings)
+    return f"{text}\n\n{lines}" if lines else text
 
 
 #: The voice-adjacent frame, DERIVED from the builder above and not a second
@@ -395,6 +450,40 @@ FRAME = frame()
 
 
 # --------------------------------------------------------------- the readings
+
+
+@dataclass(frozen=True)
+class Deviation:
+    """TASK 311: one RIPENED entry off `mind.rhythm_now`, as a reading.
+
+    A frozen record and not the raw dict, for `Readings`' own reason: the
+    readings are compared, defaulted and built by hand in every trigger
+    fixture, and a `dict` field would make `Readings` unhashable and its
+    equality depend on a mapping nobody declared. Three fields, which is the
+    whole of what `rhythm.ripen` writes per entry.
+    """
+
+    kind: str
+    text: str
+    #: The ripening clock, carried BY KIND across cells (`rhythm.ripen`, rule
+    #: 157). It is the EDGE: a new occurrence of a kind gets a new
+    #: `first_seen`, and the same occurrence keeps its one while the row is
+    #: rewritten every minute.
+    first_seen: float
+
+
+@dataclass(frozen=True)
+class Surprise:
+    """TASK 311: the consumable's fresh surprise, as a reading.
+
+    `predict.consumable` writes `{event, ts, at, p}` and all four are here:
+    `ts` is the edge, `at` and `p` are what the frame says to the model.
+    """
+
+    event: str
+    ts: float
+    at: str = ""
+    p: float | None = None
 
 
 @dataclass(frozen=True)
@@ -438,6 +527,16 @@ class Readings:
     scene_speaking: bool | None = None
     scene_onset_busy: bool | None = None
     scene_since_turn_s: float | None = None
+    #: **TASK 311: THE TWO EXPECTATION READINGS**, 2.4's pair, and `None` on
+    #: each means "there is none", never a zero and never an empty deviation.
+    #:
+    #: `rhythm_deviation` is the NEWEST ripened entry and not the list: the
+    #: trigger is an edge and the frame carries one line, so a list here would
+    #: be a quantity with two readers disagreeing about which element they
+    #: meant. The agenda's writer (`mind/expectation.py`) takes them ALL,
+    #: because an item per deviation is what 2.4 asks of that half.
+    rhythm_deviation: Deviation | None = None
+    surprise: Surprise | None = None
 
 
 @dataclass(frozen=True)
@@ -504,7 +603,50 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
         seen["briefing_at"] = r.briefing_at
         changed = True
 
+    #: **TASK 311: THE EXPECTATION EDGES, AND BOTH ARE VALUE EDGES.**
+    #:
+    #: A ripened deviation is a LEVEL on a row `rhythm.tick` rewrites every
+    #: minute -- the entry sits there for as long as the day departs from the
+    #: baseline -- so "the row has one" would fire all morning, which is the
+    #: defect this function's own docstring records the scene's `ended` paying
+    #: live on 2026-10-15. What changes only when the EVENT happens is the
+    #: pair `(kind, first_seen)`: `rhythm.ripen` carries `first_seen` forward
+    #: by kind across cells, so a new occurrence of a kind gets a new one and
+    #: a persisting occurrence keeps its own. The surprise's `(event, ts)` is
+    #: the same shape, and the consumable rewrites that row every run.
+    #:
+    #: COMPARED WITH `!=` AND NOT `<`, which is where this differs from the
+    #: briefing above. `briefing_at` is a monotone stamp; these are pairs, and
+    #: a kind that goes away and comes back is a NEW deviation whose
+    #: `first_seen` is later but whose stamp string need not sort after the
+    #: one that replaced it in between. Inequality is the honest test for "not
+    #: the one I have already armed".
+    #:
+    #: ONE `armed` KEY FOR BOTH, so a deviation and a surprise in one tick are
+    #: one pass about one thing. The `seen` keys are separate, or a surprise
+    #: would spend the deviation's edge and the next deviation would be lost.
+    for key, stamp in (("deviation", _deviation_stamp(r.rhythm_deviation)),
+                       ("surprise", _surprise_stamp(r.surprise))):
+        if stamp and str(seen.get(key) or "") != stamp:
+            armed[TRIGGER_EXPECTATION] = stamp
+            seen[key] = stamp
+            changed = True
+
     return ({"levels": levels, "armed": armed, "seen": seen}, changed)
+
+
+def _deviation_stamp(deviation: Deviation | None) -> str:
+    """`(kind, first_seen)` as one comparable string, or "" for none."""
+    if deviation is None:
+        return ""
+    return f"{deviation.kind}@{deviation.first_seen:.3f}"
+
+
+def _surprise_stamp(surprise: Surprise | None) -> str:
+    """`(event, ts)` as one comparable string, or "" for none."""
+    if surprise is None:
+        return ""
+    return f"{surprise.event}@{surprise.ts:.3f}"
 
 
 def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigger | None:
@@ -538,6 +680,19 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
     #: -- the key is not swept, because sweeping it would lose the record of
     #: what the faculty was doing -- and this function must not fire on it,
     #: which is what `test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE` drives.
+    #: TASK 311. The OBSERVATION is the turn's text and carries no reading:
+    #: what the robot expected and what surprised it reach the model through
+    #: the FRAME (`_frame_for`), in the system position, which is where every
+    #: other per-pass context goes -- the 214 conversation block's own rule,
+    #: and the reason is that the user position is persisted as a turn.
+    if armed.get(TRIGGER_EXPECTATION):
+        return Trigger(
+            TRIGGER_EXPECTATION,
+            "the day departed from what it expected",
+            "Something did not go the way you expected. Think about what you "
+            "expected, what happened instead, and whether it is worth "
+            "returning to later.",
+        )
     if armed.get(TRIGGER_BRIEFING):
         return Trigger(
             TRIGGER_BRIEFING,
@@ -612,8 +767,23 @@ def research_budget(r: Readings) -> bool:
     return r.since_his_turn_s is None or r.since_his_turn_s >= HIS_TURN_FADE_S
 
 
-def take_readings(store: Any, now: float, *, scene_key: str = "social.scene") -> Readings:
-    """The four sources, read in one call. Never raises."""
+def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
+                  expectation: bool = True) -> Readings:
+    """The sources, read in one call. Never raises.
+
+    **TASK 311: `expectation` IS THE KNOB, AND IT IS SPENT HERE RATHER THAN IN
+    THREE PLACES.** `BRAIN_MIND_EXPECTATION` off must stop the trigger arming
+    AND stop the frame carrying a line; both hang off the two readings below,
+    so leaving them `None` turns the whole half off at one seam. A second
+    guard in `choose_trigger` and a third in `_frame_for` would be two more
+    things to keep in step with this one, and the off path would be the one
+    nobody drives.
+
+    Default True because the knob's default is ON (`MindConfig.expectation`),
+    and because a double built in a test that predates the field must get the
+    live behaviour rather than a silent off -- `_budget`'s `getattr` idiom,
+    stated for the same reason.
+    """
     scene = _state(store, scene_key) or {}
     #: **`ended` IS INSIDE `conversation`, NOT AT THE TOP LEVEL**
     #: (`scene.scene_row` puts `conversation_block`'s dict there). The first
@@ -637,7 +807,70 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene") ->
         briefing_at=str(summary.get("fetched_at") or summary.get("at") or ""),
         restless=_float(levels.get("restless")) or 0.0,
         since_his_turn_s=since_his_turn_s(store, now=now),
+        rhythm_deviation=_newest_deviation(store) if expectation else None,
+        surprise=_fresh_surprise(store, now) if expectation else None,
     )
+
+
+def _newest_deviation(store: Any) -> Deviation | None:
+    """The newest RIPENED deviation on `mind.rhythm_now`, or None.
+
+    **THE KEY IS `rhythm.NOW_STATE` AND THE LIST IS `deviations`, BOTH TAKEN
+    BY SYMBOL.** Task 218's finding on this very row is what makes that a rule
+    rather than a style: rhythm itself had been BLIND since it was written
+    because a reader asked the mind's prefixed `read_state` for a row nothing
+    writes, and `ledger source='rhythm'` held zero rows all time. A key typed
+    here would be the same fault in the consumer.
+
+    `deviations` and never `deviations_raw`: the ripening (600 s by kind, rule
+    157) is rhythm's own confidence gate, and an unripe entry is a reading the
+    comparator has not stood behind yet.
+    """
+    from mind.rhythm import NOW_STATE
+
+    row = _state(store, NOW_STATE, prefixed=True) or {}
+    entries = row.get("deviations")
+    if not isinstance(entries, (list, tuple)):
+        return None
+    best: Deviation | None = None
+    for entry in entries:
+        if not isinstance(entry, dict) or not entry.get("kind") or not entry.get("text"):
+            continue
+        first = _float(entry.get("first_seen"))
+        if first is None:
+            continue
+        if best is None or first > best.first_seen:
+            best = Deviation(kind=str(entry["kind"]), text=str(entry["text"]),
+                             first_seen=first)
+    return best
+
+
+def _fresh_surprise(store: Any, now: float) -> Surprise | None:
+    """The consumable's surprise if it is STILL fresh, or None.
+
+    **THE FRESHNESS IS RE-CHECKED AGAINST `now`.** `predict.consumable`
+    applies `SURPRISE_FRESH_S` when it writes, but what it writes is a state
+    row that stands until the next run -- a surprise that was six minutes old
+    when it was published is half an hour old on the same row later, and a
+    reader that trusted the writer's gate would arm a pass on an event the
+    forecaster had already stopped offering. The bound is predict's constant,
+    imported and never typed; `mind/expectation.py` re-checks it the same way
+    for the agenda half, and the two readers share the one constant.
+    """
+    from mind.predict import STATE as PREDICT_STATE
+    from mind.predict import SURPRISE_FRESH_S
+
+    consumable = (_state(store, PREDICT_STATE, prefixed=True) or {}).get("consumable")
+    if not isinstance(consumable, dict):
+        return None
+    row = consumable.get("surprise")
+    if not isinstance(row, dict) or not row.get("event"):
+        return None
+    ts = _float(row.get("ts"))
+    if ts is None or now - ts > SURPRISE_FRESH_S:
+        return None
+    return Surprise(event=str(row["event"]), ts=ts, at=str(row.get("at") or ""),
+                    p=_float(row.get("p")))
 
 
 def since_his_turn_s(store: Any, *, now: float) -> float | None:
@@ -1185,7 +1418,7 @@ class InnerLife:
         """
         now = self.now()
         store = self.store
-        readings = take_readings(store, now)
+        readings = take_readings(store, now, expectation=self._expectation())
         cursor = read_state(store, STATE) or {}
         before = cursor
         cursor, changed = arm(readings, cursor, now=now)
@@ -1198,11 +1431,17 @@ class InnerLife:
                 "changed": changed, "armed_row": noted}
 
     async def _pass(self, trigger: Trigger, *, now: float,
-                    research: bool = False) -> dict[str, Any]:
+                    research: bool = False,
+                    readings: Readings | None = None) -> dict[str, Any]:
         import asyncio
 
         max_calls, timeout_s = self._budget(research)
-        turn = self.turn(trigger, research=research, max_tool_calls=max_calls)
+        #: TASK 311: the tick's own readings travel to the frame. Taken once
+        #: per tick and threaded, never re-read here: a second read would be
+        #: a frame describing a deviation that arrived after the trigger fired
+        #: -- the two-spellings fault on the one surface the model acts on.
+        turn = self.turn(trigger, research=research, max_tool_calls=max_calls,
+                         readings=readings)
         started = time.monotonic()
         run_id, admission = await self.mind.engine.submit(turn)
         if run_id is None:
@@ -1305,7 +1544,7 @@ class InnerLife:
         #: cannot act must still be REMEMBERED, or the edge is lost the moment
         #: the scene flag goes false again. An engine outage must not cost the
         #: faculty the events that happened during it.
-        readings = take_readings(store, at)
+        readings = take_readings(store, at, expectation=self._expectation())
         cursor = read_state(store, STATE) or {}
         before = cursor
         cursor, changed = arm(readings, cursor, now=at)
@@ -1340,7 +1579,8 @@ class InnerLife:
             return {"trigger": trigger.kind, "declined": DECLINE_NO_TURN_OF_HIS,
                     "discharged": False}
         return await self._pass(trigger, now=at,
-                                research=research_budget(readings))
+                                research=research_budget(readings),
+                                readings=readings)
 
     def _his_turn_in_the_conversation(self, now: float) -> bool:
         """Does the exchange a pass would be handed hold a turn OF HIS?
@@ -1369,6 +1609,21 @@ class InnerLife:
             return True
         return any(deliver.is_his_turn(row) for _at, row in span)
 
+    def _expectation(self) -> bool:
+        """TASK 311: `BRAIN_MIND_EXPECTATION`, as the config resolved it.
+
+        `getattr` with the live default behind it, which is this file's
+        existing idiom for `mind.config` (`_budget`, `proposer_session`): the
+        faculty is constructed with doubles in tests and a double that
+        predates this field must get the knob's real default rather than a
+        silent off. The knob is READ HERE OR IT IS NOT READ AT ALL -- a field
+        declared on `MindConfig` and never consulted is the shape CLAUDE.md
+        names twice, and brief 255's whole finding was a number with no
+        reader.
+        """
+        return bool(getattr(getattr(self.mind, "config", None),
+                            "expectation", True))
+
     def _budget(self, research: bool) -> tuple[int, float]:
         """`(tool calls, seconds)` for this pass, config first. Task 258.
 
@@ -1395,7 +1650,8 @@ class InnerLife:
         return calls, seconds
 
     def turn(self, trigger: Trigger, *, research: bool = False,
-             max_tool_calls: int | None = None) -> Any:
+             max_tool_calls: int | None = None,
+             readings: Readings | None = None) -> Any:
         """The pass's turn: the robot's own session, the full tool list.
 
         `read_only=True` is what 177 turned into a WALL at execution: the pass
@@ -1431,15 +1687,17 @@ class InnerLife:
             #: ONLY THIS TRIGGER. A quiet or briefing pass is not about what was
             #: said and gets `FRAME` alone.
             system_context=self._frame_for(
-                trigger, research=research, max_tool_calls=max_tool_calls),
+                trigger, research=research, max_tool_calls=max_tool_calls,
+                readings=readings),
             read_only=True,
             wire_priority=AMBIENT_PRIORITY,
         )
 
     def _frame_for(self, trigger: Trigger, *, research: bool = False,
-                   max_tool_calls: int | None = None) -> str:
+                   max_tool_calls: int | None = None,
+                   readings: Readings | None = None) -> str:
         """The frame for this budget, plus the conversation when the trigger
-        is about one.
+        is about one, plus the expectation lines when it is about those.
 
         **THE BUDGET REACHES THE MODEL THROUGH THE FRAME AND NOWHERE ELSE**,
         so it is built here from the same boolean that chose the timeout
@@ -1449,7 +1707,15 @@ class InnerLife:
         """
         if max_tool_calls is None:
             max_tool_calls = self._budget(research)[0]
-        text = frame(max_tool_calls, research=research)
+        #: TASK 311: **ONLY THE EXPECTATION PASS IS HANDED THE LINES**, which
+        #: is the sentence one block down applied to the second trigger that
+        #: has per-pass context. A quiet or briefing pass is not about what
+        #: the robot expected and gets `FRAME` alone; the readings are passed
+        #: in from the tick that took them rather than read again here, so the
+        #: frame cannot describe a deviation the trigger did not fire on.
+        text = frame(max_tool_calls, research=research,
+                     readings=readings if trigger.kind == TRIGGER_EXPECTATION
+                     else None)
         if trigger.kind != TRIGGER_ENDED:
             return text
         try:
@@ -1628,9 +1894,13 @@ __all__ = [
     "SOURCE",
     "STATE",
     "TRIGGERS",
+    "TRIGGER_EXPECTATION",
+    "Deviation",
     "InnerLife",
     "Readings",
+    "Surprise",
     "Trigger",
+    "expectation_lines",
     "apply_effects",
     "since_his_turn_s",
     "choose_trigger",
