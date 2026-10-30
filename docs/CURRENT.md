@@ -107,6 +107,12 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  330 (432df4fb, gx10-2, 2026-10-30 17:26Z; decision 128): the pass ends in one THOUGHT line,
+  kept as `gist` on the pass row and `state.mind.inner_life.last_thought`; the
+  prompt's tail renders it once as a thought of its own, not said aloud, when
+  newer than the session's last assistant turn and under 2 h (a session with no
+  turn yet shows it); never a `turns` row on HIS session (the pass's own
+  `reachy-iv` rows stand, ruled on gx10-2's finding); `BRAIN_CONTEXT_LAST_THOUGHT=1`.
   323 (7384c92ee, gx10-2, 2026-10-30 16:04Z; tools only, nothing to publish on the robot): a
   FULL receipt reads the engine's presence before arming and takes the outage
   only where it is (`engine=skipped` / `0` / non-zero, three states); the skipped
@@ -164,9 +170,8 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 330: the last thought, in one line, in the next prompt (decision 128: the pass
-   ends in a THOUGHT line; shown once in the tail as a thought of its own, not
-   said aloud; never a turn row).
+1. 332: replay and the hypothesis ledger run (4.3's two BUILT-OFF faculties default
+   ON under decision 83, driven end to end on fixtures first; Ryan may veto).
 
 ## Open on Ryan
 
@@ -179,6 +184,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   exits; harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
+- VETO WINDOW (decision 83's authority, 2026-10-30 17:26Z): brief 332 flips `mind_replay` and
+  `mind_belief` to default ON; they have never run; each is a Tier A call on its
+  own refractory (600 s and 900 s). A word from you turns either off (`=0`).
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.
