@@ -25,8 +25,8 @@
 #       a pure docs-only push with no receipt at all: the OUTGOING span must itself be
 #       docs-only with no read dependency.
 #
-#   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO> [<owns>...]"   (209; 251)
-#   tools/push_gate.sh --hold-line "<tree> <due ISO> [<owns>...]"          (280 step 1)
+#   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO> [<window ref>] [<owns>...]"   (209; 251; 312)
+#   tools/push_gate.sh --hold-line "<tree> <due ISO> [<window ref>] [<owns>...]"          (280 step 1; 312)
 #       the line the ARMING box sends, printed from the one place the release
 #       condition is worded: "released on this box's push, or at <due> if none",
 #       with the green-against-green tiebreak under it. A due time is an upper
@@ -570,11 +570,12 @@ owns_here() {
 hold_line() {
   local spec="${1:-}" tree due owns win=""
   test -n "$spec" || {
-    say "usage: $0 --hold-line \"<tree> <due ISO> [<owns>...]\""; exit 2; }
+    say "usage: $0 --hold-line \"<tree> <due ISO> [<window ref>] [<owns>...]\""; exit 2; }
   read -r tree due owns <<<"$spec"
   test -n "$tree" && test -n "$due" || {
     say "REFUSING: --hold-line wants two fields, <tree> <due ISO>, and may carry"
-    say "  a third: the OWNS list. Got: $spec"
+    say "  two more, in this order: the WINDOW REF (recognised by its $TAKE_PREFIX/"
+    say "  prefix, never by position) and the OWNS list. Got: $spec"
     exit 2; }
   #: 312 (b): THE WINDOW REF TRAVELS ON THE LINE, so the recording box can
   #: check the record against origin instead of holding it on a due time
@@ -664,7 +665,7 @@ hold_window_live() {
 
 hold_write() {
   local spec="${1:-}" tree mode due owns due_at win
-  test -n "$spec" || { say "usage: $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\""; exit 2; }
+  test -n "$spec" || { say "usage: $0 --hold-from \"<tree> <mode> <due ISO> [<window ref>] [<owns>...]\""; exit 2; }
   #: FOUR READS, AND THE LAST TAKES THE REMAINDER OF THE LINE. The OWNS list is free
   #: text with spaces and commas in it ("gx10-2: the decision service, STT, TTS"), so
   #: it is the TAIL and never a fixed word count. The three-variable form this
@@ -674,7 +675,9 @@ hold_write() {
   read -r tree mode due owns <<<"$spec"
   test -n "$tree" && test -n "$mode" && test -n "$due" || {
     say "REFUSING: --hold-from wants three fields, <tree> <mode> <due ISO>, and may carry"
-    say "  a fourth: the OWNS list, the box and what it serves. Got: $spec"
+    say "  two more, in this order: the WINDOW REF (recognised by its $TAKE_PREFIX/"
+    say "  prefix, never by position) and the OWNS list, the box and what it"
+    say "  serves. Got: $spec"
     exit 2; }
   #: 312 (b): AND IT MAY CARRY THE WINDOW REF, between the due and the owns
   #: list, recognised by its prefix. Sniffed and not counted, for the reason
@@ -1594,6 +1597,66 @@ union_mode() {
   esac
 }
 
+#: ======== THE IMPORT SITE: ONE IMPLEMENTATION, TWO CALLERS, THE CALLER'S CODE
+#:
+#: `make test` is `$(UV) run pytest` and sets no `PYTHONPATH`, so from a WORKTREE the
+#: live venv's editable `.pth` ABSOLUTE paths win: the run collects THIS tree's tests
+#: and executes them against the MAIN checkout's code. **"My change is broken" and "my
+#: tests never met my change" are the same red**, and only this reading tells them
+#: apart -- and the loud failure is not the danger. The danger is a span whose imports
+#: resolve in BOTH trees, which goes GREEN about the wrong tree and pushes.
+#:
+#: **WHY THIS FUNCTION EXISTS AND IS NOT A SECOND COPY.** `tools/four_gates.sh` states
+#: the principle at its own import-site check: it ASSERTS AND DOES NOT REPAIR, because
+#: setting PYTHONPATH there "would change what every gate runs, which is a bigger claim
+#: than a receipt should make on its own authority; the repair belongs in the caller
+#: that chose the worktree". Both callers here ARE that caller -- each chose the tree,
+#: each invokes `make` itself with no caller between -- so each exports the four src
+#: dirs AND then asks this function whether the export actually took. An export
+#: trusted silently is the pre-312-follow-up `--land`: two guards printed, the
+#: deciding one absent, and a landing that tested another tree.
+#:
+#: The union route had this check and `--land` needed it; the wrong repair is a second
+#: copy with its own counts and its own wording, which is the very defect this
+#: follow-up is about (`tests/test_push_gate.py::test_312f_THE_IMPORT_SITE_PROBE_HAS_
+#: ONE_IMPLEMENTATION_AND_TWO_CALLERS` pins the count). `four_gates.sh` keeps its own
+#: because it is a RECEIPT and asserts WITHOUT repairing; factoring across the two
+#: files would move a receipt's refusal into the push gate, a wider span than this
+#: follow-up has, and is said so in its DONE rather than left unsaid.
+#:
+#: **THE EXIT CODE IS THE CALLER'S ARGUMENT** and not a constant here, because the two
+#: refusals are branched on by the other box's agents and they are two remedies: 13
+#: says a union push would have certified another tree (retake the receipt), 18 says a
+#: `--land` would have TESTED another tree (the shell the land ran from is wrong).
+#:
+#: **AND IT PRINTS ITS DENOMINATOR.** A `grep -qv` over the printed lines passes when
+#: FEWER LINES ARE PRINTED THAN THERE ARE PACKAGES -- two of four, both inside, reads
+#: clean (gx10-1, 2026-10-16, measured under the GNU grep a receipt actually gets).
+#: FOUR AND NOT THREE: a brief on 2026-10-02 named three src dirs and `mind` resolved
+#: to the live tree.
+imports_resolve_inside() {
+  local label="$1" venv="$2" src="$3" code="$4" where inside examined
+  where=$(PYTHONPATH="$src" UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 \
+    "$venv/bin/python" -c 'import brain, perception, mind, body
+for m in (brain, perception, mind, body):
+    print(m.__name__, m.__file__)' 2>&1)
+  printf '%s\n' "$where" | sed "s|^|  ${label^^}-IMPORTS |"
+  examined=$(printf '%s\n' "$where" | grep -c "^[a-z]* /" || true)
+  inside=$(printf '%s\n' "$where" | grep -c "^[a-z]* $REPO/" || true)
+  say "$label imports: $inside of $examined resolved inside the tree, 4 expected"
+  if [ "$examined" -ne 4 ] || [ "$inside" -ne 4 ]; then
+    say "REFUSING: the $label's imports did not all resolve inside the tree"
+    say "  being pushed ($inside inside, $examined examined, 4 expected), so it"
+    say "  would have run this tree's tests against other code -- or looked at"
+    say "  less than it claimed. The caller exports PYTHONPATH over this tree's"
+    say "  four src dirs (brain, perception, mind, body) and runs again."
+    say "  Tree $REPO, interpreter $venv/bin/python."
+    say "  Four and not three: a brief on 2026-10-02 named three src dirs and"
+    say "  \`mind\` resolved to the live tree."
+    exit "$code"
+  fi
+}
+
 #: `union_lint <code|docs>`: a CODE push's union follows the mode (193 step 4);
 #: a DOCS-ONLY push with no receipt does not, and that distinction is the whole
 #: of the argument. **THE FIRST VERSION PUT THE MODE CHECK INSIDE THIS FUNCTION
@@ -1664,31 +1727,10 @@ union_lint() {
     #: **AND THE IMPORT IS ASSERTED, because PYTHONPATH alone can still lose.**
     #: The rule is the worktree rule's second half: a run sets the path AND
     #: asserts `<package>.__file__` resolves inside the tree before its first
-    #: verdict is believed.
-    local where
-    where=$(PYTHONPATH="$src" UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 \
-      "$venv/bin/python" -c 'import brain, perception, mind, body
-for m in (brain, perception, mind, body):
-    print(m.__name__, m.__file__)' 2>&1)
-    printf '%s\n' "$where" | sed 's/^/  UNION-IMPORTS /'
-    #: **THE DENOMINATOR, because a `grep -qv` over the printed lines passes
-    #: when FEWER LINES ARE PRINTED THAN THERE ARE PACKAGES** -- two of four,
-    #: both inside, reads clean (gx10-1, 2026-10-16, measured under the GNU
-    #: grep a receipt actually gets). A check that cannot say how much it
-    #: looked at is the fault this repo has paid for in seven instruments; it
-    #: is not excused by being a small one.
-    local inside examined
-    examined=$(printf '%s\n' "$where" | grep -c "^[a-z]* /" || true)
-    inside=$(printf '%s\n' "$where" | grep -c "^[a-z]* $REPO/" || true)
-    say "union imports: $inside of $examined resolved inside the tree, 4 expected"
-    if [ "$examined" -ne 4 ] || [ "$inside" -ne 4 ]; then
-      say "REFUSING: the union test's imports did not all resolve inside the tree"
-      say "  being pushed ($inside inside, $examined examined, 4 expected), so it"
-      say "  would have run this tree's tests against other code -- or looked at"
-      say "  less than it claimed. Four and not three: a brief on 2026-10-02"
-      say "  named three src dirs and \`mind\` resolved to the live tree."
-      exit 13
-    fi
+    #: verdict is believed. ONE implementation, above, called here and by
+    #: `--land` with ITS OWN exit code -- 13 here, because this route's remedy
+    #: is "retake the receipt" and the land's is "fix the shell you ran from".
+    imports_resolve_inside union "$venv" "$src" 13
     #: THE OUTPUT IS KEPT. It was `tail -5` to stdout and nowhere else, so a red
     #: union test's 23 failures and 217 errors were UNRECOVERABLE -- gx10-1 had
     #: to reproduce the condition by hand to read them.
@@ -1924,7 +1966,8 @@ land_mode() {
 }
 
 do_land() {
-  local mode venv out rc head
+  local mode venv src out rc head
+  local -a guards
   assert_clean
   mode=$(land_mode)
   say "mode     $mode   (asked of $RECEIPT_MODE_TOOL; the mode is the classifier's)"
@@ -1945,15 +1988,48 @@ do_land() {
   say "  $TAKE_PREFIX/ ref, no announcement, no .precheck marker, and neither"
   say "  receipt script is called (decision 122, 2026-10-29 23:57Z)."
   venv=$(live_venv)
-  say "guards   UV_PROJECT_ENVIRONMENT=$venv UV_NO_SYNC=1 (derived from --git-common-dir)"
+  #: **PYTHONPATH OVER THIS TREE'S FOUR SRC DIRS, OR `make test` TESTS THE LIVE
+  #: TREE.** The 312 landing exported the two uv guards and not this one, and
+  #: printed a guards line naming the two -- so a bare `--land` from a worktree
+  #: ran the worktree's tests against `~/repos/Hexapod`: measured on 317,
+  #: 2026-10-30, 12 collection errors on imports that exist only in the
+  #: worktree. The loud failure was not the danger; a span whose imports
+  #: resolve in BOTH trees goes green about the wrong one and pushes.
+  #:
+  #: The form is `tools/nightly_receipt.sh`'s, in its order, and FOUR AND NOT
+  #: THREE: a brief on 2026-10-02 named three src dirs and `mind` resolved to
+  #: the live tree.
+  src="$REPO/brain/src:$REPO/perception/src:$REPO/mind/src:$REPO/body/src"
+  #: **THE GUARDS LINE IS THE SET, NOT A SENTENCE ABOUT IT** (defect 3, and it
+  #: is not cosmetic). The pre-fix line named two of three, which reads as "the
+  #: environment is handled" -- a statement about the enforcement that is not
+  #: itself enforced, and that is how the missing PYTHONPATH survived a
+  #: landing. So the array below is printed AND passed to `env`: one object,
+  #: and a line that cannot under-report what the gates got.
+  #: `tests/test_push_gate.py::test_312f_THE_GUARDS_LINE_IS_THE_SET_THE_GATES_
+  #: ACTUALLY_GET` reads it back out of `make`'s own environment.
+  guards=( "UV_PROJECT_ENVIRONMENT=$venv" "UV_NO_SYNC=1" "PYTHONPATH=$src" )
+  say "guards   ${guards[*]}"
+  say "         (UV_* derived from --git-common-dir, PYTHONPATH from the tree root;"
+  say "          this line IS the set handed to every gate below, not a note about it)"
+  #: **AND THE EXPORT IS ASSERTED BEFORE THE FIRST GATE, never trusted.** "The
+  #: variable is set" is a claim about this script; "all four packages resolve
+  #: inside the tree" is a claim about what the gates will import, and only the
+  #: second is the guard. 18 and not 13: `--push-docs-union`'s 13 says a union
+  #: push would have CERTIFIED another tree and is remedied by retaking the
+  #: receipt, this says a land would have TESTED another tree and is remedied
+  #: in the shell it was run from -- and the other box's agents branch on these
+  #: numbers.
+  imports_resolve_inside land "$venv" "$src" 18
   #: EACH GATE ITS OWN CALL WITH ITS EXIT READ ON THE NEXT LINE, never through
   #: a pipe: a `gate | grep && act` tests the grep, and this repo has two
-  #: measured landings that prove it.
-  out=$(UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make lint 2>&1)
+  #: measured landings that prove it. `env "${guards[@]}"` and not a hand-typed
+  #: prefix per gate: the prefix is where the third guard went missing once.
+  out=$(env "${guards[@]}" make lint 2>&1)
   rc=$?
   printf '%s\n' "$out"
   test "$rc" -eq 0 || { say "REFUSING: make lint is RED (exit $rc)"; exit 7; }
-  out=$(UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test 2>&1)
+  out=$(env "${guards[@]}" make test 2>&1)
   rc=$?
   printf '%s\n' "$out"
   test "$rc" -eq 0 || { say "REFUSING: make test is RED (exit $rc)"; exit 10; }
@@ -2051,8 +2127,8 @@ case "${1:-}" in
   --restamp-window)   shift; restamp_window "${1:-}" "${2:-}" ;;
   *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
      say "       $0 --land     (312: lint, test, push when the classifier says LIGHT; 17 on FULL)"
-     say "       $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\" | --hold-done | --hold-show | --takes"
-     say "       $0 --hold-line \"<tree> <due ISO> [<owns>...]\"   (280; the line the arming box sends)"
+     say "       $0 --hold-from \"<tree> <mode> <due ISO> [<window ref>] [<owns>...]\" | --hold-done | --hold-show | --takes"
+     say "       $0 --hold-line \"<tree> <due ISO> [<window ref>] [<owns>...]\"   (280; the line the arming box sends)"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"
      say "       $0 --restamp-window <ref> <expiry epoch>   (240 (b); a GREEN receipt holds origin for its push)"
      exit 2 ;;

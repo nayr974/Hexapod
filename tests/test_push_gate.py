@@ -740,15 +740,33 @@ def test_THE_GUARDS_ARE_DERIVED_AND_BOTH_ARE_NAMED():
     #: merely contain the string would count the sentence about the gate as a
     #: second gate -- the pool-for-a-population fault this clause's own
     #: comment is about, one landing later.
+    #: **AND A GUARD CARRIED BY AN ARRAY IS STILL A GUARD** (the 312 follow-up,
+    #: 2026-10-30). `do_land` now builds its guards ONCE, prints that set, and
+    #: hands the same set to `env` -- because a hand-typed prefix per gate is
+    #: exactly where the third guard went missing, and a printed line that is
+    #: not the set it names is how it stayed missing through a landing. So the
+    #: subject is "an invocation that carries the guards", by either spelling,
+    #: and the DERIVED form is read back out of `make`'s own environment by
+    #: `test_312f_THE_GUARDS_LINE_IS_THE_SET_THE_GATES_ACTUALLY_GET`.
     invocations = [ln for ln in code
-                   if "make lint" in ln and "UV_PROJECT_ENVIRONMENT=" in ln]
+                   if "make lint" in ln
+                   and ("UV_PROJECT_ENVIRONMENT=" in ln or 'env "${guards[@]}"' in ln)]
     assert len(invocations) == 2, (
         "the union route and 312's LIGHT land are the two invocations; a third "
         "is a new gate nobody declared, and zero means this check has no subject",
         invocations)
-    assert ">/dev/null" not in invocations[0], invocations[0]
-    assert "UV_PROJECT_ENVIRONMENT=" in invocations[0], invocations[0]
-    assert "UV_NO_SYNC=1" in invocations[0], invocations[0]
+    for inv in invocations:
+        assert ">/dev/null" not in inv, inv
+    #: The union route's own prefix, named here because it is the one that is
+    #: still spelled inline.
+    union = [ln for ln in invocations if "UV_PROJECT_ENVIRONMENT=" in ln]
+    assert len(union) == 1, union
+    assert "UV_NO_SYNC=1" in union[0], union[0]
+    #: And the land's array carries all three names, in the one place it is built.
+    built = [ln for ln in code if ln.strip().startswith("guards=(")]
+    assert len(built) == 1, built
+    for name in ("UV_PROJECT_ENVIRONMENT=", "UV_NO_SYNC=1", "PYTHONPATH="):
+        assert name in built[0], (name, built[0])
 
 
 def test_A_DOCS_ONLY_PUSH_DOES_NOT_RUN_THE_UNION_TEST(tmp_path):
@@ -807,13 +825,33 @@ def test_THE_UNION_TEST_EXPORTS_PYTHONPATH_OVER_THE_TREE_BEING_PUSHED():
         assert f"$REPO/{pkg}/src" in block, pkg
 
 
+def probe_block() -> str:
+    """The import-site check's ONE implementation, by name.
+
+    It read `split("union test N/A")[1]` -- the text after the union route's
+    own marker -- until the 312 follow-up gave `--land` the same check and the
+    two callers reached one function. Reading it by FUNCTION NAME rather than
+    by file position is the point: a check that lives in one place is read from
+    that place, and a split on a marker would have gone on passing by accident
+    of file order.
+    """
+    src = (REPO / "tools/push_gate.sh").read_text()
+    assert src.count("imports_resolve_inside() {") == 1, "no single owner"
+    return src.split("imports_resolve_inside() {")[1].split(NL + "}" + NL)[0]
+
+
 def test_THE_UNION_TEST_ASSERTS_ITS_IMPORTS_RESOLVE_IN_THE_TREE():
     """PYTHONPATH alone can still lose — the worktree rule's second half is
     that a run asserts `<package>.__file__` before its first verdict is
     believed. A path set and never checked is the same gate, one step later."""
-    block = (REPO / "tools/push_gate.sh").read_text().split("union test N/A")[1]
+    block = probe_block()
     assert "__file__" in block, "the union test does not assert where it imported from"
     assert "did not all resolve inside the tree" in block
+    #: AND THE UNION ROUTE STILL REACHES IT, with its own exit code: a check
+    #: with one owner and no caller guards nothing (the `box_census.sh` shape).
+    after = (REPO / "tools/push_gate.sh").read_text().split("union test N/A")[1]
+    assert 'imports_resolve_inside union "$venv" "$src" 13' in after, (
+        "the union route no longer asks the check")
 
 
 def test_A_RED_UNION_TEST_KEEPS_ITS_OUTPUT():
@@ -842,7 +880,7 @@ def test_THE_UNION_IMPORT_CHECK_HAS_A_DENOMINATOR():
     A check that cannot say how much it looked at is the fault this repo has
     paid for in seven instruments. Being a small check is not an exemption.
     """
-    block = (REPO / "tools/push_gate.sh").read_text().split("union test N/A")[1]
+    block = probe_block()
     assert "4 expected" in block, "the import check has no denominator"
     assert 'examined' in block and 'inside' in block
     #: both halves of the refusal: not-all-inside AND not-all-examined
@@ -1059,12 +1097,19 @@ def test_A_TRACEBACK_FROM_THE_PROBE_REFUSES_AT_13(work):
 #: denominator. Taken from `git show a1466a48:tools/push_gate.sh` and not
 #: retyped from memory: a reverse-apply whose "before" is invented tests a
 #: defect nobody had.
+#:
+#: REINDENTED BY TWO ON 2026-10-30 AND NOT REWRITTEN: the 312 follow-up moved
+#: this check out of `union_lint` into the one function both callers ask, so
+#: the pre-203 lines sit one level shallower. `exit 13` becomes `exit "$code"`
+#: for the same reason -- the caller passes the number now, and the union
+#: route passes 13, so the mutant still exits what the arms below read.
 PRE_DENOMINATOR = (
-    '    if printf \'%s\\n\' "$where" | grep -qv "^[a-z]* $REPO/"; then' + NL
-    + '      say "REFUSING: a package did not resolve inside the tree being pushed;"' + NL
-    + '      say "  the union test would have run this tree\'s tests against other code."' + NL
-    + "      exit 13" + NL
-    + "    fi" + NL
+    '  if printf \'%s\\n\' "$where" | grep -qv "^[a-z]* $REPO/"; then' + NL
+    + '    say "REFUSING: a package did not resolve inside the tree being pushed;"' + NL
+    + '    say "  the union test would have run this tree\'s tests against other code."' + NL
+    + '    exit "$code"' + NL
+    + "  fi" + NL
+    + "}" + NL
 )
 
 
@@ -1077,7 +1122,11 @@ def revert_the_denominator(tmp: pathlib.Path) -> pathlib.Path:
     #: THE ANCHORS ARE ASSERTED UNIQUE BEFORE THE MUTANT IS WRITTEN -- a
     #: harness whose anchor matches twice mutates the wrong site and scores a
     #: hole that is another line's silence (task 134).
-    start, end = "    local inside examined" + NL, "      exit 13" + NL + "    fi" + NL
+    #: THE REGION IS THE FUNCTION'S COUNTING HALF, from the first count to the
+    #: function's own closing brace. What is reverse-applied is 203 step 1 (the
+    #: DENOMINATOR) and never the factoring: a mutant that reverted two changes
+    #: at once would not say which one the arm below measures.
+    start, end = "  examined=", '    exit "$code"' + NL + "  fi" + NL + "}" + NL
     assert text.count(start) == 1, text.count(start)
     assert text.count(end) == 1, text.count(end)
     head, rest = text.split(start, 1)
@@ -1958,10 +2007,34 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         #: red), 8 (push rejected) and 12 (a .venv under the worktree),
         #: because the remedies are the same ones those numbers already mean.
         17: "--land was given a FULL span; the receipt stands",
+        #: 312 FOLLOW-UP, 2026-10-30: `--land` exported PYTHONPATH over the
+        #: worktree's four src dirs and a package still resolved OUTSIDE it,
+        #: so `make test` would have tested another tree. **Its own code and
+        #: NOT 13**, although 13 is the same sentence about the union route:
+        #: the remedies differ, 13 by retaking a receipt and 18 in the shell
+        #: the land was run from, and gx10-1's agents branch on these
+        #: numbers. Added here first, as the docstring instructs.
+        18: "--land's imports did not resolve inside the tree it would push",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
     found.discard(0)
+    #: **AND THE CODES HANDED TO THE ONE VERB THAT EXITS WITH ITS CALLER'S
+    #: NUMBER** (the 312 follow-up, 2026-10-30). The import-site check became
+    #: one implementation with two callers, so its exit code is now an
+    #: ARGUMENT and a `grep` for `exit <n>` stopped seeing 13 and 18 at all --
+    #: the table losing its subject, not the file losing two refusals, and the
+    #: same shape as every instrument in this repo that went quiet when what
+    #: it read moved. So the argument sites are read, and the verb is asserted
+    #: to exit with the number it was given.
+    assert 'exit "$code"' in src, (
+        "the delegating verb no longer exits with its caller's number, so the "
+        "codes read below are not exit codes")
+    passed = re.findall(r'imports_resolve_inside \w+ "\$venv" "\$src" ([0-9]+)', src)
+    assert len(passed) == 2, (
+        "the import-site check has two callers, each with its own declared "
+        "code; this read found another number of them", passed)
+    found |= {int(m) for m in passed}
     assert found == set(declared), (
         "the script's exit codes and this table disagree -- add the new code to the "
         "table with its meaning, and check first that no other refusal already uses "
@@ -3232,6 +3305,13 @@ def test_312_A_LIGHT_DIFF_IS_LINT_TEST_PUSH_AND_NOTHING_ELSE(work, tmp_path, gat
     source would prove none of that: `bash -n` checks the grammar and not the
     argv, which is this file's own header.
     """
+    #: **THE TREE RESOLVES TO ITSELF, PLANTED BEFORE THE SPAN** (the 312
+    #: follow-up): `--land` now asserts its four packages import from inside
+    #: the tree it is about to push, and the fixture is not a checkout, so the
+    #: probe is stubbed the way the union route's arms stub it. Before the
+    #: span, because the assertion below reads the tree id of the span's own
+    #: commit and a later commit would move it.
+    land_probe(work, four_inside(work))
     #: A LIVE hold record, which the FULL routes refuse at 14.
     gate(work, "--hold-from", f"deadbeef FULL {gate_iso(600)} gx10-1: Tier A")
     assert hold_file(work).is_file(), "the fixture did not plant a hold"
@@ -3262,6 +3342,7 @@ def test_312_A_LIGHT_LAND_CALLS_NEITHER_RECEIPT_SCRIPT(work, tmp_path):
     """The brief: it "never calls `tools/window_receipt.sh` or
     `tools/four_gates.sh`". Driven with both of them EXECUTABLE in the fixture
     tree and recording, so a call would leave a line."""
+    land_probe(work, four_inside(work))
     marker = tmp_path / "receipt-scripts-called"
     for name in ("window_receipt.sh", "four_gates.sh"):
         p = work / "tools" / name
@@ -3518,6 +3599,7 @@ def test_312_A_RED_GATE_ON_THE_LIGHT_LAND_DOES_NOT_PUSH(work, tmp_path, red, cod
         + "exit 0" + NL)
     (bindir / "make").chmod(0o755)
 
+    land_probe(work, four_inside(work))
     commit_code(work, "a LIGHT change over a red suite")
     before = git(work, "ls-remote", "origin", "refs/heads/main")
 
@@ -3537,3 +3619,374 @@ def test_312_A_RED_GATE_ON_THE_LIGHT_LAND_DOES_NOT_PUSH(work, tmp_path, red, cod
     assert got.returncode == code, got.stdout
     assert f"make {red} is RED" in got.stdout, got.stdout
     assert git(work, "ls-remote", "origin", "refs/heads/main") == before
+
+
+# ===========================================================================
+# 312 FOLLOW-UP (2026-10-30): THE LAND'S OWN IMPORT SITE, AND THE USAGE
+# STRINGS AS A THIRD UNCHECKED COPY
+# ===========================================================================
+#
+# **THREE DEFECTS 312 INTRODUCED OR LEFT, AND THE FIRST IS THE SERIOUS ONE.**
+# `do_land` exported `UV_PROJECT_ENVIRONMENT` and `UV_NO_SYNC` and NOT
+# `PYTHONPATH`, so a bare `--land` from a worktree ran `make test` against the
+# LIVE TREE: measured on 317 the morning of 2026-10-30, 12 collection errors
+# on imports that exist only in the worktree. **The loud failure is not the
+# danger.** The danger is a span whose imports resolve in BOTH trees, which
+# goes green about the wrong tree and pushes -- `union_lint`'s own paragraph,
+# one route along, and gates191's 23 failures over again.
+#
+# `four_gates.sh` states the principle at its import-site check: it ASSERTS
+# AND DOES NOT REPAIR, because "the repair belongs in the caller that chose
+# the worktree". `--land` IS that caller -- it chose the tree and it invokes
+# `make test` itself, with no other caller between -- so it does BOTH: it
+# exports the four src dirs and it refuses, before its first gate, unless all
+# four packages resolve inside the tree it is about to push.
+#
+# **AND THE ARMS BELOW DRIVE THE BEHAVIOUR, NOT THE VARIABLE.** "The export is
+# present" is a claim about the script; "it refuses to test the wrong tree" is
+# a claim about the route, and only the second is the guard. Every arm here
+# fails on the pre-fix script: the two refusals land and push, and the guards
+# line names two of three.
+
+
+def land_probe(w: pathlib.Path, lines: list[str]) -> None:
+    """The land's import probe, chosen by the arm: `.venv/bin/python` printing `lines`.
+
+    Same mechanism as the union route's arms above (`probe_printing` /
+    `four_inside`), and deliberately the same: the two routes must reach ONE
+    implementation of this check, so one stub drives both. What the probe
+    PRINTS is the only quantity the shapes differ in.
+
+    The `.gitignore` is COMMITTED, and before the span under test: the stub
+    holds a FILE, `do_land` opens with `assert_clean`, and an untracked
+    `.venv/bin/python` would refuse the route several lines above the check
+    this is about -- the wrong refusal, which is `lint_target`'s own lesson.
+    """
+    (w / ".gitignore").write_text(".venv/" + NL + ".union-test.log" + NL)
+    git(w, "add", ".gitignore")
+    git(w, "commit", "-q", "-m", "the stub venv is not part of the tree")
+    probe_printing(w, lines)
+
+
+def guards_named(stdout: str) -> dict[str, str]:
+    """The `guards` line parsed back into the SET OF VARIABLES IT CLAIMS.
+
+    Defect 3 is why this is a parse and not a substring: a guards line naming
+    two of three reads as "the environment is handled", which is a statement
+    about the enforcement that is not itself enforced -- and it is how defect 1
+    stayed invisible through a landing. The arm compares this set against the
+    environment `make` actually received, so the line cannot under-report
+    (defect 1's cover) or over-report (a line that claims a guard nothing set).
+    """
+    for line in stdout.splitlines():
+        if not line.startswith("guards"):
+            continue
+        out: dict[str, str] = {}
+        for tok in line.split()[1:]:
+            if tok.startswith("("):
+                break
+            if "=" in tok:
+                k, v = tok.split("=", 1)
+                out[k] = v
+        return out
+    return {}
+
+
+def land_watching_make(work: pathlib.Path, tmp_path: pathlib.Path,
+                       mode: str = "LIGHT"
+                       ) -> tuple[subprocess.CompletedProcess, pathlib.Path, str]:
+    """`--land` with a `make` that WRITES ITS OWN ENVIRONMENT, one file per target.
+
+    `recbin`'s `make` records its argv, which answers "which gates ran" and
+    cannot answer "what environment did they get" -- the question defect 1 is
+    about. This one answers both.
+    """
+    import os
+
+    bindir = tmp_path / "envbin"
+    bindir.mkdir()
+    log = tmp_path / "envcalls.log"
+    envdir = tmp_path / "makeenv"
+    envdir.mkdir()
+    real_git = shutil.which("git")
+    assert real_git, "no git on PATH"
+    (bindir / "git").write_text(
+        "#!/bin/sh" + NL
+        + 'printf "git %s' + chr(92) + 'n" "$*" >> ' + str(log) + NL
+        + "exec " + real_git + ' "$@"' + NL)
+    (bindir / "make").write_text(
+        "#!/bin/sh" + NL
+        + 'printf "make %s' + chr(92) + 'n" "$*" >> ' + str(log) + NL
+        + "env > " + str(envdir) + '/"$1".env' + NL
+        + "exit 0" + NL)
+    for name in ("git", "make"):
+        (bindir / name).chmod(0o755)
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env.update({
+        "PUSH_HOLD_DIR": str(work.parent / "hold"),
+        "PUSH_BOX": "boxA",
+        "PUSH_GATE_REPO": str(work),
+        "PUSH_RECEIPT_MODE": str(classifier(tmp_path, mode)),
+        "PATH": str(bindir) + ":" + os.environ.get("PATH", ""),
+        "PYTHONPATH": "",
+    })
+    got = subprocess.run(["bash", str(SCRIPT), "--land"], capture_output=True,
+                         text=True, cwd=work, env=env)
+    return got, envdir, (log.read_text() if log.exists() else "")
+
+
+def make_env(envdir: pathlib.Path, target: str) -> dict[str, str]:
+    f = envdir / f"{target}.env"
+    assert f.is_file(), f"`make {target}` never ran, so its environment is unread"
+    return dict(ln.split("=", 1) for ln in f.read_text().splitlines() if "=" in ln)
+
+
+def four_src_dirs(w: pathlib.Path) -> str:
+    """The form `tools/nightly_receipt.sh` exports, in its order. FOUR AND NOT
+    THREE: a brief on 2026-10-02 named three and `mind` resolved to the live
+    tree."""
+    return ":".join(f"{w}/{pkg}/src"
+                    for pkg in ("brain", "perception", "mind", "body"))
+
+
+def test_312f_A_LIGHT_LAND_ASSERTS_ITS_FOUR_PACKAGES_RESOLVE_INSIDE_THE_TREE(
+        work, tmp_path):
+    """THE PASS SHAPE, WITH ITS DENOMINATOR PRINTED -- four lines and the count.
+
+    The count line is the arm's subject and not decoration: `grep -qv` over the
+    probe's output passes when FEWER LINES ARE PRINTED THAN THERE ARE PACKAGES,
+    which is the shape the arm below this one drives.
+    """
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change in a tree that resolves to itself")
+
+    got, calls = land(work, tmp_path, "LIGHT")
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert "land imports: 4 of 4 resolved inside the tree, 4 expected" in got.stdout, \
+        got.stdout
+    lines = [ln for ln in got.stdout.splitlines() if "LAND-IMPORTS " in ln]
+    assert len(lines) == 4, (lines, got.stdout)
+    assert make_calls(calls) == ["lint", "test"], calls
+
+
+def test_312f_A_LAND_WHOSE_PACKAGE_RESOLVES_ELSEWHERE_REFUSES_BEFORE_ANY_GATE(
+        work, tmp_path):
+    """**THE DEFECT, DRIVEN: three inside, `mind` from the live venv's editable
+    `.pth`.** This is 317's 12 collection errors in one line of probe output,
+    and the reading that matters is not the exit code: NOTHING RAN and NOTHING
+    LANDED. On the pre-fix script this arm fails by pushing.
+
+    **THE PACKAGE IN THE WRONG TREE IS ONE THAT EXISTS IN BOTH, deliberately**
+    (gx10-1's reading at 324, whose receipt asserts `__file__` for four EDITED
+    modules beside its new one). A module that exists ONLY in the worktree
+    fails LOUDLY in the live tree -- an ImportError nobody can mistake -- and
+    an arm built on one would pass for the wrong reason. An EDIT to a module
+    both trees carry resolves in either and goes QUIETLY GREEN about the wrong
+    source, which is the failure this check exists for; so the probe's bad line
+    names `mind/src/mind/__init__.py` under another root, the same path this
+    tree carries, and the only thing wrong with it is where it resolved.
+    """
+    lines = four_inside(work)
+    lines[2] = "mind /home/other/repos/Hexapod/mind/src/mind/__init__.py"
+    land_probe(work, lines)
+    commit_code(work, "a LIGHT change whose test would have run elsewhere")
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+
+    got, calls = land(work, tmp_path, "LIGHT")
+
+    assert got.returncode == 18, got.stdout + got.stderr
+    assert "land imports: 3 of 4 resolved inside the tree, 4 expected" in got.stdout, \
+        got.stdout
+    assert "did not all resolve inside the tree" in got.stdout, got.stdout
+    #: NOT A GATE RAN: the refusal is BEFORE the first one, as four_gates'
+    #: "REFUSING BEFORE GATE 1" is, because a green from the wrong tree is
+    #: worse than no green at all.
+    assert make_calls(calls) == [], calls
+    assert not [c for c in git_calls(calls) if c.startswith("push")], calls
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before
+
+
+def test_312f_TWO_OF_FOUR_BOTH_INSIDE_REFUSES_THE_LAND_TOO(work, tmp_path):
+    """THE DENOMINATOR'S OWN SHAPE, on the new caller: two lines, both inside,
+    nothing outside to object to -- and two packages never reported on at all.
+    A check that cannot say how much it looked at is this repo's seven-instrument
+    fault, and being a small check is not an exemption."""
+    land_probe(work, four_inside(work)[:2])
+    commit_code(work, "a LIGHT change over a probe that answered twice")
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+
+    got, calls = land(work, tmp_path, "LIGHT")
+
+    assert got.returncode == 18, got.stdout + got.stderr
+    assert "land imports: 2 of 2 resolved inside the tree, 4 expected" in got.stdout, \
+        got.stdout
+    assert "2 inside, 2 examined, 4 expected" in got.stdout, got.stdout
+    assert make_calls(calls) == [], calls
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before
+
+
+def test_312f_THE_GUARDS_LINE_IS_THE_SET_THE_GATES_ACTUALLY_GET(work, tmp_path):
+    """**DEFECT 3, AND IT IS NOT COSMETIC.** `do_land` printed "guards
+    UV_PROJECT_ENVIRONMENT=... UV_NO_SYNC=1", which reads as "the environment
+    is handled" while the one guard that decides WHICH TREE IS TESTED was
+    missing. A statement about enforcement that is not itself enforced is how
+    defect 1 survived a landing.
+
+    So the line is compared, name by name and value by value, against the
+    environment `make` really received -- which catches under-reporting (the
+    defect) and over-reporting (a line claiming a guard nothing set) with one
+    reading. A corrected hand-written string would be a fourth unchecked copy.
+    """
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change whose guards are read from make")
+
+    got, envdir, calls = land_watching_make(work, tmp_path)
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    named = guards_named(got.stdout)
+    assert set(named) == {"UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC", "PYTHONPATH"}, (
+        "the guards line does not name the set it exports", named, got.stdout)
+    assert named["PYTHONPATH"] == four_src_dirs(work), (named, four_src_dirs(work))
+    #: BOTH GATES, because a path that reached `lint` and not `test` is the
+    #: defect with one gate's worth of cover.
+    for target in ("lint", "test"):
+        seen = make_env(envdir, target)
+        for k, v in named.items():
+            assert seen.get(k) == v, (target, k, v, seen.get(k))
+
+
+def test_312f_THE_IMPORT_SITE_PROBE_HAS_ONE_IMPLEMENTATION_AND_TWO_CALLERS():
+    """**TWO IMPLEMENTATIONS OF ONE CHECK IS THE THING THIS FOLLOW-UP IS
+    ABOUT.** The union route had the probe; `--land` needed it; the wrong
+    repair is a second copy that drifts. One function, two call sites, each
+    with its own declared exit code because the two refusals are branched on
+    by the other box's agents.
+    """
+    src = SCRIPT.read_text()
+    assert src.count("import brain, perception, mind, body") == 1, (
+        "a second import-site probe was written instead of calling the one",
+        [i for i, ln in enumerate(src.splitlines(), 1)
+         if "import brain, perception, mind, body" in ln])
+    code = [ln for ln in src.splitlines() if not ln.lstrip().startswith("#")]
+    callers = [ln for ln in code if "imports_resolve_inside" in ln]
+    assert len(callers) == 3, (
+        "the definition and its two callers -- a fourth line is a third route "
+        "nobody declared, and two means a caller lost its check", callers)
+    assert any("union" in ln for ln in callers), callers
+    assert any("land" in ln for ln in callers), callers
+
+
+# ------------- defect 2: the usage string, driven through the parser it documents
+
+
+def usage_specs(verb: str) -> list[str]:
+    """EVERY spelling of `verb`'s spec in the script: header, refusal, route list.
+
+    All three are copies of one fact and the arms assert they agree, because
+    the defect was exactly one of them being read by two agents: a usage string
+    with no test is a third unchecked copy, which was 312's whole argument.
+    """
+    import re
+
+    found = re.findall(re.escape(verb) + r' \\?"(<tree>[^"\\]*)\\?"',
+                       SCRIPT.read_text())
+    assert found, f"no usage spec for {verb} in the script at all"
+    return found
+
+
+def usage_fields(spec: str) -> list[str]:
+    """The spec's fields, in order, with nothing unaccounted for."""
+    import re
+
+    fields = re.findall(r"\[?<[^>]+>(?:\.\.\.)?\]?", spec)
+    assert " ".join(fields) == spec, (
+        "the spec has text these arms did not recognise as a field", spec, fields)
+    return fields
+
+
+def fill_usage(spec: str, values: dict[str, str]) -> str:
+    """The usage's OWN shape, with a real value per field.
+
+    This is the whole point: the call under test is composed the way the two
+    agents composed theirs on 2026-10-30 -- from the usage line -- so the
+    string cannot drift from what the parser accepts without reddening here.
+    """
+    out = []
+    for field in usage_fields(spec):
+        assert field in values, (
+            "the usage names a field this arm cannot drive; add it with a value, "
+            "which is what pinning the string means", field, spec)
+        out.append(values[field])
+    return " ".join(out)
+
+
+OWNS_FIXTURE = "boxB: Tier A, the store"
+
+
+def test_312f_THE_HOLD_LINE_USAGE_IS_DRIVEN_FROM_ITS_OWN_SHAPE(work, gate_iso, gate_now):
+    """**TWO AGENTS COMPOSED A CALL FROM THIS LINE AND WROTE AN UNCHECKABLE
+    HOLD RECORD.** The parser sniffs a window ref out of the owns position by
+    its `refs/push-take/` prefix; the usage named only `[<owns>...]`, so the
+    composed call carried no ref -- the defect 312 existed to remove,
+    reintroduced through a help string.
+    """
+    specs = usage_specs("--hold-line")
+    assert len(set(specs)) == 1, ("the spellings of one usage disagree", specs)
+    fields = usage_fields(specs[0])
+    assert "[<window ref>]" in fields, (
+        "the usage omits the window-ref field the parser accepts", specs[0])
+    assert fields.index("[<window ref>]") == fields.index("<due ISO>") + 1, fields
+    assert fields.index("[<window ref>]") == fields.index("[<owns>...]") - 1, fields
+
+    due = gate_iso(600)
+    ref = f"refs/push-take/receipt-boxB-{gate_now() + 600}"
+    spec = fill_usage(specs[0], {"<tree>": "deadbeef", "<due ISO>": due,
+                                 "[<window ref>]": ref,
+                                 "[<owns>...]": OWNS_FIXTURE})
+
+    got = gate(work, "--hold-line", spec)
+
+    assert got.returncode == 0, got.stdout
+    #: THE REF SURVIVES INTO THE RECORD COMMAND and the owns list is intact
+    #: beside it -- a ref parsed as the first word of the owns list is 251's
+    #: fault one field along, and it reads as a hold with an unknown owner.
+    assert f'"deadbeef <LIGHT|FULL> {due} {ref} {OWNS_FIXTURE}"' in got.stdout, got.stdout
+    assert OWNS_FIXTURE in got.stdout, got.stdout
+
+
+def test_312f_THE_HOLD_FROM_USAGE_IS_DRIVEN_FROM_ITS_OWN_SHAPE(work, gate_iso, gate_now):
+    """The other half of the same defect, and the one that writes the record.
+
+    Driven through `--hold-show`, so the assertion is the RECORD AS A READER
+    GETS IT: the window named, and the owns list beside it rather than eaten by
+    the ref.
+    """
+    specs = usage_specs("--hold-from")
+    assert len(set(specs)) == 1, ("the spellings of one usage disagree", specs)
+    fields = usage_fields(specs[0])
+    assert "[<window ref>]" in fields, (
+        "the usage omits the window-ref field the parser accepts", specs[0])
+    assert fields.index("[<window ref>]") == fields.index("<due ISO>") + 1, fields
+    assert fields.index("[<window ref>]") == fields.index("[<owns>...]") - 1, fields
+
+    due = gate_iso(600)
+    ref = f"refs/push-take/receipt-boxB-{gate_now() + 600}"
+    spec = fill_usage(specs[0], {"<tree>": "deadbeef", "<mode>": "FULL",
+                                 "<due ISO>": due, "[<window ref>]": ref,
+                                 "[<owns>...]": OWNS_FIXTURE})
+
+    recorded = gate(work, "--hold-from", spec)
+    assert recorded.returncode == 0, recorded.stdout
+    assert ref in recorded.stdout, recorded.stdout
+
+    shown = gate(work, "--hold-show")
+    assert shown.returncode == 14, shown.stdout
+    assert f"window  {ref}" in shown.stdout, shown.stdout
+    assert "NO WINDOW NAMED" not in shown.stdout, shown.stdout
+    assert OWNS_FIXTURE in shown.stdout, shown.stdout
+    #: AND THE REF IS NOT IN THE OWNS FIELD: the two fields are read apart, not
+    #: merely both present somewhere in the output.
+    owns = [ln for ln in shown.stdout.splitlines() if ln.strip().startswith("owns ")]
+    assert owns and "refs/push-take" not in owns[0], (owns, shown.stdout)
