@@ -7,23 +7,28 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 13:45Z)
+## The robot (2026-10-30 14:39Z)
 
-- gx10-1 (Etc/UTC): brain live tree 0734a8426 (code 142607f73) since the
-  2026-10-30 13:37:17Z restart (child 2516785; first minute WARNING 4, ERROR 1, the
-  outgoing child's shutdown-budget line), publishing 326 (a delivered rung-4/5
-  raise registers for an outcome as `initiated`; the 4 s window opens at the
-  speech's END on `SpeakingWriter`'s falling edge, `window_from: speech_end`;
-  `reply_cancelled` withdraws, no audio abandons at 180 s; his voice turn inside
-  the window is positive by reply for SPOKEN acts only, frames stay on the level;
-  precedence decider > reply > level; `/health.social.answerer` counters all 0,
-  `BRAIN_SOCIAL_SPEECH=1` in the environ; NO raise since 13:37:17Z and the newest
-  `social.act` row of any kind is 08:12:49Z, so the live read is ABSENT) and 320
-  (undeclared tool arguments refused; the sweep drives the real Roon seam; the
-  vivid-day leg scores beats) with the lander's PYTHONPATH guard (8b879eda).
-  Found and left by 326: D2 measures its window from the act's `ts`, so for a
-  remark `verdict_by: decider` is unreachable (brief 327); `socket_closed` has no
-  writer (327). Since 12:38:41Z, 325 (motive
+- gx10-1 (Etc/UTC): brain live tree adee299ca since the 2026-10-30 14:30:10Z
+  restart (child 2656764; first minute WARNING 4, ERROR 1, the outgoing child's
+  shutdown-budget line), publishing 327 (one window read per act over the entry's
+  own start, handed to D2 and to the reply branch alike, so `verdict_by: decider`
+  is reachable for a remark; a dying socket now writes `socket_closed` from
+  `_finish_turn` and withdraws the registration, where before it wrote
+  `reply_drained` and OPENED a window on speech nobody heard the end of; all four
+  speaking reasons have a writer; `BRAIN_DECIDE_RESPONSE=1` in the environ) and 321
+  (`/health.body` carries the per-channel speed counters; the console's Body card;
+  the body-keys rule test, 25 dropped by name, 4 OWED). Since 13:37:17Z, 326 (a
+  delivered rung-4/5 raise registers for an outcome as `initiated`; the 4 s window
+  opens at speech END; `reply_cancelled` withdraws; his voice turn inside the
+  window is positive by reply for spoken acts, frames stay on the level) and 320
+  (undeclared tool arguments refused; the real Roon seam driven; the vivid-day leg
+  scores beats) with the lander's PYTHONPATH guard. THE LIVE READ FOR 325 TO 327 IS
+  ABSENT: every answerer and response counter 0, the newest `social.act` row of
+  any kind 08:12:49Z, 0 outcome rows with `window_from`; one delivered raise whose
+  speech ends, then four seconds, produces the first. Found and left by 327: the
+  speaking writer is per process and `_finish_turn` per socket, so a second socket
+  closing mid-reply writes a spurious falling edge (brief 328). Since 12:38:41Z, 325 (motive
   gains: `origin` on the outcome row; `mind/motive_gains.py` at ORDER 99, gain
   `clamp(0.6, 1.4, 2*mean)`, `held` at 1.0 under 10 outcomes, 0.9 nightly; the
   gain scales the candidate's BID and never `due`'s order; `/health.mind.motive_gains`;
@@ -92,17 +97,6 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  321 (e230edac8, gx10-2, 2026-10-30 14:06Z): `/health.body` carries 319's per-channel speed
-  counters (`HEAD_SPEED_CHANNEL_KEYS`; the flat counters stay the sum); the
-  console's Health page gains a Body card; `tests/rules/test_body_keys_reach_health.py`
-  calls the body's own writers and asserts every key each can emit under an open
-  schema point (45 of 46 are open, almost all by omission) is shown or in
-  `DROPPED_ON_PURPOSE` by name: 25 dropped, 4 OWED (`camera_detail.dead`; task 40's
-  three `playback` fields put on the wire 2026-09-18 for a turn-end-to-first-heard
-  read the brain never wrote). NOTE for every reader: CLAUDE.md's "`HEALTH_WRITES` is
-  asserted equal to `/health`'s keys" is over the TOP-LEVEL keys only (`body` is one;
-  nothing under it is covered; perception has no `HEALTH_WRITES`); it has misled
-  264, 282 and 321, and is now pinned by a test. The file is frozen to 11-29.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -145,9 +139,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 327: the decider reads the same window the outcome does (158 D2 is handed the
-   entry's window, speech end for a remark; `socket_closed` gets its writer and
-   withdraws like `reply_cancelled`).
+1. 328: a falling edge belongs to the run that rose (the speaking writer ignores a
+   falling edge from a socket that does not own the busy run; `skipped_foreign_run`).
+2. NEXT TO BRIEF: turn end to first heard (task 40's three `playback` fields, on
+   the wire since 2026-09-18 and OWED a brain reader by 321's table).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
