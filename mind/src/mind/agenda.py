@@ -762,8 +762,59 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     return [row for _value, row in out]
 
 
+def motive_gain(item: Item, gains: Mapping[str, float] | None) -> float:
+    """BRIEF 325: this item's learned multiplier, or 1.0. The two exemptions.
+
+    **AN OBLIGATION IS UNTOUCHED AT 30** -- `cooling_factor`'s rule restated for
+    the gain, and the same sentence: a must-by is a promise, the design prices
+    promises and not faculties, and "he did not answer, so he does not care" is
+    not a safe reading of a promise he may not have heard.
+
+    **AND A SELF-PRICED ITEM IS UNTOUCHED**, because a faculty that priced its
+    own item has already made the claim this number exists to adjust. Scaling it
+    would be learning about an origin from an item that did not take the origin's
+    price, and the origin's own items would then be the only evidence about a
+    number two kinds of item are spending.
+    """
+    if item.obligation or self_priced(item):
+        return 1.0
+    from . import motive_gains
+
+    return motive_gains.gain_for(gains, item.origin)
+
+
+def self_priced(item: Item) -> bool:
+    """Did the PRODUCING FACULTY name a price of its own, rather than take the table's?
+
+    **IT IS NOT `value_asked is not None`, AND THAT NEARLY SHIPPED AS THE WHOLE
+    OF BRIEF 325.** `from_row` sets `value_asked=as_float(row.get("value"), 0.0)
+    or None` on EVERY stored row -- it has to, because the row is the item's one
+    record and the field is where the number lands coming back -- so on the
+    `to_candidate` path, which is the only path a candidate is ever built on,
+    `value_asked` is never None. A gain exempted on that test would have exempted
+    every item in production, turned 3.8 off entirely, and left an `item(...,
+    value_asked=40.0)` arm passing for the wrong reason while the feature did
+    nothing: the by-construction pass this phase has now found five times.
+    No live faculty passes `value_asked` at creation at all (measured: the four
+    callers are all in `tests/`).
+
+    So the question the brief is asking -- "did a faculty price this itself" -- is
+    answered by COMPARING the number on the row with the origin's table entry,
+    which is the only thing that can answer it. An item carrying exactly
+    `VALUE_BY_ORIGIN[origin]` (or `DEFAULT_VALUE` for an origin not in the table)
+    took the table's price and is re-priced; anything else named its own and is
+    not. The comparison is on a float that `as_row` rounded to 4 places, so it is
+    an epsilon and never `==`.
+    """
+    if item.value_asked is None:
+        return False
+    table = VALUE_BY_ORIGIN.get(item.origin, DEFAULT_VALUE)
+    return abs(float(item.value_asked) - float(table)) > 1e-6
+
+
 def to_candidate(row: Mapping[str, Any], *, now: float,
-                 cooling_mult: float = 1.0) -> Candidate | None:
+                 cooling_mult: float = 1.0,
+                 gains: Mapping[str, float] | None = None) -> Candidate | None:
     """An agenda row as a candidate for the moment's gate. The one crossing.
 
     The shelf life is CLAMPED to what remains of the item's own, and then to the
@@ -771,6 +822,13 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     `__post_init__`: a candidate that outlives the queue is unreachable). The item
     keeps its own longer life in the store -- the clamp is about this attempt, not
     about the intention.
+
+    **BRIEF 325: `gains` IS AN ARGUMENT AND NOT A LOOKUP.** This module has no
+    store handle in `due` or `to_candidate` -- the same constraint `store_key` and
+    `topic_key` are fields for -- so the caller reads `state.mind.motive_gains`
+    ONCE A TICK and hands the mapping in. `None` and `{}` both mean "every gain
+    reads 1.0", which is also what the knob off means, so there is no second
+    branch here for the knob.
     """
     item = from_row(row)
     created = as_float(row.get("created_ts"))
@@ -779,6 +837,7 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     remaining = created + item.shelf - now
     if remaining <= 0.0:
         return None
+    gain = motive_gain(item, gains)
     return Candidate(
         source="agenda",
         target=item.target,
@@ -788,10 +847,26 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
         #: `agenda.cooling_factor(state, row)` is the one speller of it --
         #: `moment.py`'s `_agenda_candidates` calls them in that order so the
         #: value the gate bids on is the value `due` ordered by.
-        value=float(item.value) * max(0.0, float(cooling_mult)),
+        #:
+        #: BRIEF 325: AND SCALED BY THE ORIGIN'S MOTIVE GAIN, which `due` does
+        #: NOT apply -- deliberately, and it is the one asymmetry with the
+        #: cooling above. `due`'s multiplier decides which items are OFFERED and
+        #: in what order within one tick; the gain decides what an offered want
+        #: is WORTH at the gate. Putting the gain in the order as well would let
+        #: a learned 0.6 push an origin's item below the `CAP`'s cut and out of
+        #: sight, so the origin would stop being raised, stop collecting
+        #: outcomes, and keep the gain that silenced it for ever -- a feedback
+        #: loop with no way back. Bounded at [0.6, 1.4] it cannot reorder
+        #: section 7's spread (reverie at 1.4 is 5.6; intention at 0.6 is 7.2).
+        value=float(item.value) * max(0.0, float(cooling_mult)) * gain,
         lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE,
         shelf_life_s=min(remaining, QUEUE_TTL_S),
         obligation=item.obligation,
+        #: BRIEF 325: the gain already spent in `value`, named beside it so a
+        #: census of the held queue can tell the learned part from the asked
+        #: part. 1.0 for an obligation and for a self-priced item, which is the
+        #: reading `motive_gain` returns and not a missing one.
+        gain=gain,
         why=item.why or item.origin,
         #: TASK 158 D3: THE SUBJECT AND ORIGIN TRAVEL AS THEIR OWN KEYS, because
         #: the decision engine's D3 state is "the agenda item's subject and origin
@@ -1006,6 +1081,8 @@ __all__ = [
     "STATE_VERSION",
     "SUBJECT_CHARS",
     "VALUE_BY_ORIGIN",
+    "motive_gain",
+    "self_priced",
     "WRITER",
     "Item",
     "add",

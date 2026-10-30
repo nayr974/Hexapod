@@ -222,6 +222,18 @@ class Candidate:
     #: The faculty's own reason, as a SLUG and never a sentence: it rides the act
     #: row's `why`, and a row under `source='social'` carries no words.
     why: str = ""
+    #: BRIEF 325: **THE MOTIVE GAIN ALREADY SPENT IN `value`, NAMED BESIDE IT SO
+    #: A CENSUS CAN TELL THE TWO APART.** `value` is the number the gate bids on,
+    #: and from 325 an agenda candidate's is `base * gain` -- so without this
+    #: field a reader of the held queue could not tell a `reverie` worth 5.6 from
+    #: a faculty that asked for 5.6, and the one question 3.8 exists to answer
+    #: ("is the learned number moving, and which way") would need the state row
+    #: and a multiplication to re-derive.
+    #:
+    #: 1.0 ON EVERY OTHER PRODUCER, which is the honest reading rather than a
+    #: gap: curiosity, rhythm and the mull are not priced by origin at all, so
+    #: their candidates are ungained and say so.
+    gain: float = 1.0
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -276,6 +288,8 @@ class Candidate:
         """
         row = {"source": self.source, "target": self.target,
                "value": round(float(self.value), 4),
+               #: BRIEF 325, beside `value` and for the reason the field carries.
+               "gain": round(float(self.gain), 4),
                "lowest_rung": int(self.lowest_rung),
                "shelf_life_s": round(float(self.shelf_life_s), 1),
                "obligation": bool(self.obligation), "why": self.why}
@@ -400,6 +414,10 @@ def from_row(entry: Mapping[str, Any]) -> Candidate | None:
             shelf_life_s=float(shelf) if isinstance(shelf, (int, float)) else SHELF_LIFE_S,
             obligation=bool(entry.get("obligation")),
             why=str(entry.get("why") or ""),
+            #: BRIEF 325: restored, so a candidate held through an opening and
+            #: flushed later still names the gain its `value` was taken at. 1.0
+            #: for a row written before 325, which is what that row meant.
+            gain=float(entry.get("gain") or 1.0),
             #: THE REF AND NOTHING ELSE. `meta` comes back carrying only the
             #: opaque join, never a subject or an origin, because only the ref
             #: was ever stored. `resolve_refs` is what turns it into the real

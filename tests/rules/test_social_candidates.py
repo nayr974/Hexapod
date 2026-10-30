@@ -31,7 +31,15 @@ def test_a_candidate_carries_what_the_gate_needs_and_no_words():
                        lowest_rung=2, why="open_question")
     row = c.as_row()
     assert set(row) == {"source", "target", "value", "lowest_rung",
-                        "shelf_life_s", "obligation", "why"}
+                        "shelf_life_s", "obligation", "why",
+                        #: BRIEF 325: the motive gain already spent in `value`,
+                        #: named BESIDE it so a census can tell the learned part
+                        #: from the asked part. On EVERY candidate row and not
+                        #: only an agenda one -- 1.0 here, which is the honest
+                        #: reading for a producer that is not priced by origin
+                        #: rather than a key that appears on some rows.
+                        "gain"}
+    assert row["gain"] == 1.0
     #: `why` IS A SLUG. The question itself is Ryan's and never reaches a
     #: `social` row -- the same rule the act and opening rows keep.
     assert row["why"] == "open_question"

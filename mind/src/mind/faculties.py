@@ -70,6 +70,10 @@ ENGINE_MODULES = (
     "music",
     # Task 141 commit 2: the receptivity posteriors, a deterministic fold.
     "receptivity",
+    # BRIEF 325: the per-origin motive gains, the second deterministic fold over
+    # the same `social.outcome` rows. Listed after `receptivity` because its
+    # `deps` names it; the tuple orders the IMPORT and `deps` orders the run.
+    "motive_gains",
     # Task 20 Part B.1: rule 160's 04:45 fold and rule 159's mint.
     "rhythm",
     # Task 20 Part C: the two weekly jobs.
@@ -116,6 +120,15 @@ ORDER: dict[str, int] = {
     "receptivity": 97,
     # Task 20 Part B.1: deterministic, depends on nothing the night writes.
     "rhythm_fold": 98,
+    # BRIEF 325: how the robot's RAISES have landed, per agenda ORIGIN. A new
+    # slot AFTER `receptivity`, and 99 rather than something between 97 and 98
+    # because there is nothing between them -- the gaps this table promises are
+    # elsewhere, and inventing a float here to sit in a gap that does not exist
+    # would change what every comparison of this number means. It is therefore
+    # after `rhythm_fold` as well, which costs nothing: both are deterministic
+    # folds that depend on nothing the night writes, and `deps=("receptivity",)`
+    # is what states the one ordering this faculty actually asks for.
+    "motive_gains": 99,
     # Task 20 Part C: the weekly pair, Sunday. eras ten minutes ahead of
     # reflect "by schedule only" -- the job table names no dependency.
     "eras": 118,

@@ -155,7 +155,7 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
                 verdict: str, level: Any, window_s: float,
-                posterior: str) -> dict[str, Any]:
+                posterior: str, origin: str = "") -> dict[str, Any]:
     """`social.outcome`: only for a DELIVERED act, and on the LEVEL.
 
     `posterior` is ANSWERED and never pooled with initiations (design 3.4,
@@ -169,6 +169,19 @@ def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
     belongs fault that 139.1 found in `pressure=0.0`, in one key of one row. It has
     no default, because a default would let a new caller mislabel an initiation as
     an answer silently, and that row would teach the wrong posterior.
+
+    **BRIEF 325: `origin` IS THE AGENDA ORIGIN AND IT IS CARRIED, NEVER JOINED.**
+    `mind/motive_gains.py` folds one posterior per origin over these rows; the
+    field is read off the ACT row by `Bid.score`, and the act row got it from the
+    DECISION (`perform.rows_act`'s `origin=str(decision.get("origin") or "")`).
+    Nothing anywhere matches an outcome to an act by `ts`, which is the point:
+    the two sides of such a join are not in one clock domain.
+
+    IT DOES HAVE A DEFAULT, unlike `posterior` one paragraph up, and the
+    difference is that `""` is a READING here rather than a mislabel. Every rung
+    0 to 3 act legitimately carries it -- a glance is not about an agenda item --
+    exactly as `act_row`'s own `origin` does, and the fold's `no_origin` counter
+    is what makes those rows visible rather than silent.
     """
     if verdict not in rows.OUTCOME_VERDICTS:
         raise ValueError(f"not a verdict: {verdict!r}")
@@ -177,7 +190,7 @@ def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
     return {"event": rows.OUTCOME, "ts": ts, "act": act, "kind": kind,
             "rung": int(rung), "who": who, "verdict": verdict,
             "posterior": posterior, "window_s": float(window_s),
-            "level": level}
+            "level": level, "origin": str(origin or "")}
 
 
 def _deferred_count(decider: Any) -> int:
@@ -357,8 +370,7 @@ class Answerer:
             self.delivered += 1
             #: ONLY A DELIVERED ACT GETS AN OUTCOME, which is why the pending
             #: list is appended to here and not above the send.
-            self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, row,
-                                  rows.POSTERIOR_ANSWERED))
+            self.register(row, posterior=rows.POSTERIOR_ANSWERED)
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
@@ -443,11 +455,31 @@ class Answerer:
             #: approached", the one question the initiate path exists to learn the
             #: answer to, had no evidence by construction. Delivered only, for
             #: `answer`'s reason: an act that reached nobody cannot be received.
-            self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, row,
-                                  rows.POSTERIOR_INITIATED))
+            self.register(row, posterior=rows.POSTERIOR_INITIATED)
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
+
+    def register(self, act: dict[str, Any], *, posterior: str) -> None:
+        """Put one DELIVERED act on the window, to be scored when it closes.
+
+        **ONE NAMED SEAM INSTEAD OF THREE `_pending.append` LINES**, extracted by
+        brief 325 and behaviour-identical: `answer` and `initiate` both come
+        through here, so "which acts get an outcome row" is one question with one
+        answer a reader can find.
+
+        **AND IT IS WHERE THE ANSWER IS CURRENTLY NO FOR A RAISE.** The agenda's
+        own acts are rung 4 and 5 -- `agenda.to_candidate` asks for
+        `RUNG_RAISE` -- and those are performed by `social/perform.py`, which
+        writes its act row straight to the ledger and registers nothing here. So
+        every `social.outcome` row the live store holds is rung 0 or 2 (2,489 of
+        2,489 on gx10-1, 2026-10-30) and carries `origin: ""`, while 351 rung-4
+        act rows carry a real origin and no outcome at all. 325 builds the join
+        and the fold; the raise path's own registration is not this brief's and
+        is reported with it.
+        """
+        self._pending.append((self._clock() + rows.OUTCOME_WINDOW_S, act,
+                              posterior))
 
     def score(self, *, attentive: dict[str, bool] | None = None,
               decider: Any = None) -> list[dict[str, Any]]:
@@ -526,7 +558,13 @@ class Answerer:
             row = outcome_row(
                 ts=_iso(self._wall()), act=act.get("why") or "", kind=act["kind"],
                 rung=act["rung"], who=who, verdict=verdict,
-                level=level, window_s=rows.OUTCOME_WINDOW_S, posterior=posterior)
+                level=level, window_s=rows.OUTCOME_WINDOW_S, posterior=posterior,
+                #: BRIEF 325: **FROM THE ACT ROW, WHICH CARRIED IT FROM THE
+                #: DECISION.** `act` here is the `act_row` dict this answerer
+                #: registered, not a row fetched back out of the ledger, so this
+                #: is a field read off an object in hand and not a join. `""`
+                #: for every act with no agenda item behind it.
+                origin=str(act.get("origin") or ""))
             self._append(row)
             self.outcomes += 1
             written.append(row)

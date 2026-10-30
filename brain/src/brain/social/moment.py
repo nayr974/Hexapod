@@ -3274,9 +3274,21 @@ class MomentTask:
     def _agenda_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind.candidates import pressure_key
 
-        from mind import agenda
+        from mind import agenda, motive_gains
 
         state = agenda.load(self._store)
+        #: **BRIEF 325: ONE STATE READ PER TICK, AND THE GAINS TRAVEL AS AN
+        #: ARGUMENT.** `mind/agenda.py` has no store handle in `due` or
+        #: `to_candidate` -- that is why `store_key` and `topic_key` are fields
+        #: on the item -- so the learned multiplier is read HERE, once, and
+        #: handed to every candidate built in this tick. A lookup inside
+        #: `to_candidate` would be one `state` read per agenda row per tick and
+        #: a second reader of a row this loop already has in hand.
+        #:
+        #: `motive_gains.read` is also the ONE PLACE
+        #: `BRAIN_MIND_MOTIVE_GAINS` is read: off, it answers `{}` and every
+        #: gain reads 1.0 while the nightly fold still writes the row above it.
+        gains = motive_gains.read(self._store)
         wall = self._moment._wall()
         present = [p.get("who") for p in (scene.get("people") or [])
                    if isinstance(p, dict) and isinstance(p.get("who"), str)]
@@ -3290,7 +3302,8 @@ class MomentTask:
         out: list[Any] = []
         for row in due:
             mult = agenda.cooling_factor(state, row, now=wall)
-            candidate = agenda.to_candidate(row, now=wall, cooling_mult=mult)
+            candidate = agenda.to_candidate(row, now=wall, cooling_mult=mult,
+                                            gains=gains)
             if candidate is None:
                 continue
             if mult < 1.0:

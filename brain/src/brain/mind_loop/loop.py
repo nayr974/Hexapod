@@ -70,6 +70,7 @@ from mind.common import (
 #: default have one owner and this is the import that keeps it that way.
 from mind import goals as goals_engine
 from mind import mood as mood_engine
+from mind import motive_gains as motive_gains_engine
 from mind import rhythm as rhythm_engine
 from mind import route as route_engine
 from mind import soma as soma_engine
@@ -465,6 +466,29 @@ class MindConfig:
     #: `flag` below IS the allowlist form (1/true/yes/on), never `app._flag`,
     #: which is a DENYLIST where a typo turns a knob on.
     goals: bool = goals_engine.ENABLED_DEFAULT
+    #: **BRIEF 325: `BRAIN_MIND_MOTIVE_GAINS`, DEFAULT ON, AND IT GATES THE
+    #: READER.** `personality.md` 3.8's motive gains: a nightly Beta fold per
+    #: agenda origin over the `social.outcome` rows, spent on the candidate's
+    #: value in `agenda.to_candidate`.
+    #:
+    #: **OFF MEANS EVERY GAIN READS 1.0 AND THE FACULTY STILL WRITES**, which is
+    #: the brief's own choice and its reason is worth keeping here: a READER that
+    #: can be turned off is cheaper to trust than a WRITER that can. Off, the
+    #: night still folds, the state row still updates and the census still reads
+    #: what the robot would act on -- where a withheld writer would leave the
+    #: counts un-discounted and the cursor behind, so turning it back on would
+    #: fold a month of rows at full weight into a week-long window.
+    #:
+    #: The default is `mind.motive_gains.ENABLED_DEFAULT` and the env name is
+    #: `mind.motive_gains.ENABLED_ENV`, IMPORTED rather than respelled, for
+    #: `goals` above's reason: two readers of ONE name cannot disagree about what
+    #: the operator set, while two spellings of one name can. `motive_gains.read`
+    #: is the other reader; this one exists so `/health.mind` can say which way
+    #: it is set in the RUNNING CHILD.
+    #:
+    #: `flag` below IS the allowlist form (1/true/yes/on), never `app._flag`,
+    #: which is a DENYLIST where a typo turns a knob on.
+    motive_gains: bool = motive_gains_engine.ENABLED_DEFAULT
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -512,6 +536,7 @@ class MindConfig:
             expectation=flag("BRAIN_MIND_EXPECTATION", cls.expectation),
             story_recall=flag("BRAIN_MIND_STORY_RECALL", cls.story_recall),
             goals=flag(goals_engine.ENABLED_ENV, cls.goals),
+            motive_gains=flag(motive_gains_engine.ENABLED_ENV, cls.motive_gains),
         )
 
 
@@ -1653,10 +1678,36 @@ class MindLoop:
             #: ORDER-46 faculty, the self block's line 11, `mood.focus_goal`
             #: and this agenda writer).
             "goals": {"enabled": self.config.goals},
+            #: BRIEF 325: **THE KNOB AND THE LEARNED NUMBERS, ON THE SURFACE
+            #: READ FROM THE RUNNING CHILD.** `enabled` for CLAUDE.md's evidence
+            #: rule (a knob's state is read from the child, never a brief or a
+            #: default, and `BRAIN_MIND_MOTIVE_GAINS` is ABSENT from the environ
+            #: when it takes the code default); `origins` because a gain that
+            #: moved and a gain that is still held read the same in every other
+            #: instrument, and `held` beside `rows` is the only thing that tells
+            #: them apart. ABSENT until the first nightly pass writes the row.
+            "motive_gains": self._motive_gains_health(),
             "reflective": self._reflective_health(),
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
+
+    def _motive_gains_health(self) -> dict[str, Any]:
+        """`/health.mind.motive_gains`: the knob, and each origin's gain and rows.
+
+        NOT gated on the knob -- the faculty writes either way (brief 325), so
+        this has to be able to say what the night folded beside whether the
+        reader is spending it. A NESTED key, so no `HEALTH_WRITES` entry: that
+        surface is asserted equal to `Brain.health()`'s TOP-LEVEL keys.
+        """
+        origins: dict[str, Any] = {}
+        for origin, cell in (motive_gains_engine.published(self.store) or {}).items():
+            if not isinstance(cell, dict):
+                continue
+            origins[str(origin)] = {"gain": cell.get("gain"),
+                                    "rows": cell.get("rows"),
+                                    "held": cell.get("held")}
+        return {"enabled": self.config.motive_gains, "origins": origins}
 
     def _without_fossils(self, block: dict[str, Any]) -> dict[str, Any]:
         """`block` minus every `FIELD_JOB` field this process cannot write. 217.

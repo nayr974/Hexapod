@@ -1207,6 +1207,20 @@ WELCOME_PLAIN_BELOW = 0.40
 OUTCOME_KEYS = frozenset({
     "event", "ts", "act", "kind", "rung", "who", "verdict", "posterior",
     "window_s", "level",
+    #: BRIEF 325: **THE AGENDA ORIGIN THAT RAISED THE ACT, SO THE GAINS FOLD
+    #: NEVER JOINS BY TIMESTAMP.** `mind/motive_gains.py` folds one Beta
+    #: posterior per origin over these rows, and before this key the only way to
+    #: learn which origin an outcome belonged to was to find the `social.act`
+    #: row nearest in `ts` -- a join across two clocks (139.3: `told_silent_at`
+    #: is wall, `Gate._clock` is monotonic) that would be wrong in exactly the
+    #: case the robot was busy. The field carries it instead, read off the act
+    #: row, which `perform.rows_act` built from the DECISION.
+    #:
+    #: `""` when the act was not an agenda raise -- a glance, an emotion or a
+    #: composed act -- for `ACT_KEYS`' own `origin` reason: a reading and not an
+    #: absence, and present on every row because a key that appears only
+    #: sometimes is a parser surprise.
+    "origin",
 })
 #: How long after a delivered act its outcome is read, on the LEVEL.
 OUTCOME_WINDOW_S = 4.0
