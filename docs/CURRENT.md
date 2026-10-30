@@ -7,12 +7,20 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 11:36Z)
+## The robot (2026-10-30 12:44Z)
 
-- gx10-1 (Etc/UTC): brain live tree 567bee1d9 since the 2026-10-30 11:29:40Z
-  restart (child 2143379; first minute WARNING 4, ERROR 2: one is the old child's
-  shutdown-budget line, the second is NOT NAMED in the DONE and is owed with
-  gx10-1's next restart), publishing 324 (the goals faculty at ORDER 46; the self
+- gx10-1 (Etc/UTC): brain live tree 19d82875c since the 2026-10-30 12:38:41Z
+  restart (child 2364875; first minute WARNING 4, ERROR 0), publishing 325 (motive
+  gains: `origin` on the outcome row; `mind/motive_gains.py` at ORDER 99, gain
+  `clamp(0.6, 1.4, 2*mean)`, `held` at 1.0 under 10 outcomes, 0.9 nightly; the
+  gain scales the candidate's BID and never `due`'s order; `/health.mind.motive_gains`;
+  NO LIVE EVIDENCE YET: every outcome row carries `origin: ""` because the raise
+  path registers no act, brief 326) and 324's test fix (b3eb6b56b: no worktree
+  root is spelled under `tests/` or `tools/`, a class arm). The 11:29:40Z boot's
+  ERROR 2 were both uvicorn's, from the OUTGOING child: an open console SSE stream
+  (`/api/events`, the one `StreamingResponse` in `brain/`) cancelled at the stop,
+  printed twice; the shutdown-budget line was not in that window. Since 11:29:40Z,
+  324 (the goals faculty at ORDER 46; the self
   block's goal line; mood's `focus_goal`; agenda origin `goal` at 6.0; `mood.tick`
   now writes `valence_baseline`; `state.mind.goals` is ABSENT until the first
   nightly pass writes it, 01:45 to 04:45 Vancouver; `/health.nightly.faculties`
@@ -113,24 +121,17 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. FIRST, one landing, no brief: ORIGIN'S SUITE IS RED off this box (gx10-2, 2026-10-30 11:53Z,
-   verified on origin: 2 failed, 31 passed). 324's rule test asserts the import
-   site `startswith("/home/ryan/Repos/hexapod-324")` at `tests/rules/
-   test_324_the_robot_has_a_few_goals_of_its_own.py:176` and `:848`; derive the
-   root from `__file__`. It blocks every push from gx10-2 (its 312 follow-up is
-   green and waiting on it).
-2. 325: what was answered is worth more tomorrow (3.8 motive gains: the outcome
-   row carries the agenda origin; a nightly Beta fold per origin, neutral moves
-   nothing, discounted; a bounded gain on the candidate's value, obligations and
-   self-priced items untouched). ALSO OWED at the next restart: the second ERROR
-   line of the 11:29:40Z boot, named.
+1. 326: a raise is an act that gets an outcome (the delivered rung-4/5 raise
+   registers with `Answerer.register` as `initiated`; the window opens at speech
+   END; his voice turn inside it is positive by reply; 325's gains and 141's
+   posteriors get their first evidence).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. (BUILT, GREEN, waiting on gx10-1's 324 test fix to land) `push_gate.sh --land` exports
+1. (BUILT, GREEN; 324's fix landed b3eb6b56b, so this lands next) `push_gate.sh --land` exports
    PYTHONPATH so a bare `--land` from a worktree tests the worktree and not the
    live tree (312 removed precheck from the LIGHT path without replacing the
    guard); the two usage strings with it; tests.
