@@ -170,7 +170,7 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 336: a row a turn caused carries the turn's key (334 finding 3: the addressing
+1. 336: BUILT AND GREEN on gx10-2 (4abc8ef4), held behind gx10-1's live receipt; RULED 2026-10-30 21:12Z: the turn's `run_id` is minted at `submit`, before the gate, so a dropped or merged turn's id joins its gate rows and names no run (precedent `dropped_run_id`); `turn_id` is unknowable at the gate and was not added. The brief as written: a row a turn caused carries the turn's key (334 finding 3: the addressing
    transition, the shadow decision row and `turn_dropped` carry `run_id`, and
    `turn_id` where known, so reads join by key, not by a two-second window).
 2. 337: a code land yields to a receipt it would void (before pushing, `--land`
