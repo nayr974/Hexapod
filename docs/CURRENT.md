@@ -90,10 +90,13 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 318: alone, the robot has its own business (4.4: watching, reading, dozing,
+1. 319: the antennas are under the speed budget too (the body's cap binds
+   head.yaw only; the bid's antenna emotion is unbounded in effect; Ryan,
+   decision 126; body 0.8.11 to the Pi). FIRST: his report of live behaviour.
+2. 318: alone, the robot has its own business (4.4: watching, reading, dozing,
    music under his rule of decision 26; an activity picker by pressure, a gaze
    signature per activity, residue to the agenda).
-2. The restart publishing 311 (expectation) when gx10-2's push lands.
+3. The restart publishing 311 (expectation) when gx10-2's push lands.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
