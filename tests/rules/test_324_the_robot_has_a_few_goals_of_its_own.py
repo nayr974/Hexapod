@@ -27,6 +27,7 @@ and the mood baseline) name a mutation inside existing code instead.
 from __future__ import annotations
 
 import datetime as _dt
+import pathlib
 from datetime import date as _date
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -58,6 +59,32 @@ def _noon_today() -> float:
 
 BASE = _noon_today()
 TARGET = _dt.datetime.fromtimestamp(BASE, ZoneInfo(TZ)).date()
+
+
+#: **THE TREE UNDER TEST, DERIVED FROM THIS FILE AND NEVER SPELLED.**
+#:
+#: The two arms below assert that `brain.mind_loop.loop` resolved inside the
+#: tree this file belongs to -- which is the right assertion and was added on
+#: gx10-2's own advice: without it a source grep for a line of `loop.py` would
+#: read the LIVE tree while the worktree's change sat unread (CLAUDE.md: "a bare
+#: `make test` from a worktree without PYTHONPATH tests the live tree").
+#:
+#: It was written as a `startswith` on the literal worktree root 324 was built
+#: in (`Repos/hexapod-324` on gx10-1), so **IT COULD ONLY EVER PASS IN THE TREE
+#: THAT WROTE IT**: green on gx10-1's build worktree
+#: and red on origin, on gx10-2, on the live tree and on every later worktree --
+#: 2 failed / 31 passed as gx10-2 measured it, which blocked every push from that
+#: box and the nightly receipt with it. The enforcement and the thing enforced
+#: drifted apart with only one of them ever checked, which is this week's fault
+#: family again and is what `check_live.py:25` cost before it.
+#:
+#: `tests/rules/<this file>` -> `parents[2]` is the repo root, so it resolves to
+#: whichever worktree is running the suite and the claim travels.
+#: `tests/test_push_gate.py:196`'s
+#: `test_NO_BOX_PATH_IS_SPELLED_and_the_root_is_DERIVED` is the shape, and
+#: `tests/test_no_worktree_root_is_spelled.py` is the CLASS arm that refuses the
+#: next one anywhere under `tests/` or `tools/`.
+ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 
 
 @pytest.fixture()
@@ -173,7 +200,7 @@ def test_the_knob_is_an_ALLOWLIST_default_ON_and_reaches_health_mind():
     from brain.mind_loop import loop as loop_mod
 
     source = (loop_mod.__file__ or "")
-    assert source.startswith("/home/ryan/Repos/hexapod-324"), source
+    assert source.startswith(ROOT), (source, ROOT)
     assert '"goals": {"enabled": self.config.goals}' in \
         open(source, encoding="utf-8").read()
 
@@ -845,7 +872,7 @@ def test_the_SEVENTH_agenda_writer_is_wired_and_its_knob_SUBTRACTS():
     from brain.mind_loop import loop as loop_mod
 
     source = (loop_mod.__file__ or "")
-    assert source.startswith("/home/ryan/Repos/hexapod-324"), source
+    assert source.startswith(ROOT), (source, ROOT)
     text = open(source, encoding="utf-8").read()
     assert "reverie, expectation, goals)" in text
     assert "if not self.config.goals:" in text
