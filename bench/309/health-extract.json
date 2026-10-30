@@ -1,0 +1,69 @@
+{
+ "mind.proposals": {
+  "made": 0,
+  "delivered": 0,
+  "consumed": 0,
+  "declined": 0,
+  "asleep": 0,
+  "asleep_unreadable": 0
+ },
+ "mind.counters": {
+  "ticks": 0,
+  "absent": 0,
+  "held": 0,
+  "deduped": 0,
+  "appraised": 0,
+  "contract_failures": 0,
+  "unreachable": 0,
+  "aborted_for_voice": 0,
+  "acts": 0,
+  "proposals_made": 0,
+  "proposals_delivered": 0,
+  "proposals_consumed": 0,
+  "proposals_declined": 0,
+  "asleep_skips": 0,
+  "asleep_reads_failed": 0,
+  "presence_seen": 74,
+  "presence_scanned": 9936,
+  "presence_woke": 0,
+  "presence_stale": 0,
+  "presence_rest_woke": 2
+ },
+ "mind.reflective.phases": {
+  "loom": {
+   "refractory_s": 900.0,
+   "offset_s": 0.0
+  },
+  "reverie": {
+   "refractory_s": 1500.0,
+   "offset_s": 300.0
+  },
+  "replay": {
+   "refractory_s": 600.0,
+   "offset_s": 150.0
+  },
+  "preoccupation": {
+   "refractory_s": 1800.0,
+   "offset_s": 450.0
+  },
+  "belief": {
+   "refractory_s": 900.0,
+   "offset_s": 600.0
+  }
+ },
+ "social.drained": {
+  "agenda": 12962,
+  "curiosity": 139877,
+  "mull": 3315,
+  "rhythm": 3764
+ },
+ "social.decided": 1532,
+ "social.performed": 51,
+ "social.dropped": {
+  "acted_this_episode": 244,
+  "cost": 148,
+  "resting": 72,
+  "refractory": 37,
+  "no_drive": 19
+ }
+}
