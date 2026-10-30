@@ -58,11 +58,20 @@ def test_constants_carry_verbatim():
     assert (replay.TIER, replay.PRIORITY) == ("b", 1)
 
 
-def test_the_knob_default_is_the_code_default():
-    """Unlike loom, reverie and preoccupation, arch.md s3.9 does NOT record
-    replay as having earned a voice path, so the live value the rules record
-    is `iv_counterfactual_replay`'s code default: off."""
-    assert replay.ENABLED_DEFAULT is False
+def test_the_knob_default_is_on_since_332():
+    """**FLIPPED BY BRIEF 332, 2026-10-30, under Ryan's decision 83.** This
+    function read `assert replay.ENABLED_DEFAULT is False` and its docstring
+    read "Unlike loom, reverie and preoccupation, arch.md s3.9 does NOT record
+    replay as having earned a voice path, so the live value the rules record is
+    `iv_counterfactual_replay`'s code default: off."
+
+    The reading was right; the authority over it was not. "There should be no
+    hard gate on inner life ... only triggers and pressure" (decision 83), and
+    a default inherited from a 2026-06-30 RRRobot flag with no decision behind
+    it kept this faculty at 0 passes for 53 days. The way back is the knob, in
+    allowlist form, and `tests/rules/test_332_the_two_built_off_faculties_run.py`
+    is where the flip is driven end to end before it is trusted."""
+    assert replay.ENABLED_DEFAULT is True
 
 
 # ----------------------------------------------------------------- cursor

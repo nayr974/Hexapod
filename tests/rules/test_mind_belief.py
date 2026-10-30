@@ -73,11 +73,19 @@ def test_constants_carry_verbatim():
     assert belief.REFRACTORY_S == belief.WINDOW_S, "the refractory IS one tally window"
 
 
-def test_the_knob_default_is_off():
-    """Code default False (`iv_hypothesis_ledger`), and arch.md s3.9 does not
-    list it among the three that earned a voice path. Graduation is measured
-    inert, which is the second reason."""
-    assert belief.ENABLED_DEFAULT is False
+def test_the_knob_default_is_on_since_332():
+    """**FLIPPED BY BRIEF 332, 2026-10-30, under Ryan's decision 83.** This read
+    `assert belief.ENABLED_DEFAULT is False` over "Code default False
+    (`iv_hypothesis_ledger`), and arch.md s3.9 does not list it among the three
+    that earned a voice path. Graduation is measured inert, which is the second
+    reason."
+
+    **THE SECOND REASON STILL STANDS AND IS NOT WHAT CHANGED.** Graduation is
+    still measured inert and `test_a_realistic_tally_run_graduates_nothing`
+    below is still green: what 332 turns on is the LEDGER -- cells that earn
+    and a marginal per event -- not a voice. The first reason, a default with
+    no decision behind it, is what decision 83 answers."""
+    assert belief.ENABLED_DEFAULT is True
 
 
 BUCKET_CASES = [

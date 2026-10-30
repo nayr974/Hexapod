@@ -122,12 +122,18 @@ def test_the_phases_are_the_rules_own_numbers():
 
 
 def test_the_knob_defaults_are_the_recorded_live_values():
-    """s10: all five are default-OFF in code, but arch.md s3.9 records Loom,
-    Reverie and Preoccupation as having "earned arm-and-fire voice paths"."""
+    """s10: all five were default-OFF in RRRobot code, and arch.md s3.9 records
+    Loom, Reverie and Preoccupation as having "earned arm-and-fire voice paths".
+
+    **ALL FIVE READ ON SINCE BRIEF 332 (2026-10-30, Ryan's decision 83).** The
+    two that read `False` here -- replay and belief -- had never once run; the
+    flip is driven before it is made in
+    `tests/rules/test_332_the_two_built_off_faculties_run.py`, and the knobs
+    keep their allowlist form so `=0` is the way back for either."""
     config = reflective.ReflectiveConfig()
     assert config.enabled == {
-        "predict": True, "loom": True, "reverie": True, "replay": False,
-        "preoccupation": True, "belief": False,
+        "predict": True, "loom": True, "reverie": True, "replay": True,
+        "preoccupation": True, "belief": True,
     }
     assert config.writebacks == {"loom": True, "reverie": True, "preoccupation": True}
     assert (config.predict_consume, config.predict_likely_next, config.predict_offers) == (
@@ -563,10 +569,16 @@ async def test_the_recheck_knob_defaults_on_and_is_reported(store):
 #: `~/.config/hexapod/brain.env` sets the same three), so every state on it is
 #: a dataclass default -- which is exactly the fact that could not be read off
 #: a log before this line existed.
+#: **BRIEF 332, 2026-10-30: replay and belief read `on(default)` here now.**
+#: Both names are still ABSENT from the brain's environ -- 332 changed no
+#: knob, only the two `ENABLED_DEFAULT`s under Ryan's decision 83 -- so
+#: `(default)` is the whole point of these two words: the line says "nobody
+#: set this, the tree did", which is the one reading the 2026-09-24 incident
+#: could not get off a log.
 LIVE_LINE = (
     "reflective: enabled set predict=on(default) loom=on(default) "
-    "reverie=on(default) replay=off(default) preoccupation=on(default) "
-    "belief=off(default) preoccupation_recheck=on(default) "
+    "reverie=on(default) replay=on(default) preoccupation=on(default) "
+    "belief=on(default) preoccupation_recheck=on(default) "
     "[knob BRAIN_MIND_<NAME>; (default) = the name is absent from this "
     "process's environment and the value is the dataclass default]"
 )
@@ -640,9 +652,17 @@ def test_the_line_separates_a_knob_from_a_default(store):
             assert f"{other}on(env)" not in line and f"{other}off(env)" not in line, line
     # The empty string is `from_env`'s own "absent" (`flag` returns the default
     # for `None` and for `""`), so it must read as a default here too and not
-    # as an operator who asked for off.
-    assert "belief=off(default)" in reflective.ReflectiveConfig.from_env(
+    # as an operator who said anything at all. **332 inverted the polarity of
+    # this arm without weakening it**: belief's default was `off`, so the
+    # assertion used to be `belief=off(default)`. The fact under test is not
+    # which way the default points but that `""` takes the DEFAULT and is
+    # labelled `(default)`, while a real `0` is an operator and is labelled
+    # `(env)` -- so both halves are driven and they must differ.
+    assert "belief=on(default)" in reflective.ReflectiveConfig.from_env(
         {"BRAIN_MIND_BELIEF": ""}
+    ).describe()
+    assert "belief=off(env)" in reflective.ReflectiveConfig.from_env(
+        {"BRAIN_MIND_BELIEF": "0"}
     ).describe()
 
 

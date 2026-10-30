@@ -16,9 +16,9 @@ is `quiet` (task 12 Part D).
 | `mind_predict` | 300 s | -- | -- | -- | `BRAIN_MIND_PREDICT` | on | b/1 |
 | `mind_loom` | armed | 900 s | 0 | 4 arms | `BRAIN_MIND_LOOM` | on | b/1 |
 | `mind_reverie` | armed | 1500 s | 300 s | 3 arms | `BRAIN_MIND_REVERIE` | on | b/1 |
-| `mind_replay` | armed | 600 s | 150 s | -- | `BRAIN_MIND_REPLAY` | off | b/1 |
+| `mind_replay` | armed | 600 s | 150 s | -- | `BRAIN_MIND_REPLAY` | on | b/1 |
 | `mind_preoccupation` | armed | 1800 s | 450 s | 2 alive | `BRAIN_MIND_PREOCCUPATION` | on | b/1 |
-| `mind_belief` | armed | 900 s | 600 s | -- | `BRAIN_MIND_BELIEF` | off | none |
+| `mind_belief` | armed | 900 s | 600 s | -- | `BRAIN_MIND_BELIEF` | on | none |
 | `mind_curiosity_decay` | 300 s | -- | -- | 8/10/10 | `BRAIN_MIND_CURIOSITY_DECAY` | on | none |
 | `mind_rest_beats` | 10 s | -- | -- | -- | `BRAIN_MIND_REST_BEATS` | on | none |
 | `mind_writeback` | 10 s | -- | 20 s wait | 24 pending | `BRAIN_MIND_WRITEBACK` | on | none |
@@ -49,10 +49,29 @@ whatever happens) is `mark_ambient` in the ordinary way.
 RRRobot code (`inner_voice.py:410-437`, 2026-06-30), but the extraction is
 explicit that this is not the live value: "arch.md s3.9 says Loom, Reverie and
 Preoccupation 'have since earned arm-and-fire voice paths', which implies they
-were switched on in the live knob file". So those three default **on** here and
-replay and belief default **off** -- belief additionally because its
-graduation is measured inert. Each module carries its own
-`ENABLED_DEFAULT` beside the constant it belongs to.
+were switched on in the live knob file". So those three defaulted **on** here
+and replay and belief **off** -- belief additionally because its graduation is
+measured inert. Each module carries its own `ENABLED_DEFAULT` beside the
+constant it belongs to, and this table reads those, never a second copy.
+
+**ALL FIVE DEFAULT ON SINCE BRIEF 332 (2026-10-30), WHICH IS WHY THE `default`
+COLUMN ABOVE NOW READS `on` TWICE WHERE IT READ `off`.** Ryan's decision 83 --
+"There should be no hard gate on inner life ... only triggers and pressure" --
+is the authority, and an `ENABLED_DEFAULT` inherited from a 2026-06-30 RRRobot
+flag with no decision behind it was precisely such a gate: audit row 4.3 read
+BUILT-OFF and "never once run" for 53 days while the other three ran for weeks
+on this same harness. Both knobs keep their ALLOWLIST form, so `=0` is the way
+back for either, one restart away, and `describe()` prints `on(default)` for
+them until somebody sets one -- which is the readable difference between 332's
+flip and an operator's.
+
+**THE TABLE IS NOW PINNED, AND WAS NOT BEFORE.** Nothing read this docstring
+until `tests/rules/test_332_the_two_built_off_faculties_run.py`: the engines
+were pinned against `PHASES` and the dataclass against its own defaults, but
+these rows were prose, which is how they could have gone on saying `off` after
+the code said otherwise. That test parses this table and compares every cell
+with the code it claims to describe, so a row that drifts goes red whichever
+side moved.
 """
 
 from __future__ import annotations

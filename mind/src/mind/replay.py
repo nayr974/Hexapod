@@ -50,13 +50,33 @@ STATE = "mind.replay"
 LEDGER_SOURCE = "replay"
 FAMILY = "replay"
 
-#: `inner_voice.py:426-429,491-493,803-806`. Code default False
-#: (`iv_counterfactual_replay`, 2026-06-30) and -- unlike loom, reverie and
-#: preoccupation -- arch.md s3.9 does **not** record it as having earned a
-#: voice path, so the live value the rules record is the code default: off.
+#: `inner_voice.py:426-429,491-493,803-806`.
 REFRACTORY_S = 600.0
 OFFSET_S = 150.0
-ENABLED_DEFAULT = False
+#: **BRIEF 332, 2026-10-30: ON. It was `False` until then and had never once
+#: run.** The old comment here read: "Code default False
+#: (`iv_counterfactual_replay`, 2026-06-30) and -- unlike loom, reverie and
+#: preoccupation -- arch.md s3.9 does **not** record it as having earned a
+#: voice path, so the live value the rules record is the code default: off."
+#: That was an honest reading of the extraction and it is kept above, because
+#: what changed is not the reading but the authority over it: Ryan's decision
+#: 83, "There should be no hard gate on inner life ... only triggers and
+#: pressure". An `ENABLED_DEFAULT` inherited from a 2026-06-30 RRRobot flag,
+#: with no decision behind it, was the hard gate -- audit row 4.3 read
+#: BUILT-OFF and "never once run" for 53 days, 0 `reflective_pass` rows, 0
+#: priors, while the faculty's nightly half ran every night and pruned an
+#: empty list.
+#:
+#: `BRAIN_MIND_REPLAY` keeps its ALLOWLIST form, so `=0` is the whole way
+#: back and a word from him is one restart away. The flip was driven before
+#: it was made: `tests/rules/test_332_the_two_built_off_faculties_run.py`
+#: fires this faculty end to end through the real `reflective` harness, the
+#: real `ModelGateway` and a real store, so the first live pass is not the
+#: first pass. The cost is unchanged -- Tier B at priority 1 (`TIER` below,
+#: NOT Tier A, whatever brief 332's own prose says), one call per 600 s at
+#: most, yielding to his voice at the tier call, under `mind_replay`'s
+#: existing 90 s `wall_cap_s`.
+ENABLED_DEFAULT = True
 #: `inner_voice.py:493,786-791`: the residue gain and its floor.
 RESIDUE_GAIN = 0.15
 RESIDUE_FLOOR = 0.05

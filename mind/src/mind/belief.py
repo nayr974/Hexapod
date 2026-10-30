@@ -50,13 +50,38 @@ LEDGER_SOURCE = "belief"
 FAMILY = "belief"
 
 #: `inner_voice.py:434-438,509-510,920-924`: the refractory is one tally
-#: window, so a pass that fires late still tiles. Code default False
-#: (`iv_hypothesis_ledger`); arch.md s3.9 names Loom, Reverie and
-#: Preoccupation as having earned voice paths and NOT this one, so the live
-#: value the rules record is the code default: off.
+#: window, so a pass that fires late still tiles.
 REFRACTORY_S = 900.0
 OFFSET_S = 600.0
-ENABLED_DEFAULT = False
+#: **BRIEF 332, 2026-10-30: ON. It was `False` until then and the PASS half
+#: had never executed in 53 days.** The old comment read: "Code default False
+#: (`iv_hypothesis_ledger`); arch.md s3.9 names Loom, Reverie and
+#: Preoccupation as having earned voice paths and NOT this one, so the live
+#: value the rules record is the code default: off." Kept, because the
+#: reading was right and only the authority over it changed: Ryan's decision
+#: 83, "There should be no hard gate on inner life ... only triggers and
+#: pressure". What 263 measured is the state this ends -- the NIGHTLY half
+#: live 44 of 44 nights with `cells: 0`, the PASS half with no
+#: `last_tally_at` at all and `outcomes.belief = {"knob off": 2}`.
+#:
+#: **AND THE SECOND REASON IT WAS OFF STILL STANDS, UNCHANGED.** Graduation
+#: is measured inert under these constants (module docstring; best in-gate
+#: edge ~0.068 against the 0.25 bar), so switching this on buys a LEDGER and
+#: not a voice: cells that earn, a marginal per event, and almost certainly
+#: nothing that ever graduates. That is the whole of what 332 turns on, and
+#: the honest expectation for the first live week is conjectures with
+#: `status: earning` and an empty `graduated` list. Nothing here moves the
+#: bar; moving it would be a separate decision with its own measurement.
+#:
+#: `BRAIN_MIND_BELIEF` keeps its ALLOWLIST form, so `=0` is the way back.
+#: Driven before it was flipped, end to end through the real `reflective`
+#: harness over a real store, in
+#: `tests/rules/test_332_the_two_built_off_faculties_run.py` -- and that arm
+#: needs no model double of any kind, because no model runs here. The cost
+#: is one deterministic pass per 900 s under `mind_belief`'s existing 30 s
+#: `wall_cap_s`: no tier, no engine time, no Tier A, whatever brief 332's own
+#: prose says.
+ENABLED_DEFAULT = True
 
 #: `predict.py:92-105`: "the ONE new closed-grammar predicate axis".
 BUCKETS = (
