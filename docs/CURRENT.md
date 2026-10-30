@@ -26,7 +26,7 @@ on Ryan's word (tokens).
   to `state.mind.intentions`, fired before the words, retracted after; nothing to
   promote until the extractor next captures a deferred commitment of his).
   `BRAIN_MIND_TASTE_VERDICTS=1` is ON since Ryan's line and the 01:50:35Z restart
-  (child 656063; `mind_taste` among 21 registered jobs). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. THE CORAL EDGE TPU IS REMOVED from the robot (Ryan, 2026-10-30 03:07Z: "I've removed the Coral from the robot for now"); the body's Coral fallback was already OFF and unarmed, so nothing changes in code; no brief arms `BODY_MOTION_CORAL_*` while it is out. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
+  (child 656063; `mind_taste` among 21 registered jobs). 305 to 307 live since 00:02Z. 275 camera ladder ARMED. **THE ROBOT'S APP IS DOWN since 06:52:25Z** (gx10-1, 2026-10-30 07:37Z): the Pi answers ping, ports 8765/8000/8080 refuse, the daemon's lock is wedged (`local_app`, holder `body`, no app running; stop 400, start 400); the app route is exhausted; the one root command (`sudo -n systemctl restart reachy-mini-daemon`) waits on Ryan's yes in gx10-1's session (decision 115). Body 0.8.11 (319) is INSTALLED and ran clean for 193 s; the camera produced no frame in that app's life and the heal ladder did not arm on a never-started camera (brief 322). THE CORAL EDGE TPU IS REMOVED from the robot (Ryan, 2026-10-30 03:07Z: "I've removed the Coral from the robot for now"); the body's Coral fallback was already OFF and unarmed, so nothing changes in code; no brief arms `BODY_MOTION_CORAL_*` while it is out. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
   29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
   PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
   (293 of 2,057 all-time, 14.2%; a zero over five has a 47% chance with no fix,
@@ -97,9 +97,11 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 319: the antennas are under the speed budget too (the body's cap binds
-   head.yaw only; the bid's antenna emotion is unbounded in effect; Ryan,
-   decision 126; body 0.8.11 to the Pi). FIRST: his report of live behaviour.
+1. 322: a camera that never starts, and a daemon that wedges its lock, are
+   faults the ladder climbs (`never_started`, `daemon_wedged`, a
+   `daemon_stopped_app` row). 319 landed (fd0619e47, body 0.8.11 on the Pi):
+   the rung over the cap was rung 3's valence emotion (`sad` 0.4 at 177 deg/s),
+   not rungs 1 and 2; all three channels are capped now.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
