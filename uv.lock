@@ -53,7 +53,7 @@ wheels = [
 
 [[package]]
 name = "body"
-version = "0.8.10"
+version = "0.8.11"
 source = { editable = "body" }
 
 [[package]]

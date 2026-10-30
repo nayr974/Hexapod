@@ -102,6 +102,54 @@ THE HEADROOM: THREE MEASURED BOUNDS, ALL THREE PINNED BY TESTS
   orient ramp (measured 33.95 deg/s peak) at 1.80x margin, and refuses
   tonight's instantaneous peak by 2.36x.
 
+AND THE ANTENNAS, 2026-10-30 (TASK 319, RYAN'S DECISION 126)
+
+  His words, in his own session: "when the robot does it's bid for attention,
+  it's antennas move very fast and don't seem to adhere to the speed limit we
+  put in". They did not, and the reason is the one the first paragraph above
+  gives one channel over: `caps` named head.yaw alone, and the antennas' only
+  velocity bound was `channels.py`'s `rate_limit` of 7.5 rad/s = 430 deg/s,
+  which never binds because a spring step's peak is the SPRING's and not the
+  limiter's. So every antenna writer was unbounded IN EFFECT. Measured at the
+  real integrator at 47 Hz in this worktree, peak |v| over 200 ticks:
+
+      EmotionVoice 'excited'       429.72 deg/s   (a 3 Hz +-2.0 rad pull)
+      a 3.0 rad antenna step       316.28 deg/s
+      EmotionVoice 'surprised'     231.12 deg/s
+      EmotionVoice 'sad'           220.83 deg/s
+      SurprisedImpulseVoice        286.48 deg/s   (the +-5.0 rad/s impulse)
+      EmotionVoice 'happy'         173.28 deg/s
+      EmotionVoice 'angry'         149.95 deg/s
+      ConfusedShakeVoice           134.87 deg/s   (the wag)
+      EmotionVoice 'curious' 1.0    84.04 deg/s
+      BreathingVoice (the sway)      16.74 deg/s
+
+  **AND THE BID'S OWN RUNG, WHICH BRIEF 319 HAS WRONG AND WHICH IS WORTH
+  WRITING DOWN.** The brief names rung 1 (`bid.initiate`, `emotion curious
+  0.2`) as the unbounded writer. It is not over the cap: measured here,
+  `curious` at 0.2 peaks at **32.55 deg/s** on ant_left and 12.99 on
+  ant_right, and rung 2's `curious` 0.4 at 50.04 / 20.41 -- all four under
+  61.25. The bid rung that DOES exceed is rung 3, the valence rung
+  (`bid.valence_tag`, intensity <= `RUNG3_MAX_INTENSITY` 0.4): `happy` 0.4
+  peaks at **71.35 deg/s** and `sad` 0.4 at **177.39** on both antennas. So
+  the complaint is real and the cap is the answer; the writer the brief names
+  is not the one that was over it, and a reader who takes rung 1 for the cause
+  will re-derive a cap from 32.55 deg/s.
+
+  ONE CAP, NOT TWO. `ANTENNA_CAP_DEG_PER_S` is `HEAD_YAW_CAP_DEG_PER_S` --
+  assigned, not retyped -- because what Ryan put in is one speed limit and
+  this is it. A second number for the antennas is HIS to set; the constant's
+  own comment says so, and until he sets one the two cannot drift.
+
+  WHAT THE CAP COSTS, BECAUSE IT IS NOT NOTHING. At 61.25 deg/s = 1.069 rad/s
+  an antenna travels 0.178 rad in a 3 Hz half-period, so `excited`'s +-2.0 rad
+  3 Hz oscillation and `happy`'s 1.2 Hz one are flattened to a fraction of
+  their commanded amplitude, and `sad`'s droop and `surprised`'s held pose
+  arrive about 3x slower rather than smaller (a static pull keeps pulling, so
+  a capped step still lands -- it ramps instead of snapping). That is the
+  trade the one speed limit buys, it is visible in the robot, and it is the
+  first thing to show him.
+
 WHAT IT DOES NOT COVER, SAID OUT LOUD
 
   Two of the body's own voices are FINITE one-shot gestures whose whole
@@ -133,6 +181,19 @@ WHAT IT DOES NOT COVER, SAID OUT LOUD
   would get 125 and 335 deg/s past this budget. That is named here, counted
   as `leased_ticks`, and left for item 1.
 
+  THE SAME TWO-WAY TEST, APPLIED TO THE ANTENNAS (319). Two antenna paths are
+  finite gestures whose whole character is speed, and they hold a lease on
+  `CH_ANT_LEFT`/`CH_ANT_RIGHT`: `ConfusedShakeVoice`'s wag (134.87 deg/s,
+  1.25 Hz, 1.11 s, phased off `t_start`) and `SurprisedImpulseVoice`'s
+  +-5.0 rad/s impulse (286.48 deg/s), which lives for exactly ONE tick and
+  therefore leases exactly one. Everything else on those two channels is a
+  CONTINUOUS target -- the emotion specs' static and oscillating pulls, the
+  `alive` sway, the perked-antenna twitch, the doze droop -- and the cap is
+  for them. The residual the one-tick lease leaves is small and real: the
+  jolt's kick goes out at full speed on its firing tick and is capped from
+  the next, so the throw ramps instead of snapping. It is counted as
+  `leased_ticks` like the head's.
+
   `DirectedTurnVoice` is deliberately NOT leased although it is the fastest
   thing in the system (measured 173.42 deg/s for a 60 deg turn over a 0.5 s
   ramp, 265.90 deg/s for 92 deg): its amplitude IS a bearing the wire names,
@@ -148,6 +209,19 @@ WHAT THE COUNTERS MAY SAY, AND WHAT THEY MAY NOT
   CLAUDE.md's privacy rule, and `gaze_policy.describe()`'s own docstring:
   "No bearing of a person goes into the row ... a second copy in the ledger
   is a second place to wipe." **A person's bearing is their position.**
+
+  AND SINCE 319 EVERY COUNTER IS ALSO KEPT PER CHANNEL, under `per_channel`
+  in `detail()`, because with three capped channels a single `clamped_ticks`
+  cannot answer the question Ryan's report asks -- "are the ANTENNAS inside
+  the limit" -- and an aggregate that cannot be split reads as an answer about
+  whichever channel the reader had in mind. The flat counters stay and are the
+  sum, so every existing reader (`health.detail()`, the `status` frame,
+  `brain/body/telemetry.py:head_speed_counters`) is unchanged. `per_channel`
+  is a BODY-side key: `HEAD_SPEED_KEYS` does not name it, so it is read at the
+  body's own `/status` and does not reach `/health` until a brain-side brief
+  adds it there. Each channel carries its own `cap_deg_per_s` as well as its
+  counts, so the day a second antenna number exists the surface already says
+  which channel is held to what.
 
   So every number here is a MAGNITUDE or a REASON and none of them is a
   position: speeds, counts, and the words of the last refusal. No commanded
@@ -171,7 +245,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from .channels import CH_HEAD_YAW, CHANNEL_NAMES
+from .channels import CH_ANT_LEFT, CH_ANT_RIGHT, CH_HEAD_YAW, CHANNEL_NAMES
 
 #: The brain's `gaze_policy.SLEW_DEG_PER_S`, spelled again here because the
 #: body does not import the brain. HALF `idle.py`'s own 35 deg/s: Ryan's
@@ -197,19 +271,65 @@ HEAD_YAW_CAP_DEG_PER_S = max(SLEW_DEG_PER_S, ORIENT_SLEW_DEG_PER_S) * HEADROOM
 #: this is the only value `apply` compares against.
 HEAD_YAW_CAP_RAD_PER_S = math.radians(HEAD_YAW_CAP_DEG_PER_S)
 
+#: deg/s, THE ANTENNAS' BOUND -- TASK 319, Ryan's decision 126. ASSIGNED from
+#: the head's and not derived again, so the two cannot drift and there is
+#: exactly ONE speed limit in this module: "the speed limit we put in" is one
+#: number, and his report is that the antennas do not obey it.
+#:
+#: **A SECOND NUMBER IS HIS TO SET.** If the antennas should be allowed to move
+#: faster than the head -- they are light, they carry no camera and no bearing,
+#: and `excited`'s 3 Hz wag is flattened at 61.25 deg/s (the module docstring
+#: has the arithmetic) -- that is a judgement about how the robot should look,
+#: which is his and not a derivation. Replace this line with its own
+#: `max(...) * ANTENNA_HEADROOM` the day he gives a number; until then the
+#: equality is the design and `test_the_antenna_cap_is_the_head_s_by_construction`
+#: holds it.
+ANTENNA_CAP_DEG_PER_S = HEAD_YAW_CAP_DEG_PER_S
+#: rad/s, the integrator's own unit. Same one-conversion rule as the head's.
+ANTENNA_CAP_RAD_PER_S = math.radians(ANTENNA_CAP_DEG_PER_S)
+
 _DEG = 180.0 / math.pi
+
+
+@dataclass
+class _ChannelBudget:
+    """One capped channel's own counters and its own rising-edge state.
+
+    The rising edge is the reason this type exists rather than a dict of ints:
+    with three channels sharing one `_clamping` flag, head.yaw clamping on a
+    tick would clear the antennas' edge state inside the same tick and
+    `clamped_moves` would count interleavings instead of episodes. One flag
+    per channel is the only spelling in which "one per episode" is true of
+    each of them.
+    """
+
+    moving_ticks: int = 0
+    clamped_ticks: int = 0
+    clamped_moves: int = 0
+    leased_ticks: int = 0
+    peak_refused_deg_per_s: float = 0.0
+    #: Whether the previous tick was clamping THIS channel. Private.
+    clamping: bool = False
 
 
 @dataclass
 class HeadSpeedBudget:
     """The cap, the lease and the refusal counters. One per manager.
 
-    `caps` maps a channel index to its cap in rad/s. Only head.yaw has one:
-    it is the quantity Ryan asked about and the only one with a declared
-    slew to derive a cap FROM. head.pitch, head.roll and body_yaw are
+    `caps` maps a channel index to its cap in rad/s. THREE channels have one
+    since task 319: head.yaw, which is the quantity Ryan asked about in 2026-
+    10-06 and the only one with a declared slew to derive a cap FROM, and
+    ant_left / ant_right, which are the quantity he asked about on 2026-10-30
+    ("its antennas move very fast and don't seem to adhere to the speed limit
+    we put in", decision 126) and are held to the SAME number by construction.
+
+    head.pitch, head.roll, body_yaw and the three translations stay
     deliberately unbudgeted -- there is no declared angular slew for any of
-    them anywhere in either package, and a cap invented for a channel
-    nobody has measured is a number waiting through a green receipt.
+    them anywhere in either package, and a cap invented for a channel nobody
+    has measured is a number waiting through a green receipt. The antennas are
+    not an exception to that rule: their cap is not invented, it is the head's
+    own, which is the only sense in which "the speed limit we put in" is one
+    limit rather than two.
 
     THREADING. `apply` runs on the 47 Hz tick thread and `detail` on the
     HTTP thread. No lock is taken, deliberately: `apply` is inside the
@@ -222,7 +342,11 @@ class HeadSpeedBudget:
     """
 
     caps: dict[int, float] = field(
-        default_factory=lambda: {CH_HEAD_YAW: HEAD_YAW_CAP_RAD_PER_S}
+        default_factory=lambda: {
+            CH_HEAD_YAW: HEAD_YAW_CAP_RAD_PER_S,
+            CH_ANT_LEFT: ANTENNA_CAP_RAD_PER_S,
+            CH_ANT_RIGHT: ANTENNA_CAP_RAD_PER_S,
+        }
     )
 
     #: Ticks on which a budgeted channel was moving at all (|v| > 0). The
@@ -250,8 +374,18 @@ class HeadSpeedBudget:
     #: position, a target or an origin.
     last_reason: str | None = None
 
-    #: Whether the previous tick was clamping, for the rising edge. Private.
-    _clamping: bool = False
+    #: EVERY COUNTER ABOVE, KEPT PER CHANNEL (319). The flat ones are the sum
+    #: over the capped channels and stay the wire's spelling; this is how a
+    #: reader answers "are the ANTENNAS inside the limit", which is the
+    #: question Ryan's report asks and which a sum cannot answer. Keyed by
+    #: channel index; every channel in `caps` gets a row on construction, so a
+    #: reader never has to tell "this channel was not capped" from "this
+    #: channel has not moved" -- `moving_ticks` is in the row and says which.
+    per_channel: dict[int, _ChannelBudget] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for index in self.caps:
+            self.per_channel.setdefault(index, _ChannelBudget())
 
     def apply(self, index: int, v: float, *, leased: bool = False) -> float:
         """Return `v` bounded by this channel's cap, counting what happened.
@@ -264,25 +398,34 @@ class HeadSpeedBudget:
         cap = self.caps.get(index)
         if cap is None:
             return v
+        per = self.per_channel.get(index)
+        if per is None:
+            per = self.per_channel[index] = _ChannelBudget()
         speed = abs(v)
         if speed <= 0.0:
-            self._clamping = False
+            per.clamping = False
             return v
         self.moving_ticks += 1
+        per.moving_ticks += 1
         if leased:
             self.leased_ticks += 1
-            self._clamping = False
+            per.leased_ticks += 1
+            per.clamping = False
             return v
         if speed <= cap:
-            self._clamping = False
+            per.clamping = False
             return v
         self.clamped_ticks += 1
-        if not self._clamping:
+        per.clamped_ticks += 1
+        if not per.clamping:
             self.clamped_moves += 1
-            self._clamping = True
+            per.clamped_moves += 1
+            per.clamping = True
         refused = speed * _DEG
         if refused > self.peak_refused_deg_per_s:
             self.peak_refused_deg_per_s = refused
+        if refused > per.peak_refused_deg_per_s:
+            per.peak_refused_deg_per_s = refused
         name = CHANNEL_NAMES[index] if 0 <= index < len(CHANNEL_NAMES) else str(index)
         self.last_reason = (
             f"{name} {refused:.1f} deg/s over the {cap * _DEG:.2f} deg/s cap"
@@ -295,6 +438,15 @@ class HeadSpeedBudget:
         Spelled under one `head_speed` object rather than six flat keys so a
         reader sees the cap beside the counts it produced, and so the whole
         budget is one key a brain can test for.
+
+        `cap_deg_per_s` and `headroom` are the HEAD's and stay the head's
+        spelling: three channels share one number by construction (319), and
+        `per_channel` carries each channel's own cap so the day a second
+        antenna number exists this surface already distinguishes them. The
+        object's name stays `head_speed` -- renaming a wire key the brain's
+        `head_speed_counters` and the v2 schema both name by hand would be a
+        protocol change for a word, and the schema's own
+        `additionalProperties: true` is what makes `per_channel` legal here.
         """
         return {
             "cap_deg_per_s": round(HEAD_YAW_CAP_DEG_PER_S, 2),
@@ -305,10 +457,31 @@ class HeadSpeedBudget:
             "leased_ticks": self.leased_ticks,
             "peak_refused_deg_per_s": round(self.peak_refused_deg_per_s, 1),
             "last_reason": self.last_reason,
+            #: TASK 319. The same counters split by channel, with each
+            #: channel's own cap beside them. Keyed by the body's channel
+            #: NAME, which is the spelling `last_reason` already uses, so the
+            #: two surfaces name the same thing the same way. Every capped
+            #: channel appears whether or not it has ever moved: the key set
+            #: IS the population, and a missing row would read as a channel
+            #: with nothing to report rather than one that is not capped.
+            "per_channel": {
+                (CHANNEL_NAMES[i] if 0 <= i < len(CHANNEL_NAMES) else str(i)): {
+                    "cap_deg_per_s": round(self.caps[i] * _DEG, 2),
+                    "moving_ticks": per.moving_ticks,
+                    "clamped_ticks": per.clamped_ticks,
+                    "clamped_moves": per.clamped_moves,
+                    "leased_ticks": per.leased_ticks,
+                    "peak_refused_deg_per_s": round(per.peak_refused_deg_per_s, 1),
+                }
+                for i, per in sorted(self.per_channel.items())
+                if i in self.caps
+            },
         }
 
 
 __all__ = [
+    "ANTENNA_CAP_DEG_PER_S",
+    "ANTENNA_CAP_RAD_PER_S",
     "HEADROOM",
     "HEAD_YAW_CAP_DEG_PER_S",
     "HEAD_YAW_CAP_RAD_PER_S",

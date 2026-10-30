@@ -272,6 +272,27 @@ class SurprisedImpulseVoice:
 
     name = "SurprisedImpulseVoice"
 
+    #: TASK 319. The two antenna channels are exempt from the speed budget
+    #: while this voice is alive, which is **exactly one tick**: `is_alive`
+    #: is `not self._dead` and `contribute` sets `_dead` on every path, so
+    #: the integrator collects this lease on the tick the impulse fires and
+    #: never again. That is the whole of it, and it is deliberate.
+    #:
+    #: WHY A LEASE AT ALL FOR ONE TICK. The impulse IS the gesture: a
+    #: velocity-space kick of +-5.0 rad/s, measured at the real integrator at
+    #: **286.48 deg/s** peak on both antennas, 4.7x the 61.25 deg/s cap. Capped
+    #: on its own tick it would not be a kick, it would be a pull -- the "OH!"
+    #: becomes a lean. So the kick goes out at full speed and the SETTLE is
+    #: capped from the next tick on, which is the ramp-instead-of-snap trade
+    #: `budget.py` names. head.pitch and head.tz take no lease because neither
+    #: is capped at all.
+    #:
+    #: The checkable property, same two-way test as the head's two: a finite,
+    #: self-terminating gesture (one tick, no envelope to outlive) with a fixed
+    #: amplitude the wire cannot name -- `emotion_bump("surprised", delta)`
+    #: scales the kick by alpha and cannot ask for a different kick.
+    speed_cap_lease = (CH_ANT_LEFT, CH_ANT_RIGHT)
+
     def __init__(self, intensity: float, t_start: float) -> None:
         # α normalised the same way EmotionVoice does it.
         self.alpha = min(1.0, intensity / MAX_INTENSITY)
@@ -343,7 +364,18 @@ class ConfusedShakeVoice:
     #: gesture (TOTAL_S = 1.11 s, phased off `t_start`, no half-life, no
     #: tail) whose amplitude the wire cannot name. `budget.py` carries the
     #: residual this leaves -- a start-rate cap, which is brief 145 item 1.
-    speed_cap_lease = (CH_HEAD_YAW,)
+    #:
+    #: TASK 319 ADDS THE TWO ANTENNAS, for the same reason and on the same
+    #: two-way test. The WAG is the other half of this gesture's character:
+    #: 1.25 Hz, +-1.2 rad commanded, measured **134.87 deg/s** peak at the
+    #: real integrator -- 2.2x the 61.25 deg/s antenna cap. At the cap the
+    #: antennas would travel 0.43 rad of a 1.25 Hz half-period against a
+    #: commanded 1.2, so the bewildered wag would read as a slow lean while
+    #: the head shook. The gesture is finite and self-terminating (TOTAL_S =
+    #: 1.11 s, every channel phased off `t_start` under one trapezoidal
+    #: envelope that lands each of them back at centre) and its amplitude is
+    #: not on the wire, which is the property the lease is granted on.
+    speed_cap_lease = (CH_HEAD_YAW, CH_ANT_LEFT, CH_ANT_RIGHT)
 
     # --- Yaw "no" shake ------------------------------------------------
     # Exactly N_CYCLES full cycles: TOTAL_S works out to 1.11 s and the

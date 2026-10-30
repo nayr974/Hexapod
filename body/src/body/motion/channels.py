@@ -175,6 +175,17 @@ def build_default_channels() -> list[Channel]:
         ),
         # Antennas — wide range, higher stiffness, lots of room. Rate
         # limit at SDK ceiling minus a small margin (SDK = 8 rad/s).
+        #
+        # `rate_limit` 7.5 rad/s = 430 deg/s IS NOT THE ANTENNAS' SPEED LIMIT
+        # AND NEVER WAS (task 319, 2026-10-30). It is the SDK daemon's clamp
+        # mirrored so the daemon's own clamp is not visible as a ratchet, and
+        # it never binds: on a step target the speed is the SPRING's, not the
+        # limiter's, and the fastest antenna path in the system measures
+        # 429.72 deg/s ('excited') -- under it by a hair after years of
+        # tuning. Ryan's "the speed limit we put in" is `budget.py`'s
+        # `ANTENNA_CAP_DEG_PER_S`, 61.25 deg/s, enforced at `integrator.step`
+        # on the post-integration velocity regardless of writer. Two bounds,
+        # two meanings; retuning this one is a different change.
         # Soft limit raised ±2.7 → ±3.0 (155° → 172°) so sad's "near-
         # 180° droop" intent can land. If hardware/SDK clamps tighter,
         # we just hit that clamp instead — no worse than the previous

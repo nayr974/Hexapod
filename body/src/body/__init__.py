@@ -2,6 +2,50 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.11 (task 319, 2026-10-30) -- THE ANTENNAS ARE UNDER THE SPEED BUDGET TOO.
+
+  Ryan, 2026-10-30, decision 126, his own session: "when the robot does it's
+  bid for attention, it's antennas move very fast and don't seem to adhere to
+  the speed limit we put in".
+
+  They did not. `motion/budget.py`'s `caps` named head.yaw alone -- that was
+  the channel 2026-10-06 was about -- and the antennas' only velocity bound
+  was `channels.py`'s `rate_limit` of 7.5 rad/s = 430 deg/s, which never binds
+  because on a step target the speed is the SPRING's, not the limiter's. So
+  every antenna writer was unbounded in effect: measured at the real
+  integrator at 47 Hz, `excited` peaks at 429.72 deg/s, a 3.0 rad step at
+  316.28, the `surprised` kick at 286.48, `sad` at 220.83, the `confused` wag
+  at 134.87.
+
+  `CH_ANT_LEFT` and `CH_ANT_RIGHT` now join `caps` at `ANTENNA_CAP_DEG_PER_S`,
+  which is ASSIGNED from `HEAD_YAW_CAP_DEG_PER_S` and not typed -- 61.25 deg/s,
+  ONE speed limit, the one he put in; a second number for the antennas is his
+  to set and the constant's comment says so. Enforced at the same site
+  (`integrator.step`, on the post-integration velocity, regardless of writer),
+  and every counter is now kept PER CHANNEL under `head_speed.per_channel` so
+  a reader can answer "are the antennas inside the limit" rather than a sum.
+
+  TWO FINITE GESTURES HOLD A LEASE on the antennas, the same two-way test the
+  head's two pass: `ConfusedShakeVoice`'s wag (134.87 deg/s, 1.11 s, phased
+  off its own clock) and `SurprisedImpulseVoice`'s +-5.0 rad/s kick (286.48
+  deg/s, alive for exactly ONE tick, so the kick fires whole and the settle is
+  capped from the next). The `alive` sway (16.74 deg/s, never near the cap)
+  and every emotion spec's static and oscillating pull are NOT leased: they
+  are continuous targets and the cap is for them.
+
+  WHAT IT COSTS, BECAUSE IT IS NOT NOTHING: at 1.069 rad/s an antenna covers
+  0.178 rad in a 3 Hz half-period, so `excited`'s +-2.0 rad 3 Hz wag and
+  `happy`'s 1.2 Hz one are flattened to a fraction of their commanded
+  amplitude, while `sad`'s droop and `surprised`'s held pose still LAND and
+  just ramp instead of snapping (a static pull keeps pulling).
+
+  AND THE BRIEF'S CAUSE IS WRONG, which is worth having in the header. Brief
+  319 names the bid's rung 1 (`emotion curious 0.2`) as the fast writer. It
+  peaks at 32.55 deg/s on ant_left and rung 2 (`curious` 0.4) at 50.04 --
+  both well inside 61.25 and never refused. The bid rung that WAS over the cap
+  is rung 3, the valence rung: `happy` at 0.4 peaks at 71.35 deg/s and `sad`
+  at 0.4 at 177.39.
+
 0.8.10 (task 156, 2026-10-12) -- THE EMOTION ANIMATIONS GO BACK TO THEIR FULL
 RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
 
@@ -109,4 +153,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.10"
+__version__ = "0.8.11"

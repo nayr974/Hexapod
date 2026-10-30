@@ -38,7 +38,14 @@ import math
 import pytest
 from body.motion import budget as bud
 from body.motion.channels import (
+    CH_ANT_LEFT,
+    CH_ANT_RIGHT,
+    CH_BODY_YAW,
     CH_HEAD_PITCH,
+    CH_HEAD_ROLL,
+    CH_HEAD_TX,
+    CH_HEAD_TY,
+    CH_HEAD_TZ,
     CH_HEAD_YAW,
     build_default_channels,
 )
@@ -46,10 +53,12 @@ from body.motion.emotion import MAX_INTENSITY, EmotionState
 from body.motion.integrator import TARGET_HZ, step
 from body.motion.voices import (
     AttentionVoice,
+    BreathingVoice,
     ConfusedShakeVoice,
     DirectedTurnVoice,
     EmotionVoice,
     LookVoice,
+    SurprisedImpulseVoice,
 )
 
 DT = 1.0 / TARGET_HZ
@@ -101,6 +110,29 @@ def _drive(voices, ticks: int, budget=None, mutate=None) -> tuple[float, list]:
         peak = max(peak, abs(channels[CH_HEAD_YAW].v))
         t += DT
     return peak * DEG, channels
+
+
+def _spec(tag: str, intensity: float) -> EmotionVoice:
+    """One `EmotionVoice` holding `tag` at `intensity`, bumped at t=0.
+
+    A factory and not a fixture: every drive in this file builds its own
+    channels, and an `EmotionState` shared between two drives would carry the
+    first drive's decay into the second.
+    """
+    state = EmotionState()
+    state.bump(tag, intensity, 0.0)
+    return EmotionVoice(state)
+
+
+def _curious(intensity: float) -> EmotionVoice:
+    """The spec brief 319 names, at the intensity asked for.
+
+    `MAX_INTENSITY` is 1.5, so 1.0 is NOT full strength -- the brief says "at
+    intensity 1.0 AND at 0.2" and both are literal intensities, not fractions
+    of the maximum. Spelled through this helper so neither is silently
+    normalised.
+    """
+    return _spec("curious", intensity)
 
 
 # ---------------------------------------------------------------------------
@@ -414,19 +446,35 @@ def test_the_directed_turn_is_capped_and_holds_no_lease() -> None:
     assert budget.clamped_moves >= 1
 
 
-def test_only_the_two_measured_gestures_hold_a_lease() -> None:
-    """The exempt set is enumerated, so adding a third is a test change.
+def test_only_the_measured_gestures_hold_a_lease_and_on_which_channels() -> None:
+    """The exempt set is enumerated WITH ITS CHANNELS, so adding a third voice
+    -- or a third channel to an existing one -- is a test change.
 
     A lease added quietly to a new voice is a hole in the only bound no
-    writer can reach, and it would leave a green suite behind it.
+    writer can reach, and it would leave a green suite behind it. TASK 319
+    makes the CHANNELS part of the enumeration for the same reason one level
+    down: `ConfusedShakeVoice` held a head.yaw lease and gained two antenna
+    channels, and a name-only enumeration would not have moved.
+
+    SEEN TO FAIL on the pre-319 code: the mapping there is two voices, and
+    `ConfusedShakeVoice`'s lease is `(CH_HEAD_YAW,)` alone.
     """
     from body.motion import voices as vmod
 
-    leased = sorted(
-        name for name in dir(vmod)
-        if name.endswith("Voice") and getattr(getattr(vmod, name), "speed_cap_lease", ())
-    )
-    assert leased == ["ConfusedShakeVoice", "LookVoice"]
+    leased = {
+        name: set(getattr(getattr(vmod, name), "speed_cap_lease", ()))
+        for name in dir(vmod)
+        if name.endswith("Voice")
+        and getattr(getattr(vmod, name), "speed_cap_lease", ())
+    }
+    assert leased == {
+        # The 40 deg glance, 125.75 deg/s on head.yaw (2026-10-06).
+        "LookVoice": {CH_HEAD_YAW},
+        # The "no" shake: 335.43 deg/s on head.yaw and 134.87 on each antenna.
+        "ConfusedShakeVoice": {CH_HEAD_YAW, CH_ANT_LEFT, CH_ANT_RIGHT},
+        # The "OH!" kick, 286.48 deg/s on each antenna, for ONE tick.
+        "SurprisedImpulseVoice": {CH_ANT_LEFT, CH_ANT_RIGHT},
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -496,3 +544,507 @@ def test_the_manager_always_has_a_budget_and_the_health_surface_sees_it() -> Non
     assert manager._head_budget is not None
     assert manager.health.head_budget is manager._head_budget
     assert "head_speed" in manager.health.detail()
+
+
+# ---------------------------------------------------------------------------
+# TASK 319: THE ANTENNAS. Ryan, 2026-10-30, decision 126, his own session:
+#
+#     "when the robot does it's bid for attention, it's antennas move very
+#      fast and don't seem to adhere to the speed limit we put in"
+#
+# They did not. `caps` named head.yaw alone and the antennas' only velocity
+# bound was `channels.py`'s `rate_limit` of 7.5 rad/s = 430 deg/s, which never
+# binds because on a step target the speed is the SPRING's. EVERY NUMBER BELOW
+# WAS MEASURED, not assumed -- the real integrator at 47 Hz over the real
+# voices, 2026-10-30, worktree `b319`, peak |v| over 200 ticks:
+#
+#     EmotionVoice 'excited'        429.72 deg/s     a 3 Hz +-2.0 rad pull
+#     a 3.0 rad antenna step        316.28 deg/s
+#     SurprisedImpulseVoice         286.48 deg/s     the +-5.0 rad/s impulse
+#     EmotionVoice 'surprised'      231.12 deg/s
+#     EmotionVoice 'sad'            220.83 deg/s
+#     EmotionVoice 'sad' at 0.4     177.39 deg/s     the bid's rung 3
+#     EmotionVoice 'happy'          173.28 deg/s
+#     EmotionVoice 'angry'          149.95 deg/s
+#     ConfusedShakeVoice (the wag)  134.87 deg/s
+#     EmotionVoice 'curious' 1.5    104.72 deg/s     ant_left; 43.66 right
+#     EmotionVoice 'curious' 1.0     84.04 deg/s     ant_left; 34.91 right
+#     EmotionVoice 'happy' at 0.4    71.35 deg/s     the bid's rung 3
+#     EmotionVoice 'curious' 0.4     50.04 deg/s     the bid's rung 2
+#     EmotionVoice 'curious' 0.2     32.55 deg/s     the bid's rung 1
+#     BreathingVoice (the sway)      16.74 deg/s     the `alive` sway
+# ---------------------------------------------------------------------------
+
+#: Measured, 2026-10-30, pre-319. The `curious` spec's ant_left peak at the two
+#: intensities brief 319 names, and ant_right's beside each.
+CURIOUS_ANT_AT_1_0 = (84.04, 34.91)
+CURIOUS_ANT_AT_0_2 = (32.55, 12.99)
+#: The bid ladder's own three, measured at the intensities `bid.py` sends:
+#: rung 1 `curious` 0.2, rung 2 `curious` `RUNG2_INTENSITY` 0.4, rung 3
+#: `valence_tag` at `RUNG3_MAX_INTENSITY` 0.4. THE THIRD IS THE ONE OVER THE
+#: CAP and the first two were never over it -- see
+#: `test_the_bid_rung_that_was_over_the_cap_is_rung_three_and_not_rung_one`.
+BID_RUNG1_CURIOUS_0_2 = 32.55
+BID_RUNG2_CURIOUS_0_4 = 50.04
+BID_RUNG3_HAPPY_0_4 = 71.35
+BID_RUNG3_SAD_0_4 = 177.39
+#: The two finite antenna gestures, which hold a lease for exactly their ticks.
+JOLT_ANT_DEG_PER_S = 286.48
+WAG_ANT_DEG_PER_S = 134.87
+#: A 3.0 rad step -- the antenna channel's own `soft_hi`, so the largest
+#: commanded target the channel can be asked for.
+STEP_3_RAD_DEG_PER_S = 316.28
+#: The `alive` sway, which is NOT leased and never needed to be: it is a
+#: continuous target and it was already an order of magnitude inside the cap.
+BREATHING_ANT_DEG_PER_S = 16.74
+
+
+class _AntStep:
+    """A bare continuous pull: the simplest possible antenna writer.
+
+    Not a shipped voice on purpose. Every shipped antenna writer carries its
+    own weight, envelope and modulations, and a test that can only be driven
+    through one of them cannot say whether the bound is on the CHANNEL or on
+    that writer. This asks the channel for a step of `target` at weight 1.0
+    and nothing else.
+    """
+
+    name = "_AntStep"
+
+    def __init__(self, target: float) -> None:
+        self.target = target
+
+    def is_alive(self, t: float) -> bool:
+        return True
+
+    def contribute(self, t: float, dt: float, bus, my_factor: float) -> None:
+        bus.pull(CH_ANT_LEFT, target=+self.target, weight=1.0)
+        bus.pull(CH_ANT_RIGHT, target=-self.target, weight=1.0)
+
+
+def _drive_ant(voices, ticks: int, budget=None) -> tuple[float, float, list]:
+    """(peak |ant_left v|, peak |ant_right v|) in deg/s, and the channels.
+
+    Both channels, never one: the `curious` spec pulls them asymmetrically
+    (+1.2 at weight 0.7 against -0.6 at weight 0.5) and a bound asserted on
+    ant_left alone would go green with ant_right uncapped.
+    """
+    channels = build_default_channels()
+    if callable(voices):
+        voices = voices(channels)
+    left = right = 0.0
+    t = 0.0
+    for _ in range(ticks):
+        step(channels, voices, t, DT, budget=budget)
+        left = max(left, abs(channels[CH_ANT_LEFT].v))
+        right = max(right, abs(channels[CH_ANT_RIGHT].v))
+        t += DT
+    return left * DEG, right * DEG, channels
+
+
+# ---------------------------------------------------------------------------
+# The cap's EXPRESSION: ONE speed limit, not two.
+# ---------------------------------------------------------------------------
+
+
+def test_the_antenna_cap_is_the_head_s_by_construction_and_not_a_second_number() -> None:
+    """Ryan put in ONE speed limit and this is it (319, decision 126).
+
+    Asserted structurally as well as by value, for
+    `test_the_cap_is_derived_from_the_two_declared_slews_and_not_typed`'s
+    reason one constant over: a value test alone passes on a typed 61.25, and
+    a typed 61.25 would stop following the two declared slews the moment
+    either moved -- and both moved inside four days in 2026-10. The antenna
+    cap must be the same OBJECT as the head's, so a change to the head's
+    derivation reaches the antennas with no second edit.
+
+    SEEN TO FAIL: this arm does not exist pre-319, and on the post-319 code it
+    reds on the mutation `ANTENNA_CAP_DEG_PER_S = 61.25` (the value assertion
+    survives, the source assertion does not) and on
+    `ANTENNA_CAP_DEG_PER_S = HEAD_YAW_CAP_DEG_PER_S * 2.0`.
+    """
+    assert bud.ANTENNA_CAP_DEG_PER_S == bud.HEAD_YAW_CAP_DEG_PER_S
+    assert bud.ANTENNA_CAP_RAD_PER_S == math.radians(bud.ANTENNA_CAP_DEG_PER_S)
+    assert bud.ANTENNA_CAP_RAD_PER_S == bud.HEAD_YAW_CAP_RAD_PER_S
+
+    import pathlib
+
+    src = pathlib.Path(bud.__file__).read_text()
+    assign = [
+        line for line in src.splitlines()
+        if line.startswith("ANTENNA_CAP_DEG_PER_S")
+    ]
+    assert len(assign) == 1
+    assert assign[0] == "ANTENNA_CAP_DEG_PER_S = HEAD_YAW_CAP_DEG_PER_S", assign[0]
+
+
+def test_the_caps_carry_exactly_three_channels() -> None:
+    """head.yaw, ant_left, ant_right -- and nothing else.
+
+    Enumerated rather than tested one at a time, for
+    `test_only_the_two_measured_gestures_hold_a_lease`'s reason: a channel
+    quietly added to this dict is a retune of the whole spring system under a
+    module name that says it is about speed, and a channel quietly REMOVED is
+    Ryan's complaint coming back with a green suite behind it.
+
+    SEEN TO FAIL on the pre-319 code: `caps` carried one channel, head.yaw.
+    """
+    budget = bud.HeadSpeedBudget()
+    assert set(budget.caps) == {CH_HEAD_YAW, CH_ANT_LEFT, CH_ANT_RIGHT}
+    assert len(budget.caps) == 3
+    assert budget.caps[CH_HEAD_YAW] == bud.HEAD_YAW_CAP_RAD_PER_S
+    assert budget.caps[CH_ANT_LEFT] == bud.ANTENNA_CAP_RAD_PER_S
+    assert budget.caps[CH_ANT_RIGHT] == bud.ANTENNA_CAP_RAD_PER_S
+    # The unbudgeted six are named, so "exactly three" is a statement about
+    # the channel list and not about this dict's length alone.
+    for index in (CH_HEAD_TX, CH_HEAD_TY, CH_HEAD_TZ,
+                  CH_HEAD_ROLL, CH_HEAD_PITCH, CH_BODY_YAW):
+        assert index not in budget.caps
+
+
+# ---------------------------------------------------------------------------
+# THE CONTINUOUS TARGETS, which the cap is for.
+# ---------------------------------------------------------------------------
+
+
+def test_the_curious_spec_is_inside_the_antenna_cap_at_both_intensities() -> None:
+    """Brief 319's first arm, driven through the REAL integrator for 200 ticks.
+
+    AND THE HALF OF IT THAT CANNOT RED, SAID OUT LOUD. At intensity 1.0 the
+    `curious` spec's ant_left peaks at 84.04 deg/s pre-319, which is 1.37x the
+    61.25 deg/s cap: that half reds on the pre-319 code and on the mutation
+    that removes either antenna from `caps`. At 0.2 -- the intensity
+    `bid.RUNG1_INTENSITY` actually sends -- it peaks at 32.55 / 12.99 deg/s,
+    which is INSIDE the cap already, so that half is green on the pre-319 code
+    too and proves nothing about the budget on its own. It is kept because the
+    brief asks for it and because "the cap did not slow rung 1" is worth
+    pinning; what it asserts is UNCHANGED, not bounded, and the uncapped peak
+    is measured in the same drive so the claim is falsifiable rather than
+    tautological.
+    """
+    cap = bud.ANTENNA_CAP_DEG_PER_S
+
+    # --- intensity 1.0: over the cap pre-319, bounded by it after ---------
+    free_l, free_r, _ = _drive_ant(lambda ch: [_curious(1.0)], 200)
+    assert (free_l, free_r) == pytest.approx(CURIOUS_ANT_AT_1_0, abs=1.0)
+    assert free_l > cap, (
+        f"the pre-cap antenna is not fast enough to test: {free_l:.2f} deg/s "
+        f"against a {cap:.2f} deg/s cap"
+    )
+
+    budget = bud.HeadSpeedBudget()
+    cap_l, cap_r, _ = _drive_ant(lambda ch: [_curious(1.0)], 200, budget=budget)
+    assert cap_l <= cap + 1e-9
+    assert cap_r <= cap + 1e-9
+    assert budget.per_channel[CH_ANT_LEFT].clamped_ticks > 0
+    # ant_right was never over the cap at this intensity (34.91), so the cap
+    # must NOT have touched it -- a cap that bound both would be a cap that
+    # binds on something other than speed.
+    assert cap_r == pytest.approx(free_r, abs=0.01)
+    assert budget.per_channel[CH_ANT_RIGHT].clamped_ticks == 0
+
+    # --- intensity 0.2, the bid's rung 1: inside the cap before and after --
+    free_l2, free_r2, free_ch = _drive_ant(lambda ch: [_curious(0.2)], 200)
+    assert (free_l2, free_r2) == pytest.approx(CURIOUS_ANT_AT_0_2, abs=1.0)
+    assert free_l2 < cap and free_r2 < cap
+
+    budget2 = bud.HeadSpeedBudget()
+    cap_l2, cap_r2, cap_ch = _drive_ant(lambda ch: [_curious(0.2)], 200,
+                                        budget=budget2)
+    assert cap_l2 <= cap + 1e-9 and cap_r2 <= cap + 1e-9
+    assert (cap_l2, cap_r2) == pytest.approx((free_l2, free_r2), abs=1e-9)
+    assert cap_ch[CH_ANT_LEFT].p == free_ch[CH_ANT_LEFT].p
+    assert cap_ch[CH_ANT_RIGHT].p == free_ch[CH_ANT_RIGHT].p
+    assert budget2.clamped_ticks == 0
+    # THE DENOMINATOR, in the verdict and not beside it: a zero clamp count
+    # over a budget that never saw the channel move would read the same.
+    assert budget2.per_channel[CH_ANT_LEFT].moving_ticks > 0
+    assert budget2.per_channel[CH_ANT_RIGHT].moving_ticks > 0
+
+
+def test_the_bid_rung_that_was_over_the_cap_is_rung_three_and_not_rung_one() -> None:
+    """RYAN'S REPORT IS RIGHT AND BRIEF 319'S CAUSE IS WRONG, measured.
+
+    The brief names rung 1 (`bid.initiate`, `emotion curious 0.2`) as the
+    unbounded writer behind "its antennas move very fast". Rung 1 peaks at
+    32.55 deg/s and rung 2 (`curious` at `RUNG2_INTENSITY` 0.4) at 50.04, both
+    under the 61.25 deg/s cap and neither ever refused by it. The bid rung that
+    WAS over it is rung 3, the valence rung: `bid.valence_tag` returns `happy`
+    or `sad` at up to `RUNG3_MAX_INTENSITY` 0.4, and those peak at 71.35 and
+    177.39 deg/s -- 1.16x and 2.90x the cap.
+
+    This arm exists because the next reader of this module will otherwise
+    re-derive an antenna bound from rung 1's 32.55 deg/s and conclude the cap
+    is five times tighter than it needs to be. The four intensities are driven
+    here, not quoted: a quoted measurement is a comment.
+
+    SEEN TO FAIL on the pre-319 code: the two capped assertions red (71.35 and
+    177.39 both pass an absent cap). On the post-319 code it reds on removing
+    either antenna from `caps`.
+    """
+    cap = bud.ANTENNA_CAP_DEG_PER_S
+    rung1, _, _ = _drive_ant(lambda ch: [_curious(0.2)], 200)
+    rung2, _, _ = _drive_ant(lambda ch: [_curious(0.4)], 200)
+    assert rung1 == pytest.approx(BID_RUNG1_CURIOUS_0_2, abs=1.0)
+    assert rung2 == pytest.approx(BID_RUNG2_CURIOUS_0_4, abs=1.0)
+    assert rung1 < cap and rung2 < cap, "the brief's named writer was over the cap"
+
+    for tag, measured in (("happy", BID_RUNG3_HAPPY_0_4),
+                          ("sad", BID_RUNG3_SAD_0_4)):
+        free_l, free_r, _ = _drive_ant(lambda ch, tag=tag: [_spec(tag, 0.4)], 200)
+        assert free_l == pytest.approx(measured, abs=2.0)
+        assert free_r == pytest.approx(measured, abs=2.0)
+        assert free_l > cap, f"rung 3's {tag} was already inside the cap"
+
+        budget = bud.HeadSpeedBudget()
+        cap_l, cap_r, _ = _drive_ant(lambda ch, tag=tag: [_spec(tag, 0.4)], 200,
+                                     budget=budget)
+        assert cap_l <= cap + 1e-9 and cap_r <= cap + 1e-9
+        assert budget.per_channel[CH_ANT_LEFT].clamped_moves >= 1
+        assert budget.per_channel[CH_ANT_RIGHT].clamped_moves >= 1
+
+
+def test_a_three_radian_antenna_step_peaks_at_the_cap_and_not_above() -> None:
+    """The channel's own `soft_hi`, asked for as a step: the largest target
+    the antenna can be given, and the hardest case for a bound.
+
+    AT the cap and not merely under it: a bound that left the step peaking at
+    half the cap would be a bound on something else (the rate limit, a weight,
+    a modulation) wearing this cap's name, and it would go green on every
+    "<= cap" assertion in this file. 316.28 deg/s free, 5.2x the cap.
+
+    SEEN TO FAIL on the pre-319 code at 316.28 deg/s against a 61.25 cap.
+    """
+    cap = bud.ANTENNA_CAP_DEG_PER_S
+    free_l, free_r, _ = _drive_ant(lambda ch: [_AntStep(3.0)], 200)
+    assert free_l == pytest.approx(STEP_3_RAD_DEG_PER_S, abs=3.0)
+    assert free_r == pytest.approx(STEP_3_RAD_DEG_PER_S, abs=3.0)
+
+    budget = bud.HeadSpeedBudget()
+    cap_l, cap_r, channels = _drive_ant(lambda ch: [_AntStep(3.0)], 200,
+                                        budget=budget)
+    assert cap_l <= cap + 1e-9 and cap_r <= cap + 1e-9
+    assert cap_l == pytest.approx(cap, abs=0.01), "the step did not reach the cap"
+    assert cap_r == pytest.approx(cap, abs=0.01)
+    # Bounded, not refused: the antenna still travels, it just ramps. 200 ticks
+    # is 4.26 s and a 61.25 deg/s ramp covers 4.55 rad, so the channel is held
+    # by its soft limit by the end and not by the cap.
+    assert channels[CH_ANT_LEFT].p == pytest.approx(3.0, abs=0.2)
+    assert budget.per_channel[CH_ANT_LEFT].clamped_moves == 1
+    assert budget.per_channel[CH_ANT_LEFT].peak_refused_deg_per_s > cap
+    assert budget.last_reason is not None
+    assert "ant_" in budget.last_reason
+
+
+def test_the_alive_sway_was_never_near_the_cap_and_is_not_leased() -> None:
+    """`BreathingVoice`'s antenna sway: 16.74 deg/s, 0.27x the cap.
+
+    Brief 319 says the `alive` sway is NOT leased because it is a continuous
+    target. Asserted here with the measurement that makes the decision cost
+    nothing: the sway was never within 3.6x of the cap, so the cap leaves the
+    idle robot bit-for-bit as it was. A lease granted to it would have been a
+    hole in the bound, opened for a gesture that did not need one.
+    """
+    free_l, _free_r, free_ch = _drive_ant(lambda ch: [BreathingVoice()], 400)
+    assert free_l == pytest.approx(BREATHING_ANT_DEG_PER_S, abs=1.0)
+    assert free_l < bud.ANTENNA_CAP_DEG_PER_S
+
+    assert not getattr(BreathingVoice, "speed_cap_lease", ())
+    budget = bud.HeadSpeedBudget()
+    cap_l, _cap_r, cap_ch = _drive_ant(lambda ch: [BreathingVoice()], 400,
+                                       budget=budget)
+    assert cap_l == free_l
+    assert cap_ch[CH_ANT_LEFT].p == free_ch[CH_ANT_LEFT].p
+    assert budget.clamped_ticks == 0 and budget.leased_ticks == 0
+    assert budget.per_channel[CH_ANT_LEFT].moving_ticks > 0
+
+
+# ---------------------------------------------------------------------------
+# THE TWO FINITE ANTENNA GESTURES, and their leases.
+# ---------------------------------------------------------------------------
+
+
+def test_the_surprised_jolt_still_reaches_its_amplitude_under_its_lease() -> None:
+    """The +-5.0 rad/s impulse IS the gesture, and it goes out whole.
+
+    286.48 deg/s, 4.7x the cap. The lease lives exactly ONE tick, because
+    `SurprisedImpulseVoice.is_alive` is `not self._dead` and `contribute` sets
+    `_dead` on every path -- so the kick fires leased and the SETTLE is capped
+    from the next tick on. Both halves are asserted, because the one-tick
+    lease is the whole residual this gesture leaves and a reader who assumed
+    the throw was uncapped would be wrong about everything after tick one.
+
+    The firing tick is compared BIT-FOR-BIT against the unbudgeted body rather
+    than "within the cap times something": a lease that quietly became a
+    second, gentler cap would pass a tolerance and fail this.
+
+    SEEN TO FAIL on the pre-319 code: `leased_ticks` is 0 there (the voice
+    held no lease and the antennas had no cap to be leased FROM), and
+    `per_channel` does not exist. On the post-319 code it reds on removing
+    `CH_ANT_LEFT`/`CH_ANT_RIGHT` from `SurprisedImpulseVoice.speed_cap_lease`
+    -- the kick is then clamped to 61.25 deg/s on its own tick.
+    """
+    cap_rad = bud.ANTENNA_CAP_RAD_PER_S
+
+    free_l, free_r, _ = _drive_ant(lambda ch: [SurprisedImpulseVoice(MAX_INTENSITY, 0.0)], 1)
+    assert free_l == pytest.approx(JOLT_ANT_DEG_PER_S, abs=2.0)
+    assert free_l > bud.ANTENNA_CAP_DEG_PER_S * 4.0
+
+    # The same single tick, budgeted. The impulse arrives whole.
+    budget = bud.HeadSpeedBudget()
+    one = build_default_channels()
+    voice = SurprisedImpulseVoice(MAX_INTENSITY, 0.0)
+    step(one, [voice], 0.0, DT, budget=budget)
+    assert abs(one[CH_ANT_LEFT].v) * DEG == pytest.approx(free_l, abs=1e-9)
+    assert abs(one[CH_ANT_LEFT].v) > cap_rad * 4.0
+    assert budget.per_channel[CH_ANT_LEFT].leased_ticks == 1
+    assert budget.per_channel[CH_ANT_RIGHT].leased_ticks == 1
+    assert budget.per_channel[CH_ANT_LEFT].clamped_ticks == 0
+
+    # AND THE LEASE DIES WITH THE VOICE. One tick of lease, then the cap.
+    assert not voice.is_alive(DT)
+    budget2 = bud.HeadSpeedBudget()
+    channels = build_default_channels()
+    voices = [SurprisedImpulseVoice(MAX_INTENSITY, 0.0)]
+    t = 0.0
+    after_death = 0.0
+    for i in range(60):
+        step(channels, voices, t, DT, budget=budget2)
+        if i >= 1:
+            after_death = max(after_death, abs(channels[CH_ANT_LEFT].v))
+        t += DT
+    assert budget2.per_channel[CH_ANT_LEFT].leased_ticks == 1, "the lease outlived the voice"
+    assert after_death <= cap_rad + 1e-9
+    assert budget2.per_channel[CH_ANT_LEFT].clamped_ticks > 0
+    # head.pitch and head.tz take no lease because neither is capped at all.
+    assert set(SurprisedImpulseVoice.speed_cap_lease) == {CH_ANT_LEFT, CH_ANT_RIGHT}
+
+
+def test_the_confused_wag_runs_exactly_as_it_did_before_the_budget() -> None:
+    """The wag is the other half of the "no" gesture's character: 134.87
+    deg/s, 2.2x the cap, on a 1.25 Hz oscillation with a 1.11 s envelope.
+
+    Bit-for-bit, not "not slowed much", for
+    `test_a_leased_gesture_runs_exactly_as_it_did_before_the_budget`'s reason
+    one channel over. Both antennas AND head.yaw, so the three-channel lease
+    is asserted as three channels rather than inferred from one.
+
+    SEEN TO FAIL on the pre-319 code: the antennas were clamped there (the
+    lease named head.yaw only), so `leased` and `free` diverge on ant_left.
+    """
+    def make(ch):
+        return [ConfusedShakeVoice(MAX_INTENSITY, 0.0)]
+    free_l, free_r, free_ch = _drive_ant(make, 120)
+    assert free_l == pytest.approx(WAG_ANT_DEG_PER_S, abs=3.0)
+    assert free_r == pytest.approx(WAG_ANT_DEG_PER_S, abs=3.0)
+    assert free_l > bud.ANTENNA_CAP_DEG_PER_S * 2.0
+
+    budget = bud.HeadSpeedBudget()
+    leased_l, leased_r, leased_ch = _drive_ant(make, 120, budget=budget)
+    assert leased_l == free_l
+    assert leased_r == free_r
+    assert leased_ch[CH_ANT_LEFT].p == free_ch[CH_ANT_LEFT].p
+    assert leased_ch[CH_ANT_RIGHT].p == free_ch[CH_ANT_RIGHT].p
+    assert leased_ch[CH_HEAD_YAW].p == free_ch[CH_HEAD_YAW].p
+    assert budget.clamped_ticks == 0
+    for index in (CH_HEAD_YAW, CH_ANT_LEFT, CH_ANT_RIGHT):
+        assert budget.per_channel[index].leased_ticks > 0, index
+        assert budget.per_channel[index].clamped_ticks == 0, index
+    assert set(ConfusedShakeVoice.speed_cap_lease) == {
+        CH_HEAD_YAW, CH_ANT_LEFT, CH_ANT_RIGHT}
+
+
+# ---------------------------------------------------------------------------
+# The counters, per channel.
+# ---------------------------------------------------------------------------
+
+
+def test_every_counter_is_kept_per_channel_and_the_flat_ones_are_the_sum() -> None:
+    """Three capped channels and one `clamped_ticks` cannot answer "are the
+    ANTENNAS inside the limit", which is the question Ryan's report asks.
+
+    The flat counters stay and are the SUM, because they are the wire's
+    spelling (`head_speed_counters`, the v2 schema, `health.detail()`) and a
+    reader of those sees a budget that now covers three channels. The split is
+    new, and the rising edge is per channel: one shared `_clamping` flag would
+    have let head.yaw clamping clear the antennas' edge state inside the same
+    tick, so `clamped_moves` would count interleavings instead of episodes.
+
+    SEEN TO FAIL on the pre-319 code: `per_channel` does not exist
+    (AttributeError), and the interleaving assertion below reds on the
+    mutation that restores one shared flag.
+    """
+    budget = bud.HeadSpeedBudget()
+    # Every capped channel has a row before anything has moved, so a reader
+    # never has to tell "not capped" from "has not moved".
+    assert set(budget.per_channel) == set(budget.caps)
+    for row in budget.per_channel.values():
+        assert row.moving_ticks == 0 and row.clamped_ticks == 0
+
+    yaw_cap = bud.HEAD_YAW_CAP_RAD_PER_S
+    ant_cap = bud.ANTENNA_CAP_RAD_PER_S
+    # INTERLEAVED, which is how the integrator actually calls it: one pass per
+    # tick over the channels in index order.
+    for _ in range(4):
+        budget.apply(CH_HEAD_YAW, yaw_cap * 3.0)
+        budget.apply(CH_ANT_LEFT, ant_cap * 3.0)
+        budget.apply(CH_ANT_RIGHT, ant_cap * 0.5)
+
+    yaw = budget.per_channel[CH_HEAD_YAW]
+    left = budget.per_channel[CH_ANT_LEFT]
+    right = budget.per_channel[CH_ANT_RIGHT]
+    assert (yaw.clamped_ticks, yaw.clamped_moves) == (4, 1)
+    assert (left.clamped_ticks, left.clamped_moves) == (4, 1), (
+        "the rising edge is shared between channels"
+    )
+    assert (right.clamped_ticks, right.clamped_moves) == (0, 0)
+    assert right.moving_ticks == 4
+
+    assert budget.clamped_ticks == yaw.clamped_ticks + left.clamped_ticks
+    assert budget.clamped_moves == yaw.clamped_moves + left.clamped_moves
+    assert budget.moving_ticks == (yaw.moving_ticks + left.moving_ticks
+                                   + right.moving_ticks)
+    assert budget.clamped_ticks <= budget.moving_ticks
+
+    # The leases are split too.
+    budget.apply(CH_ANT_LEFT, ant_cap * 9.0, leased=True)
+    assert left.leased_ticks == 1 and yaw.leased_ticks == 0
+    assert budget.leased_ticks == 1
+
+
+def test_the_health_detail_splits_the_counters_by_channel_name() -> None:
+    """`per_channel` is keyed by the body's channel NAME -- the spelling
+    `last_reason` already uses -- so the two surfaces name the same thing the
+    same way, and each row carries its own cap.
+
+    MAGNITUDES AND COUNTS ONLY, which is this object's privacy rule
+    (`gaze_policy.describe()`: "a second copy in the ledger is a second place
+    to wipe", and a person's bearing is their position). The antennas carry no
+    bearing at all, but the rule is about the OBJECT and not about the channel,
+    so the split rows are held to it too.
+
+    SEEN TO FAIL on the pre-319 code: `detail()` has no `per_channel` key.
+    """
+    from body.motion.health import MotionHealth
+
+    budget = bud.HeadSpeedBudget()
+    budget.apply(CH_ANT_LEFT, bud.ANTENNA_CAP_RAD_PER_S * 3.0)
+    health = MotionHealth()
+    health.attach_head_budget(budget)
+    rows = health.detail()["head_speed"]["per_channel"]
+
+    assert set(rows) == {"head.yaw", "ant_left", "ant_right"}
+    assert rows["ant_left"]["cap_deg_per_s"] == pytest.approx(
+        bud.ANTENNA_CAP_DEG_PER_S, abs=0.01)
+    assert rows["head.yaw"]["cap_deg_per_s"] == pytest.approx(
+        bud.HEAD_YAW_CAP_DEG_PER_S, abs=0.01)
+    assert rows["ant_left"]["clamped_ticks"] == 1
+    assert rows["ant_right"]["clamped_ticks"] == 0
+    assert rows["ant_right"]["moving_ticks"] == 0
+
+    forbidden = {"yaw", "yaw_deg", "target", "goal", "origin", "bearing",
+                 "position", "p", "doa_deg", "pose", "who", "person"}
+    for name, row in rows.items():
+        assert not (set(row) & forbidden), (name, set(row) & forbidden)
+        for key, value in row.items():
+            assert isinstance(value, (int, float)), (name, key)
