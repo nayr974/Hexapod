@@ -7,10 +7,23 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 12:44Z)
+## The robot (2026-10-30 13:45Z)
 
-- gx10-1 (Etc/UTC): brain live tree 19d82875c since the 2026-10-30 12:38:41Z
-  restart (child 2364875; first minute WARNING 4, ERROR 0), publishing 325 (motive
+- gx10-1 (Etc/UTC): brain live tree 0734a8426 (code 142607f73) since the
+  2026-10-30 13:37:17Z restart (child 2516785; first minute WARNING 4, ERROR 1, the
+  outgoing child's shutdown-budget line), publishing 326 (a delivered rung-4/5
+  raise registers for an outcome as `initiated`; the 4 s window opens at the
+  speech's END on `SpeakingWriter`'s falling edge, `window_from: speech_end`;
+  `reply_cancelled` withdraws, no audio abandons at 180 s; his voice turn inside
+  the window is positive by reply for SPOKEN acts only, frames stay on the level;
+  precedence decider > reply > level; `/health.social.answerer` counters all 0,
+  `BRAIN_SOCIAL_SPEECH=1` in the environ; NO raise since 13:37:17Z and the newest
+  `social.act` row of any kind is 08:12:49Z, so the live read is ABSENT) and 320
+  (undeclared tool arguments refused; the sweep drives the real Roon seam; the
+  vivid-day leg scores beats) with the lander's PYTHONPATH guard (8b879eda).
+  Found and left by 326: D2 measures its window from the act's `ts`, so for a
+  remark `verdict_by: decider` is unreachable (brief 327); `socket_closed` has no
+  writer (327). Since 12:38:41Z, 325 (motive
   gains: `origin` on the outcome row; `mind/motive_gains.py` at ORDER 99, gain
   `clamp(0.6, 1.4, 2*mean)`, `held` at 1.0 under 10 outcomes, 0.9 nightly; the
   gain scales the candidate's BID and never `due`'s order; `/health.mind.motive_gains`;
@@ -79,18 +92,6 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  320 (3a107e244, gx10-2, 2026-10-30 13:10Z): `ToolRegistry.execute` refuses an undeclared
-  argument key (all 24 schemas say `additionalProperties: false`; 19 silently
-  ignored one); the tool sweep drives the real `RoonAdapter` over a double
-  generated from the installed `RoonApi`, which is the level 318's defect lived
-  at (the premise "nothing calls it" was false: every tool is entered by the
-  suite; the untested thing was the library seam); `episodic.recall`'s vivid-day
-  leg now scores summary AND beats (317's deferred finding: the implementation,
-  not the schema). Two schemas kept wider than their executors on purpose
-  (`ha_call_service` domain/service pairs, `web_fetch` url), each refusing in
-  one sentence. With it, 8b879eda: `push_gate.sh --land` exports PYTHONPATH
-  over the worktree and refuses at exit 18 unless all four packages resolve
-  inside the tree (`LAND-IMPORTS` lines); the usage strings name the window ref.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -133,10 +134,9 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 326: a raise is an act that gets an outcome (the delivered rung-4/5 raise
-   registers with `Answerer.register` as `initiated`; the window opens at speech
-   END; his voice turn inside it is positive by reply; 325's gains and 141's
-   posteriors get their first evidence).
+1. 327: the decider reads the same window the outcome does (158 D2 is handed the
+   entry's window, speech end for a remark; `socket_closed` gets its writer and
+   withdraws like `reply_cancelled`).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
