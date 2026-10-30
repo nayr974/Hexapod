@@ -113,7 +113,13 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 325: what was answered is worth more tomorrow (3.8 motive gains: the outcome
+1. FIRST, one landing, no brief: ORIGIN'S SUITE IS RED off this box (gx10-2, 2026-10-30 11:53Z,
+   verified on origin: 2 failed, 31 passed). 324's rule test asserts the import
+   site `startswith("/home/ryan/Repos/hexapod-324")` at `tests/rules/
+   test_324_the_robot_has_a_few_goals_of_its_own.py:176` and `:848`; derive the
+   root from `__file__`. It blocks every push from gx10-2 (its 312 follow-up is
+   green and waiting on it).
+2. 325: what was answered is worth more tomorrow (3.8 motive gains: the outcome
    row carries the agenda origin; a nightly Beta fold per origin, neutral moves
    nothing, discounted; a bounded gain on the candidate's value, obligations and
    self-priced items untouched). ALSO OWED at the next restart: the second ERROR
@@ -124,7 +130,7 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. (in hand, gx10-2's own finding, no brief) `push_gate.sh --land` exports
+1. (BUILT, GREEN, waiting on gx10-1's 324 test fix to land) `push_gate.sh --land` exports
    PYTHONPATH so a bare `--land` from a worktree tests the worktree and not the
    live tree (312 removed precheck from the LIGHT path without replacing the
    guard); the two usage strings with it; tests.
@@ -138,6 +144,11 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Open on Ryan
 
+- On gx10-2 (its session, 2026-10-30 11:53Z): PID 2874558 is a leftover background waiter
+  looping 30+ hours whose `pgrep -f` matches its own command line, so it never
+  exits; harmless, affected no run. gx10-2's classifier refused the kill of the
+  first such waiter this week, so the second is surfaced, not retried; the kill
+  is yours to answer in that session.
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.
