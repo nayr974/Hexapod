@@ -5134,7 +5134,15 @@ def test_A_RECEIPT_REFUSES_AT_98_WHEN_NO_PRECHECK_CERTIFIES_THIS_TREE(tmp_path):
     text = _receipt_text(out)
     assert "precheck REFUSED (exit 98): NOT CERTIFIED" in text, text
     assert "0 marker(s)" in text, text
-    assert "exit 98 (no pre-check certifies this tree; no gate ran)" in text
+    assert ("exit 98 (no pre-check certifies this tree -- lint and the SPAN's "
+            "own tests; no gate ran)") in text, text
+    #: **AND THE REFUSAL NAMES THE SPAN** (340). This is the one place a reader
+    #: meets the word "certifies", and 338's receipt went RED thirteen minutes
+    #: after a green pre-check because that word was read as "the suite passes".
+    #: A certified tree is one whose lint and whose SPAN'S test files are green,
+    #: N of M; the gates below are the only thing that speaks for all M.
+    assert "SPAN'S own test files (N of M" in text, text
+    assert "A certified tree is not a tree whose tests pass" in text, text
     _no_gate_ran(out, text)
 
 

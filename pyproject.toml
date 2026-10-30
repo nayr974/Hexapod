@@ -71,6 +71,14 @@ markers = [
     # 2026-09-28 and again on 10-01. `make test` runs `-m "not replay"`
     # then `-m replay` alone, so nothing else is live when it starts.
     "replay: runs the real detector against recorded sequences; run ALONE",
+    # Brief 340: a WHOLE-TREE ARM -- a test whose population is the tree and
+    # not the span, so no span `tools/span_tests.py` computes ever reaches it
+    # and `make precheck` ran green on 338's tree while one of them was
+    # already red. The mark DESELECTS NOTHING (it is in no `-m` expression
+    # `make test` or any receipt uses); it is a declaration that
+    # `span_tests.declares_whole_tree` reads by AST, so the set lives in the
+    # arms rather than in a list beside them.
+    "whole_tree: its population is the TREE, not the span; always in `make precheck`",
 ]
 # pytest-asyncio: strict mode, so every async test carries its own
 # `@pytest.mark.asyncio` and nothing is collected by accident. The fixture loop

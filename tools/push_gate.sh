@@ -26,7 +26,12 @@
 #       docs-only with no read dependency.
 #
 #   tools/push_gate.sh --land
-#       312 / decision 122: lint, test, push, for a span the classifier calls LIGHT
+#       312 / decision 122: lint, `make test` OVER THE WHOLE TREE, push, for a span
+#       the classifier calls LIGHT. **THE DENOMINATOR IS THE WHOLE SUITE AND NOT
+#       `make precheck`'s SPAN SUBSET** (340): this route takes no `.precheck`
+#       marker and runs no span selection, so its green is the one that speaks for
+#       every test file; a pre-check's green speaks for N of M, which is what
+#       338's receipt went red thirteen minutes after discovering.
 #       (17 on FULL). **AND, SINCE 337, THE ONE ROUTE THAT YIELDS AT ITS PUSH
 #       BOUNDARY**: after the gates and immediately before `git push` it re-reads
 #       `refs/push-take/*` and WAITS on a peer receipt a CODE span would void,

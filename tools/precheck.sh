@@ -24,6 +24,16 @@
 # test` over the whole tree remains the authority, and results 246 part 4 is the
 # record of what a whole-suite run catches that a per-file reading cannot.
 #
+# **AND SINCE 340 IT SAYS SO IN ITS OWN VERDICT, WITH BOTH NUMBERS.** A GREEN
+# here is a claim about the SPAN'S test files and never about the suite, and the
+# word GREEN was read as a prediction about the receipt: 338's precheck was
+# green over 46 of 411 files and its receipt went RED thirteen minutes later on
+# `tests/test_no_worktree_root_is_spelled.py` -- a whole-tree arm that no span
+# reaches. So the verdict line and the marker both read "N of M test file(s),
+# selected by span; the receipt runs all M", the N and the M come from
+# `span_tests.py --counts` and not from its prose, and the whole-tree arms are
+# ALWAYS in the N (`pytest.mark.whole_tree`, declared in each arm).
+#
 # ON GREEN IT WRITES `.precheck/<tree-id>` (gitignored) NAMING THE TREE IT
 # CERTIFIED, and `tools/four_gates.sh` and `tools/window_receipt.sh` refuse to
 # arm without it (exit 98). The marker is keyed on the TREE and not on HEAD: a
@@ -145,7 +155,11 @@ fi
 #: ------------------------------------------------------ GATE 2, THE SPAN'S TESTS
 echo "######## precheck gate 2: the span's own test files"
 SEL=$(mktemp) || { echo "REFUSING: no temp file for the selection" >&2; exit 2; }
-trap 'rm -f "$SEL"' EXIT
+#: THE COUNTS COME OUT OF THEIR OWN FILE, for the reason the selection does: the
+#: verdict line below has to print a DENOMINATOR, and a denominator scraped from
+#: a tool's prose is a denominator one reworded sentence away from being wrong.
+CNT=$(mktemp) || { echo "REFUSING: no temp file for the counts" >&2; exit 2; }
+trap 'rm -f "$SEL" "$CNT"' EXIT
 #: `python3 -B`: importing `span_tests`, `receipt_mode` and `union_check` writes
 #: `tools/__pycache__/`, which `git status --porcelain` then reports -- the
 #: receipt's own `dirty-lines-before` went from 1 to 2 naming the directory the
@@ -153,7 +167,8 @@ trap 'rm -f "$SEL"' EXIT
 #: assertion it exists to serve. NOT `-I`: the selection is a pure AST read that
 #: needs no PYTHONPATH, but `-I` would also drop the caller's environment from
 #: the import-site probe below, which is the one reading that needs it.
-python3 -B "$REPO/tools/span_tests.py" --repo "$REPO" --base "$BASE" --out "$SEL"
+python3 -B "$REPO/tools/span_tests.py" --repo "$REPO" --base "$BASE" --out "$SEL" \
+  --counts "$CNT"
 SPAN_RC=$?
 case "$SPAN_RC" in
   0) : ;;
@@ -165,10 +180,41 @@ case "$SPAN_RC" in
      echo "  test population could not be READ. That is not an empty set. NO MARKER." >&2
      exit 2 ;;
 esac
-#: THE DENOMINATOR, READ FROM THE FILE THE TOOL WROTE AND NOT FROM ITS PROSE.
+#: THE NUMERATOR, READ FROM THE FILE THE TOOL WROTE AND NOT FROM ITS PROSE.
 NSEL=$(grep -c . "$SEL")
-echo "precheck: $NSEL test file(s) selected (tools/span_tests.py wrote them; its"
-echo "  verdict and its three matchers are the lines above)"
+#: **AND THE DENOMINATOR, WHICH IS THE WHOLE OF 340.** `M` is every tracked test
+#: file under `tests/` -- what the RECEIPT runs -- so the verdict below is "N of
+#: M" and not a bare N. Read from `--counts`, which `span_tests.py` writes on
+#: every measured path.
+#:
+#: AN UNREADABLE DENOMINATOR IS A REFUSAL AND NOT A GUESS. The one thing this
+#: brief exists to stop is a count printed without its population, so a missing
+#: `M` cannot fall back to "print N alone" -- that is the output 338 misread.
+#: And `selected` is CROSS-CHECKED against the file: two readings of one fact
+#: that disagree mean the tool and its caller are looking at different runs.
+_cnt() { sed -n "s/^$1 \([0-9]\+\)$/\1/p" "$CNT" | head -1; }
+MPOP=$(_cnt population); NREACH=$(_cnt reached)
+NALWAYS=$(_cnt always); NDECL=$(_cnt declared); NCSEL=$(_cnt selected)
+if [ -z "$MPOP" ] || [ -z "$NCSEL" ] || [ -z "$NREACH" ] || [ -z "$NALWAYS" ] \
+   || [ -z "$NDECL" ]; then
+  echo "REFUSING (exit 2): tools/span_tests.py exited 0 but its --counts file is" >&2
+  echo "  missing a count (population='${MPOP:-}' selected='${NCSEL:-}'" >&2
+  echo "  reached='${NREACH:-}' always='${NALWAYS:-}' declared='${NDECL:-}')." >&2
+  echo "  A GREEN here would have to print N with no M beside it, which is the" >&2
+  echo "  one sentence brief 340 exists to stop. NO MARKER WRITTEN." >&2
+  exit 2
+fi
+if [ "$NSEL" != "$NCSEL" ]; then
+  echo "REFUSING (exit 2): the selection file holds $NSEL path(s) and the counts" >&2
+  echo "  file says $NCSEL selected. Two readings of one fact disagree, so this" >&2
+  echo "  run cannot say what it ran. NO MARKER WRITTEN." >&2
+  exit 2
+fi
+echo "precheck: $NSEL of $MPOP tracked test file(s) selected BY SPAN"
+echo "  ($NREACH reached by this span's own changes, $NALWAYS whole-tree arm(s)"
+echo "  always included of $NDECL declared, $(( MPOP - NSEL )) not in the span)."
+echo "  tools/span_tests.py wrote them; its verdict, its three matchers and its"
+echo "  counts line are the lines above. THE RECEIPT RUNS ALL $MPOP."
 
 SUMMARY="not run"
 COLLECTED="not collected"
@@ -334,9 +380,17 @@ mkdir -p "$REPO/.precheck" || {
   echo "repo $REPO"
   echo "base $BASE $(git -C "$REPO" rev-parse --short "$BASE" 2>/dev/null || echo UNREADABLE)"
   echo "lint 0"
-  echo "tests $NSEL file(s) selected; $COLLECTED; $SUMMARY"
+  #: **THE CERTIFICATE CARRIES BOTH NUMBERS** (340), and on ONE line: the gates
+  #: echo `sed -n '2,8p'` of this marker into the receipt a reader quotes, so an
+  #: eighth line would be a line nobody downstream prints.
+  echo "tests $NSEL of $MPOP test file(s) selected by span ($NREACH reached, $NALWAYS whole-tree arm(s) always); $COLLECTED; $SUMMARY; the receipt runs all $MPOP"
 } > "$REPO/.precheck/$TREE"
 NMARK=$(find "$REPO/.precheck" -maxdepth 1 -type f -printf 'x\n' 2>/dev/null | grep -c .)
+#: **THE VERDICT LINE SAYS WHAT IT RAN** (340, and it is the whole brief). The
+#: word GREEN alone was read as a prediction about the receipt's suite; it is a
+#: claim about N test files out of M, chosen by this span, and the sentence now
+#: carries all three facts in the order a reader needs them.
+echo "PRECHECK GREEN over $NSEL of $MPOP test file(s), selected by span; the receipt runs all $MPOP"
 echo "PRECHECK GREEN tree $TREE -- certified in $REPO/.precheck/$TREE"
 
 #: ---- 345: THE VERDICT LINE PRINTS THE EXACT WAIT FOR THE RECEIPT IT PREDICTS

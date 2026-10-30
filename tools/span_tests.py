@@ -79,6 +79,44 @@ applicable" are not one answer:
     UNMEASURED               the span or the population could not be read at
                              all. exit 2. Never an empty set.
 
+**THE WHOLE-TREE ARMS ARE ALWAYS IN THE SET** (brief 340), and they are the one
+thing here that is not derived from the diff. A handful of tests take THE TREE as
+their population rather than the span: the worktree-root guard
+(`tests/test_no_worktree_root_is_spelled.py`), the row-key census
+(`tests/rules/test_row_keys.py`), the body-keys rule
+(`tests/rules/test_body_keys_reach_health.py`). A change ANYWHERE is their input,
+so no span reaches them, and that is not hypothetical: 338's `make precheck` was
+GREEN on a tree where the worktree-root guard was already red, and the receipt
+found it thirteen minutes later on a file the span did not name.
+
+**THE SET IS DECLARED IN EACH ARM AND READ BY AN AST WALK, BECAUSE THE GLOB
+HEURISTIC WAS MEASURED FIRST AND DOES NOT FIND THEM.** The brief said "found by
+what they glob", so that was built and run before anything else (gx10-2,
+2026-10-30): an AST walk for a module-level name bound to
+`Path(__file__).resolve().parents[<the depth from the root>]` that is then
+`rglob`/`glob`/`iterdir`/`os.walk`-ed selects **18 of the 412 tracked test
+files and NOT ONE of the three above** -- the row-key census delegates to
+`tools/row_keys_lint.py` in a subprocess with `cwd=REPO`; the body-keys rule
+walks a JSON SCHEMA and calls the body's own writers, so it globs no directory
+at all; and the worktree-root guard does
+`for t in TREES: for path in sorted((ROOT / t).rglob("*"))`, so what it globs is
+a LOOP VARIABLE and not the root name the heuristic was taught to follow. That
+last one is the whole lesson: the heuristic's reach is a question about
+expressions and has no end. A grep over test NAMES is worse again: not one of
+the three names itself an arm. So each arm carries `pytestmark = pytest.mark.whole_tree`
+and this module reads THAT -- one copy of the fact, in the file that IS the
+fact, as an `ast.Attribute` and never as a string, so the paragraph you are
+reading does not declare this module an arm. The set is a DECLARATION and a new
+arm that forgets the mark is not selected; `tests/test_span_tests.py` pins the
+three, the way `tests/rules/test_module_level_skips.py` pins its own.
+
+**AND THE ARMS DO NOT RESCUE A DOCS-ONLY SPAN OR AN EMPTY CODE SPAN.** They are
+added when the span publishes CODE. A docs-only span's verdict stays EMPTY (NOT
+APPLICABLE) -- `make lint` is the whole pre-check for one, which is the
+docs-only push route CLAUDE.md already carries -- and the exit-4 red is still
+decided on what the SPAN REACHED, never on the run set, or an always-included
+arm would quietly delete the one finding this tool exists to make.
+
 STATED LIMIT, ONE HOP. A test is selected when IT names or imports a changed
 module, not when something it imports does. The brief says exactly this, and the
 cost of the closure is unbounded: a change to `brain/row_keys.py` is imported by
@@ -88,7 +126,7 @@ the suite catches that a per-file reading cannot.
 
 USAGE
     tools/span_tests.py [--repo DIR] [--base REF] [--head REF] [--out FILE]
-                        [--min-tracked N]
+                        [--counts FILE] [--min-tracked N]
 """
 from __future__ import annotations
 
@@ -120,6 +158,11 @@ TOOLS_DIR = "tools/"
 #: no tests -- and not a figure anybody has to maintain. The same floor and the
 #: same reasoning as `union_check.MIN_TRACKED`.
 MIN_TRACKED = 50
+
+#: The mark each whole-tree arm carries. The docstring above is the whole of the
+#: reasoning; this is the one spelling, and `tests/test_span_tests.py` reads it
+#: from here rather than retyping it.
+WHOLE_TREE_MARK = "whole_tree"
 
 
 class Unmeasured(Exception):
@@ -220,6 +263,24 @@ def names_any(consts: list[str], paths: set[str]) -> list[str]:
     return hit
 
 
+def declares_whole_tree(tree: ast.AST) -> bool:
+    """Does this module declare itself a whole-tree arm?
+
+    Matches the attribute chain `<anything>.mark.whole_tree`, which is the one
+    shape both the module-level `pytestmark = pytest.mark.whole_tree` and a
+    per-test `@pytest.mark.whole_tree` decorator have. A STRING is not a
+    declaration: `ast.Constant` is never looked at here, so a docstring that
+    spells the marker -- this tool's own does, twice -- declares nothing, and a
+    grep would have counted both.
+    """
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Attribute) and node.attr == WHOLE_TREE_MARK
+                and isinstance(node.value, ast.Attribute)
+                and node.value.attr == "mark"):
+            return True
+    return False
+
+
 def tracked(repo: Path, *globs: str) -> list[str]:
     out = subprocess.run(["git", "-C", str(repo), "ls-files", *globs],
                          capture_output=True, text=True)
@@ -270,8 +331,20 @@ def select(repo: Path, paths: list[str], *, min_tracked: int = MIN_TRACKED
     parsed = 0
     wanted_modules = set(modules)
     wanted_paths = set(non_modules)
+    declared: list[str] = []
     for rel in population:
         if rel in in_span:
+            #: AN IN-SPAN ARM IS ALREADY SELECTED BY THE STRONGEST MATCHER, so
+            #: this read is only for the DECLARED COUNT, which is a fact about
+            #: the tree and not about the diff. A failure here changes no
+            #: selection, so it is not a second `unparsed` listing -- the scan
+            #: below is the one whose absences are readings.
+            try:
+                if declares_whole_tree(ast.parse(
+                        (repo / rel).read_text(encoding="utf8", errors="replace"))):
+                    declared.append(rel)
+            except (OSError, SyntaxError):
+                pass
             continue
         try:
             source = (repo / rel).read_text(encoding="utf8", errors="replace")
@@ -284,6 +357,8 @@ def select(repo: Path, paths: list[str], *, min_tracked: int = MIN_TRACKED
             unparsed.append(f"{rel} (line {exc.lineno})")
             continue
         parsed += 1
+        if declares_whole_tree(tree):
+            declared.append(rel)
         names, relative = imported_names(source)
         relative_total += relative
         if wanted_modules:
@@ -295,6 +370,15 @@ def select(repo: Path, paths: list[str], *, min_tracked: int = MIN_TRACKED
             hit = names_any(string_constants(tree), wanted_paths)
             if hit:
                 named[rel] = hit
+    #: **REACHED AND SELECTED ARE TWO SETS AND THE DIFFERENCE IS THE WHOLE OF
+    #: 340.** `reached` is what this SPAN's own changes reach, and it alone
+    #: decides the verdict and the exit code -- an always-included arm must
+    #: never turn the exit-4 red into a pass. `always` is the declared
+    #: whole-tree arms the span did not already reach, added only when the span
+    #: publishes CODE (a docs-only span's answer is NOT APPLICABLE, not a run).
+    reached = sorted(set(in_span) | set(importer) | set(named))
+    always = ([p for p in declared if p not in set(reached)]
+              if code_paths else [])
     return {
         "paths": paths,
         "code_paths": code_paths,
@@ -309,16 +393,32 @@ def select(repo: Path, paths: list[str], *, min_tracked: int = MIN_TRACKED
         "relative": relative_total,
         "importer": importer,
         "named": named,
+        "declared": declared,
+        "always": always,
+        "reached": reached,
     }
 
 
 def verdict(report: dict) -> tuple[str, int, str]:
-    """`(word, exit code, sentence)`. THREE ANSWERS OVER AN EMPTY SET."""
-    selected = (len(report["in_span"]) + len(report["importer"])
-                + len(report["named"]))
-    if selected:
+    """`(word, exit code, sentence)`. THREE ANSWERS OVER AN EMPTY SET.
+
+    **THE WORD IS DECIDED ON `reached` AND THE NUMBER IS THE RUN SET** (340). An
+    always-included whole-tree arm is a file the caller will RUN; it is not
+    evidence that anything reaches this span, so counting it into the test above
+    would delete the exit-4 red. And the sentence carries ITS DENOMINATOR: a
+    count of selected files with no population beside it reads as a claim about
+    the suite, which is the misreading 338's receipt paid for.
+    """
+    pop = len(report["population"])
+    reached = len(report["reached"])
+    always = len(report["always"])
+    selected = reached + always
+    if reached:
         return ("SET", 0,
-                f"{selected} test file(s) selected for this span")
+                f"{selected} of {pop} tracked test file(s) selected for this "
+                f"span ({reached} reached by the span's own changes, {always} "
+                f"whole-tree arm(s) always included); the receipt runs all "
+                f"{pop}")
     if not report["code_paths"]:
         return ("EMPTY (NOT APPLICABLE)", 0,
                 f"the span publishes no code ({len(report['docs_paths'])} of "
@@ -359,13 +459,34 @@ def render(report: dict, word: str, sentence: str) -> list[str]:
         out.append(f"  select importer  {rel}  imports {', '.join(hit)}")
     for rel, hit in sorted(report["named"].items()):
         out.append(f"  select named     {rel}  names {', '.join(hit)}")
+    for rel in report["always"]:
+        out.append(f"  select always    {rel}  whole-tree arm "
+                   f"(pytest.mark.{WHOLE_TREE_MARK}): its population is the "
+                   f"TREE, so every span is in its input")
+    #: **THREE STATES WHERE THERE ARE THREE** (340). A file is here because the
+    #: span reached it, or because it is a whole-tree arm, or it is not in the
+    #: span at all -- and `N of M` with no split is just another number to
+    #: misread. The declared total is printed beside them because "the
+    #: whole-tree arms" is a set somebody had to DEFINE, and a reader is owed
+    #: how many that is.
+    pop = len(report["population"])
+    selected = len(report["reached"]) + len(report["always"])
+    out.append(
+        f"counts: {selected} of {pop} tracked test file(s) selected"
+        f" -- {len(report['reached'])} reached by this span"
+        f" (in-span {len(report['in_span'])}, importer {len(report['importer'])},"
+        f" named {len(report['named'])}),"
+        f" {len(report['always'])} whole-tree arm(s) always included,"
+        f" {pop - selected} not in the span;"
+        f" {len(report['declared'])} arm(s) declared in this tree"
+        f" (pytest.mark.{WHOLE_TREE_MARK}, read by AST)")
     out.append(f"verdict: {word} -- {sentence}")
     return out
 
 
 def selected_files(report: dict) -> list[str]:
-    return sorted(set(report["in_span"]) | set(report["importer"])
-                  | set(report["named"]))
+    """THE RUN SET: what the span reached, plus the arms every span is in."""
+    return sorted(set(report["reached"]) | set(report["always"]))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -378,6 +499,13 @@ def main(argv: list[str] | None = None) -> int:
                     help="classify this literal list instead of a git span")
     ap.add_argument("--out", default=None,
                     help="write the selected files here, one per line")
+    ap.add_argument("--counts", default=None,
+                    help="write the counts here as `key value` lines: selected, "
+                         "population, reached, always, declared. FOR A CALLER "
+                         "THAT HAS TO PRINT A DENOMINATOR -- `tools/precheck.sh` "
+                         "reads its N and its M from this file and not from the "
+                         "prose above, which is the same rule the `--out` file "
+                         "already serves for the selection itself")
     ap.add_argument("--min-tracked", type=int, default=MIN_TRACKED)
     args = ap.parse_args(argv)
 
@@ -401,6 +529,17 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if args.out:
         Path(args.out).write_text("".join(f"{p}\n" for p in selected_files(report)))
+    if args.counts:
+        #: WRITTEN ON EVERY MEASURED PATH, including the two empty verdicts: a
+        #: caller that printed "0 selected" with no population beside it would
+        #: be making 338's claim again, and an absent file is the one thing
+        #: `precheck.sh` refuses on rather than guessing a denominator.
+        Path(args.counts).write_text("".join(f"{k} {v}\n" for k, v in (
+            ("selected", len(selected_files(report))),
+            ("population", len(report["population"])),
+            ("reached", len(report["reached"])),
+            ("always", len(report["always"])),
+            ("declared", len(report["declared"])))))
     return rc
 
 

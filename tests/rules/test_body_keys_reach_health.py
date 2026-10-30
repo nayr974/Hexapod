@@ -126,6 +126,16 @@ from brain.body.telemetry import (
     head_speed_counters,
 )
 
+#: **A WHOLE-TREE ARM, AND THEREFORE ALWAYS IN `make precheck`'s SET** (brief
+#: 340). This file's population is the TREE and not the span: a change ANYWHERE
+#: is its input, so no span `tools/span_tests.py` computes ever reaches it, and
+#: before 340 that was not hypothetical -- 338's precheck was GREEN on a tree
+#: where a sibling arm was already red, and the receipt found it thirteen
+#: minutes later. The mark is the DECLARATION and
+#: `span_tests.declares_whole_tree` reads it by AST, so it is here and in no
+#: list anywhere else.
+pytestmark = pytest.mark.whole_tree
+
 # ===========================================================================
 # 1. THE OPEN POINTS, WALKED OUT OF THE SCHEMA DOCUMENT
 # ===========================================================================

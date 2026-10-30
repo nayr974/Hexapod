@@ -233,7 +233,8 @@ def test_A_DOCS_ONLY_SPAN_IS_CERTIFIED_ON_LINT_ALONE_AND_SAYS_SO(tmp_path):
     assert marker(root) is not None
     #: AND NO PYTEST RAN. The marker is honest about what it certifies.
     assert pytest_runs(env) == [], calls(env)
-    assert "0 file(s) selected" in marker(root).read_text()
+    assert "0 of " in marker(root).read_text(), marker(root).read_text()
+    assert "test file(s) selected by span" in marker(root).read_text()
 
 
 # ------------------------------------------------- the marker is written on green ONLY
@@ -620,3 +621,72 @@ def test_345_THE_SEAM_ONLY_NAMES_THE_TOOL_AND_THE_DEFAULT_IS_THE_REAL_ONE(tmp_pa
     assert "receipt FULL" in got.stdout, got.stdout
     #: ITS REASON IS THE REAL TOOL'S, which is how we know which tool answered.
     assert "receipt_mode.py" in TOOL.read_text()
+
+
+# ------------------------------------------- 340: the verdict says what it ran
+
+
+def test_340_THE_VERDICT_AND_THE_CERTIFICATE_SAY_N_OF_M_SELECTED_BY_SPAN(tmp_path):
+    """**THE WORD GREEN DID THE DAMAGE, SO THE WORD GREEN NOW CARRIES ITS
+    SUBJECT.**
+
+    338's receipt (gx10-1) went RED thirteen minutes after this script printed
+    GREEN, on `tests/test_no_worktree_root_is_spelled.py` -- a whole-tree arm no
+    span reaches. Nothing was wrong with the run: it was green over 46 of 411
+    test files and said only "GREEN". A reader took that for a prediction about
+    the receipt's suite, which is the one reading a bare numerator invites.
+
+    So BOTH the verdict line and the marker carry N and M and the word `span`,
+    and the numbers come from `span_tests.py --counts` rather than from its
+    prose. The marker matters as much as the line: `four_gates.sh` and
+    `window_receipt.sh` echo `sed -n '2,8p'` of it into the receipt a reader
+    quotes, so that is where the two numbers have to survive -- which is also
+    why the `tests` line stays ONE line and the marker stays seven.
+    """
+    root, env = fixture(tmp_path)
+    got = run(root, env, "--repo", str(root))
+    assert got.returncode == 0, got.stdout + got.stderr
+    #: the fixture is 61 tracked test files (60 fillers + the one that names the
+    #: tool), and the span selects the one. READ OFF THE RUN, not typed: the
+    #: assertion is the SHAPE of the sentence and its two numbers agreeing with
+    #: the selection the script printed.
+    verdict = next(ln for ln in got.stdout.splitlines()
+                   if ln.startswith("PRECHECK GREEN over "))
+    assert verdict == ("PRECHECK GREEN over 1 of 61 test file(s), selected by "
+                       "span; the receipt runs all 61"), verdict
+    text = marker(root).read_text()
+    assert len(text.splitlines()) == 7, text
+    tests_line = next(ln for ln in text.splitlines() if ln.startswith("tests "))
+    assert tests_line == ("tests 1 of 61 test file(s) selected by span (1 "
+                          "reached, 0 whole-tree arm(s) always); 7 tests "
+                          "collected; pytest 0 over 7 tests collected; the "
+                          "receipt runs all 61"), tests_line
+    #: AND THE LINE THAT PRINTS THE SPLIT BEFORE THE RUN, which is what lets a
+    #: reader tell an in-span file from an arm from a file in neither.
+    assert "1 of 61 tracked test file(s) selected BY SPAN" in got.stdout, got.stdout
+    assert "60 not in the span" in got.stdout, got.stdout
+    assert "THE RECEIPT RUNS ALL 61" in got.stdout, got.stdout
+
+
+def test_340_AN_UNREADABLE_DENOMINATOR_REFUSES_RATHER_THAN_PRINTING_N_ALONE(tmp_path):
+    """**THE ONE SENTENCE THIS BRIEF EXISTS TO STOP CANNOT BE THE FALLBACK.** If
+    the counts file comes back without its population, the verdict line would
+    have to print N with no M beside it -- exactly the output 338 misread -- so
+    that is a REFUSAL (exit 2, no marker) and never a quieter green. Driven by
+    pointing the script at a `span_tests.py` that writes a selection and no
+    counts, which is what a half-reverted tool looks like.
+    """
+    #: COMMITTED AS THE SPAN, because the subject refuses at exit 5 on a dirty
+    #: tree and an uncommitted stub would be testing THAT refusal instead.
+    root, env = fixture(tmp_path, span={"tools/span_tests.py": (
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        "out = sys.argv[sys.argv.index('--out') + 1]\n"
+        "open(out, 'w').write('tests/test_names_the_tool.py\\n')\n"
+        "print('verdict: SET -- 1 test file(s) selected for this span')\n")})
+    got = run(root, env, "--repo", str(root))
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "its --counts file is" in got.stderr, got.stderr
+    assert "NO MARKER WRITTEN" in got.stderr, got.stderr
+    assert marker(root) is None
+    assert pytest_runs(env) == [], calls(env)

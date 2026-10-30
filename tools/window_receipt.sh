@@ -595,7 +595,8 @@ _wr_precheck_gate() {
     fi
   fi
   if [ "$state" = CERTIFIED ]; then
-    log "  precheck CERTIFIED (wrapper's own read) tree $tree -- $detail"
+    log "  precheck CERTIFIED (wrapper's own read; lint and the SPAN's own tests, N of M --"
+    log "  the marker lines below carry both numbers) tree $tree -- $detail"
     sed -n '2,8p' "$marker" 2>/dev/null | while IFS= read -r _l; do log "    marker $_l"; done
     return 0
   fi
@@ -605,7 +606,9 @@ _wr_precheck_gate() {
     log "  precheck override reason: $WR_PRECHECK_REASON"
     return 0
   fi
-  log "REFUSING (exit 98): $state -- no pre-check certifies the tree under receipt."
+  log "REFUSING (exit 98): $state -- no pre-check certifies the tree under receipt"
+  log "  (\`make precheck\`: \`make lint\` and the SPAN'S own test files, N of M, never the"
+  log "  suite -- a certified tree is not a tree whose tests pass; 340)."
   log "  precheck state: $detail"
   log "  NOTHING HAS BEEN ARMED, STOPPED OR CREATED beyond this run's output directory."
   log "  gates246 spent about eighty minutes of Tier A outage discovering 40 failures in"

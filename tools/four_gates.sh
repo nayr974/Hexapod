@@ -575,9 +575,20 @@ precheck_gate() {
   fi
   echo "  precheck REFUSED (exit 98): $state"
   echo "  precheck state: $detail"
-  echo "  This receipt would spend its whole window on a tree nobody linted or ran a"
-  echo "  test against. gates246 paid about eighty minutes for exactly that and came"
-  echo "  back with 40 failures in two files its span did not name."
+  echo "  This receipt would spend its whole window on a tree nobody linted or ran THE"
+  echo "  SPAN'S OWN TESTS against. gates246 paid about eighty minutes for exactly that"
+  echo "  and came back with 40 failures in two files its span did not name."
+  #: **AND WHAT A CERTIFICATION IS, SAID HERE** (340). The refusal above is the
+  #: one place a reader meets the word "certifies", and 338's receipt went red
+  #: thirteen minutes after a green pre-check because that word was read as "the
+  #: suite passes". It is not: a certified tree is one whose lint and whose
+  #: SPAN'S test files are green -- N of M, both numbers in the marker lines this
+  #: function echoes on the certified path -- and the suite below is the only
+  #: thing that speaks for all M.
+  echo "  AND NOTE WHAT IT WOULD CERTIFY: \`make precheck\` runs \`make lint\` and the"
+  echo "  SPAN'S own test files (N of M, both printed in its verdict and in the marker),"
+  echo "  never the suite. A certified tree is not a tree whose tests pass; the gates"
+  echo "  below are what says that."
   echo "  DO THIS INSTEAD: run \`make precheck\` in $REPO, or pass --no-precheck '<reason>'."
   return 98
 }
@@ -1372,7 +1383,7 @@ fi
   #: `tests/test_four_gates.py` asserts the call site exists, on the
   #: `box_census.sh` no-caller shape.
   if ! precheck_gate "$NO_PRECHECK"; then
-    echo "RECEIPT void $(date -u +%FT%TZ) exit 98 (no pre-check certifies this tree; no gate ran)"
+    echo "RECEIPT void $(date -u +%FT%TZ) exit 98 (no pre-check certifies this tree -- lint and the SPAN's own tests; no gate ran)"
     exit 98
   fi
   dirty_lines before
