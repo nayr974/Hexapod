@@ -7,11 +7,17 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 17:57Z)
+## The robot (2026-10-30 20:49Z)
 
-- gx10-1 (Etc/UTC): brain live tree 4056ee33 since the 2026-10-30 17:49:21Z
-  restart (child 3232968; first minute WARNING 4, ERROR 1, the outgoing child's
-  shutdown-budget line), publishing 331 (`/health.body.playback` carries task 40's
+- gx10-1 (Etc/UTC): brain live tree ae668042 (code c011758a) since the 2026-10-30
+  20:26:44Z restart (child 3863251; first minute 214 lines, WARNING 5, ERROR 0),
+  publishing 335 (the shadow `addressed` ask is a background task after the ruling,
+  `/health.social.addressed_shadow` with `enabled`; inert, see next), 332 (replay
+  and belief LIVE, both among the 22 registered jobs, `reflective.enabled` true;
+  first live pass of each and `belief.fired` still to be seen) and decision 130's
+  three lines written by gx10-1's own tool at 20:18:05Z on Ryan's word "turn off
+  the decision engine for now": `BRAIN_DECIDE_ADDRESSED=0`, `BRAIN_DECIDE_WORTH=0`,
+  `BRAIN_DECIDE_RESPONSE=0`, read from the child's environ. Since 17:49:21Z, 331 (`/health.body.playback` carries task 40's
   three device fields and the two derived milliseconds by the gateway's one
   implementation; `camera_detail.dead`; 321's `OWED` set is EMPTY and pinned so;
   the key is live and null until his next reply) and 330 (decision 128: the pass's
@@ -113,13 +119,6 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  332 (d73d3dc6c, gx10-2, 2026-10-30 19:37Z; decision 83): `mind_replay` and `mind_belief` default
-  ON after never once running; both driven end to end through the real scheduler
-  on fixtures first (18 arms, 11,399 green). CORRECTED COST: replay is a TIER B
-  call at priority 1 every 600 s under a 90 s wall cap; belief runs NO MODEL at
-  all (it tiles the predict window every 900 s under 30 s). Neither is in the
-  reflective arm budget, so neither crowds loom, reverie or preoccupation. The
-  first live replay pass is what proves the live model answers `replay.SCHEMA`.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -162,10 +161,9 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 335: a shadow question is not in the turn's path (334 found the unconsumed
-   `addressed` ask AWAITED before the ruling on every voice turn, p50 85 ms; it
-   becomes a background task writing the same row late; holds under any ruling on
-   decision 129).
+1. 338: the growth need has something to read (the production call hands `levels`
+   an empty `growth_timestamps`; goals' `last_progressed` and curiosities'
+   `resolved_at` feed it; `growth_sources` beside the levels; row 5.2 moves).
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
@@ -190,21 +188,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   exits; harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
-- VETO WINDOW (decision 83's authority, 2026-10-30 17:26Z; COST CORRECTED 2026-10-30 19:37Z on
-  gx10-2's source read, the earlier line was wrong): brief 332 flips `mind_replay`
-  and `mind_belief` to default ON; they have never run. Replay is one TIER B call
-  (the small model, not the main engine) every 600 s at most, 90 s cap; belief
-  makes NO model call at all, it tiles the prediction window every 900 s. It is
-  on origin (d73d3dc6c) and goes live at gx10-1's next restart. A word from you
-  turns either off (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
-- DECISION 129 (2026-10-30 18:39Z, results 334, b3f75263): the "is he talking to me" question
-  you switched on 2026-10-24 has been asked 1,276 times over 222 of your turns.
-  At its 0.9 floor it agrees with what actually decided the turn 17.9% of the
-  time, its confidence does not predict being right, and it calls 49% of the
-  turns the robot rightly answered "not for the robot". It costs 85 ms on each of
-  your turns (335 takes that off the path either way). Floor it, keep it as a
-  shadow, or stop asking; the numbers say stop, and gx10-1 says the same. On your
-  word, gx10-1 writes the line itself now (decision 130, `tools/brain_env_set.py`).
+- Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
+  Tier B call every 600 s at most; belief runs no model. A word from you turns
+  either off; gx10-1 writes the line (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.

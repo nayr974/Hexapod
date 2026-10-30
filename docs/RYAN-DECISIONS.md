@@ -11,16 +11,18 @@ each section.
 
 ## Open
 
-### 129. Keep asking "is he talking to me"? (asked 2026-10-30 18:39Z, results 334)
-
-**What.** Your line of 2026-10-24 (decision 100) switched on the shadow question `addressed` on every voice turn. gx10-1 read six days of it (results 334, b3f75263): 1,276 asks over 222 of your turns (the engine is asked about overheard speech too, 82% of the asks); at the 0.9 floor it would have fired 3 times, wrong on 1; agreement with the addressing state that actually decides a turn is 17.9% at 0.9 and falls as the floor rises, with no interior maximum; right and wrong answers have the same median confidence (0.53 against 0.52); it calls 112 of the 227 turns the live path admitted "not for the robot". It is asked with the utterance text and nothing else. Each ask costs 85 ms (p50) on the turn's path; brief 335 moves it off the path whatever you choose. **Choice:** (a) stop asking (`BRAIN_DECIDE_ADDRESSED=0` in `brain.env`, your line); (b) keep it as a shadow and brief the state it is missing (who is present, the addressing state, the robot's last words) so a later read can judge it fairly; (c) give it a floor now. **Recommendation.** (a); the question as asked cannot beat the state machine it was meant to inform, and 228 step 1 already decides a turn by addressing state.
-
 ### 123. Object curiosities are still being minted after the narrowing: stop the writer? (asked 2026-10-30 00:48Z)
 
 **What.** Decision 111 (2026-10-24, "they seem like noise" / "Narrow the writer for now") narrowed the object-curiosity writer to a label new to the room (277, 284). Tonight, in the ten minutes before the 113 delete, it minted `globe` and `bottle-cap`, and rewrote `lamp-arm` twice, so the narrowed writer still produces rows at a rate that will refill the console. Choice: (a) drop object curiosities as a writer altogether (the glance path still looks; nothing is minted from what it sees); (b) keep the writer and cap it to one new object a day; (c) leave it. The planning session's recommendation is (a): nothing downstream has used an object curiosity well, and 309 showed the agenda's repetition is fed by armed curiosities.
 
 
 ## Answered
+
+### 129. Keep asking "is he talking to me"? (asked 2026-10-30 18:39Z, results 334)
+
+**What.** Your line of 2026-10-24 (decision 100) switched on the shadow question `addressed` on every voice turn. gx10-1 read six days of it (results 334, b3f75263): 1,276 asks over 222 of your turns (the engine is asked about overheard speech too, 82% of the asks); at the 0.9 floor it would have fired 3 times, wrong on 1; agreement with the addressing state that actually decides a turn is 17.9% at 0.9 and falls as the floor rises, with no interior maximum; right and wrong answers have the same median confidence (0.53 against 0.52); it calls 112 of the 227 turns the live path admitted "not for the robot". It is asked with the utterance text and nothing else. Each ask costs 85 ms (p50) on the turn's path; brief 335 moves it off the path whatever you choose. **Choice:** (a) stop asking (`BRAIN_DECIDE_ADDRESSED=0` in `brain.env`, your line); (b) keep it as a shadow and brief the state it is missing (who is present, the addressing state, the robot's last words) so a later read can judge it fairly; (c) give it a floor now. **Recommendation.** (a); the question as asked cannot beat the state machine it was meant to inform, and 228 step 1 already decides a turn by addressing state.
+
+**ANSWERED in gx10-1's session, before this file reached him (recorded 2026-10-30 20:49Z). His words:** "turn off the decision engine for now" **Effect:** more than (a): gx10-1 set `BRAIN_DECIDE_ADDRESSED=0`, `BRAIN_DECIDE_WORTH=0` and `BRAIN_DECIDE_RESPONSE=0` through `tools/brain_env_set.py` (decision 130) at 20:18:05Z, published by the 20:26:44Z restart; 335's background ask is live and inert (`enabled: false`). The dismissal question is not among the three and stands.
 
 ### 130. gx10-1 owns `brain.env` through one tool (his own session, gx10-1, recorded 2026-10-30 20:09Z from commit dcf09d9bc)
 
