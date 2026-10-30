@@ -9,8 +9,11 @@ on Ryan's word (tokens).
 
 ## The robot (2026-10-30 00:28Z)
 
-- gx10-1 (Etc/UTC): brain live tree b67bd8ab7 since the 2026-10-30 04:11:31Z
-  restart (child 1021723; first minute WARNING 6, ERROR 0), publishing 316 (a
+- gx10-1 (Etc/UTC): brain live tree 6bcd38471 since the 2026-10-30 06:22:59Z
+  restart (child 1470336; first minute WARNING 4, ERROR 1, the old child's
+  shutdown-budget line), publishing 311 (expectation reaches the inner life and
+  the agenda; `/health.mind.expectation` enabled) and 318's reason-label fix;
+  since the 04:11:31Z restart, 316 (a
   ritual is claimed before its words and honoured once on every exit; two seed
   rituals confirmed, `morning-greeting` and `welcome-back`, never yet fired) and,
   since the 02:20:37Z restart, 310 (the cooling, arm dedup, 5-day
@@ -96,8 +99,6 @@ before arming" binds the brief, not the announce.
 2. 318: alone, the robot has its own business (4.4: watching, reading, dozing,
    music under his rule of decision 26; an activity picker by pressure, a gaze
    signature per activity, residue to the agenda).
-3. The restart publishing 311 (expectation; on origin 6bcd38471) with 318's
-   reason-label fix, flipping 2.4 in that boot.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
@@ -114,6 +115,8 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
    and never called, becomes `recall_memory`'s `day` and `week` legs, ranked
    last; the week chapter written at week close; never in the automatic recall
    block). Ryan's ask, decision 125.
+4. 320: a tool never called has an unverified contract (every registered tool
+   driven once from its own schema against a stub; the roon_volume case).
 
 ## Open on Ryan
 
