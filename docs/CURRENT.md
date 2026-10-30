@@ -7,12 +7,12 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-29 21:03Z)
+## The robot (2026-10-30 00:28Z)
 
-- gx10-1 (Etc/UTC): brain live tree 0be721b14 since the 20:39:53Z restart (child
-  4168949; span ef19b9d99..0be721b14, 23 code paths; perception child 4169137
-  by its own `tick_started`; quiet gate OPEN on five clauses), 275 camera
-  ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
+- gx10-1 (Etc/UTC): brain live tree d50c3dda since the 2026-10-30 00:02:21Z
+  restart (brain child 356588, perception 356719; quiet gate exit 0 on five
+  clauses; first minute WARNING 5 ERROR 0), publishing 305, 306 and 307 (307's
+  four connect stamps arm on his first spoken reply). 275 camera ladder ARMED. THE MIC IS OPEN (unmute 20:27:27Z). The restart fell in a
   29.6-min gap in his conversation, no turn cut. IN FORCE: 303 (first rows
   PRESENT, 11a2840cf: his five turns 20:58 to 20:59Z, 0 of 5 the phantom shape
   (293 of 2,057 all-time, 14.2%; a zero over five has a 47% chance with no fix,
@@ -82,13 +82,9 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 307: the first clause of a conversation block pays a cold connection to the
-   speech engine (299's piece a: `first` p95 341 ms against `later` 14 ms);
-   read the client and httpx's idle expiry, measure on his turns, fix in a
-   worktree; publishes in tomorrow's restart.
-2. RESTART NOW (decision 122: one restart per landing; the +24 h read and the
-   wait behind it are WITHDRAWN): the gated restart publishing 305, 306 and 307,
-   its step line naming the commits and the boot's first-minute counts.
+1. 314: a verdict's target is what the robot said it was about (results 306's
+   8 part ruled: the constrained object target is the wrong design); then the
+   taste knob may be set.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
@@ -120,10 +116,8 @@ before arming" binds the brief, not the announce.
   "picks the same topic over and over" (brief 309). Still owed: does the robot
   keep listening through his quick replies; album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
-- `BRAIN_MIND_TASTE_VERDICTS=1`: NOT OFFERED. 306 landed (7cf2cae2b) and arm A'
-  minted 0 of 20 verdict-bearing lines while its control minted 18 of 18: the
-  CLASSIFIER is at fault, not the sample (results 306's 7 and 8 parts). A brief on
-  the classifier's prompt is owed before the knob.
+- `BRAIN_MIND_TASTE_VERDICTS=1`: after 314 lands (the miner's target was
+  constrained to room objects; the robot's verdicts are about situations).
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
 
