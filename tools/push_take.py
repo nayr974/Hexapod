@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""`refs/push-take/`: the three forms, their liveness, and the only reader.
+
+Brief 312's amendment (2026-10-30), item (d). **THE REF SET IS THE ONLY SHARED
+STATE THE TWO BOXES HAVE** -- neither can see the other's hold record, its
+process table or its session -- and until today three files each parsed that
+set by hand: `push_gate.sh` with four `case` arms and a glob, `arm_watcher.sh`
+with a fifth arm over the carrier file, and every reader at a terminal with
+`git ls-remote | grep`. Four of the seven stalls of 2026-10-30 were a reader
+applying the wrong one of those parsers' ideas of "live".
+
+THE THREE FORMS, enumerated here and nowhere else:
+
+    refs/push-take/<box>-<due>                 PUSH    a push's own lock
+    refs/push-take/receipt-<box>-<due>         WINDOW  a receipt is RUNNING
+    refs/push-take/receipt-done-<box>-<due>    DONE    a receipt FINISHED
+
+**AND THE RULE THAT WAS WRONG: LIVENESS IS THE DUE TIME, NEVER THE PREFIX.**
+
+gx10-1's framing, which is the whole repair: a push yields to a receipted push
+BECAUSE the receipted one cannot be retaken for nothing and a docs push can.
+That is sound about a LIVE window. It was never sound about a FINISHED one --
+a finished receipt cannot be retaken either, because there is nothing left to
+take. The gate was applying a rule about cost to an object that no longer had
+that cost, and it cost four stalls in one night:
+
+  * a spent `receipt-done-gx10-1-*` refused gx10-2's live push, whose holder
+    had already said in writing it was not pushing (released by hand);
+  * the mirror, `receipt-done-gx10-2-*` against gx10-1 (released by hand);
+  * GREEN AGAINST GREEN: both boxes finished at once, each done-ref read to
+    the other's gate as a live hold, and neither pushed in the order its own
+    ref implied.
+
+So a DONE ref is SPENT: never a hold, at any time, not even before its due --
+there is no instant at which a finished receipt costs anything to retake. The
+reader sweeps it, because a marker that holds nothing and looks like a hold is
+worse than no marker at all.
+
+A WINDOW is live until **its due plus fifteen minutes**, which is the
+inter-box rule's own number ("until done or T plus 15 minutes, whichever
+first") and is now the SAME number the local `push-hold` record is void past,
+so the two carriers of one window cannot disagree about when it ends.
+
+A PUSH lock is **unchanged**, deliberately. On 2026-10-30 a bare lock looked
+stale twice and was legitimately held both times; the discriminator was the
+PROCESS, not origin's head. It worked, so it gets no grace and no new state.
+
+WHAT THIS DOES NOT FIX, said here rather than left for a reader to discover:
+nothing below lets either box see the other's state. It makes the one shared
+set READABLE -- one parser, three named forms, a liveness anyone can re-derive
+-- and it stops the set lying about what is held. It does not give the boxes a
+channel. Every one of the seven stalls was ultimately resolved by a message,
+and that is still true after this file exists.
+
+USAGE
+    tools/push_take.py forms
+    tools/push_take.py classify <ref> [--now EPOCH]
+    tools/push_take.py read    [--repo DIR] [--remote NAME] [--now EPOCH]
+    tools/push_take.py name    --form window|done|push --box BOX --due EPOCH
+    tools/push_take.py take    --form window|push --box BOX --due EPOCH --sha SHA
+    tools/push_take.py release <ref> [--repo DIR] [--remote NAME]
+
+`read` prints one line per ref at the remote, five fields:
+
+    <STATE> <FORM> <ref> <due> <sha>
+
+which is the shape `push_gate.sh`'s readers already parse. STATE is LIVE,
+SPENT, DEAD or UNREADABLE and **only LIVE is a hold**; everything else is
+sweepable. `classify` prints `<STATE> <FORM> <box> <due> <ref>` and exits 0 on
+LIVE, 1 otherwise, 2 on a ref outside the namespace -- a status a shell can
+branch on without parsing.
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+NAMESPACE = "refs/push-take"
+
+#: The grace a WINDOW keeps past its due. The inter-box rule's own number, and
+#: the same constant `push_gate.sh` voids the local hold record past, because a
+#: window described by two carriers that disagree is stall 7's shape.
+WINDOW_GRACE_S = 900
+
+#: `(form, infix)`, **DONE FIRST**, and the order is load-bearing rather than
+#: tidy: `receipt-done-boxA-1` also starts with `receipt-`, so a table tried in
+#: the other order labels every finished receipt a running one -- which is the
+#: glob-order fault `push_gate.sh` carries three comments about, now in one
+#: table instead of five `case` statements.
+FORMS: tuple[tuple[str, str], ...] = (
+    ("DONE", "receipt-done-"),
+    ("WINDOW", "receipt-"),
+    ("PUSH", ""),
+)
+
+STATES = ("LIVE", "SPENT", "DEAD", "UNREADABLE")
+
+
+class NotATake(ValueError):
+    """A ref outside `refs/push-take/`. NEVER guessed at, never defaulted.
+
+    `except NotATake` is a decision; a `form == "PUSH"` fallback over an
+    unparsed name would be an accident, and the accident would delete refs.
+    """
+
+
+def parse_due(tail: str) -> int | None:
+    """The due epoch out of a name's trailing segment, or None.
+
+    **BOTH SPELLINGS, because the amendment names both** ("its blob or its
+    name carrying `due=<epoch>`") and every ref written before today carries
+    the bare number. A tail that parses as neither is None and is reported as
+    UNREADABLE -- never as 0, which would read as "due in 1970" and sweep a
+    live hold.
+    """
+    if tail.startswith("due="):
+        tail = tail[len("due="):]
+    if tail.isdigit():
+        return int(tail)
+    return None
+
+
+def parse(ref: str) -> tuple[str, str, int | None]:
+    """`(form, box, due)` from a ref name. Raises `NotATake` outside the set."""
+    if not ref.startswith(NAMESPACE + "/"):
+        raise NotATake(f"not in {NAMESPACE}/: {ref}")
+    rest = ref[len(NAMESPACE) + 1:]
+    form = "PUSH"
+    for name, infix in FORMS:
+        if infix and rest.startswith(infix):
+            form, rest = name, rest[len(infix):]
+            break
+    #: **THE DUE COMES OFF THE TAIL AND THE BOX IS WHAT IS LEFT, because a box
+    #: name CONTAINS A DASH.** `gx10-1` comes back as `gx10` from any split
+    #: that reads left to right, and a verdict would then be filed under a box
+    #: that does not exist (280 step 2 found this in the shell version).
+    box, _, tail = rest.rpartition("-")
+    if not box:
+        box, tail = rest, ""
+    return form, box, parse_due(tail)
+
+
+def state_of(form: str, due: int | None, now: int) -> str:
+    """The one place "is this a hold" is answered. Only LIVE is a hold."""
+    if form == "DONE":
+        #: SPENT BEFORE ITS DUE AS WELL AS AFTER, and that is the amendment
+        #: rather than an edge case: there is no instant at which a finished
+        #: receipt costs anything to retake, so there is no instant at which
+        #: the yield rule applies to it.
+        return "SPENT"
+    if due is None:
+        #: Not a hold and NOT swept either: a name nobody can date is a name
+        #: nobody should delete on a guess. It is reported, loudly, which is
+        #: what the old shell parser's silent `continue` never did.
+        return "UNREADABLE"
+    if form == "WINDOW":
+        return "LIVE" if now < due + WINDOW_GRACE_S else "DEAD"
+    return "LIVE" if now < due else "DEAD"
+
+
+def name_for(form: str, box: str, due: int) -> str:
+    infix = dict((f, i) for f, i in FORMS)[form]
+    return f"{NAMESPACE}/{infix}{box}-{due}"
+
+
+def ls_remote(repo: Path, remote: str) -> list[tuple[str, str]]:
+    out = subprocess.run(["git", "-C", str(repo), "ls-remote", remote,
+                          f"{NAMESPACE}/*"], capture_output=True, text=True)
+    rows = []
+    for line in out.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 2:
+            rows.append((parts[0], parts[1]))
+    return rows
+
+
+def _now(args: argparse.Namespace) -> int:
+    import time
+
+    return args.now if args.now is not None else int(time.time())
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("verb", choices=("forms", "classify", "read", "name",
+                                     "take", "release"))
+    ap.add_argument("ref", nargs="?", default=None)
+    ap.add_argument("--now", type=int, default=None)
+    ap.add_argument("--repo", default=None)
+    ap.add_argument("--remote", default="origin")
+    ap.add_argument("--form", default=None,
+                    choices=("window", "done", "push"))
+    ap.add_argument("--box", default=None)
+    ap.add_argument("--due", type=int, default=None)
+    ap.add_argument("--sha", default=None)
+    args = ap.parse_args(argv)
+
+    repo = Path(args.repo).resolve() if args.repo else Path.cwd()
+
+    if args.verb == "forms":
+        for form, infix in FORMS:
+            print(f"{form} {NAMESPACE}/{infix}<box>-<due>")
+        print(f"grace WINDOW {WINDOW_GRACE_S}s past its due; PUSH none; "
+              f"DONE is SPENT and is never a hold")
+        return 0
+
+    if args.verb == "name":
+        if not (args.form and args.box and args.due is not None):
+            print("name wants --form, --box and --due", file=sys.stderr)
+            return 2
+        print(name_for(args.form.upper(), args.box, args.due))
+        return 0
+
+    if args.verb == "classify":
+        if not args.ref:
+            print("classify wants a ref", file=sys.stderr)
+            return 2
+        try:
+            form, box, due = parse(args.ref)
+        except NotATake as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        state = state_of(form, due, _now(args))
+        print(f"{state} {form} {box} {due if due is not None else 'none'} {args.ref}")
+        return 0 if state == "LIVE" else 1
+
+    if args.verb == "read":
+        now = _now(args)
+        for sha, ref in ls_remote(repo, args.remote):
+            try:
+                form, _box, due = parse(ref)
+            except NotATake:
+                continue
+            state = state_of(form, due, now)
+            print(f"{state} {form} {ref} {due if due is not None else 'none'} {sha}")
+        return 0
+
+    if args.verb == "take":
+        if not (args.form and args.box and args.due is not None and args.sha):
+            print("take wants --form, --box, --due and --sha", file=sys.stderr)
+            return 2
+        ref = name_for(args.form.upper(), args.box, args.due)
+        got = subprocess.run(["git", "-C", str(repo), "push", "--quiet",
+                              args.remote, f"{args.sha}:{ref}"],
+                             capture_output=True, text=True)
+        if got.returncode != 0:
+            print(got.stderr.strip(), file=sys.stderr)
+            return 1
+        print(ref)
+        return 0
+
+    #: release
+    if not args.ref:
+        print("release wants a ref", file=sys.stderr)
+        return 2
+    try:
+        parse(args.ref)
+    except NotATake as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+    got = subprocess.run(["git", "-C", str(repo), "push", "--quiet",
+                          args.remote, "--delete", args.ref],
+                         capture_output=True, text=True)
+    if got.returncode != 0:
+        print(got.stderr.strip(), file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

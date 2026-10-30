@@ -1059,7 +1059,26 @@ _assert_tree_is_current() {
   say "tree     CURRENT: origin/main $ref is an ancestor of HEAD $head (fetched in this call; 0 behind)"
 }
 
+#: 312 (d): the ref namespace's OWNER, beside `$PUSH_GATE` and overridable the
+#: same way. This file used to validate the carrier with its own `case` arm
+#: over `refs/push-take/receipt-*` -- a fifth parser of a set that already had
+#: four, and the amendment's whole point is that there is one.
+PUSH_TAKE=${ARM_WATCHER_PUSH_TAKE:-$REPO/tools/push_take.py}
+
+#: 312 (c): WHERE THE COMPLETION NOTICE LANDS, and why there is one. A
+#: detached receipt went GREEN at 04:30:02Z on 2026-10-30 and sat unpushed for
+#: an hour: nothing was armed to report that it had finished, and from outside
+#: the box that is indistinguishable from an abandoned window. The release has
+#: been armed before the unit starts since 240; the NOTICE was not armed at
+#: all, and a green nobody is waiting on must not be constructible.
+#:
+#: It rides on the SAME `ExecStopPost=` as the release -- one property, baked
+#: at `systemd-run` time, run by systemd on every exit path including the
+#: ceiling and a SIGKILL. A second unit would be a second thing to fail to
+#: arm, and an ordering between two of them to get wrong.
+NOTICE_FILE=""
 TASK="" UNIT="" CEILING="" LOG="" WORKDIR="" MODE=arm TAKE_REF="" TAKE_REF_FILE=""
+WAIT_TIMEOUT_S=${ARM_WATCHER_WAIT_TIMEOUT_S:-7200}
 CMD=()
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -1074,6 +1093,12 @@ while [ $# -gt 0 ]; do
     #: needs no unit and no task: it writes nothing and starts nothing.
     --timer-grid) MODE=timer-grid; shift ;;
     --end)     MODE=end; shift ;;
+    #: 312 (c): the WAKEUP half. One sleeping command, never a loop of calls
+    #: (CLAUDE.md), so the operator who armed a receipt has something to block
+    #: on that returns the instant the notice lands.
+    --wait)    MODE=wait; shift ;;
+    --timeout) WAIT_TIMEOUT_S=${2:-}; shift 2 || die "--timeout needs a value" ;;
+    --notice-file) NOTICE_FILE=${2:-}; shift 2 ;;
     #: 240: the window take ref to release, passed by the unit's own
     #: `ExecStopPost=` as a plain argument. NOT recomputed here: the expiry
     #: is in the name, this process does not know when the arm happened, and
@@ -1144,6 +1169,38 @@ case "$LOG" in
   *[[:space:]]*) die "REFUSING: the log path contains whitespace, which systemd's
   Exec line splitting cannot carry: $LOG" 5 ;;
 esac
+
+# ------------------------------------------------------------------------ --wait
+#: 312 (c), THE WAKEUP'S OTHER HALF. The arm bakes the notice; this is what
+#: blocks on it. **ONE SLEEPING COMMAND AND NOT A LOOP OF CALLS** (CLAUDE.md):
+#: the polling is inside one process, so a session waiting on a receipt spends
+#: one call rather than one per minute, and the thing it is waiting for is a
+#: file the unit's own `ExecStopPost=` writes rather than a log line the
+#: SUBJECT could forge.
+#:
+#: **A TIMEOUT IS NOT A GREEN.** It exits 18 and says NO NOTICE, because a
+#: waiter that returned 0 when nothing arrived would manufacture exactly the
+#: false completion stall 5 is about, one layer up.
+if [ "$MODE" = wait ]; then
+  NOTICE_FILE=${NOTICE_FILE:-$LOG.notice}
+  case "$WAIT_TIMEOUT_S" in
+    ''|*[!0-9]*) die "--timeout wants whole seconds, got: $WAIT_TIMEOUT_S" ;;
+  esac
+  say "waiting  $NOTICE_FILE  (up to ${WAIT_TIMEOUT_S}s; one sleeping command)"
+  _wait_deadline=$(( $(date -u +%s) + WAIT_TIMEOUT_S ))
+  while [ "$(date -u +%s)" -lt "$_wait_deadline" ]; do
+    if [ -s "$NOTICE_FILE" ]; then
+      cat -- "$NOTICE_FILE"
+      exit 0
+    fi
+    sleep 2
+  done
+  say "NO NOTICE in ${WAIT_TIMEOUT_S}s at $NOTICE_FILE"
+  say "  that is NOT a verdict about the receipt: it is this box saying nothing"
+  say "  was written. Read the unit and the log before deciding which:"
+  say "  $0 --status --unit $UNIT --log $LOG"
+  exit 18
+fi
 
 # ------------------------------------------------------------------------ --end
 #: RUN BY THE UNIT ITSELF, from `ExecStopPost=`, on every exit path including the
@@ -1242,6 +1299,41 @@ if [ "$MODE" = end ]; then
       four_gates=0) green=yes ;;
     esac
   fi
+  #: ============ 312 (c): THE COMPLETION NOTICE, WRITTEN HERE AND NOWHERE ELSE
+  #:
+  #: **A WAKEUP, NOT A NAME.** Stall 5 of 2026-10-30 was not a ref that read
+  #: wrongly: it was a receipt that finished with nobody armed to say so, and
+  #: no renaming of anything fixes that. This is the one place in the whole
+  #: arm that systemd guarantees to run on every ending, so it is the only
+  #: place the notice can be written truthfully.
+  #:
+  #: **IT NAMES THE NEXT COMMAND.** A wakeup that says only "finished" leaves
+  #: the reader to go and find what to do, which is most of the hour that was
+  #: lost. It is written with `>` and not `>>`: a unit name is reusable and
+  #: last night's notice beside tonight's is the forged-sentinel shape.
+  #: Swallowed on failure, like the release below -- a notice that cannot be
+  #: written must not cost the terminal line, which is the only record that
+  #: the run ended at all.
+  if [ -n "$NOTICE_FILE" ]; then
+    {
+      printf 'ARM_WATCHER NOTICE unit=%s verdict=%s green=%s at=%s\n' \
+        "$UNIT" "$verdict" "$([ "$green" = yes ] && echo GREEN || echo "NOT GREEN")" \
+        "$(date -u +%FT%TZ)"
+      printf '  log   %s\n' "$LOG"
+      if [ "$verdict" = DONE ] && [ "$green" = yes ]; then
+        printf '  next  the receipt is GREEN: push it now.\n'
+        printf '        tools/push_gate.sh --push <receipted-tree-id>\n'
+      elif [ "$verdict" = DONE ]; then
+        printf '  next  the receipt ran to its own end and is NOT green: read the log,\n'
+        printf '        fix, re-receipt. Nothing to push.\n'
+      else
+        printf '  next  LOST MEASUREMENT (%s/%s): the window did not finish. Nothing\n' \
+          "$result" "$code"
+        printf '        to push; re-arm after reading %s.\n' "$LOG"
+      fi
+    } > "$NOTICE_FILE" 2>/dev/null || true
+  fi
+
   #: ================================================= 273: WHICH REF TO RELEASE
   #: **`ExecStopPost=` IS BAKED AT `systemd-run` TIME, so the ref name on it is
   #: the one the arm took BEFORE the unit existed -- and 273 re-stamps that ref
@@ -1264,8 +1356,11 @@ if [ "$MODE" = end ]; then
   #: shorter.
   if [ -n "$TAKE_REF_FILE" ] && [ -s "$TAKE_REF_FILE" ]; then
     carried=$(head -1 -- "$TAKE_REF_FILE" 2>/dev/null | tr -d '[:space:]')
-    case "$carried" in
-      refs/push-take/receipt-*)
+    #: 312 (d): ASKED OF `push_take.py` AND NOT MATCHED HERE. A window is
+    #: whatever that file says a window is; a fifth `case` arm in a fifth
+    #: file is how the forms drifted apart in the first place.
+    case "$(PYTHONPATH= python3 "$PUSH_TAKE" classify "$carried" 2>/dev/null | awk '{print $2}')" in
+      WINDOW|DONE)
         if [ "$carried" != "$TAKE_REF" ]; then
           printf 'ARM_WATCHER WINDOW carrier=%s (273: the arm re-stamped the window onto the deadline of the unit itself; the ExecStopPost was baked with %s)\n' \
             "$carried" "$TAKE_REF" >> "$LOG"
@@ -1444,6 +1539,11 @@ _assert_tree_is_current
 #: truncated, so the two records cannot disagree about which run they describe.
 WINDOW_REF_FILE="$LOG.window"
 rm -f -- "$WINDOW_REF_FILE"
+#: 312 (c): THE NOTICE IS REMOVED WITH THE LOG, for the carrier's own reason.
+#: A unit name is reusable, and last night's notice sitting beside tonight's
+#: run is a waiter told GREEN by a file about a different receipt.
+NOTICE_FILE="$LOG.notice"
+rm -f -- "$NOTICE_FILE"
 STARTED=$(date -u +%FT%TZ)
 {
   printf 'ARM_WATCHER START unit=%s at=%s ceiling=%ss workdir=%s\n' \
@@ -1518,7 +1618,7 @@ fi
   --property=RuntimeMaxSec="$CEILING" \
   --property=StandardOutput="append:$LOG" \
   --property=StandardError="append:$LOG" \
-  --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG --take-ref ${TAKE_REF:-none} --take-ref-file $WINDOW_REF_FILE" \
+  --property=ExecStopPost="$THIS --end --unit $UNIT --log $LOG --take-ref ${TAKE_REF:-none} --take-ref-file $WINDOW_REF_FILE --notice-file $NOTICE_FILE" \
   -- "${CMD[@]}" >/dev/null 2>&1 ||
   die "systemd-run refused to start $UNIT (see: journalctl --user -u $UNIT)" 7
 
@@ -1678,7 +1778,10 @@ if [ -n "$TAKE_REF" ]; then
     #: Non-fatal: a failure here costs the operator a hand-typed line, and
     #: refusing an armed receipt over an unprintable courtesy would be the worse
     #: trade in exactly the direction this file takes everywhere else.
-    "$PUSH_GATE" --hold-line "${TREE_ID:-$TREE_HEAD} $(_window_iso "$unit_deadline")" 2>&1 \
+    #: 312 (b): THE REF TRAVELS ON THE LINE BESIDE THE DUE TIME, so the
+    #: recording box's local record can be checked against origin instead of
+    #: standing on a due time nothing re-derives -- the seventh stall.
+    "$PUSH_GATE" --hold-line "${TREE_ID:-$TREE_HEAD} $(_window_iso "$unit_deadline") $TAKE_REF" 2>&1 \
       | sed 's/^/         /' || true
     say "                       = $field $(_window_iso "$unit_start") + ceiling ${CEILING}s"
     say "                         (+ a ${WINDOW_DEADLINE_MARGIN_S}s margin on the ref for the stop phase; LoadState=$load)"

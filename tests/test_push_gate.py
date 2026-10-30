@@ -134,6 +134,12 @@ def work(tmp_path):
 
     (w / "tools").mkdir()
     shutil.copy(REPO / "tools" / "union_check.py", w / "tools" / "union_check.py")
+    #: 312 (d): the ref namespace's OWNER travels with the tree, exactly as
+    #: `union_check.py` does -- the gate asks `$REPO/tools/`, so a fixture
+    #: without it would drive a gate that cannot read origin's take refs at
+    #: all and would read that silence as "nothing is held", which is the
+    #: 2026-10-22 absent-writer fault inside the suite meant to catch it.
+    shutil.copy(REPO / "tools" / "push_take.py", w / "tools" / "push_take.py")
     #: THE REAL DENOMINATOR GUARD, satisfied rather than dodged: union_check exits 2
     #: below 50 tracked files under tests/ or tools/.
     for i in range(55):
@@ -728,8 +734,18 @@ def test_THE_GUARDS_ARE_DERIVED_AND_BOTH_ARE_NAMED():
     #: `make lint` at all, this check has no subject and says nothing.
     code = [ln for ln in text.splitlines()
             if ln.strip() and not ln.lstrip().startswith("#")]
-    invocations = [ln for ln in code if "make lint" in ln]
-    assert len(invocations) == 1, invocations
+    #: **THE SUBJECT IS AN INVOCATION, NOT THE WORDS "make lint".** 312 added
+    #: `do_land`, which runs the same gate with the same two guards, and a
+    #: refusal line that NAMES the target in its message. Counting lines that
+    #: merely contain the string would count the sentence about the gate as a
+    #: second gate -- the pool-for-a-population fault this clause's own
+    #: comment is about, one landing later.
+    invocations = [ln for ln in code
+                   if "make lint" in ln and "UV_PROJECT_ENVIRONMENT=" in ln]
+    assert len(invocations) == 2, (
+        "the union route and 312's LIGHT land are the two invocations; a third "
+        "is a new gate nobody declared, and zero means this check has no subject",
+        invocations)
     assert ">/dev/null" not in invocations[0], invocations[0]
     assert "UV_PROJECT_ENVIRONMENT=" in invocations[0], invocations[0]
     assert "UV_NO_SYNC=1" in invocations[0], invocations[0]
@@ -1935,6 +1951,13 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         #: 15 would have been told the wrong thing. Added here first, as the
         #: docstring instructs, which is how the table stays the whole set.
         16: "the prepared base could not be written (283 step 1)",
+        #: 312 / decision 122: `--land` was handed a span the classifier calls
+        #: FULL. Its own code and NOT 14: the remedy is "arm a receipt", not
+        #: "wait for the other box", and gx10-1's agents branch on 14 meaning
+        #: the second. The LIGHT land's own gates reuse 7 (lint red), 10 (test
+        #: red), 8 (push rejected) and 12 (a .venv under the worktree),
+        #: because the remedies are the same ones those numbers already mean.
+        17: "--land was given a FULL span; the receipt stands",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
@@ -2226,45 +2249,68 @@ def test_240b_MY_OWN_DONE_WINDOW_LETS_MY_RECEIPTED_PUSH_THROUGH_AND_RELEASES_IT(
     got = gate(work, "--push", tree)
 
     assert got.returncode == 0, got.stdout
-    assert "crossing my own green receipt's window" in got.stdout
-    assert "WINDOW RELEASED" in got.stdout
-    assert take_refs(work) == [], "the hold outlived the push it was held for"
+    #: **312 CHANGED HOW THIS PUSH GETS THROUGH, NOT WHETHER IT DOES.** Before
+    #: the amendment the done-ref was a hold held FOR this push and the route
+    #: crossed it; now it is SPENT the instant it exists, so the waiter sweeps
+    #: it before any route has to decide whether it may be crossed. The arm's
+    #: subject -- my own green receipt does not block my own receipted push,
+    #: and nothing of it outlives the push -- is unchanged.
+    assert "SPENT" in got.stdout, got.stdout
+    assert take_refs(work) == [], "the spent marker outlived the push"
     assert head in git(work, "ls-remote", "origin", "refs/heads/main")
 
 
-def test_240b_MY_OWN_DONE_WINDOW_STILL_REFUSES_MY_DOCS_PUSH(work, gate_now):
-    """**A DOCS PUSH OF MINE IS NOT THE RECEIPTED PUSH AND IS REFUSED.**
+def test_240b_MY_OWN_DONE_WINDOW_NO_LONGER_REFUSES_MY_DOCS_PUSH(work, gate_now):
+    """**THIS ARM IS THE REVERSE OF THE ONE IT REPLACES, AND THE REVERSAL IS
+    THE 2026-10-30 AMENDMENT.**
 
-    That is the point rather than an oversight: a docs commit of mine landing
-    in this window moves origin under my own receipted tree exactly as the
-    other box's would -- and gates260's gap was closed by a docs push from
-    gx10-1 doing precisely that.
+    It used to read: a docs push of mine is not the receipted push, so my own
+    green receipt refuses it -- closing the gates260 gap, where origin moved
+    between a receipt's done and its push.
+
+    What that bought was a hold over an object with no cost left in it, and
+    what it cost was measured twice in one night in the mirror case: a spent
+    done-ref refusing the OTHER box's live push, released by hand after a
+    message, in both directions. The gates260 gap is not reopened unguarded:
+    `--push` still asserts origin has not moved and refuses at 5 with "origin/
+    main is not an ancestor of HEAD", which is the check that was always doing
+    the correctness work. What goes is the WAIT.
     """
     expiry = gate_now() + 900
     ref = done_window_ref(work, "boxA", expiry)
-    commit_docs(work, "a note I happened to write while holding origin")
+    commit_docs(work, "a note I happened to write after my receipt finished")
 
     got = gate(work, "--push-docs")
 
-    assert got.returncode == 14, got.stdout
-    assert "YOUR OWN GREEN RECEIPT" in got.stdout, got.stdout
-    assert ref in got.stdout
-    assert take_refs(work) == [ref], "the refusal must not drop the hold"
+    assert got.returncode == 0, got.stdout
+    assert "SPENT" in got.stdout, got.stdout
+    assert ref not in take_refs(work), "the spent marker was not swept"
 
 
-def test_240b_THE_OTHER_BOXS_DONE_WINDOW_REFUSES_EVERY_ROUTE(work, gate_now):
-    """A green receipt on the other box holds origin for ITS push, and this
-    box waits -- the same wait as a running window, named differently so the
-    operator knows it clears in seconds rather than at a ceiling."""
+@pytest.mark.parametrize("route,code", [
+    ("--push-docs", False),
+    ("--push", True),
+])
+def test_240b_THE_OTHER_BOXS_DONE_WINDOW_REFUSES_NO_ROUTE(work, gate_now, route, code):
+    """**STALLS 1 AND 2 OF 2026-10-30, ONE IN EACH DIRECTION.** A spent
+    `receipt-done-gx10-1-*` refused gx10-2's live push while its holder had
+    already said in writing that it was not pushing; the mirror refused
+    gx10-1 the same night. Both were released by hand.
+
+    The old arm asserted the refusal as the feature. It is driven on BOTH
+    routes now because the refusal was on both and the release has to be too.
+    """
     expiry = gate_now() + 900
     ref = done_window_ref(work, "boxB", expiry)
-    commit_docs(work, "mine")
+    #: THE SPAN FOLLOWS THE ROUTE: `--push-docs` refuses a code path at 4 for
+    #: its own reasons, which would hide the thing this arm is about.
+    tree = (commit_code if code else commit_docs)(work, "mine")
 
-    got = gate(work, "--push-docs")
+    got = gate(work, route, *((tree,) if code else ()))
 
-    assert got.returncode == 14, got.stdout
-    assert "came back GREEN" in got.stdout, got.stdout
-    assert take_refs(work) == [ref]
+    assert got.returncode == 0, got.stdout
+    assert "came back GREEN" not in got.stdout, got.stdout
+    assert ref not in take_refs(work), "the other box's spent marker stood"
 
 
 def test_240b_THE_DONE_FORM_IS_NOT_MISREAD_AS_A_RUNNING_WINDOW(work, gate_now):
@@ -2274,13 +2320,17 @@ def test_240b_THE_DONE_FORM_IS_NOT_MISREAD_AS_A_RUNNING_WINDOW(work, gate_now):
     operator to wait for a ceiling that is not coming.
     """
     expiry = gate_now() + 900
-    done_window_ref(work, "boxB", expiry)
+    ref = done_window_ref(work, "boxB", expiry)
     commit_docs(work, "mine")
 
-    out = gate(work, "--push-docs").stdout
+    out = gate(work, "--takes").stdout
 
-    assert "came back GREEN" in out, out
-    assert "RECEIPT WINDOW is open" not in out, out
+    #: 312: the two forms still have to be told apart, and the consequence of
+    #: getting it wrong is now the opposite one -- a done-ref misread as a
+    #: running window would be a hold that should not exist, and a running
+    #: window misread as done would be swept while its receipt is still going.
+    assert f"SPENT DONE {ref}" in out, out
+    assert "LIVE WINDOW" not in out, out
 
 
 def test_240b_A_DONE_WINDOW_IS_RELEASABLE_AND_SWEEPABLE_LIKE_ANY_OTHER(
@@ -2292,7 +2342,10 @@ def test_240b_A_DONE_WINDOW_IS_RELEASABLE_AND_SWEEPABLE_LIKE_ANY_OTHER(
     assert gate(work, "--release-window", ref).returncode == 0
     assert take_refs(work) == []
 
-    #: AND THE SWEEP, through the same expired-ref branch every take uses.
+    #: AND THE SWEEP, through the same not-LIVE branch every take uses. 312:
+    #: a done-ref is SPENT at every instant, so the stamp below no longer has
+    #: to be in the past for it to be swept -- it is kept in the past anyway,
+    #: because the arm is about the sweep and not about the state word.
     dead = done_window_ref(work, "boxB", gate_now() - 10)
     commit_docs(work, "mine")
     assert gate(work, "--push-docs").returncode == 0
@@ -2329,7 +2382,13 @@ def test_AN_EXPIRED_WINDOW_IS_SWEPT_LIKE_ANY_OTHER_TAKE(work, gate_now):
     release surviving the kill is what clears a live one, and that is why
     `arm_watcher.sh` releases from `ExecStopPost=` rather than from a trap.
     """
-    window_ref(work, "boxB", gate_now() - 60)
+    #: **312 MOVED THE STAMP AND NOT THE SUBJECT.** A window is live until its
+    #: due PLUS FIFTEEN MINUTES now -- the inter-box rule's own number, and the
+    #: same grace the local record is void past -- so a 60-second-old expiry is
+    #: inside the grace and is a hold. The arm's subject is the sweep, so the
+    #: stamp goes past the grace; `test_312a_A_WINDOW_INSIDE_ITS_DUE_PLUS_
+    #: FIFTEEN_STILL_HOLDS` is the other side of the same line.
+    window_ref(work, "boxB", gate_now() - 60 - 900)
     commit_docs(work, "two")
 
     got = gate(work, "--push-docs")
@@ -2445,21 +2504,33 @@ def test_240c_C_TAKES_PRINTS_THE_KIND_OF_EVERY_REF_SHAPE(work, gate_now):
 
     listed = gate(work, "--takes").stdout
 
+    #: **312 SPLIT THE STATE FROM THE FORM AND BOTH ARE STILL PRINTED.** The
+    #: form is what the ref IS (gx10-1's ask: "LIVE on a receipt that finished
+    #: eleven minutes ago is only readable by someone who knows 240 (b)
+    #: exists"); the state is whether it holds anything. A DONE ref is SPENT
+    #: at every instant, which is the one line of this listing the amendment
+    #: changed, and it is now legible without knowing 240 (b) at all.
     assert f"LIVE WINDOW {window}" in listed, listed
-    assert f"LIVE DONE+900 refs/push-take/receipt-done-boxB-{expiry}" in listed, listed
+    assert f"SPENT DONE refs/push-take/receipt-done-boxB-{expiry}" in listed, listed
     assert f"LIVE PUSH refs/push-take/boxB-{expiry}" in listed, listed
 
 
 def test_240c_D_THE_KIND_IS_READ_FROM_THE_NAME_AND_NEVER_FROM_THE_AGE(work, gate_now):
-    """A DEAD done-ref is still a DONE+900, because the kind is what the ref
-    IS and not how long it has left. Inferring it from the remaining seconds
-    would be timing again -- the thing the second infix replaced."""
-    past = gate_now() - 10
-    git(work, "push", "-q", "origin",
-        f"HEAD:refs/push-take/receipt-done-boxB-{past}")
+    """The FORM is what the ref IS and not how long it has left; inferring it
+    from the remaining seconds would be timing again, which is the thing the
+    second infix replaced.
 
-    listed = gate(work, "--takes").stdout
-    assert f"DEAD DONE+900 refs/push-take/receipt-done-boxB-{past}" in listed, listed
+    312: a done-ref's STATE does not move with its age either -- SPENT before
+    its due and SPENT after it -- so this drives both sides of the due to pin
+    that the amendment did not quietly reintroduce an age test one field
+    along.
+    """
+    for stamp in (gate_now() - 10, gate_now() + 600):
+        ref = f"refs/push-take/receipt-done-boxB-{stamp}"
+        git(work, "push", "-q", "origin", f"HEAD:{ref}")
+        listed = gate(work, "--takes").stdout
+        assert f"SPENT DONE {ref}" in listed, listed
+        git(work, "push", "-q", "origin", "--delete", ref)
 
 
 def test_240c_E_AN_UNREADABLE_CEILING_LEAVES_THE_GRACE_STANDING(work, gate_now):
@@ -2633,23 +2704,32 @@ def test_280_THE_RECORD_AND_THE_REFUSAL_CARRY_THE_CONDITION_IN_THE_READERS_VOICE
 # -------------------------------- step 2: an empty `--takes` says which cause
 
 
-def test_280_TWO_GREEN_RECEIPTS_HOLDING_EACH_OTHER_PRINT_THE_TIEBREAK(
-        work, gate_now):
-    """The amendment's own case: expiry does not resolve it, because the
-    second push loses its receipt regardless of order. One done-ref is not the
-    case and must not print the sentence."""
-    expiry = gate_now() + 900
-    git(work, "push", "-q", "origin",
-        f"HEAD:refs/push-take/receipt-done-boxB-{expiry}")
-    one = gate(work, "--takes")
-    assert "TWO GREEN RECEIPTS" not in one.stdout, one.stdout
+def test_280_TWO_GREEN_RECEIPTS_NO_LONGER_HOLD_EACH_OTHER(work, gate_now):
+    """**STALL 3 OF 2026-10-30: GREEN AGAINST GREEN.** Both boxes finished at
+    once, each done-ref read to the gate as a live hold, and neither box
+    pushed in the order its own ref implied. 280's amendment answered it with
+    a printed tiebreak, which is a sentence for two humans at 3 a.m.; 312
+    answers it by removing the state -- a finished receipt holds nothing, so
+    there is no pair to break.
 
-    git(work, "push", "-q", "origin",
-        f"HEAD:refs/push-take/receipt-done-boxC-{expiry}")
+    **THE SENTENCE IS NOT RETIRED, ONLY THIS CALLER OF IT.** Two RUNNING
+    windows finishing together is still a real question about who pushes
+    first, and `--hold-line` still carries the answer; what is gone is the
+    `--takes` block that counted live done-refs, a count that can only ever
+    be zero now.
+    """
+    expiry = gate_now() + 900
+    for b in ("boxB", "boxC"):
+        git(work, "push", "-q", "origin",
+            f"HEAD:refs/push-take/receipt-done-{b}-{expiry}")
+
     two = gate(work, "--takes")
-    assert "TWO GREEN RECEIPTS HOLD ORIGIN (2 done-refs live above)" in two.stdout, \
-        two.stdout
-    assert "re-receipts on the union" in two.stdout, two.stdout
+    assert "TWO GREEN RECEIPTS" not in two.stdout, two.stdout
+    assert two.stdout.count("SPENT DONE") == 2, two.stdout
+
+    #: AND THE SENTENCE STILL HAS ITS OWNER AND ITS LIVE CALLER.
+    line = gate(work, "--hold-line", "deadbeef 2099-01-01T00:00:00Z")
+    assert "re-receipts on the union" in line.stdout, line.stdout
 
 
 def test_280_AN_EMPTY_TAKES_TELLS_RELEASED_FROM_EXPIRED_FROM_NEVER_TAKEN(
@@ -2675,7 +2755,12 @@ def test_280_AN_EMPTY_TAKES_TELLS_RELEASED_FROM_EXPIRED_FROM_NEVER_TAKEN(
     done_ref = f"refs/push-take/receipt-done-boxB-{expiry}"
     git(work, "push", "-q", "origin", f"HEAD:{done_ref}")
     seen = gate_script(work, SCRIPT, "--takes", hold=released_dir)
-    assert f"LIVE DONE+900 {done_ref}" in seen.stdout, seen.stdout
+    #: 312: the ref is SPENT the moment it exists, and the JOURNAL is what
+    #: this arm is about -- the sighting is recorded before any sweep, so the
+    #: verdict below still has its evidence. That is the property the split
+    #: between `takes_note` and the sweep was always carrying and is now
+    #: load-bearing: a spent marker is deleted, and what this box SAW is not.
+    assert f"SPENT DONE {done_ref}" in seen.stdout, seen.stdout
     drop_ref(work, done_ref)
     released = gate_script(work, SCRIPT, "--takes", hold=released_dir)
 
@@ -2688,7 +2773,10 @@ def test_280_AN_EMPTY_TAKES_TELLS_RELEASED_FROM_EXPIRED_FROM_NEVER_TAKEN(
 
     #: ---- CAUSE B: a window that reached its ceiling; its `--end` released it.
     expired_dir = tmp_path / "hold-expired"
-    past = gate_now() - 10
+    #: 312: a window is live until its due PLUS 900 s, so a ceiling ten
+    #: seconds old is still a hold. The subject here is the VERDICT about a
+    #: window that ran out of time, so the stamp goes past the grace.
+    past = gate_now() - 10 - 900
     window_ref = f"refs/push-take/receipt-boxB-{past}"
     git(work, "push", "-q", "origin", f"HEAD:{window_ref}")
     seen = gate_script(work, SCRIPT, "--takes", hold=expired_dir)
@@ -3031,3 +3119,421 @@ def test_A_RECEIPT_TAKEN_ON_THE_PREPARES_OWN_OUTPUT_DOES_NOT_USE_THE_STORED_BASE
     #: receipt. This is the arm results 251 recorded as harmless, now in words.
     assert "origin did not move" in got.stdout, got.stdout
     assert "ON ORIGIN" in got.stdout
+
+
+# ===========================================================================
+# BRIEF 312 (decision 122) AND ITS 2026-10-30 AMENDMENT
+# ===========================================================================
+#
+# **DECISION 122 DROPS THE CEREMONY FOR A LIGHT DIFF**: lint, test, push, and
+# nothing else -- no hold record, no `refs/push-take/*` ref, no announcement,
+# no `.precheck/<tree-id>`, and neither receipt script called.
+#
+# **THE AMENDMENT IS SEVEN MEASURED STALLS FROM ONE NIGHT** (2026-10-30, both
+# boxes), and the framing is gx10-1's: a push yields to a receipted push
+# BECAUSE a live window cannot be retaken for nothing. That reasoning was
+# never sound about a FINISHED window -- a finished receipt cannot be retaken
+# either, because there is nothing left to take. The gate was applying a rule
+# about cost to an object that no longer had that cost. Each arm below names
+# the stall it would have prevented.
+
+
+def recbin(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+    """`git` and `make` on PATH, RECORDING every call, with `git` still real.
+
+    **THE RECORDER DELEGATES AND DOES NOT FAKE.** A `git` that answered from a
+    fixture would make the whole route a simulation of itself; this one appends
+    the argv and then `exec`s the real binary, so the push below really lands in
+    the bare remote and the call list is a reading of what happened rather than
+    of what was arranged. `make` is the one that does not delegate: the fixture
+    Makefile has no `test` target and the assertion is about WHICH targets the
+    route asks for, never about their contents.
+    """
+    import os as _os
+
+    bindir = tmp_path / "recbin"
+    bindir.mkdir()
+    log = tmp_path / "calls.log"
+    real_git = shutil.which("git")
+    assert real_git, "no git on PATH"
+    (bindir / "git").write_text(
+        "#!/bin/sh" + NL
+        + 'printf "git %s' + chr(92) + 'n" "$*" >> ' + str(log) + NL
+        + "exec " + real_git + ' "$@"' + NL)
+    (bindir / "make").write_text(
+        "#!/bin/sh" + NL
+        + 'printf "make %s' + chr(92) + 'n" "$*" >> ' + str(log) + NL
+        + "exit 0" + NL)
+    for name in ("git", "make"):
+        (bindir / name).chmod(0o755)
+    _os.environ  # noqa: B018  (documentation: PATH is set by the caller, not here)
+    return bindir, log
+
+
+def classifier(tmp_path: pathlib.Path, mode: str) -> pathlib.Path:
+    """A stand-in for `tools/receipt_mode.py` -- THE BINARY, NEVER THE VERDICT.
+
+    `$PUSH_RECEIPT_MODE` points at the classifier the way
+    `$ARM_WATCHER_PUSH_GATE` points at this gate: it says WHICH tool answers,
+    not WHAT it answers. A flag that let a caller assert the mode would be the
+    thing `receipt_mode.py`'s own docstring refuses ("a mode a caller passes is
+    a mode a caller gets wrong at 2 a.m."), and
+    `test_312_THE_MODE_IS_THE_CLASSIFIERS_AND_NEVER_AN_ARGUMENT` pins that the
+    real default is the real tool.
+    """
+    p = tmp_path / f"classify_{mode}.py"
+    p.write_text(
+        "import sys" + NL
+        + f'print("mode: {mode}")' + NL
+        + f'print("reason: {mode}: fixture")' + NL
+        + f'sys.exit({0 if mode == "LIGHT" else 1})' + NL)
+    return p
+
+
+def land(work: pathlib.Path, tmp_path: pathlib.Path, mode: str,
+         *extra: str, **env_extra: str) -> tuple[subprocess.CompletedProcess, str]:
+    """`--land` with the recorder on PATH. Returns the run and the call log."""
+    import os
+
+    bindir, log = recbin(tmp_path)
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env["PUSH_HOLD_DIR"] = str(work.parent / "hold")
+    env["PUSH_BOX"] = "boxA"
+    env["PUSH_GATE_REPO"] = str(work)
+    env["PUSH_RECEIPT_MODE"] = str(classifier(tmp_path, mode))
+    env["PATH"] = str(bindir) + ":" + env.get("PATH", "")
+    env["PYTHONPATH"] = ""
+    env.update(env_extra)
+    got = subprocess.run(["bash", str(SCRIPT), "--land", *extra],
+                         capture_output=True, text=True, cwd=work, env=env)
+    return got, (log.read_text() if log.exists() else "")
+
+
+def make_calls(calls: str) -> list[str]:
+    return [ln[len("make "):].strip() for ln in calls.splitlines()
+            if ln.startswith("make ")]
+
+
+def git_calls(calls: str) -> list[str]:
+    return [ln[len("git "):].strip() for ln in calls.splitlines()
+            if ln.startswith("git ")]
+
+
+# ------------------------------------------------- the LIGHT route itself
+
+
+def test_312_A_LIGHT_DIFF_IS_LINT_TEST_PUSH_AND_NOTHING_ELSE(work, tmp_path, gate_iso):
+    """**THE CALL LIST IS THE ASSERTION** (the brief names it in the DONE).
+
+    Every piece of ceremony the brief drops is planted LIVE before the run --
+    a hold record that is live by its own due time, and no `.precheck` marker
+    at all -- so a route that still read either would refuse here. Reading the
+    source would prove none of that: `bash -n` checks the grammar and not the
+    argv, which is this file's own header.
+    """
+    #: A LIVE hold record, which the FULL routes refuse at 14.
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(600)} gx10-1: Tier A")
+    assert hold_file(work).is_file(), "the fixture did not plant a hold"
+    assert not (work / ".precheck").exists(), "the fixture planted a marker"
+
+    tree = commit_code(work, "a LIGHT change")
+    head = git(work, "rev-parse", "HEAD")
+
+    got, calls = land(work, tmp_path, "LIGHT")
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    #: ONE: the two gates, in order, and no third target.
+    assert make_calls(calls) == ["lint", "test"], calls
+    #: TWO: exactly one push, and it is the landing.
+    pushes = [c for c in git_calls(calls) if c.startswith("push")]
+    assert len(pushes) == 1, pushes
+    assert "HEAD:main" in pushes[0], pushes
+    #: THREE: the namespace is never read and never written.
+    assert "refs/push-take" not in calls, calls
+    assert not any(c.startswith("ls-remote") for c in git_calls(calls)), calls
+    #: FOUR: it landed, read from the remote and not from the script's word.
+    assert git(work, "ls-remote", "origin", "refs/heads/main").split()[0] == head
+    assert take_refs(work) == [], take_refs(work)
+    assert tree in got.stdout
+
+
+def test_312_A_LIGHT_LAND_CALLS_NEITHER_RECEIPT_SCRIPT(work, tmp_path):
+    """The brief: it "never calls `tools/window_receipt.sh` or
+    `tools/four_gates.sh`". Driven with both of them EXECUTABLE in the fixture
+    tree and recording, so a call would leave a line."""
+    marker = tmp_path / "receipt-scripts-called"
+    for name in ("window_receipt.sh", "four_gates.sh"):
+        p = work / "tools" / name
+        p.write_text("#!/bin/sh" + NL + f'echo {name} >> {marker}' + NL)
+        p.chmod(0o755)
+    git(work, "add", "tools")
+    git(work, "commit", "-q", "-m", "the two receipt scripts, recording")
+
+    got, _ = land(work, tmp_path, "LIGHT")
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert not marker.exists(), marker.read_text()
+
+
+def test_312_A_FULL_DIFF_IS_NOT_PUSHED_AND_IS_SENT_TO_THE_RECEIPT(work, tmp_path):
+    """**FULL IS UNCHANGED, WHICH MEANS `--land` DOES NOT PUSH IT.** It stops
+    with its own exit code and prints the arm, because a route that quietly
+    took the cheap path on a FULL span would be the 2026-10-15 evening again.
+    """
+    commit_code(work, "shared infrastructure, say")
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+
+    got, calls = land(work, tmp_path, "FULL")
+
+    assert got.returncode == 17, got.stdout
+    assert make_calls(calls) == [], calls
+    assert not [c for c in git_calls(calls) if c.startswith("push")], calls
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before
+    for named in ("arm_watcher.sh", "window_receipt.sh", "make precheck"):
+        assert named in got.stdout, (named, got.stdout)
+
+
+def test_312_THE_MODE_IS_THE_CLASSIFIERS_AND_NEVER_AN_ARGUMENT():
+    """One owner for the question, and no way to answer it on the command line.
+
+    `--land` must not grow a `--light`: the whole of `receipt_mode.py`'s
+    docstring is the argument against it. The override names the TOOL, the way
+    `$ARM_WATCHER_PUSH_GATE` names this one.
+    """
+    src = SCRIPT.read_text()
+    assert "tools/receipt_mode.py" in src
+    assert "PUSH_RECEIPT_MODE" in src
+    #: THE SUBJECT IS THE CODE: the comment above `do_land` argues against the
+    #: flag by naming it, and a grep that counted that would be reading the
+    #: argument as the thing it argues against.
+    code = NL.join(ln for ln in src.splitlines()
+                   if not ln.lstrip().startswith(("#:", "#")))
+    for forbidden in ("--light", "--full", "--mode"):
+        assert forbidden not in code, (
+            forbidden, [ln for ln in code.splitlines() if forbidden in ln])
+
+
+# ------------------- (a) a ref's liveness is its DUE TIME, never its prefix
+
+
+def test_312a_A_LIVE_WINDOW_REF_STILL_HOLDS(work, gate_now):
+    """The half that was always right and must not be lost in the repair."""
+    ref = window_ref(work, "boxB", gate_now() + 600)
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 14, got.stdout
+    assert ref in got.stdout
+    assert take_refs(work) == [ref], "a live hold must survive the reader"
+
+
+def test_312a_A_SPENT_DONE_REF_IS_NOT_A_HOLD_AND_THE_WAITER_DELETES_IT(
+        work, gate_now):
+    """**STALLS 1 AND 2, THE PAIR, 2026-10-30.** A spent
+    `receipt-done-gx10-1-*` refused gx10-2's live push while its holder had
+    already said IN WRITING that it was not pushing; the mirror refused
+    gx10-1 the same night. Both were released by hand after a message.
+
+    A finished receipt cannot be retaken for nothing either -- there is
+    nothing left to take -- so it is not a hold, and the reader sweeps it the
+    way it sweeps any other ref that holds nothing.
+    """
+    ref = done_window_ref(work, "boxB", gate_now() + 900)
+    commit_docs(work, "mine")
+
+    got = gate(work, "--push-docs")
+
+    assert got.returncode == 0, got.stdout
+    assert ref not in take_refs(work), "the spent ref was not swept"
+    assert "SPENT" in got.stdout, got.stdout
+
+
+def test_312a_GREEN_AGAINST_GREEN_DOES_NOT_DEADLOCK_TWO_BOXES(work, gate_now):
+    """**STALL 3.** Both boxes finished at once and each done-ref read to the
+    gate as a live hold, so neither box pushed in the order its ref implied.
+    With a spent ref holding nothing there is no pair to tiebreak."""
+    mine = done_window_ref(work, "boxA", gate_now() + 900)
+    theirs = done_window_ref(work, "boxB", gate_now() + 900)
+    tree = commit_code(work, "mine")
+
+    got = gate(work, "--push", tree)
+
+    assert got.returncode == 0, got.stdout
+    assert take_refs(work) == [], (mine, theirs, take_refs(work))
+
+
+def test_312a_A_WINDOW_INSIDE_ITS_DUE_PLUS_FIFTEEN_STILL_HOLDS(work, gate_now):
+    """The grace is the inter-box rule's own number -- "until done or T plus
+    15 minutes, whichever first" -- and it is now the SAME number on the ref
+    and on the local record, so the two carriers of one window cannot
+    disagree about when it ends."""
+    ref = window_ref(work, "boxB", gate_now() - 60)
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 14, got.stdout
+    assert ref in got.stdout
+
+
+def test_312a_A_WINDOW_PAST_ITS_DUE_PLUS_FIFTEEN_IS_NOT_A_HOLD(work, gate_now):
+    ref = window_ref(work, "boxB", gate_now() - 1200)
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout
+    assert ref not in take_refs(work), "the dead window was not swept"
+
+
+def test_312a_A_BARE_PUSH_LOCK_IS_LEFT_EXACTLY_AS_IT_WAS(work, gate_now):
+    """**STALL 4 IS THE ONE NOT TO "FIX".** A bare
+    `refs/push-take/<box>-<expiry>` looked stale twice on 2026-10-30 and was
+    legitimately held both times; the discriminator was the PROCESS, not
+    origin's head. It worked, so its rule is unchanged: live until its own
+    expiry, with NO grace added, and no `SPENT` state exists for it.
+    """
+    live = f"refs/push-take/boxB-{gate_now() + 600}"
+    git(work, "push", "-q", "origin", f"HEAD:{live}")
+    commit_docs(work, "mine")
+    got = gate(work, "--push-docs")
+    assert got.returncode == 14, got.stdout
+    assert "has TAKEN origin" in got.stdout, got.stdout
+
+    #: AND NO GRACE: one second past its own expiry it holds nothing. A push
+    #: lock that inherited the window's 900 s would hold origin for a push
+    #: that finished a quarter of an hour ago.
+    git(work, "push", "-q", "origin", "--delete", live)
+    git(work, "push", "-q", "origin",
+        f"HEAD:refs/push-take/boxB-{gate_now() - 5}")
+    assert gate(work, "--push-docs").returncode == 0
+
+
+# --------------------- (b) the LOCAL record is void when its window is over
+
+
+def test_312b_A_RECORD_WHOSE_WINDOW_HAS_LANDED_REFUSES_NOTHING(work, gate_iso, gate_now):
+    """**STALL 7, AND IT IS THE ONE OUTSIDE THE NAMESPACE.** The local
+    `push-hold` record refused this box's own push after the window it
+    described had LANDED and its ref was gone from origin -- a fourth copy of
+    the same state, per box, by hand, with nothing deriving it from anything.
+    A fix touching only `refs/push-take/` leaves it standing.
+
+    So the record now NAMES the window it is about, and a record whose window
+    is no longer live at origin refuses nothing and says why.
+    """
+    ref = f"refs/push-take/receipt-boxB-{gate_now() + 600}"
+    gate(work, "--hold-from",
+         f"deadbeef FULL {gate_iso(600)} {ref} gx10-1: Tier A, the store")
+    #: While the window IS at origin, the record holds -- the half that must
+    #: not be lost.
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    commit_docs(work, "mine")
+    assert gate(work, "--push-docs").returncode == 14
+
+    #: Now the window lands and its ref goes, exactly as tonight's did.
+    git(work, "push", "-q", "origin", "--delete", ref)
+
+    got = gate(work, "--push-docs")
+    assert got.returncode == 0, got.stdout
+    assert "window it describes" in got.stdout, got.stdout
+    assert not hold_file(work).exists(), "a void record must not be left to re-refuse"
+
+
+def test_312b_A_RECORD_NAMING_THIS_BOXS_OWN_WINDOW_NEVER_REFUSES_THIS_BOX(
+        work, gate_iso, gate_now):
+    """"A box's own record cannot refuse its own push." The record exists to
+    carry what the OTHER box announced; one naming this box's own window is a
+    copy of state this box already owns, and it is not allowed to outrank it.
+    """
+    ref = f"refs/push-take/receipt-boxA-{gate_now() + 600}"
+    git(work, "push", "-q", "origin", f"HEAD:{ref}")
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(600)} {ref} boxA: itself")
+    tree = commit_code(work, "mine")
+
+    got = gate(work, "--push", tree)
+    assert "its own window" in got.stdout, got.stdout
+    #: The REF still refuses it -- that is `assert_no_take`'s job and 240
+    #: step 2's rule ("a receipt's done cannot be forgotten by its own
+    #: author"). What must not happen is the RECORD refusing as well, which
+    #: is a second refusal over one fact.
+    assert "the other box announced a receipt" not in got.stdout, got.stdout
+
+
+def test_312b_A_PRE_312_RECORD_WITH_NO_WINDOW_FIELD_STILL_READS(work, gate_iso):
+    """The field is OPTIONAL and its absence is printed rather than empty, for
+    the reason 251's owns list is: a protocol that REFUSED the old form would
+    turn a missing courtesy into a box unable to record what it was just told.
+    An owns list is free text and could start with anything, so the field is
+    recognised by its `refs/push-take/` prefix and never by position alone.
+    """
+    gate(work, "--hold-from", f"deadbeef FULL {gate_iso(600)} gx10-1: Tier A, the store")
+    shown = gate(work, "--hold-show")
+    assert shown.returncode == 14, shown.stdout
+    assert "gx10-1: Tier A, the store" in shown.stdout, shown.stdout
+    assert "NO WINDOW NAMED" in shown.stdout, shown.stdout
+
+
+# ------------------------- (d) one tool owns the namespace; no shell glob
+
+
+def test_312d_NO_SHELL_GLOB_READS_THE_REF_NAMESPACE():
+    """**THE THING UNDERNEATH ALL SEVEN IS THAT THE REF SET IS THE ONLY SHARED
+    STATE THE TWO BOXES HAVE**, and three files were each parsing it by hand
+    with their own case arms and their own glob order. One tool enumerates the
+    three forms; every other file asks it.
+    """
+    import re
+
+    owner = REPO / "tools" / "push_take.py"
+    assert owner.is_file(), "tools/push_take.py is the declared owner and is absent"
+    for path in (SCRIPT, REPO / "tools" / "arm_watcher.sh"):
+        src = path.read_text()
+        #: **THE SUBJECT IS THE CODE, NOT THE PROSE ABOUT IT** -- both files
+        #: quote the old glob in comments explaining why it went, and a grep
+        #: wider than its subject counts a pool and calls it a population.
+        code = NL.join(ln for ln in src.splitlines()
+                       if not ln.lstrip().startswith(("#:", "#")))
+        assert not re.search(r"ls-remote[^\n]*push-take", code), (
+            path, [ln for ln in code.splitlines() if "ls-remote" in ln])
+        assert "push_take.py" in code, f"{path} does not ask the owner"
+
+
+@pytest.mark.parametrize("red,code", [("lint", 7), ("test", 10)])
+def test_312_A_RED_GATE_ON_THE_LIGHT_LAND_DOES_NOT_PUSH(work, tmp_path, red, code):
+    """**THE GATE IS THE WHOLE ROUTE, SO A GREEN THAT IS NOT ONE MUST NOT
+    LAND.** `--land` drops every ceremony around the push; what it does NOT
+    drop is lint and test, and the only thing standing between a red suite and
+    origin is that each gate's exit is read on the line after its own call
+    rather than through a pipe. This repo has two measured landings where a
+    `gate | grep && act` tested the grep.
+
+    The codes are the ones those two remedies already have -- 7 for lint red,
+    10 for a red test gate -- because a new number for an old remedy is how
+    `--push-docs-union`'s 7 and 209's first hold refusal collided.
+    """
+    import os
+
+    bindir = tmp_path / "redbin"
+    bindir.mkdir()
+    (bindir / "make").write_text(
+        "#!/bin/sh" + NL
+        + f'[ "$1" = {red} ] && exit 3' + NL
+        + "exit 0" + NL)
+    (bindir / "make").chmod(0o755)
+
+    commit_code(work, "a LIGHT change over a red suite")
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env.update({
+        "PUSH_HOLD_DIR": str(work.parent / "hold"),
+        "PUSH_BOX": "boxA",
+        "PUSH_GATE_REPO": str(work),
+        "PUSH_RECEIPT_MODE": str(classifier(tmp_path, "LIGHT")),
+        "PATH": str(bindir) + ":" + os.environ.get("PATH", ""),
+        "PYTHONPATH": "",
+    })
+    got = subprocess.run(["bash", str(SCRIPT), "--land"],
+                         capture_output=True, text=True, cwd=work, env=env)
+
+    assert got.returncode == code, got.stdout
+    assert f"make {red} is RED" in got.stdout, got.stdout
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before

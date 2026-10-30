@@ -392,6 +392,21 @@ HOLD_GRACE_S=900
 #: take from a dead one with no object fetch and a crashed taker needs nobody's hand.
 TAKE_TTL_S=900
 TAKE_PREFIX="refs/push-take"
+
+#: ============ BRIEF 312 AMENDMENT (d): ONE TOOL OWNS THIS NAMESPACE =========
+#:
+#: **THE REF SET IS THE ONLY SHARED STATE THE TWO BOXES HAVE**, and until today
+#: three readers parsed it with three sets of `case` arms: this file's globs,
+#: `arm_watcher.sh`'s carrier check, and whatever an operator typed at a
+#: terminal. Four of the seven stalls of 2026-10-30 were a reader applying the
+#: wrong one of those parsers' ideas of "live".
+#:
+#: So the forms, the box, the due time and the one question that matters -- is
+#: this a hold -- live in `tools/push_take.py`, and this file ASKS. No shell
+#: glob reads the namespace any more; the test that pins it reads the CODE and
+#: not the comments, which is why the old spelling may still appear above.
+PUSH_TAKE=${PUSH_TAKE_TOOL:-$REPO/tools/push_take.py}
+push_take() { PYTHONPATH= python3 "$PUSH_TAKE" "$@" --repo "$REPO"; }
 #: **THE WINDOW TAKE (brief 240), AND ITS NAME IS THE WHOLE MECHANISM.**
 #: `refs/push-take/receipt-<box>-<expiry>` against a push's
 #: `refs/push-take/<box>-<expiry>`. Two consequences fall straight out of the
@@ -553,7 +568,7 @@ owns_here() {
 #: record command is printed with the mode as a visible placeholder rather than
 #: with a guess, which would be a figure nothing verified.
 hold_line() {
-  local spec="${1:-}" tree due owns
+  local spec="${1:-}" tree due owns win=""
   test -n "$spec" || {
     say "usage: $0 --hold-line \"<tree> <due ISO> [<owns>...]\""; exit 2; }
   read -r tree due owns <<<"$spec"
@@ -561,6 +576,12 @@ hold_line() {
     say "REFUSING: --hold-line wants two fields, <tree> <due ISO>, and may carry"
     say "  a third: the OWNS list. Got: $spec"
     exit 2; }
+  #: 312 (b): THE WINDOW REF TRAVELS ON THE LINE, so the recording box can
+  #: check the record against origin instead of holding it on a due time
+  #: nothing re-derives. Sniffed by prefix, exactly as `--hold-from` does.
+  case "$owns" in
+    "$TAKE_PREFIX/"*) win=${owns%% *}; owns=${owns#"$win"}; owns=${owns# } ;;
+  esac
   test -n "$(epoch_of "$due")" || {
     say "REFUSING: the due time does not parse as a stamp: $due"; exit 2; }
   #: This box's own list when the caller named none: the announcement is ABOUT
@@ -570,13 +591,79 @@ hold_line() {
   say "HOLD LINE (send this, one line, to both other sessions):"
   say "  receipt running on tree $tree, due $due ($(release_clause "$due")), OWNS $(owns_render "$owns")"
   say "  $(green_tiebreak)"
-  say "  they record it with:  $0 --hold-from \"$tree <LIGHT|FULL> $due $owns\""
+  say "  they record it with:  $0 --hold-from \"$tree <LIGHT|FULL> $due${win:+ $win} $owns\""
   say "  the mode is the classifier's; an announcement names none before arming,"
   say "  so the recording box fills it from the receipt's '######## MODE' line."
 }
 
+#: ======== BRIEF 312 AMENDMENT (b): THE RECORD NAMES THE WINDOW IT IS ABOUT
+#:
+#: **STALL 7 OF 2026-10-30, AND IT IS THE ONE OUTSIDE THE REF NAMESPACE.** The
+#: local record refused this box's own push AFTER the window it described had
+#: LANDED and its ref was gone from origin. It is a fourth copy of the same
+#: state -- per box, written by hand, enforced by this gate -- with nothing
+#: deriving it from the tree and no expiry anyone checked against the thing it
+#: was about. A repair confined to `refs/push-take/` leaves it standing.
+#:
+#: So the record carries the WINDOW REF, and a record whose window is no
+#: longer live at origin refuses nothing. The field is OPTIONAL and is
+#: recognised BY ITS PREFIX and never by position: the owns list is free text
+#: with spaces in it and is still the tail, so a record written by the pre-312
+#: tool reads back here with no window named rather than with its owns list
+#: shifted one field left (251's own lesson, one field along).
+#:
+#: Sets `HR_*` rather than returning, because three callers want five fields
+#: and a function that parsed them three times is three places for the sniff
+#: to drift.
+#: **NO NUMERIC RETURN FROM EITHER OF THESE TWO, AND THAT IS A RULE OF THIS
+#: FILE RATHER THAN A STYLE.** `tests/test_push_gate.py::test_NO_TWO_REFUSALS_
+#: WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE` reads every `exit <n>` AND
+#: every `return <n>` here as the script's exit-code table, because a verb
+#: like `take_window` IS a route and its return is what the caller branches
+#: on. An internal predicate answering `return 1` would therefore enter that
+#: table as a refusal nobody declared -- so these answer by SETTING a
+#: variable and by PRINTING a word, which is also the only form a three-way
+#: answer can take without inventing two more numbers.
+HR_TREE="" HR_MODE="" HR_DUE="" HR_AT="" HR_WIN="" HR_OWNS=""
+hold_read() {
+  local f5 rest
+  HR_TREE="" HR_MODE="" HR_DUE="" HR_AT="" HR_WIN="" HR_OWNS=""
+  test -f "$HOLD_FILE" || return
+  read -r HR_TREE HR_MODE HR_DUE HR_AT f5 rest < "$HOLD_FILE"
+  case "$f5" in
+    "$TAKE_PREFIX/"*) HR_WIN="$f5"; HR_OWNS="$rest" ;;
+    *)                HR_WIN="";    HR_OWNS="${f5}${rest:+ $rest}" ;;
+  esac
+}
+
+#: Rendered the way `owns_render` renders an absent owns list, and for the same
+#: reason: "no window named" is a statement about what the announcement
+#: carried, and it must not read as "its window is over".
+HOLD_WIN_ABSENT="NO WINDOW NAMED -- the announcement named no take ref, so this record cannot be checked against origin and stands on its due time alone"
+
+#: **IS THE WINDOW THIS RECORD DESCRIBES STILL LIVE AT ORIGIN?** 0 yes, 1 no,
+#: 2 UNREADABLE (origin could not be reached), and the three are kept apart
+#: because only one of them is safe to act on. An unreachable origin keeps the
+#: refusal: a record that fell open the moment the network did is worse than
+#: the stall it replaces.
+#: Prints LIVE, OVER or UNREADABLE. Three words and not three numbers, for
+#: the reason above -- and three and not two because only one of them is safe
+#: to act on: an unreachable origin must keep the refusal standing.
+hold_window_live() {
+  local listing state kind ref
+  test -n "$HR_WIN" || { printf 'UNREADABLE\n'; return; }
+  listing=$(push_take read --remote origin 2>/dev/null) || {
+    printf 'UNREADABLE\n'; return; }
+  while read -r state kind ref _rest; do
+    test "$ref" = "$HR_WIN" || continue
+    if [ "$state" = LIVE ]; then printf 'LIVE\n'; else printf 'OVER\n'; fi
+    return
+  done <<<"$listing"
+  printf 'OVER\n'
+}
+
 hold_write() {
-  local spec="${1:-}" tree mode due owns due_at
+  local spec="${1:-}" tree mode due owns due_at win
   test -n "$spec" || { say "usage: $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\""; exit 2; }
   #: FOUR READS, AND THE LAST TAKES THE REMAINDER OF THE LINE. The OWNS list is free
   #: text with spaces and commas in it ("gx10-2: the decision service, STT, TTS"), so
@@ -589,6 +676,15 @@ hold_write() {
     say "REFUSING: --hold-from wants three fields, <tree> <mode> <due ISO>, and may carry"
     say "  a fourth: the OWNS list, the box and what it serves. Got: $spec"
     exit 2; }
+  #: 312 (b): AND IT MAY CARRY THE WINDOW REF, between the due and the owns
+  #: list, recognised by its prefix. Sniffed and not counted, for the reason
+  #: the owns list is the tail: a positional field in front of free text is a
+  #: field that eats the free text the first time somebody omits it.
+  case "$owns" in
+    "$TAKE_PREFIX/"*) win=${owns%% *}
+                      owns=${owns#"$win"}
+                      owns=${owns# } ;;
+  esac
   case "$mode" in
     LIGHT|FULL) ;;
     *) say "REFUSING: mode must be LIGHT or FULL (the receipt prints it); got: $mode"; exit 2 ;;
@@ -606,7 +702,15 @@ hold_write() {
   #: had before 251 and a record written by the PRE-251 tool still reads back here
   #: (its `owns` comes out empty, which `owns_render` prints as NOT DECLARED).
   owns=${owns:-$HOLD_OWNS_ABSENT}
-  printf '%s %s %s %s %s\n' "$tree" "$mode" "$due_at" "$(date -u +%FT%TZ)" "$owns" > "$HOLD_FILE"
+  #: THE WINDOW FIELD IS WRITTEN ONLY WHEN THERE IS ONE, and a placeholder is
+  #: NOT written in its place: a sentinel in field five would be read as the
+  #: first word of the owns list by the pre-312 reader and by `hold_read`'s
+  #: own prefix sniff, which is the fault this shape exists to avoid.
+  if [ -n "${win:-}" ]; then
+    printf '%s %s %s %s %s %s\n' "$tree" "$mode" "$due_at" "$(date -u +%FT%TZ)" "$win" "$owns" > "$HOLD_FILE"
+  else
+    printf '%s %s %s %s %s\n' "$tree" "$mode" "$due_at" "$(date -u +%FT%TZ)" "$owns" > "$HOLD_FILE"
+  fi
   test -s "$HOLD_FILE" || { say "the hold record was not written"; exit 2; }
   say "HOLD RECORDED  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)"
   #: 280 STEP 1: THE DUE TIME DOES NOT TRAVEL ALONE. The record is what a reader
@@ -614,6 +718,7 @@ hold_write() {
   #: bound rather than left as a thing the reader has to know.
   say "  release      $(release_clause "$(date -u -d "@$due_at" +%FT%TZ)" "$RELEASE_SUBJECT_HOLDER")"
   say "  they own     $(owns_render "$owns")"
+  say "  window       ${win:-$HOLD_WIN_ABSENT}"
   say "  live until   $(date -u -d "@$((due_at + HOLD_GRACE_S))" +%FT%TZ)  (due + ${HOLD_GRACE_S}s)"
   say "  file         $HOLD_FILE"
 }
@@ -639,14 +744,14 @@ hold_clear() {
 #: the next number the author remembers.
 hold_show() {
   local tree mode due_at at owns now
-  if [ ! -f "$HOLD_FILE" ]; then say "NO HOLD  $HOLD_FILE"; return 0; fi
-  #: FIVE VARIABLES OVER A FOUR-FIELD RECORD IS SAFE AND IS THE POINT: a pre-251 file
-  #: leaves `owns` empty, and empty renders as NOT DECLARED.
-  read -r tree mode due_at at owns < "$HOLD_FILE"
+  hold_read
+  if [ -z "$HR_TREE" ]; then say "NO HOLD  $HOLD_FILE"; return 0; fi
+  tree=$HR_TREE mode=$HR_MODE due_at=$HR_DUE at=$HR_AT owns=$HR_OWNS
   now=$(date -u +%s)
   say "HOLD  tree $tree  mode $mode  due $(date -u -d "@$due_at" +%FT%TZ)  recorded $at"
   say "  release  $(release_clause "$(date -u -d "@$due_at" +%FT%TZ)" "$RELEASE_SUBJECT_HOLDER")"
   say "  owns  $(owns_render "$owns")"
+  say "  window  ${HR_WIN:-$HOLD_WIN_ABSENT}"
   if [ "$now" -lt "$((due_at + HOLD_GRACE_S))" ]; then
     say "  LIVE  for another $((due_at + HOLD_GRACE_S - now))s"
     return 14
@@ -670,12 +775,46 @@ assert_no_hold() {
     say "  recorded in $HOLD_CROSSINGS -- a crossing is counted, never only spoken"
     return 0
   fi
-  test -f "$HOLD_FILE" || return 0
-  read -r tree mode due_at at owns < "$HOLD_FILE"
+  hold_read
+  test -n "$HR_TREE" || return 0
+  tree=$HR_TREE mode=$HR_MODE due_at=$HR_DUE at=$HR_AT owns=$HR_OWNS
   now=$(date -u +%s)
   test "$now" -lt "$((due_at + HOLD_GRACE_S))" || {
     say "hold record EXPIRED (due $(date -u -d "@$due_at" +%FT%TZ) + ${HOLD_GRACE_S}s), not refusing"
     return 0; }
+  #: ============ 312 (b): A RECORD ABOUT MY OWN WINDOW IS NOT A HOLD ON ME
+  #: "A box's own record cannot refuse its own push." This record exists to
+  #: carry what the OTHER box announced; one naming a window of this box's is
+  #: a second copy of state this box already owns, and the first copy -- the
+  #: ref at origin, read by `assert_no_take` -- is the one with a writer. Two
+  #: refusals over one fact is how a box talks itself into a stall alone.
+  case "$HR_WIN" in
+    "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-$BOX-"*|"$TAKE_PREFIX/$RECEIPT_INFIX-$BOX-"*)
+      say "hold record names its own window ($HR_WIN) and this box is $BOX, so it"
+      say "  refuses nothing here: the ref at origin is the copy with a writer."
+      return 0 ;;
+  esac
+  #: ============ 312 (b): AND A RECORD WHOSE WINDOW HAS ENDED IS VOID
+  #: Tonight's case: the record stood after the window it described had
+  #: LANDED and its ref was gone. The due time alone could not see that --
+  #: a ceiling is an upper bound, and a window that ends on its own push
+  #: ends long before it. So the record is checked against the one shared
+  #: thing that knows, and a void record is CLEARED rather than left to
+  #: refuse the next push too.
+  if [ -n "$HR_WIN" ]; then
+    case "$(hold_window_live)" in
+      OVER)
+        say "hold record VOID: the window it describes ($HR_WIN) is no longer live at"
+        say "  origin -- it landed, was released or was swept. A record is not a second"
+        say "  hold; clearing it (312 (b), the seventh stall of 2026-10-30)."
+        rm -f "$HOLD_FILE"
+        return 0 ;;
+      UNREADABLE)
+        say "hold record: origin could not be read, so the window $HR_WIN cannot be"
+        say "  checked and the record STANDS on its due time. A record that fell open"
+        say "  the moment the network did would be the worse failure." ;;
+    esac
+  fi
   say "REFUSING: the other box announced a receipt and this box recorded it."
   say "  their tree $tree  mode $mode"
   #: **THE REFUSAL NAMES THE OWNS LIST, so the reader who came here asking "may I
@@ -693,6 +832,7 @@ assert_no_hold() {
   #: assumes the push already happened crosses a live window.
   say "  release    $(release_clause "$(date -u -d "@$due_at" +%FT%TZ)" "$RELEASE_SUBJECT_HOLDER")"
   say "  tiebreak   $(green_tiebreak)"
+  say "  window     ${HR_WIN:-$HOLD_WIN_ABSENT}"
   say "  recorded   $at   from $HOLD_FILE"
   say "  clear it with:  $0 --hold-done        (when they say the receipt is done)"
   say "  or cross it:    $0 --cross-hold \"<reason>\" $route ..."
@@ -800,15 +940,14 @@ announce_push() {
 #: writer is covered only by its own half of the 2026-10-16 ruling (batching its records
 #: into fewer pushes and holding origin on request). A take that claimed to cover all
 #: three would be a lock with a hole somebody would learn to trust.
-take_name() { printf '%s/%s-%s' "$TAKE_PREFIX" "$BOX" "$1"; }
-#: 240: the WINDOW take's name. One spelling, here, beside its push sibling.
-window_take_name() {
-  printf '%s/%s-%s-%s' "$TAKE_PREFIX" "$RECEIPT_INFIX" "$BOX" "$1"
-}
-#: 240 (b): the same, for a window whose receipt came back GREEN.
-window_done_take_name() {
-  printf '%s/%s-%s-%s' "$TAKE_PREFIX" "$RECEIPT_DONE_INFIX" "$BOX" "$1"
-}
+#: 312 (d): THE THREE NAMES ARE SPELLED BY THEIR OWNER AND NOT HERE. A name
+#: two components both spell will be spelled two ways (CLAUDE.md), and the
+#: reader that refuses on these names now lives in `push_take.py`: a writer
+#: here and a reader there is exactly how `receipt-<box>-gates240` would have
+#: become a hold that holds nothing.
+take_name()             { push_take name --form push   --box "$BOX" --due "$1"; }
+window_take_name()      { push_take name --form window --box "$BOX" --due "$1"; }
+window_done_take_name() { push_take name --form done   --box "$BOX" --due "$1"; }
 
 #: 240: take origin for the life of a RECEIPT WINDOW. Called by
 #: `arm_watcher.sh` at the arm, which is the only caller: it owns the ceiling
@@ -817,8 +956,8 @@ window_done_take_name() {
 take_window() {
   local sha="$1" expiry="$2" ref
   case "$expiry" in ''|*[!0-9]*) { say "--take-window wants <sha> <expiry epoch>"; exit 2; }; esac
-  ref=$(window_take_name "$expiry")
-  git push --quiet origin "$sha:$ref" 2>/dev/null || {
+  ref=$(push_take take --form window --box "$BOX" --due "$expiry" --sha "$sha" 2>/dev/null) || {
+    ref=$(window_take_name "$expiry")
     say "WINDOW TAKE FAILED  $ref -- origin unreachable; the window holds nothing"
     #: ITS OWN CODE, not a bare 1. `arm_watcher.sh` branches on this to say
     #: "origin is NOT held for this receipt" out loud rather than arming
@@ -870,14 +1009,14 @@ restamp_window() {
   test -n "$sha" || {
     say "WINDOW RE-STAMP FAILED  $ref is not at origin; nothing to re-stamp"
     return 15; }
-  new=$(window_done_take_name "$expiry")
-  git push --quiet origin "$sha:$new" 2>/dev/null || {
+  new=$(push_take take --form done --box "$BOX" --due "$expiry" --sha "$sha" 2>/dev/null) || {
+    new=$(window_done_take_name "$expiry")
     say "WINDOW RE-STAMP FAILED  $new -- the old window stands and expires at ${ref##*-}"
     return 15; }
   #: The delete may fail and the hold is still correct: two refs holding
   #: origin is a stricter state than one, and the leftover is swept by
   #: `assert_no_take` the moment it expires.
-  git push --quiet origin --delete "$ref" 2>/dev/null \
+  push_take release "$ref" >/dev/null 2>&1 \
     || say "WINDOW RE-STAMP: the old ref $ref survived and expires by its own name"
   #: **THE LINE SAYS WHICH WAY THE WINDOW MOVED, AND BOTH EXPIRIES ARE ON
   #: IT.** "WINDOW HELD PAST DONE" was printed on every green receipt,
@@ -892,16 +1031,25 @@ restamp_window() {
   printf '%s\n' "$new"
 }
 
+#: **312: THIS VERB STAYS, AND IT STAYS BY NAME.** gx10-1 used it by hand four
+#: times on the night of the seven stalls -- twice to free a spent done-ref
+#: that was refusing this box's push -- and it is the only remedy either box
+#: has for a ref that should not be there. The repair below makes a spent
+#: marker release itself; it does not remove the hand that can still do it,
+#: because an automatic release nobody can override is a lock with no key.
+#:
+#: The SHAPE GUARD is now asked of the owner rather than re-spelled: a push
+#: lock pointed at this verb is still refused at 2, because the two are
+#: different locks sharing a namespace and a release that deleted by shape
+#: would take out a live sibling.
 release_window() {
-  local ref="$1"
-  case "$ref" in
-    #: DONE-FIRST, for the reason the infix's own comment gives: the done
-    #: form matches the running glob too.
-    "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-"*) ;;
-    "$TAKE_PREFIX/$RECEIPT_INFIX-"*) ;;
+  local ref="$1" form
+  form=$(push_take classify "$ref" 2>/dev/null | awk '{print $2}')
+  case "$form" in
+    WINDOW|DONE) ;;
     *) say "--release-window takes a window take ref, got: $ref"; exit 2 ;;
   esac
-  git push --quiet origin --delete "$ref" 2>/dev/null \
+  push_take release "$ref" >/dev/null 2>&1 \
     && say "WINDOW RELEASED  $ref" \
     || say "WINDOW RELEASE FAILED  $ref -- it expires by its own name at ${ref##*-}"
 }
@@ -933,37 +1081,18 @@ release_crossed_window() {
 #: journal is a file, and the verdict belongs to `takes_report` -- the
 #: `--takes` entry point and nothing else.
 takes_listing() {
-  local now ref expiry kind
-  now=$(date -u +%s)
-  #: 240 step 1: THE SHA TRAVELS. It was read into `_sha` and dropped one
-  #: line before the refusal that needed it, so a reader was told a ref and
-  #: an expiry and not WHAT IS HELD. The brief asked for the tree; the sha
-  #: is what the ref carries and the tree is one `rev-parse` from it, done
-  #: only when a refusal actually prints.
-  git ls-remote origin "$TAKE_PREFIX/*" 2>/dev/null | while read -r sha ref; do
-    expiry=${ref##*-}
-    case "$expiry" in
-      ''|*[!0-9]*) continue ;;
-    esac
-    #: **240 (c): THE KIND, READ FROM THE REF'S OWN NAME AND NEVER FROM ITS
-    #: AGE.** gx10-1 asked for this against a live reading of their own:
-    #: `LIVE` on a receipt that finished eleven minutes earlier is only
-    #: readable by someone who knows 240 (b) exists, and "someone is
-    #: mid-receipt" and "someone finished and is protected for their push"
-    #: are opposite instructions to a reader deciding whether to wait.
-    #: Inferring it from the remaining seconds would be timing again, which
-    #: is the thing the infix was introduced to replace.
-    #:
-    #: **DONE-FIRST**, for the reason the infix's own comment gives:
-    #: `receipt-done-...` matches `receipt-*` too.
-    case "$ref" in
-      "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-"*) kind="DONE+${WINDOW_DONE_GRACE_S}" ;;
-      "$TAKE_PREFIX/$RECEIPT_INFIX-"*)      kind=WINDOW ;;
-      *)                                    kind=PUSH ;;
-    esac
-    if [ "$expiry" -gt "$now" ]; then printf 'LIVE %s %s %s %s\n' "$kind" "$ref" "$expiry" "$sha"
-    else printf 'DEAD %s %s %s %s\n' "$kind" "$ref" "$expiry" "$sha"; fi
-  done
+  #: 312 (d): ONE `ls-remote`, IN ONE TOOL, WITH ONE IDEA OF LIVE. The glob,
+  #: the expiry parse and the four `case` arms that used to live here are
+  #: `tools/push_take.py`'s now -- and with them the rule that changed: the
+  #: STATE field below is LIVE, SPENT, DEAD or UNREADABLE, and **only LIVE is
+  #: a hold**. A `receipt-done-*` ref comes back SPENT at every instant,
+  #: before its due as well as after, because a finished receipt cannot be
+  #: retaken for nothing either: there is nothing left to take.
+  #:
+  #: The five fields are unchanged -- `<state> <form> <ref> <due> <sha>` --
+  #: so `assert_no_take`'s loop, the journal and the verdict all read what
+  #: they always read.
+  push_take read --remote origin 2>/dev/null
 }
 
 #: 280 STEP 2: WHICH BOX A TAKE REF BELONGS TO, read from its NAME.
@@ -1116,18 +1245,15 @@ takes_report() {
   #: 240 (c) + 280's amendment: TWO GREEN RECEIPTS HOLDING EACH OTHER is not a
   #: state expiry resolves, so the sentence is printed where both refs are
   #: visible rather than left in a rule nobody has open at 3 a.m.
-  if [ "$TAKES_LIVE_N" -gt 1 ]; then
-    local dones state
-    dones=0
-    while read -r state kind ref expiry sha; do
-      test "$state" = LIVE || continue
-      case "$kind" in DONE+*) dones=$((dones + 1)) ;; esac
-    done <<<"$TAKES_LISTING"
-    if [ "$dones" -gt 1 ]; then
-      say "TWO GREEN RECEIPTS HOLD ORIGIN ($dones done-refs live above)."
-      say "  $(green_tiebreak)"
-    fi
-  fi
+  #: **312 RETIRED THE COUNT THAT USED TO STAND HERE.** It printed the
+  #: tiebreak when two done-refs were LIVE at once -- the GREEN-AGAINST-GREEN
+  #: deadlock of 2026-10-30, where each box's finished receipt read to the
+  #: other's gate as a live hold and neither pushed in the order its own ref
+  #: implied. A done-ref is SPENT now and is never LIVE, so the state this
+  #: block described cannot occur and a count of it would print zero forever.
+  #: The SENTENCE is not retired: `green_tiebreak` still rides on the hold
+  #: line, because two RUNNING windows finishing together is a real question
+  #: about who pushes first, and that one expiry still does not answer.
   test "$TAKES_REFS_N" -eq 0 || return 0
 
   first=""; last=""; count=0
@@ -1185,7 +1311,10 @@ takes_report() {
       continue
     fi
     case "$seen_kind" in
-      DONE+*)
+      #: `DONE*` AND NOT `DONE+*`: the form is `DONE` since 312 and was
+      #: `DONE+900` before it, and this journal is appended to across that
+      #: change -- a file whose old lines must keep answering.
+      DONE*)
         if [ "$seen_expiry" -gt "$seen_stamp" ]; then
           say "  $b: RELEASED ON ITS OWN PUSH -- its receipt came back green and the"
           say "      hold it kept for that push was deleted at $(take_iso "$seen_stamp"),"
@@ -1256,7 +1385,14 @@ assert_no_take() {
   #: this window moves origin under my own receipted tree exactly as the
   #: other box's would, and 2026-10-23's gates260 gap was closed by a docs
   #: push from gx10-1 doing precisely that.
-  mine_done="$TAKE_PREFIX/$RECEIPT_DONE_INFIX-$BOX-"
+  #: **312: THERE IS NO "MY OWN GREEN RECEIPT'S WINDOW" TO CROSS ANY MORE.**
+  #: A `receipt-done-*` ref reads SPENT to the owner below, at every instant,
+  #: so the loop deletes it before any route has to decide whether it may be
+  #: crossed. `WINDOW_TO_RELEASE` therefore stays empty and
+  #: `release_crossed_window` is a no-op -- kept, because a route calling a
+  #: release that has become unreachable is cheaper to read than a route
+  #: whose two call sites were deleted and whose next green receipt
+  #: reintroduces them.
   WINDOW_TO_RELEASE=""
   #: **THE KIND IS A FIELD NOW (240 (c)) AND THIS READ TAKES IT.** A loop
   #: left at four names would bind `ref` to the kind and `expiry` to the
@@ -1267,17 +1403,32 @@ assert_no_take() {
   #: refusal sentence; two different quantities must not share a name in
   #: one function.
   while read -r state _kind ref expiry sha; do
-    test "$state" = LIVE || { git push --quiet origin --delete "$ref" 2>/dev/null; continue; }
+    #: **312: THE WAITER DELETES WHAT HOLDS NOTHING, AND SAYS WHICH KIND OF
+    #: NOTHING IT WAS.** A spent done-ref refused two live pushes on
+    #: 2026-10-30, one in each direction, and both were released BY HAND
+    #: after a message. The sweep is the repair; the line is so the next
+    #: reader of a refusal can see that a marker went and why.
+    #:
+    #: **UNREADABLE IS NOT SWEPT.** A name whose due does not parse is a
+    #: name nobody can date, and deleting it would be a guess about another
+    #: box's lock. It is said out loud instead, which is what the old
+    #: parser's silent `continue` never did -- a ref invisible to the
+    #: refusal AND to the sweep is a hold that holds nothing and reads
+    #: exactly like the absence it replaces.
+    if [ "$state" != LIVE ]; then
+      case "$state" in
+        SPENT)
+          say "SPENT  $ref -- a finished receipt holds nothing (there is nothing"
+          say "       left to retake), so it is not a hold and the waiter deletes it" ;;
+        UNREADABLE)
+          say "UNREADABLE take ref $ref -- its due time does not parse, so this box"
+          say "       cannot date it and will NOT delete it. Ask the box that wrote it."
+          continue ;;
+      esac
+      push_take release "$ref" >/dev/null 2>&1
+      continue
+    fi
     case "$ref" in "$mine"*) continue ;; esac
-    case "$ref" in
-      "$mine_done"*)
-        case "$route" in
-          --push|--push-docs-union)
-            say "  crossing my own green receipt's window $ref -- it is held for THIS push"
-            WINDOW_TO_RELEASE="$ref"
-            continue ;;
-        esac ;;
-    esac
     if [ -n "$CROSS_HOLD" ]; then
       say "CROSSING A TAKE DELIBERATELY  $ref  reason: $CROSS_HOLD"
       continue
@@ -1287,16 +1438,17 @@ assert_no_take() {
     #: DONE-FIRST in both pairs: `receipt-done-...` matches `receipt-*` too,
     #: so a running-form arm written above a done-form arm would mislabel
     #: every post-done hold as a measurement still in flight.
-    case "$ref" in
-      "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-$BOX-"*)
-        kind="YOUR OWN GREEN RECEIPT is holding origin for its push -- only
-  --push and --push-docs-union may cross it, and this route is $route" ;;
-      "$TAKE_PREFIX/$RECEIPT_DONE_INFIX-"*)
-        kind="the other box's receipt came back GREEN and holds origin for its push" ;;
-      "$TAKE_PREFIX/$RECEIPT_INFIX-$BOX-"*)
-        kind="YOUR OWN RECEIPT WINDOW is open -- its done was never recorded" ;;
-      "$TAKE_PREFIX/$RECEIPT_INFIX-"*)
-        kind="the other box's RECEIPT WINDOW is open" ;;
+    #: 312: TWO KINDS REACH HERE AND NOT FOUR. The done forms are swept
+    #: above, so the only live holds left are a RUNNING window and a push
+    #: lock -- and the form is the owner's reading of the name, not a
+    #: fourth `case` over it in this file.
+    case "$_kind" in
+      WINDOW)
+        case "$ref" in
+          "$TAKE_PREFIX/$RECEIPT_INFIX-$BOX-"*)
+            kind="YOUR OWN RECEIPT WINDOW is open -- its done was never recorded" ;;
+          *) kind="the other box's RECEIPT WINDOW is open" ;;
+        esac ;;
       *)  kind="the other box has TAKEN origin for a receipted push" ;;
     esac
     say "REFUSING: $kind."
@@ -1338,7 +1490,9 @@ assert_no_take() {
     say "  what it owns is in the announcement and the hold record, not here:"
     say "  the ref answers one question, 'is someone holding origin'."
     say "  a docs push yields to a receipted one, because a docs push can be"
-    say "  retaken for nothing and a receipted one cannot. Wait, or cross it with"
+    say "  retaken for nothing and a LIVE receipt cannot. That is a statement"
+    say "  about a window still running: a FINISHED receipt is swept, not waited"
+    say "  on, because there is nothing left in it to retake (312). Wait, or cross it with"
     say "  $0 --cross-hold \"<reason>\" $route ..."
     exit 14
   done < <(takes_live)
@@ -1742,6 +1896,86 @@ do_push_docs_union() {
   release_crossed_window
 }
 
+#: ===================== BRIEF 312 / DECISION 122: THE LIGHT LAND ============
+#:
+#: Ryan, 2026-10-29 23:57Z, "Agree in full": the receipt ceremony is dropped
+#: for a span the classifier calls LIGHT. **THE WHOLE ROUTE IS LINT, TEST,
+#: PUSH.** No hold record is written or read, no `refs/push-take/*` ref is
+#: taken, no announcement is sent, no `.precheck/<tree-id>` is required, and
+#: neither `tools/window_receipt.sh` nor `tools/four_gates.sh` is called.
+#:
+#: **THE MODE IS THE CLASSIFIER'S AND THERE IS NO FLAG FOR IT.** There is no
+#: `--light`: `receipt_mode.py`'s own docstring is the argument ("a mode a
+#: caller passes is a mode a caller gets wrong at 2 a.m."), and the whole
+#: evening of 2026-10-15 is the evidence. `$PUSH_RECEIPT_MODE` names WHICH
+#: tool answers, the way `$ARM_WATCHER_PUSH_GATE` names this one -- never
+#: what it answers.
+RECEIPT_MODE_TOOL=${PUSH_RECEIPT_MODE:-$REPO/tools/receipt_mode.py}
+
+#: 0 LIGHT, 1 FULL, anything else FULL -- the expensive side on an unreadable
+#: span, which is `union_mode`'s rule and is not respelled with a different
+#: default one function down.
+land_mode() {
+  PYTHONPATH= python3 "$RECEIPT_MODE_TOOL" --repo "$REPO" >/dev/null 2>&1
+  case $? in
+    0) printf 'LIGHT\n' ;;
+    *) printf 'FULL\n' ;;
+  esac
+}
+
+do_land() {
+  local mode venv out rc head
+  assert_clean
+  mode=$(land_mode)
+  say "mode     $mode   (asked of $RECEIPT_MODE_TOOL; the mode is the classifier's)"
+  if [ "$mode" != LIGHT ]; then
+    #: **FULL IS UNCHANGED, WHICH MEANS THIS ROUTE DOES NOT PUSH IT.** A
+    #: route that quietly took the cheap path on a FULL span would be the
+    #: 2026-10-15 evening again, with the gate's name on it.
+    say "REFUSING TO LAND: this span classifies $mode, so the receipt stands."
+    say "  run the classifier for its reasons:  python3 tools/receipt_mode.py --verbose"
+    say "  then, as before:"
+    say "    make precheck                       (writes .precheck/<tree-id>)"
+    say "    tools/arm_watcher.sh --task <NNN> --unit <unit> --ceiling derive \\"
+    say "      --workdir $REPO -- $REPO/tools/window_receipt.sh ..."
+    say "    $0 --push <receipted-tree-id>"
+    exit 17
+  fi
+  say "LIGHT: lint, test, push -- and nothing else. No hold record, no"
+  say "  $TAKE_PREFIX/ ref, no announcement, no .precheck marker, and neither"
+  say "  receipt script is called (decision 122, 2026-10-29 23:57Z)."
+  venv=$(live_venv)
+  say "guards   UV_PROJECT_ENVIRONMENT=$venv UV_NO_SYNC=1 (derived from --git-common-dir)"
+  #: EACH GATE ITS OWN CALL WITH ITS EXIT READ ON THE NEXT LINE, never through
+  #: a pipe: a `gate | grep && act` tests the grep, and this repo has two
+  #: measured landings that prove it.
+  out=$(UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make lint 2>&1)
+  rc=$?
+  printf '%s\n' "$out"
+  test "$rc" -eq 0 || { say "REFUSING: make lint is RED (exit $rc)"; exit 7; }
+  out=$(UV_PROJECT_ENVIRONMENT="$venv" UV_NO_SYNC=1 make test 2>&1)
+  rc=$?
+  printf '%s\n' "$out"
+  test "$rc" -eq 0 || { say "REFUSING: make test is RED (exit $rc)"; exit 10; }
+  #: TASK 162 ITEM 5'S FILESYSTEM HALF, which the guards above are supposed to
+  #: make unreachable and which is checked anyway: a docs push once BUILT a
+  #: ~249 MB venv in the worktree it was about to push, on the engine's NVMe,
+  #: and printed a clean line over it.
+  if [ -d "$REPO/.venv" ] && [ "$venv" != "$REPO/.venv" ]; then
+    say "REFUSING: a .venv appeared under the worktree ($REPO/.venv) -- the guards"
+    say "  did not hold and the tree being pushed is not the tree that was linted"
+    exit 12
+  fi
+  head=$(git rev-parse HEAD)
+  say "pushing  $head  tree $(tree_now)"
+  git push --quiet origin HEAD:main || { say "PUSH REJECTED"; exit 8; }
+  verify_at_origin
+  #: A LANDING IS A LANDING: a base recorded before it is a base from before
+  #: one, and clearing only where the value is READ is how a stale instrument
+  #: survives.
+  prepare_ref_clear
+}
+
 do_push_docs() {
   local out
   assert_clean
@@ -1796,6 +2030,9 @@ case "${1:-}" in
   --push)             shift; do_push "${1:-}" ;;
   --push-docs-union)  shift; do_push_docs_union "${1:-}" ;;
   --push-docs)        do_push_docs ;;
+  #: 312 / decision 122: classify, then lint-test-push a LIGHT span. The
+  #: entry point takes NO mode argument, by construction.
+  --land)             do_land ;;
   --hold-from)        shift; hold_write "${1:-}" ;;
   #: 280 step 1: the line the ARMING box sends, printed from the one place the
   #: release clause lives. `arm_watcher.sh` is its caller.
@@ -1813,6 +2050,7 @@ case "${1:-}" in
   --release-window)   shift; release_window "${1:-}" ;;
   --restamp-window)   shift; restamp_window "${1:-}" "${2:-}" ;;
   *) say "usage: $0 [--cross-hold \"<reason>\"] --prepare | --push <tree> | --push-docs-union <tree> | --push-docs"
+     say "       $0 --land     (312: lint, test, push when the classifier says LIGHT; 17 on FULL)"
      say "       $0 --hold-from \"<tree> <mode> <due ISO> [<owns>...]\" | --hold-done | --hold-show | --takes"
      say "       $0 --hold-line \"<tree> <due ISO> [<owns>...]\"   (280; the line the arming box sends)"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"

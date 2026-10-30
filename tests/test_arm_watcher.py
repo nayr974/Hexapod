@@ -329,6 +329,15 @@ def box(tmp_path: Path, current_tree_repo: Path):
             "ARM_WATCHER_ARCHIVE": str(archive),
             "ARM_WATCHER_SYSTEMD_RUN": str(run_stub),
             "ARM_WATCHER_SYSTEMCTL": str(ctl_stub),
+            #: 312 (d): the ref namespace's owner is the REAL tool, not a
+            #: stub. It is pure name arithmetic for `classify` -- no remote
+            #: read at all -- so there is nothing here to stub, and stubbing
+            #: it would make every carrier assertion below a test of the
+            #: stub's own idea of a window ref, which is the drift the one
+            #: owner exists to end. `$ARM_WATCHER_REPO` is a throwaway repo
+            #: with no `tools/` in it, so the override is REQUIRED rather
+            #: than a convenience.
+            "ARM_WATCHER_PUSH_TAKE": str(REPO / "tools" / "push_take.py"),
             "ARM_WATCHER_STUB_LOG": str(stub_log),
             "ARM_WATCHER_SYSTEMCTL_LOG": str(ctl_log),
             "ARM_WATCHER_FAKE_TIMERS_DIR": str(timers),
@@ -2009,10 +2018,15 @@ def test_280_THE_ARM_ASKS_THE_ONE_OWNER_FOR_THE_HOLD_LINE(box, gate_now):
     argv = box.gate_argv().splitlines()
     assert "--hold-line" in argv, argv
     spec = argv[argv.index("--hold-line") + 1]
-    #: ONE ARGUMENT, `<tree> <due ISO>`, which is the verb's shape.
-    want = re.fullmatch(r"([0-9a-f]{40}) (\S+)", spec)
+    #: ONE ARGUMENT, `<tree> <due ISO> <window ref>`, which is the verb's
+    #: shape since 312 (b): the ref travels beside the due time so the
+    #: RECORDING box can check its own record against origin instead of
+    #: holding it on a due time nothing re-derives (the seventh stall of
+    #: 2026-10-30).
+    want = re.fullmatch(r"([0-9a-f]{40}) (\S+) (refs/push-take/\S+)", spec)
     assert want is not None, spec
     assert want.group(2) == deadline, (spec, deadline)
+    assert want.group(3).startswith("refs/push-take/receipt-"), spec
     #: **THE TREE AND NOT THE COMMIT.** `--take-window` is handed `$TREE_HEAD`,
     #: a commit, because that is what a ref points at; the announcement names
     #: the TREE, because that is what `--push` and `--hold-from` take. The two
@@ -2489,3 +2503,94 @@ def test_FEWER_THAN_THREE_REFUSES_RATHER_THAN_GUESSING(tmp_path):
     """
     got = _derive(tmp_path)
     assert got.stdout.startswith("DERIVE-UNAVAILABLE 0"), got.stdout
+
+
+# =====================================================================
+# BRIEF 312, AMENDMENT ITEM (c): THE COMPLETION NOTICE IS ARMED FIRST
+# =====================================================================
+#
+# **STALL 5 OF 2026-10-30.** A detached receipt went GREEN at 04:30:02Z and
+# sat unpushed for an hour, because nothing was armed to report that it had
+# finished. From outside the box that is indistinguishable from an abandoned
+# window -- the ref is there, the ceiling has not passed, and the only thing
+# that knows is a log nobody is reading. A green nobody is waiting on must
+# not be constructible, so the notice is armed BEFORE the unit starts, on the
+# same `ExecStopPost=` that already releases the ref: one property, baked at
+# `systemd-run` time, run by systemd on every exit path.
+#
+# This wants a WAKEUP and not a name, so there are two halves and both are
+# driven: the arm bakes the notice, and `--wait` is the single sleeping
+# command that returns the moment it lands.
+
+
+def test_312c_THE_COMPLETION_NOTICE_IS_ARMED_BEFORE_THE_UNIT_STARTS(box):
+    """Asserted by the CALL, with the unit stubbed, which is the only way to
+    see "before": after the fact a baked property and a late one look the
+    same."""
+    rc, out = box("--task", "312", "--unit", "n312", "--ceiling", "120",
+                  "--", "/bin/true")
+    assert rc == 0, out
+    line = next(a for a in box.argv().splitlines()
+                if a.startswith("--property=ExecStopPost="))
+    value = line[len("--property=ExecStopPost="):]
+    assert "--notice-file " in value, value
+    assert value.rstrip().endswith(".notice"), value
+    #: ONE PROPERTY, not two units: the release and the notice fire from the
+    #: same `ExecStopPost=`, so there is no ordering between them to get
+    #: wrong and no second unit to fail to arm.
+    assert box.argv().count("--property=ExecStopPost=") == 1, box.argv()
+
+
+def test_312c_end_WRITES_THE_NOTICE_ON_GREEN_AND_ON_A_KILL(box):
+    """Both exit paths, because the hour that was lost was a GREEN one -- and
+    a VOID nobody is told about is the same silence with a worse ending."""
+    log = box.archive / "312" / "n312.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    notice = box.archive / "312" / "n312.log.notice"
+
+    log.write_text("######## DONE (mode=LIGHT four_gates=0 engine=0)\n")
+    rc, _ = box("--end", "--unit", "n312", "--log", str(log),
+                "--take-ref", "none", "--notice-file", str(notice),
+                SERVICE_RESULT="success", EXIT_CODE="exited")
+    assert rc == 0
+    text = notice.read_text()
+    assert "GREEN" in text and "n312" in text, text
+    #: THE NOTICE SAYS WHAT TO DO NEXT, because a wakeup that only says
+    #: "finished" leaves the reader to find the next command, which is the
+    #: hour this is about.
+    assert "push" in text.lower(), text
+
+    notice.unlink()
+    log.write_text("######## DONE (mode=FULL four_gates=1 engine=0)\n")
+    rc, _ = box("--end", "--unit", "n312", "--log", str(log),
+                "--take-ref", "none", "--notice-file", str(notice),
+                SERVICE_RESULT="timeout", EXIT_CODE="killed")
+    assert rc == 0
+    assert "LOST MEASUREMENT" in notice.read_text(), notice.read_text()
+
+
+def test_312c_wait_IS_ONE_SLEEPING_COMMAND_AND_RETURNS_WHEN_THE_NOTICE_LANDS(box):
+    """**A WAIT IS ONE SLEEPING COMMAND OR A DETACHED UNIT, NEVER A LOOP OF
+    CALLS** (CLAUDE.md). The waiter is therefore a MODE of this tool and not
+    a thing the operator reassembles each night."""
+    log = box.archive / "312" / "w312.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+    notice = box.archive / "312" / "w312.log.notice"
+    notice.write_text("ARM_WATCHER NOTICE unit=w312 verdict=DONE green=GREEN\n")
+
+    rc, out = box("--wait", "--unit", "w312", "--log", str(log), "--timeout", "5")
+    assert rc == 0, out
+    assert "GREEN" in out, out
+
+
+def test_312c_wait_TIMING_OUT_SAYS_SO_AND_IS_NOT_A_GREEN(box):
+    """A waiter that returned 0 on a timeout would manufacture exactly the
+    false completion stall 5 is about, one layer up."""
+    log = box.archive / "312" / "t312.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("")
+
+    rc, out = box("--wait", "--unit", "t312", "--log", str(log), "--timeout", "1")
+    assert rc == 18, out
+    assert "NO NOTICE" in out, out
