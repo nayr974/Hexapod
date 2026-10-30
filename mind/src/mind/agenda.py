@@ -42,6 +42,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import cooling
 from .candidates import QUEUE_TTL_S, Candidate, ref_for
 from .common import (
     DEFAULT_TZ,
@@ -107,8 +108,22 @@ SHELF_LIFE_S: dict[str, float] = {
     "intention": 14 * DAY_S,
     "ritual": DAY_S,
     "becoming": DAY_S,
-    "loom": DAY_S,
-    "reverie": DAY_S,
+    #: **RESULTS 309 OPTION 3, AND IT IS THE ARM'S LIFE AND NOT A DAY.** A day
+    #: here against `loom.ARM_TTL_S`'s five is what created the daily
+    #: expire/re-add churn 309 measured: `sweep` drops the item at 24 h,
+    #: `collect` ten minutes later re-offers the STILL-LIVE arm, `add` appends
+    #: it with a fresh `created_ts`, and the same-day mark went with the item.
+    #: Ref `51808c733efbacc3` has one `agenda.created` row, FIVE
+    #: `agenda.expired` rows and TEN `agenda.raised` rows; 32 of 117 (ref, local
+    #: day) pairs carry two raises. Matching the arm means the item and the
+    #: thing it points at end together, so the expiry stops resetting the rule.
+    #:
+    #: Duplicated from `loom.ARM_TTL_S` and `reverie.ARM_TTL_S` because those
+    #: modules import THIS one -- the same forced duplication
+    #: `inner_life.IDEA_SHELF_LIFE_S` carries two entries below, and held equal
+    #: by the same kind of test.
+    "loom": 5 * DAY_S,
+    "reverie": 2 * DAY_S,
     "spool": 1800.0,
     #: TASK 213 step 2b: SIX HOURS, AND THIS ENTRY IS THE TABLE AGREEING WITH THE
     #: WRITER RATHER THAN DECIDING FOR IT. `inner_life.py:821` passes
@@ -229,6 +244,22 @@ class Item:
     #: adding this field renames no item, orphans no entry in the `raised` map
     #: and re-keys no upsert.
     store_key: str = ""
+    #: TASK 310 (results 309 option 5): **THE TOPIC'S IDENTITY, A TOKEN HASH.**
+    #: `cooling.topic_key` of the text that says what this want is ABOUT -- for
+    #: loom and reverie the curiosity row's own `question`, which is the only
+    #: string that says so (`subject` is the store key and `ident()` is built
+    #: from it, so both are opaque minted ids: results 309 section 3).
+    #:
+    #: It is what the cooling table is keyed by, and the reason it is a FIELD
+    #: and not re-derived at read time is the same reason `store_key` is one:
+    #: the agenda has no store handle in `due` or `to_candidate`, and a second
+    #: reader that resolved the curiosity row again would be the two-spellings
+    #: fault. "" for a faculty whose subject is already the words, and
+    #: `cooling_factor` below falls back to hashing the subject for those.
+    #:
+    #: IT IS NOT IN `ident()`, for `store_key`'s reason: adding it would rename
+    #: every item and orphan every entry in the `raised` map.
+    topic_key: str = ""
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -329,6 +360,10 @@ class Item:
             #: both mean the same thing (there is nothing to resolve), and
             #: neither may read as "a key that would not resolve".
             "store_key": str(self.store_key or "")[:STORE_KEY_CHARS],
+            #: TASK 310: the topic hash, fixed length and no content. ABSENT on
+            #: every row written before this field existed, which `from_row`
+            #: reads as "no topic key" -- the same rule `store_key` follows.
+            "topic_key": str(self.topic_key or "")[:cooling.KEY_CHARS],
             #: THE ROW'S OWN STAMP, which every age in this module is measured
             #: from. 135's three restart faults were all a level aged against
             #: something other than the row that carried it.
@@ -361,6 +396,10 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             #: no migration: the next `collect` rewrites loom's and reverie's
             #: rows through `as_row` with the key in them.
             store_key=str(row.get("store_key") or ""),
+            #: TASK 310, and the same tolerance for the same reason: absent and
+            #: "" are one state, "this item has no topic key", and the next
+            #: `collect` rewrites loom's and reverie's rows with it.
+            topic_key=str(row.get("topic_key") or ""),
         )
     except (TypeError, ValueError):
         return None
@@ -370,7 +409,8 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
 
 
 def empty_state() -> dict[str, Any]:
-    return {"version": STATE_VERSION, "items": [], "raised": {}}
+    return {"version": STATE_VERSION, "items": [], "raised": {},
+            cooling.STATE_KEY: {}, cooling.PENDING_KEY: []}
 
 
 def load(store: Any) -> dict[str, Any]:
@@ -378,6 +418,12 @@ def load(store: Any) -> dict[str, Any]:
     if isinstance(row, Mapping) and row.get("items") is not None:
         state = dict(row)
         state.setdefault("raised", {})
+        #: TASK 310: the cooling table and its pending checks live beside the
+        #: items, because they are facts about the same wants. Both default
+        #: empty for every state row written before 310, which reads as "no
+        #: topic is cool and nothing is being watched".
+        state.setdefault(cooling.STATE_KEY, {})
+        state.setdefault(cooling.PENDING_KEY, [])
         state["version"] = STATE_VERSION
         return state
     return empty_state()
@@ -413,7 +459,7 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
     return state
 
 
-def sweep(state: dict[str, Any], *, now: float) -> list[str]:
+def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[str]:
     """Drop every expired item; return the ids dropped, for the ledger row.
 
     An item is expired when `now - created_ts >= shelf`, measured from the ROW'S
@@ -441,11 +487,31 @@ def sweep(state: dict[str, Any], *, now: float) -> list[str]:
             continue
         kept.append(dict(row))
     state["items"] = kept
-    #: The decline marks of items that are gone go with them, or the map grows for
-    #: the life of the process and a re-minted id inherits yesterday's refusal.
+    #: **RESULTS 309 OPTION 2: THE MARK OUTLIVES THE ITEM, FOR THE DAY.**
+    #:
+    #: This used to keep only the marks of LIVE items, and the comment said why:
+    #: "or the map grows for the life of the process and a re-minted id inherits
+    #: yesterday's refusal". The growth half still holds and is still handled --
+    #: by the DAY, below. The re-minted-id half does not: 309 measured these
+    #: idents STABLE across the resurrection (`origin:target:slug(subject)` over
+    #: a curiosity store key that does not change), so the mark that was dropped
+    #: was never a stranger's. What it cost: `collect` re-offers the still-live
+    #: arm minutes after the sweep, the item comes back with a fresh
+    #: `created_ts` and an EMPTY mark, and the same-day rule passes it again --
+    #: 12 of 23 raises in 309's 48 h window, 32 of 117 (ref, day) pairs doubled.
+    #:
+    #: So: today's marks are kept whether or not their item survived, and every
+    #: mark from an earlier day goes. The map is then bounded by one day's
+    #: raises rather than by the life of the process, which is the bound the old
+    #: comment was reaching for, and a re-minted ident is still spent today.
     live_ids = {str(r.get("id")) for r in kept}
-    raised = {k: v for k, v in (state.get("raised") or {}).items() if k in live_ids}
+    today = local_date(now, tz)
+    raised = {k: v for k, v in (state.get("raised") or {}).items()
+              if k in live_ids or v == today}
     state["raised"] = raised
+    #: TASK 310: the cooling table is bounded the same way -- by what is still
+    #: live or still being watched, never by the life of the process.
+    cooling.prune(state, [str(r.get("topic_key") or "") for r in kept])
     return dropped
 
 
@@ -548,6 +614,36 @@ def moment_matches(item: Item, moment: str | None) -> bool:
     return item.best_moment == moment
 
 
+def key_for(item: Item) -> str:
+    """The cooling table's key for one item. ONE SPELLER, three readers.
+
+    The item's own `topic_key` when the producing faculty minted one (loom and
+    reverie, from the curiosity's `question`), and otherwise the hash of the
+    SUBJECT -- which for becoming, intentions, rituals and the spool is already
+    the words, so hashing it is hashing the topic. "" when neither yields
+    tokens, and every reader treats "" as "this want has no topic identity" and
+    leaves it uncooled rather than sharing one key with every other such want.
+    """
+    return str(item.topic_key or "") or cooling.topic_key(item.subject)
+
+
+def cooling_factor(state: Mapping[str, Any], row: Mapping[str, Any], *,
+                   now: float) -> float:
+    """One agenda row's cooling multiplier now. 1.0 when nothing cools it.
+
+    **AN OBLIGATION IS NEVER COOLED** (brief 310 step 6, pinned either way). A
+    must-by is a promise: `due` already exempts it from the same-day rule and
+    the design prices it at 30 to clear any availability short of a hard gate.
+    "He did not answer, so he does not care" is not a safe reading of a promise
+    -- he may not have heard it -- and the one mechanism that could bring a
+    cooled want back is the value this would be scaling down.
+    """
+    item = from_row(row)
+    if item is None or item.obligation:
+        return 1.0
+    return cooling.factor(state, key_for(item), now=now)
+
+
 def due(state: Mapping[str, Any], *, now: float, moment: str | None,
         present: Sequence[str] = (), tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
     """The items this opening could raise, the most valuable first.
@@ -572,7 +668,14 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
         ident = str(row.get("id") or item.ident())
         if not item.obligation and spent_today(state, ident, now=now, tz=tz):
             continue
-        out.append((float(item.value), dict(row)))
+        #: TASK 310: **THE COOLING SCALES THE ORDER, NOT ONLY THE BID.** A
+        #: cooled want that still sorted first would reach the gate ahead of a
+        #: warm one and spend the opening on itself, and the gate would then
+        #: refuse it on a value it was no longer offering. One multiplier, read
+        #: through `cooling_factor`, used here and in `to_candidate` -- the two
+        #: readers the module's header names.
+        out.append((float(item.value) * cooling_factor(state, row, now=now),
+                    dict(row)))
     #: Value descending, and an OBLIGATION ahead of everything at equal value:
     #: design 3.5 gives it "value enough to clear any availability short of a hard
     #: gate", and ordering is where that is honoured when two items tie.
@@ -581,7 +684,8 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     return [row for _value, row in out]
 
 
-def to_candidate(row: Mapping[str, Any], *, now: float) -> Candidate | None:
+def to_candidate(row: Mapping[str, Any], *, now: float,
+                 cooling_mult: float = 1.0) -> Candidate | None:
     """An agenda row as a candidate for the moment's gate. The one crossing.
 
     The shelf life is CLAMPED to what remains of the item's own, and then to the
@@ -600,7 +704,13 @@ def to_candidate(row: Mapping[str, Any], *, now: float) -> Candidate | None:
     return Candidate(
         source="agenda",
         target=item.target,
-        value=float(item.value),
+        #: TASK 310: scaled by the topic's cooling, which the CALLER reads off
+        #: the agenda state and hands in. It is a parameter and not a second
+        #: state read because this function takes a ROW and not the state, and
+        #: `agenda.cooling_factor(state, row)` is the one speller of it --
+        #: `moment.py`'s `_agenda_candidates` calls them in that order so the
+        #: value the gate bids on is the value `due` ordered by.
+        value=float(item.value) * max(0.0, float(cooling_mult)),
         lowest_rung=RUNG_OBLIGATION if item.obligation else RUNG_RAISE,
         shelf_life_s=min(remaining, QUEUE_TTL_S),
         obligation=item.obligation,
@@ -706,7 +816,7 @@ def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
 
 
 def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
-            tz: str = DEFAULT_TZ) -> dict[str, Any]:
+            tz: str = DEFAULT_TZ, his_sources: Sequence[str] = ()) -> dict[str, Any]:
     """Ask every faculty for its items, sweep, and save. Returns a count row.
 
     The faculties are PASSED IN rather than imported, so this module does not
@@ -715,6 +825,26 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     `brain`'s mind loop is what hands it the real five.
     """
     state = load(store)
+    #: **TASK 310 step 3: THE RESPONSE WATCHER RUNS HERE, FIRST.**
+    #:
+    #: Before the sweep, because a check settles against the item that was
+    #: raised and the sweep may be the tick that drops it; and here rather than
+    #: on a timer of its own, because this is the one job that already runs on
+    #: a cadence (ten minutes, 285 rows in 309's 48 h window, mean gap 606.3 s)
+    #: and a want's 180 s window closing is not worth a second scheduler entry.
+    #: THE COST IS THE LAG: a window that closes at 12:01 is judged at the next
+    #: collect and not at 12:04. The judgement is over a CLOSED interval read
+    #: off the rows' own stamps, so the lag changes no outcome -- only when the
+    #: ledger row is written.
+    #:
+    #: `his_sources` is handed IN (`brain/mind_loop/loop.py` passes
+    #: `row_keys.HIS_TURN_SOURCES`) because `mind/` cannot import `brain/` and
+    #: a copy of that pair here would be its fourth spelling. With none, the
+    #: checks stay pending and `cooling.settle` says so in the log -- visible
+    #: as `pending` growing in the row below, never as a cooling that quietly
+    #: never fires.
+    settled = cooling.settle(store, state, now=now, his_sources=his_sources,
+                             ledger_source=LEDGER_SOURCE)
     #: THE IDENTS BEFORE THE SWEEP, so `created` means created and not
     #: re-offered: `add` is a keyed UPSERT, and a faculty that offers the same
     #: want every tick would otherwise write a creation row every ten minutes.
@@ -734,7 +864,7 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: own keys instead of parsing `agenda_id`.
     origins = {str(r.get("id")): str(r.get("origin") or "")
                for r in (state.get("items") or ())}
-    dropped = sweep(state, now=now)
+    dropped = sweep(state, now=now, tz=tz)
     for ident in dropped:
         log_lifecycle(store, EVENT_EXPIRED, ident=str(ident),
                       origin=origins.get(str(ident), ""), now=now)
@@ -762,7 +892,12 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                                   shelf_s=item.shelf, now=now)
     save(store, state)
     row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
-           "items": len(state.get("items") or ()), "writers_failed": failed}
+           "items": len(state.get("items") or ()), "writers_failed": failed,
+           #: TASK 310: the watcher's two counts. `pending` is the one a wiring
+           #: fault shows in -- an unsettled check never leaves the list.
+           "cooled": sum(1 for r in settled if r.get("event") == cooling.EVENT_COOLED),
+           "answered": sum(1 for r in settled if r.get("event") == cooling.EVENT_ANSWERED),
+           "pending": len(state.get(cooling.PENDING_KEY) or ())}
     append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
     return row
 
@@ -797,7 +932,9 @@ __all__ = [
     "Item",
     "add",
     "collect",
+    "cooling_factor",
     "count",
+    "key_for",
     "spent_today",
     "due",
     "empty_state",

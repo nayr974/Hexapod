@@ -528,8 +528,37 @@ NO_WANT_FRAME = (
 WANT_UNRESOLVED = "want_unresolved"
 
 
+#: TASK 310 step 5: **WHAT IT ALREADY SAID TODAY, AS COUNTS.**
+#:
+#: Results 309 section 4 is why: the frame carries the one `note` and nothing
+#: about the day's other raises, so the model cannot avoid repeating itself
+#: even when it would -- 3 of 23 spoken lines in 48 h were byte-identical
+#: pairs, one of them across two origins. This clause is the robot's own
+#: bookkeeping about its own wants, so it is ours to put in a prompt; it is
+#: COUNTS AND NO WORDS (the subject the frame quotes is the item's own note,
+#: already above), which is both design 3.9's rule for this surface and the
+#: only form that cannot grow with the day.
+#:
+#: The second sentence appears only once a raise has actually gone unanswered,
+#: because "he did not take it up" is a claim with a measurement behind it
+#: (`cooling.settle` over `source IN ('voice','web')` in the response window)
+#: and must not be asserted from a raise count alone.
+RAISED_TODAY_FRAME = (
+    "\n\nYou have already brought this up {n} today."
+)
+UNANSWERED_FRAME = (
+    " He did not take it up. Say it differently or not at all -- and if there "
+    "is nothing new to say about it, reply exactly STAY_SILENT."
+)
+
+
+def _times(n: int) -> str:
+    return "once" if n == 1 else ("twice" if n == 2 else f"{n} times")
+
+
 def words_frame(*, subject: str = "", origin: str = "", why: str = "",
-                note: str = "", store_key: str = "") -> str:
+                note: str = "", store_key: str = "",
+                raised_today: int = 0, unanswered: int = 0) -> str:
     """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
 
     One function, because the frame and the want must agree about which branch
@@ -569,9 +598,17 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         return WORDS_FRAME + NO_WANT_FRAME
     where = str(origin or "").strip() or "your own reflection"
     tag = str(why or "").strip()
+    #: TASK 310 step 5. The count is of raises BEFORE this one, so it is
+    #: appended only when there was one: a first raise says nothing, which is
+    #: the frame as it was.
+    already = ""
+    if int(raised_today) > 0:
+        already = RAISED_TODAY_FRAME.format(n=_times(int(raised_today)))
+        if int(unanswered) > 0:
+            already += UNANSWERED_FRAME
     return WORDS_FRAME + WANT_FRAME.format(
         subject=quoted, origin=where,
-        why=f", and now is the moment for it ({tag})" if tag else "")
+        why=f", and now is the moment for it ({tag})" if tag else "") + already
 
 
 def want_reason(*, note: str = "", store_key: str = "") -> str:
@@ -703,6 +740,10 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: 213 shipped. The resolver lives beside the row's writer
                 #: (`mind.residents.note_for_key`) and there is exactly one.
                 note: str = "", store_key: str = "",
+                #: TASK 310 step 5: forwarded from `perform`, which reads them
+                #: off the agenda's cooling table. Counts, never words, and
+                #: never re-derived here for the reason the block above gives.
+                raised_today: int = 0, unanswered: int = 0,
                 in_conversation: bool = False,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
@@ -732,7 +773,8 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: DIRECTIVE in the user position does not move, so the cached prefix is
     #: untouched and only the system position differs between remarks.
     frame = words_frame(subject=subject, origin=origin, why=why,
-                        note=note, store_key=store_key)
+                        note=note, store_key=store_key,
+                        raised_today=raised_today, unanswered=unanswered)
     #: TASK 219 step 1: computed ONCE, from the same predicate the frame branched
     #: on, and carried onto every row written after the frame exists. It is a
     #: fact about the FRAME, so it is written whatever the reply turns out to be.
@@ -934,5 +976,7 @@ __all__ = [
     "spacing_for",
     "used_this_hour",
     "want_reason",
+    "RAISED_TODAY_FRAME",
+    "UNANSWERED_FRAME",
     "words_frame",
 ]

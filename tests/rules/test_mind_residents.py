@@ -71,7 +71,11 @@ def test_constants_carry_verbatim():
     assert residents.INNER_LIFE_SOURCES is common.INNER_LIFE_SOURCES
     assert "lived" not in residents.REFLECTIVE_SOURCES, "`lived.py:20-22`: never added"
     assert (residents.ACTIVE_CAP, residents.REFLECTIVE_CAP, residents.EPHEMERAL_CAP) == (8, 10, 10)
-    assert residents.SALIENCE_HALFLIFE_D == 10.0
+    #: TASK 310 step 8 / decision 120, Ryan 2026-10-29: "10 days for
+    #: curiosities is too long, let's half that to 5 days". The decay this
+    #: buys is pinned beside the constant in
+    #: `test_310_a_topic_he_does_not_answer_cools_off.py`.
+    assert residents.SALIENCE_HALFLIFE_D == 5.0
     assert residents.EPHEMERAL_HALFLIFE_S == 2700.0
     assert residents.EPHEMERAL_ABANDON_S == 10800.0
     assert residents.EPHEMERAL_PROMOTE_SPIKES == 2
@@ -162,24 +166,36 @@ def test_grounding_needs_both_halves(store, name, real, terms, expected):
 
 def test_durable_decay_composes_exactly(store):
     """`curiosity.py:35,41,538-567`: "repeated commits compose EXACTLY, no
-    double-counting" -- the ten-day half-life over one commit or two."""
+    double-counting" -- the half-life over one commit or two.
+
+    **THE HORIZON IS THE HALF-LIFE AND THE EXPECTATION IS 0.5** (task 310 step
+    8). This read `NOW + 5 * DAY` and `NOW + 10 * DAY` against a ten-day
+    half-life, so the two literals were the constant written twice more; when
+    Ryan halved it to five (decision 120) the composition this test exists for
+    was unchanged and the test still went red. The horizon is now derived --
+    `t = half-life` is the DEFINITION of a half-life, not an expectation routed
+    through the code under test -- and the number asserted, 0.5, is the one
+    that cannot move with it. The intermediate commit stays at half the horizon
+    so there are still two commits to compose.
+    """
+    half = residents.SALIENCE_HALFLIFE_D * DAY
     curiosity(store, "curiosity.a", question="a", salience=1.0, last_decay_ts=NOW,
               last_touched_ts=NOW)
     curiosity(store, "curiosity.b", question="b", salience=1.0, last_decay_ts=NOW,
               last_touched_ts=NOW)
-    residents.decay_curiosities(store, NOW + 5 * DAY)
-    residents.decay_curiosities(store, NOW + 10 * DAY)
+    residents.decay_curiosities(store, NOW + half / 2.0)
+    residents.decay_curiosities(store, NOW + half)
     once = store.get("state", "curiosity.b")["json"]["salience"]
     curiosity(store, "curiosity.c", question="c", salience=1.0, last_decay_ts=NOW,
               last_touched_ts=NOW)
-    residents.decay_curiosities(store, NOW + 10 * DAY)
+    residents.decay_curiosities(store, NOW + half)
     twice = store.get("state", "curiosity.c")["json"]["salience"]
     assert once == pytest.approx(0.5, abs=1e-6)
     assert once == pytest.approx(twice, abs=1e-9)
 
 
 def test_ephemeral_decays_on_its_own_half_life(store):
-    """`curiosity.py:42-46`: 2,700 s, not ten days."""
+    """`curiosity.py:42-46`: 2,700 s, not the durable half-life."""
     curiosity(store, "curiosity.e", question="e", salience=0.95, ephemeral=True,
               last_decay_ts=NOW, last_touched_ts=NOW)
     residents.decay_curiosities(store, NOW + 2700.0)

@@ -287,6 +287,18 @@ def _arm_through_a_pass(store, at, *, text, expect_armed=True):
     return out
 
 
+#: **FOUR REALIZATIONS THAT ARE FOUR THOUGHTS**, each sharing the grounding
+#: gate's watch term (`kettle`) with the cited beats and nothing else with its
+#: siblings, so `cooling.near_duplicate` lets all four through and the cap can
+#: still be filled. Task 310 / results 309 option 1.
+CAP_FILLERS = (
+    "he waits by the kettle rather than sitting down",
+    "the kettle is the only appliance he talks to",
+    "every kettle boil lands between two of his questions",
+    "a cold kettle in the morning means he slept badly",
+)
+
+
 def test_AN_ARM_CARRIES_THE_FACULTYS_SHELF_LIFE_and_before_178_carried_none(store):
     """The arm's own row, read at the writer rather than inferred from the cap."""
     _arm_through_a_pass(store, NOW, text="he waits for the kettle")
@@ -306,8 +318,14 @@ def test_THE_CAP_TURNS_OVER_ONCE_THE_SHELF_LIFE_ELAPSES(store):
     every later instant short of 30 days, which is the live behaviour gx10-1
     measured.
     """
-    for i in range(loom.ARM_CAP):
-        _arm_through_a_pass(store, NOW + i, text=f"the kettle, a pattern he repeats ({i})")
+    #: **FOUR DISTINCT THOUGHTS, AND THAT IS TASK 310's DOING.** This read
+    #: `f"the kettle, a pattern he repeats ({i})"` four times: the index is one
+    #: character and falls out of the tokeniser, so all four were the same
+    #: realization in different words -- which is precisely the shape results
+    #: 309 found filling the live cap, and `apply` now refuses it at the arm.
+    #: Filling the cap takes four thoughts that differ.
+    for i, text in enumerate(CAP_FILLERS):
+        _arm_through_a_pass(store, NOW + i, text=text)
     assert len(residents.live_arms(store, "loom-", NOW)) == loom.ARM_CAP
     #: The cap is full, so the fifth pass is refused -- correctly, and this is
     #: the one reading that was the same before and after 178.
@@ -344,8 +362,9 @@ def test_A_PASS_LET_THROUGH_BY_AN_EXPIRY_SAYS_SO_ON_ITS_ROW(store):
     silently, which is right for a cap and wrong for a record -- a faculty
     whose every thought aged out unspoken reads from the ledger exactly like
     one that is working."""
-    for i in range(loom.ARM_CAP):
-        _arm_through_a_pass(store, NOW + i, text=f"the kettle, a pattern he repeats ({i})")
+    #: Four distinct thoughts, for `CAP_FILLERS`' reason above.
+    for i, text in enumerate(CAP_FILLERS):
+        _arm_through_a_pass(store, NOW + i, text=text)
     #: PAST THE LAST ARM'S EXPIRY, not the first's. The four are armed one
     #: second apart, so `NOW + ARM_TTL_S + 1` expires exactly two of them and
     #: the count read 2 against a cap of 4 -- the test catching its own

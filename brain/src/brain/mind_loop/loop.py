@@ -1704,10 +1704,20 @@ class MindLoop:
         """
         from mind import agenda, becoming, intentions, loom, reverie, rituals
 
+        from ..row_keys import HIS_TURN_SOURCES
+
         now = self.now()
         return await asyncio.to_thread(
             agenda.collect, self.store, now=now,
             writers=(rituals, intentions, becoming, loom, reverie),
+            #: TASK 310 step 3: **WHOSE TURN COUNTS AS AN ANSWER, HANDED DOWN.**
+            #: `agenda.collect` runs the cooling's response watcher, which asks
+            #: whether a turn of HIS landed in the window after a raise.
+            #: `mind/` cannot import `brain/`, so the pair that answers "whose
+            #: turn is his" travels from the module that owns it rather than
+            #: becoming a fourth spelling of `("voice", "web")` -- the drift
+            #: `row_keys.HIS_TURN_SOURCES`' own comment records twice.
+            his_sources=HIS_TURN_SOURCES,
         )
 
     def handlers(self) -> dict[str, Any]:

@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import agenda, residents
+from . import agenda, cooling, residents
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -241,6 +241,32 @@ def apply(
     )
     if not beats:
         return _record(store, now, spec, {"armed": None, "why": why, **expired})
+    #: **RESULTS 309 OPTION 1: THE DEDUP AT THE ARM, BEFORE THE ROW EXISTS.**
+    #:
+    #: This faculty re-runs every `refractory_s` and arms a NEW curiosity each
+    #: time until it holds `arm_cap`, with nothing comparing a new realization
+    #: to the live ones -- so four runs in an hour over one evening's material
+    #: produce four near-duplicate arms, each its own agenda item under its own
+    #: opaque ident. 309 measured 10 of 11 distinct idents in 48 h as two
+    #: topics, with two sibling arms 15 and 30 minutes apart saying the same
+    #: thing in different words. The agenda cannot fix that downstream, because
+    #: by then the topic is a store key; the only place the TEXT is still in
+    #: hand is here, one line before it is written.
+    #:
+    #: REFUSED AND RECORDED, never silently dropped: the pass row carries the
+    #: arm it duplicates and the containment score, so a census can ask whether
+    #: the threshold is right without re-running the model.
+    #:
+    #: The population is this faculty's OWN live arms (`spec.prefix`), not
+    #: every curiosity: loom and reverie are different kinds of thought by
+    #: design and a realization that echoes a wish is not a duplicate of it.
+    live = {key: str(row.get(residents.SENTENCE_FIELD) or "")
+            for key, row in residents.live_arms(store, spec.prefix, now)}
+    dup = cooling.near_duplicate(realization, live)
+    if dup is not None:
+        return _record(store, now, spec, {
+            "armed": None, "why": cooling.WHY_NEAR_DUPLICATE,
+            "duplicate_of": dup[0], "containment": round(dup[1], 4), **expired})
     arm_id = f"{spec.prefix}{int(now * 1000):x}"
     key = residents.arm_curiosity(
         store,
@@ -329,6 +355,13 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
             #: `curiosity loom <hex>` and cannot be looked up; this field is what
             #: `residents.note_for_key` resolves at the act site.
             store_key=key,
+            #: TASK 310 (results 309 option 5): THE TOPIC HASH, from the
+            #: curiosity's own `question` -- the one string on this row that
+            #: says what the want is about. `subject` above is the store key
+            #: and `ident()` is built from it, so without this the cooling
+            #: would be keyed on a minted id and two arms saying one thing
+            #: would cool separately, which is the whole fault 309 found.
+            topic_key=cooling.topic_key(str(row.get(residents.SENTENCE_FIELD) or "")),
             #: `meta` IS NOT PERSISTED (`agenda.Item.as_row` writes ten keys and
             #: this is not one) and it has no reader anywhere, so it is a
             #: structure for this tick only. It is kept because it costs nothing

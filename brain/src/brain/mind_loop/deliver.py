@@ -71,6 +71,14 @@ from typing import Any
 
 from mind.common import as_float, as_int, iso, read_state, truncate, write_state
 
+#: TASK 310: **ONE TOKENISER IN THE TREE, AND IT MOVED TO `mind/`.** `STOP` and
+#: `tokens` were defined here (`ivp:235`) for the spool's anti-double-action
+#: dedup; results 309 option 1 needs exactly the same signal at the ARM, which
+#: is `mind/loom.py`, and `mind/` cannot import `brain/`. So the pair moved to
+#: `mind/cooling.py` and is imported back here. Re-exported below for every
+#: reader that already spells `deliver.tokens`.
+from mind.cooling import STOP, tokens
+
 from ..turn.states import IV_PROPOSAL_DELIVER_TRIGGER, IV_PROPOSAL_TRIGGER, SOCIAL_SOURCE
 
 log = logging.getLogger("brain.mind_loop.deliver")
@@ -307,12 +315,6 @@ FAMILY_CUES = {
         "temperature", "scene", "switch", "plug", "blinds", "heat",
     },
 }
-STOP = {
-    "the", "and", "for", "that", "this", "with", "you", "your", "him", "her", "they",
-    "are", "was", "has", "have", "but", "not", "his", "she", "about", "just", "now",
-}
-
-
 def _decline(text: str) -> bool:
     """`ivp:135-137`: the sentinels, punctuation-stripped, underscores kept."""
     stripped = re.sub(r"[`*\"'.()\[\]\s]", "", text or "").upper()
@@ -499,15 +501,6 @@ def resolve_shape(tag: str, hint: str, *, is_ritual: bool) -> tuple[str, bool]:
         return hint, False
     retagged = ROW_OF[hint] == "moment" and ROW_OF[tag] == "reflective"
     return tag, retagged
-
-
-def tokens(text: str) -> set[str]:
-    """`ivp:235`: three characters or more, stop words out."""
-    return {
-        w
-        for w in re.findall(r"[a-z0-9']+", (text or "").lower())
-        if len(w) >= 3 and w not in STOP
-    }
 
 
 def referent(observation: str, proposal: str) -> dict[str, Any]:
@@ -1096,6 +1089,11 @@ __all__ = [
     "read_spool",
     "referent",
     "resolve_shape",
+    #: TASK 310: re-exported, not re-defined. `STOP` and `tokens` moved to
+    #: `mind/cooling.py` so the arm's dedup (which is `mind/`) and the spool's
+    #: (which is here) share one signal; every existing reader spells
+    #: `deliver.STOP` / `deliver.tokens` and still gets them.
+    "STOP",
     "respool_or_consume",
     "row_key",
     "spool",

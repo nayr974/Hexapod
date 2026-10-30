@@ -247,7 +247,16 @@ def test_the_render_decays_without_committing(store):
     """Effective salience, not the stored number: the render and the budgets
     have to agree with what the next commit will write."""
     key = add(store, "An old question", salience=1.0)["key"]
-    later = curiosity.render(store, NOW + 10 * DAY)  # one durable half-life
+    #: ONE DURABLE HALF-LIFE, READ OFF THE CONSTANT. It was the literal `10 *
+    #: DAY`, which is the half-life written a second time; Ryan halved it to
+    #: five on 2026-10-29 (decision 120, task 310 step 8) and this went red
+    #: although the behaviour it pins -- the render decays and commits nothing
+    #: -- had not changed. `t = half-life` is the DEFINITION, so 0.5 is the
+    #: expectation and the horizon is derived.
+    from mind import residents
+
+    half = residents.SALIENCE_HALFLIFE_D * DAY
+    later = curiosity.render(store, NOW + half)
     assert later["top_salience"] == pytest.approx(0.5, abs=1e-6)
     assert store.get("state", key)["json"]["salience"] == 1.0  # uncommitted
 

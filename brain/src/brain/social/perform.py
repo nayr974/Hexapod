@@ -241,6 +241,32 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         except Exception:  # noqa: BLE001 - an unresolved note is a refusal, not a crash
             log.warning("perform: the want's note could not be resolved", exc_info=True)
             note = ""
+    #: **TASK 310 STEP 5: WHAT IT ALREADY RAISED TODAY, AS TWO COUNTS.**
+    #:
+    #: Read here and not in `l4` for 219's reason above: this is the site that
+    #: already holds the agenda and `l4` has none. Both come off the cooling
+    #: table keyed by the topic hash, which is the key that makes two
+    #: near-duplicate arms one topic (results 309 option 5) -- counting raises
+    #: by ident would say "once" about a topic raised four times under four
+    #: idents, which is the fault this step exists to close.
+    raised_today = 0
+    unanswered = 0
+    if str(decision.get("agenda_id") or ""):
+        try:
+            from mind import agenda as mind_agenda
+            from mind import cooling as mind_cooling
+
+            _state = mind_agenda.load(store)
+            _row = next((r for r in (_state.get("items") or ())
+                         if str(r.get("id")) == str(decision.get("agenda_id"))), None)
+            _item = mind_agenda.from_row(_row) if isinstance(_row, Mapping) else None
+            if _item is not None:
+                _key = mind_agenda.key_for(_item)
+                raised_today = mind_cooling.raised_today(_state, _key, now=float(row_at))
+                unanswered = mind_cooling.unanswered(_state, _key)
+        except Exception:  # noqa: BLE001 - a missing count is a quieter frame, not a crash
+            log.warning("perform: the day's raises could not be read", exc_info=True)
+            raised_today, unanswered = 0, 0
     #: **THE ANSWERER IS FORWARDED**, and the first version passed None, which the
     #: brief's own third sequence caught: with no answerer a lower-rung reply reads as
     #: `instead_declined` and the smaller act never happens. "Answer with a lower
@@ -272,6 +298,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                           #: the frame refuses structurally, with no key it
                           #: quotes the subject as it did before 219.
                           store_key=store_key, note=note,
+                          #: TASK 310 step 5: counts only, read just above.
+                          raised_today=raised_today, unanswered=unanswered,
                           in_conversation=in_conversation, now=at)
     #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
     #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
@@ -308,7 +336,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: `agenda.raised` series over a guard that still could not fire would read
     #: as evidence the guard was working.
     if spoke:
-        _mark_raised(store, decision, at=row_at)
+        _mark_raised(store, decision, at=row_at, session_id=session_id)
     row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
                    opening=opening, delivered=spoke, decision=decision,
                    openness=openness, run_id=said.get("run_id"), at=row_at)
@@ -427,7 +455,8 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         render=None)
 
 
-def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float) -> bool:
+def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
+                 session_id: str = "") -> bool:
     """Spend the agenda item's day and record the raise. Never raises.
 
     Returns whether the state write took, so a caller could branch on it; today
@@ -444,11 +473,32 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float) -> bool:
         #: candidate carries no agenda id and no row to mark, and inventing one
         #: here would put a key in the habituation map that no faculty owns.
         return False
-    from mind import agenda
+    from mind import agenda, cooling
 
     try:
         state = agenda.load(store)
         agenda.mark_raised(state, ident, now=float(at))
+        #: **TASK 310 step 3: THE RAISE ARMS ONE RESPONSE CHECK.**
+        #:
+        #: Here and nowhere else, because this is the one site that knows the
+        #: robot actually SAID it -- the same `spoke` gate the same-day mark is
+        #: under, for the same reason (a remark admitted and then answered
+        #: `STAY_SILENT` raised nothing and must cool nothing).
+        #:
+        #: The topic key comes off the item's own row rather than being
+        #: re-derived here: `agenda.key_for` is the one speller of it and
+        #: `perform` has no business resolving a curiosity row a second time
+        #: (219's rule, and `store_key`/`note` already came down the same way).
+        #: An obligation arms no check -- `agenda.cooling_factor` would ignore
+        #: the result anyway, and a pending check nothing can act on is a row
+        #: that reads as a watch and is not one.
+        row = next((r for r in (state.get("items") or ())
+                    if str(r.get("id")) == ident), None)
+        item = agenda.from_row(row) if isinstance(row, Mapping) else None
+        if item is not None and not item.obligation:
+            cooling.note_raise(store, state, key=agenda.key_for(item), ident=ident,
+                               origin=str(item.origin or ""),
+                               session_id=str(session_id or ""), now=float(at))
         saved = bool(agenda.save(store, state))
         if saved:
             agenda.log_lifecycle(store, agenda.EVENT_RAISED, ident=ident,

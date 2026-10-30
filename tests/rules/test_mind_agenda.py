@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from brain.social import rows as social_rows
 from brain.store import Store
-from mind.common import slug
+from mind.common import local_date, slug
 from mind.digest import Digest
 
 from mind import agenda, becoming, intentions, loom, residents, reverie, rituals
@@ -116,8 +116,17 @@ def test_the_SHELF_LIVES_are_derived_from_each_facultys_own_horizon():
     faculties get one day because what last night produced is today's to raise.
     """
     assert agenda.SHELF_LIFE_S["intention"] == intentions.MAX_AGE_DAYS * DAY
-    for nightly_origin in ("becoming", "loom", "reverie"):
-        assert agenda.SHELF_LIFE_S[nightly_origin] == DAY
+    assert agenda.SHELF_LIFE_S["becoming"] == DAY
+    #: **TASK 310 (results 309 option 3): LOOM AND REVERIE TAKE THEIR ARM'S
+    #: LIFE, NOT A DAY.** The one-day shelf was this table's own number and the
+    #: arms behind those items live five days and two; `sweep` dropped the item
+    #: at 24 h, `collect` re-offered the still-live arm ten minutes later with a
+    #: fresh `created_ts`, and the same-day mark went with the item -- 12 of 23
+    #: raises in 309's 48 h window. Asserted against the faculties' OWN
+    #: constants, which is this test's whole rule ("not a second set to keep in
+    #: step") and is exactly what the literal `DAY` here was not.
+    assert agenda.SHELF_LIFE_S["loom"] == loom.ARM_TTL_S == 5 * DAY
+    assert agenda.SHELF_LIFE_S["reverie"] == reverie.ARM_TTL_S == 2 * DAY
     #: The ritual's own cooldown is `daily` or `per_return` (`rituals.py`'s
     #: `new_ritual`), so an item that outlived the day would be raised against a
     #: cooldown that had already reset.
@@ -131,12 +140,19 @@ def test_EXPIRY_is_aged_from_the_ROWS_OWN_STAMP(store):
     a literal. Driven at three ages rather than one, because an off-by-a-day in the
     comparison passes a single-point test."""
     state = agenda.empty_state()
-    agenda.add(state, item(subject="nightly", origin="loom"), now=BASE)
-    assert agenda.sweep(state, now=BASE + DAY * 0.5) == []
+    #: **THE HORIZON IS THE ITEM'S OWN SHELF, NOT A DAY.** It was `DAY`, which
+    #: was loom's shelf by coincidence until 310 gave loom its arm's five days.
+    #: This test is about the COMPARISON being made against the row's stamp, so
+    #: the bound it drives is read off the item -- a literal here is the
+    #: faculty's constant written a third time.
+    nightly = item(subject="nightly", origin="loom")
+    shelf = nightly.shelf
+    agenda.add(state, nightly, now=BASE)
+    assert agenda.sweep(state, now=BASE + shelf * 0.5) == []
     assert agenda.count(state) == 1
     #: At exactly the shelf life it is gone: `>=`, so an item cannot live a tick
     #: past its own bound.
-    dropped = agenda.sweep(state, now=BASE + DAY)
+    dropped = agenda.sweep(state, now=BASE + shelf)
     assert dropped == ["loom:-:nightly"] and agenda.count(state) == 0
 
 
@@ -169,13 +185,14 @@ def test_ADD_is_a_KEYED_UPSERT_and_re_offering_does_NOT_extend_the_shelf_life():
     matters: a faculty that offers the same want every tick must not keep an item
     alive for ever by re-offering it. The REPLACEMENT keeps the original stamp."""
     state = agenda.empty_state()
+    shelf = item(subject="same", origin="loom").shelf
     agenda.add(state, item(subject="same", origin="loom"), now=BASE)
-    for offset in (1.0, 100.0, DAY * 0.9):
+    for offset in (1.0, 100.0, shelf * 0.9):
         agenda.add(state, item(subject="same", origin="loom"), now=BASE + offset)
     assert agenda.count(state) == 1
     assert state["items"][0]["created_ts"] == pytest.approx(BASE)
-    #: So it still expires one day after the FIRST offer, not after the last.
-    assert agenda.sweep(state, now=BASE + DAY) == ["loom:-:same"]
+    #: So it still expires one shelf after the FIRST offer, not after the last.
+    assert agenda.sweep(state, now=BASE + shelf) == ["loom:-:same"]
 
 
 def test_the_SAME_SUBJECT_for_TWO_PEOPLE_is_TWO_items_not_one():
@@ -241,13 +258,32 @@ def test_ONCE_PER_DAY_the_day_from_the_RAISES_OWN_STAMP_and_the_ZONE_NAMED():
     assert agenda.spent_today(state, ident, now=BASE + 13 * 3600, tz=TZ) is False
 
 
-def test_the_SAME_DAY_MARK_goes_when_its_item_does(store):
-    """Or the map grows for the life of the process and a re-minted id inherits
-    yesterday's refusal -- the item is gone, so its refusal is meaningless."""
+def test_the_SAME_DAY_MARK_GOES_WITH_ITS_DAY_AND_NOT_WITH_ITS_ITEM(store):
+    """**TASK 310 (results 309 option 2) INVERTS THE FIRST HALF OF THIS TEST.**
+
+    It read: the mark goes when its item does, "or the map grows for the life of
+    the process and a re-minted id inherits yesterday's refusal". The growth
+    half still holds and is the DAY's job below. The re-minted-id half does not:
+    309 measured these idents stable across the resurrection (they are built
+    from a curiosity store key that does not change), so the mark being dropped
+    was never a stranger's -- and `collect` re-offering the live arm minutes
+    after the sweep then passed the same-day rule again, 12 of 23 raises in 48 h
+    and 32 of 117 (ref, local day) pairs doubled.
+
+    `spool` and not `loom` for the fixture: 310 gave loom its arm's five days,
+    so a loom item cannot expire and be re-added inside one local date any more.
+    """
     state = agenda.empty_state()
-    agenda.add(state, item(subject="x", origin="loom"), now=BASE)
-    agenda.mark_raised(state, "loom:-:x", now=BASE, tz=TZ)
-    agenda.sweep(state, now=BASE + DAY)
+    agenda.add(state, item(subject="x", origin="spool"), now=BASE)
+    agenda.mark_raised(state, "spool:-:x", now=BASE, tz=TZ)
+
+    #: Its item expires inside the same local day; the mark stays.
+    agenda.sweep(state, now=BASE + agenda.SHELF_LIFE_S["spool"] + 1.0, tz=TZ)
+    assert state["items"] == []
+    assert state["raised"] == {"spool:-:x": local_date(BASE, TZ)}
+
+    #: A day later it is gone, so the map is bounded by one day's raises.
+    agenda.sweep(state, now=BASE + DAY, tz=TZ)
     assert state["raised"] == {}
 
 
@@ -335,8 +371,9 @@ def test_DUE_applies_the_four_refusals_and_an_OBLIGATION_skips_the_SAME_DAY_one(
 
 def test_DUE_never_offers_an_EXPIRED_item_even_at_the_right_moment():
     state = agenda.empty_state()
-    agenda.add(state, item(subject="stale", origin="loom"), now=BASE)
-    assert agenda.due(state, now=BASE + DAY, moment=agenda.MOMENT_ATTENTIVE,
+    stale = item(subject="stale", origin="loom")
+    agenda.add(state, stale, now=BASE)
+    assert agenda.due(state, now=BASE + stale.shelf, moment=agenda.MOMENT_ATTENTIVE,
                       present=["id:Ryan"], tz=TZ) == []
 
 
@@ -393,14 +430,16 @@ def test_TO_CANDIDATE_carries_the_SUBJECT_AND_ORIGIN_AS_THEIR_OWN_KEYS():
 
 def test_TO_CANDIDATE_gives_an_item_near_its_end_only_what_is_LEFT():
     state = agenda.empty_state()
-    agenda.add(state, item(subject="x", origin="loom"), now=BASE)
+    x = item(subject="x", origin="loom")
+    agenda.add(state, x, now=BASE)
     row = state["items"][0]
-    #: 120 s before its one-day shelf life ends.
-    candidate = agenda.to_candidate(row, now=BASE + DAY - 120.0)
+    #: 120 s before its own shelf life ends, read off the item rather than
+    #: typed: 310 moved loom's shelf from a day to its arm's five.
+    candidate = agenda.to_candidate(row, now=BASE + x.shelf - 120.0)
     assert candidate is not None and candidate.shelf_life_s == pytest.approx(120.0)
     #: And nothing at all once it is over, rather than a candidate the gate would
     #: have to discover is dead.
-    assert agenda.to_candidate(row, now=BASE + DAY) is None
+    assert agenda.to_candidate(row, now=BASE + x.shelf) is None
 
 
 def test_an_OBLIGATION_crosses_as_an_obligation_so_the_QUEUE_cannot_hold_it():
@@ -431,8 +470,12 @@ def test_COLLECT_asks_every_writer_sweeps_and_writes_ONE_ledger_row(store):
     good = _Writer([item(subject="a", origin="loom"), item(subject="b", origin="reverie")])
     row = agenda.collect(store, now=BASE, writers=[good])
     assert good.calls == 1
+    #: TASK 310: `cooled`, `answered` and `pending` are the response watcher's
+    #: three counts, and `pending` is the one a wiring fault shows in -- a check
+    #: that is never settled never leaves the list.
     assert row == {"event": "agenda_collect", "added": 2, "dropped": 0,
-                   "items": 2, "writers_failed": 0}
+                   "items": 2, "writers_failed": 0,
+                   "cooled": 0, "answered": 0, "pending": 0}
     #: And it persisted, so a restart reads the same agenda.
     assert agenda.count(agenda.load(store)) == 2
 
@@ -463,7 +506,10 @@ def test_the_agendas_LEDGER_ROWS_go_under_the_social_source_and_carry_no_words(s
     assert found, "the collect wrote no row"
     payload = found[0].get("json") or {}
     assert payload["event"] == "agenda_collect"
-    assert set(payload) == {"event", "added", "dropped", "items", "writers_failed"}
+    assert set(payload) == {"event", "added", "dropped", "items", "writers_failed",
+                            #: TASK 310's three, and they are counts like the
+                            #: four before them -- no key, no subject, no words.
+                            "cooled", "answered", "pending"}
 
 
 # ------------------------------------- the five writers, by CALLING the writer

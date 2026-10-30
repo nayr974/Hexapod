@@ -325,9 +325,17 @@ async def test_the_rest_beat_job(store):
 
 
 async def test_the_curiosity_decay_job(store):
+    #: ONE DURABLE HALF-LIFE BACK, read off the constant rather than typed: the
+    #: literal `10 * 86400` was the half-life written a second time and went
+    #: red when Ryan halved it (decision 120, task 310 step 8) although the job
+    #: this test drives had not changed. 0.5 is the definition of a half-life
+    #: and is what stays asserted.
+    from mind import residents as _residents
+
     store.set(
         "state", "curiosity.a",
-        {"json": {"question": "a", "salience": 1.0, "last_decay_ts": NOW - 10 * 86400,
+        {"json": {"question": "a", "salience": 1.0,
+                  "last_decay_ts": NOW - _residents.SALIENCE_HALFLIFE_D * 86400,
                   "last_touched_ts": NOW}},
         writer="test",
     )

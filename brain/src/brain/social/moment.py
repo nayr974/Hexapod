@@ -1593,6 +1593,27 @@ class Moment:
         """This want's pressure NOW, decayed. A pure read: it accrues nothing."""
         return self._decayed(key, self._clock() if now is None else float(now))
 
+    def drop_pressure(self, key: str) -> bool:
+        """TASK 310: forget what this want has accumulated. Returns whether it had any.
+
+        **THE ONE CALLER IS THE COOLING** (`_agenda_candidates` below), and it
+        is the whole reason this exists: design 3.4's rule is that wants below
+        threshold ACCUMULATE rather than vanish, which is right for a want that
+        keeps being refused by the room and wrong for one he was offered in
+        words and did not answer. Without this a cooled topic's value would
+        halve while its pressure kept climbing at 0.02/s, and the pressure
+        would win back the drive the cooling just took -- the cooling would
+        read as working and change nothing.
+
+        THE STAMP GOES WITH THE VALUE, unlike `_decayed`'s reader-with-a-side-
+        effect fault: dropping the value and keeping the stamp would make the
+        next `press` integrate a zero gap, which is 139.2's nothing-ever-
+        accrues bug. A dropped want starts over, stamp and all.
+        """
+        had = self._pressure.pop(key, None) is not None
+        self._pressure_at.pop(key, None)
+        return had
+
     def press(self, key: str, *, now: float | None = None) -> float:
         """Integrate ONE refusal of this want, and return its pressure after it.
 
@@ -3189,6 +3210,8 @@ class MomentTask:
         return out
 
     def _agenda_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
+        from mind.candidates import pressure_key
+
         from mind import agenda
 
         state = agenda.load(self._store)
@@ -3197,7 +3220,25 @@ class MomentTask:
                    if isinstance(p, dict) and isinstance(p.get("who"), str)]
         due = agenda.due(state, now=wall, moment=_opening_kind(scene),
                          present=[w for w in present if isinstance(w, str)])
-        return [c for c in (agenda.to_candidate(row, now=wall) for row in due) if c]
+        #: **TASK 310: THE COOLING IS READ ONCE AND SPENT TWICE**, on the bid's
+        #: value and on the want's accumulated pressure. `agenda.due` has
+        #: already ORDERED by the same multiplier; reading it again here rather
+        #: than having `due` return it keeps `due`'s signature (a list of rows)
+        #: and keeps `agenda.cooling_factor` the one speller of the arithmetic.
+        out: list[Any] = []
+        for row in due:
+            mult = agenda.cooling_factor(state, row, now=wall)
+            candidate = agenda.to_candidate(row, now=wall, cooling_mult=mult)
+            if candidate is None:
+                continue
+            if mult < 1.0:
+                #: Design 3.5's "its pressure for that key dropped to zero".
+                #: Every tick it is still cool, not once at the cooling: the
+                #: gate presses on each cost refusal in between, and a one-shot
+                #: drop would be refilled by the next refusal within a minute.
+                self._moment.drop_pressure(pressure_key(candidate))
+            out.append(candidate)
+        return out
 
     def _curiosity_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind import curiosity

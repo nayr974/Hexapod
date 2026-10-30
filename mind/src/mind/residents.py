@@ -358,7 +358,19 @@ BUDGET_CAPS = {
 #: `curiosity.py:35,41,538-567`: "repeated commits compose EXACTLY, no
 #: double-counting" -- the half-life is in days and `last_decay_ts` advances on
 #: every commit.
-SALIENCE_HALFLIFE_D = 10.0
+#:
+#: **FIVE DAYS SINCE 2026-10-29, ON RYAN'S WORD** (brief 310 step 8, decision
+#: 120): *"10 days for curiosities is too long, let's half that to 5 days"*.
+#: What it moves: a durable curiosity's salience, which `curiosity.candidates`
+#: multiplies by 8 for the gate, so a question is worth under 2.4 -- the point
+#: below which it cannot clear rung 2's cost -- after 5 days of not being
+#: touched instead of after 10.
+#:
+#: THE 30-DAY ABANDON IS UNCHANGED (`DURABLE_ABANDON_S` below). He did not rule
+#: on it, and the two numbers answer different questions: this one is how fast
+#: a question stops being worth asking, that one is when it stops existing.
+#: Results 310 names it as the next number he may want to read.
+SALIENCE_HALFLIFE_D = 5.0
 #: `curiosity.py:42-46,569-573`: the ephemeral shape. Promote 3 -> 2 on
 #: 2026-06-13, "so a genuinely RECURRING wondering sticks sooner".
 EPHEMERAL_HALFLIFE_S = 2700.0
