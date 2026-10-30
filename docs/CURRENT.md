@@ -9,10 +9,11 @@ on Ryan's word (tokens).
 
 ## The robot (2026-10-30 00:28Z)
 
-- gx10-1 (Etc/UTC): brain live tree 564faa973 (docs 1eba15d9a) since the
-  2026-10-30 02:20:37Z restart (brain child 745268 under launcher 745263; first minute WARNING 4,
-  ERROR 1, the old child's shutdown-budget line, which lands inside or outside
-  the minute by milliseconds), publishing 310 (the cooling, arm dedup, 5-day
+- gx10-1 (Etc/UTC): brain live tree b67bd8ab7 since the 2026-10-30 04:11:31Z
+  restart (child 1021723; first minute WARNING 6, ERROR 0), publishing 316 (a
+  ritual is claimed before its words and honoured once on every exit; two seed
+  rituals confirmed, `morning-greeting` and `welcome-back`, never yet fired) and,
+  since the 02:20:37Z restart, 310 (the cooling, arm dedup, 5-day
   curiosity half-life), 314 (the taste miner takes the robot's own target: 27 of
   27 mints on the nine verdict lines, 0 of 9 before) and 315 (intentions written
   to `state.mind.intentions`, fired before the words, retracted after; nothing to
@@ -89,8 +90,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 316: a ritual is claimed when raised and honoured when spoken (6.4's
-   claim-and-honour had no caller on the raise path; the shape of 315).
+1. 318: alone, the robot has its own business (4.4: watching, reading, dozing,
+   music under his rule of decision 26; an activity picker by pressure, a gaze
+   signature per activity, residue to the agenda).
+2. The restart publishing 311 (expectation) when gx10-2's push lands.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
