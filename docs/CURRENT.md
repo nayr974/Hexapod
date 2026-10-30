@@ -92,6 +92,17 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  321 (e230edac8, gx10-2, 2026-10-30 14:06Z): `/health.body` carries 319's per-channel speed
+  counters (`HEAD_SPEED_CHANNEL_KEYS`; the flat counters stay the sum); the
+  console's Health page gains a Body card; `tests/rules/test_body_keys_reach_health.py`
+  calls the body's own writers and asserts every key each can emit under an open
+  schema point (45 of 46 are open, almost all by omission) is shown or in
+  `DROPPED_ON_PURPOSE` by name: 25 dropped, 4 OWED (`camera_detail.dead`; task 40's
+  three `playback` fields put on the wire 2026-09-18 for a turn-end-to-first-heard
+  read the brain never wrote). NOTE for every reader: CLAUDE.md's "`HEALTH_WRITES` is
+  asserted equal to `/health`'s keys" is over the TOP-LEVEL keys only (`body` is one;
+  nothing under it is covered; perception has no `HEALTH_WRITES`); it has misled
+  264, 282 and 321, and is now pinned by a test. The file is frozen to 11-29.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -143,14 +154,15 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 321: what the body publishes, the brain shows (ruled: `/health` carries 319's
-   per-channel speed counters; a rule test that every key the body's writer emits
-   under an open schema point is shown or dropped on purpose by name).
-2. 323: a FULL receipt takes an outage only where the engine is (gx10-2's FULL
+1. 323: a FULL receipt takes an outage only where the engine is (gx10-2's FULL
    receipts arm a restore timer for an outage they cannot take; `engine=skipped`).
 
 ## Open on Ryan
 
+- One word in CLAUDE.md (frozen until 2026-11-29 on your decision 122): "`HEALTH_WRITES`
+  is asserted equal to `/health`'s keys" should read "`/health`'s TOP-LEVEL keys"; it
+  has misled three briefs. Yours to amend or leave until the thaw; a test pins the
+  fact meanwhile.
 - On gx10-2 (its session, 2026-10-30 11:53Z): PID 2874558 is a leftover background waiter
   looping 30+ hours whose `pgrep -f` matches its own command line, so it never
   exits; harmless, affected no run. gx10-2's classifier refused the kill of the
