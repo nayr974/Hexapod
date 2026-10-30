@@ -585,3 +585,62 @@ change carrying one is proven by `make test-clock` in the worktree. The live
 stamps quoted in this file's prose and in the test's docstrings are
 citations, not inputs. 260's own test file still carries its literal frame
 stamp and is untouched here.
+
+# 296 step 3 (gx10-1): the live read, and his owed question answered
+
+Box gx10-1, brief 333, gx10-1's subagent, **2026-10-30T18:07:40.779Z** (this
+box's clock, `Etc/UTC`, read in the call that wrote it). A READ: no code
+changed, nothing restarted. Every query and output is in `bench/333/`; the
+store was read `?mode=ro`, every `ledger` query with an explicit `source=`,
+every time filter `julianday()` and never a string compare.
+
+**YES -- the robot kept listening through his quick replies. 105 of his 111
+turns in the window fell inside the 94.344 s reply window and ALL 105 were
+taken. Zero refusals are attributable to the window.**
+
+**The window** starts 2026-10-29T14:11:19.708Z, the `Started brain.service`
+line of the restart that published 296 step 2, read from the box (Q0), and the
+read ends 18:07Z -- **27 h 56 m**. **The end it reads** is the falling edge of
+the one speaking predicate (`SpeakingWriter.note` -> `step_speech_ended`),
+re-stamped by the Pi (`step_speaker_drained`) -- **not `turns.spoken_ms`**; in
+the store that is the gateway `body.speaker` row (122 drained, 9 cancelled,
+**118 of 122 `window_base: speaker`** against 4 of 4 `gateway` pre-fix) and
+`social.addressing` `reason='remark'` for the provisional base (both in Q5,
+the speaker-only base in Q6). **Population** (Q1): inside the window only
+`reachy` and `reachy-iv` have rows, every bench session **0**; the denominator
+**111** is his 112 `source IN ('voice','web')` turns on `reachy` less the
+phantom **id 12315** (18:40:25.984Z, 9 chars, no speech), excluded by id, and
+`overheard` is counted separately at 209.
+
+| outcome (Q5, Q11) | inside 94.344 s | outside | n |
+|---|---|---|---|
+| taken (`turns.source='voice'`) | **105** | 6 | 111 |
+| refused (`overheard`, `addressing:overheard`) | **2** | 207 | 209 |
+| dropped (`turn_dropped`, no turn row) | 1 (`empty`, 0 chars) | 3 | 4 |
+
+The 207 outside sat 111.0-2,549.6 s from any base -- room speech, not replies,
+and `speaker_1` is a label, not him (section 3's rule). **Gaps of the 105
+taken inside (Q7, Q8): p50 5.992 s, p90 26.117 s, max 86.732 s** -- the floor
+was never reached (7.6 s headroom) and nothing sits between 86.732 s and
+111.003 s, so the empty band 296 step 2 placed it in is still empty. **9 of
+the 105 had gaps >= 30 s** (35.9 to 86.7 s) -- the nine the pre-296 window
+would have refused, the landing's yield in 27.9 h. **Taken only by name: 4 of
+the 6 outside** (12294, 12297, 12359, 12725; `name`, `token='robot'`,
+`closed->open`); 12319 and 12321 have no addressing row within 3 s and arrived
+inside an already-OPEN conversation, which the window does not gate.
+
+**The one named exchange, and it is HIS dismissal (Q9).** 12431 taken
+(`reply`) 03:18:57.999Z, 12433 taken 03:19:06.805Z, then **12435 at
+03:19:15.288Z, "be quiet, reachy!" (17 chars) -> `social.addressing`
+03:19:15.111Z `open->closed` `reason: "dismissal"`, `token: "reachy"`**, robot
+"Right. Going quiet."; 12437 (03:19:25.367Z, `speaker_2`, 3.880 s) and 12438
+(03:19:34.885Z, `speaker_1`, 13.398 s) are refused `addressing:overheard`,
+"not addressed to the robot; stored as overheard" -- what he asked for.
+`dismissal` fires once in the whole window (Q13), so there is no second day.
+
+**The mechanism (Q12).** All **21** `unanswered` closes fired **94.34-181.71 s
+after the previous speech end** (pre-fix 30.4-30.9 s, 4 of 4) and **21 of 21
+in silence**: each next reply's `played_s` (1.408-26.944 s) is shorter than the
+gap to it (44.3-4,138.1 s) -- the pre-296 signature is **0 of 21**. Controls
+are non-zero throughout (207, 220, 21), so every zero is a reading. **No
+refusal class found**: his word on the floor stays his, priced at 9 rescued.

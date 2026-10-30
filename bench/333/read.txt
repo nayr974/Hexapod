@@ -1,0 +1,280 @@
+### 333 raw read. Box gx10-1. sqlite3 3.45.1
+### read at: 2026-10-30T18:07:22.447Z (gx10-1 clock, Etc/UTC)
+
+## Q0  THE WINDOW START, READ FROM THE BOX (never typed)
+$ journalctl --user -u brain.service -o short-iso-precise --since "2026-10-29 14:00" --until "2026-10-29 14:20" | grep -E "Started|Stopping"
+2026-10-29T14:11:14.334261+00:00 gx10-1 systemd[2304]: Stopping brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway...
+2026-10-29T14:11:19.708298+00:00 gx10-1 systemd[2304]: Started brain.service - Hexapod brain: body protocol v1 on /robot, the store and the model gateway.
+$ systemctl --user show brain.service -p ExecMainStartTimestamp   # the CURRENT child, for contrast
+ExecMainStartTimestamp=Fri 2026-10-30 17:49:21 UTC
+
+==================================================================
+## queries.sql
+==================================================================
+session_id  source     role       n    min(ts)                   max(ts)                 
+----------  ---------  ---------  ---  ------------------------  ------------------------
+reachy      overheard  user       209  2026-10-29T18:12:03.043Z  2026-10-30T16:16:26.401Z
+reachy                 assistant  134  2026-10-29T15:30:12.124Z  2026-10-30T16:35:10.252Z
+reachy      voice      user       112  2026-10-29T18:12:15.437Z  2026-10-30T16:16:36.530Z
+reachy-iv              assistant  26   2026-10-29T15:33:18.028Z  2026-10-30T16:34:47.459Z
+reachy-iv              user       26   2026-10-29T15:32:13.215Z  2026-10-30T16:34:45.255Z
+reachy      social     user       16   2026-10-29T16:14:04.098Z  2026-10-30T16:35:06.392Z
+reachy      presence   user       10   2026-10-29T15:30:09.148Z  2026-10-30T15:32:52.077Z
+session_id       n      min(ts)                   max(ts)                 
+---------------  -----  ------------------------  ------------------------
+reachy           10714  2026-09-06T07:14:33.227Z  2026-10-30T16:35:10.252Z
+reachy-iv        824    2026-09-12T01:38:21.538Z  2026-10-30T16:34:47.459Z
+bench19-speak    202    2026-09-11T17:21:45.909Z  2026-09-12T05:01:48.071Z
+ceiling-8        164    2026-09-06T21:45:33.353Z  2026-09-06T21:49:59.685Z
+ceiling-6        132    2026-09-06T21:41:02.916Z  2026-09-06T21:45:02.570Z
+history-probe    120    2026-09-06T18:58:28.438Z  2026-09-06T20:01:59.185Z
+ceiling-4        110    2026-09-06T21:36:19.835Z  2026-09-06T21:40:06.284Z
+ceiling-2        108    2026-09-06T21:28:35.483Z  2026-09-06T21:35:13.353Z
+fold-probe       60     2026-09-07T05:05:57.816Z  2026-09-07T05:13:17.097Z
+busy-probe       36     2026-09-07T10:21:59.382Z  2026-09-10T20:04:22.750Z
+partE-baseline   26     2026-09-06T21:23:56.651Z  2026-09-06T21:28:04.788Z
+partE-baseline2  26     2026-09-06T21:52:03.638Z  2026-09-06T21:54:15.037Z
+per-turn-8       24     2026-09-06T22:26:48.224Z  2026-09-06T22:29:03.772Z
+per-turn-8b      24     2026-09-06T22:30:34.039Z  2026-09-06T22:32:55.107Z
+t22-probe        24     2026-09-07T19:59:38.997Z  2026-09-07T20:10:55.771Z
+id     ts                        source  role       speech_outcome  spoken_ms  chars
+-----  ------------------------  ------  ---------  --------------  ---------  -----
+12315  2026-10-29T18:40:25.984Z  voice   user                                  9    
+12316  2026-10-29T18:40:27.758Z          assistant  cancelled       0          53   
+12317  2026-10-29T18:40:27.981Z  voice   user                                  21   
+source     n    min(ts)                   max(ts)                 
+---------  ---  ------------------------  ------------------------
+overheard  209  2026-10-29T18:12:03.043Z  2026-10-30T16:16:26.401Z
+voice      112  2026-10-29T18:12:15.437Z  2026-10-30T16:16:36.530Z
+key                     type   
+----------------------  -------
+event                   text   
+session_id              text   
+run_id                  text   
+frame_ts                text   
+buffered_max            integer
+buffered_end            integer
+underruns               integer
+underruns_speech        integer
+underruns_filler        integer
+filler_dropped_samples  integer
+cleared_samples         integer
+clears                  integer
+behind_ms               real   
+device_rate             integer
+end_reason              text   
+samples_out             integer
+played_s                real   
+window_base             text   
+er         wb       n  
+---------  -------  ---
+cancelled  gateway  2  
+cancelled  speaker  7  
+drained    gateway  4  
+drained    speaker  118
+source     band     n    min_gap  max_gap 
+---------  -------  ---  -------  --------
+overheard  INSIDE   2    3.88     13.398  
+overheard  outside  207  111.003  2549.637
+voice      INSIDE   105  0.526    86.732  
+voice      outside  6    126.566  966.052 
+source     band     n    min_gap  max_gap 
+---------  -------  ---  -------  --------
+overheard  INSIDE   2    3.88     13.398  
+overheard  outside  207  111.003  3099.632
+voice      INSIDE   90   0.526    75.866  
+voice      outside  21   126.566  3153.254
+
+==================================================================
+## exchange.sql
+==================================================================
+id     ts                        source     speaker    t60                                                           chars
+-----  ------------------------  ---------  ---------  ------------------------------------------------------------  -----
+12431  2026-10-30T03:18:57.999Z  voice      speaker_1  what am i doing                                               15   
+12432  2026-10-30T03:19:02.757Z                        [EMOTION:curious] [LOOK:ryan] Sitting at your desk with your  194  
+12433  2026-10-30T03:19:06.805Z  voice      speaker_1  i wasn't asking you for what                                  28   
+12434  2026-10-30T03:19:10.958Z                        [EMOTION:confused] [LOOK:ryan] Right, I volunteered it. You   132  
+12435  2026-10-30T03:19:15.288Z  voice                 be quiet, reachy!                                             17   
+12436  2026-10-30T03:19:17.015Z                        [EMOTION:sad] [LOOK:ryan] Right. Going quiet.                 45   
+12437  2026-10-30T03:19:25.367Z  overheard  speaker_2  i would love to play through the ages                         37   
+12438  2026-10-30T03:19:34.885Z  overheard  speaker_1  i feel tired too i wonder if it's like just the weather       55   
+'-- social.addressing:'
+-----------------------
+-- social.addressing:  
+ts                        json                                                        
+------------------------  ------------------------------------------------------------
+2026-10-30T03:18:49.814Z  {"event": "social.addressing", "ts": "2026-10-30T03:18:49.81
+                          4Z", "from": "opening", "to": "opening", "reason": "remark",
+                           "who": null, "token": null, "chars": 0, "roster": null, "ov
+                          erheard": 0, "absent_for_s": null}                          
+
+2026-10-30T03:18:57.997Z  {"event": "social.addressing", "ts": "2026-10-30T03:18:57.99
+                          7Z", "from": "opening", "to": "open", "reason": "reply", "wh
+                          o": "speaker_1", "token": null, "chars": 15, "roster": "fres
+                          h", "overheard": 0, "absent_for_s": null}                   
+
+2026-10-30T03:19:15.111Z  {"event": "social.addressing", "ts": "2026-10-30T03:19:15.11
+                          1Z", "from": "open", "to": "closed", "reason": "dismissal", 
+                          "who": "speaker_1", "token": "reachy", "chars": 17, "roster"
+                          : "fresh", "overheard": 0, "absent_for_s": null}            
+'-- the gateway refusals:'
+--------------------------
+-- the gateway refusals:  
+ts                        ev             gate                  reason                                           who        chars
+------------------------  -------------  --------------------  -----------------------------------------------  ---------  -----
+2026-10-30T03:19:25.367Z  turn_null_run  addressing:overheard  not addressed to the robot; stored as overheard  speaker_2  37   
+2026-10-30T03:19:25.367Z  turn_dropped                         addressing:overheard                                             
+2026-10-30T03:19:34.885Z  turn_null_run  addressing:overheard  not addressed to the robot; stored as overheard  speaker_1  55   
+2026-10-30T03:19:34.885Z  turn_dropped                         addressing:overheard                                             
+'-- Q13 social.addressing reason census in the window:'
+-------------------------------------------------------
+-- Q13 social.addressing reason census in the window:  
+f        t        reason      n    with_token
+-------  -------  ----------  ---  ----------
+closed   opening  remark      143  0         
+opening  opening  remark      129  0         
+opening  closed   silence     112  0         
+open     closed   unanswered  21   0         
+opening  closed   departure   18   0         
+opening  open     reply       14   0         
+open     open     name        10   10        
+closed   opening  arrival     9    0         
+opening  open     name        6    6         
+closed   open     name        4    4         
+open     closed   departure   2    0         
+open     closed   dismissal   1    1         
+opening  opening  arrival     1    0         
+
+==================================================================
+## dist.sql
+==================================================================
+taken_inside  p50    p90     max_gap
+------------  -----  ------  -------
+105           5.992  26.117  86.732 
+'--- how many of the inside-window taken replies exceed the 
+------------------------------------------------------------
+--- how many of the inside-window taken replies exceed the P
+RE-296 30 s window ---                                      
+over_30s  under_30s  n  
+--------  ---------  ---
+9         96         105
+'--- the gaps over 30 s, individually ---'
+------------------------------------------
+--- the gaps over 30 s, individually ---  
+id     ts                        speaker    gap_s   last_end                
+-----  ------------------------  ---------  ------  ------------------------
+12665  2026-10-30T04:49:39.160Z  speaker_1  35.897  2026-10-30T04:49:03.263Z
+12317  2026-10-29T18:40:27.981Z  speaker_1  36.281  2026-10-29T18:39:51.700Z
+12779  2026-10-30T16:00:15.606Z  speaker_1  36.882  2026-10-30T15:59:38.724Z
+12307  2026-10-29T18:17:40.930Z  speaker_1  37.877  2026-10-29T18:17:03.053Z
+12659  2026-10-30T04:48:13.850Z  speaker_1  66.366  2026-10-30T04:47:07.484Z
+12791  2026-10-30T16:02:51.587Z  speaker_1  75.866  2026-10-30T16:01:35.721Z
+12645  2026-10-30T04:20:19.540Z  speaker_2  81.834  2026-10-30T04:18:57.706Z
+12646  2026-10-30T04:20:20.394Z  speaker_1  82.688  2026-10-30T04:18:57.706Z
+12647  2026-10-30T04:20:24.438Z  speaker_1  86.732  2026-10-30T04:18:57.706Z
+'--- the 6 OUTSIDE, with the nearest addressing row ---'
+--------------------------------------------------------
+--- the 6 OUTSIDE, with the nearest addressing row ---  
+id     ts                        gap_s  reason  token  trans         dt_s
+-----  ------------------------  -----  ------  -----  ------------  ----
+12294  2026-10-29T18:12:15.437Z  265.2  name    robot  closed->open  0.0 
+12297  2026-10-29T18:15:01.669Z  126.6  name    robot  closed->open  0.0 
+12319  2026-10-29T18:51:26.313Z  646.0                                   
+12321  2026-10-29T18:56:46.359Z  966.1                                   
+12359  2026-10-29T21:07:19.668Z  457.3  name    robot  closed->open  0.21
+12725  2026-10-30T08:10:39.146Z  268.4  name    robot  closed->open  0.0 
+
+==================================================================
+## outside.sql
+==================================================================
+id     ts                        gap_s  reason  token  trans         dt_s
+-----  ------------------------  -----  ------  -----  ------------  ----
+12294  2026-10-29T18:12:15.437Z  265.2  name    robot  closed->open  0.0 
+12297  2026-10-29T18:15:01.669Z  126.6  name    robot  closed->open  0.0 
+12319  2026-10-29T18:51:26.313Z  646.0                                   
+12321  2026-10-29T18:56:46.359Z  966.1                                   
+12359  2026-10-29T21:07:19.668Z  457.3  name    robot  closed->open  0.21
+12725  2026-10-30T08:10:39.146Z  268.4  name    robot  closed->open  0.0 
+
+==================================================================
+## closes.sql
+==================================================================
+cts                       after_prev_end_s  before_next_end_s  played_s  window_base  verdict   
+------------------------  ----------------  -----------------  --------  -----------  ----------
+2026-10-29T21:35:47.900Z  94.828            44.332             14.592    speaker      in silence
+2026-10-29T18:14:30.615Z  95.512            61.206             26.944    speaker      in silence
+2026-10-30T16:18:24.116Z  94.611            144.2              11.2      speaker      in silence
+2026-10-30T07:48:37.495Z  99.338            153.278            20.032    speaker      in silence
+2026-10-30T15:49:48.898Z  96.874            205.815            6.72      speaker      in silence
+2026-10-30T15:56:22.784Z  95.752            242.708            6.4       speaker      in silence
+2026-10-29T21:01:17.004Z  94.686            367.434            2.496     speaker      in silence
+2026-10-30T04:13:45.860Z  95.354            412.364            2.496     speaker      in silence
+2026-10-30T15:38:59.229Z  161.131           540.739            13.696    speaker      in silence
+2026-10-30T03:08:19.699Z  94.342            644.779            3.84      speaker      in silence
+2026-10-30T16:04:30.294Z  94.355            739.211            8.32      speaker      in silence
+2026-10-30T01:50:26.658Z  95.254            772.57             17.792    speaker      in silence
+2026-10-30T07:53:09.790Z  98.13             1059.023           6.656     speaker      in silence
+2026-10-29T18:20:13.658Z  94.513            1226.649           11.776    gateway      in silence
+2026-10-30T04:23:39.931Z  181.707           1355.539           14.272    speaker      in silence
+2026-10-29T21:10:00.289Z  94.849            1452.783           1.408     speaker      in silence
+2026-10-30T02:38:21.209Z  95.51             1642.99            1.472     speaker      in silence
+2026-10-29T20:30:45.384Z  94.924            1668.323           14.08     speaker      in silence
+2026-10-29T18:58:25.102Z  94.687            2803.971           2.56      speaker      in silence
+2026-10-30T05:05:55.075Z  94.455            3469.576           3.584     speaker      in silence
+2026-10-30T06:35:58.067Z  94.842            4138.133           3.712     speaker      in silence
+
+==================================================================
+## drops.sql
+==================================================================
+key            type   
+-------------  -------
+event          text   
+session_id     text   
+reason         text   
+phase_idle     false  
+text_chars     integer
+text_words     integer
+trigger        text   
+via            text   
+client_msg_id  text   
+reason                sess    n  
+--------------------  ------  ---
+addressing:overheard  reachy  220
+empty                 reachy  3  
+rest:stir             reachy  1  
+ts                        reason     chars  gap_s    
+------------------------  ---------  -----  ---------
+2026-10-30T04:11:36.710Z  empty      0      3.976    
+2026-10-30T04:12:00.186Z  empty      0      1.236    
+2026-10-30T14:30:15.496Z  rest:stir  0      22646.043
+2026-10-30T16:16:38.590Z  empty      0      9.935    
+drops  with_a_turn_row  zero_chars
+-----  ---------------  ----------
+220    212              11        
+
+==================================================================
+## outside_speakerbase.sql  (the narrower base, for contrast only)
+==================================================================
+id     ts                        gap_s   reason  token  trans          dt_s
+-----  ------------------------  ------  ------  -----  -------------  ----
+12294  2026-10-29T18:12:15.437Z  2922.3  name    robot  closed->open   0.0 
+12297  2026-10-29T18:15:01.669Z  126.6   name    robot  closed->open   0.0 
+12317  2026-10-29T18:40:27.981Z  1308.8  name    robot  open->open     0.0 
+12319  2026-10-29T18:51:26.313Z  646.0                                     
+12321  2026-10-29T18:56:46.359Z  966.1                                     
+12359  2026-10-29T21:07:19.668Z  457.3   name    robot  closed->open   0.21
+12375  2026-10-29T21:34:09.403Z  1544.0  reply          opening->open  0.0 
+12389  2026-10-30T01:46:49.532Z  1960.7  name    robot  opening->open  0.01
+12431  2026-10-30T03:18:57.999Z  732.6   reply          opening->open  0.0 
+12624  2026-10-30T04:11:45.632Z  3144.1                                    
+12625  2026-10-30T04:11:51.494Z  3150.0                                    
+12627  2026-10-30T04:11:54.741Z  3153.3                                    
+12645  2026-10-30T04:20:19.540Z  489.0   reply          opening->open  0.18
+12646  2026-10-30T04:20:20.394Z  489.9   reply          opening->open  1.04
+12647  2026-10-30T04:20:24.438Z  493.9                                     
+12695  2026-10-30T06:33:55.066Z  428.4   reply          opening->open  0.0 
+12725  2026-10-30T08:10:39.146Z  1147.5  name    robot  closed->open   0.0 
+12765  2026-10-30T15:53:05.302Z  293.3   name    robot  opening->open  0.0 
+12779  2026-10-30T16:00:15.606Z  328.6   reply          opening->open  0.4 
+12797  2026-10-30T16:16:34.647Z  818.7   reply          opening->open  0.0 
+12798  2026-10-30T16:16:36.530Z  820.6   reply          opening->open  1.88
