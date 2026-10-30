@@ -155,10 +155,10 @@ before arming" binds the brief, not the announce.
 
 ## Queue, gx10-1 (brain box, store, Pi link, Tier A)
 
-1. 333: did the robot keep listening through his quick replies (296 step 3, never
-   taken: his replies inside the 94 s window since 296 went live, taken against
-   refused against dropped, with the reasons; a MEASUREMENT, appended to results
-   296). Answers the owed question below.
+1. 334: is he talking to me, the baseline (255 step 3's read six days after decision
+   100: the knob from the running child, the `addressed` ask fraction and posterior
+   distribution, its agreement with 228's addressing state; a MEASUREMENT; row 2.5
+   moves to the truth). Sets up Ryan's choice: floor it, keep it shadow, or stop.
 STANDING: the box whose restart publishes a landing flips EVERY audit row that
 landing moved, whichever box wrote it, in the restart's docs push (three rows
 were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
@@ -190,8 +190,13 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   rate); his ordinary use supplies them.
 - HIS WORD 23:35Z: "The speech does start sooner" (decision 116's floor holds);
   "the robot's inner life is occuring much more often now"; but unprompted it
-  "picks the same topic over and over" (brief 309). Still owed: does the robot
-  keep listening through his quick replies; album and artist play by name.
+  "picks the same topic over and over" (brief 309). ANSWERED 2026-10-30 18:15Z (333, results
+  296 step 3, 06c503bf): yes. Of his 111 voice turns in the 28 h since the 94 s
+  window went live, 105 fell inside it and ALL 105 were taken; the two refusals
+  inside were the robot obeying his "be quiet, reachy!"; one dropped as empty.
+  Nine replies came 36 to 87 s after the robot finished and were taken, which the
+  old 30 s window would have refused. Reply gaps p50 6 s, p90 26 s, max 87 s; the
+  94 s floor was never reached. Still owed: album and artist play by name.
   GIVEN 18:40Z: the phantom is not gone; cause found (301), fix is 303.
 - The standing five (coherence read at 194 stage 4; a read of 4.1; the stare
   after 226/227; the cone's table; the mute after 228's week).
