@@ -89,16 +89,13 @@ before arming" binds the brief, not the announce.
 2. RESTART NOW (decision 122: one restart per landing; the +24 h read and the
    wait behind it are WITHDRAWN): the gated restart publishing 305, 306 and 307,
    its step line naming the commits and the boot's first-minute counts.
-3. 309: why the robot keeps raising the same topic unprompted (Ryan, 23:35Z): a
-   measurement brief, justified by his question; proposal rows against agenda
-   idents, one mechanism named, fix options listed; results under 200 lines.
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
 1. 308: the census control bound is a space-stamped `datetime()` (every control
    16% too wide, 942 for 812); `window_cost.py` gains the tier clause. No
    results file beyond the fix's tests (decision 122).
-2. 310: a topic he does not answer cools off (value halved per unanswered
+2. 310 (AMENDED from 309: the agenda repeats, loom arms near-duplicates, the subject is a store key; dedup at the arm, keep the raised mark, match loom's shelf, cool by referent hash): a topic he does not answer cools off (value halved per unanswered
    raise, pressure dropped, decaying back over a day; the same-day rule by
    subject; the inner voice told what it raised today). Reads results 309 first
    if landed. Ryan's design, decision 119. Step 8: curiosity salience half-life
