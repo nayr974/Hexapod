@@ -868,7 +868,17 @@ class Activities:
             self._bump("kept")
             return {"status": "kept", "activity": running}
         if running:
-            await self.stop(row, REASON_EXPIRED, now)
+            #: **THE STOP'S REASON IS `chosen`, NOT `rule expired`, AND THE
+            #: LIVE ROWS OF THE FIRST BOOT ARE WHY.** 05:50:35.084Z stopped
+            #: `watch` with `rule expired` and 05:50:35.085Z started `doze`
+            #: -- one tick, nothing expired: the picker simply preferred
+            #: something else after the damper. `rule expired` means the
+            #: activity's own availability stopped holding (the music window
+            #: closed, the room emptied, the research budget went away), and
+            #: a census counting those would have read every ordinary change
+            #: of activity as his music rule ending. The reason a stop
+            #: carries is the reason it HAPPENED.
+            await self.stop(row, REASON_CHOSEN, now)
             row = self.state()
             r = dataclasses.replace(
                 r, current=None,

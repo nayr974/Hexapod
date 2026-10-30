@@ -790,6 +790,36 @@ def test_the_window_closing_stops_the_music_with_its_own_reason(store):
     assert tools.named("roon_volume")[-1]["percent"] == 30
 
 
+def test_a_SWITCH_stops_with_chosen_and_never_with_the_rule_expiring(store):
+    """MUTATION: `REASON_EXPIRED` on the switch branch of `tick` -- which is
+    what the first live boot actually wrote.
+
+    **FROM THE ROBOT'S OWN FIRST MINUTE.** 2026-10-30T05:50:35.084Z stopped
+    `watch` with `rule expired` and 05:50:35.085Z started `doze`: one tick,
+    nothing expired, the picker simply preferred something else once the
+    damper had hold of watching. `rule expired` is the word for the
+    activity's own availability ceasing -- his music window closing, the room
+    emptying -- and a census counting those would have read every ordinary
+    change of activity as his rule ending.
+    """
+    now = IN_WINDOW
+    #: Watching first (nothing else is available), then the ROOM gives dozing
+    #: a bigger want on the next tick while watching is damped.
+    seed_restless(store, now, level=0.0)
+    task = build(store, now, relay=FakeRelay())
+    assert run_tick(task)["activity"] == act.WATCH
+    task.mind.clock = now + 10.0
+    task.mind.rest_depth = lambda: 0.9
+    out = run_tick(task)
+    assert out["status"] == "started" and out["activity"] == act.DOZE
+    stops = ledger_rows(store, act.EVENT_STOP)
+    assert [s["activity"] for s in stops] == [act.WATCH]
+    assert stops[0]["reason"] == act.REASON_CHOSEN
+    #: AND THE OTHER WORD STILL MEANS WHAT IT SAYS: nothing in this exchange
+    #: wrote `rule expired`, which the window-closing arm above does.
+    assert act.REASON_EXPIRED not in [s["reason"] for s in stops]
+
+
 def test_sleep_stops_an_activity_with_the_rest_reason(store):
     """MUTATION: fold rest into `rule expired` (the reasons are a closed set)."""
     now = IN_WINDOW
