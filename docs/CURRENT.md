@@ -213,7 +213,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 348 -> 344 -> 342 -> the two header notes. THE PLANNING
+party once 347 is done. Order: 348 (FULL window to 13:10:57Z) -> 349 -> 344 -> 342 -> the two header notes. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -236,6 +236,10 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
    gx10-1's host key verified; the route key refused `publickey` until gx10-1
    installs it (346's install half, told 2026-10-31 03:39Z); `hostname` over the route is owed
    on gx10-1's DONE. Six corrections to the route doc.
+2b. 349: activating is still running (`wait_on.sh unit` reads `activating` as done, so
+   it waited 0 s on the oneshot nightly; the 345 glob arm asserts the literal `active`
+   and reds every nightly: 2026-10-31 11:07:27Z, sum of exits 6 on 516c944a; plus one
+   read of why the 10-30 nightly failed). After 348, AHEAD OF 344.
 3. 344: music is reached for, not executed (decision 132: music rides restlessness;
    `mind_relief` deliberates and names what to play; his rule is the bounds).
 2. 348: a LIGHT landing survives the clock (`--land` runs `test-clock` over the span's
