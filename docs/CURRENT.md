@@ -139,9 +139,11 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  nothing of gx10-2's yet: 340 is in a FULL window (receipt-gx10-2-1793413394, due
-  02:21:14Z) because the exit-98 text lives in the gate files the classifier names
-  shared infrastructure; it lands after and rides the morning restart with 341's rows.
+  nothing of gx10-2's yet. 340 is GREEN AND UNPUSHED (commit c8de0b79f, tree 11465a3a,
+  handle `wip-340`; receipt sum-of-exits 0 over 5 gates, ended 02:05:01Z): the
+  planning session's docs push at 02:05:33Z read the done-ref as spent and moved
+  origin; the land refused at exit 5; the union route was closed by the
+  personality.md read dependency. Re-receipted in a window gx10-2 holds, after 347.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -187,7 +189,9 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 340 (in its window) -> 347 -> 343 -> 345 -> 344 -> 342.
+party once 347 is done. Order: 347 -> 343 -> 345 -> 344 -> 340 (re-receipt) -> 342. THE PLANNING
+SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
+stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-1 (the last two)
 
@@ -200,16 +204,16 @@ party once 347 is done. Order: 340 (in its window) -> 347 -> 343 -> 345 -> 344 -
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 340: a precheck says what it ran, IN ITS FULL WINDOW (receipt-gx10-2-1793413394,
-   due 02:21:14Z); lands when the window closes green.
-2. 347: the one worker takes the operator's route (the key, `hostname` over SSH to
+1. 347: the one worker takes the operator's route (the key, `hostname` over SSH to
    192.168.88.1, then every gx10-1 operation is one `ssh` from the brief's agent).
-3. 343: music he stopped stays stopped (Ryan's report; a zone not playing on two
+2. 343: music he stopped stays stopped (Ryan's report; a zone not playing on two
    ticks is `stopped by hand` and holds music off until the window closes).
-4. 345: a wait is one command, in fact (`tools/wait_on.sh` blocks up to 590 s on a
+3. 345: a wait is one command, in fact (`tools/wait_on.sh` blocks up to 590 s on a
    ref, a unit, a file or a pid; gates run detached and are waited on with it).
-5. 344: music is reached for, not executed (decision 132: music rides restlessness;
+4. 344: music is reached for, not executed (decision 132: music rides restlessness;
    `mind_relief` deliberates and names what to play; his rule is the bounds).
+5. 340: a precheck says what it ran, RE-RECEIPTED in a window this box holds (the
+   green tree c8de0b79f stands; its receipt was voided by a docs push, see incidents).
 6. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
