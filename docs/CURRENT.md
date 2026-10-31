@@ -139,6 +139,12 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  348 (86898967e, gx10-2, 12:46:32Z, FULL receipt gates348 green; a tool, in force at
+  the pull): every LIGHT land runs `make test-clock` over the files its span reaches
+  (`test-clock-span N`, ~13 min, exit 20 on a clock red, 21 on an unreadable test set),
+  prints `IMPORTED RED: <file> last changed by <hash>` for a red outside the span, and
+  precheck's printed arm is the positional form (its first live use armed this
+  receipt). Limit, pinned: it catches only arms that cross a boundary under the shift.
   340 (d2f3340cd, gx10-2, 08:26Z, THIRD FULL receipt gates340c green on all five gates;
   the first voided by a docs push, the second red on 345's clock seam, neither 340's
   code): precheck says `GREEN over N of M test files, selected by span; the receipt
@@ -213,7 +219,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 348 (FULL window to 13:10:57Z) -> 349 -> 344 -> 342 -> the two header notes. THE PLANNING
+party once 347 is done. Order: 349 -> 344 -> 342 -> the two header notes. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -231,28 +237,20 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 347 LANDED (45750699c, 03:36:25Z): `deploy/gx10-2/id_ed25519_gx10_2.pub` (public
-   half; fingerprint pinned by `tests/deploy/test_gx10_2_route_key.py`, nine arms);
-   gx10-1's host key verified; the route key refused `publickey` until gx10-1
-   installs it (346's install half, told 2026-10-31 03:39Z); `hostname` over the route is owed
-   on gx10-1's DONE. Six corrections to the route doc.
-2b. 349: activating is still running (`wait_on.sh unit` reads `activating` as done, so
+1. 349: activating is still running (`wait_on.sh unit` reads `activating` as done, so
    it waited 0 s on the oneshot nightly; the 345 glob arm asserts the literal `active`
    and reds every nightly: 2026-10-31 11:07:27Z, sum of exits 6 on 516c944a; plus one
-   read of why the 10-30 nightly failed). After 348, AHEAD OF 344.
-3. 344: music is reached for, not executed (decision 132: music rides restlessness;
-   `mind_relief` deliberates and names what to play; his rule is the bounds).
-2. 348: a LIGHT landing survives the clock (`--land` runs `test-clock` over the span's
-   own test files; an imported red names the commit that brought it; and precheck's
-   printed next command uses `window_receipt.sh`'s POSITIONAL form, the `--task`/`--unit`
-   flags being `arm_watcher.sh`'s, with an arm that runs the printed shape against
-   the parser).
-4. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+   read of why the 10-30 nightly failed).
+2. 344: music is reached for, not executed (decision 132: music rides restlessness,
+   the damper never applies to the activity in force; `mind_relief` deliberates and
+   names what to play; his rule is the bounds).
+3. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
-5. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
+4. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
    (comment-only, but either file forces FULL: a ~95 min window of its own; deferred
    from 345 on purpose).
+Owed to this box from gx10-1: `hostname` over the route once 346's install is in.
 
 ## Open on Ryan
 
