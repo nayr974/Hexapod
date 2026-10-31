@@ -7,9 +7,23 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-31 01:17Z)
+## The robot (2026-10-31 17:58Z)
 
-- gx10-1 (Etc/UTC): brain live tree e8d455aa since the 2026-10-31 01:14:51Z restart
+- gx10-1 (Etc/UTC): brain live tree 9dace2ef1 since the 2026-10-31 17:54:09Z restart,
+  THE FIRST DONE BY gx10-2 OVER THE ROUTE (decision 134; quiet gate open on all five
+  clauses at 17:53:52Z; `restart_ordered` rc 0; store socket up in 1.271 s; perception
+  up 17:54:11Z). Child 1617147, bound to 192.168.88.1, 10.0.0.44 and 127.0.0.1 only.
+  First minute WARNING 4, ERROR 1: the error the OUTGOING child's 3 s shutdown budget
+  line (one line, no connection open); the warnings `mind_propose` not registered,
+  the two gaze-stale lines from perception's own restart, and ONE NEW LINE, `boot_probes:
+  engine_boot did not land at boot`, the first of its kind in brain.log; it landed on
+  its first re-attempt at 17:54:14Z, read as a transient. `BRAIN_MIND_ACTIVITIES_MUSIC`
+  present in the child's environ and not 1: MUSIC IS OFF; the reflective enabled-set
+  line reads `relief=on(default)`. Everything in the LIVE list below is published by
+  this restart. `mind_relief` (600 s refractory) and the Glance (1800 s gap) had written
+  no first row by the DONE; gx10-2 reads both at about 18:30Z and flips rows 4.3
+  (mind_relief), 4.4 and 4.5 on the rows, not on the restart.
+- Before that: brain live tree e8d455aa since the 2026-10-31 01:14:51Z restart
   (child 627717; first minute WARNING 5, ERROR 1, the error the OUTGOING child's
   3 s shutdown budget line; three warnings from perception's own restart 1.2 s
   later), publishing `BRAIN_MIND_ACTIVITIES_MUSIC=0` (Ryan's report; set at 01:14:28Z
@@ -138,7 +152,10 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
-- ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+- LIVE SINCE THE 17:54:09Z RESTART (9dace2ef1), every entry below published by it; each
+  was recorded as it landed and the text stands as the record of what it changed.
+  352 (9dace2ef1, gx10-2, landed with the restart, DONE owed): an arrival arms a look;
+  row 4.5's arrival half flips on gx10-2's 18:30Z read.
   351 (c93c147cc, gx10-2, 2026-10-31 15:31Z, LIGHT): a refused `roon_play_music` puts
   nothing in force (`Activities._play_refused`; the state row carries `reason: play
   refused` and the pick, slug and error; ledger `activity.play_refused`; no discharge;
@@ -205,11 +222,6 @@ on Ryan's word (tokens).
   music starts, the next tick prefers undamped watching (1.0 vs 0.508) and stops it
   with a real transport stop, the tick after music's 2.0 takes it back; so it goes
   off and on in the first thirty seconds of every evening. 344 owns the damper.
-  340 is GREEN AND UNPUSHED (commit c8de0b79f, tree 11465a3a,
-  handle `wip-340`; receipt sum-of-exits 0 over 5 gates, ended 02:05:01Z): the
-  planning session's docs push at 02:05:33Z read the done-ref as spent and moved
-  origin; the land refused at exit 5; the union route was closed by the
-  personality.md read dependency. Re-receipted in a window gx10-2 holds, after 347.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -255,44 +267,35 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 352 -> gx10-1's restart and 341's DONE over the route -> the land-vs-nightly check. THE PLANNING
+party once 347 is done. Order: the 18:30Z first-rows read (relief, eyes) -> the land-vs-nightly check -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
-## Queue, gx10-1 (the last one)
+## gx10-1: no session (decision 134; Ryan closing it 2026-10-31)
 
-1. 341: the first live rows of replay, belief and goals (after tonight's nightly
-   window; `read341.timer` 11:50Z; one read; the morning docs push flips rows 13,
-   4.3, 6.1 and 3.5's stale 277 clause).
-2. 346 DONE IN BOTH HALVES. THE ROUTE IS LIVE: `ssh ryan@192.168.88.1 hostname`
-   answered `gx10-1` at 17:18:26Z from gx10-2. The manual is a51f2f0b
-   (`docs/ops/gx10-1-route.md`); the key line was installed from the repo blob,
-   compared against the 02:33Z message as an independent reading, options
-   `from="192.168.88.3",restrict,pty`. Second cause found and fixed: `~/.ssh` was mode
-   775 and sshd under StrictModes ignores authorized_keys there; it is 700 now, and a
-   backup restored at 775 breaks the route with no message (gx10-2 rewrites the
-   manual's section 8 to say so, after its window). gx10-1's session now launches
-   nothing. Ryan asked at 2026-10-31 17:27Z whether he can close it: yes; 341's DONE and the
-   publishing restart pass to gx10-2 over the route (its queue item 2). Owed by it:
-   `hexapod-bootcount.py` to `tools/`.
+Both of its last items are done. 346: the route is live (above). 341 DONE, read by
+gx10-2 from `~/bench-archive/341/read341-output.txt` (ran 11:50:00Z, R341-COMPLETE,
+window 08:45Z to 11:45Z): replay LIVE BUT IDLE (1 `reflective_pass` ever, 2026-10-30
+20:29:16Z, 0 since the arm; `/health` since boot `{refractory: 1, "nothing to work
+on": 51}` of 52 due windows, a finding); belief LIVE AND RUNNING (61 rows, 48 since the
+arm, outcomes `{refractory: 1, ran: 34}`); goals' nightly leg RAN on 2026-10-30
+(`goals.pass` minted 0, active 0, focus false; `/health.mind.goals` is `{enabled: true}`
+only) so it runs and mints nothing; the brain-journal leg read the wrong source (the
+brain logs to brain.log, not the journal). Rows 4.3 (replay, belief), 6.1 and 3.5's 277
+clause carry these. Still owed from the old session's work: `hexapod-bootcount.py` to
+`tools/` (gx10-2's, when a brief touches it).
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 352: an arrival arms a look (342's finding: nothing arms `scene_change` since decision
-   75 and the inner life had no arrival trigger, so only the 30 min gap opened a look;
-   perception's `arrival:*` wake row becomes `TRIGGER_ARRIVAL`, a value edge on its
-   stamp, second in the trigger order, and the Glance follows it; no greeting, no
-   second arbiter of who arrived). Launched 2026-10-31 ~18:00Z.
-2. gx10-1's restart over the route, publishing everything ON ORIGIN NOT IN FORCE since
-   e8d455aa (one restart; the step line names the commit and the first-minute WARNING
-   and ERROR counts; the rows those landings moved flip to LIVE); and 341's DONE from the
-   archive `~/bench-archive/341/` on gx10-1 (the read fired 11:50Z). Both were gx10-1's
-   session's; it is closing on Ryan's word, so they are this box's over the route.
-3. a LIGHT `--land` started near 09:30Z collides with the nightly (the mechanism behind
+1. the first live rows of `mind_relief` and the Glance, read at about 18:30Z (relief
+   behind its 600 s refractory, eyes behind the 1800 s gap): the live Tier B's answer
+   against `relief.SCHEMA`, a real frame and its description; rows 4.3 (mind_relief),
+   4.4 and 4.5 move to LIVE on those rows, with 352's arrival half. 352's DONE owed.
+2. a LIGHT `--land` started near 09:30Z collides with the nightly (the mechanism behind
    the 10-25 and 10-30 red nightlies: a worker's land and the nightly ran full suites
    together and each voided the other's census arm); `arm_watcher.sh` refuses a FULL
    window containing the timer, `--land` has no such check; one line.
-4. two false header claims, FULL, folded into the next shared-infrastructure brief rather
+3. two false header claims, FULL, folded into the next shared-infrastructure brief rather
    than a window of their own: `four_gates.sh:8-12` says `window_receipt.sh` passes
    `--force-window` (it refuses it at 458-468); `window_receipt.sh` cites
    `four_gates.sh:154-155` (now 177).
@@ -320,9 +323,9 @@ that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564
   is yours to answer in that session.
 - HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF since the 01:14:51Z restart
   (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fixes are
-  343, 344 and 351 (all on origin, not in force until gx10-1's restart). Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
-  restlessness and a Tier B deliberation chooses it and what to play. The knob goes
-  back on by your word once 343 and 344 are live.
+  343, 344 and 351, ALL LIVE since the 17:54:09Z restart. Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
+  restlessness and a Tier B deliberation chooses it and what to play. 343 and 344 ARE LIVE; the knob goes back on by your word (one line by gx10-2 over the route),
+  after the 18:30Z read of the first `mind_relief` row.
 - DECISION 133 (2026-10-31 01:49Z): the token follow-up. 10-30 on all three sessions:
   14,048 API calls and 3.72 billion cached-context tokens (me 528 and 91M, down
   from 117M on the 300k compaction cap; gx10-1 7,342 and 2,030M, up from 841M;
