@@ -1724,7 +1724,9 @@ class MindLoop:
             "reflective": self._reflective_health(),
             #: BRIEF 342: the eyes' knob, state and counters, off the running
             #: child.
-            "inner_life": {"eyes": self._eyes_health()},
+            #: BRIEF 352: passes by trigger, `arrival` among them.
+            "inner_life": {"eyes": self._eyes_health(),
+                           "triggers": self._trigger_health()},
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
@@ -1733,6 +1735,11 @@ class MindLoop:
         from .inner_life import eyes_health
 
         return eyes_health(self)
+
+    def _trigger_health(self) -> dict[str, int]:
+        from .inner_life import trigger_health
+
+        return trigger_health(self)
 
     def _drives_health(self) -> dict[str, Any]:
         """`/health.mind.drives`: the growth need's two counts and its stamp.

@@ -236,8 +236,9 @@ def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it():
     carry the spelling and a census of past passes needs it -- so this asserts
     the two things separately: the name exists, and it is not in the set.
     """
-    assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_EXPECTATION,
-                           il.TRIGGER_BRIEFING, il.TRIGGER_QUIET)
+    assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_ARRIVAL,
+                           il.TRIGGER_EXPECTATION, il.TRIGGER_BRIEFING,
+                           il.TRIGGER_QUIET)  # brief 352 added arrival
     assert il.TRIGGER_SCENE == "scene_change", "the spelling is kept for the census"
     assert il.TRIGGER_SCENE not in il.TRIGGERS
 

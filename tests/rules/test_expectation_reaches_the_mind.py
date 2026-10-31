@@ -205,8 +205,11 @@ def test_THE_TRIGGER_SET_GAINS_EXPECTATION_AND_IT_RANKS_UNDER_THE_ROOM(store):
     What just happened in the room outranks what the robot read off its own
     tables, which outranks the briefing's outside world.
     """
-    assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_EXPECTATION,
-                           il.TRIGGER_BRIEFING, il.TRIGGER_QUIET)
+    #: Brief 352 put `arrival` between the room's ended conversation and
+    #: expectation; expectation's place relative to the rest is unchanged.
+    assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_ARRIVAL,
+                           il.TRIGGER_EXPECTATION, il.TRIGGER_BRIEFING,
+                           il.TRIGGER_QUIET)
     assert il.TRIGGER_EXPECTATION == "expectation"
 
     now = seed_ripe_deviation(store)

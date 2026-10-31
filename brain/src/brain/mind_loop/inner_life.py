@@ -123,6 +123,15 @@ TRIGGER_QUIET = "quiet_pressure"
 #: cursor keys for one kind of thinking, with no question either could answer
 #: that this one cannot (the pass's row carries which reading was set).
 TRIGGER_EXPECTATION = "expectation"
+#: **BRIEF 352: AN ARRIVAL, THE EVENT 4.5 NAMES.** Armed by the newest
+#: `arrival:*` `wake` row in the ledger -- perception's own re-greet rule
+#: (`perception/people.py:_maybe_arrival_wake`) decided it, and this faculty
+#: RIDES that decision and never re-arbitrates it: no roster lookup, no
+#: second "is this really an arrival" clause. The greeting is
+#: `mind_presence`'s (`presence.py`, under its own cursor
+#: `state.mind.presence_wakes`); a pass on this trigger thinks and looks, and
+#: does not greet, speak, propose, or write a `wake` or `turns` row of its own.
+TRIGGER_ARRIVAL = "arrival"
 #: **THE CAP'S OWN NAME, BECAUSE IT WAS BORROWING THE QUIET TRIGGER'S** (197).
 #: `_cap_cleared` filed its row as `Trigger(TRIGGER_QUIET, "the cap cleared")`,
 #: so the trigger-by-why cross-tab was 1:1 over all 33 rows --
@@ -185,7 +194,15 @@ TRIGGER_SCENE = "scene_change"
 #: the briefing, which is the outside world arriving on a feed. It does not
 #: outrank a conversation that just ended, because that is a thing that
 #: happened WITH somebody and this is a thing the robot noticed by itself.
-TRIGGERS = (TRIGGER_ENDED, TRIGGER_EXPECTATION, TRIGGER_BRIEFING, TRIGGER_QUIET)
+#:
+#: **BRIEF 352 PUTS ARRIVAL SECOND**, between the conversation that ended and
+#: expectation, and the same sentence places it. Somebody coming in is a thing
+#: that happened in THIS room WITH somebody, so it outranks a deviation the
+#: robot noticed by itself; it does not outrank a conversation that just
+#: ended, which is a thing that happened with somebody AND has words to think
+#: about. An arrival held behind an ended pass stays armed and fires next.
+TRIGGERS = (TRIGGER_ENDED, TRIGGER_ARRIVAL, TRIGGER_EXPECTATION,
+            TRIGGER_BRIEFING, TRIGGER_QUIET)
 
 #: How often the tick asks whether a trigger is due. Not a cadence for passes:
 #: six passes an hour is the cap and the triggers are what spend it.
@@ -567,6 +584,16 @@ class Readings:
     #: because an item per deviation is what 2.4 asks of that half.
     rhythm_deviation: Deviation | None = None
     surprise: Surprise | None = None
+    #: **BRIEF 352: THE NEWEST ARRIVAL WAKE**, "" on each when there is none.
+    #: `arrival_ts` is the ledger row's `ts` -- stamped by the STORE at the
+    #: insert (`Store.append` -> `utcnow`, ISO UTC with milliseconds), the one
+    #: writer of that column, so it is compared as a string like
+    #: `briefing_at`. The payload's own `at` is perception's MONOTONIC clock
+    #: and is never read here. `arrival_kind` is the wake's `kind`,
+    #: `arrival:<name>` or `arrival:anon:<pid>` / `arrival:tr:<id>`, carried so
+    #: the pass can say who without a roster lookup.
+    arrival_ts: str = ""
+    arrival_kind: str = ""
 
 
 @dataclass(frozen=True)
@@ -655,6 +682,34 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
     #: ONE `armed` KEY FOR BOTH, so a deviation and a surprise in one tick are
     #: one pass about one thing. The `seen` keys are separate, or a surprise
     #: would spend the deviation's edge and the next deviation would be lost.
+    #: **BRIEF 352: THE ARRIVAL EDGE, A VALUE EDGE ON THE WAKE'S OWN STAMP.**
+    #: Three states and this keeps them apart: a NEW stamp arms (and replaces
+    #: the kind an earlier, still-held arrival armed -- one pass about who is
+    #: here now); the SAME stamp arms nothing, so a spent arrival cannot
+    #: re-fire; and an armed one stays in `armed` through a block or a cap
+    #: until a pass spends it (`_disarm`). `<` and not `!=`, as the briefing:
+    #: one writer formats the stamp and it only moves forward.
+    #:
+    #: A FOURTH STATE, FIRST SIGHT: a trigger cursor that exists and has never
+    #: recorded the key (every cursor written before 352) ADOPTS the newest
+    #: stamp without arming, or the first tick after a publish would think
+    #: about whoever arrived last, however many days ago. Presence adopts the
+    #: present the same way (`presence.newest_id`). A faculty with NO trigger
+    #: cursor at all has no history to be stale against and takes the edge
+    #: from "" like the briefing; the "" is recorded WITHOUT a write of its
+    #: own, so an empty ledger writes nothing and the key rides the cursor's
+    #: next write (after which the cursor is no longer a pre-352 one).
+    if "arrival_ts" not in seen:
+        if any(key in cursor for key in ("levels", "armed", "seen")):
+            seen["arrival_ts"] = r.arrival_ts
+            changed = True
+        else:
+            seen["arrival_ts"] = ""
+    if r.arrival_ts and str(seen.get("arrival_ts") or "") < r.arrival_ts:
+        armed[TRIGGER_ARRIVAL] = r.arrival_kind or True
+        seen["arrival_ts"] = r.arrival_ts
+        changed = True
+
     for key, stamp in (("deviation", _deviation_stamp(r.rhythm_deviation)),
                        ("surprise", _surprise_stamp(r.surprise))):
         if stamp and str(seen.get(key) or "") != stamp:
@@ -662,7 +717,10 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
             seen[key] = stamp
             changed = True
 
-    return ({"levels": levels, "armed": armed, "seen": seen}, changed)
+    #: `**cursor` FIRST (brief 352's finding): the row is shared with
+    #: `note_thought`'s `last_thought`, and a fold that rebuilt it from the
+    #: three trigger keys alone erased the last thought on every arming.
+    return ({**cursor, "levels": levels, "armed": armed, "seen": seen}, changed)
 
 
 def _deviation_stamp(deviation: Deviation | None) -> str:
@@ -704,6 +762,19 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
             "the conversation ended",
             "The conversation just ended. Think about what was said, and "
             "whether any of it is worth returning to later.",
+        )
+    #: BRIEF 352. Who, from the wake's own subject and never a roster lookup;
+    #: the observation is a thought's start and not a greeting, which is
+    #: `mind_presence`'s.
+    if armed.get(TRIGGER_ARRIVAL):
+        kind = armed[TRIGGER_ARRIVAL]
+        who = arrival_who(kind if isinstance(kind, str) else "")
+        return Trigger(
+            TRIGGER_ARRIVAL,
+            f"{who} arrived",
+            f"{who[:1].upper()}{who[1:]} just came into the room. Greeting "
+            "them is not this thought's to do. Think about what you notice, "
+            "and whether any of it is worth returning to later.",
         )
     #: No `TRIGGER_SCENE` branch: nothing arms it (RYAN-DECISIONS 75). A stale
     #: cursor from before the disabling can still CARRY `armed[scene_change]`
@@ -826,6 +897,7 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
     drives = _state(store, "mind.drives", prefixed=True) or {}
     levels = dict(drives.get("levels") or {})
     summary = _state(store, "briefing.summary") or {}
+    arrival_ts, arrival_kind = _newest_arrival(store)
     return Readings(
         scene_ended=bool(conversation.get("ended")),
         scene_ts=str(scene.get("ts") or ""),
@@ -839,7 +911,51 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
         since_his_turn_s=since_his_turn_s(store, now=now),
         rhythm_deviation=_newest_deviation(store) if expectation else None,
         surprise=_fresh_surprise(store, now) if expectation else None,
+        arrival_ts=arrival_ts,
+        arrival_kind=arrival_kind,
     )
+
+
+def _newest_arrival(store: Any) -> tuple[str, str]:
+    """`(ts, kind)` of the newest `arrival:*` wake row, or `("", "")`. ONE query.
+
+    The row is perception's (`LedgerWakeSink`, `source = "perception"`,
+    `event = "wake"`), found through the `ledger_source_event_id` index and
+    filtered to the arrival kinds by `presence.arrival_subject`'s own prefix.
+    Newest by ID, which only goes up; the `ts` returned is the one the edge
+    compares.
+    """
+    try:
+        found = store._conn.execute(
+            "SELECT ts, json_extract(json, '$.kind') FROM ledger WHERE source = ? "
+            "AND json_extract(json, '$.event') = ? "
+            "AND json_extract(json, '$.kind') LIKE 'arrival:%' "
+            "ORDER BY id DESC LIMIT 1",
+            ("perception", "wake"),
+        ).fetchone()
+    except Exception:  # noqa: BLE001 - an unreadable ledger is not a trigger
+        log.warning("inner_life: the arrival wake could not be read", exc_info=True)
+        return "", ""
+    if not found or not found[0] or not found[1]:
+        return "", ""
+    return str(found[0]), str(found[1])
+
+
+def arrival_who(kind: str) -> str:
+    """Who an arrival wake is about, IN THE WAKE'S OWN WORDS: the name when
+    `arrival:<name>` carries one, "someone" for every other subject.
+
+    The name test is `presence.vocabulary`'s, imported (`NAME_RE`, and its
+    "none" refusal), so a subject the greeting would not speak is a subject
+    this faculty does not name either -- and a roster key (`anon:7`,
+    `tr:df0a8a`) never reaches the model's text.
+    """
+    from .presence import NAME_RE, arrival_subject
+
+    subject = arrival_subject(kind)
+    if not subject or subject.lower() == "none" or not NAME_RE.fullmatch(subject):
+        return "someone"
+    return subject
 
 
 def _newest_deviation(store: Any) -> Deviation | None:
@@ -1423,12 +1539,13 @@ def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool
 EYES_STATE = "mind.inner_life.eyes"
 EYES_TIER = "b"
 EYES_HEADER = "What you see now:"
-#: The triggers that look whatever the gap. `TRIGGER_SCENE` is the brief's
-#: event; NOTHING ARMS IT since RYAN-DECISIONS 75 (see its own comment), and
-#: the inner life has no arrival trigger of its own, so on today's robot the
-#: look is opened by the gap alone. It is named here so the day the scene
-#: trigger returns on SEV novelty the look follows it with no second edit.
-EYES_EVENT_TRIGGERS = (TRIGGER_SCENE,)
+#: The triggers that look whatever the gap. `TRIGGER_SCENE` is 342's event;
+#: NOTHING ARMS IT since RYAN-DECISIONS 75 (see its own comment), and it is
+#: named so the day it returns on SEV novelty the look follows with no second
+#: edit. `TRIGGER_ARRIVAL` (brief 352) is the one that arms today: somebody
+#: came in, so the pass looks whatever the gap, under the same cap and the
+#: same habituation.
+EYES_EVENT_TRIGGERS = (TRIGGER_SCENE, TRIGGER_ARRIVAL)
 EYES_MIN_GAP_S = 1800.0
 EYES_CAP_PER_DAY = 12
 #: Why a pass did NOT look. Four reasons and none of them is "blind": a pass
@@ -1550,6 +1667,14 @@ def eyes_health(mind: Any) -> dict[str, Any]:
     }
 
 
+def trigger_health(mind: Any) -> dict[str, int]:
+    """`/health.mind.inner_life.triggers`: passes taken by trigger, this
+    process. Every fireable trigger is a key (brief 352 added `arrival`)."""
+    faculty = getattr(mind, "inner_life", None)
+    counts = dict(getattr(faculty, "trigger_counts", None) or {})
+    return {kind: int(counts.get(kind, 0)) for kind in TRIGGERS}
+
+
 # ----------------------------------------------------------------- the pass
 
 
@@ -1567,6 +1692,10 @@ class InnerLife:
         #: made no call and is therefore NOT in `looks` and NOT blind.
         self.eyes_counts: dict[str, int] = {
             "looks": 0, "habituated": 0, "blind": 0, "refused": 0}
+        #: BRIEF 352: passes taken, by trigger, for
+        #: `/health.mind.inner_life.triggers`. Keyed by `TRIGGERS` so every
+        #: fireable trigger reads 0 rather than absent.
+        self.trigger_counts: dict[str, int] = {kind: 0 for kind in TRIGGERS}
 
     async def run(self) -> dict[str, Any]:
         """One tick: ARM, and nothing else. **TASK 202 step 2.**
@@ -1627,6 +1756,7 @@ class InnerLife:
         import asyncio
 
         max_calls, timeout_s = self._budget(research)
+        self.trigger_counts[trigger.kind] = self.trigger_counts.get(trigger.kind, 0) + 1
         #: BRIEF 342: THE LOOK, taken BEFORE the turn is built because its
         #: text goes into the turn's frame. `_glance` never raises; a pass
         #: outside the gate gets `None` and its frame says nothing of the
@@ -2276,6 +2406,9 @@ __all__ = [
     "STATE",
     "TRIGGERS",
     "TRIGGER_EXPECTATION",
+    "TRIGGER_ARRIVAL",
+    "arrival_who",
+    "trigger_health",
     "EYES_STATE",
     "camera_describe",
     "eyes_gist",

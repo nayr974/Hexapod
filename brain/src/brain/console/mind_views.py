@@ -825,6 +825,8 @@ def _trigger_words() -> dict[str, str]:
         #: console line that guessed between them from the trigger spelling
         #: alone would be naming a distinction the row does not carry.
         _iv.TRIGGER_EXPECTATION: "the day went differently than expected",
+        #: BRIEF 352: perception's arrival wake; the row's `why` says who.
+        _iv.TRIGGER_ARRIVAL: "somebody arrived",
         #: DISABLED since RYAN-DECISIONS 75 and kept because the HISTORY
         #: carries it: 50 of the 76 passes on gx10-1 (2026-10-16) were armed
         #: by it, and they are the ones his conversation view will show most
