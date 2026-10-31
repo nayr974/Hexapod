@@ -199,7 +199,8 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 345 -> 344 -> 340 (re-receipt) -> 342, 347 when Ryan clears the key. THE PLANNING
+party once 347 is done. Order: 345 (the condition that voided 340) -> 340 (fresh FULL receipt, ~95 min,
+nobody pushes into it) -> 344 -> 342. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -217,11 +218,11 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 347: HELD FOR RYAN (2026-10-31 02:12Z): gx10-2's permission classifier refused the agent
-   that would make the key (Unauthorized Persistence); not routed around; Ryan
-   answers it in gx10-2's own session (decision 115) or makes the key himself.
-   343 runs meanwhile. The brief as written: the one worker takes the operator's route (the key, `hostname` over SSH to
-   192.168.88.1, then every gx10-1 operation is one `ssh` from the brief's agent).
+1. 347 LANDED (45750699c, 03:36:25Z): `deploy/gx10-2/id_ed25519_gx10_2.pub` (public
+   half; fingerprint pinned by `tests/deploy/test_gx10_2_route_key.py`, nine arms);
+   gx10-1's host key verified; the route key refused `publickey` until gx10-1
+   installs it (346's install half, told 2026-10-31 03:39Z); `hostname` over the route is owed
+   on gx10-1's DONE. Six corrections to the route doc.
 2. 345: a wait is one command, in fact (`tools/wait_on.sh` blocks up to 590 s on a
    ref, a unit, a file or a pid; gates run detached and are waited on with it).
 3. 344: music is reached for, not executed (decision 132: music rides restlessness;
@@ -234,12 +235,6 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Open on Ryan
 
-- THE SSH KEY (2026-10-31 02:12Z): gx10-2's session refused to generate the key that gives it
-  standing access to gx10-1, and rightly treats my relay as no grant. The step is
-  yours, in gx10-2's own session: approve the 347 agent there, or make the ed25519
-  keypair yourself and commit the public half as `deploy/gx10-2/id_ed25519_gx10_2.pub`.
-  Until then gx10-2 is one developer with no route, gx10-1 keeps publishing, and 346
-  writes its manual half only.
 - CLAUDE.md's first paragraph (three sessions, a box per worker) is stale by your
   decision 134 and frozen until 2026-11-29; amending that one paragraph early is
   yours to say. The route itself needs nothing from your hand: gx10-2 makes the key,
