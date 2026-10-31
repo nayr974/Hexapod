@@ -34,6 +34,25 @@
 #       named. A docs-only move of origin is rebased and retried inside the tool
 #       instead of being handed back as exit 8.
 #
+# **A CALLER WHO MUST WAIT ON THIS TOOL RUNS IT DETACHED, AND THE WAIT IS ONE
+# COMMAND (345).** `--land` runs a lint and a full test; `--push-docs-union`
+# runs a union lint; the routes that wait on a peer's green wait up to nine
+# minutes. All of those outlast the ten-minute cap on the tool call that
+# carries them, and a wait its harness kills reports NOTHING. The 10-30 token
+# audit is what that cost: 14,048 API calls and 3.72 billion cached-context
+# tokens across the three sessions, up from 10,458 and 2.2 billion the day
+# decision 117 went in, the four largest agents declaring that the large
+# majority of their calls were one-line waits. So:
+#
+#   systemd-run --user --unit=land-<tree8> --collect \
+#     -p WorkingDirectory=<repo> <repo>/tools/push_gate.sh --land
+#   tools/wait_on.sh unit land-<tree8>.service --max 590
+#
+# `make precheck`'s own green verdict prints that pair with this tree's unit
+# name already in it, for the receipt the classifier predicts. Exit 3 from the
+# wait is not a failure: it is the ceiling of one blocking command, so a long
+# run is a handful of these rather than hundreds of polls.
+#
 #   tools/push_gate.sh --hold-from "<tree> <mode> <due ISO> [<window ref>] [<owns>...]"   (209; 251; 312)
 #   tools/push_gate.sh --hold-line "<tree> <due ISO> [<window ref>] [<owns>...]"          (280 step 1; 312)
 #       the line the ARMING box sends, printed from the one place the release
@@ -1371,6 +1390,98 @@ takes_report() {
   done
 }
 
+#: ============ 345: A GREEN THAT HAS NOT PUSHED YET IS WAITED ON, NOT WALKED
+#: THROUGH -- 337'S OTHER HALF, IN THE ONE READER ALL THREE ROUTES SHARE.
+#:
+#: **MEASURED, 2026-10-31T02:05:33Z: A DOCS PUSH WALKED THROUGH 340'S GREEN
+#: DONE-REF 32 SECONDS AFTER ITS RECEIPT ENDED AND VOIDED 94 MINUTES OF
+#: GATES.** The gate was not blind. `do_push_docs` called `assert_no_take
+#: --push-docs`, the ref reached the `SPENT)` arm below, and THE RULE THERE
+#: TOLD THE ROUTE TO PASS -- and to delete the marker on its way through, so
+#: the other box's next read of origin could not even tell what had happened.
+#:
+#: 312 made a done-ref SPENT at every instant and that closed four stalls, on
+#: an argument about COST: a finished receipt cannot be retaken for nothing, so
+#: a yield rule about cost does not apply to it. What that argument missed is
+#: the other cost. A green that has not pushed is still worth 58 to 95 minutes,
+#: and ANYTHING that moves origin inside that gap voids it -- a DOCS commit as
+#: surely as a code one, because the receipt certifies a TREE and a rebase onto
+#: the new origin produces a different tree. The 02:05:33Z push was docs-only
+#: and it cost 94 minutes all the same.
+#:
+#: So the SPENT arm learns the one thing `holders` has known since 337: under
+#: the atomic swap a done ref still at origin means **a green whose push HAS
+#: NOT BEGUN**. Inside its due it is a WAIT. Past its due it is abandoned and
+#: swept exactly as 312 left it, which is why none of those four stalls comes
+#: back and why nothing has to be released by hand.
+#:
+#: **THE EXEMPTION IS NARROWLY THE PUSHER'S OWN DONE-REF UNDER THE SWAP**, and
+#: `--push-docs` is NOT under the swap: it moves origin while taking nothing,
+#: so for it a done ref of its own box is not "the publish it was taken for"
+#: -- which is precisely the route that did the damage. The two routes that
+#: take a lock keep the exemption they have had since 337, in the arm below.
+#:
+#: **AND THE WAIT IS BOUNDED, BECAUSE ONE BLOCKING COMMAND IS BOUNDED.** This
+#: brief's own measurement (see `tools/wait_on.sh`): the tool call that carries
+#: a wait is capped at ten minutes, and a wait killed by its harness reports
+#: NOTHING. A done ref's due can be 45 minutes out, so this route waits up to
+#: nine minutes and then refuses at 19 NAMING THE REF AND ITS DUE -- the one
+#: text the other box can act on, and the same code and the same remedy
+#: `--land` has used since 337 (a message, or a re-run after that due).
+PEER_GREEN_WAIT_MAX_S=${PUSH_PEER_WAIT_MAX_S:-540}
+
+peer_green_wait() {
+  local route="$1" ref="$2" due="$3" box="$4" now deadline waited=0 out rc
+  now=$(date -u +%s)
+  deadline=$(( now + PEER_GREEN_WAIT_MAX_S ))
+  say "WAITING  $ref"
+  say "  held by  $box     form DONE (a receipt that finished GREEN)"
+  say "  due      $(take_iso "$due")"
+  say "  why      under 337's swap a done ref still at origin is a green whose push"
+  say "           has NOT begun. This route would move origin under it and void the"
+  say "           tree it certified -- 94 minutes at 02:05:33Z on 2026-10-31, to a"
+  say "           docs push that walked through this exact arm."
+  say "  waiting  up to ${PEER_GREEN_WAIT_MAX_S}s, polling every ${LAND_POLL_S}s, and then refusing at 19:"
+  say "           one blocking command is capped at ten minutes and a wait its harness"
+  say "           kills reports nothing."
+  say "  the tiebreak is a MESSAGE between the boxes: 'the push that unblocks the most"
+  say "  held work goes first' is the negotiated override."
+  while :; do
+    now=$(date -u +%s)
+    #: **THE DUE IS CHECKED FIRST, SO THE PERMISSIVE SIDE WINS A TIE.** Past
+    #: its due the green is ABANDONED: the expiry is in the ref's name and this
+    #: read parses it, so no hand ever has to clear it (312's repair, kept).
+    if [ "$now" -ge "$due" ]; then
+      say "ABANDONED after ${waited}s -- $ref reached its own due $(take_iso "$due")"
+      say "  with no push, so it holds nothing now and this route proceeds."
+      return 0
+    fi
+    #: GONE means the push it was taken for WENT: the swap released it and took
+    #: a lock, and that lock is a LIVE row this loop's next pass refuses on.
+    out=$(git -C "$REPO" ls-remote origin "$ref" 2>/dev/null)
+    rc=$?
+    if [ "$rc" -eq 0 ] && [ -z "$out" ]; then
+      say "CLEARED  after ${waited}s -- $ref is GONE from origin: the push it was"
+      say "  taken for has begun (337's swap), and this route proceeds."
+      return 0
+    fi
+    if [ "$now" -ge "$deadline" ]; then
+      say "REFUSING (exit 19): a green receipt of $box is STILL unpushed at origin."
+      say "  ref      $ref"
+      say "  held by  $box   form DONE"
+      say "  due      $(take_iso "$due")  (waited ${waited}s, the ${PEER_GREEN_WAIT_MAX_S}s ceiling of one"
+      say "           blocking command; its due is still ahead)"
+      say "  route    $route -- nothing was taken, armed, announced or pushed."
+      say "  Send the message: the ref and its due above are what the other box needs"
+      say "  to release it or to say it is pushing. Or re-run after that due, when"
+      say "  this read calls it abandoned by itself."
+      exit 19
+    fi
+    sleep "$LAND_POLL_S"
+    waited=$((waited + LAND_POLL_S))
+  done
+}
+
 #: Refuse when ANOTHER box holds origin. `$CROSS_HOLD` overrides this too, with the
 #: same recorded crossing: one override for one family of refusal, because two flags
 #: for "I know, do it anyway" is how one of them gets used without reading.
@@ -1455,6 +1566,23 @@ assert_no_take() {
                   say "       ref update that takes this push's lock (337), and there is"
                   say "       no instant in which this green holds neither marker."
                   continue ;;
+              esac ;;
+          esac
+          #: **345: THE ONE CONDITION, AND IT IS HERE AND NOWHERE ELSE.** Every
+          #: route that reaches this line is about to move origin while a
+          #: GREEN sits at origin unpushed: a peer's on any route, or this
+          #: box's own on `--push-docs`, which has no swap to be the second
+          #: half of. `$CROSS_HOLD` is deliberately NOT consulted here and
+          #: nowhere above it either -- it crosses a LIVE hold, and this is a
+          #: measurement already paid for; an operator who means to spend it
+          #: waits for the due in the ref's own name.
+          case "$_kind" in
+            DONE)
+              case "$expiry" in
+                ""|none|*[!0-9]*) ;;
+                *) if [ "$(date -u +%s)" -lt "$expiry" ]; then
+                     peer_green_wait "$route" "$ref" "$expiry" "$(box_of_ref "$ref")"
+                   fi ;;
               esac ;;
           esac
           say "SPENT  $ref -- a finished receipt holds nothing (there is nothing"

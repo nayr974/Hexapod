@@ -1,0 +1,514 @@
+"""`tools/wait_on.sh` DRIVEN: four kinds, a real bare remote, a transient unit.
+
+Brief 345. **EVERY ARM HERE DRIVES THE BEHAVIOUR AND NOT A VARIABLE**, which is
+this brief's own subject: all three faults it repairs were an instrument that
+answered about the wrong subject -- a waiter about ITSELF, a gate about a spent
+window, a pipeline about `tail` -- and an arm that asserts a flag is set would
+be a fourth instrument of that kind. So the ref is really pushed to a real bare
+remote and really deleted; the unit is a real `systemd-run --user` transient
+that really exits; the pid is a real child that is really reaped; and the two
+SELF-EXCLUSION arms are driven from inside this pytest process, which is the
+one process guaranteed to be in the set a `pgrep -f pytest` would return.
+
+**THE CONTROLS ARE THE PRE-345 BEHAVIOUR, run here rather than described**: a
+`pgrep -f pytest` issued from this same process is asserted to match SOMETHING
+(it matches the searcher), and `systemctl --user list-units <glob>` is asserted
+to contain this process's own unit. Those two lines are why the two stranded
+waiters on gx10-2 tonight can never release, and they are what the tool's
+self-exclusion is measured against.
+"""
+
+from __future__ import annotations
+
+import os
+import pathlib
+import subprocess
+import time
+
+import pytest
+
+REPO = pathlib.Path(__file__).resolve().parents[1]
+SCRIPT = REPO / "tools" / "wait_on.sh"
+ENTRY = REPO / "tools" / "wait_on_entry.py"
+NL = chr(10)
+
+
+def wait_on(*args: str, repo: pathlib.Path | None = None,
+            poll: int = 1) -> subprocess.CompletedProcess:
+    """The script, with its poll shortened by the one documented test seam.
+
+    `WAIT_ON_POLL_S` is the role `PUSH_LAND_POLL_S` plays for the land's
+    boundary wait: the real polls are 60 s (a network read) and 30 s, and a
+    test that paid them is a test nobody runs -- which is how the gate that
+    lived in `/tmp` stayed untested for two days.
+    """
+    env = {**os.environ, "WAIT_ON_POLL_S": str(poll),
+           "WAIT_ON_PUSH_TAKE": str(REPO / "tools" / "push_take.py")}
+    if repo is not None:
+        env["WAIT_ON_REPO"] = str(repo)
+    return subprocess.run(["bash", str(SCRIPT), *args],
+                          capture_output=True, text=True, env=env, timeout=120)
+
+
+def one_line(got: subprocess.CompletedProcess) -> str:
+    """The ONE line the brief asks for, asserted to be exactly one line.
+
+    "its ONE line of output at exit says which, how long it waited and the
+    final state" -- so the count is part of the contract and not a convenience
+    here: a tool whose caller pays 300k-420k of context per read does not get
+    to print progress.
+    """
+    lines = [ln for ln in got.stdout.splitlines() if ln.strip()]
+    assert len(lines) == 1, got.stdout
+    return lines[0]
+
+
+# ----------------------------------------------------------------- the shape
+
+
+def test_345_THE_GRAMMAR_IS_CHECKED_AND_THE_SCRIPT_IS_EXECUTABLE():
+    """`bash -n` is the grammar and not the argv, so every arm below drives it;
+    this one only pins that the file is a program a `systemd-run` can launch."""
+    got = subprocess.run(["bash", "-n", str(SCRIPT)], capture_output=True, text=True)
+    assert got.returncode == 0, got.stderr
+    assert os.access(SCRIPT, os.X_OK), f"{SCRIPT} is not executable"
+    assert os.access(ENTRY, os.X_OK), f"{ENTRY} is not executable"
+
+
+@pytest.mark.parametrize("args,why", [
+    ([], "no kind"),
+    (["sideways", "x"], "an unknown kind"),
+    (["ref"], "a kind with no name"),
+    (["file", "/tmp", "--max"], "--max with no number"),
+    (["file", "/tmp", "--max", "soon"], "--max that is not a number"),
+    (["file", "/tmp", "--forever"], "an unknown flag"),
+])
+def test_345_BAD_ARGUMENTS_EXIT_2_WITH_THE_USAGE(args, why):
+    """2 is REFUSED and is its own event: a caller that cannot tell 2 from 3
+    retries the same argv, and a wait retried is the thousand calls this tool
+    exists to end."""
+    got = wait_on(*args)
+    assert got.returncode == 2, (why, got.stdout, got.stderr)
+    assert "REFUSED" in got.stderr, got.stderr
+    assert "wait_on.sh ref" in got.stderr, ("the usage is not printed", got.stderr)
+
+
+def test_345_THE_EXIT_LINE_NAMES_THE_KIND_THE_SECONDS_AND_THE_STATE(tmp_path):
+    """PINNED, because the line IS the report. An agent that must re-read the
+    subject to find out what happened has paid for the wait twice."""
+    target = tmp_path / "marker"
+    target.write_text("here" + NL)
+
+    got = wait_on("file", str(target))
+
+    assert got.returncode == 0, got.stdout
+    assert one_line(got) == f"wait_on file {target}: DONE after 0s -- exists"
+
+
+# ------------------------------------------------------------------ kind: ref
+
+
+@pytest.fixture()
+def remote(tmp_path):
+    """A real bare `origin` and a clone, so `git ls-remote` is a real read."""
+    bare = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "--bare", "-b", "main", str(bare)],
+                   check=True, capture_output=True)
+    w = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", str(bare), str(w)], check=True,
+                   capture_output=True)
+    for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"),
+                 ("commit.gpgsign", "false")):
+        subprocess.run(["git", "-C", str(w), "config", k, v], check=True,
+                       capture_output=True)
+    (w / "note.md").write_text("one" + NL)
+    subprocess.run(["git", "-C", str(w), "add", "note.md"], check=True,
+                   capture_output=True)
+    subprocess.run(["git", "-C", str(w), "commit", "-q", "-m", "base"],
+                   check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(w), "push", "-q", "origin", "HEAD:main"],
+                   check=True, capture_output=True)
+    return w
+
+
+def push_ref(w: pathlib.Path, ref: str) -> None:
+    subprocess.run(["git", "-C", str(w), "push", "-q", "origin", f"HEAD:{ref}"],
+                   check=True, capture_output=True)
+
+
+def drop_ref(w: pathlib.Path, ref: str) -> None:
+    subprocess.run(["git", "-C", str(w), "push", "-q", "origin", "--delete", ref],
+                   check=True, capture_output=True)
+
+
+def test_345_A_REF_THAT_STANDS_IS_STILL_WAITING_AT_MAX(remote):
+    """3 at `--max`, with the ref's own due time in the line: the caller's next
+    decision is wait again or send a message, and both need the due."""
+    due = int(time.time()) + 3600
+    ref = f"refs/push-take/receipt-boxB-{due}"
+    push_ref(remote, ref)
+
+    got = wait_on("ref", ref, "--max", "2", repo=remote, poll=1)
+
+    assert got.returncode == 3, got.stdout
+    line = one_line(got)
+    assert line.startswith(f"wait_on ref {ref}: STILL-WAITING after 2s -- "), line
+    assert "live until" in line, line
+
+
+def test_345_A_REF_IS_DONE_WITHIN_ONE_POLL_OF_ITS_DELETION(remote):
+    """The brief's words: "returns 0 within one poll of the ref's deletion".
+
+    The ref is deleted by a BACKGROUND hand while the wait is already blocked,
+    so what is measured is the poll and not a read taken before the sleep.
+    """
+    due = int(time.time()) + 3600
+    ref = f"refs/push-take/receipt-boxB-{due}"
+    push_ref(remote, ref)
+
+    import threading
+
+    def release():
+        time.sleep(2)
+        drop_ref(remote, ref)
+
+    hand = threading.Thread(target=release)
+    hand.start()
+    try:
+        got = wait_on("ref", ref, "--max", "30", repo=remote, poll=1)
+    finally:
+        hand.join()
+
+    assert got.returncode == 0, got.stdout
+    line = one_line(got)
+    assert "DONE after" in line and "GONE from origin" in line, line
+    #: WITHIN ONE POLL of the deletion, not merely eventually: the seconds are
+    #: on the line, so the arm reads them.
+    waited = int(line.split("DONE after ")[1].split("s")[0])
+    assert 2 <= waited <= 4, line
+
+
+def test_345_A_REF_WHOSE_NAME_HAS_LAPSED_IS_ALREADY_DONE(remote):
+    """**THE EXPIRY IS IN THE NAME, AND THAT IS WHY NOTHING HAS TO CLEAR IT BY
+    HAND.** Six of the seven stalls of 2026-10-30 were a reader applying the
+    wrong idea of "live" to this namespace; this tool asks its owner,
+    `tools/push_take.py`, and never re-derives the rule."""
+    ref = f"refs/push-take/receipt-boxB-{int(time.time()) - 60}"
+    push_ref(remote, ref)
+
+    got = wait_on("ref", ref, "--max", "2", repo=remote, poll=1)
+
+    assert got.returncode == 0, got.stdout
+    line = one_line(got)
+    assert "DONE after 0s" in line and "LAPSED" in line, line
+    #: AND THE REF IS STILL THERE: a waiter does not delete another box's
+    #: markers (that is the gate's sweep, with its own rules).
+    listed = subprocess.run(["git", "-C", str(remote), "ls-remote", "origin",
+                             "refs/push-take/*"], capture_output=True, text=True)
+    assert ref in listed.stdout, listed.stdout
+
+
+def test_345_A_BARE_NAME_IS_TAKEN_AS_A_TAKE_REF_AND_A_FOREIGN_REF_IS_REFUSED(remote):
+    """The namespace is the tool's, so `receipt-boxB-<due>` is enough; a ref
+    outside it is a REFUSAL and never a wait that cannot end."""
+    due = int(time.time()) - 60
+    push_ref(remote, f"refs/push-take/receipt-boxB-{due}")
+
+    got = wait_on("ref", f"receipt-boxB-{due}", "--max", "2", repo=remote, poll=1)
+    assert got.returncode == 0, got.stdout
+    assert "LAPSED" in one_line(got)
+
+    foreign = wait_on("ref", "refs/heads/main", "--max", "2", repo=remote, poll=1)
+    assert foreign.returncode == 2, foreign.stdout
+    assert "outside refs/push-take/" in foreign.stderr, foreign.stderr
+
+
+# ----------------------------------------------------------------- kind: file
+
+
+def test_345_A_FILE_IS_WAITED_FOR_AND_THEN_FOUND(tmp_path):
+    target = tmp_path / "receipt.txt"
+
+    pre = wait_on("file", str(target), "--max", "2", poll=1)
+    assert pre.returncode == 3, pre.stdout
+    assert one_line(pre).endswith("STILL-WAITING after 2s -- absent"), pre.stdout
+
+    target.write_text("green" + NL)
+    post = wait_on("file", str(target), "--max", "2", poll=1)
+    assert post.returncode == 0, post.stdout
+    assert one_line(post).endswith("DONE after 0s -- exists"), post.stdout
+
+
+# ------------------------------------------------------------------ kind: pid
+
+
+def test_345_A_PID_IS_WAITED_FOR_AND_THEN_GONE():
+    """A real child, waited on by NUMBER. The brief's rule and CLAUDE.md's are
+    the same rule: a process is named by its pid, its port or its unit, never
+    by a pattern -- `pkill -f` and `pkill -x` have each killed something that
+    mattered on this box."""
+    child = subprocess.Popen(["sleep", "30"])
+    try:
+        got = wait_on("pid", str(child.pid), "--max", "2", poll=1)
+        assert got.returncode == 3, got.stdout
+        assert one_line(got).endswith("STILL-WAITING after 2s -- running"), got.stdout
+    finally:
+        child.terminate()
+        child.wait(timeout=10)
+
+    gone = wait_on("pid", str(child.pid), "--max", "2", poll=1)
+    assert gone.returncode == 0, gone.stdout
+    assert one_line(gone).endswith("DONE after 0s -- gone"), gone.stdout
+
+
+def test_345_A_WAIT_ON_THIS_PROCESSS_OWN_TREE_IS_REFUSED_NOT_ENTERED():
+    """**TONIGHT'S SECOND STRANDED WAITER, REPRODUCED AND REFUSED.** One of the
+    two processes still hanging on gx10-2 ran `pgrep -f "make test" | head -1`
+    and then `tail --pid=` on what came back -- which was its OWN shell, whose
+    command line contained the pattern. It is waiting on itself.
+
+    So a pid in this process's own ancestry is exit 2 with the reason, before
+    the first sleep. The pid used is this pytest process's PARENT, read from
+    `/proc`, which is an ancestor of the script by construction.
+    """
+    parent = os.getppid()
+
+    got = wait_on("pid", str(parent), "--max", "2", poll=1)
+
+    assert got.returncode == 2, got.stdout
+    assert "ANCESTOR of this process" in got.stderr, got.stderr
+
+
+def test_345_PYTEST_IS_MATCHED_BY_ENTRY_POINT_AND_THIS_RUN_IS_NOT_ITS_OWN_SUBJECT():
+    """**THE CURE gx10-1 MEASURED, DRIVEN FROM INSIDE THE SUBJECT.**
+
+    This arm runs inside a pytest process. A `pgrep -f pytest` issued from here
+    matches at least this process and the pgrep itself -- the CONTROL below
+    asserts exactly that, so the arm is measuring the fault and not the
+    fixture -- and a waiter built on it (`until ! pgrep -f ...; do sleep; done`)
+    can never release. That is the shape of the two processes stranded on this
+    box tonight.
+
+    `wait_on.sh pid pytest` resolves the ENTRY POINT out of `ps -eo pid=,args=`
+    and excludes this process and every ancestor of it BY PID, so from inside
+    the only pytest run on the box it answers DONE -- the honest answer, since
+    the only pytest it could have found was the one asking.
+    """
+    control = subprocess.run(["pgrep", "-f", "pytest"], capture_output=True, text=True)
+    assert control.returncode == 0 and control.stdout.strip(), (
+        "the control did not match: this arm cannot measure the pgrep fault",
+        control.stdout, control.stderr)
+
+    got = wait_on("pid", "pytest", "--max", "2", poll=1)
+
+    assert got.returncode == 0, got.stdout
+    line = one_line(got)
+    assert "DONE after 0s" in line, line
+    assert "self and ancestors excluded" in line, line
+
+
+def test_345_AN_ENTRY_POINT_IS_A_FIELD_OF_ARGV_AND_NOT_A_SUBSTRING():
+    """`tools/wait_on_entry.py`'s own rule, asked directly: `vim
+    test_pytest.py` and `grep pytest` are not pytest runs, and `pgrep -f`
+    counts all three."""
+    import sys
+
+    sys.path.insert(0, str(REPO / "tools"))
+    import wait_on_entry
+
+    assert wait_on_entry.is_entry("/usr/bin/pytest -q", "pytest")
+    assert wait_on_entry.is_entry("/home/x/.venv/bin/pytest -q -rs", "pytest")
+    assert wait_on_entry.is_entry("python3 -m pytest tests/", "pytest")
+    assert wait_on_entry.is_entry("python3 -mpytest tests/", "pytest")
+    assert not wait_on_entry.is_entry("vim tests/test_pytest.py", "pytest")
+    assert not wait_on_entry.is_entry("grep -r pytest .", "pytest")
+    assert not wait_on_entry.is_entry("bash -c 'until ! pgrep -f pytest; do :; done'",
+                                      "pytest")
+    assert not wait_on_entry.is_entry("", "pytest")
+
+
+def test_345_THE_ANCESTOR_WALK_SURVIVES_A_COMM_WITH_A_SPACE_IN_IT():
+    """`/proc/<pid>/stat`'s comm is parenthesised and may hold a space -- the
+    live `(sd-pam)` on this box is the mild case -- so field 4 is read from the
+    right of the LAST `)`. A `split()[3]` reads the wrong number and the walk
+    then excludes a pid that is not an ancestor, which is a wait that ends
+    early: the opposite failure and just as silent."""
+    import sys
+
+    sys.path.insert(0, str(REPO / "tools"))
+    import wait_on_entry
+
+    mine = wait_on_entry.ancestors(os.getpid())
+    assert os.getpid() in mine
+    assert os.getppid() in mine, mine
+    #: 1 or 0 terminates the chain in every namespace this runs in.
+    assert mine & {1, 0}, mine
+
+
+# ------------------------------------------------------------------ kind: unit
+
+
+def systemd_user_available() -> bool:
+    """Is there a `systemd --user` to ask? A function and NOT a module-level
+    skip: `tools/module_level_skips.py` declares every file `make test` cannot
+    collect, and a column-0 skip here would add this file to that set and so
+    force every later span touching it to a FULL receipt."""
+    got = subprocess.run(["systemctl", "--user", "is-system-running"],
+                         capture_output=True, text=True)
+    return bool(got.stdout.strip())
+
+
+def my_unit() -> str:
+    """This process's own unit, by the one read that can answer it."""
+    try:
+        line = pathlib.Path("/proc/self/cgroup").read_text()
+    except OSError:
+        return ""
+    last = ""
+    for row in line.splitlines():
+        for comp in row.partition("0::")[2].split("/"):
+            if comp.endswith((".service", ".scope")):
+                last = comp
+    return last
+
+
+needs_systemd = pytest.mark.skipif(not systemd_user_available(),
+                                   reason="no systemd --user bus to ask")
+
+
+@pytest.fixture()
+def transient():
+    """A real `systemd-run --user --collect` unit, in the shape CLAUDE.md
+    requires of every detached run, named after this process so no two runs
+    and no live unit can collide."""
+    made = []
+
+    def run(seconds: int) -> str:
+        unit = f"wait-on-test-{os.getpid()}-{len(made)}"
+        got = subprocess.run(
+            ["systemd-run", "--user", f"--unit={unit}", "--collect",
+             "-p", f"WorkingDirectory={os.getcwd()}",
+             "/bin/sleep", str(seconds)],
+            capture_output=True, text=True)
+        assert got.returncode == 0, (got.stdout, got.stderr)
+        made.append(unit)
+        return f"{unit}.service"
+
+    yield run
+    for unit in made:
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.service"],
+                       capture_output=True, text=True)
+
+
+@needs_systemd
+def test_345_A_UNIT_IS_STILL_WAITING_WHILE_IT_RUNS_AND_DONE_WHEN_IT_EXITS(transient):
+    """The brief's own wait: a receipt is run DETACHED and waited on by unit
+    name. Driven on a real transient unit that really exits, because a receipt
+    that `is-active` says is `failed` and one it says is `inactive` are
+    different facts and the caller branches on the word."""
+    unit = transient(3)
+
+    pre = wait_on("unit", unit, "--max", "1", poll=1)
+    assert pre.returncode == 3, pre.stdout
+    assert one_line(pre).endswith("STILL-WAITING after 1s -- active"), pre.stdout
+
+    post = wait_on("unit", unit, "--max", "20", poll=1)
+    assert post.returncode == 0, post.stdout
+    line = one_line(post)
+    state = line.rsplit(" -- ", 1)[1]
+    assert state in ("inactive", "unknown", "failed", "dead"), line
+    waited = int(line.split("DONE after ")[1].split("s")[0])
+    assert waited <= 10, line
+
+
+@needs_systemd
+def test_345_A_WAIT_ON_YOUR_OWN_UNIT_IS_REFUSED_BECAUSE_IT_COULD_NEVER_RELEASE():
+    """**TONIGHT'S FIRST FAULT, EXACTLY.** An agent's first waiter counted live
+    `gates*` units with no self-exclusion, counted ITSELF among them, and could
+    never have released. `/proc/self/cgroup` is the one place a process can
+    learn its own unit, so the tool reads it and refuses at 2 instead of
+    entering a wait with no end."""
+    mine = my_unit()
+    if not mine:
+        pytest.skip("this process is not inside a systemd unit or scope")
+
+    got = wait_on("unit", mine, "--max", "2", poll=1)
+
+    assert got.returncode == 2, got.stdout
+    assert "own unit" in got.stderr and mine in got.stderr, got.stderr
+    assert "/proc/self/cgroup" in got.stderr, got.stderr
+
+
+@needs_systemd
+def test_345_A_GLOB_DROPS_THIS_PROCESSS_OWN_UNIT_BY_NAME(transient):
+    """A glob is a set the caller did not enumerate, and the one unit certain
+    to be in it is the waiter's own when the waiter was itself launched
+    detached. The CONTROL is `systemctl --user list-units` over the same glob,
+    asserted to contain this process's own unit and to call it active: that is
+    the set the pre-345 waiter counted, with itself in it."""
+    mine = my_unit()
+    if not mine:
+        pytest.skip("this process is not inside a systemd unit or scope")
+    glob = mine[:-1] + "*"
+
+    control = subprocess.run(
+        ["systemctl", "--user", "list-units", "--all", "--plain", "--no-legend",
+         "--no-pager", glob], capture_output=True, text=True)
+    rows = [r.split() for r in control.stdout.splitlines() if r.split()]
+    assert any(r[0] == mine and "active" in r for r in rows), (
+        "the control did not find this process's own unit active under the glob,"
+        " so this arm is measuring the fixture", control.stdout)
+
+    got = wait_on("unit", glob, "--max", "2", poll=1)
+
+    assert got.returncode == 0, got.stdout
+    line = one_line(got)
+    assert "no active unit matches" in line, line
+    assert f"self {mine} excluded by name" in line, line
+
+
+@needs_systemd
+def test_345_A_GLOB_STILL_WAITS_ON_A_UNIT_THAT_IS_NOT_THIS_ONE(transient):
+    """The self-exclusion drops ONE name and not the question: a peer's unit
+    under the same glob is still a wait, or the cure would be a tool that
+    always says done."""
+    unit = transient(30)
+
+    got = wait_on("unit", f"wait-on-test-{os.getpid()}-*", "--max", "1", poll=1)
+
+    assert got.returncode == 3, got.stdout
+    line = one_line(got)
+    assert "STILL-WAITING after 1s -- active: " in line, line
+    assert unit in line, line
+
+
+# ------------------------------------------------ the convention it is part of
+
+
+def test_345_THE_DETACHED_FORM_AND_THE_WAIT_ARE_DOCUMENTED_TOGETHER():
+    """A tool whose callers do not know it exists is the rule that was written
+    and did not happen. The header carries the `systemd-run --user` form
+    CLAUDE.md requires and the `wait_on.sh unit` line that follows it, so the
+    two halves of one wait are never read apart."""
+    text = SCRIPT.read_text()
+    assert "systemd-run --user --unit=" in text, text[:200]
+    assert "WorkingDirectory=" in text
+    assert "tools/wait_on.sh unit" in text
+    #: AND THE CAUSE IS NAMED WITH ITS MEASUREMENT, because the brief asks the
+    #: tool to fit the measured cause and not a guess about it -- and the first
+    #: guess available (a blocked foreground `sleep`) was FALSE on this box:
+    #: sleeps of 20 to 240 seconds appear in that transcript and ran.
+    assert "MEASURED IN THE gx10-2 PARENT'S OWN TRANSCRIPT" in text
+    assert "capped at TEN MINUTES" in text
+    assert "22,266 Bash calls" in text
+
+
+def test_345_NO_BOX_PATH_IS_SPELLED_AND_THE_TREE_IS_DERIVED():
+    """The two boxes do not spell their checkouts the same way; the denominator
+    is asserted so an absent `/home/` proves something."""
+    text = SCRIPT.read_text()
+    code = NL.join(ln for ln in text.splitlines()
+                   if not ln.lstrip().startswith("#"))
+    assert "WAIT_ON_REPO" in code
+    assert "BASH_SOURCE" in code
+    assert "/home/" not in code, [ln for ln in code.splitlines() if "/home/" in ln]

@@ -262,9 +262,41 @@ PYISP
   #: there. A non-empty file set that collects ZERO tests is UNREADABLE, not
   #: green -- a selection that collects nothing certifies nothing.
   mapfile -t FILES < "$SEL"
-  COLLECTED=$("$UV" run pytest -o addopts= --import-mode=importlib \
+  #: **345: THE COLLECTOR'S EXIT IS READ ON ITS OWN LINE, AND IT USED TO BE
+  #: READ NOWHERE.** This was one command substitution -- `"$UV" run pytest
+  #: --collect-only ... | tail -3 | grep -oE ... | head -1` -- and the only
+  #: thing anybody asked of it was whether what came out the far end was
+  #: EMPTY. `set -o pipefail` at the top of this file cannot help that: a
+  #: pipeline's status is swallowed by the substitution, and a status nobody
+  #: reads is not a status. So a `--collect-only` that printed a summary line
+  #: and then CRASHED left `$COLLECTED` non-empty and this script went on to
+  #: certify the tree -- a marker four gate scripts refuse to arm without.
+  #:
+  #: It is the third instance of one family on 2026-10-30: `make test` piped
+  #: through `tail` read as exit 0 (19 of the 20 retained lines were the replay
+  #: set), and `union_check.py` twice, printing `VERDICT: 0` over a real exit
+  #: of 4. CLAUDE.md already says "never pipe a command whose exit gates an
+  #: action"; this is that line enforced where it was being broken.
+  #:
+  #: The RUN two gates down always had this shape (`TEST_RC=$?` on its own
+  #: line). The collection did not, because its output was being parsed rather
+  #: than judged -- and a parse is not a substitute for an exit.
+  COLLECT_OUT=$("$UV" run pytest -o addopts= --import-mode=importlib \
       -p no:cacheprovider -q --collect-only \
-      -m "not live and not replay" "${FILES[@]}" 2>&1 | tail -3 \
+      -m "not live and not replay" "${FILES[@]}" 2>&1)
+  COLLECT_RC=$?
+  if [ "$COLLECT_RC" != 0 ]; then
+    echo "REFUSING (exit 2): the collection itself exited $COLLECT_RC. A count parsed" >&2
+    echo "  out of a failed collector is a number it happened to print, not a" >&2
+    echo "  population -- and the pipe this used to run through would have reported" >&2
+    echo "  \`tail\`'s 0. NO MARKER WRITTEN. Its last lines:" >&2
+    printf '%s\n' "$COLLECT_OUT" | tail -5 | sed 's/^/    collect /' >&2
+    exit 2
+  fi
+  #: AND THE PARSE IS STILL A PARSE, over output whose producer is now known to
+  #: have succeeded. No exit is read from this pipeline, which is why it may be
+  #: one.
+  COLLECTED=$(printf '%s\n' "$COLLECT_OUT" | tail -3 \
       | grep -oE '[0-9]+ (test|tests) collected' | head -1)
   if [ -z "$COLLECTED" ]; then
     echo "REFUSING (exit 2): $NSEL file(s) were selected and pytest reported NO" >&2
@@ -306,6 +338,61 @@ mkdir -p "$REPO/.precheck" || {
 } > "$REPO/.precheck/$TREE"
 NMARK=$(find "$REPO/.precheck" -maxdepth 1 -type f -printf 'x\n' 2>/dev/null | grep -c .)
 echo "PRECHECK GREEN tree $TREE -- certified in $REPO/.precheck/$TREE"
+
+#: ---- 345: THE VERDICT LINE PRINTS THE EXACT WAIT FOR THE RECEIPT IT PREDICTS
+#:
+#: **DECISION 117 WAS WRITTEN AND WAS NOT HAPPENING**, and the 10-30 audit is
+#: the measurement: 14,048 API calls and 3.72 billion cached-context tokens
+#: across the three sessions, up from 10,458 and 2.2 billion the day the rule
+#: went in, with the four largest agents declaring in their own DONEs that the
+#: large majority of their calls were one-line waits. A rule with no call site
+#: is advice. This is the call site: the operator is standing HERE, green, with
+#: a receipt next, and the two commands that make that receipt one wait are
+#: printed with THIS TREE'S OWN unit name in them.
+#:
+#: **THE MODE IS THE CLASSIFIER'S** (`receipt_mode.py`: "a mode a caller passes
+#: is a mode a caller gets wrong at 2 a.m."), and this script does not branch
+#: on it for anything but which command to print. UNREADABLE is said out loud
+#: and is NOT a silent omission or a default to LIGHT: a blind instrument means
+#: ABSENT. The marker above is the certificate and is already written, so
+#: nothing below can turn this green into a refusal.
+#: `$PUSH_RECEIPT_MODE` NAMES WHICH TOOL ANSWERS AND NEVER WHAT IT ANSWERS --
+#: the same seam, by the same name, that `tools/push_gate.sh --land` reads, so
+#: the pre-check and the lander cannot be pointed at two different classifiers.
+PRED_TOOL=${PUSH_RECEIPT_MODE:-$REPO/tools/receipt_mode.py}
+PRED_OUT=$(PYTHONPATH= python3 -B "$PRED_TOOL" --repo "$REPO" 2>&1)
+PRED_RC=$?
+case "$PRED_RC" in
+  0) PRED=LIGHT ;;
+  1) PRED=FULL ;;
+  *) PRED=UNREADABLE ;;
+esac
+#: THE UNIT CARRIES THE TREE so two trees cannot collide on one name --
+#: `systemd-run --collect` refuses the second, and a wait on the first box's
+#: unit name would then be a wait on somebody else's run.
+PRED_UNIT=${TREE:0:8}
+if [ "$PRED" = UNREADABLE ]; then
+  echo "precheck: receipt UNREADABLE -- $PRED_TOOL exited $PRED_RC, so"
+  echo "  this run cannot say which receipt the span needs and will not guess at the"
+  echo "  cheap one. Ask it yourself:  python3 tools/receipt_mode.py --verbose"
+  printf '%s\n' "$PRED_OUT" | sed 's/^/    classifier /'
+elif [ "$PRED" = LIGHT ]; then
+  echo "precheck: receipt LIGHT -- the land runs lint and one test itself (decision"
+  echo "  122), which is still minutes. Run it DETACHED and wait with ONE command:"
+  echo "    systemd-run --user --unit=land-$PRED_UNIT --collect \\"
+  echo "      -p WorkingDirectory=$REPO $REPO/tools/push_gate.sh --land"
+  echo "    $REPO/tools/wait_on.sh unit land-$PRED_UNIT.service --max 590"
+else
+  echo "precheck: receipt FULL -- the five gates, ~58-95 minutes, the engine stopped."
+  echo "  Arm it DETACHED and wait with ONE command:"
+  echo "    $REPO/tools/arm_watcher.sh --task <NNN> --unit gates-$PRED_UNIT \\"
+  echo "      --ceiling derive --workdir $REPO -- \\"
+  echo "      $REPO/tools/window_receipt.sh --task <NNN> --unit gates-$PRED_UNIT"
+  echo "    $REPO/tools/wait_on.sh unit gates-$PRED_UNIT.service --max 590"
+  echo "  (exit 3 from the wait is NOT a failure: it is the ten-minute ceiling of one"
+  echo "   blocking command, so a FULL window is six to ten of these, not hundreds of"
+  echo "   polls -- which is what the 10-30 token audit counted.)"
+fi
 #: THE COUNT IS A DENOMINATOR AND NOT HOUSEKEEPING: a directory holding one
 #: marker and one holding forty are different stories, and markers are NEVER
 #: deleted here -- a stale one names a tree no gate will ever ask about, and

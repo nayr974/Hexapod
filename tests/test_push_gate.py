@@ -2357,8 +2357,19 @@ def test_240b_MY_OWN_DONE_WINDOW_NO_LONGER_REFUSES_MY_DOCS_PUSH(work, gate_now):
     `--push` still asserts origin has not moved and refuses at 5 with "origin/
     main is not an ancestor of HEAD", which is the check that was always doing
     the correctness work. What goes is the WAIT.
+
+    **345 NARROWED IT BACK BY ONE WORD: PAST ITS DUE.** The due is now in the
+    PAST here, because the gates260 gap this arm's first form was closing is
+    exactly what reopened at 02:05:33Z on 2026-10-31 -- a docs push walked
+    through 340's green done-ref 32 seconds after its receipt ended and voided
+    94 minutes. The reversal above was right about the OBJECT (a finished
+    receipt costs nothing to retake) and wrong about the one at origin INSIDE
+    its due, which under 337's swap is a green whose push has not begun. So:
+    inside its due it is waited on (`test_345_THE_EXEMPTION_IS_NARROWLY_THE_
+    PUSHER_OWN_REF_UNDER_THE_SWAP`), and past its due it is swept with no hand
+    -- which is what kept those two stalls closed and is what this arm pins.
     """
-    expiry = gate_now() + 900
+    expiry = gate_now() - 60
     ref = done_window_ref(work, "boxA", expiry)
     commit_docs(work, "a note I happened to write after my receipt finished")
 
@@ -2381,8 +2392,16 @@ def test_240b_THE_OTHER_BOXS_DONE_WINDOW_REFUSES_NO_ROUTE(work, gate_now, route,
 
     The old arm asserted the refusal as the feature. It is driven on BOTH
     routes now because the refusal was on both and the release has to be too.
+
+    **345: THE DUE IS IN THE PAST, AND THAT IS THE WHOLE OF WHAT CHANGED.**
+    Both of those stalls were refusals over a green that was never going to
+    push -- its holder had said so in writing -- and a done ref past its own
+    due is exactly that green, named by its own name. Inside its due it is a
+    green whose push has not begun, and since 345 every publishing route waits
+    on it rather than voiding it. The release this arm pins is the one that
+    needs no message: the expiry is in the ref and this read parses it.
     """
-    expiry = gate_now() + 900
+    expiry = gate_now() - 60
     ref = done_window_ref(work, "boxB", expiry)
     #: THE SPAN FOLLOWS THE ROUTE: `--push-docs` refuses a code path at 4 for
     #: its own reasons, which would hide the thing this arm is about.
@@ -3441,8 +3460,17 @@ def test_312a_A_SPENT_DONE_REF_IS_NOT_A_HOLD_AND_THE_WAITER_DELETES_IT(
     A finished receipt cannot be retaken for nothing either -- there is
     nothing left to take -- so it is not a hold, and the reader sweeps it the
     way it sweeps any other ref that holds nothing.
+
+    **345 PUT THE DUE TIME BACK INTO THAT SENTENCE, and the due here is now in
+    the PAST.** 312 was right that a finished receipt costs nothing to retake
+    and wrong about the gap between a receipt's done and its push: inside that
+    gap the receipt is worth the 58 to 95 minutes it took, and at 02:05:33Z on
+    2026-10-31 a docs push walked through 340's done-ref 32 seconds into it and
+    voided 94 of them. So the sweep this arm pins is the one for a green past
+    its own due -- which is the state BOTH of those stalls were actually in,
+    since each holder had said in writing it was not pushing.
     """
-    ref = done_window_ref(work, "boxB", gate_now() + 900)
+    ref = done_window_ref(work, "boxB", gate_now() - 60)
     commit_docs(work, "mine")
 
     got = gate(work, "--push-docs")
@@ -3452,18 +3480,43 @@ def test_312a_A_SPENT_DONE_REF_IS_NOT_A_HOLD_AND_THE_WAITER_DELETES_IT(
     assert "SPENT" in got.stdout, got.stdout
 
 
-def test_312a_GREEN_AGAINST_GREEN_DOES_NOT_DEADLOCK_TWO_BOXES(work, gate_now):
-    """**STALL 3.** Both boxes finished at once and each done-ref read to the
-    gate as a live hold, so neither box pushed in the order its ref implied.
-    With a spent ref holding nothing there is no pair to tiebreak."""
-    mine = done_window_ref(work, "boxA", gate_now() + 900)
-    theirs = done_window_ref(work, "boxB", gate_now() + 900)
+def test_312a_GREEN_AGAINST_GREEN_IS_A_BOUNDED_WAIT_AND_A_MESSAGE(work, gate_now):
+    """**STALL 3, AND 345 ANSWERS IT THE WAY 337 ALREADY ANSWERED IT FOR THE
+    LAND.** Both boxes finish at once and each done-ref read to the pre-312
+    gate as a live hold, so neither pushed in the order its own ref implied.
+
+    312 removed the state: a spent ref holds nothing, so there is no pair to
+    tiebreak. That cannot stand beside 02:05:33Z -- the ref that holds nothing
+    is the ref whose 94 minutes got voided -- so the hold is back, and what
+    keeps stall 3 from coming back with it is that the wait is BOUNDED and
+    NAMES ITS REMEDY: nine minutes (the ceiling of one blocking command), then
+    exit 19 with the ref, its due time and the negotiated tiebreak, "the push
+    that unblocks the most held work goes first". A deadlock is a wait with no
+    end and no sentence; this has both.
+
+    MY OWN green is still swapped and never waited on, or a receipted push
+    would yield to itself for ever -- so the two refs here are told apart, and
+    that is the whole of the narrow exemption.
+    """
+    mine = done_window_ref(work, "boxA", gate_now() + 300)
+    theirs = done_window_ref(work, "boxB", gate_now() + 300)
     tree = commit_code(work, "mine")
+    before = origin_tip(work)
 
-    got = gate(work, "--push", tree)
+    got = publish345(work, "--push", tree)
 
-    assert got.returncode == 0, got.stdout
-    assert take_refs(work) == [], (mine, theirs, take_refs(work))
+    assert got.returncode == 19, got.stdout
+    assert "MINE, and THIS route is the publish it was taken" in got.stdout, got.stdout
+    assert theirs in got.stdout, got.stdout
+    #: ASSERTED IN THE TWO HALVES THE GATE PRINTS. The sentence wraps across
+    #: two `say` lines, so a one-line substring is a pattern nothing emits --
+    #: and it fails for a reason that has nothing to do with the tiebreak.
+    assert "the tiebreak is a MESSAGE between the boxes" in got.stdout, got.stdout
+    assert "held work goes first" in got.stdout, got.stdout
+    #: AND NEITHER REF WAS SPENT ON THE REFUSAL: mine is still mine to publish
+    #: and theirs is still theirs, so the message has two subjects that exist.
+    assert origin_tip(work) == before
+    assert sorted(take_refs(work)) == sorted([mine, theirs]), take_refs(work)
 
 
 def test_312a_A_WINDOW_INSIDE_ITS_DUE_PLUS_FIFTEEN_STILL_HOLDS(work, gate_now):
@@ -4625,3 +4678,250 @@ def test_337_THE_USAGE_NAMES_THE_NEW_EXIT_CODE(work):
     assert got.returncode == 2
     assert "exit 19" in got.stdout, got.stdout
     assert "--land" in got.stdout
+
+
+# ============ BRIEF 345: 337'S OTHER HALF -- THE THREE PUBLISHING ROUTES =====
+#
+# **WHAT 312 GOT RIGHT AND WHAT IT LEFT OPEN.** 312 made a `receipt-done-*` ref
+# SPENT at every instant, because a finished receipt cannot be retaken for
+# nothing and so cannot be the subject of a yield rule about cost. That closed
+# four stalls in one night. What it left open is the OTHER cost: a green receipt
+# that has not pushed yet is still worth 58 to 95 minutes, and anything that
+# moves origin inside that gap voids it -- a DOCS commit as surely as a code
+# one, because the receipt certifies a TREE and a rebase onto the new origin
+# produces a different one.
+#
+# Measured, 2026-10-31T02:05:33Z: a docs push walked through 340's green
+# done-ref 32 SECONDS after its receipt ended and voided 94 minutes of gates.
+# The gate was not blind -- `do_push_docs` called `assert_no_take --push-docs`,
+# the ref reached the `SPENT)` arm, and the rule there told the route to pass
+# and to DELETE the marker on its way through.
+#
+# So the SPENT arm learns the one thing `holders` has known since 337: under the
+# atomic swap, a done ref still at origin means a green whose push HAS NOT
+# BEGUN. Inside its due it is a WAIT; past its due it is abandoned and swept
+# exactly as 312 left it. The exemption is narrowly the PUSHER'S OWN done-ref on
+# the two routes that have the second half of the swap, and `--push-docs` is not
+# one of them -- it moves origin while taking nothing, which is precisely what
+# happened at 02:05:33Z.
+
+
+def take_iso_of(epoch: int) -> str:
+    """The instant as the GATE spells it, by the gate's own command.
+
+    `date -u -d "@N" +%FT%TZ` and not `datetime.utcfromtimestamp`: the script
+    compares with bash's clock, `tools/pytest_clock_shift` moves python's, and
+    an arm that formats the stamp itself goes red at every offset under `make
+    test-clock` for a reason that has nothing to do with its subject.
+    """
+    got = subprocess.run(["date", "-u", "-d", f"@{epoch}", "+%FT%TZ"],
+                         capture_output=True, text=True, check=True)
+    return got.stdout.strip()
+
+
+def publish345(work: pathlib.Path, *args: str, poll: str = "1",
+               maxwait: str = "2", box: str = "boxA",
+               timeout: float | None = 120) -> subprocess.CompletedProcess:
+    """A publishing route with the wait's two seams.
+
+    `PUSH_PEER_WAIT_MAX_S` is the bound the route refuses at and
+    `PUSH_LAND_POLL_S` is its poll -- the roles `PRECHECK_UV` and
+    `PUSH_LAND_MARGIN_S` already play. The real bound is 540 s, and an arm
+    that paid it would be the gate that lived in `/tmp`: written, never run.
+    """
+    import os
+
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")}
+    env.update({
+        "PUSH_HOLD_DIR": str(work.parent / f"hold-{box}"),
+        "PUSH_BOX": box,
+        "PUSH_GATE_REPO": str(work),
+        "PYTHONPATH": "",
+        "PUSH_LAND_POLL_S": poll,
+        "PUSH_PEER_WAIT_MAX_S": maxwait,
+    })
+    return subprocess.run(["bash", str(SCRIPT), *args], capture_output=True,
+                          text=True, cwd=work, env=env, timeout=timeout)
+
+
+@pytest.mark.parametrize("route,code", [
+    ("--push-docs", False),
+    ("--push", True),
+    ("--push-docs-union", False),
+])
+def test_345_A_PEERS_GREEN_UNPUSHED_RECEIPT_HOLDS_EVERY_PUBLISHING_ROUTE(
+        work, gate_now, route, code):
+    """**THE 02:05:33Z HOLE, DRIVEN ON ALL THREE ROUTES.**
+
+    The ref is a peer's `receipt-done-*` INSIDE its due: a green whose push has
+    not begun. Each route must WAIT and then refuse at the ceiling naming the
+    ref -- never walk through, and never delete the marker.
+    """
+    #: **THE DUE IS COMFORTABLY AHEAD AND THE BOUND IS THE SEAM.** A due
+    #: three seconds out raced the fixture: `commit_code` and the gate's
+    #: own start-up outran it, the ref read as past-its-due ABANDONED, and
+    #: the arm scored a pass-through as a pass. The production case is a
+    #: due MINUTES ahead with a bounded wait under it, which is this.
+    due = gate_now() + 300
+    ref = done_window_ref(work, "boxB", due)
+    tree = (commit_code if code else commit_docs)(work, "mine")
+    before = origin_tip(work)
+
+    got = publish345(work, route, *((tree,) if route != "--push-docs" else ()))
+
+    assert got.returncode == 19, (route, got.returncode, got.stdout)
+    assert "WAITING" in got.stdout, got.stdout
+    assert ref in got.stdout, got.stdout
+    #: THE REFUSAL NAMES THE REF AND ITS DUE TIME, ALWAYS: every hand-release
+    #: between the two boxes on 2026-10-30 was possible only because the text
+    #: said what was holding and until when.
+    assert take_iso_of(due) in got.stdout, got.stdout
+    #: AND NOTHING MOVED: the whole subject is a push that did not happen.
+    assert origin_tip(work) == before, "the route pushed through a live green"
+    #: AND THE MARKER SURVIVED. The pre-345 route DELETED it on the way
+    #: through, so the other box's next read of origin saw an empty namespace
+    #: and could not tell that its own green had been voided.
+    assert ref in take_refs(work), "the route swept a green it had not waited out"
+
+
+def test_345_IT_BLOCKS_RATHER_THAN_REFUSING_INSTANTLY(work, gate_now):
+    """**A WAIT AND NOT A SECOND REFUSAL**, which is the difference between
+    this and exit 14. The hold's own due is an hour out here, so the ceiling is
+    unreachable inside the arm and the only observable is that the route is
+    STILL RUNNING and origin is STILL where it was -- driven by letting the
+    call time out, which is what "it waits" means."""
+    ref = done_window_ref(work, "boxB", gate_now() + 3600)
+    commit_docs(work, "mine")
+    before = origin_tip(work)
+
+    with pytest.raises(subprocess.TimeoutExpired) as caught:
+        publish345(work, "--push-docs", maxwait="600", timeout=6)
+
+    assert origin_tip(work) == before, "it pushed while a green was unlanded"
+    assert ref in take_refs(work)
+    partial = (caught.value.stdout or b"")
+    partial = partial.decode() if isinstance(partial, bytes) else partial
+    assert "WAITING" in partial, partial
+
+
+def test_345_PAST_ITS_DUE_THE_GREEN_IS_ABANDONED_AND_THE_PUSH_GOES_THROUGH(
+        work, gate_now):
+    """**312's FOUR STALLS ARE NOT REOPENED, and this is the arm that says so.**
+
+    A done ref past its due is a green nobody pushed in the time it gave
+    itself. It is swept and the push proceeds, with the line printed -- so
+    nothing has to be released by hand, which is how all four of those stalls
+    actually ended.
+    """
+    ref = done_window_ref(work, "boxB", gate_now() - 60)
+    commit_docs(work, "mine")
+
+    got = publish345(work, "--push-docs")
+
+    assert got.returncode == 0, got.stdout
+    assert "a finished receipt holds nothing" in got.stdout, got.stdout
+    assert ref not in take_refs(work), "the abandoned marker stood"
+    assert git(work, "rev-parse", "HEAD") in git(
+        work, "ls-remote", "origin", "refs/heads/main")
+
+
+def test_345_THE_EXEMPTION_IS_NARROWLY_THE_PUSHER_OWN_REF_UNDER_THE_SWAP(
+        work, gate_now):
+    """**AND `--push-docs` IS NOT UNDER THE SWAP**, which is the whole of
+    02:05:33Z: that route moves origin while taking nothing, so it has no
+    second half of a swap and a done ref of its own box is not "the publish it
+    was taken for". It waits like any other.
+
+    The two routes that DO take a lock keep the exemption, driven below.
+    """
+    #: **THE DUE IS COMFORTABLY AHEAD AND THE BOUND IS THE SEAM.** A due
+    #: three seconds out raced the fixture: `commit_code` and the gate's
+    #: own start-up outran it, the ref read as past-its-due ABANDONED, and
+    #: the arm scored a pass-through as a pass. The production case is a
+    #: due MINUTES ahead with a bounded wait under it, which is this.
+    due = gate_now() + 300
+    mine = done_window_ref(work, "boxA", due)
+    commit_docs(work, "a note I wrote while my own green waited to push")
+    before = origin_tip(work)
+
+    got = publish345(work, "--push-docs")
+
+    assert got.returncode == 19, got.stdout
+    assert mine in got.stdout, got.stdout
+    assert origin_tip(work) == before
+    assert mine in take_refs(work), "my own unpushed green was swept by my docs push"
+
+
+@pytest.mark.parametrize("route", ["--push", "--push-docs-union"])
+def test_345_THE_ROUTE_THAT_PUBLISHES_MY_GREEN_STILL_SWAPS_IT(work, gate_now, route):
+    """337's swap, unchanged: for the two routes that take a lock, my own done
+    ref IS the publish it was taken for, so it is released in the same ref
+    update that takes the lock -- never waited on, or a receipted push would
+    yield to itself for ever."""
+    done_window_ref(work, "boxA", gate_now() + 900)
+    tree = (commit_code if route == "--push" else commit_docs)(work, "mine")
+
+    got = publish345(work, route, tree)
+
+    assert got.returncode == 0, got.stdout
+    assert "MINE, and THIS route is the publish it was taken" in got.stdout, got.stdout
+    assert take_refs(work) == [], "the swapped marker outlived the push"
+
+
+def test_345_NOTHING_IS_TAKEN_ANNOUNCED_OR_RECORDED_BY_A_ROUTE_THAT_WAITED_OUT(
+        work, gate_now):
+    """**THE WAIT IS BEFORE THE TAKE, THE ANNOUNCEMENT AND THE LINT**, because a
+    refusal that has already armed something leaves the other box reading a
+    marker for a push that is not coming -- which is the shape of the three
+    receipts that sat holding nothing on 2026-10-22."""
+    #: **THE DUE IS COMFORTABLY AHEAD AND THE BOUND IS THE SEAM.** A due
+    #: three seconds out raced the fixture: `commit_code` and the gate's
+    #: own start-up outran it, the ref read as past-its-due ABANDONED, and
+    #: the arm scored a pass-through as a pass. The production case is a
+    #: due MINUTES ahead with a bounded wait under it, which is this.
+    due = gate_now() + 300
+    ref = done_window_ref(work, "boxB", due)
+    tree = commit_code(work, "mine")
+
+    got = publish345(work, "--push", tree)
+
+    assert got.returncode == 19, got.stdout
+    assert take_refs(work) == [ref], (
+        "a route that waited out a peer's green left a ref of its own at origin",
+        take_refs(work))
+    assert "HOLD LINE" not in got.stdout, got.stdout
+    assert "union lint" not in got.stdout, got.stdout
+
+
+def test_345_THE_CONDITION_HAS_ONE_CALL_SITE_AND_IT_IS_THE_ONE_THAT_WAS_BLIND():
+    """The brief's words: "One condition, not a new call site". The three routes
+    already shared `assert_no_take`, and that is where the rule that told them
+    to pass through a green lives -- so the fix is one arm of one `case` and
+    there is no fourth place to keep in step."""
+    src = SCRIPT.read_text()
+    for route in ("do_push()", "do_push_docs()", "do_push_docs_union()"):
+        body = src.split(route, 1)[1].split(NL + "}" + NL, 1)[0]
+        assert "assert_no_take" in body, route
+        assert "peer_green_wait" not in body, (
+            route, "the condition was spelled into the route instead of into "
+            "the one reader all three already shared")
+    assert src.count("peer_green_wait()") == 1, (
+        "the wait has more than one definition", src.count("peer_green_wait()"))
+
+
+def test_345_THE_LANDER_DOCUMENTS_THE_DETACHED_FORM_AND_ITS_ONE_WAIT():
+    """**THE OTHER HALF OF A TOOL IS KNOWING IT EXISTS.** Decision 117 was
+    written on 2026-10-29 and the audit of 2026-10-30 says it did not happen,
+    so the wait is documented where the long-running route is -- in this file's
+    own header, in the `systemd-run --user ... --collect` form CLAUDE.md
+    requires, with the `wait_on.sh` line under it. `make precheck` prints the
+    same pair with a real unit name in it, which is the other call site."""
+    head = NL.join(SCRIPT.read_text().splitlines()[:120])
+    assert "systemd-run --user --unit=" in head, head[:400]
+    assert "WorkingDirectory=" in head
+    assert "tools/wait_on.sh unit " in head
+    assert "--max 590" in head
+    #: AND THE TOOL IT NAMES IS REALLY THERE, or the header is a pointer to
+    #: nothing -- which is how `check_live.py:25` named a path only one box had.
+    assert (REPO / "tools" / "wait_on.sh").exists()

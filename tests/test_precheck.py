@@ -58,7 +58,7 @@ for a in "$@"; do
   if [ "$a" = --collect-only ]; then
     if [ -n "${PC_COLLECT+x}" ] && [ -z "$PC_COLLECT" ]; then exit 0; fi
     printf '%s tests collected in 0.10s\n' "${PC_COLLECT:-7}"
-    exit 0
+    exit "${PC_COLLECT_RC:-0}"
   fi
 done
 echo "${PC_COLLECT:-7} passed in 0.20s"
@@ -362,10 +362,29 @@ def test_IT_CANNOT_ARM_A_UNIT_START_A_GATE_OR_STOP_AN_ENGINE():
     code = [ln for ln in lines if not ln.lstrip().startswith("#")]
     comments = [ln for ln in lines if ln.lstrip().startswith("#")]
     assert len(code) > 60 and len(comments) > 60, (len(code), len(comments))
+    #: **345 NARROWED THIS BY ONE WORD -- PRINTED, NOT RUN -- AND THE PROPERTY
+    #: IT GUARANTEES IS UNCHANGED.** The brief asks the green verdict to print
+    #: the EXACT detached-run and wait commands for the receipt it predicts,
+    #: because decision 117 was written and was not happening and a rule with
+    #: no call site is advice (the 10-30 audit: 14,048 API calls, 3.72 billion
+    #: cached tokens). So these words now appear in this script -- inside
+    #: `echo` STRINGS. An `echo` of a command is not reach for one, and the
+    #: distinction is drawn here rather than dropped: a line holding one of
+    #: these words must BEGIN with `echo` or `printf`, so the only thing the
+    #: pre-check can do with a receipt tool is name it to the operator.
+    printed = 0
     for word in ("systemd-run", "docker", "four_gates.sh", "arm_watcher",
                  "systemctl"):
-        assert not any(word in ln for ln in code), (word, [ln for ln in code
-                                                           if word in ln])
+        for ln in code:
+            if word not in ln:
+                continue
+            assert ln.lstrip().startswith(("echo ", "printf ")), (word, ln)
+            printed += 1
+    #: THE DENOMINATOR FOR THE RELAXATION ITSELF: if nothing is printed, this
+    #: loop is the old assertion with extra words, and the next edit that
+    #: EXECUTES one of them would be caught by luck rather than by this test.
+    assert printed >= 2, ("the printed-command branch is not exercised, so "
+                          "this arm no longer measures what it allows", printed)
     #: the strip is load-bearing and not cosmetic: the prose DOES name them.
     assert any("four_gates.sh" in ln for ln in comments)
 
@@ -394,3 +413,210 @@ def test_THE_SCRIPT_PARSES():
     """`bash -n` checks the grammar and not the argv, which is why every path
     above is also DRIVEN."""
     assert subprocess.run(["bash", "-n", str(TOOL)]).returncode == 0
+
+
+# ======= BRIEF 345: THE EXIT OF A PIPED COMMAND IS NOT THE COMMAND'S EXIT ====
+
+
+def test_345_A_COLLECTOR_THAT_FAILED_IS_NOT_A_COUNT_IT_HAPPENED_TO_PRINT(tmp_path):
+    """**THE THIRD INSTRUMENT THAT ANSWERED ABOUT THE WRONG SUBJECT, 2026-10-30.**
+
+    Three times in one night an agent piped a tool through `tail` and read
+    `$?` as the TOOL's exit: `make test` (where the 0 was `tail`'s and 19 of
+    the 20 retained lines were the replay set) and `union_check.py` twice,
+    where it printed `VERDICT: 0` while its real exit was 4 -- it came within
+    one line of reporting "the union route is available" on that reading.
+
+    The same shape was HERE, in the collected count: the collector's exit was
+    never read at all, only the emptiness of what survived
+    `| tail -3 | grep -oE ... | head -1`. So a `uv run pytest --collect-only`
+    that CRASHED after printing a summary line left a non-empty `$COLLECTED`,
+    and the pre-check went on to certify the tree.
+
+    **THE ARM DRIVES THE PIPE'S FIRST COMMAND TO FAIL** -- the stub prints the
+    count pytest prints and exits 2 -- and asserts the script NOTICES. A flag
+    assertion (`set -o pipefail` is in the source) would prove nothing here:
+    `pipefail` cannot help a pipeline whose status nobody reads, which is why
+    the repair is the collector's exit read ON ITS OWN LINE.
+    """
+    root, env = fixture(tmp_path)
+    env["PC_COLLECT_RC"] = "2"
+
+    got = run(root, env, "--repo", str(root))
+
+    assert got.returncode == 2, (got.returncode, got.stdout, got.stderr)
+    assert "collect" in (got.stdout + got.stderr).lower()
+    assert "exit 2" in got.stdout + got.stderr, (got.stdout, got.stderr)
+    assert marker(root) is None, "a crashed collection certified the tree"
+    #: AND THE RUN NEVER STARTED: the refusal is before the pytest, not after.
+    assert pytest_runs(env) == [], pytest_runs(env)
+
+
+def test_345_A_GREEN_COLLECTION_IS_UNCHANGED_BY_THAT_READ(tmp_path):
+    """The control: exit 0 from the collector still certifies, so the arm above
+    is measuring the exit and not the fixture."""
+    root, env = fixture(tmp_path)
+
+    got = run(root, env, "--repo", str(root))
+
+    assert got.returncode == 0, (got.stdout, got.stderr)
+    assert marker(root) is not None
+
+
+GATE_SCRIPTS = ("push_gate.sh", "precheck.sh", "four_gates.sh",
+                "window_receipt.sh", "nightly_receipt.sh")
+
+
+def test_345_NO_GATE_SCRIPT_READS_A_PIPELINES_STATUS_AS_ITS_FIRST_COMMANDS(
+        ):
+    """**THE CROSS-SCRIPT PIN THE BRIEF ASKS FOR, AND IT IS NOT A FLAG READ.**
+
+    Every gate script sets `pipefail`, which is necessary and is NOT the whole
+    rule: `pipefail` gives a pipeline the status of its last FAILING command,
+    so `tool | tail` reports the tool's failure -- but a command SUBSTITUTION
+    (`X=$(tool | tail)`) swallows it, and a pipeline nobody reads reports
+    nothing at all. Both shapes were live on 2026-10-30.
+
+    So the property pinned is the one CLAUDE.md states ("never pipe a command
+    whose exit gates an action"): no `$?` or `${PIPESTATUS[*]}` read in these
+    five files sits under a pipeline whose first command is a tool. Asserted
+    with a denominator, because a scan that matched nothing would pass on a
+    file it could not read.
+    """
+    read_exit = 0
+    for name in GATE_SCRIPTS:
+        lines = (REPO / "tools" / name).read_text().splitlines()
+        for i, line in enumerate(lines):
+            bare = line.split("#", 1)[0].strip()
+            if not bare.endswith("=$?") and bare != "rc=$?":
+                continue
+            read_exit += 1
+            prev = ""
+            for back in range(i - 1, max(i - 4, -1), -1):
+                cand = lines[back].split("#", 1)[0].strip()
+                if cand:
+                    prev = cand
+                    break
+            #: A PIPE IN THE COMMAND WHOSE EXIT IS BEING READ. `|| true`,
+            #: `||` and `|&` are not pipes; a bare `|` between two commands is.
+            stripped = prev.replace("||", "").replace("|&", "")
+            assert "|" not in stripped, (
+                f"{name}:{i + 1} reads an exit code from a pipeline, so the "
+                f"code it reads may be the LAST command's", prev)
+    assert read_exit >= 10, (
+        "this scan found almost no exit reads, so it is not measuring the "
+        "five gate scripts", read_exit)
+
+
+#: The classifier as a NAMED STUB. `$PUSH_RECEIPT_MODE` is the seam
+#: `tools/push_gate.sh` already uses and it names WHICH TOOL ANSWERS, never
+#: what it answers -- so the pre-check and the lander ask one question through
+#: one seam, and an operator who redirects it redirects both.
+#:
+#: **IT IS NEEDED HERE FOR A MEASURED REASON AND NOT FOR CONVENIENCE.** The
+#: real classifier cannot answer LIGHT in this fixture at all: its replay
+#: trigger imports the tree being classified, the fixture deliberately has no
+#: `*/src` directories, and an unmeasured trigger is FULL by design ("the
+#: expensive mode is the only safe answer to a question nobody could ask").
+#: So the LIGHT branch is reachable only through the seam, and the arm below
+#: pins that the UNSTUBBED default is the real tool.
+def classifier(tmp_path: Path, mode: str, rc: int | None = None) -> Path:
+    out = tmp_path / f"classify_{mode.lower()}_{rc}.py"
+    code = rc if rc is not None else (0 if mode == "LIGHT" else 1)
+    out.write_text("import sys\n"
+                   f"print('mode: {mode}')\n"
+                   f"raise SystemExit({code})\n")
+    return out
+
+
+def test_345_THE_GREEN_VERDICT_PRINTS_THE_EXACT_WAIT_COMMAND_FOR_THE_RECEIPT_IT_PREDICTS(
+        tmp_path):
+    """**A RULE THAT IS WRITTEN AND NOT HAPPENING IS A RULE WITH NO CALL SITE.**
+
+    Decision 117 has said since 2026-10-29 that a wait is one sleeping command
+    or a detached unit. The 10-30 audit (14,048 API calls and 3.72 billion
+    cached-context tokens across the three sessions, up from 10,458 and 2.2
+    billion) says it did not happen. So the command is PRINTED where the
+    operator is standing when the wait becomes necessary -- the instant a
+    pre-check goes green and a receipt is next -- and it is the EXACT command,
+    with this tree's own unit name in it, not a shape to be adapted.
+
+    Both halves are asserted because a detached run with no wait is the
+    thousand calls again, and a wait with no detached run is a wait on nothing.
+    """
+    root, env = fixture(tmp_path)
+    env["PUSH_RECEIPT_MODE"] = str(classifier(tmp_path, "LIGHT"))
+
+    got = run(root, env, "--repo", str(root))
+
+    assert got.returncode == 0, (got.stdout, got.stderr)
+    out = got.stdout
+    assert "receipt LIGHT" in out, out
+    assert "systemd-run --user --unit=" in out, out
+    assert f"WorkingDirectory={root}" in out, out
+    assert "tools/wait_on.sh unit " in out, out
+    assert "--max 590" in out, out
+    #: THE UNIT NAME IS THE SAME ONE IN BOTH COMMANDS, or the wait is on a unit
+    #: nobody started -- which is the shape of the waiter that counted itself.
+    armed = [ln for ln in out.splitlines()
+             if "--unit=" in ln][0].split("--unit=")[1].split()[0]
+    waited = [ln for ln in out.splitlines() if "wait_on.sh unit" in ln][0]
+    assert f"{armed}.service" in waited, (armed, waited)
+    #: AND IT NAMES THIS TREE, so two trees' receipts cannot collide on one
+    #: unit name (`--collect` would refuse the second).
+    assert tree_of(root)[:8] in armed, (armed, tree_of(root))
+
+
+def test_345_A_FULL_PREDICTION_GETS_THE_RECEIPTS_OWN_WAIT(tmp_path):
+    """The other branch, and it is a different command: a FULL window is armed
+    through `arm_watcher.sh` and waited on by the unit it arms."""
+    root, env = fixture(tmp_path)
+    env["PUSH_RECEIPT_MODE"] = str(classifier(tmp_path, "FULL"))
+
+    got = run(root, env, "--repo", str(root))
+
+    assert got.returncode == 0, (got.stdout, got.stderr)
+    assert "receipt FULL" in got.stdout, got.stdout
+    assert "arm_watcher.sh" in got.stdout, got.stdout
+    assert "tools/wait_on.sh unit gates-" in got.stdout, got.stdout
+    #: **AND EXIT 3 IS NAMED AS NOT-A-FAILURE**, because that is the one thing
+    #: a reader of a 95-minute window needs to know about a 590-second wait.
+    assert "exit 3 from the wait is NOT a failure" in got.stdout, got.stdout
+
+
+def test_345_AN_UNREADABLE_MODE_IS_SAID_OUT_LOUD_AND_IS_NOT_A_SILENT_OMISSION(
+        tmp_path):
+    """A blind instrument means ABSENT, never LIGHT. The green verdict still
+    stands -- the prediction is advice and the marker above it is the
+    certificate -- but the line says the mode could not be read, and it does
+    not guess at the cheap one."""
+    root, env = fixture(tmp_path)
+    env["PUSH_RECEIPT_MODE"] = str(classifier(tmp_path, "BROKEN", rc=2))
+
+    got = run(root, env, "--repo", str(root))
+
+    assert got.returncode == 0, (got.stdout, got.stderr)
+    assert marker(root) is not None, "the prediction became a gate"
+    assert "receipt UNREADABLE" in got.stdout, got.stdout
+    assert "will not guess" in got.stdout, got.stdout
+    #: AND THE CLASSIFIER'S OWN WORDS TRAVEL, so the operator is not told
+    #: "unreadable" with no way to find out why.
+    assert "classifier mode: BROKEN" in got.stdout, got.stdout
+
+
+def test_345_THE_SEAM_ONLY_NAMES_THE_TOOL_AND_THE_DEFAULT_IS_THE_REAL_ONE(tmp_path):
+    """**THE MODE IS THE CLASSIFIER'S AND THE SEAM NAMES WHO ANSWERS, NEVER
+    WHAT** (`receipt_mode.py`: "a mode a caller passes is a mode a caller gets
+    wrong at 2 a.m."). Unstubbed, the fixture's own copy of the real tool
+    answers -- FULL here, by its own unmeasured-trigger rule, since a fixture
+    with no `*/src` cannot be imported by the replay trigger -- so the default
+    is the real classifier and not a built-in guess."""
+    root, env = fixture(tmp_path)
+    assert "PUSH_RECEIPT_MODE" not in env
+
+    got = run(root, env, "--repo", str(root))
+
+    assert got.returncode == 0, (got.stdout, got.stderr)
+    assert "receipt FULL" in got.stdout, got.stdout
+    #: ITS REASON IS THE REAL TOOL'S, which is how we know which tool answered.
+    assert "receipt_mode.py" in TOOL.read_text()
