@@ -139,6 +139,17 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  351 (c93c147cc, gx10-2, 2026-10-31 15:31Z, LIGHT): a refused `roon_play_music` puts
+  nothing in force (`Activities._play_refused`; the state row carries `reason: play
+  refused` and the pick, slug and error; ledger `activity.play_refused`; no discharge;
+  gaze and volume restored; `music_started_at` only on a confirmed play), so a refusal
+  can no longer read as his hand. `/health…relief.play_refused` is its own field beside
+  344's `refused` (two states, kept apart; the brief said one). A play the core never
+  confirmed stays in force with `played: None`, stoppable by a conversation, and NEVER
+  reads as his hand (cost accepted: if it did play and he stops it, no hold follows).
+  343's and 344's test core had an empty library, so every test play was refused and
+  leaned on the defect; the core now holds two artists and plays through the real walk;
+  no hand or hold assertion changed.
   342 (8db9a8d79, gx10-2, 2026-10-31 14:54Z, LIGHT; decision 131): `InnerLife._glance` runs the
   camera tool's own executor with Tier B pinned at transport and completion; the
   `What you see now:` block, the gap, the daily cap, habituation on the gist, the eyes
@@ -244,7 +255,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 342 -> 351 -> the two header notes -> the land-vs-nightly check. THE PLANNING
+party once 347 is done. Order: the two header notes (FULL, ~95 min) -> 352 -> the land-vs-nightly check. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -262,21 +273,19 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 351: a refused play is no activity (344's pre-existing gap: a refused `roon_play_music`
-   still puts music in force, the quiet zone then reads as his hand and holds music off
-   for the evening; the refusal is recorded and nothing is in force).
-2. an arrival arms a look (342's finding: nothing arms `scene_change` since decision 75
-   and the inner life has no arrival trigger, so the Glance's event half never fires and
-   only the 30 min gap opens a look; `person.enter` is the arrival the inner life
-   already reads for presence; small brief to write).
-3. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
+1. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
    (comment-only, but either file forces FULL: a ~95 min window of its own; deferred
-   from 345 on purpose).
-4. a LIGHT `--land` started near 09:30Z collides with the nightly (the mechanism behind
+   from 345 on purpose). Started on the planning session's word at 2026-10-31 15:37Z, clear of
+   the 09:30Z nightly.
+2. 352: an arrival arms a look (342's finding: nothing arms `scene_change` since decision
+   75 and the inner life had no arrival trigger, so only the 30 min gap opened a look;
+   perception's `arrival:*` wake row becomes `TRIGGER_ARRIVAL`, a value edge on its
+   stamp, second in the trigger order, and the Glance follows it; no greeting, no
+   second arbiter of who arrived).
+3. a LIGHT `--land` started near 09:30Z collides with the nightly (the mechanism behind
    the 10-25 and 10-30 red nightlies: a worker's land and the nightly ran full suites
    together and each voided the other's census arm); `arm_watcher.sh` refuses a FULL
-   window containing the timer, `--land` has no such check; one line, when 344 and 342
-   are in.
+   window containing the timer, `--land` has no such check; one line.
 Owed to this box from gx10-1: `hostname` over the route once 346's install is in.
 
 ## Open on Ryan
@@ -296,8 +305,8 @@ Owed to this box from gx10-1: `hostname` over the route once 346's install is in
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
 - HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF since the 01:14:51Z restart
-  (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fix is
-  343 (gx10-2, ahead of 342). Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
+  (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fixes are
+  343, 344 and 351 (all on origin, not in force until gx10-1's restart). Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
   restlessness and a Tier B deliberation chooses it and what to play. The knob goes
   back on by your word once 343 and 344 are live.
 - DECISION 133 (2026-10-31 01:49Z): the token follow-up. 10-30 on all three sessions:
