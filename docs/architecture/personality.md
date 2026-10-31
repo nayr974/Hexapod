@@ -446,7 +446,9 @@ a body signature (an absorbed gaze pattern with its own tempo) so a watching
 robot and a reading robot look different; its residue becomes agenda items;
 doing something alone genuinely satisfies restlessness, logging "nothing to do"
 does not. After a conversation ends the robot returns to an activity rather
-than staring.
+than staring. Music he stops by hand stays stopped for the rest of that evening:
+the layer reads the zone, a stop that is not its own is his, and his hand
+outranks the rule's pressure (Ryan, 2026-10-31; 343).
 
 **4.5 The eyes of the inner life.** A scene interpretation may carry the
 current frame, gated by events and a cap, and habituates: a sustained oddity is
