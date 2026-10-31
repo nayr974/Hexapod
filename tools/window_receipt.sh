@@ -85,9 +85,13 @@ set -uo pipefail
 #: **THE REPO ROOT IS DERIVED FROM THIS FILE'S OWN LOCATION, NEVER SPELLED.** The
 #: two boxes spell `~/Repos` differently, and this file carried
 #: `/home/ryan/Repos/Hexapod/.venv` as a literal -- right on gx10-1 and a lie
-#: anywhere else. Derived the way `tools/four_gates.sh:154-155` and
-#: `tools/arm_watcher.sh:64-65` derive theirs, so three tools in one tree do not
-#: hold three answers.
+#: anywhere else. Derived the way `tools/four_gates.sh` and `tools/arm_watcher.sh`
+#: derive theirs, so three tools in one tree do not hold three answers: the
+#: line `HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)` and a `REPO`
+#: one directory up. It is TOP-LEVEL CODE IN NO FUNCTION in both files, so it is
+#: cited by that text and never by a line number (353: the old `:154-155` and
+#: `:64-65` had both moved); `tests/test_window_receipt.py` holds the text
+#: against both files.
 #:
 #: **AND HERE IS WHAT THE DERIVATION CANNOT RESOLVE, SAID OUT LOUD INSTEAD OF
 #: PAPERED OVER WITH A `cwd` FALLBACK.** Until today this file lived in

@@ -7,11 +7,12 @@
 #     --engine-outage <name> (repeatable) what this window stops, which is what
 #     names what this window stops; --force-window <reason> is ACCEPTED AND
 #     IGNORED (189, RYAN-DECISIONS 77: the grid prints and never holds, so there
-#     is nothing to force -- it is still accepted for one landing because
-#     gx10-1's tools/window_receipt.sh passes it, and removing it would exit 2 before
-#     gate 1 on a --collect unit, which reads as "still starting" over an empty
-#     directory); --grid-at <stamp> reads the grid as of a caller-supplied
-#     instant (dry runs and tests), printed as such.
+#     is nothing to force). tools/window_receipt.sh accepts NO flag for a forced
+#     window: it REFUSES --force-window at exit 2, before anything is armed or
+#     stopped, in its check of the forwarded grid flags (353, read in its parser;
+#     the claim here until then was that it passes it); --grid-at <stamp> reads
+#     the grid as of a caller-supplied instant (dry runs and tests), printed as
+#     such.
 #     --no-precheck <reason> (247) is the ONE override on the pre-check gate:
 #     without it this script refuses at exit 98 unless `make precheck` has
 #     written `.precheck/<tree-id>` for the tree it is about to certify.

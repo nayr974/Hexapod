@@ -37,6 +37,63 @@ SCRIPT = REPO / "tools" / "push_gate.sh"
 NL = chr(10)
 
 
+#: 353: THE FAKE TIMER GRID. One user timer, `hexapod-nightly-receipt.timer`,
+#: planted by writing `elapse` (epoch), `run` (seconds) and `prior` (the
+#: service's ActiveState BEFORE the elapse: the last run's `failed`, or
+#: `inactive`) under `$LAND_FAKE_TIMERS`. Its state is a pure function of the
+#: wall clock, as the real one's is: before `elapse` it has NOT fired and the
+#: service reads `prior`; from `elapse` to `elapse + run` the service is
+#: `activating` (a oneshot); after that it is `inactive`, and the timer's
+#: `LastTriggerUSec` is `elapse` and its next elapse a day later. With no
+#: fixture the grid is EMPTY. Every call is logged with its epoch.
+FAKE_SYSTEMCTL = r"""#!/usr/bin/env bash
+dir=${LAND_FAKE_TIMERS:-}
+[ -n "$dir" ] && printf '%s %s\n' "$(date -u +%s)" "$*" >> "$dir/calls.log"
+mgr=system; args=()
+for a in "$@"; do
+  case "$a" in --user) mgr=user ;; --) ;; *) args+=("$a") ;; esac
+done
+verb=${args[0]:-}
+unit=${args[$(( ${#args[@]} - 1 ))]}
+now=$(date -u +%s)
+stamp() { date -u -d "@$1" +'%a %Y-%m-%d %H:%M:%S UTC'; }
+T=hexapod-nightly-receipt.timer
+S=hexapod-nightly-receipt.service
+have=0
+if [ -n "$dir" ] && [ -f "$dir/elapse" ]; then
+  have=1; E=$(cat "$dir/elapse"); R=$(cat "$dir/run"); P=$(cat "$dir/prior")
+fi
+state() {
+  if [ "$now" -lt "$E" ]; then echo "$P"
+  elif [ "$now" -lt $(( E + R )) ]; then echo activating
+  else echo inactive; fi
+}
+case "$verb" in
+  list-units)
+    if [ "$have" = 1 ] && [ "$mgr" = user ]; then echo "$T loaded active waiting $T"; fi
+    exit 0 ;;
+  show)
+    [ "$have" = 1 ] || { echo "no fixture for $unit" >&2; exit 1; }
+    case "$unit" in
+      "$T")
+        if [ "$now" -ge "$E" ]; then last=$(stamp "$E"); next=$(stamp $(( E + 86400 )))
+        else last=$(stamp $(( E - 86400 ))); next=$(stamp "$E"); fi
+        printf 'Id=%s\nLoadState=loaded\nUnit=%s\n' "$T" "$S"
+        printf 'FragmentPath=/home/u/.config/systemd/user/%s\nPersistent=yes\n' "$T"
+        printf 'NextElapseUSecRealtime=%s\nNextElapseUSecMonotonic=0\n' "$next"
+        printf 'LastTriggerUSec=%s\n' "$last" ;;
+      "$S")
+        if [ "$now" -ge "$E" ]; then ex=$(stamp "$E"); else ex=$(stamp $(( E - 86400 ))); fi
+        printf 'ActiveState=%s\nInactiveExitTimestamp=%s\n' "$(state)" "$ex" ;;
+      *) exit 1 ;;
+    esac ;;
+  is-active)
+    if [ "$have" = 1 ] && [ "$unit" = "$S" ]; then state; else echo inactive; fi ;;
+  *) exit 1 ;;
+esac
+"""
+
+
 @pytest.fixture(autouse=True)
 def _no_arm_can_reach_the_operators_hold_record(tmp_path, monkeypatch):
     """**EVERY ARM IN THIS FILE RUNS WITH AN ISOLATED HOLD RECORD, BY CONSTRUCTION.**
@@ -64,6 +121,25 @@ def _no_arm_can_reach_the_operators_hold_record(tmp_path, monkeypatch):
     #: does. Its population floor is met by `work`'s filler test files.
     monkeypatch.setenv("PUSH_SPAN_TESTS", str(REPO / "tools" / "span_tests.py"))
     monkeypatch.setenv("PUSH_BOX", "boxA")
+    #: 353: `--land` reads THIS BOX'S TIMER GRID before its first gate, and
+    #: the real grid holds `hexapod-nightly-receipt.timer`, which fires at
+    #: 09:30Z. **No arm in this file may read it, let alone wait on it**, so
+    #: every arm gets a FAKE `systemctl` first on PATH (an empty grid unless
+    #: the arm plants a timer under `$LAND_FAKE_TIMERS`), the real predicate
+    #: and the real waiter by seam (the fixture tree carries neither), and an
+    #: empty receipt archive so no arm reads `~/bench-archive`.
+    fake = tmp_path / "fake-systemctl"
+    fake.mkdir()
+    (fake / "systemctl").write_text(FAKE_SYSTEMCTL)
+    (fake / "systemctl").chmod(0o755)
+    import os as _os
+    monkeypatch.setenv("PATH", str(fake) + ":" + _os.environ.get("PATH", ""))
+    monkeypatch.delenv("LAND_FAKE_TIMERS", raising=False)
+    monkeypatch.setenv("PUSH_ARM_WATCHER", str(REPO / "tools" / "arm_watcher.sh"))
+    monkeypatch.setenv("PUSH_WAIT_ON", str(REPO / "tools" / "wait_on.sh"))
+    archive = tmp_path / "land-receipt-archive"
+    archive.mkdir()
+    monkeypatch.setenv("PUSH_LAND_RECEIPT_ARCHIVE", str(archive))
 
 
 def git(cwd: pathlib.Path, *args: str) -> str:
@@ -2042,6 +2118,11 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         20: "--land's test-clock-span is red",
         #: 348: the span's test set could not be read -- never an empty set.
         21: "--land could not read which test files the span reaches",
+        #: 353: a timer collides with the land's predicted ceiling and the
+        #: wait for it cannot be MEASURED (no collider named, a system-
+        #: manager collider, an unreadable field, or past the whole bound).
+        #: Its own code: the remedy is reading the grid, not the tree.
+        22: "--land could not wait out a timer that collides with its ceiling",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
@@ -3286,6 +3367,10 @@ def recbin(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     (bindir / "make").write_text(
         "#!/bin/sh" + NL
         + 'printf "make %s' + chr(92) + 'n" "$*" >> ' + str(log) + NL
+        #: 353: WHEN each gate started, by the tool's clock, for the arm
+        #: that must prove no gate ran before the nightly's run finished.
+        + 'if [ -n "${MAKE_TIMES_LOG:-}" ]; then printf "%s %s' + chr(92)
+        + 'n" "$(date -u +%s)" "$1" >> "$MAKE_TIMES_LOG"; fi' + NL
         + 'if [ "$1" = test-clock ] && [ -n "${CLOCK_STUB_LOG:-}" ]; then' + NL
         + '  for a in "$@"; do case "$a" in CLOCK_LOG=*) cl=${a#CLOCK_LOG=} ;; esac; done' + NL
         + '  for d in 30 180 400; do cp "$CLOCK_STUB_LOG" "$cl.$d.log"; done' + NL
@@ -5068,3 +5153,177 @@ def test_348_THE_USAGE_NAMES_THE_SPAN_CLOCK_RUN_AND_ITS_LIMIT(work):
     assert "348: after make test, test-clock-span" in got.stdout, got.stdout
     assert "NOT every seam" in got.stdout, got.stdout
     assert "the whole-tree clock run is FULL's" in got.stdout, got.stdout
+
+
+# ================== 353: A LAND DOES NOT SIT ON THE NIGHTLY ==================
+#
+# The 10-25 and 10-30 nightlies were red because a `--land` and
+# `hexapod-nightly-receipt.timer` ran full suites on one box at once. These
+# arms drive the lander against the FAKE grid above (never the real timer)
+# with the REAL predicate (`arm_watcher.sh --timer-grid`) and the REAL waiter
+# (`wait_on.sh unit`). The collision arm is the one that pins the brief's
+# trap: when the land starts, the nightly has NOT fired and its unit already
+# reads `failed`/`inactive`, so a wait on "inactive" would return at once and
+# the suite would start under the elapse.
+
+
+def plant_receipt(archive: pathlib.Path, *, lint: int, test: int, clock: int,
+                  name: str = "gates999") -> pathlib.Path:
+    """A window receipt with GATE timings, as `window_receipt.sh` writes them.
+    The stamps are fixed and in the past: only their DIFFERENCES are read."""
+    import datetime as _dt
+    t0 = _dt.datetime(2026, 1, 2, 3, 4, 5, tzinfo=_dt.UTC)
+
+    def z(sec: int) -> str:
+        return (t0 + _dt.timedelta(seconds=sec)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    a, b, c = lint, lint + test, lint + test + clock
+    r = archive / name / "gates" / "receipt.txt"
+    r.parent.mkdir(parents=True)
+    r.write_text(
+        "mode: FULL" + NL
+        + f"RECEIPT start {z(0)}" + NL
+        + f"GATE lint exit 0  {z(0)} -> {z(a)}" + NL
+        + f"GATE test exit 0  {z(a)} -> {z(b)}" + NL
+        + f"GATE test-overlay exit 0  {z(b)} -> {z(b)}" + NL
+        + f"GATE test-clock exit 0  {z(b)} -> {z(c)}" + NL
+        + f"RECEIPT end {z(c)} sum-of-exits 0 over 5 gates" + NL)
+    return r
+
+
+def land_archive() -> pathlib.Path:
+    """The isolated receipt archive the autouse fixture gave this arm."""
+    import os
+    return pathlib.Path(os.environ["PUSH_LAND_RECEIPT_ARCHIVE"])
+
+
+def plant_nightly(tmp_path: pathlib.Path, *, elapse: int, run: int,
+                  prior: str) -> pathlib.Path:
+    d = tmp_path / "fake-timers"
+    d.mkdir()
+    (d / "elapse").write_text(str(elapse))
+    (d / "run").write_text(str(run))
+    (d / "prior").write_text(prior)
+    return d
+
+
+def fake_calls(d: pathlib.Path) -> list[str]:
+    log = d / "calls.log"
+    return log.read_text().splitlines() if log.exists() else []
+
+
+@pytest.mark.parametrize("prior", ["failed", "inactive"])
+def test_353_A_CEILING_CONTAINING_THE_NIGHTLYS_ELAPSE_WAITS_FOR_ITS_RUN_TO_FINISH(
+        work, tmp_path, gate_now, prior):
+    """**INACTIVE AND NOT YET FIRED IS NOT DONE.** The nightly elapses 4 s
+    after the land starts and its oneshot runs 3 s. When the land starts the
+    unit reads `prior` -- exactly what a wait on "inactive" would accept at
+    once. No gate may start before `elapse + run`, the wait line names the
+    timer and the wait, the real `wait_on.sh` is called on the unit, and the
+    land then proceeds and lands.
+
+    FAILS on the pre-353 lander (no grid read: `make lint` runs at once, with
+    no wait line) and on the brief's literal design (a wait on "inactive"
+    returns at 0 s, before the elapse)."""
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    head = git(work, "rev-parse", "HEAD")
+    plant_receipt(land_archive(), lint=1, test=10, clock=10)
+    elapse = gate_now() + 4
+    d = plant_nightly(tmp_path, elapse=elapse, run=3, prior=prior)
+    times = tmp_path / "make-times.log"
+
+    got, calls = land(work, tmp_path, "LIGHT", LAND_FAKE_TIMERS=str(d),
+                      MAKE_TIMES_LOG=str(times), WAIT_ON_POLL_S="1",
+                      PUSH_LAND_TIMER_POLL_S="1")
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    assert ("ceiling  21s predicted = lint 1s + test 10s + test-clock 10s"
+            in got.stdout), out
+    waits = [ln for ln in got.stdout.splitlines() if ln.startswith("WAITING  ")]
+    assert waits == [
+        "WAITING  hexapod-nightly-receipt.timer elapses inside this land's 21s "
+        "ceiling: no gate starts until it has FIRED and "
+        "hexapod-nightly-receipt.service has FINISHED -- tools/wait_on.sh unit "
+        "hexapod-nightly-receipt.service --max 590, re-armed by this lander"], out
+    #: THE WAIT WAS CALLED: the real waiter's one line, and its read.
+    assert "wait_on unit hexapod-nightly-receipt.service: DONE after" in got.stdout, out
+    assert [c for c in fake_calls(d)
+            if "is-active" in c and "hexapod-nightly-receipt.service" in c], fake_calls(d)
+    assert "CLEARED  hexapod-nightly-receipt.timer FIRED and " \
+           "hexapod-nightly-receipt.service FINISHED (inactive)" in got.stdout, out
+    #: THE ASSERTION THE TRAP IS ABOUT: no gate before the run ended.
+    started = [int(ln.split()[0]) for ln in times.read_text().splitlines()]
+    assert started, "no gate ran"
+    assert min(started) >= elapse + 3, (min(started), elapse, out)
+    assert make_calls(calls)[:2] == ["lint", "test"], calls
+    #: AND IT LANDED, read from the remote.
+    assert git(work, "ls-remote", "origin", "refs/heads/main").split()[0] == head
+
+
+def test_353_A_CEILING_CLEAR_OF_THE_NIGHTLY_READS_THE_GRID_AND_RUNS_NO_WAIT(
+        work, tmp_path, gate_now):
+    """The same timer an hour out against a 21 s ceiling: the grid IS read
+    (the control: a lander that never looked would also run no wait), the
+    verdict is CLEAR, nothing waits and no unit state is asked for.
+    FAILS on the pre-353 lander, which never reads the grid."""
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    plant_receipt(land_archive(), lint=1, test=10, clock=10)
+    d = plant_nightly(tmp_path, elapse=gate_now() + 3600, run=3, prior="failed")
+
+    got, calls = land(work, tmp_path, "LIGHT", LAND_FAKE_TIMERS=str(d))
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    seen = fake_calls(d)
+    assert [c for c in seen if "list-units" in c and "--user" in c], seen
+    assert "timers   CLEAR: 0 of 1 in-scope timer(s) elapse inside the 21s" in got.stdout, out
+    assert "WAITING  " not in got.stdout, out
+    assert not [c for c in seen if "is-active" in c], seen
+    assert "wait_on unit" not in got.stdout, out
+    assert make_calls(calls) == ["lint", "test"], calls
+
+
+def test_353_NO_PRIOR_TIMING_IS_A_PRINTED_FALLBACK_AND_NEVER_ZERO(work, tmp_path):
+    """An archive with no GATE timings: the ceiling is the stated 5400 s
+    FALLBACK, printed, and the land goes on over the (empty) grid.
+    FAILS on the pre-353 lander, which prints no ceiling at all."""
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+
+    got, calls = land(work, tmp_path, "LIGHT")
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 0, out
+    assert "ceiling  5400s FALLBACK -- no receipt under" in got.stdout, out
+    assert "timers   CLEAR: 0 of 0 in-scope timer(s) elapse inside the 5400s" in got.stdout, out
+    assert make_calls(calls) == ["lint", "test"], calls
+
+
+def test_353_PUSH_DOCS_NEVER_CONSULTS_THE_GRID_and_land_does(work, tmp_path, gate_now):
+    """`--push-docs` runs no suite, so it reads no timer: with a nightly
+    planted it makes ZERO `systemctl` calls. The control is `--land` on the
+    SAME fake grid, which reads it -- so this arm FAILS on the pre-353 tool,
+    where neither route looked and the absence proved nothing."""
+    commit_docs(work, "a docs change")
+    plant_receipt(land_archive(), lint=1, test=10, clock=10)
+    d = plant_nightly(tmp_path, elapse=gate_now() + 3600, run=3, prior="failed")
+    import os
+
+    env = {**os.environ, "LAND_FAKE_TIMERS": str(d)}
+    got = subprocess.run(
+        ["bash", str(SCRIPT), "--push-docs"], capture_output=True, text=True,
+        cwd=work, env={**{k: v for k, v in env.items()
+                          if k not in ("UV_PROJECT_ENVIRONMENT", "UV_NO_SYNC")},
+                       "PUSH_GATE_REPO": str(work), "PUSH_HOLD_DIR": str(work.parent / "hold"),
+                       "PYTHONPATH": ""})
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert fake_calls(d) == [], fake_calls(d)
+
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    got, _ = land(work, tmp_path, "LIGHT", LAND_FAKE_TIMERS=str(d))
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert [c for c in fake_calls(d) if "list-units" in c], fake_calls(d)

@@ -2121,3 +2121,60 @@ def test_323_THE_DECISION_IS_READ_FROM_THE_BOX_AND_NOT_FROM_A_HOSTNAME():
     #: is green over a subject that reads nothing at all.
     assert any("ENGINE_HERE=yes" in ln for ln in code), \
         "nothing in the wrapper ever decides the engine IS here"
+
+
+# ========================= 353: TWO HEADERS SAY WHAT THE CODE DOES ==========
+
+
+def _comment_text(lines: list[str]) -> str:
+    """Comment lines with their `#`/`#:` prefix dropped, whitespace collapsed."""
+    return " ".join(" ".join(re.sub(r"^\s*#:?\s?", "", ln) for ln in lines).split())
+
+
+def test_353_FOUR_GATES_HEADER_SAYS_THIS_PARSER_REFUSES_FORCE_WINDOW(box):
+    """`four_gates.sh`'s usage header said this wrapper PASSES `--force-window`.
+    This wrapper's own argument check REFUSES it at exit 2 before anything is
+    armed or stopped, and accepts no other flag for a forced window. Driven
+    here, then the header is held to what was driven. FAILS on the pre-353
+    header, which carried the false sentence."""
+    rc, out = box("--window-minutes", "70", "--force-window", "because",
+                  WR_MODE="FULL", WR_MODE_RC="1")
+    assert rc == 2, out
+    assert "REFUSING: --force-window is in the forwarded arguments" in out, out
+    assert box.calls() == [], box.calls()
+
+    head: list[str] = []
+    for ln in (REPO / "tools/four_gates.sh").read_text().splitlines()[1:]:
+        if not ln.startswith("#"):
+            break
+        head.append(ln)
+    text = _comment_text(head)
+    assert "window_receipt.sh passes it" not in text, text[:700]
+    assert ("tools/window_receipt.sh accepts NO flag for a forced window: it "
+            "REFUSES --force-window at exit 2, before anything is armed or "
+            "stopped") in text, text[:700]
+
+
+def test_353_THE_ROOT_DERIVATION_IS_CITED_BY_TEXT_AND_THE_TEXT_EXISTS():
+    """The citation of the gates' repo-root derivation rotted twice by line
+    number (`four_gates.sh:154-155` while the code sat at 177, then 199). The
+    derivation is top-level code in NO function in either file, so it is cited
+    by its text: that text must be a whole line of BOTH cited files, and the
+    citation must carry no `file:<line>`. FAILS on the pre-353 comment."""
+    src = TOOL.read_text().splitlines()
+    start = next((i for i, ln in enumerate(src)
+                  if "Derived the way `tools/four_gates.sh` and" in ln), None)
+    assert start is not None, "the citation is gone or still carries a line number"
+    para: list[str] = []
+    for ln in src[start:]:
+        if not ln.startswith("#:") or ln.strip() == "#:":
+            break
+        para.append(ln)
+    text = _comment_text(para)
+    assert not re.search(r"(four_gates|arm_watcher)\.sh:\d", text), text
+    m = re.search(r"the line `([^`]+)`", text)
+    assert m, text
+    cited = m.group(1)
+    for name in ("four_gates.sh", "arm_watcher.sh"):
+        lines = [ln.strip() for ln in (REPO / "tools" / name).read_text().splitlines()]
+        assert cited in lines, (name, cited)

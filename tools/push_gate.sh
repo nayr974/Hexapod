@@ -49,6 +49,12 @@
 #       the shift; an arm whose instant stays on one side of now under any
 #       shift passes it while still sitting on a seam, so a green here is not
 #       "no clock seam" (see `tools/receipt_mode.py`).
+#       **AND, SINCE 353, IT DOES NOT SIT ON THE NIGHTLY**: before the first gate
+#       it runs `arm_watcher.sh --timer-grid` over its own predicted ceiling (lint +
+#       test + test-clock from the newest archived receipt's GATE lines, or a printed
+#       5400 s FALLBACK), and on a collision WAITS until the timer has FIRED and the
+#       run it started has FINISHED (`wait_on.sh unit <unit> --max 590`, re-armed
+#       here), then goes on. Exit 22 only when that wait cannot be measured.
 #
 # **A CALLER WHO MUST WAIT ON THIS TOOL RUNS IT DETACHED, AND THE WAIT IS ONE
 # COMMAND (345).** `--land` runs a lint and a full test; `--push-docs-union`
@@ -2550,6 +2556,254 @@ land_clock_span() {
   fi
 }
 
+#: ============== BRIEF 353: A LAND DOES NOT SIT ON THE NIGHTLY ==============
+#:
+#: **THE FACT.** The 10-25 and 10-30 nightlies were red because a worker's
+#: `--land` and `hexapod-nightly-receipt.timer` (`OnCalendar=09:30:00 UTC`,
+#: oneshot) ran full suites on this box at once and each voided the other's
+#: census arm (350 measured it: pytest-1139 and pytest-1140 together).
+#: `arm_watcher.sh --timer-grid` already refuses a FULL window an in-scope
+#: timer would elapse inside; until 353 this route had no such check. So,
+#: BEFORE the first gate, the land runs THAT predicate (one owner, called, not
+#: copied) over its own predicted ceiling, and on a collision it WAITS instead
+#: of refusing: the land is cheap to delay and the nightly is not.
+#:
+#: **THE WAIT IS NOT "UNTIL THE UNIT IS INACTIVE", WHICH IS THE BRIEF'S
+#: WORDING AND WOULD BE THE COLLISION ITSELF.** A ceiling that contains the
+#: timer's NEXT elapse means the nightly has NOT fired yet, so its unit is
+#: ALREADY inactive (or `failed`, from the last run) when the land starts: a
+#: wait on "inactive" returns at once, the suite starts, and the nightly fires
+#: in the middle of it. There are three states and only the third clears:
+#:   NOT-YET  the timer's `LastTriggerUSec` has not moved since the collision
+#:            was seen: the elapse is ahead, whatever the unit's word says.
+#:   RUNNING  it has moved, and the unit's ActiveState is a running word
+#:            (`wait_on.sh`'s own classifier: `activating` for a oneshot).
+#:   DONE     it has moved, the unit is not running, and the unit's
+#:            `InactiveExitTimestamp` (the run's start) is at or after that
+#:            trigger -- the run the elapse started is the run that ended.
+#:            A trigger whose run never shows a start (a failed Condition=)
+#:            is called DONE after `$LAND_TIMER_START_GRACE_S`, and says so.
+#: NOT-YET sleeps toward the elapse; RUNNING is `wait_on.sh unit <unit>
+#: --max 590`, re-armed here once per 590 s. Then the grid is read again from
+#: the top, so a second timer, or the same one rescheduled, is seen.
+#:
+#: **EXIT 22, ITS OWN CODE**: the collision could not be WAITED OUT -- the
+#: predicate refused without naming a collider, a collider is on the SYSTEM
+#: manager (`wait_on.sh unit` reads `--user` only), a field could not be
+#: read, or the whole wait passed `$LAND_TIMER_WAIT_MAX_S`. Nothing has run
+#: and nothing was pushed; the remedy is to read the grid, not the tree.
+ARM_WATCHER_TOOL=${PUSH_ARM_WATCHER:-$REPO/tools/arm_watcher.sh}
+WAIT_ON_TOOL=${PUSH_WAIT_ON:-$REPO/tools/wait_on.sh}
+#: WHERE THE PREDICTED CEILING IS READ FROM: the most recent window receipt
+#: (`<archive>/*/gates/receipt.txt` and `<archive>/*/*/gates/receipt.txt`,
+#: `arm_watcher.sh`'s own `_derive_ceiling` glob, newest by its `RECEIPT start`
+#: stamp) that carries `GATE lint`, `GATE test` and `GATE test-clock` lines.
+#: The ceiling is lint + test + test-clock from that receipt: the first two
+#: are what this route runs, and the receipt's WHOLE-TREE test-clock is an
+#: upper bound on this route's span-only `test-clock-span`, which no archive
+#: times. `PUSH_LAND_RECEIPT_ARCHIVE` is the test seam.
+LAND_RECEIPT_ARCHIVE=${PUSH_LAND_RECEIPT_ARCHIVE:-$HOME/bench-archive}
+#: NO PRIOR TIMING IS NEVER ZERO. 5400 s, printed as FALLBACK: above every
+#: measured lint+test+test-clock sum on this box (gates352 3382 s, the
+#: 2026-10-29 nightly 2773 s) with ~60% to spare, so an unmeasured land waits
+#: too often rather than colliding once.
+LAND_CEILING_FALLBACK_S=5400
+LAND_TIMER_POLL_S=${PUSH_LAND_TIMER_POLL_S:-590}
+LAND_TIMER_WAIT_MAX_S=${PUSH_LAND_TIMER_WAIT_MAX_S:-14400}
+LAND_TIMER_START_GRACE_S=${PUSH_LAND_TIMER_START_GRACE_S:-120}
+
+#: Seconds between a receipt's `GATE <name> exit N  <start> -> <end>` stamps,
+#: or nothing.
+land_gate_secs() {
+  local s e a b
+  read -r s e < <(awk -v g="$2" '$1 == "GATE" && $2 == g && $3 == "exit" { print $5, $7; exit }' "$1")
+  test -n "${s:-}" && test -n "${e:-}" || return
+  a=$(date -u -d "$s" +%s 2>/dev/null) || return
+  b=$(date -u -d "$e" +%s 2>/dev/null) || return
+  test "$b" -ge "$a" || return
+  printf '%s\n' $(( b - a ))
+}
+
+#: Sets LAND_CEILING and prints where it came from. No numeric return (see
+#: the exit-code table's rule above).
+land_predicted_ceiling() {
+  local r s l t c best="" best_s="" bl="" bt="" bc=""
+  for r in "$LAND_RECEIPT_ARCHIVE"/*/gates/receipt.txt "$LAND_RECEIPT_ARCHIVE"/*/*/gates/receipt.txt; do
+    [ -f "$r" ] || continue
+    s=$(awk '$1 == "RECEIPT" && $2 == "start" { print $3; exit }' "$r")
+    test -n "$s" || continue
+    l=$(land_gate_secs "$r" lint) || continue
+    t=$(land_gate_secs "$r" test) || continue
+    c=$(land_gate_secs "$r" test-clock) || continue
+    if [ -z "$best_s" ] || [[ "$s" > "$best_s" ]]; then
+      best=$r best_s=$s bl=$l bt=$t bc=$c
+    fi
+  done
+  if [ -z "$best" ]; then
+    LAND_CEILING=$LAND_CEILING_FALLBACK_S
+    say "ceiling  ${LAND_CEILING}s FALLBACK -- no receipt under $LAND_RECEIPT_ARCHIVE carries GATE"
+    say "         lint/test/test-clock timings, and an unmeasured ceiling is not zero"
+    return 0
+  fi
+  LAND_CEILING=$(( bl + bt + bc ))
+  say "ceiling  ${LAND_CEILING}s predicted = lint ${bl}s + test ${bt}s + test-clock ${bc}s (whole-tree,"
+  say "         an upper bound on this span's test-clock-span) from $best (RECEIPT start $best_s)"
+}
+
+#: One `Key=Value` field of a --user unit, or nothing.
+land_unit_field() {
+  local out
+  out=$(systemctl --user show --no-pager -p "$2" -- "$1" 2>/dev/null) || return
+  printf '%s\n' "$out" | sed -n "s/^$2=//p" | head -1
+}
+
+#: A systemd timestamp as epoch seconds; EMPTY for an unset one (`n/a`, ``),
+#: and `?` for one that is set and will not parse.
+land_stamp_epoch() {
+  case "$1" in
+    ''|n/a|0) printf '\n' ;;
+    *) date -u -d "$1" +%s 2>/dev/null || printf '?\n' ;;
+  esac
+}
+
+land_timer_refuse() {
+  say "REFUSING (exit 22): $*"
+  say "  NOTHING HAS RUN AND NOTHING WAS PUSHED. Read the grid:"
+  say "    $ARM_WATCHER_TOOL --timer-grid --ceiling $LAND_CEILING"
+  exit 22
+}
+
+#: The state of one pending collider, `NOT-YET`, `RUNNING` or `DONE`, printed
+#: (never returned as a number: see the exit-code table's rule).
+land_collider_state() {
+  local id=$1 unit=$2 pre=$3 now=$4 cur word ex
+  cur=$(land_stamp_epoch "$(land_unit_field "$id" LastTriggerUSec)")
+  if [ "$cur" = '?' ]; then
+    printf "UNREADABLE %s's LastTriggerUSec will not parse, so its elapse cannot be seen to pass\n" "$id"
+    return 0
+  fi
+  if [ "${cur:-0}" -le "$pre" ]; then
+    printf 'NOT-YET\n'; return 0
+  fi
+  word=$(land_unit_field "$unit" ActiveState)
+  case "$word" in
+    '') printf "UNREADABLE %s's ActiveState could not be read\n" "$unit"; return 0 ;;
+    active|activating|deactivating|reloading|refreshing) printf 'RUNNING\n'; return 0 ;;
+  esac
+  ex=$(land_stamp_epoch "$(land_unit_field "$unit" InactiveExitTimestamp)")
+  if [ -n "$ex" ] && [ "$ex" != '?' ] && [ "$ex" -ge "$cur" ]; then
+    printf 'DONE %s\n' "$word"; return 0
+  fi
+  if [ $(( now - cur )) -ge "$LAND_TIMER_START_GRACE_S" ]; then
+    printf 'DONE %s, and no start was seen in the %ss grace since the trigger\n' "$word" "$LAND_TIMER_START_GRACE_S"
+    return 0
+  fi
+  #: Fired, not running, and its run not yet seen to start: the instant
+  #: between the trigger and the start job. Waited through, never cleared.
+  printf 'STARTING\n'
+}
+
+land_timer_gate() {
+  local out rc hits id mgr unit pre now st entry seen next due step started
+  local -a pend=() keep=()
+  LAND_CEILING=""
+  land_predicted_ceiling
+  started=$(date -u +%s)
+  while :; do
+    out=$("$ARM_WATCHER_TOOL" --timer-grid --ceiling "$LAND_CEILING" 2>&1)
+    rc=$?
+    hits=""
+    case "$rc" in
+      0) ;;
+      9) hits=$(printf '%s\n' "$out" | sed -nE \
+           's/^  ([^ ]+\.timer) \((user|system)\) in -?[0-9]+s by [a-z]+ -- Persistent=[^,]*, triggers ([^ ]+)$/\1 \2 \3/p')
+         if [ -z "$hits" ]; then
+           printf '%s\n' "$out"
+           land_timer_refuse "the timer predicate refused (exit 9) without naming a collider, so there is nothing to wait out"
+         fi ;;
+      *) printf '%s\n' "$out"
+         land_timer_refuse "the timer predicate could not run ($ARM_WATCHER_TOOL exit $rc)" ;;
+    esac
+    now=$(date -u +%s)
+    #: Every pending collider re-read. DONE leaves; NOT-YET leaves too when
+    #: the grid no longer names it (stopped, or rescheduled past the
+    #: ceiling) -- by the grid's own reading, never by a guess here.
+    keep=()
+    for entry in ${pend+"${pend[@]}"}; do
+      id=${entry%%|*}; unit=${entry#*|}; unit=${unit%%|*}; pre=${entry##*|}
+      st=$(land_collider_state "$id" "$unit" "$pre" "$now")
+      case "$st" in
+        UNREADABLE*) land_timer_refuse "${st#UNREADABLE }" ;;
+        DONE*) say "CLEARED  $id FIRED and $unit FINISHED (${st#DONE }) after $(( now - started ))s" ;;
+        NOT-YET)
+          if printf '%s\n' "$hits" | awk -v t="$id" '$1 == t { f = 1 } END { exit !f }'; then
+            keep+=("$entry|NOT-YET")
+          else
+            say "CLEARED  $id no longer elapses inside the ${LAND_CEILING}s ceiling and has not fired (stopped or rescheduled)"
+          fi ;;
+        STARTING) keep+=("$entry|STARTING") ;;
+        *) keep+=("$entry|RUNNING") ;;
+      esac
+    done
+    #: New colliders join with the trigger stamp they had WHEN SEEN: that
+    #: stamp moving is the only proof the elapse has passed.
+    while read -r id mgr unit; do
+      test -n "${id:-}" || continue
+      seen=""
+      for entry in ${keep+"${keep[@]}"}; do
+        [ "${entry%%|*}" = "$id" ] && seen=1
+      done
+      test -z "$seen" || continue
+      if [ "$mgr" != user ]; then
+        printf '%s\n' "$out"
+        land_timer_refuse "$id is on the SYSTEM manager; tools/wait_on.sh unit reads --user only, so its run cannot be waited out from here"
+      fi
+      pre=$(land_stamp_epoch "$(land_unit_field "$id" LastTriggerUSec)")
+      test "$pre" != '?' || land_timer_refuse "$id's LastTriggerUSec will not parse, so its elapse cannot be seen to pass"
+      keep+=("$id|$unit|${pre:-0}|NOT-YET")
+      say "WAITING  $id elapses inside this land's ${LAND_CEILING}s ceiling: no gate starts until it has FIRED and $unit has FINISHED -- tools/wait_on.sh unit $unit --max 590, re-armed by this lander"
+    done <<<"$hits"
+    pend=()
+    for entry in ${keep+"${keep[@]}"}; do pend+=("${entry%|*}"); done
+    if [ "${#pend[@]}" -eq 0 ]; then
+      printf '%s\n' "$out" | grep -E '^timers   CLEAR' || true
+      return 0
+    fi
+    if [ $(( now - started )) -ge "$LAND_TIMER_WAIT_MAX_S" ]; then
+      land_timer_refuse "waited $(( now - started ))s, past the ${LAND_TIMER_WAIT_MAX_S}s bound, on: ${pend[*]}"
+    fi
+    #: A RUNNING collider first: that is the wait the brief names.
+    unit=""
+    for entry in "${keep[@]}"; do
+      case "$entry" in
+        *'|RUNNING') unit=${entry#*|}; unit=${unit%%|*}; break ;;
+      esac
+    done
+    if [ -n "$unit" ]; then
+      out=$("$WAIT_ON_TOOL" unit "$unit" --max 590 2>&1)
+      rc=$?
+      printf '%s\n' "$out"
+      case "$rc" in
+        0|3) ;;
+        *) land_timer_refuse "tools/wait_on.sh unit $unit exited $rc" ;;
+      esac
+      continue
+    fi
+    #: Only NOT-YET (or STARTING) colliders: sleep toward the first one's
+    #: elapse, never past one blocking step; a STARTING one is re-read in 5 s.
+    id=${pend[0]%%|*}
+    next=$(land_stamp_epoch "$(land_unit_field "$id" NextElapseUSecRealtime)")
+    step=$LAND_TIMER_POLL_S
+    case "${keep[*]}" in *'|STARTING'*) [ "$step" -le 5 ] || step=5; next="" ;; esac
+    if [ -n "$next" ] && [ "$next" != '?' ]; then
+      due=$(( next - now + 1 ))
+      [ "$due" -ge 1 ] || due=1
+      if [ "$due" -lt "$step" ]; then step=$due; fi
+    fi
+    sleep "$step"
+  done
+}
+
 do_land() {
   local mode venv src out rc head
   local -a guards
@@ -2606,6 +2860,11 @@ do_land() {
   #: in the shell it was run from -- and the other box's agents branch on these
   #: numbers.
   imports_resolve_inside land "$venv" "$src" 18
+  #: 353: THE BOX'S TIMER GRID OVER THIS LAND'S PREDICTED CEILING, BEFORE THE
+  #: FIRST GATE. A collision WAITS (until the timer has fired AND its run has
+  #: finished) and then goes on; it never refuses except at 22 when the wait
+  #: itself cannot be measured.
+  land_timer_gate
   #: EACH GATE ITS OWN CALL WITH ITS EXIT READ ON THE NEXT LINE, never through
   #: a pipe: a `gate | grep && act` tests the grep, and this repo has two
   #: measured landings that prove it. `env "${guards[@]}"` and not a hand-typed
@@ -2729,6 +2988,9 @@ case "${1:-}" in
      say "                      span's OWN test files, whole-tree arms excluded; red refuses at 20,"
      say "                      unreadable at 21. It catches an arm whose instant crosses a boundary"
      say "                      under the shift, NOT every seam; the whole-tree clock run is FULL's)"
+     say "                     (353: before the first gate, the timer grid over this land's predicted"
+     say "                      ceiling; a collision WAITS until the timer has FIRED and its run has"
+     say "                      FINISHED, then goes on; exit 22 only when that wait cannot be measured)"
      say "       $0 --hold-from \"<tree> <mode> <due ISO> [<window ref>] [<owns>...]\" | --hold-done | --hold-show | --takes"
      say "       $0 --hold-line \"<tree> <due ISO> [<window ref>] [<owns>...]\"   (280; the line the arming box sends)"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"
