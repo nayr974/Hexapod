@@ -6,7 +6,29 @@ gates -- about 58 minutes at 8,800 tests -- and on gx10-1 a receipt stops Tier A
 for the replay arm's GPU collision. Most spans do not need either.
 
     FULL   the five gates, and the caller may stop the engine
-    LIGHT  `make lint` and one `make test`, no engine stop, no outage declared
+    LIGHT  `make lint`, one `make test`, and `make test-clock` over the
+           span's OWN test files (`test-clock-span`, 348); no engine stop,
+           no outage declared
+
+**WHAT A LIGHT LANDING CERTIFIES, AND WHAT IT STILL DOES NOT** (348). Until
+348 a LIGHT land ran no clock shift at all, so 345 landed two arms that read
+a ref's expiry off the test's SHIFTED clock and handed it to an unshifted
+subprocess, and 340's FULL receipt -- someone else's span -- went red on
+them 98 minutes later. `tools/push_gate.sh --land` now runs the shift (+30,
++180, +400 days) over the files `tools/span_tests.py` says the span reaches,
+WITHOUT the whole-tree arms, and refuses before the push on a red. So LIGHT
+certifies: the span's own test files pass shifted. It does NOT certify:
+
+  * the whole-tree arms, or any file the span does not reach, under the
+    shift -- that is still FULL's `test-clock`;
+  * that the span has no clock seam. A shifted run catches a seam only when
+    an arm's own arithmetic puts an instant NEAR the boundary. An arm whose
+    instant stays on one side of now under any shift (an expiry an hour
+    ahead stays ahead whether the clock is shifted or not) passes shifted
+    and unshifted alike while sitting on the seam -- `873e216e5` found two
+    such arms in 345's file beside the two the shift did catch. A green
+    `test-clock-span` is "no arm here crosses a boundary under the shift",
+    which is weaker than "no seam here".
 
 **THE MODE IS A FUNCTION OF THE SPAN'S PATHS, COMPUTED, PRINTED WITH ITS
 REASONS, AND NOT AN ARGUMENT.** A mode a caller passes is a mode a caller gets

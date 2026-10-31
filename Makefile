@@ -317,16 +317,25 @@ lint:  ## ruff, the shadowing lint (112 C.7), then the record check (179)
 # here -- it reads 5 both when the five artefacts fail and when five OTHER tests
 # do. What replaces it names the log, so the reader knows where the newly
 # legible lines are.
-test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10)
+#
+# 348: `CLOCK_TESTS` NARROWS THE RUN TO NAMED TEST FILES and `CLOCK_LOG` moves the
+# per-offset logs, which is how `tools/push_gate.sh --land` runs the shift over a
+# LIGHT span's own test files (`test-clock-span`) without a second spelling of
+# this loop and without writing over a FULL receipt's `/tmp/test-clock.*` logs.
+# A narrowed run passes its files to `--check`, which then expects only THOSE
+# files' artefacts; the default (`tests/`) is the whole suite and expects all.
+CLOCK_TESTS ?= tests/
+CLOCK_LOG ?= /tmp/test-clock
+test-clock:  ## the whole suite at +30, +180 and +400 days (task 112 C.10); CLOCK_TESTS= narrows it (348)
 	@rc=0; for d in 30 180 400; do \
 	    echo "=== +$$d days ==="; \
 	    PYTEST_CLOCK_SHIFT_DAYS=$$d PYTHONPATH=tools:$$PYTHONPATH \
 	        $(UV) run pytest -p pytest_clock_shift -p no:warnings \
-	        --tb=line -q -q -m "not replay and not live" tests/ > /tmp/test-clock.$$d.log 2>&1; \
-	    echo "  per-offset log: /tmp/test-clock.$$d.log (--tb=line: one"; \
+	        --tb=line -q -q -m "not replay and not live" $(CLOCK_TESTS) > $(CLOCK_LOG).$$d.log 2>&1; \
+	    echo "  per-offset log: $(CLOCK_LOG).$$d.log (--tb=line: one"; \
 	    echo "  path:lineno: line per failure). The verdict is the next line."; \
 	    $(UV) run python tools/pytest_clock_shift.py --check \
-	        /tmp/test-clock.$$d.log || rc=1; \
+	        $(CLOCK_LOG).$$d.log $(if $(filter-out tests/,$(CLOCK_TESTS)),--files $(CLOCK_TESTS)) || rc=1; \
 	done; \
 	if [ $$rc -eq 0 ]; then \
 	    echo "test-clock: no literal in tests/ is inside a window the clock is"; \

@@ -227,8 +227,28 @@ def _tb_lines(log_text: str, path: str) -> list[str]:
     return [line for line in log_text.splitlines() if want.search(line)]
 
 
-def check(log_text: str) -> tuple[int, list[str]]:
+def expected_artefacts(files: list[str] | None = None) -> dict:
+    """The artefacts a run over `files` must show, or all of them for None.
+
+    **348: A SPAN RUN EXPECTS ONLY ITS OWN FILES' ARTEFACTS.** `tools/push_gate.sh
+    --land` runs the shift over the span's test files alone, and an artefact in a
+    file that run never collected cannot fail in it -- so against the whole list
+    every span run would read "stale" and the gate would always be red, which is
+    the first `make test-clock`'s fault again. The restriction is by the
+    artefact's FILE, matched exactly against the run's own paths; a whole-tree
+    run (`files` None) keeps all five.
+    """
+    if files is None:
+        return dict(ARTEFACTS)
+    want = {f.rstrip("/") for f in files}
+    return {k: v for k, v in ARTEFACTS.items() if k.split("::", 1)[0] in want}
+
+
+def check(log_text: str, files: list[str] | None = None) -> tuple[int, list[str]]:
     """The verdict for one offset's pytest log: (exit code, lines to print).
+
+    `files` is the run's own test files when it was not the whole tree (348);
+    only those files' artefacts are then expected.
 
     OK is "the failures are EXACTLY the artefacts AND each one's exemption was
     re-derived from this run's own output". Anything else is a calendar
@@ -248,11 +268,12 @@ def check(log_text: str) -> tuple[int, list[str]]:
     """
     import re
 
+    expected = expected_artefacts(files)
     failed = {line.split(" ", 1)[1].split(" ")[0].strip()
               for line in log_text.splitlines()
               if line.startswith(("FAILED ", "ERROR "))}
-    unexpected = sorted(failed - set(ARTEFACTS))
-    missing = sorted(set(ARTEFACTS) - failed)
+    unexpected = sorted(failed - set(expected))
+    missing = sorted(set(expected) - failed)
     out = [f"  {name}" for name in unexpected]
     if unexpected:
         out.append(f"  {len(unexpected)} CALENDAR FINDING(S): a literal the "
@@ -264,7 +285,7 @@ def check(log_text: str) -> tuple[int, list[str]]:
 
     #: ---- the property, re-derived for every artefact that DID fail
     groups: dict[tuple[str, str], list[str]] = {}
-    for name in sorted(ARTEFACTS):
+    for name in sorted(expected):
         if name not in failed:
             continue
         path = name.split("::", 1)[0]
@@ -291,18 +312,30 @@ def check(log_text: str) -> tuple[int, list[str]]:
                    "instrument, not the tree.")
 
     if not unexpected and not missing and not not_derived:
-        out.append(f"  OK: the {len(ARTEFACTS)} known artefacts, each with its "
-                   f"property re-derived from this run, and nothing else")
+        scope = ("" if files is None else
+                 f" in this run's {len(files)} file(s), of {len(ARTEFACTS)} "
+                 f"tree-wide")
+        out.append(f"  OK: the {len(expected)} known artefacts{scope}, each with "
+                   f"its property re-derived from this run, and nothing else")
     return (1 if unexpected or missing or not_derived else 0), out
 
 
 def _main() -> int:
     import sys
 
-    if len(sys.argv) != 3 or sys.argv[1] != "--check":
-        print("usage: pytest_clock_shift.py --check <pytest-log>", file=sys.stderr)
+    #: 348: `--files <test file>...` after the log names a SPAN run's own
+    #: files, so only their artefacts are expected. Absent, the run was the
+    #: whole tree and all of them are.
+    args = sys.argv[1:]
+    files = None
+    if len(args) > 3 and args[2] == "--files":
+        files = args[3:]
+        args = args[:2]
+    if len(args) != 2 or args[0] != "--check":
+        print("usage: pytest_clock_shift.py --check <pytest-log> "
+              "[--files <test file>...]", file=sys.stderr)
         return 2
-    code, lines = check(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
+    code, lines = check(pathlib.Path(args[1]).read_text(encoding="utf-8"), files)
     for line in lines:
         print(line)
     return code

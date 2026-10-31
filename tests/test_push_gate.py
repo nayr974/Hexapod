@@ -58,6 +58,11 @@ def _no_arm_can_reach_the_operators_hold_record(tmp_path, monkeypatch):
     directory under its own `work.parent`.
     """
     monkeypatch.setenv("PUSH_HOLD_DIR", str(tmp_path / "hold-isolated"))
+    #: 348: `--land` asks `span_tests.py` which test files the span reaches,
+    #: and the fixture tree carries no copy -- so every arm is pointed at THE
+    #: REAL ONE, the seam naming which tool answers, as `$PUSH_RECEIPT_MODE`
+    #: does. Its population floor is met by `work`'s filler test files.
+    monkeypatch.setenv("PUSH_SPAN_TESTS", str(REPO / "tools" / "span_tests.py"))
     monkeypatch.setenv("PUSH_BOX", "boxA")
 
 
@@ -144,11 +149,18 @@ def work(tmp_path):
     #: below 50 tracked files under tests/ or tools/.
     for i in range(55):
         (w / "tools" / f"filler_{i:02d}.py").write_text(f"X = {i}" + NL)
+    #: 348: and 55 under `tests/`, because `--land` now asks the real
+    #: `span_tests.py`, which refuses below 50 tracked test files rather than
+    #: report a scan of almost nothing. They name and import nothing.
+    (w / "tests").mkdir()
+    for i in range(55):
+        (w / "tests" / f"test_filler_{i:02d}.py").write_text(
+            "def test_f():" + NL + "    assert True" + NL)
     (w / "docs").mkdir()
     (w / "docs" / "note.md").write_text("one" + NL)
     for pkg in ("brain", "mind", "perception", "body", "console", "tests",
                 "deploy", "prompts"):
-        (w / pkg).mkdir()
+        (w / pkg).mkdir(exist_ok=True)
         (w / pkg / "keep.txt").write_text("k" + NL)
     (w / "Makefile").write_text("lint:" + NL + "\t@true" + NL)
     (w / "pyproject.toml").write_text("[tool.x]" + NL)
@@ -2024,6 +2036,12 @@ def test_NO_TWO_REFUSALS_WITH_DIFFERENT_REMEDIES_SHARE_AN_EXIT_CODE():
         #: agents branch on 14, so widening it would change what they were
         #: told. Added here first, as the docstring instructs.
         19: "--land waited on a peer receipt to its ceiling and it still holds",
+        #: 348: the span's own test files red under the clock shift. Its own
+        #: code and NOT 10: the remedy is a clock seam in a reached file, read
+        #: from the test-clock logs, not whatever `make test` said.
+        20: "--land's test-clock-span is red",
+        #: 348: the span's test set could not be read -- never an empty set.
+        21: "--land could not read which test files the span reaches",
     }
     src = SCRIPT.read_text()
     found = {int(m) for m in re.findall(r"(?:^|;|\s)(?:exit|return) ([0-9]+)\b", src)}
@@ -3261,9 +3279,18 @@ def recbin(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
         "#!/bin/sh" + NL
         + 'printf "git %s' + chr(92) + 'n" "$*" >> ' + str(log) + NL
         + "exec " + real_git + ' "$@"' + NL)
+    #: 348: `test-clock` is the one target whose RESULT an arm chooses. With
+    #: `CLOCK_STUB_LOG` set it copies that file to each offset's log at the
+    #: `CLOCK_LOG=` the route passed and exits `CLOCK_STUB_RC`, so a red span
+    #: clock run is drivable without three real suites.
     (bindir / "make").write_text(
         "#!/bin/sh" + NL
         + 'printf "make %s' + chr(92) + 'n" "$*" >> ' + str(log) + NL
+        + 'if [ "$1" = test-clock ] && [ -n "${CLOCK_STUB_LOG:-}" ]; then' + NL
+        + '  for a in "$@"; do case "$a" in CLOCK_LOG=*) cl=${a#CLOCK_LOG=} ;; esac; done' + NL
+        + '  for d in 30 180 400; do cp "$CLOCK_STUB_LOG" "$cl.$d.log"; done' + NL
+        + '  exit "${CLOCK_STUB_RC:-1}"' + NL
+        + "fi" + NL
         + "exit 0" + NL)
     for name in ("git", "make"):
         (bindir / name).chmod(0o755)
@@ -4925,3 +4952,119 @@ def test_345_THE_LANDER_DOCUMENTS_THE_DETACHED_FORM_AND_ITS_ONE_WAIT():
     #: AND THE TOOL IT NAMES IS REALLY THERE, or the header is a pointer to
     #: nothing -- which is how `check_live.py:25` named a path only one box had.
     assert (REPO / "tools" / "wait_on.sh").exists()
+
+
+# ===========================================================================
+# BRIEF 348: A LIGHT LANDING SURVIVES THE CLOCK
+# ===========================================================================
+#
+# 345 landed LIGHT with arms that read a ref's expiry off the test's SHIFTED
+# clock and handed it to an unshifted subprocess; every gate it ran was green,
+# and 340's FULL receipt went `test-clock 2` on them 98 minutes later, on a
+# span that never touched the file. `--land` now runs the shift over the
+# span's own test files before the push. The REAL seam is driven through the
+# real recipe in `tests/test_clock_shift.py`; these arms drive the ROUTE.
+
+
+def commit_file(w: pathlib.Path, rel: str, text: str, msg: str) -> str:
+    p = w / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    git(w, "add", rel)
+    git(w, "commit", "-q", "-m", msg)
+    return git(w, "rev-parse", "--short", "HEAD")
+
+
+def clock_log(tmp_path: pathlib.Path, *ids: str) -> pathlib.Path:
+    p = tmp_path / "clock-red.log"
+    p.write_text("".join(f"FAILED {i} - AssertionError: lapsed read live" + NL
+                         for i in ids))
+    return p
+
+
+def test_348_A_SPAN_WHOSE_TEST_FILE_REDS_UNDER_THE_SHIFT_IS_REFUSED_BEFORE_THE_PUSH(
+        work, tmp_path):
+    """The span's one test file reds under the shift: `--land` refuses at 20
+    with `test-clock-span 1` on its own line, and NOTHING reaches origin. The
+    run set is the span's reach and NOT the whole-tree arms, which are FULL's."""
+    land_probe(work, four_inside(work))
+    commit_file(work, "tests/test_whole.py",
+                "import pytest" + NL + "pytestmark = pytest.mark.whole_tree" + NL
+                + "def test_w():" + NL + "    pass" + NL, "a whole-tree arm")
+    git(work, "push", "-q", "origin", "HEAD:main")
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+    commit_file(work, "tests/test_seam.py",
+                "def test_x():" + NL + "    pass" + NL, "the span's own arm")
+
+    got, calls = land(work, tmp_path, "LIGHT",
+                      CLOCK_STUB_LOG=str(clock_log(tmp_path,
+                                                   "tests/test_seam.py::test_x")),
+                      CLOCK_STUB_RC="1")
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 20, out
+    assert "test-clock-span 1" in got.stdout.splitlines(), out
+    made = make_calls(calls)
+    assert made[:2] == ["lint", "test"], made
+    assert len(made) == 3 and made[2].startswith(
+        "test-clock CLOCK_TESTS=tests/test_seam.py CLOCK_LOG="), made
+    assert "test_whole.py" not in made[2], made
+    #: NOTHING PUSHED, read from the remote.
+    assert not [c for c in git_calls(calls) if c.startswith("push")], calls
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before
+    #: AND IT IS THIS SPAN'S OWN FILE, SO IT IS NOT CALLED IMPORTED.
+    assert "IMPORTED RED" not in out, out
+
+
+def test_348_A_SPAN_REACHING_NO_TEST_FILE_RUNS_NOTHING_AND_SAYS_SO(work, tmp_path):
+    """No test file reached: no `make test-clock` call, and a line that says
+    nothing ran -- never a silent skip and never a `test-clock-span 0` that
+    would read as a green run."""
+    land_probe(work, four_inside(work))
+    commit_code(work, "a change no test names")
+
+    got, calls = land(work, tmp_path, "LIGHT")
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    assert make_calls(calls) == ["lint", "test"], calls
+    assert "test-clock-span none -- no test file is reached by this span" in got.stdout
+    assert "test-clock-span 0" not in got.stdout
+
+
+def test_348_A_RED_ARM_OUTSIDE_THE_SPAN_IS_PRINTED_WITH_ITS_LAST_COMMIT(
+        work, tmp_path):
+    """**PROVENANCE, NOT GUILT.** 340's author read a red on a file 340 never
+    touched, with nothing saying where it came from. Here the span changes a
+    tool, a test file landed by an EARLIER brief names it, and that file reds
+    under the shift: the line names the file, the commit that last changed it
+    and its brief, and says it is not in this span."""
+    land_probe(work, four_inside(work))
+    commit_file(work, "tools/waiter.sh", "#!/bin/sh" + NL + ":" + NL, "the waiter")
+    h = commit_file(work, "tests/test_waiter.py",
+                    'TOOL = "tools/waiter.sh"' + NL + "def test_w():" + NL
+                    + "    assert TOOL" + NL,
+                    "345: a wait is one command")
+    git(work, "push", "-q", "origin", "HEAD:main")
+    commit_file(work, "tools/waiter.sh", "#!/bin/sh" + NL + "true" + NL,
+                "348: the span")
+
+    got, calls = land(work, tmp_path, "LIGHT",
+                      CLOCK_STUB_LOG=str(clock_log(
+                          tmp_path, "tests/test_waiter.py::test_w")),
+                      CLOCK_STUB_RC="1")
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 20, out
+    want = (f"IMPORTED RED: tests/test_waiter.py last changed by {h} "
+            f"(brief 345), not in this span")
+    assert want in got.stdout.splitlines(), out
+
+
+def test_348_THE_USAGE_NAMES_THE_SPAN_CLOCK_RUN_AND_ITS_LIMIT(work):
+    """Pinned: the lander's usage says what LIGHT now runs and what it does
+    not certify."""
+    got = gate(work)
+    assert got.returncode == 2
+    assert "348: after make test, test-clock-span" in got.stdout, got.stdout
+    assert "NOT every seam" in got.stdout, got.stdout
+    assert "the whole-tree clock run is FULL's" in got.stdout, got.stdout

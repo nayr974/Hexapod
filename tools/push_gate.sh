@@ -38,6 +38,17 @@
 #       refusing at exit 19 at that ref's ceiling with the ref and its due time
 #       named. A docs-only move of origin is rebased and retried inside the tool
 #       instead of being handed back as exit 8.
+#       **AND, SINCE 348, THE CLOCK SHIFT OVER THE SPAN'S OWN TEST FILES**
+#       (`test-clock-span`): after `make test` and before the push, `make
+#       test-clock` runs at +30/+180/+400 days over the files
+#       `tools/span_tests.py` says the span reaches, whole-tree arms excluded
+#       (their shift is FULL's), and a red refuses at exit 20 with any red
+#       file the span did not change printed as `IMPORTED RED: <file> last
+#       changed by <hash> (<brief>)`. A span reaching no test file runs nothing
+#       and says so. It catches an arm whose instant crosses a boundary under
+#       the shift; an arm whose instant stays on one side of now under any
+#       shift passes it while still sitting on a seam, so a green here is not
+#       "no clock seam" (see `tools/receipt_mode.py`).
 #
 # **A CALLER WHO MUST WAIT ON THIS TOOL RUNS IT DETACHED, AND THE WAIT IS ONE
 # COMMAND (345).** `--land` runs a lint and a full test; `--push-docs-union`
@@ -2454,6 +2465,91 @@ land_push() {
   done
 }
 
+#: ===================== BRIEF 348: A LIGHT LANDING SURVIVES THE CLOCK ======
+#:
+#: **THE FACT.** A LIGHT land ran lint and test and no clock shift, so 345
+#: landed LIGHT (0e09d204e) with arms in `tests/test_wait_on.py` that read a
+#: ref's expiry off the test's SHIFTED clock and handed it to an unshifted
+#: `wait_on.sh`. Every gate 345 ran was green; 340's FULL receipt (gates340b,
+#: 06:20:23Z on 2026-10-31, 98 minutes) ended `test-clock 2` on them, and 340
+#: had never touched the file. So the cost of a LIGHT clock seam landed on
+#: whoever ran the next FULL receipt, and nothing told them it was imported.
+#:
+#: `$PUSH_SPAN_TESTS` names WHICH selector answers, the way
+#: `$PUSH_RECEIPT_MODE` names the classifier -- never what it answers.
+SPAN_TESTS_TOOL=${PUSH_SPAN_TESTS:-$REPO/tools/span_tests.py}
+
+#: The paths this span changed, one per line, against the merge-base with
+#: origin/main -- the base `span_tests.py` and `receipt_mode.py` both use.
+land_span_paths() {
+  local base
+  base=$(git -C "$REPO" merge-base origin/main HEAD 2>/dev/null) || return
+  git -C "$REPO" diff --name-only "$base" HEAD
+}
+
+#: **PROVENANCE, NOT GUILT** (348 item 2). Every red test FILE in the logs
+#: named, that this span did not change, is printed with the commit that last
+#: changed it -- so the next author reads "imported from 345" instead of
+#: debugging their own span for an hour. Read from `FAILED`/`ERROR` lines and
+#: from the `path:lineno:` lines `--tb=line` and a long traceback both write.
+imported_reds() {
+  local span f h subj brief n=0
+  span=$(land_span_paths) || { say "IMPORTED RED: (the span could not be read, so provenance is not printed)"; return 0; }
+  for f in $(cat "$@" 2>/dev/null \
+             | sed -nE -e 's/^(FAILED|ERROR) (tests\/[^: ]+\.py).*/\2/p' \
+                       -e 's/^([^ ]*\/)?(tests\/[^: ]+\.py):[0-9]+: .*/\2/p' \
+             | sort -u); do
+    if printf '%s\n' "$span" | grep -qxF -- "$f"; then continue; fi
+    h=$(git -C "$REPO" log -1 --format=%h -- "$f" 2>/dev/null)
+    subj=$(git -C "$REPO" log -1 --format=%s -- "$f" 2>/dev/null)
+    case "$subj" in
+      [0-9]*:*) brief="brief ${subj%%:*}" ;;
+      *)        brief="${subj:0:60}" ;;
+    esac
+    say "IMPORTED RED: $f last changed by ${h:-<untracked>} (${brief:-no commit}), not in this span"
+    n=$((n + 1))
+  done
+  test "$n" -eq 0 || say "  ($n red file(s) above were not changed by this span: read their commit first)"
+}
+
+#: 348 item 1: `make test-clock` over the span's OWN test files. Called after
+#: `make test` and before `land_push`, with the guards array. Exits 20 on a red
+#: and 21 when the span's test set cannot be read (never a silent skip).
+land_clock_span() {
+  local dir rc n files out
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/land-clock-span.XXXXXX") || {
+    say "REFUSING: no temp dir for test-clock-span"; exit 21; }
+  PYTHONPATH= python3 -B "$SPAN_TESTS_TOOL" --repo "$REPO" \
+    --reached-out "$dir/reached" > "$dir/span.txt" 2>&1
+  rc=$?
+  case "$rc" in
+    0|4) : ;;
+    *) cat "$dir/span.txt"
+       say "test-clock-span UNMEASURED (span_tests.py exited $rc)"
+       say "REFUSING: the span's test files could not be READ, which is not an empty set (exit 21)"
+       exit 21 ;;
+  esac
+  n=$(grep -c . "$dir/reached" 2>/dev/null)
+  if [ "${n:-0}" -eq 0 ]; then
+    say "test-clock-span none -- no test file is reached by this span, so nothing ran"
+    say "  under the shift (span_tests.py exit $rc). The whole-tree clock run is FULL's."
+    return 0
+  fi
+  files=$(paste -sd' ' "$dir/reached")
+  say "test-clock-span: $n test file(s) this span reaches, at +30/+180/+400 days"
+  say "  (whole-tree arms excluded: their shift is FULL's). Logs: $dir/test-clock.*.log"
+  out=$(env "${guards[@]}" make test-clock CLOCK_TESTS="$files" CLOCK_LOG="$dir/test-clock" 2>&1)
+  rc=$?
+  printf '%s\n' "$out"
+  say "test-clock-span $rc"
+  if [ "$rc" -ne 0 ]; then
+    imported_reds "$dir"/test-clock.*.log
+    say "REFUSING: test-clock-span is RED (exit $rc) -- a test this span reaches fails"
+    say "  under the clock shift. NOTHING WAS PUSHED. (exit 20)"
+    exit 20
+  fi
+}
+
 do_land() {
   local mode venv src out rc head
   local -a guards
@@ -2473,7 +2569,7 @@ do_land() {
     say "    $0 --push <receipted-tree-id>"
     exit 17
   fi
-  say "LIGHT: lint, test, push -- and nothing else. No hold record, no"
+  say "LIGHT: lint, test, the span's test-clock (348), push -- and nothing else. No hold record, no"
   say "  $TAKE_PREFIX/ ref, no announcement, no .precheck marker, and neither"
   say "  receipt script is called (decision 122, 2026-10-29 23:57Z)."
   venv=$(live_venv)
@@ -2521,7 +2617,14 @@ do_land() {
   out=$(env "${guards[@]}" make test 2>&1)
   rc=$?
   printf '%s\n' "$out"
-  test "$rc" -eq 0 || { say "REFUSING: make test is RED (exit $rc)"; exit 10; }
+  if [ "$rc" -ne 0 ]; then
+    printf '%s\n' "$out" > "${TMPDIR:-/tmp}/land-test.$$.log"
+    imported_reds "${TMPDIR:-/tmp}/land-test.$$.log"
+    say "REFUSING: make test is RED (exit $rc)"; exit 10
+  fi
+  #: 348: THE CLOCK SHIFT OVER THE SPAN'S OWN TEST FILES, after the suite and
+  #: before anything about the push. Refuses at 20 (red) or 21 (unreadable).
+  land_clock_span
   #: TASK 162 ITEM 5'S FILESYSTEM HALF, which the guards above are supposed to
   #: make unreachable and which is checked anyway: a docs push once BUILT a
   #: ~249 MB venv in the worktree it was about to push, on the engine's NVMe,
@@ -2622,6 +2725,10 @@ case "${1:-}" in
      say "                      WAITS on a peer receipt, refusing at exit 19 at its ceiling with the"
      say "                      ref and its due time named; a docs-only move of origin is rebased and"
      say "                      retried here rather than handed back as exit 8)"
+     say "                     (348: after make test, test-clock-span -- make test-clock over the"
+     say "                      span's OWN test files, whole-tree arms excluded; red refuses at 20,"
+     say "                      unreadable at 21. It catches an arm whose instant crosses a boundary"
+     say "                      under the shift, NOT every seam; the whole-tree clock run is FULL's)"
      say "       $0 --hold-from \"<tree> <mode> <due ISO> [<window ref>] [<owns>...]\" | --hold-done | --hold-show | --takes"
      say "       $0 --hold-line \"<tree> <due ISO> [<window ref>] [<owns>...]\"   (280; the line the arming box sends)"
      say "       $0 --take-window <sha> <expiry epoch> | --release-window <ref>   (240; arm_watcher's)"

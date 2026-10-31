@@ -126,7 +126,7 @@ the suite catches that a per-file reading cannot.
 
 USAGE
     tools/span_tests.py [--repo DIR] [--base REF] [--head REF] [--out FILE]
-                        [--counts FILE] [--min-tracked N]
+                        [--counts FILE] [--reached-out FILE] [--min-tracked N]
 """
 from __future__ import annotations
 
@@ -506,6 +506,13 @@ def main(argv: list[str] | None = None) -> int:
                          "reads its N and its M from this file and not from the "
                          "prose above, which is the same rule the `--out` file "
                          "already serves for the selection itself")
+    ap.add_argument("--reached-out", default=None,
+                    help="write ONLY the files the span's own changes reach "
+                         "here, one per line -- the run set WITHOUT the "
+                         "whole-tree arms. 348: `tools/push_gate.sh --land` "
+                         "runs the clock shift over this set, because a "
+                         "whole-tree arm's clock shift is the FULL receipt's "
+                         "business and not a LIGHT span's")
     ap.add_argument("--min-tracked", type=int, default=MIN_TRACKED)
     args = ap.parse_args(argv)
 
@@ -529,6 +536,9 @@ def main(argv: list[str] | None = None) -> int:
         print(line)
     if args.out:
         Path(args.out).write_text("".join(f"{p}\n" for p in selected_files(report)))
+    if args.reached_out:
+        Path(args.reached_out).write_text(
+            "".join(f"{p}\n" for p in sorted(report["reached"])))
     if args.counts:
         #: WRITTEN ON EVERY MEASURED PATH, including the two empty verdicts: a
         #: caller that printed "0 selected" with no population beside it would

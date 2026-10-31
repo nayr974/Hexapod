@@ -690,3 +690,85 @@ def test_340_AN_UNREADABLE_DENOMINATOR_REFUSES_RATHER_THAN_PRINTING_N_ALONE(tmp_
     assert "NO MARKER WRITTEN" in got.stderr, got.stderr
     assert marker(root) is None
     assert pytest_runs(env) == [], calls(env)
+
+
+# ------------------------- 348 item 4: the printed command meets the real parser
+
+
+def _printed_full_arm(stdout: str) -> list[str]:
+    """The arm command the FULL verdict prints, joined over its `\\`
+    continuations and split the way a shell would, `<NNN>` filled in."""
+    import shlex
+
+    lines = stdout.splitlines()
+    start = next(i for i, ln in enumerate(lines) if "arm_watcher.sh" in ln)
+    joined = ""
+    for ln in lines[start:]:
+        joined += ln.strip()
+        if not joined.endswith("\\"):
+            break
+        joined = joined[:-1] + " "
+    return shlex.split(joined.replace("<NNN>", "348"))
+
+
+def _window_receipt_parser() -> str:
+    """`window_receipt.sh`'s OWN positional parser, cut out of the script by
+    its first and last lines -- the text that runs, not a re-spelling of it.
+    Run alone it cannot arm, stop or create anything: it is three
+    assignments, a `case` that refuses at 92, and a `shift`."""
+    src = (REPO / "tools/window_receipt.sh").read_text()
+    a = src.index('W="${1:?worktree}"')
+    b = src.index("shift 3 2>/dev/null || shift $#", a)
+    return src[a:b]
+
+
+def _arm_watcher_flags() -> set[str]:
+    """Every `--flag)` label in `arm_watcher.sh`'s argument `case`."""
+    import re
+
+    src = (REPO / "tools/arm_watcher.sh").read_text()
+    return set(re.findall(r"^\s+(--[a-z-]+)\)", src, flags=re.M))
+
+
+def test_348_THE_PRINTED_FULL_ARM_PARSES_IN_THE_SCRIPTS_IT_NAMES(tmp_path):
+    """**A STATEMENT ABOUT AN INTERFACE THAT NOTHING CHECKED AGAINST IT.**
+
+    345 printed `window_receipt.sh --task <NNN> --unit gates-...` as the exact
+    command to arm. `window_receipt.sh` takes POSITIONALS -- `<worktree>
+    <archive-dir> <guard-min>` -- so it read the worktree as `--task` and the
+    guard ceiling as `--unit`, and refused at 92; 340's agent hit it on
+    2026-10-31 and used the positional form by hand. The flags were
+    `arm_watcher.sh`'s.
+
+    So the PRINTED SHAPE is run: the half after `--` through the receipt
+    script's own parser (cut from the script, not retyped), the half before
+    `--` against `arm_watcher.sh`'s own `case` labels. The worktree it hands
+    the receipt must be the tree the pre-check certified.
+    """
+    root, env = fixture(tmp_path)
+    env["PUSH_RECEIPT_MODE"] = str(classifier(tmp_path, "FULL"))
+    got = run(root, env, "--repo", str(root))
+    assert got.returncode == 0, (got.stdout, got.stderr)
+
+    argv = _printed_full_arm(got.stdout)
+    assert argv[0].endswith("tools/arm_watcher.sh"), argv
+    sep = argv.index("--")
+    wrapper, receipt = argv[1:sep], argv[sep + 1:]
+
+    #: THE WRAPPER HALF: every flag it was handed is one it parses.
+    known = _arm_watcher_flags()
+    assert {"--task", "--unit", "--ceiling", "--workdir"} <= known, known
+    flags = [a for a in wrapper if a.startswith("--")]
+    assert flags and set(flags) <= known, (flags, sorted(known))
+
+    #: THE RECEIPT HALF, THROUGH THE RECEIPT'S OWN PARSER.
+    assert receipt[0].endswith("tools/window_receipt.sh"), receipt
+    probe = (_window_receipt_parser()
+             + '\nprintf "W=%s\\nOUT=%s\\nGUARD_MIN=%s\\n" "$W" "$OUT" "$GUARD_MIN"\n')
+    parsed = subprocess.run(["bash", "-c", probe, "window_receipt.sh", *receipt[1:]],
+                            capture_output=True, text=True)
+    assert parsed.returncode == 0, (receipt, parsed.stdout, parsed.stderr)
+    got_vars = dict(ln.split("=", 1) for ln in parsed.stdout.splitlines())
+    assert got_vars["W"] == str(root), got_vars
+    assert got_vars["GUARD_MIN"].isdigit(), got_vars
+    assert not got_vars["OUT"].startswith("-"), got_vars

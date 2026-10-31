@@ -487,3 +487,126 @@ def test_280_A_LOG_WITH_NO_TB_BLOCK_RE_DERIVES_NOTHING_AND_SAYS_SO(tmp_path):
     recipes = (TOOL_PATH.parents[1] / "Makefile").read_text(encoding="utf-8")
     i = recipes.index("\ntest-clock:")
     assert "--tb=line" in recipes[i:recipes.index("\n\n", i)]
+
+
+# --------------------------- 348: the shift over a LIGHT span's own test files
+
+VIEWS_FILE = "tests/contract/test_console_perception_views.py"
+
+
+def test_348_A_SPAN_RUN_EXPECTS_ONLY_ITS_OWN_FILES_ARTEFACTS():
+    """**A SPAN RUN THAT EXPECTED ALL FIVE WOULD ALWAYS BE RED.** `push_gate.sh
+    --land` runs the shift over the span's test files alone, so an artefact in
+    a file it never collected cannot fail; against the whole list every span
+    run reads "stale". The expectation narrows to the run's files -- exactly,
+    so a finding in them is still a finding and their artefacts still owe
+    their evidence."""
+    views = sorted(n for n in SHIFT.ARTEFACTS if n.startswith(VIEWS_FILE + "::"))
+    assert len(views) == 3, views
+    tb = [_aged(VIEWS_FILE, 10 + i) for i in range(3)]
+
+    code, lines = SHIFT.check(_log_with_tb(tb, views), ["tests/test_other.py",
+                                                        VIEWS_FILE])
+    assert code == 0, lines
+    assert "OK: the 3 known artefacts in this run's 2 file(s), of 5" in lines[-1]
+
+    #: A RUN OVER A FILE WITH NO ARTEFACT, failing nothing, is OK.
+    code, lines = SHIFT.check("", ["tests/test_wait_on.py"])
+    assert code == 0, lines
+    #: AND A FINDING IN IT IS STILL A FINDING.
+    code, lines = SHIFT.check(_log("tests/test_wait_on.py::test_x"),
+                              ["tests/test_wait_on.py"])
+    assert code == 1, lines
+    assert any("CALENDAR FINDING" in ln for ln in lines), lines
+    #: AND THE WHOLE-TREE RUN IS UNCHANGED: no files means all five expected.
+    code, lines = SHIFT.check("")
+    assert code == 1 and any("5 artefact(s) no longer fail" in ln
+                             for ln in lines), lines
+
+
+#: THE REAL SEAM, PLANTED: 345's shape exactly. An instant computed from THIS
+#: process's clock -- shifted under the plugin -- is handed to a subprocess
+#: that reads the REAL clock. The second arm is the TRAP `873e216e5` found: an
+#: instant an hour ahead stays ahead under any shift, so it sits on the same
+#: seam and passes shifted and unshifted alike.
+PLANTED_SEAM = '''
+import subprocess, sys, time
+
+READ = ("import sys, time; "
+        "sys.exit(0 if float(sys.argv[1]) <= time.time() else 1)")
+
+
+def test_a_lapsed_ref_reads_lapsed_in_the_subprocess():
+    expiry = time.time() - 60
+    lapsed = subprocess.run([sys.executable, "-c", READ, repr(expiry)])
+    assert lapsed.returncode == 0, "the subprocess read a lapsed ref as live"
+
+
+def test_a_live_ref_reads_live_in_the_subprocess():
+    expiry = time.time() + 3600
+    lapsed = subprocess.run([sys.executable, "-c", READ, repr(expiry)])
+    assert lapsed.returncode == 1, "the subprocess read a live ref as lapsed"
+'''
+
+
+def _uv_shim(tmp_path: pathlib.Path) -> pathlib.Path:
+    """`$(UV)` for the Makefile, running THIS interpreter: `run pytest ...`
+    and `run python ...` are the two forms the `test-clock` recipe uses."""
+    import sys
+
+    shim = tmp_path / "uv"
+    shim.write_text(
+        "#!/bin/sh\n"
+        '[ "$1" = run ] && shift\n'
+        'p=$1; shift\n'
+        'case "$p" in\n'
+        f'  pytest) exec "{sys.executable}" -m pytest "$@" ;;\n'
+        f'  python) exec "{sys.executable}" "$@" ;;\n'
+        "esac\n"
+        "exit 97\n")
+    shim.chmod(0o755)
+    return shim
+
+
+def test_348_A_REAL_SEAM_IS_GREEN_TO_MAKE_TEST_AND_RED_TO_THE_SPAN_CLOCK_RUN(
+        tmp_path):
+    """**THE SUBJECT OF THE READING IS A REAL SEAM, NOT THE SHIFT'S INVOCATION.**
+
+    The planted file is 345's defect in miniature. Run plainly -- what a LIGHT
+    land ran before 348 -- both arms pass. Run through the REAL `make
+    test-clock` recipe narrowed by `CLOCK_TESTS` -- the exact call `push_gate.sh
+    --land` makes -- the lapsed-ref arm is a CALENDAR FINDING at every offset.
+    The live-ref arm is NOT, and that is asserted too: it sits on the same
+    seam and the shift cannot see it, which is the limit 348 does not close.
+    """
+    import os
+    import subprocess
+    import sys
+
+    repo = TOOL_PATH.parents[1]
+    planted = tmp_path / "test_planted_seam.py"
+    planted.write_text(PLANTED_SEAM)
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("PYTEST_CLOCK_SHIFT_DAYS", "PYTEST_ADDOPTS")}
+
+    #: PRE-348: the plain run is GREEN, both arms.
+    plain = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p",
+                            "no:cacheprovider", str(planted)],
+                           capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    assert "2 passed" in plain.stdout, plain.stdout
+
+    #: 348: the span clock run is RED, on the lapsed arm only.
+    got = subprocess.run(
+        ["make", "-s", "-C", str(repo), "test-clock", f"UV={_uv_shim(tmp_path)}",
+         f"CLOCK_TESTS={planted}", f"CLOCK_LOG={tmp_path / 'clk'}"],
+        capture_output=True, text=True, env=env)
+    out = got.stdout + got.stderr
+    assert got.returncode != 0, out
+    for d in (30, 180, 400):
+        log = (tmp_path / f"clk.{d}.log").read_text()
+        assert "test_a_lapsed_ref_reads_lapsed_in_the_subprocess" in log, (d, log)
+        assert "test_a_live_ref_reads_live_in_the_subprocess" not in log, (d, log)
+    assert out.count("1 CALENDAR FINDING(S)") == 3, out
+    #: AND NOTHING WAS EXPECTED OF A FILE THE RUN DID NOT COLLECT.
+    assert "no longer fail" not in out, out

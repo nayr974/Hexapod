@@ -439,9 +439,18 @@ elif [ "$PRED" = LIGHT ]; then
 else
   echo "precheck: receipt FULL -- the five gates, ~58-95 minutes, the engine stopped."
   echo "  Arm it DETACHED and wait with ONE command:"
+  #: **348 ITEM 4: THE FLAGS BELONG TO THE WRAPPER AND THE RECEIPT TAKES
+  #: POSITIONALS.** 345 printed `window_receipt.sh --task <NNN> --unit ...`,
+  #: which that script reads as worktree `--task`, archive `<NNN>`, guard
+  #: minutes `--unit` -- and refuses at 92. The line printed to stop an agent
+  #: guessing a command was itself a command that failed (340's third run,
+  #: 2026-10-31 08:28Z). `tests/test_precheck.py` now runs THIS printed shape
+  #: against `window_receipt.sh`'s own parser, so it cannot drift again.
   echo "    $REPO/tools/arm_watcher.sh --task <NNN> --unit gates-$PRED_UNIT \\"
   echo "      --ceiling derive --workdir $REPO -- \\"
-  echo "      $REPO/tools/window_receipt.sh --task <NNN> --unit gates-$PRED_UNIT"
+  echo "      $REPO/tools/window_receipt.sh $REPO $HOME/bench-archive/gates<NNN> 90"
+  echo "    (window_receipt.sh takes POSITIONALS: <worktree> <archive-dir> <guard-min>;"
+  echo "     --task/--unit/--ceiling are arm_watcher.sh's)"
   echo "    $REPO/tools/wait_on.sh unit gates-$PRED_UNIT.service --max 590"
   echo "  (exit 3 from the wait is NOT a failure: it is the ten-minute ceiling of one"
   echo "   blocking command, so a FULL window is six to ten of these, not hundreds of"
