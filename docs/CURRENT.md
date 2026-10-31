@@ -139,6 +139,11 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  340 (d2f3340cd, gx10-2, 08:26Z, THIRD FULL receipt gates340c green on all five gates;
+  the first voided by a docs push, the second red on 345's clock seam, neither 340's
+  code): precheck says `GREEN over N of M test files, selected by span; the receipt
+  runs all M`, the whole-tree arms declared always-in by AST, the exit-98 text names
+  the span; row 13 flips at the restart. 345's clock fix 873e216e5 rides too.
   345 (0e09d204e, gx10-2, 2026-10-31 04:28Z; a tool, in force at the pull): `tools/wait_on.sh`
   (ref, unit, file, pid; `--max 590`, exit 3 is a report); `assert_no_take`'s SPENT
   arm now WAITS on a peer's in-due done-ref from all three publishing routes (exit 19
@@ -208,8 +213,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 340 (third FULL receipt, ~95 min, nobody pushes into
-it) -> 348 -> 344 -> 342 -> the two header notes. THE PLANNING
+party once 347 is done. Order: 348 -> 344 -> 342 -> the two header notes. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -234,16 +238,11 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
    on gx10-1's DONE. Six corrections to the route doc.
 3. 344: music is reached for, not executed (decision 132: music rides restlessness;
    `mind_relief` deliberates and names what to play; his rule is the bounds).
-2. 340: a precheck says what it ran, THIRD FULL receipt after 345's clock-seam fix
-   (2158cca94 on dda859886, diffstat identical to c8de0b79f; the second receipt,
-   gates340b, 98 min, went red 06:20:23Z on `tests/test_wait_on.py`, 345's arms, not
-   340's: the expiry seeded from the test's shifted clock, handed to an unshifted
-   subprocess; FIXED 873e216e5, 06:41:55Z: four arms, not two, now read conftest's
-   `gate_now` (`date -u +%s`, the clock `wait_on.sh` reads); verified by hand at
-   +30, +180 and +400; the two `+3600` arms had passed the shift for the wrong
-   reason, so a shifted run catches a seam only when the arithmetic sits near now).
-2b. 348: a LIGHT landing survives the clock (`--land` runs `test-clock` over the span's
-   own test files; an imported red names the commit that brought it). After 340.
+2. 348: a LIGHT landing survives the clock (`--land` runs `test-clock` over the span's
+   own test files; an imported red names the commit that brought it; and precheck's
+   printed next command uses `window_receipt.sh`'s POSITIONAL form, the `--task`/`--unit`
+   flags being `arm_watcher.sh`'s, with an arm that runs the printed shape against
+   the parser).
 4. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
