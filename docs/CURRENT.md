@@ -182,39 +182,44 @@ gx10-1 runs no replay. RULED 2026-10-29 12:40Z: the announce line is sent AFTER 
 so it carries the classifier's mode (`--hold-from` records it); "no mode
 before arming" binds the brief, not the announce.
 
-## Queue, gx10-1 (brain box, store, Pi link, Tier A)
+## ONE WORKER FROM 2026-10-31 (decision 134, Ryan: "let's set that up")
+
+gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
+347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
+the receipt announcement and the wait on the other box's window have no second
+party once 347 is done. Order: 340 (in its window) -> 347 -> 343 -> 345 -> 344 -> 342.
+
+## Queue, gx10-1 (the last two)
 
 1. 341: the first live rows of replay, belief and goals (after tonight's nightly
-   window: the owed firsts of 4.3's two faculties and 6.1's first real nightly, read
-   once and written into the rows; one sleeping command to the window's close).
-STANDING: the box whose restart publishes a landing flips EVERY audit row that
-landing moved, whichever box wrote it, in the restart's docs push (three rows
-were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
+   window; `read341.timer` 11:50Z; one read; the morning docs push flips rows 13,
+   4.3, 6.1 and 3.5's stale 277 clause).
+2. 346: the operator's hand written down (`docs/ops/gx10-1-route.md`), gx10-2's
+   public key installed from the repo with `from="192.168.88.3"`, then this
+   session stops launching agents.
 
-## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
+## Queue, gx10-2 (the one developer session)
 
 1. 340: a precheck says what it ran, IN ITS FULL WINDOW (receipt-gx10-2-1793413394,
-   due 02:21:14Z): N of M test files selected by span, the whole-tree rule arms
-   declared always-in, the exit-98 text names the span; lands when the window
-   closes green.
-2. 343: music he stopped stays stopped (Ryan, 2026-10-31 01:15Z: the activities layer never
-   reads the zone's transport state, so music he stopped by hand is replayed when
-   the picker chooses music again; a zone not playing on two ticks is `stopped by
-   hand` and holds music off until the window closes). AHEAD OF 342.
-3. 345: a wait is one command, in fact (the 10-30 audit: 3.72 billion context tokens,
-   up from 2.2; the four largest agents were mostly one-line waits; `tools/wait_on.sh`
-   blocks up to 590 s on a ref, a unit, a file or a pid; gates run detached and are
-   waited on with it). After 343, ahead of 344.
-4. 344: music is reached for, not executed (Ryan, 2026-10-31 01:28Z, decision 132: music's
-   pressure becomes restlessness, floor zero; a new Tier B faculty `mind_relief`
-   deliberates on what would relieve it and, choosing music, names what to play;
-   his rule stays as the bounds). After 343, ahead of 342.
-5. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+   due 02:21:14Z); lands when the window closes green.
+2. 347: the one worker takes the operator's route (the key, `hostname` over SSH to
+   192.168.88.1, then every gx10-1 operation is one `ssh` from the brief's agent).
+3. 343: music he stopped stays stopped (Ryan's report; a zone not playing on two
+   ticks is `stopped by hand` and holds music off until the window closes).
+4. 345: a wait is one command, in fact (`tools/wait_on.sh` blocks up to 590 s on a
+   ref, a unit, a file or a pid; gates run detached and are waited on with it).
+5. 344: music is reached for, not executed (decision 132: music rides restlessness;
+   `mind_relief` deliberates and names what to play; his rule is the bounds).
+6. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
 
 ## Open on Ryan
 
+- CLAUDE.md's first paragraph (three sessions, a box per worker) is stale by your
+  decision 134 and frozen until 2026-11-29; amending that one paragraph early is
+  yours to say. The route itself needs nothing from your hand: gx10-2 makes the key,
+  gx10-1 installs it from the repo (346), unless you would rather add the line yourself.
 - One word in CLAUDE.md (frozen until 2026-11-29 on your decision 122): "`HEALTH_WRITES`
   is asserted equal to `/health`'s keys" should read "`/health`'s TOP-LEVEL keys"; it
   has misled three briefs. Yours to amend or leave until the thaw; a test pins the
@@ -261,7 +266,8 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## The sessions' addresses (ONE SUBAGENT PER BRIEF, decision 114 as amended)
 
-Bridge ids are the only addresses: gx10-1 `bridge:session_01PMYJxsQ2drCKYRjkU1Rofn`;
+Bridge ids are the only addresses: gx10-1 `bridge:session_01PMYJxsQ2drCKYRjkU1Rofn`
+(until 346's DONE, then dormant);
 gx10-2 `bridge:session_01SEVpwNTsJNyVBhnjDs8WZ4`; planning
 `bridge:session_01GtbFi1YAUkEwi5Sfh9GDhA`. A send that reports success is not a
 send that was read.
