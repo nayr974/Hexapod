@@ -332,7 +332,11 @@ only on delivered acts. No emotion frame while speaking; none while resting.
 The words job is handed the want it speaks for, the item's subject and where
 it came from, so the sentence is that want in the robot's words; a remark asked
 for without its want is the room's clock read aloud (213, 2026-10-17, on Ryan's
-observation that every remark had become a time-on-task line).
+observation that every remark had become a time-on-task line). The want a bid
+was made for, at any rung, reaches the next conversation turn as one line of the
+self block, so "what do you want?" after a glance can be answered with the thing
+the robot meant to say (Ryan, 2026-10-31: the robot had "no context as to why it
+made a bid or what it wants to talk about"; 355).
 
 **3.7 The decision engine: the snap judgement.** A second, small model on the
 speech box answers the closed questions with a calibrated probability per
