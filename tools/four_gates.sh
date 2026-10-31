@@ -48,6 +48,28 @@
 # box asserts its own wiring, because a test on one box that a script forwards its
 # flags says nothing about the other box's wrapper (the `--force-window` finding).
 #
+# **AND THE WAIT IS ONE COMMAND (345; this note 352).** A caller who must wait
+# on this run never polls its log, its output directory or `is-active` in a
+# loop of calls. `tools/arm_watcher.sh` above IS the detached form CLAUDE.md
+# requires -- it runs `systemd-run --user --unit=<name> --collect` itself, with
+# the program resolved to an absolute path and `WorkingDirectory=` set from
+# `--workdir` (default: the tree arm_watcher.sh lives in) -- so after the arm
+# the caller waits with ONE blocking call per ten-minute tool cap:
+#
+#   tools/wait_on.sh unit gates<NNN>.service --max 590
+#
+# Its whole output is one line, `wait_on unit <name>: DONE after <N>s --
+# <state>` or `... STILL-WAITING after <N>s -- <state>`, and its exit is the
+# answer: 0 DONE (the unit is `inactive` or `failed`, the line says which; a
+# `--collect`ed unit reads `inactive`), 3 STILL-WAITING at `--max` (NOT a
+# failure: the ceiling of one call, so call it again -- a FULL window is six to
+# ten of these), 2 REFUSED (bad arguments, or the waiter's own unit). Since 349
+# a oneshot's `activating` counts as running, not done. (`wait_on.sh pid <pid>`
+# is the same wait for a bare process; since 350 a zombie pid counts as done.)
+# Then read the outcome with `tools/arm_watcher.sh --status --unit gates<NNN>`.
+# `make precheck`'s verdict line prints this arm-and-wait pair with this tree's
+# unit name already in it.
+#
 # WHY A LAUNCHER AND NOT THESE TWO COMMANDS TYPED AGAIN. Everything it does was
 # already a rule here, and the rules did not hold at the keyboard: `--collect` plus a
 # relative path made gates157 exit 127 and read as "still starting"; a watcher armed
