@@ -195,7 +195,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
    due 02:21:14Z): N of M test files selected by span, the whole-tree rule arms
    declared always-in, the exit-98 text names the span; lands when the window
    closes green.
-2. 342: NEXT TO BRIEF once Ryan picks (Open on Ryan, decision 131).
+2. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+   the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
+   never Tier A, never video features).
 
 ## Open on Ryan
 
@@ -211,14 +213,6 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 - Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
   Tier B call every 600 s at most; belief runs no model. A word from you turns
   either off; gx10-1 writes the line (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
-- DECISION 131 (2026-10-31 00:35Z): what the code box builds next. Every audit row but two is
-  LIVE. The two: (a) the Glance (4.5), the inner life's pass carrying the current
-  camera frame through the existing scene-describe path, gated by events and a cap,
-  habituating; this touches the engine's frame route (task 53: rendered video
-  features on the live engine were fatal once) and your camera rule, so it is yours
-  to green-light; (b) non-speech hearing (2.5), which the architecture calls "a
-  later sense". Or (c) something you have noticed and not yet said. My pick: (a),
-  built on the describe path the SEV already uses, never on the embeds route.
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.
