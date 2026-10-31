@@ -18,6 +18,10 @@ each section.
 
 ## Answered
 
+### 132. Music: a rule the robot executes, or something it reaches for (his own session, 2026-10-31 01:28Z)
+
+**What.** On his report that music kept resuming, the planning session read that music's pressure is a constant (2.0 x 1.0 whenever his rule allows) and asked whether music should ride a real term instead. **His words:** "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" **Effect:** brief 344 (gx10-2, after 343, ahead of 342): music's term becomes the stimulation need with a floor of zero; a new Tier B reflective faculty `mind_relief` (600 s refractory, knob on by decision 83) deliberates on what would relieve the restlessness, chooses music or another activity, and when music names what to play; the picker never starts music by itself; his rule (zone, window, presence, no conversation, 343's hold) stays as the bounds. `content_for`'s "never a model call" is overruled for this one choice. The music knob returns by his word once 343 and 344 are live.
+
 ### 131. What the code box builds next: the Glance, non-speech hearing, or your own item (asked 2026-10-31 00:35Z)
 
 **What.** After 339 and 340 every audit row in personality.md section 14 reads LIVE except two: 4.5 the Glance (the inner life's scene interpretation may carry the current frame, gated by events and a cap, habituating) and 2.5 non-speech hearing (which 2.5's prose calls a later sense). **Choice:** (a) the Glance, built on the scene-describe path the SEV already uses, with a cap and habituation, never the rendered-embeds route that killed the live engine on 2026-09-19 (task 53; `turn-latency-invariants.md`), and with your camera rule intact (frames never leave the box but to the engine); (b) non-speech hearing, a new sense on the speech box; (c) an item of your own. **Recommendation.** (a): it is the last designed faculty, the inner life has eyes on paper and none in fact, and the risk is bounded by the path chosen.

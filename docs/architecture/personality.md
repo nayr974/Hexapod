@@ -439,8 +439,11 @@ lived ground.
 
 **4.4 Own activities.** Alone, the robot has its own business: watching the
 room, reading (silent research on its curiosities), dozing, and music for
-itself under a hard-bounded rule (the office zone, low volume, early evening,
-someone present, never during a conversation; 26.4). An activity is chosen by
+itself. Music is something the robot reaches for, never a rule it executes: when
+restless, it deliberates in its own voice on what might relieve that, and choosing
+music it also chooses what to play (Ryan, 2026-10-31, decision 132; 344); his rule
+(the office zone, low volume, early evening, someone present, never during a
+conversation; 26.4) is the bounds, not the push. An activity is chosen by
 pressure (weight, recency damping, availability), never by a rotation; each has
 a body signature (an absorbed gaze pattern with its own tempo) so a watching
 robot and a reading robot look different; its residue becomes agenda items;

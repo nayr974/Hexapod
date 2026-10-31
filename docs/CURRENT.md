@@ -201,7 +201,11 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
    reads the zone's transport state, so music he stopped by hand is replayed when
    the picker chooses music again; a zone not playing on two ticks is `stopped by
    hand` and holds music off until the window closes). AHEAD OF 342.
-3. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+3. 344: music is reached for, not executed (Ryan, 2026-10-31 01:28Z, decision 132: music's
+   pressure becomes restlessness, floor zero; a new Tier B faculty `mind_relief`
+   deliberates on what would relieve it and, choosing music, names what to play;
+   his rule stays as the bounds). After 343, ahead of 342.
+4. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
 
@@ -218,7 +222,9 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   is yours to answer in that session.
 - HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF since the 01:14:51Z restart
   (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fix is
-  343 (gx10-2, ahead of 342). The knob goes back on by your word once 343 is live.
+  343 (gx10-2, ahead of 342). Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
+  restlessness and a Tier B deliberation chooses it and what to play. The knob goes
+  back on by your word once 343 and 344 are live.
 - Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
   Tier B call every 600 s at most; belief runs no model. A word from you turns
   either off; gx10-1 writes the line (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
