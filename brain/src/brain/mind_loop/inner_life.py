@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -1395,6 +1396,160 @@ def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool
     return True
 
 
+# ------------------------------------------------- the eyes (brief 342, 4.5)
+
+#: **BRIEF 342: THE INNER LIFE HAS EYES** (`personality.md` 4.5, Ryan's
+#: decision 131: "approve the camera frame. Non-speech hearing mark as out of
+#: scope."). Until this the pass saw the room only as counts and labels; now a
+#: pass may carry ONE description of the current frame, gated by events and a
+#: cap, and habituated.
+#:
+#: **THE ROUTE IS FIXED, AND IT IS THE CAMERA TOOL'S OWN.** The frame goes to
+#: Tier B as an image part through `tools/camera.py`'s executor -- the same
+#: fetch (4 s, fail-soft), the same 640 px downscale, the same describe call,
+#: `detail=False` -- and comes back as TEXT. Never Tier A, never video
+#: features, never the embeds route, and never a second describe written
+#: here: `camera_describe` builds the tool with `camera.build` and calls its
+#: executor, so a change to how the robot looks is a change to one function.
+#: The tier is PINNED to `"b"` on the copy of the config this builds, because
+#: `BRAIN_CAMERA_TIER` is the conversation's knob (task 88 moved it to Tier A
+#: for his turns) and Ryan's rule for this faculty is Tier B regardless.
+#:
+#: **THE DESCRIPTION IS NEVER STORED** (the gist's never-stored rule,
+#: `social/l4.py:389`). It reaches the model in the pass's system context and
+#: nowhere else -- no `turns` row, no ledger text, no state text. What IS
+#: kept is the GIST KEY (`eyes_gist`), a slug of the description's first
+#: clause, so the next look can tell "the same room" from "a changed one".
+EYES_STATE = "mind.inner_life.eyes"
+EYES_TIER = "b"
+EYES_HEADER = "What you see now:"
+#: The triggers that look whatever the gap. `TRIGGER_SCENE` is the brief's
+#: event; NOTHING ARMS IT since RYAN-DECISIONS 75 (see its own comment), and
+#: the inner life has no arrival trigger of its own, so on today's robot the
+#: look is opened by the gap alone. It is named here so the day the scene
+#: trigger returns on SEV novelty the look follows it with no second edit.
+EYES_EVENT_TRIGGERS = (TRIGGER_SCENE,)
+EYES_MIN_GAP_S = 1800.0
+EYES_CAP_PER_DAY = 12
+#: Why a pass did NOT look. Four reasons and none of them is "blind": a pass
+#: that did not ask the camera cannot have found it dark.
+EYES_SKIP_OFF = "off"            # BRAIN_MIND_EYES=0: nothing is called at all
+EYES_SKIP_UNWIRED = "unwired"    # the loop was built with no camera config
+EYES_SKIP_GATE = "gate"          # not an event trigger, and inside the gap
+EYES_SKIP_CAP = "cap"            # wanted to look; the day's cap refused it
+
+
+def camera_describe(tools_config: Any, gateway: Any, *,
+                    transport: Any = None) -> Any:
+    """The camera tool's OWN executor, as a no-argument coroutine function.
+
+    One implementation: `camera.build` is the production constructor and its
+    executor is the production describe -- fetch, downscale, `describe_messages`,
+    `CompletionRequest`, the onset abort and the fail-soft result. The only
+    thing changed is `camera_tier`, pinned to Tier B on a copy of the config
+    (the conversation's own knob is untouched). `transport` is `camera.build`'s
+    own test seam for the frame fetch; production passes nothing.
+    """
+    import dataclasses
+    import types
+
+    from ..tools import camera
+
+    config = dataclasses.replace(tools_config, camera_tier=EYES_TIER)
+    (tool,) = camera.build(config, transport=transport)
+    ctx = types.SimpleNamespace(gateway=gateway)
+
+    async def describe() -> dict[str, Any]:
+        return await tool.executor({"detail": False}, ctx)
+
+    return describe
+
+
+#: A clause ends at the first comma, semicolon, colon, sentence mark or dash.
+#: Deliberately NOT the speaker's `turn.pacing.cut_at_first_clause`, whose
+#: eight-word floor exists for TTS pacing and would let "a man sits at a desk,
+#: holding a mug" and "..., with the mug set down" key differently.
+_CLAUSE_END = re.compile(r"[,;:.!?\u2014\u2013]|\s-{1,2}\s")
+
+
+def eyes_gist(description: str) -> str:
+    """The description's first clause, slugged. The habituation key.
+
+    The brief names `social/l4.py`'s `scene_brief` as the precedent; that
+    function builds counts and slugs no text, so the clause rule is
+    `_CLAUSE_END` above. The slug is the memory tools' (`tools.memory.slug`),
+    imported rather than respelled. A description with no clause mark is its
+    own first clause.
+    """
+    from ..tools.memory import slug
+
+    text = (description or "").strip()
+    head = _CLAUSE_END.split(text, maxsplit=1)[0].strip()
+    return slug(head or text)
+
+
+def _local(at: float, tz_name: str) -> Any:
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+
+    return _dt.datetime.fromtimestamp(float(at), ZoneInfo(tz_name))
+
+
+def eyes_looks_today(state: dict[str, Any], *, now: float, tz_name: str) -> int:
+    """`looks_today` if `last_look_at` is in NOW's local day, else 0.
+
+    The day is DERIVED from the last look's own stamp in the configured zone
+    (Vancouver), so no day field is kept and no midnight job resets anything:
+    the first look of a new day simply finds the count belongs to yesterday.
+    """
+    from mind.common import epoch
+
+    last = epoch(state.get("last_look_at"))
+    if last is None:
+        return 0
+    if _local(last, tz_name).date() != _local(now, tz_name).date():
+        return 0
+    count = state.get("looks_today")
+    return int(count) if isinstance(count, int) and not isinstance(count, bool) else 0
+
+
+def _eyes_entry(*, looked: bool, habituated: bool = False, blind: bool = False,
+              gist: str | None = None, skipped: str | None = None) -> dict[str, Any]:
+    """The pass row's `eyes`. Four keys always, plus `skipped` when it did not
+    look -- so a census separates did-not-look (and why), habituated, blind
+    and new without reading anything else."""
+    row: dict[str, Any] = {"looked": looked, "habituated": habituated,
+                           "blind": blind, "gist": gist}
+    if skipped is not None:
+        row["skipped"] = skipped
+    return row
+
+
+def eyes_health(mind: Any) -> dict[str, Any]:
+    """`/health.mind.inner_life.eyes`: the knob, the three state fields and
+    the process counters. Read off the RUNNING child, never a default."""
+    cfg = getattr(mind, "config", None)
+    state: dict[str, Any] = {}
+    try:
+        state = read_state(mind.store, EYES_STATE) or {}
+    except Exception:  # noqa: BLE001 - health never raises
+        state = {}
+    faculty = getattr(mind, "inner_life", None)
+    counts = dict(getattr(faculty, "eyes_counts", None) or {})
+    return {
+        "enabled": bool(getattr(cfg, "eyes", True)),
+        "min_gap_s": float(getattr(cfg, "eyes_min_gap_s", EYES_MIN_GAP_S)),
+        "cap_per_day": int(getattr(cfg, "eyes_cap_per_day", EYES_CAP_PER_DAY)),
+        "looks_today": state.get("looks_today", 0),
+        "last_look_at": state.get("last_look_at"),
+        "last_gist": state.get("last_gist"),
+        "looks": int(counts.get("looks", 0)),
+        "habituated": int(counts.get("habituated", 0)),
+        "blind": int(counts.get("blind", 0)),
+        "refused": int(counts.get("refused", 0)),
+    }
+
+
 # ----------------------------------------------------------------- the pass
 
 
@@ -1405,6 +1560,13 @@ class InnerLife:
         self.mind = mind
         self.store = mind.store
         self.now = mind.now
+        #: BRIEF 342: process counters for `/health.mind.inner_life.eyes`.
+        #: `looks` is every describe call made (blind ones included);
+        #: `habituated` and `blind` are subsets of it, so a NEW look is
+        #: `looks - habituated - blind`. `refused` is the cap saying no, which
+        #: made no call and is therefore NOT in `looks` and NOT blind.
+        self.eyes_counts: dict[str, int] = {
+            "looks": 0, "habituated": 0, "blind": 0, "refused": 0}
 
     async def run(self) -> dict[str, Any]:
         """One tick: ARM, and nothing else. **TASK 202 step 2.**
@@ -1465,12 +1627,17 @@ class InnerLife:
         import asyncio
 
         max_calls, timeout_s = self._budget(research)
+        #: BRIEF 342: THE LOOK, taken BEFORE the turn is built because its
+        #: text goes into the turn's frame. `_glance` never raises; a pass
+        #: outside the gate gets `None` and its frame says nothing of the
+        #: camera.
+        eyes_block, eyes = await self._glance(trigger, now=now)
         #: TASK 311: the tick's own readings travel to the frame. Taken once
         #: per tick and threaded, never re-read here: a second read would be
         #: a frame describing a deviation that arrived after the trigger fired
         #: -- the two-spellings fault on the one surface the model acts on.
         turn = self.turn(trigger, research=research, max_tool_calls=max_calls,
-                         readings=readings)
+                         readings=readings, eyes=eyes_block)
         started = time.monotonic()
         run_id, admission = await self.mind.engine.submit(turn)
         if run_id is None:
@@ -1483,7 +1650,8 @@ class InnerLife:
             #: wanted to meet is exactly where it was and the want bids again.
             #: Discharging here would make an engine outage look, to the ramp,
             #: like an evening of thinking.
-            self._row(trigger, now=now, admission=str(value), discharged=False)
+            self._row(trigger, now=now, admission=str(value), discharged=False,
+                      eyes=eyes)
             return {"trigger": trigger.kind, "admission": str(value),
                     "discharged": False}
         outcome = await deliver.await_terminal(
@@ -1538,11 +1706,97 @@ class InnerLife:
                   #: can reach his chat, and a `**{...}` spread is a shape
                   #: that census cannot read (it found this change's first
                   #: version by failing on exactly that).
-                  gist=gist)
+                  gist=gist,
+                  #: BRIEF 342: what the eyes did on this pass, never the
+                  #: description itself.
+                  eyes=eyes)
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
                 "effects": counts, "ms": ms, "discharged": discharged,
                 "research": research, "max_tool_calls": max_calls,
-                "gist": gist}
+                "gist": gist, "eyes": eyes}
+
+    def _describe(self) -> Any:
+        """The camera tool's describe, or None when this loop has no camera.
+
+        `camera_config` is the brain's own `ToolsConfig` (`app._build_mind`
+        passes it); `camera_transport` is `camera.build`'s test seam and is
+        None in production.
+        """
+        cfg = getattr(self.mind, "camera_config", None)
+        if cfg is None:
+            return None
+        return camera_describe(cfg, getattr(self.mind, "gateway", None),
+                               transport=getattr(self.mind, "camera_transport", None))
+
+    async def _glance(self, trigger: Trigger, *,
+                      now: float) -> tuple[str | None, dict[str, Any]]:
+        """BRIEF 342: `(block, row)` -- the frame's eyes block or None, and the
+        pass row's `eyes`. Never raises.
+
+        FOUR OUTCOMES THAT MUST NOT COLLAPSE: did not look (`skipped`: off,
+        unwired, gate, cap), looked and BLIND, looked and HABITUATED, looked
+        and saw something NEW. Only a look that was taken moves the state; a
+        refused look moves the `refused` counter and nothing else.
+        """
+        cfg = getattr(self.mind, "config", None)
+        if not bool(getattr(cfg, "eyes", True)):
+            return None, _eyes_entry(looked=False, skipped=EYES_SKIP_OFF)
+        describe = self._describe()
+        if describe is None:
+            return None, _eyes_entry(looked=False, skipped=EYES_SKIP_UNWIRED)
+        from mind.common import epoch
+
+        tz_name = str(getattr(cfg, "tz", "") or DEFAULT_TZ)
+        gap = float(getattr(cfg, "eyes_min_gap_s", EYES_MIN_GAP_S))
+        cap = int(getattr(cfg, "eyes_cap_per_day", EYES_CAP_PER_DAY))
+        try:
+            state = read_state(self.store, EYES_STATE) or {}
+        except Exception:  # noqa: BLE001 - an unreadable row is no row
+            log.warning("inner_life: the eyes state could not be read", exc_info=True)
+            state = {}
+        last_at = epoch(state.get("last_look_at"))
+        wanted = (trigger.kind in EYES_EVENT_TRIGGERS or last_at is None
+                  or now - last_at >= gap)
+        if not wanted:
+            return None, _eyes_entry(looked=False, skipped=EYES_SKIP_GATE)
+        today = eyes_looks_today(state, now=now, tz_name=tz_name)
+        if today >= cap:
+            self.eyes_counts["refused"] += 1
+            log.info("inner_life: look refused, %d of %d today", today, cap)
+            return None, _eyes_entry(looked=False, skipped=EYES_SKIP_CAP)
+        try:
+            result = await describe()
+        except Exception as exc:  # noqa: BLE001 - fail-soft, as the tool's own
+            log.warning("inner_life: the look raised", exc_info=True)
+            result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+        self.eyes_counts["looks"] += 1
+        last_gist = state.get("last_gist")
+        new_state = {"looks_today": today + 1, "last_look_at": iso(now),
+                     "last_gist": last_gist}
+        description = str((result or {}).get("description") or "").strip()
+        if not (isinstance(result, dict) and result.get("ok") and description):
+            self.eyes_counts["blind"] += 1
+            error = str((result or {}).get("error") or "no description")
+            block = (f"{EYES_HEADER}\nNothing: you tried to look and the camera "
+                     f"gave you no picture ({error}).")
+            row = _eyes_entry(looked=True, blind=True)
+        else:
+            gist = eyes_gist(description)
+            if last_gist and gist == last_gist:
+                self.eyes_counts["habituated"] += 1
+                when = ("before" if last_at is None
+                        else _local(last_at, tz_name).strftime("%H:%M"))
+                block = f"{EYES_HEADER}\nThe room looks as it did at {when}."
+                row = _eyes_entry(looked=True, habituated=True, gist=gist)
+            else:
+                new_state["last_gist"] = gist
+                block = f"{EYES_HEADER}\n{description}"
+                row = _eyes_entry(looked=True, gist=gist)
+        try:
+            write_state(self.store, EYES_STATE, new_state, writer=WRITER)
+        except Exception:  # noqa: BLE001 - accounting never costs a pass
+            log.warning("inner_life: the eyes state was not written", exc_info=True)
+        return block, row
 
     def _discharge(self, now: float) -> bool:
         """The stimulation need, met. Never costs a pass.
@@ -1702,7 +1956,8 @@ class InnerLife:
 
     def turn(self, trigger: Trigger, *, research: bool = False,
              max_tool_calls: int | None = None,
-             readings: Readings | None = None) -> Any:
+             readings: Readings | None = None,
+             eyes: str | None = None) -> Any:
         """The pass's turn: the robot's own session, the full tool list.
 
         `read_only=True` is what 177 turned into a WALL at execution: the pass
@@ -1739,14 +1994,15 @@ class InnerLife:
             #: said and gets `FRAME` alone.
             system_context=self._frame_for(
                 trigger, research=research, max_tool_calls=max_tool_calls,
-                readings=readings),
+                readings=readings, eyes=eyes),
             read_only=True,
             wire_priority=AMBIENT_PRIORITY,
         )
 
     def _frame_for(self, trigger: Trigger, *, research: bool = False,
                    max_tool_calls: int | None = None,
-                   readings: Readings | None = None) -> str:
+                   readings: Readings | None = None,
+                   eyes: str | None = None) -> str:
         """The frame for this budget, plus the conversation when the trigger
         is about one, plus the expectation lines when it is about those.
 
@@ -1767,6 +2023,10 @@ class InnerLife:
         text = frame(max_tool_calls, research=research,
                      readings=readings if trigger.kind == TRIGGER_EXPECTATION
                      else None)
+        #: BRIEF 342: the eyes block, when this pass looked. Appended, so a
+        #: pass that did not look has the pre-342 frame byte for byte.
+        if eyes:
+            text = f"{text}\n\n{eyes}"
         if trigger.kind != TRIGGER_ENDED:
             return text
         try:
@@ -2016,6 +2276,11 @@ __all__ = [
     "STATE",
     "TRIGGERS",
     "TRIGGER_EXPECTATION",
+    "EYES_STATE",
+    "camera_describe",
+    "eyes_gist",
+    "eyes_health",
+    "eyes_looks_today",
     "Deviation",
     "InnerLife",
     "Readings",

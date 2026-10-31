@@ -4341,6 +4341,9 @@ class Brain:
                 music_tool=self._activity_tool,
                 rest_depth=lambda: self.gates.rest.depth if self.gates else 0.0,
                 music_zone=self._music_zone(),
+                #: BRIEF 342: the inner life's eyes are the camera tool's own
+                #: describe, built from this brain's `ToolsConfig`.
+                camera_config=self.config.tools,
             )
             #: TASK 215 step 4: THE SCROBBLER'S SOURCE, AND IT HAD NO WRITER.
             #: `briefing_music.py:129` reads `mind.roon_now_playing` and

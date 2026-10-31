@@ -489,6 +489,17 @@ class MindConfig:
     #: `flag` below IS the allowlist form (1/true/yes/on), never `app._flag`,
     #: which is a DENYLIST where a typo turns a knob on.
     motive_gains: bool = motive_gains_engine.ENABLED_DEFAULT
+    #: **BRIEF 342: `BRAIN_MIND_EYES`, DEFAULT ON** (`personality.md` 4.5,
+    #: decision 131; decision 83: triggers and pressure, no doors). The inner
+    #: life's pass may carry one Tier B description of the current frame,
+    #: through the camera tool's own describe. Off, `_glance` calls nothing at
+    #: all and every pass row says `skipped: off`. The gap and the cap are the
+    #: event gate's two numbers (`BRAIN_MIND_EYES_MIN_GAP_S`,
+    #: `BRAIN_MIND_EYES_CAP_PER_DAY`); a value that will not parse, or is
+    #: negative, is the default with a warning.
+    eyes: bool = True
+    eyes_min_gap_s: float = 1800.0
+    eyes_cap_per_day: int = 12
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -537,6 +548,11 @@ class MindConfig:
             story_recall=flag("BRAIN_MIND_STORY_RECALL", cls.story_recall),
             goals=flag(goals_engine.ENABLED_ENV, cls.goals),
             motive_gains=flag(motive_gains_engine.ENABLED_ENV, cls.motive_gains),
+            eyes=flag("BRAIN_MIND_EYES", cls.eyes),
+            eyes_min_gap_s=float(_bounded_number(
+                get, "BRAIN_MIND_EYES_MIN_GAP_S", cls.eyes_min_gap_s, 0.0, float)),
+            eyes_cap_per_day=int(_bounded_number(
+                get, "BRAIN_MIND_EYES_CAP_PER_DAY", cls.eyes_cap_per_day, 0, int)),
         )
 
 
@@ -686,6 +702,8 @@ class MindLoop:
         #: token path, and the only thing this loop needs from it is one zone
         #: name, so the secrets never enter the mind at all.
         music_zone: Any = None,
+        camera_config: Any = None,
+        camera_transport: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -703,6 +721,12 @@ class MindLoop:
         self.music_tool = music_tool
         self.rest_depth = rest_depth
         self.music_zone = music_zone
+        #: BRIEF 342: the brain's own `ToolsConfig`, so the inner life's look
+        #: is the camera tool's describe (`inner_life.camera_describe`). None
+        #: means this loop has no eyes and every pass row says `unwired`.
+        #: `camera_transport` is `camera.build`'s test seam; None in production.
+        self.camera_config = camera_config
+        self.camera_transport = camera_transport
         #: 318: built lazily by `activities_task`, so a loop whose knob is off
         #: never constructs it and `/health` says `enabled: false` from the
         #: config rather than from an object that exists and does nothing.
@@ -1698,9 +1722,17 @@ class MindLoop:
             #: from.
             "drives": self._drives_health(),
             "reflective": self._reflective_health(),
+            #: BRIEF 342: the eyes' knob, state and counters, off the running
+            #: child.
+            "inner_life": {"eyes": self._eyes_health()},
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
+
+    def _eyes_health(self) -> dict[str, Any]:
+        from .inner_life import eyes_health
+
+        return eyes_health(self)
 
     def _drives_health(self) -> dict[str, Any]:
         """`/health.mind.drives`: the growth need's two counts and its stamp.

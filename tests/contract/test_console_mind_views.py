@@ -703,11 +703,17 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: row as `gist` when the model wrote one (decision 128), and `_row` drops
     #: it when it did not -- so the ROW has the key or has nothing, while the
     #: CALL always names it. Both directions are driven below.
+    #: **ONE MORE KEYWORD ON BOTH SHAPES THAT FOLLOW A LOOK, FROM 342**
+    #: (gx10-2, 2026-10-31). The look is taken before the engine is asked, so
+    #: the admission refusal carries `eyes` as well as the pass: a look that
+    #: happened on a pass the engine then refused is still a look. `eyes` is
+    #: a dict of four booleans-and-a-key -- never a run -- so `_is_pass` is
+    #: unchanged by it, driven below.
     shapes = {
-        "an admission refusal": {"now", "admission", "discharged"},
+        "an admission refusal": {"now", "admission", "discharged", "eyes"},
         "a pass": {"now", "run_id", "state", "counts", "ms", "malformed",
                    "discharged", "research", "max_tool_calls", "timeout_s",
-                   "gist"},
+                   "gist", "eyes"},
         "a decline: the ended trigger over a conversation of the robot's own":
             {"now", "declined", "discharged"},
         "an arming, which is not a `_row` row at all": {"now"},
@@ -767,6 +773,15 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
 
     assert mind_views._is_pass(
         {"run_id": "r", "state": "FINAL", "effects": {"NOTE": 1}}) is True
+    #: 342: the eyes neither make nor unmake a pass.
+    assert mind_views._is_pass(
+        {"run_id": "r", "state": "FINAL", "effects": {},
+         "eyes": {"looked": True, "habituated": False, "blind": False,
+                  "gist": "a-desk"}}) is True
+    assert mind_views._is_pass(
+        {"admission": "refused", "effects": {},
+         "eyes": {"looked": True, "habituated": False, "blind": False,
+                  "gist": "a-desk"}}) is False
     #: **258's THREE KEYWORDS, BOTH DIRECTIONS.** A research pass is still a
     #: pass -- the budget fields are a ceiling, a deadline and a boolean, and
     #: none of them is a run ...
