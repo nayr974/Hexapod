@@ -139,7 +139,17 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  nothing of gx10-2's yet. 340 is GREEN AND UNPUSHED (commit c8de0b79f, tree 11465a3a,
+  343 (665ccb548, gx10-2, 2026-10-31 03:15Z): `Readings.zone_state`; a zone quiet on two ticks
+  past 20 s of its own start is `stopped by hand` (no transport sent, level restored)
+  and `music_held_until` the window's end is the seventh refusal clause, on
+  `/health.mind.activities.music_hold`; an unreadable zone neither counts nor clears.
+  LIMIT, written in the module: his hand is not distinguishable from an album ending
+  or another client's stop; all three hold. THE MECHANISM BEHIND HIS REPORT, measured:
+  `start` writes `last[name] = now`, so a running activity is damped against ITSELF;
+  music starts, the next tick prefers undamped watching (1.0 vs 0.508) and stops it
+  with a real transport stop, the tick after music's 2.0 takes it back; so it goes
+  off and on in the first thirty seconds of every evening. 344 owns the damper.
+  340 is GREEN AND UNPUSHED (commit c8de0b79f, tree 11465a3a,
   handle `wip-340`; receipt sum-of-exits 0 over 5 gates, ended 02:05:01Z): the
   planning session's docs push at 02:05:33Z read the done-ref as spent and moved
   origin; the land refused at exit 5; the union route was closed by the
@@ -189,7 +199,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 347 -> 343 -> 345 -> 344 -> 340 (re-receipt) -> 342. THE PLANNING
+party once 347 is done. Order: 345 -> 344 -> 340 (re-receipt) -> 342, 347 when Ryan clears the key. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -212,15 +222,13 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
    answers it in gx10-2's own session (decision 115) or makes the key himself.
    343 runs meanwhile. The brief as written: the one worker takes the operator's route (the key, `hostname` over SSH to
    192.168.88.1, then every gx10-1 operation is one `ssh` from the brief's agent).
-2. 343: music he stopped stays stopped (Ryan's report; a zone not playing on two
-   ticks is `stopped by hand` and holds music off until the window closes).
-3. 345: a wait is one command, in fact (`tools/wait_on.sh` blocks up to 590 s on a
+2. 345: a wait is one command, in fact (`tools/wait_on.sh` blocks up to 590 s on a
    ref, a unit, a file or a pid; gates run detached and are waited on with it).
-4. 344: music is reached for, not executed (decision 132: music rides restlessness;
+3. 344: music is reached for, not executed (decision 132: music rides restlessness;
    `mind_relief` deliberates and names what to play; his rule is the bounds).
-5. 340: a precheck says what it ran, RE-RECEIPTED in a window this box holds (the
+4. 340: a precheck says what it ran, RE-RECEIPTED in a window this box holds (the
    green tree c8de0b79f stands; its receipt was voided by a docs push, see incidents).
-6. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+5. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
 
