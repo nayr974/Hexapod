@@ -208,8 +208,8 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 340 (fresh FULL receipt, ~95 min, nobody pushes into it) -> 344 -> 342 ->
-the two header notes. THE PLANNING
+party once 347 is done. Order: 345's clock-seam fix -> 340 (third FULL receipt, ~95 min, nobody pushes into
+it) -> 348 -> 344 -> 342 -> the two header notes. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -234,8 +234,14 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
    on gx10-1's DONE. Six corrections to the route doc.
 3. 344: music is reached for, not executed (decision 132: music rides restlessness;
    `mind_relief` deliberates and names what to play; his rule is the bounds).
-2. 340: a precheck says what it ran, RE-RECEIPTED in a window this box holds (the
-   green tree c8de0b79f stands; its receipt was voided by a docs push, see incidents).
+2. 340: a precheck says what it ran, THIRD FULL receipt after 345's clock-seam fix
+   (2158cca94 on dda859886, diffstat identical to c8de0b79f; the second receipt,
+   gates340b, 98 min, went red 06:20:23Z on `tests/test_wait_on.py`, 345's arms, not
+   340's: the expiry seeded from the test's shifted clock, handed to an unshifted
+   subprocess; a fix agent is seeding it from the subject's clock and verifying
+   under the shift by hand before its own LIGHT landing).
+2b. 348: a LIGHT landing survives the clock (`--land` runs `test-clock` over the span's
+   own test files; an imported red names the commit that brought it). After 340.
 4. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
