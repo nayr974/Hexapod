@@ -204,7 +204,10 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 347: the one worker takes the operator's route (the key, `hostname` over SSH to
+1. 347: HELD FOR RYAN (2026-10-31 02:12Z): gx10-2's permission classifier refused the agent
+   that would make the key (Unauthorized Persistence); not routed around; Ryan
+   answers it in gx10-2's own session (decision 115) or makes the key himself.
+   343 runs meanwhile. The brief as written: the one worker takes the operator's route (the key, `hostname` over SSH to
    192.168.88.1, then every gx10-1 operation is one `ssh` from the brief's agent).
 2. 343: music he stopped stays stopped (Ryan's report; a zone not playing on two
    ticks is `stopped by hand` and holds music off until the window closes).
@@ -220,6 +223,12 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Open on Ryan
 
+- THE SSH KEY (2026-10-31 02:12Z): gx10-2's session refused to generate the key that gives it
+  standing access to gx10-1, and rightly treats my relay as no grant. The step is
+  yours, in gx10-2's own session: approve the 347 agent there, or make the ed25519
+  keypair yourself and commit the public half as `deploy/gx10-2/id_ed25519_gx10_2.pub`.
+  Until then gx10-2 is one developer with no route, gx10-1 keeps publishing, and 346
+  writes its manual half only.
 - CLAUDE.md's first paragraph (three sessions, a box per worker) is stale by your
   decision 134 and frozen until 2026-11-29; amending that one paragraph early is
   yours to say. The route itself needs nothing from your hand: gx10-2 makes the key,
