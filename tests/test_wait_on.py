@@ -270,6 +270,46 @@ def test_345_A_PID_IS_WAITED_FOR_AND_THEN_GONE():
     assert one_line(gone).endswith("DONE after 0s -- gone"), gone.stdout
 
 
+def _proc_state(pid: int) -> str:
+    """`/proc/<pid>/stat`'s third field, read past the parenthesised comm."""
+    raw = pathlib.Path(f"/proc/{pid}/stat").read_text()
+    return raw.rsplit(")", 1)[1].split()[0]
+
+
+def test_350_A_ZOMBIE_IS_DONE_AND_THE_LINE_SAYS_ZOMBIE():
+    """**THE THIRD STATE THE PID PATH COLLAPSED (brief 350 item 3).**
+
+    A pid that has EXITED but not been REAPED still has a `/proc/<pid>`
+    directory, so the pre-350 `[ -d /proc/$NAME ]` read it as `running` and a
+    wait on it never returned -- the process it names is finished, and only
+    its parent's `wait()` is outstanding. Running, gone and zombie are three
+    states; the tool now reads the state letter and says which.
+
+    The zombie is REAL: a child of this pytest process that exits while the
+    `Popen` is held and never polled, so nothing reaps it until `finally`.
+    `/proc/<pid>/stat` is asserted to read `Z` before the tool is asked, so
+    the arm cannot pass on a child that was reaped early (then it is `gone`,
+    a different line).
+    """
+    child = subprocess.Popen(["/bin/true"])
+    try:
+        for _ in range(100):
+            if _proc_state(child.pid) == "Z":
+                break
+            time.sleep(0.05)
+        assert _proc_state(child.pid) == "Z", "the child never became a zombie"
+
+        got = wait_on("pid", str(child.pid), "--max", "2", poll=1)
+
+        #: STILL A ZOMBIE AFTER THE WAIT: the tool answered about the state it
+        #: read, and did not reap or otherwise change its subject.
+        assert _proc_state(child.pid) == "Z"
+        assert got.returncode == 0, got.stdout
+        assert one_line(got).endswith("DONE after 0s -- zombie"), got.stdout
+    finally:
+        child.wait(timeout=10)
+
+
 def test_345_A_WAIT_ON_THIS_PROCESSS_OWN_TREE_IS_REFUSED_NOT_ENTERED():
     """**TONIGHT'S SECOND STRANDED WAITER, REPRODUCED AND REFUSED.** One of the
     two processes still hanging on gx10-2 ran `pgrep -f "make test" | head -1`

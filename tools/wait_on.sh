@@ -327,7 +327,26 @@ read_pid() {
     p="$ppid"
     n=$((n + 1))
   done
+  #: THREE STATES, NOT TWO (brief 350). A pid that has EXITED but not been
+  #: REAPED keeps its `/proc/<pid>` directory, so `-d` alone read a zombie as
+  #: `running` and the wait never returned: the process is finished and only
+  #: its parent's `wait()` is outstanding. The state letter is the third field
+  #: of `/proc/<pid>/stat`, read AFTER the last `)` because the comm field may
+  #: itself contain spaces or parentheses. A stat that cannot be read with the
+  #: directory present is a process that exited between the two reads: gone.
+  local stat state
   if [ -d "/proc/$NAME" ]; then
+    stat=$(cat "/proc/$NAME/stat" 2>/dev/null)
+    state="${stat##*) }"
+    state="${state%% *}"
+    if [ -z "$stat" ]; then
+      echo "gone"
+      return 0
+    fi
+    if [ "$state" = Z ]; then
+      echo "zombie"
+      return 0
+    fi
     echo "running"
     return 1
   fi
