@@ -274,7 +274,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 353 (FULL, in build) -> decision 135's brief if Ryan says so -> the next brief. THE PLANNING
+party once 347 is done. Order: the music knob on (now, over the route) -> 353 (FULL, in build) -> 354 -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -300,7 +300,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
    `relief {asked: 0}` over 36 min because `music_refusal`'s first clause is the music
    knob and it is OFF; rows 4.3 (mind_relief) and 4.4 stay BUILT-OFF until his word on
    decision 135. 344's churn has not reappeared.
-2. 353: a land does not sit on the nightly, and two headers tell the truth (ONE FULL
+2. 354: restlessness has more than one relief (decision 135: the deliberation runs whatever
+   the music knob says; choices research, curiosity, remember, music, a conversation BID
+   through the agenda, make something, watch, doze, nothing; each on a doer that exists).
+   After 353.
+3. 353: a land does not sit on the nightly, and two headers tell the truth (ONE FULL
    window for both: `--land` runs `arm_watcher.sh`'s timer predicate over its predicted
    ceiling and WAITS on `hexapod-nightly-receipt.service` with `wait_on.sh` on a
    collision; `four_gates.sh:8-12`'s false `--force-window` claim and
@@ -331,10 +335,11 @@ that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564
 - HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF since the 01:14:51Z restart
   (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fixes are
   343, 344 and 351, ALL LIVE since the 17:54:09Z restart. Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
-  restlessness and a Tier B deliberation chooses it and what to play. 343, 344 and 351 ARE LIVE and the churn has not reappeared (18:30Z read). DECISION 135 (2026-10-31 18:32Z): (a) the knob back on now,
-  one line by gx10-2 over the route; (b) as built, `mind_relief` is asked only when the music knob is ON (the rule's first
-  clause), so with music off the robot never deliberates about its restlessness; whether the deliberation runs regardless
-  and only the music answer is refused is yours (recommended), a small brief if so.
+  restlessness and a Tier B deliberation chooses it and what to play. 343, 344 and 351 ARE LIVE and the churn has not reappeared (18:30Z read). DECISION 135 ANSWERED 2026-10-31 18:54Z:
+  "let's turn it back on. Music should be one option to resolve its restlessness ...": the knob goes
+  back on by gx10-2 over the route (its DONE names the readback); brief 354 widens the deliberation
+  (research, curiosity, remember, music, a conversation bid, make something, watch, doze, nothing)
+  and runs it whatever the knob.
 - DECISION 133 (2026-10-31 01:49Z): the token follow-up. 10-30 on all three sessions:
   14,048 API calls and 3.72 billion cached-context tokens (me 528 and 91M, down
   from 117M on the 300k compaction cap; gx10-1 7,342 and 2,030M, up from 841M;

@@ -11,6 +11,8 @@ each section.
 
 ## Open
 
+## Answered
+
 ### 135. Music back on, and whether the robot deliberates on its restlessness when music is off (asked 2026-10-31 18:32Z)
 
 **What.** 343 (your hand holds), 344 (music reached for, `mind_relief` deliberates) and 351 (a refused play is nothing) are LIVE since the 17:54:09Z restart, and the churn you heard has not reappeared in 36 minutes of live rows (watching stops only on a conversation opening). `BRAIN_MIND_ACTIVITIES_MUSIC` is still OFF, as you were told it would be until your word. gx10-2's 18:30Z read found a design consequence: as built, `mind_relief` is asked only when every clause of the music rule passes, and the FIRST clause is the music knob, so with music off the robot never deliberates about its restlessness at all; the picker's arithmetic chooses (watching, pressure 0.25 today). Your words in 132 were "deliberate on what might relieve it's own restlesness and choose music", which reads as a deliberation about restlessness in which music is one answer. **Choice (yours):** (a) the knob back on now (one line by gx10-2 over the route, no restart); (b) whether the deliberation should run whenever the robot is restless, with music off refusing only the music answer (a small brief), or stay music's faculty as built; (c) nothing yet. **Recommendation.** (a) now, since the three fixes it waited on are live and your hand holds for the evening. (b) the deliberation runs regardless of the knob: the knob is about your speakers, not about whether the robot thinks.
@@ -23,8 +25,7 @@ each section.
 
 **What.** Decision 111 (2026-10-24, "they seem like noise" / "Narrow the writer for now") narrowed the object-curiosity writer to a label new to the room (277, 284). Tonight, in the ten minutes before the 113 delete, it minted `globe` and `bottle-cap`, and rewrote `lamp-arm` twice, so the narrowed writer still produces rows at a rate that will refill the console. Choice: (a) drop object curiosities as a writer altogether (the glance path still looks; nothing is minted from what it sees); (b) keep the writer and cap it to one new object a day; (c) leave it. The planning session's recommendation is (a): nothing downstream has used an object curiosity well, and 309 showed the agenda's repetition is fed by armed curiosities.
 
-
-## Answered
+**His words (2026-10-31 18:54Z, his own session):** "let's turn it back on. Music should be one option to resolve its restlessness - what other options are it prompted with? In my mind, it could research a random topic, go further in depth on a curiosity, reflect on memories, play music, start a conversation, or perform any other random enrichment activity like writing a poem or doing something else." **Effect:** (a) gx10-2 sets `BRAIN_MIND_ACTIVITIES_MUSIC` back on over the route (one line, `brain_env_set.py`, read back from the child), the three fixes 343, 344 and 351 live under it; (b) brief 354 (gx10-2, after 353): the deliberation runs whenever the robot is restless, whatever the knob; the choices widen to research a topic, go deeper on a curiosity, reflect on memories, music, bid for a conversation (an agenda item for the one social decider, never speech by itself), make something (a poem or a few lines, one `mind.made` row, never spoken by itself), watch, doze, nothing. Today's prompt offered music, read, watch the room, doze or nothing.
 
 ### 134. One developer session instead of two (his own session, 2026-10-31 02:04Z)
 
