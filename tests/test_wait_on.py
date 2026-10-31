@@ -141,10 +141,10 @@ def drop_ref(w: pathlib.Path, ref: str) -> None:
                    check=True, capture_output=True)
 
 
-def test_345_A_REF_THAT_STANDS_IS_STILL_WAITING_AT_MAX(remote):
+def test_345_A_REF_THAT_STANDS_IS_STILL_WAITING_AT_MAX(remote, gate_now):
     """3 at `--max`, with the ref's own due time in the line: the caller's next
     decision is wait again or send a message, and both need the due."""
-    due = int(time.time()) + 3600
+    due = gate_now() + 3600
     ref = f"refs/push-take/receipt-boxB-{due}"
     push_ref(remote, ref)
 
@@ -156,13 +156,13 @@ def test_345_A_REF_THAT_STANDS_IS_STILL_WAITING_AT_MAX(remote):
     assert "live until" in line, line
 
 
-def test_345_A_REF_IS_DONE_WITHIN_ONE_POLL_OF_ITS_DELETION(remote):
+def test_345_A_REF_IS_DONE_WITHIN_ONE_POLL_OF_ITS_DELETION(remote, gate_now):
     """The brief's words: "returns 0 within one poll of the ref's deletion".
 
     The ref is deleted by a BACKGROUND hand while the wait is already blocked,
     so what is measured is the poll and not a read taken before the sleep.
     """
-    due = int(time.time()) + 3600
+    due = gate_now() + 3600
     ref = f"refs/push-take/receipt-boxB-{due}"
     push_ref(remote, ref)
 
@@ -188,12 +188,18 @@ def test_345_A_REF_IS_DONE_WITHIN_ONE_POLL_OF_ITS_DELETION(remote):
     assert 2 <= waited <= 4, line
 
 
-def test_345_A_REF_WHOSE_NAME_HAS_LAPSED_IS_ALREADY_DONE(remote):
+def test_345_A_REF_WHOSE_NAME_HAS_LAPSED_IS_ALREADY_DONE(remote, gate_now):
     """**THE EXPIRY IS IN THE NAME, AND THAT IS WHY NOTHING HAS TO CLEAR IT BY
     HAND.** Six of the seven stalls of 2026-10-30 were a reader applying the
     wrong idea of "live" to this namespace; this tool asks its owner,
     `tools/push_take.py`, and never re-derives the rule."""
-    ref = f"refs/push-take/receipt-boxB-{int(time.time()) - 60}"
+    #: **THE EXPIRY IS BUILT ON THE SUBJECT'S CLOCK** (`gate_now`, bash's
+    #: `date -u +%s`, which `wait_on.sh` compares against), never on
+    #: `time.time()`: `tools/pytest_clock_shift` moves only python's clock, so
+    #: "60 s ago" built here at +30 days read as LIVE for a month to the
+    #: unshifted script -- this arm and the next went red at every offset of
+    #: 340's FULL receipt (gates340b) while gate `test` stayed green.
+    ref = f"refs/push-take/receipt-boxB-{gate_now() - 60}"
     push_ref(remote, ref)
 
     got = wait_on("ref", ref, "--max", "2", repo=remote, poll=1)
@@ -208,10 +214,10 @@ def test_345_A_REF_WHOSE_NAME_HAS_LAPSED_IS_ALREADY_DONE(remote):
     assert ref in listed.stdout, listed.stdout
 
 
-def test_345_A_BARE_NAME_IS_TAKEN_AS_A_TAKE_REF_AND_A_FOREIGN_REF_IS_REFUSED(remote):
+def test_345_A_BARE_NAME_IS_TAKEN_AS_A_TAKE_REF_AND_A_FOREIGN_REF_IS_REFUSED(remote, gate_now):
     """The namespace is the tool's, so `receipt-boxB-<due>` is enough; a ref
     outside it is a REFUSAL and never a wait that cannot end."""
-    due = int(time.time()) - 60
+    due = gate_now() - 60  # the subject's clock: see the arm above
     push_ref(remote, f"refs/push-take/receipt-boxB-{due}")
 
     got = wait_on("ref", f"receipt-boxB-{due}", "--max", "2", repo=remote, poll=1)
