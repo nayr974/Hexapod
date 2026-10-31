@@ -255,7 +255,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the two header notes (FULL, ~95 min) -> 352 -> the land-vs-nightly check. THE PLANNING
+party once 347 is done. Order: 352 -> gx10-1's restart and 341's DONE over the route -> the land-vs-nightly check. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -272,25 +272,35 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
    775 and sshd under StrictModes ignores authorized_keys there; it is 700 now, and a
    backup restored at 775 breaks the route with no message (gx10-2 rewrites the
    manual's section 8 to say so, after its window). gx10-1's session now launches
-   nothing beyond 341's DONE. Owed by it: `hexapod-bootcount.py` to `tools/`.
+   nothing. Ryan asked at 2026-10-31 17:27Z whether he can close it: yes; 341's DONE and the
+   publishing restart pass to gx10-2 over the route (its queue item 2). Owed by it:
+   `hexapod-bootcount.py` to `tools/`.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
-   (comment-only, but either file forces FULL: a ~95 min window of its own; deferred
-   from 345 on purpose). Started on the planning session's word at 2026-10-31 15:37Z, clear of
-   the 09:30Z nightly.
-2. 352: an arrival arms a look (342's finding: nothing arms `scene_change` since decision
+1. 352: an arrival arms a look (342's finding: nothing arms `scene_change` since decision
    75 and the inner life had no arrival trigger, so only the 30 min gap opened a look;
    perception's `arrival:*` wake row becomes `TRIGGER_ARRIVAL`, a value edge on its
    stamp, second in the trigger order, and the Glance follows it; no greeting, no
-   second arbiter of who arrived).
+   second arbiter of who arrived). Launched 2026-10-31 ~18:00Z.
+2. gx10-1's restart over the route, publishing everything ON ORIGIN NOT IN FORCE since
+   e8d455aa (one restart; the step line names the commit and the first-minute WARNING
+   and ERROR counts; the rows those landings moved flip to LIVE); and 341's DONE from the
+   archive `~/bench-archive/341/` on gx10-1 (the read fired 11:50Z). Both were gx10-1's
+   session's; it is closing on Ryan's word, so they are this box's over the route.
 3. a LIGHT `--land` started near 09:30Z collides with the nightly (the mechanism behind
    the 10-25 and 10-30 red nightlies: a worker's land and the nightly ran full suites
    together and each voided the other's census arm); `arm_watcher.sh` refuses a FULL
    window containing the timer, `--land` has no such check; one line.
-Owed by this box: the manual's section 8 rewritten (the install done, `restrict,pty`,
-the 700 requirement), a docs push after the header-notes window.
+4. two false header claims, FULL, folded into the next shared-infrastructure brief rather
+   than a window of their own: `four_gates.sh:8-12` says `window_receipt.sh` passes
+   `--force-window` (it refuses it at 458-468); `window_receipt.sh` cites
+   `four_gates.sh:154-155` (now 177).
+LANDED 2026-10-31 17:5xZ, comments only, nothing to publish: the detached-run-and-wait
+header notes in `four_gates.sh` (51-72) and `window_receipt.sh` (28-49), commit
+47eb754b6, FULL receipt on tree 1c04a688 (sum-of-exits 0 over 5 gates). ITS SUBJECT AND
+ARCHIVE (`~/bench-archive/gates352`, `352/gates-1c04a688.log`) ARE MISLABELLED "352":
+that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564105.
 
 ## Open on Ryan
 
