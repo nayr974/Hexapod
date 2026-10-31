@@ -131,6 +131,15 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  337 (e8d455aa4, gx10-2, 00:25:50Z): `--land` re-reads `refs/push-take/` after the
+  gates and immediately before the push, WAITS on a peer receipt rather than
+  aborting, rebases and retries a docs-only move in-tool, refuses at new exit 19
+  naming the ref and its due time; the publishing push swaps done-ref for lock
+  atomically. A tool, so in force at the pull; the row flips at the morning
+  restart. Its justification, measured: five gate runs and 61 minutes of green
+  tests for 336's one landing. 340 is in a FULL window (receipt-gx10-2-1793413394,
+  due 02:21:14Z) because the exit-98 text lives in the gate files the classifier
+  names shared infrastructure; it lands after and rides the same morning restart.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -182,14 +191,11 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 
 ## Queue, gx10-2 (code for brain, mind, social, perception, tools; its own units)
 
-1. 336: BUILT AND GREEN on gx10-2 (4abc8ef4), held behind gx10-1's live receipt; RULED 2026-10-30 21:12Z: the turn's `run_id` is minted at `submit`, before the gate, so a dropped or merged turn's id joins its gate rows and names no run (precedent `dropped_run_id`); `turn_id` is unknowable at the gate and was not added. The brief as written: a row a turn caused carries the turn's key (334 finding 3: the addressing
-   transition, the shadow decision row and `turn_dropped` carry `run_id`, and
-   `turn_id` where known, so reads join by key, not by a two-second window).
-2. 337: a code land yields to a receipt it would void (before pushing, `--land`
-   refuses a CODE span against a peer's live receipt, naming the ref and its due
-   time, arming nothing; docs spans pass; incidents.md 2026-10-30).
-3. 340: a precheck says what it ran (N of M test files, selected by span; the
-   whole-tree rule arms always in the span; the exit-98 text names the span).
+1. 340: a precheck says what it ran, IN ITS FULL WINDOW (receipt-gx10-2-1793413394,
+   due 02:21:14Z): N of M test files selected by span, the whole-tree rule arms
+   declared always-in, the exit-98 text names the span; lands when the window
+   closes green.
+2. 342: NEXT TO BRIEF once Ryan picks (Open on Ryan, decision 131).
 
 ## Open on Ryan
 
@@ -205,6 +211,14 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
 - Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
   Tier B call every 600 s at most; belief runs no model. A word from you turns
   either off; gx10-1 writes the line (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
+- DECISION 131 (2026-10-31 00:35Z): what the code box builds next. Every audit row but two is
+  LIVE. The two: (a) the Glance (4.5), the inner life's pass carrying the current
+  camera frame through the existing scene-describe path, gated by events and a cap,
+  habituating; this touches the engine's frame route (task 53: rendered video
+  features on the live engine were fatal once) and your camera rule, so it is yours
+  to green-light; (b) non-speech hearing (2.5), which the architecture calls "a
+  later sense". Or (c) something you have noticed and not yet said. My pick: (a),
+  built on the describe path the SEV already uses, never on the embeds route.
 - Decision 123: object curiosities are still minted after the narrowing (two in
   the ten minutes before the 113 delete, which he approved and gx10-1 executed at
   00:47:58Z): drop the writer, cap it, or leave it.

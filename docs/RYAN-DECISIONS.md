@@ -11,6 +11,10 @@ each section.
 
 ## Open
 
+### 131. What the code box builds next: the Glance, non-speech hearing, or your own item (asked 2026-10-31 00:35Z)
+
+**What.** After 339 and 340 every audit row in personality.md section 14 reads LIVE except two: 4.5 the Glance (the inner life's scene interpretation may carry the current frame, gated by events and a cap, habituating) and 2.5 non-speech hearing (which 2.5's prose calls a later sense). **Choice:** (a) the Glance, built on the scene-describe path the SEV already uses, with a cap and habituation, never the rendered-embeds route that killed the live engine on 2026-09-19 (task 53; `turn-latency-invariants.md`), and with your camera rule intact (frames never leave the box but to the engine); (b) non-speech hearing, a new sense on the speech box; (c) an item of your own. **Recommendation.** (a): it is the last designed faculty, the inner life has eyes on paper and none in fact, and the risk is bounded by the path chosen.
+
 ### 123. Object curiosities are still being minted after the narrowing: stop the writer? (asked 2026-10-30 00:48Z)
 
 **What.** Decision 111 (2026-10-24, "they seem like noise" / "Narrow the writer for now") narrowed the object-curiosity writer to a label new to the room (277, 284). Tonight, in the ten minutes before the 113 delete, it minted `globe` and `bottle-cap`, and rewrote `lamp-arm` twice, so the narrowed writer still produces rows at a rate that will refill the console. Choice: (a) drop object curiosities as a writer altogether (the glance path still looks; nothing is minted from what it sees); (b) keep the writer and cap it to one new object a day; (c) leave it. The planning session's recommendation is (a): nothing downstream has used an object curiosity well, and 309 showed the agenda's repetition is fed by armed curiosities.
