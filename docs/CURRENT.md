@@ -139,6 +139,13 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  344 (8b0424da9, gx10-2, 2026-10-31 14:28Z, LIGHT; decision 132): music's pressure is restlessness,
+  the damper never applies to the activity in force, and the picker never stops music
+  it chose (his rule's bounds, a conversation, sleep and his hand still end it);
+  `mind_relief` (Tier B, 600 s, 20 s budget, beside the tick) deliberates and names
+  what to play; the churn arm proves the flap is gone, not moved. Rows 4.4 and a new
+  4.3 mind_relief row BUILT-OFF. Unproven until the first live pass: live Tier B's
+  answer matching `relief.SCHEMA`. The music knob stays OFF until Ryan's word.
   350 (8c606042d, gx10-2, 2026-10-31 13:55Z, LIGHT): the census arm uses the real matcher scoped
   to its own session and NAMES a foreign pytest; `wait_on.sh pid` reads a zombie as
   done. THE GUESS WAS WRONG AND MEASURING FIRST CAUGHT IT: the census already knows
@@ -231,7 +238,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 344 -> 342 -> the two header notes -> the land-vs-nightly check. THE PLANNING
+party once 347 is done. Order: 342 -> 351 -> the two header notes -> the land-vs-nightly check. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -249,12 +256,12 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 344: music is reached for, not executed (decision 132: music rides restlessness,
-   the damper never applies to the activity in force; `mind_relief` deliberates and
-   names what to play; his rule is the bounds).
-2. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+1. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
+2. 351: a refused play is no activity (344's pre-existing gap: a refused `roon_play_music`
+   still puts music in force, the quiet zone then reads as his hand and holds music off
+   for the evening; the refusal is recorded and nothing is in force).
 3. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
    (comment-only, but either file forces FULL: a ~95 min window of its own; deferred
    from 345 on purpose).
