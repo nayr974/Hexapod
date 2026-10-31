@@ -457,7 +457,9 @@ outranks the rule's pressure (Ryan, 2026-10-31; 343).
 current frame, gated by events and a cap, and habituates: a sustained oddity is
 noted once and then held at low salience instead of re-alarming every pass. The
 frame reaches the model as Tier B's description of one downscaled frame, taken
-inside the pass on a scene change, an arrival or a long gap, under a daily cap;
+inside the pass on a scene change, an arrival or a long gap, under a daily cap (as
+built by 342, only the gap fires: nothing arms `scene_change` since decision 75 and
+the inner life has no arrival trigger yet; an arrival look is queued);
 never as video features on the main engine (Ryan, 2026-10-31, decision 131:
 "approve the camera frame"; 342).
 

@@ -139,6 +139,12 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  342 (8db9a8d79, gx10-2, 2026-10-31 14:54Z, LIGHT; decision 131): `InnerLife._glance` runs the
+  camera tool's own executor with Tier B pinned at transport and completion; the
+  `What you see now:` block, the gap, the daily cap, habituation on the gist, the eyes
+  fields on the pass row and `/health.mind.inner_life.eyes`. Row 4.5 BUILT-OFF. Unproven
+  until the restart: a real frame and the live description. FINDING: only the gap
+  fires (no `scene_change` armed, no arrival trigger); the prose says so; queued.
   344 (8b0424da9, gx10-2, 2026-10-31 14:28Z, LIGHT; decision 132): music's pressure is restlessness,
   the damper never applies to the activity in force, and the picker never stops music
   it chose (his rule's bounds, a conversation, sleep and his hand still end it);
@@ -256,12 +262,13 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
-   the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
-   never Tier A, never video features).
-2. 351: a refused play is no activity (344's pre-existing gap: a refused `roon_play_music`
+1. 351: a refused play is no activity (344's pre-existing gap: a refused `roon_play_music`
    still puts music in force, the quiet zone then reads as his hand and holds music off
    for the evening; the refusal is recorded and nothing is in force).
+2. an arrival arms a look (342's finding: nothing arms `scene_change` since decision 75
+   and the inner life has no arrival trigger, so the Glance's event half never fires and
+   only the 30 min gap opens a look; `person.enter` is the arrival the inner life
+   already reads for presence; small brief to write).
 3. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
    (comment-only, but either file forces FULL: a ~95 min window of its own; deferred
    from 345 on purpose).
