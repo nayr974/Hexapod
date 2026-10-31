@@ -7,11 +7,19 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-30 23:51Z)
+## The robot (2026-10-31 01:17Z)
 
-- gx10-1 (Etc/UTC): brain live tree 0412d0dc since the 2026-10-30 23:29:23Z restart
-  (child 475421; first minute WARNING 5, ERROR 0, the fifth a `mind_presence`
-  timeout that predates the boot), publishing 339 (Ryan's report: `has_content_word`
+- gx10-1 (Etc/UTC): brain live tree e8d455aa since the 2026-10-31 01:14:51Z restart
+  (child 627717; first minute WARNING 5, ERROR 1, the error the OUTGOING child's
+  3 s shutdown budget line; three warnings from perception's own restart 1.2 s
+  later), publishing `BRAIN_MIND_ACTIVITIES_MUSIC=0` (Ryan's report; set at 01:14:28Z
+  by `brain_env_set.py`, read back from the child's environ; watch, read and doze
+  stay on) and 337 (gx10-2: the lander yields to a receipt it would void; row 13
+  and row 3.5's stale 277 clause flip at the morning docs push). The loop's
+  evidence, `source='social'` since 2026-10-31T00:00Z: 40 activity starts and 40
+  stops of all kinds; music alone 9 starts, every one `chosen`, stops 5 `rule
+  expired` and 4 `conversation opened`, none attributable to his hand (the layer
+  has no such word; 343 adds it). Since 23:29:23Z, 339 (Ryan's report: `has_content_word`
   over 22 empty words refuses a pronoun target in `accept_verdict`, the Self line
   and the briefing's kinds block; refusals ride as `declined_pronoun`; the live
   line already reads "drawn to: coffee"; `concept::that` 4 nights, `concept::it` 3,
@@ -131,15 +139,9 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
-  337 (e8d455aa4, gx10-2, 00:25:50Z): `--land` re-reads `refs/push-take/` after the
-  gates and immediately before the push, WAITS on a peer receipt rather than
-  aborting, rebases and retries a docs-only move in-tool, refuses at new exit 19
-  naming the ref and its due time; the publishing push swaps done-ref for lock
-  atomically. A tool, so in force at the pull; the row flips at the morning
-  restart. Its justification, measured: five gate runs and 61 minutes of green
-  tests for 336's one landing. 340 is in a FULL window (receipt-gx10-2-1793413394,
-  due 02:21:14Z) because the exit-98 text lives in the gate files the classifier
-  names shared infrastructure; it lands after and rides the same morning restart.
+  nothing of gx10-2's yet: 340 is in a FULL window (receipt-gx10-2-1793413394, due
+  02:21:14Z) because the exit-98 text lives in the gate files the classifier names
+  shared infrastructure; it lands after and rides the morning restart with 341's rows.
   305 (c0c091812: `abandoned`'s definition widened in words; words only). 291 step 4 FIRST PARTIAL (c4dbb254, n=10 of his replies
   after 17:50Z against 24 before): the first-clause leg fell 306.6 to 114.8 ms
   median and 2,207 to 319 ms p95; text to first audible 1,073 to 914 ms median,
@@ -214,8 +216,8 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   exits; harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
-- HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF (gx10-1 writes
-  `BRAIN_MIND_ACTIVITIES_MUSIC=0` and restarts; 337 rides that restart). The fix is
+- HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF since the 01:14:51Z restart
+  (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fix is
   343 (gx10-2, ahead of 342). The knob goes back on by your word once 343 is live.
 - Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
   Tier B call every 600 s at most; belief runs no model. A word from you turns
