@@ -139,6 +139,15 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  345 (0e09d204e, gx10-2, 2026-10-31 04:28Z; a tool, in force at the pull): `tools/wait_on.sh`
+  (ref, unit, file, pid; `--max 590`, exit 3 is a report); `assert_no_take`'s SPENT
+  arm now WAITS on a peer's in-due done-ref from all three publishing routes (exit 19
+  reused); `precheck.sh` reads the collector's exit on its own line. TWO PREMISES OF
+  THE BRIEF CORRECTED BY MEASUREMENT: the thousand-call waits came from the ten-minute
+  per-call cap against 58 to 95 min receipts (51 fetch-and-rev-parse reads, 29 greps
+  over a receipt file in one transcript), not a blocked `sleep`; and `pipefail` was
+  already set in all five gate scripts; the live fault was a command substitution
+  swallowing the collector's exit, so a collector exiting 2 wrote a GREEN marker.
   343 (665ccb548, gx10-2, 2026-10-31 03:15Z): `Readings.zone_state`; a zone quiet on two ticks
   past 20 s of its own start is `stopped by hand` (no transport sent, level restored)
   and `music_held_until` the window's end is the seventh refusal clause, on
@@ -199,8 +208,8 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 345 (the condition that voided 340) -> 340 (fresh FULL receipt, ~95 min,
-nobody pushes into it) -> 344 -> 342. THE PLANNING
+party once 347 is done. Order: 340 (fresh FULL receipt, ~95 min, nobody pushes into it) -> 344 -> 342 ->
+the two header notes. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -223,15 +232,16 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
    gx10-1's host key verified; the route key refused `publickey` until gx10-1
    installs it (346's install half, told 2026-10-31 03:39Z); `hostname` over the route is owed
    on gx10-1's DONE. Six corrections to the route doc.
-2. 345: a wait is one command, in fact (`tools/wait_on.sh` blocks up to 590 s on a
-   ref, a unit, a file or a pid; gates run detached and are waited on with it).
 3. 344: music is reached for, not executed (decision 132: music rides restlessness;
    `mind_relief` deliberates and names what to play; his rule is the bounds).
-4. 340: a precheck says what it ran, RE-RECEIPTED in a window this box holds (the
+2. 340: a precheck says what it ran, RE-RECEIPTED in a window this box holds (the
    green tree c8de0b79f stands; its receipt was voided by a docs push, see incidents).
-5. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+4. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
+5. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
+   (comment-only, but either file forces FULL: a ~95 min window of its own; deferred
+   from 345 on purpose).
 
 ## Open on Ryan
 
@@ -243,9 +253,10 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
   is asserted equal to `/health`'s keys" should read "`/health`'s TOP-LEVEL keys"; it
   has misled three briefs. Yours to amend or leave until the thaw; a test pins the
   fact meanwhile.
-- On gx10-2 (its session, 2026-10-30 11:53Z): PID 2874558 is a leftover background waiter
-  looping 30+ hours whose `pgrep -f` matches its own command line, so it never
-  exits; harmless, affected no run. gx10-2's classifier refused the kill of the
+- On gx10-2 (its session, 2026-10-30 11:53Z and 2026-10-31 04:28Z): PIDs 2874558 and 2493400 are
+  leftover background waiters (`until ! pgrep -f …`, `tail --pid=$(pgrep -f …)`) whose
+  pattern matches their own command line, so they wait on themselves for ever;
+  harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
 - HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF since the 01:14:51Z restart
