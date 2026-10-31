@@ -201,11 +201,15 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
    reads the zone's transport state, so music he stopped by hand is replayed when
    the picker chooses music again; a zone not playing on two ticks is `stopped by
    hand` and holds music off until the window closes). AHEAD OF 342.
-3. 344: music is reached for, not executed (Ryan, 2026-10-31 01:28Z, decision 132: music's
+3. 345: a wait is one command, in fact (the 10-30 audit: 3.72 billion context tokens,
+   up from 2.2; the four largest agents were mostly one-line waits; `tools/wait_on.sh`
+   blocks up to 590 s on a ref, a unit, a file or a pid; gates run detached and are
+   waited on with it). After 343, ahead of 344.
+4. 344: music is reached for, not executed (Ryan, 2026-10-31 01:28Z, decision 132: music's
    pressure becomes restlessness, floor zero; a new Tier B faculty `mind_relief`
    deliberates on what would relieve it and, choosing music, names what to play;
    his rule stays as the bounds). After 343, ahead of 342.
-4. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+5. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
 
@@ -225,6 +229,14 @@ were stale after 02:20:37Z: 3.5, 5.3, 6.3; only 6.3 was flipped).
   343 (gx10-2, ahead of 342). Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
   restlessness and a Tier B deliberation chooses it and what to play. The knob goes
   back on by your word once 343 and 344 are live.
+- DECISION 133 (2026-10-31 01:49Z): the token follow-up. 10-30 on all three sessions:
+  14,048 API calls and 3.72 billion cached-context tokens (me 528 and 91M, down
+  from 117M on the 300k compaction cap; gx10-1 7,342 and 2,030M, up from 841M;
+  gx10-2 6,178 and 1,601M, up from 1,243M). The cause is declared in the agents'
+  own DONEs: thousands of one-line waits at 300k to 420k of context each. Brief 345
+  makes the wait a tool. YOURS: the same 300k auto-compaction cap on both boxes'
+  sessions (a setting in each session, not a thing I can send); the parents also
+  sent 75 and 125 messages in the day, which is yours to call excessive or not.
 - Replay and belief (332) are LIVE since 20:26:44Z under decision 83. Replay is one
   Tier B call every 600 s at most; belief runs no model. A word from you turns
   either off; gx10-1 writes the line (`BRAIN_MIND_REPLAY=0`, `BRAIN_MIND_BELIEF=0`).
