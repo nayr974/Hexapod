@@ -67,6 +67,36 @@ like his hand. Holding off is the conservative answer to all three: a finished
 album is not a request for another. It CAN tell apart an unreadable zone (no
 reading, no count) and its own stops (the activity ends, so there is nothing
 running to observe).
+
+**344: MUSIC IS REACHED FOR, NOT EXECUTED.** Ryan, 2026-10-31 (RYAN-DECISIONS
+132, verbatim): "yes, I want it to be something it reaches for not a rule. I
+want it to deliverate on what might relieve it's own restlesness and choose
+music, and then pick the music to play". Four changes, and his rule is not one
+of them -- the zone, the window, somebody present, no conversation and 343's
+hold stay exactly where they were, as the BOUNDS within which the robot may
+reach, never as the push:
+
+  * THE ACTIVITY IN FORCE IS NEVER DAMPED AGAINST ITSELF (`damping`). `start`
+    writes `last[name] = now`, so before 344 the activity that had just begun
+    lost the next tick to an undamped rival (music 0.508 against watching 1.0),
+    was stopped with a real transport stop, and won back the tick after: the
+    flap in the first thirty seconds of every evening that he heard as "keeps
+    resuming". An activity is damped only once it has stopped.
+  * MUSIC'S TERM IS THE STIMULATION NEED, floor zero (`PRESSURES`), weight as
+    reading's -- music is a candidate only when the robot is restless.
+  * THE PICKER NEVER STARTS MUSIC BY ITSELF. When `choose` would reach for it,
+    the tick asks `mind_relief` (`reflective.ReflectiveJobs.run_relief`, Tier
+    B, 600 s refractory, `BRAIN_MIND_RELIEF`) to deliberate on what might
+    relieve the restlessness; the answer is music, naming what to play, or
+    another activity, or nothing. No answer, a timeout or a refusal starts no
+    music and the tick falls through to the best activity that is not music.
+  * AND THE PICKER NEVER STOPS MUSIC THE ROBOT DELIBERATED ITS WAY TO. A start
+    discharges the very need music's term rides (`_discharge`), so with the
+    restless term alone the next drives tick would read the need at zero and
+    the picker would stop the music for watching -- the same churn in a new
+    costume. Music ends by its bounds (a conversation, rest, his window or the
+    room), or by the zone going quiet (his hand, or the album ending); never
+    because the robot's restlessness was relieved by the music it is playing.
 """
 
 from __future__ import annotations
@@ -74,6 +104,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import logging
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -123,6 +154,12 @@ WRITER = "brain.mind_loop.activities"
 LEDGER_SOURCE = social_rows.SOURCE
 EVENT_START = "activity.start"
 EVENT_STOP = "activity.stop"
+#: 344: one row per deliberation that was ASKED, whatever it came to.
+EVENT_RELIEF = "mind.relief"
+#: 344: how old an answer may be and still be acted on. Three ticks: one to
+#: ask, the budget to think (`relief.TIMEOUT_S`, 20 s), one to act -- an
+#: answer older than that is about a room the picker no longer sees.
+RELIEF_STALE_S = 60.0
 
 #: The five reasons a row carries, and the whole closed set. Four of them are
 #: THE ROBOT'S OWN and the fifth is 343's: `REASON_HIS_HAND` is the only stop
@@ -284,6 +321,14 @@ class Readings:
     tz: str = DEFAULT_TZ
     #: Is there anything to play? The content chain's answer, or None.
     content: Mapping[str, Any] | None = None
+    #: **344: CAN THE ROBOT DELIBERATE ABOUT MUSIC AT ALL?** True when the
+    #: loop carries the reflective faculties with a gateway and
+    #: `BRAIN_MIND_RELIEF` on. Music's availability requires it: the picker
+    #: never starts music by itself, so a robot that cannot deliberate cannot
+    #: reach for music. Written by `Activities.readings` (through
+    #: `take_readings`' parameter); the default here is the pure picker's, for
+    #: the arms that drive `choose` with no loop at all.
+    relief_wired: bool = True
     #: `inner_life.research_budget`: is this a pass nothing is waiting on? It
     #: is the READ activity's availability, because reading IS that pass.
     research_quiet: bool = False
@@ -330,13 +375,20 @@ class Pressure:
 #: robot returns to an activity rather than staring, because there is always
 #: at least one activity with pressure.
 #:
-#: Reading rides the stimulation need, dozing rides the rest depth, and music
-#: is a constant want that its RULE -- not its pressure -- keeps rare.
+#: Reading rides the stimulation need and dozing rides the rest depth. **AND
+#: SO DOES MUSIC, SINCE 344** (RYAN-DECISIONS 132): it was `lambda r: 1.0` at
+#: 2.0, a constant want that only its rule kept rare, and in his window with
+#: him present it won by default -- nine starts in seventy-five minutes on
+#: 2026-10-31 with no want behind one of them. Now it is the stimulation need
+#: with a floor of zero and reading's weight: at restlessness 0 music has no
+#: pressure at all, every clause of his rule notwithstanding. Choosing it is
+#: still not starting it -- see `Activities._relief`.
 PRESSURES: tuple[Pressure, ...] = (
     Pressure(WATCH, 1.0, lambda r: 1.0, "the room is there"),
     Pressure(READ, 2.0, lambda r: r.restless, "restless, and nothing is waiting"),
     Pressure(DOZE, 1.5, lambda r: r.rest_depth, "sinking"),
-    Pressure(MUSIC, 2.0, lambda r: 1.0, "the evening, and somebody is here"),
+    Pressure(MUSIC, 2.0, lambda r: max(0.0, r.restless),
+             "restless, and music might relieve it"),
 )
 
 
@@ -472,8 +524,18 @@ AVAILABLE: Mapping[str, Callable[[Readings], bool]] = {
     WATCH: lambda r: not r.asleep,
     READ: lambda r: not r.asleep and r.research_wired and r.research_quiet,
     DOZE: lambda r: not r.asleep,
-    MUSIC: lambda r: not r.asleep and music_refusal(r) is None,
+    #: 344: and only when the robot can DELIBERATE about it. The relief
+    #: knob is not a clause of his rule (`music_refusal` is his, unchanged);
+    #: it is whether the robot can reach at all.
+    MUSIC: lambda r: not r.asleep and r.relief_wired and music_refusal(r) is None,
 }
+
+
+def music_unavailable_why(r: Readings) -> str | None:
+    """Why music is not on offer: the reach first, then his rule's clause."""
+    if r.music_enabled and not r.relief_wired:
+        return "the relief deliberation is off"
+    return music_refusal(r)
 
 
 def damping(name: str, r: Readings, now: float) -> float:
@@ -484,6 +546,15 @@ def damping(name: str, r: Readings, now: float) -> float:
     shape 3.7 forbids. An activity that has never run is undamped, so a fresh
     store does not have to wait to be interesting.
     """
+    #: **344 (0): THE ACTIVITY IN FORCE IS NEVER DAMPED AGAINST ITSELF.**
+    #: `start` writes `last[name] = now`, so without this line the activity
+    #: that just began reads `DAMP_FLOOR` on the very next tick and loses it to
+    #: any undamped rival -- music at 0.508 against watching at 1.0 -- and is
+    #: stopped, with a real transport stop, ten seconds after it started. That
+    #: was the "keeps resuming" he reported. Damping is about what has RUN, so
+    #: it begins when the activity stops.
+    if r.current is not None and name == r.current:
+        return 1.0
     last = r.last.get(name)
     if last is None:
         return 1.0
@@ -491,7 +562,8 @@ def damping(name: str, r: Readings, now: float) -> float:
     return DAMP_FLOOR + (1.0 - DAMP_FLOOR) * min(1.0, age / DAMP_RECOVER_S)
 
 
-def choose(readings: Readings, now: float) -> Activity | None:
+def choose(readings: Readings, now: float, *,
+           exclude: frozenset[str] = frozenset()) -> Activity | None:
     """The C1 picker: weight x term x recency damping, availability as a gate.
 
     PURE. None means "nothing to do", and a None tick writes no row and
@@ -500,11 +572,17 @@ def choose(readings: Readings, now: float) -> Activity | None:
     An open conversation is None before anything else is weighed: the robot's
     own business is what it does when nobody is talking to it, and the caller
     reads this same None as "stop what is running".
+
+    `exclude` is 344's fall-through: when a deliberation declines, fails or
+    chooses against music, the tick asks for the best activity that is NOT
+    music, which is this same arithmetic with one name taken out.
     """
     if not readings.enabled or readings.conversation_open:
         return None
     best: Activity | None = None
     for spec in PRESSURES:
+        if spec.name in exclude:
+            continue
         if not AVAILABLE[spec.name](readings):
             continue
         term = max(0.0, float(spec.term(readings)))
@@ -517,13 +595,38 @@ def choose(readings: Readings, now: float) -> Activity | None:
     return best
 
 
+def pressure_of(name: str, r: Readings, now: float) -> float:
+    """One activity's value by `choose`'s own arithmetic, availability aside."""
+    for spec in PRESSURES:
+        if spec.name == name:
+            return (spec.weight * max(0.0, float(spec.term(r)))
+                    * damping(name, r, now))
+    return 0.0
+
+
 # -------------------------------------------------------------- the readings
 
 
 def content_for(store: Any) -> dict[str, Any] | None:
-    """What to play, and NEVER a model call (4.4's own words, and the brief's).
+    """Is there anything to play? The FIRST of `music_candidates`, or None.
 
-    Two legs, in order, and the answer says which one gave it:
+    **344: THIS IS NO LONGER THE CHOICE OF WHAT TO PLAY.** Until 344 this
+    docstring said the choice was "NEVER a model call", and it was the whole
+    choice. Decision 132 overruled that for this one choice: the ONE model call
+    is the deliberation (`mind.relief`, asked by `Activities._relief`), which
+    names what to play -- one of these candidates or one the robot names in
+    its own words. What stays here, and stays a join and never a model call,
+    is the availability clause's answer ("nothing to play" when there is no
+    candidate at all) and the candidates the deliberation is shown.
+    """
+    found = music_candidates(store)
+    return found[0] if found else None
+
+
+def music_candidates(store: Any) -> list[dict[str, Any]]:
+    """What the robot could put on, by a join, in the order it trusts them.
+
+    Two legs, in order, and each candidate says which one gave it:
 
       1. **THE ROBOT'S TASTES, BY A JOIN AND NOT BY THE SUBJECT'S OWN WORD.**
          A `mind.taste` target is a subject with a charge and nothing on the
@@ -542,25 +645,36 @@ def content_for(store: Any) -> dict[str, Any] | None:
          Album first, then artist, then the track: an album or an artist is an
          evening, one track is forty seconds.
 
-    None means there is nothing to play, which `music_refusal` turns into a
-    refusal rather than into silence.
+    The artists the scrobbler has seen lately follow, so the deliberation is
+    shown more than one evening's worth. An empty list means there is nothing
+    to play, which `music_refusal` turns into a refusal rather than silence.
     """
     from mind import music as music_engine
 
     row = music_engine.state_row(store)
     last = row.get("last") if isinstance(row.get("last"), Mapping) else {}
-    artists = {str(e.get("artist") or "").strip().lower()
-               for e in (row.get("recent") or ()) if isinstance(e, Mapping)}
+    recent = [str(e.get("artist") or "").strip()
+              for e in (row.get("recent") or ()) if isinstance(e, Mapping)]
+    artists = {a.lower() for a in recent}
     artists |= {str(last.get("artist") or "").strip().lower()}
     artists.discard("")
+    out: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+
+    def add(kind: str, value: str, source: str) -> None:
+        key = (kind, value.strip().lower())
+        if value.strip() and key not in seen:
+            seen.add(key)
+            out.append({"type": kind, "query": value.strip(), "from": source})
+
     taste = _taste_match(store, artists)
     if taste is not None:
-        return {"type": "artist", "query": taste, "from": CONTENT_TASTE}
+        add("artist", taste, CONTENT_TASTE)
     for kind, key in (("album", "album"), ("artist", "artist"), ("track", "title")):
-        value = str(last.get(key) or "").strip()
-        if value:
-            return {"type": kind, "query": value, "from": CONTENT_LAST_PLAYED}
-    return None
+        add(kind, str(last.get(key) or ""), CONTENT_LAST_PLAYED)
+    for artist in reversed(recent):
+        add("artist", artist, CONTENT_LAST_PLAYED)
+    return out
 
 
 def _taste_match(store: Any, artists: set[str]) -> str | None:
@@ -593,6 +707,7 @@ def take_readings(
     rest_depth: float = 0.0,
     music_zone: str = MUSIC_ZONE,
     research_wired: bool = False,
+    relief_wired: bool = True,
 ) -> Readings:
     """Every source, read in one call. Never raises.
 
@@ -642,6 +757,7 @@ def take_readings(
         content=content_for(store),
         research_quiet=inner_life.research_budget(inner),
         research_wired=bool(research_wired),
+        relief_wired=bool(relief_wired),
         last=last,
         current=current,
         music_started_at=started,
@@ -725,6 +841,20 @@ class Activities:
         #: brief is about. One look per tick is also what keeps the start
         #: tick's recorded order "look, set, play" and not "look, look, set".
         self._look: tuple[str, dict[str, Any]] | None = None
+        #: 344: THE DELIBERATION IN FLIGHT, or None. A task beside the tick,
+        #: as the reading pass is (`_read`): a Tier B call inside this
+        #: one-instance ten-second job would hold up the one stop 4.4 times --
+        #: a conversation opening -- for as long as the model took. HELD so the
+        #: loop cannot collect it; consumed by the first tick that finds it
+        #: done.
+        self._relief_task: Any = None
+        self._relief_asked_at = 0.0
+        self._relief_t0 = 0.0
+        self._relief_trigger = ""
+        #: `/health.mind.activities.relief`, in memory as every counter here.
+        self.relief: dict[str, Any] = {"asked": 0, "chose_music": 0,
+                                       "chose_other": 0, "refused": 0,
+                                       "last_at": None, "last_why": None}
 
     # ------------------------------------------------------------- helpers
 
@@ -765,8 +895,20 @@ class Activities:
             rest_depth=depth,
             music_zone=str(getattr(self.mind, "music_zone", None) or MUSIC_ZONE),
             research_wired=getattr(self.mind, "inner_life", None) is not None,
+            relief_wired=self._relief_wired(),
         )
         return await self._with_zone_state(r, now)
+
+    def _reflective(self) -> Any:
+        """The loop's `ReflectiveJobs`, which owns `mind_relief`, or None."""
+        return getattr(self.mind, "reflective", None)
+
+    def _relief_wired(self) -> bool:
+        """Can the robot deliberate? The faculties, a gateway, and the knob."""
+        jobs = self._reflective()
+        if jobs is None or getattr(jobs, "gateway", None) is None:
+            return False
+        return bool(getattr(getattr(jobs, "config", None), "relief", False))
 
     async def _with_zone_state(self, r: Readings, now: float) -> Readings:
         """`r` with the zone's state read -- and ONLY when music is the question.
@@ -796,10 +938,24 @@ class Activities:
         if r.current == MUSIC and AVAILABLE[MUSIC](r):
             return dataclasses.replace(
                 r, zone_state=await self._zone_state(r.music_zone))
-        choice = choose(r, now)
-        if choice is None or choice.name != MUSIC:
+        #: 344: "MUSIC ABOUT TO BE CHOSEN" IS A DELIBERATION THAT LANDED ON
+        #: MUSIC, and no longer the picker preferring it -- a tick on which
+        #: the picker reaches for music only ASKS, and asking the house what
+        #: it is playing on that tick would be a reading nobody spends.
+        if not self._music_landed() or not AVAILABLE[MUSIC](r):
             return r
         return dataclasses.replace(r, zone_state=await self._zone_state(r.music_zone))
+
+    def _music_landed(self) -> bool:
+        """Has a deliberation finished, answering music? Read, never consumed."""
+        task = self._relief_task
+        if task is None or not task.done() or task.cancelled():
+            return False
+        if task.exception() is not None:
+            return False
+        got = task.result()
+        return bool(isinstance(got, Mapping) and got.get("decided")
+                    and got.get("choice") == MUSIC)
 
     async def _zone_state(self, zone: str) -> str:
         """One zone's `state` word, and `""` WHEN IT COULD NOT BE READ.
@@ -928,7 +1084,8 @@ class Activities:
         return dict(answer) if isinstance(answer, Mapping) else {"ok": False,
                                                                  "reason": "no answer"}
 
-    async def _start_music(self, r: Readings) -> dict[str, Any]:
+    async def _start_music(self, r: Readings,
+                           content: Mapping[str, Any] | None = None) -> dict[str, Any]:
         """Read the volume, SET it, then play. His order, not ours.
 
         The volume goes down BEFORE the first note, because a play at whatever
@@ -949,7 +1106,9 @@ class Activities:
         before = int(before) if isinstance(before, (int, float)) else None
         set_ok = await self._call("roon_volume", {"zone": zone,
                                                   "percent": MUSIC_VOLUME})
-        content = dict(r.content or {})
+        #: 344: WHAT THE DELIBERATION NAMED, and the join's first candidate
+        #: only for a caller that reaches `start` without one.
+        content = dict(content if content is not None else (r.content or {}))
         played = await self._call("roon_play_music", {
             "zone": zone, "query": content.get("query", ""),
             "type": content.get("type", "artist")})
@@ -1000,14 +1159,21 @@ class Activities:
 
     # ------------------------------------------------------- start and stop
 
-    async def start(self, choice: Activity, r: Readings, now: float) -> dict[str, Any]:
-        """Put an activity in force: the head, the doing, the rows, the discharge."""
+    async def start(self, choice: Activity, r: Readings, now: float, *,
+                    content: Mapping[str, Any] | None = None,
+                    relief: Mapping[str, Any] | None = None) -> dict[str, Any]:
+        """Put an activity in force: the head, the doing, the rows, the discharge.
+
+        `content` and `relief` are 344's: what the deliberation named to play,
+        and the deliberation itself, carried onto the start row so the row
+        that says music began also says why the robot reached for it.
+        """
         self._displaced = self._in_force()
         pushed = self._push(choice.signature)
         music: dict[str, Any] | None = None
         doing: dict[str, Any] = {}
         if choice.name == MUSIC:
-            music = await self._start_music(r)
+            music = await self._start_music(r, content)
         elif choice.name == READ:
             doing = await self._read()
         elif choice.name == DOZE:
@@ -1046,6 +1212,7 @@ class Activities:
             "discharged": discharged,
             **({"music": music} if music is not None else {}),
             **({"doing": doing} if doing else {}),
+            **({"relief": dict(relief)} if relief else {}),
         })
         self._bump(f"start:{choice.name}")
         log.info("activities: %s (pressure %.3f, %s)", choice.name,
@@ -1246,11 +1413,41 @@ class Activities:
         choice = choose(r, now)
         if choice is None:
             self._bump("nothing")
-            return {"status": "nothing", "why": music_refusal(r) if r.music_enabled
-                    else None}
+            return {"status": "nothing", "why": music_unavailable_why(r)
+                    if r.music_enabled else None}
         if running == choice.name:
             self._bump("kept")
             return {"status": "kept", "activity": running}
+        if running == MUSIC:
+            #: **344: THE PICKER NEVER STOPS MUSIC THE ROBOT REACHED FOR.**
+            #: Starting it discharged the restlessness its term rides, so the
+            #: next drives tick reads that need near zero and the picker
+            #: prefers watching -- and a `chosen` stop here would send a real
+            #: transport stop a minute into the album: 343's flap again, one
+            #: drives tick later instead of one tick. Music in force ends by
+            #: the stops above (a conversation, rest, his rule's bounds, the
+            #: zone going quiet) and by nothing else.
+            self._bump("kept")
+            return {"status": "kept", "activity": running, "listening": True,
+                    "preferred": choice.name}
+        content: Mapping[str, Any] | None = None
+        relief: dict[str, Any] | None = None
+        if choice.name == MUSIC:
+            #: **344: THE PICKER NEVER STARTS MUSIC BY ITSELF.** It asks.
+            step = await self._relief(r, now)
+            relief = step.get("relief")
+            if step["act"] == "wait":
+                return step["status"]
+            if step["act"] == "start":
+                choice, content = step["choice"], step.get("content")
+            else:
+                choice = choose(r, now, exclude=frozenset({MUSIC}))
+                if choice is None:
+                    self._bump("nothing")
+                    return {"status": "nothing", "relief": relief}
+            if running == choice.name:
+                self._bump("kept")
+                return {"status": "kept", "activity": running, "relief": relief}
         if running:
             #: **THE STOP'S REASON IS `chosen`, NOT `rule expired`, AND THE
             #: LIVE ROWS OF THE FIRST BOOT ARE WHY.** 05:50:35.084Z stopped
@@ -1268,7 +1465,177 @@ class Activities:
                 r, current=None,
                 last={str(k): float(v) for k, v in (row.get("last") or {}).items()
                       if isinstance(v, (int, float))})
-        return {"status": "started", **await self.start(choice, r, now)}
+        out = await self.start(choice, r, now, content=content, relief=relief)
+        return {"status": "started", **out, **({"relief": relief} if relief else {})}
+
+    # ---------------------------------------------------------- 344: relief
+
+    async def _relief(self, r: Readings, now: float) -> dict[str, Any]:
+        """The picker reached for music. Ask, wait, or act on the answer.
+
+        Returns `{"act": "wait" | "start" | "fall", ...}`:
+
+          * `wait` -- a deliberation is in flight (just asked, or still
+            thinking). The tick changes NOTHING: no start, no stop. Watching
+            for ten seconds and then stopping it for music would be a flap of
+            the robot's own making.
+          * `start` -- the deliberation landed on an activity that is still
+            available: music with what it named, or one of the others.
+          * `fall` -- DECLINED (the knob, the refractory, the retry floor
+            after an unreachable tier) or a deliberation with no usable
+            answer, or one that chose nothing, or one whose choice the bounds
+            no longer allow. The caller picks the best activity that is not
+            music. `relief` says which, and the four never collapse: a
+            decline asked nothing, a refusal asked and got nothing usable, an
+            unreachable tier is `model unreachable` and never a choice, and a
+            choice is a choice.
+        """
+        task = self._relief_task
+        if task is not None:
+            if not task.done():
+                self._bump("relief_waiting")
+                return {"act": "wait", "status": {
+                    "status": "deliberating", "asked_at": iso(self._relief_asked_at)}}
+            self._relief_task = None
+            return self._relief_landed(task, r, now)
+        jobs = self._reflective()
+        if jobs is None:
+            return {"act": "fall", "relief": {"declined": "no reflective faculties"}}
+        due, why, left = jobs.relief_due(now)
+        if not due:
+            self._bump("relief_declined")
+            return {"act": "fall", "relief": {"declined": why, "in_s": round(left, 1)}}
+        context = self._relief_context(r, now)
+        self._relief_asked_at = now
+        self._relief_t0 = time.monotonic()
+        self._relief_trigger = str(context.get("trigger") or "")
+        self._relief_task = asyncio.ensure_future(jobs.run_relief(context))
+        self.relief["asked"] += 1
+        self._bump("relief_asked")
+        log.info("activities: asked mind_relief (%s)", self._relief_trigger)
+        return {"act": "wait", "status": {"status": "deliberating", "asked": True,
+                                          "asked_at": iso(now)}}
+
+    def _relief_landed(self, task: Any, r: Readings, now: float) -> dict[str, Any]:
+        """Read one finished deliberation, write its row, and say what to do."""
+        from .inner_life import note_thought
+        from .reflective import RAISED, RAN
+
+        latency = round(time.monotonic() - self._relief_t0, 3)
+        if task.cancelled():
+            got: Mapping[str, Any] = {"outcome": "cancelled"}
+        elif task.exception() is not None:
+            exc = task.exception()
+            got = {"outcome": RAISED, "error": f"{type(exc).__name__}: {exc}"}
+        else:
+            result = task.result()
+            got = result if isinstance(result, Mapping) else {"outcome": RAISED}
+        outcome = str(got.get("outcome") or RAISED)
+        decided = outcome == RAN and bool(got.get("decided"))
+        chosen = str(got.get("choice") or "") if decided else ""
+        why = str(got.get("why") or "")
+        if decided and chosen == MUSIC:
+            self.relief["chose_music"] += 1
+        elif decided:
+            self.relief["chose_other"] += 1
+        else:
+            self.relief["refused"] += 1
+        #: Never "decided against music": a tier that did not answer says so.
+        reason = why if decided else str(got.get("refused") or got.get("why_not")
+                                         or outcome)
+        self.relief["last_at"] = iso(now)
+        self.relief["last_why"] = reason
+        thought = str(got.get("thought") or "").strip()
+        noted = None
+        if thought:
+            try:
+                noted = note_thought(self.store, thought, trigger="relief", now=now)
+            except Exception:  # noqa: BLE001 - a thought never costs the tick
+                log.warning("activities: the relief thought was not noted",
+                            exc_info=True)
+        act: dict[str, Any] = {"act": "fall"}
+        acted = "fell through"
+        asked_s = now - self._relief_asked_at
+        if decided and asked_s > RELIEF_STALE_S:
+            #: The answer is about a moment that has passed (a conversation
+            #: came and went, the robot slept): acting on it now would be the
+            #: picker executing a stale decision -- a rule again, by delay.
+            acted = f"the moment passed ({asked_s:.0f} s since it was asked)"
+        elif decided and chosen == MUSIC:
+            if AVAILABLE[MUSIC](r):
+                act = {"act": "start", "content": dict(got.get("content") or {}),
+                       "choice": Activity(MUSIC, SIGNATURES[MUSIC],
+                                          pressure_of(MUSIC, r, now), why)}
+                acted = "started music"
+            else:
+                acted = f"music closed while it deliberated: {music_unavailable_why(r)}"
+        elif decided and chosen in SIGNATURES and AVAILABLE[chosen](r):
+            act = {"act": "start", "choice": Activity(
+                chosen, SIGNATURES[chosen], pressure_of(chosen, r, now), why)}
+            acted = f"started {chosen}"
+        elif decided and chosen in SIGNATURES:
+            acted = f"{chosen} is not available"
+        note = {"outcome": outcome, "choice": chosen or None,
+                "content": got.get("content") if decided else None,
+                "why": reason, "acted": acted, "latency_s": latency}
+        self._ledger(EVENT_RELIEF, {
+            "trigger": self._relief_trigger,
+            "asked_at": iso(self._relief_asked_at),
+            **note,
+            "thought": thought or None,
+            "thought_noted": noted is not None,
+            **({"error": got["error"]} if got.get("error") else {}),
+        })
+        self._bump(f"relief:{outcome}")
+        log.info("activities: mind_relief %s -> %s (%s)", outcome, chosen or "-", acted)
+        return {**act, "relief": note}
+
+    def _relief_context(self, r: Readings, now: float) -> dict[str, Any]:
+        """What the robot deliberates over: this tick's readings, and its rows."""
+        from mind import mood as mood_engine
+        from mind import music as music_engine
+        from mind import taste as taste_engine
+
+        from . import residents
+
+        def safe(read: Callable[[], Any], default: Any = None) -> Any:
+            try:
+                return read()
+            except Exception:  # noqa: BLE001 - a missing fact is an absent line
+                log.warning("activities: a relief context read failed",
+                            exc_info=True)
+                return default
+
+        mood = safe(lambda: read_state(self.store, mood_engine.STATE) or {}, {})
+        drives = safe(lambda: read_state(self.store, residents.DRIVES_STATE) or {}, {})
+        levels = drives.get("levels") if isinstance(drives.get("levels"), Mapping) else {}
+        row = safe(lambda: music_engine.state_row(self.store), {})
+        last = row.get("last") if isinstance(row.get("last"), Mapping) else {}
+        artists: list[str] = []
+        for e in reversed(row.get("recent") or []):
+            name = str(e.get("artist") or "").strip() if isinstance(e, Mapping) else ""
+            if name and name not in artists:
+                artists.append(name)
+        played = " by ".join(p for p in (
+            str(last.get("album") or last.get("title") or "").strip(),
+            str(last.get("artist") or "").strip()) if p)
+        options = [n for n in (READ, WATCH, DOZE) if AVAILABLE[n](r)] + ["nothing"]
+        return {
+            "trigger": f"restless {r.restless:.2f}, and music is within his rule",
+            "hour": local_dt(now, r.tz).strftime("%H:%M"),
+            "restless": f"{r.restless:.2f}",
+            "mood": str(mood.get("label") or ""),
+            "drives": ", ".join(f"{k} {float(v):.2f}" for k, v in sorted(levels.items())
+                                if isinstance(v, (int, float)) and k != "restless"),
+            "who": (f"{r.people} known, {r.unknowns} unknown"
+                    + (f" ({r.presence_why})" if r.presence_why else "")),
+            "tastes": str(safe(lambda: taste_engine.taste_line(
+                read_state(self.store, taste_engine.STATE) or {}), "") or ""),
+            "artists": artists[:6],
+            "last_played": played,
+            "candidates": safe(lambda: music_candidates(self.store), []),
+            "options": [MUSIC, *options],
+        }
 
     # ------------------------------------------------------------- /health
 
@@ -1304,6 +1671,11 @@ class Activities:
             #: hold is in force -- a lapsed one reads as None here too.
             "music_hold": (hand_clause(hand_at, until, self._tz())
                            if until else None),
+            #: 344: the deliberation's six numbers. `refused` counts every
+            #: deliberation with no usable answer -- no answer, a timeout, a
+            #: tier that did not answer, an answer naming nothing -- and is
+            #: never folded into `chose_other`, which is a choice.
+            "relief": dict(self.relief),
             "counters": dict(self.counters),
         }
 
@@ -1315,6 +1687,7 @@ __all__ = [
     "DAMP_RECOVER_S",
     "DOZE",
     "EVENT_START",
+    "EVENT_RELIEF",
     "EVENT_STOP",
     "HAND_TICKS",
     "LEDGER_SOURCE",
@@ -1347,7 +1720,10 @@ __all__ = [
     "hand_clause",
     "hold_fields",
     "hold_now",
+    "music_candidates",
     "music_refusal",
+    "music_unavailable_why",
+    "pressure_of",
     "take_readings",
     "window_end",
     "zone_from_env",

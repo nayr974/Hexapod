@@ -306,8 +306,11 @@ def test_the_header_knob_table_reads_on_for_both_and_agrees_with_the_code():
     describe. A row that drifts goes red whichever side moved.
     """
     rows = _header_table()
-    assert set(rows) == {spec.name for spec in reflective.JOB_SPECS}, \
-        "the header table and JOB_SPECS name different jobs"
+    #: 344: `mind_relief` is in the table and has no `JobSpec` -- it is asked
+    #: by the activity picker, never scheduled -- and `ON_DEMAND` is the one
+    #: place that says so, so the two sets differ by exactly that name.
+    assert set(rows) == {spec.name for spec in reflective.JOB_SPECS} | set(
+        reflective.ON_DEMAND), "the header table and JOB_SPECS name different jobs"
 
     enabled = reflective.ReflectiveConfig().enabled
     #: The three residents are not faculties and are not in `KNOB_OF`, so the
@@ -334,8 +337,8 @@ def test_the_header_knob_table_reads_on_for_both_and_agrees_with_the_code():
         want = getattr(reflective.ReflectiveConfig.from_env({}), field)
         assert default == ("on" if want else "off"), \
             f"{job}: the table says {default!r}, the code says {want!r}"
-        if faculty in reflective.PHASES:
-            phases = reflective.PHASES[faculty]
+        if faculty in reflective.PHASES or job in reflective.ON_DEMAND:
+            phases = reflective.PHASES.get(faculty, reflective.RELIEF_PHASE)
             assert (refract, phase) == (
                 f"{phases[0]:.0f} s",
                 "0" if phases[1] == 0 else f"{phases[1]:.0f} s",
@@ -820,7 +823,10 @@ def test_the_flip_adds_no_cost_the_other_faculties_do_not_already_pay():
     # No new knob, and the way back is still one name each.
     assert reflective.KNOB_OF["replay"] == "BRAIN_MIND_REPLAY"
     assert reflective.KNOB_OF["belief"] == "BRAIN_MIND_BELIEF"
-    assert len(reflective.KNOB_OF) == 7
+    #: 344 added the eighth, `BRAIN_MIND_RELIEF`, and this count is the pin
+    #: that makes a new knob a deliberate act rather than a quiet one.
+    assert reflective.KNOB_OF["relief"] == "BRAIN_MIND_RELIEF"
+    assert len(reflective.KNOB_OF) == 8
     # Both stay ARMED rather than ambient: `Scheduler.run_job` refuses a held
     # ambient job's fire BEFORE the handler runs, and an armed job that does
     # not run does not re-arm -- so marking either ambient would stop it for
@@ -865,6 +871,7 @@ def test_the_brief_and_the_audit_row_name_the_same_two_faculties():
     assert "BRAIN_MIND_REPLAY" in row and "BRAIN_MIND_BELIEF" in row
     assert set(reflective.ReflectiveConfig().enabled) == {
         "predict", "loom", "reverie", "replay", "preoccupation", "belief",
+        "relief",
     }
     assert sorted(predict.EVENTS) == sorted(belief.PHRASES), \
         "belief renders a phrase per predict event"

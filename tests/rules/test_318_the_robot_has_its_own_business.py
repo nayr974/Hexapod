@@ -51,6 +51,7 @@ from mind.common import read_state, write_state
 
 from mind import agenda, drives, mood
 from mind import music as music_engine
+from tests.rules import relief_bench
 
 TZ_NAME = "America/Vancouver"
 TZ = ZoneInfo(TZ_NAME)
@@ -193,10 +194,15 @@ class Config:
 def build(store: Any, now: float, *, relay: FakeRelay | None = None,
           tools: FakeTools | None = None, reading: Any = None,
           doze: Any = None, config: Config | None = None,
-          depth: float = 0.0, asleep: bool = False) -> act.Activities:
+          depth: float = 0.0, asleep: bool = False,
+          relief: dict[str, Any] | None = None) -> act.Activities:
     mind = FakeMind(store=store, clock=now, config=config or Config(),
                     asleep=lambda: asleep, inner_life=reading,
                     rest_depth=lambda: depth)
+    #: 344: the robot reaches music only by deliberating, so every build has
+    #: the REAL reflective faculty over the real client (the socket scripted
+    #: by `relief_bench`); `relief` is the answer the arm scripts.
+    relief_bench.wire(mind, relief_bench.engine(relief)[0])
     return act.Activities(
         mind,
         gaze_set=None if relay is None else relay.set,
@@ -220,9 +226,23 @@ def run_tick(task: act.Activities) -> dict[str, Any]:
         if task._reading is not None:
             await task._reading
             task._reading = None
+        #: 344: a deliberation asked on this tick finishes inside this loop
+        #: and is consumed by the NEXT tick, which is the production order.
+        await relief_bench.settle(task)
         return out
 
     return asyncio.run(go())
+
+
+def reach_music(task: act.Activities) -> dict[str, Any]:
+    """344: the two ticks that put music in force -- the ask, then the act.
+
+    The first tick asks `mind_relief` and changes nothing (`deliberating`);
+    the second consumes the scripted answer and starts what it named.
+    """
+    first = run_tick(task)
+    assert first["status"] == "deliberating", first
+    return run_tick(task)
 
 
 def readings(**kw: Any) -> act.Readings:
@@ -254,8 +274,13 @@ def test_the_picker_does_not_repeat_while_another_wants_doing_more():
     asserted both ways round so the arm cannot pass by the weights alone.
     """
     now = IN_WINDOW
+    #: 344 (0): watching has just STOPPED (`current` None). The damper is
+    #: about what has run; an activity still in force is never damped against
+    #: itself -- that was the flap 343 measured -- and
+    #: `test_344_...::test_THE_ACTIVITY_IN_FORCE_IS_NOT_DAMPED_AGAINST_ITSELF`
+    #: is the arm for that half.
     r = readings(restless=0.4, research_quiet=True, research_wired=True,
-                 last={act.WATCH: now}, current=act.WATCH,
+                 last={act.WATCH: now}, current=None,
                  music_enabled=False)
     raw_watch = 1.0 * 1.0
     raw_read = 2.0 * 0.4
@@ -427,11 +452,12 @@ def test_the_volume_goes_down_before_the_play_and_back_when_he_speaks(store):
     """
     now = IN_WINDOW
     seed_last_played(store, now, artist="Neil Young", title="Harvest")
-    seed_restless(store, now, level=0.0)
+    seed_restless(store, now, level=0.9)
     seed_room(store, now, people=1)
     tools = FakeTools(volume=42)
-    task = build(store, now, relay=FakeRelay(), tools=tools)
-    out = run_tick(task)
+    task = build(store, now, relay=FakeRelay(), tools=tools,
+                 relief=relief_bench.music("Neil Young"))
+    out = reach_music(task)
     assert out["status"] == "started" and out["activity"] == act.MUSIC
     #: The ORDER, off the one recording: look, set, play.
     assert [n for n, _ in tools.calls] == [
@@ -460,11 +486,12 @@ def test_a_zone_with_no_volume_reading_says_so_and_never_restores_a_zero(store):
     """MUTATION: `int(before or 0)`, which would set his office to silence."""
     now = IN_WINDOW
     seed_last_played(store, now, artist="Neil Young", title="Harvest")
-    seed_restless(store, now, level=0.0)
+    seed_restless(store, now, level=0.9)
     seed_room(store, now, people=1)
     tools = FakeTools(volume=None)
-    task = build(store, now, relay=FakeRelay(), tools=tools)
-    run_tick(task)
+    task = build(store, now, relay=FakeRelay(), tools=tools,
+                 relief=relief_bench.music("Neil Young"))
+    reach_music(task)
     task.mind.clock = now + 10.0
     open_conversation(store, now + 10.0)
     run_tick(task)
@@ -776,11 +803,12 @@ def test_the_window_closing_stops_the_music_with_its_own_reason(store):
     """
     now = IN_WINDOW
     seed_last_played(store, now, artist="Neil Young", title="Harvest")
-    seed_restless(store, now, level=0.0)
+    seed_restless(store, now, level=0.9)
     seed_room(store, now, people=1)
     tools = FakeTools(volume=30)
-    task = build(store, now, relay=FakeRelay(), tools=tools)
-    assert run_tick(task)["activity"] == act.MUSIC
+    task = build(store, now, relay=FakeRelay(), tools=tools,
+                 relief=relief_bench.music("Neil Young"))
+    assert reach_music(task)["activity"] == act.MUSIC
     task.mind.clock = AFTER_WINDOW
     seed_room(store, AFTER_WINDOW, people=1)
     out = run_tick(task)

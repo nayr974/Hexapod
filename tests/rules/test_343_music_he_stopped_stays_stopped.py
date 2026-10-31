@@ -65,6 +65,7 @@ from roonapi import RoonApi
 
 from mind import drives
 from mind import music as music_engine
+from tests.rules import relief_bench
 
 TZ_NAME = "America/Vancouver"
 TZ = ZoneInfo(TZ_NAME)
@@ -317,13 +318,24 @@ def build(store: Any, now: float, *, tools: RealTools | None = None,
           asleep: bool = False) -> act.Activities:
     mind = FakeMind(store=store, clock=now, config=Config(),
                     asleep=lambda: asleep, rest_depth=lambda: 0.0)
+    #: 344: music is reached for, never executed -- so the robot here can
+    #: deliberate (the REAL reflective faculty over the real client, the
+    #: socket scripted by `relief_bench`) and its answer is music.
+    relief_bench.wire(mind, relief_bench.engine(relief_bench.music())[0])
     relay = FakeRelay()
     return act.Activities(mind, gaze_set=relay.set, gaze_read=relay.read,
                           tool=tools)
 
 
 def run_tick(task: act.Activities) -> dict[str, Any]:
-    return asyncio.run(task.tick())
+    async def go() -> dict[str, Any]:
+        out = await task.tick()
+        #: 344: a deliberation asked on this tick finishes inside this loop
+        #: and is consumed by the NEXT tick, which is the production order.
+        await relief_bench.settle(task)
+        return out
+
+    return asyncio.run(go())
 
 
 def ledger_rows(store: Any, event: str) -> list[dict[str, Any]]:
@@ -347,10 +359,13 @@ def start_music(store: Any, core: ScriptedCore | None = None
     """
     now = IN_WINDOW
     seed_last_played(store, now)
-    seed_restless(store, now)
+    #: 344: restless, because music's term is the stimulation need and at
+    #: zero it has no pressure at all -- and two ticks, the ask and the act.
+    seed_restless(store, now, level=RESTLESS)
     seed_room(store, now)
     tools = RealTools(core)
     task = build(store, now, tools=tools)
+    assert run_tick(task)["status"] == "deliberating"
     out = run_tick(task)
     assert out["status"] == "started", out
     assert out["activity"] == act.MUSIC, out
@@ -361,6 +376,9 @@ def start_music(store: Any, core: ScriptedCore | None = None
 #: The mind loop's own cadence (`mind_loop/loop.py`'s `TICK_S`), which is what
 #: "two ticks" is counted in.
 TICK_S = 10.0
+#: 344: the stimulation need the fixtures seed, high enough that music's
+#: pressure (2.0 x restless) outranks watching's 1.0 and the robot reaches.
+RESTLESS = 0.9
 
 
 def settle_music(store: Any, core: ScriptedCore | None = None
@@ -379,17 +397,24 @@ def settle_music(store: Any, core: ScriptedCore | None = None
     for.
 
     So THE ACTIVITY WHOSE START THE SETTLE IS MEASURED FROM IS THE SECOND ONE,
-    and this fixture returns its `since_ts` off the row. An arm that took the
+    and this fixture returns its `since_ts` off the row.
+
+    **344 ENDED THAT FLAP, AND THIS FIXTURE NOW SHOWS IT.** The activity in
+    force is no longer damped against itself (`activities.damping`), so the
+    music the deliberation started is `kept` from the very next tick and the
+    loop below settles without a stop in between; the paragraph above is the
+    pre-344 record of why the loop exists. An arm that took the
     first tick's instant would be timing a grace from an activity that no
     longer exists, and the two readings it waited for would be about a
     different one.
     """
     now = IN_WINDOW
     seed_last_played(store, now)
-    seed_restless(store, now)
+    seed_restless(store, now, level=RESTLESS)
     seed_room(store, now)
     tools = RealTools(core)
     task = build(store, now, tools=tools)
+    assert run_tick(task)["status"] == "deliberating"
     assert run_tick(task)["activity"] == act.MUSIC
     kept = 0
     for step in range(1, 9):
@@ -447,12 +472,15 @@ def test_a_zone_quiet_on_two_ticks_past_the_settle_is_his_hand(store):
     """
     task, tools, started = settle_music(store)
 
-    #: **THE TRANSPORTS SENT BEFORE HIS HAND**, which is not zero: the
-    #: picker's own `chosen` stop of music's first start sent one, and this arm
-    #: is about the stop that must send NONE. A bare "no transport ever" would
-    #: have been about the fixture.
+    #: **THE TRANSPORTS SENT BEFORE HIS HAND.** Under 343 this was not zero:
+    #: the picker's own `chosen` stop of music's first start sent one -- the
+    #: flap 343 measured, `start` damping the activity in force against
+    #: itself. **344 ENDED IT, SO IT IS ZERO NOW**, and the line that asserted
+    #: `>= 1` was asserting the churn he reported; it is the one assertion in
+    #: this file 344 changed (brief 344 build step 0). This arm is still about
+    #: the stop that must send NONE, counted from here.
     sent_before = len(tools.named("roon_transport"))
-    assert sent_before >= 1
+    assert sent_before == 0, "the picker stopped its own music before his hand"
 
     #: His hand, between two ticks.
     tools.core.state = "paused"

@@ -134,6 +134,8 @@ def test_the_knob_defaults_are_the_recorded_live_values():
     assert config.enabled == {
         "predict": True, "loom": True, "reverie": True, "replay": True,
         "preoccupation": True, "belief": True,
+        #: 344: on by decision 83, as the other faculties.
+        "relief": True,
     }
     assert config.writebacks == {"loom": True, "reverie": True, "preoccupation": True}
     assert (config.predict_consume, config.predict_likely_next, config.predict_offers) == (
@@ -575,10 +577,12 @@ async def test_the_recheck_knob_defaults_on_and_is_reported(store):
 #: `(default)` is the whole point of these two words: the line says "nobody
 #: set this, the tree did", which is the one reading the 2026-09-24 incident
 #: could not get off a log.
+#: **BRIEF 344, 2026-10-31: `relief=on(default)` joins the line** -- the
+#: deliberation the activity picker asks before music, on by decision 83.
 LIVE_LINE = (
     "reflective: enabled set predict=on(default) loom=on(default) "
     "reverie=on(default) replay=on(default) preoccupation=on(default) "
-    "belief=on(default) preoccupation_recheck=on(default) "
+    "belief=on(default) relief=on(default) preoccupation_recheck=on(default) "
     "[knob BRAIN_MIND_<NAME>; (default) = the name is absent from this "
     "process's environment and the value is the dataclass default]"
 )

@@ -19,6 +19,7 @@ is `quiet` (task 12 Part D).
 | `mind_replay` | armed | 600 s | 150 s | -- | `BRAIN_MIND_REPLAY` | on | b/1 |
 | `mind_preoccupation` | armed | 1800 s | 450 s | 2 alive | `BRAIN_MIND_PREOCCUPATION` | on | b/1 |
 | `mind_belief` | armed | 900 s | 600 s | -- | `BRAIN_MIND_BELIEF` | on | none |
+| `mind_relief` | asked | 600 s | 0 | -- | `BRAIN_MIND_RELIEF` | on | b/1 |
 | `mind_curiosity_decay` | 300 s | -- | -- | 8/10/10 | `BRAIN_MIND_CURIOSITY_DECAY` | on | none |
 | `mind_rest_beats` | 10 s | -- | -- | -- | `BRAIN_MIND_REST_BEATS` | on | none |
 | `mind_writeback` | 10 s | -- | 20 s wait | 24 pending | `BRAIN_MIND_WRITEBACK` | on | none |
@@ -65,6 +66,17 @@ back for either, one restart away, and `describe()` prints `on(default)` for
 them until somebody sets one -- which is the readable difference between 332's
 flip and an operator's.
 
+**`mind_relief` IS ASKED, NEVER ARMED (brief 344, RYAN-DECISIONS 132).** It
+is the one faculty in this table with no `JobSpec`: the activity picker
+(`activities.Activities.tick`) asks it when it would otherwise reach for music,
+and only then, through `run_relief` -- the same `_pass_once` every other Tier B
+faculty here rides (knob, refractory, the speech hold at the tier call, the
+attempt stamp on an unreachable tier, the outcome counters). It is not in
+`PHASES` (`register_jobs` seeds and re-arms only what it schedules), not in
+`ARMED`, and not in the reflective ARM budget (`residents.FACULTY_PREFIXES`),
+as replay is not: it mints no curiosity. `ON_DEMAND` names it so the pinned
+table and the scheduled set can differ by exactly this row.
+
 **THE TABLE IS NOW PINNED, AND WAS NOT BEFORE.** Nothing read this docstring
 until `tests/rules/test_332_the_two_built_off_faculties_run.py`: the engines
 were pinned against `PHASES` and the dataclass against its own defaults, but
@@ -89,6 +101,7 @@ from mind import belief as belief_engine
 from mind import loom as loom_engine
 from mind import predict as predict_engine
 from mind import preoccupation as preoccupation_engine
+from mind import relief as relief_engine
 from mind import replay as replay_engine
 from mind import residents as mind_residents
 from mind import reverie as reverie_engine
@@ -109,6 +122,14 @@ BELIEF_JOB = "mind_belief"
 DECAY_JOB = "mind_curiosity_decay"
 REST_JOB = "mind_rest_beats"
 WRITEBACK_JOB = "mind_writeback"
+#: 344: asked by the activity picker, never scheduled (module docstring).
+RELIEF_JOB = "mind_relief"
+#: The faculties in the table above that have no `JobSpec`, by job name.
+ON_DEMAND: tuple[str, ...] = (RELIEF_JOB,)
+#: Relief's refractory and phase, beside `PHASES` rather than in it: `PHASES`
+#: is the set `register_jobs` seeds and `_rearm` re-arms, and this faculty is
+#: neither seeded nor re-armed -- the picker asks it.
+RELIEF_PHASE: tuple[float, float] = (relief_engine.REFRACTORY_S, relief_engine.OFFSET_S)
 
 #: `jobs.yaml:169-173`: `predict` runs `*/5`, all day, misfire skip.
 PREDICT_S = 300
@@ -127,6 +148,7 @@ KNOB_OF: dict[str, str] = {
     "replay": "BRAIN_MIND_REPLAY",
     "preoccupation": "BRAIN_MIND_PREOCCUPATION",
     "belief": "BRAIN_MIND_BELIEF",
+    "relief": "BRAIN_MIND_RELIEF",
     "preoccupation_recheck": "BRAIN_MIND_PREOCCUPATION_RECHECK",
 }
 
@@ -160,6 +182,9 @@ class ReflectiveConfig:
     #: as it did before the check existed.
     preoccupation_recheck: bool = True
     belief: bool = belief_engine.ENABLED_DEFAULT
+    #: 344: the deliberation the activity picker asks before music. ON by
+    #: decision 83; OFF leaves music unavailable entirely.
+    relief: bool = relief_engine.ENABLED_DEFAULT
 
     #: TASK 100 D: which of `KNOB_OF`'s names the environment this config was
     #: read from actually CARRIED, so `describe()` can say `on(env)` or
@@ -216,6 +241,7 @@ class ReflectiveConfig:
             preoccupation_recheck=flag(
                 "BRAIN_MIND_PREOCCUPATION_RECHECK", cls.preoccupation_recheck),
             belief=flag("BRAIN_MIND_BELIEF", cls.belief),
+            relief=flag("BRAIN_MIND_RELIEF", cls.relief),
             curiosity_decay=flag("BRAIN_MIND_CURIOSITY_DECAY", cls.curiosity_decay),
             rest_beats=flag("BRAIN_MIND_REST_BEATS", cls.rest_beats),
             writeback=flag("BRAIN_MIND_WRITEBACK", cls.writeback),
@@ -235,6 +261,7 @@ class ReflectiveConfig:
             "replay": self.replay,
             "preoccupation": self.preoccupation,
             "belief": self.belief,
+            "relief": self.relief,
         }
 
     @property
@@ -576,6 +603,7 @@ class ReflectiveJobs:
         *,
         enabled: bool,
         recheck: Callable[..., Any] | None = None,
+        phase: tuple[float, float] | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """One fire. Returns `(outcome, row)` -- the outcome named by the
         branch that took it, which is the only place it is known for certain.
@@ -583,7 +611,7 @@ class ReflectiveJobs:
         if not enabled:
             return KNOB_OFF, {"skipped": KNOB_OFF}
         now = self.now()
-        refractory, offset = PHASES[faculty]
+        refractory, offset = phase if phase is not None else PHASES[faculty]
         state = mind_residents.load_reflective(self.store)
         ready, remaining = mind_residents.due(
             state, faculty, now, refractory_s=refractory, offset_s=offset
@@ -707,6 +735,93 @@ class ReflectiveJobs:
             replay_engine.apply,
             enabled=self.config.replay,
         )
+
+    def relief_due(self, now: float) -> tuple[bool, str, float]:
+        """344: may `mind_relief` be asked now? `(due, why not, seconds)`.
+
+        THE PICKER ASKS THIS BEFORE IT STARTS A DELIBERATION, so "declined" is
+        decided without a task and without a model call, and it is a
+        different fact from a deliberation that ran and chose against music.
+        Three ways to say no, each its own word:
+
+          * the knob is off (`KNOB_OFF`);
+          * the 600 s refractory since the last deliberation that ran
+            (`REFRACTORY`) -- the stamp `_pass_once` writes on a run;
+          * a recent attempt that never reached the tier
+            (`UNREACHABLE`), held off for `min(refractory, RETRY_S)` from that
+            attempt -- the same floor `_rearm` gives a scheduled faculty, so a
+            dead Tier B is not asked every ten-second tick.
+        """
+        if not self.config.relief:
+            return False, KNOB_OFF, 0.0
+        refractory, offset = RELIEF_PHASE
+        state = mind_residents.load_reflective(self.store)
+        ready, remaining = mind_residents.due(
+            state, relief_engine.NAME, now, refractory_s=refractory, offset_s=offset)
+        if not ready:
+            return False, REFRACTORY, remaining
+        attempt = mind_residents.last_attempt(state, relief_engine.NAME)
+        if attempt is not None:
+            left = attempt + min(float(refractory), RETRY_S) - now
+            if left > 0:
+                return False, UNREACHABLE, left
+        return True, "", 0.0
+
+    async def run_relief(
+        self, context: Mapping[str, Any], *, budget_s: float | None = None
+    ) -> dict[str, Any]:
+        """344: one deliberation, through the same `_pass_once` as the rest.
+
+        Returns the row `relief.apply` built, with `outcome` beside it -- the
+        harness's own word for what happened (`RAN`, `REFRACTORY`, `HELD`,
+        `UNREACHABLE`, `KNOB_OFF`) -- so the caller can never read a tier that
+        did not answer as a robot that decided against music.
+
+        **THE BUDGET IS ENFORCED HERE, AROUND THE WHOLE PASS.** A
+        non-streaming call's deadline is an httpx read timeout, which a slow
+        but trickling engine never trips. An answer that has not arrived in
+        `budget_s` is an attempt that reached nothing: the attempt is stamped
+        (so `relief_due` holds the faculty off at the retry floor) and the
+        refractory is NOT, exactly as `_pass_once` treats any other failure.
+        """
+        budget = float(relief_engine.TIMEOUT_S if budget_s is None else budget_s)
+        box: dict[str, str] = {}
+
+        async def once() -> tuple[str, dict[str, Any]]:
+            try:
+                outcome, row = await asyncio.wait_for(
+                    self._pass_once(
+                        relief_engine.NAME,
+                        lambda store, now: relief_engine.prepare(
+                            store, now, context=context),
+                        relief_engine.apply,
+                        enabled=self.config.relief,
+                        phase=RELIEF_PHASE,
+                    ),
+                    timeout=budget,
+                )
+            except TimeoutError:
+                mind_residents.stamp_attempt(
+                    self.store, relief_engine.NAME, self.now(),
+                    error=f"no answer within {budget:g} s")
+                outcome, row = UNREACHABLE, {"skipped": UNREACHABLE,
+                                             "timeout_s": budget}
+            box["outcome"] = outcome
+            return outcome, row
+
+        row = await self._counted(relief_engine.NAME, once)
+        outcome = box.get("outcome", RAISED)
+        out = {"outcome": outcome, **row}
+        if outcome != RAN:
+            #: The reason in words, so the caller's status and row can say WHY
+            #: nothing was decided: the budget, or the tier's own error as
+            #: `_pass_once` stamped it.
+            state = mind_residents.load_reflective(self.store)
+            out["why_not"] = (f"no answer within {budget:g} s" if "timeout_s" in row
+                              else str(state.get(mind_residents.error_key(
+                                  relief_engine.NAME)) or outcome)
+                              if outcome == UNREACHABLE else outcome)
+        return out
 
     async def run_preoccupation(self) -> dict[str, Any]:
         return await self._pass(
@@ -1053,7 +1168,10 @@ __all__ = [
     "PREOCCUPATION_JOB",
     "RAISED",
     "RAN",
+    "ON_DEMAND",
     "REFRACTORY",
+    "RELIEF_JOB",
+    "RELIEF_PHASE",
     "REPLAY_JOB",
     "REST_JOB",
     "RETRY_S",
