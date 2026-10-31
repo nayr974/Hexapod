@@ -338,6 +338,11 @@ that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564
   harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
+- HIS WORD 2026-10-31 21:28Z (his report, confirmed by his word): "the camera presence might be firing twice [EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part." The arrival
+  greeting was spoken twice. gx10-2 reads the `wake` rows, the `[camera-presence]` turns,
+  `state.mind.presence_wakes` and perception's `_maybe_arrival_wake` lines over the route
+  (one read, asked 2026-10-31 21:28Z) to say whether perception wrote two wakes or the brain
+  delivered one twice; the brief follows the read.
 - HIS WORD 2026-10-31 19:41Z: "when the robot is not in active conversation and speech comes in as overheard, I'd like the robots eyes to be slightly paler - a half shade between the current blue and white - and VERY SLIGHTLY dimmer" Brief 356 (gx10-2, after 355): a body release
   0.8.12; the body learns "conversation open" from a frame it already receives and
   shades the listening cue; the two numbers are the body's env so you can tune by eye.
