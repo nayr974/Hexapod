@@ -139,6 +139,12 @@ on Ryan's word (tokens).
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - ON ORIGIN, NOT IN FORCE (next restart, batched with whatever lands next):
+  350 (8c606042d, gx10-2, 2026-10-31 13:55Z, LIGHT): the census arm uses the real matcher scoped
+  to its own session and NAMES a foreign pytest; `wait_on.sh pid` reads a zombie as
+  done. THE GUESS WAS WRONG AND MEASURING FIRST CAUGHT IT: the census already knows
+  its own cgroup; on 10-30 the nightly (pytest-1139) and a worker's `--land`
+  (pytest-1140) ran full suites together and the census was right to void; the ARM
+  could pass only on an idle box. The collision itself is still open (queue item 4).
   349 (02959f4cf, gx10-2, 2026-10-31 13:16Z, LIGHT, the first land through 348's clock gate,
   `test-clock-span 0`): `wait_on.sh` reads `activating`/`deactivating` as running,
   `failed` as done, no state as UNREADABLE (the wait continues); the glob arm asserts
@@ -225,7 +231,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 350 -> 344 -> 342 -> the two header notes. THE PLANNING
+party once 347 is done. Order: 344 -> 342 -> the two header notes -> the land-vs-nightly check. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -243,19 +249,20 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 350: the nightly is red on its own census, and a zombie is not running (the 10-30
-   and 10-25 nightlies failed `test_THE_MID_GATE_CENSUS` at exit 97, before 345 existed;
-   measure which process the census counts as foreign, then fix what was measured;
-   `wait_on.sh pid` treats a zombie as done). AHEAD OF 344, for 349's reason.
-2. 344: music is reached for, not executed (decision 132: music rides restlessness,
+1. 344: music is reached for, not executed (decision 132: music rides restlessness,
    the damper never applies to the activity in force; `mind_relief` deliberates and
    names what to play; his rule is the bounds).
-3. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
+2. 342: the inner life has eyes (decision 131: Tier B's description of one frame in
    the pass on a scene change, an arrival or a 30 min gap, 12 a day, habituating;
    never Tier A, never video features).
-4. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
+3. the detached-run-and-wait header notes in `four_gates.sh` and `window_receipt.sh`
    (comment-only, but either file forces FULL: a ~95 min window of its own; deferred
    from 345 on purpose).
+4. a LIGHT `--land` started near 09:30Z collides with the nightly (the mechanism behind
+   the 10-25 and 10-30 red nightlies: a worker's land and the nightly ran full suites
+   together and each voided the other's census arm); `arm_watcher.sh` refuses a FULL
+   window containing the timer, `--land` has no such check; one line, when 344 and 342
+   are in.
 Owed to this box from gx10-1: `hostname` over the route once 346's install is in.
 
 ## Open on Ryan
