@@ -259,17 +259,20 @@ party once 347 is done. Order: the two header notes (FULL, ~95 min) -> 352 -> th
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
-## Queue, gx10-1 (the last two)
+## Queue, gx10-1 (the last one)
 
 1. 341: the first live rows of replay, belief and goals (after tonight's nightly
    window; `read341.timer` 11:50Z; one read; the morning docs push flips rows 13,
    4.3, 6.1 and 3.5's stale 277 clause).
-2. 346: MANUAL HALF ON ORIGIN (a51f2f0b, `docs/ops/gx10-1-route.md`, 76 lines:
-   pull + `restart_ordered.py`, first-minute counts, the quiet gate, `brain_env_set.py`,
-   the `?mode=ro` store, the Pi route, the timers). The install half waits for
-   `deploy/gx10-2/id_ed25519_gx10_2.pub` on origin (347): installed from the repo
-   only, compared against gx10-2's message as a second reading, `from="192.168.88.3"`.
-   Then this session stops launching agents. Owed by it: `hexapod-bootcount.py` to `tools/`.
+2. 346 DONE IN BOTH HALVES. THE ROUTE IS LIVE: `ssh ryan@192.168.88.1 hostname`
+   answered `gx10-1` at 17:18:26Z from gx10-2. The manual is a51f2f0b
+   (`docs/ops/gx10-1-route.md`); the key line was installed from the repo blob,
+   compared against the 02:33Z message as an independent reading, options
+   `from="192.168.88.3",restrict,pty`. Second cause found and fixed: `~/.ssh` was mode
+   775 and sshd under StrictModes ignores authorized_keys there; it is 700 now, and a
+   backup restored at 775 breaks the route with no message (gx10-2 rewrites the
+   manual's section 8 to say so, after its window). gx10-1's session now launches
+   nothing beyond 341's DONE. Owed by it: `hexapod-bootcount.py` to `tools/`.
 
 ## Queue, gx10-2 (the one developer session)
 
@@ -286,7 +289,8 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
    the 10-25 and 10-30 red nightlies: a worker's land and the nightly ran full suites
    together and each voided the other's census arm); `arm_watcher.sh` refuses a FULL
    window containing the timer, `--land` has no such check; one line.
-Owed to this box from gx10-1: `hostname` over the route once 346's install is in.
+Owed by this box: the manual's section 8 rewritten (the install done, `restrict,pty`,
+the 700 requirement), a docs push after the header-notes window.
 
 ## Open on Ryan
 
