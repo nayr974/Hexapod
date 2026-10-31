@@ -274,7 +274,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the music knob on (now, over the route) -> 353 (FULL, in build) -> 354 -> 355 -> the next brief. THE PLANNING
+party once 347 is done. Order: the music knob on (now, over the route) -> 353 (FULL, in build) -> 354 -> 355 -> 356 -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -307,7 +307,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 3. 355: the bid's want reaches the conversation (Ryan's report: "what do you want?" after a
    bid lands on nothing; the act row carries the want in words by 219's resolver, the self
    block renders `Just now: ...` for 600 s or until his turn takes it up). After 354.
-4. 353: a land does not sit on the nightly, and two headers tell the truth (ONE FULL
+4. 356: overheard speech pales the eyes (Ryan's word; body 0.8.12; the listening cue with
+   the conversation closed is `(128, 160, 213)` at INTENSITY x0.9, tunable in the body's
+   env; published to the Pi by the app route over gx10-1). After 355.
+5. 353: a land does not sit on the nightly, and two headers tell the truth (ONE FULL
    window for both: `--land` runs `arm_watcher.sh`'s timer predicate over its predicted
    ceiling and WAITS on `hexapod-nightly-receipt.service` with `wait_on.sh` on a
    collision; `four_gates.sh:8-12`'s false `--force-window` claim and
@@ -335,6 +338,9 @@ that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564
   harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
+- HIS WORD 2026-10-31 19:41Z: "when the robot is not in active conversation and speech comes in as overheard, I'd like the robots eyes to be slightly paler - a half shade between the current blue and white - and VERY SLIGHTLY dimmer" Brief 356 (gx10-2, after 355): a body release
+  0.8.12; the body learns "conversation open" from a frame it already receives and
+  shades the listening cue; the two numbers are the body's env so you can tune by eye.
 - HIS WORD 2026-10-31 19:11Z: "when I have followed up on a bid, and asked the robot "What do you want?" it doesn't seem to have any context as to why it made a bid or what it wants to talk about" Read in the code and confirmed: the act row keeps
   `subject_chars`, never the want; the self block has no line for the last bid. Brief 355
   (gx10-2, after 354): the want in words on the act row and one `Just now:` self-block

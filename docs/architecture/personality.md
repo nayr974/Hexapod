@@ -232,7 +232,10 @@ glances away, and closes only when the person has been out of view for a full
 or on a confirmed dismissal, which also wins over the name said in the same
 breath. Closed, the robot overhears and answers nothing without its name. A
 lost camera track is "cannot see", never "left" (228, 259, 260; Ryan's rulings
-94, 103).
+94, 103). The eyes say which it is: speech heard while the conversation is closed
+lights them a paler, very slightly dimmer shade, half-way from the idle blue to
+white; speech inside an open conversation lights them curious as before (Ryan,
+2026-10-31; 356).
 
 **3.3 Answering first.** The person's bids come before the robot's own: a turn
 toward the robot is answered with a glance, then antennas if it holds; a
