@@ -128,7 +128,7 @@ from ..body.gaze_policy import (
     Policy,
     describe,
 )
-from ..integrations.roon import MUSIC_ZONE_KEY, ZONE_DEFAULT
+from ..integrations.roon import MUSIC_ZONE_KEY, REASON_PLAY_UNCONFIRMED, ZONE_DEFAULT
 from ..social import rows as social_rows
 
 log = logging.getLogger(__name__)
@@ -156,22 +156,32 @@ EVENT_START = "activity.start"
 EVENT_STOP = "activity.stop"
 #: 344: one row per deliberation that was ASKED, whatever it came to.
 EVENT_RELIEF = "mind.relief"
+#: **351: A MUSIC START WHOSE PLAY WAS REFUSED IS ITS OWN EVENT, NEVER A
+#: START.** A census counting `activity.start` rows would otherwise count a
+#: play the library or the core refused as music the robot began -- the
+#: third state (asked, chose, could not) read as the first.
+EVENT_PLAY_REFUSED = "activity.play_refused"
 #: 344: how old an answer may be and still be acted on. Three ticks: one to
 #: ask, the budget to think (`relief.TIMEOUT_S`, 20 s), one to act -- an
 #: answer older than that is about a room the picker no longer sees.
 RELIEF_STALE_S = 60.0
 
-#: The five reasons a row carries, and the whole closed set. Four of them are
-#: THE ROBOT'S OWN and the fifth is 343's: `REASON_HIS_HAND` is the only stop
+#: The six reasons a row carries, and the whole closed set. Four of them are
+#: THE ROBOT'S OWN, the fifth is 343's: `REASON_HIS_HAND` is the only stop
 #: that writes a hold, and the distinction is the whole of "his hand outranks
 #: its rule" -- a stop the robot decided on cannot refuse the robot later.
+#: The sixth is 351's and is not a stop at all: `REASON_PLAY_REFUSED` is the
+#: state row of a music start whose play the library or the core refused,
+#: with NOTHING in force and no hold.
 REASON_CHOSEN = "chosen"
 REASON_CONVERSATION = "conversation opened"
 REASON_EXPIRED = "rule expired"
 REASON_REST = "rest"
 REASON_HIS_HAND = "stopped by hand"
+REASON_PLAY_REFUSED = "play refused"
 REASONS: tuple[str, ...] = (REASON_CHOSEN, REASON_CONVERSATION,
-                            REASON_EXPIRED, REASON_REST, REASON_HIS_HAND)
+                            REASON_EXPIRED, REASON_REST, REASON_HIS_HAND,
+                            REASON_PLAY_REFUSED)
 
 #: **THE MUSIC RULE, HIS WORDS** (RYAN-DECISIONS 26 answer 4). The zone is the
 #: OFFICE BY NAME and the name comes from the brain's integrations env
@@ -727,9 +737,15 @@ def take_readings(
     #: the row the start wrote, and 0.0 when music is not what is running --
     #: `since_ts` belongs to whatever is in force, so reading it for any other
     #: activity would time the grace from the wrong event.
+    #: 351: AND ONLY FOR A MUSIC THAT PLAYED. `start` no longer puts a refused
+    #: play in force, so this is the belt for a row written before 351 (or a
+    #: `play_unconfirmed` start, `played: None`): 343's hand-reading times its
+    #: settle from this instant, and a quiet zone after a play that never
+    #: began is not his hand.
     since = row.get("since_ts")
+    music_row = row.get("music") if isinstance(row.get("music"), Mapping) else {}
     started = (float(since) if current == MUSIC and isinstance(since, (int, float))
-               else 0.0)
+               and music_row.get("played") is True else 0.0)
     hand_at, held_until = hold_now(row, now)
     presence = residents.present_now(store, now)
     drives = read_state(store, residents.DRIVES_STATE) or {}
@@ -854,6 +870,7 @@ class Activities:
         #: `/health.mind.activities.relief`, in memory as every counter here.
         self.relief: dict[str, Any] = {"asked": 0, "chose_music": 0,
                                        "chose_other": 0, "refused": 0,
+                                       "play_refused": 0,
                                        "last_at": None, "last_why": None}
 
     # ------------------------------------------------------------- helpers
@@ -1113,13 +1130,22 @@ class Activities:
             "zone": zone, "query": content.get("query", ""),
             "type": content.get("type", "artist")})
         self._bump("played" if played.get("ok") else "play_refused")
+        #: 351: `play_unconfirmed` is the one refusal that does not promise
+        #: nothing happened (`roon.PlayUnconfirmedError`): an action WAS fired
+        #: and the core did not answer it. It is neither played nor refused,
+        #: so `played` is None -- the music stays in force (a play that may be
+        #: sounding must still be stoppable by a conversation), and 343's
+        #: hand-reading never starts on it (`take_readings`).
+        ok = bool(played.get("ok"))
+        unconfirmed = (not ok and played.get("reason") == REASON_PLAY_UNCONFIRMED)
         return {"zone": zone, "volume": MUSIC_VOLUME,
                 "volume_before": before,
                 "volume_set": bool(set_ok.get("ok")),
                 "content": content,
-                "played": bool(played.get("ok")),
-                "why": None if played.get("ok") else str(
-                    played.get("reason") or played.get("error") or "")}
+                "played": None if unconfirmed else ok,
+                "why": None if ok else str(
+                    played.get("reason") or played.get("error") or ""),
+                **({} if ok else {"error": str(played.get("error") or "")})}
 
     async def _stop_music(self, music: Mapping[str, Any], *,
                           transport: bool = True) -> dict[str, Any]:
@@ -1174,6 +1200,8 @@ class Activities:
         doing: dict[str, Any] = {}
         if choice.name == MUSIC:
             music = await self._start_music(r, content)
+            if music["played"] is False:
+                return await self._play_refused(choice, r, now, music, relief)
         elif choice.name == READ:
             doing = await self._read()
         elif choice.name == DOZE:
@@ -1220,6 +1248,76 @@ class Activities:
         return {"activity": choice.name, "reason": REASON_CHOSEN,
                 "pressure": round(choice.pressure, 4), "music": music,
                 "discharged": discharged, **doing}
+
+    async def _play_refused(self, choice: Activity, r: Readings, now: float,
+                            music: Mapping[str, Any],
+                            relief: Mapping[str, Any] | None) -> dict[str, Any]:
+        """351: the library or the core refused the play. NOTHING IS IN FORCE.
+
+        **THREE STATES, AND THIS IS THE MIDDLE ONE.** A start that PLAYED is
+        `start`'s; NO start (a decline, the refractory, an unreachable model)
+        never reaches here; this is a pick the robot made that could not
+        sound. Before 351 it wrote MUSIC in force with `played: false`, the
+        zone was quiet on the next two ticks, and 343 read that quiet as HIS
+        HAND and held music off for the evening on a play that never began.
+        So: no activity, no hold written (a live one is carried, as every
+        write carries it), no discharge (nothing was done), no `last[music]`
+        (the damper is about something that ran), the displaced policy put
+        back, and the level the robot set put back -- the 8 is the robot's to
+        restore whether or not a note followed it.
+
+        The relief refractory `_pass_once` stamped on the run still holds, so
+        the next tick's `_relief` declines without asking and the tick falls
+        through to the best activity that is NOT music.
+        """
+        reverted = self._push(self._displaced) if self._displaced is not None else False
+        signature = (describe(self._displaced) if self._displaced is not None
+                     else None)
+        self._displaced = None
+        restored = False
+        before = music.get("volume_before")
+        if music.get("volume_set") and isinstance(before, (int, float)):
+            answer = await self._call("roon_volume", {"zone": music.get("zone"),
+                                                      "percent": int(before)})
+            restored = bool(answer.get("ok"))
+        refusal = {
+            "pick": dict(music.get("content") or {}),
+            "reason": music.get("why"),
+            "error": music.get("error"),
+            "zone": music.get("zone"),
+            "volume_before": before,
+            "volume_restored": restored,
+            "at": iso(now),
+        }
+        self._write({
+            "activity": None,
+            "since": iso(now),
+            "since_ts": now,
+            "signature": signature,
+            "music": None,
+            "reason": REASON_PLAY_REFUSED,
+            "play_refused": refusal,
+            "last": dict(r.last),
+            **hold_fields(r.music_hand_at, r.music_held_until),
+            "at": iso(now),
+            "updated_at": now,
+        })
+        self._ledger(EVENT_PLAY_REFUSED, {
+            "activity": None, "chose": choice.name,
+            "reason": REASON_PLAY_REFUSED,
+            "pressure": round(choice.pressure, 4), "why": choice.why,
+            "refusal": refusal,
+            "reverted": reverted,
+            "discharged": False,
+            **({"relief": dict(relief)} if relief else {}),
+        })
+        self.relief["play_refused"] += 1
+        self._bump(f"refused:{choice.name}")
+        log.info("activities: %s refused (%s); nothing in force", choice.name,
+                 refusal["reason"])
+        return {"refused": True, "activity": None, "chose": choice.name,
+                "reason": REASON_PLAY_REFUSED, "pick": refusal["pick"],
+                "why": refusal["reason"], "discharged": False}
 
     async def stop(self, row: Mapping[str, Any], reason: str, now: float, *,
                    zone_state: str = "") -> dict[str, Any]:
@@ -1466,7 +1564,9 @@ class Activities:
                 last={str(k): float(v) for k, v in (row.get("last") or {}).items()
                       if isinstance(v, (int, float))})
         out = await self.start(choice, r, now, content=content, relief=relief)
-        return {"status": "started", **out, **({"relief": relief} if relief else {})}
+        #: 351: a refused play is `refused`, never `started` and never `nothing`.
+        status = "refused" if out.pop("refused", False) else "started"
+        return {"status": status, **out, **({"relief": relief} if relief else {})}
 
     # ---------------------------------------------------------- 344: relief
 
@@ -1675,6 +1775,10 @@ class Activities:
             #: deliberation with no usable answer -- no answer, a timeout, a
             #: tier that did not answer, an answer naming nothing -- and is
             #: never folded into `chose_other`, which is a choice.
+            #: 351: `play_refused` counts a deliberation that CHOSE music whose
+            #: play the library or the core refused -- apart from `refused`,
+            #: which is "no usable answer", so a refused play never reads as
+            #: an unreachable model. It is inside `chose_music`, not beside it.
             "relief": dict(self.relief),
             "counters": dict(self.counters),
         }
@@ -1687,6 +1791,7 @@ __all__ = [
     "DAMP_RECOVER_S",
     "DOZE",
     "EVENT_START",
+    "EVENT_PLAY_REFUSED",
     "EVENT_RELIEF",
     "EVENT_STOP",
     "HAND_TICKS",
@@ -1705,6 +1810,7 @@ __all__ = [
     "REASON_CONVERSATION",
     "REASON_EXPIRED",
     "REASON_HIS_HAND",
+    "REASON_PLAY_REFUSED",
     "REASON_REST",
     "SIGNATURES",
     "STATE",

@@ -446,18 +446,22 @@ async def test_THE_FOUR_STATES_NEVER_COLLAPSE(store):
 
 @pytest.mark.asyncio
 async def test_A_PLAY_THE_LIBRARY_REFUSES_IS_COUNTED_AND_NOT_RETRIED(store):
-    """343's scripted core has no library, so the play is refused honestly by
-    the real executor. It is counted, and nothing plays again inside the
-    refractory -- there is no retry without a new deliberation."""
+    """A scripted core whose library lacks the pick, so the play is refused
+    honestly by the real executor. It is counted, and nothing plays again
+    inside the refractory -- there is no retry without a new deliberation.
+
+    351 CHANGED THIS ARM'S FIRST HALF, deliberately: until 351 the refused
+    play still put MUSIC in force with `played: false` (the defect), and this
+    arm asserted that and stopped it by hand. Now nothing is in force and the
+    tick says `refused`; the retry half is unchanged."""
     now = in_window(store)
     seed(store, now)
-    task, tools, sent = build(store, now, relief_bench.music(), relief_bench.music())
+    task, tools, sent = build(store, now, relief_bench.music(), relief_bench.music(),
+                              core=ScriptedCore(library=frozenset()))
     await tick(task, store, now)
     out = await tick(task, store, now + TICK_S)
-    assert out["activity"] == act.MUSIC and out["music"]["played"] is False
+    assert out["status"] == "refused" and out["activity"] is None
     assert task.counters.get("play_refused") == 1
-    row = read_state(store, act.STATE) or {}
-    await task.stop(row, act.REASON_CHOSEN, now + 2 * TICK_S)
     for step in (3, 4, 5):
         await tick(task, store, now + step * TICK_S)
     assert len(tools.named("roon_play_music")) == 1 and len(sent) == 1
@@ -468,11 +472,13 @@ async def test_A_PLAY_THE_LIBRARY_REFUSES_IS_COUNTED_AND_NOT_RETRIED(store):
 
 @pytest.mark.asyncio
 async def test_THE_HEALTH_BLOCK_CARRIES_THE_SIX_FIELDS(store):
+    """Six until 351, which added `play_refused` (a pick the play refused)."""
     now = in_window(store)
     seed(store, now)
     task, _tools, _sent = build(store, now, relief_bench.music(why="to settle"))
     assert set(task.health()["relief"]) == {
-        "asked", "chose_music", "chose_other", "refused", "last_at", "last_why"}
+        "asked", "chose_music", "chose_other", "refused", "play_refused",
+        "last_at", "last_why"}
     await tick(task, store, now)
     await tick(task, store, now + TICK_S)
     block = task.health()["relief"]

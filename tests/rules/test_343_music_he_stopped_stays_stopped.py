@@ -107,6 +107,9 @@ def store(tmp_path):
 
 
 REAL_API = {n for n, _ in inspect.getmembers(RoonApi) if not n.startswith("_")}
+#: 351: what the scripted core's library holds -- the fixtures' last-played
+#: artist and the one 344's deliberation names in its own words.
+LIBRARY = frozenset({"Neil Young", "Nick Drake"})
 
 
 class ScriptedCore:
@@ -120,11 +123,28 @@ class ScriptedCore:
     """
 
     def __init__(self, *, state: str = "playing", volume: int | None = 42,
-                 present: bool = True, raises: bool = False) -> None:
+                 present: bool = True, raises: bool = False,
+                 library: frozenset[str] = LIBRARY,
+                 browse_answers: bool = True,
+                 action_answers: bool = True) -> None:
         self.state = state
         self.level = volume
         self.present = present
         self.raises = raises
+        #: 351: THE ARTISTS THIS CORE'S LIBRARY HOLDS. A query outside it is
+        #: answered with an empty search page, so the REAL adapter refuses it
+        #: `no_results` ("his library does not contain it").
+        self.library = frozenset(library)
+        #: 351: False is a core whose browse never answers -- `roonapi`'s
+        #: `_request` returning None when its poll expires -- so the REAL
+        #: adapter refuses `timeout` ("the core did not answer").
+        self.browse_answers = browse_answers
+        #: 351: False is a core that answers the walk and NOT the action, so
+        #: the REAL adapter refuses `play_unconfirmed` -- the one refusal that
+        #: does not promise nothing played (`roon.PlayUnconfirmedError`).
+        self.action_answers = action_answers
+        self._query = ""
+        self._level: list[dict[str, str]] = []
         self.calls: list[tuple[str, Any]] = []
 
     def __getattr__(self, name: str) -> Any:
@@ -171,17 +191,50 @@ class ScriptedCore:
         self.calls.append(("playback_control", (zone_id, action)))
         return True
 
-    def browse_browse(self, opts: Any) -> dict[str, Any]:
-        #: The robot's own play walks the library and this core has none, so
-        #: `roon_play_music` refuses honestly. An activity STARTS either way
-        #: (`_start_music` records the refusal and never raises), which is all
-        #: these arms need: the subject here is the stop, never the play.
+    def browse_browse(self, opts: Any) -> dict[str, Any] | None:
+        #: **351: THE CORE HOLDS A LIBRARY, BECAUSE A REFUSED PLAY NO LONGER
+        #: STARTS AN ACTIVITY.** Until 351 this core had none, every play was
+        #: refused, and these arms relied on `start` putting MUSIC in force
+        #: with `played: false` anyway -- which was the defect 351 removes
+        #: (a quiet zone after a play that never began read as his hand). The
+        #: subject of the 343 arms is a music that PLAYED and then went quiet,
+        #: so the play now succeeds through the REAL `play_music` walk: the
+        #: search page, the `Artists` heading, the artist, `Play Artist`, and
+        #: `Shuffle` -- the artist page row 1187 read off his core.
         self.calls.append(("browse_browse", dict(opts)))
-        return {"list": {"count": 0}}
+        if not self.browse_answers:
+            return None
+        key = str(opts.get("item_key") or "")
+        if "input" in opts:
+            self._query = str(opts["input"])
+            #: Outside the library the core answers `No Results` -- the one
+            #: heading the record holds for that (`roon.SEARCH_NO_RESULTS_TITLE`,
+            #: 3 of 6 post-221 calls).
+            self._level = ([{"title": "Artists", "item_key": "cat-artist",
+                             "hint": "list"}]
+                           if self._query in self.library else
+                           [{"title": "No Results", "item_key": "no-results",
+                             "hint": ""}])
+        elif key == "cat-artist":
+            self._level = [{"title": self._query, "item_key": "artist",
+                            "hint": "list"}]
+        elif key == "artist":
+            self._level = [{"title": "Play Artist", "item_key": "play-artist",
+                            "hint": "action_list"}]
+        elif key == "play-artist":
+            self._level = [{"title": "Shuffle", "item_key": "shuffle",
+                            "hint": "action"},
+                           {"title": "Start Radio", "item_key": "radio",
+                            "hint": "action"}]
+        else:
+            #: An action: browsing it IS the play, and the core answers it.
+            self._level = []
+            return {"action": "none"} if self.action_answers else None
+        return {"action": "list", "list": {"count": len(self._level)}}
 
     def browse_load(self, opts: Any) -> dict[str, Any]:
         self.calls.append(("browse_load", dict(opts)))
-        return {"items": []}
+        return {"items": [dict(i) for i in self._level]}
 
 
 class RealTools:
