@@ -221,8 +221,27 @@ read_ref() {
 #: when the waiter was itself launched detached. So: this process's own unit is
 #: dropped BY NAME from the set, and a wait whose ONLY subject is this process's
 #: own unit is refused -- it could never release, which is not a wait.
+#: **THREE STATES WHERE THERE ARE THREE (brief 349).** systemd's ActiveState
+#: is `active`, `activating`, `deactivating`, `inactive` or `failed`, and 345
+#: read it as two: `is-active`'s exit, 0 for `active` and non-zero for every
+#: other word. A `Type=oneshot` unit -- `hexapod-nightly-receipt.service` --
+#: sits in `activating` for its WHOLE run and never reaches `active`, so on
+#: 2026-10-31 this tool said "DONE after 0s -- activating" while the nightly
+#: ran. So the WORD is read and not the exit: `unit_running` is the one
+#: classifier, used by the single name and the glob alike, and the test's own
+#: control derives "running" from this same function, never from one literal.
+#: `failed` and `inactive` are done (the line carries which); an empty word is
+#: the bus UNREADABLE and is waited through, as the glob and the ref already
+#: did -- unreadable is a third state too, and it is not "finished".
+unit_running() {
+  case "$1" in
+    active|activating|deactivating|reloading|refreshing) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 read_unit() {
-  local out rc live=""
+  local out rc live="" u st
   case "$NAME" in
     *[*?[]*)
       out=$(systemctl --user list-units --all --plain --no-legend --no-pager "$NAME" 2>/dev/null)
@@ -231,28 +250,33 @@ read_unit() {
         echo "systemctl --user UNREADABLE (exit $rc)"
         return 1
       fi
-      #: ACTIVE ROWS ONLY, and the unit name is field 1 of `--plain` output.
-      live=$(printf '%s\n' "$out" | awk '$3 == "active" { print $1 }' \
-             | { test -n "$MY_UNIT" && grep -vxF "$MY_UNIT" || cat; })
+      #: RUNNING ROWS ONLY; the unit name is field 1 of `--plain` output and
+      #: its ActiveState field 3. Each kept row carries its state word.
+      while read -r u _ st _; do
+        test -n "$u" || continue
+        unit_running "$st" || continue
+        test -n "$MY_UNIT" && [ "$u" = "$MY_UNIT" ] && continue
+        live="$live $u[$st]"
+      done <<<"$out"
+      live=${live# }
       if [ -z "$live" ]; then
-        echo "no active unit matches (self $MY_UNIT excluded by name)"
+        echo "no running unit matches (self $MY_UNIT excluded by name)"
         return 0
       fi
-      echo "active: $(printf '%s' "$live" | tr '\n' ' ' | sed 's/ $//')"
+      echo "running: $live"
       return 1 ;;
   esac
+  #: `is-active` prints the ActiveState word whatever its exit; the exit is
+  #: not read (it is 3 for `activating`, which is the fault this replaces).
   out=$(systemctl --user is-active -- "$NAME" 2>/dev/null)
-  rc=$?
-  #: `is-active` exits 0 for active and non-zero for everything else, and its
-  #: WORD is what this line carries: `inactive`, `failed` and `unknown` are
-  #: different facts about a detached receipt and a caller chooses differently
-  #: on each. An empty word (no such unit, no bus) is reported as such.
-  out=${out:-unknown}
-  if [ "$rc" -eq 0 ]; then
-    echo "$out"
+  if [ -z "$out" ]; then
+    echo "systemctl --user UNREADABLE (no state word)"
     return 1
   fi
   echo "$out"
+  if unit_running "$out"; then
+    return 1
+  fi
   return 0
 }
 

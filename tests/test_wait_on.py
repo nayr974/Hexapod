@@ -20,9 +20,11 @@ self-exclusion is measured against.
 
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import subprocess
+import sys
 import time
 
 import pytest
@@ -30,6 +32,7 @@ import pytest
 REPO = pathlib.Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "tools" / "wait_on.sh"
 ENTRY = REPO / "tools" / "wait_on_entry.py"
+PROBE = REPO / "tests" / "wait_on_glob_probe.py"
 NL = chr(10)
 
 
@@ -406,6 +409,42 @@ def transient():
                        capture_output=True, text=True)
 
 
+@pytest.fixture()
+def transient_of():
+    """A transient unit of a chosen `Type=`, started WITHOUT `--wait` and with
+    `--no-block` (a oneshot start job otherwise blocks `systemd-run` until the
+    unit exits, which is the `--wait` this brief rules out). Named after this
+    process, stopped -- and a kept failure cleared -- by that NAME."""
+    made = []
+
+    def run(unit_type: str, argv: list[str], collect: bool = True) -> str:
+        unit = f"wait-on-349-{os.getpid()}-{len(made)}"
+        got = subprocess.run(
+            ["systemd-run", "--user", f"--unit={unit}", "--no-block",
+             *(["--collect"] if collect else []),
+             "-p", f"Type={unit_type}", "-p", f"WorkingDirectory={REPO}",
+             *argv], capture_output=True, text=True, timeout=30)
+        assert got.returncode == 0, (got.stdout, got.stderr)
+        made.append(unit)
+        #: `--no-block` returns with the start job QUEUED, when the unit can
+        #: still read `inactive`; the arms begin once it has left that word.
+        for _ in range(100):
+            word = subprocess.run(
+                ["systemctl", "--user", "is-active", f"{unit}.service"],
+                capture_output=True, text=True).stdout.strip()
+            if word != "inactive":
+                break
+            time.sleep(0.05)
+        return f"{unit}.service"
+
+    yield run
+    for unit in made:
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.service"],
+                       capture_output=True, text=True)
+        subprocess.run(["systemctl", "--user", "reset-failed", f"{unit}.service"],
+                       capture_output=True, text=True)
+
+
 @needs_systemd
 def test_345_A_UNIT_IS_STILL_WAITING_WHILE_IT_RUNS_AND_DONE_WHEN_IT_EXITS(transient):
     """The brief's own wait: a receipt is run DETACHED and waited on by unit
@@ -445,32 +484,114 @@ def test_345_A_WAIT_ON_YOUR_OWN_UNIT_IS_REFUSED_BECAUSE_IT_COULD_NEVER_RELEASE()
     assert "/proc/self/cgroup" in got.stderr, got.stderr
 
 
+def _probe():
+    """`tests/wait_on_glob_probe.py`, loaded by path: harness code under
+    `tests/`, not collected, and runnable as a unit's ExecStart."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("wait_on_glob_probe", PROBE)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _assert_glob_dropped_self(rec: dict) -> None:
+    """The 345 glob arm's verdict, on a record from wherever it was run.
+
+    **THE CONTROL ASSERTS RUNNING, NOT `active` (brief 349).** It used to
+    require its own unit to read the literal `active`: true under a
+    `Type=simple` receipt unit, false under the `Type=oneshot` nightly (which
+    is `activating` until it ends), so 2026-10-31's nightly was red on this one
+    arm in three gates. "Running" is now the tool's own `unit_running`, run."""
+    mine = rec["mine"]
+    assert rec["state"], ("the control did not find this unit under its own"
+                          " glob, so this arm is measuring the fixture", rec)
+    assert rec["control_running"], (
+        "the control did not find this unit RUNNING under the glob, so this"
+        " arm is measuring the fixture", rec)
+    assert rec["rc"] == 0, rec
+    lines = [ln for ln in rec["stdout"].splitlines() if ln.strip()]
+    assert len(lines) == 1, rec
+    assert "no running unit matches" in lines[0], rec
+    assert f"self {mine} excluded by name" in lines[0], rec
+
+
 @needs_systemd
-def test_345_A_GLOB_DROPS_THIS_PROCESSS_OWN_UNIT_BY_NAME(transient):
+def test_345_A_GLOB_DROPS_THIS_PROCESSS_OWN_UNIT_BY_NAME():
     """A glob is a set the caller did not enumerate, and the one unit certain
     to be in it is the waiter's own when the waiter was itself launched
     detached. The CONTROL is `systemctl --user list-units` over the same glob,
-    asserted to contain this process's own unit and to call it active: that is
-    the set the pre-345 waiter counted, with itself in it."""
-    mine = my_unit()
-    if not mine:
+    asserted to contain this process's own unit RUNNING: that is the set the
+    pre-345 waiter counted, with itself in it."""
+    rec = _probe().glob_drops_self()
+    if not rec["mine"]:
         pytest.skip("this process is not inside a systemd unit or scope")
-    glob = mine[:-1] + "*"
+    _assert_glob_dropped_self(rec)
 
-    control = subprocess.run(
-        ["systemctl", "--user", "list-units", "--all", "--plain", "--no-legend",
-         "--no-pager", glob], capture_output=True, text=True)
-    rows = [r.split() for r in control.stdout.splitlines() if r.split()]
-    assert any(r[0] == mine and "active" in r for r in rows), (
-        "the control did not find this process's own unit active under the glob,"
-        " so this arm is measuring the fixture", control.stdout)
 
-    got = wait_on("unit", glob, "--max", "2", poll=1)
+@needs_systemd
+@pytest.mark.parametrize("unit_type,expect_state", [
+    ("simple", "active"), ("oneshot", "activating")])
+def test_349_THE_GLOB_ARM_HOLDS_UNDER_A_SIMPLE_AND_A_ONESHOT_RUNNER(
+        transient_of, tmp_path, unit_type, expect_state):
+    """**BOTH RUNNERS DRIVEN, NOT SUPPOSED.** The same arm, run as the
+    ExecStart of a real transient unit of each type: a `simple` one (the
+    receipts) reads `active`, a `oneshot` one (the nightly) reads `activating`
+    for its whole run, and the arm is green under both. The runner is a
+    module, not a nested pytest, so no gate census ever sees a second pytest.
+    The wait for the oneshot runner is this tool's own, so the fix carries
+    its own test: pre-349 that wait returned at 0 s with no record written."""
+    out = tmp_path / "rec.json"
+    unit = transient_of(unit_type, [sys.executable, "-I", str(PROBE), str(out)])
+
+    waited = wait_on("unit", unit, "--max", "60", poll=1)
+
+    assert waited.returncode == 0, waited.stdout + waited.stderr
+    assert out.exists(), ("the runner unit had not finished when the wait"
+                          " said DONE", waited.stdout)
+    rec = json.loads(out.read_text())
+    assert rec["mine"] == unit, rec
+    assert rec["state"] == expect_state, rec
+    _assert_glob_dropped_self(rec)
+
+
+@needs_systemd
+def test_349_A_ONESHOT_STILL_ACTIVATING_IS_STILL_WAITING_AT_MAX(transient_of):
+    """**THE FAULT, EXACTLY.** On 2026-10-31 `wait_on.sh unit
+    hexapod-nightly-receipt.service` said DONE after 0 s while the nightly ran:
+    a oneshot unit is `activating` for its whole run and `is-active` exits
+    non-zero on that word. A real oneshot `sleep`, started without `--wait`,
+    must hold the tool to `--max` and exit 3, naming the word it read -- by
+    name and by glob."""
+    unit = transient_of("oneshot", ["/bin/sleep", "30"])
+
+    got = wait_on("unit", unit, "--max", "2", poll=1)
+
+    assert got.returncode == 3, got.stdout
+    assert one_line(got).endswith("STILL-WAITING after 2s -- activating"), got.stdout
+
+    glob = wait_on("unit", unit[:-1] + "*", "--max", "1", poll=1)
+    assert glob.returncode == 3, glob.stdout
+    assert f"running: {unit}[activating]" in one_line(glob), glob.stdout
+
+
+@needs_systemd
+def test_349_A_FAILED_ONESHOT_IS_DONE_AND_THE_LINE_SAYS_FAILED(transient_of):
+    """A failed unit is done -- the caller is not kept waiting on a corpse --
+    and the line says `failed`, because a failed receipt and a finished one are
+    different facts. Driven from `activating` through to `failed`: the unit is
+    NOT `--collect`ed (that would reap the failure into `inactive`) and is
+    cleared by name with `reset-failed`."""
+    unit = transient_of("oneshot", ["/bin/sh", "-c", "sleep 2; exit 1"],
+                        collect=False)
+
+    got = wait_on("unit", unit, "--max", "20", poll=1)
 
     assert got.returncode == 0, got.stdout
     line = one_line(got)
-    assert "no active unit matches" in line, line
-    assert f"self {mine} excluded by name" in line, line
+    assert line.endswith(" -- failed"), line
+    waited = int(line.split("DONE after ")[1].split("s")[0])
+    assert waited >= 1, ("DONE before the unit could have failed: the wait read"
+                         " `activating` as finished", line)
 
 
 @needs_systemd
@@ -484,8 +605,8 @@ def test_345_A_GLOB_STILL_WAITS_ON_A_UNIT_THAT_IS_NOT_THIS_ONE(transient):
 
     assert got.returncode == 3, got.stdout
     line = one_line(got)
-    assert "STILL-WAITING after 1s -- active: " in line, line
-    assert unit in line, line
+    assert "STILL-WAITING after 1s -- running: " in line, line
+    assert f"{unit}[active]" in line, line
 
 
 # ------------------------------------------------ the convention it is part of
