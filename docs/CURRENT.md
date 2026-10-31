@@ -154,8 +154,15 @@ on Ryan's word (tokens).
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
 - LIVE SINCE THE 17:54:09Z RESTART (9dace2ef1), every entry below published by it; each
   was recorded as it landed and the text stands as the record of what it changed.
-  352 (9dace2ef1, gx10-2, landed with the restart, DONE owed): an arrival arms a look;
-  row 4.5's arrival half flips on gx10-2's 18:30Z read.
+  352 (9dace2ef1, gx10-2, 2026-10-31, LIGHT, 11682 passed, clock span green over 40
+  files): an arrival arms a look. `take_readings` reads the newest `arrival:*` wake,
+  `arm` sets the value edge `seen["arrival_ts"]`, `choose_trigger` fires `arrival`
+  second, `_glance` looks on it, `/health.mind.inner_life.triggers` counts it; two older
+  order pins (311's, test_inner_life) moved to the new order; 342's arms unedited.
+  FINDING, A LIVE DEFECT FIXED IN PASSING: `arm` ERASED `last_thought` on every arming,
+  live until 17:54:09Z today. A cursor written before 352 adopts the newest arrival
+  without firing, so the restart opened no look on a stale arrival. Row 4.5's arrival
+  half flips on the 18:30Z read.
   351 (c93c147cc, gx10-2, 2026-10-31 15:31Z, LIGHT): a refused `roon_play_music` puts
   nothing in force (`Activities._play_refused`; the state row carries `reason: play
   refused` and the pick, slug and error; ledger `activity.play_refused`; no discharge;
@@ -267,7 +274,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the 18:30Z first-rows read (relief, eyes) -> the land-vs-nightly check -> the next brief. THE PLANNING
+party once 347 is done. Order: the 18:30Z first-rows read (relief, eyes) -> 353 (FULL) -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -290,15 +297,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 1. the first live rows of `mind_relief` and the Glance, read at about 18:30Z (relief
    behind its 600 s refractory, eyes behind the 1800 s gap): the live Tier B's answer
    against `relief.SCHEMA`, a real frame and its description; rows 4.3 (mind_relief),
-   4.4 and 4.5 move to LIVE on those rows, with 352's arrival half. 352's DONE owed.
-2. a LIGHT `--land` started near 09:30Z collides with the nightly (the mechanism behind
-   the 10-25 and 10-30 red nightlies: a worker's land and the nightly ran full suites
-   together and each voided the other's census arm); `arm_watcher.sh` refuses a FULL
-   window containing the timer, `--land` has no such check; one line.
-3. two false header claims, FULL, folded into the next shared-infrastructure brief rather
-   than a window of their own: `four_gates.sh:8-12` says `window_receipt.sh` passes
-   `--force-window` (it refuses it at 458-468); `window_receipt.sh` cites
-   `four_gates.sh:154-155` (now 177).
+   4.4 and 4.5 move to LIVE on those rows, with 352's arrival half.
+2. 353: a land does not sit on the nightly, and two headers tell the truth (ONE FULL
+   window for both: `--land` runs `arm_watcher.sh`'s timer predicate over its predicted
+   ceiling and WAITS on `hexapod-nightly-receipt.service` with `wait_on.sh` on a
+   collision; `four_gates.sh:8-12`'s false `--force-window` claim and
+   `window_receipt.sh`'s rotted `154-155` citation become true, the citation by function
+   name). After the 18:30Z read.
 LANDED 2026-10-31 17:5xZ, comments only, nothing to publish: the detached-run-and-wait
 header notes in `four_gates.sh` (51-72) and `window_receipt.sh` (28-49), commit
 47eb754b6, FULL receipt on tree 1c04a688 (sum-of-exits 0 over 5 gates). ITS SUBJECT AND
