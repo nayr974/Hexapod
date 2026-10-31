@@ -198,9 +198,12 @@ stands on origin, a `receipt-done-*` included, until its due time has passed.
 1. 341: the first live rows of replay, belief and goals (after tonight's nightly
    window; `read341.timer` 11:50Z; one read; the morning docs push flips rows 13,
    4.3, 6.1 and 3.5's stale 277 clause).
-2. 346: the operator's hand written down (`docs/ops/gx10-1-route.md`), gx10-2's
-   public key installed from the repo with `from="192.168.88.3"`, then this
-   session stops launching agents.
+2. 346: MANUAL HALF ON ORIGIN (a51f2f0b, `docs/ops/gx10-1-route.md`, 76 lines:
+   pull + `restart_ordered.py`, first-minute counts, the quiet gate, `brain_env_set.py`,
+   the `?mode=ro` store, the Pi route, the timers). The install half waits for
+   `deploy/gx10-2/id_ed25519_gx10_2.pub` on origin (347): installed from the repo
+   only, compared against gx10-2's message as a second reading, `from="192.168.88.3"`.
+   Then this session stops launching agents. Owed by it: `hexapod-bootcount.py` to `tools/`.
 
 ## Queue, gx10-2 (the one developer session)
 
