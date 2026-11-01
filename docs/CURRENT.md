@@ -391,14 +391,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 359 (launched from 416988414): a glance waits only for the one it was aimed at (Ryan's
-   report at 18:10Z, the read above: the robot's wordless bid opened a 30 s reply window and
-   another person's line, face-bound to Ryan, was admitted as the reply. A wordless bid at
-   rungs 0 to 3 opens `opened_by: bid` with `BRAIN_ADDRESSING_BID_WINDOW_S` 8 s; inside it
-   only the bid's `who` is admitted, any other or unbound speaker stays overheard; the
-   binder's second-voice rule is NARROWED to the bid window only, since 6 of 51 face-bound
-   epochs since 10-25 split Ryan's own voice into two labels; inside an open conversation
-   his split voice keeps the floor, pinned). LIGHT; published at gx10-1's next restart over the route.
+1. 359 (launched from 416988414, AMENDED on decision 138): a glance waits only for the one it
+   was aimed at. Two reads (18:10Z and 19:01Z): the robot's wordless bid opened a 30 s reply
+   window and a later line (another person's, then Ryan's own 63 s later with the bid's who
+   NULL) was admitted as the reply; the diarizer did not switch. Build: a wordless bid at
+   rungs 0 to 3 opens NO window (addressing unchanged; a spoken rung keeps its window); an
+   opening with no `who` admits nobody; the binder is not touched (the second-voice finding,
+   6 of 51 face-bound epochs splitting his own voice, stays for a later brief); counters
+   `bid_no_window`, `reply_refused_no_who`. LIGHT; published at gx10-1's next restart.
 2. 360 (after 359): an answer is said once across a tool call (Ryan's report at 18:32Z, the
    read above: `_EchoGuard` judges a post-tool re-say by clause similarity at 0.8, not bytes,
    holds at most one clause or 400 ms, drops similar clauses until the first new one; the
@@ -472,9 +472,11 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   similarity, clause by clause, and the tool result tells the model its answer is already
   spoken. Nothing changed live yet.
 - HIS WORD 2026-11-01 19:04Z (decision 138): "when the diarizer switches form speaker_1 to Ryan it opens the gate, this is undesired. if no new person is detected (no greeting fired) and speech doesn't include Reachy or Ryan, it shouldn't open the gate" (the console: speaker_1 overheard at 18:58:29Z, then
-  "Ryan" admitted at 19:01:57Z with no name and no arrival). His rule is of record; gx10-2
-  reads which clause of `step_voice` opened it (read-only); the brief follows the read, after
-  359 and 360. Nothing changed live yet.
+  "Ryan" admitted at 19:01:57Z with no name and no arrival). His rule is of record. READ BY
+  gx10-2: the diarizer did not switch (both lines speaker_1); the robot's own wordless glance at
+  19:00:53Z opened the reply window and his line 63.5 s later was admitted as the reply, the
+  Ryan binding written at that instant. Same mechanism as 18:10Z. 359 is amended to his rule:
+  a wordless glance opens no window at all. Nothing changed live yet.
 - HIS WORD 2026-11-01 18:15Z: "why did the robot reply here, after overhearing the previous line" and "that was somebody else in the room talking to me, not it's own words." (the console at 18:10Z: his "November
   the first today.", then another person's "Oh super freaked me out, Ryan.", then the robot's
   angry "I said that to you, not the other way around"). READ BY gx10-2 (read-only): the
