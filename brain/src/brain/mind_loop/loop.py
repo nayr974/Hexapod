@@ -613,6 +613,10 @@ class Counters:
     #: `presence_woke` does not is a robot opening its eyes for strangers,
     #: which is exactly what 210 is for.
     presence_rest_woke: int = 0
+    #: BRIEF 357: arrival wakes consumed UNSPOKEN because a conversation was
+    #: already open or opening, or a voice turn was admitted inside the
+    #: grace. `/health.mind.presence_wakes.greet_skipped_in_conversation`.
+    presence_greet_skipped_in_conversation: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return dict(self.__dict__)
@@ -673,6 +677,12 @@ class MindLoop:
         #: reason: the mind loop does not hold the stack and should not
         #: learn to.
         addressing_arrival: Any = None,
+        #: **BRIEF 357: `() -> str | None`, IS A CONVERSATION ALREADY GOING.**
+        #: Asked for an arrival wake before its greeting is submitted
+        #: (`GateStack.arrival_in_conversation`); a truthy answer consumes the
+        #: wake unspoken. A callable for `addressing_arrival`'s reason. None
+        #: is the pre-357 robot: every arrival into any room is greeted.
+        addressing_in_conversation: Any = None,
         #: **318's FOUR SEAMS, declared for `knob_jobs`' own reason**: a
         #: `getattr(self, "gaze_set", None)` would read None for ever if one
         #: were renamed, which is the reader-with-no-writer fault wearing a
@@ -715,6 +725,7 @@ class MindLoop:
         self.asleep = asleep
         self.arrival_wake = arrival_wake
         self.addressing_arrival = addressing_arrival
+        self.addressing_in_conversation = addressing_in_conversation
         self.gaze_set = gaze_set
         self.gaze_read = gaze_read
         self.doze = doze
@@ -1525,6 +1536,34 @@ class MindLoop:
                         )
                         last, consumed = wake.row_id, consumed + 1
                         continue
+            #: BRIEF 357: AN ARRIVAL INTO A CONVERSATION IS NOT GREETED. Live
+            #: at 01:15Z on 2026-11-01 he said "here robot" a second after the
+            #: wake was minted, the robot answered, and the greeting was then
+            #: admitted into the conversation he had opened. The question is
+            #: the gate stack's (`arrival_in_conversation`), read from what it
+            #: holds -- no store query. The wake is CONSUMED, with its row
+            #: saying why, and `step_arrival` is not stepped: the greeting is
+            #: not owed. Everything else the wake feeds is untouched -- the
+            #: rest wake above has already fired, and 352's inner-life arm
+            #: reads the wake row itself, not this delivery.
+            if presence.arrival_subject(wake.kind) and self.addressing_in_conversation:
+                try:
+                    busy = self.addressing_in_conversation()
+                except Exception:  # noqa: BLE001 - fail toward today's greeting
+                    log.warning("presence: the conversation check raised; "
+                                "greeting as before", exc_info=True)
+                    busy = None
+                if busy:
+                    log.info("presence: arrival %s consumed, not spoken: %s (%s)",
+                             wake.kind, presence.ALREADY_IN_CONVERSATION, busy)
+                    self.counters.presence_greet_skipped_in_conversation += 1
+                    await asyncio.to_thread(
+                        presence.record, self.store, wake, now=now, spoke=False,
+                        why=presence.ALREADY_IN_CONVERSATION,
+                        reason=presence.ALREADY_IN_CONVERSATION,
+                    )
+                    last, consumed = wake.row_id, consumed + 1
+                    continue
             if self.engine is None:
                 stopped_early = True
                 break
@@ -1651,6 +1690,9 @@ class MindLoop:
                 "seen": self.counters.presence_seen,
                 "woke": self.counters.presence_woke,
                 "stale": self.counters.presence_stale,
+                #: BRIEF 357: arrivals consumed unspoken into a conversation.
+                "greet_skipped_in_conversation":
+                    self.counters.presence_greet_skipped_in_conversation,
             },
             # Task 14 Part D: the yield valve, set by the voice gateway's two
             # signals and read by the scheduler at every ambient job's fire.

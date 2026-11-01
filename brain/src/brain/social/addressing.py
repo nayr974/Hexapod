@@ -57,9 +57,11 @@ __all__ = [
     "ROSTER_CANNOT_TELL",
     "SPEAKER_REPORT_BOUND_S",
     "SPEAKING_HOLD_S",
+    "PRESENCE_GREET_GRACE_S",
     "Step",
     "Transition",
     "WITHDRAW_S",
+    "arrival_in_conversation",
     "closed",
     "dismissal_candidate_in",
     "name_token",
@@ -234,6 +236,13 @@ WITHDRAW_S = 1800.0
 #: `fresh` is a statement about now; the other three are a statement about
 #: nothing, and the row says which.
 ROSTER_CANNOT_TELL = frozenset({"stale", "no-row", "no-ts"})
+
+#: **BRIEF 357: HOW LONG AFTER AN ADMITTED VOICE TURN AN ARRIVAL IS NOT
+#: GREETED.** `BRAIN_PRESENCE_GREET_GRACE_S`, read by `GateConfig`. 30 s is
+#: the reply window's own figure (decision 103's, `DECISION_103_WINDOW_S`):
+#: a man who spoke inside it is in a conversation whether or not the state
+#: machine opened one (the roster's "cannot tell" admits without opening).
+PRESENCE_GREET_GRACE_S = 30.0
 
 
 # --------------------------------------------------------------- the state
@@ -795,6 +804,42 @@ def step_arrival(state: Addressing, *, who: str | None, now: float) -> Step:
     return _opening(
         state, who=who, now=now, reason=rows.ADDRESSING_BY_ARRIVAL
     )
+
+
+def arrival_in_conversation(
+    state: Addressing,
+    *,
+    voice_admitted_at: float | None,
+    now: float,
+    grace_s: float = PRESENCE_GREET_GRACE_S,
+) -> str | None:
+    """BRIEF 357: is an arrival greeting owed, or is there a conversation?
+
+    Returns the clause that held (`open`, `opening`, `voice <n>s ago`) or
+    None when the room is quiet and the greeting is owed. PURE: the state and
+    the last admitted voice turn's stamp are what the gate stack already
+    holds, so the caller adds no store read.
+
+    **ABOUT THE CONVERSATION, NOT THE PERSON** (the brief, amended at launch).
+    Live at 01:15Z on 2026-11-01 his voice opened the state with `who:
+    "speaker_1"` -- a diarizer tag -- and the wake said `arrival:Ryan`, so a
+    subject-against-`who` match would not have fired. A greeting spoken into
+    an open conversation is the fault whoever opened it, and greeting a
+    newcomer mid-conversation is the social decider's business, not the
+    wake's. So `who` is not read here at all.
+
+    The grace is INCLUSIVE (`<=`): 30 s after his turn skips, 31 s greets.
+    A stamp in the future (a clock the caller did not share) is not "recent".
+    """
+    if state.open:
+        return rows.ADDRESSING_OPEN
+    if state.opening:
+        return rows.ADDRESSING_OPENING
+    if voice_admitted_at is not None:
+        age = now - voice_admitted_at
+        if 0.0 <= age <= grace_s:
+            return f"voice {age:.1f}s ago"
+    return None
 
 
 def step_wake(

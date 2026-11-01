@@ -438,6 +438,12 @@ class GateConfig:
     #: unit runs `uv run brain` from the working tree, so this default is what
     #: the next restart publishes.
     addressing_mode: str = MODE_ENFORCE
+    #: BRIEF 357: `BRAIN_PRESENCE_GREET_GRACE_S`, how long after an admitted
+    #: voice turn an arrival wake is consumed unspoken (`addressing.
+    #: PRESENCE_GREET_GRACE_S`, 30 s, the one declaration of the default;
+    #: a factory for `dismissal_min_p`'s reason below).
+    presence_greet_grace_s: float = dataclasses.field(
+        default_factory=lambda: _addressing_mod().PRESENCE_GREET_GRACE_S)
     #: TASK 253: the floor the DISMISSAL question's answer must clear before a
     #: candidate phrase withdraws anybody's bids. It lives on the gate config,
     #: not read from the env at the call site like 158's three, because this
@@ -553,6 +559,10 @@ class GateConfig:
                 get("BRAIN_FLOOR_N_PRESENT_FRESH_S"), FLOOR_N_PRESENT_FRESH_S
             ),
             addressing_mode=_mode(get("BRAIN_GATE_ADDRESSING"), MODE_ENFORCE),
+            presence_greet_grace_s=_float(
+                get("BRAIN_PRESENCE_GREET_GRACE_S"),
+                _addressing_mod().PRESENCE_GREET_GRACE_S,
+            ),
             #: 255 step 3: the declared floor, not a second literal. Both
             #: sites read the one owner now; the field above says why.
             dismissal_min_p=_float(
@@ -2019,6 +2029,11 @@ class GateStack:
         #: been in any other state", which is exactly true and tells itself
         #: apart from a real stamp.
         self.addressing = _addressing_mod().closed()
+        #: BRIEF 357: when the addressing gate last ADMITTED a voice turn, on
+        #: this stack's monotonic clock -- the stamp `arrival_in_conversation`
+        #: reads, so the grace costs no store query. In memory only: after a
+        #: restart there is no turn of his this process admitted.
+        self._voice_admitted_at: float | None = None
         #: Last time a fresh snapshot showed anyone, for the presence grace
         #: (`engine.py:469-479`).
         self._presence_last_seen = 0.0
@@ -2825,6 +2840,9 @@ class GateStack:
                 run_id=turn.run_id,
             )
             self._addressing_apply(step)
+            if step.admit:
+                #: 357: the grace's stamp, on the clock `decide` read.
+                self._voice_admitted_at = now
             detail = {
                 "from": before.state,
                 "to": step.state.state,
@@ -3051,6 +3069,34 @@ class GateStack:
             if step.transition.reason == _social_rows().ADDRESSING_BY_DISMISSAL:
                 self._addressing_withdraw(step.transition.who)
         self._addressing_save()
+
+    def arrival_in_conversation(self) -> str | None:
+        """BRIEF 357: the clause that makes an arrival greeting NOT owed.
+
+        The mind loop asks this before it submits `presence.turn_for` for an
+        arrival wake: a conversation OPEN or OPENING with anyone, or a voice
+        turn this gate admitted within `presence_greet_grace_s`. None means
+        the greeting is owed (a quiet room), exactly as before 357.
+
+        Reads only what the stack holds -- the state and its own stamp -- on
+        its own clock, so the grace and `since` cannot disagree. Off when the
+        addressing gate is off, like every producer here. Never raises: an
+        arrival that cannot be judged is greeted as it was.
+        """
+        if self.config.addressing_mode == MODE_OFF:
+            return None
+        try:
+            return _addressing_mod().arrival_in_conversation(
+                self.addressing,
+                voice_admitted_at=self._voice_admitted_at,
+                now=self.clock.now(),
+                grace_s=self.config.presence_greet_grace_s,
+            )
+        except Exception as exc:  # noqa: BLE001 - fail toward today's greeting
+            log.debug("addressing: the arrival was not judged", exc_info=True)
+            if self._swallowed is not None:
+                self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
+            return None
 
     def note_arrival(self, who: str | None) -> str | None:
         """OPENER 2: somebody arrived and the robot is greeting them.

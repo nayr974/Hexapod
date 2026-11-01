@@ -3214,6 +3214,17 @@ class Brain:
             return None
         return self.gates.note_arrival(who)
 
+    def _addressing_in_conversation(self) -> str | None:
+        """BRIEF 357: is a conversation already going, so no arrival greeting?
+
+        Asked by the mind loop for an arrival wake before its greeting is
+        submitted. Resolves `self.gates` at the call, so a brain with no gate
+        stack answers None and greets as before.
+        """
+        if self.gates is None:
+            return None
+        return self.gates.arrival_in_conversation()
+
     def _bind_social_deciders(self, task: Any) -> None:
         """TASK 158 D3 and D2: the decision engine's two consumers. A SEAM, tested.
 
@@ -4326,6 +4337,8 @@ class Brain:
                 arrival_wake=self._arrival_rest_wake,
                 #: 228 step 1b: opener 2, on the greeting and not on the wake.
                 addressing_arrival=self._addressing_arrival,
+                #: 357: an arrival into a conversation is not greeted.
+                addressing_in_conversation=self._addressing_in_conversation,
                 #: **318's SEAMS (personality.md 4.4).** Each is a bound
                 #: method or a lambda over an object this brain already holds,
                 #: and each is LATE-BOUND for `_arrival_rest_wake`'s reason:

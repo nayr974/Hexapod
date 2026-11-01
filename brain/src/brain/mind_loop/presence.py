@@ -217,6 +217,10 @@ BATCH = 50
 #: while perception is proved: the rows minted during that window age out
 #: instead of being spoken in a rush the moment delivery is armed.
 MAX_AGE_S = 120.0
+#: BRIEF 357: the `wake_delivered` row's `reason` (and `why`) on an arrival
+#: consumed unspoken because a conversation was already going. A skip, never
+#: "unknown wake kind" and never a failure.
+ALREADY_IN_CONVERSATION = "already in conversation"
 
 WRITER = "brain.mind_loop"
 
@@ -881,30 +885,34 @@ def record(
     why: str,
     run_id: str | None = None,
     admission: str | None = None,
+    reason: str | None = None,
 ) -> int | None:
     """The delivery record: one `ledger` row per consumed wake.
+
+    BRIEF 357: `reason` is written only when given -- the arrival consumed
+    unspoken because a conversation was already going (`spoke: false,
+    reason: "already in conversation"`), so a skip is never read as an
+    unknown kind or a refusal. Every other row keeps its pre-357 shape.
 
     `source` stays `perception` -- the row is about what the robot saw, and it
     reads as one story beside the wake it answers -- and `writer` is
     `brain.mind_loop`, which is who decided. This is the "marked delivered" half
     that the append-only ledger cannot express by editing the wake row.
     """
-    return append_ledger(
-        store,
-        SOURCE,
-        {
-            "event": "wake_delivered",
-            "at": iso(now),
-            "wake_id": wake.row_id,
-            "wake_event": wake.event,
-            "kind": wake.kind,
-            "spoke": spoke,
-            "why": why,
-            "run_id": run_id,
-            "admission": admission,
-        },
-        writer=WRITER,
-    )
+    row: dict[str, Any] = {
+        "event": "wake_delivered",
+        "at": iso(now),
+        "wake_id": wake.row_id,
+        "wake_event": wake.event,
+        "kind": wake.kind,
+        "spoke": spoke,
+        "why": why,
+        "run_id": run_id,
+        "admission": admission,
+    }
+    if reason is not None:
+        row["reason"] = reason
+    return append_ledger(store, SOURCE, row, writer=WRITER)
 
 
 def cursor(store: Any) -> dict[str, Any]:
@@ -1128,6 +1136,7 @@ def clear_pending(store: Any, *, session_id: str, now: float, why: str) -> None:
 
 
 __all__ = [
+    "ALREADY_IN_CONVERSATION",
     "BATCH",
     "Batch",
     "CURSOR_STATE",
