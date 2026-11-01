@@ -741,6 +741,20 @@ def step_voice(
 
     if state.opening:
         left = state.window_left(now)
+        #: **359 / DECISION 138: AN OPENING AIMED AT NOBODY ADMITS NOBODY.**
+        #: A `reply` is an answer to the person the robot opened on; with
+        #: `who` None there is no such person, and at 19:01:57Z on 2026-11-01
+        #: that let his own unaddressed line in 63.5 s after a glance. Held
+        #: overheard, counted, the window left standing; the name and a
+        #: confirmed dismissal are read above and are untouched.
+        if state.who is None and (left is None or left > 0.0):
+            return Step(
+                state=dataclasses.replace(state, overheard=state.overheard + 1),
+                transition=None,
+                admit=False,
+                why=rows.ADDRESSING_WHY_NO_WHO,
+                overhear=True,
+            )
         if left is None or left > 0.0:
             return _open(
                 state,

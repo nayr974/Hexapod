@@ -498,9 +498,15 @@ ADDRESSING_WHY_OVERHEARD = "overheard"
 #: the three blind causes stay distinguishable. A bare `cannot_tell` would be
 #: the collapsed-blank fault this landing exists to remove.
 ADDRESSING_WHY_CANNOT_TELL = "cannot_tell"
+#: **359 / DECISION 138: AN OPENING WITH NO `who` ADMITS NOBODY.** At
+#: 19:01:57Z on 2026-11-01 an OPENING whose `who` was NULL took his own
+#: speaker_1 line, 63.5 s on, as its `reply`. A window aimed at nobody has
+#: nobody to answer it; the line stays overheard and the window stands.
+ADDRESSING_WHY_NO_WHO = "no_who"
 ADDRESSING_WHYS: frozenset[str] = frozenset({
     ADDRESSING_WHY_IN_FLIGHT, ADDRESSING_WHY_OPEN, ADDRESSING_WHY_CLOSED,
     ADDRESSING_WHY_OVERHEARD, ADDRESSING_WHY_CANNOT_TELL,
+    ADDRESSING_WHY_NO_WHO,
 })
 
 #: THE STATE ROW'S FIELDS (`state.social.addressing`).
@@ -1362,6 +1368,7 @@ __all__ = [
     "ADDRESSING_BY_ADDRESSED",
     "ADDRESSING_BY_UNANSWERED",
     "ADDRESSING_BY_ARRIVAL",
+    "ADDRESSING_WHY_NO_WHO",
     "ADDRESSING_BY_DECAY",
     "ADDRESSING_BY_DEPARTURE",
     "ADDRESSING_BY_DISMISSAL",

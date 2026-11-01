@@ -3531,7 +3531,20 @@ class MomentTask:
             return
         try:
             who = decision.get("target")
-            self._note_robot_spoke(str(who) if isinstance(who, str) and who else None)
+            who = str(who) if isinstance(who, str) and who else None
+            rung = decision.get("rung")
+            #: **359 / DECISION 138: A WORDLESS BID OPENS NO WINDOW.** Rungs 0
+            #: to 3 say nothing (`perform` routes them to `bid.initiate`,
+            #: never to the words job), so there is no sentence to reply to.
+            #: The producer is told it was a bid -- it counts `bid_no_window`
+            #: and steps nothing -- and the keyword goes only with those
+            #: rungs, so a producer bound in the old one-argument shape still
+            #: takes every spoken act unchanged.
+            if (isinstance(rung, int) and not isinstance(rung, bool)
+                    and rows.RUNG_GLANCE <= rung <= rows.RUNG_VALENCE):
+                self._note_robot_spoke(who, bid=True)
+            else:
+                self._note_robot_spoke(who)
         except Exception:  # noqa: BLE001 - one failed stamp is not a dead task
             log.warning("moment: the robot's utterance was not noted", exc_info=True)
 

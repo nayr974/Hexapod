@@ -2065,6 +2065,9 @@ class GateStack:
         #: question was put and this box cannot answer it" is what makes the
         #: absence countable rather than silent.
         self.ask_addressed: Callable[[str], Any] | None = None
+        #: BRIEF 359's counters, process-local like every `/health` counter.
+        self._addressing_counts: dict[str, int] = {
+            "bid_no_window": 0, "reply_refused_no_who": 0}
         #: TASK 335: THE SHADOW ASK'S LIVE TASKS, AND WHY THEY ARE HELD.
         #: `asyncio.create_task` keeps no strong reference of its own, so a
         #: task nobody holds can be garbage-collected mid-flight and its
@@ -2839,6 +2842,8 @@ class GateStack:
                 #: `tick`) pass nothing and their rows keep the null.
                 run_id=turn.run_id,
             )
+            if step.why == _social_rows().ADDRESSING_WHY_NO_WHO:
+                self._addressing_counts["reply_refused_no_who"] += 1
             self._addressing_apply(step)
             if step.admit:
                 #: 357: the grace's stamp, on the clock `decide` read.
@@ -3148,7 +3153,11 @@ class GateStack:
                 self._swallowed(SWALLOWED_SITE_GATE_ADDRESSING, exc)
             return None
 
-    def note_robot_spoke(self, who: str | None) -> str | None:
+    def addressing_counts(self) -> dict[str, int]:
+        """359: `bid_no_window` and `reply_refused_no_who`, for `/health`."""
+        return dict(self._addressing_counts)
+
+    def note_robot_spoke(self, who: str | None, *, bid: bool = False) -> str | None:
         """The robot finished saying something of its own -- the window's base.
 
         228 step 1b. This is the producer step 4's reply window CONSUMES, and
@@ -3166,6 +3175,16 @@ class GateStack:
         """
         if self.config.addressing_mode == MODE_OFF:
             return None
+        if bid:
+            #: **359 / DECISION 138: A WORDLESS BID OPENS NO WINDOW.** Ryan's
+            #: rule: "if no new person is detected (no greeting fired) and
+            #: speech doesn't include Reachy or Ryan, it shouldn't open the
+            #: gate". `step_robot_spoke` is not stepped: CLOSED stays CLOSED
+            #: with `overheard` untouched, an open conversation keeps its
+            #: base. Twice on 2026-11-01 (18:10Z, 19:01Z) a glance's window
+            #: took somebody's unaddressed line as its reply.
+            self._addressing_counts["bid_no_window"] += 1
+            return str(self.addressing.state)
         try:
             step = _addressing_mod().step_robot_spoke(
                 self.addressing, who=who, now=self.clock.now())

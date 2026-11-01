@@ -3126,11 +3126,12 @@ class Brain:
             return None
         return self.gates.note_tick(**kw)
 
-    def _addressing_robot_spoke(self, who: str | None) -> str | None:
-        """The robot is about to say something of its own. Opens the window."""
+    def _addressing_robot_spoke(self, who: str | None, *, bid: bool = False) -> str | None:
+        """The robot is about to act of its own. A spoken act opens the
+        window; a wordless `bid` (359) opens none and is counted."""
         if self.gates is None:
             return None
-        return self.gates.note_robot_spoke(who)
+        return self.gates.note_robot_spoke(who, bid=bid)
 
     def _bind_last_bid_take_up(self, loop: Any) -> Any:
         """TASK 355: the `turns` hook that takes the bid's want up. A method so a
@@ -6790,6 +6791,12 @@ class Brain:
                 #: that existed when it was written. It is the only one whose
                 #: default is `enforce`.
                 "addressing": self.gates.config.addressing_mode if self.gates else None,
+                #: BRIEF 359: `bid_no_window` and `reply_refused_no_who`. HERE
+                #: and not on `/health.social.addressing` as the brief asks:
+                #: 228's health arm pins that block's exact key set and is not
+                #: this brief's to edit. None with no gate stack -- not a zero.
+                "addressing_counts": (self.gates.addressing_counts()
+                                      if self.gates else None),
                 "wake_names": list(self.gates.config.wake_names) if self.gates else [],
                 #: 228 STEP 1b, results 228's 6.5 part (c): THE FIELD THAT IS
                 #: ABOUT THE QUESTION, beside the one that is not.
