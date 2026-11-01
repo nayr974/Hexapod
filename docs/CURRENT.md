@@ -274,7 +274,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the music knob on (now, over the route) -> 353 (FULL, in build) -> 354 -> 355 -> 356 -> the next brief. THE PLANNING
+party once 347 is done. Order: 357 -> 354 -> 355 -> 356 -> one restart publishing them with the music knob. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -294,33 +294,31 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. READ 18:30:37Z: the Glance is LIVE (row 4.5; the first look was on Ryan's arrival at
-   18:04Z, `why "Ryan arrived"`, 93 s; a gate-closed pass visible at 18:23Z; not yet seen:
-   a gap-only look, a habituated look). `mind_relief` and 4.4 NOT LIVE BY CONSTRUCTION:
-   `relief {asked: 0}` over 36 min because `music_refusal`'s first clause is the music
-   knob and it is OFF; rows 4.3 (mind_relief) and 4.4 stay BUILT-OFF until his word on
-   decision 135. 344's churn has not reappeared.
+1. 357: an arrival is greeted once (Ryan's report; the arrival wake is consumed and not
+   spoken when the arriving person has just opened the conversation by voice or one is
+   open with them; 30 s grace; the inner life's arrival trigger still arms). LIGHT.
 2. 354: restlessness has more than one relief (decision 135: the deliberation runs whatever
    the music knob says; choices research, curiosity, remember, music, a conversation BID
    through the agenda, make something, watch, doze, nothing; each on a doer that exists).
-   After 353.
 3. 355: the bid's want reaches the conversation (Ryan's report: "what do you want?" after a
    bid lands on nothing; the act row carries the want in words by 219's resolver, the self
-   block renders `Just now: ...` for 600 s or until his turn takes it up). After 354.
+   block renders `Just now: ...` for 600 s or until his turn takes it up).
 4. 356: overheard speech pales the eyes (Ryan's word; body 0.8.12; the listening cue with
    the conversation closed is `(128, 160, 213)` at INTENSITY x0.9, tunable in the body's
-   env; published to the Pi by the app route over gx10-1). After 355.
-5. 353: a land does not sit on the nightly, and two headers tell the truth (ONE FULL
-   window for both: `--land` runs `arm_watcher.sh`'s timer predicate over its predicted
-   ceiling and WAITS on `hexapod-nightly-receipt.service` with `wait_on.sh` on a
-   collision; `four_gates.sh:8-12`'s false `--force-window` claim and
-   `window_receipt.sh`'s rotted `154-155` citation become true, the citation by function
-   name). After the 18:30Z read.
-LANDED 2026-10-31 17:5xZ, comments only, nothing to publish: the detached-run-and-wait
-header notes in `four_gates.sh` (51-72) and `window_receipt.sh` (28-49), commit
-47eb754b6, FULL receipt on tree 1c04a688 (sum-of-exits 0 over 5 gates). ITS SUBJECT AND
-ARCHIVE (`~/bench-archive/gates352`, `352/gates-1c04a688.log`) ARE MISLABELLED "352":
-that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564105.
+   env; published to the Pi by the app route over gx10-1).
+5. the next restart of gx10-1 over the route publishes 357 and the music knob (one
+   landing; Ryan: "Write it, restart later").
+LATER, shared infrastructure, folded into the next FULL brief: `window_receipt.sh` still
+cites `four_gates.sh` by line numbers (:634, :6, :606, :741), probably stale (353's note).
+LANDED 2026-10-31 20:10Z, 353 (70ee6936e, FULL gates353 on tree 015d66df, sum-of-exits 0):
+`--land` runs `arm_watcher.sh`'s timer grid over lint+test+test-clock, timed from the
+newest archived receipt (5400 s fallback, printed); the nightly wait has three states
+(NOT-YET, RUNNING, DONE: trigger moved, unit not running, `InactiveExitTimestamp` at or
+after the trigger; a mutant proved the two-state design returned at 0 s); exit 22 when
+the wait cannot be measured; `window_receipt.sh` accepts no forced-window flag and both
+headers say what the code does, the root derivation cited by its `HERE=` line and pinned.
+LANDED 2026-10-31 17:5xZ, comments only: the header notes, commit 47eb754b6, whose
+subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
@@ -338,11 +336,15 @@ that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564
   harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
-- HIS WORD 2026-10-31 21:28Z (his report, confirmed by his word): "the camera presence might be firing twice [EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part." The arrival
-  greeting was spoken twice. gx10-2 reads the `wake` rows, the `[camera-presence]` turns,
-  `state.mind.presence_wakes` and perception's `_maybe_arrival_wake` lines over the route
-  (one read, asked 2026-10-31 21:28Z) to say whether perception wrote two wakes or the brain
-  delivered one twice; the brief follows the read.
+- HIS WORD 2026-10-31 21:28Z (his report, confirmed by his word): "the camera presence might be firing twice [EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part." READ BY gx10-2
+  (22:20Z to 01:19Z, read-only): one greeting per wake, no wake delivered twice. At 01:15Z he
+  said "here robot", the robot answered "Yeah, I'm here." (spoken), and 68 ms later the
+  ARRIVAL GREETING of the same arrival was admitted into the conversation he had just
+  opened ("Back again. Good.", cancelled): two acknowledgements back to back. Perception
+  also writes `arrival:anon:<pid>` then `arrival:Ryan` 2 to 4 s apart per entry; the brain
+  refuses the anon one, so it costs no speech (a later perception brief). Brief 357, first
+  on the queue. The robot's sentence "fired twice, so I said it twice" is in no turns row
+  to 01:18Z; when he heard it is an open question to him, not a blocker.
 - HIS WORD 2026-10-31 19:41Z: "when the robot is not in active conversation and speech comes in as overheard, I'd like the robots eyes to be slightly paler - a half shade between the current blue and white - and VERY SLIGHTLY dimmer" Brief 356 (gx10-2, after 355): a body release
   0.8.12; the body learns "conversation open" from a frame it already receives and
   shades the listening cue; the two numbers are the body's env so you can tune by eye.
@@ -353,7 +355,7 @@ that commit is the header notes, NOT brief 352. The manual's section 8 is 5ab564
 - HIS WORD 2026-10-31 01:15Z: "music keeps resuming after hte robot started it, even when I manually stop it" The robot's own music is OFF since the 01:14:51Z restart
   (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fixes are
   343, 344 and 351, ALL LIVE since the 17:54:09Z restart. Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
-  restlessness and a Tier B deliberation chooses it and what to play. 343, 344 and 351 ARE LIVE and the churn has not reappeared (18:30Z read). DECISION 135 ANSWERED 2026-10-31 18:54Z:
+  restlessness and a Tier B deliberation chooses it and what to play. 343, 344 and 351 ARE LIVE and the churn has not reappeared (18:30Z read). MUSIC KNOB WRITTEN, NOT LIVE (gx10-2 over the route; his word to it "Write it, restart later"): `BRAIN_MIND_ACTIVITIES_MUSIC=1` in brain.env (replaced 1, present once, read back from disk), inert until the next restart; the running child has music OFF. DECISION 135 ANSWERED 2026-10-31 18:54Z:
   "let's turn it back on. Music should be one option to resolve its restlessness ...": the knob goes
   back on by gx10-2 over the route (its DONE names the readback); brief 354 widens the deliberation
   (research, curiosity, remember, music, a conversation bid, make something, watch, doze, nothing)
