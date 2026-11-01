@@ -396,8 +396,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
    another person's line, face-bound to Ryan, was admitted as the reply. A wordless bid at
    rungs 0 to 3 opens `opened_by: bid` with `BRAIN_ADDRESSING_BID_WINDOW_S` 8 s; inside it
    only the bid's `who` is admitted, any other or unbound speaker stays overheard; the
-   binder binds no second diarisation label by face to a face that already carries one in
-   the same epoch). LIGHT; published at gx10-1's next restart over the route.
+   binder's second-voice rule is NARROWED to the bid window only, since 6 of 51 face-bound
+   epochs since 10-25 split Ryan's own voice into two labels; inside an open conversation
+   his split voice keeps the floor, pinned). LIGHT; published at gx10-1's next restart over the route.
 2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
    (`greet_skipped_in_conversation`), 358 (one `arrival:Ryan` per entry, no anon one), 355
    (`/health.social.last_bid`, a `Just now:` line in a turn he answered), 356
