@@ -450,9 +450,13 @@ lived ground.
 
 **4.4 Own activities.** Alone, the robot has its own business: watching the
 room, reading (silent research on its curiosities), dozing, and music for
-itself. Music is something the robot reaches for, never a rule it executes: when
-restless, it deliberates in its own voice on what might relieve that, and choosing
-music it also chooses what to play (Ryan, 2026-10-31, decision 132; 344); his rule
+itself. Restlessness is deliberated, not executed: when restless, the robot asks itself
+in its own voice what might relieve that and chooses among researching a topic it names,
+going deeper on one of its curiosities, reflecting on memories, music (naming what to
+play), a bid for a conversation (an agenda item for the one social decider, never speech
+of its own), making something short to keep and perhaps share, watching, dozing or
+nothing (Ryan, 2026-10-31, decisions 132 and 135; 344, 354). Music is offered only when
+his rule allows it; the deliberation runs whether or not it does. His rule
 (the office zone, low volume, early evening, someone present, never during a
 conversation; 26.4) is the bounds, not the push. An activity is chosen by
 pressure (weight, recency damping, availability), never by a rotation; each has

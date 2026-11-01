@@ -7,9 +7,19 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-11-01 03:11Z)
+## The robot (2026-11-01 03:33Z)
 
-- gx10-1 (Etc/UTC): brain live tree 3ccb0a162 (code dd9ecb07f, 357) since the 2026-11-01
+- gx10-1 (Etc/UTC): brain live tree 913e6735a (354) since the 2026-11-01 03:30:10Z restart
+  by gx10-2 over the route (gate OPEN, `restart_ordered` rc 0, socket in 1.231 s). Child
+  2223200, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and `..._SECOND_PASS_MODEL=parakeet-tdt`.
+  First minute WARNING 4, ERROR 1, all known (the outgoing child's 3 s line; `mind_propose`,
+  two gaze-stale lines, `engine_boot` not at boot). FIRST LIVE ROWS, read 03:29:48Z under
+  the previous child, ALL UNEXERCISED, so rows 3.2, 3.3, 4.3 mind_relief and 4.4 do not
+  move yet: 357 `greet_skipped_in_conversation 0` (no `arrival:Ryan` wake in the span);
+  relief `asked 0` with `music_enabled True` (restlessness never reached it: watch at
+  pressure 0.27, `kept 120 / nothing 3`); music null, hold null. Next read: tomorrow
+  evening's window (17:00 to 22:00 Vancouver), or Ryan's word.
+- Before that: brain live tree 3ccb0a162 (code dd9ecb07f, 357) from 03:08:51Z to 03:30:10Z, and since the 2026-11-01
   03:08:51Z restart by gx10-2 over the route, after Ryan's standing permission in that
   session (decision 137): quiet gate OPEN 03:08:43Z, `restart_ordered` rc 0, socket in
   1.157 s, perception up 03:08:54Z. Child 2168950. First minute WARNING 5, ERROR 1, all
@@ -169,6 +179,18 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
+- LIVE SINCE THE 2026-11-01 03:30:10Z RESTART (913e6735a):
+  354 (913e6735a, gx10-2, 2026-11-01, LIGHT, 11715 passed; decision 135): the deliberation
+  runs on restlessness whatever the music knob (`tick -> restless_reach -> run_relief ->
+  relief.schema_for -> _relief_landed`); choices research (`InnerLife.mull(topic=)` under
+  `research_budget`), curiosity (the read path on one offered arm), remember (`run_replay`
+  then `run_reverie`, each by its own refractory), music (344), converse (one agenda item,
+  origin `relief`, the eighth writer, 6 h shelf, value 4.0), make (one `mind.made` row plus
+  that bid; the console's made list), watch, doze, nothing. Music drops out of the enum
+  when closed; other unoffered choices stay in it and `apply()` refuses them `not_offered`
+  (344's pins). Counters `/health.mind.activities.relief_choices`. FINDING: `remember` will
+  rarely be offered live, since replay and reverie fire the moment their refractory lapses.
+  Unproven until a live pass: a valid object for the per-tick schema, a pick beyond watch/doze.
 - LIVE SINCE THE 2026-11-01 03:08:51Z RESTART (3ccb0a162):
   357 (dd9ecb07f, gx10-2, 2026-10-31, LIGHT, 11700 passed): an arrival wake is consumed
   and not spoken when a conversation is open or opening with anyone or any voice turn
@@ -302,7 +324,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the 357 restart (now) -> 354 -> 355 -> 356, each published at its own restart. THE PLANNING
+party once 347 is done. Order: 355 -> 356, each published at its own restart; the evening read of the first rows. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -322,21 +344,24 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. the first live rows of 357 (a skipped greeting), `mind_relief` and music under the knob,
-   read when 354 lands; rows 3.2, 3.3, 4.3 mind_relief and 4.4 move on them.
-2. 354 (launched from dd9ecb07f): restlessness has more than one relief (decision 135: the deliberation runs whatever
-   the music knob says; choices research, curiosity, remember, music, a conversation BID
-   through the agenda, make something, watch, doze, nothing; each on a doer that exists).
-3. 355: the bid's want reaches the conversation (Ryan's report: "what do you want?" after a
-   bid lands on nothing; the act row carries the want in words by 219's resolver, the self
-   block renders `Just now: ...` for 600 s or until his turn takes it up).
-4. 356: overheard speech pales the eyes (Ryan's word; body 0.8.12; the listening cue with
+1. 355 (launched from 913e6735a): the bid's want reaches the conversation (Ryan's report:
+   "what do you want?" after a bid lands on nothing; the act row carries the want in words by
+   219's resolver, the self block renders `Just now: ...` for 600 s or until the conversation
+   takes it up; the 357 shape, the conversation counts, since the addressing row says
+   `speaker_1` and not his name; the agent checks the Tier A prefix cache against a line
+   that comes and goes).
+2. the first live rows of 357, `mind_relief` under the knob and music, read in tomorrow
+   evening's window (17:00 to 22:00 Vancouver); rows 3.2, 3.3, 4.3 mind_relief and 4.4
+   move on them.
+3. 356: overheard speech pales the eyes (Ryan's word; body 0.8.12; the listening cue with
    the conversation closed is `(128, 160, 213)` at INTENSITY x0.9, tunable in the body's
    env; published to the Pi by the app route over gx10-1).
-5. each of 354, 355 and 356 is published by its own restart as it lands (one restart per
+4. each of 355 and 356 is published by its own restart as it lands (one restart per
    landing).
 LATER, shared infrastructure, folded into the next FULL brief: `window_receipt.sh` still
-cites `four_gates.sh` by line numbers (:634, :6, :606, :741), probably stale (353's note).
+cites `four_gates.sh` by line numbers (:634, :6, :606, :741), probably stale (353's note);
+`brain_env_set.py --dedupe KEY` keeping the last assignment; perception's anon-then-named
+double arrival wake (one wake per pid per entry) for the next perception brief.
 LANDED 2026-10-31 20:10Z, 353 (70ee6936e, FULL gates353 on tree 015d66df, sum-of-exits 0):
 `--land` runs `arm_watcher.sh`'s timer grid over lint+test+test-clock, timed from the
 newest archived receipt (5400 s fallback, printed); the nightly wait has three states
