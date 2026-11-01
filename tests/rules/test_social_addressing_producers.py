@@ -365,9 +365,11 @@ def test_A_REMARK_OPENS_THE_REPLY_WINDOW_FROM_THE_DECISION(store):
 
 def test_A_REMARK_AIMED_AT_THE_ROOM_STILL_OPENS_A_WINDOW(store):
     """`target` absent is the robot talking to nobody in particular, which is
-    an OPENING with no `who` and not a reason to skip the stamp."""
+    an OPENING with no `who` and not a reason to skip the stamp.
+    Decision 138 / brief 359: a wordless act (rungs 0-3) opens no window by
+    design, so this is driven at rung 4, a spoken rung, where it still holds."""
     stack = stack_for(store)
-    moment_task(stack)._note_spoke({"rung": 3})
+    moment_task(stack)._note_spoke({"rung": 4})
 
     assert stack.addressing.state == social_rows.ADDRESSING_OPENING
     assert stack.addressing.who is None
