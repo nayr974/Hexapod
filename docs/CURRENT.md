@@ -314,7 +314,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 1. the restart publishing 357 and the music knob: DENIED by gx10-2's classifier, Ryan's to
    allow in that session (told 2026-11-01 02:33Z; its step line and the
    knob's readback are the DONE owed; rows 3.2, 3.3, 4.3 mind_relief and 4.4 move on the
-   first live rows).
+   first live rows). The same restart publishes decision 136: the second pass back on
+   Parakeet (the three env lines), read back from the child; then Granite's unit off.
 2. 354 (launched from dd9ecb07f): restlessness has more than one relief (decision 135: the deliberation runs whatever
    the music knob says; choices research, curiosity, remember, music, a conversation BID
    through the agenda, make something, watch, doze, nothing; each on a doer that exists).
@@ -354,6 +355,9 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   harmless, affected no run. gx10-2's classifier refused the kill of the
   first such waiter this week, so the second is surfaced, not retried; the kill
   is yours to answer in that session.
+- HIS WORD 2026-11-01 03:02Z (decision 136): "I'd like to disable granite for now" The second pass goes back to Parakeet (112's three
+  lines reverted by gx10-2 over the route; live at the restart waiting on his permission);
+  then `stt-granite.service` on gx10-2 stopped and disabled, model files kept.
 - HIS WORD 2026-10-31 21:28Z (his report, confirmed by his word): "the camera presence might be firing twice [EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part." READ BY gx10-2
   (22:20Z to 01:19Z, read-only): one greeting per wake, no wake delivered twice. At 01:15Z he
   said "here robot", the robot answered "Yeah, I'm here." (spoken), and 68 ms later the
