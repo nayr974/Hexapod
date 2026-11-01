@@ -234,8 +234,11 @@ breath. Closed, the robot overhears and answers nothing without its name. A
 lost camera track is "cannot see", never "left" (228, 259, 260; Ryan's rulings
 94, 103). The eyes say which it is: speech heard while the conversation is closed
 lights them a paler, very slightly dimmer shade, half-way from the idle blue to
-white; speech inside an open conversation lights them curious as before (Ryan,
-2026-10-31; 356). An arrival is greeted once: when the arriving person has just
+white; speech inside an open conversation lights them curious as before; the body
+learns which from the `conversation` field the brain stamps on every gaze frame, and
+a brain restart leaves it unknown until the next frame (Ryan, 2026-10-31; 356). The
+name that opens a conversation is itself heard while it is closed, so the opening word
+shows the overheard shade (356's known limit). An arrival is greeted once: when the arriving person has just
 opened the conversation by voice, the arrival wake is consumed and not spoken, since
 the greeting is no longer owed (Ryan, 2026-10-31, "the camera presence might be
 firing twice"; read: the voice answer and the arrival greeting of one arrival, back

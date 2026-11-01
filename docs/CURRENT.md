@@ -7,19 +7,23 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-11-01 04:41Z)
+## The robot (2026-11-01 05:36Z)
 
-- gx10-1 (Etc/UTC): brain live tree 20c6040ee (355) since the 2026-11-01 04:38:49Z restart
-  by gx10-2 over the route (tree clean, quiet gate OPEN, `restart_ordered` rc 0, socket in
-  1.216 s). Child 2277096, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and
+- gx10-1 (Etc/UTC): brain live tree 071bccff0 (356, brain half) since the 2026-11-01 05:27:46Z
+  restart by gx10-2 over the route (tree clean, gate OPEN, `restart_ordered` rc 0, socket in
+  1.493 s). Child 2331355, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and
   `..._SECOND_PASS_MODEL=parakeet-tdt`. First minute WARNING 4, ERROR 1, the same known five
-  lines (the outgoing child's 3 s line; `mind_propose`, two gaze-stale lines, `engine_boot`
-  not at boot). FIRST LIVE ROWS of 357, relief and music, read 03:29:48Z, ALL UNEXERCISED,
-  so rows 3.2, 3.3, 4.3 mind_relief and 4.4 do not move yet: 357
-  `greet_skipped_in_conversation 0`; relief `asked 0` with `music_enabled True` (watch at
-  pressure 0.27, `kept 120 / nothing 3`); music null. 355's rows 3.6 and 3.4 join them.
-  Next read: tomorrow evening's window (17:00 to 22:00 Vancouver), or Ryan's word.
-- Before that: brain live tree 913e6735a (354) from 03:30:10Z to 04:38:49Z (child 2223200,
+  lines. THE PI runs body 0.8.12 since 05:29:31Z (wheel built from the live tree by
+  `uv build --package body`, 499,436 B, sha256 2eb823f2..., byte-identical on the Pi;
+  `/venvs/apps_venv` pip force-reinstall 0.8.11 to 0.8.12; app route stop 200 / start 200,
+  running; still running at 05:33:48Z, past the window where 0.8.11's daemon stopped the
+  app on 10-30; `/status` version 0.8.12; `eyes.conversation {closed, false, age_s 0.27,
+  notes 927, refused 0}`, `eyes.counts.overheard 0`; camera seq 3808 at 68 ms; no root
+  command). FIRST LIVE ROWS of 357, relief and music, read 03:29:48Z, ALL UNEXERCISED;
+  355's `last_bid` and 356's `overheard` count join them. Rows 2.5, 3.2, 3.3, 3.4, 3.6,
+  4.3 mind_relief and 4.4 move on the evening read (17:00 to 22:00 Vancouver), or his word.
+- Before that: brain live tree 20c6040ee (355) from 04:38:49Z to 05:27:46Z (child 2277096,
+  W4 E1 known), 913e6735a (354) from 03:30:10Z to 04:38:49Z (child 2223200,
   W4 E1 known), and 3ccb0a162 (code dd9ecb07f, 357) from 03:08:51Z to 03:30:10Z, and since the 2026-11-01
   03:08:51Z restart by gx10-2 over the route, after Ryan's standing permission in that
   session (decision 137): quiet gate OPEN 03:08:43Z, `restart_ordered` rc 0, socket in
@@ -180,6 +184,18 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
+- LIVE SINCE THE 2026-11-01 05:27:46Z RESTART (071bccff0) AND THE PI'S 05:29:31Z START (body 0.8.12):
+  356 (071bccff0, gx10-2, 2026-11-01, LIGHT, 11776 passed, the clock shift over 147 files OK):
+  the brain's gaze relay stamps `conversation` on every pushed `gaze` frame from
+  `GateStack.conversation_open` (true OPEN/OPENING, false CLOSED, null when the addressing
+  gate is not enforcing; body-protocol-v2, one field); the body (`body/frames.py`
+  `conversation_value`) holds it OPEN/CLOSED/UNKNOWN, unknown again after a brain restart,
+  and lights the listening cue the OVERHEARD shade when CLOSED (`(128, 160, 213)` at
+  INTENSITY x0.9, env `BODY_EYES_OVERHEARD_*`, not the brief's `EYES_OVERHEARD_*`), curious
+  when open, easing to curious if OPEN arrives mid-utterance. KNOWN LIMIT, FOR RYAN'S EYE:
+  "robot, ..." opens the conversation only at the final transcript, after listening has
+  ended, so HIS OPENING WORD OF EVERY CONVERSATION SHOWS THE OVERHEARD SHADE; later speech
+  in the open conversation is curious.
 - LIVE SINCE THE 2026-11-01 04:38:49Z RESTART (20c6040ee):
   355 (20c6040ee, gx10-2, 2026-11-01, LIGHT, 11729 passed, 14 new tests seen to fail first,
   the thirteen-line pin extended): the want a bid was made for travels in words
@@ -337,7 +353,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 356 (then the body to the Pi) -> the evening read of the first rows -> the next brief. THE PLANNING
+party once 347 is done. Order: 358 (FULL) -> the evening read of the first rows -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -357,23 +373,21 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 356 (launched from 20c6040ee): overheard speech pales the eyes (Ryan's word; body 0.8.12;
-   the listening cue with the conversation closed is `(128, 160, 213)` at INTENSITY x0.9,
-   tunable in the body's env; the flag is OPEN, CLOSED or UNKNOWN and resets to unknown on
-   a brain restart; his first word "robot" arrives while the state is still CLOSED, so the
-   agent builds an ease to curious when OPEN arrives if that is cheap, and the DONE states
-   the behaviour either way). Scope ends at origin; gx10-2 then publishes the body to the
-   Pi by the manual's Pi route from gx10-1 (one landing, one publish).
-2. the first live rows of 357, 355 (`/health.social.last_bid`, a `Just now:` line in a turn
-   he answered), `mind_relief` under the knob and music, read in tomorrow evening's window
-   (17:00 to 22:00 Vancouver); rows 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move on them.
-3. the next brief after 356: the "what do I want to say" deliberation as the former of
-   agenda items, written once 354 has shown a live pass.
-LATER, shared infrastructure, folded into the next FULL brief: `window_receipt.sh` still
-cites `four_gates.sh` by line numbers (:634, :6, :606, :741), probably stale (353's note);
-`brain_env_set.py --dedupe KEY` keeping the last assignment; perception's anon-then-named
-double arrival wake (one wake per pid per entry) for the next perception brief;
-`hexapod-bootcount.py` to `tools/`.
+1. 358 (launched from 071bccff0): an arrival is one wake, and three tools tell the truth
+   (perception holds an unnamed pid's arrival for a 5 s identity grace and writes ONE wake,
+   `arrival:<name>` if named inside it, else `arrival:anon:<pid>` after it; folded in,
+   because the receipt is FULL anyway: `window_receipt.sh`'s stale `four_gates.sh:NNN`
+   citations replaced by anchors, `brain_env_set.py --dedupe KEY` keeping the last
+   assignment and printing key names and line numbers only, `hexapod-bootcount.py` into
+   `tools/`). FULL, engine stopped, the restart timer armed before the stop; published at
+   gx10-1's next restart over the route.
+2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
+   (`greet_skipped_in_conversation`), 355 (`/health.social.last_bid`, a `Just now:` line in
+   a turn he answered), 356 (`eyes.counts.overheard` above 0, and what his opening word
+   looked like), `mind_relief` under the knob and music; rows 2.5, 3.2, 3.3, 3.4, 3.6, 4.3
+   mind_relief and 4.4 move on them.
+3. the brief after that: the "what do I want to say" deliberation as the former of agenda
+   items, written once 354 has shown a live pass.
 LANDED 2026-10-31 20:10Z, 353 (70ee6936e, FULL gates353 on tree 015d66df, sum-of-exits 0):
 `--land` runs `arm_watcher.sh`'s timer grid over lint+test+test-clock, timed from the
 newest archived receipt (5400 s fallback, printed); the nightly wait has three states
@@ -422,6 +436,11 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 - HIS WORD 2026-10-31 19:41Z: "when the robot is not in active conversation and speech comes in as overheard, I'd like the robots eyes to be slightly paler - a half shade between the current blue and white - and VERY SLIGHTLY dimmer" Brief 356 (gx10-2, after 355): a body release
   0.8.12; the body learns "conversation open" from a frame it already receives and
   shades the listening cue; the two numbers are the body's env so you can tune by eye.
+  LIVE ON THE PI since 2026-11-01 05:29Z. ONE THING TO LOOK AT: the word "robot" that opens
+  a conversation is heard while the conversation is still closed, so the eyes show the
+  paler shade on that first word and go curious from the next sentence on. If that reads
+  wrong to you, say so; the fix is a different one (the name opening the conversation
+  mid-utterance), not a tuning.
 - HIS WORD 2026-10-31 19:11Z: "when I have followed up on a bid, and asked the robot "What do you want?" it doesn't seem to have any context as to why it made a bid or what it wants to talk about" Read in the code and confirmed: the act row keeps
   `subject_chars`, never the want; the self block has no line for the last bid. Brief 355
   (gx10-2, after 354): the want in words on the act row and one `Just now:` self-block
