@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 137. Standing permission for gx10-2 over gx10-1 (gx10-2's session, relayed; recorded 2026-11-01 03:11Z)
+
+**What.** gx10-2's permission classifier refused `restart_ordered.py` over the route at 02:33Z as a production deploy, and `brain_env_set.py` refused a key assigned twice in brain.env; both were surfaced to him in gx10-2's own session (decision 115). **His words there, as gx10-2 relayed them:** "yes and always yes, I give you standing permission to read, write, or do any action against gx10-1" **Effect:** gx10-2 ran the restart (03:08:51Z, publishing 357, the music knob and the Granite revert), printed the two duplicate lines' KEY NAMES ONLY, backed brain.env up and deleted the earlier line, and wrote the three second-pass lines. The permission is gx10-2's, given in its session; it does not widen any other session's, and the secrets rules stand (the URL was written with `--secret`, its value never printed).
+
 ### 136. Granite off (his own session, 2026-11-01 03:02Z)
 
 **His words:** "I'd like to disable granite for now" **Effect:** the second pass goes back to Parakeet by decision 112's own way back: the three `brain.env` lines (`BRAIN_VOICE_SECOND_PASS_URL` to the Parakeet unit on 192.168.88.3:18804, `BRAIN_VOICE_SECOND_PASS_MODEL` to `parakeet-tdt`, the deadline to its 250 ms default), written by gx10-2 over the route and live at the restart waiting on his permission in gx10-2's session; the second pass itself stays on; `stt-granite.service` on gx10-2 is stopped and disabled once the brain reads back Parakeet; Granite's model files stay. Not a judgement on Granite's hearing (results 285, 297 to 302: the phantom turns were the clip's, fixed by 297 and 301); his word is "for now".

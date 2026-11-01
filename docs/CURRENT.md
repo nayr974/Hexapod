@@ -7,15 +7,26 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-10-31 17:58Z)
+## The robot (2026-11-01 03:11Z)
 
-- gx10-1 (Etc/UTC): THE RUNNING BRAIN IS STILL THE 17:54:09Z CHILD ON 9dace2ef1 while the
-  live tree is PULLED AHEAD to dd9ecb07f (357; clean, ff-only, 02:33Z): gx10-2's restart
-  over the route was DENIED by its own permission classifier (`restart_ordered.py` read as
-  a Production Deploy; the 17:54Z restart through the same route was not). Decision 115:
-  a worker's refusal is answered by Ryan in THAT session, never relayed or routed around;
-  surfaced to him 2026-11-01 02:34Z. Until he allows it, 357 and the music knob are not live.
-- Before that: brain live tree 9dace2ef1 since the 2026-10-31 17:54:09Z restart,
+- gx10-1 (Etc/UTC): brain live tree 3ccb0a162 (code dd9ecb07f, 357) since the 2026-11-01
+  03:08:51Z restart by gx10-2 over the route, after Ryan's standing permission in that
+  session (decision 137): quiet gate OPEN 03:08:43Z, `restart_ordered` rc 0, socket in
+  1.157 s, perception up 03:08:54Z. Child 2168950. First minute WARNING 5, ERROR 1, all
+  known (the outgoing child's 3 s shutdown line; `mind_propose`, two gaze-stale lines,
+  `engine_boot` not at boot, seq-went-backwards: the perception-restart family). Read
+  from the child's environ, one name at a time: `BRAIN_MIND_ACTIVITIES_MUSIC=1` (MUSIC IS
+  ON, decision 135), `BRAIN_VOICE_SECOND_PASS_MODEL=parakeet-tdt`, `..._DEADLINE_MS=250`,
+  `..._URL=http://192.168.88.3:18804/v1/audio/transcriptions` (decision 136: Granite out
+  of the live path). brain.env: the duplicate URL line 413 deleted by gx10-2 under his
+  permission (key names only were printed; backup `brain.env.bak-20261101T0308Z`, 600;
+  458 was the effective line, so live behaviour did not change by the delete; 462 to 461
+  lines). `stt-granite.service` on gx10-2 stopped and disabled (a linked unit; the way
+  back is `systemctl --user link deploy/gx10-2/stt-granite.service` then `enable --now`);
+  model files untouched. 357 is LIVE; rows 3.2, 3.3, 4.3 mind_relief and 4.4 move on the
+  first live rows (gx10-2 reads them when 354 lands).
+- Before that: brain live tree 9dace2ef1 from the 2026-10-31 17:54:09Z restart to 03:08:51Z,
+  and 9dace2ef1 since the 2026-10-31 17:54:09Z restart,
   THE FIRST DONE BY gx10-2 OVER THE ROUTE (decision 134; quiet gate open on all five
   clauses at 17:53:52Z; `restart_ordered` rc 0; store socket up in 1.271 s; perception
   up 17:54:11Z). Child 1617147, bound to 192.168.88.1, 10.0.0.44 and 127.0.0.1 only.
@@ -158,8 +169,7 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
-- ON ORIGIN, NOT IN FORCE until the restart gx10-2 was told to run at 2026-11-01 02:33Z (one
-  restart per landing stands; my earlier order line read as a batch and was wrong):
+- LIVE SINCE THE 2026-11-01 03:08:51Z RESTART (3ccb0a162):
   357 (dd9ecb07f, gx10-2, 2026-10-31, LIGHT, 11700 passed): an arrival wake is consumed
   and not spoken when a conversation is open or opening with anyone or any voice turn
   was admitted within `BRAIN_PRESENCE_GREET_GRACE_S` 30 s (`app._addressing_in_conversation`
@@ -267,7 +277,8 @@ on Ryan's word (tokens).
   service-side one); with `chunk_size` spent the speech lag's remaining lever
   is the first-clause floor, decision 116.
 - gx10-2 (America/Vancouver): decision service, STT (Nemotron streaming :18801,
-  Parakeet :18804 still up), Granite `stt-granite.service` :18806 keyed, TTS.
+  Parakeet :18804 the live second pass again), Granite's unit OFF since 2026-11-01 03:1xZ
+  (decision 136; linked unit removed, model files kept), TTS.
   No live store; its units are symlinks into `deploy/gx10-2/`.
 - The Pi (BST): body 0.8.10, camera 200; the way back is the app route then
   gx10-1's one root command (275).
@@ -311,11 +322,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. the restart publishing 357 and the music knob: DENIED by gx10-2's classifier, Ryan's to
-   allow in that session (told 2026-11-01 02:33Z; its step line and the
-   knob's readback are the DONE owed; rows 3.2, 3.3, 4.3 mind_relief and 4.4 move on the
-   first live rows). The same restart publishes decision 136: the second pass back on
-   Parakeet (the three env lines), read back from the child; then Granite's unit off.
+1. the first live rows of 357 (a skipped greeting), `mind_relief` and music under the knob,
+   read when 354 lands; rows 3.2, 3.3, 4.3 mind_relief and 4.4 move on them.
 2. 354 (launched from dd9ecb07f): restlessness has more than one relief (decision 135: the deliberation runs whatever
    the music knob says; choices research, curiosity, remember, music, a conversation BID
    through the agenda, make something, watch, doze, nothing; each on a doer that exists).
@@ -385,8 +393,8 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   (`BRAIN_MIND_ACTIVITIES_MUSIC=0`; it had started music 9 times in 75 minutes tonight). The fixes are
   343, 344 and 351, ALL LIVE since the 17:54:09Z restart. Then your word 2026-10-31 01:28Z (decision 132): "yes, I want it to be something it reaches for not a rule. I want it to deliverate on what might relieve it's own restlesness and choose music, and then pick the music to play" Brief 344 (gx10-2, after 343): music rides
   restlessness and a Tier B deliberation chooses it and what to play. 343, 344 and 351 ARE LIVE and the churn has not reappeared (18:30Z read). MUSIC KNOB WRITTEN, NOT LIVE (gx10-2 over the route; his word to it "Write it, restart later"): `BRAIN_MIND_ACTIVITIES_MUSIC=1` in brain.env (replaced 1, present once, read back from disk), inert until the next restart; the running child has music OFF. DECISION 135 ANSWERED 2026-10-31 18:54Z:
-  "let's turn it back on. Music should be one option to resolve its restlessness ...": the knob goes
-  back on by gx10-2 over the route (its DONE names the readback); brief 354 widens the deliberation
+  "let's turn it back on. Music should be one option to resolve its restlessness ...": the knob IS ON
+  since the 03:08:51Z restart (read back from the child); brief 354 widens the deliberation
   (research, curiosity, remember, music, a conversation bid, make something, watch, doze, nothing)
   and runs it whatever the knob.
 - DECISION 133 (2026-10-31 01:49Z): the token follow-up. 10-30 on all three sessions:
