@@ -9,7 +9,13 @@ on Ryan's word (tokens).
 
 ## The robot (2026-10-31 17:58Z)
 
-- gx10-1 (Etc/UTC): brain live tree 9dace2ef1 since the 2026-10-31 17:54:09Z restart,
+- gx10-1 (Etc/UTC): THE RUNNING BRAIN IS STILL THE 17:54:09Z CHILD ON 9dace2ef1 while the
+  live tree is PULLED AHEAD to dd9ecb07f (357; clean, ff-only, 02:33Z): gx10-2's restart
+  over the route was DENIED by its own permission classifier (`restart_ordered.py` read as
+  a Production Deploy; the 17:54Z restart through the same route was not). Decision 115:
+  a worker's refusal is answered by Ryan in THAT session, never relayed or routed around;
+  surfaced to him 2026-11-01 02:34Z. Until he allows it, 357 and the music knob are not live.
+- Before that: brain live tree 9dace2ef1 since the 2026-10-31 17:54:09Z restart,
   THE FIRST DONE BY gx10-2 OVER THE ROUTE (decision 134; quiet gate open on all five
   clauses at 17:53:52Z; `restart_ordered` rc 0; store socket up in 1.271 s; perception
   up 17:54:11Z). Child 1617147, bound to 192.168.88.1, 10.0.0.44 and 127.0.0.1 only.
@@ -305,7 +311,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. the restart publishing 357 and the music knob (told 2026-11-01 02:33Z; its step line and the
+1. the restart publishing 357 and the music knob: DENIED by gx10-2's classifier, Ryan's to
+   allow in that session (told 2026-11-01 02:33Z; its step line and the
    knob's readback are the DONE owed; rows 3.2, 3.3, 4.3 mind_relief and 4.4 move on the
    first live rows).
 2. 354 (launched from dd9ecb07f): restlessness has more than one relief (decision 135: the deliberation runs whatever
