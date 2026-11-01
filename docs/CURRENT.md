@@ -7,6 +7,14 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
+## PAUSED FOR THE WEEK (decision 139, 2026-11-01 19:56Z)
+
+Ryan: "no, after that let's shut down. We wasted almost all of this weeks token usage on the inefficient dev process, but since switching to just GX10-2 it has been very reasonable. We'll be able to do more next week." The week ends after 360 lands and is published and the evening read is
+reported. gx10-2 pushes everything, leaves no detached unit or timer that would act on a
+reboot beyond the robot's own `Restart=always` units, and stops. Nothing new is briefed until
+next week. Next week opens with the evening read's findings (the audit rows that moved), his
+morning questions below, and the queue items 2 and 3 under gx10-2.
+
 ## The robot (2026-11-01 19:40Z)
 
 - gx10-1 (Etc/UTC): brain live tree 3a0f987ad (359) since the 2026-11-01 19:37:33Z restart by

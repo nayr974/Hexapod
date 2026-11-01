@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 139. Shut down for the week after 360 and the evening read (his own session, 2026-11-01 19:56Z)
+
+**What.** Asked what is queued after 360, he was shown the evening read, the agenda-former brief and the open findings. **His words:** "no, after that let's shut down. We wasted almost all of this weeks token usage on the inefficient dev process, but since switching to just GX10-2 it has been very reasonable. We'll be able to do more next week." **Effect:** gx10-2 lands and publishes 360, does the evening read, pushes everything, and stops; no new brief this week. The one-developer-session process (decision 134) is confirmed as the way to work: it kept the week's remaining budget reasonable.
+
 ### 138. What may open the gate (his own session, 2026-11-01 19:04Z)
 
 **What.** The console at 18:58:29Z showed a speaker_1 line held overheard, then at 19:01:57Z a line labelled Ryan ("I love you. I need you. I need it. I love you.") admitted, with no arrival and no name in it. **His words:** "when the diarizer switches form speaker_1 to Ryan it opens the gate, this is undesired. if no new person is detected (no greeting fired) and speech doesn't include Reachy or Ryan, it shouldn't open the gate" **Effect:** the rule of record for the addressing gate: a voice's label changing to a named person is not an opener; with no arrival wake and no name token, speech stays overheard. gx10-2's read: the robot's own wordless glance at 19:00:53Z opened the reply window (reason `remark`, who NULL) and his line 63.5 s later was admitted as the `reply`; no label switch. Brief 359 is amended to his rule: a wordless bid opens no window; an opening with no `who` admits nobody; the binder is left alone.
