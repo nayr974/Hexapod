@@ -712,14 +712,15 @@ def test_a_real_departure_still_greets_exactly_once_on_his_return():
 
     stage.pending_wakes.clear()
     _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
-    # TASK 210: ONE SPEECH ACT. His return now mints a silent
-    # `arrival:anon:<pid>` at the mint -- the robot opens its eyes a beat
-    # before it knows who walked in -- and then the greeting when the gallery
-    # names him. The greeting is what this test is about and it is unchanged;
-    # the silent wake is PINNED below rather than filtered away.
+    # TASK 210: ONE SPEECH ACT. TASK 358: AND ONE WAKE. His return used to
+    # mint a silent `arrival:anon:<pid>` at the mint and then the greeting
+    # when the gallery named him, the same pid twice (the live store, 2026-10-31
+    # 22:53Z and 2026-11-01 01:15Z). The unnamed arrival is now held for the
+    # identity grace and the naming inside it takes it over, so the greeting is
+    # the only wake. PINNED as zero rather than filtered away.
     assert [w["kind"] for w in speaking(stage.pending_wakes)] == ["arrival:Ryan"]
-    assert len(silent(stage.pending_wakes)) == 1, (
-        "the arrival wake that ends sleep before he is named")
+    assert len(silent(stage.pending_wakes)) == 0, (
+        "a silent arrival for a pid the grace saw named")
     one_arrival_per_pid(stage.pending_wakes)
 
     # and not twice for one return -- neither the greeting nor the wake

@@ -80,6 +80,12 @@ def arrive(store, *, name: str | None = "Ryan", pid: str = "7") -> dict[str, Any
         entity = PersonEntity(key=f"anon:{pid}", track_id="t1", first_seen=mono,
                               last_seen=mono, pid=pid)
     model._maybe_arrival_wake(entity, mono)
+    if not name:
+        # TASK 358: an unnamed arrival is HELD for the identity grace and
+        # written when it lapses with the person still in view.
+        model.entities[entity.key] = entity
+        entity.last_seen = mono + model.arrival_id_grace_s
+        model._resolve_held_arrivals(mono + model.arrival_id_grace_s)
     (wake,) = model.wakes
     room_mod.LedgerWakeSink(Sink(store)).deliver(wake)
     (row,) = store.query("ledger", where={"source": "perception"},

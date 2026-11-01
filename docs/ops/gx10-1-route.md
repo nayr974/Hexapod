@@ -20,14 +20,14 @@ The tool restarts the brain, waits for a store server that **takes a call** on `
 ## 2. The boot's first-minute WARNING and ERROR counts
 Bound on the **parsed leading timestamp**. Never a grep, never a line offset: `awk '$0 >= "2026-10-31 01:14:56"'` orders uvicorn's untimestamped lines (`ERROR:    Cancel …`) against a date, and that instrument has produced artefacts here.
 ```
-python3 /home/ryan/.local/bin/hexapod-bootcount.py "2026-10-31T01:14:56Z"
+python3 /home/ryan/Repos/Hexapod/tools/hexapod-bootcount.py "2026-10-31T01:14:56Z"
 ```
 It takes one or more ISO boot stamps; each window is `[stamp, +60 s)`, and a line with no stamp of its own inherits the last parsed one — which is what keeps uvicorn's two-line shutdown pair in the same window as the logger line beside it.
 - **Trap — the stamp must be UTC-qualified.** `"2026-10-31 01:14:56"` raises `TypeError: can't compare offset-naive and offset-aware datetimes` (**measured here**, both forms run).
 - **Trap — the OUTGOING child's shutdown lands inside the NEW boot's window, and it is THREE ERROR lines, not one.** The last three restarts each read `WARNING 5 ERROR 3` (**measured here**, 2026-10-30T22:17:46Z, 2026-10-31T01:14:51Z, 2026-10-31T03:14:38Z). One event, three lines, all from the dying child: uvicorn's `Cancel 1 running task(s)`, an `Exception in ASGI application` terminating in `CancelledError: Task cancelled, timeout graceful shutdown exceeded` with no frame of ours, and our `shutdown did not finish inside its 3.0 s budget`. Name the lines and their PID, never the count: the count moves with whether a connection was still open at the stop.
   - **The bound on that reading, and it is what keeps it honest.** The three restarts above were characterised; the other ten in the log were not. `brain.log` holds **13** `shutdown did not finish` lines against only **3** `Exception in ASGI application` lines, so the triple is NOT universal across the log — most of those thirteen stops closed with no connection open and produced fewer lines. This is why the rule is to name the lines and their PID: that form holds whether the stop produced one line or three, and a count does not.
   - **Not a finding — `mind: mind_propose is not registered either`, at every boot.** It is brief 173's detector working as built (`loop.py:1832` documents it): `mind_propose` is armed only by an `act` verdict in `tick_appraise`, and `superseded_jobs()` removes `mind_appraise` under `BRAIN_SOCIAL_MOMENT=1`. The orphan is the knob's design and the WARNING is the instrument announcing it.
-- **It is an INSTRUMENT, not a landing.** Installed at the path above (`sha256:f875d1fb7e27`) and **not on origin**: a new `tools/` file is a code path, so `union_check` answers exit 3 and it cannot ride a docs push. Land it under `tools/` when a code span with a receipt is open.
+- **The source is the repo's `tools/hexapod-bootcount.py`** (landed by brief 358, with a test on a fixed log fixture). The copy at `/home/ryan/.local/bin/hexapod-bootcount.py` (`sha256:f875d1fb7e27`) stays in place, never deleted; the repo copy refuses a stamp that is not UTC-qualified with exit 2 instead of the `TypeError`.
 ## 3. The quiet gate
 Run it **bare**, capture `$?`, branch on that. Never inside a pipeline: `gate | grep && restart` tests `grep`, and it has defeated a real SHUT.
 ```

@@ -999,17 +999,18 @@ if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ]; then
   #: that could drift apart from the stop is how a future FULL run loses the
   #: half that was bound to it.
   #:
-  #: **AND THE CEILING TRAVELS WITH IT.** `four_gates.sh:634` refuses an outage
-  #: with no `--window-minutes` and exits 2 BEFORE gate 1, while the stop
+  #: **AND THE CEILING TRAVELS WITH IT.** `four_gates.sh` refuses an outage
+  #: with no `--window-minutes` ("was declared with no --window-minutes") and exits 2 BEFORE gate 1, while the stop
   #: happens below and the gates are called after -- so a declaration added
   #: alone would turn "FULL with no grid flags" into an engine stopped for a run
   #: that publishes nothing, which is the outage-for-zero-gates shape 193 step 6
   #: removed from the LIGHT path. The ceiling is not invented here: `$GUARD_MIN`
   #: is the caller's own third positional, the one the restore timer is armed
-  #: at, and `four_gates.sh:6` calls `--window-minutes` "the caller's own
+  #: at, and `four_gates.sh`'s usage header calls `--window-minutes` "the caller's own
   #: ceiling". One quantity, one writer.
   #:
-  #: NEITHER IS ADDED TWICE: `four_gates.sh:606` APPENDS to a comma list, so a
+  #: NEITHER IS ADDED TWICE: `four_gates.sh`'s `--engine-outage)` case
+  #: (`OUTAGES="${OUTAGES:+$OUTAGES,}$1"`) APPENDS to a comma list, so a
   #: second declaration would publish `outage tier-a,tier-a` in the header. The
   #: `=` forms count as present on purpose -- they are not a spelling this
   #: wrapper accepts either, and the gates' own "unknown flag" refusal is the
@@ -1024,7 +1025,7 @@ if [ "$MODE" = FULL ] && [ "$ENGINE_HERE" = yes ]; then
   if [ "$_has_window" = 0 ]; then
     GRID_ARGS+=(--window-minutes "$GUARD_MIN")
     log "  FULL: added --window-minutes $GUARD_MIN to the forwarded arguments -- the"
-    log "  gates refuse a declared outage with no ceiling (four_gates.sh:634), and this"
+    log "  gates refuse a declared outage with no ceiling (four_gates.sh: \"declared with no --window-minutes\"), and this"
     log "  is the guard ceiling this run arms its restore timer at."
   fi
   if [ "$_has_outage" = 0 ]; then
@@ -1257,7 +1258,8 @@ if [ -f "$R" ]; then
   #: `[ -f "$R" ]` establishes that a receipt EXISTS in the output directory, and
   #: nothing anywhere -- not here, not in the gate call, not in the argv -- ever
   #: established THAT THIS RUN WROTE IT. On `four_gates.sh` exit 93, the refusal
-  #: when the output directory already holds artefacts (`tools/four_gates.sh:741`),
+  #: when the output directory already holds artefacts (`tools/four_gates.sh`'s
+  #: "REFUSING: the output directory ... ALREADY HOLDS"),
   #: the refusal fires BEFORE `mkdir -p` and before any gate writes, so this run
   #: produces no receipt at all -- and the leftover `receipt.txt` IS PRECISELY
   #: WHAT MADE THE REFUSAL FIRE. `[ -f "$R" ]` was then true BECAUSE OF the

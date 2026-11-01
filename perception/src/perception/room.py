@@ -1368,7 +1368,11 @@ class RoomStage:
     def _drain_wakes(self, wall: float) -> None:
         for wake in self.persons.take_wakes():
             self.counters.wakes += 1
-            row = {**wake, "at_ts": _iso(wall)}
+            # TASK 358: a wake held for the identity grace carries `held_s`,
+            # and its `at_ts` is the ENTRY's wall instant, not the write's.
+            held_s = wake.get("held_s")
+            at_wall = wall - float(held_s) if isinstance(held_s, (int, float)) else wall
+            row = {**wake, "at_ts": _iso(at_wall)}
             if self.wakes is None:
                 log.warning("perception.room: wake %r dropped, no sink", row.get("kind"))
                 continue

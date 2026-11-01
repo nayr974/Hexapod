@@ -37,6 +37,7 @@ import contextlib
 import datetime as _dt
 import logging
 import math
+import os
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
@@ -202,6 +203,50 @@ PERSON_ENTER_REFRACTORY_S = 600.0
 #: ago** -- "Greet a known person who reappears after this much absence".
 #: CARRY.
 REGREET_AFTER_SECONDS = 300.0
+
+#: TASK 358: THE IDENTITY GRACE ON AN UNNAMED ARRIVAL. On 2026-10-31 at
+#: 22:53Z and 2026-11-01 at 01:15Z the live store held `arrival:anon:450ed9`
+#: and then `arrival:Ryan` for the SAME pid, 3.9 s and 1.9 s apart: the pid is
+#: minted about a second before the gallery's strict entry names him, so one
+#: entry was two wakes and the first was refused by the brain as an unknown
+#: kind. An arrival whose subject is not yet a name is therefore HELD for this
+#: long rather than written (`PeopleModel._resolve_held_arrivals`):
+#:
+#:   * NAMED inside the grace -> the held row is dropped and the named rule
+#:     (`arrival:<name>`, its 300 s clause and the reappear branch) decides,
+#:     with the ENTRY's own instant on the row (`at`, `away_s`, `observed_s`
+#:     taken then; `held_s` says how long it waited, and `room.py` stamps
+#:     `at_ts` back to the entry by it);
+#:   * LAPSED unnamed and still in view -> ONE `arrival:anon:<pid>`, written
+#:     when the grace ends, carrying the entry's instant the same way;
+#:   * GONE (the row left, merged away, or out of view past rules 1's 4 s
+#:     in-view grace before the lapse) -> NO wake: nobody is there to wake for.
+#:
+#: 5 s is the observed 3.9 s gap with room. `PERCEPTION_ARRIVAL_ID_GRACE_S`
+#: overrides it; a value that is not a finite number >= 0 falls back to the
+#: default with ONE warning. 0 is legal and reproduces the pre-358 timing
+#: (the hold resolves on the tick it was taken).
+ARRIVAL_ID_GRACE_ENV = "PERCEPTION_ARRIVAL_ID_GRACE_S"
+ARRIVAL_ID_GRACE_S_DEFAULT = 5.0
+
+
+def arrival_id_grace_s(env: Any = None) -> float:
+    """The identity grace, from the environment (task 358)."""
+    env = os.environ if env is None else env
+    raw = env.get(ARRIVAL_ID_GRACE_ENV)
+    if raw is None or str(raw).strip() == "":
+        return ARRIVAL_ID_GRACE_S_DEFAULT
+    try:
+        value = float(str(raw).strip())
+    except ValueError:
+        value = float("nan")
+    if not math.isfinite(value) or value < 0:
+        log.warning("perception.people: %s=%r is not a number of seconds >= 0; "
+                    "using the default %.1f s", ARRIVAL_ID_GRACE_ENV, raw,
+                    ARRIVAL_ID_GRACE_S_DEFAULT)
+        return ARRIVAL_ID_GRACE_S_DEFAULT
+    return value
+
 
 #: rules 7, "Event queue cap" (`room_model.py:1387-1391`): 500, drop oldest,
 #: "a stalled consumer can't grow this unbounded". CARRY.
@@ -830,6 +875,17 @@ class PeopleModel:
         #: contradict that, and it is published on the wake as `observed_s`.
         self.watching_since: float | None = None
         self.wakes: list[dict[str, Any]] = []
+        #: TASK 358: unnamed arrivals waiting out the identity grace, keyed by
+        #: the ENTITY object's id (a rekey keeps the object, so a pid that
+        #: moves `anon:A -> anon:B` or climbs to `id:` inside the grace is the
+        #: same hold). Value: (entity, the wake as decided at entry, entry
+        #: instant). See `ARRIVAL_ID_GRACE_S_DEFAULT` for the three outcomes.
+        self.arrival_id_grace_s = arrival_id_grace_s()
+        self._held_arrivals: dict[int, tuple[PersonEntity, dict[str, Any], float]] = {}
+        #: the three outcomes, counted (process-life).
+        self.arrival_holds_named = 0
+        self.arrival_holds_lapsed = 0
+        self.arrival_holds_gone = 0
         #: Task 35 Part B.1: sightings dropped because the track had not
         #: cleared the mint floor -- since Part C's correction, eight
         #: DETECTIONS within five seconds. The number the results quote to
@@ -1049,6 +1105,9 @@ class PeopleModel:
             self._maybe_enter(entity, now, emitted, prior_seen)
         for entity in list(self.entities.values()):
             self._maybe_leave(entity, now, emitted)
+
+        # 4. TASK 358: the held unnamed arrivals -- named, lapsed or gone.
+        self._resolve_held_arrivals(now)
 
         self.events.extend(emitted)
         return emitted
@@ -1649,6 +1708,18 @@ class PeopleModel:
         #: asks this question again through `_rekeyed`, one rung later.
         if not name and entity.key.startswith(TRACK_RUNG):
             return
+        #: TASK 358: one wake per entry. An unnamed subject already held is
+        #: not held twice (a lateral `anon:A -> anon:B` rekey inside the grace
+        #: is the same person); a NAMED subject takes over its own hold, and
+        #: the wake it decides carries the ENTRY's instant, not the naming's.
+        held = None
+        if name:
+            held = self._held_arrivals.pop(id(entity), None)
+            if held is not None:
+                self.arrival_holds_named += 1
+        elif id(entity) in self._held_arrivals:
+            return
+        at = now if held is None else held[2]
         subject = name or entity.key
         if prior_seen is not None and subject in prior_seen:
             last = prior_seen[subject]        # as it stood BEFORE this tick
@@ -1656,15 +1727,15 @@ class PeopleModel:
             last = self.identity_last_seen.get(subject)
         else:
             last = self.key_last_seen.get(subject)
-        if last is not None and (now - last) < REGREET_AFTER_SECONDS:
+        if last is not None and (at - last) < REGREET_AFTER_SECONDS:
             return
-        self.wakes.append({
+        wake = {
             # The kind NAMES THE SUBJECT: a name for someone we can greet, the
             # roster key for someone we cannot. `presence.vocabulary` reads the
             # difference and refuses to speak for the second -- deliberately,
             # and recorded as wake-only rather than as an unknown kind.
             "kind": f"arrival:{subject}",
-            "at": now, "identity": entity.identity, "key": entity.key,
+            "at": at, "identity": entity.identity, "key": entity.key,
             #: TASK 210: the LATCH'S subject. `PeopleModel` does not hold the
             #: ledger -- `PersonsStage` holds both -- so the per-person latch
             #: is applied where the wake is drained and this is the field it
@@ -1673,7 +1744,7 @@ class PeopleModel:
             #: keeps an unnamed one from reaching this line).
             "pid": entity.pid,
             "named": bool(name),
-            "away_s": None if last is None else round(now - last, 3),
+            "away_s": None if last is None else round(at - last, 3),
             #: TASK 219 STEP 4(c): HOW LONG THIS PROCESS HAS BEEN WATCHING, in
             #: the same clock and at the same instant as `away_s` above, so the
             #: two are comparable without anybody crossing a clock boundary.
@@ -1692,8 +1763,51 @@ class PeopleModel:
             #: to price a greeting afterwards -- a gap flag would say a wake was
             #: unobservable and not by how much.
             "observed_s": (None if self.watching_since is None
-                           else round(now - self.watching_since, 3)),
-        })
+                           else round(at - self.watching_since, 3)),
+        }
+        if held is not None:
+            wake["held_s"] = round(now - at, 3)
+        if not name:
+            # TASK 358: not written yet. `_resolve_held_arrivals` writes it at
+            # the end of the grace, or drops it if he is named or gone first.
+            self._held_arrivals[id(entity)] = (entity, wake, now)
+            return
+        self.wakes.append(wake)
+
+    def _resolve_held_arrivals(self, now: float) -> None:
+        """TASK 358: settle each held unnamed arrival, once.
+
+        Run at the END of `tick()`, after the enter and leave passes, so a
+        naming in this tick's sighting loop has already reached
+        `_maybe_arrival_wake` through `_rekeyed` and popped its own hold. What
+        is left here is one of:
+
+          * NAMED by a path that did not ask the arrival question (the reappear
+            branch of `_rekeyed`): dropped -- the named rule answered "no wake".
+          * GONE: the row is no longer in the room model (left, or folded into
+            another row) or is out of view: dropped, no wake.
+          * LAPSED: the grace has run out on an unnamed row still in view: the
+            ONE `arrival:<key>` wake, keyed and pidded as the row is NOW (a
+            lateral re-mint inside the grace moved it), with the entry's
+            instant and `held_s`.
+        """
+        for hid, (entity, wake, entry_at) in list(self._held_arrivals.items()):
+            if (entity.identity or entity.was_known_as
+                    or key_rung(entity.key) == _RUNGS["id:"]):
+                del self._held_arrivals[hid]
+                self.arrival_holds_named += 1
+                continue
+            if self.entities.get(entity.key) is not entity or not entity.in_view(now):
+                del self._held_arrivals[hid]
+                self.arrival_holds_gone += 1
+                continue
+            if (now - entry_at) < self.arrival_id_grace_s:
+                continue
+            del self._held_arrivals[hid]
+            self.arrival_holds_lapsed += 1
+            self.wakes.append({**wake, "kind": f"arrival:{entity.key}",
+                               "key": entity.key, "pid": entity.pid,
+                               "held_s": round(now - entry_at, 3)})
 
     # ---- views -----------------------------------------------------------
 

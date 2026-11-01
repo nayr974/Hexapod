@@ -58,6 +58,16 @@ every clause of it is armed in `tests/test_brain_env_set.py`:
 
 Usage:
     tools/brain_env_set.py KEY VALUE [--secret] [--path FILE] [--dry-run]
+    tools/brain_env_set.py --dedupe KEY [--path FILE] [--dry-run]
+
+**`--dedupe KEY` (task 358)** is the way out of the one refusal above that sent
+the caller back to a hand edit: a key assigned more than once. It keeps the
+LAST assignment -- the one `systemd`'s `EnvironmentFile=` parser honours, so the
+running behaviour does not change -- removes the earlier ones, and first writes
+a timestamped backup of the whole file beside it (`<name>.<UTC stamp>.bak`, the
+file's own mode, never overwriting one). It prints LINE NUMBERS AND THE KEY'S
+NAME ONLY, never a value, secret-shaped or not. A key assigned once or not at
+all is not a duplicate: exit 2, nothing written.
 
 Exit codes, each its own event because a caller that cannot tell them apart
 retries with the same argv:
@@ -72,6 +82,10 @@ retries with the same argv:
     4  the write itself failed, or the file did not read back as asked. The
        original file is intact: `os.replace` is the only step that can change
        it, and it is the last one.
+
+    Under `--dedupe`: 0 deduped (or would be, under --dry-run); 2 the key is
+    assigned once or not at all, nothing written; 3 refused as above; 4 the
+    backup or the write failed, the file intact.
 """
 
 from __future__ import annotations
@@ -83,6 +97,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import time
 
 #: **THE DEFAULT PATH, THE ONE PLACE IT IS SPELLED, AND DERIVED FROM `~`.**
 #: `os.path.expanduser` rather than an absolute literal: the box's own home is
@@ -164,12 +179,130 @@ def digest(value: str) -> str:
     return "sha256:" + hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
 
 
+def _write_atomic(path: pathlib.Path, new_text: str, mode: int) -> str | None:
+    """The same atomic write `main` performs: a temp in the SAME directory,
+    `fsync`, the file's mode, `os.replace`; the temp unlinked on every path.
+    Returns None on success, else the `strerror` (never any content)."""
+    tmp_name: str | None = None
+    try:
+        fd, tmp_name = tempfile.mkstemp(
+            dir=str(path.parent), prefix=f".{path.name}.brain_env_set.", suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
+            handle.write(new_text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(tmp_name, mode & 0o7777)
+        os.replace(tmp_name, path)
+    except OSError as exc:
+        return exc.strerror or type(exc).__name__
+    finally:
+        if tmp_name is not None:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+    return None
+
+
+def _write_backup(path: pathlib.Path, raw: bytes, mode: int) -> pathlib.Path:
+    """A byte-for-byte copy beside the file, at the file's mode, created
+    exclusively (`O_EXCL`): a backup never overwrites anything, an older backup
+    least of all. Raises `OSError` on any failure."""
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    backup = path.parent / f"{path.name}.{stamp}.bak"
+    fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode & 0o7777)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(raw)
+        handle.flush()
+        os.fsync(handle.fileno())
+    return backup
+
+
+def dedupe(key: str, path: pathlib.Path, *, dry_run: bool) -> int:
+    """`--dedupe KEY`: keep the LAST assignment, remove the earlier ones.
+
+    PRINTS LINE NUMBERS AND THE KEY'S NAME, NEVER A LINE AND NEVER A VALUE,
+    on every path including the refusals.
+    """
+    def refuse(reason: str) -> int:
+        print(f"brain_env_set: REFUSED: {reason}", file=sys.stderr)
+        print("brain_env_set: nothing was written", file=sys.stderr)
+        return 3
+
+    if not KEY_RE.match(key):
+        return refuse(f"{key!r} is not a valid environment variable name "
+                      f"({KEY_RE.pattern})")
+    if path.is_symlink():
+        return refuse(f"{path} is a symlink")
+    if not path.is_file():
+        return refuse(f"{path} is not a regular file")
+    try:
+        raw = path.read_bytes()
+        mode = os.stat(path).st_mode
+    except OSError as exc:
+        return refuse(f"cannot read {path}: {exc.strerror}")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return refuse(f"{path} is not UTF-8")
+
+    pattern = _assign_re(key)
+    lines = text.split("\n")
+    hits = [n for n, line in enumerate(lines, start=1) if pattern.search(line)]
+    print(f"brain_env_set: path={path}")
+    print(f"brain_env_set: dedupe key={key}")
+    print(f"brain_env_set: assigned {len(hits)} time(s)"
+          + (f", at lines {', '.join(str(n) for n in hits)}" if hits else ""))
+    if len(hits) < 2:
+        print(f"brain_env_set: {key} is not duplicated; nothing to dedupe, "
+              "nothing written", file=sys.stderr)
+        return 2
+
+    keep, drop = hits[-1], set(hits[:-1])
+    new_text = "\n".join(line for n, line in enumerate(lines, start=1)
+                         if n not in drop)
+    kept_line = lines[keep - 1]
+    print(f"brain_env_set: keeping line {keep} (the last, the one the parser "
+          f"honours); removing line(s) {', '.join(str(n) for n in hits[:-1])}")
+    print(f"brain_env_set: dry-run={'yes' if dry_run else 'no'}")
+    if dry_run:
+        return 0
+
+    try:
+        backup = _write_backup(path, raw, mode)
+    except OSError as exc:
+        print(f"brain_env_set: BACKUP FAILED: {exc.strerror}", file=sys.stderr)
+        print(f"brain_env_set: {path} is unchanged", file=sys.stderr)
+        return 4
+    print(f"brain_env_set: backup={backup}")
+    err = _write_atomic(path, new_text, mode)
+    if err is not None:
+        print(f"brain_env_set: WRITE FAILED: {err}", file=sys.stderr)
+        print(f"brain_env_set: {path} is unchanged", file=sys.stderr)
+        return 4
+    try:
+        after = path.read_bytes().decode("utf-8").split("\n")
+    except (OSError, UnicodeDecodeError):
+        after = []
+    left = [line for line in after if pattern.search(line)]
+    once = len(left) == 1
+    kept = once and left[0] == kept_line
+    print(f"brain_env_set: present exactly once={'yes' if once else 'no'}")
+    print(f"brain_env_set: the kept assignment is the former last={'yes' if kept else 'no'}"
+          " (read back from disk)")
+    return 0 if kept else 4
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="brain_env_set.py",
         description="Set ONE key in brain.env. Prints counts, never the file's content.")
-    ap.add_argument("key", help="the env variable name")
-    ap.add_argument("value", help="the new value")
+    ap.add_argument("key", nargs="?", help="the env variable name")
+    ap.add_argument("value", nargs="?", help="the new value")
+    ap.add_argument("--dedupe", metavar="KEY",
+                    help="keep the LAST assignment of KEY and remove the earlier "
+                         "ones, after a timestamped backup; prints line numbers "
+                         "and the key name only")
     ap.add_argument("--secret", action="store_true",
                     help="required for a credential-shaped name; widens the value "
                          "pattern and prints a digest instead of the value")
@@ -178,6 +311,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true",
                     help="report what would happen and write nothing")
     args = ap.parse_args(argv)
+
+    if args.dedupe is not None:
+        if args.key is not None or args.value is not None or args.secret:
+            ap.error("--dedupe KEY takes no KEY VALUE and no --secret")
+        return dedupe(args.dedupe, pathlib.Path(args.path), dry_run=args.dry_run)
+    if args.key is None or args.value is None:
+        ap.error("KEY and VALUE are required (or --dedupe KEY)")
 
     key: str = args.key
     value: str = args.value

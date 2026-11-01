@@ -39,6 +39,7 @@ from perception.detect_faces import Detection
 from perception.faces_stage import Face
 from perception.gallery import Match
 from perception.people import (
+    ARRIVAL_ID_GRACE_S_DEFAULT,
     IDENTITY_LINGER_S,
     PERSON_ENTER_REFRACTORY_S,
     REGREET_AFTER_SECONDS,
@@ -421,7 +422,9 @@ def test_the_promotion_to_a_minted_person_is_what_wakes():
     assert len(live) == 1, "one stranger, one track"
     live[0].pid = "7c32c7"                      # the ledger's answer, stood in
     live[0].pid_minted = True
-    room.run(2.0, present(stranger()))
+    # TASK 358: the unnamed arrival is held for the identity grace, so the
+    # run covers it.
+    room.run(ARRIVAL_ID_GRACE_S_DEFAULT + 1.0, present(stranger()))
 
     wakes = room.take_wakes()
     assert len(wakes) == 1, [w["kind"] for w in wakes]
@@ -493,7 +496,7 @@ def test_the_same_tick_sighting_is_still_refused_for_a_minted_stranger():
     live = [t for t in room.mgr.live() if t.misses == 0]
     live[0].pid = "7c32c7"
     live[0].pid_minted = True
-    room.run(2.0, present(stranger()))
+    room.run(ARRIVAL_ID_GRACE_S_DEFAULT + 1.0, present(stranger()))   # task 358's hold
     first = room.take_wakes()
     assert len(first) == 1
 
