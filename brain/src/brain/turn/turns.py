@@ -440,6 +440,14 @@ class Run:
     #: the engine caught it" is queryable rather than invisible.
     echo: Any = None
     echo_suppressed_chars: int = 0
+    #: TASK 360. The POST-TOOL guard's verdict for this turn (`literal`,
+    #: `similar`, `none`; `None` when no post-tool request was guarded), and
+    #: what it dropped, on the turn's `echo_guard` ledger row and
+    #: `/health.turn.echo_guard`. `echo_suppressed_chars` above stays the
+    #: whole turn's, the hold path's request 2 included.
+    echo_judged_by: str | None = None
+    echo_post_tool_chars: int = 0
+    echo_suppressed_clauses: int = 0
 
     @property
     def priority(self) -> int:

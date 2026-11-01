@@ -121,6 +121,14 @@ from . import rows as turn_rows
 from . import why
 from .clock import Clock, LoopClock
 from .committed import COMMITS
+from .echo import (
+    DEFAULT_HOLD_MS,
+    DEFAULT_SIMILARITY,
+    JUDGED,
+    JUDGED_NONE,
+    TOOL_RESULT_ALREADY_SAID,
+    EchoGuard,
+)
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .heard import HEARD
 from .pacing import (
@@ -435,84 +443,9 @@ class _AudioWaiter:
             pass
 
 
-class _EchoGuard:
-    """Suppress a continuation request that re-says what was already spoken.
-
-    **Defect D-E2**, task 13 E.14. A turn can take more than one Tier A
-    request: `first_clause_hold` splits the reply at the first clause and
-    resumes it, and the tool loop re-opens the turn after every tool. On the
-    second request the model is free to start its reply again from the top,
-    and on 2026-09-06 it did -- `history-probe` turn 3, run `r0e8387b6a4c6`:
-    request 1 wrote 45 tokens of answer and a `remember_fact` call, the tool
-    ran, and request 2 wrote the same 41 tokens of answer a second time. Both
-    copies went out as `assistant_delta` frames and both are in the persisted
-    assistant turn (`turns` row 420), so on the voice path the robot says its
-    reply twice.
-
-    The assistant message the loop appends already carries the pre-tool text
-    for exactly this reason (`_assistant_tool_message`, carried verbatim from
-    `cortex_resident.py:168-172`, "preserved, or the model re-says it and the
-    user hears it twice") -- it is a prompt-side mitigation and the model is
-    not obliged to honour it. This is the emit-side backstop, and it is
-    deliberately narrow: **only a literal re-say of the text already emitted
-    is suppressed.**
-
-    The state machine, fed each released delta of a continuation request:
-
-    * while what the request has produced so far is a leading slice of what
-      the run has already said, hold it and emit nothing;
-    * the moment it grows PAST that text, the model has re-said the whole
-      thing and gone on -- emit only what is past it, and stand down;
-    * the moment it DIVERGES from it -- the ordinary case, a genuine
-      continuation, decided on the first delta -- release everything held,
-      unchanged, and stand down.
-
-    So an ordinary continuation costs one delta of buffering and nothing else,
-    and a full re-say costs the duplicate. Leading whitespace is compared
-    loosely (the live duplicate arrived as `"\n\nYou asked me..."`) but
-    released verbatim, so a burst that resumes mid-word -- the paced path,
-    where `continue_final_message` means the request opens with the rest of a
-    sentence -- is byte-identical to what it was before this class existed.
-    """
-
-    __slots__ = ("prior", "buffer", "active", "suppressed")
-
-    def __init__(self, prior: str) -> None:
-        self.prior = (prior or "").strip()
-        self.buffer = ""
-        self.suppressed = 0
-        self.active = bool(self.prior)
-
-    def feed(self, text: str) -> str:
-        """The part of `text` that may be emitted. `""` while holding."""
-        if not self.active:
-            return text
-        self.buffer += text
-        probe = self.buffer.lstrip()
-        if not probe:
-            return ""
-        if self.prior.startswith(probe):
-            return ""
-        self.active = False
-        if probe.startswith(self.prior):
-            # The whole of it, said again, and then some. The tail is new.
-            self.suppressed += len(self.buffer) - len(probe[len(self.prior):])
-            return probe[len(self.prior):]
-        held, self.buffer = self.buffer, ""
-        return held
-
-    def close(self) -> int:
-        """End of the request. Returns the characters dropped as a duplicate.
-
-        Still holding here means the request never grew past what had already
-        been said: it was a duplicate, whole or partial, and it is dropped.
-        """
-        if not self.active:
-            return self.suppressed
-        self.active = False
-        self.suppressed += len(self.buffer)
-        self.buffer = ""
-        return self.suppressed
+#: D-E2's re-say guard, and task 360's similarity judgement on the post-tool
+#: continuation, live in `turn/echo.py` (the history and the rule are there).
+_EchoGuard = EchoGuard
 
 
 def _noop_broadcast(session_id: str, frame: dict[str, Any]) -> None:
@@ -581,6 +514,8 @@ class RunEngine:
         embed: Callable[..., Any] | None = None,
         tools: Any = None,
         max_tool_iterations: int = MAX_TOOL_ITERATIONS,
+        echo_similarity: float = DEFAULT_SIMILARITY,
+        echo_hold_ms: float = DEFAULT_HOLD_MS,
         face_binder: Any = None,
         # TASK 73 PART A.2. One `turn_request` ledger row per request this
         # engine sends, carrying enough to rebuild that request's body
@@ -665,6 +600,14 @@ class RunEngine:
         #: integration probes do (`REWRITE-PLAN.md:494-496`).
         self.tools = tools
         self.max_tool_iterations = max(0, int(max_tool_iterations))
+        #: TASK 360: the post-tool re-say guard's two knobs
+        #: (`BRAIN_ECHO_GUARD_SIMILARITY`, `BRAIN_ECHO_GUARD_HOLD_MS`) and its
+        #: per-process record for `/health.turn.echo_guard`.
+        self.echo_similarity = float(echo_similarity)
+        self.echo_hold_ms = max(0.0, float(echo_hold_ms))
+        self._echo_judged = {name: 0 for name in JUDGED}
+        self._echo_totals = {"suppressed_chars": 0, "suppressed_clauses": 0}
+        self._echo_last: dict[str, Any] | None = None
         #: Task 32 Part C.1, wired here by `brain.app`:
         #: `brain.turn.binder.FaceSpeakerBinder`, which reads `faces.json` and
         #: says whether exactly one attentive person is in frame. `None` -- the
@@ -2618,6 +2561,7 @@ class RunEngine:
             return await self._tool_loop(session, run)
         finally:
             self._record_tool_loop(run)
+            self._record_echo_guard(run)
 
     async def _tool_loop(self, session: _Session, run: Run) -> tuple[RunState, str]:
         """`_stream_once` until the model stops asking for tools, or the cap."""
@@ -2648,8 +2592,8 @@ class RunEngine:
             # The dead-air backstop, BEFORE the assistant message is built, so
             # a line the robot says is a line the model is shown it said.
             self._speak_placeholder(session, run, calls)
-            run.tool_messages.append(
-                self._assistant_tool_message(run, calls, self._written(run)[mark:]))
+            assistant = self._assistant_tool_message(run, calls, self._written(run)[mark:])
+            run.tool_messages.append(assistant)
             # The run stays WATCHED across its tools (the 6.1 additions of
             # 2026-09-06). The watchdog is an inactivity timer, and until this
             # line every streaming path disarmed it in its own `finally`, so a
@@ -2703,6 +2647,7 @@ class RunEngine:
                     }
                 )
                 self._record_tool_call(run, call, result)
+            self._tell_it_was_said(run, assistant)
             if run.tool_iterations >= self.max_tool_iterations:
                 run.tool_cap_hit = True
                 #: 290 step 3. Appended HERE, with the tool results of the
@@ -2811,11 +2756,20 @@ class RunEngine:
         stream = self.gateway.stream_turn(request)
         session.stream = stream
         self._arm_watchdog(session, run)
-        self._arm_echo(run, run.text if run.tool_iterations else "")
+        if run.tool_iterations:
+            # TASK 360: the POST-TOOL continuation, and only it, is judged by
+            # similarity as well as bytes (`turn/echo.py`). The first-audible-
+            # clause budget (turn-latency-invariants 8 and 20) belongs to the
+            # pre-tool pass, which never reaches this line, so it is unchanged;
+            # the hold here is bounded by one sentence or `echo_hold_ms`.
+            self._arm_echo(run, run.text, session=session)
+        else:
+            self._arm_echo(run, "")
         try:
             async for delta in stream:
                 self._arm_watchdog(session, run)  # inactivity timer, 6.1 as corrected
                 self._consume(session, run, delta)
+            self._finish_echo(session, run)
         except GatewayError as exc:
             # "No error is ever raised as a bare exception to the turn
             # engine's emit path" (model-gateway contract, Errors).
@@ -2827,9 +2781,42 @@ class RunEngine:
             session.stream = None
         return self._terminal_for(session, run)
 
-    def _arm_echo(self, run: Run, prior: str) -> None:
-        """Arm D-E2's re-say guard for the request about to be issued."""
-        run.echo = _EchoGuard(prior) if prior else None
+    def _arm_echo(self, run: Run, prior: str, *, session: _Session | None = None) -> None:
+        """Arm D-E2's re-say guard for the request about to be issued.
+
+        With `session` it is the post-tool guard (task 360): similarity on,
+        and the hold's timer releases through `_emit_echo_release` on it.
+        Without, task 13's literal guard, byte for byte -- which is what the
+        hold path's request 2 (`continue_final_message`) keeps.
+        """
+        if not prior:
+            run.echo = None
+            return
+        if session is None:
+            run.echo = _EchoGuard(prior)
+            return
+        run.echo = _EchoGuard(
+            prior,
+            similar=True,
+            threshold=self.echo_similarity,
+            hold_ms=self.echo_hold_ms,
+            clock=self.clock,
+            release=lambda text: self._emit_echo_release(session, run, text),
+        )
+
+    def _emit_echo_release(self, session: _Session, run: Run, text: str) -> None:
+        """Text the guard let go outside `_consume`: the timer, or the end."""
+        if not text or run.finalized:
+            return
+        run.text += text
+        self._emit_delta(session, run, text)
+
+    def _finish_echo(self, session: _Session, run: Run) -> None:
+        """A post-tool request ended (or turned to a tool call): judge the rest."""
+        guard = run.echo
+        if guard is None or not guard.similar:
+            return
+        self._emit_echo_release(session, run, guard.finish())
 
     def _disarm_echo(self, run: Run) -> None:
         """Disarm it, charging whatever it is still holding to the counter."""
@@ -2837,6 +2824,15 @@ class RunEngine:
         if guard is None:
             return
         dropped = guard.close()
+        if guard.similar:
+            # TASK 360: the turn's post-tool verdict, for its `echo_guard` row
+            # and `/health.turn.echo_guard`. Several post-tool passes keep the
+            # strongest verdict and sum what they dropped.
+            verdict = guard.verdict()
+            if run.echo_judged_by is None or verdict != JUDGED_NONE:
+                run.echo_judged_by = verdict
+            run.echo_post_tool_chars += dropped
+            run.echo_suppressed_clauses += guard.suppressed_clauses
         if not dropped:
             return
         run.echo_suppressed_chars += dropped
@@ -3719,6 +3715,9 @@ class RunEngine:
             # run.tool_specs:` would read 0 for both, which is the ambiguity
             # rather than the instrument.
             run.tool_deltas_seen += 1
+            # TASK 360: a post-tool guard still holding a sentence judges it
+            # now, so held text never comes out after the call's frame.
+            self._finish_echo(session, run)
             # The frame goes to the body BEFORE execution, so the console's
             # chip shows while the tool runs (`engine.py:1207-1209`, contract
             # 4.4; `args` is the one-line preview, never the payload).
@@ -4472,6 +4471,32 @@ class RunEngine:
             ],
         }
 
+    def _tell_it_was_said(self, run: Run, assistant: dict[str, Any]) -> None:
+        """TASK 360 item 3: the model is TOLD the pre-tool answer was spoken.
+
+        The assistant message already SHOWS it (above), and on turn 13306 the
+        model re-said the answer anyway. So the last `tool` message of the
+        iteration gains one trailing line in the brain's voice,
+        `TOOL_RESULT_ALREADY_SAID` -- once per iteration, on the request that
+        follows the tool (request 3 of a hold-path turn), never on the requests
+        before it, which carry no tool message at all.
+
+        Not added when the line would be false or idle: the pass said nothing;
+        what it said is a promise placeholder ("Let me look."), which is not
+        an answer the model could repeat and is exactly what it should go on
+        from; or the run holds its speech until the terminal (a remark), so
+        nothing of it has been said aloud yet.
+        """
+        said = str(assistant.get("content") or "")
+        if not said.strip() or opens_with_promise(said) or self._holds_to_terminal(run):
+            return
+        for message in reversed(run.tool_messages):
+            if message.get("role") == "tool":
+                message["content"] = f"{message['content']}\n{TOOL_RESULT_ALREADY_SAID}"
+                return
+            if message is assistant:
+                return
+
     def _offered_names(self, run: Run) -> frozenset[str] | None:
         """The names this turn's request actually carried, or None for no list.
 
@@ -4719,6 +4744,56 @@ class RunEngine:
             )
         except Exception:
             log.exception("the tool_calls row for %s was not stored", call.name)
+
+    def _record_echo_guard(self, run: Run) -> None:
+        """TASK 360 item 4: the post-tool re-say guard's verdict, once per turn.
+
+        One `ledger` row, `source='gateway'`, `event='echo_guard'`, for every
+        turn that issued a guarded post-tool request -- `none` included, so the
+        evening read can count the turns it judged and not only the ones it
+        caught. A SEPARATE event rather than three keys on the `tool_loop` row,
+        whose shape is asserted exactly; `echo_suppressed` is unchanged. The
+        same three numbers go to `/health.turn.echo_guard` as `last`, beside
+        per-verdict counts since the process started.
+        """
+        if run.echo_judged_by is None:
+            return
+        verdict = {
+            "judged_by": run.echo_judged_by,
+            "suppressed_chars": run.echo_post_tool_chars,
+            "suppressed_clauses": run.echo_suppressed_clauses,
+        }
+        self._echo_judged[run.echo_judged_by] = self._echo_judged.get(run.echo_judged_by, 0) + 1
+        self._echo_totals["suppressed_chars"] += run.echo_post_tool_chars
+        self._echo_totals["suppressed_clauses"] += run.echo_suppressed_clauses
+        self._echo_last = {"run_id": run.run_id, **verdict}
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": "echo_guard",
+                        "run_id": run.run_id,
+                        "session_id": run.session_id,
+                        **verdict,
+                        "tool_iterations": run.tool_iterations,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:  # noqa: BLE001 - a record is never worth the turn
+            log.debug("the echo_guard ledger row could not be written", exc_info=True)
+
+    def echo_guard_health(self) -> dict[str, Any]:
+        """`/health.turn.echo_guard` (task 360): the knobs, counts, last verdict."""
+        return {
+            "similarity": self.echo_similarity,
+            "hold_ms": self.echo_hold_ms,
+            "judged": dict(self._echo_judged),
+            **self._echo_totals,
+            "last": dict(self._echo_last) if self._echo_last else None,
+        }
 
     def _record_tool_loop(self, run: Run) -> None:
         """What the tool loop did this turn: one `ledger` row, `source='gateway'`.

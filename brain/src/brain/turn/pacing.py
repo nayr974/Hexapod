@@ -1186,6 +1186,27 @@ def cut_at_sentence_end(text: str) -> tuple[str, str]:
     return text[:cut], text[cut:]
 
 
+def cut_at_first_sentence(text: str) -> tuple[str, str]:
+    """`cut_at_sentence_end`, stopped at its FIRST boundary: (one sentence, rest).
+
+    TASK 360. The post-tool echo guard (`turn/echo.py`) judges a continuation
+    one sentence at a time, and the sentence is this module's boundary rule
+    and not a new one -- the same `ClauseCutter._first_mark`, the same "a mark
+    that is the last character is not a boundary yet", the same whitespace
+    carried with the completed sentence. `("", text)` while there is none.
+    It decides no OPENING clause (the floor is `cut_at_first_clause`'s alone).
+    """
+    if not text:
+        return "", ""
+    index = ClauseCutter._first_mark(text, SENTENCE_MARKS)
+    if index is None or index + 1 >= len(text):
+        return "", text
+    off = index + 1
+    while off < len(text) and text[off].isspace():
+        off += 1
+    return text[:off], text[off:]
+
+
 def cut_at_first_clause(text: str, first_min_chars: int = 0) -> tuple[str, str]:
     """Split at the **first clause** boundary: (the opening clause, the rest).
 

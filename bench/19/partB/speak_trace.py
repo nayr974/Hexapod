@@ -610,9 +610,9 @@ def judge_record(record: dict, store: pathlib.Path, *, lookback_s: float, judged
         return {CONTAMINATED_FLAG: None, "judged": judged, "judged_ts": iso(),
                 "why": "NOT JUDGED: the run records no window"}
     ours_sessions = {(record.get("driver") or {}).get("session")}
-    ours_sessions.add((record.get("turn") or {}).get("session"))
+    ours_sessions.add((record.get("turn") or {}).get("session"))  # row-keys-lint: ignore
     ours_sessions.add((record.get("busy") or {}).get("session"))
-    ours_run_ids = {(record.get("turn") or {}).get("run_id"),
+    ours_run_ids = {(record.get("turn") or {}).get("run_id"),  # row-keys-lint: ignore
                     (record.get("busy") or {}).get("run_id")}
     return contamination(
         store, since=since, until=until,
@@ -1999,7 +1999,7 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
             # The Pi's socket closes after `audio.end`, and the row is written
             # then; the reply's audio outlives the run's terminal.
             await asyncio.sleep(args.run_drain)
-            record["turn"] = turn.record()
+            record["turn"] = turn.record()  # row-keys-lint: ignore
     finally:
         t_end = time.time()
         driver = record.get("driver") or {}
@@ -2043,7 +2043,7 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
     # the Pi's side
     record["pi"] = pi_rows(args, t_start, t_end)
     run_id = (record.get("trace") or {}).get("run_id") or (
-        (record.get("turn") or {}).get("run_id")
+        (record.get("turn") or {}).get("run_id")  # row-keys-lint: ignore
     )
     record["pi_row"] = None
     for row in record["pi"]["rows"]:
@@ -2065,7 +2065,7 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
     # the gateway rows get.
     ours_run_ids = {
         (record.get("busy") or {}).get("run_id"),
-        (record.get("turn") or {}).get("run_id"),
+        (record.get("turn") or {}).get("run_id"),  # row-keys-lint: ignore
     }
     record[CONTAMINATION_KEY] = contamination(
         store, since=t_start, until=t_end,
@@ -2110,7 +2110,7 @@ def _mine(rows: list[dict], args, record: dict) -> list[dict]:
     """The rows this run produced: the driver's own session, or the run's id."""
     if args.via == "tts":
         return [row for row in rows if row.get("session_id") == args.session]
-    run_id = (record.get("turn") or {}).get("run_id")
+    run_id = (record.get("turn") or {}).get("run_id")  # row-keys-lint: ignore
     return [row for row in rows if run_id and row.get("run_id") == run_id]
 
 

@@ -141,6 +141,8 @@ from .row_keys import (
 from .speaking_state import writer as speaking_writer
 from .speech_onset import writer as onset_writer
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
+from .turn.echo import DEFAULT_HOLD_MS as ECHO_GUARD_HOLD_MS
+from .turn.echo import DEFAULT_SIMILARITY as ECHO_GUARD_SIMILARITY
 from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
 from .turn.gates import GateConfig
 from .turn.pacing import PROGRESS, PacingConfig
@@ -1251,6 +1253,12 @@ class Config:
     #: `Tool` gets when it names none.
     tool_max_iterations: int = MAX_TOOL_ITERATIONS
     tool_timeout_s: float = DEFAULT_TOOL_TIMEOUT_S
+    #: TASK 360: the post-tool re-say guard (`turn/echo.py`).
+    #: `BRAIN_ECHO_GUARD_SIMILARITY` is the matched share at which a sentence of
+    #: the post-tool continuation is a re-say; `BRAIN_ECHO_GUARD_HOLD_MS` bounds
+    #: how long its first sentence may be held.
+    echo_similarity: float = ECHO_GUARD_SIMILARITY
+    echo_hold_ms: float = ECHO_GUARD_HOLD_MS
     #: Task 12, closing addition 1. The chat template renders the tool
     #: definitions at the head of the system message, so the aligned prefix is
     #: only correct while the registry is: an integration family that lands on
@@ -1491,6 +1499,10 @@ class Config:
             tool_timeout_s=max(
                 0.1, float(get("BRAIN_TOOL_TIMEOUT_S", str(DEFAULT_TOOL_TIMEOUT_S)))
             ),
+            echo_similarity=min(1.0, max(0.0, float(
+                get("BRAIN_ECHO_GUARD_SIMILARITY", str(ECHO_GUARD_SIMILARITY))))),
+            echo_hold_ms=max(0.0, float(
+                get("BRAIN_ECHO_GUARD_HOLD_MS", str(ECHO_GUARD_HOLD_MS)))),
             tool_realign=_flag(get("BRAIN_TOOL_REALIGN"), True),
             tool_realign_min_s=max(
                 0.0, float(get("BRAIN_TOOL_REALIGN_MIN_S", str(TOOL_REALIGN_MIN_S)))
@@ -2628,6 +2640,8 @@ class Brain:
             speech_progress=PROGRESS.get,
             tools=self.tools,
             max_tool_iterations=cfg.tool_max_iterations,
+            echo_similarity=cfg.echo_similarity,
+            echo_hold_ms=cfg.echo_hold_ms,
             # Task 32 Part C.1. Reads the same `faces.json` the enrolment tool
             # reads, under the same 1.5 s window, through the same reader --
             # one document, one freshness rule, one parser. `None` when the
@@ -6842,6 +6856,12 @@ class Brain:
             # knobs: `request1_max_tokens` is the ceiling request 1 is issued
             # with (`burst_tokens` with the abort on, `hold_request1_tokens`
             # with it off), which is why it is reported rather than both.
+            #: TASK 360: the post-tool re-say guard's knobs, its verdict counts
+            #: since start and the last turn's verdict. `None` before `start()`.
+            "turn": {
+                "echo_guard": (self.engine.echo_guard_health()
+                               if self.engine is not None else None),
+            },
             "decode_pacing": {
                 "mode": pacing.mode,
                 "hold_max_s": pacing.hold_max_s,

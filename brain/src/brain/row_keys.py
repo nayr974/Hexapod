@@ -2461,6 +2461,8 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     "boot_probes",
     "ambient", "console", "decode_pacing", "gates", "history", "history_reseed",
     "history_summary", "integrations", "mind", "nightly", "prefix_block",
+    #: TASK 360: `turn.echo_guard`, the post-tool re-say guard's record.
+    "turn",
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",
     #: Task 96 B, and declared here rather than only written, because
     #: `/health` is a SURFACE in this file and an undeclared key on it
