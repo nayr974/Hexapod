@@ -87,7 +87,11 @@ hysteresis and resurrection, a gallery of enrolled people and **anonymous
 banks** for strangers, so a stranger who visits twice is the same stranger and
 introducing them names a bank that already exists. Identity is spelled on
 three rungs (`tr:` a track, `anon:` a known stranger, `id:` a named person) and
-every migration between rungs is a row that says which way it went. A face
+every migration between rungs is a row that says which way it went. An arrival is
+one wake: a newcomer the gallery has not yet named is held for an identity grace, and
+the wake that reaches the brain is the named one at the entry's own time, or the
+anonymous one once the grace lapses; a newcomer gone inside the grace wakes nothing
+(358, on 357's read of two wakes per entry). A face
 match that loses says by how much: the best score below the threshold is kept
 on the roster row and counted by band each tick, every change between named
 and unnamed leaves a row, and every new face sample records which bank it went

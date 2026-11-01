@@ -7,22 +7,20 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-11-01 05:36Z)
+## The robot (2026-11-01 07:50Z)
 
-- gx10-1 (Etc/UTC): brain live tree 071bccff0 (356, brain half) since the 2026-11-01 05:27:46Z
-  restart by gx10-2 over the route (tree clean, gate OPEN, `restart_ordered` rc 0, socket in
-  1.493 s). Child 2331355, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and
-  `..._SECOND_PASS_MODEL=parakeet-tdt`. First minute WARNING 4, ERROR 1, the same known five
-  lines. THE PI runs body 0.8.12 since 05:29:31Z (wheel built from the live tree by
-  `uv build --package body`, 499,436 B, sha256 2eb823f2..., byte-identical on the Pi;
-  `/venvs/apps_venv` pip force-reinstall 0.8.11 to 0.8.12; app route stop 200 / start 200,
-  running; still running at 05:33:48Z, past the window where 0.8.11's daemon stopped the
-  app on 10-30; `/status` version 0.8.12; `eyes.conversation {closed, false, age_s 0.27,
-  notes 927, refused 0}`, `eyes.counts.overheard 0`; camera seq 3808 at 68 ms; no root
-  command). FIRST LIVE ROWS of 357, relief and music, read 03:29:48Z, ALL UNEXERCISED;
-  355's `last_bid` and 356's `overheard` count join them. Rows 2.5, 3.2, 3.3, 3.4, 3.6,
-  4.3 mind_relief and 4.4 move on the evening read (17:00 to 22:00 Vancouver), or his word.
-- Before that: brain live tree 20c6040ee (355) from 04:38:49Z to 05:27:46Z (child 2277096,
+- gx10-1 (Etc/UTC): brain live tree c65006c06 (358) since the 2026-11-01 07:47:06Z restart by
+  gx10-2 over the route (nightly not yet started at 07:46:39Z, no faculty running; tree
+  clean, gate OPEN, `restart_ordered` rc 0; perception up 07:47:08Z; socket in 1.251 s).
+  Child 2459500, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and `..._SECOND_PASS_MODEL=parakeet-tdt`.
+  First minute, read with the repo's `tools/hexapod-bootcount.py`: WARNING 5, ERROR 1, all
+  known (outgoing child budget; `mind_propose`; gaze stale x2; `engine_boot`; seq-went-backwards
+  on the perception restart). THE PI runs body 0.8.12 since 05:29:31Z (356). FIRST LIVE ROWS
+  of 357, relief and music, read 03:29:48Z, ALL UNEXERCISED; 355's `last_bid`, 356's
+  `overheard` count and 358's single arrival wake join them. Rows 2.1, 2.5, 3.2, 3.3, 3.4,
+  3.6, 4.3 mind_relief and 4.4 move on the evening read (17:00 to 22:00 Vancouver), or his word.
+- Before that: brain live tree 071bccff0 (356) from 05:27:46Z to 07:47:06Z (child 2331355,
+  W4 E1 known), 20c6040ee (355) from 04:38:49Z to 05:27:46Z (child 2277096,
   W4 E1 known), 913e6735a (354) from 03:30:10Z to 04:38:49Z (child 2223200,
   W4 E1 known), and 3ccb0a162 (code dd9ecb07f, 357) from 03:08:51Z to 03:30:10Z, and since the 2026-11-01
   03:08:51Z restart by gx10-2 over the route, after Ryan's standing permission in that
@@ -184,6 +182,26 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
+- LIVE SINCE THE 2026-11-01 07:47:06Z RESTART (c65006c06):
+  358 (c65006c06, tree b1c4e30b, gx10-2, 2026-11-01, FULL gates358a at
+  `~/bench-archive/358/gates358a`, five gates exit 0, 11792 passed, engine ABSENT on gx10-2
+  so nothing stopped; 16 new tests seen to fail first; three old tests that pinned the
+  two-wake timing updated): an unnamed pid's arrival is HELD (`PeopleModel._held_arrivals`,
+  `_resolve_held_arrivals`, `PERCEPTION_ARRIVAL_ID_GRACE_S` 5 s, in
+  `deploy/perception.env.example`); named inside the grace, ONE `arrival:<name>` at the
+  entry time (`room._drain_wakes` subtracts `held_s`); unnamed past it, one
+  `arrival:anon:<pid>`; GONE inside the grace (left, merged away, out of view), NO wake; holds
+  are independent per pid, never delay a named arrival; the dwell wake unchanged. The live
+  shape (named 1.1 s after entry) is now one `arrival:Ryan`. FINDINGS: named inside the grace
+  but refused by the named rule (seen under 300 s ago) gives zero wakes where it gave one
+  silent anon wake; a pid named AFTER the grace still gets two wakes (the residual, rare,
+  costs no speech, no brief); `brain_env_set.py` never backed up on a write before, so
+  `--dedupe`'s `brain.env.<UTC>.bak` is its first (my brief's "as the tool already does"
+  was wrong). TOOLS: `window_receipt.sh` has no `four_gates.sh:NNN` left;
+  `tools/hexapod-bootcount.py` (scp read of the gx10-1 copy, sha256 f875d1fb7e27...) adds
+  `--log` and refuses a naive stamp (exit 2); the route manual's line 23 repointed. gx10-2's
+  own edit after landing: gx10-1's `~/.local/bin/hexapod-bootcount.py` docstring names the
+  repo copy as SOURCE (backup `.bak-20261101T0748Z`; still parses, same reading).
 - LIVE SINCE THE 2026-11-01 05:27:46Z RESTART (071bccff0) AND THE PI'S 05:29:31Z START (body 0.8.12):
   356 (071bccff0, gx10-2, 2026-11-01, LIGHT, 11776 passed, the clock shift over 147 files OK):
   the brain's gaze relay stamps `conversation` on every pushed `gaze` frame from
@@ -353,7 +371,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 358 (FULL) -> the evening read of the first rows -> the next brief. THE PLANNING
+party once 347 is done. Order: the evening read of the first rows -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -373,25 +391,19 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 358 (launched from 071bccff0): an arrival is one wake, and three tools tell the truth
-   (perception holds an unnamed pid's arrival for a 5 s identity grace and writes ONE wake,
-   `arrival:<name>` if named inside it, else `arrival:anon:<pid>` after it; folded in,
-   because the receipt is FULL anyway: `window_receipt.sh`'s stale `four_gates.sh:NNN`
-   citations replaced by anchors, `brain_env_set.py --dedupe KEY` keeping the last
-   assignment and printing key names and line numbers only, `hexapod-bootcount.py` into
-   `tools/`; a held arrival whose pid leaves inside the grace neither leaks nor fires later).
-   FULL on gx10-2, which stops NO engine (no Tier A there; engine=skipped), touches none of
-   gx10-2's live units, and is not armed across the 09:30Z nightly; `hexapod-bootcount.py`
-   is read over scp (sha256 f875d1fb7e27...), the `.local/bin` header note is gx10-2's own
-   edit after landing; published at gx10-1's next restart over the route. (My "engine
-   stopped" was wrong and is withdrawn, 2026-11-01 05:38Z.)
-2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
-   (`greet_skipped_in_conversation`), 355 (`/health.social.last_bid`, a `Just now:` line in
-   a turn he answered), 356 (`eyes.counts.overheard` above 0, and what his opening word
-   looked like), `mind_relief` under the knob and music; rows 2.5, 3.2, 3.3, 3.4, 3.6, 4.3
-   mind_relief and 4.4 move on them.
-3. the brief after that: the "what do I want to say" deliberation as the former of agenda
-   items, written once 354 has shown a live pass.
+1. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
+   (`greet_skipped_in_conversation`), 358 (one `arrival:Ryan` per entry, no anon one), 355
+   (`/health.social.last_bid`, a `Just now:` line in a turn he answered), 356
+   (`eyes.counts.overheard` above 0, and what his opening word looked like), `mind_relief`
+   under the knob and music; rows 2.1, 2.5, 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move
+   on them. One message to the planning session with the counts and their queries.
+2. the brief after that: the "what do I want to say" deliberation as the former of agenda
+   items, written once 354 has shown a live pass; and, if Ryan says the opening word's
+   shade reads wrong, the name opening the conversation mid-utterance (a brain brief).
+HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
+once, and only once? Did "what do you want?" after a glance get the thing it meant to say?
+Did his first word show the paler eyes and the rest of the conversation curious, and does
+that read wrong? Did music, or any other relief, happen on its own, and was it welcome?
 LANDED 2026-10-31 20:10Z, 353 (70ee6936e, FULL gates353 on tree 015d66df, sum-of-exits 0):
 `--land` runs `arm_watcher.sh`'s timer grid over lint+test+test-clock, timed from the
 newest archived receipt (5400 s fallback, printed); the nightly wait has three states
