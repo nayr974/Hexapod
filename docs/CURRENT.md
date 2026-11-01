@@ -379,8 +379,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
    because the receipt is FULL anyway: `window_receipt.sh`'s stale `four_gates.sh:NNN`
    citations replaced by anchors, `brain_env_set.py --dedupe KEY` keeping the last
    assignment and printing key names and line numbers only, `hexapod-bootcount.py` into
-   `tools/`). FULL, engine stopped, the restart timer armed before the stop; published at
-   gx10-1's next restart over the route.
+   `tools/`; a held arrival whose pid leaves inside the grace neither leaks nor fires later).
+   FULL on gx10-2, which stops NO engine (no Tier A there; engine=skipped), touches none of
+   gx10-2's live units, and is not armed across the 09:30Z nightly; `hexapod-bootcount.py`
+   is read over scp (sha256 f875d1fb7e27...), the `.local/bin` header note is gx10-2's own
+   edit after landing; published at gx10-1's next restart over the route. (My "engine
+   stopped" was wrong and is withdrawn, 2026-11-01 05:38Z.)
 2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
    (`greet_skipped_in_conversation`), 355 (`/health.social.last_bid`, a `Just now:` line in
    a turn he answered), 356 (`eyes.counts.overheard` above 0, and what his opening word
