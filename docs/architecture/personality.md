@@ -677,7 +677,11 @@ Emergent systems fail by feeding on themselves. The one-way valves:
 ## 9. The hands: tools and being useful
 
 One tool registry holds every executor; a turn is offered all of it and a
-forbidden call on a robot-started turn is refused at execution. The utility
+forbidden call on a robot-started turn is refused at execution. A tool inside a
+spoken turn does not make the robot start its answer over: what was said before the
+call stands as said, the model is told so, and a near re-say after the result is
+dropped clause by clause until the words are new (Ryan, 2026-11-01, "the robot
+repeated itself twice"; 360). The utility
 surface: **memory** (routed by kind: a fact about a person, how Ryan likes a
 thing done, a general fact, a moment worth keeping; all of it surfaces later
 through recall), **eyes on demand** (the current frame to any turn, looking is

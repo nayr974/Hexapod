@@ -371,7 +371,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 359 -> the evening read of the first rows -> the next brief. THE PLANNING
+party once 347 is done. Order: 359 -> 360 -> the evening read of the first rows -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -399,13 +399,19 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
    binder's second-voice rule is NARROWED to the bid window only, since 6 of 51 face-bound
    epochs since 10-25 split Ryan's own voice into two labels; inside an open conversation
    his split voice keeps the floor, pinned). LIGHT; published at gx10-1's next restart over the route.
-2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
+2. 360 (after 359): an answer is said once across a tool call (Ryan's report at 18:32Z, the
+   read above: `_EchoGuard` judges a post-tool re-say by clause similarity at 0.8, not bytes,
+   holds at most one clause or 400 ms, drops similar clauses until the first new one; the
+   tool result carries one line saying the answer is already spoken; `/health.turn.echo_guard`
+   and the turn row say what it did). LIGHT; the worker reads the latency invariants first;
+   published at gx10-1's next restart over the route.
+3. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
    (`greet_skipped_in_conversation`), 358 (one `arrival:Ryan` per entry, no anon one), 355
    (`/health.social.last_bid`, a `Just now:` line in a turn he answered), 356
    (`eyes.counts.overheard` above 0, and what his opening word looked like), `mind_relief`
    under the knob and music; rows 2.1, 2.5, 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move
    on them. One message to the planning session with the counts and their queries.
-3. the brief after that: the "what do I want to say" deliberation as the former of agenda
+4. the brief after that: the "what do I want to say" deliberation as the former of agenda
    items, written once 354 has shown a live pass; and, if Ryan says the opening word's
    shade reads wrong, the name opening the conversation mid-utterance (a brain brief).
 HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
@@ -457,6 +463,14 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   refuses the anon one, so it costs no speech (a later perception brief). Brief 357, first
   on the queue. The robot's sentence "fired twice, so I said it twice" is in no turns row
   to 01:18Z; when he heard it is an open question to him, not a blocker.
+- HIS WORD 2026-11-01 18:36Z: "the robot repeated itself twice here" (the console at 18:32:43Z: one reply holding the same Juan Atkins
+  answer twice around a `remember_fact` call, "Friday" then "Thursday"). READ BY gx10-2
+  (read-only): one turn, three model requests; the pass after the tool result re-wrote the
+  answer although the first copy was in its prompt, and the echo guard (D-E2) only drops a
+  byte-for-byte re-say, so two differing words let the whole second copy through, spoken in
+  clauses 5 to 10 of one 42 s speech. Brief 360, after 359: the guard judges a re-say by
+  similarity, clause by clause, and the tool result tells the model its answer is already
+  spoken. Nothing changed live yet.
 - HIS WORD 2026-11-01 18:15Z: "why did the robot reply here, after overhearing the previous line" and "that was somebody else in the room talking to me, not it's own words." (the console at 18:10Z: his "November
   the first today.", then another person's "Oh super freaked me out, Ryan.", then the robot's
   angry "I said that to you, not the other way around"). READ BY gx10-2 (read-only): the
