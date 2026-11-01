@@ -15,20 +15,35 @@ reboot beyond the robot's own `Restart=always` units, and stops. Nothing new is 
 next week. Next week opens with the evening read's findings (the audit rows that moved), his
 morning questions below, and the queue items 2 and 3 under gx10-2.
 
-## The robot (2026-11-01 19:40Z)
+## The robot (2026-11-01 20:25Z)
 
-- gx10-1 (Etc/UTC): brain live tree 3a0f987ad (359) since the 2026-11-01 19:37:33Z restart by
-  gx10-2 over the route (tree clean, gate OPEN, `restart_ordered` rc 0, socket in 1.208 s).
-  Child 3077030, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and `..._SECOND_PASS_MODEL=parakeet-tdt`.
-  First minute WARNING 5, ERROR 0 (the usual four plus seq-went-backwards; no shutdown ERROR,
-  no connection was open at the stop). THE PI runs body 0.8.12 since 05:29:31Z (356). FIRST
-  LIVE ROWS of 357, relief and music, read 03:29:48Z, ALL UNEXERCISED; 355's `last_bid`,
-  356's `overheard` count, 358's single arrival wake and 359's `bid_no_window` join them.
-  Rows 2.1, 2.5, 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move on the evening read (17:00
-  to 22:00 Vancouver), or his word. TODAY'S THREE REPORTS from him (18:10Z, 18:32Z, 19:01Z):
-  two were one fault, the robot's wordless glance opening a 30 s reply window, fixed by 359
-  (live); the third, an answer said twice across a tool call, is 360 (in build).
-- Before that: brain live tree c65006c06 (358) from 07:47:06Z to 19:37:33Z (child 2459500,
+- gx10-1 (Etc/UTC): brain live tree c57592c6a (360) since the 2026-11-01 20:21:38Z restart by
+  gx10-2 over the route (clean gate, `restart_ordered` rc 0). Child 3100213, reads
+  `BRAIN_MIND_ACTIVITIES_MUSIC=1` and `..._SECOND_PASS_MODEL=parakeet-tdt`. First minute WARNING
+  4, ERROR 1, all known. THE PI runs body 0.8.12 since 05:29:31Z (356). THE WEEK IS CLOSED
+  (decision 139); gx10-2 stopped at 20:2xZ with nothing unpushed, no transient unit or timer
+  of its own on either box; standing timers gx10-2 `hexapod-nightly-receipt`,
+  `hexapod-contention`, gx10-1 `hexapod-logrotate` (`night-read-212` inactive); live units
+  brain, perception, the tier-b container and watchdog, stt-nemo-speech, stt-second-pass, tts;
+  Granite off. THE EVENING READ (gx10-2, 20:2xZ, `?mode=ro`, early on his shutdown; /health
+  counters reset at each restart, so the ledger is the source): 354 ONE LIVE PASS, `mind.relief`
+  17:58:19Z, "restless 1.00; music closed: it is 10.97 local", choice MAKE, latency 10.0 s, one
+  `mind.made` poem ("Shadows stretch long and thin...") offered to the agenda, so the live model
+  returns a valid object and picks beyond watch/doze (354's unproven question answered); music
+  0 starts; activity starts since 03:08Z watch 30, doze 3, read 1. 358 since 07:47Z: 1
+  `arrival:Ryan`, 10 `arrival:anon:<pid>` each a distinct new track held 5.0 s then written and
+  refused (unknown kind), NO pid got both: one wake per pid holds. 357 since 03:08Z: skipped 0,
+  one `arrival:Ryan` at 17:57:32Z spoken, UNEXERCISED. 355 since 04:38Z: 66 delivered acts, 9
+  with a want; take-up writes no row and the Just-now line is in the Self block, NOT MEASURABLE
+  from the store (his eye). 356: `eyes.counts.overheard` 22 since 05:29Z. Voice turns since
+  03:08Z: voice 44, overheard 22, social 9, presence 3. ROW MOVES OWED, next week's first act
+  by gx10-2: 2.1 (one wake per pid) and 4.3 mind_relief / 4.4 (one live pass) to LIVE; 2.5 and
+  3.2 on the count 22 and his eye; 3.3 (357), 3.4 and 3.6 (355) stay BUILT-OFF. CLOCK NOTE:
+  zoneinfo on both boxes gives America/Vancouver -07:00 on 2026-11-01 (no fall-back in that
+  tzdata); if his wall clock did fall back, the music window 17:00 to 22:00 runs an hour early
+  by his clock (open on Ryan, below).
+- Before that: brain live tree 3a0f987ad (359) from 19:37:33Z to 20:21:38Z (child 3077030, W5
+  E0), c65006c06 (358) from 07:47:06Z to 19:37:33Z (child 2459500,
   W5 E1 known), 071bccff0 (356) from 05:27:46Z to 07:47:06Z (child 2331355,
   W4 E1 known), 20c6040ee (355) from 04:38:49Z to 05:27:46Z (child 2277096,
   W4 E1 known), 913e6735a (354) from 03:30:10Z to 04:38:49Z (child 2223200,
@@ -192,6 +207,13 @@ morning questions below, and the queue items 2 and 3 under gx10-2.
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
+- LIVE SINCE THE 2026-11-01 20:21:38Z RESTART (c57592c6a):
+  360 (c57592c6a, gx10-2, 2026-11-01, LIGHT, 11811 passed): each post-tool sentence is judged
+  by CONTAINMENT in what the turn has already said (`turn/echo.py`, difflib, 0.8), held one
+  sentence or 400 ms; on turn 13306's live strings clauses 5, 6, 7, 9, 10 score 1.0 and "Died
+  Thursday" 0.75, suppressed with the re-say; the tool-result line telling the model its
+  answer is already spoken is skipped after a promise. CAVEAT: a second tool call carries the
+  line twice. Rows 9 and 3.6 BUILT-OFF until a live tool turn shows it.
 - LIVE SINCE THE 2026-11-01 19:37:33Z RESTART (3a0f987ad):
   359 (3a0f987ad, gx10-2, 2026-11-01, LIGHT, 11800 passed, 8 new tests seen to fail first;
   decision 138): a wordless act at rungs 0 to 3 opens NO reply window (`moment._note_spoke`
@@ -394,7 +416,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 360 -> the evening read of the first rows -> the next brief. THE PLANNING
+party once 347 is done. Order: PAUSED for the week (decision 139); next week opens with the row moves, then the agenda-former brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -414,25 +436,16 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 360 (launched from 3a0f987ad): an answer is said once across a tool call (Ryan's report at 18:32Z, the
-   read above: `_EchoGuard` judges a post-tool re-say by clause similarity at 0.8, not bytes,
-   holds at most one clause or 400 ms, drops similar clauses until the first new one; the
-   tool result carries one line saying the answer is already spoken; `/health.turn.echo_guard`
-   and the turn row say what it did; TRAP passed to the agent: the live clause boundaries
-   differ between the two copies, "Juan Atkins. The Belleville three." against "Juan
-   Atkins." + "Belleville Three.", so the guard judges containment in what has already been
-   said, not clause-index alignment, and the replay uses the live segmentation). LIGHT; the
-   worker reads the latency invariants first;
-   published at gx10-1's next restart over the route.
-2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
-   (`greet_skipped_in_conversation`), 358 (one `arrival:Ryan` per entry, no anon one), 355
-   (`/health.social.last_bid`, a `Just now:` line in a turn he answered), 356
-   (`eyes.counts.overheard` above 0, and what his opening word looked like), `mind_relief`
-   under the knob and music; rows 2.1, 2.5, 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move
-   on them. One message to the planning session with the counts and their queries.
-3. the brief after that: the "what do I want to say" deliberation as the former of agenda
-   items, written once 354 has shown a live pass; and, if Ryan says the opening word's
-   shade reads wrong, the name opening the conversation mid-utterance (a brain brief).
+PAUSED (decision 139). Nothing runs. Next week, in order:
+1. the row moves owed from the evening read (above), one commit, no restart.
+2. the brief after that: the "what do I want to say" deliberation as the former of agenda
+   items; 354 has shown its live pass (MAKE, a poem), so it can be written.
+3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
+   mid-utterance (a brain brief).
+OPEN FINDINGS, no brief: 6 of 51 face-bound speaker epochs since 10-25 carry two labels on
+his face; a pid named after the 5 s grace still gets two wakes; a second tool call in one
+turn carries 360's line twice; a glance no longer resets the reply-window base inside an
+open conversation.
 HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
 once, and only once? Did "what do you want?" after a glance get the thing it meant to say?
 Did his first word show the paler eyes and the rest of the conversation curious, and does
@@ -448,6 +461,11 @@ LANDED 2026-10-31 17:5xZ, comments only: the header notes, commit 47eb754b6, who
 subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
+
+- THE CLOCK (2026-11-01 20:25Z): both boxes' tzdata has America/Vancouver at -07:00 on 2026-11-01, no
+  fall-back. If your wall clock fell back this morning, the robot's "local" hours, the music
+  window 17:00 to 22:00 and the nightly's 01:45 PDT, are an hour early by your clock until the
+  tzdata is updated. Say whether your clock changed.
 
 - CLAUDE.md's first paragraph (three sessions, a box per worker) is stale by your
   decision 134 and frozen until 2026-11-29; amending that one paragraph early is

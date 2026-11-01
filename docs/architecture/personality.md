@@ -471,7 +471,9 @@ going deeper on one of its curiosities, reflecting on memories, music (naming wh
 play), a bid for a conversation (an agenda item for the one social decider, never speech
 of its own), making something short to keep and perhaps share, watching, dozing or
 nothing (Ryan, 2026-10-31, decisions 132 and 135; 344, 354). Music is offered only when
-his rule allows it; the deliberation runs whether or not it does. His rule
+his rule allows it; the deliberation runs whether or not it does (the first live pass,
+2026-11-01 17:58Z with music closed by the hour, chose to make: one short poem, offered
+to the agenda). His rule
 (the office zone, low volume, early evening, someone present, never during a
 conversation; 26.4) is the bounds, not the push. An activity is chosen by
 pressure (weight, recency damping, availability), never by a rotation; each has
