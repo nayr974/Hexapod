@@ -357,7 +357,14 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   is yours to answer in that session.
 - HIS WORD 2026-11-01 03:02Z (decision 136): "I'd like to disable granite for now" The second pass goes back to Parakeet (112's three
   lines reverted by gx10-2 over the route; live at the restart waiting on his permission);
-  then `stt-granite.service` on gx10-2 stopped and disabled, model files kept.
+  then `stt-granite.service` on gx10-2 stopped and disabled, model files kept. BLOCKED ON
+  HIS HAND (2026-11-01 03:03Z): `brain_env_set.py` refused the URL line, rc 3, `BRAIN_VOICE_SECOND_PASS_URL`
+  is assigned TWICE in brain.env (lines 413 and 458; systemd takes the last, the tool will
+  not guess); the secrets rule bars the worker from reading the file, so deleting one of
+  the two lines is Ryan's by hand; gx10-2 then writes all three together (never two: a
+  `parakeet-tdt` model sent to Granite's URL breaks every second pass). The URL must say
+  `192.168.88.3:18804` explicitly; the code default is a stale fabric address (10.0.0.45).
+  Later, tools: `brain_env_set.py` could take `--dedupe KEY` keeping the last assignment.
 - HIS WORD 2026-10-31 21:28Z (his report, confirmed by his word): "the camera presence might be firing twice [EMOTION:thinking][LOOK:ryan] The camera-presence wake fired twice, so I said it twice. [EMOTION:sad] Not clever on my part." READ BY gx10-2
   (22:20Z to 01:19Z, read-only): one greeting per wake, no wake delivered twice. At 01:15Z he
   said "here robot", the robot answered "Yeah, I'm here." (spoken), and 68 ms later the
