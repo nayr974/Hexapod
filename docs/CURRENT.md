@@ -471,6 +471,10 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   clauses 5 to 10 of one 42 s speech. Brief 360, after 359: the guard judges a re-say by
   similarity, clause by clause, and the tool result tells the model its answer is already
   spoken. Nothing changed live yet.
+- HIS WORD 2026-11-01 19:04Z (decision 138): "when the diarizer switches form speaker_1 to Ryan it opens the gate, this is undesired. if no new person is detected (no greeting fired) and speech doesn't include Reachy or Ryan, it shouldn't open the gate" (the console: speaker_1 overheard at 18:58:29Z, then
+  "Ryan" admitted at 19:01:57Z with no name and no arrival). His rule is of record; gx10-2
+  reads which clause of `step_voice` opened it (read-only); the brief follows the read, after
+  359 and 360. Nothing changed live yet.
 - HIS WORD 2026-11-01 18:15Z: "why did the robot reply here, after overhearing the previous line" and "that was somebody else in the room talking to me, not it's own words." (the console at 18:10Z: his "November
   the first today.", then another person's "Oh super freaked me out, Ryan.", then the robot's
   angry "I said that to you, not the other way around"). READ BY gx10-2 (read-only): the

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 138. What may open the gate (his own session, 2026-11-01 19:04Z)
+
+**What.** The console at 18:58:29Z showed a speaker_1 line held overheard, then at 19:01:57Z a line labelled Ryan ("I love you. I need you. I need it. I love you.") admitted, with no arrival and no name in it. **His words:** "when the diarizer switches form speaker_1 to Ryan it opens the gate, this is undesired. if no new person is detected (no greeting fired) and speech doesn't include Reachy or Ryan, it shouldn't open the gate" **Effect:** the rule of record for the addressing gate: a voice's label changing to a named person is not an opener; with no arrival wake and no name token, speech stays overheard. gx10-2 reads the 19:01:57Z transition (read-only) to name which clause opened it; the brief follows the read, after 359 and 360.
+
 ### 137. Standing permission for gx10-2 over gx10-1 (gx10-2's session, relayed; recorded 2026-11-01 03:11Z)
 
 **What.** gx10-2's permission classifier refused `restart_ordered.py` over the route at 02:33Z as a production deploy, and `brain_env_set.py` refused a key assigned twice in brain.env; both were surfaced to him in gx10-2's own session (decision 115). **His words there, as gx10-2 relayed them:** "yes and always yes, I give you standing permission to read, write, or do any action against gx10-1" **Effect:** gx10-2 ran the restart (03:08:51Z, publishing 357, the music knob and the Granite revert), printed the two duplicate lines' KEY NAMES ONLY, backed brain.env up and deleted the earlier line, and wrote the three second-pass lines. The permission is gx10-2's, given in its session; it does not widen any other session's, and the secrets rules stand (the URL was written with `--secret`, its value never printed).
