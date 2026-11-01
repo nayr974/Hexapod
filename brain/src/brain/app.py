@@ -2053,6 +2053,13 @@ class Brain:
         self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
                           writer="brain.body.gaze_policy")
 
+    def _conversation_open(self) -> bool | None:
+        """TASK 356: `GateStack.conversation_open`, or None with no gates."""
+        gates = self.gates
+        if gates is None:
+            return None
+        return gates.conversation_open()
+
     def _aside_band(self, factor: float) -> tuple[float, float] | None:
         """The look-aside period band now, or None. TASK 226's cadence seam.
 
@@ -2744,6 +2751,10 @@ class Brain:
                 #: `body/` must not import `social/` and a default inside the
                 #: relay would be a second copy of Ryan's own constant.
                 aside_window_s=_social_rows.ASIDE_WINDOW_S,
+                #: TASK 356: the addressing gate's open/closed bit, stamped on
+                #: every gaze frame for the body's overheard eye shade.
+                #: Late-bound, so it reads the live `self.gates` each push.
+                conversation=self._conversation_open,
                 policy=GazePolicyDriver(
                     boot_policy(cfg.gaze_policy),
                     on_change=self._gaze_policy_row,

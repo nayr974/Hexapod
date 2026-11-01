@@ -173,6 +173,7 @@ UNTESTED UNTIL THE ROBOT
 from __future__ import annotations
 
 import logging
+import math
 import queue
 import threading
 import time
@@ -190,6 +191,67 @@ EYES_PID = 0x10FC
 #: brighter than the wake animation's dim-blue energize so it reads as a low
 #: resting glow" (`eyes.py:52-54`).
 IDLE_RGB: tuple[int, int, int] = (0, 65, 170)
+
+#: TASK 356: the firmware's base `INTENSITY`, which `_configure` writes once
+#: at start. Named so the overheard cue's dimming and its restoration are both
+#: arithmetic over ONE number rather than two literals that can drift.
+BASE_INTENSITY = 0.87
+
+#: TASK 356, Ryan 2026-10-31: "when the robot is not in active conversation and
+#: speech comes in as overheard, I'd like the robots eyes to be slightly paler
+#: - a half shade between the current blue and white - and VERY SLIGHTLY
+#: dimmer". The dimming is a scale on `BASE_INTENSITY`; the hue is DERIVED from
+#: the idle colour (`overheard_rgb_default`) so a retuned idle blue moves the
+#: pale shade with it. Both are the body's env (`BODY_EYES_OVERHEARD_RGB`,
+#: `BODY_EYES_OVERHEARD_INTENSITY_SCALE`), read once at start.
+OVERHEARD_INTENSITY_SCALE = 0.9
+
+
+def overheard_rgb_default(idle: tuple[int, int, int]) -> tuple[int, int, int]:
+    """The midpoint of `idle` and white, rounded half up: (128, 160, 213) at
+    the default idle (0, 65, 170)."""
+    return tuple((int(c) + 255 + 1) // 2 for c in idle)  # type: ignore[return-value]
+
+
+def parse_overheard(
+    rgb_raw: Any,
+    scale_raw: Any,
+    idle: tuple[int, int, int],
+) -> tuple[tuple[int, int, int], float, list[str]]:
+    """`(rgb, intensity_scale, faults)` from the two raw env values.
+
+    Unset (None or blank) is the default and is not a fault. A value that is
+    set and will not read -- not three integers 0-255, or not a finite number
+    in (0, 1] -- falls back to the default and is named in `faults`, and the
+    caller logs ONE line per fault. A bad tuning value must never be why the
+    robot's eyes stop answering.
+    """
+    faults: list[str] = []
+    rgb = overheard_rgb_default(idle)
+    if rgb_raw is not None and str(rgb_raw).strip():
+        # (-1, -1, -1) is the "did not read" sentinel: it fails the range
+        # check below, so an unreadable value and an out-of-range one are
+        # the same fault.
+        parsed = parse_rgb(rgb_raw, fallback=(-1, -1, -1))
+        if not all(0 <= c <= 255 for c in parsed):
+            faults.append(f"BODY_EYES_OVERHEARD_RGB={rgb_raw!r} is not r,g,b in 0-255")
+        else:
+            rgb = parsed
+    scale = OVERHEARD_INTENSITY_SCALE
+    if scale_raw is not None and str(scale_raw).strip():
+        try:
+            value = float(scale_raw)
+        except (TypeError, ValueError):
+            value = math.nan
+        if not math.isfinite(value) or not 0.0 < value <= 1.0:
+            faults.append(
+                f"BODY_EYES_OVERHEARD_INTENSITY_SCALE={scale_raw!r} is not a "
+                "number in (0, 1]"
+            )
+        else:
+            scale = value
+    return rgb, scale, faults
+
 
 #: Emotion -> RGB, carried unchanged from `eyes.py:60-72`. The eleven keys are
 #: asserted identical to this package's `EMOTION_SPECS` keys (and therefore to
@@ -335,6 +397,8 @@ class EyesController:
         open_port: Callable[[str, int, float], Any] | None = None,
         find_port: Callable[[], str | None] | None = None,
         sleep: Callable[[float], None] | None = None,
+        overheard_rgb: Any = None,
+        overheard_intensity_scale: Any = None,
     ) -> None:
         """`open_port`, `find_port` and `sleep` are the test seam.
 
@@ -346,6 +410,22 @@ class EyesController:
         """
         self._port = port
         self._idle_rgb = parse_rgb(idle_rgb)
+        # TASK 356: the overheard shade, read ONCE here. A bad value falls
+        # back to the default with one log line each, never a raise.
+        self._overheard_rgb, self._overheard_scale, faults = parse_overheard(
+            overheard_rgb, overheard_intensity_scale, self._idle_rgb
+        )
+        for fault in faults:
+            log.warning("eyes: %s; using the default overheard shade", fault)
+        self.overheard_faults = list(faults)
+        self._base_intensity = BASE_INTENSITY
+        self._overheard_intensity = round(self._base_intensity * self._overheard_scale, 3)
+        #: The INTENSITY last written, or None before `_configure`. The
+        #: overheard cue is the only writer of anything but the base, and
+        #: every other path restores the base through `_restore_intensity`.
+        self._cur_intensity: float | None = None
+        #: The overheard shade is showing (in its hold, not yet decayed).
+        self._overheard_on = False
         self._fade_in_s = float(fade_in_s)
         self._hold_s = float(hold_s)
         self._decay_s = float(decay_s)
@@ -398,6 +478,7 @@ class EyesController:
             "wake": 0,
             "idle": 0,
             "blink": 0,
+            "overheard": 0,
             "queue_full": 0,
             "ignored_not_running": 0,
         }
@@ -499,6 +580,25 @@ class EyesController:
         """Ease back to the (rest-adjusted) idle colour."""
         self._enqueue(("idle", None))
 
+    def overheard(self) -> None:
+        """TASK 356: speech heard while the conversation is CLOSED.
+
+        The emotion envelope (fade in, hold, decay to base) with the overheard
+        shade and the firmware `INTENSITY` scaled down; the decay restores the
+        base intensity with the base colour. Asleep or resting (eyes dark, or
+        the surfaced glow), no cue at all -- the rest rules win.
+        """
+        self._enqueue(("overheard", None))
+
+    def end_overheard(self) -> None:
+        """TASK 356: the listening that raised the overheard cue has ended.
+
+        Eases to the base colour at the base `INTENSITY` -- what the decay
+        would have done -- if the shade is still showing; otherwise nothing,
+        which is what `express("neutral")` does at the same moment today.
+        """
+        self._enqueue(("overheard_end", None))
+
     def wake(self) -> None:
         """Play the 'coming online' animation. One-shot and non-blocking.
 
@@ -587,6 +687,16 @@ class EyesController:
             "error": self.error,
             "awake": self._awake,
             "idle_rgb": list(self._idle_rgb),
+            #: TASK 356: the shade a closed-conversation utterance lights, as
+            #: read from the env at start, and whether it is showing now.
+            "overheard": {
+                "rgb": list(self._overheard_rgb),
+                "intensity_scale": self._overheard_scale,
+                "intensity": self._overheard_intensity,
+                "base_intensity": self._base_intensity,
+                "showing": self._overheard_on,
+                "faults": list(self.overheard_faults),
+            },
             "last_rgb": None if self.last_rgb is None else list(self.last_rgb),
             "last_emotion": self.last_emotion,
             "writes": self.writes,
@@ -759,12 +869,13 @@ class EyesController:
         """
         for cmd in (
             "CFG BRIGHTNESS 0.42",
-            "INTENSITY 0.87",
+            f"INTENSITY {self._base_intensity:g}",
             "ENERGY 0.0",
             "ASYMMETRY 0.1",
             "SHIMMER 0.0",
         ):
             self._write(cmd)
+        self._cur_intensity = self._base_intensity
         self._sleep(0.25)
         self._set_tau(self._tau_out)   # so the startup fade-up is gentle
 
@@ -772,6 +883,18 @@ class EyesController:
         if tau != self._cur_tau:
             self._write(f"CFG COLOR_TAU {tau:g}")
             self._cur_tau = tau
+
+    def _set_intensity(self, value: float) -> None:
+        if value != self._cur_intensity:
+            self._write(f"INTENSITY {value:g}")
+            self._cur_intensity = value
+
+    def _restore_intensity(self) -> None:
+        """Back to the base INTENSITY. A no-op unless the overheard cue left
+        it scaled, so no path that predates 356 writes a new line."""
+        self._overheard_on = False
+        if self._cur_intensity is not None:
+            self._set_intensity(self._base_intensity)
 
     def _set_rgb(self, rgb: tuple[int, int, int]) -> None:
         r, g, b = rgb
@@ -913,6 +1036,7 @@ class EyesController:
                     # fade-in window elapsed -- slow-decay back to base.
                     self._set_tau(self._tau_out)
                     self._set_rgb(self._base_rgb())
+                    self._restore_intensity()
                     revert_at = None
                 if blink_at is not None and now >= blink_at:
                     if revert_at is None:           # never blink through a hold
@@ -923,6 +1047,14 @@ class EyesController:
             if item is _STOP:
                 return
             kind, arg = item
+            if kind not in ("barrier", "overheard", "overheard_end") and not (
+                kind == "emotion" and arg not in self._colors
+            ):
+                # TASK 356: every other eye change runs at the base
+                # INTENSITY. A no-op write-wise unless the overheard cue
+                # left it scaled. An unknown emotion -- `neutral` among them
+                # -- changes nothing on the device and so not this either.
+                self._restore_intensity()
             if kind == "barrier":
                 # `flush()`'s round trip. Does nothing to the device; it is
                 # here so a caller can know the queue ahead of it is done.
@@ -968,6 +1100,22 @@ class EyesController:
                 self._set_rgb(self._base_rgb())
                 revert_at = None
                 blink_at = None
+            elif kind == "overheard":
+                # TASK 356. The rest rules win: dark or surfaced, no cue.
+                if self._resting or self._surfaced:
+                    continue
+                self.counts["overheard"] += 1
+                self._set_tau(self._tau_in)
+                self._set_rgb(self._overheard_rgb)
+                self._set_intensity(self._overheard_intensity)
+                self._overheard_on = True
+                revert_at = time.monotonic() + self._fade_in_s + self._hold_s
+            elif kind == "overheard_end":
+                if self._overheard_on:
+                    self._set_tau(self._tau_out)
+                    self._set_rgb(self._base_rgb())
+                    self._restore_intensity()
+                    revert_at = None
             elif kind == "emotion":
                 rgb = self._colors.get(arg)
                 if rgb is None:
@@ -988,6 +1136,8 @@ class EyesController:
 
 
 __all__ = [
+    "BASE_INTENSITY",
+    "OVERHEARD_INTENSITY_SCALE",
     "EYES_PID",
     "EYES_VID",
     "EMOTION_RGB",
@@ -999,5 +1149,7 @@ __all__ = [
     "EyesUnavailable",
     "find_eyes_port",
     "open_serial",
+    "overheard_rgb_default",
+    "parse_overheard",
     "parse_rgb",
 ]

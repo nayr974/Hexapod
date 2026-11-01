@@ -418,6 +418,12 @@ class Config:
     eyes_fade_in_s: float = 0.5
     eyes_hold_s: float = 3.0
     eyes_decay_s: float = 5.0
+    #: TASK 356: the overheard shade, raw. Empty is the default (the midpoint
+    #: of the idle colour and white; 0.9 of the base INTENSITY); the
+    #: controller parses both once at start and a bad value falls back with
+    #: one log line.
+    eyes_overheard_rgb: str = ""
+    eyes_overheard_intensity_scale: str = ""
 
     # --- the ears and the voice (task 39 Part D) ---------------------------
     #: `BODY_AUDIO`. ON by default since task 40 B.1, and of the three
@@ -668,6 +674,10 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.eyes_fade_in_s = _as_float(pick("BODY_EYES_FADE_IN_S"), cfg.eyes_fade_in_s)
     cfg.eyes_hold_s = _as_float(pick("BODY_EYES_HOLD_S"), cfg.eyes_hold_s)
     cfg.eyes_decay_s = _as_float(pick("BODY_EYES_DECAY_S"), cfg.eyes_decay_s)
+    cfg.eyes_overheard_rgb = pick("BODY_EYES_OVERHEARD_RGB") or cfg.eyes_overheard_rgb
+    cfg.eyes_overheard_intensity_scale = (
+        pick("BODY_EYES_OVERHEARD_INTENSITY_SCALE") or cfg.eyes_overheard_intensity_scale
+    )
     # `pick` for `BODY_CAMERA`'s reason. The direction that matters here is
     # now OFF: since task 40 B.1 the shell ships with audio ON, so the key
     # that must work on the robot is `BODY_AUDIO=0`, the one that closes the

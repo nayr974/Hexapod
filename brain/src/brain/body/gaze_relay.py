@@ -1178,6 +1178,30 @@ def _image_fault(value: Any) -> str | None:
     return None
 
 
+#: TASK 356: the field `stamp_conversation` writes; the body's
+#: `frames.CONVERSATION_FIELD` reads the same spelling.
+CONVERSATION_FIELD = "conversation"
+
+
+def stamp_conversation(frame: Frame, read: Any) -> Frame:
+    """A COPY of `frame` with `conversation` set from `read()`. Never raises.
+
+    THE PRODUCER'S HALF OF THE BOUNDARY: whatever `read` returns, the wire
+    carries exactly `true`, `false` or `null` -- a truthy non-bool, a raise,
+    anything else is `null` (the body's UNKNOWN). A copy, because the frame
+    may be perception's document entry and is not this relay's to mutate.
+    """
+    try:
+        value = read()
+    except Exception:  # noqa: BLE001 - a stamp never costs the frame
+        value = None
+    if value is not True and value is not False:
+        value = None
+    out = dict(frame)
+    out[CONVERSATION_FIELD] = value
+    return out
+
+
 def check_gaze_frame(frame: Any) -> str | None:
     """Contract 4.10's four shapes, in plain Python. None means it may be sent.
 
@@ -1371,8 +1395,17 @@ class GazeRelay:
         policy: GazePolicyDriver | None = None,
         ledger: Any = None,
         aside_window_s: float | None = None,
+        conversation: Any = None,
     ) -> None:
         self.hub = hub
+        #: TASK 356: `() -> bool | None`, the addressing gate's
+        #: `conversation_open`, stamped on every gaze frame this relay pushes
+        #: as `conversation` (true OPEN/OPENING, false CLOSED, null cannot
+        #: say). None -- every caller that is not `brain/app.py` -- stamps
+        #: nothing, so those frames are byte for byte what they were.
+        self.conversation = conversation
+        self.conversation_stamped = 0
+        self.last_conversation: bool | None = None
         #: TASK 168 ITEM 2: where a `body.gaze_drop` row goes, or None for "the
         #: relay keeps its counters and writes nothing". `brain/app.py` passes
         #: the one-line `store.append` closure, which is
@@ -1979,6 +2012,10 @@ class GazeRelay:
         was never aimed.
         """
         self._note_target(frame, at)
+        if self.conversation is not None:
+            frame = stamp_conversation(frame, self.conversation)
+            self.conversation_stamped += 1
+            self.last_conversation = frame.get(CONVERSATION_FIELD)
         queued, dropped = self.hub.broadcast_robot(self.session_id, frame)
         self.counters.pushed += 1
         self.counters.delivered += queued
@@ -2213,6 +2250,7 @@ class GazeRelay:
     #: complete; between them, a head pose has to be both nested AND renamed to
     #: get in silently.
     SNAPSHOT_KEYS: ClassVar[frozenset[str]] = frozenset({
+        "conversation",
         "counters",
         "cursor",
         "feed",
@@ -2260,6 +2298,12 @@ class GazeRelay:
             "last_refusal": self.last_refusal,
             "last_error": self.last_error,
             "counters": self.counters.as_dict(),
+            #: TASK 356: the conversation bit every pushed frame carries.
+            "conversation": {
+                "bound": self.conversation is not None,
+                "stamped": self.conversation_stamped,
+                "last": self.last_conversation,
+            },
             #: TASK 149 ITEM 3, THE FIRST HALF: which of the six conditions
             #: this feed is in, in a word and in a sentence, with every
             #: condition's entry count as the denominator.

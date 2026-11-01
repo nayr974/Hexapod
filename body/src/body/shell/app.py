@@ -382,6 +382,76 @@ def route_emotion_anchor(frame, *, audio, motion_frames) -> bool:
     return taken
 
 
+#: TASK 356: how long a conversation flag is believed after the last frame
+#: that carried it. The brain stamps it on every gaze frame it pushes (10 to
+#: 15 Hz while it tracks a face), so a flag older than this means the stamps
+#: stopped -- no face, no relay, an old brain -- and it reads UNKNOWN.
+CONVERSATION_STALE_S = 10.0
+
+CONVERSATION_OPEN = "open"
+CONVERSATION_CLOSED = "closed"
+CONVERSATION_UNKNOWN = "unknown"
+
+
+class ConversationFlag:
+    """TASK 356: is the brain's conversation open? Three states, not two.
+
+    OPEN and CLOSED come only from a fresh brain stamp (`frames.conversation_
+    value`); UNKNOWN is everything else, and UNKNOWN is the fail-open answer
+    (it lights `curious`, as before 356). So the overheard shade needs the
+    brain to have SAID closed within `stale_s`. A stamp goes back to UNKNOWN
+    four ways: it ages past `stale_s`; the socket comes up or goes down (a
+    restarted brain must say it again -- its addressing boots CLOSED and
+    re-stamps within one gaze frame); a `hello` arrives; or a stamp is refused
+    as malformed. Never raises; read and written from the link and audio
+    threads, plain fields only.
+    """
+
+    def __init__(self, *, stale_s: float = CONVERSATION_STALE_S) -> None:
+        self.stale_s = float(stale_s)
+        self.value: bool | None = None
+        self.at: float | None = None
+        self.notes = 0
+        self.refused = 0
+        self.resets = 0
+        self.last_reset: str | None = None
+
+    def note(self, verdict: str, value: bool | None, now: float) -> None:
+        if verdict == "absent":
+            return
+        if verdict != "ok":
+            self.refused += 1
+            value = None
+        self.notes += 1
+        self.value = value
+        self.at = now
+
+    def reset(self, why: str) -> None:
+        self.value = None
+        self.at = None
+        self.resets += 1
+        self.last_reset = why
+
+    def read(self, now: float) -> str:
+        if self.value is None or self.at is None:
+            return CONVERSATION_UNKNOWN
+        if now - self.at >= self.stale_s or now < self.at:
+            return CONVERSATION_UNKNOWN
+        return CONVERSATION_OPEN if self.value else CONVERSATION_CLOSED
+
+    def snapshot(self, now: float) -> dict[str, Any]:
+        return {
+            "state": self.read(now),
+            "value": self.value,
+            "age_s": None if self.at is None else round(now - self.at, 3),
+            "stale_s": self.stale_s,
+            "notes": self.notes,
+            "refused": self.refused,
+            "resets": self.resets,
+            "last_reset": self.last_reset,
+        }
+
+
 def _nothing_to_stop() -> None:
     """The run for a step whose component is not there on this box.
 
@@ -524,7 +594,18 @@ class BodyShell:
                 fade_in_s=self.cfg.eyes_fade_in_s,
                 hold_s=self.cfg.eyes_hold_s,
                 decay_s=self.cfg.eyes_decay_s,
+                overheard_rgb=self.cfg.eyes_overheard_rgb,
+                overheard_intensity_scale=self.cfg.eyes_overheard_intensity_scale,
             )
+        #: TASK 356: the brain's conversation state, as its gaze frames stamp
+        #: it. Read by `_on_listening` to choose the cue.
+        self.conversation = ConversationFlag()
+        #: Which cue the current listening raised: `curious`, `overheard`, or
+        #: None when not listening (or no eyes).
+        self.listening_cue: str | None = None
+        #: An overheard cue eased to `curious` because OPEN arrived while the
+        #: user was still speaking.
+        self.overheard_eased = 0
         if self.cfg.motion_enabled:
             self._build_motion(robot_sink, head_pose_factory)
         link_kwargs = {"state": self.state}
@@ -800,6 +881,33 @@ class BodyShell:
                 self.audio.handle(frame)
             except Exception:  # noqa: BLE001
                 log.exception("audio frame consumer raised")
+        self._note_conversation(frame)
+
+    def _note_conversation(self, frame: Any) -> None:
+        """TASK 356: take the conversation stamp off a gaze frame; a `hello`
+        resets it. And THE RE-EVALUATION: if the user is still speaking under
+        an overheard cue and the brain now says OPEN, ease to `curious`. Never
+        raises."""
+        try:
+            if isinstance(frame, dict) and frame.get("type") == "hello":
+                self.conversation.reset("hello")
+                return
+            verdict, value = protocol.conversation_value(frame)
+            if verdict == "absent":
+                return
+            now = self.clock.mono()
+            self.conversation.note(verdict, value, now)
+            if (
+                self.listening
+                and self.listening_cue == "overheard"
+                and self.conversation.read(now) == CONVERSATION_OPEN
+                and self.eyes is not None
+            ):
+                self.listening_cue = "curious"
+                self.overheard_eased += 1
+                self.eyes.express("curious")
+        except Exception:  # noqa: BLE001 -- a cue must never drop the socket
+            log.debug("the conversation stamp was not taken", exc_info=True)
 
     def _on_listening(self, listening: bool) -> None:
         """The robot has heard the user start, or stop.
@@ -820,7 +928,22 @@ class BodyShell:
         self.listening = listening
         if self.eyes is not None:
             try:
-                self.eyes.express("curious" if listening else "neutral")
+                if listening:
+                    # TASK 356: CLOSED, freshly said by the brain, is the one
+                    # state that pales the eyes; OPEN and UNKNOWN light
+                    # `curious` exactly as before.
+                    state = self.conversation.read(self.clock.mono())
+                    if state == CONVERSATION_CLOSED:
+                        self.listening_cue = "overheard"
+                        self.eyes.overheard()
+                    else:
+                        self.listening_cue = "curious"
+                        self.eyes.express("curious")
+                else:
+                    if self.listening_cue == "overheard":
+                        self.eyes.end_overheard()
+                    self.listening_cue = None
+                    self.eyes.express("neutral")
             except Exception:  # noqa: BLE001 -- a cue must never raise at audio
                 log.debug("eyes did not take the listening cue")
 
@@ -850,6 +973,7 @@ class BodyShell:
         This is the half with an event to hang on. The half without one -- a
         brain that dies with no clean close -- is `audio.UNSTARTED_RUN_DEADLINE_S`.
         """
+        self.conversation.reset("link_up")
         if self.audio is not None:
             try:
                 self.audio.on_brain_reconnect(
@@ -861,6 +985,7 @@ class BodyShell:
 
     def _on_link_down(self) -> None:
         """The socket died: end any `gaze.hold` at once (contract 4.10.3)."""
+        self.conversation.reset("link_down")
         if self.gaze is not None:
             self.gaze.on_link_down()
 
@@ -992,6 +1117,10 @@ class BodyShell:
             }
         detail: dict[str, Any] = {"enabled": True}
         detail.update(self.eyes.snapshot())
+        #: TASK 356: what the listening cue reads, beside the shade it lights.
+        detail["conversation"] = self.conversation.snapshot(self.clock.mono())
+        detail["listening_cue"] = self.listening_cue
+        detail["overheard_eased"] = self.overheard_eased
         return detail
 
     def audio_detail(self) -> dict:

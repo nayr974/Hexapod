@@ -868,6 +868,33 @@ def apply(state: BodyState, frame: Any) -> bool:
     return False  # invariant 12
 
 
+#: TASK 356: the one field on `gaze` (contract 4.10, any of its three shapes)
+#: that says whether the brain's conversation is open -- the addressing state
+#: OPEN or OPENING is `true`, CLOSED is `false`, and `null` is "the brain cannot
+#: say" (its addressing gate is not enforcing). Stamped by the brain's gaze
+#: relay on every frame it pushes.
+CONVERSATION_FIELD = "conversation"
+
+
+def conversation_value(frame: Any) -> tuple[str, bool | None]:
+    """`(verdict, value)` for one inbound frame's conversation field.
+
+    THE BODY'S API BOUNDARY for the field. `absent` -- not a `gaze` frame, or
+    no field -- changes nothing. `ok` carries `True`, `False` or `None`, and
+    only an exact JSON boolean is a boolean: `0`, `1`, `"false"` and the rest
+    are `refused`, which the shell reads as UNKNOWN, the fail-open direction
+    (unknown lights `curious`, as before 356).
+    """
+    if not isinstance(frame, dict) or frame.get("type") != "gaze":
+        return "absent", None
+    if CONVERSATION_FIELD not in frame:
+        return "absent", None
+    value = frame[CONVERSATION_FIELD]
+    if value is None or value is True or value is False:
+        return "ok", value
+    return "refused", None
+
+
 def _apply_gaze(state: BodyState, frame: Frame) -> bool:
     """Contract 4.10's three shapes, and the one rule that makes a hold a hold.
 
@@ -985,6 +1012,7 @@ def is_refusal(close_code: int | None, seconds_since_handshake: float) -> bool:
 __all__ = [
     "ABORT_REASONS",
     "CAMERA_DETAIL_REQUIRED",
+    "CONVERSATION_FIELD",
     "MOTION_DETAIL_REQUIRED",
     "AUTH_FAIL_WINDOW_S",
     "BACKOFF_MAX_S",
@@ -1013,6 +1041,7 @@ __all__ = [
     "chat_bind",
     "chat_overheard",
     "chat_send",
+    "conversation_value",
     "hold_expired",
     "imu_event",
     "is_refusal",

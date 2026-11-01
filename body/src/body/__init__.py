@@ -2,6 +2,23 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.12 (task 356, 2026-10-31) -- OVERHEARD SPEECH PALES THE EYES.
+
+  Ryan, 2026-10-31: "when the robot is not in active conversation and speech
+  comes in as overheard, I'd like the robots eyes to be slightly paler - a
+  half shade between the current blue and white - and VERY SLIGHTLY dimmer".
+
+  The body learns the conversation from the `gaze` frame it already receives:
+  the brain's relay stamps `conversation` (true OPEN/OPENING, false CLOSED,
+  null cannot say) on every gaze frame. `_on_listening(True)` with a FRESH
+  false (10 s) lights the overheard shade -- the midpoint of the idle blue and
+  white, (128, 160, 213) at the defaults, at 0.9 of the base INTENSITY -- and
+  anything else lights `curious` as before. A reconnect, a `hello`, a stale
+  or malformed stamp all read UNKNOWN. If OPEN arrives while he is still
+  speaking the cue eases to `curious`. The end of listening eases back to the
+  base colour at the base INTENSITY. `BODY_EYES_OVERHEARD_RGB` and
+  `BODY_EYES_OVERHEARD_INTENSITY_SCALE` tune both, read once at start.
+
 0.8.11 (task 319, 2026-10-30) -- THE ANTENNAS ARE UNDER THE SPEED BUDGET TOO.
 
   Ryan, 2026-10-30, decision 126, his own session: "when the robot does it's
@@ -153,4 +170,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.11"
+__version__ = "0.8.12"

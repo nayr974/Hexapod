@@ -3070,6 +3070,27 @@ class GateStack:
                 self._addressing_withdraw(step.transition.who)
         self._addressing_save()
 
+    def conversation_open(self) -> bool | None:
+        """TASK 356: the one bit the body's eyes read, off the addressing state.
+
+        True for OPEN or OPENING, False for CLOSED, and None -- "cannot say",
+        which the body reads as UNKNOWN and fails open on -- whenever the
+        gate is not ENFORCING (off or shadow: closed speech is not overheard
+        there, it is answered) or the state is anything else. Never raises.
+        """
+        try:
+            if self.config.addressing_mode != MODE_ENFORCE:
+                return None
+            state = getattr(self.addressing, "state", None)
+            rows = _social_rows()
+            if state in (rows.ADDRESSING_OPEN, rows.ADDRESSING_OPENING):
+                return True
+            if state == rows.ADDRESSING_CLOSED:
+                return False
+        except Exception:  # noqa: BLE001 - fail toward UNKNOWN
+            log.debug("addressing: the conversation bit was not read", exc_info=True)
+        return None
+
     def arrival_in_conversation(self) -> str | None:
         """BRIEF 357: the clause that makes an arrival greeting NOT owed.
 

@@ -559,6 +559,7 @@
         "label": { "type": ["string", "null"], "description": "The identity, or null." },
         "who": { "type": ["string", "null"], "description": "The roster key perception files this person under: id:<name>, anon:<pid> or tr:<track_id>, or null. Task 224. The key itself, off the room's own entity row, not a spelling derived from label: label and track_id between them cannot say anon:, which is what every roster calls a person the robot has not recognised. The body does not read it; 2.2's .get rule means an older body ignores it." },
         "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "conversation": { "type": ["boolean", "null"], "description": "Task 356, optional, on any of the three shapes. Stamped by the brain's gaze relay on every frame it pushes: true when the addressing state is OPEN or OPENING, false when CLOSED, null when the brain cannot say (its addressing gate is not enforcing). The body pales its listening cue only on a FRESH false (10 s) and reads absent, null, stale or any non-boolean as unknown, which lights curious as before. An older body ignores it." },
         "ttl_ms": { "type": "integer", "minimum": 0, "description": "On a TARGET frame: the body holds the target this long past `ts` and then releases to its own behaviour (idle glances). On a HOLD frame: how long the hold stands. REQUIRED on a hold." },
         "hold": {
           "oneOf": [ { "$ref": "#/$defs/head_angles" }, { "type": "null" } ],

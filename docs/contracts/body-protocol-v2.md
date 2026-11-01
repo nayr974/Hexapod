@@ -37,6 +37,15 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-10-31 — `gaze` gains `conversation` (task 356, body 0.8.12).**
+  Optional, on any of 4.10's three shapes, `true | false | null`. The brain's
+  gaze relay stamps it on every frame it pushes from the addressing gate:
+  `true` OPEN or OPENING, `false` CLOSED, `null` when the gate is not
+  enforcing. The body's listening cue lights the overheard shade (paler,
+  slightly dimmer) only on a `false` younger than 10 s; absent, `null`,
+  stale, a non-boolean, a reconnect or a `hello` all read UNKNOWN, which
+  lights `curious` as before. An older body ignores the field (2.2).
+
 * **2026-09-24 — `speaker_report` gains `cancelled` and the underrun split.**
   Task 83 Part B, body 0.8.4. Two additive changes in one commit with their
   tests and both sides of the wire.
