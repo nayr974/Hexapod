@@ -205,10 +205,18 @@ def test_the_order_is_section_sixes_order():
     #: integration line: its sentence is keyed on `state.briefing.summary`,
     #: the summarise job's own row, and it sits last so `_cap_lines` -- which
     #: drops from the end -- gives it up before any of §6's.
+    #: TASK 355: the `Just now` line, third -- after the mood and stance and
+    #: ahead of §6 line 3, because the order is a priority order and this line
+    #: is about the act his next words are answering. It renders nothing here
+    #: (`mind_rows()` carries no `social.last_bid` row), which is why the
+    #: rendered lines above are unchanged by its arrival.
     assert [spec.section for spec in LINES] == [
-        *(f"§6 line {n}" for n in (1, 2, 3, 4, 5, 7, 8, 11, 13)),
+        "§6 line 1", "§6 line 2", "task 355",
+        *(f"§6 line {n}" for n in (3, 4, 5, 7, 8, 11, 13)),
         "task 170 step 2",
     ]
+    assert "social.last_bid" not in rows
+    assert not any(line.startswith("Just now") for line in got)
     #: TASK 324: and it renders nothing without its row, for the briefing
     #: line's reason.
     assert "mind.goals" not in rows

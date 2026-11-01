@@ -1794,6 +1794,8 @@ class Brain:
         self.social_answerer: Any = None
         self.social_gate: Any = None
         self.social_moment_task: Any = None
+        #: TASK 355: the take-up hook for the bid's want (`_bind_last_bid_take_up`).
+        self.last_bid_watch: Any = None
         self._social_moment_task_handle: Any = None
         #: TASK 46 ITEM 3: the periodic prefix warm's loop. `None` before
         #: `start()`, and `health()` must answer either way.
@@ -3119,6 +3121,28 @@ class Brain:
             return None
         return self.gates.note_robot_spoke(who)
 
+    def _bind_last_bid_take_up(self, loop: Any) -> Any:
+        """TASK 355: the `turns` hook that takes the bid's want up. A method so a
+        test can drive it, for `_bind_social_addressing`'s stated reason.
+
+        The session is the live one (`cfg.session_id`): a bench session's
+        turns never take a want up, and neither does the robot's own remark
+        (`source = 'social'`, `last_bid.take_up_run`'s population rule).
+        """
+        from .social.last_bid import TakeUpWatch
+
+        if self.store is None:
+            return None
+        watch = TakeUpWatch(self.store, session_id=self.config.session_id)
+        watch.bind_loop(loop)
+        try:
+            watch.register()
+        except Exception:  # noqa: BLE001 - a hook that will not register is not a failed start
+            log.exception("social: the last bid's take-up hook could not be registered")
+            return None
+        self.last_bid_watch = watch
+        return watch
+
     def _bind_speech_edges(self, writer: Any) -> None:
         """260 step 2 and 296 step 2: the speaking writer's two edges.
 
@@ -3528,6 +3552,8 @@ class Brain:
             #: below this block, so a captured object would be `None` on every
             #: box; the callable is resolved by `perform` at the act.
             self._bind_social_mull(self.social_moment_task)
+            #: TASK 355: the take-up of the bid's want, on the reply's terminal.
+            self._bind_last_bid_take_up(asyncio.get_running_loop())
             self._social_moment_task_handle = asyncio.create_task(
                 self.social_moment_task.run(), name="social-moment")
             log.info("social moment: attached (%s)",
@@ -6171,19 +6197,32 @@ class Brain:
         #: being written" has to be answerable on a box where the moment is
         #: off. It is also where a leaked background task becomes visible.
         shadow = self._addressed_shadow_health()
+        #: TASK 355, OUTSIDE THE EARLY RETURN FOR THE REASONS ABOVE: the row is
+        #: durable (`state.social.last_bid`), so "what did it last bid for and
+        #: was it taken up" is answerable whatever this process's moment is doing.
+        last_bid = self._last_bid_health()
         if task is None:
             return {"enabled": False,
                     "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable",
                     "addressing": addressing, "decision": decision,
-                    "addressed_shadow": shadow}
+                    "addressed_shadow": shadow, "last_bid": last_bid}
         try:
             return {"enabled": True, "addressing": addressing,
                     "decision": decision, "addressed_shadow": shadow,
-                    **task.describe()}
+                    "last_bid": last_bid, **task.describe()}
         except Exception as exc:
             return {"enabled": True, "addressing": addressing,
                     "decision": decision, "addressed_shadow": shadow,
-                    "error": repr(exc)}
+                    "last_bid": last_bid, "error": repr(exc)}
+
+    def _last_bid_health(self) -> dict[str, Any]:
+        """`/health.social.last_bid`: `at, rung, who, want_chars, taken_up` (355)."""
+        from .social import last_bid
+
+        try:
+            return last_bid.health(self.store)
+        except Exception as exc:  # noqa: BLE001 - health never raises
+            return {**dict.fromkeys(last_bid.HEALTH_FIELDS), "error": repr(exc)}
 
     def _addressed_shadow_health(self) -> dict[str, Any]:
         """`/health.social.addressed_shadow`: 335's four counters.

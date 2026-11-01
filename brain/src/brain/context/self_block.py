@@ -92,9 +92,11 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from mind import agenda as _agenda
 from mind import route as _route
 
 from ..row_keys import MOOD_STATE_KEY
+from ..social import last_bid as _last_bid
 from .blocks import (
     DEFAULT_TZ,
     INTEGRATION_LINES,
@@ -132,6 +134,10 @@ GOALS_KEY = "mind.goals"
 #: `integrations.briefing.summary_state` so the sentence, the tool and the
 #: family's registration cannot disagree about "is there a briefing".
 BRIEFING_KEY = "briefing.summary"
+#: TASK 355: the bid's want, kept by `brain.social.last_bid` (its one writer),
+#: and the agenda row whose cooling table says whether 310 has cooled it.
+LAST_BID_KEY = _last_bid.STATE_KEY
+AGENDA_KEY = _agenda.STATE
 
 #: §6 line 3's source is `inner_voice.json.need_bands`. The lane election that
 #: writes it is task 14 Part C's -- section 1.2, "Need lane / bands / routed
@@ -358,6 +364,65 @@ def _concept(ctx: Ctx) -> str:
     return _text(row.get("concept_line")) if row is not None else ""
 
 
+#: TASK 355: a wordless rung in plain words. A spoken rung names its sentence.
+BID_ACTS: dict[int, str] = {
+    0: "glanced",
+    1: "made a small expression",
+    2: "looked over with a little gesture",
+    3: "showed a feeling",
+}
+
+
+def _bid_who(who: Any) -> str:
+    """The bid's roster key as a person: `id:Ryan` is Ryan; anything else (an
+    `anon:` or `tr:` key, a diarizer tag, nobody) is not a name to print."""
+    text = _text(who)
+    if text.startswith("id:") and text[3:].strip():
+        return text[3:].strip()
+    return "the person here"
+
+
+def _just_now(ctx: Ctx) -> str:
+    """TASK 355: `Just now: you <act> toward <who> <N> s ago because you have
+    been meaning to say: “<want>”`.
+
+    Ryan's report is the reason: he answered a glance with "what do you want?"
+    and the turn had nothing but the glance. One source (`state.social.last_bid`,
+    written only for a DELIVERED act with a non-empty want), a freshness rule
+    (`BRAIN_SELF_LAST_BID_S`, default 600 s, read at call time), and three
+    states: no line (no row, empty want, stale, or a topic 310 has cooled); the
+    line (a want not yet taken up); and nothing once taken up -- the first turn
+    of his inside the window renders it and its terminal stamps `taken_up`
+    (`last_bid.take_up_run`), so the second exchange does not repeat it.
+    """
+    row = ctx.row(LAST_BID_KEY)
+    if row is None or row.get("delivered") is not True or row.get("taken_up"):
+        return ""
+    want = _text(row.get("want"))
+    at = as_epoch(row.get("at"))
+    if not want or at is None:
+        return ""
+    age = ctx.now - at
+    if age < 0.0 or age > _last_bid.window_s():
+        return ""
+    topic = _text(row.get("topic_key"))
+    agenda = ctx.row(AGENDA_KEY)
+    if topic and agenda is not None:
+        from mind import cooling
+
+        if cooling.factor(agenda, topic, now=ctx.now) < 1.0:
+            return ""
+    who = _bid_who(row.get("who"))
+    said = _text(row.get("said"))
+    rung = row.get("rung")
+    if said:
+        act = f"said “{said}” to {who}"
+    else:
+        act = f"{BID_ACTS.get(rung, 'made a bid')} toward {who}"
+    return (f"Just now: you {act} {int(age)} s ago because you have been "
+            f"meaning to say: “{want}”")
+
+
 def _goal(ctx: Ctx) -> str:
     """§6 line 11, the goal line: `Working toward: <title> (next: <step>)`.
 
@@ -485,6 +550,12 @@ def _briefing(ctx: Ctx) -> str:
 LINES: tuple[LineSpec, ...] = (
     LineSpec("mood", "§6 line 1", (MOOD_KEY,), _mood),
     LineSpec("stance", "§6 line 2", (MOOD_KEY,), _stance),
+    #: TASK 355: right after the mood and stance, because the order is a
+    #: PRIORITY order (`_cap_lines` drops from the end) and this is the one line
+    #: about what the robot did seconds ago -- the line his "what do you want?"
+    #: is about. It lives at most `BRAIN_SELF_LAST_BID_S` and renders once
+    #: taken up, so it costs the budget only while it is the point.
+    LineSpec("just_now", "task 355", (LAST_BID_KEY, AGENDA_KEY), _just_now),
     LineSpec("needs", "§6 line 3", NEED_KEYS, _needs),
     LineSpec("body", "§6 line 4", (SOMA_KEY,), _body),
     LineSpec("rest", "§6 line 5", (REST_KEY,), _rest),

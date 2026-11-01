@@ -45,8 +45,11 @@ from types import MappingProxyType
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from mind.agenda import STATE as AGENDA_STATE_KEY
+
 from ..room_sight import ROOM_FRESH_S, Sight, room_sight
 from ..row_keys import ROOM_CAMERA_OK, ROOM_GIST, ROOM_UNKNOWNS
+from ..social.last_bid import STATE_KEY as LAST_BID_STATE_KEY
 
 DEFAULT_TZ = "America/Vancouver"
 TAIL_BUDGET_TOKENS = 500
@@ -960,6 +963,11 @@ INTEGRATION_LINES: tuple[tuple[str, str], ...] = (
 #: `INTEGRATION_LINES` is task 12 Part D's, appended last.
 SELF_LINES: tuple[tuple[str, str], ...] = (
     ("mind.mood", "Mood and stance"),     # §6 lines 1-2, `mind.mood`
+    #: TASK 355: the bid's want (`brain.social.last_bid`) and the agenda row
+    #: whose cooling table can withhold it. THE READ SET, so the line cannot
+    #: appear without both entries however `self_block.py` renders it.
+    (LAST_BID_STATE_KEY, "Just now"),
+    (AGENDA_STATE_KEY, "Agenda (the last bid's cooling)"),
     ("mind.need_lane", "Need lane"),      # §6 line 3, the lane election (Part C)
     ("mind.route", "Route"),
     ("mind.soma", "Body"),                # §6 line 4, `mind.soma`

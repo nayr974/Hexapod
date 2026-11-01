@@ -191,11 +191,20 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     #: which is deliberate, because a decision and its act can be separated by time.
     if answerer is None:
         return {"performed": False, "reason": "no_answerer", "rung": rung}
+    #: TASK 355: THE WANT IN WORDS, resolved here by the same resolver and the
+    #: same three cases the words job's frame uses (`_want_of`), and handed to
+    #: the act's writer so the row carries it and a delivered act keeps it for
+    #: the conversation (`last_bid.record`, inside `initiate`).
+    _key, _note, want = _want_of(store, decision)
     try:
         row = answerer.initiate(rung=rung, who=who,
                                why=str(decision.get("why") or "gate"),
                                valence=valence, beeps=beeps, speaking=speaking,
-                               in_conversation=in_conversation)
+                               in_conversation=in_conversation,
+                               want=want,
+                               subject_chars=len(str(decision.get("subject") or "")),
+                               origin=str(decision.get("origin") or ""),
+                               agenda_id=str(decision.get("agenda_id") or ""))
     except Exception:  # noqa: BLE001 - a failed act is a reason, not a crash
         log.warning("perform: the act at rung %s raised", rung, exc_info=True)
         return {"performed": False, "reason": "act_failed", "rung": rung}
@@ -274,16 +283,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: no second spelling in `brain` and no shape test anywhere: whether the
     #: frame refuses is decided by `store_key` being present and `note` being
     #: empty, which is structural.
-    store_key = str(decision.get("store_key") or "")
-    note = ""
-    if store_key:
-        try:
-            from mind import residents as mind_residents
-
-            note = mind_residents.note_for_key(store, store_key)
-        except Exception:  # noqa: BLE001 - an unresolved note is a refusal, not a crash
-            log.warning("perform: the want's note could not be resolved", exc_info=True)
-            note = ""
+    store_key, note, want = _want_of(store, decision)
     #: **TASK 310 STEP 5: WHAT IT ALREADY RAISED TODAY, AS TWO COUNTS.**
     #:
     #: Read here and not in `l4` for 219's reason above: this is the site that
@@ -495,11 +495,19 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
             _drop_item(store, decision)
         row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
                        opening=opening, delivered=spoke, decision=decision,
-                       openness=openness, run_id=said.get("run_id"), at=row_at)
+                       openness=openness, run_id=said.get("run_id"), at=row_at,
+                       want=want)
         try:
             store.append("ledger", {"source": rows.SOURCE, "json": row}, writer=WRITER)
         except Exception:  # noqa: BLE001 - a row never costs the act
             log.warning("perform: the act row failed", exc_info=True)
+        #: TASK 355: a SPOKEN act's want, with what was said, kept for the
+        #: conversation. `record` refuses an undelivered row itself, so a
+        #: `stay_silent` or a refused run keeps nothing.
+        from . import last_bid
+
+        last_bid.record(store, row, at=row_at,
+                        agenda_id=str(decision.get("agenda_id") or ""), said=spoken)
         #: **BRIEF 326: THE RAISE IS REGISTERED FOR AN OUTCOME, HERE, FROM THE
         #: ONE PLACE THIS MODULE WRITES ITS ACT ROW.**
         _register_outcome(answerer, row, run_id=said.get("run_id"))
@@ -621,9 +629,41 @@ def _register_outcome(answerer: Any, row: Mapping[str, Any], *,
     return True
 
 
+def _want_of(store: Any, decision: Mapping[str, Any]) -> tuple[str, str, str]:
+    """`(store_key, note, want)` for a decision. Never raises.
+
+    **TASK 219 STEP 1's RESOLUTION, MOVED HERE UNCHANGED SO TASK 355 HAS ONE
+    CALLER OF IT FOR EVERY RUNG.** The agenda item carries its producing
+    faculty's exact store key (`agenda.Item.store_key`, through
+    `to_candidate`'s meta and the decision) and never the realization text,
+    because the text is the robot's own sentence and lives in the faculty's own
+    row. `residents.note_for_key` is the one resolver; it lives beside the row's
+    writer, is bounded there, and returns "" for every miss.
+
+    `want` is `l4.want_text` over the same three values -- the selection the
+    words frame quotes -- so a keyed item whose row did not resolve is `""` and
+    never its key.
+    """
+    from .l4 import want_text
+
+    store_key = str(decision.get("store_key") or "")
+    note = ""
+    if store_key:
+        try:
+            from mind import residents as mind_residents
+
+            note = mind_residents.note_for_key(store, store_key)
+        except Exception:  # noqa: BLE001 - an unresolved note is a refusal, not a crash
+            log.warning("perform: the want's note could not be resolved", exc_info=True)
+            note = ""
+    want = want_text(subject=str(decision.get("subject") or ""), note=note,
+                     store_key=store_key)
+    return store_key, note, want
+
+
 def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
              delivered: bool, decision: Mapping[str, Any], run_id: Any,
-             at: float, openness: str = "") -> dict[str, Any]:
+             at: float, openness: str = "", want: str = "") -> dict[str, Any]:
     """The `social.act` row for a spoken act, through `bid.act_row`.
 
     Built by the WRITER of every other act row rather than assembled here, so a
@@ -669,6 +709,8 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         #: act row because one that appears later is a parser surprise.
         subject_chars=len(str(decision.get("subject") or "")),
         origin=str(decision.get("origin") or ""),
+        #: TASK 355: the want in words, as the frame quoted it.
+        want=want,
         render=None)
 
 
@@ -830,7 +872,7 @@ def _drop_item(store: Any, decision: Mapping[str, Any]) -> bool:
 
 
 def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
-                 session_id: str = "") -> bool:
+                 session_id: str = "", arm_check: bool = True) -> bool:
     """Spend the agenda item's day and record the raise. Never raises.
 
     Returns whether the state write took, so a caller could branch on it; today
@@ -869,7 +911,10 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
         row = next((r for r in (state.get("items") or ())
                     if str(r.get("id")) == ident), None)
         item = agenda.from_row(row) if isinstance(row, Mapping) else None
-        if item is not None and not item.obligation:
+        #: TASK 355: `arm_check=False` is the conversation's TAKE-UP of a
+        #: wordless bid (`last_bid.take_up_run`). His turn IS the answer, so a
+        #: response check armed after it would cool a topic he just engaged with.
+        if arm_check and item is not None and not item.obligation:
             cooling.note_raise(store, state, key=agenda.key_for(item), ident=ident,
                                origin=str(item.origin or ""),
                                session_id=str(session_id or ""), now=float(at))

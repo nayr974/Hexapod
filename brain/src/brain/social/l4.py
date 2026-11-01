@@ -592,8 +592,7 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     not prose, so it is parenthesised as a tag rather than run into the sentence
     -- "because gate" reads as a sentence the model might try to complete.
     """
-    keyed = bool(str(store_key or "").strip())
-    quoted = str(note or "").strip() if keyed else str(subject or "").strip()
+    quoted = want_text(subject=subject, note=note, store_key=store_key)
     if not quoted:
         return WORDS_FRAME + NO_WANT_FRAME
     where = str(origin or "").strip() or "your own reflection"
@@ -609,6 +608,35 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
     return WORDS_FRAME + WANT_FRAME.format(
         subject=quoted, origin=where,
         why=f", and now is the moment for it ({tag})" if tag else "") + already
+
+
+def want_text(*, subject: str = "", note: str = "", store_key: str = "") -> str:
+    """THE WANT IN WORDS, by `words_frame`'s three cases. "" when there is none.
+
+    **TASK 355: EXTRACTED FROM `words_frame`, NOT WRITTEN BESIDE IT.** The act
+    row's `want` and the Self block's `Just now` line quote exactly what the
+    frame quotes, so the selection is one expression with two callers rather
+    than a second resolver that could disagree with the first:
+
+    * a `store_key` AND a `note`: the note (the faculty's own `question`);
+    * a `store_key` and NO `note`: "" -- NEVER the subject, which for a keyed
+      item is the slug of the key (219's defect);
+    * NO `store_key`: the subject, whose words ARE the want.
+
+    The note itself is still resolved at the act site by
+    `mind.residents.note_for_key` and nowhere else.
+    """
+    keyed = bool(str(store_key or "").strip())
+    return str(note or "").strip() if keyed else str(subject or "").strip()
+
+
+def _act_want(subject: str, note: str, store_key: str, origin: str,
+              agenda_id: str) -> dict[str, Any]:
+    """TASK 355: the want keywords for an act this job falls back to (INSTEAD,
+    the overlong glance), so that act carries the same want as the remark."""
+    return {"want": want_text(subject=subject, note=note, store_key=store_key),
+            "subject_chars": len(subject or ""), "origin": str(origin or ""),
+            "agenda_id": str(agenda_id or "")}
 
 
 def want_reason(*, note: str = "", store_key: str = "") -> str:
@@ -830,7 +858,9 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
         if answerer is not None:
             acted = answerer.initiate(rung=rows.RUNG_GLANCE, who=who,
                                       why=why or "l4_overlong", valence=valence,
-                                      in_conversation=in_conversation)
+                                      in_conversation=in_conversation,
+                                      **_act_want(subject, note, store_key,
+                                                  origin, agenda_id))
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason=OVERLONG, rung=rows.RUNG_GLANCE if acted else None,
                        note_chars=len(text.strip()),
@@ -855,7 +885,9 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
             #: fault this one keyword exists to avoid.
             acted = answerer.initiate(rung=rung, who=who, why=why or "l4_instead",
                                       valence=valence,
-                                      in_conversation=in_conversation)
+                                      in_conversation=in_conversation,
+                                      **_act_want(subject, note, store_key,
+                                                  origin, agenda_id))
         return _record(store, rows.L4_WORDS, gate, ts=at, admitted=True,
                        reason="instead" if acted else "instead_declined",
                        rung=rung, run_id=run_id, who=who, call_ms=call_ms,

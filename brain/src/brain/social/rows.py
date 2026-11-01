@@ -1131,6 +1131,8 @@ ACT_KEYS = frozenset({
     #: TASK 213: the want's LENGTH and its shelf, never the want. 0 and "" at the
     #: rungs that have no agenda item behind them, by the same rule as `parts`.
     "subject_chars", "origin",
+    #: TASK 355: the want IN WORDS (`l4.want_text`), "" where there is none.
+    "want",
 })
 RUNG_GLANCE = 0
 RUNG_EMOTION = 1

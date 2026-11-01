@@ -143,6 +143,10 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             #: `[]`: this row's own declared set is asserted EQUAL, so a key that
             #: appears only on remarks would make two shapes of one row.
             subject_chars: int = 0, origin: str = "",
+            #: TASK 355: THE WANT IN WORDS, beside its length and its shelf --
+            #: the text the words frame quotes (`l4.want_text`), "" for an act
+            #: with no want and for a keyed item whose row did not resolve.
+            want: str = "",
             render: str | None = None) -> dict[str, Any]:
     """`social.act`: one row per act TRIED, delivered or not.
 
@@ -158,7 +162,8 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             "openness": openness,
             "f": None if f is None else round(float(f), 4),
             "parts": list(parts or []), "render": render,
-            "subject_chars": int(subject_chars), "origin": origin}
+            "subject_chars": int(subject_chars), "origin": origin,
+            "want": str(want or "")}
 
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
@@ -554,7 +559,12 @@ class Answerer:
     def initiate(self, *, rung: int, who: str | None, why: str,
                  in_conversation: bool = False,
                  valence: float = 0.0, beeps: bool = True,
-                 speaking: bool = False) -> dict[str, Any] | None:
+                 speaking: bool = False,
+                 #: TASK 355: what the act is FOR, resolved by the caller
+                 #: (`perform._want_of`, or `l4` with the same three values).
+                 #: Defaults are an act with no want, which is a reading.
+                 want: str = "", subject_chars: int = 0, origin: str = "",
+                 agenda_id: str = "") -> dict[str, Any] | None:
         """TASK 136 D3: an act the robot STARTS, at rungs 2 and 3. Writes the row.
 
         SEPARATE FROM `answer` BECAUSE THE EVIDENCE IS DIFFERENT, not because the
@@ -587,8 +597,14 @@ class Answerer:
             delivered=queued > 0, clients=queued,
             openness=self._moment.openness,
             f=self._moment.focus_of(who) if isinstance(who, str) else None,
-            parts=parts, render=render)
+            parts=parts, render=render,
+            subject_chars=subject_chars, origin=origin, want=want)
         self._append(row)
+        #: TASK 355: a DELIVERED act's want is kept for the conversation that
+        #: answers it. `record` refuses an undelivered row and an empty want.
+        from . import last_bid
+
+        last_bid.record(self._store, row, at=self._wall(), agenda_id=agenda_id)
         self.acts += 1
         if queued > 0:
             self.delivered += 1

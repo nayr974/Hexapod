@@ -63,7 +63,8 @@ class _Answerer:
         return {"rung": 0} if self.answers else None
 
     def initiate(self, *, rung, who, why, valence=0.0, beeps=True, speaking=False,
-                 in_conversation=False):
+                 in_conversation=False,
+                 want="", subject_chars=0, origin="", agenda_id=""):
         self.initiated.append({"rung": rung, "who": who, "why": why})
         return {"event": rows.ACT, "rung": rung, "who": who}
 
