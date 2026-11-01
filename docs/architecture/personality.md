@@ -236,13 +236,14 @@ glances away, and closes only when the person has been out of view for a full
 or on a confirmed dismissal, which also wins over the name said in the same
 breath. Closed, the robot overhears and answers nothing without its name. A
 lost camera track is "cannot see", never "left" (228, 259, 260; Ryan's rulings
-94, 103). The eyes say which it is: speech heard while the conversation is closed
-lights them a paler, very slightly dimmer shade, half-way from the idle blue to
-white; speech inside an open conversation lights them curious as before; the body
-learns which from the `conversation` field the brain stamps on every gaze frame, and
-a brain restart leaves it unknown until the next frame (Ryan, 2026-10-31; 356). The
-name that opens a conversation is itself heard while it is closed, so the opening word
-shows the overheard shade (356's known limit). A wordless bid, a glance or a sound,
+94, 103). The eyes say which mode the robot is in: while the conversation is closed
+and it only overhears, they rest at a paler, very slightly dimmer shade, half-way from
+the idle blue to white; while it is open or opening, actively listening, they rest at
+the idle blue, and the expression cues play over whichever rest is current (Ryan,
+2026-11-01, decision 140, correcting 356's per-utterance cue: "I want the eyes to
+remain pale while it is in the mode that overhears speech"; 361, replacing 356). The
+body learns the mode from the `conversation` field the brain stamps on every gaze
+frame; a brain restart leaves it unknown, resting blue, until the next frame. A wordless bid, a glance or a sound,
 opens no reply window: after it, speech is admitted by the name, an arrival or an
 already open conversation and by nothing else; only a spoken remark waits for a
 reply, and an opening with no one attached admits nobody (Ryan, 2026-11-01, decision

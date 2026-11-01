@@ -416,7 +416,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: PAUSED for the week (decision 139); next week opens with the row moves, then the agenda-former brief. THE PLANNING
+party once 347 is done. Order: PAUSED for the week (decision 139); next week opens with 361 (the eyes show the mode), the row moves, then the agenda-former brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -437,10 +437,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 PAUSED (decision 139). Nothing runs. Next week, in order:
-1. the row moves owed from the evening read (above), one commit, no restart.
-2. the brief after that: the "what do I want to say" deliberation as the former of agenda
+1. 361: the eyes show the mode, not the moment (decision 140, his word after a day with 356:
+   the pale shade is the RESTING colour while the conversation is closed, the idle blue while
+   it is open or opening, eased on the edge; the listening cue no longer carries the shade;
+   body 0.8.13 to the Pi by the app route). Brief written, not launched.
+2. the row moves owed from the evening read (above), one commit, no restart.
+3. the brief after that: the "what do I want to say" deliberation as the former of agenda
    items; 354 has shown its live pass (MAKE, a poem), so it can be written.
-3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
+4. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 OPEN FINDINGS, no brief: 6 of 51 face-bound speaker epochs since 10-25 carry two labels on
 his face; a pid named after the 5 s grace still gets two wakes; a second tool call in one
@@ -462,6 +466,8 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
+- HIS WORD 2026-11-01 20:59Z (decision 140): "I don't want the eyes to go pale ON overheard speech, I want the eyes to remain pale while it is in the mode that overhears speech versus reacting to it. When it switches back to a active listening state, the eyes become the default blue. When it stops actively listening, back to pale" Brief 361 (body 0.8.13), first next week: the pale
+  shade is the resting colour of the overhearing mode, the blue of active listening.
 - THE CLOCK (2026-11-01 20:25Z): both boxes' tzdata has America/Vancouver at -07:00 on 2026-11-01, no
   fall-back. If your wall clock fell back this morning, the robot's "local" hours, the music
   window 17:00 to 22:00 and the nightly's 01:45 PDT, are an hour early by your clock until the

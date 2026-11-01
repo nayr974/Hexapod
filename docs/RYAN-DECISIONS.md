@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 140. The eyes show the mode, not the moment (his own session, 2026-11-01 20:59Z)
+
+**What.** 356 built the paler shade as a listening cue on overheard speech. After a day with it live he corrected the design. **His words:** "I don't want the eyes to go pale ON overheard speech, I want the eyes to remain pale while it is in the mode that overhears speech versus reacting to it. When it switches back to a active listening state, the eyes become the default blue. When it stops actively listening, back to pale" **Effect:** the overheard shade becomes the RESTING colour of the overhearing mode (conversation CLOSED); the idle blue is the resting colour of active listening (OPEN or OPENING); the change happens on the mode's edge. Brief 361, body 0.8.13, first on next week's queue (the week is closed, decision 139).
+
 ### 139. Shut down for the week after 360 and the evening read (his own session, 2026-11-01 19:56Z)
 
 **What.** Asked what is queued after 360, he was shown the evening read, the agenda-former brief and the open findings. **His words:** "no, after that let's shut down. We wasted almost all of this weeks token usage on the inefficient dev process, but since switching to just GX10-2 it has been very reasonable. We'll be able to do more next week." **Effect:** gx10-2 lands and publishes 360, does the evening read, pushes everything, and stops; no new brief this week. The one-developer-session process (decision 134) is confirmed as the way to work: it kept the week's remaining budget reasonable.
