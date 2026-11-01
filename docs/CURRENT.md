@@ -152,6 +152,17 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
+- ON ORIGIN, NOT IN FORCE until the restart gx10-2 was told to run at 2026-11-01 02:33Z (one
+  restart per landing stands; my earlier order line read as a batch and was wrong):
+  357 (dd9ecb07f, gx10-2, 2026-10-31, LIGHT, 11700 passed): an arrival wake is consumed
+  and not spoken when a conversation is open or opening with anyone or any voice turn
+  was admitted within `BRAIN_PRESENCE_GREET_GRACE_S` 30 s (`app._addressing_in_conversation`
+  -> `MindLoop.tick_presence` -> `GateStack.arrival_in_conversation`, held state and an
+  in-memory voice stamp, no store query); the row reads `spoke: false, reason: already in
+  conversation`; `/health.mind.presence_wakes.greet_skipped_in_conversation`; 352's arm
+  still arms on a skipped wake. LIMIT, real and not built: a wake admitted first and his
+  voice after is already in flight; the check runs only before submit. The music knob
+  (`BRAIN_MIND_ACTIVITIES_MUSIC=1`, written) goes live at the same restart.
 - LIVE SINCE THE 17:54:09Z RESTART (9dace2ef1), every entry below published by it; each
   was recorded as it landed and the text stands as the record of what it changed.
   352 (9dace2ef1, gx10-2, 2026-10-31, LIGHT, 11682 passed, clock span green over 40
@@ -274,7 +285,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 357 -> 354 -> 355 -> 356 -> one restart publishing them with the music knob. THE PLANNING
+party once 347 is done. Order: the 357 restart (now) -> 354 -> 355 -> 356, each published at its own restart. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -294,10 +305,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 357: an arrival is greeted once (Ryan's report; the arrival wake is consumed and not
-   spoken when the arriving person has just opened the conversation by voice or one is
-   open with them; 30 s grace; the inner life's arrival trigger still arms). LIGHT.
-2. 354: restlessness has more than one relief (decision 135: the deliberation runs whatever
+1. the restart publishing 357 and the music knob (told 2026-11-01 02:33Z; its step line and the
+   knob's readback are the DONE owed; rows 3.2, 3.3, 4.3 mind_relief and 4.4 move on the
+   first live rows).
+2. 354 (launched from dd9ecb07f): restlessness has more than one relief (decision 135: the deliberation runs whatever
    the music knob says; choices research, curiosity, remember, music, a conversation BID
    through the agenda, make something, watch, doze, nothing; each on a doer that exists).
 3. 355: the bid's want reaches the conversation (Ryan's report: "what do you want?" after a
@@ -306,8 +317,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 4. 356: overheard speech pales the eyes (Ryan's word; body 0.8.12; the listening cue with
    the conversation closed is `(128, 160, 213)` at INTENSITY x0.9, tunable in the body's
    env; published to the Pi by the app route over gx10-1).
-5. the next restart of gx10-1 over the route publishes 357 and the music knob (one
-   landing; Ryan: "Write it, restart later").
+5. each of 354, 355 and 356 is published by its own restart as it lands (one restart per
+   landing).
 LATER, shared infrastructure, folded into the next FULL brief: `window_receipt.sh` still
 cites `four_gates.sh` by line numbers (:634, :6, :606, :741), probably stale (353's note).
 LANDED 2026-10-31 20:10Z, 353 (70ee6936e, FULL gates353 on tree 015d66df, sum-of-exits 0):
