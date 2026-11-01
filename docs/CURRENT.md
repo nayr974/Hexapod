@@ -7,19 +7,21 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## The robot (2026-11-01 07:50Z)
+## The robot (2026-11-01 19:40Z)
 
-- gx10-1 (Etc/UTC): brain live tree c65006c06 (358) since the 2026-11-01 07:47:06Z restart by
-  gx10-2 over the route (nightly not yet started at 07:46:39Z, no faculty running; tree
-  clean, gate OPEN, `restart_ordered` rc 0; perception up 07:47:08Z; socket in 1.251 s).
-  Child 2459500, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and `..._SECOND_PASS_MODEL=parakeet-tdt`.
-  First minute, read with the repo's `tools/hexapod-bootcount.py`: WARNING 5, ERROR 1, all
-  known (outgoing child budget; `mind_propose`; gaze stale x2; `engine_boot`; seq-went-backwards
-  on the perception restart). THE PI runs body 0.8.12 since 05:29:31Z (356). FIRST LIVE ROWS
-  of 357, relief and music, read 03:29:48Z, ALL UNEXERCISED; 355's `last_bid`, 356's
-  `overheard` count and 358's single arrival wake join them. Rows 2.1, 2.5, 3.2, 3.3, 3.4,
-  3.6, 4.3 mind_relief and 4.4 move on the evening read (17:00 to 22:00 Vancouver), or his word.
-- Before that: brain live tree 071bccff0 (356) from 05:27:46Z to 07:47:06Z (child 2331355,
+- gx10-1 (Etc/UTC): brain live tree 3a0f987ad (359) since the 2026-11-01 19:37:33Z restart by
+  gx10-2 over the route (tree clean, gate OPEN, `restart_ordered` rc 0, socket in 1.208 s).
+  Child 3077030, reads `BRAIN_MIND_ACTIVITIES_MUSIC=1` and `..._SECOND_PASS_MODEL=parakeet-tdt`.
+  First minute WARNING 5, ERROR 0 (the usual four plus seq-went-backwards; no shutdown ERROR,
+  no connection was open at the stop). THE PI runs body 0.8.12 since 05:29:31Z (356). FIRST
+  LIVE ROWS of 357, relief and music, read 03:29:48Z, ALL UNEXERCISED; 355's `last_bid`,
+  356's `overheard` count, 358's single arrival wake and 359's `bid_no_window` join them.
+  Rows 2.1, 2.5, 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move on the evening read (17:00
+  to 22:00 Vancouver), or his word. TODAY'S THREE REPORTS from him (18:10Z, 18:32Z, 19:01Z):
+  two were one fault, the robot's wordless glance opening a 30 s reply window, fixed by 359
+  (live); the third, an answer said twice across a tool call, is 360 (in build).
+- Before that: brain live tree c65006c06 (358) from 07:47:06Z to 19:37:33Z (child 2459500,
+  W5 E1 known), 071bccff0 (356) from 05:27:46Z to 07:47:06Z (child 2331355,
   W4 E1 known), 20c6040ee (355) from 04:38:49Z to 05:27:46Z (child 2277096,
   W4 E1 known), 913e6735a (354) from 03:30:10Z to 04:38:49Z (child 2223200,
   W4 E1 known), and 3ccb0a162 (code dd9ecb07f, 357) from 03:08:51Z to 03:30:10Z, and since the 2026-11-01
@@ -182,6 +184,19 @@ on Ryan's word (tokens).
   his 45 voice turns and the console renders an EMPTY tag as "you". 302 (a9e4e393b, 23 pinning tests): nothing on the second-pass path
   tests for speech presence and `_emit_final` runs the second pass BEFORE
   `has_speech`, so an empty streaming final still becomes a turn. Fix: 303.
+- LIVE SINCE THE 2026-11-01 19:37:33Z RESTART (3a0f987ad):
+  359 (3a0f987ad, gx10-2, 2026-11-01, LIGHT, 11800 passed, 8 new tests seen to fail first;
+  decision 138): a wordless act at rungs 0 to 3 opens NO reply window (`moment._note_spoke`
+  passes `bid=True`, `GateStack.note_robot_spoke(bid=True)` counts `bid_no_window` and does
+  not step addressing); a spoken rung 4 keeps `remark` and the full window; a `reply` to an
+  OPENING whose `who` is None stays overheard as `no_who` (`reply_refused_no_who`); counters
+  on `/health.gates.addressing_counts` (228's pin); the binder and the engine untouched; the
+  228 room-remark arm drives rung 4, its docstring naming 138 and 359. The 18:10Z and 19:01Z
+  replays admit nothing. FINDING, FOR RYAN'S EYE: a glance no longer resets the reply-window
+  base inside an open conversation, so the window runs from the robot's last SPOKEN line and
+  a long silence after a mid-conversation glance may close the conversation sooner than
+  before (consistent with 138). OPEN FINDING, no brief: 6 of 51 face-bound speaker epochs
+  since 10-25 carry two diarisation labels on Ryan's own face.
 - LIVE SINCE THE 2026-11-01 07:47:06Z RESTART (c65006c06):
   358 (c65006c06, tree b1c4e30b, gx10-2, 2026-11-01, FULL gates358a at
   `~/bench-archive/358/gates358a`, five gates exit 0, 11792 passed, engine ABSENT on gx10-2
@@ -371,7 +386,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 359 -> 360 -> the evening read of the first rows -> the next brief. THE PLANNING
+party once 347 is done. Order: 360 -> the evening read of the first rows -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -391,27 +406,23 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. 359 (launched from 416988414, AMENDED on decision 138): a glance waits only for the one it
-   was aimed at. Two reads (18:10Z and 19:01Z): the robot's wordless bid opened a 30 s reply
-   window and a later line (another person's, then Ryan's own 63 s later with the bid's who
-   NULL) was admitted as the reply; the diarizer did not switch. Build: a wordless bid at
-   rungs 0 to 3 opens NO window (addressing unchanged; a spoken rung keeps its window); an
-   opening with no `who` admits nobody; the binder is not touched (the second-voice finding,
-   6 of 51 face-bound epochs splitting his own voice, stays for a later brief); counters
-   `bid_no_window`, `reply_refused_no_who`. LIGHT; published at gx10-1's next restart.
-2. 360 (after 359): an answer is said once across a tool call (Ryan's report at 18:32Z, the
+1. 360 (launched from 3a0f987ad): an answer is said once across a tool call (Ryan's report at 18:32Z, the
    read above: `_EchoGuard` judges a post-tool re-say by clause similarity at 0.8, not bytes,
    holds at most one clause or 400 ms, drops similar clauses until the first new one; the
    tool result carries one line saying the answer is already spoken; `/health.turn.echo_guard`
-   and the turn row say what it did). LIGHT; the worker reads the latency invariants first;
+   and the turn row say what it did; TRAP passed to the agent: the live clause boundaries
+   differ between the two copies, "Juan Atkins. The Belleville three." against "Juan
+   Atkins." + "Belleville Three.", so the guard judges containment in what has already been
+   said, not clause-index alignment, and the replay uses the live segmentation). LIGHT; the
+   worker reads the latency invariants first;
    published at gx10-1's next restart over the route.
-3. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
+2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
    (`greet_skipped_in_conversation`), 358 (one `arrival:Ryan` per entry, no anon one), 355
    (`/health.social.last_bid`, a `Just now:` line in a turn he answered), 356
    (`eyes.counts.overheard` above 0, and what his opening word looked like), `mind_relief`
    under the knob and music; rows 2.1, 2.5, 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move
    on them. One message to the planning session with the counts and their queries.
-4. the brief after that: the "what do I want to say" deliberation as the former of agenda
+3. the brief after that: the "what do I want to say" deliberation as the former of agenda
    items, written once 354 has shown a live pass; and, if Ryan says the opening word's
    shade reads wrong, the name opening the conversation mid-utterance (a brain brief).
 HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
