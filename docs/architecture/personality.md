@@ -242,7 +242,12 @@ white; speech inside an open conversation lights them curious as before; the bod
 learns which from the `conversation` field the brain stamps on every gaze frame, and
 a brain restart leaves it unknown until the next frame (Ryan, 2026-10-31; 356). The
 name that opens a conversation is itself heard while it is closed, so the opening word
-shows the overheard shade (356's known limit). An arrival is greeted once: when the arriving person has just
+shows the overheard shade (356's known limit). A wordless bid, a glance or a sound
+aimed at one person, opens only a short window and only for that person; anyone
+else's words inside it stay overheard, and a second voice is never bound to the one
+face in view just because it is the only face (Ryan, 2026-11-01: another person's
+"super freaked me out, Ryan" was answered as his reply to a glance; 359). An
+arrival is greeted once: when the arriving person has just
 opened the conversation by voice, the arrival wake is consumed and not spoken, since
 the greeting is no longer owed (Ryan, 2026-10-31, "the camera presence might be
 firing twice"; read: the voice answer and the arrival greeting of one arrival, back

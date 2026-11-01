@@ -371,7 +371,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the evening read of the first rows -> the next brief. THE PLANNING
+party once 347 is done. Order: 359 -> the evening read of the first rows -> the next brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -391,13 +391,20 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-1. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
+1. 359 (launched from 416988414): a glance waits only for the one it was aimed at (Ryan's
+   report at 18:10Z, the read above: the robot's wordless bid opened a 30 s reply window and
+   another person's line, face-bound to Ryan, was admitted as the reply. A wordless bid at
+   rungs 0 to 3 opens `opened_by: bid` with `BRAIN_ADDRESSING_BID_WINDOW_S` 8 s; inside it
+   only the bid's `who` is admitted, any other or unbound speaker stays overheard; the
+   binder binds no second diarisation label by face to a face that already carries one in
+   the same epoch). LIGHT; published at gx10-1's next restart over the route.
+2. the evening read (17:00 to 22:00 Vancouver, or Ryan's word): the first live rows of 357
    (`greet_skipped_in_conversation`), 358 (one `arrival:Ryan` per entry, no anon one), 355
    (`/health.social.last_bid`, a `Just now:` line in a turn he answered), 356
    (`eyes.counts.overheard` above 0, and what his opening word looked like), `mind_relief`
    under the knob and music; rows 2.1, 2.5, 3.2, 3.3, 3.4, 3.6, 4.3 mind_relief and 4.4 move
    on them. One message to the planning session with the counts and their queries.
-2. the brief after that: the "what do I want to say" deliberation as the former of agenda
+3. the brief after that: the "what do I want to say" deliberation as the former of agenda
    items, written once 354 has shown a live pass; and, if Ryan says the opening word's
    shade reads wrong, the name opening the conversation mid-utterance (a brain brief).
 HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
@@ -449,6 +456,14 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   refuses the anon one, so it costs no speech (a later perception brief). Brief 357, first
   on the queue. The robot's sentence "fired twice, so I said it twice" is in no turns row
   to 01:18Z; when he heard it is an open question to him, not a blocker.
+- HIS WORD 2026-11-01 18:15Z: "why did the robot reply here, after overhearing the previous line" and "that was somebody else in the room talking to me, not it's own words." (the console at 18:10Z: his "November
+  the first today.", then another person's "Oh super freaked me out, Ryan.", then the robot's
+  angry "I said that to you, not the other way around"). READ BY gx10-2 (read-only): the
+  robot's own wordless glance at him at 18:10:18Z opened a 30 s reply window; 31 s later the
+  other person's line (diarisation speaker_2, bound to Ryan BY FACE because his was the one
+  face in view, though speaker_1 was already his) was admitted as the reply. Brief 359, first
+  on the queue: a wordless bid's window is 8 s and only the person bid at can take it up; one
+  face carries one voice per epoch. Nothing changed live yet.
 - HIS WORD 2026-10-31 19:41Z: "when the robot is not in active conversation and speech comes in as overheard, I'd like the robots eyes to be slightly paler - a half shade between the current blue and white - and VERY SLIGHTLY dimmer" Brief 356 (gx10-2, after 355): a body release
   0.8.12; the body learns "conversation open" from a frame it already receives and
   shades the listening cue; the two numbers are the body's env so you can tune by eye.
