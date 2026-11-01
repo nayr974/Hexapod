@@ -123,8 +123,15 @@ VALUE_ALONE_UNREACHABLE: set[str] = set()
 #: stays empty), so a goal the robot keeps being refused is eventually raised.
 #:
 #: Listed explicitly and not by prefix, for 213's reason above.
+#: **`agenda:relief` ARRIVES 2026-10-31 (brief 354) AS A SEVENTH MEMBER**,
+#: priced 4.0 by declaration (equal to `inner_life`'s): a bid the robot made
+#: while restless -- what it wants to talk about, or a thing it made -- is its
+#: own reflection reaching the agenda, so rung 4's floor is not cleared on a
+#: first offering and the bid is raised on pressure, never on arrival. That is
+#: decision 83 held by arithmetic: the inner voice does not speak by itself.
 NEEDS_PRESSURE = {"agenda:becoming", "agenda:expectation", "agenda:goal",
-                  "agenda:inner_life", "agenda:loom", "agenda:reverie"}
+                  "agenda:inner_life", "agenda:loom", "agenda:relief",
+                  "agenda:reverie"}
 
 
 

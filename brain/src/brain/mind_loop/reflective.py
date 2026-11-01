@@ -767,6 +767,32 @@ class ReflectiveJobs:
                 return False, UNREACHABLE, left
         return True, "", 0.0
 
+    def faculty_due(self, faculty: str, now: float) -> tuple[bool, str, float]:
+        """354: may an ARMED faculty be run on demand now? `relief_due`'s shape.
+
+        `remember` (a deliberation's choice) runs replay or reverie through
+        its own `run_*` handler, and this is the question asked FIRST, so a
+        faculty inside its own refractory is declined without a task and
+        without a model call -- the same three words `relief_due` says, from
+        the same stamps the scheduled fire reads: the knob (`KNOB_OFF`), the
+        refractory and its first-fire phase (`REFRACTORY`), and the retry
+        floor after an unreachable tier (`UNREACHABLE`).
+        """
+        if not self.config.enabled.get(faculty, False):
+            return False, KNOB_OFF, 0.0
+        refractory, offset = PHASES[faculty]
+        state = mind_residents.load_reflective(self.store)
+        ready, remaining = mind_residents.due(
+            state, faculty, now, refractory_s=refractory, offset_s=offset)
+        if not ready:
+            return False, REFRACTORY, remaining
+        attempt = mind_residents.last_attempt(state, faculty)
+        if attempt is not None:
+            left = attempt + min(float(refractory), RETRY_S) - now
+            if left > 0:
+                return False, UNREACHABLE, left
+        return True, "", 0.0
+
     async def run_relief(
         self, context: Mapping[str, Any], *, budget_s: float | None = None
     ) -> dict[str, Any]:

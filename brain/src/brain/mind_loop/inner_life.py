@@ -825,6 +825,28 @@ def quiet_trigger(restless: float) -> Trigger:
                    QUIET_OBSERVATION, {})
 
 
+#: BRIEF 354: the observation a pass starts from when the robot CHOSE what to
+#: look into -- a topic it named while restless, or one of its own open
+#: questions (`activities` hands either in as `topic`). The same research
+#: pass, the same budget, the same read-only tool wall: only the starting
+#: observation is the robot's own rather than "pick one of your questions".
+TOPIC_OBSERVATION = (
+    "You were restless and chose this for yourself: {topic}. "
+    "Find something out about it."
+)
+
+
+def topic_trigger(topic: str, why: str = "") -> Trigger:
+    """354: the trigger of a pass the robot chose the subject of.
+
+    `TRIGGER_QUIET` and NOT a new kind: this is the quiet pass -- restlessness
+    with nothing armed -- whose subject the robot named instead of leaving it
+    to the frame. A new kind would be a new pass type in every census of
+    triggers; the `why` on its row is what says whose choice it was.
+    """
+    return Trigger(TRIGGER_QUIET, why or topic, TOPIC_OBSERVATION.format(topic=topic), {})
+
+
 def research_budget(r: Readings) -> bool:
     """Is this a pass nothing is waiting on? Task 258 step 1.
 
@@ -1946,7 +1968,8 @@ class InnerLife:
             log.warning("inner_life: the need could not be discharged", exc_info=True)
             return False
 
-    async def mull(self, why: str = "", *, now: float | None = None) -> dict[str, Any]:
+    async def mull(self, why: str = "", *, now: float | None = None,
+                   topic: str = "") -> dict[str, Any]:
         """**THE SOCIAL GATE'S ENTRY POINT (202).** One pass, because it was
         AFFORDED -- not because a trigger fired behind five doors.
 
@@ -1971,6 +1994,12 @@ class InnerLife:
         gives it one ("the conversation just ended"); with nothing armed the
         pass is the quiet one, which is what the value term that replaced
         `QUIET_FLOOR` has already decided is worth doing.
+
+        **354: `topic` IS THE ROBOT'S OWN CHOICE OF SUBJECT** (`activities`,
+        after a deliberation answered `research` or `curiosity`). The pass is
+        the same pass under the same `research_budget`; its observation is
+        `TOPIC_OBSERVATION` and its row's `why` is the `why` handed in. An
+        armed event is NOT spent by it: it stays armed for the next pass.
         """
         at = self.now() if now is None else float(now)
         store = self.store
@@ -1988,6 +2017,10 @@ class InnerLife:
         _note_arming(store, readings, before, cursor, now=at)
         if getattr(self.mind, "engine", None) is None:
             return {"skipped": "no engine", "discharged": False}
+        if str(topic or "").strip():
+            return await self._pass(topic_trigger(str(topic).strip(), why), now=at,
+                                    research=research_budget(readings),
+                                    readings=readings)
         trigger = choose_trigger(readings, cursor, now=at)
         if trigger is None:
             trigger = quiet_trigger(readings.restless)
@@ -2395,11 +2428,13 @@ __all__ = [
     "LAST_THOUGHT",
     "note_thought",
     "QUIET_OBSERVATION",
+    "TOPIC_OBSERVATION",
     "JOB",
     "MAX_TOOL_CALLS",
     "MAX_TOOL_CALLS_RESEARCH",
     "PASS_TIMEOUT_RESEARCH_S",
     "research_budget",
+    "topic_trigger",
     "frame",
     "MOMENT_SOURCES",
     "SOURCE",

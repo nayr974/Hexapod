@@ -169,6 +169,13 @@ SHELF_LIFE_S: dict[str, float] = {
     #: followed ten minutes later by a re-add -- the exact pair 309 measured
     #: (one `agenda.created`, five `agenda.expired`, ten `agenda.raised`).
     "goal": DAY_S,
+    #: BRIEF 354: SIX HOURS, `inner_life`'s number for `inner_life`'s reason.
+    #: A deliberation's bid -- what the robot wanted to talk about when it was
+    #: restless, or a thing it made and might share -- is the robot's own
+    #: passing reflection reaching the agenda, as an IDEA is; it is current for
+    #: an evening and not for a week. `mind.relief.agenda_item` passes no shelf
+    #: of its own, so this entry IS the number consulted.
+    "relief": 6 * 3600.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
@@ -218,6 +225,10 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: It is below every want of HIS -- an intention he stated is 12 -- which is
     #: the property the spread exists to hold.
     "goal": 6.0,
+    #: BRIEF 354: FOUR, EQUAL TO `inner_life`'S AND `reverie`'S, by
+    #: declaration: a bid the robot made while restless is its own reflection
+    #: reaching the agenda, and nothing here distinguishes it from an IDEA.
+    "relief": 4.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability

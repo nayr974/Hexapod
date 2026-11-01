@@ -385,8 +385,11 @@ class _Muller:
         self.raises = raises
         self.calls: list = []
 
-    async def mull(self, why: str = "", *, now: float | None = None):
-        self.calls.append({"why": why, "now": now})
+    async def mull(self, why: str = "", *, now: float | None = None,
+                   topic: str = ""):
+        #: 354: `topic` mirrors the real method's (the subject a relief
+        #: deliberation chose); `perform` never passes it.
+        self.calls.append({"why": why, "now": now, **({"topic": topic} if topic else {})})
         if self.raises:
             raise RuntimeError("the engine fell over")
         return self.result

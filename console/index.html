@@ -4138,6 +4138,10 @@ VIEWS.push({ id: "route", mode: "home", nav: false, label: "Route", render(root)
         (row, col) => col === "intent" ? el("td", { class: "wrap" }, num(row.intent || row.text))
           : el("td", { class: "mono" }, num(row[col] === undefined ? row[{ when: "when_hint" }[col]] : row[col]))));
     });
+    // 354: what it made when it was restless (`mind.made`), never spoken.
+    c.appendChild(el("h3", null, "things it made (" + (r.made || []).length + ")"));
+    c.appendChild(table(["at", "topic", "text", "why"], r.made || [],
+      (m, col) => el("td", { class: col === "text" || col === "why" ? "wrap" : "mono" }, num(m[col]))));
   })();
 }});
 

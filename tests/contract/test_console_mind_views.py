@@ -1131,3 +1131,51 @@ def test_the_inner_life_route_reads_the_proposer_session_by_the_word_task_191(
 
 def test_the_inner_life_route_requires_the_token_task_191(client) -> None:
     assert client.get("/api/mind/inner_life").status_code == 401
+
+
+# ----------------------------------------------- 354: what it made, shown
+
+
+def test_the_route_page_shows_what_it_made_FROM_THE_WRITER_354(store) -> None:
+    """`mind.made` on the console's mind page (the route view's `made`).
+
+    The row is BUILT BY CALLING THE WRITER -- `Activities._make`, the doer a
+    `make` answer reaches -- never hand-written, for task 112 B.5's reason:
+    a reader matched to a fixture is faithful to the fixture. Every key the
+    page serves is a key the writer's row carries (`relief.made_row`), and
+    the page itself renders the list. MUTATION (pre-354): no `made` at all.
+    """
+    import pathlib
+    from types import SimpleNamespace
+
+    from brain.mind_loop import activities as act
+    from mind.common import epoch
+
+    from mind import relief
+
+    #: THE INSTANT IS THE STORE'S OWN STAMP on a row seeded here, never a
+    #: literal (`make test-clock`).
+    store.append("ledger", {"source": "mood", "json": {"event": "anchor.354"}},
+                 writer="test.354")
+    when = epoch(store.query("ledger", order="id desc", limit=1)[0]["ts"])
+    assert when is not None
+    task = act.Activities(SimpleNamespace(store=store, now=lambda: when))
+    got = {"choice": relief.MAKE, "topic": "the kettle at dusk",
+           "text": "One note, held.", "why": "to use the restlessness up"}
+    acted, declined = task._make(got, when)
+    assert declined is None, acted
+
+    body = mind_views.route(store)
+    (made,) = body["made"]
+    assert (made["text"], made["topic"], made["why"]) == (
+        "One note, held.", "the kettle at dusk", "to use the restlessness up")
+    assert made["at"], "dated by the ledger row"
+    writer_keys = set(relief.made_row(got, now=when))
+    assert set(mind_views.MADE_FIELDS) <= writer_keys, (
+        "the page serves only keys the writer emits")
+
+    page = (pathlib.Path(__file__).resolve().parents[2] / "console" / "index.html"
+            ).read_text(encoding="utf-8")
+    route_view = page[page.index('VIEWS.push({ id: "route"'):]
+    route_view = route_view[:route_view.index("VIEWS.push(", 10)]
+    assert "r.made" in route_view, "the route page renders what it made"

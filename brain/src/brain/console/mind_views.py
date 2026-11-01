@@ -30,6 +30,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from mind.relief import EVENT_MADE
 from mind.route import DURABLE_MEMBER
 from mind.route import DURABLE_STATE as DURABLE_INTENT_STATE
 
@@ -42,6 +43,7 @@ from ..row_keys import (
     SPEECH_OUTCOME,
     SPEECH_SPOKEN_MS,
 )
+from ..social.rows import SOURCE as MADE_SOURCE
 from ..turn import why as _why
 from ..turn.played import played_ms as _played_ms
 
@@ -60,6 +62,14 @@ ROUTE_SOURCES = ("route", "intent")
 #: new route. Absent until the first activity starts, which this view reports
 #: as `missing` rather than as an empty activity.
 ROUTE_STATE = ("mind.route", DURABLE_INTENT_STATE, "mind.activity")
+#: 354: what the robot MADE when it was restless (`mind.made`, one ledger row
+#: per piece, written by `activities.Activities._make` under the social
+#: source). Shown on the same page as what it is doing, newest first, read
+#: through the ledger's `(source, event)` expression index and bounded.
+MADE_LIMIT = 20
+#: The keys the page serves from a `mind.made` row -- every one the writer's
+#: (`mind.relief.made_row`), held so by `test_console_mind_views.py`.
+MADE_FIELDS = ("text", "topic", "why")
 
 #: How far back the 24-hour half of the affect page looks, and how many rows it
 #: will pull to fill it. The cap is a guard, not a window: a busy day writes a
@@ -305,6 +315,16 @@ def route(store: Any, *, since: str | None = None, limit: int = 200) -> dict[str
     #: BRIEF 269 STEP 1: `DURABLE_MEMBER`, not a literal. This read asked for
     #: `rows`; `mind/route.py` and `mind/intentions.py` both write `intents`,
     #: so all three tables below rendered empty against a row holding ten.
+    #: 354: the pieces it made. An empty list is a robot that has made
+    #: nothing yet, not a section that could not be read.
+    made = []
+    for row in _rows(store, "ledger", where={"source": MADE_SOURCE, "event": EVENT_MADE},
+                     order="id desc", limit=MADE_LIMIT):
+        payload = row.get("json")
+        if isinstance(payload, Mapping):
+            made.append({"at": row.get("ts"),
+                         **{k: payload.get(k) for k in MADE_FIELDS}})
+
     durable = (state.get(DURABLE_INTENT_STATE) or {}).get(DURABLE_MEMBER) or []
     intents = {
         "open": [r for r in durable if isinstance(r, Mapping) and r.get("status") == "open"],
@@ -323,6 +343,7 @@ def route(store: Any, *, since: str | None = None, limit: int = 200) -> dict[str
         "limit": limit,
         "decisions": decisions,
         "intents": intents,
+        "made": made,
         "now": state,
         "missing": missing,
     }

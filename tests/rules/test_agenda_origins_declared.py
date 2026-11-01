@@ -40,6 +40,7 @@ from mind.agenda import (
 from mind import expectation as expectation_mod
 from mind import goals as goals_mod
 from mind import loom as loom_mod
+from mind import relief as relief_mod
 from mind import reverie as reverie_mod
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -108,6 +109,8 @@ NAMED_ORIGINS: dict[tuple[str, str], str] = {
     ("brain/mind_loop/inner_life.py", "SOURCE"): INNER_LIFE_SOURCE,
     ("mind/expectation.py", "ORIGIN"): expectation_mod.ORIGIN,
     ("mind/goals.py", "ORIGIN"): goals_mod.ORIGIN,
+    #: BRIEF 354: the deliberation's one bid (`converse`, and `make`'s offer).
+    ("mind/relief.py", "ORIGIN"): relief_mod.ORIGIN,
 }
 
 
@@ -221,6 +224,10 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: to "which goal is alive right now"; a second site here would mean
         #: the faculty had started deciding that twice.
         "goal": ["mind/goals.py"],
+        #: BRIEF 354: the eighth writer, ONE site -- `relief.agenda_item`,
+        #: which both a `converse` bid and a `make`'s offer go through, so the
+        #: deliberation offers the agenda one shape of item and not two.
+        "relief": ["mind/relief.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -230,7 +237,8 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     #: count first").
     assert {o: len(ss) for o, ss in found.items()} == {
         "becoming": 1, "intention": 1, "inner_life": 1,
-        "loom|reverie": 1, "ritual": 1, "expectation": 2, "goal": 1}, found
+        "loom|reverie": 1, "ritual": 1, "expectation": 2, "goal": 1,
+        "relief": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".

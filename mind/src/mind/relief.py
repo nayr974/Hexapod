@@ -27,14 +27,46 @@ landed. The call itself is the reflective harness's
 (`brain.mind_loop.reflective.ReflectiveJobs.run_relief`): the knob, the
 refractory, the speech hold, the attempt stamp on an unreachable tier, and the
 outcome counters, exactly as every other Tier B faculty rides them.
+
+**354: RESTLESSNESS HAS MORE THAN ONE RELIEF.** Ryan, 2026-10-31 (decision
+135, verbatim): "Music should be one option to resolve its restlessness - what
+other options are it prompted with? In my mind, it could research a random
+topic, go further in depth on a curiosity, reflect on memories, play music,
+start a conversation, or perform any other random enrichment activity like
+writing a poem or doing something else." So the set is his, each choice is
+mapped to a doer that already exists or to one small new one, and the
+activity layer names the doer on every `mind.relief` row:
+
+  * `research` -- a topic the robot names, through the inner life's EXISTING
+    research pass (`InnerLife.mull`, `research_budget`);
+  * `curiosity` -- ONE of the armed curiosities this prompt offered, by its
+    id, through the same read path. An id that was not offered is REFUSED
+    here (`not_offered`) and never followed;
+  * `remember` -- replay or reverie run on demand, inside its own refractory;
+  * `music` -- as 344 built it;
+  * `converse` -- a BID: one agenda item with origin `relief`. The inner
+    voice never speaks and never acts by itself (decision 83);
+  * `make` -- a few lines in its own voice, written IN THIS ANSWER (`text`),
+    stored as one `mind.made` row and offered to the agenda; never spoken;
+  * `read`, `watch`, `doze`, `nothing` -- as 344 built them.
+
+**THE ENUM PER TICK.** `schema_for(offered)` is the schema the call carries:
+`SCHEMA` itself while music is on offer (344's request arm pins that equality,
+unedited), and `SCHEMA` WITHOUT `music` in the `choice` enum while it is not --
+so a closed door is not a word the model can answer with. Every other option
+the tick did not offer stays in the enum (344's pin forces the full set while
+music is offered) and `apply` refuses it as `not_offered`, counted and never
+acted on.
 """
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import agenda
 from .common import truncate
 
 #: The faculty's name in the reflective harness and in `residents`' stamps.
@@ -53,52 +85,110 @@ OFFSET_S = 0.0
 #: knob (`BRAIN_MIND_RELIEF`) keeps the ALLOWLIST form, and OFF leaves music
 #: unavailable entirely -- the picker never starts music by itself.
 ENABLED_DEFAULT = True
-MAX_TOKENS = 220
+#: 354: 220 until a `make` answer had to carry the piece itself -- a few lines
+#: of verse beside the thought and the why. Raised, not removed: the budget
+#: below still bounds the call.
+MAX_TOKENS = 480
 #: The budget the deliberation is given. The answer that has not arrived by
 #: then starts nothing; `activities` enforces it around the whole pass, since
 #: a non-streaming call's deadline is an httpx read timeout and nothing more.
 TIMEOUT_S = 20.0
 
 MUSIC = "music"
+READ = "read"
+WATCH = "watch"
+DOZE = "doze"
+NOTHING = "nothing"
+#: 354: the choices Ryan named (decision 135).
+RESEARCH = "research"
+CURIOSITY = "curiosity"
+REMEMBER = "remember"
+CONVERSE = "converse"
+MAKE = "make"
 #: The whole set of answers, music among them. "nothing" is a real answer --
 #: the robot can conclude that nothing would help -- and it is never music.
-CHOICES: tuple[str, ...] = (MUSIC, "read", "watch", "doze", "nothing")
+#: 344's five first, in 344's order; 354's after them.
+CHOICES: tuple[str, ...] = (MUSIC, READ, WATCH, DOZE, NOTHING,
+                            RESEARCH, CURIOSITY, REMEMBER, CONVERSE, MAKE)
+#: 344's four that are not music, which the prompt's "instead" line lists.
+BASIC: tuple[str, ...] = (READ, WATCH, DOZE, NOTHING)
+#: The choices whose answer must carry a `topic`, and why each needs one.
+NEEDS_TOPIC: Mapping[str, str] = {
+    RESEARCH: "named no topic to look into",
+    CURIOSITY: "named no curiosity",
+    MAKE: "named nothing it was making",
+    CONVERSE: "named nothing it wanted to talk about",
+}
 KINDS: tuple[str, ...] = ("artist", "album", "track")
 NONE_KIND = "none"
 WHY_CHARS = 240
 THOUGHT_CHARS = 240
 QUERY_CHARS = 120
+TOPIC_CHARS = 200
+#: 354: the most a `make` answer keeps -- a short poem, a few lines.
+TEXT_CHARS = 800
+#: 354: how many armed curiosities one prompt offers.
+CURIOSITY_OFFER = 3
 
 #: Where the named music came from: one of the candidates the join assembled,
 #: or the robot's own words.
 FROM_CANDIDATES = "candidates"
 FROM_ITS_OWN = "its own words"
 
+#: 354: the one row a `make` writes, and the agenda origin of a bid.
+EVENT_MADE = "mind.made"
+ORIGIN = "relief"
+
 SYSTEM = (
     "You are a small robot with a life of your own, alone with your thoughts "
     "for a moment, and you feel restless. Think, in your own voice, about what "
     "might relieve that restlessness right now, given how you feel, the hour, "
-    "who is here and what you like. You could put on some music, read, watch "
-    "the room, doze, or do nothing at all; music is one of these and never the "
-    "default. If you choose music, name exactly what to play -- an artist, an "
-    "album or a track -- either one from the list you are given or one you "
-    "think of yourself, and set music_type to which it is. If you choose "
-    "anything else, set music_type to none and music_query to an empty string. "
+    "who is here and what you like. You are told what you can do now; choose "
+    "exactly one of those and nothing that was not offered. Music, when it is "
+    "offered, is one option among them and never the default. "
+    "If you choose music, name exactly what to play -- an artist, an album or "
+    "a track -- either one from the list you are given or one you think of "
+    "yourself, and set music_type to which it is. "
+    "If you choose research, put the topic you want to look into in topic. "
+    "If you choose curiosity, put the id of ONE of the open questions you are "
+    "shown in topic. "
+    "If you choose make, write the piece itself in text -- a short poem or a "
+    "few lines, no more than eight -- and say in topic what it is about. "
+    "If you choose converse, put the one sentence of what you would like to "
+    "talk about in topic; you are not speaking now, only noting that you would "
+    "like to, and someone else decides whether and when you do. "
+    "Every field your choice does not use is an empty string, and music_type "
+    "is none unless you chose music. "
     "Answer with one short private thought, your choice, and one sentence of why."
 )
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["thought", "choice", "music_type", "music_query", "why"],
+    "required": ["thought", "choice", "music_type", "music_query", "topic",
+                 "text", "why"],
     "properties": {
         "thought": {"type": "string"},
         "choice": {"type": "string", "enum": list(CHOICES)},
         "music_type": {"type": "string", "enum": [*KINDS, NONE_KIND]},
         "music_query": {"type": "string"},
+        "topic": {"type": "string"},
+        "text": {"type": "string"},
         "why": {"type": "string"},
     },
 }
+
+
+def schema_for(offered: Sequence[str]) -> dict[str, Any]:
+    """The schema THIS tick's call carries. See the module docstring.
+
+    `SCHEMA` verbatim while music is on offer; without `music` in the enum
+    while it is not. A copy either way, so no caller can edit the constant.
+    """
+    out = copy.deepcopy(SCHEMA)
+    if MUSIC not in offered:
+        out["properties"]["choice"]["enum"] = [c for c in CHOICES if c != MUSIC]
+    return out
 
 
 @dataclass
@@ -107,7 +197,7 @@ class Pass:
 
     system: str
     user: str
-    schema: dict[str, Any] = field(default_factory=lambda: dict(SCHEMA))
+    schema: dict[str, Any] = field(default_factory=lambda: copy.deepcopy(SCHEMA))
     max_tokens: int = MAX_TOKENS
     timeout_s: float = TIMEOUT_S
     tier: str = TIER
@@ -116,11 +206,20 @@ class Pass:
     trigger: str = ""
     #: The candidates the join offered, so `apply` can say which leg answered.
     candidates: tuple[Mapping[str, Any], ...] = ()
+    #: 354: the choices this tick OFFERED, which `apply` holds the answer to.
+    offered: tuple[str, ...] = ()
+    #: 354: the armed curiosities offered, as `(id, key, question)`.
+    curiosities: tuple[tuple[str, str, str], ...] = ()
 
 
 def _line(label: str, value: Any) -> str | None:
     text = str(value if value is not None else "").strip()
     return f"{label}: {text}" if text else None
+
+
+def curiosity_id(index: int) -> str:
+    """The short id an offered curiosity is named by: `c1`, `c2`, ..."""
+    return f"c{index + 1}"
 
 
 def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
@@ -129,11 +228,39 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
     `store` and `now` are the harness's signature and are not read: every fact
     in the prompt is one the caller took for the SAME tick its picker decided
     on, so the robot deliberates over the room the picker saw.
+
+    354: the options are `context["options"]`, the set the activity layer
+    found AVAILABLE this tick. Music is listed only when it is among them;
+    otherwise ONE line says why not, in the clause's own words
+    (`context["music_closed"]`), and the candidates are not shown.
     """
     del store, now
+    offered = tuple(o for o in (str(o) for o in (context.get("options") or ()))
+                    if o in CHOICES)
+    music = MUSIC in offered
     candidates = tuple(c for c in (context.get("candidates") or ())
                        if isinstance(c, Mapping) and str(c.get("query") or "").strip())
-    offered = [str(o) for o in (context.get("options") or ()) if str(o) in CHOICES]
+    curiosities: tuple[tuple[str, str, str], ...] = ()
+    if CURIOSITY in offered:
+        curiosities = tuple(
+            (curiosity_id(i), str(c.get("key") or ""), str(c.get("question") or "").strip())
+            for i, c in enumerate(
+                [c for c in (context.get("curiosities") or ())
+                 if isinstance(c, Mapping) and str(c.get("question") or "").strip()
+                 ][:CURIOSITY_OFFER]))
+    own = {
+        RESEARCH: "research -- look something up about a topic you name yourself",
+        CURIOSITY: "curiosity -- go deeper on one of your open questions: " + "; ".join(
+            f"{cid}: {truncate(q, TOPIC_CHARS)}" for cid, _key, q in curiosities),
+        REMEMBER: "remember -- turn over your memories" + (
+            f" (you last did at {context['last_remembered']})"
+            if context.get("last_remembered") else ""),
+        MAKE: "make -- write something short in your own voice, a poem or a few lines"
+              + (f" (the last thing you made: {truncate(context['last_made'], 160)})"
+                 if context.get("last_made") else ""),
+        CONVERSE: "converse -- note that you would like to talk about something; "
+                  "you will not speak now",
+    }
     lines = [
         _line("The hour", context.get("hour")),
         _line("How restless you are (0 to 1)", context.get("restless")),
@@ -145,13 +272,21 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
             str(a) for a in (context.get("artists") or ()) if str(a).strip())),
         _line("What played last", context.get("last_played")),
         _line("Music you could put on", "; ".join(
-            f"{c.get('type', 'artist')} {c.get('query')}" for c in candidates)),
-        _line("What you could do instead", ", ".join(o for o in offered if o != MUSIC)),
+            f"{c.get('type', 'artist')} {c.get('query')}" for c in candidates)
+            if music else ""),
+        None if music else _line("Music is not available now",
+                                 context.get("music_closed") or "it was not offered"),
+        _line("What you could do instead", ", ".join(o for o in offered if o in BASIC)),
+        *(f"You could also: {own[o]}" for o in offered if o in own
+          and (o != CURIOSITY or curiosities)),
     ]
+    if CURIOSITY in offered and not curiosities:
+        offered = tuple(o for o in offered if o != CURIOSITY)
     user = "\n".join(line for line in lines if line) + (
         "\nWhat might relieve the restlessness now?")
-    return Pass(system=SYSTEM, user=user, trigger=str(context.get("trigger") or ""),
-                candidates=candidates)
+    return Pass(system=SYSTEM, user=user, schema=schema_for(offered),
+                trigger=str(context.get("trigger") or ""),
+                candidates=candidates, offered=offered, curiosities=curiosities)
 
 
 def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
@@ -162,11 +297,17 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
     carries its reason; it is never "the robot decided against music". A
     choice of music with nothing named is a refusal for that reason: decision
     132 is that it picks the music, and a play of nothing is not a pick.
+
+    354: and so is a choice the tick did NOT offer, and a curiosity id that
+    was not among the ones offered -- both carry `not_offered: True`, so the
+    activity layer counts them apart from an answer that named nothing. A
+    pass built with no `offered` set (a caller older than 354) offers all.
     """
     del store
     out: dict[str, Any] = {"faculty": NAME, "ts": now, "trigger": pass_.trigger,
                            "decided": False, "choice": None, "content": None,
-                           "why": "", "thought": "", "refused": None}
+                           "why": "", "thought": "", "refused": None,
+                           "topic": None, "offered": list(pass_.offered)}
     if not isinstance(reply, Mapping):
         out["refused"] = "no answer"
         return out
@@ -175,6 +316,15 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
     choice = str(reply.get("choice") or "").strip().lower()
     if choice not in CHOICES:
         out["refused"] = f"the answer chose {choice!r}, which is none of {list(CHOICES)}"
+        return out
+    if pass_.offered and choice not in pass_.offered:
+        out["refused"] = f"it chose {choice!r}, which was not offered this tick"
+        out["not_offered"] = True
+        out["answered"] = choice
+        return out
+    topic = truncate(reply.get("topic"), TOPIC_CHARS).strip()
+    if choice in NEEDS_TOPIC and not topic:
+        out["refused"] = f"it chose {choice} and {NEEDS_TOPIC[choice]}"
         return out
     if choice == MUSIC:
         query = truncate(reply.get("music_query"), QUERY_CHARS).strip()
@@ -185,9 +335,39 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
         kind = kind if kind in KINDS else "artist"
         out["content"] = {"type": kind, "query": query,
                           "from": _source(query, pass_.candidates)}
+    elif choice == CURIOSITY:
+        named = _offered_curiosity(topic, pass_.curiosities)
+        if named is None:
+            out["refused"] = f"it named the curiosity {topic!r}, which was not offered"
+            out["not_offered"] = True
+            out["answered"] = choice
+            return out
+        out["curiosity"] = {"id": named[0], "key": named[1], "question": named[2]}
+    elif choice == MAKE:
+        text = truncate(reply.get("text"), TEXT_CHARS).strip()
+        if not text:
+            out["refused"] = "it chose make and wrote nothing"
+            return out
+        out["text"] = text
+    out["topic"] = topic or None
     out["choice"] = choice
     out["decided"] = True
     return out
+
+
+def _offered_curiosity(said: str, offered: Sequence[tuple[str, str, str]]
+                       ) -> tuple[str, str, str] | None:
+    """The offered curiosity the answer named -- by id, key or question -- or None."""
+    word = said.strip().lower()
+    if not word:
+        return None
+    for cid, key, question in offered:
+        names = {cid.lower(), key.lower(), question.strip().lower()}
+        if key.lower().startswith("curiosity."):
+            names.add(key.lower()[len("curiosity."):])
+        if word in names:
+            return cid, key, question
+    return None
 
 
 def _source(query: str, candidates: Sequence[Mapping[str, Any]]) -> str:
@@ -201,23 +381,61 @@ def _source(query: str, candidates: Sequence[Mapping[str, Any]]) -> str:
     return FROM_ITS_OWN
 
 
+def agenda_item(subject: str, *, why: str) -> agenda.Item:
+    """354: the ONE agenda item a deliberation offers -- a bid, never speech.
+
+    `converse` offers what it wants to talk about; `make` offers the piece it
+    made as a thing it might share. Either way the one social decider acts on
+    it or does not (decision 83): nothing here speaks.
+    """
+    return agenda.Item(subject=truncate(subject, TOPIC_CHARS).strip(), origin=ORIGIN,
+                       best_moment=agenda.MOMENT_ANY, why=truncate(why, WHY_CHARS))
+
+
+def made_row(decided: Mapping[str, Any], *, now: float) -> dict[str, Any]:
+    """354: the payload of the ONE `mind.made` row a `make` writes."""
+    return {"event": EVENT_MADE, "at": round(float(now), 3),
+            "text": str(decided.get("text") or ""),
+            "topic": decided.get("topic"),
+            "why": str(decided.get("why") or ""),
+            "thought": str(decided.get("thought") or "") or None}
+
+
 __all__ = [
+    "BASIC",
     "CHOICES",
+    "CONVERSE",
+    "CURIOSITY",
+    "CURIOSITY_OFFER",
+    "DOZE",
     "ENABLED_DEFAULT",
+    "EVENT_MADE",
     "FROM_CANDIDATES",
     "FROM_ITS_OWN",
     "KINDS",
+    "MAKE",
     "MAX_TOKENS",
     "MUSIC",
     "NAME",
+    "NEEDS_TOPIC",
+    "NOTHING",
     "OFFSET_S",
+    "ORIGIN",
     "PRIORITY",
+    "READ",
     "REFRACTORY_S",
+    "REMEMBER",
+    "RESEARCH",
     "SCHEMA",
     "SYSTEM",
     "TIER",
     "TIMEOUT_S",
+    "WATCH",
     "Pass",
+    "agenda_item",
     "apply",
+    "curiosity_id",
+    "made_row",
     "prepare",
+    "schema_for",
 ]
