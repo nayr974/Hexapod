@@ -4486,13 +4486,37 @@ class RunEngine:
         an answer the model could repeat and is exactly what it should go on
         from; or the run holds its speech until the terminal (a remark), so
         nothing of it has been said aloud yet.
+
+        TASK 366: THE LINE ONCE. The tool messages accumulate across
+        iterations and every request carries all of them, so a turn with a
+        second tool call carried the line twice on its next request. It now
+        rides on the LATEST tool result only: an earlier iteration's line is
+        stripped here, before the next request is built, and it MOVES to the
+        latest result when this iteration's own text would not earn it (a
+        promise, or nothing) -- the earlier answer was still said aloud. The
+        strip changes the request's bytes inside the tool tail, past the
+        sealed prefix; Tier A caches whole 1,600-token blocks
+        (`docs/rules/turn-latency-invariants.md`, invariant 1), so at most one
+        block of the tail is prefilled again, and only when a block boundary
+        falls between the stripped line and the end of the previous request.
         """
+        suffix = f"\n{TOOL_RESULT_ALREADY_SAID}"
+        carried = False
+        for message in run.tool_messages:
+            if message is assistant:
+                break
+            content = message.get("content")
+            if (message.get("role") == "tool" and isinstance(content, str)
+                    and content.endswith(suffix)):
+                message["content"] = content[: -len(suffix)]
+                carried = True
         said = str(assistant.get("content") or "")
-        if not said.strip() or opens_with_promise(said) or self._holds_to_terminal(run):
+        earned = bool(said.strip()) and not opens_with_promise(said)
+        if not (earned or carried) or self._holds_to_terminal(run):
             return
         for message in reversed(run.tool_messages):
             if message.get("role") == "tool":
-                message["content"] = f"{message['content']}\n{TOOL_RESULT_ALREADY_SAID}"
+                message["content"] = f"{message['content']}{suffix}"
                 return
             if message is assistant:
                 return
