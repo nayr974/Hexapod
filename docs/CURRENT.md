@@ -7,13 +7,11 @@ context, never re-read); the architecture is `docs/architecture/personality.md`.
 A subagent reads ONLY its box's queue below and its brief. Compacted 2026-10-29 04:25Z
 on Ryan's word (tokens).
 
-## PAUSED FOR THE WEEK (decision 139, 2026-11-01 19:56Z)
+## RESUMED 2026-11-05 08:07Z (Ryan, his own session: "continue")
 
-Ryan: "no, after that let's shut down. We wasted almost all of this weeks token usage on the inefficient dev process, but since switching to just GX10-2 it has been very reasonable. We'll be able to do more next week." The week ends after 360 lands and is published and the evening read is
-reported. gx10-2 pushes everything, leaves no detached unit or timer that would act on a
-reboot beyond the robot's own `Restart=always` units, and stops. Nothing new is briefed until
-next week. Next week opens with the evening read's findings (the audit rows that moved), his
-morning questions below, and the queue items 2 and 3 under gx10-2.
+The pause of decision 139 is over. gx10-2 runs the queue below from 361. The robot's state in
+the header under this is as gx10-2 left it on 2026-11-01 20:2xZ and is re-read at 361's
+first restart; nothing here claims what happened on the boxes between then and now.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -416,7 +414,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: PAUSED for the week (decision 139); next week opens with 361 (the eyes show the mode), the row moves, then the agenda-former brief. THE PLANNING
+party once 347 is done. Order: 361 (then the body to the Pi) -> the row moves owed -> the agenda-former brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -436,11 +434,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-PAUSED (decision 139). Nothing runs. Next week, in order:
-1. 361: the eyes show the mode, not the moment (decision 140, his word after a day with 356:
+RESUMED 2026-11-05 08:07Z. In order:
+1. 361 (launched from 69cc3a963): the eyes show the mode, not the moment (decision 140, his word after a day with 356:
    the pale shade is the RESTING colour while the conversation is closed, the idle blue while
    it is open or opening, eased on the edge; the listening cue no longer carries the shade;
-   body 0.8.13 to the Pi by the app route). Brief written, not launched.
+   body 0.8.13 to the Pi by the app route).
 2. the row moves owed from the evening read (above), one commit, no restart.
 3. the brief after that: the "what do I want to say" deliberation as the former of agenda
    items; 354 has shown its live pass (MAKE, a poem), so it can be written.
