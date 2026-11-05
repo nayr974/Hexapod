@@ -77,6 +77,22 @@ gives `meta.store_key`; `perform` passes the candidate's own why, the cause and 
 the ROOM; habituation sits inside `effective_salience`; agenda Items link to their curiosity
 by `Item.store_key`; the cause is on `/health.social.last_bid_cause` (355 pins `last_bid` to
 five fields). FOR HIS EAR: fewer empty glances, and "what do you want?" answered truly.
+AND (2026-11-05 19:00Z): 369 LANDED f60bc582 (LIGHT, 11926 passed, 15 new arms) and THE BRAIN runs live
+tree f60bc582 since the 18:47:55Z restart (gate OPEN, rc 0), child 141107, MUSIC=1, second pass
+parakeet-tdt, first minute W5 E1 all known. 369 as built (decision 142): `mind/topics.py`
+replaces loom and reverie in `tick_agenda`'s writers; an IDEA joins or arms a topic; a DETAIL
+goes through `_detail_target`; the mull and relief work the under-bar topics. THE DETAIL FAULT:
+the frame showed questions as words, so a DETAIL named a paraphrase and the lookup wanted the
+exact slug (0 of 16 live names were keys); the key is now in the frame, and a `pursuing` row is
+no longer refused. THE 0.6 JOIN on live wordings: Atlas Sound, 15 of 20 IDEAs join one topic
+(6 work, 9 rederived); Samsung, only the loom doze/wake pair joins (0.79), the reverie consent
+pair 0.47 and the paradox arm 0.21 each keep a row. `/health.mind.topics` at 18:57:57Z: live
+27, worked 0, raisable 0, raised 0. TRANSITION: about 20 to 30 passes a day at a 7% detail
+yield, so the first raised topic is 4 h to a day away; HE HEARS FEWER TOPICS UNTIL THEN.
+CAVEATS: (a) a topic at 7.0 with him present clears the spoken rung on value alone, so a fully
+worked topic is spoken more readily than anything before (his ear); (b) an IDEA's routing text
+counts as new content and can pass a re-derivation as work (fixed in 368); (c) goals are not
+joined to topics (370 joins research goals).
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -479,7 +495,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 369 (a topic is worked on first) -> 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -500,23 +516,15 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 369 (RUNNING, launched from da7a74ef, read-only store access to reproduce the detail
-   fault; its DONE reports the 0.6 join's scores on the live Samsung and Atlas Sound rows and
-   estimates the TRANSITION: every arm starts at 0 work, so fewer topics are raised at
-   first), then 370, 368, ahead of everything below. 369 (decision 142): a topic is worked on
-   before it is brought up (the read: loom and reverie turn every arm into an agenda item in
-   one pass, VALUE_BY_ORIGIN has no term for work, 13 of 13 detail writes dropped as
-   `detail_no_such_curiosity`, 0 of 74 raised items worked on twice; build: the curiosity row
-   is the topic, passes join it, nothing raised raw, raisable after two pieces of work at
-   value 3 + 1 per piece capped 7, the mull works the under-bar topics; the bar of two
-   confirmed by him, decision 143). 370 (decision 143), after 369: an enrichment is a goal,
-   worked towards and completed (a restless MAKE, research, go-deeper or reflect creates a
-   goal with a two-to-four step plan; one step per later pass; completion writes `mind.made`
-   once, a satisfaction episode and one agenda item; AMENDED on decision 144: the satisfaction
-   lingers until the affect system's own pressures fade it (no timer), the Self block says
-   what it finished and holds the text for as long as the feeling stands, the
-   agenda item is the offer to share). 368 follows 370: cooling 1, 2, 4, 8, 14
-   days keyed on 369's topic key.
+0. 370 (RUNNING, launched from f60bc582, decisions 143 and 144), then 368, ahead of everything
+   below. 370: an enrichment is a goal, worked towards and completed (a restless MAKE, research,
+   go-deeper or reflect creates a goal with a two-to-four step plan; one step per later pass;
+   completion writes `mind.made` once; the satisfaction has no timer and fades by the affect
+   system's own pressures; the Self block says what it finished and holds the text while the
+   feeling stands; the agenda item is the offer to share). gx10-2 gave the agent the conflict
+   with 369 (the idle mull works topics AND the open goal: precedence stated and pinned) and
+   ONE offer for a research goal and its topic. 368 after it: cooling 1, 2, 4, 8, 14 days on
+   369's topic key, and routing text is not content.
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask

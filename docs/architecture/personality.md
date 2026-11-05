@@ -315,7 +315,13 @@ thing that drew it or the drive by name, and the turn that follows a wordless ac
 told so, including that there was nothing to say; a curiosity just acted on counts for
 less for a day, and a run of empty bids to one person makes the next cost more (Ryan,
 2026-11-05, decision 141: "when a bid comes the robot should know that it had nothing
-to tell me but maybe the pressure that caused the bid"; 367). The deliberation is asked directly:
+to tell me but maybe the pressure that caused the bid"; 367). A topic is worked on
+before it is brought up: a curiosity is the topic, a realisation, a reverie or an idea
+about it joins it, nothing is raised from a single pass, and a topic may be raised only
+after two pieces of work, valued by how much it has been worked; thinking the same
+thing again is not work, and an idle mind works the topics still under that bar (Ryan,
+2026-11-05, decisions 142 and 143: "these topics should flow through the curiosity or
+other systems, where the robot can refine and reflect on a topic"; 369). The deliberation is asked directly:
 for a known person who is present or arriving, with no conversation open and nothing
 due for them, the mind asks itself what, if anything, it wants to say to them, and
 writes nothing or one item; it only writes (364). An item raised and not taken up is
