@@ -12,6 +12,10 @@ on Ryan's word (tokens).
 The pause of decision 139 is over. gx10-2 runs the queue below from 361. The robot's state in
 the header under this is as gx10-2 left it on 2026-11-01 20:2xZ and is re-read at 361's
 first restart; nothing here claims what happened on the boxes between then and now.
+READ FRESH BY gx10-2 AT 2026-11-05 08:08Z: gx10-1 brain child 3100213 since 2026-11-01 20:21:38Z,
+perception since 20:21:40Z, live tree c57592c6a clean; Pi body 0.8.12 running, camera ok; gx10-2
+stt-nemo-speech, stt-second-pass, tts and tier-b active; failed units only `update-notifier-crash`
+on both boxes. THE NIGHTLY RED three nights (brief 362).
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -414,7 +418,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 361 (then the body to the Pi) -> the row moves owed -> the agenda-former brief. THE PLANNING
+party once 347 is done. Order: 361 (then the body to the Pi) and the row moves -> 362 (the red nightly) -> the agenda-former brief. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -439,10 +443,17 @@ RESUMED 2026-11-05 08:07Z. In order:
    the pale shade is the RESTING colour while the conversation is closed, the idle blue while
    it is open or opening, eased on the edge; the listening cue no longer carries the shade;
    body 0.8.13 to the Pi by the app route).
-2. the row moves owed from the evening read (above), one commit, no restart.
-3. the brief after that: the "what do I want to say" deliberation as the former of agenda
+2. the row moves from the evening read: LANDING by gx10-2 at the resume through a LIGHT `--land`
+   from `wt-rows` (2.1, 4.3 mind_relief and 4.4 to LIVE; 2.5 and 3.2 left to 361; 3.3, 3.4, 3.6
+   stay BUILT-OFF).
+3. 362: the nightly does not fail on its own name (gx10-2's finding: the nightly RED on 11-02,
+   11-03, 11-04, sum-of-exits 6, all 353's own test, whose fake unit carries the real nightly's
+   name so `wait_on.sh`'s self-unit guard refuses inside the nightly's own service; a
+   `WAIT_ON_SELF_CGROUP` seam, the guard pinned by its own arm, failing ids in the nightly's
+   summary line). FULL on gx10-2, no outage.
+4. the brief after that: the "what do I want to say" deliberation as the former of agenda
    items; 354 has shown its live pass (MAKE, a poem), so it can be written.
-4. if Ryan says the opening word's shade reads wrong, the name opening the conversation
+5. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 OPEN FINDINGS, no brief: 6 of 51 face-bound speaker epochs since 10-25 carry two labels on
 his face; a pid named after the 5 s grace still gets two wakes; a second tool call in one
