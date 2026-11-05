@@ -196,6 +196,10 @@ EVENT_PLAY_REFUSED = "activity.play_refused"
 RELIEF_STALE_S = 60.0
 #: 354: the ONE row a `make` writes, under this module's source.
 EVENT_MADE = relief_engine.EVENT_MADE
+#: BRIEF 370: make, research, go deeper and reflect: a goal minted with its
+#: plan, or one step of the open one (decision 143).
+ENRICH_DOER = ("goals.create_enrichment, or one step of the open goal "
+               "(ReflectiveJobs.run_goal_step)")
 #: **354: THE DOER BEHIND EACH CHOICE, named on every `mind.relief` row.**
 #: Every one existed before 354 except `make`'s row, which is one small new
 #: writer (`mind.relief.made_row`) beside the existing agenda writer.
@@ -205,11 +209,9 @@ RELIEF_DOERS: Mapping[str, str] = {
     relief_engine.WATCH: "the watching signature",
     relief_engine.DOZE: "RestScalar.request_doze",
     relief_engine.NOTHING: "none (the arithmetic decides)",
-    relief_engine.RESEARCH: "InnerLife.mull(topic=), under research_budget",
-    relief_engine.CURIOSITY: "InnerLife.mull(topic=) on one armed curiosity",
-    relief_engine.REMEMBER: "ReflectiveJobs.run_replay or run_reverie, own refractory",
+    #: BRIEF 370: the four that are goals share one doer.
+    **{c: ENRICH_DOER for c in relief_engine.GOAL_CHOICES},
     relief_engine.CONVERSE: "agenda.add, origin relief (a bid; no speech)",
-    relief_engine.MAKE: "one mind.made row, and agenda.add origin relief",
 }
 #: 354: the faculties `remember` may run, in the order it tries them.
 REMEMBER_FACULTIES: tuple[str, ...] = ("replay", "reverie")
@@ -964,8 +966,8 @@ class Activities:
                           for c in relief_engine.CHOICES},
             "not_offered": 0,
         }
-        #: 354: a `remember` pass in flight, HELD as `_reading` is.
-        self._remembering: Any = None
+        #: BRIEF 370: one step of the open goal in flight, HELD the same way.
+        self._stepping: Any = None
 
     # ------------------------------------------------------------- helpers
 
@@ -1796,14 +1798,10 @@ class Activities:
             else:
                 acted = f"music closed while it deliberated: {music_unavailable_why(r)}"
                 declined = acted
-        elif decided and chosen in (relief_engine.RESEARCH, relief_engine.CURIOSITY):
-            act, acted, declined = self._reach_reading(chosen, got, r, now, why)
-        elif decided and chosen == relief_engine.REMEMBER:
-            acted, declined = self._remember(now)
+        elif decided and chosen in relief_engine.GOAL_CHOICES:
+            acted, declined = self._enrich(chosen, got, now)
         elif decided and chosen == relief_engine.CONVERSE:
             acted, declined = self._converse(got, now)
-        elif decided and chosen == relief_engine.MAKE:
-            acted, declined = self._make(got, now)
         elif decided and chosen in SIGNATURES and AVAILABLE[chosen](r):
             act = {"act": "start", "choice": Activity(
                 chosen, SIGNATURES[chosen], pressure_of(chosen, r, now), why)}
@@ -1817,6 +1815,18 @@ class Activities:
             tally["declined" if declined else "acted"] += 1
         if got.get("not_offered"):
             self.relief_choices["not_offered"] += 1
+        if got.get("plan_refused") is not None:
+            #: BRIEF 370: a plan of the wrong size, refused by `relief.apply`
+            #: and counted on the goals row.
+            try:
+                from mind import goals as goals_engine
+
+                goals_engine.count_plan_refused(
+                    self.store, steps=int(got["plan_refused"]),
+                    choice=str(got.get("answered") or ""), now=now)
+            except Exception:  # noqa: BLE001 - a count never costs the tick
+                log.warning("activities: the refused plan was not counted",
+                            exc_info=True)
         note = {"outcome": outcome, "choice": chosen or None,
                 "content": got.get("content") if decided else None,
                 "why": reason, "acted": acted, "latency_s": latency,
@@ -1907,6 +1917,8 @@ class Activities:
             "music_closed": closed,
             "curiosities": curiosities,
             "last_made": safe(lambda: self._last_made(), ""),
+            #: BRIEF 370: the open goal, named as unfinished work.
+            "open_goal": safe(lambda: self._open_goal(now), None),
             "last_remembered": safe(lambda: self._last_remembered(r.tz), ""),
         }
 
@@ -1967,63 +1979,87 @@ class Activities:
                  if isinstance(v, (int, float))]
         return local_dt(max(fired), tz).strftime("%H:%M") if fired else ""
 
-    def _reach_reading(self, chosen: str, got: Mapping[str, Any], r: Readings,
-                       now: float, why: str
-                       ) -> tuple[dict[str, Any], str, str | None]:
-        """`research` and `curiosity`: the reading activity, on its subject.
+    def _open_goal(self, now: float) -> dict[str, Any] | None:
+        """BRIEF 370: the open enrichment goal as the prompt names it, after
+        any that went stale is set aside."""
+        from mind import goals as goals_engine
 
-        DECLINED -- never started -- when the inner life is not wired, when
-        `research_budget` is not free (the room is not quiet), or, for a
-        curiosity, when the one it named is no longer armed.
+        goals_engine.set_aside_stale(self.store, now)
+        return goals_engine.summary(goals_engine.open_enrichment(
+            goals_engine.load(self.store)))
+
+    def _enrich(self, chosen: str, got: Mapping[str, Any],
+                now: float) -> tuple[str, str | None]:
+        """BRIEF 370: make, research, go deeper, reflect -- A GOAL.
+
+        With no enrichment goal open, ONE is minted with the plan the answer
+        named, and nothing is made yet: no `mind.made`, no offer. With one
+        open, ONE step of it is started beside the tick through the step
+        faculty (`ReflectiveJobs.run_goal_step`, Tier B, its own refractory),
+        and no goal is created. Either way the need is NOT discharged here: a
+        step eases it by its share and completion most (`goals.record_step`).
         """
-        fall: dict[str, Any] = {"act": "fall"}
-        if getattr(self.mind, "inner_life", None) is None:
-            why_not = f"{chosen} declined: the inner life is not wired"
-            return fall, why_not, why_not
-        if not AVAILABLE[READ](r):
-            why_not = f"{chosen} declined: the research budget is not free"
-            return fall, why_not, why_not
-        topic = str(got.get("topic") or "").strip()
-        reading = {"topic": topic, "why": topic}
+        from mind import goals as goals_engine
+        from mind import topics
+
+        goals_engine.set_aside_stale(self.store, now)
+        goal = goals_engine.open_enrichment(goals_engine.load(self.store))
+        if goal is not None:
+            return self._step(goal, now)
+        if got.get("continues"):
+            why_not = f"{chosen} declined: the goal it went back to is no longer open"
+            return why_not, why_not
+        topic_key = ""
         if chosen == relief_engine.CURIOSITY:
             named = got.get("curiosity") if isinstance(got.get("curiosity"), Mapping) else {}
-            key = str(named.get("key") or "")
-            if not self._curiosity_armed(key, now):
-                why_not = f"curiosity declined: {key or 'it'} is no longer armed"
-                return fall, why_not, why_not
-            reading = {"topic": str(named.get("question") or topic),
-                       "why": f"deeper on {key}"}
-        act = {"act": "start", "reading": reading,
-               "choice": Activity(READ, SIGNATURES[READ], pressure_of(READ, r, now), why)}
-        return act, f"started reading ({chosen}: {reading['topic']})", None
+            topic_key = str(named.get("key") or "")
+            if not self._curiosity_armed(topic_key, now):
+                why_not = f"curiosity declined: {topic_key or 'it'} is no longer armed"
+                return why_not, why_not
+        elif chosen == relief_engine.RESEARCH:
+            found = topics.match(self.store, [str(got.get("title") or "")], now=now)
+            topic_key = found[0] if found else ""
+        title = str(got.get("title") or got.get("topic") or "")
+        if chosen == relief_engine.CURIOSITY:
+            named = got.get("curiosity") if isinstance(got.get("curiosity"), Mapping) else {}
+            title = str(named.get("question") or title)
+        try:
+            made = goals_engine.create_enrichment(
+                self.store, choice=chosen, title=title, why=str(got.get("why") or ""),
+                plan=list(got.get("plan") or ()), now=now, topic_key=topic_key,
+                thought=str(got.get("thought") or ""))
+        except Exception as exc:  # noqa: BLE001 - a goal never costs the tick
+            log.warning("activities: the goal was not written", exc_info=True)
+            made, err = None, f"{type(exc).__name__}: {exc}"
+        else:
+            err = "the goal could not be written"
+        if made is None:
+            return f"{chosen} declined: {err}", f"{chosen} declined: {err}"
+        return (f"set out to {chosen}: {made['title']} "
+                f"(a goal of {len(made['plan'])} steps)"), None
 
-    def _remember(self, now: float) -> tuple[str, str | None]:
-        """`remember`: replay, else reverie, run on demand INSIDE its refractory.
+    def _step(self, goal: Mapping[str, Any], now: float) -> tuple[str, str | None]:
+        """ONE step of the open goal, beside the tick, inside its refractory."""
+        from mind import goals as goals_engine
 
-        Asked first (`ReflectiveJobs.faculty_due`), so a faculty that is not
-        due is declined without a task and without a model call. The pass runs
-        beside the tick through the faculty's own handler, as reading does.
-        """
         jobs = self._reflective()
         if jobs is None:
-            return "remember declined: no reflective faculties", \
-                "remember declined: no reflective faculties"
-        reasons = []
-        for faculty in REMEMBER_FACULTIES:
-            due, why_not, left = jobs.faculty_due(faculty, now)
-            if not due:
-                reasons.append(f"{faculty} {why_not}" + (f" ({left:.0f} s)" if left else ""))
-                continue
-            run = jobs.run_replay if faculty == "replay" else jobs.run_reverie
-            try:
-                self._remembering = asyncio.ensure_future(run())
-            except Exception as exc:  # noqa: BLE001 - a pass never costs the tick
-                reasons.append(f"{faculty} {type(exc).__name__}: {exc}")
-                continue
-            self._remembering.add_done_callback(self._reading_done)
-            return f"remembering ({faculty})", None
-        why_not = "remember declined: " + "; ".join(reasons)
-        return why_not, why_not
+            why_not = "the goal's step declined: no reflective faculties"
+            return why_not, why_not
+        if self._stepping is not None and not self._stepping.done():
+            why_not = "the goal's step declined: a step is already in flight"
+            return why_not, why_not
+        due, why_not, left = jobs.goal_step_due(now)
+        if not due:
+            why = f"the goal's step declined: {why_not}" + (
+                f" ({left:.0f} s)" if left else "")
+            return why, why
+        self._stepping = asyncio.ensure_future(
+            jobs.run_goal_step(str(goal.get("id") or ""), by="relief"))
+        self._stepping.add_done_callback(self._reading_done)
+        done = len(goal.get("steps") or ())
+        return (f"working on {goal.get('title')} (step {done + 1} of "
+                f"{len(goal.get('plan') or ())}; {goals_engine.STEP_NAME})"), None
 
     def _bid(self, subject: str, why: str, now: float) -> str | None:
         """ONE agenda item of origin `relief`, through the agenda's own writer.
@@ -2058,31 +2094,6 @@ class Activities:
         if ref is None:
             return f"converse declined: {err}", f"converse declined: {err}"
         return f"offered a bid to the agenda ({ref})", None
-
-    def _make(self, got: Mapping[str, Any], now: float) -> tuple[str, str | None]:
-        """`make`: ONE `mind.made` row with the text and the why, and the
-        piece offered to the agenda as a thing it might share. Never spoken.
-
-        Making something alone is doing something, so it discharges the need
-        as a started activity does (`_discharge`, the existing writer).
-        """
-        topic = str(got.get("topic") or "").strip()
-        try:
-            self._ledger(EVENT_MADE, {k: v for k, v in relief_engine.made_row(
-                got, now=now).items() if k != "event"})
-        except Exception as exc:  # noqa: BLE001
-            log.warning("activities: the made row was not written", exc_info=True)
-            why_not = f"make declined: {type(exc).__name__}: {exc}"
-            return why_not, why_not
-        try:
-            ref = self._bid(topic, f"it made something and might share it: {topic}", now)
-        except Exception:  # noqa: BLE001 - the piece is kept whether or not it is offered
-            log.warning("activities: the made bid was not written", exc_info=True)
-            ref = None
-        discharged = self._discharge(now)
-        return (f"made something ({topic}); "
-                + (f"offered to the agenda ({ref})" if ref else "not offered")
-                + ("; discharged" if discharged else "")), None
 
     # ------------------------------------------------------------- /health
 

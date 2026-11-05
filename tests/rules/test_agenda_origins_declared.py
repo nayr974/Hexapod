@@ -252,7 +252,10 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     #: count first").
     assert {o: len(ss) for o, ss in found.items()} == {
         "becoming": 1, "intention": 1, "topic": 1,
-        "loom|reverie": 1, "ritual": 1, "expectation": 2, "goal": 1,
+        "loom|reverie": 1, "ritual": 1, "expectation": 2,
+        #: BRIEF 370: the second `goal` site is the finished enrichment
+        #: goal's one offer (`goals._offer_finished`), beside the focus offer.
+        "goal": 2,
         "relief": 1, "deliberation": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean

@@ -25,6 +25,12 @@ gx10-1's restart settles that.
 **NO DATE LITERAL.** Every instant is 344's `in_window`: the day off a row the
 store stamped, the hour off his rule's own constant.
 
+**BRIEF 370 SUPERSEDES THE ONE-SHOT DOERS** (decision 143): make, research,
+go deeper and reflect now set out a GOAL with a plan, so this file's arms for
+those four were rewritten to that behaviour (each renamed for what it now
+pins) and reported in 370's DONE; the music, watch, doze, converse and
+refusal arms are unedited.
+
 **343's, 344's and 351's ARMS ARE UNEDITED AND GREEN**: the music path is
 theirs. Every arm here was SEEN TO FAIL on the pre-354 tree (origin/main
 `dd9ecb07f`'s `brain/src` and `mind/src`).
@@ -43,7 +49,7 @@ from brain.store import Store
 from brain.turn import ManualClock, RunEngine
 from mind.common import read_state, write_state
 
-from mind import agenda, relief
+from mind import agenda, goals, relief
 from mind import replay as replay_engine
 from mind import residents as mind_residents
 from tests.rules import relief_bench
@@ -81,10 +87,16 @@ def store(tmp_path):
 
 def answer(choice: str, *, topic: str = "", text: str = "",
            why: str = "it would settle me",
-           thought: str = "Restless. Something of my own, then.") -> dict[str, Any]:
-    """An answer in the widened schema's own shape."""
+           thought: str = "Restless. Something of my own, then.",
+           plan: list[str] | None = None) -> dict[str, Any]:
+    """An answer in the widened schema's own shape (370: and its plan)."""
     return {"thought": thought, "choice": choice, "music_type": "none",
-            "music_query": "", "topic": topic, "text": text, "why": why}
+            "music_query": "", "topic": topic, "text": text, "why": why,
+            "plan": list(plan or [])}
+
+
+#: BRIEF 370: a goal's plan, two to four steps.
+PLAN = ["the question", "the looking", "what I conclude"]
 
 
 def build(store: Any, now: float, *replies: dict[str, Any] | None,
@@ -248,31 +260,28 @@ async def test_A_CHOICE_THE_TICK_DID_NOT_OFFER_IS_REFUSED_AND_COUNTED(store):
 
 
 @pytest.mark.asyncio
-async def test_RESEARCH_RUNS_THE_RESEARCH_PASS_WITH_ITS_TOPIC_AS_ITS_WHY(store):
-    """`research` is the inner life's EXISTING research pass, under
-    `research_budget`, with the robot's topic as its why and its observation.
-    The pass's model transport counts ONE request; no `roon_` call."""
+async def test_RESEARCH_SETS_OUT_A_GOAL_ON_ITS_TOPIC(store):
+    """**BRIEF 370 SUPERSEDES THIS ARM'S ONE-SHOT DOER** (decision 143): a
+    `research` answer no longer starts a reading pass at once -- it mints ONE
+    enrichment goal with the plan it named, and its steps come later. The
+    doer is named on the row; no reading request, no `roon_` call."""
     now = in_window(store)
     seed(store, now)
     quiet_scene(store, now)
     damp_reading(store, now)
     reader = Reader(store, now)
     topic = "why kettles hum before they boil"
-    task, tools, sent = build(store, now, answer("research", topic=topic),
+    task, tools, sent = build(store, now, answer("research", topic=topic, plan=PLAN),
                               reading=reader.wire())
     r = await task.readings(now)
     assert act.AVAILABLE[act.READ](r), "the research budget is free"
     assert (await tick(task, store, now))["status"] == "deliberating"
     assert "research" in sent[0]["messages"][1]["content"]
     out = await tick(task, store, now + TICK_S)
-    assert out["status"] == "started" and out["activity"] == act.READ
-    assert out["topic"] == topic
-    await task._reading
-    assert len(reader.gateway.requests) == 1, "one research pass, counted at its transport"
-    assert topic in reader.wire_text()
-    (row,) = pass_rows(store)
-    assert row["why"] == topic and row["trigger"] == inner_life.TRIGGER_QUIET
-    assert row["research"] is True, "under research_budget, never a budget of its own"
+    assert out["relief"]["choice"] == "research" and out["relief"]["declined"] is None
+    (goal,) = goals.load(store)["goals"]
+    assert goal["title"] == topic and goal["plan"] == PLAN
+    assert reader.gateway.requests == [] and pass_rows(store) == []
     assert roon_calls(tools) == [] and len(sent) == 1
     note = rows(store, act.EVENT_RELIEF)[-1]
     assert note["choice"] == "research" and note["topic"] == topic
@@ -282,9 +291,9 @@ async def test_RESEARCH_RUNS_THE_RESEARCH_PASS_WITH_ITS_TOPIC_AS_ITS_WHY(store):
 
 
 @pytest.mark.asyncio
-async def test_CURIOSITY_ENTERS_THE_READ_PATH_ON_THE_ARMED_ONE_IT_NAMED(store):
+async def test_CURIOSITY_SETS_OUT_A_GOAL_ON_THE_ARMED_ONE_IT_NAMED(store):
     """`curiosity` names ONE of the armed curiosities the prompt offered, by
-    its id, and the read path is entered on that question."""
+    its id; since 370 the goal it sets out on carries that topic's key."""
     now = in_window(store)
     seed(store, now)
     quiet_scene(store, now)
@@ -293,20 +302,17 @@ async def test_CURIOSITY_ENTERS_THE_READ_PATH_ON_THE_ARMED_ONE_IT_NAMED(store):
     key = route_effects.note_curiosity(store, question, now=now, why="test.354")
     assert key
     reader = Reader(store, now)
-    task, tools, sent = build(store, now, answer("curiosity", topic="c1"),
+    task, tools, sent = build(store, now, answer("curiosity", topic="c1", plan=PLAN),
                               reading=reader.wire())
     await tick(task, store, now)
     prompt = sent[0]["messages"][1]["content"]
     assert f"c1: {question}" in prompt, "the armed curiosity is offered by its id"
     out = await tick(task, store, now + TICK_S)
-    assert out["status"] == "started" and out["activity"] == act.READ
-    await task._reading
-    assert question in reader.wire_text()
-    (row,) = pass_rows(store)
-    assert row["why"] == f"deeper on {key}"
+    assert out["relief"]["choice"] == "curiosity" and out["relief"]["declined"] is None
+    (goal,) = goals.load(store)["goals"]
+    assert goal["topic_key"] == key and goal["title"] == question
     assert rows(store, act.EVENT_RELIEF)[-1]["topic"] == "c1"
-    assert roon_calls(tools) == []
-
+    assert roon_calls(tools) == [] and reader.gateway.requests == []
 
 @pytest.mark.asyncio
 async def test_A_CURIOSITY_THAT_WAS_NOT_OFFERED_IS_REFUSED_AND_NEVER_FOLLOWED(store):
@@ -342,7 +348,7 @@ async def test_A_CURIOSITY_NO_LONGER_ARMED_IS_DECLINED_AND_NOT_DONE(store):
     damp_reading(store, now)
     key = route_effects.note_curiosity(store, "why does the skylight tick", now=now)
     reader = Reader(store, now)
-    task, _tools, _sent = build(store, now, answer("curiosity", topic="c1"),
+    task, _tools, _sent = build(store, now, answer("curiosity", topic="c1", plan=PLAN),
                                 reading=reader.wire())
     await tick(task, store, now)
     row = store.get("state", key)["json"]
@@ -357,51 +363,31 @@ async def test_A_CURIOSITY_NO_LONGER_ARMED_IS_DECLINED_AND_NOT_DONE(store):
 
 
 @pytest.mark.asyncio
-async def test_REMEMBER_RUNS_THE_FACULTY_INSIDE_ITS_OWN_REFRACTORY(store):
-    """`remember` runs replay through its OWN handler (`run_replay`, the
-    refractory, the stamp, the counters) -- no new pass type."""
+async def test_REMEMBER_SETS_OUT_A_GOAL_AND_RUNS_NO_FACULTY(store):
+    """**BRIEF 370 SUPERSEDES 354's REMEMBER ARMS**: reflecting is a goal now,
+    so a `remember` answer mints one with its plan -- replay is not run on
+    demand, whatever its refractory says -- and with no faculty due,
+    `remember` is still not offered at all (354's offer rule, unchanged)."""
     now = in_window(store)
     seed(store, now)
     mind_residents.stamp(store, "replay", now - replay_engine.REFRACTORY_S - 1.0)
     off = reflective.ReflectiveConfig(reverie=False)
-    task, _tools, sent = build(store, now, answer("remember"), config=off)
+    task, _tools, sent = build(store, now, answer(
+        "remember", topic="the rain last week", plan=PLAN), config=off)
     await tick(task, store, now)
     assert "remember -- turn over your memories" in sent[0]["messages"][1]["content"]
     out = await tick(task, store, now + TICK_S)
-    assert out["relief"]["choice"] == "remember"
-    assert out["relief"]["acted"] == "remembering (replay)"
-    await task._remembering
-    jobs = task.mind.reflective
-    assert jobs.counters["replay"] == {reflective.NOTHING_TO_DO: 1}
-    state = mind_residents.load_reflective(store)
-    assert state[mind_residents.run_key("replay")] == now + TICK_S, "its own stamp moved"
-    assert len(sent) == 1
-
-
-@pytest.mark.asyncio
-async def test_REMEMBER_INSIDE_THE_REFRACTORY_ASKS_NOTHING_AND_IS_DECLINED(store):
-    """Due when it was offered, inside the refractory by the landing: DECLINED,
-    no task, no model call, and the tick falls through. And with no faculty
-    due, `remember` is not offered at all."""
-    now = in_window(store)
-    seed(store, now)
-    mind_residents.stamp(store, "replay", now - replay_engine.REFRACTORY_S - 1.0)
-    off = reflective.ReflectiveConfig(reverie=False)
-    task, _tools, sent = build(store, now, answer("remember"), config=off)
-    await tick(task, store, now)
-    mind_residents.stamp(store, "replay", now + 1.0)
-    out = await tick(task, store, now + TICK_S)
-    assert out["status"] == "started" and out["activity"] == act.WATCH
-    assert out["relief"]["declined"].startswith("remember declined: replay refractory")
-    assert task._remembering is None and "replay" not in task.mind.reflective.counters
-    assert len(sent) == 1
-    #: and the next deliberation, with nothing due, does not offer it
+    assert out["relief"]["choice"] == "remember" and out["relief"]["declined"] is None
+    (goal,) = goals.load(store)["goals"]
+    assert goal["enrichment"] == "remember" and goal["title"] == "the rain last week"
+    assert "replay" not in task.mind.reflective.counters and len(sent) == 1
     later = now + relief.REFRACTORY_S + 2 * TICK_S
     mind_residents.stamp(store, "replay", later - 1.0)
     task2, _t, sent2 = build(store, later, answer("nothing"), config=off)
     seed_restless(store, later, level=RESTLESS)
     await tick(task2, store, later)
-    assert "remember" not in sent2[0]["messages"][1]["content"]
+    assert "remember --" not in sent2[0]["messages"][1]["content"]
+
 
 
 @pytest.mark.asyncio
@@ -429,36 +415,38 @@ async def test_CONVERSE_IS_ONE_BID_WITH_NO_SPEECH_AND_NO_TURNS_ROW(store):
 
 
 @pytest.mark.asyncio
-async def test_MAKE_WRITES_ONE_MIND_MADE_ROW_AND_NOTHING_IS_SPOKEN(store):
-    """`make`: ONE `mind.made` row with the text and the why, offered to the
-    agenda as a thing it might share -- and no `turns` row, no tool call."""
+async def test_MAKE_SETS_OUT_A_GOAL_AND_NOTHING_IS_SPOKEN(store):
+    """**BRIEF 370 SUPERSEDES THIS ARM** (decision 143): `make` no longer
+    writes a finished piece at once. It mints ONE goal with its plan -- no
+    `mind.made` row, nothing offered yet -- and no `turns` row, no tool call."""
     now = in_window(store)
     seed(store, now)
-    poem = "The kettle hums its one note\nand the window keeps the dusk."
     why = "making something would use the restlessness up"
     task, tools, sent = build(store, now, answer(
-        "make", topic="the kettle at dusk", text=poem, why=why))
+        "make", topic="the kettle at dusk", why=why, plan=PLAN))
     turns_before = turns(store)
     await tick(task, store, now)
     out = await tick(task, store, now + TICK_S)
     assert out["relief"]["choice"] == "make" and out["relief"]["declined"] is None
-    (made,) = rows(store, act.EVENT_MADE)
-    assert made["text"] == poem and made["why"] == why
-    assert made["topic"] == "the kettle at dusk"
-    assert len(relief_items(store)) == 1, "offered to the agenda, once"
+    assert rows(store, act.EVENT_MADE) == []
+    (goal,) = goals.load(store)["goals"]
+    assert goal["title"] == "the kettle at dusk" and goal["motivation"] == why
+    assert relief_items(store) == [], "nothing is offered for an unfinished goal"
     assert turns(store) == turns_before and tools.order() == [] and len(sent) == 1
     assert task.health()["relief_choices"]["by_choice"]["make"]["acted"] == 1
 
 
 @pytest.mark.asyncio
 async def test_THE_LAST_THING_IT_MADE_IS_IN_THE_NEXT_PROMPT(store):
-    """Build step (3)'s context line: the prompt says what it made last."""
+    """Build step (3)'s context line: the prompt says what it made last --
+    since 370, the finished goal's `mind.made` row."""
     now = in_window(store)
     seed(store, now)
     poem = "One note, held."
-    task, _tools, _sent = build(store, now, answer("make", topic="a note", text=poem))
-    await tick(task, store, now)
-    await tick(task, store, now + TICK_S)
+    made = goals.create_enrichment(store, choice="make", title="a note", why="",
+                                   plan=PLAN, now=now)
+    for i, text in enumerate(("a held note", "one note", poem)):
+        goals.record_step(store, made["id"], text, now=now + i)
     later = now + relief.REFRACTORY_S + 2 * TICK_S
     task2, _t, sent2 = build(store, later, answer("nothing"))
     seed_restless(store, later, level=RESTLESS)
@@ -500,16 +488,20 @@ async def test_THE_FOUR_STATES_STAY_FOUR_WITH_MUSIC_OFF(store):
     b = await tick(task, store, now + 2 * TICK_S)
     assert b["relief"]["declined"] == reflective.UNREACHABLE and len(sent) == 1
 
-    #: (c) ASKED, CHOSE remember -- and (d) its doer DECLINED (replay ran in
-    #: between, so it is inside its own refractory at the landing)
-    transport, sent2 = relief_bench.engine(answer("remember"), answer("converse",
-                                                                      topic="the rain"))
+    #: (c) ASKED, CHOSE make -- and (d) its doer DECLINED. BRIEF 370: make
+    #: is a goal; with one open whose step is inside its own refractory at
+    #: the landing, the doer declines (354's remember arm, superseded).
+    made = goals.create_enrichment(store, choice="make", title="a poem", why="",
+                                   plan=PLAN, now=now)
+    assert made is not None
+    transport, sent2 = relief_bench.engine(answer("make"), answer("converse",
+                                                                  topic="the rain"))
     task.mind.reflective.gateway = relief_bench.gateway(transport)
     later = now + reflective.RETRY_S + 1.0
     await tick(task, store, later)
-    mind_residents.stamp(store, "replay", later + 1.0)
+    mind_residents.stamp(store, goals.STEP_NAME, later + 1.0)
     d = await tick(task, store, later + TICK_S)
-    assert d["relief"]["choice"] == "remember" and d["relief"]["declined"]
+    assert d["relief"]["choice"] == "make" and d["relief"]["declined"]
     #: (e) ASKED, CHOSE converse, ACTED -- past the relief refractory
     past = later + TICK_S + relief.REFRACTORY_S + 1.0
     await tick(task, store, past)
@@ -519,10 +511,10 @@ async def test_THE_FOUR_STATES_STAY_FOUR_WITH_MUSIC_OFF(store):
     notes = [(x["outcome"], x["choice"], bool(x.get("declined")))
              for x in rows(store, act.EVENT_RELIEF)]
     assert notes == [(reflective.UNREACHABLE, None, False),
-                     (reflective.RAN, "remember", True),
+                     (reflective.RAN, "make", True),
                      (reflective.RAN, "converse", False)]
     by = task.health()["relief_choices"]["by_choice"]
-    assert by["remember"] == {"chose": 1, "acted": 0, "declined": 1}
+    assert by["make"] == {"chose": 1, "acted": 0, "declined": 1}
     assert by["converse"] == {"chose": 1, "acted": 1, "declined": 0}
     assert task.relief["refused"] == 1 and task.counters["relief_declined"] >= 1
     assert read_state(store, act.STATE) is not None

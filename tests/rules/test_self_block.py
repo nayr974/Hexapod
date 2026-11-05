@@ -210,8 +210,10 @@ def test_the_order_is_section_sixes_order():
     #: is about the act his next words are answering. It renders nothing here
     #: (`mind_rows()` carries no `social.last_bid` row), which is why the
     #: rendered lines above are unchanged by its arrival.
+    #: BRIEF 370: `Today you finished:` right after it, for the same priority
+    #: reason; it renders nothing here (no `satisfaction` on the mood row).
     assert [spec.section for spec in LINES] == [
-        "§6 line 1", "§6 line 2", "task 355",
+        "§6 line 1", "§6 line 2", "task 355", "brief 370",
         *(f"§6 line {n}" for n in (3, 4, 5, 7, 8, 11, 13)),
         "task 170 step 2",
     ]

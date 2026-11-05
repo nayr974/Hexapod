@@ -47,7 +47,11 @@ activity layer names the doer on every `mind.relief` row:
   * `converse` -- a BID: one agenda item with origin `relief`. The inner
     voice never speaks and never acts by itself (decision 83);
   * `make` -- a few lines in its own voice, written IN THIS ANSWER (`text`),
-    stored as one `mind.made` row and offered to the agenda; never spoken;
+    stored as one `mind.made` row and offered to the agenda; never spoken.
+    **SUPERSEDED BY 370 (decision 143)**: make, research, curiosity and
+    remember now name a GOAL and a plan of two to four steps (`plan`), which
+    `mind.goals` mints and the step faculty works one step per pass;
+    `mind.made` is written once, when the goal completes;
   * `read`, `watch`, `doze`, `nothing` -- as 344 built them.
 
 **THE ENUM PER TICK.** `schema_for(offered)` is the schema the call carries:
@@ -129,6 +133,33 @@ TOPIC_CHARS = 200
 TEXT_CHARS = 800
 #: 354: how many armed curiosities one prompt offers.
 CURIOSITY_OFFER = 3
+#: **BRIEF 370: THE CHOICES THAT BECOME GOALS** (decision 143). Make, research,
+#: go deeper and reflect are no longer one call each: with no enrichment goal
+#: open the answer names what it wants to make or find out (`topic`), why it
+#: appeals now (`why`) and a plan of two to four steps (`plan`), and the
+#: activity layer mints the goal; with one open, any of the four goes back to
+#: it -- one step, through the step faculty -- and creates none.
+GOAL_CHOICES: tuple[str, ...] = ("make", "research", "curiosity", "remember")
+#: A goal's plan is two to four steps; one, or more than four, is refused.
+#: Spelled here, beside the schema the plan arrives in, and read by
+#: `mind.goals` (this module imports nothing but the agenda: 364's pin).
+PLAN_MIN = 2
+PLAN_MAX = 4
+PLAN_STEP_CHARS = 160
+
+
+def plan_of(raw: Any) -> list[str]:
+    """The plan's steps as the model named them, blanks dropped, each bounded."""
+    if isinstance(raw, str):
+        raw = raw.splitlines()
+    if not isinstance(raw, (list, tuple)):
+        return []
+    return [truncate(str(s).strip(), PLAN_STEP_CHARS) for s in raw
+            if str(s or "").strip()]
+
+
+def plan_ok(plan: Sequence[str]) -> bool:
+    return PLAN_MIN <= len(plan) <= PLAN_MAX
 
 #: Where the named music came from: one of the candidates the join assembled,
 #: or the robot's own words.
@@ -152,8 +183,15 @@ SYSTEM = (
     "If you choose research, put the topic you want to look into in topic. "
     "If you choose curiosity, put the id of ONE of the open questions you are "
     "shown in topic. "
-    "If you choose make, write the piece itself in text -- a short poem or a "
-    "few lines, no more than eight -- and say in topic what it is about. "
+    "Make, research, curiosity and remember are things you set out to do and "
+    "work on over time, not things done at once: choosing one, say in topic "
+    "what you want to make or find out, in why why it appeals now, and give a "
+    "plan of two to four short steps in plan (for a poem: what it is about and "
+    "its feeling, a draft, a revision; for something to find out: the "
+    "question, the looking, what you conclude); you will do the steps later, "
+    "one at a time, and text stays empty. If you are told of unfinished work "
+    "of your own, choosing any of those four goes back to it instead -- one "
+    "step of it, then -- and plan stays empty. "
     "If you choose converse, put the one sentence of what you would like to "
     "talk about in topic; you are not speaking now, only noting that you would "
     "like to, and someone else decides whether and when you do. "
@@ -166,7 +204,7 @@ SCHEMA: dict[str, Any] = {
     "type": "object",
     "additionalProperties": False,
     "required": ["thought", "choice", "music_type", "music_query", "topic",
-                 "text", "why"],
+                 "text", "why", "plan"],
     "properties": {
         "thought": {"type": "string"},
         "choice": {"type": "string", "enum": list(CHOICES)},
@@ -175,6 +213,8 @@ SCHEMA: dict[str, Any] = {
         "topic": {"type": "string"},
         "text": {"type": "string"},
         "why": {"type": "string"},
+        #: BRIEF 370: the goal's plan, two to four steps; empty otherwise.
+        "plan": {"type": "array", "items": {"type": "string"}},
     },
 }
 
@@ -210,6 +250,8 @@ class Pass:
     offered: tuple[str, ...] = ()
     #: 354: the armed curiosities offered, as `(id, key, question)`.
     curiosities: tuple[tuple[str, str, str], ...] = ()
+    #: BRIEF 370: the open enrichment goal (`goals.summary`), or None.
+    open_goal: Mapping[str, Any] | None = None
 
 
 def _line(label: str, value: Any) -> str | None:
@@ -261,7 +303,7 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
         REMEMBER: "remember -- turn over your memories" + (
             f" (you last did at {context['last_remembered']})"
             if context.get("last_remembered") else ""),
-        MAKE: "make -- write something short in your own voice, a poem or a few lines"
+        MAKE: "make -- set out to write something of your own, a poem or a few lines"
               + (f" (the last thing you made: {truncate(context['last_made'], 160)})"
                  if context.get("last_made") else ""),
         CONVERSE: "converse -- note that you would like to talk about something; "
@@ -286,13 +328,25 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
         *(f"You could also: {own[o]}" for o in offered if o in own
           and (o != CURIOSITY or curiosities)),
     ]
-    if CURIOSITY in offered and not curiosities:
+    open_goal = context.get("open_goal") if isinstance(
+        context.get("open_goal"), Mapping) else None
+    if open_goal:
+        #: BRIEF 370: THE OPEN GOAL IS NAMED AS UNFINISHED WORK. Music or rest
+        #: may still be chosen over it.
+        lines.append(
+            f"Unfinished, something you set out to do: {open_goal.get('title')} "
+            f"({open_goal.get('done')} of {open_goal.get('planned')} steps done; "
+            f"next: {open_goal.get('next')}). Choosing "
+            + ", ".join(o for o in offered if o in GOAL_CHOICES)
+            + " goes back to it.")
+    if CURIOSITY in offered and not curiosities and not open_goal:
         offered = tuple(o for o in offered if o != CURIOSITY)
     user = "\n".join(line for line in lines if line) + (
         "\nWhat might relieve the restlessness now?")
     return Pass(system=SYSTEM, user=user, schema=schema_for(offered),
                 trigger=str(context.get("trigger") or ""),
-                candidates=candidates, offered=offered, curiosities=curiosities)
+                candidates=candidates, offered=offered, curiosities=curiosities,
+                open_goal=dict(open_goal) if open_goal else None)
 
 
 def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
@@ -329,6 +383,11 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
         out["answered"] = choice
         return out
     topic = truncate(reply.get("topic"), TOPIC_CHARS).strip()
+    if choice in GOAL_CHOICES and pass_.open_goal:
+        #: BRIEF 370: back to the open goal -- one step of it, no new one.
+        out.update(choice=choice, decided=True, topic=topic or None,
+                   continues=str(pass_.open_goal.get("id") or ""))
+        return out
     if choice in NEEDS_TOPIC and not topic:
         out["refused"] = f"it chose {choice} and {NEEDS_TOPIC[choice]}"
         return out
@@ -349,12 +408,23 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
             out["answered"] = choice
             return out
         out["curiosity"] = {"id": named[0], "key": named[1], "question": named[2]}
-    elif choice == MAKE:
-        text = truncate(reply.get("text"), TEXT_CHARS).strip()
-        if not text:
-            out["refused"] = "it chose make and wrote nothing"
+    if choice in GOAL_CHOICES:
+        #: BRIEF 370: a goal needs a plan of two to four steps. One, or more
+        #: than four, is REFUSED -- `plan_refused` carries the count, and the
+        #: activity layer counts it on the goals row.
+        plan = plan_of(reply.get("plan"))
+        if not plan_ok(plan):
+            out["refused"] = (f"it planned {len(plan)} steps; a goal is "
+                              f"{PLAN_MIN} to {PLAN_MAX}")
+            out["plan_refused"] = len(plan)
+            out["answered"] = choice
             return out
-        out["text"] = text
+        title = topic or out["why"]
+        if not title:
+            out["refused"] = f"it chose {choice} and named nothing it set out to do"
+            return out
+        out["plan"] = plan
+        out["title"] = title
     out["topic"] = topic or None
     out["choice"] = choice
     out["decided"] = True
@@ -418,6 +488,11 @@ __all__ = [
     "EVENT_MADE",
     "FROM_CANDIDATES",
     "FROM_ITS_OWN",
+    "GOAL_CHOICES",
+    "PLAN_MAX",
+    "PLAN_MIN",
+    "plan_of",
+    "plan_ok",
     "KINDS",
     "MAKE",
     "MAX_TOKENS",

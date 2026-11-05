@@ -732,7 +732,12 @@ def raise_episode(
 
 
 def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
-    """Rule 33: each episode decays at its own source's half-life, then dies."""
+    """Rule 33: each episode decays at its own source's half-life, then dies.
+
+    BRIEF 370: and so does the SATISFACTION (`SATISFACTION_FIELD`), by the
+    same arithmetic (`satisfaction_now`): its source's half-life, gone below
+    `EPISODE_FLOOR`.
+    """
     episodes = dict(state.get("episodes") or {})
     kept: dict[str, Any] = {}
     for tag, ep in episodes.items():
@@ -744,11 +749,107 @@ def decay_episodes(state: dict[str, Any], now: float) -> dict[str, Any]:
         if intensity >= EPISODE_FLOOR:
             kept[tag] = {**ep, "intensity": intensity, "at": now}
     state["episodes"] = kept
+    held = state.get(SATISFACTION_FIELD)
+    if isinstance(held, Mapping):
+        left = satisfaction_now(held, now)
+        if left >= EPISODE_FLOOR:
+            state[SATISFACTION_FIELD] = {**held, "intensity": left, "at": now}
+        else:
+            state.pop(SATISFACTION_FIELD, None)
     return state
+
+
+# ------------------------------------------------- BRIEF 370: the satisfaction
+
+#: **BRIEF 370, decision 144: "then that accomplishment could linger with it's
+#: own satisfaction ... until downward pressure on the satisfaction causes it to
+#: fade naturally".** ONE more affect quantity beside the episodes, and NOT an
+#: episode tag: `EMOTION_TAGS` is the output's closed set of eleven (rule 30,
+#: pinned equal to the body's), and a twelfth would be an expression the face
+#: has no spec for. It has NO timer and no half-life of its own: it decays in
+#: `decay_episodes` at `episode_half_life(SATISFACTION_SOURCE)` -- the goals
+#: faculty's own entry in rule 32's table, 35 minutes -- and is gone below
+#: `EPISODE_FLOOR`, exactly as its siblings are. While it stands it counts as
+#: engagement (`engaged_recently`), so the stimulation need stays eased for as
+#: long as the feeling does and not by a clock.
+SATISFACTION_FIELD = "satisfaction"
+SATISFACTION_SOURCE = "goals"
+#: What finishing something it set out to do raises it to (rule 31's build).
+SATISFACTION_AT = 1.0
+#: The longest piece of the finished thing the mood row keeps for the Self
+#: block. The whole piece is the `mind.made` row's.
+SATISFACTION_TEXT_CHARS = 1600
+
+
+def satisfaction_now(held: Mapping[str, Any] | None, now: float) -> float:
+    """The satisfaction's intensity at `now`, by rule 33's own decay. 0.0 absent."""
+    if not isinstance(held, Mapping):
+        return 0.0
+    at = as_float(held.get("at"), now)
+    dt_min = max(0.0, (now - at) / 60.0)
+    return decay(as_float(held.get("intensity")), 0.0,
+                 episode_half_life(held.get("source") or SATISFACTION_SOURCE), dt_min)
+
+
+def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
+            made_ref: Any = None, tag: str = "excited", intensity: float = 0.6) -> bool:
+    """BRIEF 370: finishing something it set out to do. ONE emotion episode
+    (rule 31's `raise_episode`, the goals faculty's own done emote) and the
+    satisfaction raised beside it. False when the mood has no row (the
+    `discharge_engagement` rule: this never invents the mood's row)."""
+    state = read_state(store, STATE)
+    if not state:
+        return False
+    raise_episode(state, tag, intensity, now=now, nuance=f"finished {what}",
+                  source=SATISFACTION_SOURCE)
+    cur = satisfaction_now(state.get(SATISFACTION_FIELD), now)
+    state[SATISFACTION_FIELD] = {
+        "intensity": build_intensity(cur, SATISFACTION_AT),
+        "at": now,
+        "source": SATISFACTION_SOURCE,
+        "finished_at": now,
+        "what": truncate(what, 160),
+        "goal_id": str(goal_id),
+        "made_ref": made_ref,
+        "text": truncate(str(text or ""), SATISFACTION_TEXT_CHARS),
+    }
+    mark_engaged(state, now)
+    state["updated_at"] = now
+    write_state(store, STATE, state, writer=WRITER)
+    return True
+
+
+def ease_engagement(store: StoreLike, now: float, relief: float) -> float | None:
+    """BRIEF 370: ease the stimulation need by `relief`, in the need's own units.
+
+    The need is `drives.restless_level`'s ramp from `last_engaged_at`, so
+    easing it is moving that anchor forward -- by exactly as much as lowers
+    the level by `relief`, never further than the least move that reaches
+    zero, and never backwards. A whole pass (`discharge_engagement`) is the
+    largest move there is. Returns how much the level fell, or None when the
+    mood has no row to move.
+    """
+    from .drives import RESTLESS_AFTER_MIN, RESTLESS_FULL_MIN, restless_level
+
+    state = read_state(store, STATE)
+    if not state:
+        return None
+    anchor = min(now, as_float(state.get("last_engaged_at"), now))
+    level = restless_level(anchor, now)
+    target = max(0.0, level - max(0.0, float(relief)))
+    minutes = RESTLESS_AFTER_MIN + target * (RESTLESS_FULL_MIN - RESTLESS_AFTER_MIN)
+    moved = max(anchor, min(now, now - minutes * 60.0))
+    state["last_engaged_at"] = moved
+    state["updated_at"] = now
+    write_state(store, STATE, state, writer=WRITER)
+    return round(level - restless_level(moved, now), 4)
 
 
 def engaged_recently(state: Mapping[str, Any], now: float) -> bool:
     """Rule 40: what counts as engagement, and what pointedly does not."""
+    #: BRIEF 370: a satisfaction that still stands is engagement.
+    if satisfaction_now(state.get(SATISFACTION_FIELD), now) >= EPISODE_FLOOR:
+        return True
     for tag, ep in (state.get("episodes") or {}).items():
         del tag
         source = str(ep.get("source") or "")

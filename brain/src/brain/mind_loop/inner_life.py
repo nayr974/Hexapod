@@ -2118,6 +2118,17 @@ class InnerLife:
         work = (None if trigger is not None and trigger.kind == TRIGGER_ENDED
                 else self._topic_to_work(at))
         if trigger is None:
+            #: **BRIEF 370: THE IDLE TICK ALSO WORKS THE OPEN GOAL.** Nothing
+            #: is fresh, so this tick does ONE of two kinds of idle work: a
+            #: step of the open enrichment goal (Tier B, the step faculty) or
+            #: 369's topic pass. THE PRECEDENCE, pinned: when both are there
+            #: they ALTERNATE (`goals.IDLE_MEMBER` says which went last), so
+            #: neither starves the other; a goal step that is not due (its
+            #: refractory, the retry floor) gives the tick to the topic; and
+            #: with no topic under the bar the goal takes every due tick.
+            stepped = await self._idle_goal_step(at, work)
+            if stepped is not None:
+                return stepped
             trigger = (topic_trigger(_topic_named(work), f"working {work['key']}")
                        if work else quiet_trigger(readings.restless))
         else:
@@ -2150,6 +2161,38 @@ class InnerLife:
         return await self._pass(trigger, now=at,
                                 research=research_budget(readings),
                                 readings=readings)
+
+    async def _idle_goal_step(self, now: float,
+                              work: dict[str, str] | None) -> dict[str, Any] | None:
+        """BRIEF 370: one step of the open goal on an idle tick, or None (the
+        tick is the topic's or the quiet pass's). Never raises into the pass."""
+        from mind import goals as goals_engine
+
+        jobs = getattr(self.mind, "reflective", None)
+        if jobs is None or not hasattr(jobs, "run_goal_step"):
+            return None
+        try:
+            goals_engine.set_aside_stale(self.store, now)
+            state = goals_engine.load(self.store)
+            goal = goals_engine.open_enrichment(state)
+            if goal is None:
+                return None
+            if work and state.get(goals_engine.IDLE_MEMBER) == goals_engine.IDLE_GOAL:
+                goals_engine.note_idle(self.store, goals_engine.IDLE_TOPIC, now=now)
+                return None
+            due, _why, _left = jobs.goal_step_due(now)
+            if not due:
+                if work:
+                    goals_engine.note_idle(self.store, goals_engine.IDLE_TOPIC, now=now)
+                return None
+            got = await jobs.run_goal_step(str(goal.get("id") or ""), by="mull")
+            goals_engine.note_idle(self.store, goals_engine.IDLE_GOAL, now=now)
+        except Exception:  # noqa: BLE001 - a missed step is the old pass
+            log.warning("inner_life: the goal step raised", exc_info=True)
+            return None
+        return {"trigger": "goal", "goal_step": dict(got),
+                "advanced": bool(got.get("advanced")),
+                "discharged": False, "run_id": None}
 
     def _topic_to_work(self, now: float) -> dict[str, str] | None:
         """369: `mind.topics.next_to_work`, never raising into the pass."""

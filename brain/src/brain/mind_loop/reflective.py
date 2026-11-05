@@ -98,6 +98,7 @@ from typing import Any
 from mind.common import as_int, read_state
 
 from mind import belief as belief_engine
+from mind import goals as goals_engine
 from mind import loom as loom_engine
 from mind import predict as predict_engine
 from mind import preoccupation as preoccupation_engine
@@ -130,6 +131,9 @@ ON_DEMAND: tuple[str, ...] = (RELIEF_JOB,)
 #: is the set `register_jobs` seeds and `_rearm` re-arms, and this faculty is
 #: neither seeded nor re-armed -- the picker asks it.
 RELIEF_PHASE: tuple[float, float] = (relief_engine.REFRACTORY_S, relief_engine.OFFSET_S)
+#: BRIEF 370: the goal step is asked, never armed -- by a relief answer that
+#: goes back to the open goal, or by the mull's idle tick -- one per refractory.
+GOAL_STEP_PHASE: tuple[float, float] = (goals_engine.STEP_REFRACTORY_S, 0.0)
 
 #: `jobs.yaml:169-173`: `predict` runs `*/5`, all day, misfire skip.
 PREDICT_S = 300
@@ -844,6 +848,27 @@ class ReflectiveJobs:
             relief_engine.apply,
             phase=RELIEF_PHASE, enabled=self.config.relief,
             budget_s=float(relief_engine.TIMEOUT_S if budget_s is None else budget_s))
+
+    def goal_step_due(self, now: float) -> tuple[bool, str, float]:
+        """BRIEF 370: may one step of the open goal be taken now? Relief's
+        knob, the step's own refractory, and the retry floor after an
+        unreachable tier -- `asked_due`'s three words."""
+        return self.asked_due(goals_engine.STEP_NAME, GOAL_STEP_PHASE, now,
+                              enabled=self.config.relief)
+
+    async def run_goal_step(self, goal_id: str, *, by: str = "") -> dict[str, Any]:
+        """BRIEF 370: ONE step of the open enrichment goal, Tier B on the
+        reflective lane, through `run_asked` (the speech hold, the budget, the
+        attempt stamp, the counters). Only an answer that RAN reaches
+        `goals.apply_step`, so an unreachable tier or a timeout advances
+        nothing and is not a step."""
+        return await self.run_asked(
+            goals_engine.STEP_NAME,
+            lambda store, now: goals_engine.prepare_step(store, now, goal_id=goal_id,
+                                                         by=by),
+            goals_engine.apply_step,
+            phase=GOAL_STEP_PHASE, enabled=self.config.relief,
+            budget_s=float(goals_engine.STEP_TIMEOUT_S))
 
     async def run_asked(
         self, name: str, prepare: Callable[..., Any],

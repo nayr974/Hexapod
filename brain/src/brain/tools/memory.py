@@ -259,6 +259,43 @@ def _recall_moments(store: Any, source: str, query: str, since: str | None,
     return out
 
 
+#: BRIEF 370: where a finished piece lives -- `mind.goals`' completion writes
+#: it there, as 354's one-shot `make` did.
+MADE_SOURCE = "social"
+MADE_EVENT = "mind.made"
+
+
+def _recall_made(store: Any, query: str, since: str | None,
+                 counts: dict[str, int]) -> list[str]:
+    """BRIEF 370: `mind.made` rows, WHOLE: by the goal's id, else by words.
+
+    The text is returned in full, never cut to a line: the point of the read
+    is that the robot shares what it made and not something it makes up.
+    """
+    want = str(query or "").strip().lower()
+    words = [w for w in slug(query).split("-") if len(w) > 2]
+    out: list[str] = []
+    for row in store.query("ledger", {"source": MADE_SOURCE}, order="id desc",
+                           limit=500):
+        payload = row.get("json") if isinstance(row.get("json"), Mapping) else {}
+        if payload.get("event") != MADE_EVENT:
+            continue
+        text = str(payload.get("text") or "")
+        if not text or not _since_ok(row.get("ts"), since):
+            continue
+        ident = str(payload.get("goal_id") or "").lower()
+        hay = f"{payload.get('topic') or ''} {text}".lower()
+        if not ((ident and want == ident) or (words and any(w in hay for w in words))):
+            continue
+        out.append(" · ".join(p for p in (str(row.get("ts") or "")[:16],
+                                          str(payload.get("topic") or ""),
+                                          f"(id {payload.get('goal_id')})"
+                                          if payload.get("goal_id") else "",
+                                          text) if p))
+        counts["made"] += 1
+    return out
+
+
 def _recall_turns(store: Any, source: str, query: str, session_id: str,
                   counts: dict[str, int]) -> list[str]:
     """THIS SESSION's turns, through the automatic leg's own `recall()`.
@@ -651,7 +688,11 @@ RECALL_DESCRIPTION = (
 #: archived vivid day; a `week` hit is a chapter. Threads ride `any` through
 #: neither: they are the storyline layer and have no date to range over, so
 #: they reach a caller only as the day and week text they are made of.
-RECALL_KINDS = ("fact", "moment", "conversation", "day", "week", "any")
+#: **BRIEF 370 ADDS `made`**: what the robot finished -- a goal it set out to
+#: do and completed, as its `mind.made` row -- fetched whole by the goal's id
+#: (which the Self block's `Today you finished:` line names for a long piece)
+#: or by its words. The robot's own work, so it is listed, unlike `curiosity`.
+RECALL_KINDS = ("fact", "moment", "conversation", "day", "week", "made", "any")
 
 #: The two episodic kinds, named once: the `query`-optional rule, the
 #: `until` rule and the rank-last rule all key off this set.
@@ -684,7 +725,8 @@ RECALL_PARAMETERS: Mapping[str, Any] = {
             "description": (
                 "Which memory to search: facts you were told, moments you "
                 "marked, this conversation, a day of your own life, a week of "
-                "it, or all of them."
+                "it, something you made and finished (by its id or its "
+                "words), or all of them."
             ),
         },
         "since": {
@@ -1027,11 +1069,13 @@ def build(config: ToolsConfig) -> list[Tool]:
         def _read() -> tuple[list[str], dict[str, int]]:
             lines: list[str] = []
             counts = {"fact": 0, "moment": 0, "conversation": 0,
-                      "day": 0, "week": 0, "thread": 0}
+                      "day": 0, "week": 0, "thread": 0, "made": 0}
             if kind in ("fact", "any"):
                 lines += _recall_facts(ctx.store, query, about, since, counts)
             if kind in ("moment", "any"):
                 lines += _recall_moments(ctx.store, source, query, since, counts)
+            if kind in ("made", "any"):
+                lines += _recall_made(ctx.store, query, since, counts)
             if kind in ("conversation", "any"):
                 lines += _recall_turns(
                     ctx.store, source, query, ctx.session_id, counts)

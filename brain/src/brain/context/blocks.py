@@ -1019,9 +1019,15 @@ def render_self(state: Mapping[str, Any], *, now: float,
     module-level import here would be a cycle. It costs one `sys.modules` dict
     hit per turn.
     """
-    from .self_block import compose
+    from .self_block import FINISHED_PREFIX, compose
 
     lines = compose(state, now=now, soma_enabled=soma_enabled, tz=tz)
+    #: BRIEF 370 (3b): the finished piece is carried WHOLE, so the block's
+    #: budget grows by that one line's size while it stands rather than the
+    #: piece pushing the other lines out or being dropped itself.
+    if budget is not None:
+        budget += sum(count_tokens(line) for line in lines
+                      if line.startswith(FINISHED_PREFIX))
     return _cap_lines(lines, SELF_HEADER, budget, count_tokens)
 
 

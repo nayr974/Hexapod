@@ -619,6 +619,13 @@ async def _mull(decision: Mapping[str, Any], *, rung: int, muller: Any,
         return {"performed": False, "reason": REFUSAL_MULL_FAILED, "rung": rung}
     got = got if isinstance(got, Mapping) else {}
     run_id = got.get("run_id")
+    #: BRIEF 370: an idle tick that took ONE step of the open goal performed
+    #: the mull with no turn of its own; a step that did not advance did not.
+    if not run_id and got.get("goal_step") is not None:
+        return {"performed": bool(got.get("advanced")),
+                "reason": "" if got.get("advanced") else str(
+                    (got.get("goal_step") or {}).get("outcome") or "no_step"),
+                "rung": rung, "pass": dict(got)}
     if not run_id:
         return {"performed": False, "reason": str(got.get("admission") or "no_run"),
                 "rung": rung, "pass": dict(got)}

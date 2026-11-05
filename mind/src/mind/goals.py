@@ -48,11 +48,12 @@ import logging
 import os
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import date as _date
 from typing import Any
 
-from . import agenda, cooling
+from . import agenda, cooling, relief
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -444,6 +445,11 @@ def decay_goals(state: dict[str, Any], now: float) -> dict[str, int]:
         if status in CLOSED_STATUSES:
             archived.append(row)
             continue
+        if is_enrichment(row):
+            #: BRIEF 370: an enrichment goal is not on this ladder or under
+            #: this cap; it has its own staleness (`set_aside_stale`).
+            kept.append(row)
+            continue
         days, mult = days_untouched(row, now), _mult(row)
         if status in OPEN_STATUSES and days > ABANDON_AFTER_D * mult:
             row["status"] = ABANDONED
@@ -459,7 +465,8 @@ def decay_goals(state: dict[str, Any], now: float) -> dict[str, int]:
     #: THE STALEST FIRST, so `[:overflow]` is the ones that go. A goal with no
     #: stamp sorts as 0 days untouched and is therefore the LAST to be paused:
     #: a row this faculty has not written yet is not evidence of neglect.
-    active = sorted((g for g in kept if str(g.get("status") or ACTIVE) == ACTIVE),
+    active = sorted((g for g in kept if str(g.get("status") or ACTIVE) == ACTIVE
+                     and not is_enrichment(g)),
                     key=lambda g: -days_untouched(g, now))
     overflow = len(active) - ACTIVE_CAP
     for goal in active[:max(0, overflow)]:
@@ -747,7 +754,10 @@ def agenda_items(store: StoreLike, *, now: float,
     """
     del tz  # the gates here are durations, not days: no local date is read
     state = load(store)
-    goal = focus_goal(state)
+    #: BRIEF 370: NOTHING IS OFFERED FOR AN UNFINISHED ENRICHMENT GOAL. The
+    #: focus here is picked among the others; a finished one offers itself
+    #: once, from `record_step`.
+    goal = focus_goal(_without_enrichment(state))
     if goal is None:
         return []
     last = epoch(state.get("last_proactive_at"))
@@ -842,7 +852,10 @@ PROMPT_INTENTIONS = 8
 
 
 def current_goals_str(state: Mapping[str, Any]) -> str:
-    rows = [g for g in (state.get("goals") or []) if isinstance(g, Mapping)]
+    #: BRIEF 370: the nightly model is not shown an enrichment goal; its steps
+    #: are the step faculty's and its close is its own last step.
+    rows = [g for g in (state.get("goals") or []) if isinstance(g, Mapping)
+            and not is_enrichment(g)]
     if not rows:
         return "(none yet)"
     return "\n".join(
@@ -916,6 +929,8 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     day = target_date.isoformat()
     now = ref_epoch(target_date, tz=tz)
     d = Digest.of(store, digest, target_date)
+    #: BRIEF 370: a stale enrichment goal is set aside before the night reads.
+    set_aside_stale(store, now)
     state = load(store)
 
     #: **FIRST, AND BEFORE THE SKIP TEST.** The ladder is deterministic and owes
@@ -949,7 +964,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
         #: against a goal that did not exist when the model answered is an
         #: unknown id however the dict is ordered.
         known = {str(g.get("id") or "") for g in (state.get("goals") or [])
-                 if isinstance(g, Mapping)}
+                 if isinstance(g, Mapping) and not is_enrichment(g)}
         for item in (payload.get("update") or []):
             ident = str((item or {}).get("id") or "")
             goal = find(state, ident) if ident in known else None
@@ -1010,6 +1025,462 @@ def _row(store: StoreLike, event: str, payload: Mapping[str, Any]) -> None:
         log.warning("goals: the %s row was not written", event, exc_info=True)
 
 
+# ---------------------------------------- BRIEF 370: an enrichment is a goal
+
+#: **BRIEF 370, decision 143, in Ryan's words: "it should be pushed to create a
+#: _goal_ of writing a poem (or any other enrichment activity), spend time
+#: working towards that goal, and then satisfying itself by completing the
+#: goal".** Until 370 a restless robot that chose `make` got ONE model call that
+#: wrote a finished poem into `mind.made`; nothing was wanted first, nothing was
+#: worked on and nothing was completed. Now a choice of make, research, go
+#: deeper (`curiosity`) or reflect (`remember`) MINTS A GOAL ON THIS ROW -- the
+#: same `goals[]`, the same `mint`, the same archive, never a second store --
+#: with a plan of two to four steps the model named, and each later pass does
+#: ONE step of it (`prepare_step` / `apply_step`, a Tier B call on the
+#: reflective lane through `ReflectiveJobs.run_goal_step`). Finishing writes
+#: the piece to `mind.made` once, raises the satisfaction
+#: (`mood.satisfy`) and offers ONE agenda item.
+#:
+#: Four states, each a word on the row (`enrichment_state`): `open` (minted,
+#: no step), `advanced` (some steps), `completed` (status `done`, archived) and
+#: `set aside` (status `abandoned` with `set_aside`, archived, a ledger row
+#: saying so; nothing is ever deleted).
+#:
+#: An enrichment goal is NOT the nightly pass's: it is kept out of the nightly
+#: model's list and ids, out of the active cap and the 14/45-day ladder (it has
+#: its own `BRAIN_MIND_GOAL_STALE_S`), and out of the goal agenda offer while
+#: it is unfinished (`agenda_items` picks its focus among the others).
+ENRICH_FIELD = "enrichment"
+#: The relief choices that become goals, and the plan's bounds: `relief`'s,
+#: where the answer that carries them is defined. Music, read, watch, doze,
+#: nothing and the conversation bid are not goals and stay as they were.
+ENRICH_CHOICES: tuple[str, ...] = relief.GOAL_CHOICES
+PLAN_MIN = relief.PLAN_MIN
+PLAN_MAX = relief.PLAN_MAX
+plan_of = relief.plan_of
+plan_ok = relief.plan_ok
+STALE_ENV = "BRAIN_MIND_GOAL_STALE_S"
+STALE_DEFAULT_S = 3 * 86400.0
+STATE_OPEN = "open"
+STATE_ADVANCED = "advanced"
+STATE_COMPLETED = "completed"
+STATE_SET_ASIDE = "set aside"
+#: The counters on the row, `/health.mind.relief`'s.
+COUNTS_MEMBER = "enrichment_counts"
+COUNT_KEYS: tuple[str, ...] = ("created", "advanced", "completed", "set_aside",
+                               "plan_refused")
+#: Which idle work the mull did last, so a goal and 369's topics alternate.
+IDLE_MEMBER = "enrichment_idle"
+IDLE_GOAL = "goal"
+IDLE_TOPIC = "topic"
+EVENT_CREATED = "goals.enrich.created"
+EVENT_STEP = "goals.enrich.step"
+EVENT_COMPLETED = "goals.enrich.completed"
+EVENT_SET_ASIDE = "goals.enrich.set_aside"
+EVENT_PLAN_REFUSED = "goals.enrich.plan_refused"
+#: **THE NEED'S RELIEF, SPLIT.** One pass today (`mood.discharge_engagement`)
+#: can take the stimulation need from at most 1.0 to 0, so the whole goal is
+#: given that much and no more, in the need's own units (`mood.ease_engagement`):
+#: the steps before the last share `STEP_RELIEF_TOTAL` evenly and completion
+#: is `COMPLETION_RELIEF`, which is the largest single easing whatever the plan.
+#: After completion the satisfaction holds the need down while it stands.
+STEP_RELIEF_TOTAL = 0.4
+COMPLETION_RELIEF = 0.6
+#: The step faculty: asked, never armed, Tier B at priority 1 like relief.
+STEP_NAME = "goal_step"
+STEP_TIER = "b"
+STEP_PRIORITY = 1
+#: One step per ten minutes at most, relief's own refractory: a goal takes
+#: several passes, across minutes or hours.
+STEP_REFRACTORY_S = 600.0
+STEP_TIMEOUT_S = 45.0
+STEP_MAX_TOKENS = 700
+DRAFT_CHARS = 1200
+#: `mind.made`'s row, written ONCE per completed goal, where 354 wrote it.
+MADE_SOURCE = "social"
+MADE_EVENT = "mind.made"
+#: For a research or go-deeper goal whose topic is still live and now
+#: raisable, the ONE offer is the topic's own `topic` item (369's writer,
+#: which its steps' work lifted over the raise bar); the goal offers nothing
+#: of its own so the same thing is never raised twice.
+OFFER_BY_TOPIC = "topic"
+OFFER_BY_GOAL = "goal"
+
+
+def stale_s(env: Mapping[str, str] | None = None) -> float:
+    """`BRAIN_MIND_GOAL_STALE_S`, default three days; a bad value is the default."""
+    raw = (os.environ if env is None else env).get(STALE_ENV)
+    try:
+        value = float(raw) if raw not in (None, "") else STALE_DEFAULT_S
+    except ValueError:
+        return STALE_DEFAULT_S
+    return value if value > 0 else STALE_DEFAULT_S
+
+
+def is_enrichment(goal: Mapping[str, Any]) -> bool:
+    return isinstance(goal, Mapping) and bool(goal.get(ENRICH_FIELD))
+
+
+def _without_enrichment(state: Mapping[str, Any]) -> dict[str, Any]:
+    return {**state, "goals": [g for g in (state.get("goals") or [])
+                               if not is_enrichment(g)]}
+
+
+def open_enrichment(state: Mapping[str, Any]) -> dict[str, Any] | None:
+    """THE one open enrichment goal, or None."""
+    for g in (state.get("goals") or []):
+        if is_enrichment(g) and str(g.get("status") or ACTIVE) in OPEN_STATUSES:
+            return g  # type: ignore[return-value]
+    return None
+
+
+def enrichment_state(goal: Mapping[str, Any]) -> str:
+    status = str(goal.get("status") or ACTIVE)
+    if status == DONE:
+        return STATE_COMPLETED
+    if status == ABANDONED:
+        return STATE_SET_ASIDE
+    return STATE_ADVANCED if goal.get("steps") else STATE_OPEN
+
+
+def _counts(state: dict[str, Any]) -> dict[str, int]:
+    have = state.get(COUNTS_MEMBER) if isinstance(state.get(COUNTS_MEMBER), Mapping) else {}
+    counts = {k: int(have.get(k) or 0) for k in COUNT_KEYS}
+    state[COUNTS_MEMBER] = counts
+    return counts
+
+
+def count_plan_refused(store: StoreLike, *, steps: int, choice: str, now: float) -> None:
+    """A plan of the wrong size: refused (by `relief.apply`) and COUNTED here."""
+    state = load(store)
+    _counts(state)["plan_refused"] += 1
+    save(store, state, now=now)
+    _row(store, EVENT_PLAN_REFUSED, {"at": round(now, 3), "steps": int(steps),
+                                     "choice": str(choice)})
+
+
+def create_enrichment(store: StoreLike, *, choice: str, title: str, why: str,
+                      plan: Sequence[str], now: float, topic_key: str = "",
+                      thought: str = "") -> dict[str, Any] | None:
+    """Mint ONE enrichment goal with its plan. None when one is already open,
+    the choice is not a goal, the plan is the wrong size or there is no title.
+
+    `mint` is the row's own writer; the goal is a `project` of origin `self`,
+    because it is the robot's own and it closes only on what it made.
+    """
+    plan = plan_of(plan)
+    if choice not in ENRICH_CHOICES or not plan_ok(plan):
+        return None
+    state = load(store)
+    if open_enrichment(state) is not None:
+        return None
+    goal = mint(state, title=title, now=now, kind="project", motivation=why,
+                next_step=plan[0], origin="self")
+    if goal is None:
+        return None
+    goal[ENRICH_FIELD] = choice
+    goal["plan"] = list(plan)
+    goal["steps"] = []
+    goal["topic_key"] = str(topic_key or "") or None
+    goal["thought"] = truncate(thought, MOTIVATION_CHARS) or None
+    goal["created_ts"] = round(float(now), 3)
+    _counts(state)["created"] += 1
+    save(store, state, now=now)
+    _row(store, EVENT_CREATED, {"at": round(now, 3), "goal": goal["id"],
+                                "choice": choice, "steps": len(plan),
+                                "topic": goal["topic_key"]})
+    return dict(goal)
+
+
+def set_aside_stale(store: StoreLike, now: float, *,
+                    env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
+    """An open enrichment goal untouched for `BRAIN_MIND_GOAL_STALE_S` is SET
+    ASIDE: status `abandoned`, `set_aside` True, archived, one ledger row. The
+    row stays in `archived` with its plan and drafts; nothing is deleted."""
+    state = load(store)
+    limit = stale_s(env)
+    closed = []
+    for goal in (state.get("goals") or []):
+        if not is_enrichment(goal) or str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
+            continue
+        if days_untouched(goal, now) * 86400.0 <= limit:
+            continue
+        goal["status"] = ABANDONED
+        goal["set_aside"] = True
+        goal["closed_at"] = iso(now)
+        closed.append(dict(goal))
+    if not closed:
+        return []
+    archive_closed(state, now=now)
+    _counts(state)["set_aside"] += len(closed)
+    save(store, state, now=now)
+    for goal in closed:
+        _row(store, EVENT_SET_ASIDE, {"at": round(now, 3), "goal": goal["id"],
+                                      "steps_done": len(goal.get("steps") or ()),
+                                      "planned": len(goal.get("plan") or ()),
+                                      "untouched_s": round(days_untouched(goal, now)
+                                                           * 86400.0, 1)})
+    return closed
+
+
+def step_relief(goal: Mapping[str, Any], *, final: bool) -> float:
+    """The need's easing for one step: the split above."""
+    if final:
+        return COMPLETION_RELIEF
+    before_last = max(1, len(goal.get("plan") or ()) - 1)
+    return round(STEP_RELIEF_TOTAL / before_last, 4)
+
+
+def note_idle(store: StoreLike, which: str, *, now: float) -> None:
+    """Which idle work the mull just did (`IDLE_GOAL` or `IDLE_TOPIC`)."""
+    state = load(store)
+    if state.get(IDLE_MEMBER) == which:
+        return
+    state[IDLE_MEMBER] = which
+    save(store, state, now=now)
+
+
+def record_step(store: StoreLike, goal_id: str, text: str, *, now: float,
+                by: str = "", thought: str = "") -> dict[str, Any]:
+    """ONE step done on the open goal: the step's text kept on the goal's row,
+    the need eased by the step's share, and -- on the last step -- completion.
+
+    A research or go-deeper goal's step is also a piece of WORK on its topic
+    (369's `topics.note_work`, kind `detail`), so its steps lift the topic
+    toward its own raise bar.
+    """
+    from . import mood
+
+    text = truncate(str(text or "").strip(), DRAFT_CHARS)
+    state = load(store)
+    goal = find(state, goal_id)
+    if goal is None or not is_enrichment(goal) \
+            or str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
+        return {"advanced": False, "refused": "no open goal answers"}
+    if not text:
+        return {"advanced": False, "refused": "the step wrote nothing"}
+    plan = list(goal.get("plan") or [])
+    steps = list(goal.get("steps") or [])
+    k = len(steps)
+    final = k + 1 >= len(plan)
+    steps.append({"at": iso(now), "ts": round(float(now), 3),
+                  "step": plan[k] if k < len(plan) else "",
+                  "text": text, "by": str(by or ""),
+                  "thought": truncate(thought, NOTE_CHARS) or None})
+    goal["steps"] = steps
+    goal["last_progressed"] = iso(now)
+    goal["status"] = ACTIVE
+    goal["progress"] = round(min(1.0, len(steps) / max(1, len(plan))), 3)
+    goal["progress_note"] = truncate(f"step {len(steps)} of {len(plan)}: {plan[k]}"
+                                     if k < len(plan) else "", NOTE_CHARS)
+    if not final:
+        goal["next_step"] = _activate_next_step(plan[k + 1])
+    worked = None
+    if goal.get("topic_key"):
+        from . import topics
+
+        try:
+            worked = topics.note_work(store, str(goal["topic_key"]), text,
+                                      kind=topics.KIND_DETAIL, now=now,
+                                      writer=WRITER)
+        except Exception:  # noqa: BLE001 - the topic's count never costs the step
+            log.warning("goals: the step was not counted on its topic", exc_info=True)
+    counts = _counts(state)
+    counts["advanced"] += 1
+    eased = None
+    out: dict[str, Any] = {"advanced": True, "goal": goal["id"], "step": len(steps),
+                           "planned": len(plan), "final": final, "topic_work": worked}
+    if final:
+        goal["status"] = DONE
+        goal["progress"] = 1.0
+        goal["completed_ts"] = round(float(now), 3)
+        goal["progress_note"] = truncate(
+            f"made it: the mind.made row of goal {goal['id']}", NOTE_CHARS)
+        counts["completed"] += 1
+        archive_closed(state, now=now)
+    save(store, state, now=now)
+    _row(store, EVENT_STEP, {"at": round(now, 3), "goal": goal["id"],
+                             "step": len(steps), "planned": len(plan),
+                             "by": str(by or ""), "chars": len(text),
+                             "topic_work": worked})
+    try:
+        eased = mood.ease_engagement(store, now, step_relief(goal, final=final))
+    except Exception:  # noqa: BLE001 - the easing never costs the step
+        log.warning("goals: the need was not eased", exc_info=True)
+    out["eased"] = eased
+    if final:
+        out.update(_complete(store, goal, text, now=now))
+    return out
+
+
+def _complete(store: StoreLike, goal: Mapping[str, Any], text: str, *,
+              now: float) -> dict[str, Any]:
+    """The finished thing: ONE `mind.made` row, the satisfaction, ONE offer."""
+    from . import mood
+
+    title = str(goal.get("title") or "")
+    made = {"event": MADE_EVENT, "at": round(float(now), 3), "text": text,
+            "topic": title, "why": str(goal.get("motivation") or ""),
+            "thought": goal.get("thought"), "goal_id": goal["id"],
+            "choice": goal.get(ENRICH_FIELD),
+            "steps": len(goal.get("steps") or ())}
+    made_ref = append_ledger(store, MADE_SOURCE, made, writer=WRITER)
+    satisfied = False
+    try:
+        satisfied = mood.satisfy(store, now, what=title, goal_id=str(goal["id"]),
+                                 text=text, made_ref=made_ref,
+                                 tag=DONE_EMOTE[0], intensity=DONE_EMOTE[1])
+    except Exception:  # noqa: BLE001 - the feeling never costs the piece
+        log.warning("goals: the satisfaction was not raised", exc_info=True)
+    offered_by, ref = _offer_finished(store, goal, now=now)
+    _row(store, EVENT_COMPLETED, {"at": round(now, 3), "goal": goal["id"],
+                                  "made": made_ref, "satisfied": satisfied,
+                                  "offered_by": offered_by, "agenda": ref})
+    return {"made": made_ref, "satisfied": satisfied, "offered_by": offered_by,
+            "agenda": ref}
+
+
+def _offer_finished(store: StoreLike, goal: Mapping[str, Any], *,
+                    now: float) -> tuple[str, str | None]:
+    """ONE offer: the topic's own item for a research goal whose topic its
+    work made raisable, else ONE agenda item of origin `goal` -- the wish to
+    share what it finished, carrying its cause in `why`. Never the piece."""
+    key = str(goal.get("topic_key") or "")
+    if key:
+        from . import residents, topics
+
+        live_key = topics.follow(store, key)
+        row = residents._raw(store, live_key)
+        if row is not None and topics.is_topic(live_key, row, now) and topics.raisable(row):
+            return OFFER_BY_TOPIC, None
+    title = str(goal.get("title") or "")
+    why = (f"you finished something you set out to do: {title}"
+           + (f" (you wanted to because {goal.get('motivation')})"
+              if goal.get("motivation") else ""))
+    item = agenda.Item(subject=f"finished {title}", origin=ORIGIN,
+                       best_moment=BEST_MOMENT,
+                       why=truncate(why, NOTE_CHARS),
+                       topic_key=cooling.topic_key(title))
+    try:
+        ref, _created = agenda.offer(store, item, now=now)
+    except Exception:  # noqa: BLE001 - the piece is kept whether or not offered
+        log.warning("goals: the finished offer was not written", exc_info=True)
+        ref = None
+    return OFFER_BY_GOAL, ref
+
+
+def summary(goal: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """The open goal as the relief prompt names it: unfinished work."""
+    if not goal:
+        return None
+    plan = list(goal.get("plan") or [])
+    done = len(goal.get("steps") or ())
+    return {"id": goal.get("id"), "title": goal.get("title"),
+            "choice": goal.get(ENRICH_FIELD), "done": done, "planned": len(plan),
+            "next": plan[done] if done < len(plan) else ""}
+
+
+def enrichment_health(store: StoreLike, now: float) -> dict[str, Any]:
+    """`/health.mind.relief`: the open goal's kind, steps done of planned and
+    age, and the counts of created, advanced, completed and set aside."""
+    state = load(store)
+    goal = open_enrichment(state)
+    created = epoch(goal.get("created")) if goal else None
+    counts = _counts(dict(state))
+    return {
+        "open": None if goal is None else {
+            "kind": goal.get(ENRICH_FIELD),
+            "steps_done": len(goal.get("steps") or ()),
+            "planned": len(goal.get("plan") or ()),
+            "age_s": None if created is None else round(max(0.0, now - created), 1),
+            "state": enrichment_state(goal),
+        },
+        **counts,
+    }
+
+
+# --------------------------------------------- the step faculty (Tier B)
+
+STEP_SYSTEM = (
+    "You are a small robot with a life of your own. Some time ago you set out "
+    "to do something of your own, and you made a short plan. Now you have a "
+    "moment to work on it. Do exactly the ONE step you are given, in your own "
+    "voice, and nothing beyond it. Put the step's work in text: for a piece of "
+    "writing, the writing itself; on the last step, the finished piece in full, "
+    "made from your draft. For something you wanted to find out or turn over, "
+    "what you think now. Answer with one short private thought and the text."
+)
+STEP_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["thought", "text"],
+    "properties": {"thought": {"type": "string"}, "text": {"type": "string"}},
+}
+
+
+@dataclass
+class StepPass:
+    """One step's request, in the reflective harness's shape."""
+
+    system: str
+    user: str
+    goal_id: str
+    by: str = ""
+    schema: dict[str, Any] = field(default_factory=lambda: dict(STEP_SCHEMA))
+    max_tokens: int = STEP_MAX_TOKENS
+    timeout_s: float = STEP_TIMEOUT_S
+    tier: str = STEP_TIER
+    priority: int = STEP_PRIORITY
+
+
+def prepare_step(store: StoreLike, now: float, *, goal_id: str = "",
+                 by: str = "") -> StepPass | None:
+    """The step's prompt: the goal, its plan, the steps done with the draft so
+    far, and the one step to do now. None when no open goal answers."""
+    del now
+    state = load(store)
+    goal = find(state, goal_id) if goal_id else open_enrichment(state)
+    if goal is None or not is_enrichment(goal) \
+            or str(goal.get("status") or ACTIVE) not in OPEN_STATUSES:
+        return None
+    plan = list(goal.get("plan") or [])
+    steps = list(goal.get("steps") or [])
+    k = len(steps)
+    if k >= len(plan):
+        return None
+    lines = [f"What you set out to do: {goal.get('title')}"]
+    if goal.get("motivation"):
+        lines.append(f"Why it appealed: {goal.get('motivation')}")
+    lines.append("Your plan: " + "; ".join(
+        f"{i + 1}. {s}" + (" (done)" if i < k else "") for i, s in enumerate(plan)))
+    for i, done in enumerate(steps):
+        lines.append(f"What you wrote for step {i + 1} ({done.get('step')}):\n"
+                     f"{done.get('text')}")
+    key = str(goal.get("topic_key") or "")
+    if key:
+        from . import residents, topics
+
+        row = residents._raw(store, topics.follow(store, key))
+        if row is not None:
+            lines.append("What you know on it so far: " + topics.with_details(row))
+    last = k + 1 >= len(plan)
+    lines.append(f"Now do step {k + 1} of {len(plan)}: {plan[k]}."
+                 + (" This is the last step: write the finished thing in full."
+                    if last else ""))
+    return StepPass(system=STEP_SYSTEM, user="\n".join(lines),
+                    goal_id=str(goal["id"]), by=by)
+
+
+def apply_step(store: StoreLike, now: float, reply: Mapping[str, Any] | None,
+               pass_: StepPass) -> dict[str, Any]:
+    """The step's answer, recorded. A reply with no text is not a step."""
+    if not isinstance(reply, Mapping):
+        return {"advanced": False, "refused": "no answer", "goal": pass_.goal_id}
+    return record_step(store, pass_.goal_id, str(reply.get("text") or ""),
+                       now=now, by=pass_.by,
+                       thought=str(reply.get("thought") or ""))
+
+
 def register_faculties() -> None:
     """s4.4's `goals` slot: ORDER 46, after `interests` and before `curiosity`.
 
@@ -1042,6 +1513,33 @@ def registered() -> bool:
 
 
 __all__ = [
+    "COMPLETION_RELIEF",
+    "ENRICH_CHOICES",
+    "ENRICH_FIELD",
+    "PLAN_MAX",
+    "PLAN_MIN",
+    "STALE_ENV",
+    "STEP_NAME",
+    "STEP_REFRACTORY_S",
+    "STEP_RELIEF_TOTAL",
+    "STEP_TIMEOUT_S",
+    "StepPass",
+    "apply_step",
+    "count_plan_refused",
+    "create_enrichment",
+    "enrichment_health",
+    "enrichment_state",
+    "is_enrichment",
+    "note_idle",
+    "open_enrichment",
+    "plan_of",
+    "plan_ok",
+    "prepare_step",
+    "record_step",
+    "set_aside_stale",
+    "stale_s",
+    "step_relief",
+    "summary",
     "ACTIVE_CAP",
     "ACTIVE_FALLBACK",
     "ABANDON_AFTER_D",

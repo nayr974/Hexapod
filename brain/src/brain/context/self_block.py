@@ -466,6 +466,79 @@ def _just_now_wantless(row: Mapping[str, Any], *, state: str, age: float) -> str
             f"particular in mind; " + NOTHING_TO_TELL.format(who=who))
 
 
+#: BRIEF 370 (3b): the longest finished piece carried WHOLE beneath its line.
+MADE_INLINE_ENV = "BRAIN_MIND_MADE_INLINE_CHARS"
+MADE_INLINE_DEFAULT = 600
+#: A longer piece is carried as its opening lines and the id.
+MADE_OPENING_LINES = 3
+MADE_OPENING_CHARS = 240
+#: The line's own prefix, which `blocks.render_self` reads to size the block.
+FINISHED_PREFIX = "Today you finished:"
+
+
+def made_inline_chars() -> int:
+    """`BRAIN_MIND_MADE_INLINE_CHARS`, read at call time; a bad value is 600."""
+    import os
+
+    try:
+        value = int(os.environ.get(MADE_INLINE_ENV) or MADE_INLINE_DEFAULT)
+    except ValueError:
+        return MADE_INLINE_DEFAULT
+    return value if value > 0 else MADE_INLINE_DEFAULT
+
+
+def _ago(seconds: float) -> str:
+    minutes = int(max(0.0, seconds) // 60)
+    if minutes < 1:
+        return "just now"
+    if minutes < 60:
+        return f"{minutes} min ago"
+    hours, rest = divmod(minutes, 60)
+    return f"{hours} h {rest} min ago" if rest else f"{hours} h ago"
+
+
+def _finished(ctx: Ctx) -> str:
+    """BRIEF 370 (3b): `Today you finished: <what it set out to do>, <how long
+    ago>`, with the finished thing beneath it, IN THE BRAIN'S VOICE.
+
+    It stands while the SATISFACTION does (`mind.mood`'s `satisfaction`, at
+    its own decay, above `mind.mood.EPISODE_FLOOR`) and not by a clock, so the
+    accomplishment leaves the turn's context when the feeling has gone; the
+    piece stays in `mind.made` and memory. A piece of at most
+    `BRAIN_MIND_MADE_INLINE_CHARS` is carried whole, so asked to share it the
+    robot HAS it; a longer one is its opening lines and the id the memory
+    tool fetches it by (`recall_memory`, kind `made`).
+    """
+    from mind import mood as _mood
+
+    row = ctx.row(MOOD_KEY)
+    held = row.get(_mood.SATISFACTION_FIELD) if row is not None else None
+    if not isinstance(held, Mapping):
+        return ""
+    if _mood.satisfaction_now(held, ctx.now) < _mood.EPISODE_FLOOR:
+        return ""
+    what = _text(held.get("what"))
+    if not what:
+        return ""
+    at = as_epoch(held.get("finished_at"))
+    line = f"{FINISHED_PREFIX} {what}" + (f", {_ago(ctx.now - at)}" if at else "")
+    text = str(held.get("text") or "").strip()
+    if not text:
+        return line + "."
+    pieces = [p.strip() for p in text.splitlines() if p.strip()]
+    if len(text) <= made_inline_chars():
+        return (line + ". This is what you made, exactly as you wrote it; if you "
+                "share it, share these words and never make up others: “"
+                + " / ".join(pieces) + "”")
+    opening = " / ".join(pieces[:MADE_OPENING_LINES])
+    if len(opening) > MADE_OPENING_CHARS:
+        opening = opening[:MADE_OPENING_CHARS].rsplit(" ", 1)[0] + " …"
+    ident = _text(held.get("goal_id"))
+    return (line + f". It opens: “{opening}” -- the whole of it is in your "
+            f"memory: recall_memory with kind made and query {ident}; read it "
+            "there before you share it, and never make up the rest.")
+
+
 def _goal(ctx: Ctx) -> str:
     """§6 line 11, the goal line: `Working toward: <title> (next: <step>)`.
 
@@ -599,6 +672,10 @@ LINES: tuple[LineSpec, ...] = (
     #: is about. It lives at most `BRAIN_SELF_LAST_BID_S` and renders once
     #: taken up, so it costs the budget only while it is the point.
     LineSpec("just_now", "task 355", (LAST_BID_KEY, AGENDA_KEY), _just_now),
+    #: BRIEF 370 (3b): what it finished, high in the PRIORITY order so the
+    #: piece is the last thing the budget would drop; `render_self` widens
+    #: the block's budget by the line's own size while it stands.
+    LineSpec("finished", "brief 370", (MOOD_KEY,), _finished),
     LineSpec("needs", "§6 line 3", NEED_KEYS, _needs),
     LineSpec("body", "§6 line 4", (SOMA_KEY,), _body),
     LineSpec("rest", "§6 line 5", (REST_KEY,), _rest),

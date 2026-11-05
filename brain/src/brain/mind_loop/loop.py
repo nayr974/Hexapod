@@ -1786,6 +1786,10 @@ class MindLoop:
             #: BRIEF 369 (5): the topics' counts and the top five by work.
             #: A NESTED key, so no `HEALTH_WRITES` entry.
             "topics": self._topics_health(),
+            #: BRIEF 370 (4): the open enrichment goal (kind, steps done of
+            #: planned, age) and the counts of created, advanced, completed,
+            #: set aside and refused plans. A NESTED key: no `HEALTH_WRITES`.
+            "relief": self._relief_health(),
             #: BRIEF 342: the eyes' knob, state and counters, off the running
             #: child.
             #: BRIEF 352: passes by trigger, `arrival` among them.
@@ -1794,6 +1798,16 @@ class MindLoop:
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
+
+    def _relief_health(self) -> dict[str, Any]:
+        """BRIEF 370 (4): `/health.mind.relief`, off `state.mind.goals`."""
+        from mind import goals
+
+        try:
+            return goals.enrichment_health(self.store, self.now())
+        except Exception:  # noqa: BLE001 - /health never raises for a block
+            log.warning("mind: the relief health could not be read", exc_info=True)
+            return {"open": None, **{k: None for k in goals.COUNT_KEYS}}
 
     def _topics_health(self) -> dict[str, Any]:
         """BRIEF 369 (5): `/health.mind.topics` -- live, worked, raisable,

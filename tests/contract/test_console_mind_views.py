@@ -1139,8 +1139,9 @@ def test_the_inner_life_route_requires_the_token_task_191(client) -> None:
 def test_the_route_page_shows_what_it_made_FROM_THE_WRITER_354(store) -> None:
     """`mind.made` on the console's mind page (the route view's `made`).
 
-    The row is BUILT BY CALLING THE WRITER -- `Activities._make`, the doer a
-    `make` answer reaches -- never hand-written, for task 112 B.5's reason:
+    The row is BUILT BY CALLING THE WRITER -- since 370 a finished goal's last
+    step (`goals.record_step`), where 354's `Activities._make` was -- never
+    hand-written, for task 112 B.5's reason:
     a reader matched to a fixture is faithful to the fixture. Every key the
     page serves is a key the writer's row carries (`relief.made_row`), and
     the page itself renders the list. MUTATION (pre-354): no `made` at all.
@@ -1159,11 +1160,22 @@ def test_the_route_page_shows_what_it_made_FROM_THE_WRITER_354(store) -> None:
                  writer="test.354")
     when = epoch(store.query("ledger", order="id desc", limit=1)[0]["ts"])
     assert when is not None
-    task = act.Activities(SimpleNamespace(store=store, now=lambda: when))
+    #: BRIEF 370: the writer is now a finished GOAL's last step
+    #: (`goals.record_step`), which writes the `mind.made` row 354's `_make`
+    #: wrote -- the same row, the same keys, plus the goal's id.
+    del act, SimpleNamespace
+    from mind import goals
+
+    goal = goals.create_enrichment(store, choice=relief.MAKE,
+                                   title="the kettle at dusk",
+                                   why="to use the restlessness up",
+                                   plan=["the feeling", "the words"], now=when)
+    assert goal is not None
+    goals.record_step(store, goal["id"], "a held note", now=when)
+    done = goals.record_step(store, goal["id"], "One note, held.", now=when)
+    assert done["final"] is True and done["made"]
     got = {"choice": relief.MAKE, "topic": "the kettle at dusk",
            "text": "One note, held.", "why": "to use the restlessness up"}
-    acted, declined = task._make(got, when)
-    assert declined is None, acted
 
     body = mind_views.route(store)
     (made,) = body["made"]
