@@ -1,0 +1,547 @@
+"""Topics: a thing is worked on before it is brought up. BRIEF 369.
+
+`personality.md` 3.4 (the agenda and its writers), 4.1 (mulling) and 4.3 (the
+reflective faculties), on Ryan's word (decision 142): "these topics should flow
+through the curiosity or other systems, where the robot can refine and reflect
+on a topic ... Or at least the robot is not pushed towards the refined topics?"
+
+ONE TOPIC, ONE ROW. A topic IS a curiosity row (`curiosity.<...>`): this module
+adds no table and no second key grammar. It adds four fields to the row:
+
+* `work`        -- the pieces of work on it, `{kind, pass, ts, chars, text}`;
+* `rederived`   -- how many reflective passes re-derived what it already held;
+* `joined`      -- how many arms from other writers matched it instead of
+                   arming a row of their own;
+* `merged_into` -- on a duplicate row, the key of the topic that absorbed it
+                   (the row is never deleted), and `merged` on the absorber.
+
+THE THREE STATES, and the fourth thing:
+
+* WORK       -- a piece adds something the topic's text did not already hold
+                (a DETAIL from a mull, a research result, a later reflective
+                pass with new content);
+* REDERIVED  -- the same content again: counted, and NOT work;
+* JOINED     -- a new arm (loom, reverie, the inner life's IDEA) that matches a
+                live topic attaches to it and arms no row of its own; the join
+                is then classified as work or rederived by the same test;
+* MERGED     -- an existing duplicate topic gets a pointer on first touch.
+
+NOTHING IS RAISED RAW. A topic reaches the agenda only once it has been worked
+`BRAIN_TOPIC_RAISE_MIN_WORK` times (default 2) on DISTINCT passes, as ONE item
+of origin `topic` valued 3.0 + 1.0 per piece of work, capped at 7.0. Intention,
+goal, relief's bid and deliberation keep their own routes and values.
+
+THE SIMILARITY IS STDLIB AND TOKEN-SET: content words (stop words out,
+possessives folded), and the score is containment |A & B| / min(|A|, |B|) --
+`curiosity.containment`'s rule and for its reason -- with at least
+`MIN_SHARED` words in common, so one shared word ("music", "ryan") is never a
+join. No model call.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+from . import agenda, cooling, residents
+from .common import (
+    DEFAULT_TZ,
+    StoreLike,
+    append_ledger,
+    epoch,
+    read_state,
+    truncate,
+    write_state,
+)
+
+log = logging.getLogger("mind.topics")
+
+WRITER = "mind.topics"
+#: The agenda's own ledger source (`agenda.LEDGER_SOURCE`, `social`): a topic's
+#: rows are about wants and a census of one want's life reads one series.
+LEDGER_SOURCE = agenda.LEDGER_SOURCE
+#: The render row `/health.mind.topics` reads, so `/health` never scans the
+#: curiosity table per request (`loop._drives_health`'s rule).
+STATE = "mind.topics"
+EVENT = "topic.work"
+EVENT_MERGED = "topic.merged"
+
+ORIGIN = "topic"
+
+SIMILARITY_ENV = "BRAIN_TOPIC_SIMILARITY"
+DEFAULT_SIMILARITY = 0.6
+RAISE_MIN_WORK_ENV = "BRAIN_TOPIC_RAISE_MIN_WORK"
+DEFAULT_RAISE_MIN_WORK = 2
+WORK_LIFT_ENV = "BRAIN_TOPIC_WORK_LIFT"
+DEFAULT_WORK_LIFT = 0.05
+
+#: The item's value: 3.0 plus 1.0 per piece of work, capped at 7.0. At the
+#: default bar (two pieces) that is 5.0, which is `agenda.VALUE_BY_ORIGIN
+#: ["topic"]` -- so a topic AT the bar takes the table's price and one worked
+#: past it names its own (`agenda.self_priced`).
+VALUE_BASE = 3.0
+VALUE_PER_WORK = 1.0
+VALUE_CAP = 7.0
+
+#: At least this many content words in common, or the score is 0.
+MIN_SHARED = 2
+
+WORK_FIELD = "work"
+REDERIVED_FIELD = "rederived"
+JOINED_FIELD = "joined"
+MERGED_INTO_FIELD = "merged_into"
+MERGED_FIELD = "merged"
+#: The work ring's bound: the row is read back into prompts.
+WORK_KEPT = 12
+WORK_TEXT_CHARS = 300
+
+STATE_WORK = "work"
+STATE_REDERIVED = "rederived"
+STATE_JOINED = "joined"
+STATE_SAME_PASS = "same_pass"
+
+#: What a piece of work can be (brief 369 (3)).
+KIND_DETAIL = "detail"
+KIND_REFLECTION = "reflection"
+
+TOP_SHOWN = 5
+
+_WORD = re.compile(r"[a-z0-9']+")
+
+
+def _stop() -> frozenset[str]:
+    from .curiosity import _STOPWORDS
+
+    return frozenset(_STOPWORDS) | frozenset(cooling.STOP)
+
+
+# ------------------------------------------------------------------ the knobs
+
+
+def _env_float(name: str, default: float, env: Mapping[str, str] | None,
+               *, low: float, high: float) -> float:
+    source = os.environ if env is None else env
+    raw = str(source.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        return default
+    return value if low <= value <= high else default
+
+
+def similarity_bar(env: Mapping[str, str] | None = None) -> float:
+    """`BRAIN_TOPIC_SIMILARITY`, default 0.6, in (0, 1]."""
+    value = _env_float(SIMILARITY_ENV, DEFAULT_SIMILARITY, env, low=0.0, high=1.0)
+    return value if value > 0.0 else DEFAULT_SIMILARITY
+
+
+def raise_min_work(env: Mapping[str, str] | None = None) -> int:
+    """`BRAIN_TOPIC_RAISE_MIN_WORK`, default 2, at least 1."""
+    return int(_env_float(RAISE_MIN_WORK_ENV, float(DEFAULT_RAISE_MIN_WORK), env,
+                          low=1.0, high=100.0))
+
+
+def work_lift(env: Mapping[str, str] | None = None) -> float:
+    """`BRAIN_TOPIC_WORK_LIFT`, default 0.05, in [0, 0.5]."""
+    return _env_float(WORK_LIFT_ENV, DEFAULT_WORK_LIFT, env, low=0.0, high=0.5)
+
+
+# ------------------------------------------------------------ the similarity
+
+
+def words(text: Any) -> set[str]:
+    """Content words: lowercased, possessives folded, stop words out, > 2 chars."""
+    stop = _stop()
+    out: set[str] = set()
+    for raw in _WORD.findall(str(text or "").lower()):
+        word = (raw[:-2] if raw.endswith("'s") else raw).replace("'", "")
+        if len(word) > 2 and word not in stop:
+            out.add(word)
+    return out
+
+
+def score(a: Any, b: Any) -> float:
+    """Token-set containment of two texts, 0 under `MIN_SHARED` common words."""
+    mine = a if isinstance(a, set) else words(a)
+    theirs = b if isinstance(b, set) else words(b)
+    shared = mine & theirs
+    if len(shared) < MIN_SHARED:
+        return 0.0
+    return len(shared) / min(len(mine), len(theirs))
+
+
+def held(row: Mapping[str, Any]) -> set[str]:
+    """Everything the topic already holds: its question, details and work."""
+    out = words(row.get("question") or row.get("text") or "")
+    for detail in row.get("details") or ():
+        if isinstance(detail, Mapping):
+            out |= words(detail.get("text"))
+    for piece in row.get(WORK_FIELD) or ():
+        if isinstance(piece, Mapping):
+            out |= words(piece.get("text"))
+    return out
+
+
+def adds_something(row: Mapping[str, Any], text: str, *,
+                   bar: float | None = None) -> bool:
+    """Does `text` add what the topic did not already hold? The re-derivation test.
+
+    The SAME similarity bar, directed at the new text: the share of its content
+    words the topic already holds. At or above the bar it is a re-derivation.
+    """
+    bar = similarity_bar() if bar is None else bar
+    new = words(text)
+    if not new:
+        return False
+    return len(new & held(row)) / len(new) < bar
+
+
+# ------------------------------------------------------------ the population
+
+
+def _question(row: Mapping[str, Any]) -> str:
+    return str(row.get("question") or row.get("text") or "").strip()
+
+
+def is_topic(key: str, row: Mapping[str, Any], now: float) -> bool:
+    """A LIVE topic: an open curiosity, unexpired, not merged, not a glance.
+
+    A glance (`curiosity.view.*`) is excluded: "a pen has appeared where there
+    was none" is a noticing, not a topic, and every glance shares its template
+    words with every other one.
+    """
+    from .curiosity import is_open
+
+    if not is_open(row) or row.get(MERGED_INTO_FIELD):
+        return False
+    if residents.is_glance(key, row):
+        return False
+    expires = epoch(row.get("expires_at"))
+    if expires is not None and now >= expires:
+        return False
+    return bool(_question(row))
+
+
+def live(store: StoreLike, now: float) -> list[tuple[str, dict[str, Any]]]:
+    """Every live topic, highest effective salience first."""
+    from .curiosity import effective_salience, open_rows
+
+    out = [(k, r) for k, r in open_rows(store) if is_topic(k, r, now)]
+    out.sort(key=lambda kr: -effective_salience(kr[1], now))
+    return out
+
+
+def work_count(row: Mapping[str, Any]) -> int:
+    """Pieces of work on DISTINCT passes."""
+    passes = {str(p.get("pass")) for p in (row.get(WORK_FIELD) or ())
+              if isinstance(p, Mapping)}
+    return len(passes)
+
+
+def raisable(row: Mapping[str, Any], env: Mapping[str, str] | None = None) -> bool:
+    return work_count(row) >= raise_min_work(env)
+
+
+def value_for(row: Mapping[str, Any]) -> float:
+    return min(VALUE_CAP, VALUE_BASE + VALUE_PER_WORK * work_count(row))
+
+
+def match(store: StoreLike, texts: Iterable[str], *, now: float, ref: str = "",
+          population: Sequence[tuple[str, dict[str, Any]]] | None = None,
+          ) -> tuple[str, float] | None:
+    """The live topic these texts are about: its own ref first, else the best
+    score at or above `BRAIN_TOPIC_SIMILARITY`. `None` when it is new.
+
+    `texts` is every reading of the arm (an IDEA's subject alone, and its
+    subject with the rest of its line); the best one counts.
+    """
+    pool = live(store, now) if population is None else list(population)
+    ref = str(ref or "")
+    if ref:
+        target = follow(store, ref)
+        for key, _row in pool:
+            if key == target:
+                return key, 1.0
+    bar = similarity_bar()
+    candidates = [w for w in (words(t) for t in texts) if w]
+    best: tuple[str, float] | None = None
+    for key, row in pool:
+        theirs = words(_question(row))
+        top = max((score(mine, theirs) for mine in candidates), default=0.0)
+        if top >= bar and (best is None or top > best[1]):
+            best = (key, top)
+    return best
+
+
+def follow(store: StoreLike, key: str, *, hops: int = 4) -> str:
+    """A key, through any `merged_into` pointers, to the topic that holds it."""
+    seen = set()
+    current = str(key or "")
+    for _ in range(hops):
+        row = residents._raw(store, current)
+        nxt = str((row or {}).get(MERGED_INTO_FIELD) or "")
+        if not nxt or nxt in seen:
+            break
+        seen.add(current)
+        current = nxt
+    return current
+
+
+# ----------------------------------------------------------------- the work
+
+
+def note_work(store: StoreLike, key: str, text: str, *, kind: str, now: float,
+              pass_id: Any = None, writer: str = "", joined: bool = False,
+              ) -> str | None:
+    """One piece of work on topic `key`: `work`, `rederived` or `same_pass`.
+
+    Returns the state, or None when `key` is not a live topic. A piece that
+    adds something lifts the topic's salience by `BRAIN_TOPIC_WORK_LIFT` (the
+    decayed salience is committed first, so the lift is on what it is NOW),
+    promotes an ephemeral row to durable -- a topic worked on is one the robot
+    is keeping -- and, on the topic's first touch, merges its live duplicates.
+    """
+    from .curiosity import decayed_salience
+
+    key = follow(store, key)
+    row = residents._raw(store, key)
+    if row is None or not is_topic(key, row, now):
+        return None
+    pass_id = str(round(float(now), 3) if pass_id is None else pass_id)
+    first_touch = not (row.get(WORK_FIELD) or row.get(REDERIVED_FIELD)
+                       or row.get(JOINED_FIELD))
+    if joined:
+        row[JOINED_FIELD] = int(row.get(JOINED_FIELD) or 0) + 1
+    if not adds_something(row, text):
+        state = STATE_REDERIVED
+        row[REDERIVED_FIELD] = int(row.get(REDERIVED_FIELD) or 0) + 1
+    else:
+        passes = {str(p.get("pass")) for p in (row.get(WORK_FIELD) or ())
+                  if isinstance(p, Mapping)}
+        state = STATE_SAME_PASS if pass_id in passes else STATE_WORK
+        ring = [p for p in (row.get(WORK_FIELD) or ()) if isinstance(p, Mapping)]
+        ring.append({"kind": str(kind), "pass": pass_id, "ts": round(float(now), 3),
+                     "chars": len(str(text or "")),
+                     "text": truncate(str(text or "").strip(), WORK_TEXT_CHARS)})
+        row[WORK_FIELD] = ring[-WORK_KEPT:]
+        if state == STATE_WORK:
+            row["salience"] = round(min(1.0, decayed_salience(row, now) + work_lift()), 6)
+            row["last_decay_ts"] = now
+            row["last_touched_ts"] = now
+            if row.get("ephemeral"):
+                row["ephemeral"] = False
+    residents._write(store, key, row)
+    merged = merge_duplicates(store, key, now=now) if first_touch else []
+    _ledger(store, {"event": EVENT, "topic": key, "state": state, "kind": str(kind),
+                    "joined": bool(joined), "work": work_count(row),
+                    "writer": str(writer or ""), "merged": len(merged),
+                    "chars": len(str(text or ""))})
+    return state
+
+
+def merge_duplicates(store: StoreLike, key: str, *, now: float) -> list[str]:
+    """Point every live duplicate of `key` at it. NO ROW IS DELETED.
+
+    A duplicate is a live topic whose question scores at or above the bar
+    against this one's. Its work (none, for any row written before 369) is
+    left where it is and its key now resolves here through `follow`.
+    """
+    row = residents._raw(store, key)
+    if row is None:
+        return []
+    mine = words(_question(row))
+    bar = similarity_bar()
+    merged: list[str] = []
+    for other, other_row in live(store, now):
+        if other == key:
+            continue
+        if score(mine, words(_question(other_row))) < bar:
+            continue
+        other_row[MERGED_INTO_FIELD] = key
+        residents._write(store, other, other_row)
+        merged.append(other)
+    if merged:
+        row = residents._raw(store, key) or row
+        row[MERGED_FIELD] = sorted(set(row.get(MERGED_FIELD) or ()) | set(merged))
+        residents._write(store, key, row)
+        _ledger(store, {"event": EVENT_MERGED, "topic": key, "merged": merged})
+    return merged
+
+
+def join(store: StoreLike, texts: Sequence[str], *, now: float, writer: str,
+         content: str = "", ref: str = "", pass_id: Any = None,
+         ) -> dict[str, Any] | None:
+    """A new arm from `writer`: JOIN the live topic it matches, or None.
+
+    None means "no live topic matches; arm your own row as before". A join
+    arms nothing; its content (`content`, else the longest text) is then work
+    or a re-derivation on the topic it joined.
+    """
+    texts = [str(t) for t in texts if str(t or "").strip()]
+    if not texts:
+        return None
+    found = match(store, texts, now=now, ref=ref)
+    if found is None:
+        return None
+    key, top = found
+    body = content or max(texts, key=len)
+    state = note_work(store, key, body, kind=KIND_REFLECTION, now=now,
+                      pass_id=pass_id, writer=writer, joined=True)
+    if state is None:
+        return None
+    return {"state": STATE_JOINED, "topic": key, "score": round(top, 4), "work": state}
+
+
+# ------------------------------------------------------------- the readers
+
+
+def under_bar(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str]]:
+    """Live topics not yet raisable, highest salience first: what to work next.
+
+    The same `{key, question}` shape as `curiosity.armed`, so relief's
+    go-deeper choice offers these by name with no second reader.
+    """
+    out = []
+    for key, row in live(store, now):
+        if raisable(row):
+            continue
+        out.append({"key": key, "question": _question(row)})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def next_to_work(store: StoreLike, now: float) -> dict[str, str] | None:
+    """THE MULL'S PICK: the highest-salience live topic under the raise bar."""
+    got = under_bar(store, now, limit=1)
+    return got[0] if got else None
+
+
+def with_details(row: Mapping[str, Any], *, limit: int = 2, chars: int = 160,
+                 question_chars: int | None = None) -> str:
+    """A topic as words: its question, then what has been found on it.
+
+    `question_chars` bounds the question so a long realization cannot push
+    its own findings out of a bounded note (`residents.note_for_key`).
+    """
+    text = _question(row)
+    if question_chars is not None:
+        text = truncate(text, question_chars)
+    found = [truncate(str(d.get("text") or "").strip(), chars)
+             for d in (row.get("details") or ()) if isinstance(d, Mapping)]
+    if not found:
+        found = [truncate(str(p.get("text") or "").strip(), chars)
+                 for p in (row.get(WORK_FIELD) or ())
+                 if isinstance(p, Mapping) and p.get("kind") == KIND_DETAIL]
+    found = [f for f in found if f][-limit:]
+    if found:
+        text += " -- what I've found: " + "; ".join(found)
+    return text
+
+
+def for_prompt(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str]]:
+    """`mind_say`'s list: WORKED topics first (most work, then salience), each
+    with its details; then the rest by salience. `[{key, text}]`."""
+    rows = live(store, now)
+    worked = sorted((kr for kr in rows if work_count(kr[1]) > 0),
+                    key=lambda kr: -work_count(kr[1]))
+    rest = [kr for kr in rows if work_count(kr[1]) == 0]
+    out = []
+    for key, row in [*worked, *rest][:limit]:
+        out.append({"key": key, "text": with_details(row)})
+    return out
+
+
+# -------------------------------------------------------------- the writer
+
+
+def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[agenda.Item]:
+    """THE ONE AGENDA WRITER FOR TOPICS: one Item per RAISABLE topic.
+
+    Origin `topic`, value 3.0 + 1.0 per piece of work (cap 7.0), the topic's
+    key as `store_key` (so 367's habituation spends the topic it raised), and
+    the moment `attentive_episode` -- a worked thought is said to someone who
+    is attending, loom's moment for loom's reason. The words come from the row
+    through `residents.note_for_key`, which carries the details.
+
+    Also writes the render row `/health.mind.topics` reads.
+    """
+    del tz
+    items: list[agenda.Item] = []
+    rows = live(store, now)
+    for key, row in rows:
+        if not raisable(row):
+            continue
+        items.append(agenda.Item(
+            subject=key, origin=ORIGIN,
+            target=row.get("person") if isinstance(row.get("person"), str) else None,
+            best_moment=agenda.MOMENT_ATTENTIVE,
+            value_asked=value_for(row),
+            why=ORIGIN, store_key=key,
+            topic_key=cooling.topic_key(_question(row)),
+        ))
+    render(store, now, rows=rows)
+    return items
+
+
+def render(store: StoreLike, now: float, *,
+           rows: Sequence[tuple[str, dict[str, Any]]] | None = None) -> dict[str, Any]:
+    """The counts `/health.mind.topics` carries, written to `state.mind.topics`."""
+    from .curiosity import effective_salience, read_curiosities
+
+    rows = live(store, now) if rows is None else rows
+    merged = sum(1 for _k, r in read_curiosities(store) if r.get(MERGED_INTO_FIELD))
+    raised_map = (agenda.load(store).get("raised") or {})
+    raised = sum(1 for ident in raised_map if str(ident).startswith(f"{ORIGIN}:"))
+    top = sorted(rows, key=lambda kr: (-work_count(kr[1]),
+                                       -effective_salience(kr[1], now)))[:TOP_SHOWN]
+    out = {
+        "ts": round(float(now), 3),
+        "live": len(rows),
+        "worked": sum(1 for _k, r in rows if work_count(r) > 0),
+        "raisable": sum(1 for _k, r in rows if raisable(r)),
+        "raised": raised,
+        "rederived": sum(int(r.get(REDERIVED_FIELD) or 0) for _k, r in rows),
+        "joined": sum(int(r.get(JOINED_FIELD) or 0) for _k, r in rows),
+        "merged": merged,
+        "min_work": raise_min_work(),
+        "top": [{"topic": k, "work": work_count(r)} for k, r in top],
+    }
+    try:
+        write_state(store, STATE, out, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the render never costs the collect
+        log.warning("topics: the render row was not written", exc_info=True)
+    return out
+
+
+#: `/health.mind.topics`'s keys, in one place, so the reader and its test agree.
+HEALTH_KEYS = ("live", "worked", "raisable", "raised", "rederived", "joined",
+               "merged", "top")
+
+
+def health(store: StoreLike) -> dict[str, Any]:
+    """`/health.mind.topics`, from the render row: ABSENT reads as None."""
+    row = read_state(store, STATE) or {}
+    return {name: row.get(name) for name in HEALTH_KEYS}
+
+
+def _ledger(store: StoreLike, row: Mapping[str, Any]) -> None:
+    try:
+        append_ledger(store, LEDGER_SOURCE, dict(row), writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs the work
+        log.warning("topics: a ledger row was not written", exc_info=True)
+
+
+__all__ = [
+    "DEFAULT_RAISE_MIN_WORK", "DEFAULT_SIMILARITY", "DEFAULT_WORK_LIFT", "HEALTH_KEYS",
+    "ORIGIN", "RAISE_MIN_WORK_ENV", "SIMILARITY_ENV", "STATE", "VALUE_BASE",
+    "VALUE_CAP", "VALUE_PER_WORK", "WORK_LIFT_ENV", "adds_something", "agenda_items",
+    "follow", "for_prompt", "health", "join", "live", "match", "merge_duplicates",
+    "next_to_work", "note_work", "raisable", "render", "score", "under_bar",
+    "value_for", "with_details", "words", "work_count",
+]

@@ -836,6 +836,19 @@ TOPIC_OBSERVATION = (
 )
 
 
+#: BRIEF 369 (4): the line an armed non-conversation pass carries when a topic
+#: is under the raise bar. It names the key, so the DETAIL can name it back.
+TOPIC_WORK_LINE = (
+    "Something you have been turning over and not yet worked on: {topic}. "
+    "If you find anything, write it as a DETAIL on it."
+)
+
+
+def _topic_named(work: dict[str, Any]) -> str:
+    """A topic as the pass sees it: its question, then its key in brackets."""
+    return f"{str(work.get('question') or '').strip()} ({work.get('key')})"
+
+
 def topic_trigger(topic: str, why: str = "") -> Trigger:
     """354: the trigger of a pass the robot chose the subject of.
 
@@ -1247,7 +1260,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     carrying a copy of either would be two spellings of one list, which is how
     `pcm_sec` happened.
     """
-    from mind.agenda import MOMENT_ANY, MOMENTS, Item, add, load, save
+    from mind.agenda import MOMENT_ANY, MOMENTS
     from mind.mood import EMOTION_TAGS
 
     counts: dict[str, int] = {k: 0 for k in deliver.INNER_LIFE_KINDS}
@@ -1263,7 +1276,6 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     def drop(reason: str) -> None:
         counts["dropped"] += 1
         drops[reason] = drops.get(reason, 0) + 1
-    agenda_state = None
     for effect in effects:
         kind = str(effect.get("kind"))
         text = str(effect.get("text") or "")
@@ -1381,15 +1393,17 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 #: census that decides whether the frame's line is worth
                 #: keeping at all.
                 counts["idea_default_moment"] = counts.get("idea_default_moment", 0) + 1
-            if agenda_state is None:
-                agenda_state = load(store)
-            agenda_state = add(
-                agenda_state,
-                Item(subject=subject, origin=SOURCE,
-                     best_moment=moment, shelf_life_s=IDEA_SHELF_LIFE_S,
-                     why="the inner life thought of it"),
-                now=now,
-            )
+            #: **BRIEF 369 (3): NOTHING IS RAISED RAW.** An IDEA no longer
+            #: writes an agenda Item from the pass that thought it (decision
+            #: 142: the robot "is not pushed towards the refined topics"). It
+            #: JOINS the live topic it is about -- its subject alone, or its
+            #: whole line, whichever matches better -- as a piece of work or a
+            #: re-derivation; or, matching none, it becomes a NEW topic row
+            #: with no work on it. The topic reaches the agenda only once it
+            #: has been worked on (`mind.topics.agenda_items`).
+            if not _idea_topic(store, effect, subject, now=now, counts=counts):
+                drop("idea_not_written")
+                continue
         elif kind == "RESOLVE":
             if not _resolve_curiosity(store, effect, now=now):
                 drop("resolve_no_such_curiosity")
@@ -1407,11 +1421,29 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             drop("unknown_kind")
             continue
         counts[kind] = counts.get(kind, 0) + 1
-    if agenda_state is not None:
-        save(store, agenda_state)
     if drops:
         counts["drops"] = drops  # type: ignore[assignment]
     return counts
+
+
+def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
+                counts: dict[str, Any]) -> bool:
+    """BRIEF 369: an IDEA joins its topic or arms one. Counts which, by state."""
+    from mind import topics
+
+    line = str(effect.get("text") or subject).strip()
+    joined = topics.join(store, [subject, line], now=now, writer=SOURCE,
+                         content=line)
+    if joined is not None:
+        name = f"idea_{joined['work']}"
+        counts[name] = counts.get(name, 0) + 1
+        return True
+    key = route_effects.note_curiosity(store, line[:500], now=now,
+                                       why=f"{SOURCE} idea", topic=subject[:200])
+    if key is None:
+        return False
+    counts["idea_new_topic"] = counts.get("idea_new_topic", 0) + 1
+    return True
 
 
 def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool:
@@ -1489,23 +1521,30 @@ def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool
     missing-row case does, because to the pass's row they are one finding:
     the model named a curiosity it could not add to.
     """
-    from ..tools.memory import DETAILS_KEPT, curiosity_key
+    from mind import curiosity as curiosity_engine
+    from mind import topics
+
+    from ..tools.memory import DETAILS_KEPT
 
     text = str(effect.get("text") or "").strip()
     source = str(effect.get("source") or "").strip()
     if not text or not source:
         return False
-    raw_key = str(effect.get("key") or "").strip()
-    key = raw_key if raw_key.startswith("curiosity.") else curiosity_key(raw_key)
-    row = _state(store, key)
+    key, row = _detail_target(store, str(effect.get("key") or "").strip(), now=now)
     if not row:
         log.info("inner_life: DETAIL names %s, which is not an open curiosity", key)
         return False
-    if str(row.get("status") or "") != "open":
+    if not curiosity_engine.is_open(row):
         log.info("inner_life: DETAIL names %s, which is %s and not open",
                  key, row.get("status"))
         return False
-    payload = dict(row)
+    #: BRIEF 369 (1): A DETAIL IS A PIECE OF WORK ON ITS TOPIC -- counted, and
+    #: lifting the topic's salience, unless it re-derives what the topic held.
+    #: Judged BEFORE the detail is on the row (it would otherwise be compared
+    #: with itself), and the row re-read after, so the work survives the write.
+    topics.note_work(store, key, text, kind=topics.KIND_DETAIL, now=now,
+                     writer=SOURCE)
+    payload = dict(_state(store, key) or row)
     #: NEWEST KEPT, and the slice is on the END so the bound drops the
     #: OLDEST. `DETAILS_KEPT` lives in `tools/memory.py` with the row's other
     #: grammar, because the bound is a fact about the row and not about this
@@ -1532,6 +1571,53 @@ def _detail_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool
         writer=WRITER,
     )
     return True
+
+
+_QUOTED_KEY = re.compile(r"curiosity\.[a-z0-9][a-z0-9.\-]*")
+
+
+def _detail_target(store: Any, named: str, *, now: float
+                   ) -> tuple[str, dict[str, Any] | None]:
+    """BRIEF 369 (1): the curiosity a DETAIL line names, as the model names it.
+
+    **THE DEFECT, reproduced from the live rows (`detail_no_such_curiosity`,
+    15 drops in 13 passes, 2026-10-29..11-05).** The frame shows the model its
+    questions as WORDS, never as keys, so it writes `DETAIL <the question as
+    it remembers it, or a topic label> | ...` -- "Is the Atlas Sound lead
+    worth playing to Ryan?", "Atlas Sound / Octoberland". The lookup slugged
+    that text into `curiosity.<slug>` and required a row at EXACTLY that key,
+    so every paraphrase missed: 0 of the 16 named keys existed on the live
+    store. A second, smaller miss sat behind it: a row in status `pursuing`
+    (open, by `curiosity.OPEN_STATUSES`) was refused as "not open".
+
+    The resolution is the exact key first (either grammar: the memory tool's
+    hashed slug and the mind's truncated one), then the live topic the words
+    match at `BRAIN_TOPIC_SIMILARITY`, and always through a merge pointer.
+    """
+    from mind.residents import curiosity_key as mind_key
+
+    from mind import topics
+
+    from ..tools.memory import curiosity_key
+
+    #: A key quoted INSIDE the line ("... (curiosity.loom-1a18...)"), which is
+    #: how the topic pass names the topic it hands the model, is taken first.
+    quoted = _QUOTED_KEY.search(named)
+    if quoted and not named.startswith("curiosity."):
+        named_key = quoted.group(0).rstrip(".-")
+        if _state(store, topics.follow(store, named_key)):
+            named = named_key
+    keys = [named] if named.startswith("curiosity.") else [
+        curiosity_key(named), mind_key(named)]
+    for named_as in keys:
+        key = topics.follow(store, named_as)
+        row = _state(store, key)
+        if row:
+            return key, row
+    found = topics.match(store, [named], now=now)
+    if found is None:
+        return keys[0], None
+    return found[0], _state(store, found[0])
 
 
 # ------------------------------------------------- the eyes (brief 342, 4.5)
@@ -2022,13 +2108,28 @@ class InnerLife:
                                     research=research_budget(readings),
                                     readings=readings)
         trigger = choose_trigger(readings, cursor, now=at)
+        #: **BRIEF 369 (4): THE ROBOT IS PUSHED TO REFINE.** With no fresh
+        #: material from a conversation, the pass works the live topic with
+        #: the highest salience among those under the raise bar: as the
+        #: whole pass when nothing is armed (the quiet pass, given a subject),
+        #: and as a second line on an armed non-conversation event (an
+        #: arrival, a briefing, a deviation), which keeps the event its own.
+        #: A conversation's end is fresh material and is left alone.
+        work = (None if trigger is not None and trigger.kind == TRIGGER_ENDED
+                else self._topic_to_work(at))
         if trigger is None:
-            trigger = quiet_trigger(readings.restless)
+            trigger = (topic_trigger(_topic_named(work), f"working {work['key']}")
+                       if work else quiet_trigger(readings.restless))
         else:
             #: ONLY AN ARMED EVENT IS DISARMED. The quiet trigger arms nothing,
             #: so `_disarm` on it would write the cursor back unchanged once a
             #: pass -- a state write per pass that says nothing.
             cursor = _disarm(store, cursor, trigger)
+            if work:
+                trigger = Trigger(trigger.kind, trigger.why,
+                                  trigger.observation + "\n" + TOPIC_WORK_LINE.format(
+                                      topic=_topic_named(work)),
+                                  trigger.cursor)
         if trigger.kind == TRIGGER_ENDED and not self._his_turn_in_the_conversation(at):
             #: **A CONVERSATION WITH NONE OF HIS TURNS IS NOT ONE** (task 220
             #: step 2b). The arming is SPENT above, deliberately: leaving it
@@ -2049,6 +2150,16 @@ class InnerLife:
         return await self._pass(trigger, now=at,
                                 research=research_budget(readings),
                                 readings=readings)
+
+    def _topic_to_work(self, now: float) -> dict[str, str] | None:
+        """369: `mind.topics.next_to_work`, never raising into the pass."""
+        from mind import topics
+
+        try:
+            return topics.next_to_work(self.store, now)
+        except Exception:  # noqa: BLE001 - a missed pick is the old pass
+            log.warning("inner_life: no topic to work could be read", exc_info=True)
+            return None
 
     def _his_turn_in_the_conversation(self, now: float) -> bool:
         """Does the exchange a pass would be handed hold a turn OF HIS?

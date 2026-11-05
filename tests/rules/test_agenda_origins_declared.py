@@ -43,6 +43,7 @@ from mind import loom as loom_mod
 from mind import relief as relief_mod
 from mind import reverie as reverie_mod
 from mind import say as say_mod
+from mind import topics as topics_mod
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 
@@ -114,6 +115,8 @@ NAMED_ORIGINS: dict[tuple[str, str], str] = {
     ("mind/relief.py", "ORIGIN"): relief_mod.ORIGIN,
     #: BRIEF 364: the deliberation's one want (`say.agenda_item`).
     ("mind/say.py", "ORIGIN"): say_mod.ORIGIN,
+    #: BRIEF 369: the one writer of a WORKED topic (`topics.agenda_items`).
+    ("mind/topics.py", "ORIGIN"): topics_mod.ORIGIN,
 }
 
 
@@ -214,8 +217,14 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     assert files == {
         "becoming": ["mind/becoming.py"],
         "intention": ["mind/intentions.py"],
-        "inner_life": ["brain/mind_loop/inner_life.py"],
+        #: BRIEF 369: `inner_life` LEFT -- an IDEA joins or arms a topic and
+        #: writes no Item (decision 142, nothing is raised raw). The origin
+        #: stays declared in both tables for the items already on the agenda.
+        #: `loom|reverie` stays: `loom.agenda_items` is still the keyed-item
+        #: builder 219's, 355's and 367's arms drive, though no `collect`
+        #: asks it any more.
         "loom|reverie": ["mind/loom.py"],
+        "topic": ["mind/topics.py"],
         "ritual": ["mind/rituals.py"],
         #: TASK 311, and it is the ONE origin with TWO sites in one file: a
         #: ripened deviation and a fresh surprise are different readings and
@@ -242,7 +251,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
     #: thing this walk exists to see (CLAUDE.md: "naming a site asserts its
     #: count first").
     assert {o: len(ss) for o, ss in found.items()} == {
-        "becoming": 1, "intention": 1, "inner_life": 1,
+        "becoming": 1, "intention": 1, "topic": 1,
         "loom|reverie": 1, "ritual": 1, "expectation": 2, "goal": 1,
         "relief": 1, "deliberation": 1}, found
 

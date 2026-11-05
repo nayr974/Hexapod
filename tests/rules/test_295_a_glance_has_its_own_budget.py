@@ -1033,6 +1033,9 @@ EXPECTED_SITES = {
         "the overflow order: salience for three budgets, age for the glance",
     ("brain/src/brain/console/domain_views.py", "_spec_of", "curiosity_kind"):
         "which census bucket and which item kind the console shows",
+    #: BRIEF 369: a glance is not a topic, through the owner.
+    ("mind/src/mind/topics.py", "is_topic", "is_glance"):
+        "369: a glance is a noticing, not a topic",
 }
 
 #: The per-site read COUNT, because a set alone loses a second read at one
@@ -1060,6 +1063,7 @@ EXPECTED_READS = {
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_budget"): 1,
     ("mind/src/mind/curiosity.py", "decay_curiosities", "curiosity_keep_rank"): 1,
     ("brain/src/brain/console/domain_views.py", "_spec_of", "curiosity_kind"): 1,
+    ("mind/src/mind/topics.py", "is_topic", "is_glance"): 1,
 }
 
 #: **AN IMPORT IS NOT A READ AND IS NOT COUNTED, EITHER WAY ROUND.** A plain

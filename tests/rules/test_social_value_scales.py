@@ -134,9 +134,16 @@ VALUE_ALONE_UNREACHABLE: set[str] = set()
 #: deliberated it wants to say to a person is still ITS want reaching the
 #: agenda, so it is raised on pressure, never on arrival -- decision 83 by
 #: arithmetic, as `relief` is.
+#: **`agenda:topic` ARRIVES 2026-11-05 (brief 369) AS A NINTH MEMBER**, priced
+#: 5.0 in the table -- the value of a topic at the raise bar (3.0 + 1.0 per
+#: piece of work, two pieces) -- so at the bar it is raised on pressure, never
+#: on arrival. Worked past the bar it names its own price up to 7.0, and at
+#: 7.0 a TARGETED topic with its person present (gain 0.25, act_p 8.75) would
+#: clear rung 4's 8.0 on value alone, as a ritual does; an untargeted one
+#: (gain 0, every topic whose row names no person) still needs pressure.
 NEEDS_PRESSURE = {"agenda:becoming", "agenda:deliberation", "agenda:expectation",
                   "agenda:goal", "agenda:inner_life", "agenda:loom",
-                  "agenda:relief", "agenda:reverie"}
+                  "agenda:relief", "agenda:reverie", "agenda:topic"}
 
 
 

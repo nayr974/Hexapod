@@ -184,6 +184,12 @@ SHELF_LIFE_S: dict[str, float] = {
     #: item that somehow carried none. Not `relief`'s six hours: a want about a
     #: PERSON may honestly wait for tomorrow morning's arrival.
     "deliberation": DAY_S,
+    #: BRIEF 369: TWO DAYS, AND IT IS KEPT ALIVE BY BEING RE-OFFERED.
+    #: `topics.agenda_items` offers a raisable topic on every `collect`, and
+    #: the upsert keeps the first `created_ts`, so this is how long one worked
+    #: topic stays on the list before the expire/re-add 309 measured -- at most
+    #: once in two days rather than daily.
+    "topic": 2 * DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
@@ -243,6 +249,13 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: so it is priced with the other reflections, below everything of HIS,
     #: and is raised on pressure, never on arrival (decision 83 by arithmetic).
     "deliberation": 4.0,
+    #: BRIEF 369: FIVE, THE PRICE OF A TOPIC AT THE RAISE BAR. A topic's item is
+    #: 3.0 plus 1.0 per piece of work, capped at 7.0 (`mind.topics`), and it
+    #: reaches the agenda only at `BRAIN_TOPIC_RAISE_MIN_WORK` pieces (default
+    #: 2) -- so the first raisable value is 5.0, level with loom's, and a topic
+    #: worked past the bar names its own price (`self_priced`). Below every
+    #: want of HIS; raised on pressure, never on arrival.
+    "topic": 5.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -949,7 +962,7 @@ EVENT_EXPIRED = "agenda.expired"
 
 def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
                   best_moment: str = "", shelf_s: float | None = None,
-                  now: float | None = None) -> None:
+                  now: float | None = None, topic: str = "") -> None:
     """One ledger row for an item's create, raise or expiry. Never the subject.
 
     **WHY THE AGENDA NEEDED THIS (197 step 3).** An item lived only in
@@ -984,6 +997,11 @@ def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
         row["best_moment"] = best_moment
     if shelf_s is not None:
         row["shelf_life_s"] = round(float(shelf_s), 1)
+    #: BRIEF 369 (5): A TOPIC'S ROW NAMES ITS TOPIC, so a read can walk a raised
+    #: item's history back through its `topic.work` rows. The key is the
+    #: curiosity row's own (`curiosity.<...>`).
+    if topic:
+        row["topic"] = str(topic)[:STORE_KEY_CHARS]
     if now is not None:
         row["at"] = round(float(now), 3)
         row["ts"] = iso(now)
@@ -1067,7 +1085,8 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                     log_lifecycle(store, EVENT_CREATED, ident=ident,
                                   origin=str(item.origin or ""),
                                   best_moment=str(item.best_moment or ""),
-                                  shelf_s=item.shelf, now=now)
+                                  shelf_s=item.shelf, now=now,
+                                  topic=topic_of(item))
     save(store, state)
     row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
            "items": len(state.get("items") or ()), "writers_failed": failed,
@@ -1078,6 +1097,17 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
            "pending": len(state.get(cooling.PENDING_KEY) or ())}
     append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
     return row
+
+
+def topic_of(item: Item | None) -> str:
+    """BRIEF 369: the topic key a lifecycle row names, or "" for a non-topic item."""
+    if item is None or item.origin != TOPIC_ORIGIN:
+        return ""
+    return str(item.store_key or "")
+
+
+#: `mind.topics.ORIGIN`, spelled here because `topics` imports this module.
+TOPIC_ORIGIN = "topic"
 
 
 def offer(store: Any, item: Item, *, now: float) -> tuple[str | None, bool]:
@@ -1152,4 +1182,6 @@ __all__ = [
     "save",
     "sweep",
     "to_candidate",
+    "topic_of",
+    "TOPIC_ORIGIN",
 ]

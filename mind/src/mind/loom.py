@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from . import agenda, cooling, residents
+from . import agenda, cooling, residents, topics
 from .common import (
     DEFAULT_TZ,
     StoreLike,
@@ -264,9 +264,23 @@ def apply(
             for key, row in residents.live_arms(store, spec.prefix, now)}
     dup = cooling.near_duplicate(realization, live)
     if dup is not None:
+        #: BRIEF 369: THE RE-DERIVATION IS COUNTED ON THE TOPIC IT RE-DERIVED,
+        #: as work if it adds something and `rederived` if it does not. The
+        #: refusal itself is 310's, unchanged.
+        state = topics.note_work(store, dup[0], realization, kind=topics.KIND_REFLECTION,
+                                 now=now, writer=spec.name, joined=True)
         return _record(store, now, spec, {
             "armed": None, "why": cooling.WHY_NEAR_DUPLICATE,
-            "duplicate_of": dup[0], "containment": round(dup[1], 4), **expired})
+            "duplicate_of": dup[0], "containment": round(dup[1], 4),
+            "topic_state": state, **expired})
+    #: BRIEF 369 (2): ONE TOPIC, ONE ROW. A realization that matches a LIVE
+    #: topic -- any writer's, not only this faculty's own arms -- joins it as a
+    #: piece of work (or a re-derivation) and arms no new row.
+    joined = topics.join(store, [realization], now=now, writer=spec.name)
+    if joined is not None:
+        return _record(store, now, spec, {
+            "armed": None, "why": topics.STATE_JOINED, "joined": joined["topic"],
+            "score": joined["score"], "topic_state": joined["work"], **expired})
     arm_id = f"{spec.prefix}{int(now * 1000):x}"
     key = residents.arm_curiosity(
         store,
@@ -338,6 +352,12 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ,
     so out loud (7 of 7 post-213 loom and reverie remarks). Whether
     the pair reads as "showed interest, then raised it" or as one want counted
     twice is a question for the arming, and it is named in results 137 as such.
+
+    **BRIEF 369: NO LONGER A `collect` WRITER.** Loom and reverie are out of
+    `loop.tick_agenda`'s tuple: an arm is a topic with no work on it, and a
+    topic reaches the agenda only through `mind.topics.agenda_items` once it
+    has been worked. This stays the one builder of an arm's keyed item, which
+    219's, 355's and 367's arms drive.
     """
     out: list[agenda.Item] = []
     for key, row in residents.live_arms(store, spec.prefix, now):

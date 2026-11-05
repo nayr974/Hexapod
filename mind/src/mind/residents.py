@@ -884,6 +884,14 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
     question = row.get("question")
     if not isinstance(question, str):
         return ""
+    #: BRIEF 369 (3): A WORKED TOPIC IS RAISED WITH WHAT WAS FOUND ON IT. The
+    #: text is the row's own question and then its newest details, both
+    #: written on this row; a row with no work reads exactly as before.
+    if row.get("work"):
+        from .topics import with_details
+
+        return truncate(with_details(row, chars=int(limit) // 4,
+                                     question_chars=int(limit) // 3), int(limit))
     return truncate(question.strip(), int(limit))
 
 

@@ -249,7 +249,13 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
                  if isinstance(c, Mapping) and str(c.get("question") or "").strip()
                  ][:CURIOSITY_OFFER]))
     own = {
-        RESEARCH: "research -- look something up about a topic you name yourself",
+        #: BRIEF 369 (4): research is offered the same topics by name -- the
+        #: ones under the raise bar, which `activities` hands in as the
+        #: curiosities -- so a reading the robot chooses can be work on one.
+        RESEARCH: "research -- look something up about a topic you name yourself" + (
+            "; or one you have been turning over: " + "; ".join(
+                truncate(q, TOPIC_CHARS) for _cid, _key, q in curiosities)
+            if curiosities else ""),
         CURIOSITY: "curiosity -- go deeper on one of your open questions: " + "; ".join(
             f"{cid}: {truncate(q, TOPIC_CHARS)}" for cid, _key, q in curiosities),
         REMEMBER: "remember -- turn over your memories" + (

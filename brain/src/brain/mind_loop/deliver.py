@@ -375,8 +375,13 @@ def parse_self_effect(kind: str, rest: str) -> dict[str, Any] | None:
         subject, _sep, moment = rest.partition("|")
         if not subject.strip():
             return None
+        #: BRIEF 369: `text` IS THE WHOLE LINE, because the live IDEAs put
+        #: their content after the pipe ("IDEA music | Atlas Sound's
+        #: Octoberland ...") and the moment field keeps 40 lowercased
+        #: characters of it. The topic join reads the line, not the slot.
         return {"kind": "IDEA", "subject": subject.strip()[:200],
-                "best_moment": moment.strip().lower()[:40]}
+                "best_moment": moment.strip().lower()[:40],
+                "text": " | ".join(p.strip() for p in (subject, moment) if p.strip())[:500]}
     if kind == "RESOLVE":
         #: `RESOLVE <curiosity id> | <source>`. **REFUSED WITHOUT A SOURCE**
         #: (brief 181 step 3): a resolution with no citation is the model

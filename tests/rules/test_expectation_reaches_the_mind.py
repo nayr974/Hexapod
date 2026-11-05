@@ -426,11 +426,13 @@ def test_THE_WRITER_IS_IN_THE_LOOPS_TUPLE_AT_ITS_OWN_POSITION():
                                   else n.targets))]
     assert len(literals) == 1, f"{len(literals)} `writers` tuples in the mind loop"
     names = [e.id for e in literals[0].elts if isinstance(e, ast.Name)]
-    assert names == ["rituals", "intentions", "becoming", "loom", "reverie",
+    #: BRIEF 369: `topics` REPLACED `loom` AND `reverie` (decision 142: an arm
+    #: is a topic with no work on it, and only a worked topic is raised).
+    assert names == ["rituals", "intentions", "becoming", "topics",
                      "expectation", "goals"], names
     #: THE COUNT, SEPARATELY: the list above would read a writer replaced as a
     #: writer renamed, and this says how many there are.
-    assert len(names) == 7, names
+    assert len(names) == 6, names
     #: AND THIS FACULTY IS IN IT, by name, which is the claim the arm is about.
     assert "expectation" in names
 

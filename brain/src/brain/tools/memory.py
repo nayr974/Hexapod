@@ -179,7 +179,11 @@ def curiosity_key(question: str) -> str:
 #: half of itself. A reader checking whether a field survives looks in one
 #: place either way -- `_upsert_state` -- and finds the two computed fields
 #: above the loop and this set inside it.
-CURIOSITY_CARRIED = ("details",)
+#:
+#: BRIEF 369 adds the topic's four fields (`mind.topics`): the work on it, its
+#: re-derivation and join counts, and its merge pointers. A WONDER that re-notes
+#: a worked topic must not reset it to unworked.
+CURIOSITY_CARRIED = ("details", "work", "rederived", "joined", "merged_into", "merged")
 
 #: Newest kept. A curiosity the robot keeps learning about is a curiosity
 #: worth a bound: the row is read back into a prompt (`brief._hooks_line`),

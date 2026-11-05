@@ -402,7 +402,9 @@ def test_THE_CARRIED_SET_HOLDS_ONLY_FIELDS_COPIED_VERBATIM():
     """`first_seen` and `times` are COMPUTED from the old row, not copied, so
     a tuple listing them beside `details` would be wrong about half of
     itself. One owner, and it says what it is."""
-    assert CURIOSITY_CARRIED == ("details",)
+    #: BRIEF 369 adds the topic's own fields, each copied verbatim too.
+    assert CURIOSITY_CARRIED == ("details", "work", "rederived", "joined",
+                                 "merged_into", "merged")
 
 
 # ------------------------------------------------- one pass, for real
@@ -566,8 +568,14 @@ async def test_A_PASS_CUT_SHORT_KEEPS_WHAT_IT_HAD_ALREADY_WRITTEN(store):
     assert got["effects"]["IDEA"] == 1
     from mind.agenda import load as load_agenda
 
-    subjects = [i.get("subject") for i in load_agenda(store)["items"]]
-    assert "tell him abo" in subjects
+    #: BRIEF 369: the truncated subject no longer reaches the AGENDA -- an
+    #: IDEA is a topic with no work on it -- so the finding now lands on a
+    #: curiosity row, where it can be worked, merged or decay, and is not
+    #: spoken until it has been worked twice.
+    assert load_agenda(store)["items"] == []
+    topics_of = [r["json"].get("topic") for r in store.query("state", order="key asc")
+                 if str(r["key"]).startswith("curiosity.")]
+    assert "tell him abo" in topics_of
 
 
 # ------------------------------------------------------ what reads it back

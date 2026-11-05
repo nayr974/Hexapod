@@ -155,7 +155,13 @@ def test_the_dedup_population_is_this_facultys_own_arms(store):
                      {"realization": SIBLING, "beat_ids": [cited],
                       "watch_terms": ["consent"]}, pass_)
 
-    assert got["armed"], "a reverie wish does not block a loom realization"
+    #: 310's claim stands: the NEAR-DUPLICATE refusal reads this faculty's own
+    #: arms only, so a wish is never refused as a duplicate of a realization.
+    assert got["why"] != cooling.WHY_NEAR_DUPLICATE, got
+    #: BRIEF 369 CHANGED THE REST, AND ON PURPOSE (decision 142: one topic, one
+    #: row). The realization matches the live reverie topic, so it JOINS it as
+    #: a piece of work rather than arming a second row on the same subject.
+    assert got["armed"] is None and got["joined"] == "curiosity.reverie-1", got
 
 
 def test_the_tokeniser_has_one_owner():

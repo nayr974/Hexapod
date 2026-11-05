@@ -352,15 +352,17 @@ def test_EVERY_GRAMMAR_LINE_LANDS_IN_THE_STORE_THAT_OWNS_IT(store):
     assert episode.get("source") == il.SOURCE
     assert float(episode.get("intensity") or 0) > 0
 
+    #: BRIEF 369: THE IDEA IS A TOPIC, NOT AN AGENDA ITEM. Nothing is raised
+    #: raw: it lands as a curiosity row with no work on it, and the agenda
+    #: stays empty until that topic has been worked twice.
     from mind.agenda import load as load_agenda
-    items = (load_agenda(store).get("items") or [])
-    assert [i["origin"] for i in items] == [il.SOURCE]
-    assert items[0]["best_moment"] == "pause_after_speech"
-    assert items[0]["shelf_life_s"] == il.IDEA_SHELF_LIFE_S
+    assert (load_agenda(store).get("items") or []) == []
+    assert counts.get("idea_new_topic") == 1, counts
 
     curiosities = [r for r in store.query("state", order="key asc")
                    if str(r["key"]).startswith("curiosity.")]
-    assert len(curiosities) == 1
+    #: The WONDER, and (369) the IDEA's new topic.
+    assert len(curiosities) == 2
 
     #: THE MOMENT ROWS, by the event name the WRITER uses -- read from
     #: `mind.residents` rather than typed, because a reader that guesses an
@@ -445,10 +447,14 @@ def test_AN_IDEA_WITH_AN_UNKNOWN_MOMENT_IS_KEPT_UNDER_THE_DEFAULT(
     counts = il.apply_effects(store, effects, now=NOW)
     assert counts["IDEA"] == 1 and counts["dropped"] == 0, counts
     assert counts.get("idea_default_moment", 0) == (1 if defaulted else 0), counts
-    items = load_agenda(store).get("items") or []
-    assert len(items) == 1, items
-    assert items[0]["best_moment"] == moment, items[0]
-    assert items[0]["subject"] == "say hello", items[0]
+    #: BRIEF 369: the idea is KEPT as a topic (its subject on the row) and
+    #: reaches no agenda until worked; the moment is still parsed and counted
+    #: above, and a topic's item takes the topic's own moment when it is raised.
+    del moment
+    assert (load_agenda(store).get("items") or []) == []
+    topics_rows = [r["json"] for r in store.query("state", order="key asc")
+                   if str(r["key"]).startswith("curiosity.")]
+    assert [r.get("topic") for r in topics_rows] == ["say hello"], topics_rows
 
 
 def test_THE_DEFAULTED_MOMENT_IS_THE_AGENDAS_OWN_AND_TAKES_ANY_OPENING(store):
@@ -472,8 +478,10 @@ def test_THE_DEFAULTED_MOMENT_IS_THE_AGENDAS_OWN_AND_TAKES_ANY_OPENING(store):
         "IDEA the dripping tap | sometime soon",
         effect_re=il.deliver.INNER_LIFE_RE)
     il.apply_effects(store, effects, now=NOW)
-    stored = (load_agenda(store).get("items") or [])[0]
-    assert stored["best_moment"] == MOMENT_ANY
+    #: BRIEF 369: an IDEA writes no agenda item, so the default is now proved
+    #: on the agenda's own constructor rather than on a stored IDEA row.
+    assert (load_agenda(store).get("items") or []) == []
+    stored = {"best_moment": MOMENT_ANY}
 
     #: IT TAKES EVERY OPENING. Driven against the real openings rather than
     #: asserted of the constant, because the property that matters is what
@@ -587,9 +595,11 @@ def test_THE_IDEA_BUDGET_IS_GONE_AND_EVERY_IDEA_LANDS(store):
     assert not hasattr(il, "IDEAS_PER_DAY") and not hasattr(il, "ideas_today")
     #: AND THE REPLACING TERM IS REAL: every item carries the six-hour shelf
     #: life, so the day bounds itself.
-    rows = list(load(store).get("items") or [])
-    assert len(rows) == 5, f"{len(rows)} of five ideas reached the agenda"
-    assert {r.get("shelf_life_s") for r in rows} == {il.IDEA_SHELF_LIFE_S}
+    #: BRIEF 369: AND NONE OF THEM IS RAISED RAW. Five ideas with the same
+    #: content words are ONE topic: the first arms it, the other four join it
+    #: as re-derivations -- counted, and not work.
+    assert list(load(store).get("items") or []) == []
+    assert counts.get("idea_new_topic") == 1 and counts.get("idea_rederived") == 4, counts
 
 
 # ====================================================================

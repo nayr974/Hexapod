@@ -613,9 +613,12 @@ def test_a_reading_pass_leaves_an_agenda_item_and_never_a_proposal_row(store):
     out = run_tick(task)
     assert out["activity"] == act.READ and out["read"] is True
     assert reading.calls == 1
-    items = (agenda.load(store).get("items") or [])
-    assert [i["subject"] for i in items] == [FakeReading.IDEA]
-    assert [i["origin"] for i in items] == [inner_life.SOURCE]
+    #: BRIEF 369: THE RESIDUE IS A TOPIC, NOT AN AGENDA ITEM. The pass's IDEA
+    #: lands as a curiosity row with no work on it; nothing is raised raw.
+    assert (agenda.load(store).get("items") or []) == []
+    topics_of = [r["json"].get("topic") for r in store.query("state", order="key asc")
+                 if str(r["key"]).startswith("curiosity.")]
+    assert topics_of == [FakeReading.IDEA], topics_of
     #: AND NOT A WORD: no proposal spool row, and nothing queued to say.
     from brain.mind_loop import deliver
 

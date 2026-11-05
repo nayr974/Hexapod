@@ -1783,6 +1783,9 @@ class MindLoop:
             #: it answered -- the four states apart, and the last ask's age.
             #: A NESTED key, so no `HEALTH_WRITES` entry.
             "say": self.say_task.health(),
+            #: BRIEF 369 (5): the topics' counts and the top five by work.
+            #: A NESTED key, so no `HEALTH_WRITES` entry.
+            "topics": self._topics_health(),
             #: BRIEF 342: the eyes' knob, state and counters, off the running
             #: child.
             #: BRIEF 352: passes by trigger, `arrival` among them.
@@ -1791,6 +1794,22 @@ class MindLoop:
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
+
+    def _topics_health(self) -> dict[str, Any]:
+        """BRIEF 369 (5): `/health.mind.topics` -- live, worked, raisable,
+        raised, rederived, joined and merged counts and the top five by work.
+
+        READ FROM `state.mind.topics`, which `topics.agenda_items` renders on
+        every collect, never by scanning the curiosity rows per request (the
+        `_drives_health` rule). An absent row reads every key as None.
+        """
+        from mind import topics
+
+        try:
+            return topics.health(self.store)
+        except Exception:  # noqa: BLE001 - /health never raises for a block
+            log.warning("mind: the topics health could not be read", exc_info=True)
+            return {name: None for name in topics.HEALTH_KEYS}
 
     def _eyes_health(self) -> dict[str, Any]:
         from .inner_life import eyes_health
@@ -2057,9 +2076,8 @@ class MindLoop:
             expectation,
             goals,
             intentions,
-            loom,
-            reverie,
             rituals,
+            topics,
         )
 
         from ..row_keys import HIS_TURN_SOURCES
@@ -2084,8 +2102,14 @@ class MindLoop:
         #: `becoming.agenda_items` resumes offering the digest's `intentions`
         #: -- which is the pre-324 agenda exactly, and the reason that offer
         #: keys on the FACULTY'S REGISTRATION and not on this tuple.
-        writers: tuple[Any, ...] = (rituals, intentions, becoming, loom,
-                                    reverie, expectation, goals)
+        #: **BRIEF 369: `topics` REPLACES `loom` AND `reverie`.** Ryan's
+        #: decision 142: a topic is worked on before it is brought up. Loom's
+        #: and reverie's arms (and the inner life's IDEAs) are topics with no
+        #: work on them yet, and `topics.agenda_items` is the one writer that
+        #: turns a WORKED topic into an item -- so the two faculties no longer
+        #: offer every live arm raw in the pass that armed it.
+        writers: tuple[Any, ...] = (rituals, intentions, becoming, topics,
+                                    expectation, goals)
         if not self.config.expectation:
             writers = tuple(w for w in writers if w is not expectation)
         if not self.config.goals:

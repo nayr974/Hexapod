@@ -1919,11 +1919,13 @@ class Activities:
         (status `open` or `pursuing`) less any whose `expires_at` has passed
         (`residents.live_arms`' clause), highest effective salience first.
         """
-        from mind import curiosity as curiosity_engine
+        from mind import topics
 
-        #: 364: the body is `curiosity.armed`, which `mind_say` reads too.
-        return curiosity_engine.armed(self.store, now,
-                                      limit=relief_engine.CURIOSITY_OFFER)
+        #: BRIEF 369 (4): THE TOPICS UNDER THE RAISE BAR, highest salience
+        #: first -- the live curiosities (`curiosity.armed`'s population, less
+        #: glances, merged duplicates and topics already worked enough to
+        #: raise), so going deeper is work on what has not yet been refined.
+        return topics.under_bar(self.store, now, limit=relief_engine.CURIOSITY_OFFER)
 
     @staticmethod
     def _unexpired(row: Mapping[str, Any], now: float) -> bool:

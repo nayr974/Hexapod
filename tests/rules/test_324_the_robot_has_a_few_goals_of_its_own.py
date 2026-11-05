@@ -874,7 +874,9 @@ def test_the_SEVENTH_agenda_writer_is_wired_and_its_knob_SUBTRACTS():
     source = (loop_mod.__file__ or "")
     assert source.startswith(ROOT), (source, ROOT)
     text = open(source, encoding="utf-8").read()
-    assert "reverie, expectation, goals)" in text
+    #: BRIEF 369: `topics` replaced `loom` and `reverie` in the tuple; goals
+    #: is still its last member.
+    assert "topics,\n                                    expectation, goals)" in text
     assert "if not self.config.goals:" in text
     assert "w is not goals" in text
     #: And the signature the collector calls it with.

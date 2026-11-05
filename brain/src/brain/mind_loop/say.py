@@ -70,9 +70,9 @@ from mind.common import (
 )
 
 from mind import agenda as agenda_engine
-from mind import curiosity as curiosity_engine
 from mind import residents as mind_residents
 from mind import say as say_engine
+from mind import topics as topics_engine
 
 from ..context.blocks import ROOM_PRESENT_S, _roster_admits
 from ..row_keys import ROOM_ROSTER, ROSTER_KEY
@@ -408,10 +408,10 @@ class SayTask:
             "mood": str(mood.get("label") or ""),
             "last_close": safe(lambda: self._last_close(now, tz), ""),
             "moments": safe(lambda: self._moments(now, tz, today), []),
-            "curiosities": safe(lambda: [
-                {"key": c["key"], "text": c["question"]}
-                for c in curiosity_engine.armed(self.store, now,
-                                                limit=say_engine.CURIOSITY_OFFER)], []),
+            #: BRIEF 369 (3): WORKED TOPICS FIRST, each with what was found on
+            #: it, then the rest by salience (`mind.topics.for_prompt`).
+            "curiosities": safe(lambda: topics_engine.for_prompt(
+                self.store, now, limit=say_engine.CURIOSITY_OFFER), []),
             "made": safe(lambda: self._ledger_today("social", "mind.made", "text",
                                                     now, tz, today), []),
             "read": safe(lambda: self._ledger_today("route", "mind.inner_life", "gist",
