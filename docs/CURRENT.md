@@ -531,6 +531,9 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
+- HIS WORD 2026-11-05 16:50Z (decision 141): "I'd like less bids with nothing to tell me then, and when a bid comes the robot should know that it had nothing to tell me but maybe the pressure that caused the bid"
+  The brief follows the read: fewer want-less bids; every bid records its cause (the pressure
+  by name when there is no topic) and the next turn is told it.
 - HIS WORD 2026-11-05 16:45Z (his own session, a report, his own confirmation): "The robot still seems to bring up topics over and over again. One cause I've found is that it's writing interests to it's soul.md file, I think we need better prompting of what to put in the soul file - categories of things, not specific things - or a different place in it's memory to log specific things. But I also am not sure if the same curiosities are always still staying at the top. Another note, I keep asking it what it wants when it does a bid, but it still never knows what caused the bid or have a topic of conversation"
   READ ASKED of gx10-2 (read-only): the soul file's writers, their instruction and its lines;
   robot-started topics over 7 days by subject and origin; the top five curiosities per day and

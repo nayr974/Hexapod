@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 141. Fewer bids with nothing behind them, and a bid knows its own cause (his own session, 2026-11-05 16:50Z)
+
+**What.** He reported that asking the robot what it wants after a bid never gets a reason or a topic. He was told that on 2026-11-01 only 9 of 66 delivered bids carried a want. **His words:** "I'd like less bids with nothing to tell me then, and when a bid comes the robot should know that it had nothing to tell me but maybe the pressure that caused the bid" **Effect:** two parts for the brief that follows gx10-2's read: (1) a bid with no want behind it happens less often; (2) every bid records what caused it, the pressure by name when there is no topic, and a turn that follows it is told so, so "what do you want?" gets the true answer, including "nothing in particular, I was restless".
+
 ### 140. The eyes show the mode, not the moment (his own session, 2026-11-01 20:59Z)
 
 **What.** 356 built the paler shade as a listening cue on overheard speech. After a day with it live he corrected the design. **His words:** "I don't want the eyes to go pale ON overheard speech, I want the eyes to remain pale while it is in the mode that overhears speech versus reacting to it. When it switches back to a active listening state, the eyes become the default blue. When it stops actively listening, back to pale" **Effect:** the overheard shade becomes the RESTING colour of the overhearing mode (conversation CLOSED); the idle blue is the resting colour of active listening (OPEN or OPENING); the change happens on the mode's edge. Brief 361, body 0.8.13, first on next week's queue (the week is closed, decision 139).
