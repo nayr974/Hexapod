@@ -502,7 +502,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    confirmed by him, decision 143). 370 (decision 143), after 369: an enrichment is a goal,
    worked towards and completed (a restless MAKE, research, go-deeper or reflect creates a
    goal with a two-to-four step plan; one step per later pass; completion writes `mind.made`
-   once, a satisfaction episode and one agenda item). 368 follows 370: cooling 1, 2, 4, 8, 14
+   once, a satisfaction episode and one agenda item; AMENDED on decision 144: the satisfaction
+   lingers for hours, the Self block says what it finished today and holds the text, the
+   agenda item is the offer to share). 368 follows 370: cooling 1, 2, 4, 8, 14
    days keyed on 369's topic key.
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the

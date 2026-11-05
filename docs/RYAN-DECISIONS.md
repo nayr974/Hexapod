@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 144. A finished thing lingers, and is in context to draw on (his own session, 2026-11-05 17:19Z)
+
+**What.** Shown brief 370 (an enrichment is a goal, worked towards and completed), he added to it. **His words:** "then that accomplishment could linger with it's own satisfaction, and available in context for the robot to draw on. 'I finished a poem today! want to hear it?'" **Effect:** 370 amended: completion leaves a satisfaction that fades over hours and keeps the restlessness eased; for the rest of the day the robot's own context says what it finished and holds the text; the item it may raise is the offer to share, and when he says yes the turn has the real thing.
+
 ### 143. An enrichment is a goal, worked towards and completed; two pieces of work confirmed (his own session, 2026-11-05 17:18Z)
 
 **What.** Shown brief 369 and asked whether two pieces of work before a topic may be raised was strict enough, he confirmed it and widened the principle to the restless robot's activities. **His words:** "Two pieces of work sounds good. I also want other things directed to the systems we put in place. For example, we suggested the robot could write a poem when bored. But, I don't want it to just generate random words to the void, instead it should be pushed to create a _goal_ of writing a poem (or any other enrichment activity), spend time working towards that goal, and then satisfying itself by completing the goal." **Effect:** 369's bar of two stands. Brief 370, after 369: a restless choice to make, research, go deeper or reflect creates a goal with a short plan, later passes advance it one step at a time, and completion is what satisfies (the finished thing written once, a satisfaction episode, one item to share).
