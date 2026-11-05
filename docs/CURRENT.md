@@ -51,6 +51,16 @@ speaker label refused; a counter per not-asked reason; reply text that is not JS
 refused for say only; a new import-boundary test covers say.py and relief.py (none existed).
 `/health.mind.say` at publish: asked 0, not_asked.asleep 6 (07:27 Vancouver, asleep). UNPROVEN:
 whether the live model returns a valid object and a want worth raising; rows 3.4, 4.1 BUILT-OFF.
+AND (2026-11-05 15:14Z): 365 LANDED d44d2bb9 (LIGHT, 11893 passed) and THE BRAIN runs live tree d44d2bb9
+since the 15:11:47Z restart (gate OPEN, rc 0), child 4072328, MUSIC=1, second pass parakeet-tdt,
+first minute W4 E1 (the two engine-verification WARNINGs are one). 365 as read and built: the
+container has NO log rotation; the boot is hidden because docker's `--since` reader stops at
+288's power-cut partial entry of 10-24 and the 10-29 boot sits about 245k lines back, past the
+probe's 200k tail cap; the kept record is keyed by docker inspect Id + StartedAt (container
+path only). `/health` now: unavailable, kept_record absent, the probe gives up at once, 0
+attempts; THE RECORD IS FIRST WRITTEN AT THE NEXT ENGINE BOOT. FINDING, Ryan's: the qwen38-flash
+docker log grows without bound, about 35k lines a day (gx10-1's / 75% used, 225G free; the
+log's size needs root); log-opts at the next container recreate.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -453,7 +463,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 365 (engine verification) -> 366 (two leftovers); the 11-06 nightly and the first `mind.say` row read as they come. THE PLANNING
+party once 347 is done. Order: 366 (the line once); the 11-06 nightly and the first `mind.say` row read as they come. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -474,14 +484,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 365: the engine's identity is verified after its boot lines have rotated away (the
-   verification reads `unavailable`, `boot_not_in_readable_log`, since the engine's log rotated;
-   keep the identity when first read, keyed by the container's id and start time; `source: kept`).
-2. 366: two small leftovers (360's spoken-already line on the latest tool result only; a pid
-   named after 358's 5 s grace is an identification, not a second arrival).
-3. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof; and the first
+1. 366 (RUNNING, item (1) only): 360's spoken-already line on the latest tool result only.
+   ITEM (2) DROPPED by the planning session's ruling: the brain refuses every anon arrival wake
+   unspoken, so the late named wake is the one greeting; nothing to fix.
+2. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof; and the first
    live `mind.say` row once he is present and the robot awake: 364's proof (rows 3.4, 4.1).
-4. if Ryan says the opening word's shade reads wrong, the name opening the conversation
+3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
 wrong: `wait_on.sh` and its tests are not shared infrastructure; 11835 passed, no live unit
@@ -511,6 +519,10 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
+- THE ENGINE'S LOG (2026-11-05 15:14Z): the engine container's docker log has no size limit and grows
+  about 35k lines a day; 225G is free on gx10-1, so it is not urgent. A limit can be set only
+  when the engine container is next recreated. Say when an engine restart suits you; that
+  restart also lets the brain record the engine's identity (365).
 - HIS WORD 2026-11-01 20:59Z (decision 140): "I don't want the eyes to go pale ON overheard speech, I want the eyes to remain pale while it is in the mode that overhears speech versus reacting to it. When it switches back to a active listening state, the eyes become the default blue. When it stops actively listening, back to pale" Brief 361 (body 0.8.13), first next week: the pale
   shade is the resting colour of the overhearing mode, the blue of active listening.
 - THE CLOCK (2026-11-01 20:25Z): both boxes' tzdata has America/Vancouver at -07:00 on 2026-11-01, no
