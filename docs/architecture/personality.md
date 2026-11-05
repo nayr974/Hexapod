@@ -491,7 +491,13 @@ of its own), making something short to keep and perhaps share, watching, dozing 
 nothing (Ryan, 2026-10-31, decisions 132 and 135; 344, 354). Music is offered only when
 his rule allows it; the deliberation runs whether or not it does (the first live pass,
 2026-11-01 17:58Z with music closed by the hour, chose to make: one short poem, offered
-to the agenda). His rule
+to the agenda). An enrichment is a goal: choosing to make, research, go deeper or
+reflect sets out what it wants and a short plan, later passes take it a step at a
+time, and finishing is what satisfies; the satisfaction is a feeling of its own that
+fades by the mood's own pressures, and while it stands the robot knows what it
+finished and holds the thing itself, so it can offer to share it (Ryan, 2026-11-05,
+decisions 143 and 144: "create a _goal_ of writing a poem ... spend time working
+towards that goal, and then satisfying itself by completing the goal"; 370). His rule
 (the office zone, low volume, early evening, someone present, never during a
 conversation; 26.4) is the bounds, not the push. An activity is chosen by
 pressure (weight, recency damping, availability), never by a rotation; each has

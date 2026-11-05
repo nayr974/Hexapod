@@ -93,6 +93,20 @@ CAVEATS: (a) a topic at 7.0 with him present clears the spoken rung on value alo
 worked topic is spoken more readily than anything before (his ear); (b) an IDEA's routing text
 counts as new content and can pass a re-derivation as work (fixed in 368); (c) goals are not
 joined to topics (370 joins research goals).
+AND (2026-11-05 20:20Z): 370 LANDED 070c604f (LIGHT, 11937 passed, 12 new arms) and THE BRAIN runs live
+tree 070c604f since the 20:18:09Z restart (gate OPEN, rc 0), child 218571, MUSIC=1, second pass
+parakeet-tdt, first minute W5 E1 all known. 370 as built (decisions 143, 144): SATISFACTION is
+one quantity on the mood row, decaying at `episode_half_life('goals')` 35 min, gone below
+`EPISODE_FLOOR` 0.08 (about 2 h), counted as engagement so the need stays eased; relief split
+steps 0.4, completion 0.6; `Activities._enrich` -> `goals.create_enrichment`; a step from a
+later relief pass or the mull's idle tick through `ReflectiveJobs.run_goal_step` (600 s
+refractory); idle ticks ALTERNATE goal step and topic pass (pinned); ONE OFFER: make and
+remember goals offer a `goal` item (6.0), research and go-deeper steps are work on the topic,
+whose `topic` item is the offer; the Self block's `_finished` line stands while the
+satisfaction is above the floor, a piece to 600 chars whole, longer by id through
+recall_memory's `made` kind. 354's one-shot arms were rewritten by necessity. FINDING: a
+research goal's steps are thinking, not the web reading pass (brief 372). UNPROVEN LIVE:
+whether the plans are sane and how long a goal takes.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -495,7 +509,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> 371 (the engine's log, one engine restart) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 368 (cooling on the topic) -> 371 (the engine's log, one engine restart) -> 372 (a research goal reads) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -516,17 +530,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 370 (RUNNING, launched from f60bc582, decisions 143 and 144), then 368, ahead of everything
-   below. 370: an enrichment is a goal, worked towards and completed (a restless MAKE, research,
-   go-deeper or reflect creates a goal with a two-to-four step plan; one step per later pass;
-   completion writes `mind.made` once; the satisfaction has no timer and fades by the affect
-   system's own pressures; the Self block says what it finished and holds the text while the
-   feeling stands; the agenda item is the offer to share). gx10-2 gave the agent the conflict
-   with 369 (the idle mull works topics AND the open goal: precedence stated and pinned) and
-   ONE offer for a research goal and its topic. 368 after it: cooling 1, 2, 4, 8, 14 days on
-   369's topic key, and routing text is not content.
-   Then 371 (decision 145): the engine's log is bounded (`live_plan.py` gains max-size 100m,
-   max-file 5; ONE engine recreate, the timer armed before the stop; 365's record is written).
+0. 368 (RUNNING, launched from 070c604f), then 371, 372, ahead of everything below. 368:
+   cooling 1, 2, 4, 8, 14 days keyed on 369's topic key, routing text is not content; TRAP
+   passed by gx10-2: "taken up" needs the item SPOKEN and answered, a want-less glance followed
+   by a voice turn does not count. 371 (decision 145): the engine's log is bounded
+   (`live_plan.py` gains max-size 100m, max-file 5; ONE engine recreate, the timer armed
+   before the stop; 365's record is written). 372: a research goal reads (its reading steps
+   run the existing web reading pass; the conclusion carries its sources).
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
