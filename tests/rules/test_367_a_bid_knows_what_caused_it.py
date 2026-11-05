@@ -408,6 +408,8 @@ def test_raising_an_agenda_item_drawn_from_a_curiosity_spends_that_curiosity(sto
         question="Whether the tap he keeps forgetting is the one he mentioned.",
         watch_terms=["tap"], refractory_s=600.0, expires_in_s=86400.0, person=WHO)
     (item,) = loom.agenda_items(store, now=t0)
+    #: BRIEF 373: as a `topic` item -- one of origin loom is never a candidate.
+    item = dataclasses.replace(item, origin="topic")
     state = agenda.load(store)
     agenda.add(state, item, now=t0)
     agenda.save(store, state)

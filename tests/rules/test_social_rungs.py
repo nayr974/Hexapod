@@ -61,7 +61,7 @@ def test_the_rungs_PRODUCERS_REQUEST_are_exactly_2_3_and_4(store):
         "curiosity": curiosity.candidates(store, BASE_WALL, {"people": []})[0].lowest_rung,
         "rhythm": rhythm.candidate_for("presence_unexpected").lowest_rung,
         "agenda": agenda.to_candidate(
-            agenda.Item(subject="a thing", origin="loom").as_row(now=BASE_WALL),
+            agenda.Item(subject="a thing", origin="topic").as_row(now=BASE_WALL),
             now=BASE_WALL).lowest_rung,
         "agenda-obligation": agenda.to_candidate(
             agenda.Item(subject="a promise", origin="intention",

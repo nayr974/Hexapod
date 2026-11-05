@@ -106,7 +106,10 @@ def _item(store: Any) -> agenda.Item:
     """THE ITEM, THROUGH ITS WRITER. `loom.agenda_items` reads `live_arms`."""
     items = loom.agenda_items(store, now=AT)
     assert len(items) == 1, f"the fixture's writers produced {len(items)} items"
-    return items[0]
+    #: BRIEF 373: AS A `topic` ITEM, the keyed curiosity item's shape since
+    #: 369 -- an item of origin loom is never due and never a candidate. The
+    #: key, the subject and everything else are the builder's own.
+    return dataclasses.replace(items[0], origin="topic")
 
 
 def _round_trip(item: agenda.Item) -> tuple[dict[str, Any], agenda.Item]:

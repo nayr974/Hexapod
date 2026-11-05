@@ -119,9 +119,10 @@ def _loom_item(store, *, at: float, question: str = QUESTION) -> str:
     items = loom.agenda_items(store, now=at)
     assert len(items) == 1
     state = agenda.load(store)
-    agenda.add(state, items[0], now=at)
+    #: BRIEF 373: as a `topic` item -- one of origin loom is never a candidate.
+    agenda.add(state, dataclasses.replace(items[0], origin="topic"), now=at)
     agenda.save(store, state)
-    return items[0].ident()
+    return dataclasses.replace(items[0], origin="topic").ident()
 
 
 def _decision(store, ident: str, *, at: float, rung: int) -> dict[str, Any]:

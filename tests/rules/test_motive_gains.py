@@ -453,24 +453,24 @@ def test_a_stored_items_gain_is_SPENT_and_value_asked_is_not_how_you_tell(store)
     MUTATION: exempt on `value_asked is not None` and the first half reds; drop
     `self_priced` entirely and the second does.
     """
-    row = agenda_row(origin="reverie")
+    row = agenda_row(origin="topic")
     #: The premise, stated so the arm cannot be read as being about `Item`.
     item = agenda.from_row(row)
-    assert item is not None and item.value_asked == agenda.VALUE_BY_ORIGIN["reverie"]
+    assert item is not None and item.value_asked == agenda.VALUE_BY_ORIGIN["topic"]
     assert agenda.self_priced(item) is False
 
     base = agenda.to_candidate(row, now=BASE_WALL)
-    gained = agenda.to_candidate(row, now=BASE_WALL, gains={"reverie": 1.4})
+    gained = agenda.to_candidate(row, now=BASE_WALL, gains={"topic": 1.4})
     assert base is not None and gained is not None
-    assert base.value == pytest.approx(agenda.VALUE_BY_ORIGIN["reverie"])
+    assert base.value == pytest.approx(agenda.VALUE_BY_ORIGIN["topic"])
     assert gained.value == pytest.approx(base.value * 1.4)
     assert gained.gain == pytest.approx(1.4)
 
     #: The other half: a faculty that named its OWN price is not re-priced.
-    asked = agenda_row(origin="reverie", value_asked=11.0)
+    asked = agenda_row(origin="topic", value_asked=11.0)
     asked_item = agenda.from_row(asked)
     assert asked_item is not None and agenda.self_priced(asked_item) is True
-    unmoved = agenda.to_candidate(asked, now=BASE_WALL, gains={"reverie": 1.4})
+    unmoved = agenda.to_candidate(asked, now=BASE_WALL, gains={"topic": 1.4})
     assert unmoved is not None
     assert unmoved.value == pytest.approx(11.0)
     assert unmoved.gain == 1.0
@@ -482,9 +482,9 @@ def test_an_OBLIGATION_IS_30_UNDER_ANY_GAIN(store):
     `cooling_factor` states the same exemption in the same words. MUTATION: drop
     `item.obligation` from `motive_gain` and the 1.4 arm reads 42.0.
     """
-    row = agenda_row(origin="reverie", must_by=BASE_WALL + 600.0)
+    row = agenda_row(origin="topic", must_by=BASE_WALL + 600.0)
     for gain in (motive_gains.GAIN_MIN, 1.0, motive_gains.GAIN_MAX):
-        got = agenda.to_candidate(row, now=BASE_WALL, gains={"reverie": gain})
+        got = agenda.to_candidate(row, now=BASE_WALL, gains={"topic": gain})
         assert got is not None
         assert got.obligation is True
         assert got.value == pytest.approx(agenda.OBLIGATION_VALUE)
@@ -498,12 +498,12 @@ def test_THE_CANDIDATE_ROW_CARRIES_GAIN_BESIDE_VALUE(store):
     `from_row`; the second reds the round-trip arm, which is what a candidate
     held through an opening and flushed later goes through.
     """
-    row = agenda_row(origin="loom")
-    got = agenda.to_candidate(row, now=BASE_WALL, gains={"loom": 0.6})
+    row = agenda_row(origin="topic")
+    got = agenda.to_candidate(row, now=BASE_WALL, gains={"topic": 0.6})
     assert got is not None
     held = got.as_row()
     assert held["gain"] == pytest.approx(0.6)
-    assert held["value"] == pytest.approx(agenda.VALUE_BY_ORIGIN["loom"] * 0.6)
+    assert held["value"] == pytest.approx(agenda.VALUE_BY_ORIGIN["topic"] * 0.6)
     #: The two are SEPARATE fields: the value alone cannot say which it is.
     assert held["gain"] != held["value"]
     back = candidates.from_row(held)
@@ -527,24 +527,24 @@ def test_THE_KNOB_OFF_READS_1_POINT_0_EVERYWHERE_AND_THE_ROW_STILL_UPDATES(store
     arm reds.
     """
     off = {motive_gains.ENABLED_ENV: "0"}
-    drive_raises(store, origin="reverie", attentive=True,
+    drive_raises(store, origin="topic", attentive=True,
                  n=motive_gains.PER_ORIGIN_ROWS)
     #: THE WRITER STILL RUNS: the fold does not consult the knob at all.
     got = motive_gains.fold(store, now=BASE_WALL)
     assert got["folded"] == motive_gains.PER_ORIGIN_ROWS
-    assert motive_gains.published(store)["reverie"]["gain"] > 1.0
+    assert motive_gains.published(store)["topic"]["gain"] > 1.0
 
     #: THE READER READS NOTHING, so every gain is 1.0 and no candidate moves.
     assert motive_gains.enabled(off) is False
     assert motive_gains.read(store, env=off) == {}
-    assert motive_gains.gain_for(motive_gains.read(store, env=off), "reverie") == 1.0
-    row = agenda_row(origin="reverie")
+    assert motive_gains.gain_for(motive_gains.read(store, env=off), "topic") == 1.0
+    row = agenda_row(origin="topic")
     quiet = agenda.to_candidate(row, now=BASE_WALL,
                                gains=motive_gains.read(store, env=off))
     live = agenda.to_candidate(row, now=BASE_WALL,
                               gains=motive_gains.read(store, env={}))
     assert quiet is not None and live is not None
-    assert quiet.value == pytest.approx(agenda.VALUE_BY_ORIGIN["reverie"])
+    assert quiet.value == pytest.approx(agenda.VALUE_BY_ORIGIN["topic"])
     assert quiet.gain == 1.0
     assert live.value > quiet.value
 
@@ -625,16 +625,16 @@ def test_THE_TICK_READS_THE_ROW_ONCE_AND_PASSES_THE_GAINS_IN(store):
     """
     now = [1000.0]
     m, answerer, _hub, _relay = build(store, clock=lambda: now[0])
-    drive_raises(store, origin="reverie", attentive=True,
+    drive_raises(store, origin="topic", attentive=True,
                  n=motive_gains.PER_ORIGIN_ROWS)
     motive_gains.fold(store, now=BASE_WALL)
-    gain = motive_gains.published(store)["reverie"]["gain"]
+    gain = motive_gains.published(store)["topic"]["gain"]
     assert gain > 1.0
 
     #: The item goes in through the agenda's own writer, and the row it is read
     #: back out of is the row the tick reads.
     state = agenda.empty_state()
-    state["items"] = [agenda_row(origin="reverie")]
+    state["items"] = [agenda_row(origin="topic")]
     store.set("state", agenda.STATE, {"json": state}, writer="test")
 
     task = moment_mod.MomentTask(store, m, answerer=answerer,
@@ -643,4 +643,4 @@ def test_THE_TICK_READS_THE_ROW_ONCE_AND_PASSES_THE_GAINS_IN(store):
     assert len(got) == 1
     assert got[0].gain == pytest.approx(gain)
     assert got[0].value == pytest.approx(
-        agenda.VALUE_BY_ORIGIN["reverie"] * gain)
+        agenda.VALUE_BY_ORIGIN["topic"] * gain)

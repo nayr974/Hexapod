@@ -38,6 +38,7 @@ which is not what a knob is for.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -306,6 +307,23 @@ FAMILY_REOPENED = "reopened"
 #: fault, not a cut on the traffic (78 raises in 7 days, 38 keys).
 FAMILIES_CAP = 256
 
+#: BRIEF 373: THE RAW ORIGINS. Loom's and reverie's arms and the inner life's
+#: IDEA are topics with no work on them (369, decision 142); since 369 none of
+#: them raises anything from a single pass, but an item one of them wrote
+#: BEFORE 369 stayed in this state and was spent after it (three reverie items
+#: created 2026-11-04 12:11-13:31Z on a two-day shelf, raised 2026-11-05
+#: 21:31-21:57Z, ledger ids 4804028, 4807425, 4809130). An item of one of
+#: these origins is NEVER DUE, whatever its age; on first touch it is kept,
+#: marked `superseded: topic` with one lifecycle row, and its text joins its
+#: topic as 369 joins an arm. A `topic` item is origin `topic` and never raw.
+RAW_ORIGINS: tuple[str, ...] = ("loom", "reverie", "inner_life")
+SUPERSEDED_FIELD = "superseded"
+SUPERSEDED_TS_FIELD = "superseded_ts"
+SUPERSEDED_TOPIC_FIELD = "superseded_topic"
+SUPERSEDED_WORK_FIELD = "superseded_work"
+#: The topic state a supersede recorded when no live topic took its text.
+SUPERSEDED_NO_TOPIC = "no_topic"
+
 
 @dataclass(frozen=True)
 class Item:
@@ -531,7 +549,7 @@ def empty_state() -> dict[str, Any]:
             cooling.STATE_KEY: {}, cooling.PENDING_KEY: [], FAMILIES_KEY: {}}
 
 
-def load(store: Any) -> dict[str, Any]:
+def load(store: Any, *, now: float | None = None) -> dict[str, Any]:
     row = read_state(store, STATE)
     if isinstance(row, Mapping) and row.get("items") is not None:
         state = dict(row)
@@ -546,8 +564,100 @@ def load(store: Any) -> dict[str, Any]:
         #: empty one and its items are keyed on first touch.
         state.setdefault(FAMILIES_KEY, {})
         state["version"] = STATE_VERSION
+        #: BRIEF 373: FIRST TOUCH OF EXISTING STATE. A raw item still on the
+        #: list -- written before 369, or offered since by any path -- is
+        #: superseded here, once, and the state is saved so no later load
+        #: marks or logs it again. Nothing is deleted.
+        if any(_unsuperseded_raw(r) for r in state.get("items") or ()):
+            if supersede_raw(store, state, now=time.time() if now is None else now):
+                save(store, state)
         return state
     return empty_state()
+
+
+def is_raw(row: Mapping[str, Any] | Item | None) -> bool:
+    """BRIEF 373: is this an item of a raw origin (and so not a `topic` item)?"""
+    if row is None:
+        return False
+    origin = row.origin if isinstance(row, Item) else row.get("origin")
+    return str(origin or "") in RAW_ORIGINS
+
+
+def _unsuperseded_raw(row: Any) -> bool:
+    return isinstance(row, Mapping) and is_raw(row) and not row.get(SUPERSEDED_FIELD)
+
+
+def _supersede_text(store: Any, row: Mapping[str, Any]) -> tuple[str, list[str]]:
+    """The item's curiosity key (or "") and the texts its join is tried with.
+
+    A loom or reverie item's subject is a slug of its arm's key; the arm's
+    WORDS are its curiosity row's question, so that is the text joined -- and
+    joined to the topic that holds it, which is a re-derivation unless the arm
+    was merged into a topic that did not already hold it. An IDEA's item has
+    no key and its subject is the idea's own line.
+    """
+    key = str(row.get("store_key") or "")
+    texts = []
+    if key.startswith("curiosity."):
+        from . import residents
+
+        arm = residents._raw(store, key) or {}
+        question = str(arm.get("question") or arm.get("text") or "").strip()
+        if question:
+            texts.append(question)
+    else:
+        key = ""
+    subject = str(row.get("subject") or "").strip()
+    if subject and not texts:
+        texts.append(subject)
+    return key, texts
+
+
+def supersede_raw(store: Any, state: dict[str, Any], *, now: float) -> int:
+    """BRIEF 373: mark every unsuperseded raw item `superseded: topic`. NONE DELETED.
+
+    Each one's text joins its topic as 369 joins an arm (`topics.note_work`
+    with `joined=True` on its own curiosity key, else `topics.join` on its
+    subject): work only if it adds something the topic did not hold, else
+    `rederived`. ONE `agenda.superseded` lifecycle row per item. Returns how
+    many it marked.
+    """
+    rows = [dict(r) for r in (state.get("items") or ())]
+    marked = 0
+    for row in rows:
+        if not _unsuperseded_raw(row):
+            continue
+        ident = str(row.get("id") or "")
+        origin = str(row.get("origin") or "")
+        topic, work = "", SUPERSEDED_NO_TOPIC
+        try:
+            from . import topics
+
+            key, texts = _supersede_text(store, row)
+            pass_id = f"{EVENT_SUPERSEDED}:{ref_for(ident)}"
+            if key and texts:
+                got = topics.note_work(store, key, texts[0], kind=topics.KIND_REFLECTION,
+                                       now=now, pass_id=pass_id, writer=origin,
+                                       joined=True)
+                if got is not None:
+                    topic, work = topics.follow(store, key), got
+            if not topic and texts:
+                joined = topics.join(store, texts, now=now, writer=origin,
+                                     pass_id=pass_id)
+                if joined is not None:
+                    topic, work = str(joined["topic"]), str(joined["work"])
+        except Exception:  # noqa: BLE001 - the join never keeps an item due
+            log.warning("agenda: a superseded item's text did not join", exc_info=True)
+        row[SUPERSEDED_FIELD] = TOPIC_ORIGIN
+        row[SUPERSEDED_TS_FIELD] = round(float(now), 3)
+        row[SUPERSEDED_TOPIC_FIELD] = str(topic)[:STORE_KEY_CHARS]
+        row[SUPERSEDED_WORK_FIELD] = str(work)
+        log_lifecycle(store, EVENT_SUPERSEDED, ident=ident, origin=origin, now=now,
+                      topic=topic)
+        marked += 1
+    if marked:
+        state["items"] = rows
+    return marked
 
 
 def save(store: Any, state: Mapping[str, Any]) -> bool:
@@ -569,6 +679,11 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
     for index, existing in enumerate(rows):
         if existing.get("id") == row["id"]:
             row["created_ts"] = as_float(existing.get("created_ts"), row["created_ts"])
+            #: BRIEF 373: an upsert never un-supersedes a raw item.
+            for name in (SUPERSEDED_FIELD, SUPERSEDED_TS_FIELD,
+                         SUPERSEDED_TOPIC_FIELD, SUPERSEDED_WORK_FIELD):
+                if name in existing:
+                    row[name] = existing[name]
             rows[index] = row
             break
     else:
@@ -814,6 +929,10 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     """
     out: list[tuple[float, dict[str, Any]]] = []
     for row in state.get("items") or ():
+        #: BRIEF 373: A RAW ITEM IS NEVER DUE, superseded or not, whatever its
+        #: age -- only a worked `topic` item brings a curiosity up.
+        if is_raw(row):
+            continue
         item = from_row(row)
         created = as_float(row.get("created_ts"))
         if item is None or not created or now - created >= item.shelf:
@@ -915,7 +1034,8 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     """
     item = from_row(row)
     created = as_float(row.get("created_ts"))
-    if item is None or not created:
+    #: BRIEF 373: the second reader refuses a raw item as `due` does.
+    if item is None or not created or is_raw(item):
         return None
     remaining = created + item.shelf - now
     if remaining <= 0.0:
@@ -1281,14 +1401,14 @@ def _log_family(store: Any, event: str, family: str, row: Mapping[str, Any], *,
 
 
 #: `/health.mind.agenda`'s keys, in one place, so the reader and its test agree.
-HEALTH_KEYS = ("items", "families")
+HEALTH_KEYS = ("items", "families", "superseded")
 FAMILY_HEALTH_FIELDS = ("family", "state", "step", "until")
 
 
 def health(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
     """`/health.mind.agenda`: the item count and every family held down NOW,
     with its state, step and next-eligible time. One state read; no scan."""
-    state = load(store)
+    state = load(store, now=now)
     families = []
     for family, fam in sorted(_families(state).items(),
                               key=lambda kv: as_float((kv[1] or {}).get("until"))):
@@ -1298,7 +1418,10 @@ def health(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
         until = as_float(fam.get("until"))
         families.append({"family": family, "state": why, "step": as_int(fam.get("step")),
                          "until": iso(until) if until > float(now) else None})
-    return {"items": count(state), "families": families}
+    #: BRIEF 373 (3): the raw items kept in state and marked superseded.
+    superseded = sum(1 for r in state.get("items") or ()
+                     if isinstance(r, Mapping) and r.get(SUPERSEDED_FIELD))
+    return {"items": count(state), "families": families, "superseded": superseded}
 
 
 def raised_recently(store: Any, *, now: float,
@@ -1380,6 +1503,8 @@ EVENT_EXPIRED = "agenda.expired"
 EVENT_STEPPED = "agenda.family_cooled"
 EVENT_TAKEN_UP = "agenda.taken_up"
 EVENT_REOPENED = "agenda.reopened"
+#: BRIEF 373: a raw item kept in state and marked superseded by its topic.
+EVENT_SUPERSEDED = "agenda.superseded"
 
 
 def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
@@ -1442,7 +1567,7 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     collection with a stub that cannot be mistaken for a faculty's real answer.
     `brain`'s mind loop is what hands it the real five.
     """
-    state = load(store)
+    state = load(store, now=now)
     #: **TASK 310 step 3: THE RESPONSE WATCHER RUNS HERE, FIRST.**
     #:
     #: Before the sweep, because a check settles against the item that was
@@ -1493,6 +1618,7 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                       origin=origins.get(str(ident), ""), now=now)
     added = 0
     failed = 0
+    refused = 0
     for writer in writers:
         items_for = getattr(writer, "agenda_items", None)
         if items_for is None:
@@ -1503,6 +1629,12 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
             failed += 1
             continue
         for item in offered:
+            #: BRIEF 373: A RAW ORIGIN IS NOT A WRITER. An Item of origin loom,
+            #: reverie or inner_life offered here is refused, and a writer that
+            #: reopens 369's closed path is logged once per collect below.
+            if isinstance(item, Item) and is_raw(item):
+                refused += 1
+                continue
             if isinstance(item, Item):
                 ident = item.ident()
                 add(state, item, now=now)
@@ -1514,6 +1646,8 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                                   best_moment=str(item.best_moment or ""),
                                   shelf_s=item.shelf, now=now,
                                   topic=topic_of(item))
+    if refused:
+        log.warning("agenda: %d raw-origin item(s) refused from a writer", refused)
     #: BRIEF 368: first touch keys every new or pre-368 row, and the items a
     #: family holds down are logged once per family per day.
     stamp_families(store, state)
@@ -1551,7 +1685,10 @@ def offer(store: Any, item: Item, *, now: float) -> tuple[str | None, bool]:
     an item already on the agenda -- whose lifecycle row is NOT written again,
     `collect`'s own rule ("created means created and not re-offered").
     """
-    state = load(store)
+    #: BRIEF 373: the out-of-`collect` writer refuses a raw origin too.
+    if is_raw(item):
+        return None, False
+    state = load(store, now=now)
     before = {str(row.get("id")) for row in (state.get("items") or ())}
     add(state, item, now=now)
     stamp_families(store, state)
@@ -1574,6 +1711,11 @@ __all__ = [
     "COOL_STEPS_DAYS",
     "FAMILIES_KEY",
     "FAMILY_FIELD",
+    "EVENT_SUPERSEDED",
+    "RAW_ORIGINS",
+    "SUPERSEDED_FIELD",
+    "is_raw",
+    "supersede_raw",
     "TAKEN_UP_DAYS",
     "family_blocked",
     "family_for",

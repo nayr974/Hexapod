@@ -339,9 +339,9 @@ def test_DUE_applies_the_four_refusals_and_an_OBLIGATION_skips_the_SAME_DAY_one(
     state = agenda.empty_state()
     agenda.add(state, item(subject="arrival only", origin="ritual",
                            best_moment=agenda.MOMENT_ARRIVAL), now=BASE)
-    agenda.add(state, item(subject="about sam", origin="loom", target="id:Sam",
+    agenda.add(state, item(subject="about sam", origin="topic", target="id:Sam",
                            best_moment=agenda.MOMENT_ANY), now=BASE)
-    agenda.add(state, item(subject="anytime", origin="loom"), now=BASE)
+    agenda.add(state, item(subject="anytime", origin="topic"), now=BASE)
     agenda.add(state, item(subject="promised", origin="intention",
                            must_by=BASE + DAY), now=BASE)
     kwargs = dict(now=BASE, present=["id:Ryan"], tz=TZ)
@@ -350,13 +350,13 @@ def test_DUE_applies_the_four_refusals_and_an_OBLIGATION_skips_the_SAME_DAY_one(
     ready = [r["subject"] for r in agenda.due(state, moment=agenda.MOMENT_ATTENTIVE,
                                               **kwargs)]
     assert ready == ["promised", "anytime"], ready
-    #: Value order, obligation first at 30 against loom's 5.
+    #: Value order, obligation first at 30 against a topic's 5.
     assert agenda.due(state, moment=agenda.MOMENT_ATTENTIVE,
                       **kwargs)[0]["must_by"] is not None
 
     #: Raised today: the plain item goes, the OBLIGATION stays -- a promise
     #: re-offered is not nagging, it is the promise.
-    agenda.mark_raised(state, "loom:-:anytime", now=BASE, tz=TZ)
+    agenda.mark_raised(state, "topic:-:anytime", now=BASE, tz=TZ)
     agenda.mark_raised(state, "intention:-:promised", now=BASE, tz=TZ)
     ready = [r["subject"] for r in agenda.due(state, moment=agenda.MOMENT_ATTENTIVE,
                                               **kwargs)]
@@ -371,7 +371,7 @@ def test_DUE_applies_the_four_refusals_and_an_OBLIGATION_skips_the_SAME_DAY_one(
 
 def test_DUE_never_offers_an_EXPIRED_item_even_at_the_right_moment():
     state = agenda.empty_state()
-    stale = item(subject="stale", origin="loom")
+    stale = item(subject="stale", origin="topic")
     agenda.add(state, stale, now=BASE)
     assert agenda.due(state, now=BASE + stale.shelf, moment=agenda.MOMENT_ATTENTIVE,
                       present=["id:Ryan"], tz=TZ) == []
@@ -430,7 +430,7 @@ def test_TO_CANDIDATE_carries_the_SUBJECT_AND_ORIGIN_AS_THEIR_OWN_KEYS():
 
 def test_TO_CANDIDATE_gives_an_item_near_its_end_only_what_is_LEFT():
     state = agenda.empty_state()
-    x = item(subject="x", origin="loom")
+    x = item(subject="x", origin="topic")
     agenda.add(state, x, now=BASE)
     row = state["items"][0]
     #: 120 s before its own shelf life ends, read off the item rather than
@@ -467,7 +467,7 @@ class _Writer:
 
 
 def test_COLLECT_asks_every_writer_sweeps_and_writes_ONE_ledger_row(store):
-    good = _Writer([item(subject="a", origin="loom"), item(subject="b", origin="reverie")])
+    good = _Writer([item(subject="a", origin="topic"), item(subject="b", origin="becoming")])
     row = agenda.collect(store, now=BASE, writers=[good])
     assert good.calls == 1
     #: TASK 310: `cooled`, `answered` and `pending` are the response watcher's
@@ -485,7 +485,7 @@ def test_ONE_FACULTY_RAISING_never_stops_the_agenda(store):
     and forgotten -- a swallowed exception nobody counts is the fault that hid the
     tzinfo defect for three days (CLAUDE.md, the swallow rows)."""
     bad = _Writer([], raises=True)
-    good = _Writer([item(subject="a", origin="loom")])
+    good = _Writer([item(subject="a", origin="topic")])
     row = agenda.collect(store, now=BASE, writers=[bad, good])
     assert row["writers_failed"] == 1 and row["added"] == 1
     assert agenda.count(agenda.load(store)) == 1
@@ -501,7 +501,7 @@ def test_the_agendas_LEDGER_ROWS_go_under_the_social_source_and_carry_no_words(s
     0018's header already admits this source for "3.2 to 3.9", and the agenda is
     3.5 -- a twenty-seventh source would be a full `ledger` rebuild to say the same
     thing."""
-    agenda.collect(store, now=BASE, writers=[_Writer([item(subject="a", origin="loom")])])
+    agenda.collect(store, now=BASE, writers=[_Writer([item(subject="a", origin="topic")])])
     found = store.query("ledger", where={"source": "social"}, order="id desc", limit=5)
     assert found, "the collect wrote no row"
     payload = found[0].get("json") or {}
@@ -849,9 +849,11 @@ def test_EVERY_WRITER_takes_the_SAME_SIGNATURE_so_collect_can_call_it(store):
     #: config, not history (s5's port note). So a fresh robot has a morning
     #: greeting and a welcome-back on its agenda from the first collect, which is
     #: the intended behaviour and is asserted here rather than discovered later.
-    assert row["added"] == 4, row
+    #: BRIEF 373: AND THREE, NOT FOUR -- loom's builder still offers its arm
+    #: and `collect` REFUSES it: a raw origin is not a writer.
+    assert row["added"] == 3, row
     origins = {r["origin"] for r in agenda.load(store)["items"]}
-    assert origins == {"intention", "loom", "ritual"}
+    assert origins == {"intention", "ritual"}
     seeded = {r["subject"] for r in agenda.load(store)["items"]
               if r["origin"] == "ritual"}
     #: SLUGGED, because `as_row` slugs the subject and `slug` turns a hyphen into a
@@ -907,12 +909,12 @@ def test_AN_ITEMS_CREATE_AND_EXPIRY_EACH_WRITE_ONE_ROW(store):
     could be shown to have fired and never shown to have MATTERED. 195's
     fault, at the agenda.
     """
-    it = item(subject=SUBJECT, origin="inner_life", best_moment="any",
+    it = item(subject=SUBJECT, origin="relief", best_moment="any",
               shelf_life_s=3600.0)
     agenda.collect(store, now=BASE, writers=[_OneItem(it)])
     rows = _lifecycle(store)
     assert [r["event"] for r in rows] == ["agenda.created"], rows
-    assert rows[0]["origin"] == "inner_life"
+    assert rows[0]["origin"] == "relief"
     assert rows[0]["best_moment"] == "any"
     assert rows[0]["shelf_life_s"] == 3600.0
 
@@ -939,7 +941,7 @@ def test_THE_ROWS_CARRY_A_REF_AND_NEVER_THE_SUBJECT(store):
     """
     import json as _json
 
-    it = item(subject=SUBJECT, origin="inner_life", best_moment="any",
+    it = item(subject=SUBJECT, origin="relief", best_moment="any",
               shelf_life_s=3600.0)
     agenda.collect(store, now=BASE, writers=[_OneItem(it)])
     agenda.collect(store, now=BASE + 7200.0, writers=[])
@@ -961,7 +963,7 @@ def test_THE_REF_IS_THE_SAME_SPELLER_THE_SOCIAL_ROW_USES(store):
     `candidates.ref_for` has carried the social row's `agenda_ref` since
     2026-10-13 -- so a reader can join these rows to that one.
     """
-    it = item(subject=SUBJECT, origin="inner_life")
+    it = item(subject=SUBJECT, origin="relief")
     agenda.collect(store, now=BASE, writers=[_OneItem(it)])
     row = _lifecycle(store)[0]
     assert row["agenda_ref"] == cand.ref_for(it.ident())

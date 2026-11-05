@@ -435,6 +435,14 @@ def test_THE_WRITER_IS_IN_THE_LOOPS_TUPLE_AT_ITS_OWN_POSITION():
     assert len(names) == 6, names
     #: AND THIS FACULTY IS IN IT, by name, which is the claim the arm is about.
     assert "expectation" in names
+    #: BRIEF 373: AND NO RAW ORIGIN IS A WRITER. Loom, reverie and the inner
+    #: life raise nothing from one pass (369); a module of a raw origin in the
+    #: tuple, or a writer in it that offers a raw-origin item, reopens the path
+    #: that left three reverie items to be spent after 369 went live.
+    from mind import agenda
+
+    assert not set(names) & set(agenda.RAW_ORIGINS), names
+    assert "inner_life" not in source.split("writers: tuple[Any, ...] = (")[1].split(")")[0]
 
 
 # ------------------------------------------- step 3: never speech directly

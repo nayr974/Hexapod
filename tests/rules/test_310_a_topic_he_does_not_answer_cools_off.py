@@ -90,8 +90,11 @@ def arm(store, question: str, *, arm_id: str, at: float = AT) -> str:
 
 
 def loom_item(question: str, *, key: str = "curiosity.loom-1") -> agenda.Item:
-    """The item `loom.agenda_items` would build for an arm holding `question`."""
-    return agenda.Item(subject=key, origin="loom", best_moment=agenda.MOMENT_ANY,
+    """The item `loom.agenda_items` would build for an arm holding `question`.
+
+    BRIEF 373: ORIGIN `topic`, the keyed curiosity item's shape since 369 --
+    an item of origin loom is never due and never a candidate."""
+    return agenda.Item(subject=key, origin="topic", best_moment=agenda.MOMENT_ANY,
                        why="loom", store_key=key,
                        topic_key=cooling.topic_key(question))
 

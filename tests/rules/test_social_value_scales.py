@@ -141,9 +141,10 @@ VALUE_ALONE_UNREACHABLE: set[str] = set()
 #: 7.0 a TARGETED topic with its person present (gain 0.25, act_p 8.75) would
 #: clear rung 4's 8.0 on value alone, as a ritual does; an untargeted one
 #: (gain 0, every topic whose row names no person) still needs pressure.
+#: **BRIEF 373: `agenda:inner_life`, `agenda:loom` AND `agenda:reverie` LEAVE**:
+#: an item of a raw origin is never a candidate, so it bids at no rung.
 NEEDS_PRESSURE = {"agenda:becoming", "agenda:deliberation", "agenda:expectation",
-                  "agenda:goal", "agenda:inner_life", "agenda:loom",
-                  "agenda:relief", "agenda:reverie", "agenda:topic"}
+                  "agenda:goal", "agenda:relief", "agenda:topic"}
 
 
 
@@ -205,6 +206,13 @@ def _rows(store) -> list[tuple[str, int, float, float, str]]:
     for origin in sorted(agenda.VALUE_BY_ORIGIN):
         item = agenda.Item(subject="a thing", origin=origin)
         c = agenda.to_candidate(item.as_row(now=BASE_WALL), now=BASE_WALL)
+        #: BRIEF 373: A RAW ORIGIN NEVER CROSSES. Loom, reverie and the inner
+        #: life keep their table prices (an item of theirs may still sit in
+        #: state, superseded) but no candidate is ever built from one, so they
+        #: are not sources this table prices.
+        if origin in agenda.RAW_ORIGINS:
+            assert c is None, origin
+            continue
         assert c is not None
         out.append((f"agenda:{origin}", c.lowest_rung, c.value, c.value,
                     "by origin (design section 7: 4-12)"))
