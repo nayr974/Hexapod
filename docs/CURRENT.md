@@ -107,6 +107,17 @@ satisfaction is above the floor, a piece to 600 chars whole, longer by id throug
 recall_memory's `made` kind. 354's one-shot arms were rewritten by necessity. FINDING: a
 research goal's steps are thinking, not the web reading pass (brief 372). UNPROVEN LIVE:
 whether the plans are sane and how long a goal takes.
+AND (2026-11-05 21:28Z): 368 LANDED 2f74e032 (LIGHT, 11949 passed) and THE BRAIN runs live tree 2f74e032
+since the 21:26:46Z restart (gate OPEN, rc 0), child 336569, MUSIC=1, second pass parakeet-tdt,
+first minute W5 E1 all known. 368 as built: the family is 369's topic key (followed through
+`merged_into`), once-per-day per family; spoken and not answered cools 1, 2, 4, 8, 14 days;
+taken up 14 days unless a new piece of work re-opens it; take-up is 355's spoken take-up and
+310's reply check (never spoken, or silence, is not a take-up); intention, relief,
+deliberation and make/remember goal offers keep per-item identity, must-by exempt;
+`/health.mind.agenda` lists families held down; loom, reverie and inner_life are SHOWN the
+families they raised in the last 14 days, taken up or not. CHANGED FIGURE: with routing text
+no longer content, all 15 Atlas Sound joins are rederived with 0 work, so it gets no item
+until it is actually worked.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -509,7 +520,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 368 (cooling on the topic) -> 371 (the engine's log, one engine restart) -> 372 (a research goal reads) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 371 (the engine's log, one engine restart) -> 372 (a research goal reads) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -530,13 +541,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 368 (RUNNING, launched from 070c604f), then 371, 372, ahead of everything below. 368:
-   cooling 1, 2, 4, 8, 14 days keyed on 369's topic key, routing text is not content; TRAP
-   passed by gx10-2: "taken up" needs the item SPOKEN and answered, a want-less glance followed
-   by a voice turn does not count. 371 (decision 145): the engine's log is bounded
-   (`live_plan.py` gains max-size 100m, max-file 5; ONE engine recreate, the timer armed
-   before the stop; 365's record is written). 372: a research goal reads (its reading steps
-   run the existing web reading pass; the conclusion carries its sources).
+0. 371 (RUNNING, decision 145), then 372, ahead of everything below. 371: the engine's log is
+   bounded; SPLIT by gx10-2: an agent lands the log options in `live_plan.py` (max-size 100m,
+   max-file 5, pinned on the rendered plan, an operator note); gx10-2 itself then does ONE
+   engine recreate over the route, the timer armed before the stop, and reads back the
+   LogConfig, verification `source: log` and 365's kept record. 372: a research goal reads
+   (its reading steps run the existing web reading pass; the conclusion carries its sources).
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask

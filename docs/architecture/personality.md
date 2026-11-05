@@ -325,7 +325,9 @@ other systems, where the robot can refine and reflect on a topic"; 369). The del
 for a known person who is present or arriving, with no conversation open and nothing
 due for them, the mind asks itself what, if anything, it wants to say to them, and
 writes nothing or one item; it only writes (364). An item raised and not taken up is
-not raised again that day.
+not raised again that day, and its topic, however it is next worded and whichever
+faculty words it, stays down for a day, then two, four, eight, up to fourteen; a
+topic he took up rests fourteen days unless new work re-opens it (368).
 
 **3.5 The moment (L3).** On an opening the gate decides, deterministically:
 
