@@ -471,7 +471,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the evening read of 2026-11-05 and its row moves; the 11-06 nightly read; then briefs from his reports. THE PLANNING
+party once 347 is done. Order: 367 (a bid knows its cause) -> 368 (a subject stays down) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -492,8 +492,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. THE READ on his report of 2026-11-05 16:45Z (repeated topics, the soul file, curiosities at the top,
-   bids that know no reason; Open on Ryan); briefs from it go ahead of everything below.
+0. 367 then 368, ahead of everything below (his report and decision 141, the read in Open on
+   Ryan): 367, a bid knows what caused it and an empty bid is rarer (the cause carried to the
+   act row, `last_bid` and the `Just now:` line; a curiosity acted on habituates; a run of
+   want-less acts to one person costs more). 368, a subject not taken up stays down (cooling
+   keyed on the subject family across wordings and writers; 1, 2, 4, 8, 14 days).
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
@@ -531,6 +534,13 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
+- THE READ ON HIS REPORT (2026-11-05 16:56Z, gx10-2, read-only): THE SOUL FILE IS NOT THE CAUSE: the live
+  file is his own console edit of 2026-10-24 (19 lines, one names a subject, "learn what
+  background music actually does"); no model writes it; the tree copy it shadows names five
+  topics. REPEATS: cooling keys on wording and recovers in 24 h (brief 368). CURIOSITIES: the
+  top turns over and decays (5-day half-life), but being acted on never lowers one (in 367).
+  BIDS: 17.2 an hour with him present, 16.0 with nothing behind them; the cause is known in
+  code and dropped before the record (brief 367, decision 141).
 - HIS WORD 2026-11-05 16:50Z (decision 141): "I'd like less bids with nothing to tell me then, and when a bid comes the robot should know that it had nothing to tell me but maybe the pressure that caused the bid"
   The brief follows the read: fewer want-less bids; every bid records its cause (the pressure
   by name when there is no topic) and the next turn is told it.
