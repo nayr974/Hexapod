@@ -69,6 +69,14 @@ line from earlier tool results and moves it to the latest; the strip changes byt
 the cached prefix (at most one 1,600-token block prefilled again). EVERY AUDIT ROW IS NOW BUILT;
 what is left is live proof: rows 2.5, 3.2 (361, 363), 3.3 (357), 3.4 and 4.1 (364), 3.6 (355,
 360), 9 (360, 366) are BUILT-OFF until a read or his word shows them.
+AND (2026-11-05 17:41Z): 367 LANDED da7a74ef (LIGHT, 11911 passed, 14 new arms) and THE BRAIN runs live
+tree da7a74ef since the 17:39:17Z restart (gate OPEN, rc 0), child 66501, MUSIC=1, second pass
+parakeet-tdt, first minute W4 E1 all known. 367 as built (decision 141): `curiosity.candidates`
+gives `meta.store_key`; `perform` passes the candidate's own why, the cause and the opening;
+`empty_bid.py` adds a `Gate.decide` term per named person, null and anon acts counted against
+the ROOM; habituation sits inside `effective_salience`; agenda Items link to their curiosity
+by `Item.store_key`; the cause is on `/health.social.last_bid_cause` (355 pins `last_bid` to
+five fields). FOR HIS EAR: fewer empty glances, and "what do you want?" answered truly.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -471,7 +479,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 367 (a bid knows its cause) -> 369 (a topic is worked on first) -> 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 369 (a topic is worked on first) -> 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -492,8 +500,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 367 (RUNNING), then 369, 370, 368, ahead of everything below. 367 (decision 141): a bid
-   knows what caused it and an empty bid is rarer. 369 (decision 142): a topic is worked on
+0. 369 (RUNNING, launched from da7a74ef, read-only store access to reproduce the detail
+   fault; its DONE reports the 0.6 join's scores on the live Samsung and Atlas Sound rows and
+   estimates the TRANSITION: every arm starts at 0 work, so fewer topics are raised at
+   first), then 370, 368, ahead of everything below. 369 (decision 142): a topic is worked on
    before it is brought up (the read: loom and reverie turn every arm into an agenda item in
    one pass, VALUE_BY_ORIGIN has no term for work, 13 of 13 detail writes dropped as
    `detail_no_such_curiosity`, 0 of 74 raised items worked on twice; build: the curiosity row

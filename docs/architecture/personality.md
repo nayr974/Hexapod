@@ -310,7 +310,12 @@ opening. **The agenda is the one list** of things the robot means to bring up,
 and the only path from wanting to speech: the nightly faculties, intentions,
 rituals, the inner life, **expectation** (2.4's ripened deviations and fresh
 surprise, the sixth writer), own activities and deliberation all write to it,
-and the moment is the one thing that spends it. The deliberation is asked directly:
+and the moment is the one thing that spends it. Every act carries what caused it, the
+thing that drew it or the drive by name, and the turn that follows a wordless act is
+told so, including that there was nothing to say; a curiosity just acted on counts for
+less for a day, and a run of empty bids to one person makes the next cost more (Ryan,
+2026-11-05, decision 141: "when a bid comes the robot should know that it had nothing
+to tell me but maybe the pressure that caused the bid"; 367). The deliberation is asked directly:
 for a known person who is present or arriving, with no conversation open and nothing
 due for them, the mind asks itself what, if anything, it wants to say to them, and
 writes nothing or one item; it only writes (364). An item raised and not taken up is
