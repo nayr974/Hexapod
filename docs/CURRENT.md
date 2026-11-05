@@ -118,6 +118,18 @@ deliberation and make/remember goal offers keep per-item identity, must-by exemp
 families they raised in the last 14 days, taken up or not. CHANGED FIGURE: with routing text
 no longer content, all 15 Atlas Sound joins are rederived with 0 work, so it gets no item
 until it is actually worked.
+AND (2026-11-05 22:18Z): 371 DONE, all three parts (decision 145). 159ed6e6 on origin (LIGHT, 11954
+passed, 5 new tests, the rest of the plan pinned byte-equal); gx10-1's live tree pulled to it,
+the brain child 336569 NOT restarted (still running 2f74e032's code). ONE ENGINE RECREATE by
+gx10-2 over the route, record `~/bench-archive/model-performance-d9d10/371-20261105T220539Z`:
+image sha256:d464f3b466fa unchanged, Cmd identical, restore timer armed before the stop and
+disarmed after; OUTAGE 22:06:31Z to 22:16:48Z, about 617 s, nearly all model load. THE ENGINE
+is container f40fa3b838a5, started 22:06:57Z, LogConfig json-file max-size 100m max-file 5,
+unless-stopped; the old one kept as `qwen38-flash-rollback-5d9efa00382d`, nothing deleted.
+`/health` engine verification at 22:17:14Z: verified, source `log`, kept record written
+(365), warnings none, no brain restart needed. FINDING: `hexapod-memwatch-qwen38-flash` was
+NOT LOADED before the cutover, so the old engine ran without its memory watchdog; it is
+active again. The first-minute WARNING check waits for the next brain restart (372's).
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -520,7 +532,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 371 (the engine's log, one engine restart) -> 372 (a research goal reads) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 372 (a research goal reads) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -541,12 +553,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 371 (RUNNING, decision 145), then 372, ahead of everything below. 371: the engine's log is
-   bounded; SPLIT by gx10-2: an agent lands the log options in `live_plan.py` (max-size 100m,
-   max-file 5, pinned on the rendered plan, an operator note); gx10-2 itself then does ONE
-   engine recreate over the route, the timer armed before the stop, and reads back the
-   LogConfig, verification `source: log` and 365's kept record. 372: a research goal reads
-   (its reading steps run the existing web reading pass; the conclusion carries its sources).
+0. 372 (RUNNING, launched from 159ed6e6), ahead of everything below: a research goal reads
+   (its reading steps run the existing web reading pass; the conclusion carries its sources;
+   gx10-2's line to the agent: web text is fenced data in the concluding prompt and in
+   `mind.made`, and the Self block carries only the conclusion and the source).
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
