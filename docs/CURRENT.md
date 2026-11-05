@@ -471,7 +471,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 367 (a bid knows its cause) -> 368 (a subject stays down) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 367 (a bid knows its cause) -> 369 (a topic is worked on first) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -492,11 +492,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 367 then 368, ahead of everything below (his report and decision 141, the read in Open on
-   Ryan): 367, a bid knows what caused it and an empty bid is rarer (the cause carried to the
-   act row, `last_bid` and the `Just now:` line; a curiosity acted on habituates; a run of
-   want-less acts to one person costs more). 368, a subject not taken up stays down (cooling
-   keyed on the subject family across wordings and writers; 1, 2, 4, 8, 14 days).
+0. 367 (RUNNING), then 369, then 368, ahead of everything below. 367 (decision 141): a bid
+   knows what caused it and an empty bid is rarer. 369 (decision 142): a topic is worked on
+   before it is brought up (the read: loom and reverie turn every arm into an agenda item in
+   one pass, VALUE_BY_ORIGIN has no term for work, 13 of 13 detail writes dropped as
+   `detail_no_such_curiosity`, 0 of 74 raised items worked on twice; build: the curiosity row
+   is the topic, passes join it, nothing raised raw, raisable after two pieces of work at
+   value 3 + 1 per piece capped 7, the mull works the under-bar topics). 368 WAITS for 369:
+   cooling 1, 2, 4, 8, 14 days keyed on 369's topic key.
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask

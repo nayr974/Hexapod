@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 142. A topic is worked on before it is brought up (his own session, 2026-11-05 17:11Z)
+
+**What.** Told that the repeated topics come from loom, reverie and the inner life writing straight to the list of things to bring up, he asked how a topic graduates to speech. **His words:** "but how do those graduate to the robot's choosing to speak? My thought is these topics should flow through the curiosity or other systems, where the robot can refine and reflect on a topic, but instead it seems like these are all coming from random other context? Or at least the robot is not pushed towards the refined topics?" **Effect:** read by gx10-2 (single-pass items, no route for refinement, the one refinement write broken live, 0 of 74 raised items worked on more than once); brief 369: the curiosity row is the topic, reflective passes add work to it and raise nothing raw, a topic is raisable after two pieces of work and valued by its work, and the mull is pushed to work the topics under the bar; 368 (cooling) waits and is keyed on the topic.
+
 ### 141. Fewer bids with nothing behind them, and a bid knows its own cause (his own session, 2026-11-05 16:50Z)
 
 **What.** He reported that asking the robot what it wants after a bid never gets a reason or a topic. He was told that on 2026-11-01 only 9 of 66 delivered bids carried a want. **His words:** "I'd like less bids with nothing to tell me then, and when a bid comes the robot should know that it had nothing to tell me but maybe the pressure that caused the bid" **Effect:** two parts for the brief that follows gx10-2's read: (1) a bid with no want behind it happens less often; (2) every bid records what caused it, the pressure by name when there is no topic, and a turn that follows it is told so, so "what do you want?" gets the true answer, including "nothing in particular, I was restless".
