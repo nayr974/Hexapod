@@ -120,6 +120,12 @@ class BootProbes:
         self.gave_up: dict[str, str] = {}
         self.attempts: dict[str, int] = {}
         self.errors = 0
+        #: 365. Probe -> the engine key `(Id, StartedAt)` a SETTLED give-up
+        #: was reached on. While it stands, one `docker inspect` per period
+        #: (no log read, no WARNING) asks whether the engine has restarted;
+        #: a different key re-arms the probe, so a fresh boot that later
+        #: appears in the log still lands.
+        self._settled_on: dict[str, tuple[Any, Any]] = {}
 
     # -- what is outstanding ----------------------------------------------
 
@@ -140,6 +146,62 @@ class BootProbes:
         if verdict.get("status") in ("unavailable", "pending"):
             out.append(ENGINE_BOOT)
         return tuple(out)
+
+    # -- 365: settled, in flight, re-armed --------------------------------
+
+    def _verdict(self) -> dict[str, Any]:
+        return getattr(self.brain, "engine_verification", None) or {}
+
+    def _settled(self, probe: str) -> bool:
+        """365. The reader said no later read of THIS engine can succeed: the
+        boot window closed before the read, the log does not hold the boot
+        and no kept record matches the running key. 30 attempts every 120 s
+        cannot change that, so the probe stops at once."""
+        if probe != ENGINE_BOOT:
+            return False
+        v = self._verdict()
+        return v.get("status") == "unavailable" and v.get("retryable") is False
+
+    def _in_flight(self, probe: str) -> bool:
+        """365. The startup verification is still running: a second read
+        beside it is a duplicate attempt and, pre-365, a second WARNING."""
+        if probe != ENGINE_BOOT:
+            return False
+        task = getattr(self.brain, "_engine_verify_task", None)
+        return task is not None and not task.done()
+
+    def _settle(self, probe: str, at: float) -> None:
+        reason = self._give_up_reason(probe)
+        v = self._verdict()
+        self.gave_up[probe] = reason
+        self._settled_on[probe] = (v.get("container_id"), v.get("started_at"))
+        self._last_try[probe] = at
+        log.info("boot probes: %s settled after %d attempt(s) (%s); it is "
+                 "re-attempted only when the engine restarts", probe,
+                 self.attempts.get(probe, 0), reason)
+        self._row(probe, landed=False, at=at, gave_up=reason)
+
+    async def _restarted(self, probe: str, at: float) -> bool:
+        last = self._last_try.get(probe)
+        if last is not None and at - last < self.period_s:
+            return False
+        self._last_try[probe] = at
+        reader = getattr(self.brain, "_engine_boot_key", None)
+        if reader is None:
+            return False
+        try:
+            key = await reader()
+        except Exception:  # noqa: BLE001 - an unreadable key is not a restart
+            self.errors += 1
+            return False
+        if key is None or tuple(key) == self._settled_on.get(probe):
+            return False
+        log.info("boot probes: the engine restarted; %s is re-attempted", probe)
+        del self.gave_up[probe]
+        del self._settled_on[probe]
+        self.attempts[probe] = 0
+        self._last_try.pop(probe, None)
+        return True
 
     # -- the attempt -------------------------------------------------------
 
@@ -182,6 +244,9 @@ class BootProbes:
             payload["gave_up"] = True
             payload["reason"] = gave_up
             payload["max_attempts"] = self.max_attempts
+            #: 365: stopped because the reader said no read can succeed,
+            #: not because the bound was spent.
+            payload["settled"] = probe in self._settled_on
         try:
             self.brain.store.append(
                 "ledger", {"source": BOOT_PROBE_SOURCE, "json": payload},
@@ -218,15 +283,25 @@ class BootProbes:
         #: give-up is gone and the loop would attempt again if it came back.
         for landed_elsewhere in [p for p in self.gave_up if p not in pending]:
             del self.gave_up[landed_elsewhere]
+            self._settled_on.pop(landed_elsewhere, None)
         for probe in pending:
+            if self._in_flight(probe):
+                continue
+            if probe in self.gave_up:
+                if probe not in self._settled_on or not await self._restarted(probe, at):
+                    continue
+            elif self._settled(probe):
+                #: 365: settled at first sight -- no deferral WARNING, no
+                #: attempt; the verification's own WARNING is the one line.
+                self._deferred_at.setdefault(probe, at)
+                self._settle(probe, at)
+                continue
             if probe not in self._deferred_at:
                 self._deferred_at[probe] = at
                 log.warning(
                     "boot probes: %s did not land at boot; re-attempting "
                     "every %.0f s until it does", probe, self.period_s)
                 self._row(probe, landed=False, at=at)
-            if probe in self.gave_up:
-                continue
             last = self._last_try.get(probe)
             if last is not None and at - last < self.period_s:
                 continue
@@ -253,6 +328,9 @@ class BootProbes:
                     probe, at - first if first is not None else -1.0,
                     self.attempts.get(probe, 0))
                 self._row(probe, landed=True, at=at)
+                continue
+            if self._settled(probe):
+                self._settle(probe, at)
                 continue
             if self.attempts.get(probe, 0) >= self.max_attempts:
                 reason = self._give_up_reason(probe)

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import datetime
 import json
+import os
+import pathlib
 import re
 import subprocess
 from typing import Any
@@ -76,6 +78,12 @@ UNAVAILABLE_NOT_RUNNING = "engine_not_running"
 UNAVAILABLE_IDENTITY_CHANGED = "engine_changed_during_read"
 UNAVAILABLE_BOOT_NOT_IN_LOG = "boot_not_in_readable_log"
 UNAVAILABLE_DOCKER = "docker_read_failed"
+
+#: The one `docker inspect` this module makes: identity only, never
+#: `Config.Env` or argv (which may carry secrets). 365's key reader uses the
+#: same format, so the key compared is the key that was kept.
+IDENTITY_FORMAT = ('{"Id":{{json .Id}},"Image":{{json .Image}},'
+                   '"State":{{json .State}}}')
 
 #: A `docker logs --timestamps` stamp, with docker's nanoseconds. Python's
 #: `fromisoformat` takes at most 6 fractional digits, so the fraction is
@@ -184,9 +192,14 @@ def read_window(command: Any, container: str, started: str,
     return None, 'none'
 
 
-def read_boot(container: str | None, *, run: Any = subprocess.run) -> dict[str, Any]:
+def read_boot(container: str | None, *, run: Any = subprocess.run,
+              now: datetime.datetime | None = None) -> dict[str, Any]:
+    """365: `now` is the clock seam for `boot_window_closed`, which is the one
+    fact that tells a boot still loading from a boot whose lines are gone."""
     out: dict[str, Any] = dict(status='unavailable', block=None, repo=None, snapshot=None,
-                               reason_code=None, log_route=None)
+                               reason_code=None, log_route=None,
+                               container_id=None, image_id=None, started_at=None,
+                               boot_window_closed=None)
     if not container:
         return {**out, 'reason': 'no engine container configured',
                 'reason_code': UNAVAILABLE_NO_CONTAINER}
@@ -196,9 +209,8 @@ def read_boot(container: str | None, *, run: Any = subprocess.run) -> dict[str, 
         return r.stdout + (r.stderr if args[0] == 'logs' else '')
     def identity() -> dict[str, Any]:
         # Read only identity, not Config.Env or argv (which may contain secrets).
-        return json.loads(command(['inspect', '--format',
-            '{"Id":{{json .Id}},"Image":{{json .Image}},"State":{{json .State}}}',
-            container]))
+        return json.loads(command(['inspect', '--format', IDENTITY_FORMAT,
+                                   container]))
     # 288: which of the five it was, set BEFORE the raise that means it. The
     # default is the docker call itself, the only one that is not ours to name.
     code = UNAVAILABLE_DOCKER
@@ -209,6 +221,12 @@ def read_boot(container: str | None, *, run: Any = subprocess.run) -> dict[str, 
             code = UNAVAILABLE_NOT_RUNNING
             raise ValueError('engine is not running')
         started = state['StartedAt']
+        # 365: THE KEY, kept on every verdict that got this far, verified or
+        # not: `Id` and `StartedAt` from this same `docker inspect`, which a
+        # real restart cannot keep (docker restarting the same container
+        # changes `StartedAt`; a recreate changes `Id`). Neither is a secret.
+        out.update(container_id=first['Id'], image_id=first['Image'],
+                   started_at=started)
         begin = stamp_of(started)
         if begin is None:
             raise ValueError('StartedAt carries no stamp this reader can parse')
@@ -217,6 +235,12 @@ def read_boot(container: str | None, *, run: Any = subprocess.run) -> dict[str, 
         # exists. 288: the fallback tails and then applies this same window
         # itself (`window_lines`), which is why it is allowed to tail at all.
         until = begin + datetime.timedelta(minutes=BOOT_WINDOW_MIN)
+        # 365: closed BEFORE the read began means no later read can add the
+        # boot's lines: they were all written, and none is readable. Open
+        # means the engine may still be loading -- the cold load 288's
+        # 30-attempt bound exists for -- so only a closed window may settle.
+        at = now or datetime.datetime.now(datetime.UTC)
+        out['boot_window_closed'] = at > until
         parsed, route = read_window(command, container, started, begin, until)
         if parsed is None:
             code = UNAVAILABLE_BOOT_NOT_IN_LOG
@@ -271,3 +295,170 @@ def compare_boot(boot: dict[str, Any], pin: int | None,
             f"{lock.get('repo')}@{lock.get('snapshot')}, the engine booted "
             f"{boot['repo']}@{boot['snapshot']}")
     return result
+
+
+#: ===================== TASK 365: THE IDENTITY IS KEPT WHEN FIRST READ
+#:
+#: The brain proves which engine it talks to from the engine's own boot lines,
+#: so the proof expired with the lines while the engine had not changed: on
+#: gx10-1, 2026-11-05, container `qwen38-flash` (StartedAt
+#: 2026-10-29T12:29:24Z) read `boot_not_in_readable_log` after 7 days up. The
+#: container's json-file log has NO rotation (`HostConfig.LogConfig.Config` is
+#: `{}`, `bench/194/stage2/live_inspect.json`, same Id); the lines are gone
+#: from every READ: docker's `--since` forward reader stops at 288's
+#: power-cut entry, and the deepest tail (`TAIL_DEPTHS[-1]`, 200,000 lines,
+#: ~5.7 days at ~35,000 lines a day) no longer reaches back to the boot. A
+#: deeper tail only moves the expiry, at a read cost that grows with it; the
+#: kept record does not expire while the engine does not change.
+#:
+#: THE KEY is `docker inspect`'s `Id` and `State.StartedAt`, read by
+#: `read_boot` exactly as before (never `docker exec`). Docker restarting the
+#: same container changes `StartedAt`, a recreate changes `Id`, so a kept
+#: record can never vouch for a different boot: a mismatch is `unavailable`.
+#: ONLY THE CONTAINER PATH: `read_boot` reads a docker container and nothing
+#: else, so an engine served by `tier-a-vllm.service` is not verified at all
+#: (`no_container_configured`) and has no key here either.
+KEPT_FILENAME = "engine-boot-identity.json"
+DEFAULT_KEPT_PATH = "~/.local/state/hexapod/" + KEPT_FILENAME
+KEPT_VERSION = 1
+
+SOURCE_LOG = "log"
+SOURCE_KEPT = "kept"
+
+#: What the kept record said, in a closed vocabulary, on every verdict that
+#: consulted it.
+KEPT_WRITTEN = "written"
+KEPT_MATCH = "match"
+KEPT_MISMATCH = "mismatch"
+KEPT_ABSENT = "absent"
+KEPT_CORRUPT = "corrupt"
+
+_KEPT_FIELDS: dict[str, type] = {
+    "container_id": str, "started_at": str, "image_id": str, "block": int,
+    "repo": str, "snapshot": str, "verified_at": str,
+}
+
+
+def read_key(container: str | None, *,
+             run: Any = subprocess.run) -> tuple[str, str] | None:
+    """The running engine's `(Id, StartedAt)`, or None when it cannot be read.
+
+    One `docker inspect` in `read_boot`'s own format and nothing else: no log
+    read. `BootProbes` asks this while a settled `unavailable` stands, which
+    is how a later engine restart is picked up without re-reading the log.
+    """
+    if not container:
+        return None
+    try:
+        r = run(['docker', 'inspect', '--format', IDENTITY_FORMAT, container],
+                capture_output=True, text=True, timeout=TIMEOUT_S, check=True)
+        got = json.loads(r.stdout)
+        if not got['State']['Running']:
+            return None
+        return str(got['Id']), str(got['State']['StartedAt'])
+    except Exception:  # noqa: BLE001 - None is the answer "could not read"
+        return None
+
+
+def _iso(at: datetime.datetime) -> str:
+    return at.astimezone(datetime.UTC).isoformat()
+
+
+class KeptBoot:
+    """The engine's boot identity, kept under the brain's state directory.
+
+    Written atomically (a temp file in the same directory, then `os.replace`)
+    on every verification FROM THE LOG, so a fresh boot always rewrites it;
+    consulted only when the log no longer holds the boot. It holds the key,
+    the parsed identity and when it was read: no secret, no docker output.
+    """
+
+    def __init__(self, path: str | os.PathLike[str] | None = None) -> None:
+        self.path = pathlib.Path(path or DEFAULT_KEPT_PATH).expanduser()
+        #: A record that exists and cannot be used is treated as ABSENT, and
+        #: counted here so "absent" and "unreadable" stay different numbers.
+        self.corrupt = 0
+        self.write_errors = 0
+
+    def load(self) -> tuple[dict[str, Any] | None, str]:
+        try:
+            raw = self.path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None, KEPT_ABSENT
+        except OSError:
+            self.corrupt += 1
+            return None, KEPT_CORRUPT
+        try:
+            rec = json.loads(raw)
+            ok = (isinstance(rec, dict) and rec.get("version") == KEPT_VERSION
+                  and all(isinstance(rec.get(k), t) and not isinstance(rec.get(k), bool)
+                          for k, t in _KEPT_FIELDS.items())
+                  and stamp_of(rec["verified_at"]) is not None)
+        except ValueError:
+            ok = False
+        if not ok:
+            self.corrupt += 1
+            return None, KEPT_CORRUPT
+        return rec, KEPT_MATCH
+
+    def write(self, boot: dict[str, Any], at: datetime.datetime) -> bool:
+        rec = {"version": KEPT_VERSION,
+               **{k: boot.get(k) for k in _KEPT_FIELDS if k != "verified_at"},
+               "log_route": boot.get("log_route"), "verified_at": _iso(at)}
+        tmp = self.path.with_name(self.path.name + f".tmp.{os.getpid()}")
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps(rec, sort_keys=True) + "\n", encoding="utf-8")
+            os.replace(tmp, self.path)
+            return True
+        except OSError:
+            self.write_errors += 1
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            return False
+
+    def resolve(self, boot: dict[str, Any],
+                now: datetime.datetime | None = None) -> dict[str, Any]:
+        """`read_boot`'s verdict with its `source` named, in three states.
+
+        verified from `log` (and the record rewritten); verified from `kept`
+        (the log no longer holds the boot and the running key equals the kept
+        one); or `unavailable` exactly as before -- with `retryable: False`
+        when the boot window had closed before the read, because then no
+        later read of this engine can succeed and the probe stops at once.
+        """
+        at = now or datetime.datetime.now(datetime.UTC)
+        out = dict(boot, source=None, verified_at=None, kept_record=None,
+                   kept_age_s=None)
+        if boot.get("status") == "verified":
+            wrote = self.write(boot, at)
+            out.update(source=SOURCE_LOG, verified_at=_iso(at),
+                       kept_record=KEPT_WRITTEN if wrote else None)
+            return self._counted(out)
+        if boot.get("reason_code") != UNAVAILABLE_BOOT_NOT_IN_LOG \
+                or not boot.get("container_id"):
+            return self._counted(out)
+        rec, what = self.load()
+        if rec is not None and (rec["container_id"], rec["started_at"]) != (
+                boot["container_id"], boot["started_at"]):
+            rec, what = None, KEPT_MISMATCH
+        if rec is None:
+            out.update(kept_record=what,
+                       retryable=not boot.get("boot_window_closed"))
+            return self._counted(out)
+        first = stamp_of(rec["verified_at"])
+        out.update(status="verified", block=rec["block"], repo=rec["repo"],
+                   snapshot=rec["snapshot"], image_id=rec["image_id"],
+                   reason=None, reason_code=None, log_route=None,
+                   source=SOURCE_KEPT, verified_at=rec["verified_at"],
+                   kept_record=KEPT_MATCH,
+                   kept_age_s=round((at - first).total_seconds(), 3)
+                   if first is not None else None)
+        return self._counted(out)
+
+    def _counted(self, out: dict[str, Any]) -> dict[str, Any]:
+        out["kept_corrupt"] = self.corrupt
+        out["kept_write_errors"] = self.write_errors
+        return out

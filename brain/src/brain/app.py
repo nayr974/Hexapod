@@ -1051,6 +1051,9 @@ class Config:
     #: Task 10 Part A.3: one synthetic turn on the aligned prefix before
     #: `/health` reports ready. `BRAIN_PREFIX_WARM=0` turns it off.
     engine_container: str | None = None
+    #: 365: where the engine's boot identity is kept once read from its log,
+    #: under the brain's state directory. `BRAIN_ENGINE_BOOT_KEPT`.
+    engine_boot_kept_path: str | None = None
     voice_admission: bool = True
     prefix_warm: bool = True
     prefix_warm_max_tokens: int = 8
@@ -1468,6 +1471,7 @@ class Config:
             prefix_block=_int_or_none(get("BRAIN_PREFIX_BLOCK")),
             tier_a_log=get("BRAIN_TIER_A_LOG", DEFAULT_TIER_A_LOG),
             engine_container=get("BRAIN_ENGINE_CONTAINER", "qwen38-flash") or None,
+            engine_boot_kept_path=get("BRAIN_ENGINE_BOOT_KEPT") or None,
             voice_admission=_flag(get("BRAIN_VOICE_ADMISSION"), True),
             prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
             prefix_warm_max_tokens=int(get("BRAIN_PREFIX_WARM_MAX_TOKENS", "8")),
@@ -6061,14 +6065,34 @@ class Brain:
             self.views = None
 
     async def _verify_engine_boot(self) -> None:
-        from .engine_boot import compare_boot, read_boot
+        from .engine_boot import KeptBoot, compare_boot, read_boot
         boot = await asyncio.to_thread(read_boot, self.config.engine_container)
+        # 365: the kept identity. A boot read from the log rewrites it; a boot
+        # the log no longer holds is verified from it when the running key
+        # (container Id and StartedAt) equals the kept one.
+        kept = getattr(self, "_engine_kept", None)
+        if kept is None:
+            kept = self._engine_kept = KeptBoot(self.config.engine_boot_kept_path)
+        boot = await asyncio.to_thread(kept.resolve, boot)
         pin = self.block_size.tokens if self.block_size else self.config.prefix_block
         lock = lock_tier_a(pathlib.Path(__file__).resolve().parents[3] / MODELS_LOCK_REL)
+        previous = self.engine_verification
         self.engine_verification = compare_boot(boot, pin, lock)
+        # 365: ONE WARNING for one fact. A re-attempt that reaches the same
+        # verdict says it at INFO; a changed verdict says it at WARNING again.
+        same = (previous.get("status") == self.engine_verification.get("status")
+                and previous.get("reason_code")
+                == self.engine_verification.get("reason_code")
+                and previous.get("warnings") == self.engine_verification["warnings"])
         for warning in self.engine_verification["warnings"]:
-            log.warning("engine verification: %s", warning)
+            log.log(logging.INFO if same else logging.WARNING,
+                    "engine verification: %s", warning)
         self._record_engine_boot(self.engine_verification, lock=lock, pin=pin)
+
+    async def _engine_boot_key(self) -> tuple[str, str] | None:
+        """365: the running engine's `(Id, StartedAt)`, one inspect, no log."""
+        from .engine_boot import read_key
+        return await asyncio.to_thread(read_key, self.config.engine_container)
 
     def _record_engine_boot(self, verdict: dict[str, Any], *,
                             lock: dict[str, Any], pin: int | None) -> None:
@@ -6107,6 +6131,13 @@ class Brain:
             #: `tail:<n>`); neither carries docker output.
             "reason_code": verdict.get("reason_code"),
             "log_route": verdict.get("log_route"),
+            #: 365: which of the three states, and when the identity was
+            #: read from the log (for `kept`, the original read).
+            "source": verdict.get("source"),
+            "verified_at": verdict.get("verified_at"),
+            "kept_record": verdict.get("kept_record"),
+            "kept_age_s": verdict.get("kept_age_s"),
+            "kept_corrupt": verdict.get("kept_corrupt"),
             "boot_repo": verdict.get("repo"),
             "boot_snapshot": verdict.get("snapshot"),
             "boot_block": verdict.get("block"),
