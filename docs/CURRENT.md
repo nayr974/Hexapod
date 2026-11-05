@@ -429,7 +429,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 362 (the red nightly) -> 363 (the mode at rest) -> 364 (what it wants to say). THE PLANNING
+party once 347 is done. Order: 363 (the mode at rest) -> 364 (what it wants to say); the 11-06 nightly read when it has run. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -450,19 +450,27 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 362 (RUNNING, FULL, no outage): the nightly does not fail on its own name (the nightly RED
-   on 11-02, 11-03, 11-04, all 353's own test, whose fake unit carries the real nightly's name
-   so `wait_on.sh`'s self-unit guard refuses inside the nightly's own service; a
-   `WAIT_ON_SELF_CGROUP` seam, the guard pinned by its own arm, failing ids in the summary).
-2. 363: the mode reaches the eyes while the robot rests (361's finding: the relay refuses
-   rest-rate gaze documents as stale, so the conversation stamp never leaves the brain; a
-   flag-only frame on the edge and a 1 s heartbeat during refusals; brain-only if the body
-   already takes a target-less frame, else body 0.8.14 to the Pi).
-3. 364: what it wants to say is deliberated and goes on the agenda (`mind_say`, Tier B,
+1. 363 (RUNNING, launched from f774af7a): the mode reaches the eyes while the robot rests
+   (361's finding: the relay refuses rest-rate gaze documents as stale, so the conversation
+   stamp never leaves the brain; a flag-only frame on the edge and a 1 s heartbeat during
+   refusals). RISK passed to the agent by gx10-2: a target-less gaze frame may already mean
+   face lost, release or look home to the body's motion path; it reads the real consumer and
+   uses a distinct frame kind (body 0.8.14 to the Pi) if so.
+2. 364: what it wants to say is deliberated and goes on the agenda (`mind_say`, Tier B,
    shaped as `mind_relief`: NOTHING or ONE item of origin `deliberation`, asked for a present
    known person with nothing due, 1800 s refractory; writes only, the moment spends it).
+3. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof.
 4. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
+LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
+wrong: `wait_on.sh` and its tests are not shared infrastructure; 11835 passed, no live unit
+touched): `WAIT_ON_SELF_CGROUP` in `tools/wait_on.sh`, autouse fixtures in `test_push_gate.py`
+and `test_wait_on.py` (two real-read arms exempt by design); the guard is an EXACT name match,
+reproduced in a transient unit (refused, exit 22, then 3 passed); three states pinned (names
+the waited unit: exit 2; another unit: runs; missing or unreadable: exit 2); the nightly's
+RED line names each failing id once, first five; 10 new arms. FINDING, no brief: `make test`'s
+`-rs` log carries no FAILED lines, so the nightly's clock attribution labelled 11-05
+CALENDAR-ONLY wrongly.
 OPEN FINDINGS, no brief: 6 of 51 face-bound speaker epochs since 10-25 carry two labels on
 his face; a pid named after the 5 s grace still gets two wakes; a second tool call in one
 turn carries 360's line twice; a glance no longer resets the reply-window base inside an
