@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 145. The engine may restart at any time; the clock does not fall back; the soul file is his (his own session, 2026-11-05 19:29Z)
+
+**What.** Three items were open on him: when an engine restart suits him (to bound the engine's log and write 365's record), whether his wall clock fell back on 2026-11-01, and the one specific line in his soul file. **His words:** "The engine can restart at any point in time. The clock does not fall back, BC is not on a new static PCT timezone. I'll cut the soul file, you can drop that." **Effect:** brief 371, one engine recreate through `live_plan.py` with log limits, no further word needed; the boxes' tzdata (America/Vancouver at -07:00 through November, no fall-back) is RIGHT and the clock question is closed, British Columbia keeping one offset year round; the soul file is his to edit and is dropped from the planning session's list.
+
 ### 144. A finished thing lingers, and is in context to draw on (his own session, 2026-11-05 17:19Z)
 
 **What.** Shown brief 370 (an enrichment is a goal, worked towards and completed), he added to it. **His words:** "then that accomplishment could linger with it's own satisfaction, and available in context for the robot to draw on. 'I finished a poem today! want to hear it?'" **Effect:** 370 amended: completion leaves a satisfaction that fades over hours and keeps the restlessness eased; for the rest of the day the robot's own context says what it finished and holds the text; the item it may raise is the offer to share, and when he says yes the turn has the real thing. **His next words (2026-11-05 17:20Z):** "until downward pressure on the satisfaction causes it to fade naturally" **Effect:** the satisfaction has no timer; it fades by the affect system's own pressures, and the accomplishment stays in the robot's context for as long as the feeling stands.

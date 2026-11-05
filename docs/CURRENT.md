@@ -495,7 +495,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> 371 (the engine's log, one engine restart) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -525,6 +525,8 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    with 369 (the idle mull works topics AND the open goal: precedence stated and pinned) and
    ONE offer for a research goal and its topic. 368 after it: cooling 1, 2, 4, 8, 14 days on
    369's topic key, and routing text is not content.
+   Then 371 (decision 145): the engine's log is bounded (`live_plan.py` gains max-size 100m,
+   max-file 5; ONE engine recreate, the timer armed before the stop; 365's record is written).
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
@@ -562,6 +564,8 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
+- HIS WORD 2026-11-05 19:29Z (decision 145): "The engine can restart at any point in time. The clock does not fall back, BC is not on a new static PCT timezone. I'll cut the soul file, you can drop that." CLOSED BY IT: the engine restart (brief 371,
+  any time), the clock (the boxes' -07:00 with no fall-back is right), the soul file (his).
 - HIS WORD 2026-11-05 17:05Z (his own session, a question and a direction, no ruling yet): "but how do those graduate to the robot's choosing to speak? My thought is these topics should flow through the curiosity or other systems, where the robot can refine and reflect on a topic, but instead it seems like these are all coming from random other context? Or at least the robot is not pushed towards the refined topics?"
   READ ASKED of gx10-2 (read-only, between 367 and 368): the value each agenda origin gets;
   whether loom and reverie write an item straight from one pass; what refinement exists and
@@ -582,17 +586,8 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
   robot-started topics over 7 days by subject and origin; the top five curiosities per day and
   what lowers one; each "what do you want" after a wordless act since 355 went live, the act's
   want, the Just-now line and the answer. Briefs follow the read; nothing changed live yet.
-- THE ENGINE'S LOG (2026-11-05 15:14Z): the engine container's docker log has no size limit and grows
-  about 35k lines a day; 225G is free on gx10-1, so it is not urgent. A limit can be set only
-  when the engine container is next recreated. Say when an engine restart suits you; that
-  restart also lets the brain record the engine's identity (365).
 - HIS WORD 2026-11-01 20:59Z (decision 140): "I don't want the eyes to go pale ON overheard speech, I want the eyes to remain pale while it is in the mode that overhears speech versus reacting to it. When it switches back to a active listening state, the eyes become the default blue. When it stops actively listening, back to pale" Brief 361 (body 0.8.13), first next week: the pale
   shade is the resting colour of the overhearing mode, the blue of active listening.
-- THE CLOCK (2026-11-01 20:25Z): both boxes' tzdata has America/Vancouver at -07:00 on 2026-11-01, no
-  fall-back. If your wall clock fell back this morning, the robot's "local" hours, the music
-  window 17:00 to 22:00 and the nightly's 01:45 PDT, are an hour early by your clock until the
-  tzdata is updated. Say whether your clock changed.
-
 - CLAUDE.md's first paragraph (three sessions, a box per worker) is stale by your
   decision 134 and frozen until 2026-11-29; amending that one paragraph early is
   yours to say. The route itself needs nothing from your hand: gx10-2 makes the key,
