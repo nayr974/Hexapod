@@ -153,12 +153,38 @@ hold_line() { VERDICT=STILL; printf 'wait_on %s %s: STILL-WAITING after %ss -- %
 #: ------------------------------------------------- MY OWN UNIT, BY NAME
 #: **`/proc/self/cgroup` IS THE ONE PLACE A PROCESS CAN LEARN ITS OWN UNIT**,
 #: and the systemd cgroup path's last `*.service` or `*.scope` component is that
-#: name. It is read ONCE, printed nowhere, and used only to drop a name from a
-#: set -- never to kill anything (CLAUDE.md: stop by PID or unit name, never by
-#: pattern). An unreadable cgroup is EMPTY and not a guess: the self-exclusion
-#: then drops nothing and the `unit` kind refuses only what it can prove.
+#: name. It is read ONCE, and used only to drop a name from a set and to refuse
+#: a wait on itself -- never to kill anything (CLAUDE.md: stop by PID or unit
+#: name, never by pattern).
+#:
+#: **`WAIT_ON_SELF_CGROUP` IS A TEST SEAM AND NOTHING ELSE (brief 362)**: a
+#: path read in place of `/proc/self/cgroup`, the default. WHY: `tests/
+#: test_push_gate.py`'s 353 arm waits on a fake unit that must keep the real
+#: name `hexapod-nightly-receipt.service` (the name is what the lander
+#: matches), and run INSIDE the real nightly unit this guard read the real
+#: cgroup, found that very name and refused -- the 2026-11-02..05 nightlies
+#: were red on nothing else. So a test points the read at a fixture file and
+#: passes identically inside ANY unit. It cannot be used silently: when set,
+#: the wait's FIRST line (stderr, so stdout stays one line) names it as a TEST
+#: SEAM with its path and the unit it read.
+#:
+#: THREE STATES WHERE THERE ARE THREE: the file names a unit (MY_UNIT), it
+#: names none (a readable cgroup outside every unit: MY_UNIT empty, the
+#: self-exclusion drops nothing), or it CANNOT BE READ -- a seam naming a
+#: missing file, or any file that is not a readable regular file -- which is
+#: exit 2, never "not my unit": reading a broken read as "no unit" is the
+#: guard switched off in silence.
+SELF_CGROUP_DEFAULT=/proc/self/cgroup
+SELF_CGROUP=${WAIT_ON_SELF_CGROUP-$SELF_CGROUP_DEFAULT}
+if [ -n "${WAIT_ON_SELF_CGROUP+x}" ] && [ ! -e "$SELF_CGROUP" ]; then
+  refuse "WAIT_ON_SELF_CGROUP=$SELF_CGROUP (the self-unit read's TEST SEAM) names a file that does not exist"
+fi
+if [ ! -f "$SELF_CGROUP" ] || [ ! -r "$SELF_CGROUP" ] \
+   || ! SELF_CGROUP_TEXT=$(cat -- "$SELF_CGROUP" 2>/dev/null); then
+  refuse "the self-unit read $SELF_CGROUP is UNREADABLE, so this process's own unit cannot be excluded or refused (an unreadable cgroup is not 'not my unit')"
+fi
 MY_UNIT=$(
-  line=$(sed -n 's|^0::||p' /proc/self/cgroup 2>/dev/null | tail -1)
+  line=$(printf '%s\n' "$SELF_CGROUP_TEXT" | sed -n 's|^0::||p' | tail -1)
   last=""
   IFS='/' read -r -a parts <<<"$line"
   for comp in ${parts+"${parts[@]}"}; do
@@ -166,6 +192,10 @@ MY_UNIT=$(
   done
   printf '%s' "$last"
 )
+if [ "$SELF_CGROUP" != "$SELF_CGROUP_DEFAULT" ]; then
+  printf 'wait_on: WAIT_ON_SELF_CGROUP=%s -- the self-unit read is a TEST SEAM, not %s; own unit read from it: %s\n' \
+    "$SELF_CGROUP" "$SELF_CGROUP_DEFAULT" "${MY_UNIT:-(none)}" >&2
+fi
 
 #: ------------------------------------------------------------ THE FOUR READS
 #: Each prints the subject's CURRENT state on stdout and exits 0 when the wait
@@ -360,9 +390,11 @@ case "$KIND" in
   unit) POLL_S=$POLL_UNIT_S
         #: THE REFUSAL THAT MAKES THIS A TOOL AND NOT A LOOP: a wait whose
         #: only subject is the waiter's own unit is refused before the first
-        #: sleep, naming the cgroup read it came from.
+        #: sleep, naming the cgroup read it came from -- `/proc/self/cgroup`,
+        #: or the `WAIT_ON_SELF_CGROUP` TEST SEAM (brief 362, under "MY OWN
+        #: UNIT, BY NAME" above), which is how a test pins this refusal.
         if [ -n "$MY_UNIT" ] && [ "$NAME" = "$MY_UNIT" ]; then
-          refuse "unit $NAME is THIS process's own unit (/proc/self/cgroup), so this wait could never release"
+          refuse "unit $NAME is THIS process's own unit ($SELF_CGROUP), so this wait could never release"
         fi ;;
   file|pid) POLL_S=$POLL_LOCAL_S ;;
 esac

@@ -230,10 +230,53 @@ if [ -s "$OUT/test-clock.log" ]; then
   fi
 fi
 
+#: **THE RED LINE NAMES WHAT IS RED (brief 362 (4)).** 2026-11-02..05 were red
+#: on the same two ids, which sat in the archive six times over and NOT in the
+#: one line a morning reader reads. So the RED line carries the failing ids,
+#: FIRST FIVE, EACH ONCE across all five gates, in first-seen gate order. Three
+#: log shapes, each read where it is anchored:
+#:   `FAILED <id>` / `ERROR <id>` at column 0 -- pytest's short summary, which
+#:      `test-orders` prints once per order (three times);
+#:   `  tests/<file>::<name>` alone on a line in `test-clock` -- the clock
+#:      gate's unexpected-failure list (its declared artefacts are indented
+#:      four, so they are not read as reds), printed once per offset;
+#:   `_ <name> _` section headers in `test`, whose `-q -rs` prints NO
+#:      `FAILED` line at all -- a bare name, which takes its `file::` form from
+#:      any other gate that named it, since the key is the test's own name
+#:      (after the last `::`, and after a class's `.` in a header).
+#: A RED with no id in any log (a lint red, a collection crash) says so in the
+#: line, rather than ending as if nothing was named.
+failing_ids() {
+  local g
+  for g in lint test test-overlay test-orders test-clock; do
+    [ -f "$OUT/$g.log" ] || continue
+    awk -v gate="$g" '
+      /^(FAILED|ERROR) [^ ]/ { print $2; next }
+      gate == "test-clock" && /^  tests\/[^ ]+::[^ ]+$/ { sub(/^  /, ""); print; next }
+      gate == "test" && /^_+ [^ ]+ _+$/ && $2 !~ /^(ERROR|FAILURES|warnings)$/ { print $2; next }
+    ' "$OUT/$g.log"
+  done | awk '
+    { id = $0; key = id; sub(/^.*::/, "", key)
+      #: a class arm is `Class.test_x` in a header and `Class::test_x` in a
+      #: summary: the key is the name after the last `.` BEFORE any `[param]`.
+      pre = key; post = ""; b = index(key, "[")
+      if (b) { pre = substr(key, 1, b - 1); post = substr(key, b) }
+      sub(/^.*[.]/, "", pre); key = pre post
+      if (!(key in full)) { order[++n] = key; full[key] = id }
+      else if (full[key] !~ /::/ && id ~ /::/) { full[key] = id } }
+    END {
+      if (n == 0) { printf "failing: no test id in the gate logs"; exit }
+      if (n <= 5) printf "failing %d distinct:", n
+      else printf "failing %d distinct, first 5:", n
+      for (i = 1; i <= n && i <= 5; i++) printf " %s", full[order[i]]
+      if (n > 5) printf " (+%d more)", n - 5
+    }'
+}
+
 if [ "$rcs" -eq 0 ]; then
   say "NIGHTLY GREEN $DATE tree $TREE sum-of-exits 0 over 5 gates:$exits"
 else
-  say "NIGHTLY RED $DATE tree $TREE sum-of-exits $rcs over 5 gates:$exits"
+  say "NIGHTLY RED $DATE tree $TREE sum-of-exits $rcs over 5 gates:$exits -- $(failing_ids)"
 fi
 say "NIGHTLY end $(date -u +%FT%TZ)"
 

@@ -53,6 +53,26 @@ def wait_on(*args: str, repo: pathlib.Path | None = None,
                           capture_output=True, text=True, env=env, timeout=120)
 
 
+#: 362: THE SELF-UNIT READ IS A SEAM, AND EVERY ARM HERE THAT IS NOT ABOUT
+#: THAT READ POINTS IT AT A FIXTURE NAMING A UNIT NO ARM WAITS ON. Before 362
+#: every arm read the REAL `/proc/self/cgroup`, so an arm's verdict depended on
+#: which unit ran the suite -- the fault that kept the 2026-11-02..05
+#: nightlies red (`test_push_gate.py`'s 353 arm, run inside the nightly's own
+#: unit). The two arms whose SUBJECT is the real read (`..._YOUR_OWN_UNIT_...`
+#: and `..._GLOB_DROPS_THIS_PROCESSS_OWN_UNIT_...`) remove the seam and read
+#: the production default, so the guard itself is still driven for real.
+NOT_THE_SUBJECT = ("0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+                   "wait-on-362-not-the-unit-under-test.service")
+
+
+@pytest.fixture(autouse=True)
+def _self_cgroup_is_a_fixture(tmp_path, monkeypatch):
+    seam = tmp_path / "self-cgroup"
+    seam.write_text(NOT_THE_SUBJECT + NL)
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP", str(seam))
+    return seam
+
+
 def one_line(got: subprocess.CompletedProcess) -> str:
     """The ONE line the brief asks for, asserted to be exactly one line.
 
@@ -507,12 +527,15 @@ def test_345_A_UNIT_IS_STILL_WAITING_WHILE_IT_RUNS_AND_DONE_WHEN_IT_EXITS(transi
 
 
 @needs_systemd
-def test_345_A_WAIT_ON_YOUR_OWN_UNIT_IS_REFUSED_BECAUSE_IT_COULD_NEVER_RELEASE():
+def test_345_A_WAIT_ON_YOUR_OWN_UNIT_IS_REFUSED_BECAUSE_IT_COULD_NEVER_RELEASE(
+        monkeypatch):
     """**TONIGHT'S FIRST FAULT, EXACTLY.** An agent's first waiter counted live
     `gates*` units with no self-exclusion, counted ITSELF among them, and could
     never have released. `/proc/self/cgroup` is the one place a process can
     learn its own unit, so the tool reads it and refuses at 2 instead of
     entering a wait with no end."""
+    #: THE PRODUCTION READ, not the seam: this arm's subject is that read.
+    monkeypatch.delenv("WAIT_ON_SELF_CGROUP", raising=False)
     mine = my_unit()
     if not mine:
         pytest.skip("this process is not inside a systemd unit or scope")
@@ -556,12 +579,14 @@ def _assert_glob_dropped_self(rec: dict) -> None:
 
 
 @needs_systemd
-def test_345_A_GLOB_DROPS_THIS_PROCESSS_OWN_UNIT_BY_NAME():
+def test_345_A_GLOB_DROPS_THIS_PROCESSS_OWN_UNIT_BY_NAME(monkeypatch):
     """A glob is a set the caller did not enumerate, and the one unit certain
     to be in it is the waiter's own when the waiter was itself launched
     detached. The CONTROL is `systemctl --user list-units` over the same glob,
     asserted to contain this process's own unit RUNNING: that is the set the
     pre-345 waiter counted, with itself in it."""
+    #: THE PRODUCTION READ, not the seam: this arm's subject is that read.
+    monkeypatch.delenv("WAIT_ON_SELF_CGROUP", raising=False)
     rec = _probe().glob_drops_self()
     if not rec["mine"]:
         pytest.skip("this process is not inside a systemd unit or scope")
@@ -647,6 +672,107 @@ def test_345_A_GLOB_STILL_WAITS_ON_A_UNIT_THAT_IS_NOT_THIS_ONE(transient):
     line = one_line(got)
     assert "STILL-WAITING after 1s -- running: " in line, line
     assert f"{unit}[active]" in line, line
+
+
+# ------------------------------------------- 362: the self-unit read's seam
+#
+# THREE STATES WHERE THERE ARE THREE: the seam names the waited unit (REFUSED,
+# 2), it names another unit (the wait runs), or it cannot be read at all
+# (REFUSED, 2 -- never "not my unit", which would silently disarm the guard).
+# None of these needs a systemd bus: the refusals come before the first read,
+# and the "another unit" arm accepts either a DONE or a STILL-WAITING.
+
+
+def _seam(tmp_path: pathlib.Path, unit: str) -> pathlib.Path:
+    p = tmp_path / f"cgroup-{unit}"
+    p.write_text(f"0::/user.slice/user-1000.slice/user@1000.service/app.slice/{unit}" + NL)
+    return p
+
+
+def test_362_THE_SEAM_NAMING_THE_WAITED_UNIT_IS_REFUSED(tmp_path, monkeypatch):
+    """The guard, driven through the seam: a cgroup that names the waited unit
+    is THIS process's own unit, refused at 2, and the refusal names the file it
+    was read from. FAILS on the pre-362 tool, which ignores the seam, reads
+    the real cgroup and enters the wait."""
+    seam = _seam(tmp_path, "wait-on-362-subject.service")
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP", str(seam))
+
+    got = wait_on("unit", "wait-on-362-subject.service", "--max", "1", poll=1)
+
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "wait-on-362-subject.service is THIS process's own unit" in got.stderr, got.stderr
+    assert str(seam) in got.stderr, got.stderr
+
+
+def test_362_THE_SEAM_NAMING_ANOTHER_UNIT_IS_NOT_REFUSED(tmp_path, monkeypatch):
+    """The same wait with the cgroup naming a DIFFERENT unit is a wait: DONE
+    (the unit is not running) or STILL-WAITING (no bus), never REFUSED."""
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP",
+                       str(_seam(tmp_path, "wait-on-362-someone-else.service")))
+
+    got = wait_on("unit", "wait-on-362-subject.service", "--max", "1", poll=1)
+
+    assert got.returncode in (0, 3), got.stdout + got.stderr
+    assert "REFUSED" not in got.stderr, got.stderr
+
+
+@pytest.mark.parametrize("kind,name", [
+    ("unit", "wait-on-362-subject.service"), ("file", "/")])
+def test_362_A_SEAM_NAMING_A_MISSING_FILE_IS_EXIT_2(tmp_path, monkeypatch, kind, name):
+    """A seam that names no file is a broken test, not a process outside every
+    unit: exit 2, naming the variable and the path, for every kind. FAILS on
+    the pre-362 tool, which never reads the variable."""
+    gone = tmp_path / "no-such-cgroup"
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP", str(gone))
+
+    got = wait_on(kind, name, "--max", "1", poll=1)
+
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "WAIT_ON_SELF_CGROUP" in got.stderr and str(gone) in got.stderr, got.stderr
+    assert "does not exist" in got.stderr, got.stderr
+
+
+def test_362_AN_UNREADABLE_SEAM_IS_EXIT_2_AND_NEVER_NOT_MY_UNIT(tmp_path, monkeypatch):
+    """The third state. A path that exists but cannot be read as a cgroup file
+    (a directory) is exit 2: reading it as "no unit" would drop nothing from a
+    glob and refuse nothing, which is the guard switched off in silence."""
+    d = tmp_path / "a-directory"
+    d.mkdir()
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP", str(d))
+
+    got = wait_on("unit", "wait-on-362-subject.service", "--max", "1", poll=1)
+
+    assert got.returncode == 2, got.stdout + got.stderr
+    assert "UNREADABLE" in got.stderr and str(d) in got.stderr, got.stderr
+
+
+def test_362_A_NON_DEFAULT_SEAM_IS_PRINTED_FIRST_AND_THE_DEFAULT_IS_NOT(
+        tmp_path, monkeypatch):
+    """A production run can never use the seam silently: when it is set, the
+    wait's FIRST line (stderr, so the one-line stdout contract holds) names it
+    as a TEST SEAM with its path and the unit it read. Unset, no such line.
+    FAILS on the pre-362 tool, which prints nothing."""
+    seam = _seam(tmp_path, "wait-on-362-someone-else.service")
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP", str(seam))
+
+    got = wait_on("file", "/", "--max", "1", poll=1)
+
+    assert got.returncode == 0, got.stdout + got.stderr
+    first = got.stderr.splitlines()[0] if got.stderr else ""
+    assert "WAIT_ON_SELF_CGROUP" in first and "TEST SEAM" in first, got.stderr
+    assert str(seam) in first and "wait-on-362-someone-else.service" in first, first
+    one_line(got)
+
+    monkeypatch.delenv("WAIT_ON_SELF_CGROUP")
+    plain = wait_on("file", "/", "--max", "1", poll=1)
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    assert "WAIT_ON_SELF_CGROUP" not in plain.stderr, plain.stderr
+
+
+def test_362_THE_SEAM_IS_DOCUMENTED_BESIDE_THE_GUARD_AS_A_TEST_SEAM():
+    text = SCRIPT.read_text()
+    assert "WAIT_ON_SELF_CGROUP" in text
+    assert "IS A TEST SEAM" in text
 
 
 # ------------------------------------------------ the convention it is part of

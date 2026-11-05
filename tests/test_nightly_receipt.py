@@ -70,10 +70,20 @@ def planted(tmp_path):
     return root
 
 
-def _stub_make(tmp_path, *, red_gate=None):
+def _stub_make(tmp_path, *, red_gate=None, logs=None):
+    """`logs`, when given, is {gate: (log text, exit)}: the stub prints that
+    gate's text and exits with its code, so a red run can carry the SHAPE of
+    a real night's logs rather than one planted line."""
     stub = tmp_path / "bin"
     stub.mkdir(exist_ok=True)
-    body = ["#!/usr/bin/env bash", "echo '1 passed in 0.01s'"]
+    body = ["#!/usr/bin/env bash"]
+    if logs:
+        src = tmp_path / "stub-logs"
+        src.mkdir(exist_ok=True)
+        for gate, (text, rc) in logs.items():
+            (src / gate).write_text(text)
+            body += [f'if [ "$1" = "{gate}" ]; then cat "{src / gate}"; exit {rc}; fi']
+    body += ["echo '1 passed in 0.01s'"]
     if red_gate is not None:
         body += [f'if [ "$1" = "{red_gate}" ]; then',
                  '  echo "FAILED tests/rules/test_planted.py::test_a_planted_red"',
@@ -84,9 +94,9 @@ def _stub_make(tmp_path, *, red_gate=None):
     return str(stub)
 
 
-def _run(planted, tmp_path, *, red_gate=None, extra_env=None):
+def _run(planted, tmp_path, *, red_gate=None, extra_env=None, logs=None):
     env = {**os.environ,
-           "PATH": f"{_stub_make(tmp_path, red_gate=red_gate)}:{os.environ['PATH']}",
+           "PATH": f"{_stub_make(tmp_path, red_gate=red_gate, logs=logs)}:{os.environ['PATH']}",
            "NIGHTLY_REPO": str(planted),
            "NIGHTLY_ARCHIVE": str(tmp_path / "archive"),
            "NIGHTLY_WORKTREE_ROOT": str(tmp_path / "wt"),
@@ -129,6 +139,75 @@ def test_A_RED_NIGHTLY_NAMES_THE_FAILING_TESTS(planted, tmp_path):
     assert "test_a_planted_red" in text, (
         "a red nightly must name the failing tests; a bare RED is a message "
         "nobody can act on before morning")
+
+
+#: 362 (4): THE SHAPE OF 2026-11-05's LOGS, by gate. `make test` runs `-q -rs`,
+#: so its log has NO `FAILED ` line, only the section header; `test-orders`
+#: prints the anchored `FAILED <id>` line once per order (three); `test-clock`
+#: lists each unexpected id indented two spaces under every offset.
+ID_F = ("tests/test_push_gate.py::"
+        "test_353_A_CEILING_CONTAINING_THE_NIGHTLYS_ELAPSE_WAITS_FOR_ITS_RUN_TO_FINISH[failed]")
+ID_I = ID_F.replace("[failed]", "[inactive]")
+
+
+def _night_logs(ids):
+    names = [i.split("::", 1)[1] for i in ids]
+    test = ("=================================== FAILURES ===================================" + NL
+            + NL.join(f"_ {n} _" + NL + "E   AssertionError" for n in names) + NL
+            + f"{len(ids)} failed, 9 passed in 1.00s" + NL)
+    orders = (NL.join(f"FAILED {i} - AssertionError: x" for i in ids) + NL) * 3
+    clock = "".join(
+        f"=== +{d} days ===" + NL + "".join(f"  {i}" + NL for i in ids)
+        + f"  {len(ids)} CALENDAR FINDING(S): a literal the clock has walked past" + NL
+        for d in (30, 180, 400))
+    return {"test": (test, 2), "test-orders": (orders, 2), "test-clock": (clock, 2)}
+
+
+def _red_line(text):
+    lines = [ln for ln in text.splitlines() if ln.startswith("NIGHTLY RED ")]
+    assert len(lines) == 1, text
+    return lines[0]
+
+
+def test_362_THE_RED_SUMMARY_LINE_NAMES_EACH_FAILING_ID_ONCE(planted, tmp_path):
+    """**A RED NIGHTLY SAYS WHAT IS RED WITHOUT A LOG READ.** On 2026-11-05
+    the two ids were in the archive six times over and NOT in the one line a
+    morning reader reads. Here the same three-gate shape: the summary line
+    carries both ids, each exactly once, in the full `file::name[param]` form
+    even where a gate (`test`) printed only the bare name. FAILS on the
+    pre-362 runner, whose summary line names no test."""
+    got, text = _run(planted, tmp_path, logs=_night_logs([ID_F, ID_I]))
+
+    assert got.returncode == 1, got.stdout + got.stderr
+    line = _red_line(text)
+    assert "sum-of-exits 6 over 5 gates" in line, line
+    assert "failing 2 distinct:" in line, line
+    tail = line.split("failing 2 distinct:", 1)[1].split()
+    assert tail == [ID_F, ID_I], line
+
+
+def test_362_THE_RED_SUMMARY_LINE_STOPS_AT_FIVE_AND_SAYS_HOW_MANY_MORE(
+        planted, tmp_path):
+    ids = [f"tests/test_x.py::test_{k}" for k in range(7)]
+    got, text = _run(planted, tmp_path, logs=_night_logs(ids))
+
+    assert got.returncode == 1, got.stdout + got.stderr
+    line = _red_line(text)
+    assert "failing 7 distinct, first 5:" in line, line
+    assert line.split("first 5:", 1)[1].split() == ids[:5] + ["(+2", "more)"], line
+
+
+def test_362_A_RED_WITH_NO_NAMED_ID_SAYS_SO_AND_A_GREEN_NAMES_NONE(planted, tmp_path):
+    got, text = _run(planted, tmp_path, logs={"lint": ("ruff: E501" + NL, 1)})
+    assert got.returncode == 1, got.stdout + got.stderr
+    assert "failing: no test id in the gate logs" in _red_line(text), text
+
+    g = tmp_path / "green"
+    g.mkdir()
+    green, gtext = _run(planted, g)
+    assert green.returncode == 0, green.stdout + green.stderr
+    assert "failing" not in [ln for ln in gtext.splitlines()
+                             if ln.startswith("NIGHTLY GREEN ")][0], gtext
 
 
 def test_THE_RUN_ASSERTS_THE_WORKTREE_SHAPE_AND_ABORTS_ON_A_VENV(planted, tmp_path):

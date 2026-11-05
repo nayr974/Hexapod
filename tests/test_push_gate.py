@@ -94,6 +94,14 @@ esac
 """
 
 
+SELF_CGROUP_NOT_THE_NIGHTLY = (
+    "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+    "push-gate-362-not-the-nightly.service")
+SELF_CGROUP_THE_NIGHTLY = (
+    "0::/user.slice/user-1000.slice/user@1000.service/app.slice/"
+    "hexapod-nightly-receipt.service")
+
+
 @pytest.fixture(autouse=True)
 def _no_arm_can_reach_the_operators_hold_record(tmp_path, monkeypatch):
     """**EVERY ARM IN THIS FILE RUNS WITH AN ISOLATED HOLD RECORD, BY CONSTRUCTION.**
@@ -140,6 +148,16 @@ def _no_arm_can_reach_the_operators_hold_record(tmp_path, monkeypatch):
     archive = tmp_path / "land-receipt-archive"
     archive.mkdir()
     monkeypatch.setenv("PUSH_LAND_RECEIPT_ARCHIVE", str(archive))
+    #: 362: THE WAITER'S SELF-UNIT READ IS A FIXTURE TOO. The fake nightly
+    #: keeps its REAL name (`hexapod-nightly-receipt.service`, which is what
+    #: the lander matches), so an arm run INSIDE the real nightly unit had the
+    #: real waiter read the real `/proc/self/cgroup`, find that very name and
+    #: refuse -- the 2026-11-02..05 nightlies were red on exactly that. The
+    #: seam names a unit no arm waits on, so every arm here passes identically
+    #: inside ANY unit; the 362 guard arm below re-points it at the nightly's.
+    seam = tmp_path / "self-cgroup"
+    seam.write_text(SELF_CGROUP_NOT_THE_NIGHTLY + NL)
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP", str(seam))
 
 
 def git(cwd: pathlib.Path, *args: str) -> str:
@@ -5260,6 +5278,39 @@ def test_353_A_CEILING_CONTAINING_THE_NIGHTLYS_ELAPSE_WAITS_FOR_ITS_RUN_TO_FINIS
     assert make_calls(calls)[:2] == ["lint", "test"], calls
     #: AND IT LANDED, read from the remote.
     assert git(work, "ls-remote", "origin", "refs/heads/main").split()[0] == head
+
+
+def test_362_A_LAND_RUN_INSIDE_THE_NIGHTLYS_OWN_UNIT_IS_STILL_REFUSED_BY_THE_GUARD(
+        work, tmp_path, gate_now, monkeypatch):
+    """**THE NIGHTLY'S OWN SITUATION, PINNED AND NOT LEFT TO CHANCE.** The 353
+    collision arm, with the waiter's self-cgroup seam pointing at a file that
+    DOES name `hexapod-nightly-receipt.service` -- what the real cgroup read
+    inside the real nightly unit on 2026-11-02..05. The guard must still
+    refuse (the waiter cannot wait on its own unit), so the lander exits 22
+    with the refusal and the seam path in its output, runs no gate and pushes
+    nothing. FAILS on the pre-362 waiter, which ignores the seam, reads the
+    real cgroup, and so waits and lands."""
+    land_probe(work, four_inside(work))
+    commit_code(work, "a LIGHT change")
+    before = git(work, "ls-remote", "origin", "refs/heads/main")
+    plant_receipt(land_archive(), lint=1, test=10, clock=10)
+    d = plant_nightly(tmp_path, elapse=gate_now() + 4, run=3, prior="failed")
+    seam = tmp_path / "self-cgroup-the-nightly"
+    seam.write_text(SELF_CGROUP_THE_NIGHTLY + NL)
+    monkeypatch.setenv("WAIT_ON_SELF_CGROUP", str(seam))
+
+    got, calls = land(work, tmp_path, "LIGHT", LAND_FAKE_TIMERS=str(d),
+                      WAIT_ON_POLL_S="1", PUSH_LAND_TIMER_POLL_S="1")
+
+    out = got.stdout + got.stderr
+    assert got.returncode == 22, out
+    assert ("wait_on: REFUSED -- unit hexapod-nightly-receipt.service is THIS "
+            "process's own unit") in out, out
+    assert str(seam) in out, out
+    assert "REFUSING (exit 22): tools/wait_on.sh unit " \
+           "hexapod-nightly-receipt.service exited 2" in out, out
+    assert make_calls(calls) == [], calls
+    assert git(work, "ls-remote", "origin", "refs/heads/main") == before
 
 
 def test_353_A_CEILING_CLEAR_OF_THE_NIGHTLY_READS_THE_GRID_AND_RUNS_NO_WAIT(
