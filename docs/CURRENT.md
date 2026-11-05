@@ -130,6 +130,16 @@ unless-stopped; the old one kept as `qwen38-flash-rollback-5d9efa00382d`, nothin
 (365), warnings none, no brain restart needed. FINDING: `hexapod-memwatch-qwen38-flash` was
 NOT LOADED before the cutover, so the old engine ran without its memory watchdog; it is
 active again. The first-minute WARNING check waits for the next brain restart (372's).
+AND (2026-11-05 23:07Z): 372 LANDED c06d7018 (LIGHT, 11963 passed, 9 new arms) and THE BRAIN runs live
+tree c06d7018 since the 23:06:01Z restart (gate OPEN, rc 0), child 460033, MUSIC=1, second pass
+parakeet-tdt, first minute W3 E0 with NO engine-verification WARNING (371's check met; engine
+verified, source log). 372 as built: `relief.split_reads` (READ:) -> `create_enrichment(reads=)`
+-> `run_goal_step` -> `_reading_step` -> `InnerLife.mull(topic=)` -> `goals.record_reading`; a
+research plan must read at least once and its last step concludes; a reading that reaches
+nothing is UNREACHABLE and advances nothing; web text is fenced under READ_GUARD beside its
+source, the topic's known details are fenced too, the Self block carries only the conclusion
+and the source URL. UNPROVEN LIVE: whether the model marks a sensible reading step and what
+the live reading returns. THE BUILD QUEUE IS EMPTY; what follows is reads.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -532,7 +542,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 372 (a research goal reads) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the evening read (04:40Z) and its row moves; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -553,12 +563,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 372 (RUNNING, launched from 159ed6e6), ahead of everything below: a research goal reads
-   (its reading steps run the existing web reading pass; the conclusion carries its sources;
-   gx10-2's line to the agent: web text is fenced data in the concluding prompt and in
-   `mind.made`, and the Self block carries only the conclusion and the source).
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
-2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
+2. THE EVENING READ of 2026-11-05 (ARMED by gx10-2 for 04:40Z; ALSO READ, for today's work:
+   `/health.mind.topics` worked, raisable, raised and rederived (369), families held down
+   (368), want-less acts per hour with him present against 16.0 and any `last_bid_cause`
+   after a "what do you want" (367), any enrichment goal created, stepped or completed and
+   its plan quoted (370, 372); 17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
    and item (364; rows 3.4, 4.1); a tool turn since 15:37Z with the answer said once (360, 366;
    rows 9, 3.6); `eyes.conversation` edges and `overhearing_entered` on the Pi since 13:12Z
