@@ -61,6 +61,14 @@ path only). `/health` now: unavailable, kept_record absent, the probe gives up a
 attempts; THE RECORD IS FIRST WRITTEN AT THE NEXT ENGINE BOOT. FINDING, Ryan's: the qwen38-flash
 docker log grows without bound, about 35k lines a day (gx10-1's / 75% used, 225G free; the
 log's size needs root); log-opts at the next container recreate.
+AND (2026-11-05 15:39Z): 366 LANDED ac9757e4 (15:36:11Z, LIGHT, item (1) only, perception untouched) and
+THE BRAIN runs live tree ac9757e4 since the 15:37:22Z restart (gate OPEN, rc 0), child 4124829,
+MUSIC=1, second pass parakeet-tdt, first minute W4 E0 all known, one engine-verification
+WARNING left (365, until the next engine boot). 366 as built: `_tell_it_was_said` strips the
+line from earlier tool results and moves it to the latest; the strip changes bytes only after
+the cached prefix (at most one 1,600-token block prefilled again). EVERY AUDIT ROW IS NOW BUILT;
+what is left is live proof: rows 2.5, 3.2 (361, 363), 3.3 (357), 3.4 and 4.1 (364), 3.6 (355,
+360), 9 (360, 366) are BUILT-OFF until a read or his word shows them.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -463,7 +471,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 366 (the line once); the 11-06 nightly and the first `mind.say` row read as they come. THE PLANNING
+party once 347 is done. Order: the evening read of 2026-11-05 and its row moves; the 11-06 nightly read; then briefs from his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -484,11 +492,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 366 (RUNNING, item (1) only): 360's spoken-already line on the latest tool result only.
-   ITEM (2) DROPPED by the planning session's ruling: the brain refuses every anon arrival wake
-   unspoken, so the late named wake is the one greeting; nothing to fix.
-2. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof; and the first
-   live `mind.say` row once he is present and the robot awake: 364's proof (rows 3.4, 4.1).
+1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
+2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
+   ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
+   and item (364; rows 3.4, 4.1); a tool turn since 15:37Z with the answer said once (360, 366;
+   rows 9, 3.6); `eyes.conversation` edges and `overhearing_entered` on the Pi since 13:12Z
+   (361, 363; rows 2.5, 3.2); an arrival greeted once (357; row 3.3). One commit of row moves,
+   no restart; rows with no live evidence stay BUILT-OFF and are named.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
