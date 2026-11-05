@@ -1139,6 +1139,11 @@ ACT_KEYS = frozenset({
     "subject_chars", "origin",
     #: TASK 355: the want IN WORDS (`l4.want_text`), "" where there is none.
     "want",
+    #: BRIEF 367 (1): WHAT CAUSED THE ACT, as `bid.cause_row` builds it -- the
+    #: candidate's kind, its source, its own words, the gate's terms and the
+    #: opening's kind -- or for an answer, the look it answered. None only on an
+    #: act whose caller had no cause to give (a words-job fallback).
+    "cause",
 })
 RUNG_GLANCE = 0
 RUNG_EMOTION = 1

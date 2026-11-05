@@ -1684,6 +1684,30 @@ def log_send_ahead(voice: VoiceConfig | None) -> None:
 # and left nothing anyone could COUNT. This is the countable trace.
 # ---------------------------------------------------------------------------
 
+def _last_bid_cause_health(store: Any) -> dict[str, Any]:
+    """BRIEF 367: `/health.social.last_bid_cause`. Never raises."""
+    from .social import last_bid
+
+    try:
+        return last_bid.cause_health(store)
+    except Exception as exc:  # noqa: BLE001 - health never raises
+        return {**dict.fromkeys(last_bid.CAUSE_HEALTH_FIELDS), "error": repr(exc)}
+
+
+def _bid_economy_health() -> dict[str, Any]:
+    """BRIEF 367: `/health.social.bid_economy`, the three knobs as read now."""
+    from mind import curiosity
+
+    from .social import empty_bid
+
+    try:
+        return {"curiosity_habituation": curiosity.habituation(),
+                "curiosity_recovery_s": curiosity.HABITUATION_RECOVERY_S,
+                **empty_bid.knobs()}
+    except Exception as exc:  # noqa: BLE001 - health never raises
+        return {"error": repr(exc)}
+
+
 def swallow_sha8(exc: BaseException) -> str:
     """The first 8 hex of sha256 over `repr(exc)`.
 
@@ -6284,19 +6308,25 @@ class Brain:
         #: durable (`state.social.last_bid`), so "what did it last bid for and
         #: was it taken up" is answerable whatever this process's moment is doing.
         last_bid = self._last_bid_health()
+        #: BRIEF 367 (4), OUTSIDE THE EARLY RETURN FOR 355's REASON: what caused
+        #: the last kept act (a SEPARATE key, because 355 pins `last_bid` to its
+        #: five fields), and the two economies' knobs as the running child reads
+        #: them -- curiosity habituation and the empty-bid cost.
+        extra = {"last_bid_cause": _last_bid_cause_health(getattr(self, "store", None)),
+                 "bid_economy": _bid_economy_health()}
         if task is None:
             return {"enabled": False,
                     "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable",
                     "addressing": addressing, "decision": decision,
-                    "addressed_shadow": shadow, "last_bid": last_bid}
+                    "addressed_shadow": shadow, "last_bid": last_bid, **extra}
         try:
             return {"enabled": True, "addressing": addressing,
                     "decision": decision, "addressed_shadow": shadow,
-                    "last_bid": last_bid, **task.describe()}
+                    "last_bid": last_bid, **extra, **task.describe()}
         except Exception as exc:
             return {"enabled": True, "addressing": addressing,
                     "decision": decision, "addressed_shadow": shadow,
-                    "last_bid": last_bid, "error": repr(exc)}
+                    "last_bid": last_bid, **extra, "error": repr(exc)}
 
     def _last_bid_health(self) -> dict[str, Any]:
         """`/health.social.last_bid`: `at, rung, who, want_chars, taken_up` (355)."""

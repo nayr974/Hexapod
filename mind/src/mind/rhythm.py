@@ -430,10 +430,11 @@ def candidates(expected: Mapping[str, Any] | None, observed: Observed, now: floa
     it is an absence of evidence". This wraps its answers and adds nothing: a
     second opinion about what counts as a deviation is how the two drift.
 
-    **NO WORDS.** `Deviation.text` is prose for the inner voice and must not reach
-    a `social` row; the candidate carries the deviation's `kind`, which is a slug.
+    The candidate's `why` is the deviation's `kind`, a slug; since brief 367
+    `Deviation.text` rides beside it as the cause's words (decision 107).
     """
-    return [candidate_for(deviation.kind) for deviation in compare(expected, observed)]
+    return [candidate_for(deviation.kind, text=deviation.text)
+            for deviation in compare(expected, observed)]
 
 
 #: **RHYTHM'S VALUE IN THE GATE'S UNITS** (design section 7; ruled 2026-10-03). TASK
@@ -460,7 +461,7 @@ def candidates(expected: Mapping[str, Any] | None, observed: Observed, now: floa
 RHYTHM_VALUE = 6.0
 
 
-def candidate_for(kind: Any) -> Any:
+def candidate_for(kind: Any, *, text: Any = "") -> Any:
     """ONE builder for a rhythm candidate, whatever found the deviation.
 
     TASK 139: the initiate path reads the RIPENED deviations off `mind.rhythm_now`
@@ -472,8 +473,13 @@ def candidate_for(kind: Any) -> Any:
     """
     from .candidates import Candidate
 
+    #: BRIEF 367 (1): the deviation's own prose rides as the CAUSE's text, so
+    #: the next turn can be told what the robot felt in the room. It is the
+    #: inner voice's text, carried as written (decision 107 lifted the words
+    #: rule for rows); "" when the caller had none, and nothing is invented.
+    why_text = str(text or "").strip()
     return Candidate(source="rhythm", target=None, value=RHYTHM_VALUE, lowest_rung=3,
-                     why=str(kind))
+                     why=str(kind), meta={"why_text": why_text})
 
 
 def candidates_from_row(row: Mapping[str, Any] | None) -> list[Any]:
@@ -485,14 +491,14 @@ def candidates_from_row(row: Mapping[str, Any] | None) -> list[Any]:
     again in another module would be a second comparator AND would bypass the
     ripening -- acting on a deviation this faculty has not yet decided is real.
 
-    **`text` IS NOT READ.** A ripened entry carries `{kind, text, first_seen}` and
-    `text` is prose for the inner voice; the candidate takes the `kind`, which is a
-    slug, exactly as `candidates` does.
+    The candidate's `why` is the `kind`, a slug, exactly as `candidates` does;
+    since brief 367 the entry's `text` rides beside it as the cause's words.
     """
     entries = (row or {}).get("deviations")
     if not isinstance(entries, (list, tuple)):
         return []
-    return [candidate_for(entry.get("kind")) for entry in entries
+    return [candidate_for(entry.get("kind"), text=entry.get("text") or "")
+            for entry in entries
             if isinstance(entry, Mapping) and entry.get("kind")]
 
 

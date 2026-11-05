@@ -588,3 +588,31 @@ def test_the_gate_passes_A_REAL_PRESSURE_now(store):
     assert gate.decide(c, episode="e1", present=[])["why"] == "cost"
     assert moment.pressure_of(key, now=now[0]) > 0.0, \
         "a cost refusal banked nothing, so the gate is not integrating"
+
+
+def test_367_a_spent_curiosity_and_a_run_of_empty_bids_against_rung_2(store):
+    """BRIEF 367 EXTENDS THIS TABLE rather than routing around it: the two new
+    terms are priced in the gate's own units, beside the floor they move.
+
+    * (3a) a curiosity acted on is worth `x BRAIN_SOCIAL_CURIOSITY_HABITUATION`
+      (0.5) through `candidates` itself, and an armed one so spent cannot clear
+      rung 2 at a lone person's gain -- it can ask again only as it recovers;
+    * (3b) the empty-bid term is 1.0 per want-less act just delivered, so the
+      armed question clears rung 2 after one (3 + 1 < 5) and not after three
+      in quick succession (3 + 3 > 5): a first glance is as cheap as before.
+    """
+    from brain.social import empty_bid
+
+    key = curiosity.add(store, "what the third light does", now=BASE_WALL)["key"]
+    fresh = curiosity.candidates(store, BASE_WALL, {"people": []})[0]
+    floor = _floor(fresh.lowest_rung)
+    assert _act_p(fresh.value, gain=GAIN_PRESENT) > floor
+
+    assert curiosity.habituate(store, key, now=BASE_WALL) == curiosity.DEFAULT_HABITUATION
+    spent = curiosity.candidates(store, BASE_WALL, {"people": []})[0]
+    assert spent.value == pytest.approx(fresh.value * curiosity.DEFAULT_HABITUATION)
+    assert _act_p(spent.value, gain=GAIN_PRESENT) <= floor
+
+    assert empty_bid.DEFAULT_COST == 1.0 and empty_bid.DEFAULT_HALF_LIFE_S == 1200.0
+    assert _act_p(fresh.value, gain=GAIN_PRESENT) > floor + 1 * empty_bid.DEFAULT_COST
+    assert _act_p(fresh.value, gain=GAIN_PRESENT) <= floor + 3 * empty_bid.DEFAULT_COST

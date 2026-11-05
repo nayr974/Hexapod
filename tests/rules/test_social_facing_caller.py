@@ -214,7 +214,8 @@ def test_THE_INSTEAD_ROUTE_FORWARDS_IT_TOO(store):
 
         def initiate(self, *, rung, who, why, valence=0.0, beeps=True,
                      speaking=False, in_conversation=False,
-                     want="", subject_chars=0, origin="", agenda_id=""):
+                     want="", subject_chars=0, origin="", agenda_id="",
+                 cause=None, opening=None, bid_key=None):
             recorded.append(bool(in_conversation))
             return {"event": rows.ACT, "rung": rung, "who": who}
 

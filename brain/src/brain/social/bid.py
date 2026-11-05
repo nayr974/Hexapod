@@ -54,7 +54,7 @@ import datetime as _dt
 import logging
 import time
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, NamedTuple
 
 from mind import receptivity
@@ -147,7 +147,10 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             #: the text the words frame quotes (`l4.want_text`), "" for an act
             #: with no want and for a keyed item whose row did not resolve.
             want: str = "",
-            render: str | None = None) -> dict[str, Any]:
+            render: str | None = None,
+            #: BRIEF 367 (1): what caused the act (`cause_row`), None when the
+            #: caller had none to give.
+            cause: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """`social.act`: one row per act TRIED, delivered or not.
 
     `parts` names the FRAME TYPES an act was composed of and never their
@@ -163,7 +166,54 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
             "f": None if f is None else round(float(f), 4),
             "parts": list(parts or []), "render": render,
             "subject_chars": int(subject_chars), "origin": origin,
-            "want": str(want or "")}
+            "want": str(want or ""),
+            "cause": None if cause is None else dict(cause)}
+
+
+#: BRIEF 367: the cause's kind for an act that ANSWERED his look (`answer`).
+CAUSE_ANSWER = "answer"
+#: The cause's fields, in order. Every cause row has every one.
+CAUSE_FIELDS: tuple[str, ...] = ("kind", "source", "why", "value", "cost",
+                                 "pressure", "act_p", "empty_bid", "opening")
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return round(float(value), 4)
+    return None
+
+
+def cause_row(*, kind: str, source: str = "", why: str = "", value: Any = None,
+              cost: Any = None, pressure: Any = None, act_p: Any = None,
+              empty_bid: Any = None, opening: str | None = None) -> dict[str, Any]:
+    """BRIEF 367 (1): ONE shape for what caused an act.
+
+    `kind` is the producer (`curiosity`, `rhythm`, `agenda`, `mull`) or
+    `answer`; `source` is where it lives (the curiosity's key, the agenda
+    ident, the drive's own name, the answered opening's event); `why` is the
+    cause in the producer's own words, "" when it had none -- never invented;
+    the four numbers are the gate's terms as decided (`cost` is the floor the
+    act cleared, with any empty-bid term in it); `opening` is the opening's kind.
+    """
+    return {"kind": str(kind or ""), "source": str(source or ""),
+            "why": str(why or "").strip(),
+            "value": _num(value), "cost": _num(cost), "pressure": _num(pressure),
+            "act_p": _num(act_p), "empty_bid": _num(empty_bid),
+            "opening": opening if isinstance(opening, str) and opening else None}
+
+
+def cause_of(decision: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The cause of a GATE decision (`MomentTask._decide`'s dict), or None for a
+    mapping that did not come through the gate (it names no producer)."""
+    kind = str(decision.get("source") or "")
+    if not kind:
+        return None
+    return cause_row(kind=kind, source=str(decision.get("cause_source") or ""),
+                     why=str(decision.get("why_text") or ""),
+                     value=decision.get("value"), cost=decision.get("floor"),
+                     pressure=decision.get("pressure"), act_p=decision.get("act_p"),
+                     empty_bid=decision.get("empty_bid"),
+                     opening=decision.get("opening"))
 
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
@@ -468,6 +518,10 @@ class Answerer:
         self.verdict_gave_up = 0
         #: Acts whose engine verdict arrived on a later tick and was used.
         self.verdict_deferred = 0
+        #: BRIEF 367 (4): delivered acts with no want, and every delivered act
+        #: by its state (`last_bid.STATES`).
+        self.wantless = 0
+        self.by_cause: dict[str, int] = {}
 
     def answer(self, opening: dict[str, Any], *, speaking: bool = False,
                episode_s: float | None = None,
@@ -511,11 +565,19 @@ class Answerer:
             delivered=queued > 0, clients=queued,
             openness=self._moment.openness,
             f=self._moment.focus_of(who) if isinstance(who, str) else None,
-            parts=parts, render=render)
+            parts=parts, render=render,
+            #: BRIEF 367: an answer's cause is the look it answered.
+            cause=cause_row(kind=CAUSE_ANSWER, source=str(opening.get("event") or ""),
+                            why=kind, opening=kind))
         self._append(row)
         self.acts += 1
         if queued > 0:
             self.delivered += 1
+            self._count_cause(row)
+            #: BRIEF 367 (2): the next turn is told it answered his look.
+            from . import last_bid
+
+            last_bid.record(self._store, row, at=self._wall())
             #: ONLY A DELIVERED ACT GETS AN OUTCOME, which is why the pending
             #: list is appended to here and not above the send.
             self.register(row, posterior=rows.POSTERIOR_ANSWERED)
@@ -564,7 +626,13 @@ class Answerer:
                  #: (`perform._want_of`, or `l4` with the same three values).
                  #: Defaults are an act with no want, which is a reading.
                  want: str = "", subject_chars: int = 0, origin: str = "",
-                 agenda_id: str = "") -> dict[str, Any] | None:
+                 agenda_id: str = "",
+                 #: BRIEF 367 (1): what caused it (`cause_row`/`cause_of`), the
+                 #: opening's kind (it was hardcoded None), and the empty-bid
+                 #: key the gate priced it under (`empty_bid.key_for`).
+                 cause: Mapping[str, Any] | None = None,
+                 opening: str | None = None,
+                 bid_key: str | None = None) -> dict[str, Any] | None:
         """TASK 136 D3: an act the robot STARTS, at rungs 2 and 3. Writes the row.
 
         SEPARATE FROM `answer` BECAUSE THE EVIDENCE IS DIFFERENT, not because the
@@ -593,21 +661,32 @@ class Answerer:
         row = act_row(
             ts=_iso(self._wall()),
             kind=rows.ACT_COMPOSED if rung == rows.RUNG_COMPOSED else rows.ACT_EMOTION,
-            rung=rung, who=who, why=why, opening=None,
+            rung=rung, who=who, why=why,
+            opening=opening if isinstance(opening, str) and opening else None,
             delivered=queued > 0, clients=queued,
             openness=self._moment.openness,
             f=self._moment.focus_of(who) if isinstance(who, str) else None,
             parts=parts, render=render,
-            subject_chars=subject_chars, origin=origin, want=want)
+            subject_chars=subject_chars, origin=origin, want=want, cause=cause)
         self._append(row)
         #: TASK 355: a DELIVERED act's want is kept for the conversation that
-        #: answers it. `record` refuses an undelivered row and an empty want.
+        #: answers it. BRIEF 367: and a delivered act's CAUSE when it had no
+        #: want. `record` refuses an undelivered row itself.
         from . import last_bid
 
         last_bid.record(self._store, row, at=self._wall(), agenda_id=agenda_id)
         self.acts += 1
         if queued > 0:
             self.delivered += 1
+            self._count_cause(row)
+            #: BRIEF 367 (3b): A DELIVERED WANT-LESS ACT RAISES THE PRICE OF
+            #: THE NEXT ONE aimed the same way (`empty_bid`'s key rule).
+            if not str(want or "").strip():
+                from . import empty_bid
+
+                note = getattr(self._moment, "note_empty_bid", None)
+                if callable(note):
+                    note(bid_key or empty_bid.key_for(who))
             #: TASK 141 commit 2: AN INITIATION IS SCORED TOO, into its own
             #: posterior. Before this it was not scored at all -- `initiate` wrote
             #: its act row and registered nothing -- so "does he mind being
@@ -1141,8 +1220,22 @@ class Answerer:
         except Exception:  # noqa: BLE001
             log.warning("bid: ledger append failed", exc_info=True)
 
+    def _count_cause(self, row: Mapping[str, Any]) -> None:
+        """BRIEF 367 (4): a DELIVERED act counted by its state (`last_bid.state_of`)."""
+        from . import last_bid
+
+        state = last_bid.state_of(row)
+        self.by_cause[state] = self.by_cause.get(state, 0) + 1
+        if state in last_bid.WANTLESS_STATES:
+            self.wantless += 1
+
     def describe(self) -> dict[str, Any]:
         return {"acts": self.acts, "delivered": self.delivered,
+                #: BRIEF 367 (4): beside the total, the DELIVERED acts that had
+                #: nothing to say, and every delivered act by its state -- a
+                #: want, a cause and no want, neither, or an answer to his look.
+                "wantless": self.wantless,
+                "by_cause": dict(sorted(self.by_cause.items())),
                 "declined": self.declined, "outcomes": self.outcomes,
                 "pending": len(self._pending), "plainer": self.plainer,
                 #: BRIEF 326: the raise's own four. `awaiting` non-zero is a

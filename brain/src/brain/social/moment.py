@@ -1302,6 +1302,11 @@ class Moment:
         #: give the whole gap to whichever was refused first and nothing to the rest.
         self._pressure: dict[str, float] = {}
         self._pressure_at: dict[str, float] = {}
+        #: BRIEF 367 (3b): `(key, wall)` per DELIVERED want-less initiation, on
+        #: the moment because the gate prices with it and the answerer writes
+        #: it, and both already share this object. Keys are `empty_bid.key_for`'s.
+        self._empty_bids: list[tuple[str, float]] = []
+        self.empty_bids_noted = 0
         self._last_row: dict[str, Any] | None = None
         self.writes = 0
         self.openness_rows = 0
@@ -1588,6 +1593,23 @@ class Moment:
         138's cap against `ledger.ts`).
         """
         return self._wall()
+
+    def note_empty_bid(self, key: str, *, at: float | None = None) -> None:
+        """BRIEF 367 (3b): a want-less act was DELIVERED toward `key`."""
+        from . import empty_bid
+
+        now = self._wall() if at is None else float(at)
+        self._empty_bids = empty_bid.prune(self._empty_bids, now=now)
+        self._empty_bids.append((str(key or empty_bid.ROOM), now))
+        self.empty_bids_noted += 1
+
+    def empty_bid_term(self, key: str, *, at: float | None = None) -> float:
+        """BRIEF 367 (3b): what a want-less act toward `key` pays on top of its
+        rung's cost now. A pure read."""
+        from . import empty_bid
+
+        now = self._wall() if at is None else float(at)
+        return empty_bid.term(self._empty_bids, str(key or empty_bid.ROOM), now=now)
 
     def pressure_of(self, key: str, *, now: float | None = None) -> float:
         """This want's pressure NOW, decayed. A pure read: it accrues nothing."""
@@ -2328,6 +2350,10 @@ class Moment:
                 "focus": {who: round(self.focus_of(who), 4) for who in self._focus},
                 "withdrawn": sorted(self._withdrawn),
                 "rest_factor": round(self.rest_factor(), 4),
+                #: BRIEF 367 (3b): the want-less acts noted, and what the next
+                #: want-less act toward the ROOM would pay (every counter).
+                "empty_bids_noted": self.empty_bids_noted,
+                "empty_bid_room_term": round(self.empty_bid_term("room"), 4),
                 #: TASK 142 PART 3, AND ON `/health` THE SAME COMMIT THAT WRITES
                 #: THEM. The part before this one was the arming reads with no
                 #: surface: `describe()` existed, nothing rendered it, and two
@@ -3053,9 +3079,13 @@ class MomentTask:
                 opening: dict[str, Any] | None, speaking: bool) -> dict[str, Any] | None:
         """One candidate through the gate; held, dropped or returned to be performed."""
         try:
+            opening_who = (opening or {}).get("who")
             decision = self._gate.decide(candidate, episode=episode, present=present,
                                          speaking=speaking,
-                                         availability_penalty=self._penalty_for(candidate))
+                                         availability_penalty=self._penalty_for(candidate),
+                                         opening_who=(opening_who
+                                                      if isinstance(opening_who, str)
+                                                      else None))
         except Exception:  # noqa: BLE001 - one bad candidate is not a dead tick
             log.warning("moment: the gate raised on a candidate", exc_info=True)
             return None
@@ -3085,7 +3115,25 @@ class MomentTask:
                 #: meta at all; becoming, intentions, rituals and the spool carry
                 #: no key), and `words_frame` reads that as "quote the subject,
                 #: as before". It is a JOIN KEY and is never spoken.
-                "store_key": (getattr(candidate, "meta", None) or {}).get("store_key", ""),
+                #:
+                #: BRIEF 367: A CURIOSITY'S `store_key` IS ITS CAUSE AND NOT A
+                #: WANT, so it is NOT this key (which `perform._want_of` resolves
+                #: into words to say); it rides as `cause_source` below.
+                "store_key": ("" if getattr(candidate, "source", "") == "curiosity"
+                              else (getattr(candidate, "meta", None) or {})
+                              .get("store_key", "")),
+                #: BRIEF 367 (1): THE CAUSE, FROM THE CANDIDATE, so the act and
+                #: `last_bid` carry what really caused it: the candidate's own
+                #: `why` (the gate's is `act`), where it came from (the
+                #: curiosity's key, the agenda ident, the drive's kind), its
+                #: words as the producer put them, and the opening's kind and
+                #: who. The gate's terms (`value`, `floor`, `pressure`,
+                #: `act_p`, `empty_bid`) are already on the decision.
+                "candidate_why": str(getattr(candidate, "why", "") or ""),
+                "cause_source": _cause_source(candidate),
+                "why_text": str((getattr(candidate, "meta", None) or {})
+                                .get("why_text") or ""),
+                "opening_who": (opening or {}).get("who"),
                 #: **THE CANDIDATE OBJECT ITSELF TRAVELS, and this is the one key on
                 #: a decision that is not data.** TASK 158 D3 needs it: a consumed
                 #: `hold` "returns the candidate to the held queue with its reason"
@@ -4301,6 +4349,22 @@ W_HIS_TURN = 22.0
 HIS_TURN_FADE_S = 120.0
 
 
+def _cause_source(candidate: Any) -> str:
+    """BRIEF 367 (1): where a candidate's cause lives, by its producer.
+
+    A curiosity's own row key (`meta.store_key`), an agenda item's ident
+    (`meta.agenda_id`), and for every other producer its `why` -- rhythm's
+    deviation kind, the mull's need -- which is that drive's own name.
+    """
+    meta = getattr(candidate, "meta", None) or {}
+    source = str(getattr(candidate, "source", "") or "")
+    if source == "curiosity":
+        return str(meta.get("store_key") or "")
+    if source == "agenda":
+        return str(meta.get("agenda_id") or "")
+    return str(getattr(candidate, "why", "") or "")
+
+
 class Gate:
     """D2's gate: one draw per episode, refractories by query, epsilon, the clamps.
 
@@ -4359,7 +4423,10 @@ class Gate:
     def decide(self, candidate: Any, *, episode: str, present: list[str],
                muted: bool = False, unmuted_at: float | None = None,
                speaking: bool = False,
-               availability_penalty: float = 1.0) -> dict[str, Any]:
+               availability_penalty: float = 1.0,
+               #: BRIEF 367 (3b): the opening's `who`, for the act's key when
+               #: the candidate names nobody (`empty_bid.key_for`).
+               opening_who: str | None = None) -> dict[str, Any]:
         """One candidate in; a decision dict out. Writes nothing.
 
         Returned rather than acted on, so a test can read the WHOLE decision --
@@ -4403,6 +4470,18 @@ class Gate:
         #: however busy the person is, and on the value side it would make a
         #: glance at a busy person cost drive it never spent.
         floor = self._cost(rung) * max(0.0, float(availability_penalty))
+        #: **BRIEF 367 (3b): A WANT-LESS ACT PAYS FOR THE ONES JUST BEFORE IT.**
+        #: Added to the rung's cost and not scaled by the penalty: it is a price
+        #: on THIS kind of act, and a focused person already triples the base.
+        #: Only a wordless rung (0 to 3) with no want pays it; a candidate with
+        #: something to say, and every spoken rung, pay nothing here.
+        from . import empty_bid
+
+        wantless = (not empty_bid.has_want(candidate)
+                    and rows.RUNG_GLANCE <= rung <= rows.RUNG_VALENCE)
+        bid_key = empty_bid.key_for(who, opening_who)
+        empty_term = self._moment.empty_bid_term(bid_key) if wantless else 0.0
+        floor += empty_term
         #: **DESIGN 3.6's COMPARISON, AT LAST** (141 commit 1): `benefit = drive x (1 +
         #: gain) x welcome` against `intrude = cost x penalty x (1 - welcome)`. `act_p` is
         #: the first product already, so benefit is `act_p x welcome`; at a welcome of 0.5
@@ -4439,6 +4518,10 @@ class Gate:
             "intrude": round(intrude, 4),
             "episode": episode, "act": refusal is None, "why": refusal or "act",
             "epsilon": False,
+            #: BRIEF 367 (3b): whether this candidate had nothing to say, the
+            #: key its act is counted under, and what that cost it (in `floor`).
+            "wantless": wantless, "bid_key": bid_key,
+            "empty_bid": round(empty_term, 4),
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly

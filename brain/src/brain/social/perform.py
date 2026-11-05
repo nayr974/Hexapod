@@ -196,20 +196,63 @@ async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None
     #: the act's writer so the row carries it and a delivered act keeps it for
     #: the conversation (`last_bid.record`, inside `initiate`).
     _key, _note, want = _want_of(store, decision)
+    #: BRIEF 367 (1): THE CAUSE, FROM THE DECISION'S OWN FIELDS. `why` is the
+    #: CANDIDATE's (the gate's own `why` is the literal "act" on every act it
+    #: allows), the cause carries the producer, its source, its words and the
+    #: gate's terms, and the opening's kind is the one `_decide` put on it.
+    from .bid import cause_of
+
     try:
         row = answerer.initiate(rung=rung, who=who,
-                               why=str(decision.get("why") or "gate"),
+                               why=_act_why(decision),
                                valence=valence, beeps=beeps, speaking=speaking,
                                in_conversation=in_conversation,
                                want=want,
                                subject_chars=len(str(decision.get("subject") or "")),
                                origin=str(decision.get("origin") or ""),
-                               agenda_id=str(decision.get("agenda_id") or ""))
+                               agenda_id=str(decision.get("agenda_id") or ""),
+                               cause=cause_of(decision),
+                               opening=(opening if isinstance(opening, str) and opening
+                                        else decision.get("opening")),
+                               bid_key=(str(decision["bid_key"])
+                                        if decision.get("bid_key") else None))
     except Exception:  # noqa: BLE001 - a failed act is a reason, not a crash
         log.warning("perform: the act at rung %s raised", rung, exc_info=True)
         return {"performed": False, "reason": "act_failed", "rung": rung}
+    if row is not None and row.get("delivered") is True:
+        _habituate(store, decision, at=float(at if wall is None else wall))
     return {"performed": row is not None, "reason": "" if row else "declined",
             "rung": rung, "act": row}
+
+
+def _act_why(decision: Mapping[str, Any]) -> str:
+    """BRIEF 367: the act row's `why` is the CANDIDATE's, never the gate's "act"."""
+    return str(decision.get("candidate_why") or decision.get("why") or "gate")
+
+
+def _habituate(store: Any, decision: Mapping[str, Any], *, at: float) -> bool:
+    """BRIEF 367 (3a): a delivered act ON a curiosity spends that curiosity.
+
+    The curiosity is the decision's `cause_source` for a curiosity candidate,
+    and for an agenda item DRAWN from one it is the item's `store_key`
+    (`agenda.Item.store_key`, the producing faculty's row: loom, reverie and
+    the glances arm `curiosity.*` rows). Any other key is not a curiosity and
+    nothing is spent. Never raises.
+    """
+    try:
+        from mind.residents import CURIOSITY_PREFIX
+
+        from mind import curiosity as mind_curiosity
+    except Exception:  # noqa: BLE001 - an unbuilt faculty spends nothing
+        return False
+    keys = []
+    if str(decision.get("source") or "") == "curiosity":
+        keys.append(str(decision.get("cause_source") or ""))
+    keys.append(str(decision.get("store_key") or ""))
+    for key in keys:
+        if key.startswith(CURIOSITY_PREFIX):
+            return mind_curiosity.habituate(store, key, now=float(at)) is not None
+    return False
 
 
 async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
@@ -443,6 +486,8 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: as evidence the guard was working.
         if spoke:
             _mark_raised(store, decision, at=row_at, session_id=session_id)
+            #: BRIEF 367 (3a): raising an item drawn from a curiosity spends it.
+            _habituate(store, decision, at=float(row_at))
         #: **TASK 324: A RAISED GOAL STAMPS `last_proactive_at`, HERE, GATED ON
         #: `spoke`.**
         #:
@@ -493,7 +538,7 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
         #: about this raise, not about the beat.
         if ritual is not None:
             _drop_item(store, decision)
-        row = rows_act(rung=rung, who=who, why=str(decision.get("why") or "gate"),
+        row = rows_act(rung=rung, who=who, why=_act_why(decision),
                        opening=opening, delivered=spoke, decision=decision,
                        openness=openness, run_id=said.get("run_id"), at=row_at,
                        want=want)
@@ -673,7 +718,7 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
     the row carries no sentence, because the words are the robot's own conversation
     and the `social` source's rule is kinds, times and counts.
     """
-    from .bid import act_row
+    from .bid import act_row, cause_of
 
     return act_row(
         ts=_iso(at),
@@ -711,7 +756,9 @@ def rows_act(*, rung: int, who: str | None, why: str, opening: str | None,
         origin=str(decision.get("origin") or ""),
         #: TASK 355: the want in words, as the frame quoted it.
         want=want,
-        render=None)
+        render=None,
+        #: BRIEF 367 (1): the cause, as for every other act the gate allowed.
+        cause=cause_of(decision))
 
 
 def _fire_intention(store: Any, decision: Mapping[str, Any], *,

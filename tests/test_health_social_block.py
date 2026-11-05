@@ -173,8 +173,11 @@ def test_health_carries_a_social_key_and_names_the_disabled_case():
     #: moment is off -- which is this box's live value.
     #: TASK 355: and so is `last_bid`, a durable row (`state.social.last_bid`)
     #: whose reader must not depend on this process's moment.
+    #: BRIEF 367: and `last_bid_cause` (the cause beside 355's five) and
+    #: `bid_economy` (the three knobs), for the same reason.
     assert set(health["social"]) == {"enabled", "reason", "addressing",
-                                     "decision", "addressed_shadow", "last_bid"}
+                                     "decision", "addressed_shadow", "last_bid",
+                                     "last_bid_cause", "bid_economy"}
     assert health["social"]["addressing"]["mode"] is None, (
         "no gate stack before start(), and the block says so rather than lying"
     )
@@ -238,6 +241,9 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         #: TASK 355: the bid's want for the conversation -- `at, rung, who,
         #: want_chars, taken_up` -- outside the early return too.
         "last_bid",
+        #: BRIEF 367: the last kept act's cause, and the knobs of the two
+        #: economies (curiosity habituation, the empty-bid cost).
+        "last_bid_cause", "bid_economy",
         "enabled", "notified", "skipped", "ticks", "answered", "scored",
         "focus_raised", "migrated", "migration_rows", "migrations_empty",
         "migrations_stale",

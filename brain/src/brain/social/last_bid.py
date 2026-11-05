@@ -78,6 +78,49 @@ SAID_CHARS = 200
 #: `/health.social.last_bid`'s five fields, in the brief's order.
 HEALTH_FIELDS: tuple[str, ...] = ("at", "rung", "who", "want_chars", "taken_up")
 
+#: BRIEF 367: THE FOUR STATES A DELIVERED ACT CAN BE IN, BECAUSE THERE ARE FOUR.
+#: * `want`   -- it was FOR something to say (355's line, unchanged);
+#: * `cause`  -- nothing to say, and a cause in its producer's own words (a
+#:               curiosity's thing, a drive's feeling);
+#: * `none`   -- nothing to say and no words for why (a producer that gave none
+#:               or gave something unreadable); rare by construction;
+#: * `answer` -- a `bid.answer` glance: it answered his look.
+STATE_WANT = "want"
+STATE_CAUSE = "cause"
+STATE_NONE = "none"
+STATE_ANSWER = "answer"
+STATES: tuple[str, ...] = (STATE_WANT, STATE_CAUSE, STATE_NONE, STATE_ANSWER)
+#: The INITIATED acts with nothing to say: what `wantless` counts.
+WANTLESS_STATES: tuple[str, ...] = (STATE_CAUSE, STATE_NONE)
+
+#: `/health.social.last_bid_cause`: the cause beside 355's five fields. A
+#: SEPARATE key because 355 pins `last_bid` to exactly its five.
+CAUSE_HEALTH_FIELDS: tuple[str, ...] = ("state", "kind", "source", "why", "value",
+                                        "cost", "pressure", "act_p", "empty_bid",
+                                        "opening")
+
+
+def state_of(act: Mapping[str, Any]) -> str | None:
+    """Which of `STATES` an act row is in, or None for one nothing should keep.
+
+    None is 355's keyed miss: an act with no want and no cause, or whose cause
+    is the AGENDA -- an item that was meant to carry words and resolved none.
+    Keeping that would replace a real want with an empty one, which 355 refuses
+    ("an empty want keeps nothing: the earlier delivered want stands").
+    """
+    if str(act.get("want") or "").strip():
+        return STATE_WANT
+    cause = act.get("cause")
+    if not isinstance(cause, Mapping):
+        return None
+    kind = str(cause.get("kind") or "")
+    if kind == "answer":
+        return STATE_ANSWER
+    if not kind or kind == "agenda":
+        return None
+    why = cause.get("why")
+    return STATE_CAUSE if isinstance(why, str) and why.strip() else STATE_NONE
+
 
 def window_s(env: Mapping[str, str] | None = None) -> float:
     """`BRAIN_SELF_LAST_BID_S`, default 600 s. A bad or non-positive value is
@@ -129,16 +172,18 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
 
     Called by the two sites that know an act went out: `Answerer.initiate`
     (rungs 0 to 3, `perform`'s direct path and `l4`'s INSTEAD and overlong
-    glance) and `perform._words` (a spoken rung, with the sentence). Returns the
-    row written, or None when there is nothing to keep -- an undelivered act or
-    an empty want -- in which case the previous row stands: the line's source is
-    "the most recent DELIVERED act with a non-empty want".
+    glance), `Answerer.answer` (brief 367) and `perform._words` (a spoken rung,
+    with the sentence). Returns the row written, or None when there is nothing
+    to keep -- an undelivered act, or `state_of` None (355's empty want with no
+    cause of its own) -- in which case the previous row stands.
     """
     if act.get("delivered") is not True:
         return None
     want = str(act.get("want") or "").strip()
-    if not want:
+    state = state_of(act)
+    if state is None:
         return None
+    cause = act.get("cause") if isinstance(act.get("cause"), Mapping) else None
     rung = act.get("rung")
     row = {
         "at": round(float(at), 3),
@@ -156,6 +201,9 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
         "taken_up": False,
         "taken_up_at": None,
         "taken_up_run": None,
+        #: BRIEF 367: which state, and the cause as the act row recorded it.
+        "state": state,
+        "cause": dict(cause) if cause is not None else None,
     }
     try:
         store.set("state", STATE_KEY, {"json": row}, writer=WRITER)
@@ -188,7 +236,12 @@ def take_up_run(store: Any, run_id: str, *, session_id: str,
     row = read(store)
     if not row or row.get("taken_up") or row.get("delivered") is not True:
         return False
-    if not str(row.get("want") or "").strip() or not run_id or not session_id:
+    #: BRIEF 367: a want-less line is taken up like a want's -- the first turn of
+    #: his inside the window hears it once. A row with no state is a 355 row,
+    #: which kept only wants.
+    has_line = (str(row.get("want") or "").strip()
+                or row.get("state") in (STATE_CAUSE, STATE_NONE, STATE_ANSWER))
+    if not has_line or not run_id or not session_id:
         return False
     try:
         found = store.query("turns", where={"run_id": str(run_id),
@@ -228,6 +281,17 @@ def health(store: Any) -> dict[str, Any]:
     return {"at": row.get("ts") or None, "rung": row.get("rung"),
             "who": row.get("who"), "want_chars": len(want) if row else None,
             "taken_up": bool(row.get("taken_up")) if row else None}
+
+
+def cause_health(store: Any) -> dict[str, Any]:
+    """`/health.social.last_bid_cause`: the last kept act's state and cause."""
+    row = read(store) or {}
+    cause = row.get("cause") if isinstance(row.get("cause"), Mapping) else {}
+    state = row.get("state") or (STATE_WANT if str(row.get("want") or "") else None)
+    out: dict[str, Any] = {"state": state if row else None}
+    for name in CAUSE_HEALTH_FIELDS[1:]:
+        out[name] = cause.get(name) if cause else None
+    return out
 
 
 class TakeUpWatch:
@@ -285,6 +349,8 @@ class TakeUpWatch:
         return done
 
 
-__all__ = ["DEFAULT_WINDOW_S", "HEALTH_FIELDS", "SPOKEN_RUNGS", "STATE_KEY",
-           "TakeUpWatch", "WINDOW_ENV", "WRITER", "health", "read", "record",
-           "take_up_run", "window_s"]
+__all__ = ["CAUSE_HEALTH_FIELDS", "DEFAULT_WINDOW_S", "HEALTH_FIELDS", "SPOKEN_RUNGS",
+           "STATES", "STATE_ANSWER", "STATE_CAUSE", "STATE_KEY", "STATE_NONE",
+           "STATE_WANT", "TakeUpWatch", "WANTLESS_STATES", "WINDOW_ENV", "WRITER",
+           "cause_health", "health", "read", "record", "state_of", "take_up_run",
+           "window_s"]

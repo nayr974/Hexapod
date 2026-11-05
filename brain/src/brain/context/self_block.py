@@ -400,10 +400,16 @@ def _just_now(ctx: Ctx) -> str:
         return ""
     want = _text(row.get("want"))
     at = as_epoch(row.get("at"))
-    if not want or at is None:
+    if at is None:
         return ""
     age = ctx.now - at
     if age < 0.0 or age > _last_bid.window_s():
+        return ""
+    #: BRIEF 367 (2): a row with no `state` is a 355 row, which kept only wants.
+    state = _text(row.get("state")) or _last_bid.STATE_WANT
+    if state != _last_bid.STATE_WANT:
+        return _just_now_wantless(row, state=state, age=age)
+    if not want:
         return ""
     topic = _text(row.get("topic_key"))
     agenda = ctx.row(AGENDA_KEY)
@@ -421,6 +427,43 @@ def _just_now(ctx: Ctx) -> str:
         act = f"{BID_ACTS.get(rung, 'made a bid')} toward {who}"
     return (f"Just now: you {act} {int(age)} s ago because you have been "
             f"meaning to say: “{want}”")
+
+
+#: BRIEF 367 (2): A CAUSE BY ITS PRODUCER, in plain words. `{why}` is the
+#: producer's own text, recorded on the act; the producer's kind picks the
+#: frame. A kind this table does not hold is named as itself, never guessed at.
+CAUSE_PHRASES: dict[str, str] = {
+    "curiosity": "“{why}” caught your attention",
+    "rhythm": "the room felt out of its usual rhythm: {why}",
+    "mull": "you wanted something to think about ({why})",
+}
+
+#: The fact the model may repeat. A fact, not a script: it is told it MAY.
+NOTHING_TO_TELL = ("you had nothing in mind to tell {who}, and if asked you may "
+                   "say exactly that")
+
+
+def _just_now_wantless(row: Mapping[str, Any], *, state: str, age: float) -> str:
+    """BRIEF 367 (2): the line for a delivered act with no want, from what the
+    act row REALLY recorded -- its cause's kind and its own words -- and
+    nothing else. Three shapes: a cause, no cause, and an answer to his look."""
+    who = _bid_who(row.get("who"))
+    act = BID_ACTS.get(row.get("rung"), "made a bid")
+    cause = row.get("cause") if isinstance(row.get("cause"), Mapping) else {}
+    why = _text(cause.get("why"))
+    kind = _text(cause.get("kind"))
+    secs = int(age)
+    if state == _last_bid.STATE_ANSWER:
+        return (f"Just now: you {act} back at {who} {secs} s ago because they "
+                f"looked at you; you were answering their look and "
+                + NOTHING_TO_TELL.format(who=who))
+    if state == _last_bid.STATE_CAUSE and why:
+        phrase = CAUSE_PHRASES.get(kind, kind.replace("_", " ") + ": {why}"
+                                   if kind else "{why}")
+        return (f"Just now: you {act} toward {who} {secs} s ago because "
+                f"{phrase.format(why=why)}; " + NOTHING_TO_TELL.format(who=who))
+    return (f"Just now: you {act} toward {who} {secs} s ago with nothing in "
+            f"particular in mind; " + NOTHING_TO_TELL.format(who=who))
 
 
 def _goal(ctx: Ctx) -> str:

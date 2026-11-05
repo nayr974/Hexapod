@@ -296,7 +296,24 @@ class Candidate:
         ref = ref_for((self.meta or {}).get("agenda_id"))
         if ref:
             row["agenda_ref"] = ref
+        #: BRIEF 367 (1): A HELD CURIOSITY KEEPS ITS CAUSE'S SOURCE. `from_row`
+        #: rebuilt every held candidate with `meta={}`, so a glance that waited
+        #: for an opening reached the act with no row to habituate. The KEY
+        #: only -- an identifier, like `agenda_ref` -- and never the cause's
+        #: words (`why_text`): this row is `state.social.moment`, whose rule is
+        #: no prose (`test_RHYTHMS_PROSE_NEVER_REACHES_A_CANDIDATE`). So a held
+        #: candidate's act says it had nothing particular in mind, which is
+        #: what its record can support; it does not invent one.
+        if self.source != "agenda":
+            for name in CAUSE_META:
+                value = (self.meta or {}).get(name)
+                if isinstance(value, str) and value:
+                    row[name] = value
         return row
+
+
+#: BRIEF 367: the cause's meta field a held non-agenda candidate keeps.
+CAUSE_META: tuple[str, ...] = ("store_key",)
 
 
 #: How many hex characters of the ident's sha256 the held row carries. 16 is 64
@@ -424,7 +441,8 @@ def from_row(entry: Mapping[str, Any]) -> Candidate | None:
             #: `agenda_id`, at the flush site, against the agenda's own state.
             meta=({"agenda_ref": str(entry["agenda_ref"])}
                   if isinstance(entry.get("agenda_ref"), str) and entry["agenda_ref"]
-                  else {}))
+                  else {}) | {name: str(entry[name]) for name in CAUSE_META
+                              if isinstance(entry.get(name), str) and entry[name]})
     except (TypeError, ValueError):
         return None
 

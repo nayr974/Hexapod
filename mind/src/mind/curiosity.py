@@ -146,17 +146,99 @@ def containment(a: set[str], b: set[str]) -> float:
     return len(a & b) / min(len(a), len(b))
 
 
-def effective_salience(row: Mapping[str, Any], now: float) -> float:
-    """Salience decayed to `now` without committing it.
+def decayed_salience(row: Mapping[str, Any], now: float) -> float:
+    """Salience decayed to `now` without committing it, and WITHOUT habituation.
 
-    The render and the budgets have to agree with what the next commit will
-    write, so both read through here rather than the stored number.
+    BRIEF 367: this is what the decay commit writes back (`decay_curiosities`).
+    Habituation is a recovering multiplier on top of it and is never committed
+    into the stored number, or a glance acted on once would stay halved for good.
     """
     last = as_float(row.get("last_decay_ts"), as_float(row.get("last_touched_ts"), now))
     dt = max(0.0, now - last)
     salience = as_float(row.get("salience"), ARM_SALIENCE)
     half = EPHEMERAL_HALFLIFE_S if row.get("ephemeral") else SALIENCE_HALFLIFE_D * 86400.0
     return decay(salience, 0.0, half, dt)
+
+
+def effective_salience(row: Mapping[str, Any], now: float) -> float:
+    """Salience decayed to `now`, times its habituation (brief 367 (3a)).
+
+    The render, the ranking (`armed`), the budgets' reading and the gate's
+    `candidates` all read through here rather than the stored number, so a
+    curiosity the robot has just acted on is quieter EVERYWHERE at once.
+    """
+    return decayed_salience(row, now) * habituation_factor(row, now)
+
+
+#: BRIEF 367 (3a): ACTING ON A CURIOSITY SPENDS IT. Each delivered act on a
+#: curiosity -- and each raise of an agenda item drawn from one (its
+#: `agenda.Item.store_key` is the curiosity's key) -- multiplies its effective
+#: salience by this, recovering linearly to 1 over `HABITUATION_RECOVERY_S`.
+HABITUATION_ENV = "BRAIN_SOCIAL_CURIOSITY_HABITUATION"
+DEFAULT_HABITUATION = 0.5
+HABITUATION_RECOVERY_S = 86400.0
+#: The row's two fields: the multiplier as stamped, and when.
+HABITUATION_FIELD = "habituation"
+HABITUATED_AT_FIELD = "habituated_at"
+
+
+def habituation(env: Mapping[str, str] | None = None) -> float:
+    """`BRAIN_SOCIAL_CURIOSITY_HABITUATION`, default 0.5, read at call time.
+
+    A value outside (0, 1] or unparsable is the default: 0 would kill a
+    curiosity for a day on one glance and above 1 would make acting LOUDER.
+    """
+    import os
+
+    source = os.environ if env is None else env
+    raw = str(source.get(HABITUATION_ENV) or "").strip()
+    if not raw:
+        return DEFAULT_HABITUATION
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_HABITUATION
+    return value if 0.0 < value <= 1.0 else DEFAULT_HABITUATION
+
+
+def habituation_factor(row: Mapping[str, Any], now: float) -> float:
+    """The row's habituation multiplier at `now`: 1.0 for a row never acted on.
+
+    Linear recovery from the stamped multiplier back to 1 over 24 h, on the
+    caller's clock -- so a test drives it by passing `now`.
+    """
+    stamped = row.get(HABITUATION_FIELD)
+    at = row.get(HABITUATED_AT_FIELD)
+    if not isinstance(stamped, (int, float)) or isinstance(stamped, bool):
+        return 1.0
+    if not isinstance(at, (int, float)) or isinstance(at, bool):
+        return 1.0
+    base = max(0.0, min(1.0, float(stamped)))
+    elapsed = max(0.0, float(now) - float(at))
+    recovered = min(1.0, elapsed / HABITUATION_RECOVERY_S)
+    return base + (1.0 - base) * recovered
+
+
+def habituate(store: StoreLike, key: str, *, now: float) -> float | None:
+    """Spend a curiosity: its multiplier now, times the knob. Never raises.
+
+    Returns the new multiplier, or None when `key` is not an open curiosity.
+    Touches neither `salience` nor `last_touched_ts`: being acted on is not
+    being thought about, so it must not keep a stale glance from abandonment.
+    """
+    try:
+        row = _raw_row(store, str(key or ""))
+        if row is None or not is_open(row):
+            return None
+        new = habituation_factor(row, now) * habituation()
+        row[HABITUATION_FIELD] = round(new, 6)
+        row[HABITUATED_AT_FIELD] = round(float(now), 3)
+        _write_row(store, key, row)
+        _render(store, now)
+        return new
+    except Exception:  # noqa: BLE001 - a missed spend never costs the act
+        log.warning("curiosity: %s could not be habituated", key, exc_info=True)
+        return None
 
 
 def is_open(row: Mapping[str, Any]) -> bool:
@@ -260,10 +342,26 @@ def candidates(store: StoreLike, now: float,
             #: or nothing. It was `min(2, RUNG_MAX_BUILT)`, which was always 2 and whose
             #: constant has been deleted; a question wants more than a glance (rung 0 cannot
             #: ask anything) and speech is the agenda's to request, not curiosity's.
-            lowest_rung=2, why=str(key)))
+            lowest_rung=2, why=str(key),
+            #: BRIEF 367 (1): THE CAUSE TRAVELS FROM ITS SOURCE. `store_key` is
+            #: the row this act is ON (so the act can habituate it), and
+            #: `why_text` is what drew it, in the row's own words: the thing it
+            #: is about where the writer named one (`topic` from `arm_curiosity`, a
+            #: glance's label; `about` from `add`), else
+            #: its question. Never invented: "" when the row has neither.
+            meta={"store_key": str(key), "why_text": _why_text(row)}))
     #: HIGHEST VALUE FIRST, so a gate that takes the head of the list takes the
     #: loudest question rather than whichever row the store returned first.
     return sorted(out, key=lambda c: -c.value)
+
+
+def _why_text(row: Mapping[str, Any]) -> str:
+    """What drew the robot to this curiosity, as the row's writer put it."""
+    for name in ("topic", "about", "question", "text"):
+        value = row.get(name)
+        if isinstance(value, str) and value.strip():
+            return truncate(value.strip(), 200)
+    return ""
 
 
 def _refractory_s(store: StoreLike) -> float:
@@ -587,7 +685,8 @@ def decay_curiosities(store: StoreLike, now: float) -> dict[str, Any]:
             continue
         open_before += 1
         kind_source[curiosity_kind(row)[1]] += 1
-        row["salience"] = round(effective_salience(row, now), 6)
+        #: BRIEF 367: the DECAYED number, never the habituated one.
+        row["salience"] = round(decayed_salience(row, now), 6)
         row["last_decay_ts"] = now
         counts["decayed"] += 1
         touched = as_float(row.get("last_touched_ts"), as_float(row.get("last_decay_ts"), now))
@@ -728,7 +827,11 @@ __all__ = [
     "add",
     "containment",
     "decay_curiosities",
+    "decayed_salience",
     "effective_salience",
+    "habituate",
+    "habituation",
+    "habituation_factor",
     "keywords",
     "open_rows",
     "armed",
