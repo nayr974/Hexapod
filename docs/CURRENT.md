@@ -16,13 +16,24 @@ READ FRESH BY gx10-2 AT 2026-11-05 08:08Z: gx10-1 brain child 3100213 since 2026
 perception since 20:21:40Z, live tree c57592c6a clean; Pi body 0.8.12 running, camera ok; gx10-2
 stt-nemo-speech, stt-second-pass, tts and tier-b active; failed units only `update-notifier-crash`
 on both boxes. THE NIGHTLY RED three nights (brief 362).
+SINCE (2026-11-05 11:51Z): the row moves landed (2c698744e, 08:25:33Z, docs only: 2.1, 4.3 mind_relief,
+4.4 LIVE). 361 LANDED 98fa2fffd (11:42:49Z, LIGHT, 11824 passed, after 2.4 h behind the 09:30Z
+nightly) and THE PI RUNS BODY 0.8.13 since 11:44:12Z (wheel sha256 e68954f5e7fdcedc, app route
+stop 200, start 200, camera ok at 11:48:22Z); the brain was not touched, child 3100213 still
+c57592c6a. 361 as built: `_sync_resting` -> `EyesController.set_resting` on the flag's EDGE
+(`_note_conversation`, the link and hello resets); a STALE flag HOLDS the mode (no blue blink),
+a restart or a null stamp rests blue; 356's cue tests rewritten; rows 2.5 and 3.2 moved.
+FINDING (brief 363): the flag is UNEXERCISED, `eyes.conversation` unknown, notes 0: while the
+robot rests, perception's gaze documents are 450 ms old against the relay's 400 ms horizon, every
+frame is refused (last push about 10:28Z), and the conversation stamp rides only on gaze frames,
+so the body hears no mode at rest and only again once perception writes faster after waking.
 
 ## The robot (2026-11-01 20:25Z)
 
 - gx10-1 (Etc/UTC): brain live tree c57592c6a (360) since the 2026-11-01 20:21:38Z restart by
   gx10-2 over the route (clean gate, `restart_ordered` rc 0). Child 3100213, reads
   `BRAIN_MIND_ACTIVITIES_MUSIC=1` and `..._SECOND_PASS_MODEL=parakeet-tdt`. First minute WARNING
-  4, ERROR 1, all known. THE PI runs body 0.8.12 since 05:29:31Z (356). THE WEEK IS CLOSED
+  4, ERROR 1, all known. THE PI ran body 0.8.12 from 05:29:31Z (356) to 2026-11-05 11:44Z, 0.8.13 since (361). THE WEEK IS CLOSED
   (decision 139); gx10-2 stopped at 20:2xZ with nothing unpushed, no transient unit or timer
   of its own on either box; standing timers gx10-2 `hexapod-nightly-receipt`,
   `hexapod-contention`, gx10-1 `hexapod-logrotate` (`night-read-212` inactive); live units
@@ -418,7 +429,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 361 (then the body to the Pi) and the row moves -> 362 (the red nightly) -> the agenda-former brief. THE PLANNING
+party once 347 is done. Order: 362 (the red nightly) -> 363 (the mode at rest) -> 364 (what it wants to say). THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -438,22 +449,19 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 ## Queue, gx10-2 (the one developer session)
 
-RESUMED 2026-11-05 08:07Z. In order:
-1. 361 (launched from 69cc3a963): the eyes show the mode, not the moment (decision 140, his word after a day with 356:
-   the pale shade is the RESTING colour while the conversation is closed, the idle blue while
-   it is open or opening, eased on the edge; the listening cue no longer carries the shade;
-   body 0.8.13 to the Pi by the app route).
-2. the row moves from the evening read: LANDING by gx10-2 at the resume through a LIGHT `--land`
-   from `wt-rows` (2.1, 4.3 mind_relief and 4.4 to LIVE; 2.5 and 3.2 left to 361; 3.3, 3.4, 3.6
-   stay BUILT-OFF).
-3. 362: the nightly does not fail on its own name (gx10-2's finding: the nightly RED on 11-02,
-   11-03, 11-04, sum-of-exits 6, all 353's own test, whose fake unit carries the real nightly's
-   name so `wait_on.sh`'s self-unit guard refuses inside the nightly's own service; a
-   `WAIT_ON_SELF_CGROUP` seam, the guard pinned by its own arm, failing ids in the nightly's
-   summary line). FULL on gx10-2, no outage.
-4. the brief after that: the "what do I want to say" deliberation as the former of agenda
-   items; 354 has shown its live pass (MAKE, a poem), so it can be written.
-5. if Ryan says the opening word's shade reads wrong, the name opening the conversation
+RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
+1. 362 (RUNNING, FULL, no outage): the nightly does not fail on its own name (the nightly RED
+   on 11-02, 11-03, 11-04, all 353's own test, whose fake unit carries the real nightly's name
+   so `wait_on.sh`'s self-unit guard refuses inside the nightly's own service; a
+   `WAIT_ON_SELF_CGROUP` seam, the guard pinned by its own arm, failing ids in the summary).
+2. 363: the mode reaches the eyes while the robot rests (361's finding: the relay refuses
+   rest-rate gaze documents as stale, so the conversation stamp never leaves the brain; a
+   flag-only frame on the edge and a 1 s heartbeat during refusals; brain-only if the body
+   already takes a target-less frame, else body 0.8.14 to the Pi).
+3. 364: what it wants to say is deliberated and goes on the agenda (`mind_say`, Tier B,
+   shaped as `mind_relief`: NOTHING or ONE item of origin `deliberation`, asked for a present
+   known person with nothing due, 1800 s refractory; writes only, the moment spends it).
+4. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 OPEN FINDINGS, no brief: 6 of 51 face-bound speaker epochs since 10-25 carry two labels on
 his face; a pid named after the 5 s grace still gets two wakes; a second tool call in one
@@ -461,8 +469,8 @@ turn carries 360's line twice; a glance no longer resets the reply-window base i
 open conversation.
 HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
 once, and only once? Did "what do you want?" after a glance get the thing it meant to say?
-Did his first word show the paler eyes and the rest of the conversation curious, and does
-that read wrong? Did music, or any other relief, happen on its own, and was it welcome?
+Do the eyes rest pale while it only overhears and blue from his name until the conversation
+closes (361; until 363 lands they may stay blue after a rest)? Did music, or any other relief, happen on its own, and was it welcome?
 LANDED 2026-10-31 20:10Z, 353 (70ee6936e, FULL gates353 on tree 015d66df, sum-of-exits 0):
 `--land` runs `arm_watcher.sh`'s timer grid over lint+test+test-clock, timed from the
 newest archived receipt (5400 s fallback, printed); the nightly wait has three states

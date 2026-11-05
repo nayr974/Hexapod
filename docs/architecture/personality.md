@@ -243,7 +243,9 @@ the idle blue, and the expression cues play over whichever rest is current (Ryan
 2026-11-01, decision 140, correcting 356's per-utterance cue: "I want the eyes to
 remain pale while it is in the mode that overhears speech"; 361, replacing 356). The
 body learns the mode from the `conversation` field the brain stamps on every gaze
-frame; a brain restart leaves it unknown, resting blue, until the next frame. A wordless bid, a glance or a sound,
+frame; a brain restart leaves it unknown, resting blue, until the next frame, and a
+frame that stops arriving holds the mode it last named (361). The mode is to reach the
+body whatever the gaze's age, a resting robot included (363, in build). A wordless bid, a glance or a sound,
 opens no reply window: after it, speech is admitted by the name, an arrival or an
 already open conversation and by nothing else; only a spoken remark waits for a
 reply, and an opening with no one attached admits nobody (Ryan, 2026-11-01, decision
