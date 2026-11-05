@@ -386,6 +386,16 @@ def route_emotion_anchor(frame, *, audio, motion_frames) -> bool:
 #: that carried it. The brain stamps it on every gaze frame it pushes (10 to
 #: 15 Hz while it tracks a face), so a flag older than this means the stamps
 #: stopped -- no face, no relay, an old brain -- and it reads UNKNOWN.
+#:
+#: TASK 361: staleness is a READING (`conversation.state` on `/health`), not a
+#: mode change. The resting colour HOLDS the brain's last word through a stale
+#: flag, with no timeout: the stamps ride gaze frames, which stop whenever no
+#: face is tracked -- an empty room, the very time the overhearing mode rests
+#: -- so a stale-to-blue snap would flip his eyes blue every time he walked
+#: out and back to pale when he walked in. And a frameless gap carries no new
+#: mode anyway: an OPEN can only arrive on a frame. What DOES forget the mode
+#: is a brain restart or a reconnect (the socket edge, a `hello`) and a
+#: null/refused stamp: those rest at the idle blue, 356's fail-open.
 CONVERSATION_STALE_S = 10.0
 
 CONVERSATION_OPEN = "open"
@@ -439,9 +449,21 @@ class ConversationFlag:
             return CONVERSATION_UNKNOWN
         return CONVERSATION_OPEN if self.value else CONVERSATION_CLOSED
 
+    def resting(self) -> str:
+        """TASK 361: the MODE the eyes rest in, from the last stamp held --
+        staleness does NOT clear it (see `CONVERSATION_STALE_S`); a reset or a
+        null/refused stamp does. `idle` OPEN, `overheard` CLOSED, else
+        `unknown`."""
+        if self.value is True:
+            return eyesmod.RESTING_IDLE
+        if self.value is False:
+            return eyesmod.RESTING_OVERHEARD
+        return eyesmod.RESTING_UNKNOWN
+
     def snapshot(self, now: float) -> dict[str, Any]:
         return {
             "state": self.read(now),
+            "resting": self.resting(),
             "value": self.value,
             "age_s": None if self.at is None else round(now - self.at, 3),
             "stale_s": self.stale_s,
@@ -598,10 +620,14 @@ class BodyShell:
                 overheard_intensity_scale=self.cfg.eyes_overheard_intensity_scale,
             )
         #: TASK 356: the brain's conversation state, as its gaze frames stamp
-        #: it. Read by `_on_listening` to choose the cue.
+        #: it. TASK 361: its MODE picks the eyes' resting colour, on an edge.
         self.conversation = ConversationFlag()
-        #: Which cue the current listening raised: `curious`, `overheard`, or
-        #: None when not listening (or no eyes).
+        #: TASK 361: the mode last handed to the eyes. Compared per frame so
+        #: the eyes hear only an EDGE, never the per-frame level.
+        self.resting_mode: str = eyesmod.RESTING_UNKNOWN
+        #: Which cue the current listening raised: `curious`; `overheard`,
+        #: which since 361 means "listening in the overhearing mode, NO cue
+        #: written"; or None when not listening (or no eyes).
         self.listening_cue: str | None = None
         #: An overheard cue eased to `curious` because OPEN arrived while the
         #: user was still speaking.
@@ -885,22 +911,26 @@ class BodyShell:
 
     def _note_conversation(self, frame: Any) -> None:
         """TASK 356: take the conversation stamp off a gaze frame; a `hello`
-        resets it. And THE RE-EVALUATION: if the user is still speaking under
-        an overheard cue and the brain now says OPEN, ease to `curious`. Never
+        resets it. TASK 361: a CHANGE of mode moves the eyes' resting colour
+        (`_sync_resting`); the per-frame level does nothing. And THE
+        RE-EVALUATION: if the user is still speaking in the overhearing mode
+        and the brain now says OPEN, light `curious` over the blue. Never
         raises."""
         try:
             if isinstance(frame, dict) and frame.get("type") == "hello":
                 self.conversation.reset("hello")
+                self._sync_resting()
                 return
             verdict, value = protocol.conversation_value(frame)
             if verdict == "absent":
                 return
             now = self.clock.mono()
             self.conversation.note(verdict, value, now)
+            self._sync_resting()
             if (
                 self.listening
                 and self.listening_cue == "overheard"
-                and self.conversation.read(now) == CONVERSATION_OPEN
+                and self.resting_mode != eyesmod.RESTING_OVERHEARD
                 and self.eyes is not None
             ):
                 self.listening_cue = "curious"
@@ -908,6 +938,19 @@ class BodyShell:
                 self.eyes.express("curious")
         except Exception:  # noqa: BLE001 -- a cue must never drop the socket
             log.debug("the conversation stamp was not taken", exc_info=True)
+
+    def _sync_resting(self) -> None:
+        """TASK 361: hand the eyes the conversation's mode, on an EDGE only.
+        Called per frame; a frame that repeats the mode costs one compare."""
+        mode = self.conversation.resting()
+        if mode == self.resting_mode:
+            return
+        self.resting_mode = mode
+        if self.eyes is not None:
+            try:
+                self.eyes.set_resting(mode)
+            except Exception:  # noqa: BLE001 -- the eyes never drop the socket
+                log.debug("eyes did not take the resting mode", exc_info=True)
 
     def _on_listening(self, listening: bool) -> None:
         """The robot has heard the user start, or stop.
@@ -929,19 +972,16 @@ class BodyShell:
         if self.eyes is not None:
             try:
                 if listening:
-                    # TASK 356: CLOSED, freshly said by the brain, is the one
-                    # state that pales the eyes; OPEN and UNKNOWN light
-                    # `curious` exactly as before.
-                    state = self.conversation.read(self.clock.mono())
-                    if state == CONVERSATION_CLOSED:
+                    # TASK 361: in the overhearing mode the eyes are ALREADY
+                    # pale and overheard speech is not reacted to -- nothing
+                    # is written. OPEN and UNKNOWN light `curious` as before,
+                    # and its revert returns to the mode's colour.
+                    if self.resting_mode == eyesmod.RESTING_OVERHEARD:
                         self.listening_cue = "overheard"
-                        self.eyes.overheard()
                     else:
                         self.listening_cue = "curious"
                         self.eyes.express("curious")
                 else:
-                    if self.listening_cue == "overheard":
-                        self.eyes.end_overheard()
                     self.listening_cue = None
                     self.eyes.express("neutral")
             except Exception:  # noqa: BLE001 -- a cue must never raise at audio
@@ -974,6 +1014,7 @@ class BodyShell:
         brain that dies with no clean close -- is `audio.UNSTARTED_RUN_DEADLINE_S`.
         """
         self.conversation.reset("link_up")
+        self._sync_resting()
         if self.audio is not None:
             try:
                 self.audio.on_brain_reconnect(
@@ -986,6 +1027,7 @@ class BodyShell:
     def _on_link_down(self) -> None:
         """The socket died: end any `gaze.hold` at once (contract 4.10.3)."""
         self.conversation.reset("link_down")
+        self._sync_resting()
         if self.gaze is not None:
             self.gaze.on_link_down()
 

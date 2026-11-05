@@ -10,6 +10,12 @@ stamps `conversation` on every frame it pushes, from the addressing gate --
 The body holds it as ONE flag in the shell with THREE states, and only a FRESH
 `false` pales the eyes; UNKNOWN fails open to `curious`.
 
+BRIEF 361 REVERSED THE CUE (decision 140): the shade is now the RESTING colour
+of the CLOSED mode, set on the flag's edge, and listening in that mode writes
+nothing. The tests here that pinned "pale only while listening" were moved to
+the new rule, each marked `361:`; the rest of 361 is
+`test_361_the_eyes_show_the_mode_not_the_moment.py`.
+
 Every eye assertion runs on the body's eyes harness with the scripted serial
 (`tests/body/test_shell_eyes.py`'s `FakePort`): no serial write reaches real
 hardware. Brain-side times derive from the ledger row this file seeds.
@@ -86,11 +92,14 @@ def body(mono: Mono | None = None) -> BodyShell:
 
 
 def queued(app: BodyShell) -> list:
-    """Drain the (unstarted) controller's queue: what the shell asked for."""
+    """Drain the (unstarted) controller's queue: what the shell asked for.
+
+    361: the mode's `resting` items (the flag's edges) are dropped here, so
+    what remains is the LISTENING CUE these tests are about."""
     out = []
     while not app.eyes._q.empty():  # noqa: SLF001
         out.append(app.eyes._q.get_nowait())  # noqa: SLF001
-    return out
+    return [item for item in out if item[0] != "resting"]
 
 
 def listening_shell(mono: Mono | None = None) -> BodyShell:
@@ -125,52 +134,52 @@ def test_the_overheard_shade_is_the_midpoint_and_ninety_percent_of_base() -> Non
     assert shade["intensity_scale"] == 0.9
     assert shade["base_intensity"] == 0.87
     assert shade["intensity"] == 0.783
-    assert eyes.snapshot()["counts"]["overheard"] == 0
+    # 361: renamed from `overheard` -- it counts edges into CLOSED now.
+    assert eyes.snapshot()["counts"]["overhearing_entered"] == 0
 
 
-def test_an_overheard_start_writes_the_shade_and_the_end_restores_both() -> None:
+def test_the_overheard_rest_writes_the_shade_and_idle_restores_both() -> None:
+    """361: was `overheard()`/`end_overheard()`, the LISTENING cue; the shade
+    is now the CLOSED mode's rest (`set_resting`), eased with the decay tau."""
     port = FakePort()
     eyes = started(port, wake_on_start=False, fade_in_s=0.6)
     settle(eyes)
     assert intensity_lines(port) == [BASE_INTENSITY_LINE]
     port.clear()
 
-    eyes.overheard()
+    eyes.set_resting("overheard")
     settle(eyes)
-    assert port.snapshot() == ["CFG COLOR_TAU 0.2", "RGB 128 160 213", DIM_INTENSITY_LINE]
-    assert eyes.counts["overheard"] == 1
-    assert eyes.snapshot()["overheard"]["showing"] is True
+    assert port.snapshot() == [f"CFG COLOR_TAU {eyes._tau_out:g}",  # noqa: SLF001
+                               "RGB 128 160 213", DIM_INTENSITY_LINE], "the decay's ease"
+    assert eyes.counts["overhearing_entered"] == 1
+    assert eyes.snapshot()["resting"] == "overheard"
 
     port.clear()
-    eyes.end_overheard()
+    eyes.set_resting("idle")
     settle(eyes)
     assert port.last_rgb() == eyesmod.IDLE_RGB
     assert intensity_lines(port) == [BASE_INTENSITY_LINE], "the INTENSITY came back"
-    assert eyes.snapshot()["overheard"]["showing"] is False
+    assert eyes.snapshot()["resting"] == "idle"
     eyes.stop()
 
 
-def test_the_decay_restores_the_base_intensity_too() -> None:
-    port = FakePort()
-    eyes = started(port, wake_on_start=False, fade_in_s=0.0, hold_s=0.0)
-    settle(eyes)
-    port.clear()
-    eyes.overheard()
-    assert wait_for(lambda: BASE_INTENSITY_LINE in port.snapshot()), port.snapshot()
-    assert port.last_rgb() == eyesmod.IDLE_RGB
-    eyes.stop()
+# 361: `test_the_decay_restores_the_base_intensity_too` is gone with the cue it
+# pinned (the overheard cue's own decay). A cue's decay now returns to the
+# MODE's colour and INTENSITY: 361's `test_a_curious_cue_over_the_pale_rest_
+# returns_to_the_pale_rest`.
 
 
-def test_any_other_eye_change_after_the_shade_runs_at_base_intensity() -> None:
+def test_any_other_eye_change_over_the_shade_runs_at_base_intensity() -> None:
     port = FakePort()
     eyes = started(port, wake_on_start=False)
     settle(eyes)
-    eyes.overheard()
+    eyes.set_resting("overheard")  # 361: was `overheard()`
     settle(eyes)
     port.clear()
     eyes.express("angry")
     settle(eyes)
-    assert port.snapshot() == [BASE_INTENSITY_LINE, "RGB 255 0 0"]
+    lines = port.snapshot()
+    assert lines[0] == BASE_INTENSITY_LINE and lines[-1] == "RGB 255 0 0", lines
     eyes.stop()
 
 
@@ -181,7 +190,7 @@ def test_neutral_alone_writes_nothing_still() -> None:
     port = FakePort()
     eyes = started(port, wake_on_start=False)
     settle(eyes)
-    eyes.overheard()
+    eyes.set_resting("overheard")  # 361: was `overheard()`
     settle(eyes)
     port.clear()
     eyes.express("neutral")
@@ -190,22 +199,24 @@ def test_neutral_alone_writes_nothing_still() -> None:
     eyes.stop()
 
 
-def test_asleep_or_surfaced_there_is_no_overheard_cue() -> None:
+def test_asleep_or_surfaced_the_mode_writes_nothing() -> None:
+    """361: was "no overheard cue"; now a mode EDGE while asleep or surfaced
+    is recorded (and counted) but writes nothing -- the rest rules win."""
     port = FakePort()
     eyes = started(port, wake_on_start=False)
     eyes.set_rest(1.0, True, None)
     settle(eyes)
     port.clear()
-    eyes.overheard()
+    eyes.set_resting("overheard")
     settle(eyes)
     assert port.snapshot() == []
     eyes.set_rest(1.0, True, "surface")
     settle(eyes)
     port.clear()
-    eyes.overheard()
+    eyes.set_resting("idle")
     settle(eyes)
     assert port.snapshot() == []
-    assert eyes.counts["overheard"] == 0
+    assert eyes.counts["overhearing_entered"] == 1
     eyes.stop()
 
 
@@ -271,7 +282,7 @@ def test_absent_or_on_another_frame_changes_nothing():
 # ==========================================================================
 
 
-def test_closed_pales_open_and_unknown_light_curious() -> None:
+def test_closed_writes_no_cue_open_and_unknown_light_curious() -> None:
     app = listening_shell()
     app._on_listening(True)  # noqa: SLF001 -- no stamp yet: UNKNOWN
     assert queued(app) == [("emotion", "curious")]
@@ -287,9 +298,9 @@ def test_closed_pales_open_and_unknown_light_curious() -> None:
     app._on_brain_frame(gaze(False))  # noqa: SLF001
     assert app.conversation.read(app.clock.mono()) == CONVERSATION_CLOSED
     app._on_listening(True)  # noqa: SLF001
-    assert queued(app) == [("overheard", None)]
+    assert queued(app) == [], "361: the eyes are already pale; no cue"
     app._on_listening(False)  # noqa: SLF001
-    assert queued(app) == [("overheard_end", None), ("emotion", "neutral")]
+    assert queued(app) == [("emotion", "neutral")], "the end is unchanged"
 
 
 @pytest.mark.parametrize("stamp", [None, 0, "false"])
@@ -302,7 +313,9 @@ def test_null_or_a_malformed_stamp_reads_unknown(stamp) -> None:
     assert queued(app) == [("emotion", "curious")]
 
 
-def test_a_stale_closed_reads_unknown() -> None:
+def test_a_stale_closed_reads_unknown_but_the_mode_holds() -> None:
+    """361: the READING still goes UNKNOWN; the MODE holds through it (the
+    stamps stop whenever no face is tracked), so no cue is lit."""
     mono = Mono()
     app = listening_shell(mono)
     app._on_brain_frame(gaze(False))  # noqa: SLF001
@@ -311,7 +324,7 @@ def test_a_stale_closed_reads_unknown() -> None:
     mono.now += 0.02
     assert app.conversation.read(mono()) == CONVERSATION_UNKNOWN
     app._on_listening(True)  # noqa: SLF001
-    assert queued(app) == [("emotion", "curious")]
+    assert queued(app) == []
 
 
 @pytest.mark.parametrize("event", ["link_up", "link_down", "hello"])
@@ -332,11 +345,11 @@ def test_a_restart_or_a_reconnect_forgets_closed(event) -> None:
     assert queued(app) == [("emotion", "curious")]
 
 
-def test_open_arriving_mid_utterance_eases_the_shade_to_curious() -> None:
+def test_open_arriving_mid_utterance_lights_curious() -> None:
     app = listening_shell()
     app._on_brain_frame(gaze(False))  # noqa: SLF001
     app._on_listening(True)  # noqa: SLF001
-    assert queued(app) == [("overheard", None)]
+    assert queued(app) == [], "361: no cue in the overhearing mode"
     app._on_brain_frame(gaze(True))  # noqa: SLF001
     assert app.conversation.read(app.clock.mono()) == CONVERSATION_OPEN
     assert queued(app) == [("emotion", "curious")]
@@ -347,17 +360,22 @@ def test_open_arriving_mid_utterance_eases_the_shade_to_curious() -> None:
 
 
 def test_end_to_end_on_the_scripted_serial_the_intensity_comes_back() -> None:
+    """361: pale from the CLOSED frame, before anyone speaks; listening and
+    its end change nothing; OPEN brings the blue and the base INTENSITY."""
     app = body()
     port = FakePort()
     app.eyes = started(port, wake_on_start=False)
     settle(app.eyes)
     port.clear()
     app._on_brain_frame(gaze(False))  # noqa: SLF001
-    app._on_listening(True)  # noqa: SLF001
     settle(app.eyes)
     assert port.last_rgb() == PALE
     assert intensity_lines(port) == [DIM_INTENSITY_LINE]
+    app._on_listening(True)  # noqa: SLF001
     app._on_listening(False)  # noqa: SLF001
+    settle(app.eyes)
+    assert port.last_rgb() == PALE
+    app._on_brain_frame(gaze(True))  # noqa: SLF001
     settle(app.eyes)
     assert port.last_rgb() == eyesmod.IDLE_RGB
     assert intensity_lines(port)[-1] == BASE_INTENSITY_LINE
@@ -370,7 +388,7 @@ def test_the_status_detail_carries_the_shade_the_flag_and_the_count() -> None:
     detail = app.eyes_detail()
     assert detail["overheard"]["rgb"] == list(PALE)
     assert detail["overheard"]["intensity"] == 0.783
-    assert detail["counts"]["overheard"] == 0
+    assert detail["counts"]["overhearing_entered"] == 1  # 361: an edge, renamed
     assert detail["conversation"]["state"] == CONVERSATION_CLOSED
     assert detail["conversation"]["stale_s"] == CONVERSATION_STALE_S
     assert "conversation" in app.snapshot()["eyes"]

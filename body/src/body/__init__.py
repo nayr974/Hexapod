@@ -2,6 +2,26 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.13 (task 361, 2026-11-05) -- THE EYES SHOW THE MODE, NOT THE MOMENT.
+
+  Ryan, decision 140: "I want the eyes to remain pale while it is in the mode
+  that overhears speech versus reacting to it. When it switches back to a
+  active listening state, the eyes become the default blue. When it stops
+  actively listening, back to pale".
+
+  356's shade becomes the RESTING colour of the CLOSED mode. The shell reads
+  the mode off the `gaze.conversation` stamp and hands it to the eyes on an
+  EDGE only (`EyesController.set_resting`; a repeated stamp queues and writes
+  nothing). CLOSED eases to the shade at the scaled INTENSITY with the decay
+  tau every return to rest uses; OPEN/OPENING and UNKNOWN (a reconnect, a
+  `hello`, a null or refused stamp) ease to the idle blue at the base. A STALE
+  flag HOLDS the mode: the stamps ride gaze frames, which stop whenever no
+  face is tracked. Listening in the CLOSED mode writes nothing; OPEN lights
+  `curious` as before. Cues play at the base INTENSITY and return to the
+  mode's rest; waking returns to the mode's colour. `/status` `eyes.resting`
+  is `idle|overheard|unknown`; `counts.overheard` is renamed
+  `overhearing_entered` and counts edges into CLOSED.
+
 0.8.12 (task 356, 2026-10-31) -- OVERHEARD SPEECH PALES THE EYES.
 
   Ryan, 2026-10-31: "when the robot is not in active conversation and speech
@@ -170,4 +190,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.12"
+__version__ = "0.8.13"

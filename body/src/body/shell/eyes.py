@@ -206,6 +206,21 @@ BASE_INTENSITY = 0.87
 #: `BODY_EYES_OVERHEARD_INTENSITY_SCALE`), read once at start.
 OVERHEARD_INTENSITY_SCALE = 0.9
 
+#: TASK 361, Ryan (decision 140): "I want the eyes to remain pale while it is
+#: in the mode that overhears speech versus reacting to it. When it switches
+#: back to a active listening state, the eyes become the default blue. When it
+#: stops actively listening, back to pale". The overheard shade is the RESTING
+#: colour of the conversation's mode, not a listening cue. Three values, set by
+#: the shell on the conversation flag's EDGE (`EyesController.set_resting`):
+#: `overheard` (CLOSED) rests at the overheard shade and scaled INTENSITY;
+#: `idle` (OPEN/OPENING) and `unknown` (before the first stamp after a brain
+#: restart, or a null/refused stamp: the fail-open) rest at the idle colour
+#: and the base INTENSITY.
+RESTING_IDLE = "idle"
+RESTING_OVERHEARD = "overheard"
+RESTING_UNKNOWN = "unknown"
+RESTING_MODES = (RESTING_IDLE, RESTING_OVERHEARD, RESTING_UNKNOWN)
+
 
 def overheard_rgb_default(idle: tuple[int, int, int]) -> tuple[int, int, int]:
     """The midpoint of `idle` and white, rounded half up: (128, 160, 213) at
@@ -420,12 +435,17 @@ class EyesController:
         self.overheard_faults = list(faults)
         self._base_intensity = BASE_INTENSITY
         self._overheard_intensity = round(self._base_intensity * self._overheard_scale, 3)
-        #: The INTENSITY last written, or None before `_configure`. The
-        #: overheard cue is the only writer of anything but the base, and
-        #: every other path restores the base through `_restore_intensity`.
+        #: The INTENSITY last written, or None before `_configure`. TASK 361:
+        #: the overheard REST is the only writer of anything but the base; a
+        #: cue plays at the base and every return to rest writes
+        #: `_rest_intensity()`. `_set_intensity` writes only on a change.
         self._cur_intensity: float | None = None
-        #: The overheard shade is showing (in its hold, not yet decayed).
-        self._overheard_on = False
+        #: TASK 361: the conversation's mode, which picks the resting colour.
+        #: Written by `set_resting` on the caller thread (a plain str, so a
+        #: torn read is impossible), read by the worker whenever it returns to
+        #: rest -- so a mode set before the port opens is still the colour the
+        #: wake animation settles on.
+        self._resting_mode = RESTING_UNKNOWN
         self._fade_in_s = float(fade_in_s)
         self._hold_s = float(hold_s)
         self._decay_s = float(decay_s)
@@ -478,7 +498,10 @@ class EyesController:
             "wake": 0,
             "idle": 0,
             "blink": 0,
-            "overheard": 0,
+            #: TASK 361: edges INTO the overhearing mode (CLOSED), not
+            #: utterances -- renamed from 356's `overheard` so the old meaning
+            #: (one per closed-conversation utterance) cannot be misread.
+            "overhearing_entered": 0,
             "queue_full": 0,
             "ignored_not_running": 0,
         }
@@ -580,24 +603,31 @@ class EyesController:
         """Ease back to the (rest-adjusted) idle colour."""
         self._enqueue(("idle", None))
 
-    def overheard(self) -> None:
-        """TASK 356: speech heard while the conversation is CLOSED.
+    def set_resting(self, mode: str) -> bool:
+        """TASK 361: the conversation's mode changed; rest at its colour.
 
-        The emotion envelope (fade in, hold, decay to base) with the overheard
-        shade and the firmware `INTENSITY` scaled down; the decay restores the
-        base intensity with the base colour. Asleep or resting (eyes dark, or
-        the surfaced glow), no cue at all -- the rest rules win.
+        EDGE, NOT LEVEL. The brain stamps the flag on every gaze frame (many a
+        second), so a repeat of the current mode is dropped HERE, before the
+        queue: no item, no serial line. A change eases to the mode's colour
+        and INTENSITY with the same decay `neutral`'s return to rest uses
+        (`COLOR_TAU` = the decay tau, then the colour), unless a cue is in its
+        hold -- then the cue's own revert lands on the new mode. Asleep or
+        surfaced the mode is recorded and shown on waking. An unknown value
+        reads `unknown`. Returns whether this was an edge.
         """
-        self._enqueue(("overheard", None))
+        mode = mode if mode in RESTING_MODES else RESTING_UNKNOWN
+        if mode == self._resting_mode:
+            return False
+        self._resting_mode = mode
+        if mode == RESTING_OVERHEARD:
+            self.counts["overhearing_entered"] += 1
+        self._enqueue(("resting", mode))
+        return True
 
-    def end_overheard(self) -> None:
-        """TASK 356: the listening that raised the overheard cue has ended.
-
-        Eases to the base colour at the base `INTENSITY` -- what the decay
-        would have done -- if the shade is still showing; otherwise nothing,
-        which is what `express("neutral")` does at the same moment today.
-        """
-        self._enqueue(("overheard_end", None))
+    @property
+    def resting(self) -> str:
+        """TASK 361: `idle` | `overheard` | `unknown`."""
+        return self._resting_mode
 
     def wake(self) -> None:
         """Play the 'coming online' animation. One-shot and non-blocking.
@@ -687,14 +717,15 @@ class EyesController:
             "error": self.error,
             "awake": self._awake,
             "idle_rgb": list(self._idle_rgb),
-            #: TASK 356: the shade a closed-conversation utterance lights, as
-            #: read from the env at start, and whether it is showing now.
+            #: TASK 361: the mode's resting colour -- `overheard` rests at the
+            #: shade below, `idle` and `unknown` at `idle_rgb`.
+            "resting": self._resting_mode,
+            #: TASK 356: the overheard shade, as read from the env at start.
             "overheard": {
                 "rgb": list(self._overheard_rgb),
                 "intensity_scale": self._overheard_scale,
                 "intensity": self._overheard_intensity,
                 "base_intensity": self._base_intensity,
-                "showing": self._overheard_on,
                 "faults": list(self.overheard_faults),
             },
             "last_rgb": None if self.last_rgb is None else list(self.last_rgb),
@@ -889,12 +920,33 @@ class EyesController:
             self._write(f"INTENSITY {value:g}")
             self._cur_intensity = value
 
-    def _restore_intensity(self) -> None:
-        """Back to the base INTENSITY. A no-op unless the overheard cue left
-        it scaled, so no path that predates 356 writes a new line."""
-        self._overheard_on = False
+    def _cue_intensity(self) -> None:
+        """A cue (an emotion, the ember, the surfaced glow) plays at the base
+        INTENSITY. A no-op unless the overheard rest left it scaled."""
         if self._cur_intensity is not None:
             self._set_intensity(self._base_intensity)
+
+    def _rest_rgb(self) -> tuple[int, int, int]:
+        """TASK 361: the awake resting colour of the current mode."""
+        if self._resting_mode == RESTING_OVERHEARD:
+            return self._overheard_rgb
+        return self._idle_rgb
+
+    def _rest_intensity(self) -> float:
+        """TASK 361: the resting INTENSITY of the current mode. Asleep or
+        surfaced the rest rules own the eyes, and they run at the base."""
+        if (self._resting_mode == RESTING_OVERHEARD
+                and not self._resting and not self._surfaced):
+            return self._overheard_intensity
+        return self._base_intensity
+
+    def _ease_to_rest(self, tau: float) -> None:
+        """The return to rest -- the decay `neutral` and every cue's revert
+        use: the tau, the (rest-adjusted) mode colour, the mode's INTENSITY."""
+        self._set_tau(tau)
+        self._set_rgb(self._base_rgb())
+        if self._cur_intensity is not None:
+            self._set_intensity(self._rest_intensity())
 
     def _set_rgb(self, rgb: tuple[int, int, int]) -> None:
         r, g, b = rgb
@@ -960,7 +1012,10 @@ class EyesController:
         self._set_rgb((255, 255, 255))
         self._sleep(0.25)
         self._set_tau(0.33)
-        self._set_rgb(self._idle_rgb)
+        # TASK 361: settle on the MODE's colour, not a hard-coded blue.
+        self._set_rgb(self._rest_rgb())
+        if self._cur_intensity is not None:
+            self._set_intensity(self._rest_intensity())
         steps = 10
         for i in range(1, steps + 1):
             b = 1.0 + (0.42 - 1.0) * (i / steps)
@@ -979,11 +1034,13 @@ class EyesController:
             return (int(r * 0.3), int(g * 0.3), int(b * 0.3))
         if self._resting:
             return (0, 0, 0)
+        # TASK 361: awake (or drowsy), the base is the MODE's colour.
+        rest = self._rest_rgb()
         d = self._rest_depth
         if d <= 0.0:
-            return self._idle_rgb
+            return rest
         f = max(0.0, 1.0 - 0.8 * d)
-        r, g, b = self._idle_rgb
+        r, g, b = rest
         return (int(r * f), int(g * f), int(b * f))
 
     def _blink_delay(self) -> float | None:
@@ -1033,10 +1090,9 @@ class EyesController:
             except queue.Empty:
                 now = time.monotonic()
                 if revert_at is not None and now >= revert_at:
-                    # fade-in window elapsed -- slow-decay back to base.
-                    self._set_tau(self._tau_out)
-                    self._set_rgb(self._base_rgb())
-                    self._restore_intensity()
+                    # fade-in window elapsed -- slow-decay back to base, the
+                    # MODE's colour and INTENSITY (TASK 361).
+                    self._ease_to_rest(self._tau_out)
                     revert_at = None
                 if blink_at is not None and now >= blink_at:
                     if revert_at is None:           # never blink through a hold
@@ -1047,14 +1103,14 @@ class EyesController:
             if item is _STOP:
                 return
             kind, arg = item
-            if kind not in ("barrier", "overheard", "overheard_end") and not (
-                kind == "emotion" and arg not in self._colors
+            if kind in ("ember", "surface") or (
+                kind == "emotion" and arg in self._colors
             ):
-                # TASK 356: every other eye change runs at the base
-                # INTENSITY. A no-op write-wise unless the overheard cue
-                # left it scaled. An unknown emotion -- `neutral` among them
-                # -- changes nothing on the device and so not this either.
-                self._restore_intensity()
+                # TASK 356/361: a cue runs at the base INTENSITY, and its
+                # revert returns to the mode's. A no-op write-wise unless the
+                # overheard rest left it scaled. An unknown emotion --
+                # `neutral` among them -- changes nothing on the device.
+                self._cue_intensity()
             if kind == "barrier":
                 # `flush()`'s round trip. Does nothing to the device; it is
                 # here so a caller can know the queue ahead of it is done.
@@ -1065,16 +1121,14 @@ class EyesController:
                 revert_at = None
             elif kind == "idle":
                 self.counts["idle"] += 1
-                self._set_tau(self._tau_out)
-                self._set_rgb(self._base_rgb())
+                self._ease_to_rest(self._tau_out)
                 revert_at = None
             elif kind == "rest":
                 self.counts["rest"] += 1
                 # New depth/resting state -- ease onto the (dimmer) base and
                 # (re)schedule the heavy blinks for this drowsiness.
                 if revert_at is None:
-                    self._set_tau(self._tau_out)
-                    self._set_rgb(self._base_rgb())
+                    self._ease_to_rest(self._tau_out)
                 delay = self._blink_delay()
                 blink_at = None if delay is None else time.monotonic() + delay
             elif kind == "ember":
@@ -1095,27 +1149,19 @@ class EyesController:
                 blink_at = None
             elif kind == "rouse":
                 # Wake from a doze: quick fade-up to the (now-awake) base.
+                # TASK 361: to the MODE's colour and INTENSITY.
                 self.counts["rest"] += 1
-                self._set_tau(0.15)
-                self._set_rgb(self._base_rgb())
+                self._ease_to_rest(0.15)
                 revert_at = None
                 blink_at = None
-            elif kind == "overheard":
-                # TASK 356. The rest rules win: dark or surfaced, no cue.
-                if self._resting or self._surfaced:
+            elif kind == "resting":
+                # TASK 361: the mode changed (an edge; `set_resting` drops
+                # repeats). Asleep or surfaced the rest rules own the eyes and
+                # the mode shows on waking; in a cue's hold the cue's revert
+                # lands on the new mode. Otherwise ease there now.
+                if self._resting or self._surfaced or revert_at is not None:
                     continue
-                self.counts["overheard"] += 1
-                self._set_tau(self._tau_in)
-                self._set_rgb(self._overheard_rgb)
-                self._set_intensity(self._overheard_intensity)
-                self._overheard_on = True
-                revert_at = time.monotonic() + self._fade_in_s + self._hold_s
-            elif kind == "overheard_end":
-                if self._overheard_on:
-                    self._set_tau(self._tau_out)
-                    self._set_rgb(self._base_rgb())
-                    self._restore_intensity()
-                    revert_at = None
+                self._ease_to_rest(self._tau_out)
             elif kind == "emotion":
                 rgb = self._colors.get(arg)
                 if rgb is None:
@@ -1138,6 +1184,10 @@ class EyesController:
 __all__ = [
     "BASE_INTENSITY",
     "OVERHEARD_INTENSITY_SCALE",
+    "RESTING_IDLE",
+    "RESTING_MODES",
+    "RESTING_OVERHEARD",
+    "RESTING_UNKNOWN",
     "EYES_PID",
     "EYES_VID",
     "EMOTION_RGB",
