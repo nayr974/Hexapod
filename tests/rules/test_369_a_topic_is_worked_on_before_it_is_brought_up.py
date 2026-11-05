@@ -302,25 +302,35 @@ def test_THE_ATLAS_SOUND_IDEAS_JOIN_ONE_TOPIC_on_the_live_wordings(store):
     the first, and the four whose SUBJECT is not the topic ("ryan" three times,
     "arrival") and whose whole line scores 0.11-0.50 against it. Of the fifteen
     joins, six add something (work) and nine re-derive it. The counts are
-    pinned so a change to the bar or the words is seen, never silent."""
+    pinned so a change to the bar or the words is seen, never silent.
+
+    **MOVED BY BRIEF 368 (amendment 19:00Z, 369's caveat (b)), AND SEEN.** The
+    six "work" pieces were the ROUTING TEXT after the pipe ("next time Ryan is
+    in the room and not mid-call, say it flat ...") counted as content. The
+    thought alone is compared now, so all fifteen joins re-derive and the
+    twenty IDEAs put NO work on the topic and raise nothing by themselves --
+    the topic waits for a DETAIL or research. The same five rows arm (indices
+    0, 6, 13, 14, 16); with every score on the subject, three of the later
+    "Atlas Sound, Octoberland" lines now join the `arrival` row instead."""
     outcomes = []
     for n, line in enumerate(ATLAS_IDEAS):
         counts = il.apply_effects(store, effects_of(line), now=NOW + n * 3600.0)
         outcomes.append(next(k for k in counts if k.startswith("idea_")
                              and k != "idea_default_moment"))
     assert {o: outcomes.count(o) for o in set(outcomes)} == {
-        "idea_new_topic": 5, "idea_work": 6, "idea_rederived": 9}, outcomes
+        "idea_new_topic": 5, "idea_rederived": 15}, outcomes
     assert [n for n, o in enumerate(outcomes) if o == "idea_new_topic"] == [
         0, 6, 13, 14, 16]
     assert len(curiosity_keys(store)) == 5
     assert items_of(store) == []
-    topic, row = max(((k, row_of(store, k)) for k in curiosity_keys(store)),
-                     key=lambda kr: topics.work_count(kr[1]))
-    assert topic.startswith("curiosity.music-atlas-sound")
-    assert topics.work_count(row) == 6 and row[topics.JOINED_FIELD] == 15
-    #: ONE item where there were twenty, at the cap.
+    rows = {k: row_of(store, k) for k in curiosity_keys(store)}
+    assert all(topics.work_count(r) == 0 for r in rows.values())
+    joined = {k.split("-")[0]: r.get(topics.JOINED_FIELD) for k, r in rows.items()
+              if r.get(topics.JOINED_FIELD)}
+    assert joined == {"curiosity.music": 12, "curiosity.arrival": 3}, joined
+    #: NO item where there were twenty: re-derivations are not work.
     agenda.collect(store, now=NOW + 21 * 3600.0, writers=loop_writers(), tz=TZ)
-    assert [(i["store_key"], i["value"]) for i in items_of(store)] == [(topic, 7.0)]
+    assert items_of(store) == []
 
 
 def test_THE_SAMSUNG_ARMS_on_the_live_wordings_what_0_6_joins_and_what_it_does_not(store):

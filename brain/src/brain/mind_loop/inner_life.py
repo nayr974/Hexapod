@@ -1432,8 +1432,16 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
     from mind import topics
 
     line = str(effect.get("text") or subject).strip()
-    joined = topics.join(store, [subject, line], now=now, writer=SOURCE,
-                         content=line)
+    #: BRIEF 368 (amendment 19:00Z): THE ROUTING TEXT AFTER THE PIPE IS NOT
+    #: CONTENT. The join and the re-derivation test read the THOUGHT -- the
+    #: subject -- so the same thought with another moment or target is a
+    #: re-derivation, not a piece of work. A subject too thin to be a thought
+    #: on its own (under `topics.MIN_SHARED` content words: "music", "ryan",
+    #: "arrival", the live shape that put the content after the pipe) is read
+    #: with its whole line, as 369 read every line.
+    thought = idea_thought(subject, line)
+    joined = topics.join(store, [thought], now=now, writer=SOURCE,
+                         content=thought)
     if joined is not None:
         name = f"idea_{joined['work']}"
         counts[name] = counts.get(name, 0) + 1
@@ -1444,6 +1452,16 @@ def _idea_topic(store: Any, effect: dict[str, Any], subject: str, *, now: float,
         return False
     counts["idea_new_topic"] = counts.get("idea_new_topic", 0) + 1
     return True
+
+
+def idea_thought(subject: str, line: str) -> str:
+    """368: an IDEA's thought, without its routing text. See `_idea_topic`."""
+    from mind import topics
+
+    subject = str(subject or "").strip()
+    if len(topics.words(subject)) >= topics.MIN_SHARED:
+        return subject
+    return str(line or subject).strip()
 
 
 def _resolve_curiosity(store: Any, effect: dict[str, Any], *, now: float) -> bool:
@@ -2344,6 +2362,13 @@ class InnerLife:
         #: pass that did not look has the pre-342 frame byte for byte.
         if eyes:
             text = f"{text}\n\n{eyes}"
+        #: BRIEF 368 (amendment 17:03Z): the subjects already raised with him
+        #: in 14 days, marked taken up or not, so the pass does not re-derive
+        #: them. Appended only when there is one: an empty agenda leaves the
+        #: frame byte for byte.
+        raised = self._raised_block()
+        if raised:
+            text = f"{text}\n\n{raised}"
         if trigger.kind != TRIGGER_ENDED:
             return text
         try:
@@ -2358,6 +2383,16 @@ class InnerLife:
                         exc_info=True)
             return text
         return f"{text}\n\n{block}" if block else text
+
+    def _raised_block(self) -> str:
+        """368: `mind.agenda.raised_block`, never raising into the frame."""
+        try:
+            from mind import agenda
+
+            return agenda.raised_block(self.store, now=self.now())
+        except Exception:  # noqa: BLE001 - a missing block never costs the pass
+            log.warning("inner life: the raised block was not built", exc_info=True)
+            return ""
 
     def _ended_at(self, now: float) -> float | None:
         """When the conversation ended, from the scene row. None if unreadable.

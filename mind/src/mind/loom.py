@@ -208,10 +208,15 @@ def prepare(store: StoreLike, now: float, spec: Spec = LOOM) -> Pass | None:
     if len(beats) < SUBSTRATE_MIN:
         return None
     beats = tuple(beats[-SUBSTRATE_MAX:])
+    #: BRIEF 368 (amendment 17:03Z): THE PASS IS SHOWN WHAT HAS BEEN RAISED,
+    #: and whether he took it up, so it does not re-derive the same subject
+    #: from the same record. "" when nothing was raised: the prompt is then
+    #: exactly what it was.
+    raised = agenda.raised_block(store, now=now)
     return Pass(
         spec=spec,
         system=spec.system,
-        user=render(beats),
+        user=render(beats) + (f"\n\n{raised}" if raised else ""),
         beats=beats,
         expired=expired,
         max_tokens=spec.max_tokens,

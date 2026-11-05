@@ -321,7 +321,8 @@ def _turn_cursor(store: Any) -> int:
 
 def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
                origin: str = "", session_id: str = "", now: float,
-               window_s: float = WINDOW_S, tz: str = DEFAULT_TZ) -> dict[str, Any] | None:
+               window_s: float = WINDOW_S, tz: str = DEFAULT_TZ,
+               family: str = "") -> dict[str, Any] | None:
     """A want was raised IN WORDS: count the day's raise and arm one check.
 
     Returns the pending check, or `None` when there is nothing to watch (no
@@ -350,6 +351,9 @@ def note_raise(store: Any, state: dict[str, Any], *, key: str, ident: str,
         "window_s": round(float(window_s), 1),
         "cursor": _turn_cursor(store),
     }
+    #: BRIEF 368: the subject family the agenda moves when this settles.
+    if family:
+        check["family"] = str(family)
     pending = [p for p in _pending(state) if p.get("key") != key]
     pending.append(check)
     state[PENDING_KEY] = pending[-PENDING_CAP:]
@@ -461,7 +465,10 @@ def settle(store: Any, state: dict[str, Any], *, now: float,
                     factor=as_float(row.get("factor"), 1.0),
                     unanswered_n=as_int(row.get("unanswered")),
                     window_s=window, origin=str(check.get("origin") or ""), now=now)
-        settled.append({"event": event, "key": key, **row})
+        settled.append({"event": event, "key": key, **row,
+                        #: BRIEF 368: what `agenda.apply_settled` reads.
+                        "family": str(check.get("family") or ""),
+                        "raised_ts": as_float(check.get("raised_ts"))})
     state[PENDING_KEY] = keep
     return settled
 

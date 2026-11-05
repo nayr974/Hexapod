@@ -947,6 +947,9 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
 
     try:
         state = agenda.load(store)
+        #: BRIEF 368: a row with no family yet is keyed on this first touch,
+        #: so the mark below spends the FAMILY's day as well as the item's.
+        agenda.stamp_families(store, state)
         agenda.mark_raised(state, ident, now=float(at))
         #: **TASK 310 step 3: THE RAISE ARMS ONE RESPONSE CHECK.**
         #:
@@ -969,9 +972,16 @@ def _mark_raised(store: Any, decision: Mapping[str, Any], *, at: float,
         #: wordless bid (`last_bid.take_up_run`). His turn IS the answer, so a
         #: response check armed after it would cool a topic he just engaged with.
         if arm_check and item is not None and not item.obligation:
+            #: BRIEF 368: A RAISE IN WORDS stamps its family; the check this
+            #: arms carries the family, so silence steps it (1, 2, 4, 8, 14
+            #: days) and a reply takes it up (14 days).
+            family = agenda.family_of_row(state, ident)
+            if family:
+                agenda.note_family_raise(state, family, now=float(at))
             cooling.note_raise(store, state, key=agenda.key_for(item), ident=ident,
                                origin=str(item.origin or ""),
-                               session_id=str(session_id or ""), now=float(at))
+                               session_id=str(session_id or ""), now=float(at),
+                               family=family)
         saved = bool(agenda.save(store, state))
         if saved:
             agenda.log_lifecycle(store, agenda.EVENT_RAISED, ident=ident,

@@ -265,6 +265,14 @@ def take_up_run(store: Any, run_id: str, *, session_id: str,
     except Exception:  # noqa: BLE001 - a lost stamp shows the line once more
         log.warning("last_bid: the take-up was not written", exc_info=True)
         return False
+    #: BRIEF 368: A SPOKEN raise he answered is TAKEN UP on its family -- done
+    #: for 14 days unless new work on the topic is named. A raise that was
+    #: never spoken (a want-less glance whose window his turn fell inside) is
+    #: NOT a take-up: the branch below only clears its line and spends its day.
+    if row.get("rung") in SPOKEN_RUNGS and row.get("agenda_id"):
+        from mind import agenda
+
+        agenda.take_up(store, str(row["agenda_id"]), at=turn_at)
     if row.get("rung") not in SPOKEN_RUNGS and row.get("agenda_id"):
         from .perform import _mark_raised
 

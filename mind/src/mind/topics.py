@@ -484,6 +484,8 @@ def agenda_items(store: StoreLike, *, now: float, tz: str = DEFAULT_TZ) -> list[
             value_asked=value_for(row),
             why=ORIGIN, store_key=key,
             topic_key=cooling.topic_key(_question(row)),
+            #: BRIEF 368: the topic IS the family its cooling is keyed on.
+            family=key,
         ))
     render(store, now, rows=rows)
     return items

@@ -1786,6 +1786,10 @@ class MindLoop:
             #: BRIEF 369 (5): the topics' counts and the top five by work.
             #: A NESTED key, so no `HEALTH_WRITES` entry.
             "topics": self._topics_health(),
+            #: BRIEF 368: the item count and every subject family held down
+            #: now, with its state, step and next-eligible time. NESTED: no
+            #: `HEALTH_WRITES` entry.
+            "agenda": self._agenda_health(),
             #: BRIEF 370 (4): the open enrichment goal (kind, steps done of
             #: planned, age) and the counts of created, advanced, completed,
             #: set aside and refused plans. A NESTED key: no `HEALTH_WRITES`.
@@ -1808,6 +1812,18 @@ class MindLoop:
         except Exception:  # noqa: BLE001 - /health never raises for a block
             log.warning("mind: the relief health could not be read", exc_info=True)
             return {"open": None, **{k: None for k in goals.COUNT_KEYS}}
+
+    def _agenda_health(self) -> dict[str, Any]:
+        """BRIEF 368: `/health.mind.agenda`, off `state.mind.agenda` alone."""
+        from mind import agenda
+
+        try:
+            return agenda.health(self.store, now=self.now(),
+                                 tz=str(getattr(self.config, "tz", "") or "")
+                                 or agenda.DEFAULT_TZ)
+        except Exception:  # noqa: BLE001 - /health never raises for a block
+            log.warning("mind: the agenda health could not be read", exc_info=True)
+            return {name: None for name in agenda.HEALTH_KEYS}
 
     def _topics_health(self) -> dict[str, Any]:
         """BRIEF 369 (5): `/health.mind.topics` -- live, worked, raisable,

@@ -1360,7 +1360,10 @@ def _offer_finished(store: StoreLike, goal: Mapping[str, Any], *,
     item = agenda.Item(subject=f"finished {title}", origin=ORIGIN,
                        best_moment=BEST_MOMENT,
                        why=truncate(why, NOTE_CHARS),
-                       topic_key=cooling.topic_key(title))
+                       topic_key=cooling.topic_key(title),
+                       #: BRIEF 368: a research or go-deeper goal's offer is
+                       #: in its TOPIC's family, so it cools with the topic.
+                       family=key)
     try:
         ref, _created = agenda.offer(store, item, now=now)
     except Exception:  # noqa: BLE001 - the piece is kept whether or not offered

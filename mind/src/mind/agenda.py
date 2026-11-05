@@ -286,6 +286,26 @@ SUBJECT_CHARS = 48
 #: anybody noticing, which is 190's unseen-bound fault in a new place.
 STORE_KEY_CHARS = 128
 
+#: BRIEF 368: A SUBJECT BROUGHT UP AND NOT TAKEN UP STAYS DOWN. The family is
+#: 369's topic key (`Item.family`); its state lives beside `raised` and
+#: `cooling` in this one row, keyed by the family.
+FAMILY_FIELD = "family"
+FAMILIES_KEY = "families"
+#: Days a family stays down after each raise in words he did not take up:
+#: 1, then 2, 4, 8, and 14 for every one after.
+COOL_STEPS_DAYS: tuple[int, ...] = (1, 2, 4, 8, 14)
+#: Days a family stays down after a raise in words he DID take up, unless a
+#: new piece of work on the topic is named.
+TAKEN_UP_DAYS = 14
+#: The state names a family row can carry (`/health`, `agenda.cooled`).
+FAMILY_RAISED = "raised"
+FAMILY_COOLING = "cooling"
+FAMILY_TAKEN_UP = "taken_up"
+FAMILY_REOPENED = "reopened"
+#: The table's bound: one row per subject raised, so this is a ceiling on a
+#: fault, not a cut on the traffic (78 raises in 7 days, 38 keys).
+FAMILIES_CAP = 256
+
 
 @dataclass(frozen=True)
 class Item:
@@ -345,6 +365,14 @@ class Item:
     #: IT IS NOT IN `ident()`, for `store_key`'s reason: adding it would rename
     #: every item and orphan every entry in the `raised` map.
     topic_key: str = ""
+    #: BRIEF 368: **THE SUBJECT FAMILY, WHICH IS 369'S TOPIC KEY** -- the
+    #: curiosity row the want draws on, through its `merged_into` pointers
+    #: (`mind.topics.follow`). "" means "resolve it from `store_key` on first
+    #: touch" (`stamp_families`), which is how a row written before 368 is
+    #: keyed; a writer whose item draws on a topic WITHOUT a `store_key` (a
+    #: research goal's finished offer) names it here. NOT IN `ident()`, for
+    #: `store_key`'s reason.
+    family: str = ""
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -453,6 +481,10 @@ class Item:
             #: from. 135's three restart faults were all a level aged against
             #: something other than the row that carried it.
             "created_ts": round(float(now), 3),
+            #: BRIEF 368: ONLY WHEN THE WRITER NAMED ONE. An ABSENT `family`
+            #: is what `stamp_families` resolves on first touch; a present ""
+            #: is a resolved "no family" and is never looked up again.
+            **({FAMILY_FIELD: str(self.family)[:STORE_KEY_CHARS]} if self.family else {}),
         }
 
 
@@ -485,6 +517,7 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             #: "" are one state, "this item has no topic key", and the next
             #: `collect` rewrites loom's and reverie's rows with it.
             topic_key=str(row.get("topic_key") or ""),
+            family=str(row.get(FAMILY_FIELD) or ""),
         )
     except (TypeError, ValueError):
         return None
@@ -495,7 +528,7 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
 
 def empty_state() -> dict[str, Any]:
     return {"version": STATE_VERSION, "items": [], "raised": {},
-            cooling.STATE_KEY: {}, cooling.PENDING_KEY: []}
+            cooling.STATE_KEY: {}, cooling.PENDING_KEY: [], FAMILIES_KEY: {}}
 
 
 def load(store: Any) -> dict[str, Any]:
@@ -509,6 +542,9 @@ def load(store: Any) -> dict[str, Any]:
         #: topic is cool and nothing is being watched".
         state.setdefault(cooling.STATE_KEY, {})
         state.setdefault(cooling.PENDING_KEY, [])
+        #: BRIEF 368: a pre-368 row has no family table; it loads with an
+        #: empty one and its items are keyed on first touch.
+        state.setdefault(FAMILIES_KEY, {})
         state["version"] = STATE_VERSION
         return state
     return empty_state()
@@ -686,6 +722,11 @@ def mark_raised(state: dict[str, Any], ident: str, *, now: float,
     raised = dict(state.get("raised") or {})
     raised[ident] = local_date(now, tz)
     state["raised"] = raised
+    #: BRIEF 368: THE DAY IS THE FAMILY'S TOO, so a second wording of one
+    #: subject is not raised the same day by another writer.
+    family = family_of_row(state, ident)
+    if family:
+        spend_family_day(state, family, now=now, tz=tz)
     return state
 
 
@@ -783,6 +824,10 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
             continue
         ident = str(row.get("id") or item.ident())
         if not item.obligation and spent_today(state, ident, now=now, tz=tz):
+            continue
+        #: BRIEF 368: THE FAMILY'S REFUSAL -- raised today, cooling after a
+        #: raise he did not take up, or done for 14 days after one he did.
+        if not item.obligation and family_blocked(state, row, now=now, tz=tz):
             continue
         #: TASK 310: **THE COOLING SCALES THE ORDER, NOT ONLY THE BID.** A
         #: cooled want that still sorted first would reach the gate ahead of a
@@ -939,6 +984,378 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
     )
 
 
+# ------------------------------------------------------------ BRIEF 368: families
+
+
+def family_for(store: Any, item: Item | None) -> str:
+    """The item's subject family: 369's topic key, or "" for none.
+
+    THE RULE FOR EVERY ORIGIN, stated once. An item that draws on a curiosity
+    -- a `topic` item, a loom or reverie arm left on the agenda by a pre-369
+    build, any writer whose `store_key` is a `curiosity.*` key, or one that
+    names its topic in `family` (a research goal's finished offer) -- takes
+    THAT ROW'S key, followed through `merged_into` to the topic that holds it,
+    so every writer on one topic shares one family. An origin with no topic
+    key (intention, ritual, becoming, expectation, relief, deliberation, a
+    make or remember goal's offer) has NO family and keeps its per-item
+    identity exactly as before 368: its own same-day mark and 310's factor.
+    AN OBLIGATION HAS NO FAMILY: a must-by is exempt, as it is from 310.
+    """
+    if item is None or item.obligation:
+        return ""
+    key = str(item.family or "")
+    if not key and str(item.store_key or "").startswith("curiosity."):
+        key = str(item.store_key)
+    if not key:
+        return ""
+    try:
+        from . import topics
+
+        return topics.follow(store, key)[:STORE_KEY_CHARS]
+    except Exception:  # noqa: BLE001 - an unreadable pointer is the key itself
+        log.warning("agenda: the family pointer could not be followed", exc_info=True)
+        return key[:STORE_KEY_CHARS]
+
+
+def stamp_families(store: Any, state: dict[str, Any]) -> int:
+    """Key every item row that has no family yet. FIRST TOUCH; NOTHING DELETED.
+
+    A row written before 368 (or offered by a writer that named none) carries
+    no `family` field; this resolves it once and writes it on the row -- ""
+    for a want with no topic -- so the lookup is never made twice. Returns
+    how many rows it keyed.
+    """
+    keyed = 0
+    rows = [dict(r) for r in (state.get("items") or ())]
+    for row in rows:
+        if FAMILY_FIELD in row:
+            continue
+        row[FAMILY_FIELD] = family_for(store, from_row(row))
+        keyed += 1
+    if keyed:
+        state["items"] = rows
+    return keyed
+
+
+def _families(state: Mapping[str, Any]) -> dict[str, Any]:
+    table = state.get(FAMILIES_KEY)
+    return dict(table) if isinstance(table, Mapping) else {}
+
+
+def family_row(state: Mapping[str, Any], family: str) -> dict[str, Any]:
+    got = _families(state).get(str(family or ""))
+    return dict(got) if isinstance(got, Mapping) else {}
+
+
+def _put_family(state: dict[str, Any], family: str, row: Mapping[str, Any]) -> None:
+    table = _families(state)
+    table[str(family)] = dict(row)
+    if len(table) > FAMILIES_CAP:
+        oldest = sorted(table, key=lambda k: as_float((table[k] or {}).get("raised_ts")))
+        for key in oldest[:len(table) - FAMILIES_CAP]:
+            table.pop(key, None)
+    state[FAMILIES_KEY] = table
+
+
+def family_of_row(state: Mapping[str, Any], ident: str) -> str:
+    """The family stamped on the item row `ident`, or ""."""
+    for row in state.get("items") or ():
+        if str(row.get("id")) == str(ident):
+            return str(row.get(FAMILY_FIELD) or "")
+    return ""
+
+
+def spend_family_day(state: dict[str, Any], family: str, *, now: float,
+                     tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """THE ONCE-PER-DAY RULE ON THE FAMILY: it had its turn today."""
+    row = family_row(state, family)
+    row["day"] = local_date(now, tz)
+    row.setdefault("step", 0)
+    row.setdefault("state", FAMILY_RAISED)
+    _put_family(state, family, row)
+    return row
+
+
+def note_family_raise(state: dict[str, Any], family: str, *, now: float,
+                      tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """A raise IN WORDS: the stamp a later cooling or take-up is judged from."""
+    row = spend_family_day(state, family, now=now, tz=tz)
+    row["raised_ts"] = round(float(now), 3)
+    row["raises"] = as_int(row.get("raises")) + 1
+    _put_family(state, family, row)
+    return row
+
+
+def family_cool(state: dict[str, Any], family: str, *, raised_ts: float) -> dict[str, Any] | None:
+    """A raise in words he did NOT take up: the next step, 1, 2, 4, 8, 14 days.
+
+    Measured from the raise's own stamp. A raise he took up (by either
+    reading, in any order) is not cooled: the take-up wins.
+    """
+    row = family_row(state, family)
+    taken = row.get("taken_up_ts")
+    if taken is not None and as_float(taken) >= float(raised_ts):
+        return None
+    step = as_int(row.get("step")) + 1
+    days = COOL_STEPS_DAYS[min(step, len(COOL_STEPS_DAYS)) - 1]
+    row.update(step=step, state=FAMILY_COOLING, days=days,
+               until=round(float(raised_ts) + days * DAY_S, 3))
+    _put_family(state, family, row)
+    return row
+
+
+def family_take_up(state: dict[str, Any], family: str, *, raised_ts: float,
+                   at: float) -> dict[str, Any] | None:
+    """A raise in words he TOOK UP: done for 14 days, the cooling steps reset."""
+    row = family_row(state, family)
+    taken = row.get("taken_up_ts")
+    if taken is not None and as_float(taken) >= float(raised_ts):
+        return None
+    row.update(step=0, state=FAMILY_TAKEN_UP, days=TAKEN_UP_DAYS,
+               taken_up_ts=round(float(at), 3), reopened_by=None,
+               until=round(float(at) + TAKEN_UP_DAYS * DAY_S, 3))
+    _put_family(state, family, row)
+    return row
+
+
+def take_up(store: Any, ident: str, *, at: float) -> dict[str, Any] | None:
+    """BRIEF 368: 355's take-up of a SPOKEN raise, on the item's family.
+
+    Called from `last_bid.take_up_run` for a spoken rung only: a raise that
+    was never spoken (a want-less glance whose window his turn fell in) is
+    not a take-up, and nothing calls this for one. Returns the family row,
+    or None when there was nothing to take up. Never raises.
+    """
+    try:
+        state = load(store)
+        stamp_families(store, state)
+        family = family_of_row(state, ident)
+        if not family:
+            return None
+        raised = as_float(family_row(state, family).get("raised_ts"), float(at))
+        row = family_take_up(state, family, raised_ts=raised, at=at)
+        if row is None or not save(store, state):
+            return None
+        _log_family(store, EVENT_TAKEN_UP, family, row, now=at)
+        return row
+    except Exception:  # noqa: BLE001 - the take-up never costs the turn
+        log.warning("agenda: the family take-up was not written", exc_info=True)
+        return None
+
+
+def family_blocked(state: Mapping[str, Any], row: Mapping[str, Any], *,
+                   now: float, tz: str = DEFAULT_TZ) -> str:
+    """Why this item's family keeps it down now, or "" when it does not.
+
+    `today` (raised today), `cooling` (a step after a raise not taken up) or
+    `taken_up` (14 days after one that was). A family re-opened by new work,
+    or whose time has run out, is due again.
+    """
+    family = str(row.get(FAMILY_FIELD) or "")
+    if not family:
+        return ""
+    fam = family_row(state, family)
+    if not fam:
+        return ""
+    if fam.get("day") == local_date(now, tz):
+        return "today"
+    if fam.get("state") in (FAMILY_COOLING, FAMILY_TAKEN_UP) and \
+            float(now) < as_float(fam.get("until")):
+        return str(fam.get("state"))
+    return ""
+
+
+def reopen_families(store: Any, state: dict[str, Any], *, now: float) -> list[str]:
+    """A TAKEN-UP family with a NEW PIECE OF WORK since the take-up is due again.
+
+    The piece is 369's (`topics.note_work`, state `work`): a re-derivation
+    adds none, so it re-opens nothing. The family row NAMES the piece that
+    re-opened it (`reopened_by`: its kind, pass and stamp).
+    """
+    out: list[str] = []
+    for family, fam in _families(state).items():
+        if not isinstance(fam, Mapping) or fam.get("state") != FAMILY_TAKEN_UP:
+            continue
+        if float(now) >= as_float(fam.get("until")):
+            continue
+        since = as_float(fam.get("taken_up_ts"))
+        piece = _new_work(store, family, since=since)
+        if piece is None:
+            continue
+        row = dict(fam)
+        row.update(state=FAMILY_REOPENED, until=round(float(now), 3),
+                   reopened_by=piece)
+        _put_family(state, family, row)
+        _log_family(store, EVENT_REOPENED, family, row, now=now)
+        out.append(family)
+    return out
+
+
+def _new_work(store: Any, family: str, *, since: float) -> dict[str, Any] | None:
+    try:
+        from . import residents, topics
+
+        row = residents._raw(store, topics.follow(store, family)) or {}
+    except Exception:  # noqa: BLE001 - an unreadable topic re-opens nothing
+        return None
+    for piece in reversed(list(row.get(topics.WORK_FIELD) or ())):
+        if isinstance(piece, Mapping) and as_float(piece.get("ts")) > since:
+            return {"kind": str(piece.get("kind") or ""),
+                    "pass": str(piece.get("pass") or ""),
+                    "ts": round(as_float(piece.get("ts")), 3)}
+    return None
+
+
+def apply_settled(state: dict[str, Any], settled: Sequence[Mapping[str, Any]], *,
+                  now: float) -> list[tuple[str, dict[str, Any]]]:
+    """310's settled checks, on their families: silence steps, a reply takes up.
+
+    Both readings are of a raise IN WORDS (310 arms a check only on one), so
+    neither can take a never-spoken item up.
+    """
+    out: list[tuple[str, dict[str, Any]]] = []
+    for check in settled:
+        family = str(check.get("family") or "")
+        if not family:
+            continue
+        raised = as_float(check.get("raised_ts"), float(now))
+        if check.get("event") == cooling.EVENT_ANSWERED:
+            row = family_take_up(state, family, raised_ts=raised, at=raised)
+            event = EVENT_TAKEN_UP
+        else:
+            row = family_cool(state, family, raised_ts=raised)
+            event = EVENT_STEPPED
+        if row is not None:
+            out.append((event, {FAMILY_FIELD: family, **row}))
+    return out
+
+
+def log_suppressed(store: Any, state: dict[str, Any], *, now: float,
+                   tz: str = DEFAULT_TZ) -> int:
+    """`agenda.cooled` WITH ITS FAMILY, ONCE PER FAMILY PER DAY, never per tick.
+
+    For every item its family is holding down; the family row keeps the day
+    it was last logged, so the ten-minute collect writes one row a day.
+    """
+    today = local_date(now, tz)
+    held: dict[str, int] = {}
+    for row in state.get("items") or ():
+        item = from_row(row)
+        if item is None or item.obligation:
+            continue
+        why = family_blocked(state, row, now=now, tz=tz)
+        if why:
+            family = str(row.get(FAMILY_FIELD))
+            held[family] = held.get(family, 0) + 1
+    logged = 0
+    for family, n in held.items():
+        fam = family_row(state, family)
+        if fam.get("logged_day") == today:
+            continue
+        fam["logged_day"] = today
+        _put_family(state, family, fam)
+        _log_family(store, cooling.EVENT_COOLED, family, fam, now=now, suppressed=n,
+                    why=family_blocked(state, {FAMILY_FIELD: family}, now=now, tz=tz))
+        logged += 1
+    return logged
+
+
+def _log_family(store: Any, event: str, family: str, row: Mapping[str, Any], *,
+                now: float, suppressed: int | None = None, why: str = "") -> None:
+    out: dict[str, Any] = {"event": event, FAMILY_FIELD: str(family)[:STORE_KEY_CHARS],
+                           "state": str(row.get("state") or ""),
+                           "step": as_int(row.get("step")),
+                           "at": round(float(now), 3)}
+    if row.get("until") is not None:
+        out["until"] = iso(as_float(row.get("until")))
+    if suppressed is not None:
+        out["suppressed"] = int(suppressed)
+    if why:
+        out["why"] = why
+    if row.get("reopened_by"):
+        out["reopened_by"] = dict(row["reopened_by"])
+    try:
+        append_ledger(store, LEDGER_SOURCE, out, writer=WRITER)
+    except Exception:  # noqa: BLE001 - the record never costs the agenda
+        log.warning("agenda: the %s row was not written", event, exc_info=True)
+
+
+#: `/health.mind.agenda`'s keys, in one place, so the reader and its test agree.
+HEALTH_KEYS = ("items", "families")
+FAMILY_HEALTH_FIELDS = ("family", "state", "step", "until")
+
+
+def health(store: Any, *, now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """`/health.mind.agenda`: the item count and every family held down NOW,
+    with its state, step and next-eligible time. One state read; no scan."""
+    state = load(store)
+    families = []
+    for family, fam in sorted(_families(state).items(),
+                              key=lambda kv: as_float((kv[1] or {}).get("until"))):
+        why = family_blocked(state, {FAMILY_FIELD: family}, now=now, tz=tz)
+        if not why or not isinstance(fam, Mapping):
+            continue
+        until = as_float(fam.get("until"))
+        families.append({"family": family, "state": why, "step": as_int(fam.get("step")),
+                         "until": iso(until) if until > float(now) else None})
+    return {"items": count(state), "families": families}
+
+
+def raised_recently(store: Any, *, now: float,
+                    days: float = float(COOL_STEPS_DAYS[-1])) -> list[dict[str, str]]:
+    """BRIEF 368 (amendment 17:03Z): the families raised in words in the last
+    14 days, as `{family, state, question}` -- what a reflective pass is shown
+    so it does not re-derive a subject he has already been told."""
+    state = load(store)
+    out: list[dict[str, str]] = []
+    try:
+        from . import residents, topics
+    except Exception:  # noqa: BLE001 - pragma: no cover
+        return out
+    for family, fam in sorted(_families(state).items(),
+                              key=lambda kv: -as_float((kv[1] or {}).get("raised_ts"))):
+        if not isinstance(fam, Mapping) or fam.get("raised_ts") is None:
+            continue
+        if float(now) - as_float(fam.get("raised_ts")) > days * DAY_S:
+            continue
+        row = residents._raw(store, topics.follow(store, family)) or {}
+        question = str(row.get("question") or row.get("text") or "").strip()
+        if not question:
+            continue
+        taken = fam.get("state") in (FAMILY_TAKEN_UP, FAMILY_REOPENED)
+        out.append({FAMILY_FIELD: family,
+                    "state": FAMILY_TAKEN_UP if taken else "not_taken_up",
+                    "question": question})
+    return out
+
+
+#: The block's lines, spelled once for the three passes that carry it.
+RAISED_HEAD = ("Subjects you have already raised with him in the last 14 days. "
+               "Thinking one of these again is not new; only a genuinely new "
+               "development on it is worth writing:")
+RAISED_LINE = {"not_taken_up": "- already raised, not taken up: {q}",
+               FAMILY_TAKEN_UP: "- taken up: {q}"}
+RAISED_LIMIT = 6
+RAISED_CHARS = 160
+
+
+def raised_block(store: Any, *, now: float) -> str:
+    """The prompt block, or "" when nothing was raised (the frame is then
+    byte for byte what it was before 368). Never raises."""
+    try:
+        got = raised_recently(store, now=now)[:RAISED_LIMIT]
+    except Exception:  # noqa: BLE001 - a missing block never costs the pass
+        log.warning("agenda: the raised block was not built", exc_info=True)
+        return ""
+    if not got:
+        return ""
+    from .common import truncate
+
+    lines = [RAISED_LINE[g["state"]].format(q=truncate(g["question"], RAISED_CHARS))
+             for g in got]
+    return "\n".join([RAISED_HEAD, *lines])
+
+
 # ------------------------------------------------------------------ the writers
 
 
@@ -958,6 +1375,11 @@ EVENT_RAISED = "agenda.raised"
 #: a real event worth a row -- it was only ever the NAME that was wrong.
 EVENT_DECLINED = "agenda.declined"
 EVENT_EXPIRED = "agenda.expired"
+#: BRIEF 368: a family's three transitions besides `agenda.cooled` (310's
+#: event name, which the suppressed-item row reuses with its `family`).
+EVENT_STEPPED = "agenda.family_cooled"
+EVENT_TAKEN_UP = "agenda.taken_up"
+EVENT_REOPENED = "agenda.reopened"
 
 
 def log_lifecycle(store: Any, event: str, *, ident: str, origin: str = "",
@@ -1060,6 +1482,11 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     #: own keys instead of parsing `agenda_id`.
     origins = {str(r.get("id")): str(r.get("origin") or "")
                for r in (state.get("items") or ())}
+    #: BRIEF 368: the settled checks move their families, and a taken-up
+    #: family with new work on its topic is re-opened.
+    for event, fam in apply_settled(state, settled, now=now):
+        _log_family(store, event, str(fam.get(FAMILY_FIELD)), fam, now=now)
+    reopen_families(store, state, now=now)
     dropped = sweep(state, now=now, tz=tz)
     for ident in dropped:
         log_lifecycle(store, EVENT_EXPIRED, ident=str(ident),
@@ -1087,6 +1514,10 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
                                   best_moment=str(item.best_moment or ""),
                                   shelf_s=item.shelf, now=now,
                                   topic=topic_of(item))
+    #: BRIEF 368: first touch keys every new or pre-368 row, and the items a
+    #: family holds down are logged once per family per day.
+    stamp_families(store, state)
+    log_suppressed(store, state, now=now, tz=tz)
     save(store, state)
     row = {"event": "agenda_collect", "added": added, "dropped": len(dropped),
            "items": len(state.get("items") or ()), "writers_failed": failed,
@@ -1123,6 +1554,7 @@ def offer(store: Any, item: Item, *, now: float) -> tuple[str | None, bool]:
     state = load(store)
     before = {str(row.get("id")) for row in (state.get("items") or ())}
     add(state, item, now=now)
+    stamp_families(store, state)
     if not save(store, state):
         return None, False
     ident = item.ident()
@@ -1139,6 +1571,17 @@ def count(state: Mapping[str, Any]) -> int:
 
 __all__ = [
     "CAP",
+    "COOL_STEPS_DAYS",
+    "FAMILIES_KEY",
+    "FAMILY_FIELD",
+    "TAKEN_UP_DAYS",
+    "family_blocked",
+    "family_for",
+    "health",
+    "raised_block",
+    "raised_recently",
+    "stamp_families",
+    "take_up",
     "DEFAULT_SHELF_LIFE_S",
     "DEFAULT_VALUE",
     "LEDGER_SOURCE",
