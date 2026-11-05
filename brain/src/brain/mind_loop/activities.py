@@ -1921,17 +1921,9 @@ class Activities:
         """
         from mind import curiosity as curiosity_engine
 
-        live = [(k, row) for k, row in curiosity_engine.open_rows(self.store)
-                if self._unexpired(row, now)]
-        live.sort(key=lambda kr: -curiosity_engine.effective_salience(kr[1], now))
-        out = []
-        for key, row in live:
-            question = str(row.get("question") or row.get("text") or "").strip()
-            if question:
-                out.append({"key": key, "question": question})
-            if len(out) >= relief_engine.CURIOSITY_OFFER:
-                break
-        return out
+        #: 364: the body is `curiosity.armed`, which `mind_say` reads too.
+        return curiosity_engine.armed(self.store, now,
+                                      limit=relief_engine.CURIOSITY_OFFER)
 
     @staticmethod
     def _unexpired(row: Mapping[str, Any], now: float) -> bool:
@@ -2040,19 +2032,11 @@ class Activities:
         """
         from mind import agenda as agenda_engine
 
-        item = relief_engine.agenda_item(subject, why=why)
-        state = agenda_engine.load(self.store)
-        before = {str(row.get("id")) for row in (state.get("items") or ())}
-        agenda_engine.add(state, item, now=now)
-        if not agenda_engine.save(self.store, state):
-            return None
-        ident = item.ident()
-        if ident not in before:
-            agenda_engine.log_lifecycle(
-                self.store, agenda_engine.EVENT_CREATED, ident=ident,
-                origin=item.origin, best_moment=item.best_moment,
-                shelf_s=item.shelf, now=now)
-        return agenda_engine.ref_for(ident)
+        #: 364: through the agenda's one out-of-`collect` writer, which
+        #: `mind.say`'s want goes through as well.
+        ref, _created = agenda_engine.offer(
+            self.store, relief_engine.agenda_item(subject, why=why), now=now)
+        return ref
 
     def _converse(self, got: Mapping[str, Any], now: float) -> tuple[str, str | None]:
         """`converse`: A BID ONLY. One agenda item; no speech, no `turns` row.

@@ -106,7 +106,7 @@ from mind import replay as replay_engine
 from mind import residents as mind_residents
 from mind import reverie as reverie_engine
 
-from ..gateway import JsonRequest
+from ..gateway import BadJson, JsonRequest
 from ..scheduler.jobs import JobSpec
 
 log = logging.getLogger("brain.mind_loop.reflective")
@@ -604,9 +604,17 @@ class ReflectiveJobs:
         enabled: bool,
         recheck: Callable[..., Any] | None = None,
         phase: tuple[float, float] | None = None,
+        unparsed_is_answer: bool = False,
     ) -> tuple[str, dict[str, Any]]:
         """One fire. Returns `(outcome, row)` -- the outcome named by the
         branch that took it, which is the only place it is known for certain.
+
+        364: `unparsed_is_answer` is for a faculty that must tell "the tier
+        answered with text that is not JSON" from "the tier did not answer"
+        (`mind.say`: unreachable must never read as an answer, and garbage
+        must never read as unreachable). With it, a `BadJson` reaches `apply`
+        as a reply of None -- a refusal there, and a pass that RAN -- instead
+        of the unreachable branch. Off (every faculty before 364), unchanged.
         """
         if not enabled:
             return KNOB_OFF, {"skipped": KNOB_OFF}
@@ -630,6 +638,14 @@ class ReflectiveJobs:
             # Not a run: the stamp stays where it is and the re-arm below
             # brings the faculty back as soon as the reply is over.
             return HELD, {"skipped": HELD}
+        except BadJson as exc:
+            if not unparsed_is_answer:
+                log.info("%s: model call failed (%s: %s)", faculty,
+                         type(exc).__name__, exc)
+                mind_residents.stamp_attempt(
+                    self.store, faculty, now, error=str(exc)[:120])
+                return UNREACHABLE, {"skipped": UNREACHABLE}
+            reply = None
         except Exception as exc:  # noqa: BLE001 - a dead tier is not a lost job
             # TASK 100 E.3: not a run either, for exactly the reason the line
             # above gives. The ATTEMPT is stamped (so `_rearm` comes back at
@@ -752,15 +768,27 @@ class ReflectiveJobs:
             attempt -- the same floor `_rearm` gives a scheduled faculty, so a
             dead Tier B is not asked every ten-second tick.
         """
-        if not self.config.relief:
+        return self.asked_due(relief_engine.NAME, RELIEF_PHASE, now,
+                              enabled=self.config.relief)
+
+    def asked_due(self, name: str, phase: tuple[float, float], now: float, *,
+                  enabled: bool = True) -> tuple[bool, str, float]:
+        """364: `relief_due`'s body, for ANY asked faculty. `(due, why not, s)`.
+
+        Extracted rather than copied when `mind_say` became the second faculty
+        that is asked rather than armed: the knob, the refractory since the
+        last pass that ran, and the retry floor after an unreachable attempt,
+        read from the same stamps `_pass_once` writes.
+        """
+        if not enabled:
             return False, KNOB_OFF, 0.0
-        refractory, offset = RELIEF_PHASE
+        refractory, offset = phase
         state = mind_residents.load_reflective(self.store)
         ready, remaining = mind_residents.due(
-            state, relief_engine.NAME, now, refractory_s=refractory, offset_s=offset)
+            state, name, now, refractory_s=refractory, offset_s=offset)
         if not ready:
             return False, REFRACTORY, remaining
-        attempt = mind_residents.last_attempt(state, relief_engine.NAME)
+        attempt = mind_residents.last_attempt(state, name)
         if attempt is not None:
             left = attempt + min(float(refractory), RETRY_S) - now
             if left > 0:
@@ -810,32 +838,48 @@ class ReflectiveJobs:
         (so `relief_due` holds the faculty off at the retry floor) and the
         refractory is NOT, exactly as `_pass_once` treats any other failure.
         """
-        budget = float(relief_engine.TIMEOUT_S if budget_s is None else budget_s)
+        return await self.run_asked(
+            relief_engine.NAME,
+            lambda store, now: relief_engine.prepare(store, now, context=context),
+            relief_engine.apply,
+            phase=RELIEF_PHASE, enabled=self.config.relief,
+            budget_s=float(relief_engine.TIMEOUT_S if budget_s is None else budget_s))
+
+    async def run_asked(
+        self, name: str, prepare: Callable[..., Any],
+        apply: Callable[..., dict[str, Any]], *, phase: tuple[float, float],
+        enabled: bool, budget_s: float, unparsed_is_answer: bool = False,
+    ) -> dict[str, Any]:
+        """364: `run_relief`'s body, for ANY asked faculty -- relief's and
+        `mind_say`'s one harness, not a copy of it.
+
+        One `_pass_once` under a budget enforced around the whole pass, counted
+        under `name`, returning the faculty's own row with `outcome` (and, for
+        anything but `RAN`, `why_not`) beside it. An answer that has not arrived
+        in `budget_s` is an UNREACHABLE attempt: the attempt is stamped and the
+        refractory is not.
+        """
+        budget = float(budget_s)
         box: dict[str, str] = {}
 
         async def once() -> tuple[str, dict[str, Any]]:
             try:
                 outcome, row = await asyncio.wait_for(
-                    self._pass_once(
-                        relief_engine.NAME,
-                        lambda store, now: relief_engine.prepare(
-                            store, now, context=context),
-                        relief_engine.apply,
-                        enabled=self.config.relief,
-                        phase=RELIEF_PHASE,
-                    ),
+                    self._pass_once(name, prepare, apply, enabled=enabled,
+                                    phase=phase,
+                                    unparsed_is_answer=unparsed_is_answer),
                     timeout=budget,
                 )
             except TimeoutError:
                 mind_residents.stamp_attempt(
-                    self.store, relief_engine.NAME, self.now(),
+                    self.store, name, self.now(),
                     error=f"no answer within {budget:g} s")
                 outcome, row = UNREACHABLE, {"skipped": UNREACHABLE,
                                              "timeout_s": budget}
             box["outcome"] = outcome
             return outcome, row
 
-        row = await self._counted(relief_engine.NAME, once)
+        row = await self._counted(name, once)
         outcome = box.get("outcome", RAISED)
         out = {"outcome": outcome, **row}
         if outcome != RAN:
@@ -844,8 +888,8 @@ class ReflectiveJobs:
             #: `_pass_once` stamped it.
             state = mind_residents.load_reflective(self.store)
             out["why_not"] = (f"no answer within {budget:g} s" if "timeout_s" in row
-                              else str(state.get(mind_residents.error_key(
-                                  relief_engine.NAME)) or outcome)
+                              else str(state.get(mind_residents.error_key(name))
+                                       or outcome)
                               if outcome == UNREACHABLE else outcome)
         return out
 

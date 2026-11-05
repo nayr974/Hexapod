@@ -742,6 +742,8 @@ class MindLoop:
         #: never constructs it and `/health` says `enabled: false` from the
         #: config rather than from an object that exists and does nothing.
         self._activities: Any = None
+        #: 364: `mind_say`, built lazily by `say_task` (no knob: decision 83).
+        self._say: Any = None
         #: Set by `attach` (brief 173 step 2): what this process actually
         #: registered and what it withheld, so "the inner voice retired" is a
         #: `/health` key and not a `jobs.updated_at` comparison against the
@@ -1433,6 +1435,19 @@ class MindLoop:
         # second frame anyway, so a burst of arrivals is one wake and one
         # frame, not one each.
         arrivals = [w for w in wakes if presence.arrival_subject(w.kind) is not None]
+        #: BRIEF 364: a NAMED arrival is `mind_say`'s first trigger. Noted on
+        #: the wake row, before every early return below, for the rest wake's
+        #: reason: whether the robot greets is a speech question, and whether
+        #: it has something of its own to bring up later is not. An unnamed
+        #: arrival (a roster key, not a `NAME_RE` name) names nobody.
+        for wake in arrivals:
+            subject = presence.arrival_subject(wake.kind)
+            if subject and presence.NAME_RE.fullmatch(subject):
+                try:
+                    self.say_task.note_arrival(subject, wake.at)
+                except Exception:  # noqa: BLE001 - a note never costs the consumer
+                    log.warning("presence: the arrival was not noted for mind_say",
+                                exc_info=True)
         if arrivals and self.arrival_wake is not None:
             try:
                 self.arrival_wake("presence")
@@ -1764,6 +1779,10 @@ class MindLoop:
             #: from.
             "drives": self._drives_health(),
             "reflective": self._reflective_health(),
+            #: BRIEF 364: what the robot was asked it wants to say, and what
+            #: it answered -- the four states apart, and the last ask's age.
+            #: A NESTED key, so no `HEALTH_WRITES` entry.
+            "say": self.say_task.health(),
             #: BRIEF 342: the eyes' knob, state and counters, off the running
             #: child.
             #: BRIEF 352: passes by trigger, `arrival` among them.
@@ -2097,6 +2116,15 @@ class MindLoop:
                 doze=self.doze, tool=self.music_tool)
         return self._activities
 
+    @property
+    def say_task(self) -> Any:
+        """364's `mind_say`, built once on this loop. Always: no knob closes it."""
+        if self._say is None:
+            from .say import SayTask
+
+            self._say = SayTask(self)
+        return self._say
+
     async def tick_activities(self) -> dict[str, Any]:
         """318: alone, the robot has its own business. `personality.md` 4.4.
 
@@ -2282,6 +2310,14 @@ class MindLoop:
         # knob registers exactly what it registered before 181, and the
         # difference between the arms is a test rather than an assumption
         # (task 84 B's precedent).
+        # BRIEF 364: `mind_say`, registered for the same reason and in the
+        # same shape as the inner life below -- with no knob (decision 83).
+        try:
+            from . import say
+
+            registered.extend(say.register_jobs(scheduler, self))
+        except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
+            log.warning("mind: mind_say could not be registered", exc_info=True)
         try:
             from . import inner_life
 

@@ -167,6 +167,30 @@ def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
     return [(k, r) for k, r in read_curiosities(store) if is_open(r)]
 
 
+def armed(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str]]:
+    """The ARMED curiosities, highest effective salience first, up to `limit`.
+
+    BRIEF 364: lifted from 354's `Activities._armed_curiosities`, so relief and
+    `mind_say` offer ONE reading of "armed" rather than two: `open_rows`
+    (status `open` or `pursuing`) less any whose `expires_at` has passed
+    (`residents.live_arms`' clause). `{"key", "question"}` each.
+    """
+    live = []
+    for key, row in open_rows(store):
+        expires = epoch(row.get("expires_at"))
+        if expires is None or now < expires:
+            live.append((key, row))
+    live.sort(key=lambda kr: -effective_salience(kr[1], now))
+    out: list[dict[str, str]] = []
+    for key, row in live:
+        question = str(row.get("question") or row.get("text") or "").strip()
+        if question:
+            out.append({"key": key, "question": question})
+        if len(out) >= limit:
+            break
+    return out
+
+
 #: Below this a question is not worth raising at all; it is the pressure
 #: floor's value, so a candidate and a pressure entry disappear together.
 PRESSURE_FLOOR_VALUE = 0.05
@@ -707,6 +731,7 @@ __all__ = [
     "effective_salience",
     "keywords",
     "open_rows",
+    "armed",
     "progress",
     "render",
     "resolve",

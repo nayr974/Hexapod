@@ -176,6 +176,14 @@ SHELF_LIFE_S: dict[str, float] = {
     #: an evening and not for a week. `mind.relief.agenda_item` passes no shelf
     #: of its own, so this entry IS the number consulted.
     "relief": 6 * 3600.0,
+    #: BRIEF 364: A DAY, AND IT IS THE CEILING THE WRITER CLAMPS TO. The
+    #: deliberation (`mind.say`) asks the model for a shelf life and every item
+    #: it mints carries its own (`Item.shelf` prefers it), clamped to
+    #: `[say.SHELF_MIN_H, say.SHELF_MAX_H]` hours -- so this entry is the
+    #: longest a deliberated want can live, and the number consulted only by an
+    #: item that somehow carried none. Not `relief`'s six hours: a want about a
+    #: PERSON may honestly wait for tomorrow morning's arrival.
+    "deliberation": DAY_S,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
@@ -229,6 +237,12 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: declaration: a bid the robot made while restless is its own reflection
     #: reaching the agenda, and nothing here distinguishes it from an IDEA.
     "relief": 4.0,
+    #: BRIEF 364: FOUR, EQUAL TO `relief`'S, `inner_life`'S AND `reverie`'S, by
+    #: declaration. A deliberated want is the robot's own reflection reaching
+    #: the agenda -- asked about a person, but still its want and not his --
+    #: so it is priced with the other reflections, below everything of HIS,
+    #: and is raised on pressure, never on arrival (decision 83 by arithmetic).
+    "deliberation": 4.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -1066,6 +1080,29 @@ def collect(store: Any, *, now: float, writers: Sequence[Any] = (),
     return row
 
 
+def offer(store: Any, item: Item, *, now: float) -> tuple[str | None, bool]:
+    """ONE item onto the agenda, outside `collect`: load, `add`, save, log.
+
+    BRIEF 364: extracted from 354's `Activities._bid` so the two deliberation
+    writers (relief's bid and `mind.say`'s want) write through one function
+    rather than two copies of four lines. Returns `(agenda_ref, created)`:
+    `(None, False)` when the save failed, and `created` False for an upsert of
+    an item already on the agenda -- whose lifecycle row is NOT written again,
+    `collect`'s own rule ("created means created and not re-offered").
+    """
+    state = load(store)
+    before = {str(row.get("id")) for row in (state.get("items") or ())}
+    add(state, item, now=now)
+    if not save(store, state):
+        return None, False
+    ident = item.ident()
+    created = ident not in before
+    if created:
+        log_lifecycle(store, EVENT_CREATED, ident=ident, origin=item.origin,
+                      best_moment=item.best_moment, shelf_s=item.shelf, now=now)
+    return ref_for(ident), created
+
+
 def count(state: Mapping[str, Any]) -> int:
     return as_int(len(state.get("items") or ()))
 
@@ -1109,6 +1146,7 @@ __all__ = [
     "load",
     "mark_raised",
     "moment_matches",
+    "offer",
     "once_per_day_per_person",
     "raised_day",
     "save",
