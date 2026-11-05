@@ -2,6 +2,18 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.14 (task 363, 2026-11-05) -- THE MODE REACHES THE EYES WHILE THE ROBOT RESTS.
+
+  At 361's publish the Pi read `eyes.conversation` unknown, notes 0: a resting
+  robot's gaze document sat past the relay's horizon, every document was
+  refused, and the stamp riding the gaze frame never left the brain. The brain
+  now sends the flag ALONE as contract 4.15's `conversation` frame, and this
+  body takes it: `frames.apply` acts on it with NO `BodyState` change (it is
+  not a gaze frame -- a target-less gaze is 4.10.2's release), the motion
+  consumer does not route it, and `conversation_value` reads its field, so the
+  shell's note and 361's resting edge are unchanged. A stale flag still holds
+  the mode; a reconnect, a `hello` or a null still rests blue.
+
 0.8.13 (task 361, 2026-11-05) -- THE EYES SHOW THE MODE, NOT THE MOMENT.
 
   Ryan, decision 140: "I want the eyes to remain pale while it is in the mode
@@ -190,4 +202,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.13"
+__version__ = "0.8.14"

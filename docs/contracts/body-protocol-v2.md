@@ -37,6 +37,20 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-11-05 — the `conversation` frame (task 363, body 0.8.14).** The
+  second additive FRAME since the freeze (4.15): `{"type": "conversation",
+  "ts", "conversation": true | false | null}`, the `gaze.conversation` value
+  with no gaze. The brain's gaze relay sends it on any poll that put no
+  stamped gaze frame on a robot queue -- a refused document (absent,
+  unreadable, malformed, stale) or one with nothing new -- on the flag's edge
+  within one poll and as a heartbeat (`BRAIN_GAZE_FLAG_HEARTBEAT_S`, 1.0 s),
+  and never to a body that is not connected. Why: at 361's publish a resting
+  robot's document sat 450 ms old against a 400 ms horizon, nothing was
+  pushed for 4831 s, and the body read its mode as unknown. Not a target-less
+  `gaze`, because `target: null` is the release (4.10.2) and a gaze with
+  neither `target` nor `hold` fails the `oneOf`. An older body ignores it
+  (invariant 12).
+
 * **2026-10-31 — `gaze` gains `conversation` (task 356, body 0.8.12).**
   Optional, on any of 4.10's three shapes, `true | false | null`. The brain's
   gaze relay stamps it on every frame it pushes from the addressing gate:
@@ -867,14 +881,14 @@ test (section 9), not a promise.
 
 ### 4.0 What is on this socket, and what is not
 
-Fifteen frames reach a robot client:
+Sixteen frames reach a robot client:
 
 `hello`, `user_message_ack`, `assistant_delta`, `run_state`, `mood`, `mute`,
 `beeps`, `rest`, `session_reset`, `gaze`, `look_at`, `sfx`, `emotion`,
-`base_state`, `volume`.
+`base_state`, `volume`, `conversation`.
 
-`volume` is the fifteenth and was added 2026-09-15 (4.14, CHANGE-LOG); the
-other fourteen are the freeze's.
+`volume` was added 2026-09-15 (4.14) and `conversation` 2026-11-05 (4.15,
+both in the CHANGE-LOG); the other fourteen are the freeze's.
 
 Six frames exist in this protocol family and are **never delivered to a robot
 client**: `user_message`, `tool_call`, `speaker_relabel`, `wake`,
@@ -1302,6 +1316,33 @@ same one multiplication. Their per-family scales (`beep_volume`,
 `chirp_volume`, `thinking_volume` — read at module import in the old app, so
 changing one needed a restart) are runtime settings in v2's body and are
 **balance between the families**, never a second copy of the level.
+
+### 4.15 `conversation`
+
+```json
+{"type": "conversation", "ts": "…", "conversation": false}
+```
+
+**Added 2026-11-05 (task 363, body 0.8.14).** The conversation flag ALONE:
+the value `gaze.conversation` carries (4.10, task 356) — `true` OPEN or
+OPENING, `false` CLOSED, `null` the brain cannot say — on a frame that carries
+no gaze. The brain's gaze relay sends it on any poll that put no stamped gaze
+frame on a robot queue (perception's document refused as absent, unreadable,
+malformed or stale, or fresh with nothing new): on the flag's EDGE within one
+poll, and otherwise once per `BRAIN_GAZE_FLAG_HEARTBEAT_S` (default 1.0 s). A
+fresh gaze frame still carries the flag itself and is never followed by a
+second frame. With no robot client connected nothing is sent, and the next
+client hears it on its first poll. It writes no row and moves no gaze counter.
+
+**What the body does with it: a conversation note and nothing else.** No head
+command, no gaze target, no hold, no tracker suppression, no gaze counter and
+no change to the body's own gaze staleness. It must not ride a target-less
+`gaze`: `target: null` is the release (4.10.2), which starts the head's
+release path. The resting colour (decision 140) moves on the flag's edge
+exactly as it does off a stamped gaze frame; a stale flag holds the mode, and
+a reconnect, a `hello` or a `null` rests at the idle blue. A missing or
+non-boolean `conversation` is refused and reads UNKNOWN. An older body
+ignores the frame (invariant 12).
 
 ---
 

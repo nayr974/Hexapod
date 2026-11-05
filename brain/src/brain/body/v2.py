@@ -81,16 +81,18 @@ V2_ONLY_ROBOT_FRAMES: tuple[str, ...] = (
     "emotion",
     "base_state",
     "volume",
+    "conversation",
 )
 
 #: Contract 1 and 2.0. The value of `hello.protocol`.
 PROTOCOL = "body/2"
 
-#: Contract 4.0: the fifteen frames a robot client is ever sent, in the
+#: Contract 4.0: the sixteen frames a robot client is ever sent, in the
 #: schema's `outbound` order. Transcribed, not read from the schema -- the
 #: conformance test proves the two are equal, which a test that read the
-#: schema could not do. `volume` is the fifteenth and the only one added since
-#: the freeze (4.14, CHANGE-LOG 2026-09-15).
+#: schema could not do. `volume` (4.14, CHANGE-LOG 2026-09-15) and
+#: `conversation` (4.15, task 363, body 0.8.14) are the two added since the
+#: freeze.
 ROBOT_FRAMES: tuple[str, ...] = (
     "hello",
     "user_message_ack",
@@ -107,6 +109,7 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "emotion",
     "base_state",
     "volume",
+    "conversation",
 )
 
 #: Contract 4.0 and section 8: in the family, never on a robot client's
@@ -274,7 +277,7 @@ SFX_LOOP_BANKS: tuple[str, ...] = ("thinking", "ambient")
 def reaches_robot_socket(frame_type: str) -> bool:
     """Contract section 8's deletion rule, as a predicate.
 
-    True for the fifteen frames a robot client is sent, false for the six
+    True for the sixteen frames a robot client is sent, false for the six
     that exist in the family and never reach one, and false for anything
     else. It is deliberately a whitelist: a frame invented tomorrow does not
     reach the body until somebody adds it here and to the schema, which is
@@ -473,6 +476,22 @@ def build_volume(level: int, *, ts: str | None = None) -> Frame:
             f"volume level must be {VOLUME_MIN}-{VOLUME_MAX}, not {level}"
         )
     return {"type": "volume", "ts": ts or iso_ms(), "level": level}
+
+
+def build_conversation(value: Any, *, ts: str | None = None) -> Frame:
+    """Contract 4.15, task 363 (body 0.8.14). The conversation flag ALONE.
+
+    The relay sends it when no gaze frame carries the flag -- a refused
+    document (absent, unreadable, malformed, stale) or a fresh one with nothing
+    new -- so the body's resting colour (decision 140) does not hang on gaze
+    freshness. A frame of its own and NOT a target-less `gaze`: on the body
+    `target: null` is 4.10.2's release, and a gaze frame with neither `target`
+    nor `hold` fails the schema's `oneOf`. Exactly `true`, `false` or `null`
+    on the wire; anything else is `null`, the body's UNKNOWN (356's rule).
+    """
+    if value is not True and value is not False:
+        value = None
+    return {"type": "conversation", "ts": ts or iso_ms(), "conversation": value}
 
 
 def build_rest(
@@ -1188,6 +1207,7 @@ __all__ = [
     "build_assistant_delta",
     "build_base_state",
     "build_beeps",
+    "build_conversation",
     "build_emotion",
     "build_gaze_hold",
     "build_gaze_hold_release",

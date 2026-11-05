@@ -123,6 +123,7 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "emotion",
     "base_state",
     "volume",
+    "conversation",
 )
 
 #: Contract 4.14, added 2026-09-15. The closed bounds of `volume.level`, and
@@ -836,6 +837,12 @@ def apply(state: BodyState, frame: Any) -> bool:
         return True
     if kind == "gaze":
         return _apply_gaze(state, frame)
+    if kind == CONVERSATION_TYPE:
+        # 4.15, task 363: the conversation flag ALONE. Acted on (so the shell
+        # takes the note) and NOTHING in `BodyState` moves: no target, no
+        # hold, no tracker suppression -- it is not a gaze frame and must not
+        # read as 4.10.2's release.
+        return True
     if kind == "look_at":
         # 4.11: recorded, and what the body DOES with `kind` is slice 2's.
         # A body that treats every kind as `raw` is conformant here.
@@ -875,6 +882,11 @@ def apply(state: BodyState, frame: Any) -> bool:
 #: relay on every frame it pushes.
 CONVERSATION_FIELD = "conversation"
 
+#: TASK 363 (body 0.8.14): contract 4.15's frame, the flag with no gaze. The
+#: brain's relay sends it while a resting robot's gaze document is refused,
+#: so the mode reaches the eyes whatever the gaze's age.
+CONVERSATION_TYPE = "conversation"
+
 
 def conversation_value(frame: Any) -> tuple[str, bool | None]:
     """`(verdict, value)` for one inbound frame's conversation field.
@@ -883,11 +895,18 @@ def conversation_value(frame: Any) -> tuple[str, bool | None]:
     no field -- changes nothing. `ok` carries `True`, `False` or `None`, and
     only an exact JSON boolean is a boolean: `0`, `1`, `"false"` and the rest
     are `refused`, which the shell reads as UNKNOWN, the fail-open direction
-    (unknown lights `curious`, as before 356).
+    (unknown lights `curious`, as before 356). TASK 363: a `conversation`
+    frame (4.15) carries the same field and nothing else; without it, it is
+    `refused`.
     """
-    if not isinstance(frame, dict) or frame.get("type") != "gaze":
+    if not isinstance(frame, dict):
         return "absent", None
-    if CONVERSATION_FIELD not in frame:
+    kind = frame.get("type")
+    if kind == CONVERSATION_TYPE:
+        # 4.15: the field IS the frame, so a missing one is malformed.
+        if CONVERSATION_FIELD not in frame:
+            return "refused", None
+    elif kind != "gaze" or CONVERSATION_FIELD not in frame:
         return "absent", None
     value = frame[CONVERSATION_FIELD]
     if value is None or value is True or value is False:
@@ -1042,6 +1061,7 @@ __all__ = [
     "chat_overheard",
     "chat_send",
     "conversation_value",
+    "CONVERSATION_TYPE",
     "hold_expired",
     "imu_event",
     "is_refusal",

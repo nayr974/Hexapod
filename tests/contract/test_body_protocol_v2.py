@@ -80,10 +80,10 @@ BODY_TO_BRAIN: tuple[tuple[str, str], ...] = (
     ("speaker_report", "3.11"),
 )
 
-#: Contract section 4: the fifteen frames the BRAIN produces and the BODY
-#: consumes. `volume` is the fifteenth and the only one added since the freeze
-#: (4.14, CHANGE-LOG 2026-09-15) -- transcribed here like the rest, so the
-#: addition had to be typed into this table to exist.
+#: Contract section 4: the sixteen frames the BRAIN produces and the BODY
+#: consumes. `volume` (4.14, CHANGE-LOG 2026-09-15) and `conversation` (4.15,
+#: task 363) are the two added since the freeze -- transcribed here like the
+#: rest, so an addition had to be typed into this table to exist.
 BRAIN_TO_BODY: tuple[tuple[str, str], ...] = (
     ("hello", "4.1"),
     ("user_message_ack", "4.2"),
@@ -100,6 +100,7 @@ BRAIN_TO_BODY: tuple[tuple[str, str], ...] = (
     ("emotion", "4.12"),
     ("base_state", "4.13"),
     ("volume", "4.14"),
+    ("conversation", "4.15"),
 )
 
 #: Contract section 8: in the family, never on a robot client's queue. The
@@ -639,6 +640,16 @@ def test_producer_volume() -> None:
         frame = check(v2.build_volume(level, ts=TS), direction="out")
         assert frame["level"] == level
         assert isinstance(frame["level"], int) and not isinstance(frame["level"], bool)
+
+
+def test_producer_conversation() -> None:
+    """4.15, task 363. Exactly true, false or null; anything else is null."""
+    for value in (True, False, None):
+        assert check(v2.build_conversation(value, ts=TS), direction="out")[
+            "conversation"] is value
+    assert v2.build_conversation(1, ts=TS)["conversation"] is None
+    assert fails({"type": "conversation", "ts": TS})
+    assert fails({"type": "conversation", "ts": TS, "conversation": "false"})
 
 
 def test_producer_volume_default_is_the_console_knobs_own_default() -> None:
@@ -1248,6 +1259,20 @@ def test_consumer_volume_is_absolute_state_and_reaches_the_body() -> None:
     assert s.volume == 10
     assert bf.apply(s, v2.build_volume(0, ts=TS)) is True
     assert s.volume == 0
+
+
+def test_consumer_conversation_is_acted_on_and_moves_no_gaze_state() -> None:
+    """4.15. The brain's real frame through the body's real applier: taken,
+    and nothing in `BodyState` moves -- it is not 4.10.2's release."""
+    s = state()
+    assert bf.apply(s, v2.build_gaze_target(yaw_deg=1.0, pitch_deg=0.0, frame_ts=TS,
+                                            ttl_ms=400, ts=TS, track_id=7)) is True
+    before = (s.target, s.hold, s.local_tracker_suppressed)
+    for value in (True, False, None):
+        frame = v2.build_conversation(value, ts=TS)
+        assert bf.apply(s, frame) is True
+        assert bf.conversation_value(frame) == ("ok", value)
+    assert (s.target, s.hold, s.local_tracker_suppressed) == before
 
 
 def test_consumer_a_malformed_volume_keeps_the_last_good_level() -> None:

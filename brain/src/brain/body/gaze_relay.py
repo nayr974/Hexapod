@@ -1182,6 +1182,24 @@ def _image_fault(value: Any) -> str | None:
 #: `frames.CONVERSATION_FIELD` reads the same spelling.
 CONVERSATION_FIELD = "conversation"
 
+#: TASK 363: THE FLAG TRAVELS WHATEVER THE GAZE'S AGE. Measured at 361's
+#: publish (2026-11-05, read-only): with the robot resting, perception's
+#: document sat 450 ms old against a 400 ms horizon, every document was
+#: refused, nothing was pushed for 4831 s, and the stamp above never left the
+#: brain -- the Pi read `eyes.conversation` unknown, notes 0. So on any poll
+#: that put NO stamped gaze frame on a robot queue (a refused document --
+#: absent, unreadable, malformed, stale -- or a fresh one with nothing new),
+#: the relay sends the flag ALONE, `v2.build_conversation`, on its edge within
+#: one poll and otherwise once per `FLAG_HEARTBEAT_S`. Its own frame type and
+#: not a target-less gaze: the body reads `target: null` as a release.
+#: Nothing else moves: no gaze counter, no `last_push_at`, no row, and the
+#: staleness horizon stays the producer's own number.
+FLAG_TYPE = "conversation"
+FLAG_HEARTBEAT_S = 1.0
+FLAG_HEARTBEAT_ENV = "BRAIN_GAZE_FLAG_HEARTBEAT_S"
+#: "the body has not been told anything by this relay": a value no stamp is.
+_UNSAID = object()
+
 
 def stamp_conversation(frame: Frame, read: Any) -> Frame:
     """A COPY of `frame` with `conversation` set from `read()`. Never raises.
@@ -1396,6 +1414,7 @@ class GazeRelay:
         ledger: Any = None,
         aside_window_s: float | None = None,
         conversation: Any = None,
+        flag_heartbeat_s: float = FLAG_HEARTBEAT_S,
     ) -> None:
         self.hub = hub
         #: TASK 356: `() -> bool | None`, the addressing gate's
@@ -1406,6 +1425,15 @@ class GazeRelay:
         self.conversation = conversation
         self.conversation_stamped = 0
         self.last_conversation: bool | None = None
+        #: TASK 363: the flag-only frames, and what the body was last told.
+        #: `_flag_said` is the last value a robot queue TOOK, on a stamped
+        #: gaze frame or a flag frame; `_UNSAID` when nothing was taken or no
+        #: client was connected, so a body that connects hears it at once.
+        self.flag_heartbeat_s = float(flag_heartbeat_s)
+        self.flag_only_sent = 0
+        self.flag_last_sent_at: float | None = None
+        self._flag_said: Any = _UNSAID
+        self._flag_said_at: float | None = None
         #: TASK 168 ITEM 2: where a `body.gaze_drop` row goes, or None for "the
         #: relay keeps its counters and writes nothing". `brain/app.py` passes
         #: the one-line `store.append` closure, which is
@@ -1585,6 +1613,9 @@ class GazeRelay:
         if synthetic is not None and not self._refuse(synthetic):
             self._push(synthetic, at)
             pushed += 1
+        # TASK 363: the flag alone, when no gaze frame carried it this poll.
+        if pushed == 0:
+            self._flag_beat(at)
         # TASK 149 ITEM 3: the window rolls in the POLL and is only read in
         # `snapshot`. A window that rolled when a reader looked at it would be
         # a window whose length depended on how often `/health` was curled.
@@ -2017,6 +2048,8 @@ class GazeRelay:
             self.conversation_stamped += 1
             self.last_conversation = frame.get(CONVERSATION_FIELD)
         queued, dropped = self.hub.broadcast_robot(self.session_id, frame)
+        if self.conversation is not None:
+            self._flag_taken(frame.get(CONVERSATION_FIELD), queued, at)
         self.counters.pushed += 1
         self.counters.delivered += queued
         self.counters.dropped += dropped
@@ -2130,6 +2163,56 @@ class GazeRelay:
             log.info("gaze relay: joining the stream at seq %d after %s; the "
                      "%d frame(s) of backlog behind it are not replayed",
                      doc_seq, why, skipped)
+
+    # ---- the flag alone (task 363) ------------------------------------
+
+    def _robot_connected(self) -> bool:
+        clients = getattr(self.hub, "clients", None)
+        if not callable(clients):
+            return True  # a hub double without the reader: the broadcast says
+        return any(getattr(c, "kind", None) == "robot"
+                   for c in clients(self.session_id))
+
+    def _flag_taken(self, value: Any, queued: int, at: float) -> None:
+        if queued:
+            self._flag_said = value
+            self._flag_said_at = at
+        else:
+            self._flag_said = _UNSAID
+
+    def _flag_beat(self, at: float) -> None:
+        """The flag ALONE, on its edge or its heartbeat. Never raises.
+
+        Silent with no relay bound (`conversation` None) and with no robot
+        client: nothing is broadcast and nothing is counted, and the next
+        client hears the flag on its first poll (its body reset to UNKNOWN on
+        `link_up`). Not `_push`: a flag is not a gaze command, so no gaze
+        counter, `last_push_at`, target note or row moves.
+        """
+        if self.conversation is None:
+            return
+        try:
+            if not self._robot_connected():
+                self._flag_said = _UNSAID
+                return
+            frame = stamp_conversation({}, self.conversation)
+            value = frame[CONVERSATION_FIELD]
+            said_at = self._flag_said_at
+            due = (self._flag_said is _UNSAID or value != self._flag_said
+                   or said_at is None or at < said_at
+                   or at - said_at >= self.flag_heartbeat_s)
+            if not due:
+                return
+            frame = v2.build_conversation(value)
+            v2.validate_out(frame)
+            queued, _dropped = self.hub.broadcast_robot(self.session_id, frame)
+            self.flag_only_sent += 1
+            self.flag_last_sent_at = at
+            self._flag_taken(value, queued, at)
+        except Exception as exc:  # noqa: BLE001 - a flag never stops the relay
+            self.last_error = f"flag: {type(exc).__name__}: {exc}"
+            self._log_once("flag", logging.ERROR,
+                           "gaze relay: the conversation flag could not be sent")
 
     def _refuse(self, frame: Any) -> bool:
         """True when the frame must not be sent, counted by cause."""
@@ -2254,6 +2337,8 @@ class GazeRelay:
         "counters",
         "cursor",
         "feed",
+        "flag_last_sent_age_s",
+        "flag_only_sent",
         "hold",
         "horizon_ms",
         "last_error",
@@ -2298,6 +2383,12 @@ class GazeRelay:
             "last_refusal": self.last_refusal,
             "last_error": self.last_error,
             "counters": self.counters.as_dict(),
+            #: TASK 363: beside `counters.pushed`, so a read can tell a resting
+            #: robot whose mode is arriving from one whose relay is silent.
+            "flag_only_sent": self.flag_only_sent,
+            "flag_last_sent_age_s": (
+                None if self.flag_last_sent_at is None
+                else round(max(0.0, at - self.flag_last_sent_at), 3)),
             #: TASK 356: the conversation bit every pushed frame carries.
             "conversation": {
                 "bound": self.conversation is not None,
@@ -2355,6 +2446,9 @@ __all__ = [
     "LEDGER_SOURCE",
     "DOCUMENT_FIELDS",
     "ENABLED_ENV",
+    "FLAG_HEARTBEAT_ENV",
+    "FLAG_HEARTBEAT_S",
+    "FLAG_TYPE",
     "FEED_CONDITIONS",
     "FEED_FAULTED",
     "FEED_HARMLESS",

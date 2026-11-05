@@ -77,6 +77,7 @@ import contextlib
 import dataclasses
 import functools
 import logging
+import math
 import os
 import pathlib
 import re
@@ -904,6 +905,21 @@ def _history_layout(value: str | None) -> str:
     return raw
 
 
+def _positive_seconds(value: str | None, default: float) -> float:
+    """A positive, finite seconds knob; unset, empty, junk or <= 0 is the
+    default with one line, never a crash (`_int_or_none`'s reason)."""
+    if value is None or not value.strip():
+        return default
+    try:
+        parsed = float(value.strip())
+    except ValueError:
+        parsed = float("nan")
+    if not math.isfinite(parsed) or parsed <= 0:
+        log.warning("ignoring a seconds knob value %r; using %g", value, default)
+        return default
+    return parsed
+
+
 def _int_or_none(value: str | None) -> int | None:
     """A positive int knob, or `None` when it is unset, empty or junk.
 
@@ -1064,6 +1080,10 @@ class Config:
     #: perception's env, which ships UNSET), and with no document the relay
     #: costs one failed `open` per poll and counts it.
     gaze_relay: bool = True
+    #: TASK 363: `BRAIN_GAZE_FLAG_HEARTBEAT_S`, how often the relay sends the
+    #: conversation flag ALONE while no gaze frame carries it (a resting
+    #: robot's refused document). Default 1.0 s; its edge goes within a poll.
+    gaze_flag_heartbeat_s: float = 1.0
     #: Social autonomy A1: `BRAIN_GAZE_POLICY=1` makes the relay's boot policy
     #: `Explore` (watch the room, check in on a face every 30-90 s) instead of
     #: `Follow(None)`, which relays every face frame exactly as before. OFF in
@@ -1462,6 +1482,8 @@ class Config:
             prelude=_flag(get("BRAIN_PRELUDE"), True),
             debug_frames=_flag(get("BRAIN_DEBUG_FRAMES"), False),
             gaze_relay=_flag(get("BRAIN_GAZE_RELAY"), True),
+            gaze_flag_heartbeat_s=_positive_seconds(
+                get("BRAIN_GAZE_FLAG_HEARTBEAT_S"), 1.0),
             gaze_policy=_flag(get("BRAIN_GAZE_POLICY"), False),
             mood_on_change=_flag(get("BRAIN_MOOD_ON_CHANGE"), False),
             look_at_persons=_flag(get("BRAIN_LOOK_AT_PERSONS"), False),
@@ -2769,6 +2791,10 @@ class Brain:
                 #: every gaze frame for the body's overheard eye shade.
                 #: Late-bound, so it reads the live `self.gates` each push.
                 conversation=self._conversation_open,
+                #: TASK 363: and the same bit ALONE while no gaze frame
+                #: carries it, so the resting colour does not hang on gaze
+                #: freshness.
+                flag_heartbeat_s=cfg.gaze_flag_heartbeat_s,
                 policy=GazePolicyDriver(
                     boot_policy(cfg.gaze_policy),
                     on_change=self._gaze_policy_row,

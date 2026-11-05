@@ -388,7 +388,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state", "volume"]
+          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state", "volume", "conversation"]
         }
       },
       "oneOf": [
@@ -406,7 +406,8 @@
         { "$ref": "#/$defs/sfx" },
         { "$ref": "#/$defs/emotion" },
         { "$ref": "#/$defs/base_state" },
-        { "$ref": "#/$defs/volume" }
+        { "$ref": "#/$defs/volume" },
+        { "$ref": "#/$defs/conversation" }
       ]
     },
 
@@ -669,6 +670,19 @@
         "level": { "type": "integer", "minimum": 0, "maximum": 100, "description": "0 is silence, 100 is unity gain. An INTEGER with these bounds because it is the console knob `robot.volume` on the wire (brain/console/knobs.py, an int knob 0-100 defaulting to 70), and linear in amplitude because that is what audioop.mul(fragment, 2, level/100) does and no perceptual curve has been measured on this speaker." }
       },
       "x-emitter-required": ["type", "ts", "level"]
+    },
+
+    "conversation": {
+      "description": "Brain to body. ADDED 2026-11-05 (task 363, body 0.8.14; contract section 4.15 and the CHANGE-LOG). The conversation flag ALONE, the same value `gaze.conversation` carries (true OPEN or OPENING, false CLOSED, null the brain cannot say). The brain's gaze relay sends it when no gaze frame carries the flag: on the flag's edge within one poll and as a heartbeat (BRAIN_GAZE_FLAG_HEARTBEAT_S, default 1.0 s) while perception's document is refused or has nothing new, and never to a body that is not connected. It exists because a resting robot's gaze document sits past the relay's staleness horizon, so the stamp never left the brain and the eyes' resting colour (decision 140) hung on gaze freshness. It is NOT a gaze frame: a target-less gaze is the release shape (4.10.2) and moves the head. The body takes it as a conversation note and nothing else -- no head command, no gaze state, no gaze counter. An older body ignores it (invariant 12).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "conversation"],
+      "properties": {
+        "type": { "const": "conversation" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "conversation": { "type": ["boolean", "null"], "description": "Exactly true, false or null; the body reads any other value as refused, which is UNKNOWN." }
+      },
+      "x-emitter-required": ["type", "ts", "conversation"]
     },
 
     "user_message": {
