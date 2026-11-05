@@ -40,7 +40,17 @@ Pi `eyes.conversation` closed, notes 78, resting `overheard` (THE EYES REST PALE
 RESTS); gaze releases, lock_drops, acquires, looks all 0 (the heartbeat moves no head).
 NEW WARNING, not 363's: `/health` engine verification `unavailable`, `boot_not_in_readable_log`
 (the qwen38-flash container is up 7 days and its boot lines have rotated out); the probe gives
-up after 30 attempts; Tier A serves normally. An instrument gap, no brief yet.
+up after 30 attempts; Tier A serves normally. An instrument gap (brief 365).
+AND (2026-11-05 14:29Z): 364 LANDED dff998e9 (LIGHT, 11880 passed, 26 new arms) and THE BRAIN runs live
+tree dff998e9 since the 14:27:04Z restart (gate OPEN, rc 0), child 4069070, MUSIC=1, second
+pass parakeet-tdt, first minute W6 E1 all known. 364 as built: `mind_say` is a NEW faculty
+(relief is about restlessness and nobody in particular); shared with relief: the ask harness
+(`asked_due`/`run_asked`), `agenda.offer` (relief's bid now goes through it), `curiosity.armed`;
+origin `deliberation`, 24 h shelf, value 4.0; the person is the roster key `id:<Name>`, a
+speaker label refused; a counter per not-asked reason; reply text that is not JSON counts as
+refused for say only; a new import-boundary test covers say.py and relief.py (none existed).
+`/health.mind.say` at publish: asked 0, not_asked.asleep 6 (07:27 Vancouver, asleep). UNPROVEN:
+whether the live model returns a valid object and a want worth raising; rows 3.4, 4.1 BUILT-OFF.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -443,7 +453,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 364 (what it wants to say); the 11-06 nightly read when it has run. THE PLANNING
+party once 347 is done. Order: 365 (engine verification) -> 366 (two leftovers); the 11-06 nightly and the first `mind.say` row read as they come. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -464,13 +474,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 364 (RUNNING, launched from faf1e73d): what it wants to say is deliberated and goes on the
-   agenda (`mind_say`, Tier B, shaped as `mind_relief`: NOTHING or ONE item of origin
-   `deliberation`, asked for a present known person with nothing due, 1800 s refractory;
-   writes only, the moment spends it). gx10-2 pointed the agent at 354's `converse` choice, an
-   existing deliberation writer of origin relief: it extends that or builds new and says which.
-2. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof.
-3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
+1. 365: the engine's identity is verified after its boot lines have rotated away (the
+   verification reads `unavailable`, `boot_not_in_readable_log`, since the engine's log rotated;
+   keep the identity when first read, keyed by the container's id and start time; `source: kept`).
+2. 366: two small leftovers (360's spoken-already line on the latest tool result only; a pid
+   named after 358's 5 s grace is an identification, not a second arrival).
+3. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof; and the first
+   live `mind.say` row once he is present and the robot awake: 364's proof (rows 3.4, 4.1).
+4. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
 wrong: `wait_on.sh` and its tests are not shared infrastructure; 11835 passed, no live unit
@@ -482,8 +493,7 @@ RED line names each failing id once, first five; 10 new arms. FINDING, no brief:
 `-rs` log carries no FAILED lines, so the nightly's clock attribution labelled 11-05
 CALENDAR-ONLY wrongly.
 OPEN FINDINGS, no brief: 6 of 51 face-bound speaker epochs since 10-25 carry two labels on
-his face; a pid named after the 5 s grace still gets two wakes; a second tool call in one
-turn carries 360's line twice; a glance no longer resets the reply-window base inside an
+his face; a glance no longer resets the reply-window base inside an
 open conversation.
 HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
 once, and only once? Did "what do you want?" after a glance get the thing it meant to say?

@@ -310,7 +310,10 @@ opening. **The agenda is the one list** of things the robot means to bring up,
 and the only path from wanting to speech: the nightly faculties, intentions,
 rituals, the inner life, **expectation** (2.4's ripened deviations and fresh
 surprise, the sixth writer), own activities and deliberation all write to it,
-and the moment is the one thing that spends it. An item raised and not taken up is
+and the moment is the one thing that spends it. The deliberation is asked directly:
+for a known person who is present or arriving, with no conversation open and nothing
+due for them, the mind asks itself what, if anything, it wants to say to them, and
+writes nothing or one item; it only writes (364). An item raised and not taken up is
 not raised again that day.
 
 **3.5 The moment (L3).** On an opening the gate decides, deterministically:
