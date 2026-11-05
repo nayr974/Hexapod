@@ -107,7 +107,10 @@
       },
       "LogConfig": {
         "Type": "json-file",
-        "Config": {}
+        "Config": {
+          "max-size": "100m",
+          "max-file": "5"
+        }
       },
       "CapAdd": [
         "SYS_NICE",
@@ -145,11 +148,12 @@
   },
   "fixture_only": true,
   "regenerated": {
-    "note": "REGENERATED RECORD. Written by an explicit `check_live.py --regenerate`, which is the only path in this package that writes these files. The default run is read-only and compares; see record_gate.py. A record that says how it was made is still a record.",
+    "note": "REGENERATED RECORD. Written by an explicit `check_live.py --regenerate`, which is the only path in this package that writes these files. The default run is read-only and compares; see record_gate.py. A record that says how it was made is still a record. `superseded_sha256` is the sha256 of the whole file this one replaced, bytes as they were on disk, so a reader holding a candidate predecessor can `sha256sum` it and match without consulting git; it is null only when there was no previous file.",
     "by": "deploy/model-performance-d9d10/check_live.py --regenerate",
-    "run": "gx10-2-20261003T103811Z-pid309102",
-    "at": "2026-10-03T10:38:11Z",
+    "run": "gx10-2-20261105T213141Z-pid1761493",
+    "at": "2026-11-05T21:31:41Z",
     "box": "gx10-2",
-    "replaced": "4 differing key(s): /gmu_baseline, /payload/Cmd[9], /payload/Cmd[11], /payload/Cmd[31]"
+    "replaced": "2 differing key(s): /payload/HostConfig/LogConfig/Config/max-size, /payload/HostConfig/LogConfig/Config/max-file",
+    "superseded_sha256": "2c82565296e2064222c8096f8045411dd7abd791756a173c9a27c616bc551eb4"
   }
 }

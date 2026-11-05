@@ -123,6 +123,14 @@ ENV_ALLOW = {
     "VLLM_HOST_IP": "127.0.0.1",
     "GLOO_SOCKET_IFNAME": "lo",
 }
+#: TASK 371 (decision 145): THE ENGINE'S DOCKER LOG IS BOUNDED. The live
+#: container ran with `LogConfig.Config == {}`, so its json-file log grew
+#: without bound (about 35k lines a day, 365). The plan's payload now carries
+#: this exact LogConfig, and it is the ONLY HostConfig delta besides the
+#: qualification restart policy: argv, image, mounts and port are untouched.
+#: A source already carrying exactly this (the engine this tool recreated) is
+#: accepted; any other log option is still refused for separate review.
+LOG_CONFIG = {'Type': 'json-file', 'Config': {'max-size': '100m', 'max-file': '5'}}
 
 
 def need(ok, message):
@@ -374,7 +382,8 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
     need(
         not hc.get("ContainerIDFile") and not hc.get("VolumesFrom"), "unreviewed host side effects"
     )
-    need(not hc.get('LogConfig', {}).get('Config'), 'custom log options require separate review')
+    need(not hc.get('LogConfig', {}).get('Config') or hc.get('LogConfig') == LOG_CONFIG,
+         'custom log options require separate review')
     need(hc['RestartPolicy'] == spec.restart_policy,
          'baseline restart policy must be qualified unless-stopped')
     need(hc['Memory'] == hc['MemorySwap'] == spec.memory_bytes, 'memory budget drift')
@@ -413,6 +422,7 @@ def make_plan(source, image, expected_image, host, gmu=GMU_REVIEWED):
     payload['Cmd'] = proposed_args(config['Cmd'], gmu)
     payload['HostConfig'] = copy.deepcopy(hc)
     payload['HostConfig']['RestartPolicy'] = {'Name': 'no', 'MaximumRetryCount': 0}
+    payload['HostConfig']['LogConfig'] = copy.deepcopy(LOG_CONFIG)  # 371
     # `gmu_baseline` is what makes this plan replayable later: `compare_candidate`
     # reads it back instead of assuming today's reviewed value, so a plan captured
     # before a cutover still compares against the engine it was captured from.
@@ -438,6 +448,7 @@ def compare_candidate(source, candidate, plan):
     expected['config']['Image'] = plan['image_id']
     expected['config']['Cmd'] = proposed_args(source['Config']['Cmd'], plan['gmu_baseline'])
     expected['host']['RestartPolicy'] = {'Name': 'no', 'MaximumRetryCount': 0}
+    expected['host']['LogConfig'] = copy.deepcopy(LOG_CONFIG)  # 371: the reviewed delta
     actual = copy.deepcopy(behavior(candidate))
     # Moby v28.3.3 daemon/daemon_unix.go:351-354 defaults nil to false.
     # Compare only this documented default; retain raw capture/recheck digests.
@@ -585,6 +596,14 @@ def create_stopped(docker, plan, host):
     return candidate_id
 
 
+def captured_line(plan):
+    """What `capture` prints: the source, and the log bound the plan carries (371)."""
+    log = plan['payload']['HostConfig']['LogConfig']
+    return ('Captured allowlisted plan; source ID ' + plan['source_id']
+            + '; log ' + log['Type'] + ' max-size=' + log['Config']['max-size']
+            + ' max-file=' + log['Config']['max-file'] + '; no stage writes.')
+
+
 def write_private(path, data):
     # Never overwrite an existing capture/receipt.
     with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as stream:
@@ -609,7 +628,7 @@ def main():
     if args.action == 'capture':
         plan = capture(docker, args.expected_image, host)
         write_private(args.out, plan)
-        print('Captured allowlisted plan; source ID ' + plan['source_id'] + '; no stage writes.')
+        print(captured_line(plan))
     else:
         plan = json.loads(Path(args.plan).read_text())
         if args.action == 'create-stopped':

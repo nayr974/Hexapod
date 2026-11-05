@@ -1,0 +1,222 @@
+{
+  "candidate_name": "qwen38-flash-d9d10-5d9efa00382d",
+  "expected_block": 1600,
+  "gmu_baseline": "0.700",
+  "image_config_sha256": "d7d1aaacf9db7b6bb6a93e414cfcb8221890911bba8a091192fb42e8bd70b685",
+  "image_id": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+  "memwatch": "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/memwatch.sh",
+  "note": "owner-local capture; no deployment/quality/performance claim",
+  "owner_host": "fixture-owner",
+  "payload": {
+    "AttachStderr": false,
+    "AttachStdin": false,
+    "AttachStdout": false,
+    "Cmd": [
+      "local-inference-lab/Qwen3.8-Flash-Next-NVFP4",
+      "--enable-prompt-tokens-details",
+      "--served-model-name",
+      "qwen3.8-flash-next",
+      "--tensor-parallel-size",
+      "1",
+      "--gpu-memory-utilization",
+      "0.700",
+      "--max-num-seqs",
+      "4",
+      "--max-num-batched-tokens",
+      "2048",
+      "--max-model-len",
+      "262144",
+      "--kv-cache-dtype",
+      "fp8",
+      "--mamba-ssm-cache-dtype",
+      "bfloat16",
+      "--load-format",
+      "safetensors",
+      "--safetensors-load-strategy",
+      "lazy",
+      "--enable-chunked-prefill",
+      "--reasoning-parser",
+      "qwen3",
+      "--enable-auto-tool-choice",
+      "--tool-call-parser",
+      "qwen3_coder",
+      "--distributed-executor-backend",
+      "mp",
+      "--compilation-config",
+      "{\"mode\":0,\"cudagraph_mode\":\"FULL_DECODE_ONLY\",\"cudagraph_capture_sizes\":[1,2,3,4]}",
+      "--scheduling-policy",
+      "priority",
+      "--enable-log-requests",
+      "--mm-processor-cache-gb",
+      "0",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "18300"
+    ],
+    "Domainname": "",
+    "Entrypoint": [
+      "vllm",
+      "serve"
+    ],
+    "Env": [],
+    "HostConfig": {
+      "AutoRemove": false,
+      "Binds": [
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/draft_vocab_en_code_47k.txt:/root/draft_vocab.txt:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/modelopt_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/quantization/modelopt.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_nvidia_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/qsa.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/ple_offload_layer.py:/usr/local/lib/python3.12/dist-packages/vllm/model_executor/layers/ple_offload_layer.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/connector.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/connector.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/protocol.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/protocol.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_layer_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ple_layer.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/qsa_ops_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/ops/qsa.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/mtp_patched.py:/usr/local/lib/python3.12/dist-packages/vllm/models/qwen3_8_flash_next/nvidia/mtp.py:ro",
+        "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8/files/ple_offload/worker.py:/usr/local/lib/python3.12/dist-packages/vllm/v1/ple_offload/worker.py:ro",
+        "/home/ryan/.cache/huggingface:/root/.cache/huggingface",
+        "/home/ryan/.cache/vllm:/root/.cache/vllm"
+      ],
+      "BlkioDeviceReadBps": [],
+      "BlkioDeviceReadIOps": [],
+      "BlkioDeviceWriteBps": [],
+      "BlkioDeviceWriteIOps": [],
+      "BlkioWeight": 0,
+      "BlkioWeightDevice": [],
+      "CapAdd": [
+        "CAP_SYS_NICE",
+        "CAP_SYS_PTRACE"
+      ],
+      "CapDrop": null,
+      "Cgroup": "",
+      "CgroupParent": "",
+      "CgroupnsMode": "private",
+      "ConsoleSize": [
+        0,
+        0
+      ],
+      "ContainerIDFile": "",
+      "CpuCount": 0,
+      "CpuPercent": 0,
+      "CpuPeriod": 0,
+      "CpuQuota": 0,
+      "CpuRealtimePeriod": 0,
+      "CpuRealtimeRuntime": 0,
+      "CpuShares": 0,
+      "CpusetCpus": "",
+      "CpusetMems": "",
+      "DeviceCgroupRules": null,
+      "DeviceRequests": [
+        {
+          "Capabilities": [
+            [
+              "gpu"
+            ]
+          ],
+          "Count": -1,
+          "DeviceIDs": null,
+          "Driver": "",
+          "Options": {}
+        }
+      ],
+      "Devices": [],
+      "Dns": [],
+      "DnsOptions": [],
+      "DnsSearch": [],
+      "ExtraHosts": null,
+      "GroupAdd": null,
+      "IOMaximumBandwidth": 0,
+      "IOMaximumIOps": 0,
+      "IpcMode": "host",
+      "Isolation": "",
+      "Links": null,
+      "LogConfig": {
+        "Config": {},
+        "Type": "json-file"
+      },
+      "MaskedPaths": [
+        "/proc/acpi",
+        "/proc/asound",
+        "/proc/interrupts",
+        "/proc/kcore",
+        "/proc/keys",
+        "/proc/latency_stats",
+        "/proc/sched_debug",
+        "/proc/scsi",
+        "/proc/timer_list",
+        "/proc/timer_stats",
+        "/sys/devices/virtual/powercap",
+        "/sys/firmware"
+      ],
+      "Memory": 103079215104,
+      "MemoryReservation": 0,
+      "MemorySwap": 103079215104,
+      "MemorySwappiness": null,
+      "NanoCpus": 0,
+      "NetworkMode": "host",
+      "OomKillDisable": null,
+      "OomScoreAdj": 0,
+      "PidMode": "",
+      "PidsLimit": null,
+      "PortBindings": {},
+      "Privileged": false,
+      "PublishAllPorts": false,
+      "ReadonlyPaths": [
+        "/proc/bus",
+        "/proc/fs",
+        "/proc/irq",
+        "/proc/sys",
+        "/proc/sysrq-trigger"
+      ],
+      "ReadonlyRootfs": false,
+      "RestartPolicy": {
+        "MaximumRetryCount": 0,
+        "Name": "no"
+      },
+      "Runtime": "runc",
+      "SecurityOpt": [
+        "label=disable"
+      ],
+      "ShmSize": 67108864,
+      "UTSMode": "",
+      "Ulimits": [
+        {
+          "Hard": -1,
+          "Name": "memlock",
+          "Soft": -1
+        },
+        {
+          "Hard": 67108864,
+          "Name": "stack",
+          "Soft": 67108864
+        }
+      ],
+      "UsernsMode": "",
+      "VolumeDriver": "",
+      "VolumesFrom": null
+    },
+    "Hostname": "gx10-1",
+    "Image": "sha256:d464f3b466fa9c45ddbff8a812e80564503b6879a9fd95c1a47514f3f0df5a4a",
+    "Labels": {
+      "ai.vllm.build.commit": "unknown",
+      "ai.vllm.build.pipeline": "local",
+      "ai.vllm.build.url": "",
+      "ai.vllm.image.tag": "local/vllm-openai:dev",
+      "maintainer": "NVIDIA CORPORATION <cudatools@nvidia.com>",
+      "org.opencontainers.image.ref.name": "ubuntu",
+      "org.opencontainers.image.revision": "unknown",
+      "org.opencontainers.image.source": "https://github.com/vllm-project/vllm",
+      "org.opencontainers.image.url": "",
+      "org.opencontainers.image.version": "local/vllm-openai:dev"
+    },
+    "OpenStdin": false,
+    "StdinOnce": false,
+    "Tty": false,
+    "User": "",
+    "Volumes": null,
+    "WorkingDir": "/vllm-workspace"
+  },
+  "schema": 1,
+  "source_behavior_sha256": "1423b15559443778c25a5d0c58fc8fc5b621ad7645ddf56c091e6aaf2211dac4",
+  "source_id": "5d9efa00382daecbc547973cdca67fcb6243266658e968f474b9f9aded772ff7",
+  "stage": "/home/ryan/.cache/qwen38-mia-runtime/e74e7af934c1-mtp0-d8"
+}
