@@ -534,6 +534,11 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
+- HIS WORD 2026-11-05 17:05Z (his own session, a question and a direction, no ruling yet): "but how do those graduate to the robot's choosing to speak? My thought is these topics should flow through the curiosity or other systems, where the robot can refine and reflect on a topic, but instead it seems like these are all coming from random other context? Or at least the robot is not pushed towards the refined topics?"
+  READ ASKED of gx10-2 (read-only, between 367 and 368): the value each agenda origin gets;
+  whether loom and reverie write an item straight from one pass; what refinement exists and
+  whether a refined topic is valued higher or routed to the agenda at all; how many of the 78
+  raised items had been worked on more than once. A brief follows; it may reshape 368.
 - THE READ ON HIS REPORT (2026-11-05 16:56Z, gx10-2, read-only): THE SOUL FILE IS NOT THE CAUSE: the live
   file is his own console edit of 2026-10-24 (19 lines, one names a subject, "learn what
   background music actually does"); no model writes it; the tree copy it shadows names five
