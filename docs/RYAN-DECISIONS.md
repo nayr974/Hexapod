@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 143. An enrichment is a goal, worked towards and completed; two pieces of work confirmed (his own session, 2026-11-05 17:18Z)
+
+**What.** Shown brief 369 and asked whether two pieces of work before a topic may be raised was strict enough, he confirmed it and widened the principle to the restless robot's activities. **His words:** "Two pieces of work sounds good. I also want other things directed to the systems we put in place. For example, we suggested the robot could write a poem when bored. But, I don't want it to just generate random words to the void, instead it should be pushed to create a _goal_ of writing a poem (or any other enrichment activity), spend time working towards that goal, and then satisfying itself by completing the goal." **Effect:** 369's bar of two stands. Brief 370, after 369: a restless choice to make, research, go deeper or reflect creates a goal with a short plan, later passes advance it one step at a time, and completion is what satisfies (the finished thing written once, a satisfaction episode, one item to share).
+
 ### 142. A topic is worked on before it is brought up (his own session, 2026-11-05 17:11Z)
 
 **What.** Told that the repeated topics come from loom, reverie and the inner life writing straight to the list of things to bring up, he asked how a topic graduates to speech. **His words:** "but how do those graduate to the robot's choosing to speak? My thought is these topics should flow through the curiosity or other systems, where the robot can refine and reflect on a topic, but instead it seems like these are all coming from random other context? Or at least the robot is not pushed towards the refined topics?" **Effect:** read by gx10-2 (single-pass items, no route for refinement, the one refinement write broken live, 0 of 74 raised items worked on more than once); brief 369: the curiosity row is the topic, reflective passes add work to it and raise nothing raw, a topic is raisable after two pieces of work and valued by its work, and the mull is pushed to work the topics under the bar; 368 (cooling) waits and is keyed on the topic.

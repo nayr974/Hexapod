@@ -471,7 +471,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 367 (a bid knows its cause) -> 369 (a topic is worked on first) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 367 (a bid knows its cause) -> 369 (a topic is worked on first) -> 370 (an enrichment is a goal) -> 368 (cooling on the topic) -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -492,14 +492,18 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 367 (RUNNING), then 369, then 368, ahead of everything below. 367 (decision 141): a bid
+0. 367 (RUNNING), then 369, 370, 368, ahead of everything below. 367 (decision 141): a bid
    knows what caused it and an empty bid is rarer. 369 (decision 142): a topic is worked on
    before it is brought up (the read: loom and reverie turn every arm into an agenda item in
    one pass, VALUE_BY_ORIGIN has no term for work, 13 of 13 detail writes dropped as
    `detail_no_such_curiosity`, 0 of 74 raised items worked on twice; build: the curiosity row
    is the topic, passes join it, nothing raised raw, raisable after two pieces of work at
-   value 3 + 1 per piece capped 7, the mull works the under-bar topics). 368 WAITS for 369:
-   cooling 1, 2, 4, 8, 14 days keyed on 369's topic key.
+   value 3 + 1 per piece capped 7, the mull works the under-bar topics; the bar of two
+   confirmed by him, decision 143). 370 (decision 143), after 369: an enrichment is a goal,
+   worked towards and completed (a restless MAKE, research, go-deeper or reflect creates a
+   goal with a two-to-four step plan; one step per later pass; completion writes `mind.made`
+   once, a satisfaction episode and one agenda item). 368 follows 370: cooling 1, 2, 4, 8, 14
+   days keyed on 369's topic key.
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
