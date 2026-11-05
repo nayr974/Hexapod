@@ -503,7 +503,8 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    worked towards and completed (a restless MAKE, research, go-deeper or reflect creates a
    goal with a two-to-four step plan; one step per later pass; completion writes `mind.made`
    once, a satisfaction episode and one agenda item; AMENDED on decision 144: the satisfaction
-   lingers for hours, the Self block says what it finished today and holds the text, the
+   lingers until the affect system's own pressures fade it (no timer), the Self block says
+   what it finished and holds the text for as long as the feeling stands, the
    agenda item is the offer to share). 368 follows 370: cooling 1, 2, 4, 8, 14
    days keyed on 369's topic key.
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.

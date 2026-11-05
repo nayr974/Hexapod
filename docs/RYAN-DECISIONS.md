@@ -15,7 +15,7 @@ each section.
 
 ### 144. A finished thing lingers, and is in context to draw on (his own session, 2026-11-05 17:19Z)
 
-**What.** Shown brief 370 (an enrichment is a goal, worked towards and completed), he added to it. **His words:** "then that accomplishment could linger with it's own satisfaction, and available in context for the robot to draw on. 'I finished a poem today! want to hear it?'" **Effect:** 370 amended: completion leaves a satisfaction that fades over hours and keeps the restlessness eased; for the rest of the day the robot's own context says what it finished and holds the text; the item it may raise is the offer to share, and when he says yes the turn has the real thing.
+**What.** Shown brief 370 (an enrichment is a goal, worked towards and completed), he added to it. **His words:** "then that accomplishment could linger with it's own satisfaction, and available in context for the robot to draw on. 'I finished a poem today! want to hear it?'" **Effect:** 370 amended: completion leaves a satisfaction that fades over hours and keeps the restlessness eased; for the rest of the day the robot's own context says what it finished and holds the text; the item it may raise is the offer to share, and when he says yes the turn has the real thing. **His next words (2026-11-05 17:20Z):** "until downward pressure on the satisfaction causes it to fade naturally" **Effect:** the satisfaction has no timer; it fades by the affect system's own pressures, and the accomplishment stays in the robot's context for as long as the feeling stands.
 
 ### 143. An enrichment is a goal, worked towards and completed; two pieces of work confirmed (his own session, 2026-11-05 17:18Z)
 
