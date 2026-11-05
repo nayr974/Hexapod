@@ -492,6 +492,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
+0. THE READ on his report of 2026-11-05 16:45Z (repeated topics, the soul file, curiosities at the top,
+   bids that know no reason; Open on Ryan); briefs from it go ahead of everything below.
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
    ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
@@ -529,6 +531,11 @@ subject and archive (`~/bench-archive/gates352`) are MISLABELLED "352".
 
 ## Open on Ryan
 
+- HIS WORD 2026-11-05 16:45Z (his own session, a report, his own confirmation): "The robot still seems to bring up topics over and over again. One cause I've found is that it's writing interests to it's soul.md file, I think we need better prompting of what to put in the soul file - categories of things, not specific things - or a different place in it's memory to log specific things. But I also am not sure if the same curiosities are always still staying at the top. Another note, I keep asking it what it wants when it does a bid, but it still never knows what caused the bid or have a topic of conversation"
+  READ ASKED of gx10-2 (read-only): the soul file's writers, their instruction and its lines;
+  robot-started topics over 7 days by subject and origin; the top five curiosities per day and
+  what lowers one; each "what do you want" after a wordless act since 355 went live, the act's
+  want, the Just-now line and the answer. Briefs follow the read; nothing changed live yet.
 - THE ENGINE'S LOG (2026-11-05 15:14Z): the engine container's docker log has no size limit and grows
   about 35k lines a day; 225G is free on gx10-1, so it is not urgent. A limit can be set only
   when the engine container is next recreated. Say when an engine restart suits you; that
