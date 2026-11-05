@@ -542,7 +542,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the evening read (04:40Z) and its row moves; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 373 (no raw item is spent) -> the evening read (04:40Z) and its row moves; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -563,6 +563,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
+0. 373, ahead of the reads: no raw item is spent, whenever it was written (gx10-2's dry run
+   at 23:1xZ: three `agenda.raised` of origin reverie at 21:31Z, 21:47Z, 21:57Z, after 369;
+   either pre-369 items persisting in state or a reverie path still writing; the worker
+   settles which, and raw-origin items are never due, kept and marked superseded).
+   DRY-RUN FIGURES (2026-11-05 23:09Z, partial): topics live 27, worked 1, raisable 0; 27 delivered acts
+   since 17:39Z, 24 want-less, about 9.9 an hour with him present against 16.0;
+   `last_bid_cause` names its curiosity; 0 goals, 0 `mind.made`; `agenda.cooled` 6.
 1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 2. THE EVENING READ of 2026-11-05 (ARMED by gx10-2 for 04:40Z; ALSO READ, for today's work:
    `/health.mind.topics` worked, raisable, raised and rederived (369), families held down
