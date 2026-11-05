@@ -27,6 +27,20 @@ FINDING (brief 363): the flag is UNEXERCISED, `eyes.conversation` unknown, notes
 robot rests, perception's gaze documents are 450 ms old against the relay's 400 ms horizon, every
 frame is refused (last push about 10:28Z), and the conversation stamp rides only on gaze frames,
 so the body hears no mode at rest and only again once perception writes faster after waking.
+NOW LIVE (2026-11-05 13:17Z): 363 LANDED faf1e73d (tree 5547cb02, LIGHT, 11854 passed, 20 new tests) and
+PUBLISHED body first: THE PI RUNS BODY 0.8.14 since 13:12:52Z (wheel sha256 7799f7d9, app
+route), then THE BRAIN, live tree faf1e73d since the 13:13:24Z restart (gate OPEN, rc 0), child
+3970719, reads MUSIC=1 and second pass parakeet-tdt; first minute W6 E1, the known five plus 2
+new "engine verification: engine boot verification unavailable". 363 as built: a target-less
+gaze frame IS the release, so the flag travels as its own contract 4.15 `conversation` frame
+(`v2.build_conversation`, `GazeRelay._flag_beat`, `Config.gaze_flag_heartbeat_s`, the body's
+`frames.apply`); WIDER than the brief: the flag also goes out when the document is fresh but
+carries nothing new. LIVE CHECK 13:14:30Z, robot resting: relay `flag_only_sent` 78, age 0.8 s;
+Pi `eyes.conversation` closed, notes 78, resting `overheard` (THE EYES REST PALE WHILE IT
+RESTS); gaze releases, lock_drops, acquires, looks all 0 (the heartbeat moves no head).
+NEW WARNING, not 363's: `/health` engine verification `unavailable`, `boot_not_in_readable_log`
+(the qwen38-flash container is up 7 days and its boot lines have rotated out); the probe gives
+up after 30 attempts; Tier A serves normally. An instrument gap, no brief yet.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -429,7 +443,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 363 (the mode at rest) -> 364 (what it wants to say); the 11-06 nightly read when it has run. THE PLANNING
+party once 347 is done. Order: 364 (what it wants to say); the 11-06 nightly read when it has run. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -450,17 +464,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-1. 363 (RUNNING, launched from f774af7a): the mode reaches the eyes while the robot rests
-   (361's finding: the relay refuses rest-rate gaze documents as stale, so the conversation
-   stamp never leaves the brain; a flag-only frame on the edge and a 1 s heartbeat during
-   refusals). RISK passed to the agent by gx10-2: a target-less gaze frame may already mean
-   face lost, release or look home to the body's motion path; it reads the real consumer and
-   uses a distinct frame kind (body 0.8.14 to the Pi) if so.
-2. 364: what it wants to say is deliberated and goes on the agenda (`mind_say`, Tier B,
-   shaped as `mind_relief`: NOTHING or ONE item of origin `deliberation`, asked for a present
-   known person with nothing due, 1800 s refractory; writes only, the moment spends it).
-3. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof.
-4. if Ryan says the opening word's shade reads wrong, the name opening the conversation
+1. 364 (RUNNING, launched from faf1e73d): what it wants to say is deliberated and goes on the
+   agenda (`mind_say`, Tier B, shaped as `mind_relief`: NOTHING or ONE item of origin
+   `deliberation`, asked for a present known person with nothing due, 1800 s refractory;
+   writes only, the moment spends it). gx10-2 pointed the agent at 354's `converse` choice, an
+   existing deliberation writer of origin relief: it extends that or builds new and says which.
+2. the nightly of 2026-11-06 09:30Z, read by gx10-2 when it has run: 362's proof.
+3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
 wrong: `wait_on.sh` and its tests are not shared infrastructure; 11835 passed, no live unit
@@ -478,7 +488,7 @@ open conversation.
 HIS MORNING QUESTIONS (he regression-tests in the morning): did the robot greet his arrival
 once, and only once? Did "what do you want?" after a glance get the thing it meant to say?
 Do the eyes rest pale while it only overhears and blue from his name until the conversation
-closes (361; until 363 lands they may stay blue after a rest)? Did music, or any other relief, happen on its own, and was it welcome?
+closes (361, and 363 carries the mode while it rests)? Did music, or any other relief, happen on its own, and was it welcome?
 LANDED 2026-10-31 20:10Z, 353 (70ee6936e, FULL gates353 on tree 015d66df, sum-of-exits 0):
 `--land` runs `arm_watcher.sh`'s timer grid over lint+test+test-clock, timed from the
 newest archived receipt (5400 s fallback, printed); the nightly wait has three states
