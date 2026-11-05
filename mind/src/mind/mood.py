@@ -792,7 +792,8 @@ def satisfaction_now(held: Mapping[str, Any] | None, now: float) -> float:
 
 
 def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
-            made_ref: Any = None, tag: str = "excited", intensity: float = 0.6) -> bool:
+            made_ref: Any = None, tag: str = "excited", intensity: float = 0.6,
+            sources: Sequence[str] = ()) -> bool:
     """BRIEF 370: finishing something it set out to do. ONE emotion episode
     (rule 31's `raise_episode`, the goals faculty's own done emote) and the
     satisfaction raised beside it. False when the mood has no row (the
@@ -813,6 +814,10 @@ def satisfy(store: StoreLike, now: float, *, what: str, goal_id: str, text: str,
         "made_ref": made_ref,
         "text": truncate(str(text or ""), SATISFACTION_TEXT_CHARS),
     }
+    if sources:
+        #: BRIEF 372: where a research goal learned it -- names/URLs only,
+        #: already bounded by `goals.self_sources`; never the page.
+        state[SATISFACTION_FIELD]["sources"] = [str(s) for s in sources]
     mark_engaged(state, now)
     state["updated_at"] = now
     write_state(store, STATE, state, writer=WRITER)

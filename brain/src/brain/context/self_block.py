@@ -522,6 +522,13 @@ def _finished(ctx: Ctx) -> str:
         return ""
     at = as_epoch(held.get("finished_at"))
     line = f"{FINISHED_PREFIX} {what}" + (f", {_ago(ctx.now - at)}" if at else "")
+    #: BRIEF 372: a research goal's line says WHERE it learned it -- the
+    #: source's name or URL as `mind.goals.self_sources` bounded it, never
+    #: the page it read; the text beneath is its own conclusion.
+    sources = [_text(s) for s in (held.get("sources") or ()) if _text(s)]
+    if sources:
+        line += (", from your own reading -- you learned it from "
+                 + ", ".join(sources))
     text = str(held.get("text") or "").strip()
     if not text:
         return line + "."

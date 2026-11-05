@@ -1823,7 +1823,8 @@ class Activities:
 
                 goals_engine.count_plan_refused(
                     self.store, steps=int(got["plan_refused"]),
-                    choice=str(got.get("answered") or ""), now=now)
+                    choice=str(got.get("answered") or ""), now=now,
+                    why=str(got.get("plan_refused_why") or ""))
             except Exception:  # noqa: BLE001 - a count never costs the tick
                 log.warning("activities: the refused plan was not counted",
                             exc_info=True)
@@ -2027,7 +2028,9 @@ class Activities:
             made = goals_engine.create_enrichment(
                 self.store, choice=chosen, title=title, why=str(got.get("why") or ""),
                 plan=list(got.get("plan") or ()), now=now, topic_key=topic_key,
-                thought=str(got.get("thought") or ""))
+                thought=str(got.get("thought") or ""),
+                #: BRIEF 372: the steps the model marked as reading.
+                reads=list(got.get("reads") or ()))
         except Exception as exc:  # noqa: BLE001 - a goal never costs the tick
             log.warning("activities: the goal was not written", exc_info=True)
             made, err = None, f"{type(exc).__name__}: {exc}"
@@ -2058,8 +2061,10 @@ class Activities:
             jobs.run_goal_step(str(goal.get("id") or ""), by="relief"))
         self._stepping.add_done_callback(self._reading_done)
         done = len(goal.get("steps") or ())
+        reads = done in {int(i) for i in (goal.get(goals_engine.READS_FIELD) or ())}
         return (f"working on {goal.get('title')} (step {done + 1} of "
-                f"{len(goal.get('plan') or ())}; {goals_engine.STEP_NAME})"), None
+                f"{len(goal.get('plan') or ())}; {goals_engine.STEP_NAME}"
+                + ("; reading" if reads else "") + ")"), None
 
     def _bid(self, subject: str, why: str, now: float) -> str | None:
         """ONE agenda item of origin `relief`, through the agenda's own writer.

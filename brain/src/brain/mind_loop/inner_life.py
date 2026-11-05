@@ -1969,7 +1969,16 @@ class InnerLife:
         return {"trigger": trigger.kind, "run_id": run_id, "state": outcome.state,
                 "effects": counts, "ms": ms, "discharged": discharged,
                 "research": research, "max_tool_calls": max_calls,
-                "gist": gist, "eyes": eyes}
+                "gist": gist, "eyes": eyes,
+                #: BRIEF 372: what this pass READ -- its sourced DETAIL and
+                #: RESOLVE lines as parsed, whether or not a curiosity took
+                #: them -- for a goal's reading step (`goals.record_reading`).
+                #: The return only; the row's keyword set is unchanged.
+                "found": [{"kind": e.get("kind"), "key": e.get("key"),
+                           "text": e.get("text") or "", "source": e.get("source")}
+                          for e in effects
+                          if e.get("kind") in ("DETAIL", "RESOLVE")
+                          and e.get("source")]}
 
     def _describe(self) -> Any:
         """The camera tool's describe, or None when this loop has no camera.
@@ -2203,7 +2212,9 @@ class InnerLife:
                 if work:
                     goals_engine.note_idle(self.store, goals_engine.IDLE_TOPIC, now=now)
                 return None
-            got = await jobs.run_goal_step(str(goal.get("id") or ""), by="mull")
+            #: BRIEF 372: a step that reads runs THIS faculty's own pass.
+            got = await jobs.run_goal_step(str(goal.get("id") or ""), by="mull",
+                                           read=self.mull)
             goals_engine.note_idle(self.store, goals_engine.IDLE_GOAL, now=now)
         except Exception:  # noqa: BLE001 - a missed step is the old pass
             log.warning("inner_life: the goal step raised", exc_info=True)

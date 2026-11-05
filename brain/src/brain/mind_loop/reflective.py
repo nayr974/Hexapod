@@ -856,12 +856,20 @@ class ReflectiveJobs:
         return self.asked_due(goals_engine.STEP_NAME, GOAL_STEP_PHASE, now,
                               enabled=self.config.relief)
 
-    async def run_goal_step(self, goal_id: str, *, by: str = "") -> dict[str, Any]:
+    async def run_goal_step(self, goal_id: str, *, by: str = "",
+                            read: Callable[..., Any] | None = None) -> dict[str, Any]:
         """BRIEF 370: ONE step of the open enrichment goal, Tier B on the
         reflective lane, through `run_asked` (the speech hold, the budget, the
         attempt stamp, the counters). Only an answer that RAN reaches
         `goals.apply_step`, so an unreachable tier or a timeout advances
-        nothing and is not a step."""
+        nothing and is not a step.
+
+        BRIEF 372: a step the plan marked as READING is not a Tier B call: it
+        is the inner life's existing reading pass (`read`, else the loop's
+        `inner_life.mull`) on the goal's question -- `_reading_step`."""
+        reading = await asyncio.to_thread(goals_engine.reading_step, self.store, goal_id)
+        if reading is not None:
+            return await self._reading_step(reading, by=by, read=read)
         return await self.run_asked(
             goals_engine.STEP_NAME,
             lambda store, now: goals_engine.prepare_step(store, now, goal_id=goal_id,
@@ -869,6 +877,73 @@ class ReflectiveJobs:
             goals_engine.apply_step,
             phase=GOAL_STEP_PHASE, enabled=self.config.relief,
             budget_s=float(goals_engine.STEP_TIMEOUT_S))
+
+    async def _reading_step(self, reading: Mapping[str, Any], *, by: str,
+                            read: Callable[..., Any] | None) -> dict[str, Any]:
+        """BRIEF 372: one READING step, counted under the step's own name.
+
+        The same three words `goal_step_due` says (the knob, the step's
+        refractory, the retry floor), then the speech hold, then ONE reading
+        pass under that pass's own `research_budget` and timeout -- no new
+        destination and no new tool. Something read: the step is recorded
+        (`goals.record_reading`) and the refractory stamped, `RAN`. Nothing
+        read (a refused engine, nothing sourced, a budget spent): the goal
+        does not advance, nothing is counted on it, and the ATTEMPT is
+        stamped, as an unreachable tier's is -- `UNREACHABLE`.
+        """
+        name = goals_engine.STEP_NAME
+        goal_id = str(reading.get("goal_id") or "")
+        box: dict[str, str] = {}
+
+        async def once() -> tuple[str, dict[str, Any]]:
+            outcome, row = await self._reading_once(reading, goal_id, by=by, read=read)
+            box["outcome"] = outcome
+            return outcome, row
+
+        row = await self._counted(name, once)
+        outcome = box.get("outcome", RAISED)
+        out = {"outcome": outcome, "reading": True, **row}
+        if outcome != RAN:
+            out["why_not"] = str(row.get("refused") or row.get("skipped") or outcome)
+        return out
+
+    async def _reading_once(self, reading: Mapping[str, Any], goal_id: str, *,
+                            by: str, read: Callable[..., Any] | None
+                            ) -> tuple[str, dict[str, Any]]:
+        name = goals_engine.STEP_NAME
+        if not self.config.relief:
+            return KNOB_OFF, {"skipped": KNOB_OFF, "advanced": False, "goal": goal_id}
+        now = self.now()
+        due, why_not, left = self.goal_step_due(now)
+        if not due:
+            return why_not, {"skipped": why_not, "advanced": False, "goal": goal_id,
+                             "in_s": round(left, 1)}
+        if self.held():
+            #: Yield to his voice: not a run, nothing stamped.
+            self.note_held(f"mind.{name}")
+            return HELD, {"skipped": HELD, "advanced": False, "goal": goal_id}
+        if read is None:
+            read = getattr(getattr(self.mind, "inner_life", None), "mull", None)
+        if read is None:
+            mind_residents.stamp_attempt(self.store, name, now,
+                                         error="no reading pass is wired")
+            return UNREACHABLE, {"advanced": False, "goal": goal_id,
+                                 "refused": "no reading pass is wired"}
+        try:
+            got = await read(why=str(reading.get("why") or ""),
+                             topic=str(reading.get("topic") or ""), now=now)
+        except Exception as exc:  # noqa: BLE001 - a failed reading is not a step
+            log.info("%s: the reading pass failed (%s: %s)", name,
+                     type(exc).__name__, exc)
+            got = {"skipped": f"{type(exc).__name__}: {exc}"}
+        out = await asyncio.to_thread(goals_engine.record_reading, self.store,
+                                      goal_id, got, now=now, by=by)
+        if not out.get("advanced"):
+            mind_residents.stamp_attempt(self.store, name, now,
+                                         error=str(out.get("refused") or "")[:120])
+            return UNREACHABLE, out
+        mind_residents.stamp(self.store, name, now)
+        return RAN, out
 
     async def run_asked(
         self, name: str, prepare: Callable[..., Any],

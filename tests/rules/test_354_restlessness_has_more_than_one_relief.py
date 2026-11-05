@@ -271,7 +271,11 @@ async def test_RESEARCH_SETS_OUT_A_GOAL_ON_ITS_TOPIC(store):
     damp_reading(store, now)
     reader = Reader(store, now)
     topic = "why kettles hum before they boil"
-    task, tools, sent = build(store, now, answer("research", topic=topic, plan=PLAN),
+    #: BRIEF 372 (reported conflict, the one edit to this arm): a research
+    #: plan must mark a step that READS or it is refused, so the answer marks
+    #: "the looking"; the mark comes off the stored plan, which is still PLAN.
+    marked = [PLAN[0], f"{relief.READ_MARK} {PLAN[1]}", PLAN[2]]
+    task, tools, sent = build(store, now, answer("research", topic=topic, plan=marked),
                               reading=reader.wire())
     r = await task.readings(now)
     assert act.AVAILABLE[act.READ](r), "the research budget is free"

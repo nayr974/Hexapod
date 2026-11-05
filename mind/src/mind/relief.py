@@ -161,6 +161,35 @@ def plan_of(raw: Any) -> list[str]:
 def plan_ok(plan: Sequence[str]) -> bool:
     return PLAN_MIN <= len(plan) <= PLAN_MAX
 
+
+#: **BRIEF 372: A STEP THAT READS.** A research or go-deeper goal's plan
+#: names which of its steps READ -- run the inner life's existing reading
+#: pass on the goal's question -- and the MODEL marks them, by starting the
+#: step with this word. The mark is taken off the step's text and kept as the
+#: step's index (`reads`). Only research and curiosity steps read; on a make
+#: or a reflection the mark means nothing and is dropped. The LAST step is
+#: the conclusion and never reads (it concludes from what was read).
+READ_MARK = "READ:"
+READING_CHOICES: tuple[str, ...] = (RESEARCH, CURIOSITY)
+#: A research plan reads at least once; one that does not is refused.
+RESEARCH_READS_MIN = 1
+
+
+def split_reads(plan: Sequence[str], choice: str = RESEARCH
+                ) -> tuple[list[str], list[int]]:
+    """`(steps without the mark, indices of the steps that read)`."""
+    steps: list[str] = []
+    reads: list[int] = []
+    for i, raw in enumerate(plan):
+        text = str(raw or "").strip()
+        if text[:len(READ_MARK)].upper() == READ_MARK:
+            text = text[len(READ_MARK):].strip() or text
+            reads.append(i)
+        steps.append(text)
+    if choice not in READING_CHOICES:
+        return steps, []
+    return steps, [i for i in reads if i < len(steps) - 1]
+
 #: Where the named music came from: one of the candidates the join assembled,
 #: or the robot's own words.
 FROM_CANDIDATES = "candidates"
@@ -189,7 +218,13 @@ SYSTEM = (
     "plan of two to four short steps in plan (for a poem: what it is about and "
     "its feeling, a draft, a revision; for something to find out: the "
     "question, the looking, what you conclude); you will do the steps later, "
-    "one at a time, and text stays empty. If you are told of unfinished work "
+    "one at a time, and text stays empty. "
+    #: BRIEF 372: the model marks the steps that read.
+    "For research or curiosity, start each step that looks it up -- searches "
+    "and reads the web -- with READ: (for example: the question, READ: the "
+    "looking, what you conclude); a research plan has at least one such step, "
+    "and its last step is what you conclude from what you read. "
+    "If you are told of unfinished work "
     "of your own, choosing any of those four goes back to it instead -- one "
     "step of it, then -- and plan stays empty. "
     "If you choose converse, put the one sentence of what you would like to "
@@ -419,11 +454,23 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
             out["plan_refused"] = len(plan)
             out["answered"] = choice
             return out
+        #: BRIEF 372: the steps the model marked as reading, the mark off.
+        plan, reads = split_reads(plan, choice)
+        if choice == RESEARCH and len(reads) < RESEARCH_READS_MIN:
+            #: A research goal that never reads only imagines its answer:
+            #: REFUSED, and counted beside the wrong-sized plans.
+            out["refused"] = ("it planned no step that reads; a research plan "
+                              "reads at least once before it concludes")
+            out["plan_refused"] = len(plan)
+            out["plan_refused_why"] = "no reading step"
+            out["answered"] = choice
+            return out
         title = topic or out["why"]
         if not title:
             out["refused"] = f"it chose {choice} and named nothing it set out to do"
             return out
         out["plan"] = plan
+        out["reads"] = reads
         out["title"] = title
     out["topic"] = topic or None
     out["choice"] = choice
@@ -493,6 +540,10 @@ __all__ = [
     "PLAN_MIN",
     "plan_of",
     "plan_ok",
+    "READING_CHOICES",
+    "READ_MARK",
+    "RESEARCH_READS_MIN",
+    "split_reads",
     "KINDS",
     "MAKE",
     "MAX_TOKENS",
