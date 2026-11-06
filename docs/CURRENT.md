@@ -213,6 +213,20 @@ AND (2026-11-06 11:16Z): THE 11-06 NIGHTLY IS GREEN, which proves 362: "NIGHTLY 
 against origin/main 7333179f (374 to 376 in): 12000 passed, 15 skipped, 17 deselected, 1
 xfailed; test-orders equal both ways; test-clock OK at +30, +180, +400 with the 5 known
 artefacts. The 11-05 nightly had failed on 353's own test; `WAIT_ON_SELF_CGROUP` holds.
+AND (2026-11-06 15:21Z): THE LOOKING-AWAY READ (gx10-2, read-only, six OPEN windows of 11-05 and 11-06,
+974 s, all Ryan). MAIN CAUSE: 226's gaze ASIDE, 36 in 974 s, one every 27 s; 12 became
+look-aways of 8.5 to 35 s (about 196 s): the aside takes his face out of frame and nothing
+brings the head back (no return target at dwell end, `gaze_policy.py:1194`; then the Pi's TTL
+release, 5 s face-lost delay and drift home); 21 short asides of 1 to 8 s, 3 WHILE HE SPOKE.
+Bearings -10 x19, -50 x16, -30 x1 with him at +25 to +50. THE DEFERRAL HAS NEVER HELD:
+`brain/app.py:2169` imports `his_turn_live` from `social.scene` (it lives in
+`social/moment.py:264`), caught and read as False; live `/health` gaze_relay
+`policy.last_error` says so. OTHERS: explore pushed 12 times in OPEN (its refusal reads the
+momentary `in_conversation`, not the flag; hold ticks 262 of 8037); one [LOOK:ryan] sent a
+head_camera yaw as absolute (`look.py:265`); one activity stop reverted to follow an anon;
+2 face-track losses; 1 unexplained 12.9 s. EMOTIONS: 30 bumps in 16.2 min (thinking 0.80 a
+minute, curious 0.43); 9 of the 12 long stretches had no live emotion, so 377 alone will not
+cure it. NOT RECORDED: gaze frames, the flag, hold arm and release (no rows).
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -615,7 +629,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 377 (an emotion never turns the head) -> the looking-away read -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 377 (an emotion never turns the head) -> 378 (in an open conversation the head stays on him) -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -638,12 +652,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 0. 377 (decision 146): an emotion never turns the head off what it looks at.
    THEN the read below, less its emotion part, which his word settled:
-0b. HIS REPORT (2026-11-06 15:02Z): "the robot still keeps looking away in active back and forth
-   conversation". A READ-ONLY read by gx10-2 of his most recent open conversations: for each
-   stretch the head left his face while the conversation flag was open, what moved it (the
-   gaze relay's target and its source, an idle or expressive motion, a lost face track, a
-   salience or sound target, the mind's own gesture), how long, and whether he or the robot
-   was speaking; counts per cause, the three longest quoted. The planning session briefs from it.
+0b. 378, after 377: in an open conversation the head stays on him (the read's causes: the
+   aside, its broken deferral, no return, explore in the pauses, LOOK's frame).
 1. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
    rows 3.4 agenda, 4.1 mull, 4.3 mind_relief and 4.4 still BUILT-OFF): want-less acts per
