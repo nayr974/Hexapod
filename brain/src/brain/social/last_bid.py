@@ -97,7 +97,7 @@ WANTLESS_STATES: tuple[str, ...] = (STATE_CAUSE, STATE_NONE)
 #: SEPARATE key because 355 pins `last_bid` to exactly its five.
 CAUSE_HEALTH_FIELDS: tuple[str, ...] = ("state", "kind", "source", "why", "value",
                                         "cost", "pressure", "act_p", "empty_bid",
-                                        "opening")
+                                        "opening", "empty_bid_step")
 
 
 def state_of(act: Mapping[str, Any]) -> str | None:

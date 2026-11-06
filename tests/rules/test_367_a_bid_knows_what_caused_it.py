@@ -71,6 +71,13 @@ def _empty_bid():
     return empty_bid
 
 
+def _no_run_hold(monkeypatch) -> None:
+    """BRIEF 374 holds a want-less bid while its run's spacing is owed; the arms
+    that drive several want-less acts minutes apart price 367's term ALONE, so
+    they set the hold's price to 0. 374's own file drives the hold."""
+    monkeypatch.setattr(_empty_bid(), "RUN_HOLD_COST", 0.0)
+
+
 def run(coro: Any) -> Any:
     return asyncio.run(coro)
 
@@ -213,7 +220,9 @@ def test_a_curiosity_acts_row_and_last_bid_carry_its_cause(store):
                      "value": pytest.approx(4.0, abs=1e-3),
                      "cost": 3.0, "pressure": 0.0,
                      "act_p": pytest.approx(5.0, abs=1e-3), "empty_bid": 0.0,
-                     "opening": rows.OPENING_ATTENTIVE}
+                     "opening": rows.OPENING_ATTENTIVE,
+                     #: BRIEF 374: the first want-less bid of a run is step 0.
+                     "empty_bid_step": 0}
 
     kept = last_bid.read(store)
     assert kept is not None and kept["state"] == last_bid.STATE_CAUSE
@@ -262,9 +271,10 @@ def _four_states(store) -> tuple[Rig, dict[str, float]]:
     return r, ats
 
 
-def test_each_state_renders_its_own_line_and_none_invents_a_cause(store):
+def test_each_state_renders_its_own_line_and_none_invents_a_cause(store, monkeypatch):
     """WHAT REDS THIS (pre-367): no line at all for any of them -- `record`
     kept only a non-empty want, so every one of these acts left nothing."""
+    _no_run_hold(monkeypatch)
     key, t0 = _glance_curiosity(store)
     r = rig(store, at=t0)
 
@@ -307,7 +317,8 @@ def test_each_state_renders_its_own_line_and_none_invents_a_cause(store):
                     "mind to tell Ryan, and if asked you may say exactly that")
 
 
-def test_the_four_states_are_counted_apart_and_wantless_beside_the_total(store):
+def test_the_four_states_are_counted_apart_and_wantless_beside_the_total(store, monkeypatch):
+    _no_run_hold(monkeypatch)
     r, _ats = _four_states(store)
     #: And one act WITH a want, through the agenda's crossing.
     t = r.wall[0]
@@ -445,9 +456,11 @@ def test_the_reads_arithmetic_the_first_glance_is_still_delivered(store):
     assert r.perform(decision)["performed"] is True
 
 
-def test_four_wantless_acts_in_ten_minutes_refuse_the_fifth_and_a_want_still_goes(store):
+def test_four_wantless_acts_in_ten_minutes_refuse_the_fifth_and_a_want_still_goes(
+        store, monkeypatch):
     """WHAT REDS THIS (pre-367): rung 2's cost was 3.0 however many empty
     glances had just gone out, so the fifth went too."""
+    _no_run_hold(monkeypatch)
     loud = []
     for label in ("kettle", "plant", "radio", "chair"):
         k, _t = _glance_curiosity(store, label=label)
@@ -487,10 +500,11 @@ def test_four_wantless_acts_in_ten_minutes_refuse_the_fifth_and_a_want_still_goe
     assert out["performed"] is True and out["act"]["want"]
 
 
-def test_id_null_and_anon_are_one_counter_and_each_pays_the_term(store):
+def test_id_null_and_anon_are_one_counter_and_each_pays_the_term(store, monkeypatch):
     """TRAP 1's replay: three want-less acts whose `who` is `id:Ryan`, `null`
     and `anon:450ed9` -- the live shapes of 2026-11-01, the null one with its
     opening's `who` the anon key -- each paying for the ones before it."""
+    _no_run_hold(monkeypatch)
     keys = [_glance_curiosity(store, label=label)[0]
             for label in ("kettle", "plant", "radio")]
     t0 = float(residents._raw(store, keys[-1])["last_touched_ts"])

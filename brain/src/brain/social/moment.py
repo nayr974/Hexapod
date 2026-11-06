@@ -1307,6 +1307,12 @@ class Moment:
         #: it, and both already share this object. Keys are `empty_bid.key_for`'s.
         self._empty_bids: list[tuple[str, float]] = []
         self.empty_bids_noted = 0
+        #: BRIEF 374: the room's RUN of want-less bids delivered and not taken
+        #: up, which raises the same term (`empty_bid.Run`). Process memory for
+        #: the ledger's reason: a restart forgets a run, which is the cheap way.
+        from . import empty_bid as _empty_bid
+
+        self._empty_run = _empty_bid.Run()
         self._last_row: dict[str, Any] | None = None
         self.writes = 0
         self.openness_rows = 0
@@ -1602,6 +1608,29 @@ class Moment:
         self._empty_bids = empty_bid.prune(self._empty_bids, now=now)
         self._empty_bids.append((str(key or empty_bid.ROOM), now))
         self.empty_bids_noted += 1
+        #: BRIEF 374: and the run takes a step.
+        empty_bid.note_run(self._empty_run, now=now)
+
+    def empty_bid_run(self, *, at: float | None = None) -> dict[str, Any]:
+        """BRIEF 374: the run as of `at` (`empty_bid.run_state`). A pure read."""
+        from . import empty_bid
+
+        now = self._wall() if at is None else float(at)
+        return empty_bid.run_state(self._empty_run, now=now)
+
+    def empty_bid_hold(self, *, at: float | None = None) -> float:
+        """BRIEF 374: the run's part of the empty-bid term now. A pure read."""
+        from . import empty_bid
+
+        now = self._wall() if at is None else float(at)
+        return empty_bid.hold(self._empty_run, now=now)
+
+    def reset_empty_bid_run(self, cause: str, *, at: float | None = None) -> bool:
+        """BRIEF 374: his take-up, his turn or an arrival ends the run."""
+        from . import empty_bid
+
+        now = self._wall() if at is None else float(at)
+        return empty_bid.reset_run(self._empty_run, cause, at=now)
 
     def empty_bid_term(self, key: str, *, at: float | None = None) -> float:
         """BRIEF 367 (3b): what a want-less act toward `key` pays on top of its
@@ -2354,6 +2383,9 @@ class Moment:
                 #: want-less act toward the ROOM would pay (every counter).
                 "empty_bids_noted": self.empty_bids_noted,
                 "empty_bid_room_term": round(self.empty_bid_term("room"), 4),
+                #: BRIEF 374: the run -- its step, the spacing it asks for, the
+                #: hold still owed, and what last reset it.
+                "empty_bid_run": self.empty_bid_run(),
                 #: TASK 142 PART 3, AND ON `/health` THE SAME COMMIT THAT WRITES
                 #: THEM. The part before this one was the arming reads with no
                 #: surface: `describe()` existed, nothing rendered it, and two
@@ -4481,6 +4513,16 @@ class Gate:
                     and rows.RUNG_GLANCE <= rung <= rows.RUNG_VALENCE)
         bid_key = empty_bid.key_for(who, opening_who)
         empty_term = self._moment.empty_bid_term(bid_key) if wantless else 0.0
+        #: **BRIEF 374: AND THE RUN'S HOLD, ON THE SAME TERM.** A want-less bid
+        #: delivered and not taken up is a step; until the step's spacing is out
+        #: the next want-less bid pays `RUN_HOLD_COST` on top (`empty_bid.Run`).
+        #: The resets are read first, off the rows that say so. A want pays none.
+        run_step, run_hold = 0, 0.0
+        if wantless:
+            self._reset_empty_bid_run()
+            run_step = int(self._moment.empty_bid_run()["step"])
+            run_hold = self._moment.empty_bid_hold()
+        empty_term += run_hold
         floor += empty_term
         #: **DESIGN 3.6's COMPARISON, AT LAST** (141 commit 1): `benefit = drive x (1 +
         #: gain) x welcome` against `intrude = cost x penalty x (1 - welcome)`. `act_p` is
@@ -4522,6 +4564,10 @@ class Gate:
             #: key its act is counted under, and what that cost it (in `floor`).
             "wantless": wantless, "bid_key": bid_key,
             "empty_bid": round(empty_term, 4),
+            #: BRIEF 374: the run's step this bid was priced at (want-less bids
+            #: delivered before it and not taken up) and the hold's part of
+            #: `empty_bid`.
+            "empty_bid_step": run_step, "empty_bid_hold": round(run_hold, 4),
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
@@ -4550,6 +4596,55 @@ class Gate:
         return decision
 
     # ---- the pieces ---------------------------------------------------
+
+    def _reset_empty_bid_run(self) -> str | None:
+        """BRIEF 374: end the want-less run if he took a bid up, spoke to the
+        robot, or somebody arrived SINCE ITS LAST BID. Returns the cause.
+
+        **READ OFF THE ROWS, NOT WIRED AS CALLBACKS**, for the refractory's
+        reason: the rows are the record, and a hook nobody drives is the
+        green-and-unreachable shape this codebase has paid for twice. Three
+        reads, and only while a run is going:
+
+        * `state.social.last_bid`'s `taken_up_at` (355's take-up stamp);
+        * his last turn by `inner_life.since_his_turn_s` -- the one reader of
+          "a turn of his" (`HIS_TURN_SOURCES`), so the robot's own remark is not;
+        * perception's newest `arrival:*` wake (`inner_life._newest_arrival`).
+
+        Each is compared against the run's last bid on the WALL clock, which is
+        what every one of them is stamped in. An unreadable row resets nothing.
+        """
+        from . import empty_bid, last_bid
+
+        run = self._moment.empty_bid_run()
+        last = run.get("last_at")
+        if not run.get("step") or last is None:
+            return None
+        wall = self._wall()
+        cause: str | None = None
+        try:
+            kept = last_bid.read(self._store) or {}
+            up = kept.get("taken_up_at")
+            if kept.get("taken_up") and isinstance(up, (int, float)) and up >= last:
+                cause = empty_bid.RESET_TAKE_UP
+            if cause is None:
+                from ..mind_loop.inner_life import _newest_arrival, since_his_turn_s
+
+                since = since_his_turn_s(self._store, now=wall)
+                if since is not None and wall - since >= last:
+                    cause = empty_bid.RESET_ADDRESSED
+                if cause is None:
+                    ts, _kind = _newest_arrival(self._store)
+                    at = _epoch(ts) if ts else 0.0
+                    if at and at >= last:
+                        cause = empty_bid.RESET_ARRIVAL
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            log.warning("gate: the empty-bid run's resets could not be read",
+                        exc_info=True)
+            return None
+        if cause is not None:
+            self._moment.reset_empty_bid_run(cause, at=wall)
+        return cause
 
     def _dampers(self, *, now: float, muted: bool, unmuted_at: float | None,
                  speaking: bool) -> tuple[float, str]:

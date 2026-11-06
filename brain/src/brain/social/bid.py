@@ -173,8 +173,11 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
 #: BRIEF 367: the cause's kind for an act that ANSWERED his look (`answer`).
 CAUSE_ANSWER = "answer"
 #: The cause's fields, in order. Every cause row has every one.
+#: BRIEF 374: `empty_bid_step`, the want-less run's step the act was priced at
+#: (want-less bids delivered before it and not taken up), last.
 CAUSE_FIELDS: tuple[str, ...] = ("kind", "source", "why", "value", "cost",
-                                 "pressure", "act_p", "empty_bid", "opening")
+                                 "pressure", "act_p", "empty_bid", "opening",
+                                 "empty_bid_step")
 
 
 def _num(value: Any) -> float | None:
@@ -185,7 +188,8 @@ def _num(value: Any) -> float | None:
 
 def cause_row(*, kind: str, source: str = "", why: str = "", value: Any = None,
               cost: Any = None, pressure: Any = None, act_p: Any = None,
-              empty_bid: Any = None, opening: str | None = None) -> dict[str, Any]:
+              empty_bid: Any = None, opening: str | None = None,
+              empty_bid_step: Any = None) -> dict[str, Any]:
     """BRIEF 367 (1): ONE shape for what caused an act.
 
     `kind` is the producer (`curiosity`, `rhythm`, `agenda`, `mull`) or
@@ -193,13 +197,17 @@ def cause_row(*, kind: str, source: str = "", why: str = "", value: Any = None,
     ident, the drive's own name, the answered opening's event); `why` is the
     cause in the producer's own words, "" when it had none -- never invented;
     the four numbers are the gate's terms as decided (`cost` is the floor the
-    act cleared, with any empty-bid term in it); `opening` is the opening's kind.
+    act cleared, with any empty-bid term in it); `opening` is the opening's kind;
+    `empty_bid_step` (374) is the want-less run's step the gate priced it at,
+    None for an act that did not come through the gate.
     """
     return {"kind": str(kind or ""), "source": str(source or ""),
             "why": str(why or "").strip(),
             "value": _num(value), "cost": _num(cost), "pressure": _num(pressure),
             "act_p": _num(act_p), "empty_bid": _num(empty_bid),
-            "opening": opening if isinstance(opening, str) and opening else None}
+            "opening": opening if isinstance(opening, str) and opening else None,
+            "empty_bid_step": (int(empty_bid_step) if isinstance(empty_bid_step, int)
+                               and not isinstance(empty_bid_step, bool) else None)}
 
 
 def cause_of(decision: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -213,7 +221,8 @@ def cause_of(decision: Mapping[str, Any]) -> dict[str, Any] | None:
                      value=decision.get("value"), cost=decision.get("floor"),
                      pressure=decision.get("pressure"), act_p=decision.get("act_p"),
                      empty_bid=decision.get("empty_bid"),
-                     opening=decision.get("opening"))
+                     opening=decision.get("opening"),
+                     empty_bid_step=decision.get("empty_bid_step"))
 
 
 def outcome_row(*, ts: str, act: str, kind: str, rung: int, who: str | None,
