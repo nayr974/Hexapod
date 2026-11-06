@@ -227,6 +227,15 @@ head_camera yaw as absolute (`look.py:265`); one activity stop reverted to follo
 2 face-track losses; 1 unexplained 12.9 s. EMOTIONS: 30 bumps in 16.2 min (thinking 0.80 a
 minute, curious 0.43); 9 of the 12 long stretches had no live emotion, so 377 alone will not
 cure it. NOT RECORDED: gaze frames, the flag, hold arm and release (no rows).
+AND (2026-11-06 16:19Z): 377 LANDED e4f58310 (LIGHT, 12014 passed) and THE PI runs BODY 0.8.15 since about
+16:3xZ (wheel built on gx10-1 at e4f58310, hash matched on the Pi, pip show 0.8.15, daemon
+stop and start 200, `/status` 0.8.15, camera ok, relay pushing); the brain NOT restarted.
+As built: no emotion pulls head yaw (curious's 0.85 rad sway, thinking's 0.30 rad hold and
+0.15 rad drift, angry's yaw tremor removed); `StaticPull`, `OscillatingPull` and `Gravity`
+raise on `CH_HEAD_YAW`; curious sways head ROLL 0.35 rad at 0.2 Hz, thinking drifts roll 0.15
+rad at 0.1 Hz; pitch, roll and body-yaw pulls unchanged. The "no" shake had been centred on
+body-forward (mean 4.58 deg off); it now centres on the gaze target each tick. 15 old tests
+re-pinned as history. OWED: whether body-yaw pulls turn the face (queue 0b).
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -629,7 +638,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 377 (an emotion never turns the head) -> 378 (in an open conversation the head stays on him) -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 378 (in an open conversation the head stays on him) -> the body-yaw read -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -650,10 +659,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 377 (decision 146): an emotion never turns the head off what it looks at.
-   THEN the read below, less its emotion part, which his word settled:
-0b. 378, after 377: in an open conversation the head stays on him (the read's causes: the
+0. 378 (RUNNING): in an open conversation the head stays on him (the read's causes: the
    aside, its broken deferral, no return, explore in the pauses, LOOK's frame).
+0b. AFTER 378, a read on the robot, read-only (377's finding): does an emotion's BODY-YAW pull
+   turn the face off the target? The integrator does not counter-rotate
+   (`body/motion/integrator.py:155-200`; `manager.py:652` models camera = body_yaw + head_yaw)
+   while results 39 (759-769) reads the SDK head pose as world frame; the Pi's pose and the
+   face's bearing in frame during a body-yaw pull settle it. If it turns the face, decision
+   146 applies and a brief follows.
 1. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
    rows 3.4 agenda, 4.1 mull, 4.3 mind_relief and 4.4 still BUILT-OFF): want-less acts per
