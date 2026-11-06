@@ -165,6 +165,22 @@ mind_relief and 4.4 (goals created 0, 0 `mind.made`). 3.3: three arrival:Ryan wa
 presence turn; the 00:02Z greeting came 21 min after 23:41Z ACROSS 373's restart (a restart
 forgets he was greeted; no brief while restarts are ours); 12 arrival:anon wakes, 0 submitted.
 Voice turns since 15:37Z: overheard 271, social 9, voice 7, presence 3. Briefs 374, 375 follow.
+AND (2026-11-06 05:30Z): 374 LANDED 060ce554 (LIGHT, 8 new tests) and THE BRAIN runs live tree 060ce554
+since the 2026-11-06 05:27:47Z restart (gate open, rc 0), child 1243468, MUSIC=1, second pass
+parakeet-tdt, first minute known lines only (two shutdown lines from the outgoing child: a
+uvicorn graceful-shutdown timeout and a CancelledError on a streaming response). WHY 2.47
+PASSED 3.57: the gate never compares value with cost; act_p = (value + banked pressure 1.36 -
+dampers) x (1 + gain), gain 0 with who null, = 3.83 against a floor of rung cost 3.0 + 0.573;
+the 1.36 was banked by 367's own cost refusals (`Moment.press`, 0.02/s, half-life 300 s), so
+the price bought the bid back about every 7 min. As built: one room-wide run; each want-less
+bid not taken up adds a step and holds the next (RUN_HOLD_COST 100) for 450 s, doubling,
+never under twice the last gap, cap 3600 s; one step decays per 2 h of quiet; reset by
+take-up, his addressed turn, or an `arrival:*` wake; a bid with something to say untouched;
+`cause.empty_bid_step` on the act row and `/health.social.last_bid_cause`,
+`/health.social.moment.empty_bid_run`. Replay of the evening: 22.8 to 2.5 want-less an hour.
+LIMITS: the run is in process memory (a restart forgets it); room-wide, not per person;
+epsilon exploration can override a refusal at most once per named person per day. Live at
+05:29Z: step 1, spacing 450 s. 375 is running.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -567,7 +583,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 374 (an empty bid not taken up makes the next dearer) -> 375 (what it wants to say gets its turn); the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 375 (what it wants to say gets its turn); the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -588,8 +604,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 374: a bid with nothing to say, not taken up, makes the next one dearer (the read: 41 of 44
-   delivered acts want-less, 9.1 an hour against 16.0; decision 141 asks for fewer).
+0. (374 landed.)
 1. 375: what it wants to say gets its turn (the read: `mind.say` asked 0; not asked because an
    item was due 793 times, with 9 items of which 7 superseded and 3 families held down).
 2. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.

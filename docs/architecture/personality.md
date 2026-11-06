@@ -329,6 +329,9 @@ not raised again that day, and its topic, however it is next worded and whicheve
 faculty words it, stays down for a day, then two, four, eight, up to fourteen; a
 topic he took up rests fourteen days unless new work re-opens it (368). An item written before topics
 existed is never raised: it is kept, marked superseded, and its text joins its topic (373).
+A bid with nothing to say that he does not take up makes the next such bid wait, seven
+minutes, then fifteen, thirty, an hour; his answer, his word to it, or an arrival clears
+the count, and a bid that carries something to say is never held (374).
 
 **3.5 The moment (L3).** On an opening the gate decides, deterministically:
 
