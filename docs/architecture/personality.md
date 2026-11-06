@@ -215,6 +215,13 @@ barely register. Prolonged looking for 5-10 seconds might strongly increase
 its rate"). The looks away that belong inside following are 226's, not yet
 built.
 
+An emotion never turns the head or the body (decisions 146, 147): yaw belongs to the
+gaze alone, and an emotion shows in roll, pitch, height and the antennas; the specs
+refuse a yaw pull at import (377, 379). In an open conversation the head stays on him:
+a glance aside waits while it is his turn, comes at most once a minute, keeps his face
+in the camera's frame, and always ends with a return to him; no activity or policy swap
+moves the head between turns (378).
+
 **3.2 Openness (the visible state).** One variable, rendered as a motion
 pattern the person can read without asking: *available* (exploring with
 check-ins), *engaged* (following, with glances away: a timed state inside the

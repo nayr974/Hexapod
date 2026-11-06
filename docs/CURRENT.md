@@ -252,6 +252,15 @@ frame and sends no person bearing older than 4 s while a face track has him; the
 release. LEFT: (a) if his focus decays to the silent band with the flag open the hold has no
 who and a stop reverts to Follow(None); (b) no rows for flag edges; (c) `his_turn_live`
 holds 25 s after his last turn, so asides in back-and-forth will be very rare.
+AND (2026-11-06 18:08Z): 379 LANDED fa9f78af (LIGHT, 12047 passed, 22 new tests) and THE PI runs BODY
+0.8.16 since about 18:1xZ (wheel built on gx10-1, hash matched, pip show 0.8.16, `/status`
+0.8.16, camera ok, relay pushing); the brain not restarted. Removed body-yaw pulls: sad
+-0.20, excited 0.15 at 2.5 Hz, curious 0.20, happy 0.30 at 0.9 Hz, affectionate's lean and
+sway, and focused's and angry's locks at 0 (at a 60 deg bearing the locks pulled the body
+OFF the tracker by 10.97 and 20.25 deg). `_refuse_yaw_pull` raises on body_yaw and head.yaw.
+Substitutes: excited head roll 0.15 at 2.5 Hz, happy roll 0.25 at 0.9 Hz, affectionate's
+roll sway 0.22 to 0.30. THE BUILD QUEUE IS EMPTY; what follows is the read and his word on
+how conversation now looks.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -654,7 +663,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 379 (an emotion never turns the body) -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -675,9 +684,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 379 (RUNNING, decision 147): an emotion never turns the body. The body-yaw read is
-   dropped; his word settles it.
-1. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
+0. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
+   deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
+   left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
    rows 3.4 agenda, 4.1 mull, 4.3 mind_relief and 4.4 still BUILT-OFF): want-less acts per
    hour with him present against 9.1 and the replay's 2.5, with `empty_bid_run` steps and
