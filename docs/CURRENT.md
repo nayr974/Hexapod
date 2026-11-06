@@ -636,7 +636,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
+0. FIRST, HIS REPORT (2026-11-06 15:02Z): "the robot still keeps looking away in active back and forth
+   conversation". A READ-ONLY read by gx10-2 of his most recent open conversations: for each
+   stretch the head left his face while the conversation flag was open, what moved it (the
+   gaze relay's target and its source, an idle or expressive motion, a lost face track, a
+   salience or sound target, the mind's own gesture), how long, and whether he or the robot
+   was speaking; counts per cause, the three longest quoted. The planning session briefs from it.
+1. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
    rows 3.4 agenda, 4.1 mull, 4.3 mind_relief and 4.4 still BUILT-OFF): want-less acts per
    hour with him present against 9.1 and the replay's 2.5, with `empty_bid_run` steps and
