@@ -235,7 +235,23 @@ As built: no emotion pulls head yaw (curious's 0.85 rad sway, thinking's 0.30 ra
 raise on `CH_HEAD_YAW`; curious sways head ROLL 0.35 rad at 0.2 Hz, thinking drifts roll 0.15
 rad at 0.1 Hz; pitch, roll and body-yaw pulls unchanged. The "no" shake had been centred on
 body-forward (mean 4.58 deg off); it now centres on the gaze target each tick. 15 old tests
-re-pinned as history. OWED: whether body-yaw pulls turn the face (queue 0b).
+re-pinned as history. The body-yaw question is settled by decision 147 (379).
+AND (2026-11-06 17:22Z): 378 LANDED e16fcf2c (LIGHT, 12025 passed, 11 new tests) and THE BRAIN runs live
+tree e16fcf2c since the 17:20:53Z restart (gate open, rc 0), child 2475700, MUSIC=1, second pass
+parakeet-tdt, first minute known lines only; the Pi stays at 0.8.15. Live at 17:22Z:
+`policy.last_error` None (the ImportError gone), asides 1, aside_returns 1. As built: the
+deferral imports `his_turn_live` from `social.moment` and FAILS CLOSED (`asides_defer_failed`);
+with the flag open an aside is at most one a minute (`OPEN_ASIDE_MIN_GAP_S` 60) and bounded to
+half the camera half-angle, 24.5 deg from `HEAD_CAMERA_HFOV_DEG`; EVERY dwell, open or not,
+ends with a slewed return to his last bearing; his speech cuts an aside short; `set_policy`
+and `moment._hold_head` treat the open flag as the hold (`hold_by_flag`); `take_readings` ORs
+the flag into conversation_open, so pauses start no activity; an activity stop reverts to
+Follow(conversant) or FOLLOW_ANY; LOOK converts a live head_camera bearing (4 s) to the body
+frame and sends no person bearing older than 4 s while a face track has him; the aside's
+`social.gaze_policy` row is written at the return; new `body.gaze_hold` row on arm and
+release. LEFT: (a) if his focus decays to the silent band with the flag open the hold has no
+who and a stop reverts to Follow(None); (b) no rows for flag edges; (c) `his_turn_live`
+holds 25 s after his last turn, so asides in back-and-forth will be very rare.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -638,7 +654,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 378 (in an open conversation the head stays on him) -> 379 (an emotion never turns the body) -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 379 (an emotion never turns the body) -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -659,9 +675,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 378 (RUNNING): in an open conversation the head stays on him (the read's causes: the
-   aside, its broken deferral, no return, explore in the pauses, LOOK's frame).
-0b. 379, after 378 (decision 147): an emotion never turns the body. The body-yaw read is
+0. 379 (RUNNING, decision 147): an emotion never turns the body. The body-yaw read is
    dropped; his word settles it.
 1. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
