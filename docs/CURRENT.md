@@ -181,6 +181,19 @@ take-up, his addressed turn, or an `arrival:*` wake; a bid with something to say
 LIMITS: the run is in process memory (a restart forgets it); room-wide, not per person;
 epsilon exploration can override a refusal at most once per named person per day. Live at
 05:29Z: step 1, spacing 450 s. 375 is running.
+AND (2026-11-06 06:12Z): 375 LANDED e7e3f020 (LIGHT, 11989 passed, 10 new cases) and THE BRAIN runs live
+tree e7e3f020 since the 2026-11-06 06:10:15Z restart (gate open, rc 0), child 1291015, MUSIC=1,
+second pass parakeet-tdt, first minute known lines only. WHAT THE 793 WERE: `SayTask.due_for`
+asked `agenda.due` at all five opening moments while the only raiser,
+`moment._agenda_candidates`, asks at attentive_episode or any; so items fit only for another
+moment, cooled wants and unworked topics refused deliberation though none could be raised
+(which 2 items, not known). As built: `agenda.due_refusal()` (superseded, expired, moment,
+absent, raised_today, family, cooled, unworked) shared with `due`; `RAISE_MOMENTS`;
+`raisable_now()`; `say.due_for` uses it; `/health.mind.say` gains `due_item` and
+`passed_over`. UNPROVEN LIVE: asleep at 06:11Z (asked 0); needs a waking tick with a known
+person. KNOWN SHUTDOWN LINES, no brief: the outgoing child's uvicorn graceful-shutdown
+timeout and a CancelledError in starlette `listen_for_disconnect` on a streaming response
+(2 of 2 restarts since 03:33Z; a stream open at the stop, harmless).
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -583,7 +596,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 375 (what it wants to say gets its turn); the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the 11-06 nightly read (about 10:53Z) -> 376 (a moment that can be raised); the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -604,9 +617,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. (374 landed.)
-1. 375: what it wants to say gets its turn (the read: `mind.say` asked 0; not asked because an
-   item was due 793 times, with 9 items of which 7 superseded and 3 families held down).
+0. the nightly of 2026-11-06 09:30Z, read at about 10:53Z (armed by gx10-2): 362's proof.
+1. 376, after it: an item is only ever set to a moment at which it can be raised (375's
+   finding: `mind.say`'s schema offers six moments, the raiser uses two).
 2. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
