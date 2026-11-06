@@ -151,6 +151,20 @@ built: `agenda.due` and `to_candidate` skip raw origins; `load` supersedes them 
 and `offer` refuse raw items; the writer-tuple pin refuses raw origins;
 `/health.mind.agenda.superseded` = 7 at 00:10:30Z (reverie 3, loom 4), items 9. One arm each
 in 355 and 367 now feeds a `topic` item; seven older fixtures moved off raw origins.
+AND (2026-11-06 04:58Z): THE EVENING READ is done (taken 2026-11-06 04:40:11Z, rows in efd08471, no
+restart). MOVED TO LIVE: 2.5 D1 and 3.2 (363: flag_only_sent 2531; Pi overhearing_entered 55);
+3.4 candidates (367: 44 delivered acts since 17:39:17Z, 41 want-less, 54 present-awake 5-min
+bins, 9.1 an hour against 16.0; last bid 04:07:41Z rung 2, who null, not taken up, cause
+curiosity loom-1a1ab277666 value 2.47 cost 3.57 empty_bid 0.573 opening activity_change; 0
+"what do you want" turns); 3.6 and 9 (15 echo_guard rows: literal 1, similar 1, none 13; ONE
+GAP, turn r9656c10f0e2e at 21:47:33Z with 1 call has no echo_guard row, not looked into); 4.3
+loom/reverie (369: topics live 27, worked 1, raisable 0, raised 0, rederived 7, joined 7).
+STILL BUILT-OFF, no evidence: 3.4 agenda and 4.1 mull (0 deliberation items, `mind.say` asked
+0; not_asked: item due 793, no known person 766, conversation open 96, asleep 18); 4.3
+mind_relief and 4.4 (goals created 0, 0 `mind.made`). 3.3: three arrival:Ryan wakes, each one
+presence turn; the 00:02Z greeting came 21 min after 23:41Z ACROSS 373's restart (a restart
+forgets he was greeted; no brief while restarts are ours); 12 arrival:anon wakes, 0 submitted.
+Voice turns since 15:37Z: overheard 271, social 9, voice 7, presence 3. Briefs 374, 375 follow.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -553,7 +567,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the evening read (04:40Z) and its row moves; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 374 (an empty bid not taken up makes the next dearer) -> 375 (what it wants to say gets its turn); the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -574,21 +588,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. (373 landed; figures of the dry run kept until the full read replaces them)
-   DRY-RUN FIGURES (2026-11-05 23:09Z, partial): topics live 27, worked 1, raisable 0; 27 delivered acts
-   since 17:39Z, 24 want-less, about 9.9 an hour with him present against 16.0;
-   `last_bid_cause` names its curiosity; 0 goals, 0 `mind.made`; `agenda.cooled` 6.
-1. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
-2. THE EVENING READ of 2026-11-05 (ARMED by gx10-2 for 04:40Z; ALSO READ, for today's work:
-   `/health.mind.topics` worked, raisable, raised and rederived (369), families held down
-   (368), want-less acts per hour with him present against 16.0 and any `last_bid_cause`
-   after a "what do you want" (367), any enrichment goal created, stepped or completed and
-   its plan quoted (370, 372); 17:00 to 22:00 Vancouver, or Ryan's word; read-only, the
-   ledger as the source), its justification the seven BUILT-OFF rows: the first `mind.say` ask
-   and item (364; rows 3.4, 4.1); a tool turn since 15:37Z with the answer said once (360, 366;
-   rows 9, 3.6); `eyes.conversation` edges and `overhearing_entered` on the Pi since 13:12Z
-   (361, 363; rows 2.5, 3.2); an arrival greeted once (357; row 3.3). One commit of row moves,
-   no restart; rows with no live evidence stay BUILT-OFF and are named.
+0. 374: a bid with nothing to say, not taken up, makes the next one dearer (the read: 41 of 44
+   delivered acts want-less, 9.1 an hour against 16.0; decision 141 asks for fewer).
+1. 375: what it wants to say gets its turn (the read: `mind.say` asked 0; not asked because an
+   item was due 793 times, with 9 items of which 7 superseded and 3 families held down).
+2. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
