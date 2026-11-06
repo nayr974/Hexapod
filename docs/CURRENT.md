@@ -638,7 +638,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 378 (in an open conversation the head stays on him) -> the body-yaw read -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 378 (in an open conversation the head stays on him) -> 379 (an emotion never turns the body) -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -661,12 +661,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 0. 378 (RUNNING): in an open conversation the head stays on him (the read's causes: the
    aside, its broken deferral, no return, explore in the pauses, LOOK's frame).
-0b. AFTER 378, a read on the robot, read-only (377's finding): does an emotion's BODY-YAW pull
-   turn the face off the target? The integrator does not counter-rotate
-   (`body/motion/integrator.py:155-200`; `manager.py:652` models camera = body_yaw + head_yaw)
-   while results 39 (759-769) reads the SDK head pose as world frame; the Pi's pose and the
-   face's bearing in frame during a body-yaw pull settle it. If it turns the face, decision
-   146 applies and a brief follows.
+0b. 379, after 378 (decision 147): an emotion never turns the body. The body-yaw read is
+   dropped; his word settles it.
 1. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
    rows 3.4 agenda, 4.1 mull, 4.3 mind_relief and 4.4 still BUILT-OFF): want-less acts per

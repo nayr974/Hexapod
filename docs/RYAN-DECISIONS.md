@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 147. An emotion never turns the body (his own session, 2026-11-06 17:15Z)
+
+**What.** After 377 (no emotion turns the head) the planning session told him some emotions still turn the body and that whether the face then holds its target was unsettled. **His words:** "emotions should not turn the body" **Effect:** brief 379: every emotion pull on body yaw is removed and refused at construction; the read of whether a body turn moves the face is dropped.
+
 ### 146. An emotion never turns the head off what it looks at (his own session, 2026-11-06 15:19Z)
 
 **What.** He reported "the robot still keeps looking away in active back and forth conversation" and asked whether the emotion animations turn the head; the specs do (curious sweeps head yaw 0.85 rad each way, thinking holds it 0.30 rad off-axis). **His words:** "the animations shouldn't turn the head in my opinion, routations or up and down drops are font, but the face should always face the object being looked at" ("font" read as "fine"). **Effect:** brief 377: no emotion contributes to head yaw; rolls, tilts and up-and-down drops stay; the face stays on the gaze target. The read-only read of the other causes of looking away stands.
