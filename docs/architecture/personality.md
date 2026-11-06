@@ -327,7 +327,8 @@ due for them, the mind asks itself what, if anything, it wants to say to them, a
 writes nothing or one item; it only writes (364). An item raised and not taken up is
 not raised again that day, and its topic, however it is next worded and whichever
 faculty words it, stays down for a day, then two, four, eight, up to fourteen; a
-topic he took up rests fourteen days unless new work re-opens it (368).
+topic he took up rests fourteen days unless new work re-opens it (368). An item written before topics
+existed is never raised: it is kept, marked superseded, and its text joins its topic (373).
 
 **3.5 The moment (L3).** On an opening the gate decides, deterministically:
 

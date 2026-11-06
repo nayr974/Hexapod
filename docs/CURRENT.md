@@ -140,6 +140,17 @@ nothing is UNREACHABLE and advances nothing; web text is fenced under READ_GUARD
 source, the topic's known details are fenced too, the Self block carries only the conclusion
 and the source URL. UNPROVEN LIVE: whether the model marks a sensible reading step and what
 the live reading returns. THE BUILD QUEUE IS EMPTY; what follows is reads.
+AND (2026-11-06 00:11Z): 373 LANDED 1bbfd2b1 (LIGHT, 11971 passed, 9 new or extended arms) and THE BRAIN
+runs live tree 1bbfd2b1 since the 2026-11-06 00:00:07Z restart (gate OPEN, rc 0), child 567508,
+MUSIC=1, second pass parakeet, first minute W3 E1 all known. CAUSE (a), leftovers: the three
+reverie items were created 2026-11-04 12:11 to 13:31Z (ledger 4523159, 4523378, 4523758) on a
+48 h shelf and stayed in `state.mind.agenda`, with four pre-369 loom items; no loom, reverie
+or inner_life `agenda.created` row exists after 18:47:55Z and no writer path builds one. As
+built: `agenda.due` and `to_candidate` skip raw origins; `load` supersedes them on first touch
+(one `agenda.superseded` row each, text joined to its topic as work or rederived); `collect`
+and `offer` refuse raw items; the writer-tuple pin refuses raw origins;
+`/health.mind.agenda.superseded` = 7 at 00:10:30Z (reverie 3, loom 4), items 9. One arm each
+in 355 and 367 now feeds a `topic` item; seven older fixtures moved off raw origins.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -542,7 +553,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 373 (no raw item is spent) -> the evening read (04:40Z) and its row moves; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the evening read (04:40Z) and its row moves; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -563,10 +574,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 373, ahead of the reads: no raw item is spent, whenever it was written (gx10-2's dry run
-   at 23:1xZ: three `agenda.raised` of origin reverie at 21:31Z, 21:47Z, 21:57Z, after 369;
-   either pre-369 items persisting in state or a reverie path still writing; the worker
-   settles which, and raw-origin items are never due, kept and marked superseded).
+0. (373 landed; figures of the dry run kept until the full read replaces them)
    DRY-RUN FIGURES (2026-11-05 23:09Z, partial): topics live 27, worked 1, raisable 0; 27 delivered acts
    since 17:39Z, 24 want-less, about 9.9 an hour with him present against 16.0;
    `last_bid_cause` names its curiosity; 0 goals, 0 `mind.made`; `agenda.cooled` 6.
