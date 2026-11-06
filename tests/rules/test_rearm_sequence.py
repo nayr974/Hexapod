@@ -46,8 +46,8 @@ import pytest
 from body.motion.bus import ForceBus
 from body.motion.channels import (
     CH_ANT_LEFT,
-    CH_BODY_YAW,
     CH_HEAD_PITCH,
+    CH_HEAD_ROLL,
     CH_HEAD_YAW,
     FACING_CHANNELS,
     N_CHANNELS,
@@ -855,7 +855,11 @@ def test_STAGE_2_WHEN_THE_FLAG_IS_PASSED_THE_REAL_BODY_GIVES_UP_THE_HEAD(
     #: **AND NOT A BLANKET FLATTENING**: the act must still read as the act.
     #: `curious`'s own non-facing pulls are the control, so a body that had
     #: dropped everything would fail here rather than pass the two above.
-    for channel in (CH_BODY_YAW, CH_ANT_LEFT):
+    #: HISTORY: until brief 379 (decision 147, body 0.8.16) the control was
+    #: CH_BODY_YAW, curious's 0.20 rad body lean. No emotion pulls body_yaw
+    #: now, so the control is its head ROLL (the held cock and the sway that
+    #: replaced its yaw in 377), which is not a facing channel either.
+    for channel in (CH_HEAD_ROLL, CH_ANT_LEFT):
         _, weight = bus.weighted_target(channel)
         assert weight > 0.0, (
             f"channel {channel} lost its pull too: `facing: false` has become "

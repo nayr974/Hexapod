@@ -298,6 +298,10 @@ def test_the_no_shakes_commanded_yaw_averages_to_the_target() -> None:
 # The version, in its four places
 # ---------------------------------------------------------------------
 
+#: HISTORY (brief 379, body 0.8.16): 377 shipped as 0.8.15 and this test
+#: pinned that version in the four places. The four places now move with
+#: `test_emotion_never_turns_the_body.py`; this test keeps them agreeing with
+#: each other and keeps 0.8.15's entry in the version history.
 BODY_VERSION = "0.8.15"
 
 
@@ -316,5 +320,5 @@ def test_the_body_version_agrees_in_its_four_places() -> None:
         "tests/test_import_smoke.py": re.search(
             r'"body": "([^"]+)"', smoke).group(1),
     }
-    assert set(found.values()) == {BODY_VERSION}, found
+    assert len(set(found.values())) == 1, found
     assert body.__doc__ and f"{BODY_VERSION} (task 377" in body.__doc__

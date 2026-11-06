@@ -41,8 +41,20 @@ Reference for the rule types (see `emotion.py` for full docstrings):
       StaticPull, OscillatingPull and Gravity raise ValueError on head.yaw
       at construction, so this module will not import with one. Ryan: "the
       face should always face the object being looked at". An emotion's
-      look goes on roll, pitch, the antennas or the body; a Modulation of
-      yaw's dynamics is not a pull and is allowed.
+      look goes on roll, pitch or the antennas; a Modulation of yaw's
+      dynamics is not a pull and is allowed.
+
+  NOR CH_BODY_YAW (decision 147, brief 379, body 0.8.16). The same three
+      pull types raise on body_yaw, so no emotion leans, wiggles or LOCKS
+      the body: body yaw is the gaze's and the tracker's alone. Ryan:
+      "emotions should not turn the body". The integrator does not
+      counter-rotate the head for a body turn, so a body turn takes the
+      face off its target too. Removed: sad's -0.20 turn-away, excited's
+      0.15 rad / 2.5 Hz wiggle, curious's 0.20 rad / 0.2 Hz lean, happy's
+      0.30 rad / 0.9 Hz wiggle, affectionate's 0.15 lean and 0.18 rad sway,
+      and the centre locks of focused (w0.8) and angry (w1.0), which held
+      nothing still (the only other body-yaw voices are the gaze's and the
+      sound-look's) and pulled the body off the tracker by up to 20 deg.
 
 Channel constants (CH_*) are imported below. Soft limits for reference,
 READ OUT OF `channels.build_default_channels()` RATHER THAN COPIED:
@@ -76,7 +88,6 @@ import math
 from .channels import (
     CH_ANT_LEFT,
     CH_ANT_RIGHT,
-    CH_BODY_YAW,
     CH_HEAD_PITCH,
     CH_HEAD_ROLL,
     CH_HEAD_TX,
@@ -123,7 +134,8 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             StaticPull(CH_HEAD_PITCH,  0.32, 0.8, lifetime_s=3.0),
             StaticPull(CH_HEAD_TZ,    -0.012, 0.7, lifetime_s=3.0),
             StaticPull(CH_HEAD_ROLL,  -0.10, 0.3, lifetime_s=3.0),
-            StaticPull(CH_BODY_YAW,   -0.20, 0.3, lifetime_s=3.0),
+            # BRIEF 379: the -0.20 rad body turn-away (w0.3, 3 s) is GONE;
+            # the droop, the slump and the roll above still carry sad.
         ],
         # Gravity provides the constant force bias. ±10 keeps the
         # antennas deep without slamming the soft limit. The ±3.0
@@ -140,7 +152,7 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
     "excited": EmotionSpec(
         name="excited",
         # Long enough for the bouncy oscillations (antennas at 3 Hz,
-        # head-tz at 2 Hz, body-yaw at 2.5 Hz) to actually register as
+        # head-tz at 2 Hz, head-roll at 2.5 Hz) to actually register as
         # rhythmic excitement rather than a single twitch. We tried 4 s
         # but it cut the bounce short — the cartoon-snap character
         # needs duration to read.
@@ -167,9 +179,11 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             # frequency. Reads as "perky".
             OscillatingPull(CH_HEAD_TZ, amplitude=0.025, freq_hz=2.0, weight=0.7,
                             shape="abs_sin"),
-            # Body wiggle — whole-body engagement, slightly off the
-            # antenna frequency so the motions don't beat in sync.
-            OscillatingPull(CH_BODY_YAW, amplitude=0.15, freq_hz=2.5, weight=0.4),
+            # Wiggle, slightly off the antenna frequency so the motions
+            # don't beat in sync. BRIEF 379: it was a BODY-yaw wiggle
+            # (0.15 rad, 2.5 Hz, w0.4); it is now the same 2.5 Hz on head
+            # ROLL, a side-to-side jiggle with the face kept on its target.
+            OscillatingPull(CH_HEAD_ROLL, amplitude=0.15, freq_hz=2.5, weight=0.4),
         ],
     ),
 
@@ -263,8 +277,9 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             StaticPull(CH_HEAD_PITCH, -0.22, 0.4),    # chin-up alert (-pitch = up)
             StaticPull(CH_HEAD_ROLL,   0.15, 0.4),    # head cocks to one side
         ],
-        # Head sway + matched body lean — "I'm looking around at this
-        # thing" with the whole body, not just the head.
+        # Head sway — "I'm looking around at this thing". BRIEF 379: the
+        # matched 0.20 rad / 0.2 Hz BODY lean is GONE (an emotion never
+        # turns the body); the head-roll sway below carries the look alone.
         # BRIEF 377: the sway was head YAW, 0.85 rad each way at weight
         # 0.8, which took the face 55 deg off the person it was looking
         # at. It is now a head-ROLL sway at the same 0.2 Hz, in phase with
@@ -273,7 +288,6 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         # held 0.15 cock about +-0.2 rad, inside roll's +-0.6 soft limit.
         oscillating_pulls=[
             OscillatingPull(CH_HEAD_ROLL, amplitude=0.35, freq_hz=0.2, weight=0.6),
-            OscillatingPull(CH_BODY_YAW, amplitude=0.20, freq_hz=0.2, weight=0.3),
         ],
     ),
 
@@ -333,9 +347,11 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             # flap.
             OscillatingPull(CH_ANT_LEFT,   amplitude= 1.0, freq_hz=1.2, weight=0.8),
             OscillatingPull(CH_ANT_RIGHT,  amplitude=-1.0, freq_hz=1.2, weight=0.8),
-            # Body wiggle — slower than the antennas, lower amplitude,
-            # so the body looks playful rather than frantic.
-            OscillatingPull(CH_BODY_YAW,   amplitude= 0.30, freq_hz=0.9, weight=0.4),
+            # Wiggle — slower than the antennas, lower amplitude, so it
+            # looks playful rather than frantic. BRIEF 379: it was a BODY-
+            # yaw wiggle (0.30 rad, 0.9 Hz, w0.4); it is now a 0.9 Hz head
+            # ROLL wiggle, 0.25 rad at w0.4, inside roll's +-0.6 limit.
+            OscillatingPull(CH_HEAD_ROLL,  amplitude= 0.25, freq_hz=0.9, weight=0.4),
         ],
     ),
 
@@ -347,8 +363,8 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         # metronome (intensity 0.8 → prune takes ~5.7 half-lives);
         # affection reads better as a short gesture than a held state.
         half_life_s=2.0,
-        # v3 silhouette: chin-up + symmetric antennas forward + soft
-        # body lean. Deliberately NO held head_roll — the v2 roll=0.28
+        # v3 silhouette: chin-up + symmetric antennas forward (BRIEF 379:
+        # the soft 0.15 rad BODY lean is gone). Deliberately NO held head_roll — the v2 roll=0.28
         # held tilt read as "thinking" (which also holds a tilt). The
         # affection cue here is *gentle swaying* (see oscillations
         # below), not a static tilt.
@@ -356,17 +372,16 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             StaticPull(CH_HEAD_PITCH, -0.25, 0.7),   # clear chin-up (-pitch = up)
             StaticPull(CH_ANT_LEFT,   0.65, 0.6),    # ears forward (symmetric)
             StaticPull(CH_ANT_RIGHT, -0.65, 0.6),
-            StaticPull(CH_BODY_YAW,   0.15, 0.3),    # subtle lean toward partner
         ],
         # The signature of affection on this body: SLOW, COUPLED
-        # SWAYING. Head rocks side-to-side, body follows in phase, tz
-        # breathes, pitch gently rises and falls. Period ~5s (0.2 Hz)
-        # — much slower than confused (1Hz) or excited (3Hz). The
-        # coupling between roll + body_yaw makes it look like nuzzling,
-        # not surveying the room.
+        # SWAYING. Head rocks side-to-side, tz breathes, pitch gently
+        # rises and falls. Period ~5s (0.2 Hz) — much slower than
+        # confused (1Hz) or excited (3Hz). BRIEF 379: the body used to
+        # follow the roll in phase (0.18 rad body-yaw sway, w0.3); that
+        # sway is folded into the roll, 0.22 -> 0.30 rad, so the nuzzle
+        # rocks wider while the face stays on its partner.
         oscillating_pulls=[
-            OscillatingPull(CH_HEAD_ROLL,  amplitude=0.22, freq_hz=0.2, weight=0.5),
-            OscillatingPull(CH_BODY_YAW,   amplitude=0.18, freq_hz=0.2, weight=0.3),
+            OscillatingPull(CH_HEAD_ROLL,  amplitude=0.30, freq_hz=0.2, weight=0.5),
             OscillatingPull(CH_HEAD_PITCH, amplitude=0.06, freq_hz=0.2, weight=0.3),
             OscillatingPull(CH_HEAD_TZ,    amplitude=0.020, freq_hz=0.3, weight=0.4),
         ],
@@ -414,11 +429,10 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         # v4: focused is "RIGID, CHIN HELD HIGH". The cartoon-readable
         # cue is the SUDDEN STILLNESS paired with an alert head-up
         # posture — antennas snap from breathing-sway to perfectly
-        # centered, the head lifts and locks chin-high, body doesn't
-        # drift. Stiffness UP for snappy lock-in; damping UP hard to
+        # centered, the head lifts and locks chin-high. Stiffness UP for snappy lock-in; damping UP hard to
         # kill every oscillation that would otherwise show through.
         global_modulation=GlobalModulation(stiffness=0.6, damping=1.0),
-        # Roll / antenna / body channels pinned to 0 with weights high
+        # Roll / antenna channels pinned to 0 with weights high
         # enough to swamp BreathingVoice (weight 0.08) and any small
         # voice contributions. head_pitch + head_tz instead hold an
         # alert lift: head raised about as high as those channels
@@ -444,7 +458,10 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             StaticPull(CH_HEAD_TZ,     0.030, 1.0, lifetime_s=3.0),   # head lifted up
             StaticPull(CH_ANT_LEFT,    0.0, 1.5, lifetime_s=3.0),     # antennas centered
             StaticPull(CH_ANT_RIGHT,   0.0, 1.5, lifetime_s=3.0),
-            StaticPull(CH_BODY_YAW,    0.0, 0.8, lifetime_s=3.0),     # body locked center
+            # BRIEF 379: the body-yaw lock at 0 (w0.8, 3 s) is GONE. No
+            # other voice but the gaze's and the sound-look's pulls body
+            # yaw, so it held nothing still; it pulled the body 11 deg off
+            # the tracker's target at a 60 deg bearing.
         ],
     ),
 
@@ -467,14 +484,14 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         #     your face" lean. Within the ±0.04 m head_tx soft limit.
         #   - shoulders-up tz lift (head pops UP into the brace)
         #   - antennas pinned back HARD at ±1.2 weight 1.0
-        #   - body locked center, weight 1.0 — no drift at all
+        #   - BRIEF 379: the body-yaw lock at 0 (w1.0) is GONE; it held
+        #     nothing still and pulled the body 20 deg off the tracker
         static_pulls=[
             StaticPull(CH_HEAD_PITCH,  0.20, 1.0),    # 12° forward glare
             StaticPull(CH_HEAD_TX,     0.020, 0.5),   # forward lean
             StaticPull(CH_HEAD_TZ,    -0.015, 0.7),   # shoulders up
             StaticPull(CH_ANT_LEFT,   -1.2, 1.0),     # pinned back hard
             StaticPull(CH_ANT_RIGHT,   1.2, 1.0),
-            StaticPull(CH_BODY_YAW,    0.0, 1.0),     # locked
         ],
         # Bigger, faster tremor + bigger huff bob:
         #   - BRIEF 377: the yaw tremor (amp 0.15, 6 Hz, weight 0.7) is

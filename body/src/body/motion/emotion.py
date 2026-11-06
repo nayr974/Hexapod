@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Optional, TYPE_CHECKING
 
-from .channels import CH_HEAD_YAW
+from .channels import CH_BODY_YAW, CH_HEAD_YAW
 
 if TYPE_CHECKING:
     from .bus import ForceBus
@@ -71,15 +71,32 @@ def _emotion_specs():
 # reshapes the dynamics the tracker runs through and never moves the target,
 # so it is allowed. Gestures (`ConfusedShakeVoice`) are voices, not specs, and
 # are centred on the gaze target instead.
+#
+# BRIEF 379, DECISION 147 (body 0.8.16). NOR THE BODY. Ryan, 2026-11-06:
+# "emotions should not turn the body". 377 found the integrator does not
+# counter-rotate the head for body yaw, and the camera's azimuth is
+# `body_yaw + head_yaw` (`manager.py`'s camera pose), so a body turn is a face
+# turn. The same three pull types refuse `body_yaw` too, the centre LOCKS
+# included (focused's and angry's `StaticPull(CH_BODY_YAW, 0.0, ...)`): the
+# only other voices on body yaw are the gaze's and the sound-look's, so a lock
+# at 0 kept nothing still and pulled the body off the tracker by up to 20 deg.
+# A body-yaw `Modulation` is not a pull and is allowed.
 # ---------------------------------------------------------------------
 
 
-def _refuse_head_yaw(rule: object, channel: int) -> None:
+def _refuse_yaw_pull(rule: object, channel: int) -> None:
     if channel == CH_HEAD_YAW:
         raise ValueError(
             f"{type(rule).__name__} on head.yaw: an emotion never turns the "
             "head off what it looks at (decision 146, brief 377); carry the "
-            "look on roll, pitch, the antennas or the body instead"
+            "look on roll, pitch or the antennas instead"
+        )
+    if channel == CH_BODY_YAW:
+        raise ValueError(
+            f"{type(rule).__name__} on body_yaw: an emotion never turns the "
+            "body (decision 147, brief 379); body yaw is the gaze's and the "
+            "tracker's alone, so carry the motion on roll, pitch, the head's "
+            "height or the antennas instead"
         )
 
 
@@ -139,7 +156,7 @@ class StaticPull:
     lifetime_s: Optional[float] = None
 
     def __post_init__(self) -> None:
-        _refuse_head_yaw(self, self.channel)
+        _refuse_yaw_pull(self, self.channel)
 
 
 @dataclass(frozen=True)
@@ -173,7 +190,7 @@ class OscillatingPull:
     lifetime_s: Optional[float] = None
 
     def __post_init__(self) -> None:
-        _refuse_head_yaw(self, self.channel)
+        _refuse_yaw_pull(self, self.channel)
 
 
 @dataclass(frozen=True)
@@ -188,7 +205,7 @@ class Gravity:
     lifetime_s: Optional[float] = None
 
     def __post_init__(self) -> None:
-        _refuse_head_yaw(self, self.channel)
+        _refuse_yaw_pull(self, self.channel)
 
 
 @dataclass

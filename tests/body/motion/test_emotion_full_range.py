@@ -333,7 +333,10 @@ def test_the_non_facing_channels_were_never_the_question() -> None:
     _, body_w = bus.weighted_target(CH_BODY_YAW)
     # 0.4 the held cock + 0.6 the roll sway that replaced the yaw (377).
     assert roll_w == pytest.approx(0.4 + 0.6)
-    assert body_w == pytest.approx(0.3)
+    # HISTORY: until brief 379 (decision 147, body 0.8.16) curious leaned the
+    # body, 0.20 rad at 0.2 Hz, weight 0.3, and this read 0.3. No emotion
+    # pulls body_yaw now, so curious puts no weight on it at all.
+    assert body_w == pytest.approx(0.0)
 
 
 # ---------------------------------------------------------------------

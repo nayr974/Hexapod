@@ -2,6 +2,19 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.16 (task 379, 2026-11-06) -- AN EMOTION NEVER TURNS THE BODY.
+
+  Ryan, decision 147: "emotions should not turn the body". The integrator
+  does not counter-rotate the head for body yaw, so a body turn takes the face
+  off its target. `StaticPull`, `OscillatingPull` and `Gravity` now raise on
+  `body_yaw` beside `head.yaw`. Removed: sad's -0.20 turn-away, excited's
+  2.5 Hz and happy's 0.9 Hz body wiggles, curious's 0.2 Hz lean,
+  affectionate's lean and sway, and the centre locks of focused and angry,
+  which held nothing still and pulled the body off the tracker by up to
+  20 deg. Excited and happy wiggle head ROLL at their old frequencies;
+  affectionate's roll sway widens 0.22 -> 0.30 rad. Body yaw is the gaze's
+  and the tracker's alone.
+
 0.8.15 (task 377, 2026-11-06) -- AN EMOTION NEVER TURNS THE HEAD OFF WHAT IT LOOKS AT.
 
   Ryan, decision 146: "the animations shouldn't turn the head in my opinion,
@@ -216,4 +229,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.15"
+__version__ = "0.8.16"
