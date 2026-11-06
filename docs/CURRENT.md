@@ -615,7 +615,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the evening read of 11-06 (11-07 04:40Z, or his report); then briefs from it; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 377 (an emotion never turns the head) -> the looking-away read -> the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -636,7 +636,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. FIRST, HIS REPORT (2026-11-06 15:02Z): "the robot still keeps looking away in active back and forth
+0. 377 (decision 146): an emotion never turns the head off what it looks at.
+   THEN the read below, less its emotion part, which his word settled:
+0b. HIS REPORT (2026-11-06 15:02Z): "the robot still keeps looking away in active back and forth
    conversation". A READ-ONLY read by gx10-2 of his most recent open conversations: for each
    stretch the head left his face while the conversation flag was open, what moved it (the
    gaze relay's target and its source, an idle or expressive motion, a lost face track, a

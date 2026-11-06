@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 146. An emotion never turns the head off what it looks at (his own session, 2026-11-06 15:19Z)
+
+**What.** He reported "the robot still keeps looking away in active back and forth conversation" and asked whether the emotion animations turn the head; the specs do (curious sweeps head yaw 0.85 rad each way, thinking holds it 0.30 rad off-axis). **His words:** "the animations shouldn't turn the head in my opinion, routations or up and down drops are font, but the face should always face the object being looked at" ("font" read as "fine"). **Effect:** brief 377: no emotion contributes to head yaw; rolls, tilts and up-and-down drops stay; the face stays on the gaze target. The read-only read of the other causes of looking away stands.
+
 ### 145. The engine may restart at any time; the clock does not fall back; the soul file is his (his own session, 2026-11-05 19:29Z)
 
 **What.** Three items were open on him: when an engine restart suits him (to bound the engine's log and write 365's record), whether his wall clock fell back on 2026-11-01, and the one specific line in his soul file. **His words:** "The engine can restart at any point in time. The clock does not fall back, BC is not on a new static PCT timezone. I'll cut the soul file, you can drop that." **Effect:** brief 371, one engine recreate through `live_plan.py` with log limits, no further word needed; the boxes' tzdata (America/Vancouver at -07:00 through November, no fall-back) is RIGHT and the clock question is closed, British Columbia keeping one offset year round; the soul file is his to edit and is dropped from the planning session's list.
