@@ -342,18 +342,18 @@ def test_AGENDA_ITEMS_YIELDS_ONE_PER_DEVIATION_AND_ONE_PER_SURPRISE(store):
     assert {i.target for i in items} == {None}, "expectation is untargeted"
 
     by_moment = {i.best_moment: i for i in items}
-    #: `presence_unexpected`: somebody is here at an hour nobody usually is,
-    #: and `arrival` is the opening that exists because they came in.
-    assert agenda.MOMENT_ARRIVAL in by_moment
+    #: `presence_unexpected`: somebody is here at an hour nobody usually is.
+    #: BRIEF 376: `any`, not `arrival` -- no raiser asks the agenda at one.
+    assert agenda.MOMENT_ANY in by_moment
     assert "here, and usually not at this hour" in by_moment[
-        agenda.MOMENT_ARRIVAL].subject
+        agenda.MOMENT_ANY].subject
     #: A surprise is the robot's own forecast being wrong, which needs somebody
     #: attending -- loom's reason for the same choice.
     assert agenda.MOMENT_ATTENTIVE in by_moment
     assert "music_start" in by_moment[agenda.MOMENT_ATTENTIVE].subject
 
 
-def test_AN_ABSENCE_DEVIATION_SUITS_ANY_OPENING_AND_A_MUSIC_ONE_AN_ACTIVITY_CHANGE():
+def test_EVERY_DEVIATION_SUITS_ANY_OPENING_UNTIL_A_RAISER_ASKS_AT_ITS_OWN():
     """The moment per kind, over rhythm's four kinds and nothing else.
 
     `absence_unexpected` is "usually here by now": there is nobody in the room
@@ -364,13 +364,16 @@ def test_AN_ABSENCE_DEVIATION_SUITS_ANY_OPENING_AND_A_MUSIC_ONE_AN_ACTIVITY_CHAN
     **THE FOUR KINDS COME FROM `rhythm.MINT_QUESTIONS`**, which is rhythm's own
     enumeration of what `compare` emits -- never typed here, so a fifth kind
     reaches this table the day it reaches the comparator.
+
+    BRIEF 376: `arrival` and `activity_change` are openings no raiser asks the
+    agenda at, so `presence_unexpected` and the two music kinds are `any`.
     """
     assert set(expectation.MOMENT_BY_KIND) == set(rhythm.MINT_QUESTIONS)
     assert expectation.MOMENT_BY_KIND["absence_unexpected"] == agenda.MOMENT_ANY
-    assert expectation.MOMENT_BY_KIND["presence_unexpected"] == agenda.MOMENT_ARRIVAL
-    assert expectation.MOMENT_BY_KIND["music_absent"] == agenda.MOMENT_ACTIVITY_CHANGE
-    assert expectation.MOMENT_BY_KIND["music_unusual"] == agenda.MOMENT_ACTIVITY_CHANGE
-    assert set(expectation.MOMENT_BY_KIND.values()) <= set(agenda.MOMENTS)
+    assert expectation.MOMENT_BY_KIND["presence_unexpected"] == agenda.MOMENT_ANY
+    assert expectation.MOMENT_BY_KIND["music_absent"] == agenda.MOMENT_ANY
+    assert expectation.MOMENT_BY_KIND["music_unusual"] == agenda.MOMENT_ANY
+    assert set(expectation.MOMENT_BY_KIND.values()) <= set(agenda.RAISE_MOMENTS)
     #: A kind this table has never heard of is not a crash and not a guess.
     assert expectation.moment_for("a_kind_from_a_later_task") == agenda.MOMENT_ANY
 

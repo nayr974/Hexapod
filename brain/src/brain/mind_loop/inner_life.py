@@ -326,12 +326,13 @@ def _moments() -> str:
     all, which is the half of decision 71 Ryan named last ("ideas for future
     conversation"). Found by the test that asserted every grammar line lands.
 
-    Read from `mind.agenda.MOMENTS` and never typed, so a sixth moment reaches
-    the prompt the day it reaches the enum.
+    Read from `mind.agenda.RAISE_MOMENTS` and never typed (BRIEF 376: the
+    moments a raiser asks at, which is all an item may be set to), so a moment
+    a new raiser asks at reaches the prompt the day it reaches the tuple.
     """
-    from mind.agenda import MOMENTS
+    from mind.agenda import RAISE_MOMENTS
 
-    return ", ".join(MOMENTS)
+    return ", ".join(RAISE_MOMENTS)
 
 
 def expectation_lines(readings: Readings | None) -> str:
@@ -1256,11 +1257,13 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
 
     **THE VOCABULARIES ARE CHECKED HERE, WHERE THEY LIVE.** `deliver` parses
     the SHAPE of a line; a mood tag is `mind.mood.EMOTION_TAGS` and an agenda
-    moment is `mind.agenda.MOMENTS`, so those are imported and asked. A parser
+    moment is `mind.agenda.RAISE_MOMENTS`, so those are imported and asked. A parser
     carrying a copy of either would be two spellings of one list, which is how
     `pcm_sec` happened.
     """
-    from mind.agenda import MOMENT_ANY, MOMENTS
+    #: BRIEF 376: an IDEA's moment is checked against the moments a raiser
+    #: asks at; one the model names that no raiser asks at defaults to `any`.
+    from mind.agenda import MOMENT_ANY, RAISE_MOMENTS
     from mind.mood import EMOTION_TAGS
 
     counts: dict[str, int] = {k: 0 for k in deliver.INNER_LIFE_KINDS}
@@ -1369,7 +1372,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             #: clock, and the cost of the pass that produces ideas is priced
             #: by the gate. The drop reason `idea_budget_spent` leaves with it.
             moment = str(effect.get("best_moment") or "")
-            if moment not in MOMENTS:
+            if moment not in RAISE_MOMENTS:
                 #: THE DEFAULT IS `MOMENT_ANY`, WHICH IS THE AGENDA'S OWN
                 #: DEFAULT and not a sixth name invented here (`Item.
                 #: best_moment` is `MOMENT_ANY` at agenda.py:166). The brief
@@ -1383,7 +1386,7 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
                 #: vocabulary is NOT widened by this: a new moment name is the
                 #: architecture's to add.
                 log.info("inner_life: IDEA moment %r is not one of %s; keeping it "
-                         "under %s", moment, MOMENTS, MOMENT_ANY)
+                         "under %s", moment, RAISE_MOMENTS, MOMENT_ANY)
                 moment = MOMENT_ANY
                 #: COUNTED AS ITS OWN OUTCOME, beside `IDEA` and not inside
                 #: `drops`. It is a KEPT idea, so counting it as a drop would

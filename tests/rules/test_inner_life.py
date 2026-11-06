@@ -389,11 +389,15 @@ def test_THE_FRAME_SHOWS_THE_MODEL_THE_MOMENTS_IT_MUST_CHOOSE_FROM():
     exactly the half of decision 71 Ryan named last. The frame reads the
     agenda's own tuple, so a sixth moment reaches the prompt the day it
     reaches the enum.
-    """
-    from mind.agenda import MOMENTS
 
-    for moment in MOMENTS:
+    BRIEF 376: the tuple is `RAISE_MOMENTS`, the moments a raiser asks at, and
+    the frame's moment line names no other.
+    """
+    from mind.agenda import RAISE_MOMENTS
+
+    for moment in RAISE_MOMENTS:
         assert moment in il.FRAME, moment
+    assert il._moments() == ", ".join(RAISE_MOMENTS)
 
 
 def test_A_FEEL_WITH_A_TAG_THE_MOOD_ENGINE_DOES_NOT_HAVE_IS_DROPPED(store):
@@ -417,7 +421,9 @@ def test_A_FEEL_WITH_A_TAG_THE_MOOD_ENGINE_DOES_NOT_HAVE_IS_DROPPED(store):
 #: forms. `IDEA tap |` is in as a fourth, because an empty moment after a pipe
 #: must take the same route as no pipe at all.
 @pytest.mark.parametrize("line,moment,defaulted", [
-    ("IDEA say hello | arrival", "arrival", False),
+    ("IDEA say hello | attentive_episode", "attentive_episode", False),
+    #: BRIEF 376: a real opening no raiser asks at is defaulted, not kept.
+    ("IDEA say hello | arrival", "any", True),
     ("IDEA say hello | any", "any", False),
     ("IDEA say hello | whenever he is free", "any", True),
     ("IDEA say hello | whenever", "any", True),
@@ -490,11 +496,13 @@ def test_THE_DEFAULTED_MOMENT_IS_THE_AGENDAS_OWN_AND_TAKES_ANY_OPENING(store):
     item = Item(subject="the dripping tap", origin="inner_life",
                 best_moment=stored["best_moment"])
     assert [m for m in OPENING_MOMENTS if not moment_matches(item, m)] == []
-    #: and the control, which is the whole reason `arrival` is the wrong
-    #: default: an item routed there matches ONE opening of the five.
+    #: and the control: an item routed to one opening matches ONE of the five.
+    #: BRIEF 376: that opening is now `attentive_episode`, because `Item`
+    #: refuses `arrival` -- no raiser asks at it.
     narrow = Item(subject="the dripping tap", origin="inner_life",
-                  best_moment="arrival")
-    assert [m for m in OPENING_MOMENTS if moment_matches(narrow, m)] == ["arrival"]
+                  best_moment="attentive_episode")
+    assert [m for m in OPENING_MOMENTS if moment_matches(narrow, m)] == [
+        "attentive_episode"]
     #: AND THE VOCABULARY IS NOT WIDENED: six names before 189 and six after.
     assert len(MOMENTS) == 6 and MOMENT_ANY in MOMENTS
 

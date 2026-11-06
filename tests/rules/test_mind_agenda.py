@@ -332,13 +332,15 @@ def test_a_MOMENT_NOBODY_REGISTERED_matches_only_an_any_item():
     """Fail-closed: an unknown moment is not an invitation."""
     assert agenda.moment_matches(item(best_moment=agenda.MOMENT_ANY), "nonsense") is True
     assert agenda.moment_matches(
-        item(best_moment=agenda.MOMENT_ARRIVAL), "nonsense") is False
+        item(best_moment=agenda.MOMENT_ATTENTIVE), "nonsense") is False
 
 
 def test_DUE_applies_the_four_refusals_and_an_OBLIGATION_skips_the_SAME_DAY_one():
     state = agenda.empty_state()
-    agenda.add(state, item(subject="arrival only", origin="ritual",
-                           best_moment=agenda.MOMENT_ARRIVAL), now=BASE)
+    #: BRIEF 376: an item may be set only to a moment a raiser asks at, so the
+    #: wrong-moment arm is an attentive-only item asked at `any`.
+    agenda.add(state, item(subject="attentive only", origin="ritual",
+                           best_moment=agenda.MOMENT_ATTENTIVE), now=BASE)
     agenda.add(state, item(subject="about sam", origin="topic", target="id:Sam",
                            best_moment=agenda.MOMENT_ANY), now=BASE)
     agenda.add(state, item(subject="anytime", origin="topic"), now=BASE)
@@ -346,19 +348,19 @@ def test_DUE_applies_the_four_refusals_and_an_OBLIGATION_skips_the_SAME_DAY_one(
                            must_by=BASE + DAY), now=BASE)
     kwargs = dict(now=BASE, present=["id:Ryan"], tz=TZ)
 
-    #: The wrong moment refuses the arrival item; Sam not being here refuses his.
-    ready = [r["subject"] for r in agenda.due(state, moment=agenda.MOMENT_ATTENTIVE,
+    #: The wrong moment refuses the attentive item; Sam not being here refuses his.
+    ready = [r["subject"] for r in agenda.due(state, moment=agenda.MOMENT_ANY,
                                               **kwargs)]
     assert ready == ["promised", "anytime"], ready
     #: Value order, obligation first at 30 against a topic's 5.
-    assert agenda.due(state, moment=agenda.MOMENT_ATTENTIVE,
+    assert agenda.due(state, moment=agenda.MOMENT_ANY,
                       **kwargs)[0]["must_by"] is not None
 
     #: Raised today: the plain item goes, the OBLIGATION stays -- a promise
     #: re-offered is not nagging, it is the promise.
     agenda.mark_raised(state, "topic:-:anytime", now=BASE, tz=TZ)
     agenda.mark_raised(state, "intention:-:promised", now=BASE, tz=TZ)
-    ready = [r["subject"] for r in agenda.due(state, moment=agenda.MOMENT_ATTENTIVE,
+    ready = [r["subject"] for r in agenda.due(state, moment=agenda.MOMENT_ANY,
                                               **kwargs)]
     assert ready == ["promised"]
 
@@ -515,7 +517,7 @@ def test_the_agendas_LEDGER_ROWS_go_under_the_social_source_and_carry_no_words(s
 # ------------------------------------- the five writers, by CALLING the writer
 
 
-def test_RITUALS_offers_its_CONFIRMED_rituals_at_the_ARRIVAL_moment(store):
+def test_RITUALS_offers_its_CONFIRMED_rituals_at_ANY_moment(store):
     """Built by calling `rituals.new_ritual` and `rituals.save`, so a shape this
     test invented could not pass. Only `confirmed`, which is `selectable`'s own
     first line: "Candidates never fire"."""
@@ -538,7 +540,8 @@ def test_RITUALS_offers_its_CONFIRMED_rituals_at_the_ARRIVAL_moment(store):
     by_subject = {i.subject: i for i in items}
     assert sorted(by_subject) == ["back again", "morning"]
     for one in items:
-        assert one.best_moment == agenda.MOMENT_ARRIVAL
+        #: BRIEF 376: `any`, not `arrival` -- no raiser asks at an arrival.
+        assert one.best_moment == agenda.MOMENT_ANY
         assert one.origin == "ritual" and one.value == 9.0
 
 

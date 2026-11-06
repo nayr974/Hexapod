@@ -68,11 +68,17 @@ ORIGIN = "expectation"
 #:   opening for a room with no conversation in it: remarking on the music to
 #:   nobody is talking at the room, which is loom's reason for refusing the
 #:   same opening for its realizations.
+#:
+#: **BRIEF 376: ARRIVAL AND ACTIVITY_CHANGE ARE NOT ASKED AT.** The one raiser
+#: asks the agenda at an attentive episode or `any` (`agenda.RAISE_MOMENTS`),
+#: so the reasoning above names openings an item could never be raised at, and
+#: `Item` now refuses them. Each of the three is `any` until a raiser asks at
+#: its opening; the table stays, so that day is one line per kind.
 MOMENT_BY_KIND: dict[str, str] = {
-    "presence_unexpected": agenda.MOMENT_ARRIVAL,
+    "presence_unexpected": agenda.MOMENT_ANY,
     "absence_unexpected": agenda.MOMENT_ANY,
-    "music_absent": agenda.MOMENT_ACTIVITY_CHANGE,
-    "music_unusual": agenda.MOMENT_ACTIVITY_CHANGE,
+    "music_absent": agenda.MOMENT_ANY,
+    "music_unusual": agenda.MOMENT_ANY,
 }
 
 #: A SURPRISE SUITS AN ATTENTIVE EPISODE, for loom's reason in loom's words: it

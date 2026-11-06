@@ -90,18 +90,14 @@ def _unworked_topic(state: dict[str, Any], now: float) -> None:
                now=now - 600.0)
 
 
-def _arrival_only(state: dict[str, Any], now: float) -> None:
-    """A ritual that suits an ARRIVAL, which the raiser never asks `due` for."""
-    agenda.add(state, agenda.Item(subject="good morning ritual", origin="ritual",
-                                  target=ME, best_moment=agenda.MOMENT_ARRIVAL),
-               now=now - 600.0)
-
-
 SEEDS = {"superseded": [_raw], "held today": [_held_today],
          "held cooling": [_held_cooling], "cooled": [_cooled],
-         "unworked topic": [_unworked_topic], "arrival only": [_arrival_only],
+         "unworked topic": [_unworked_topic],
+         #: BRIEF 376 retired the `arrival only` arm: `Item` refuses a moment
+         #: no raiser asks at, and one already in state is set to `any` at load
+         #: (`test_376_...`), so no item is set aside for its moment any more.
          "all of them": [_raw, _held_today, _held_cooling, _cooled,
-                         _unworked_topic, _arrival_only]}
+                         _unworked_topic]}
 
 
 def _seed(store: Any, now: float, *seeds: Any) -> None:
@@ -169,7 +165,7 @@ async def test_HEALTH_NOT_ASKED_SEPARATES_THE_SET_ASIDE_FROM_THE_DUE(store):
     assert health["not_asked"]["item due"] == 0
     assert health["passed_over"] == {"superseded": 1, "family today": 1,
                                      "family cooling": 1, "cooled": 1,
-                                     "unworked topic": 1, "moment": 1}, health
+                                     "unworked topic": 1}, health
 
     later = now + 120.0
     task.mind.clock = later

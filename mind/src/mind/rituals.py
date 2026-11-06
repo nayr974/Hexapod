@@ -579,10 +579,14 @@ def agenda_items(store: StoreLike, *, now: float,
             subject=str(row.get("id") or ""),
             origin="ritual",
             target=target,
-            #: Both kinds are about somebody arriving, so both ask for the
-            #: ARRIVAL opening. `return_after_absence` is the same moment with a
-            #: longer gap behind it, which is `selectable`'s reading too.
-            best_moment=agenda.MOMENT_ARRIVAL,
+            #: Both kinds are about somebody arriving -- but BRIEF 376: no
+            #: raiser asks the agenda at an ARRIVAL (the one raiser asks at an
+            #: attentive episode or `any`), so an arrival item was never due
+            #: and no ritual was ever raised. `any` it is, and the arrival is
+            #: still rituals' own to enforce: `claim` at the raise
+            #: (`social/perform.py::_claim_ritual`) fires only a beat whose
+            #: window and absence gap `selectable` admits.
+            best_moment=agenda.MOMENT_ANY,
             why="ritual",
             meta=meta,
         ))

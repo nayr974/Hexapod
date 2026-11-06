@@ -137,7 +137,8 @@ SCHEMA: dict[str, Any] = {
         "thought": {"type": "string"},
         "answer": {"type": "string", "enum": list(ANSWERS)},
         "want": {"type": "string"},
-        "moment": {"type": "string", "enum": list(agenda.MOMENTS)},
+        #: BRIEF 376: the moments a raiser asks at, and no others.
+        "moment": {"type": "string", "enum": list(agenda.RAISE_MOMENTS)},
         "shelf_hours": {"type": "number"},
         "sources": {"type": "array", "items": {"type": "string"}},
         "why": {"type": "string"},
@@ -223,7 +224,7 @@ def prepare(store: Any, now: float, *, context: Mapping[str, Any]) -> Pass:
         block("What you made today", made),
         block("What you read or thought about today", read),
         block("Already on your list to bring up with them", agenda_now),
-        _line("The moments a want can wait for", ", ".join(agenda.MOMENTS)),
+        _line("The moments a want can wait for", ", ".join(agenda.RAISE_MOMENTS)),
     ]
     user = "\n".join(p for p in parts if p) + (
         f"\nWhat, if anything, do you want to say to {name or 'them'}, and when?")
@@ -263,9 +264,9 @@ def apply(store: Any, now: float, reply: Mapping[str, Any] | None,
         out["refused"] = REFUSED_NO_WANT
         return out
     moment = str(reply.get("moment") or "").strip()
-    if moment not in agenda.MOMENTS:
+    if moment not in agenda.RAISE_MOMENTS:
         out["refused"] = REFUSED_MOMENT
-        out["detail"] = f"moment {moment!r} is none of {list(agenda.MOMENTS)}"
+        out["detail"] = f"moment {moment!r} is none of {list(agenda.RAISE_MOMENTS)}"
         return out
     hours = reply.get("shelf_hours")
     if isinstance(hours, bool) or not isinstance(hours, (int, float)) or hours <= 0:

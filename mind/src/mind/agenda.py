@@ -86,7 +86,26 @@ OPENING_MOMENTS: tuple[str, ...] = (
 #: An item that suits any opening says so rather than listing five. It is not a
 #: sixth opening and the equality test above excludes it by name.
 MOMENT_ANY = "any"
+#: The VOCABULARY: every opening the scene can name, plus `any`. It is what
+#: `OPENING_KINDS` is held equal to and it is NOT what an item may be set to --
+#: that is `RAISE_MOMENTS` below (BRIEF 376).
 MOMENTS: tuple[str, ...] = (*OPENING_MOMENTS, MOMENT_ANY)
+
+#: BRIEF 375: THE MOMENTS THE ONE RAISER ASKS `due` WITH. The agenda's items
+#: reach speech through `brain.social.moment`'s `_agenda_candidates`, which
+#: passes `_opening_kind(scene)` -- an attentive episode when somebody is
+#: attending, `any` otherwise, and nothing else (held equal by
+#: `tests/rules/test_375_...` and `test_376_...`).
+#:
+#: **BRIEF 376: AND THE ONLY MOMENTS AN ITEM MAY BE SET TO.** `Item` refuses
+#: any other, `mind.say`'s schema and prompt offer exactly these, and the inner
+#: life's IDEA vocabulary is these; an item already in state on another moment
+#: is set to `any` at `load` (`EVENT_MOMENT_ANY`). There is NO arrival raiser:
+#: the arrival greeting (`mind_loop/presence.py`, 357) never reads the agenda,
+#: and `rituals.claim` runs only in `social/perform.py` AFTER the gate chose an
+#: item this raiser offered. A raiser that asks at another opening adds that
+#: opening HERE, and every writer offers it from that day.
+RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_ANY)
 
 #: HOW LONG AN ITEM STAYS WORTH RAISING, by the faculty that wrote it, DERIVED
 #: from each faculty's own horizon rather than chosen here -- a second set of
@@ -394,8 +413,10 @@ class Item:
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        if self.best_moment not in MOMENTS:
-            raise ValueError(f"best_moment {self.best_moment!r} is not one of {MOMENTS}")
+        if self.best_moment not in RAISE_MOMENTS:
+            #: BRIEF 376: a moment no raiser asks at is an item never spoken.
+            raise ValueError(f"best_moment {self.best_moment!r} is not one of "
+                             f"{RAISE_MOMENTS}, the moments a raiser asks at")
         if not self.subject:
             raise ValueError("an item with no subject cannot be raised or de-duplicated")
         if ":" in self.origin:
@@ -517,7 +538,10 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             subject=str(row.get("subject") or ""),
             origin=str(row.get("origin") or ""),
             target=row.get("target"),
-            best_moment=str(row.get("best_moment") or MOMENT_ANY),
+            #: BRIEF 376: a row on a moment no raiser asks at reads as `any`,
+            #: which is what `load` rewrites it to; reading it here as well
+            #: keeps a row not yet loaded from being an item that is no item.
+            best_moment=raisable_moment(row.get("best_moment")),
             value_asked=as_float(row.get("value"), 0.0) or None,
             shelf_life_s=as_float(row.get("shelf_life_s")) or None,
             must_by=None if row.get("must_by") is None else as_float(row.get("must_by")),
@@ -542,6 +566,48 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
 
 
 # ------------------------------------------------------------------- the state
+
+
+#: BRIEF 376: AN ITEM ALREADY IN STATE ON A MOMENT NO RAISER ASKS AT. `load`
+#: sets it to `any`, keeps what it asked for under `ASKED_MOMENT_FIELD`, and
+#: writes ONE `EVENT_MOMENT_ANY` row (its `best_moment` the one it asked for).
+#: Nothing is deleted.
+EVENT_MOMENT_ANY = "agenda.moment_any"
+ASKED_MOMENT_FIELD = "asked_moment"
+
+
+def raisable_moment(name: Any) -> str:
+    """BRIEF 376: `name` if a raiser asks at it, else `MOMENT_ANY`."""
+    text = str(name or "")
+    return text if text in RAISE_MOMENTS else MOMENT_ANY
+
+
+def _unraised(row: Any) -> bool:
+    return isinstance(row, Mapping) and \
+        str(row.get("best_moment") or MOMENT_ANY) not in RAISE_MOMENTS
+
+
+def set_unraised_to_any(store: Any, state: dict[str, Any], *, now: float) -> int:
+    """BRIEF 376: every item on a moment no raiser asks at, set to `any`.
+
+    One lifecycle row per item, carrying the moment it had asked for; the
+    moment itself is kept on the row. Returns how many it set.
+    """
+    rows = [dict(r) for r in (state.get("items") or ())]
+    moved = 0
+    for row in rows:
+        if not _unraised(row):
+            continue
+        asked = str(row.get("best_moment") or "")
+        row[ASKED_MOMENT_FIELD] = asked[:40]
+        row["best_moment"] = MOMENT_ANY
+        log_lifecycle(store, EVENT_MOMENT_ANY, ident=str(row.get("id") or ""),
+                      origin=str(row.get("origin") or ""), best_moment=asked[:40],
+                      now=now)
+        moved += 1
+    if moved:
+        state["items"] = rows
+    return moved
 
 
 def empty_state() -> dict[str, Any]:
@@ -570,6 +636,11 @@ def load(store: Any, *, now: float | None = None) -> dict[str, Any]:
         #: marks or logs it again. Nothing is deleted.
         if any(_unsuperseded_raw(r) for r in state.get("items") or ()):
             if supersede_raw(store, state, now=time.time() if now is None else now):
+                save(store, state)
+        #: BRIEF 376: the same first touch for an item on a moment no raiser
+        #: asks at -- set to `any` once, saved, so no later load logs it again.
+        if any(_unraised(r) for r in state.get("items") or ()):
+            if set_unraised_to_any(store, state, now=time.time() if now is None else now):
                 save(store, state)
         return state
     return empty_state()
@@ -680,8 +751,10 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
         if existing.get("id") == row["id"]:
             row["created_ts"] = as_float(existing.get("created_ts"), row["created_ts"])
             #: BRIEF 373: an upsert never un-supersedes a raw item.
+            #: BRIEF 376: nor forgets the moment an item had asked for.
             for name in (SUPERSEDED_FIELD, SUPERSEDED_TS_FIELD,
-                         SUPERSEDED_TOPIC_FIELD, SUPERSEDED_WORK_FIELD):
+                         SUPERSEDED_TOPIC_FIELD, SUPERSEDED_WORK_FIELD,
+                         ASKED_MOMENT_FIELD):
                 if name in existing:
                     row[name] = existing[name]
             rows[index] = row
@@ -994,15 +1067,6 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     out.sort(key=lambda pair: (pair[0], 1.0 if pair[1].get("must_by") else 0.0),
              reverse=True)
     return [row for _value, row in out]
-
-
-#: BRIEF 375: THE MOMENTS THE ONE RAISER ASKS `due` WITH. The agenda's items
-#: reach speech through `brain.social.moment`'s `_agenda_candidates`, which
-#: passes `_opening_kind(scene)` -- an attentive episode when somebody is
-#: attending, `any` otherwise, and nothing else (held equal by
-#: `tests/rules/test_375_...`). An item whose best moment is one of the other
-#: four openings is never due there, so it cannot hold `mind_say` back.
-RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_ANY)
 
 
 def raisable_now(state: Mapping[str, Any], *, now: float, present: Sequence[str] = (),
@@ -1849,6 +1913,10 @@ __all__ = [
     "due_refusal",
     "raisable_now",
     "RAISE_MOMENTS",
+    "ASKED_MOMENT_FIELD",
+    "EVENT_MOMENT_ANY",
+    "raisable_moment",
+    "set_unraised_to_any",
     "empty_state",
     "from_row",
     "load",
