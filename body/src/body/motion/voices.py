@@ -411,12 +411,53 @@ class ConfusedShakeVoice:
     # voice (gaze, rest spring) to catch an abandoned channel.
     RAMP_IN_FRAC = 0.10
     RAMP_OUT_FRAC = 0.30
+    #: BRIEF 377: THE YAW'S PHASE, set so the shake's MEAN is its centre.
+    #: Under the 0.10 / 0.30 trapezoid two cycles of sin(2*pi*f*t) do not
+    #: cancel (the second is wound down harder than the first was wound up),
+    #: and the commanded "no" had a mean of +4.58 deg (at alpha 1): the shake
+    #: leaned to one side of what it was shaking at. A phase offset phi
+    #: zeroes it: the mean of env(u) * sin(4*pi*u + phi) is
+    #: cos(phi) * S + sin(phi) * C with S, C the envelope's sine and cosine
+    #: moments, so phi = atan(-S / C), computed below from the envelope
+    #: itself and not typed. The envelope is unchanged (0 at both ends, so
+    #: the phase adds no step at the start and the wind-down still lands the
+    #: head on the centre), and so are the antennas and the roll.
+    YAW_PHASE_RAD: float = 0.0          # set after the class body
 
-    def __init__(self, intensity: float, t_start: float) -> None:
+    def __init__(
+        self,
+        intensity: float,
+        t_start: float,
+        *,
+        gaze: Optional[Any] = None,
+        start_yaw: float = 0.0,
+    ) -> None:
         # α normalised the same way EmotionVoice does it — a stronger
         # bump shakes harder.
         self.alpha = min(1.0, intensity / MAX_INTENSITY)
         self.t_start = t_start
+        # BRIEF 377, DECISION 146: the "no" is a gesture AT what the robot
+        # looks at, not a turn away from it. It is centred on the gaze
+        # target -- `gaze` is the same `camera_worker` duck type
+        # `AttentionVoice` reads, asked every tick so a moving target is
+        # followed through the shake -- and, with no target, on the yaw
+        # the head held when the shake fired (`start_yaw`). It used to be
+        # centred on 0.0, the body's straight ahead, at weight 3.0 against
+        # gaze's 0.75, which pulled the face up to half the bearing off a
+        # person standing to one side.
+        self._gaze = gaze
+        self._start_yaw = float(start_yaw)
+
+    def _centre_yaw(self) -> float:
+        if self._gaze is not None:
+            try:
+                tgt = self._gaze.get_attention_target()
+            except Exception:  # noqa: BLE001 -- AttentionVoice logs this one
+                tgt = None
+            if (tgt is not None and tgt.weight > 0.0
+                    and tgt.head_xyzrpy is not None):
+                return float(tgt.head_xyzrpy[5])
+        return self._start_yaw
 
     def is_alive(self, t: float) -> bool:
         return (t - self.t_start) < self.TOTAL_S
@@ -445,9 +486,11 @@ class ConfusedShakeVoice:
         # end and drives them back to center as the envelope closes.
         env = self._envelope(elapsed / self.TOTAL_S)
 
-        # Yaw "no" shake — phased off t_start, so sin starts at 0 (center).
-        yaw = env * self.YAW_AMPLITUDE * math.sin(
-            2.0 * math.pi * self.YAW_FREQ_HZ * elapsed
+        # Yaw "no" shake — phased off t_start; the envelope is 0 there, so
+        # it starts on the centre, and the centre is the gaze target
+        # (brief 377). YAW_PHASE_RAD makes the commanded mean the centre.
+        yaw = self._centre_yaw() + env * self.YAW_AMPLITUDE * math.sin(
+            2.0 * math.pi * self.YAW_FREQ_HZ * elapsed + self.YAW_PHASE_RAD
         )
         bus.pull(CH_HEAD_YAW, target=yaw, weight=self.YAW_WEIGHT * gate)
 
@@ -463,6 +506,27 @@ class ConfusedShakeVoice:
             2.0 * math.pi * self.ROLL_FREQ_HZ * elapsed
         )
         bus.pull(CH_HEAD_ROLL, target=roll, weight=self.ROLL_WEIGHT * gate)
+
+
+def _zero_mean_phase(voice_cls) -> float:
+    """The yaw phase that makes the "no" shake's commanded mean its centre.
+
+    Midpoint sums of the envelope's sine and cosine moments over the shake's
+    N_CYCLES; of the two roots of tan(phi) = -S / C the one nearer zero, so
+    the gesture keeps its start-to-the-left-or-right character.
+    """
+    n = 4000
+    cycles = voice_cls.N_CYCLES
+    s = c = 0.0
+    for k in range(n):
+        u = (k + 0.5) / n
+        e = voice_cls._envelope(voice_cls, u)
+        s += e * math.sin(2.0 * math.pi * cycles * u)
+        c += e * math.cos(2.0 * math.pi * cycles * u)
+    return math.atan(-s / c)
+
+
+ConfusedShakeVoice.YAW_PHASE_RAD = _zero_mean_phase(ConfusedShakeVoice)
 
 
 # ---------------------------------------------------------------------

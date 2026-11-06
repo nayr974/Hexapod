@@ -26,8 +26,10 @@ real integrator at 47 Hz over the real voices, 2026-10-06, worktree
     gaze ramp at 35 deg/s (the orient as designed) 33.95 deg/s
     gaze ramp at 17.5 deg/s (the idle slew)        17.05 deg/s
     EmotionVoice 'curious'                         55.10 deg/s
+                         (0.00 since brief 377: no emotion pulls head.yaw)
     LookVoice('left')                             125.75 deg/s
     ConfusedShakeVoice(alpha=1.0)                 335.43 deg/s
+                         (329.83 since brief 377's zero-mean yaw phase)
     DirectedTurnVoice(60 deg, 0.5 s ramp)         173.42 deg/s
 """
 
@@ -223,31 +225,25 @@ def test_bound_one_the_headroom_is_at_least_one_so_an_orient_still_arrives() -> 
 
 
 def test_bound_two_the_headroom_clears_the_fastest_continuous_path() -> None:
-    """FLOOR 2, and this is the bound that CHOSE 1.75.
+    """FLOOR 2, the bound that CHOSE 1.75 -- kept as history since brief 377.
 
-    The fastest continuous-target path measured at the body is the `curious`
-    emotion spec's yaw pull: 55.10 deg/s, landing -43 deg. 55.10/35.0 =
-    1.574, so a headroom below that slows a shipped emotion. The measurement
-    is re-run here rather than quoted, because a quoted measurement is a
-    comment.
+    The fastest continuous-target path measured at the body was the
+    `curious` emotion spec's yaw pull, 55.10 deg/s; 55.10/35.0 = 1.574. Brief
+    377 (decision 146) removed every emotion's head.yaw pull, so the path is
+    re-run here for EVERY spec and reads zero, and the headroom still sits at
+    or above the historical floor it was chosen from (it is not re-chosen by
+    377). A yaw pull returning to a spec would show here as a non-zero peak.
     """
-    state = EmotionState()
-    state.bump("curious", MAX_INTENSITY, 0.0)
-    peak, _ = _drive(lambda ch: [EmotionVoice(state)], 200)
-    assert peak == pytest.approx(FASTEST_CONTINUOUS_DEG_PER_S, abs=1.0)
+    from body.motion.emotion_specs import EMOTION_SPECS
 
-    floor = peak / max(bud.SLEW_DEG_PER_S, bud.ORIENT_SLEW_DEG_PER_S)
+    for name in sorted(EMOTION_SPECS):
+        peak, _ = _drive(lambda ch, n=name: [_spec(n, MAX_INTENSITY)], 200)
+        assert peak == 0.0, f"{name} drove head.yaw at {peak:.2f} deg/s"
+
+    floor = FASTEST_CONTINUOUS_DEG_PER_S / max(
+        bud.SLEW_DEG_PER_S, bud.ORIENT_SLEW_DEG_PER_S)
     assert floor == pytest.approx(1.574, abs=0.03)
-    assert bud.HEADROOM >= floor, (
-        f"headroom {bud.HEADROOM} is below the fastest continuous path "
-        f"({peak:.2f} deg/s = {floor:.3f}x the declared slew)"
-    )
-    # And the cap actually lets it through, end to end.
-    state2 = EmotionState()
-    state2.bump("curious", MAX_INTENSITY, 0.0)
-    capped, _ = _drive(lambda ch: [EmotionVoice(state2)], 200,
-                       budget=bud.HeadSpeedBudget())
-    assert capped == pytest.approx(peak, abs=0.01), "the cap changed `curious`"
+    assert bud.HEADROOM >= floor
 
 
 def test_bound_three_the_headroom_is_under_the_value_that_does_nothing() -> None:
@@ -377,7 +373,9 @@ def test_the_two_finite_gestures_are_faster_than_any_legal_headroom() -> None:
     look, _ = _drive(lambda ch: [LookVoice("left", 0.0)], 120)
     shake, _ = _drive(lambda ch: [ConfusedShakeVoice(MAX_INTENSITY, 0.0)], 120)
     assert look == pytest.approx(125.75, abs=2.0)
-    assert shake == pytest.approx(335.43, abs=5.0)
+    # 335.43 before brief 377 phased the yaw so the shake's mean is its
+    # centre (the gaze target); re-measured, not quoted.
+    assert shake == pytest.approx(329.83, abs=5.0)
     assert look / slew > ceiling
     assert shake / slew > ceiling
 

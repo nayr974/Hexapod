@@ -409,17 +409,22 @@ def test_thinking_increases_head_damping():
     assert bus.damping_mul[CH_ANT_LEFT] == pytest.approx(1.0)
 
 
-def test_curious_pulls_yaw_with_oscillation():
-    """At a non-zero phase, head.yaw should have a nonzero pull target."""
+def test_curious_sways_roll_and_never_pulls_yaw():
+    """Brief 377 (decision 146): curious's sway is head ROLL, not yaw.
+
+    At a non-zero phase the roll target moves off the held 0.15 cock, and
+    head.yaw carries no pull at all."""
     state = EmotionState()
     state.bump("curious", MAX_INTENSITY, t=0.0)
     voice = EmotionVoice(state)
     # Pick a t where sin(0.4πt) is nonzero, e.g. t=0.5 → sin(0.2π) ≈ 0.59
     bus = ForceBus(N_CHANNELS)
     voice.contribute(t=0.5, dt=DT, bus=bus, my_factor=1.0)
-    target, weight = bus.weighted_target(CH_HEAD_YAW)
+    target, weight = bus.weighted_target(CH_HEAD_ROLL)
     assert weight > 0
-    assert abs(target) > 0.1
+    expected = (0.4 * 0.15 + 0.6 * 0.35 * math.sin(2 * math.pi * 0.2 * 0.5)) / 1.0
+    assert target == pytest.approx(expected)
+    assert bus.weighted_target(CH_HEAD_YAW)[1] == 0.0
 
 
 def test_happy_chin_up_target_proportional_to_intensity():
@@ -460,10 +465,16 @@ def test_concurrent_emotions_both_contribute():
         if g.channel == CH_ANT_LEFT
     )
     assert bus.gravity_sum[CH_ANT_LEFT] == pytest.approx(expected_g, abs=0.01)
-    # Curious also pulls left antenna to 0.15 with weight 0.3.
-    # And it pulls head.yaw with weight 0.5.
-    target, weight = bus.weighted_target(CH_HEAD_YAW)
-    assert weight > 0
+    # Curious also pulls the left antenna and sways head roll (brief 377:
+    # no emotion pulls head.yaw).
+    _, ant_weight = bus.weighted_target(CH_ANT_LEFT)
+    expected_ant = sum(
+        p.weight for name in ("sad", "curious")
+        for p in EMOTION_SPECS[name].static_pulls if p.channel == CH_ANT_LEFT
+    )
+    assert ant_weight == pytest.approx(expected_ant)
+    _, roll_weight = bus.weighted_target(CH_HEAD_ROLL)
+    assert roll_weight > 0
 
 
 # ---------------------------------------------------------------------

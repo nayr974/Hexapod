@@ -2,6 +2,20 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.15 (task 377, 2026-11-06) -- AN EMOTION NEVER TURNS THE HEAD OFF WHAT IT LOOKS AT.
+
+  Ryan, decision 146: "the animations shouldn't turn the head in my opinion,
+  routations or up and down drops are font, but the face should always face
+  the object being looked at". No emotion spec pulls `head.yaw`:
+  `StaticPull`, `OscillatingPull` and `Gravity` raise on it at construction,
+  so a spec module naming one will not import (a yaw `Modulation` stays).
+  Removed: curious's 0.85 rad yaw sway, thinking's 0.30 rad off-axis hold and
+  its 0.15 rad yaw drift, angry's 6 Hz yaw tremor. Curious now sways head
+  ROLL 0.35 rad at 0.2 Hz in phase with its body lean; thinking drifts head
+  roll 0.15 rad at 0.1 Hz on its held tilt. The confused "no" shake is
+  centred on the gaze target (on the head's own yaw with none) with a yaw
+  envelope symmetric about its midpoint, so its mean is the target's.
+
 0.8.14 (task 363, 2026-11-05) -- THE MODE REACHES THE EYES WHILE THE ROBOT RESTS.
 
   At 361's publish the Pi read `eyes.conversation` unknown, notes 0: a resting
@@ -202,4 +216,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.14"
+__version__ = "0.8.15"

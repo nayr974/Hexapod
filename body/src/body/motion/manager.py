@@ -844,7 +844,13 @@ class MovementManager:
                     v for v in self.voices
                     if not isinstance(v, ConfusedShakeVoice)
                 ]
-                self.voices.append(ConfusedShakeVoice(intensity=delta, t_start=t))
+                # Centred on the gaze target, and on the head's own yaw
+                # when there is none (brief 377).
+                self.voices.append(ConfusedShakeVoice(
+                    intensity=delta, t_start=t,
+                    gaze=self.camera_worker,
+                    start_yaw=self.channels[CH_HEAD_YAW].p,
+                ))
             self._mark_activity(t)
         elif cmd == "emotion_set":
             # Direct intensity write — bypasses bump's accumulate-with-

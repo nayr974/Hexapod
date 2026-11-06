@@ -21,6 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Optional, TYPE_CHECKING
 
+from .channels import CH_HEAD_YAW
+
 if TYPE_CHECKING:
     from .bus import ForceBus
 
@@ -56,6 +58,29 @@ def _emotion_specs():
         from .emotion_specs import EMOTION_SPECS
         _EMOTION_SPECS_CACHE = EMOTION_SPECS
     return _EMOTION_SPECS_CACHE
+
+
+# ---------------------------------------------------------------------
+# BRIEF 377, DECISION 146 (body 0.8.15). AN EMOTION NEVER TURNS THE HEAD.
+#
+# Ryan, 2026-11-06: "the animations shouldn't turn the head in my opinion,
+# routations or up and down drops are font, but the face should always face
+# the object being looked at". So the three PULL types refuse `head.yaw` at
+# construction, and a spec module that names one cannot be imported. A
+# `Modulation` of yaw (its mass, stiffness, damping) is not a pull: it
+# reshapes the dynamics the tracker runs through and never moves the target,
+# so it is allowed. Gestures (`ConfusedShakeVoice`) are voices, not specs, and
+# are centred on the gaze target instead.
+# ---------------------------------------------------------------------
+
+
+def _refuse_head_yaw(rule: object, channel: int) -> None:
+    if channel == CH_HEAD_YAW:
+        raise ValueError(
+            f"{type(rule).__name__} on head.yaw: an emotion never turns the "
+            "head off what it looks at (decision 146, brief 377); carry the "
+            "look on roll, pitch, the antennas or the body instead"
+        )
 
 
 # ---------------------------------------------------------------------
@@ -113,6 +138,9 @@ class StaticPull:
     weight: float
     lifetime_s: Optional[float] = None
 
+    def __post_init__(self) -> None:
+        _refuse_head_yaw(self, self.channel)
+
 
 @dataclass(frozen=True)
 class OscillatingPull:
@@ -144,6 +172,9 @@ class OscillatingPull:
     noise_amp: float = 0.0
     lifetime_s: Optional[float] = None
 
+    def __post_init__(self) -> None:
+        _refuse_head_yaw(self, self.channel)
+
 
 @dataclass(frozen=True)
 class Gravity:
@@ -155,6 +186,9 @@ class Gravity:
     channel: int
     force: float
     lifetime_s: Optional[float] = None
+
+    def __post_init__(self) -> None:
+        _refuse_head_yaw(self, self.channel)
 
 
 @dataclass

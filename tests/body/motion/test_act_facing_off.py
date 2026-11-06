@@ -67,11 +67,13 @@ from body.motion.voices import EmotionVoice
 DT = 1.0 / TARGET_HZ
 DEG = 180.0 / math.pi
 
-#: `curious`'s restored sway, the act the social layer fires on an answer and
-#: the number task 156(a) put back. Asserted here as the EXACT value in the
-#: field-absent case, which is the guard the revert needs.
-CURIOUS_YAW_WEIGHT = 0.8
-CURIOUS_YAW_AMPLITUDE = 0.85
+#: `curious`'s full animation on its one remaining FACING channel, the chin-up
+#: `StaticPull(CH_HEAD_PITCH, -0.22, 0.4)`. BRIEF 377 (decision 146) took the
+#: 0.85 rad yaw sway out of the spec entirely, so the field-absent guard is
+#: asserted on pitch, the facing channel the field still governs, and on the
+#: roll sway that replaced the yaw.
+CURIOUS_PITCH_WEIGHT = 0.4
+CURIOUS_PITCH_TARGET = -0.22
 
 #: Every channel that is NOT a facing channel, with `curious`'s own
 #: non-facing pulls among them. These must read IDENTICALLY with and without
@@ -210,26 +212,26 @@ def test_the_modulations_still_land_on_every_channel() -> None:
 
 
 def test_the_same_act_with_the_field_absent_keeps_its_full_sway() -> None:
-    """THE GUARD ON THE REVERT. The exact restored numbers, not an inequality.
+    """THE GUARD ON THE REVERT. The exact spec numbers, not an inequality.
 
     This is the idle case and every other caller in this body: no field, so
-    the full animation. Asserted as equalities against the spec's own
-    weight 0.8 and amplitude 0.85 rad (48.70 deg), because "more than the
-    3 deg bound" is what a quieter version of 0.8.9 would also satisfy, and
-    the whole of task 156(a) is that Ryan asked for the FULL ranges.
+    the full animation. Since brief 377 no emotion pulls head.yaw at all, so
+    the facing channel the field still governs is pitch, asserted at the
+    spec's own weight; the roll sway that replaced curious's yaw sway is
+    asserted at its spec weight too, and yaw carries nothing either way.
     """
     state = EmotionState()
     state.bump("curious", MAX_INTENSITY, 0.0)
     assert state.no_facing == set()
 
-    peak_target = 0.0
     for i in range(int(5.0 * TARGET_HZ) + 1):
         bus = _bus("curious", facing=True, t=i * DT)
-        target, weight = bus.weighted_target(CH_HEAD_YAW)
-        assert weight == pytest.approx(CURIOUS_YAW_WEIGHT), f"tick {i}"
-        peak_target = max(peak_target, abs(target))
-    assert peak_target == pytest.approx(CURIOUS_YAW_AMPLITUDE, abs=1e-3)
-    assert peak_target * DEG == pytest.approx(48.70, abs=0.05)
+        target, weight = bus.weighted_target(CH_HEAD_PITCH)
+        assert weight == pytest.approx(CURIOUS_PITCH_WEIGHT), f"tick {i}"
+        assert target == pytest.approx(CURIOUS_PITCH_TARGET), f"tick {i}"
+        _, roll_weight = bus.weighted_target(CH_HEAD_ROLL)
+        assert roll_weight == pytest.approx(0.4 + 0.6), f"tick {i}"
+        assert bus.weighted_target(CH_HEAD_YAW)[1] == 0.0, f"tick {i}"
 
 
 def test_the_flag_is_per_activation_and_does_not_stick() -> None:

@@ -37,6 +37,13 @@ Reference for the rule types (see `emotion.py` for full docstrings):
       Use for "weight" feel — sad antennas droop because gravity pulls
       them outward against the rest-pose spring.
 
+  NO PULL MAY NAME CH_HEAD_YAW (decision 146, brief 377, body 0.8.15).
+      StaticPull, OscillatingPull and Gravity raise ValueError on head.yaw
+      at construction, so this module will not import with one. Ryan: "the
+      face should always face the object being looked at". An emotion's
+      look goes on roll, pitch, the antennas or the body; a Modulation of
+      yaw's dynamics is not a pull and is allowed.
+
 Channel constants (CH_*) are imported below. Soft limits for reference,
 READ OUT OF `channels.build_default_channels()` RATHER THAN COPIED:
 
@@ -207,18 +214,23 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             Modulation(CH_HEAD_YAW,   damping=0.3),
         ],
         # Strong "hmm let me think" pose — pronounced tilt + downward
-        # gaze + off-axis, with one antenna perked forward like a
-        # "thinking finger". Replaces the v1 big sinusoidal sway which
-        # read more as "scanning the room" than "pondering".
+        # gaze, with one antenna perked forward like a "thinking finger".
+        # Replaces the v1 big sinusoidal sway which read more as
+        # "scanning the room" than "pondering".
+        # BRIEF 377: the held 0.30 rad "look off-axis" yaw is GONE (an
+        # emotion never turns the face off its target); the side-tilt
+        # carries the off-axis read on its own.
         static_pulls=[
             StaticPull(CH_HEAD_ROLL,  0.40, 0.5),    # pronounced side-tilt
             StaticPull(CH_HEAD_PITCH, 0.18, 0.4),    # eyes lowered (+pitch = down)
-            StaticPull(CH_HEAD_YAW,   0.30, 0.3),    # look off-axis
             StaticPull(CH_ANT_LEFT,   0.65, 0.4),    # "thinking finger" perked — 0.65 offsets twitch dilution
             StaticPull(CH_ANT_RIGHT, -0.10, 0.4),    # the other slightly back
         ],
         # Subtle slow drift so the pose isn't completely frozen —
-        # period ~10s, much slower than the v1 sway.
+        # period ~10s, much slower than the v1 sway. BRIEF 377: the drift
+        # was 0.15 rad of head YAW; it is now the same 0.1 Hz, weight 0.3
+        # drift on head ROLL, rocking the held tilt instead of turning the
+        # face off its target.
         #
         # The perked "thinking finger" antenna also gets a small,
         # irregular twitch — a restless quiver, like a finger tapping
@@ -229,7 +241,7 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         # ~±0.16. Antennas carry no damping modulation, so the flick
         # stays crisp.
         oscillating_pulls=[
-            OscillatingPull(CH_HEAD_YAW, amplitude=0.15, freq_hz=0.1, weight=0.3),
+            OscillatingPull(CH_HEAD_ROLL, amplitude=0.15, freq_hz=0.1, weight=0.3),
             OscillatingPull(CH_ANT_LEFT, amplitude=0.45, freq_hz=2.8, weight=0.25,
                             noise_freq_hz=1.7, noise_amp=0.6),
         ],
@@ -253,8 +265,14 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
         ],
         # Head sway + matched body lean — "I'm looking around at this
         # thing" with the whole body, not just the head.
+        # BRIEF 377: the sway was head YAW, 0.85 rad each way at weight
+        # 0.8, which took the face 55 deg off the person it was looking
+        # at. It is now a head-ROLL sway at the same 0.2 Hz, in phase with
+        # the body lean: the dog-head-tilt cocking from side to side while
+        # the face stays on its target. 0.35 rad at weight 0.6 rocks the
+        # held 0.15 cock about +-0.2 rad, inside roll's +-0.6 soft limit.
         oscillating_pulls=[
-            OscillatingPull(CH_HEAD_YAW, amplitude=0.85, freq_hz=0.2, weight=0.8),
+            OscillatingPull(CH_HEAD_ROLL, amplitude=0.35, freq_hz=0.2, weight=0.6),
             OscillatingPull(CH_BODY_YAW, amplitude=0.20, freq_hz=0.2, weight=0.3),
         ],
     ),
@@ -459,15 +477,14 @@ EMOTION_SPECS: dict[str, EmotionSpec] = {
             StaticPull(CH_BODY_YAW,    0.0, 1.0),     # locked
         ],
         # Bigger, faster tremor + bigger huff bob:
-        #   - yaw tremor amp 0.15 (8.6°), freq 6 Hz — clearly visible
-        #     shake (not the prior subtle vibration that hid behind
-        #     other motion)
+        #   - BRIEF 377: the yaw tremor (amp 0.15, 6 Hz, weight 0.7) is
+        #     GONE; an emotion never turns the head. The pitch tremor
+        #     below is the tremor now.
         #   - pitch tremor amp 0.10 (5.7°), freq 6 Hz — head trembles
         #     vertically too, doubles the visual energy
         #   - tz huff amp 0.025, freq 1.5 Hz — seething "breath"
         #     bobbing close to the soft limit
         oscillating_pulls=[
-            OscillatingPull(CH_HEAD_YAW,   amplitude=0.15,  freq_hz=6.0, weight=0.7),
             OscillatingPull(CH_HEAD_PITCH, amplitude=0.10,  freq_hz=6.0, weight=0.5),
             OscillatingPull(CH_HEAD_TZ,    amplitude=0.025, freq_hz=1.5, weight=0.7),
         ],

@@ -77,6 +77,8 @@ WINDOW_S = 60.0
 #: The emotions whose specs actually pull head.yaw, measured 2026-10-06:
 #: `curious` (55.10 deg/s, landing -43 deg), `angry` (14.64) and `thinking`
 #: (12.54). `curious` is the one that matters and it is driven first.
+#: Since brief 377 (decision 146) none of them pulls head.yaw; they are kept
+#: as the emotion writer because they still modulate and animate the head.
 YAW_EMOTIONS = ("curious", "angry", "thinking")
 
 

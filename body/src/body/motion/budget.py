@@ -82,6 +82,10 @@ THE HEADROOM: THREE MEASURED BOUNDS, ALL THREE PINNED BY TESTS
     `curious` emotion spec's yaw pull: **55.10 deg/s**, landing -43.08 deg,
     measured as peak |head.yaw v| over 200 ticks of the real integrator at
     47 Hz. 55.10 / 35.0 = 1.574. A cap below that slows a shipped emotion.
+    BRIEF 377 (decision 146, body 0.8.15) REMOVED THAT PULL: no emotion
+    pulls head.yaw any more, so no shipped emotion is on this floor today
+    and the bound is kept as the reason 1.75 was chosen, not as a live
+    constraint. The headroom is NOT re-chosen here; that is not 377's.
 
   * **H < 2.606.** At or above it the cap passes tonight's event as the
     LEDGER measured it (91.2 / 35.0 = 2.606) and the budget does nothing.
@@ -157,6 +161,8 @@ WHAT IT DOES NOT COVER, SAID OUT LOUD
 
       LookVoice('left')          125.75 deg/s   (a fixed 40 deg glance)
       ConfusedShakeVoice(a=1.0)  335.43 deg/s   (the "no" shake, 1.8 Hz)
+                                 329.83 deg/s since brief 377 phased the
+                                 yaw so the shake's mean is the gaze target
 
   Both are 2.1x and 5.5x above the ENTIRE interval the headroom may legally
   sit in, so no headroom leaves them as they are. Capping them would not

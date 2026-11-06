@@ -870,8 +870,9 @@ def test_STAGE_2_THE_SAME_ACT_WITH_NOBODY_PASSING_THE_FLAG_AIMS_THE_HEAD(
     reverting any source, because nobody needs to revert anything -- the
     default IS the pre-fix behaviour, and the test above showed no production
     caller overrides it. So this arm is not a hypothetical: it is what the
-    robot does during a reply right now, and the weight it asserts is the
-    49 deg sway Ryan reported.
+    robot does during a reply right now. Before brief 377 the weight it
+    asserted was the 49 deg yaw sway Ryan reported; since 377 the act aims the
+    head on pitch only.
 
     The peak is read over a whole 5 s sway cycle, because `curious`'s yaw
     target is 0.0 at t=0 and a single sample would read a live pull as none
@@ -897,16 +898,18 @@ def test_STAGE_2_THE_SAME_ACT_WITH_NOBODY_PASSING_THE_FLAG_AIMS_THE_HEAD(
             target, weight = bus.weighted_target(channel)
             if weight > 0.0:
                 pulled[channel] = max(pulled[channel], abs(target))
-    assert pulled[CH_HEAD_YAW] > 0.0 and pulled[CH_HEAD_PITCH] >= 0.0, pulled
-    #: The number, for the record: `curious`'s yaw amplitude is 0.85 rad, so
-    #: the peak target is about 48.7 deg of head yaw at full intensity. Bounded
-    #: loosely on purpose -- the exact value is 156(a)'s pin
-    #: (`test_emotion_full_range.py`) and re-asserting it here would be a
-    #: second speller of another box's contract.
-    assert pulled[CH_HEAD_YAW] > 0.5, (
-        f"the full-range `curious` yaw pull read {pulled[CH_HEAD_YAW]:.3f} rad "
-        f"({pulled[CH_HEAD_YAW] * 57.2958:.2f} deg); under 0.5 rad means the "
-        f"specs are not at the ranges 0.8.10 restored")
+    #: BRIEF 377 (decision 146, body 0.8.15): no emotion pulls head.yaw, so
+    #: with the flag absent the act aims the head on PITCH alone -- `curious`'s
+    #: chin-up, `StaticPull(CH_HEAD_PITCH, -0.22, 0.4)` -- and yaw is never
+    #: pulled at all. Before 377 this arm read the 0.85 rad (48.7 deg) yaw
+    #: sway Ryan reported; that number is now 0.0 by construction.
+    assert pulled[CH_HEAD_YAW] == 0.0, (
+        f"`curious` pulled head yaw to {pulled[CH_HEAD_YAW]:.3f} rad; no "
+        f"emotion may turn the head off its target (decision 146)")
+    assert pulled[CH_HEAD_PITCH] > 0.2, (
+        f"the field-absent `curious` pitch pull read "
+        f"{pulled[CH_HEAD_PITCH]:.3f} rad; the chin-up is the act's facing "
+        f"half and must arrive in full")
 
 
 # ------------- STAGES 3 TO 7: the glance, the idle release, the way back

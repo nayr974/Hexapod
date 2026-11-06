@@ -112,6 +112,21 @@ CONFUSED_AT_60_15_YAW_DEG = 3.04
 #: it back.
 CURIOUS_PEAK_YAW_DEG_PER_S = 55.10
 
+#: BRIEF 377, DECISION 146 (body 0.8.15). Ryan, 2026-11-06: "the animations
+#: shouldn't turn the head in my opinion, routations or up and down drops are
+#: font, but the face should always face the object being looked at". So no
+#: spec pulls head.yaw any more, and the YAW rows of the before table above
+#: are HISTORY: curious, angry and thinking now read exactly the no-rules
+#: floor (`confused`'s 3.04), and the table's worst is happy's PITCH row,
+#: which his word keeps. The constants above are left as the record of what
+#: 156(a) restored; the tests below pin today's table against them.
+AFTER_377_WORST_DEG = HAPPY_AT_60_15_PITCH_DEG
+#: curious's yaw sway became a head-ROLL sway, `OscillatingPull(CH_HEAD_ROLL,
+#: amplitude=0.35, freq_hz=0.2, weight=0.6)` on the held 0.15 cock at 0.4:
+#: bus weight 1.0, peak target (0.4 * 0.15 + 0.6 * 0.35) / 1.0 = 0.27 rad.
+CURIOUS_ROLL_WEIGHT = 1.0
+CURIOUS_ROLL_PEAK_TARGET = 0.27
+
 
 class _Cam:
     """A `camera_worker` duck type holding one face bearing at full weight."""
@@ -242,22 +257,21 @@ def test_happys_chin_up_reaches_the_bus_at_its_full_weight() -> None:
 
 def test_curiouss_sway_reaches_the_bus_at_its_full_weight_and_amplitude(
 ) -> None:
-    """Weight 0.8 every tick, and the target swings the whole 0.85 rad.
+    """Brief 377: the sway is head ROLL now, at its full weight and amplitude.
 
-    Both halves matter and they fail differently: 0.8.9 scaled the WEIGHT by
-    one constant factor per channel (so the shape survived and the authority
-    went), and a naive bound on the sample would have flattened the waveform's
-    peaks instead. Asserting the weight alone would miss the second, so the
-    amplitude is driven over a full 5 s cycle (0.2 Hz) and its peak pinned.
+    Weight 1.0 every tick (the held cock's 0.4 plus the sway's 0.6), and the
+    target swings to 0.27 rad over a full 5 s cycle (0.2 Hz). head.yaw carries
+    no pull at all: that is decision 146, and this is where a re-introduced
+    yaw sway would show first.
     """
     peak_target = 0.0
     for i in range(int(5.0 * TARGET_HZ) + 1):
         bus = _bus_for("curious", t=i * DT)
-        target, weight = bus.weighted_target(CH_HEAD_YAW)
-        assert weight == pytest.approx(CURIOUS_YAW_WEIGHT), f"tick {i}"
-        peak_target = max(peak_target, abs(target))
-    assert peak_target == pytest.approx(CURIOUS_YAW_AMPLITUDE, abs=1e-3)
-    assert peak_target * DEG == pytest.approx(48.70, abs=0.05)
+        target, weight = bus.weighted_target(CH_HEAD_ROLL)
+        assert weight == pytest.approx(CURIOUS_ROLL_WEIGHT), f"tick {i}"
+        assert bus.weighted_target(CH_HEAD_YAW)[1] == 0.0, f"tick {i}"
+        peak_target = max(peak_target, target)
+    assert peak_target == pytest.approx(CURIOUS_ROLL_PEAK_TARGET, abs=1e-3)
 
 
 def test_every_facing_pull_in_every_spec_arrives_at_its_spec_weight() -> None:
@@ -283,9 +297,9 @@ def test_every_facing_pull_in_every_spec_arrives_at_its_spec_weight() -> None:
             weighted_pulls += len(statics) + len(oscs)
             gravity_pulls += len(gravs)
             # Several pulls on one channel sum on the bus (`weight_sum`), and
-            # five of these pairs carry two -- `affectionate`, `angry` pitch
-            # and `sleepy` pair a held pose with an oscillation, `thinking`
-            # yaw likewise, `sad` pitch adds a gravity bias. The SUM is the
+            # four of these pairs carry two -- `affectionate`, `angry` pitch
+            # and `sleepy` pair a held pose with an oscillation, `sad` pitch
+            # adds a gravity bias. The SUM is the
             # right quantity precisely because 0.8.9 scaled a channel's pulls
             # TOGETHER by one factor: a per-pull assertion would be satisfied
             # by a bound that redistributed between them.
@@ -297,10 +311,12 @@ def test_every_facing_pull_in_every_spec_arrives_at_its_spec_weight() -> None:
                 f"{name} on channel {ch}: bus weight {weight} against the "
                 f"spec's {expected}; a facing bound is back"
             )
-    assert (pairs, weighted_pulls, gravity_pulls) == (13, 17, 1), (
+    #: 13 / 17 / 1 before brief 377; its four yaw pulls (curious's sway,
+    #: thinking's hold and drift, angry's tremor) and their three pairs left.
+    assert (pairs, weighted_pulls, gravity_pulls) == (10, 13, 1), (
         f"enumerated {pairs} spec/channel pairs, {weighted_pulls} weighted "
         f"pulls and {gravity_pulls} gravity pulls; today's facing population "
-        "is 13 / 17 / 1. Re-derive this count from the specs rather than "
+        "is 10 / 13 / 1. Re-derive this count from the specs rather than "
         "widening it -- the denominator is this test's own control"
     )
 
@@ -315,7 +331,8 @@ def test_the_non_facing_channels_were_never_the_question() -> None:
     bus = _bus_for("curious")
     _, roll_w = bus.weighted_target(CH_HEAD_ROLL)
     _, body_w = bus.weighted_target(CH_BODY_YAW)
-    assert roll_w == pytest.approx(0.4)
+    # 0.4 the held cock + 0.6 the roll sway that replaced the yaw (377).
+    assert roll_w == pytest.approx(0.4 + 0.6)
     assert body_w == pytest.approx(0.3)
 
 
@@ -325,83 +342,73 @@ def test_the_non_facing_channels_were_never_the_question() -> None:
 
 
 def test_the_before_table_is_reproduced_row_for_row() -> None:
-    """The six rows 0.8.9 recorded as the defect, restored to the degree.
+    """The six rows, after brief 377: the PITCH rows stand, the YAW rows fall.
 
-    These are 0.8.9's own numbers from commit 31a7a837 -- `curious` 55.04,
-    `happy` 31.60, `focused` 30.95, `angry` 30.14, `thinking` 24.57,
-    `confused` 3.04 -- re-measured at the real integrator rather than quoted.
-    Reproducing the table row for row is how a revert is distinguished from
-    an approximation; under 0.8.9 every one of these reads at or under 3.78.
-
-    `confused` is the discriminating row: it carries NO motion rules at all,
-    so its 3.04 deg against gaze-alone's 1.56 is `EMOTION_SUPPRESSION`'s cost
-    with every other variable removed, and nothing but that constant can move
-    it.
+    0.8.9's before table was `curious` 55.04, `happy` 31.60, `focused` 30.95,
+    `angry` 30.14, `thinking` 24.57, `confused` 3.04. Decision 146 took every
+    emotion's yaw pull out, so the three YAW rows now read EXACTLY the
+    no-rules row -- `confused`, which carries no motion rules and is
+    `EMOTION_SUPPRESSION`'s cost alone -- and the two PITCH rows, which his
+    word keeps ("up and down drops are font"), are unchanged to the degree.
     """
-    y, _ = _track("curious", 60.0, 15.0)
-    assert y == pytest.approx(CURIOUS_AT_60_15_YAW_DEG, abs=0.5)
+    floor, _ = _track("confused", 60.0, 15.0)
+    assert floor == pytest.approx(CONFUSED_AT_60_15_YAW_DEG, abs=0.2), (
+        "confused carries no motion rules, so this row is "
+        "EMOTION_SUPPRESSION's cost alone; 1.56 means it is back at 0.0"
+    )
+    for name in ("curious", "angry", "thinking"):
+        y, _ = _track(name, 60.0, 15.0)
+        assert y == pytest.approx(floor, rel=1e-3), (
+            f"{name} held {y:.3f} deg of yaw against the no-rules floor "
+            f"{floor:.3f}: an emotion is turning the head (decision 146)")
     _, p = _track("happy", 60.0, 15.0)
     assert p == pytest.approx(HAPPY_AT_60_15_PITCH_DEG, abs=0.5)
     _, p = _track("focused", 60.0, 15.0)
     assert p == pytest.approx(FOCUSED_AT_60_15_PITCH_DEG, abs=0.5)
-    y, _ = _track("angry", 60.0, 15.0)
-    assert y == pytest.approx(ANGRY_AT_60_15_YAW_DEG, abs=0.5)
-    y, _ = _track("thinking", 60.0, 15.0)
-    assert y == pytest.approx(THINKING_AT_60_15_YAW_DEG, abs=0.5)
-    y, _ = _track("confused", 60.0, 15.0)
-    assert y == pytest.approx(CONFUSED_AT_60_15_YAW_DEG, abs=0.2), (
-        "confused carries no motion rules, so this row is "
-        "EMOTION_SUPPRESSION's cost alone; 1.56 means it is back at 0.0"
-    )
 
 
 def test_the_worst_row_over_the_whole_enumeration_is_the_before_table_s(
 ) -> None:
-    """55.04 deg over 11 specs x 3 bearings, counted.
+    """31.60 deg over 11 specs x 3 bearings, counted: happy's pitch, not yaw.
 
-    The maximum is asserted EQUAL and not merely "over 3 deg", and the 33 is
-    the denominator: a table that stopped enumerating would read a plausible
-    maximum off a smaller population.
+    Before brief 377 the worst was curious's 55.04 deg of YAW. With no
+    emotion pulling yaw, the worst row is happy's chin-up on PITCH, which
+    decision 146 keeps; and the worst YAW over the whole enumeration is the
+    no-rules floor. The 33 is the denominator.
     """
     rows = 0
-    worst = 0.0
+    worst = worst_yaw = 0.0
     for name in sorted(EMOTION_SPECS):
         for fy, fp in BEARINGS:
             y, p = _track(name, fy, fp)
             worst = max(worst, y, p)
+            worst_yaw = max(worst_yaw, y)
             rows += 1
     assert rows == len(EMOTION_SPECS) * len(BEARINGS) == 33, rows
-    assert worst == pytest.approx(BEFORE_TABLE_WORST_DEG, abs=0.5)
+    assert worst == pytest.approx(AFTER_377_WORST_DEG, abs=0.5)
+    assert worst_yaw == pytest.approx(CONFUSED_AT_60_15_YAW_DEG, abs=0.1)
 
 
-def test_the_fastest_continuous_head_yaw_path_is_back_at_floor_two() -> None:
-    """55.10 deg/s, which is `budget.py`'s floor two and 1.574x the slew.
+def test_no_emotion_moves_head_yaw_on_its_own() -> None:
+    """Brief 377: curious alone moves head.yaw by NOTHING.
 
-    0.8.9 moved this to 17.80 deg/s and re-wrote `budget.py`'s docstring to
-    say floor two no longer binds. It binds again. The head-speed cap is NOT
-    touched by this revert: HEADROOM 1.75 gives 61.25 deg/s, which clears
-    55.10 by 11 percent, so nothing here asks the cap to change.
+    This was floor two of `budget.py`, curious's sway at 55.10 deg/s, the
+    fastest continuous-target head.yaw path at the body. Decision 146 took
+    the sway out, so with no other voice the yaw channel never leaves rest
+    for any spec, and the head-speed cap no longer has an emotion to clear.
     """
-    ch = build_default_channels()
-    state = EmotionState()
-    state.bump("curious", MAX_INTENSITY, 0.0)
-    voices = [EmotionVoice(state)]
-    peak = 0.0
-    t = 0.0
-    for _ in range(200):
-        step(ch, voices, t, DT)
-        peak = max(peak, abs(ch[CH_HEAD_YAW].v))
-        t += DT
-    assert peak * DEG == pytest.approx(CURIOUS_PEAK_YAW_DEG_PER_S, abs=1.0)
-
-    from body.motion import budget as bud
-
-    assert bud.HEADROOM == 1.75
-    assert bud.HEAD_YAW_CAP_DEG_PER_S > peak * DEG, (
-        "the restored emotion is faster than the head-speed cap; the cap "
-        "would then bind on a shipped animation and task 156's keep of it "
-        "needs re-deciding"
-    )
+    for name in sorted(EMOTION_SPECS):
+        ch = build_default_channels()
+        state = EmotionState()
+        state.bump(name, MAX_INTENSITY, 0.0)
+        voices = [EmotionVoice(state)]
+        peak = 0.0
+        t = 0.0
+        for _ in range(200):
+            step(ch, voices, t, DT)
+            peak = max(peak, abs(ch[CH_HEAD_YAW].v), abs(ch[CH_HEAD_YAW].p))
+            t += DT
+        assert peak == 0.0, f"{name} moved head.yaw ({peak})"
 
 
 # ---------------------------------------------------------------------
@@ -412,16 +419,10 @@ def test_the_fastest_continuous_head_yaw_path_is_back_at_floor_two() -> None:
 def test_the_same_act_at_idle_keeps_its_full_restored_sway() -> None:
     """THE FIELD'S EXISTENCE MUST NOT COST THE IDLE ANIMATION ANYTHING.
 
-    Brief 156(b) adds an optional `facing` flag that a composed act uses
-    during an active conversation. With the flag ABSENT -- the idle case, and
-    every other caller in this body -- the exact restored numbers must still
-    arrive: weight 0.8 and amplitude 0.85 rad on `curious`'s yaw, and 55.04
-    deg of facing error against a tracked face.
-
-    This is the assertion that proves the revert is a revert and not a
-    quieter version of 0.8.9 wearing a new mechanism's name. Asserted as
-    equalities, because "better than the 3 deg bound" is what a re-flattening
-    would also satisfy.
+    Brief 156(b)'s optional `facing` flag, ABSENT -- the idle case. Since
+    brief 377 curious's sway is head ROLL, so the guard is: with no flag the
+    roll sway arrives at its full weight and amplitude, the chin-up on pitch
+    arrives at its spec weight 0.4, and nothing reaches yaw.
     """
     state = EmotionState()
     state.bump("curious", MAX_INTENSITY, 0.0)
@@ -431,18 +432,17 @@ def test_the_same_act_at_idle_keeps_its_full_restored_sway() -> None:
 
     bus = ForceBus(N_CHANNELS)
     EmotionVoice(state).contribute(t=0.0, dt=DT, bus=bus, my_factor=1.0)
-    _, weight = bus.weighted_target(CH_HEAD_YAW)
-    assert weight == pytest.approx(CURIOUS_YAW_WEIGHT)
+    assert bus.weighted_target(CH_HEAD_ROLL)[1] == pytest.approx(
+        CURIOUS_ROLL_WEIGHT)
+    assert bus.weighted_target(CH_HEAD_PITCH)[1] == pytest.approx(0.4)
+    assert bus.weighted_target(CH_HEAD_YAW)[1] == 0.0
 
     peak_target = 0.0
     for i in range(int(5.0 * TARGET_HZ) + 1):
         b = _bus_for("curious", t=i * DT)
-        target, _ = b.weighted_target(CH_HEAD_YAW)
-        peak_target = max(peak_target, abs(target))
-    assert peak_target == pytest.approx(CURIOUS_YAW_AMPLITUDE, abs=1e-3)
-
-    y, _ = _track("curious", 60.0, 15.0)
-    assert y == pytest.approx(CURIOUS_AT_60_15_YAW_DEG, abs=0.5)
+        target, _ = b.weighted_target(CH_HEAD_ROLL)
+        peak_target = max(peak_target, target)
+    assert peak_target == pytest.approx(CURIOUS_ROLL_PEAK_TARGET, abs=1e-3)
 
 
 # ---------------------------------------------------------------------
@@ -521,26 +521,25 @@ def test_a_reply_collapses_every_row_onto_the_no_rules_row() -> None:
 def test_the_no_reply_sweep_still_reproduces_the_before_table() -> None:
     """THE CONTROL, in the same call shape as the arm above.
 
-    `test_the_before_table_is_reproduced_row_for_row` already asserts the rows
-    through `_track`'s default; this asserts them through `_sweep(facing=True)`,
-    so the arm and the control differ ONLY in the flag. Without it, a `_sweep`
-    that quietly passed `facing=False` both times would show a collapse and a
-    reproduction that were the same reading twice.
+    `_sweep(facing=True)` against `_sweep(facing=False)`, so the arm and the
+    control differ ONLY in the flag. After brief 377 the yaw half of every
+    row is the floor in BOTH sweeps (no spec pulls yaw), so what the flag
+    still separates is PITCH: happy's 31.60 and focused's 30.95 with the
+    field absent, the floor with it false.
     """
     worst_on, on = _sweep(facing=True)
-    assert worst_on == pytest.approx(BEFORE_TABLE_WORST_DEG, abs=0.5), worst_on
-    assert on[("curious", 60.0, 15.0)][0] == pytest.approx(
-        CURIOUS_AT_60_15_YAW_DEG, abs=0.5)
+    assert worst_on == pytest.approx(AFTER_377_WORST_DEG, abs=0.5), worst_on
+    floor = on[("confused", 60.0, 15.0)][0]
+    for name in ("curious", "angry", "thinking"):
+        assert on[(name, 60.0, 15.0)][0] == pytest.approx(floor, rel=1e-3)
     assert on[("happy", 60.0, 15.0)][1] == pytest.approx(
         HAPPY_AT_60_15_PITCH_DEG, abs=0.5)
     assert on[("focused", 60.0, 15.0)][1] == pytest.approx(
         FOCUSED_AT_60_15_PITCH_DEG, abs=0.5)
-    assert on[("angry", 60.0, 15.0)][0] == pytest.approx(
-        ANGRY_AT_60_15_YAW_DEG, abs=0.5)
-    assert on[("thinking", 60.0, 15.0)][0] == pytest.approx(
-        THINKING_AT_60_15_YAW_DEG, abs=0.5)
-    #: The two sweeps disagree by 18x at the worst row, which is the finding.
+    #: The two sweeps disagree by 10x at the worst row, all of it pitch.
     worst_off, _ = _sweep(facing=False)
-    assert worst_on / worst_off > 15.0, (
+    assert worst_on / worst_off > 9.0, (
         f"the two sweeps differ by only {worst_on / worst_off:.1f}x "
         f"({worst_on:.2f} against {worst_off:.2f})")
+
+
