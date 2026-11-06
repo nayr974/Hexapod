@@ -194,6 +194,19 @@ absent, raised_today, family, cooled, unworked) shared with `due`; `RAISE_MOMENT
 person. KNOWN SHUTDOWN LINES, no brief: the outgoing child's uvicorn graceful-shutdown
 timeout and a CancelledError in starlette `listen_for_disconnect` on a streaming response
 (2 of 2 restarts since 03:33Z; a stream open at the stop, harmless).
+AND (2026-11-06 06:41Z): 376 LANDED 8c6154b4 (LIGHT, 12000 passed, 11 new cases) and THE BRAIN runs live
+tree 8c6154b4 since the 2026-11-06 06:39:22Z restart (gate open, rc 0), child 1366298, MUSIC=1,
+second pass parakeet-tdt, first minute known lines only. FROM THE CODE: the one raiser is
+`moment._agenda_candidates` at attentive_episode or any; nothing raises at arrival,
+pause_after_speech, ambient_gate or activity_change; the arrival greeting never reads the
+agenda. So NO RITUAL WAS EVER RAISED through the agenda (all set to arrival), nor
+expectation's presence_unexpected, nor the music items (arrival, activity_change). As built:
+`RAISE_MOMENTS` once in `agenda.py`; `Item` refuses any other moment; a stored item on an
+unraised moment becomes `any` at first load (`asked_moment` kept, one `agenda.moment_any` row,
+nothing deleted); the `mind.say` schema, prompt and apply, the inner_life frame and the IDEA
+check offer only those moments. BEHAVIOUR CHANGE NOW LIVE: rituals (each still inside its own
+window by `claim`) and all four expectation kinds are `any`, so they can be raised for the
+first time. THE BUILD QUEUE IS EMPTY again.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -596,7 +609,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the 11-06 nightly read (about 10:53Z) -> 376 (a moment that can be raised); the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the 11-06 nightly read (about 10:53Z); then briefs from the reads and his reports; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -618,9 +631,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 0. the nightly of 2026-11-06 09:30Z, read at about 10:53Z (armed by gx10-2): 362's proof.
-1. 376, after it: an item is only ever set to a moment at which it can be raised (375's
-   finding: `mind.say`'s schema offers six moments, the raiser uses two).
-2. the nightly of 2026-11-06 09:30Z, read when it has run: 362's proof.
+1. at the next read (with the nightly, or his report): `agenda.moment_any` rows since 06:39:22Z
+   (0 at landing), the first `mind.say` ask, and whether a ritual, an expectation or a music
+   item is now raised and how it reads to him.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
