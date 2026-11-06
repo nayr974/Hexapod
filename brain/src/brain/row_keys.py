@@ -190,6 +190,7 @@ __all__ = [
     "BODY_SPEAKER_SAMPLES_OUT",
     "BODY_SPEAKER_WINDOW_BASE",
     "BODY_GAZE_ASIDES_EVENT",
+    "BODY_GAZE_HOLD_EVENT",
     "GAZE_ASIDES_BAND_ERROR",
     "GAZE_ASIDES_DEFERRED",
     "GAZE_ASIDES_FIELDS",
@@ -201,6 +202,15 @@ __all__ = [
     "GAZE_ASIDES_WINDOW_S",
     "GAZE_ASIDES_WINDOWS",
     "GAZE_ASIDES_WRITES",
+    "GAZE_HOLD_ARM",
+    "GAZE_HOLD_EDGE",
+    "GAZE_HOLD_EPISODE",
+    "GAZE_HOLD_EXPIRED",
+    "GAZE_HOLD_FLAG",
+    "GAZE_HOLD_GLANCES",
+    "GAZE_HOLD_LEFT_S",
+    "GAZE_HOLD_RELEASE",
+    "GAZE_HOLD_WRITES",
     "BODY_GAZE_DROP_EVENT",
     "GAZE_DROP_BLIND_POLLS",
     "GAZE_DROP_DROPPING",
@@ -3492,13 +3502,39 @@ GAZE_ASIDES_FIELDS: tuple[str, ...] = (
     GAZE_ASIDES_BAND_ERROR, GAZE_ASIDES_DEFERRED,
 )
 
+#: BRIEF 378: THE CONVERSATION HOLD'S ARM AND RELEASE, one row per EDGE.
+#: Before 378 the hold had counters on `/health` and no row, so a read of six
+#: open conversations could say "hold ticks 262 of 8037" and not WHEN the head
+#: was held. Written by `GazeRelay.hold_head` on a new episode and by
+#: `release_head` when an armed hold is let go; no person key (the hold's rule).
+BODY_GAZE_HOLD_EVENT = "body.gaze_hold"
+#: `arm` or `release`.
+GAZE_HOLD_EDGE = "edge"
+GAZE_HOLD_ARM = "arm"
+GAZE_HOLD_RELEASE = "release"
+#: The relay's episode count at the edge.
+GAZE_HOLD_EPISODE = "episode"
+#: Seconds left on the hold's window at the edge (null with no window).
+GAZE_HOLD_LEFT_S = "left_s"
+#: On a release: had the window already run out (true) or was it let go early
+#: (false). Null on an arm.
+GAZE_HOLD_EXPIRED = "expired"
+#: The addressing gate's conversation flag at the edge, as the relay reads it.
+GAZE_HOLD_FLAG = "conversation"
+#: Glances spent in this episode at the edge.
+GAZE_HOLD_GLANCES = "glances"
+GAZE_HOLD_WRITES: frozenset[str] = frozenset({
+    EVENT, GAZE_HOLD_EDGE, GAZE_HOLD_EPISODE, GAZE_HOLD_LEFT_S,
+    GAZE_HOLD_EXPIRED, GAZE_HOLD_FLAG, GAZE_HOLD_GLANCES,
+})
+
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
     BODY_EMOTION_EVENT, BODY_REST_EVENT, BODY_SFX_EVENT, BODY_SPEAKER_EVENT,
     BODY_SFX_SUPPRESSED_EVENT, BODY_DOA_EVENT,
     CAMERA_HEAL_DECIDED_EVENT, CAMERA_HEAL_OUTCOME_EVENT,
     DAEMON_STOPPED_APP_EVENT,
-    BODY_GAZE_DROP_EVENT, BODY_GAZE_ASIDES_EVENT,
+    BODY_GAZE_DROP_EVENT, BODY_GAZE_ASIDES_EVENT, BODY_GAZE_HOLD_EVENT,
 })
 
 # =====================================================================

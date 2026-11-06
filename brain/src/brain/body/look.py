@@ -111,6 +111,7 @@ THE CONFIDENCE FLOOR IS THE BRAIN'S OWN, AND THAT IS A CHANGE OF STATUS
 from __future__ import annotations
 
 import logging
+import time
 from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
@@ -204,6 +205,7 @@ def look_at_for(
     max_age_s: float | None = None,
     now: float | None = None,
     ts: str | None = None,
+    face_live: Callable[[str], bool] | None = None,
 ) -> Frame | None:
     """One resolved `look_at`, or None when the brain has no answer.
 
@@ -266,11 +268,36 @@ def look_at_for(
     # refusing. Every row in the store reads `head_camera` until perception
     # has run against a body reporting a pose, and refusing would turn the one
     # look that resolves every eleven days into none.
+    #
+    # **BRIEF 378: A `head_camera` YAW IS CONVERTED, NOT SENT AS AN ABSOLUTE.**
+    # The fall-through above sent the camera-relative angle to a body that
+    # reads it as absolute, so a [LOOK:ryan] with him 4.3 deg left of centre
+    # and the head at 34.7 deg turned the head to 4.3 -- 30 deg off him. A
+    # `head_camera` answer is one perception took with NO pose (it names
+    # `body` whenever it had one), so the pose used is the brain's own
+    # `state.body_pose` while it is fresh (`perception_views.head_yaw_now`);
+    # the answer's own `head_yaw_deg` is not read under a frame that does not
+    # claim it -- the frame name decides, as above. AND ONLY FOR A BEARING THE
+    # TRACKER STILL HOLDS (`IN_VIEW_GRACE_S`): today's head is the head the
+    # bearing was taken with only while the bearing is live; one from memory
+    # may have been taken during another pan, and adding today's yaw to it is
+    # the D.6 defect a third way (the route's own comment). Otherwise, and
+    # with no fresh pose, the old fall-through remains, named `head_camera`.
     frame = answer.get("yaw_frame") or "head_camera"
     if frame == "body" and answer.get("body_yaw_deg") is not None:
         yaw = answer.get("body_yaw_deg")
     else:
         yaw = answer.get("yaw_deg")
+        head = None
+        seen = answer.get("last_bearing_age_s")
+        live = (isinstance(seen, (int, float)) and not isinstance(seen, bool)
+                and float(seen) <= perception_views.IN_VIEW_GRACE_S)
+        if yaw is not None and live:
+            head = perception_views.head_yaw_now(
+                store, time.time() if now is None else float(now))
+        if yaw is not None and head is not None:
+            yaw = perception_views.head_camera_to_body_deg(yaw, head)
+            frame = "body"
     if yaw is None:
         return None
     try:
@@ -305,6 +332,25 @@ def look_at_for(
     # which is the rule `_persistence_now` already applies to an unstamped row
     # (`perception_views.py:1390-1391`); a second spelling of that judgement
     # here would be the thing to argue with, not the silence.
+    #: BRIEF 378: A STALE BEARING IS NOT SENT WHILE THE TRACKER HAS HIM. Past
+    #: the tracker's own in-view limit (`perception_views.IN_VIEW_GRACE_S`, the
+    #: roster's 4 s) a person's bearing is where he WAS, and if a live face
+    #: track on that same person exists the head is already following him: a
+    #: look to the old bearing would only turn it off his face.
+    key = answer.get("object_id")
+    if (kind == "person" and age_s is not None
+            and age_s > perception_views.IN_VIEW_GRACE_S
+            and face_live is not None and isinstance(key, str) and key):
+        try:
+            tracked = bool(face_live(key))
+        except Exception:  # noqa: BLE001 - a bearing is never worth a turn
+            tracked = False
+        if tracked:
+            log.info(
+                "look_at: %r resolved at %.1f deg in %s but it is %s s old, past "
+                "the tracker's %s s, and a live face track has him; no frame sent",
+                token, float(yaw), frame, age_s, perception_views.IN_VIEW_GRACE_S)
+            return None
     if age_s is not None and age_s > cap:
         # NOT "resolved to nothing". A refusal that says only that is
         # indistinguishable from a ref the route cannot answer at all, and the
@@ -352,10 +398,13 @@ class LookAtTap:
         persons: bool = LOOK_AT_PERSONS,
         max_runs: int = MAX_LIVE_RUNS,
         max_chars: int = MAX_RUN_CHARS,
+        face_live: Callable[[str], bool] | None = None,
     ) -> None:
         self.store = store
         self.downstream = downstream
         self.persons = persons
+        #: BRIEF 378: `(person key) -> bool`, is a live face track on them.
+        self.face_live = face_live
         self.max_runs = max_runs
         self.max_chars = max_chars
         #: run_id -> accumulated reply text, oldest first.
@@ -413,7 +462,8 @@ class LookAtTap:
         # remaining delta of the reply.
         self._looked.add(run_id)
         self.asks += 1
-        frame_out = look_at_for(self.store, ref, persons=self.persons)
+        frame_out = look_at_for(self.store, ref, persons=self.persons,
+                                face_live=self.face_live)
         if frame_out is None:
             self.unresolved += 1
             log.info("look_at: [LOOK:%s] on run %s resolved to nothing; the "

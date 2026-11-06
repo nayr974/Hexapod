@@ -70,8 +70,16 @@ GAZE_POLICY_PRESENT_N = "present_n"
 #: cannot be used here (the two writers carry different subsets by design), so
 #: 242 adds the arm that drives the aside writer instead -- the declaration is
 #: only as good as the row shapes something actually builds.
+#: BRIEF 378: the aside row is written at the aside's END and says where the
+#: head was sent back to (`return_deg`, null when there was nothing to return
+#: to or a policy change cut it off) and whether the conversation flag was open
+#: when it began (`conversation`).
+GAZE_ASIDE_RETURN_DEG = "return_deg"
+GAZE_ASIDE_CONVERSATION = "conversation"
+
 GAZE_POLICY_KEYS = frozenset({
     "event", "policy", "from", "who", "dwell_s", "ttl_s", "bearing_deg",
+    GAZE_ASIDE_RETURN_DEG, GAZE_ASIDE_CONVERSATION,
     GAZE_POLICY_BEST_WHO, GAZE_POLICY_BEST_F, GAZE_POLICY_BEST_BAND,
     GAZE_POLICY_PRESENT_N,
 })
@@ -1519,6 +1527,8 @@ __all__ = [
     "FOCUS_ROW_KEYS",
     "FOCUS_TRAILING_F",
     "GAZE_POLICY",
+    "GAZE_ASIDE_CONVERSATION",
+    "GAZE_ASIDE_RETURN_DEG",
     "GAZE_POLICY_KEYS",
     "GAZE_POLICY_BEST_BAND",
     "GAZE_POLICY_BEST_F",

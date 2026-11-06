@@ -1048,6 +1048,32 @@ def _head(store: Any, at: float) -> dict[str, Any]:
     return out
 
 
+def head_camera_to_body_deg(yaw_deg: float, head_yaw_deg: float) -> float:
+    """BRIEF 378: a `head_camera` command yaw, through a head pose, in the body frame.
+
+    The same geometry as `perception/room.py`'s `head.yaw_deg - bearing`
+    (`bearing_rad` is positive RIGHT, the command yaw positive LEFT, so the
+    command yaw is minus the bearing at `COMMANDED_YAW_SIGN` -1), written here
+    ONCE beside `_command_yaw_deg` so the look's call site does no geometry
+    of its own: the body frame is the head's yaw plus the camera-relative
+    command yaw. A head at 34.7 deg seeing him 4.3 deg left of centre aims
+    39.0 deg.
+    """
+    return float(head_yaw_deg) + float(yaw_deg)
+
+
+def head_yaw_now(store: Any, at: float) -> float | None:
+    """BRIEF 378: the head's yaw from `state.body_pose`, or None when stale.
+
+    `_head`'s reading and its `HEAD_POSE_FRESH_S` bound, so the radar's cone and
+    the look agree about whether the brain knows where the head is.
+    """
+    head = _head(store, at)
+    if head.get("absent") is not None:
+        return None
+    return _num_or_none(head.get("yaw_deg"))
+
+
 def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
          people_limit: int = PEOPLE_CAP,
          object_limit: int = OBJECT_CAP) -> dict[str, Any]:
@@ -2538,6 +2564,8 @@ __all__ = [
     "UNINTRODUCED",
     "WAKE_SOURCES",
     "faults",
+    "head_camera_to_body_deg",
+    "head_yaw_now",
     "object_bearing",
     "people",
     "person",

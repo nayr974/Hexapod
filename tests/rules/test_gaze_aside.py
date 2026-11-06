@@ -65,7 +65,9 @@ def run(d, seconds: float, *, frames: bool = True, step: float = 0.1,
         pushed = d.tick(t)
         if pushed is not None:
             out["pushes"] += 1
-            if d.counts.asides:
+            #: BRIEF 378: only the DWELL's pushes are the aside's goal; the
+            #: return that follows it is aimed back at him.
+            if d.counts.asides and d._aside_until is not None:
                 out["goals"].setdefault(d.counts.asides, set()).add(round(d.goal_yaw, 6))
         if before != d.counts.asides:
             out.setdefault("starts", []).append(round(t, 2))

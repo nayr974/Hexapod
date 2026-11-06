@@ -582,7 +582,8 @@ class ConversationHold:
         self.who = None
         self.until = None
 
-    def refuse(self, policy: Policy, at: float) -> str | None:
+    def refuse(self, policy: Policy, at: float, *,
+               flag_open: bool = False) -> str | None:
         """The reason this policy may not take the head, or None to proceed.
 
         Pure: the budget is spent by `spend()` AFTER the policy has actually
@@ -590,7 +591,7 @@ class ConversationHold:
         the second time it is asked, and `GazePolicyDriver.set` can answer False
         ("already in force") on a policy that moved nothing.
         """
-        if not self.in_force(at):
+        if not (self.in_force(at) or flag_open):
             return None
         kind = str(getattr(policy, "kind", "") or "")
         if kind in HOLD_KEEPS:
@@ -607,9 +608,9 @@ class ConversationHold:
         #: today rather than a silent default.
         return "unknown_kind"
 
-    def spend(self, policy: Policy, at: float) -> None:
+    def spend(self, policy: Policy, at: float, *, flag_open: bool = False) -> None:
         """Charge a glance that really took the head to this episode's budget."""
-        if not self.in_force(at):
+        if not (self.in_force(at) or flag_open):
             return
         if str(getattr(policy, "kind", "") or "") not in HOLD_BUDGETED:
             return
@@ -1388,6 +1389,15 @@ class RelayCounters:
     #: `away` renderings, and the one glance per episode the budget allows.
     hold_kept: int = 0
     hold_glanced: int = 0
+    #: BRIEF 378: offers judged in force by the CONVERSATION FLAG alone, with
+    #: no hold armed -- the pauses between his turns, where the scene's state
+    #: is idle and the hold used to be off (262 hold ticks in 8,037). A subset
+    #: of `hold_offers`.
+    hold_by_flag: int = 0
+    #: BRIEF 378: `body.gaze_hold` rows written (one per arm and per release),
+    #: and writes that failed.
+    hold_rows: int = 0
+    hold_row_errors: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return asdict(self)
@@ -1726,9 +1736,19 @@ class GazeRelay:
         where a census can read it off `/health` rather than in three places.
         """
         at = self._clock() if now is None else float(now)
-        if self.hold.in_force(at):
+        #: BRIEF 378: THE HOLD READS THE CONVERSATION FLAG. It used to be in
+        #: force only while armed, and the social layer armed it on the scene's
+        #: MOMENTARY state (speaking, a run in flight, mic onset), so in the
+        #: pauses between his turns -- the addressing gate still OPEN -- explore
+        #: and every other writer moved the head off him (12 explore pushes in
+        #: six open conversations). Now an open flag holds the head on its own.
+        armed = self.hold.in_force(at)
+        flag = self.conversation_flag()
+        if armed or flag:
             self.counters.hold_offers += 1
-            reason = self.hold.refuse(policy, at)
+            if not armed:
+                self.counters.hold_by_flag += 1
+            reason = self.hold.refuse(policy, at, flag_open=flag)
             if reason is not None:
                 self.counters.hold_refused += 1
                 #: THE FIELD IS LOOKED UP, NEVER BUILT FROM THE REASON'S TEXT.
@@ -1752,9 +1772,9 @@ class GazeRelay:
         #: answers False for a policy already in force, and charging the budget
         #: for a glance that moved nothing would spend the episode's one
         #: exception on a no-op.
-        if changed and self.hold.in_force(at):
+        if changed and (armed or flag):
             before = self.hold.glances
-            self.hold.spend(policy, at)
+            self.hold.spend(policy, at, flag_open=flag)
             if self.hold.glances > before:
                 self.counters.hold_glanced += 1
         return changed
@@ -1777,7 +1797,72 @@ class GazeRelay:
         rig drives both from one dial.
         """
         at = self._clock() if now is None else float(now)
-        return self.hold.arm(str(who), float(until), at)
+        fresh = self.hold.arm(str(who), float(until), at)
+        if fresh:
+            self._hold_row(row_keys.GAZE_HOLD_ARM, at)
+        return fresh
+
+    def conversation_flag(self) -> bool:
+        """BRIEF 378: is the addressing gate's conversation OPEN? Never raises.
+
+        The SAME reader this relay stamps on every frame (`self.conversation`,
+        task 356), True only on a True: closed, "cannot say" (the gate not
+        enforcing) and a reader that raised are all not open, so a brain with
+        the gate off behaves exactly as before 378.
+        """
+        if self.conversation is None:
+            return False
+        try:
+            return self.conversation() is True
+        except Exception:  # noqa: BLE001 - a flag read never stops the head
+            return False
+
+    def face_live(self, who: str, *, now: float | None = None) -> bool:
+        """BRIEF 378: a live face track on `who`, on this relay's clock. Never raises."""
+        at = self._clock() if now is None else float(now)
+        try:
+            return bool(self.policy.tracking(str(who), at))
+        except Exception:  # noqa: BLE001 - a reading never stops the head
+            return False
+
+    def conversant(self, *, now: float | None = None) -> str | None:
+        """BRIEF 378: the person the conversation is with, as the hold knows it.
+
+        The hold's `who` while it is in force -- `best_focus(present)`, which is
+        whom `Follow` follows -- and None otherwise. Asked by an activity that
+        stops inside an open conversation, which reverts to this person rather
+        than to whatever policy it displaced. Never put on `/health`.
+        """
+        at = self._clock() if now is None else float(now)
+        return self.hold.who if self.hold.in_force(at) else None
+
+    def _hold_row(self, edge: str, at: float, *, expired: bool | None = None) -> None:
+        """BRIEF 378: one `body.gaze_hold` row per arm and per release. Never raises.
+
+        No person key, the hold's own rule: the row carries the episode number,
+        the window left and the flag, which is what the next read needs to tell
+        a hold that covered his pauses from one that did not.
+        """
+        if self.ledger is None:
+            return
+        row = {
+            row_keys.EVENT: row_keys.BODY_GAZE_HOLD_EVENT,
+            row_keys.GAZE_HOLD_EDGE: edge,
+            row_keys.GAZE_HOLD_EPISODE: self.hold.episodes,
+            row_keys.GAZE_HOLD_LEFT_S: (
+                None if self.hold.until is None
+                else round(max(0.0, self.hold.until - at), 3)),
+            row_keys.GAZE_HOLD_EXPIRED: expired,
+            row_keys.GAZE_HOLD_FLAG: self.conversation_flag(),
+            row_keys.GAZE_HOLD_GLANCES: self.hold.glances,
+        }
+        try:
+            self.ledger(row)
+            self.counters.hold_rows += 1
+        except Exception:  # noqa: BLE001 - a row never stops the relay
+            self.counters.hold_row_errors += 1
+            self._log_once("hold:row", logging.ERROR,
+                           "gaze relay: a hold row could not be written")
 
     def release_head(self, *, now: float | None = None) -> None:
         """Let the head go. Idempotent; called every tick the hold is not armed.
@@ -1787,7 +1872,13 @@ class GazeRelay:
         no `best_focus` to hold onto, and waiting out their decay would hold the
         head on an empty chair.
         """
-        del now                          # kept for symmetry with `hold_head`
+        at = self._clock() if now is None else float(now)
+        #: BRIEF 378: a row on the EDGE only -- this is called every tick the
+        #: hold is not armed, and a row per call would be a sampler.
+        was = self.hold.who is not None
+        expired = was and not self.hold.in_force(at)
+        if was:
+            self._hold_row(row_keys.GAZE_HOLD_RELEASE, at, expired=expired)
         self.hold.release()
 
     # ---- item 3: which silence, and whether it is reaching the body ----

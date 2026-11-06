@@ -144,6 +144,44 @@ AsideBandRead = Callable[[float], "tuple[float, float] | None"]
 #: the delay it can add is smaller than the jitter already in the draw.
 ASIDE_RECHECK_S = 2.0
 
+#: BRIEF 378: is the addressing gate's conversation OPEN (or OPENING)? The same
+#: `() -> bool | None` the relay stamps on every frame (`GateStack.
+#: conversation_open`, contract 4.15): True open, False closed, None cannot say.
+#: Read per tick, never cached, the seam shape of `rest_read` and `aside_band`.
+ConversationRead = Callable[[], "bool | None"]
+
+#: BRIEF 378 (decision 146, "the face should always face the object being
+#: looked at"): THE CAMERA'S HALF-ANGLE. Not typed here: it is half the head
+#: camera's horizontal field of view, `perception_views.HEAD_CAMERA_HFOV_DEG`
+#: (98 deg, IMX708 wide, with its provenance at that constant). Read lazily
+#: through `frame_half_angle_deg`, because `brain.console` imports `brain.body`
+#: and a module-level import the other way is a cycle.
+def frame_half_angle_deg() -> float:
+    """Half the head camera's horizontal field of view, in degrees."""
+    from ..console.perception_views import HEAD_CAMERA_HFOV_DEG
+
+    return float(HEAD_CAMERA_HFOV_DEG) / 2.0
+
+
+def open_aside_bound_deg() -> float:
+    """BRIEF 378: how far an aside may take the head from him in an OPEN conversation.
+
+    The face stays inside the camera frame while the head is away: a face at
+    bearing F seen by a head at A sits at F - A in the camera, which is inside
+    the frame while |F - A| is under the half-angle. The bound is HALF the
+    half-angle -- his face stays in the inner half of the frame -- because the
+    edge of the frame is where the face detector loses a face that is half cut
+    off, and the body's 5 to 10 % HFOV tolerance (`body/motion/gaze.py`'s
+    `TARGET_GAIN` note) is spent at the edge and not at the centre. At 98 deg
+    this is 24.5 deg. Derived from the half-angle, never typed.
+    """
+    return frame_half_angle_deg() / 2.0
+
+
+#: BRIEF 378: "at most one a minute" while the conversation flag is open. The
+#: brief's own number. Outside an open conversation the band alone decides.
+OPEN_ASIDE_MIN_GAP_S = 60.0
+
 
 #: TASK 226 STEP 2: is a turn of HIS in flight right now?
 #:
@@ -682,6 +720,19 @@ class DriverCounts:
     #: `asides_deferred` high is "he has been talking", which is the robot
     #: behaving correctly, and reads nothing like the other four.
     asides_deferred: int = 0
+    #: BRIEF 378: ticks on which the deferral seam could not answer (it raised,
+    #: or said None). Such a tick DEFERS -- fails closed -- because the failure
+    #: it replaces is the robot looking away while he speaks: from 226 to 378
+    #: the seam's import failed on every call and read False, so three asides
+    #: fired inside his sentences with nothing on `/health` but `last_error`.
+    asides_defer_failed: int = 0
+    #: BRIEF 378: ticks a due aside was held because the conversation flag is
+    #: open and the last aside was under `OPEN_ASIDE_MIN_GAP_S` ago.
+    asides_spaced: int = 0
+    #: BRIEF 378: asides whose dwell ended with the RETURN sent to his last
+    #: bearing. Beside `asides`, so `asides - aside_returns` is the asides that
+    #: had no bearing to come back to (or are still in flight).
+    aside_returns: int = 0
 
 
 class GazePolicyDriver:
@@ -702,7 +753,8 @@ class GazePolicyDriver:
                  aside_band: AsideBandRead | None = None,
                  aside_dwell: tuple[float, float] | None = None,
                  on_aside: Any = None,
-                 aside_defer: AsideDeferRead | None = None) -> None:
+                 aside_defer: AsideDeferRead | None = None,
+                 conversation: ConversationRead | None = None) -> None:
         self.rng = rng or random.Random()
         #: `(depth, resting)` from the brain's one in-process `RestScalar`, or
         #: None for "awake". See `RestRead`. READ ONLY, never ticked or woken
@@ -756,11 +808,17 @@ class GazePolicyDriver:
         #: owner writes the `social.gaze_policy` row from it. Never raises
         #: into the relay (see `set`).
         self.on_change = on_change
-        #: TASK 226: called with `(dwell_s, bearing_deg, at)` when an aside
-        #: STARTS. Separate from `on_change` because an aside is deliberately
-        #: NOT a policy change -- `set` is never called for one -- so the row
-        #: that records it cannot ride the change callback. Never raises into
-        #: the tick, for the reason `set` does not: a row never stops the head.
+        #: TASK 226: called once per aside. Separate from `on_change` because
+        #: an aside is deliberately NOT a policy change -- `set` is never called
+        #: for one -- so the row that records it cannot ride the change
+        #: callback. Never raises into the tick, for the reason `set` does not:
+        #: a row never stops the head.
+        #:
+        #: **BRIEF 378: CALLED AT THE RETURN, NOT AT THE START**, with
+        #: `(dwell_s, bearing_deg, at, return_deg, conversation_open)`, so the
+        #: ONE row per aside says where the head went, for how long, and where
+        #: it was sent back to (`return_deg` None: there was no bearing of his
+        #: to return to, or the aside was cut off by a policy change).
         self.on_aside = on_aside
         #: TASK 226 step 2. True while a turn of HIS is live. Read at the
         #: moment an aside would START, never cached -- the same seam shape as
@@ -768,6 +826,21 @@ class GazePolicyDriver:
         #: "never defer", which is the pre-226 behaviour of a feature that did
         #: not exist.
         self.aside_defer = aside_defer
+        #: BRIEF 378: the addressing gate's conversation flag. None means "no
+        #: flag on this process", which reads as not open: the pre-378 aside.
+        self.conversation = conversation
+        #: BRIEF 378: the aside in flight -- when it began, the bearing it went
+        #: to, whether the flag was open at its start -- and when the last one
+        #: began, which is what spaces them to one a minute in the open.
+        self._aside_started_at: float | None = None
+        self._aside_bearing: float | None = None
+        self._aside_open = False
+        self._aside_dwell = 0.0
+        self._last_aside_at: float | None = None
+        #: BRIEF 378: THE RETURN. Until this clock reading the tick slews a
+        #: synthetic target back to his last bearing; the first face of his
+        #: that passes ends it early. None when no return is in flight.
+        self._return_until: float | None = None
         self.counts = DriverCounts()
         self.buckets = Buckets()
         self.policy: Policy = policy
@@ -831,6 +904,10 @@ class GazePolicyDriver:
         self.policy = policy
         self.since = float(at)
         self.counts.changes += 1
+        #: BRIEF 378: a policy change ends any aside or return in flight; the
+        #: new policy decides where the head goes. The aside's row is written
+        #: now, with no return, so every aside still has exactly one row.
+        self._abandon_aside(float(at))
         # `previous`, NOT `self.previous`: the two are different policies
         # whenever the outgoing one is transient. `self.previous` is the
         # RETURN target (the last non-transient policy, assigned above only
@@ -1022,6 +1099,10 @@ class GazePolicyDriver:
             #: refusing the frame is right, the head is away.
             if passes and self._aside_until is not None and at < self._aside_until:
                 passes = False
+            #: BRIEF 378: the first face that passes after an aside ends the
+            #: return -- the head is back on him and perception has him again.
+            if passes and is_face_target(frame) and self._return_until is not None:
+                self._return_until = None
         elif isinstance(policy, Explore):
             # A check-in passes a real face frame, which moves the head. Asleep
             # that is a push, and the rule says NONE -- so it is gated here as
@@ -1183,7 +1264,7 @@ class GazePolicyDriver:
             self.counts.asides_unwired += 1
             return None
         if self._aside_until is not None:
-            if at < self._aside_until:
+            if at < self._aside_until and not self._cut_short():
                 #: Mid-dwell: keep slewing to the one goal already drawn. The
                 #: face is refused in `on_frame` for the same window, which is
                 #: where a face-passing policy's stop has to live (RYAN-DECISIONS
@@ -1193,6 +1274,17 @@ class GazePolicyDriver:
                                           factor=factor)
             self._aside_until = None
             self._aside_due = None           # redrawn below against live inputs
+            #: **BRIEF 378: THE DWELL ENDS WITH THE HEAD SENT BACK TO HIM.**
+            #: Before 378 nothing was sent here: the face was refused during the
+            #: dwell, perception lost him when the aside took his face out of
+            #: frame, and the body released on the target TTL, waited its 5 s
+            #: face-lost delay and drifted home -- 12 of 36 asides in six open
+            #: conversations became look-aways of 8.5 to 35 s. Open or not.
+            return self._begin_return(at, policy, factor=factor)
+        if self._return_until is not None:
+            if at < self._return_until:
+                return self._step_and_push(at, factor=factor)
+            self._return_until = None
         if self._aside_due is None:
             if at < self._aside_recheck_at:
                 #: Backing off a seam that said no. Counted as `asides_no_band`
@@ -1229,6 +1321,13 @@ class GazePolicyDriver:
             #: design's own reason for the rule.
             self.counts.asides_deferred += 1
             return None
+        open_now = self._conversation_open()
+        if (open_now and self._last_aside_at is not None
+                and at - self._last_aside_at < OPEN_ASIDE_MIN_GAP_S):
+            #: BRIEF 378: at most one a minute while the flag is open. Held,
+            #: not redrawn, for the deferral's reason one block up.
+            self.counts.asides_spaced += 1
+            return None
         dwell = self.rng.uniform(*self.aside_dwell)
         self._aside_until = at + dwell
         #: **THE DRAWN DWELL, KEPT, AND NOT THE BAND IT CAME FROM.** Passing the
@@ -1245,38 +1344,142 @@ class GazePolicyDriver:
         self._aside_period = (dwell, dwell)
         self._aside_due = None
         self.counts.asides += 1
-        #: FORCE the goal draw: without this the aside would slew toward
-        #: whatever goal a previous `Explore` or `Away` left scheduled, which is
-        #: a bearing chosen for a different policy and possibly the person's own.
-        self._next_goal_at = at
-        frame = self._explore_step(at, self._aside_period,
-                                   exclude=self._aside_exclude(policy),
-                                   factor=factor)
-        #: AFTER the step, so the row carries the bearing actually chosen rather
-        #: than the one about to be. Numbers only -- a dwell and a bearing -- so
-        #: the row says what the head did without naming who it looked away from.
-        if self.on_aside is not None:
-            try:
-                self.on_aside(dwell, float(self.goal_yaw), at)
-            except Exception as exc:  # noqa: BLE001 - a row never stops the head
-                self.last_error = f"on_aside: {type(exc).__name__}: {exc}"
+        exclude = self._aside_exclude(policy)
+        #: BRIEF 378: THE SLEW STARTS WHERE THE HEAD IS. Under `Follow` the
+        #: head is on his face, not on whatever synthetic yaw a previous aside
+        #: or explore left in `self.yaw`; starting from the stale one made the
+        #: first push of an aside a jump.
+        if self._sent_a_face(at) and self.last_face_yaw is not None:
+            self.yaw = self.last_face_yaw
+            self.pitch = self.last_face_pitch or 0.0
+        if open_now:
+            #: BRIEF 378: IN AN OPEN CONVERSATION THE ASIDE IS SMALL: a bearing
+            #: that keeps his face inside the camera frame (`open_aside_bound_deg`),
+            #: so perception keeps him and the face passes again at dwell end.
+            base = exclude if exclude is not None else self.yaw
+            self.goal_yaw = self._open_aside_goal(base)
+            self.goal_pitch = self.pitch
+            self._next_goal_at = self._aside_until
+            frame = self._step_and_push(at, factor=factor)
+        else:
+            #: FORCE the goal draw: without this the aside would slew toward
+            #: whatever goal a previous `Explore` or `Away` left scheduled, which
+            #: is a bearing chosen for a different policy and possibly the
+            #: person's own.
+            self._next_goal_at = at
+            frame = self._explore_step(at, self._aside_period, exclude=exclude,
+                                       factor=factor)
+        self._aside_started_at = at
+        self._last_aside_at = at
+        self._aside_bearing = float(self.goal_yaw)
+        self._aside_open = bool(open_now)
+        self._aside_dwell = dwell
         return frame
+
+    def _open_aside_goal(self, base: float) -> float:
+        """BRIEF 378: one bearing `open_aside_bound_deg` off `base`, inside reach.
+
+        The side is drawn; the clamp to `YAW_MAX_DEG` can only bring the goal
+        CLOSER to him, so the bound holds on both sides of the envelope.
+        """
+        side = 1.0 if self.rng.random() < 0.5 else -1.0
+        goal = base + side * open_aside_bound_deg()
+        if abs(goal) > YAW_MAX_DEG:
+            goal = base - side * open_aside_bound_deg()
+        return max(-YAW_MAX_DEG, min(YAW_MAX_DEG, goal))
+
+    def _cut_short(self) -> bool:
+        """BRIEF 378: end a dwell early when his turn goes live mid-aside."""
+        if self.aside_defer is None:
+            return False
+        return self._his_turn_live()
+
+    def _begin_return(self, at: float, policy: Follow, *,
+                      factor: float = 1.0) -> Frame | None:
+        """BRIEF 378: send the head back to his last bearing; write the aside's row.
+
+        The return SLEWS (at the aside's own rate) rather than stepping, for
+        `_adopted_face_yaw`'s reason: a one-frame jump of tens of degrees is the
+        "large fast movements" fault. It lasts the slew time back plus
+        `PRESENT_S`, perception's own window for a face to count as present,
+        and the first face of his that passes ends it (`on_frame`).
+        """
+        ret = self._aside_exclude(policy)
+        self._write_aside_row(at, ret)
+        if ret is None:
+            return None
+        self.counts.aside_returns += 1
+        self.goal_yaw = float(ret)
+        self.goal_pitch = self.last_face_pitch or 0.0
+        rate = SLEW_DEG_PER_S * factor
+        back_s = abs(self.yaw - self.goal_yaw) / rate if rate > 0.0 else 0.0
+        self._return_until = at + back_s + PRESENT_S
+        #: The return frame goes NOW, on the dwell's last tick, not a push
+        #: period later: the body's target TTL is running.
+        self._next_push_at = at
+        return self._step_and_push(at, factor=factor)
+
+    def _write_aside_row(self, at: float, return_deg: float | None) -> None:
+        """The ONE row per aside. Never raises into the tick."""
+        bearing = self._aside_bearing
+        self._aside_started_at = None
+        self._aside_bearing = None
+        if self.on_aside is None or bearing is None:
+            return
+        try:
+            self.on_aside(self._aside_dwell, float(bearing), at,
+                          None if return_deg is None else float(return_deg),
+                          self._aside_open)
+        except Exception as exc:  # noqa: BLE001 - a row never stops the head
+            self.last_error = f"on_aside: {type(exc).__name__}: {exc}"
+
+    def _abandon_aside(self, at: float) -> None:
+        """BRIEF 378: a policy change cuts off an aside or a return in flight."""
+        if self._aside_until is not None:
+            self._aside_until = None
+            self._write_aside_row(at, None)
+        self._return_until = None
+
+    def _conversation_open(self) -> bool:
+        """BRIEF 378: the conversation flag, True only on a True. Never raises.
+
+        A throw reads as OPEN -- the small, rare aside -- because the failure it
+        guards against is a full look-away in his conversation; the throw lands
+        in `last_error`.
+        """
+        if self.conversation is None:
+            return False
+        try:
+            return self.conversation() is True
+        except Exception as exc:  # noqa: BLE001 - a read never stops the head
+            self.last_error = f"conversation: {type(exc).__name__}: {exc}"
+            return True
 
     def _his_turn_live(self) -> bool:
         """True while a turn of his is in flight. Never raises into the tick.
 
-        A throw reads as NOT live, so the aside goes ahead: the failure mode is
-        the robot looking away during his sentence, which is rude, against the
-        alternative of a seam fault silently restoring the stare 226 exists to
-        end. The louder failure is the right one, and it lands in `last_error`.
+        **BRIEF 378: A SEAM THAT CANNOT ANSWER DEFERS (FAILS CLOSED).** Until
+        378 a throw read as NOT live and the aside went ahead, on the argument
+        that a seam fault must not silently restore the stare. It was not
+        silent and it was not rare: `app._aside_defer` imported `his_turn_live`
+        from a module it does not live in from 226 on, every call raised, and
+        three asides fired inside his sentences. Now a throw, or a None
+        ("could not tell"), defers, is counted in `asides_defer_failed` on
+        `/health`, and lands in `last_error` -- the stare it costs is visible,
+        the look-away mid-sentence it prevents is not something he should see.
         """
         if self.aside_defer is None:
             return False
         try:
-            return bool(self.aside_defer())
+            live = self.aside_defer()
         except Exception as exc:  # noqa: BLE001 - a read never stops the head
             self.last_error = f"aside_defer: {type(exc).__name__}: {exc}"
-            return False
+            self.counts.asides_defer_failed += 1
+            return True
+        if live is None:
+            self.counts.asides_defer_failed += 1
+            return True
+        return bool(live)
 
     def _aside_exclude(self, policy: Follow) -> float | None:
         """The bearing an aside must NOT pick: the person being followed.
@@ -1419,6 +1622,12 @@ class GazePolicyDriver:
         self._last_step_at = at
         self._next_push_at = at
         self._next_goal_at = at
+
+    def tracking(self, who: str, at: float) -> bool:
+        """BRIEF 378: is a live face track on `who` -- a face of theirs inside
+        `PRESENT_S`? Asked by the look, which does not send a stale bearing to
+        a person the head can already see."""
+        return bool(who) and self.last_face_who == who and self._present(at)
 
     def _present(self, at: float) -> bool:
         return self.last_face_at is not None and at - self.last_face_at <= PRESENT_S

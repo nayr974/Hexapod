@@ -702,6 +702,13 @@ class MindLoop:
         gaze_read: Any = None,
         doze: Any = None,
         music_tool: Any = None,
+        #: BRIEF 378: `() -> bool | None`, the addressing gate's conversation
+        #: flag (`GateStack.conversation_open`), and `() -> str | None`, the
+        #: person the relay's hold is on. The activities read the first so the
+        #: pauses between his turns refuse a start, and the second so a stop
+        #: inside his conversation reverts to him. None: the pre-378 robot.
+        conversation_open: Any = None,
+        gaze_conversant: Any = None,
         #: `() -> float`, the rest scalar's DEPTH (the doze activity's own
         #: pressure term). A callable and not the scalar, for `asleep`'s
         #: reason: the mind loop does not hold the gate stack.
@@ -728,6 +735,8 @@ class MindLoop:
         self.addressing_in_conversation = addressing_in_conversation
         self.gaze_set = gaze_set
         self.gaze_read = gaze_read
+        self.conversation_open = conversation_open
+        self.gaze_conversant = gaze_conversant
         self.doze = doze
         self.music_tool = music_tool
         self.rest_depth = rest_depth

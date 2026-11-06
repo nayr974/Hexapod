@@ -154,6 +154,7 @@ from ..body.gaze_policy import (
     EXPLORE_PERIOD_S,
     FOLLOW_ANY,
     Explore,
+    Follow,
     Policy,
     describe,
 )
@@ -333,7 +334,9 @@ class Readings:
     enabled: bool = True
     music_enabled: bool = True
     #: `social/scene.py:in_conversation` -- the scene row's own verdict, read
-    #: by the writer's reader and never re-derived here.
+    #: by the writer's reader and never re-derived here -- OR (brief 378) the
+    #: addressing gate's conversation flag, so the pauses between his turns
+    #: read as the conversation they are.
     conversation_open: bool = False
     #: The rest scalar, through the loop's own `asleep` door, and its depth.
     asleep: bool = False
@@ -801,6 +804,7 @@ def take_readings(
     music_zone: str = MUSIC_ZONE,
     research_wired: bool = False,
     relief_wired: bool = True,
+    conversation_flag: bool = False,
 ) -> Readings:
     """Every source, read in one call. Never raises.
 
@@ -839,6 +843,12 @@ def take_readings(
         log.warning("activities: the conversation state could not be read",
                     exc_info=True)
         open_now = False
+    #: BRIEF 378: OR THE CONVERSATION FLAG. `in_conversation` is the scene's
+    #: MOMENTARY state -- speaking, a run in flight, mic onset -- and is false in
+    #: every pause between his turns, so an activity (and its explore
+    #: signature) started in those pauses while the addressing gate was OPEN.
+    #: The flag is `GateStack.conversation_open`, true for OPEN and OPENING.
+    open_now = open_now or bool(conversation_flag)
     inner = inner_life.take_readings(store, now)
     return Readings(
         enabled=enabled,
@@ -1009,6 +1019,7 @@ class Activities:
             music_zone=str(getattr(self.mind, "music_zone", None) or MUSIC_ZONE),
             research_wired=getattr(self.mind, "inner_life", None) is not None,
             relief_wired=self._relief_wired(),
+            conversation_flag=self._flag_open(),
         )
         return await self._with_zone_state(r, now)
 
@@ -1174,6 +1185,40 @@ class Activities:
         except Exception:  # noqa: BLE001 - the head never costs the tick
             log.warning("activities: set_policy raised", exc_info=True)
             return False
+
+    def _flag_open(self) -> bool:
+        """BRIEF 378: the addressing gate's conversation flag, True only on a True."""
+        read = getattr(self.mind, "conversation_open", None)
+        if not callable(read):
+            return False
+        try:
+            return read() is True
+        except Exception:  # noqa: BLE001 - a reading never costs the tick
+            log.warning("activities: the conversation flag read raised",
+                        exc_info=True)
+            return False
+
+    def _revert_to(self) -> Policy | None:
+        """What an ending activity puts back. BRIEF 378.
+
+        The displaced policy -- EXCEPT inside an open conversation, where it is
+        `Follow` of the person conversed with (the relay's hold `who`), or
+        `Follow(None)` when the relay cannot name him. Never the displaced
+        policy then: live, one stop inside his conversation put back a
+        `Follow` of an anon that had been in force before it started.
+        """
+        if self._displaced is None:
+            return None
+        if not self._flag_open():
+            return self._displaced
+        who = None
+        read = getattr(self.mind, "gaze_conversant", None)
+        if callable(read):
+            try:
+                who = read()
+            except Exception:  # noqa: BLE001
+                log.warning("activities: the conversant read raised", exc_info=True)
+        return Follow(who) if isinstance(who, str) and who else FOLLOW_ANY
 
     def _in_force(self) -> Policy | None:
         if self.gaze_read is None:
@@ -1369,6 +1414,7 @@ class Activities:
         the next tick's `_relief` declines without asking and the tick falls
         through to the best activity that is NOT music.
         """
+        self._displaced = self._revert_to()
         reverted = self._push(self._displaced) if self._displaced is not None else False
         signature = (describe(self._displaced) if self._displaced is not None
                      else None)
@@ -1433,6 +1479,7 @@ class Activities:
         stopped_music = None
         if name == MUSIC and music is not None:
             stopped_music = await self._stop_music(music, transport=not by_hand)
+        self._displaced = self._revert_to()
         reverted = self._push(self._displaced) if self._displaced is not None else False
         since = row.get("since_ts")
         held = (round(now - float(since), 1)

@@ -683,7 +683,12 @@ def test_the_snapshot_key_set_is_pinned_in_both_directions(tmp_path) -> None:
                        #: cadence seam that was never wired, and the second is
                        #: reachable whenever `BRAIN_SOCIAL_MOMENT` is off.
                        "asides", "asides_unwired", "asides_no_band",
-                       "asides_band_error", "asides_deferred"}
+                       "asides_band_error", "asides_deferred",
+                       #: BRIEF 378: a deferral nobody could read (it DEFERS),
+                       #: a due aside held to one a minute in an open
+                       #: conversation, and the dwells that ended with the
+                       #: head sent back to him.
+                       "asides_defer_failed", "asides_spaced", "aside_returns"}
     assert counts == declared_counts, (
         f"policy.counts drifted: +{sorted(counts - declared_counts)} "
         f"-{sorted(declared_counts - counts)}")

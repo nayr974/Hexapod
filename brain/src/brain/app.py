@@ -2096,19 +2096,30 @@ class Brain:
         self.store.append("ledger", {"source": social_rows.SOURCE, "json": row},
                           writer="brain.body.gaze_policy")
 
-    def _gaze_aside_row(self, dwell_s: float, bearing_deg: float, at: float) -> None:
-        """One `social.gaze_policy` row of kind `aside`. TASK 226.
+    def _gaze_aside_row(self, dwell_s: float, bearing_deg: float, at: float,
+                        return_deg: float | None = None,
+                        conversation: bool | None = None) -> None:
+        """One `social.gaze_policy` row of kind `aside`. TASK 226, BRIEF 378.
 
         Separate from `_gaze_policy_row` because an aside is NOT a policy
         change -- `set` is never called for one -- so it cannot ride the
         `on_change` callback. Numbers only: the dwell and the bearing the head
         actually went to, never who it looked away from.
+
+        BRIEF 378: written ONCE per aside, at its END, with `return_deg` -- the
+        bearing the head was sent back to (None: nothing to return to, or a
+        policy change cut it off) -- and `conversation`, whether the flag was
+        open when it began.
         """
         from .social import rows as social_rows
 
         row = {"event": social_rows.GAZE_POLICY, "policy": "aside",
                "from": "follow", "dwell_s": round(float(dwell_s), 3),
                "bearing_deg": round(float(bearing_deg), 1),
+               social_rows.GAZE_ASIDE_RETURN_DEG: (
+                   None if return_deg is None else round(float(return_deg), 1)),
+               social_rows.GAZE_ASIDE_CONVERSATION: (
+                   None if conversation is None else bool(conversation)),
                #: TASK 242: the same four as the policy row, so a row that
                #: says the head looked AWAY says who it was looking at.
                **self._gaze_decision()}
@@ -2159,22 +2170,32 @@ class Brain:
         got = payload.get("conversation")
         return got if isinstance(got, dict) else None
 
-    def _aside_defer(self) -> bool:
+    def _aside_defer(self) -> bool | None:
         """TASK 226 step 2: hold a due aside while a turn of HIS is live.
 
         `his_turn_live` is task 227 step 1's own function, reused rather than
         retyped -- the rule that a check a tracked tool already answers is not
         written again.
-        """
-        from .social.scene import his_turn_live
 
-        conversation = self._scene_conversation()
-        if not conversation:
-            return False
+        **BRIEF 378: THE IMPORT IS FROM WHERE IT LIVES, INSIDE THE GUARD.** From
+        226 to 378 this line read `from .social.scene import his_turn_live`,
+        OUTSIDE the try; the function lives in `social/moment.py`, so every call
+        raised ImportError, the driver read the throw as "not his turn", and the
+        deferral never held once (live `/health` `policy.last_error` said so).
+        Now any failure answers None -- "could not tell" -- which the driver
+        DEFERS on and counts as `asides_defer_failed`: fail closed.
+        """
         try:
+            from .social.moment import his_turn_live
+
+            conversation = self._scene_conversation()
+            if not conversation:
+                return False
             return bool(his_turn_live(conversation))
-        except Exception:  # noqa: BLE001
-            return False
+        except Exception:  # noqa: BLE001 - a deferral never stops the head
+            log.warning("gaze aside: the deferral could not be read; deferring",
+                        exc_info=True)
+            return None
 
     async def start(self) -> Any:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
@@ -2551,6 +2572,8 @@ class Brain:
         self.look_at = body_look.look_at_tap(
             self.store, console_frame_tap(self.events, self.hub.broadcast),
             persons=cfg.look_at_persons,
+            #: BRIEF 378: late-bound, the relay is built further down.
+            face_live=self._face_live,
         )
         log.info("look_at: tap installed; persons %s (%s)",
                  "ON" if cfg.look_at_persons else "off",
@@ -2833,6 +2856,9 @@ class Brain:
                     aside_dwell=_social_rows.GLANCE_ASIDE_DWELL_S,
                     on_aside=self._gaze_aside_row,
                     aside_defer=self._aside_defer,
+                    #: BRIEF 378: the conversation flag, so an aside in an
+                    #: open conversation is small and rare.
+                    conversation=self._conversation_open,
                     rest=lambda: (self.gates.rest.depth, self.gates.rest.resting)))
             # TASK 210 RULING 2: every `body_pose` row carries the gaze
             # command in force when the frame came back, which is what makes
@@ -4456,6 +4482,9 @@ class Brain:
                 #: `social.gaze_policy` row itself -- 318 adds no second writer.
                 gaze_set=self._activity_gaze_set,
                 gaze_read=self._activity_gaze_read,
+                #: BRIEF 378: the conversation flag, and whom the hold is on.
+                conversation_open=self._conversation_open,
+                gaze_conversant=self._activity_gaze_conversant,
                 doze=self._activity_doze,
                 music_tool=self._activity_tool,
                 rest_depth=lambda: self.gates.rest.depth if self.gates else 0.0,
@@ -4548,6 +4577,18 @@ class Brain:
         if self.gaze_relay is None:
             return False
         return bool(self.gaze_relay.set_policy(policy))
+
+    def _face_live(self, who: str) -> bool:
+        """BRIEF 378: is a live face track on `who`? False with no relay."""
+        if self.gaze_relay is None:
+            return False
+        return bool(self.gaze_relay.face_live(who))
+
+    def _activity_gaze_conversant(self) -> str | None:
+        """BRIEF 378: the person the relay's hold is on, or None."""
+        if self.gaze_relay is None:
+            return None
+        return self.gaze_relay.conversant()
 
     def _activity_gaze_read(self) -> Any:
         """The policy in force, so an activity can put back what it displaced."""

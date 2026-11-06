@@ -3817,11 +3817,21 @@ class MomentTask:
         now = self._clock()
         who, level = self._moment.best_focus(present, now)
         active = str(conversation.get("state") or "") != rows.CONVERSATION_IDLE
+        #: BRIEF 378: AND THE CONVERSATION FLAG. The scene's state is MOMENTARY
+        #: (speaking, a run in flight, mic onset) and goes idle in every pause
+        #: between his turns while the addressing gate is still OPEN; armed on
+        #: it alone the hold was in force 262 ticks of 8,037. The flag arms it
+        #: and keeps it through his level's decay, for as long as it is open.
+        flag_read = getattr(relay, "conversation_flag", None)
+        try:
+            flag = bool(flag_read()) if callable(flag_read) else False
+        except Exception:  # noqa: BLE001 - the head never costs a tick
+            flag = False
         armed = getattr(relay, "hold", None)
         in_force = bool(armed is not None and armed.in_force(now)
                         and armed.who == who)
-        if who is None or band(level) == rows.FOCUS_BAND_SILENT \
-                or not (active or in_force):
+        if who is None or (band(level) == rows.FOCUS_BAND_SILENT and not flag) \
+                or not (active or in_force or flag):
             try:
                 relay.release_head(now=now)
             except Exception:  # noqa: BLE001 - the head never costs a tick
