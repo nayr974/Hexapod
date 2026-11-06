@@ -207,6 +207,12 @@ nothing deleted); the `mind.say` schema, prompt and apply, the inner_life frame 
 check offer only those moments. BEHAVIOUR CHANGE NOW LIVE: rituals (each still inside its own
 window by `claim`) and all four expectation kinds are `any`, so they can be raised for the
 first time. THE BUILD QUEUE IS EMPTY again.
+AND (2026-11-06 11:16Z): THE 11-06 NIGHTLY IS GREEN, which proves 362: "NIGHTLY GREEN 2026-11-06 tree
+34c8fd41 sum-of-exits 0 over 5 gates: lint 0 test 0 test-overlay 0 test-orders 0 test-clock
+0" (`~/bench-archive/nightly/2026-11-06/verdict.txt` on gx10-2), run 09:30:58Z to 11:16:09Z
+against origin/main 7333179f (374 to 376 in): 12000 passed, 15 skipped, 17 deselected, 1
+xfailed; test-orders equal both ways; test-clock OK at +30, +180, +400 with the 5 known
+artefacts. The 11-05 nightly had failed on 353's own test; `WAIT_ON_SELF_CGROUP` holds.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -609,7 +615,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the 11-06 nightly read (about 10:53Z); then briefs from the reads and his reports; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the evening read of 11-06 (11-07 04:40Z, or his report); then briefs from it; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -630,10 +636,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. the nightly of 2026-11-06 09:30Z, read at about 10:53Z (armed by gx10-2): 362's proof.
-1. at the next read (with the nightly, or his report): `agenda.moment_any` rows since 06:39:22Z
-   (0 at landing), the first `mind.say` ask, and whether a ritual, an expectation or a music
-   item is now raised and how it reads to him.
+0. THE EVENING READ of 2026-11-06 (taken 2026-11-07 04:40Z, or sooner on Ryan's report;
+   read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
+   rows 3.4 agenda, 4.1 mull, 4.3 mind_relief and 4.4 still BUILT-OFF): want-less acts per
+   hour with him present against 9.1 and the replay's 2.5, with `empty_bid_run` steps and
+   resets (374); the first `mind.say` ask and item, `due_item`, `passed_over` (375);
+   `agenda.moment_any` rows since 06:39:22Z and any ritual, expectation or music item raised,
+   quoted (376); topics worked and raisable; any goal created or completed. One commit of row
+   moves, no restart.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
