@@ -22,8 +22,15 @@ not-asked reason of its own on `/health.mind.say.not_asked`:
     wordless bid opens no window, so this is what "a conversation" means;
   * not inside a voice turn: the reflective lane's existing yield
     (`MindLoop.held`, and `_ask`'s own check at the tier call);
-  * no item already DUE for that person: `agenda.due`, the agenda's own
-    reader, over every opening moment, with them present;
+  * no item that could IN FACT be raised with that person now
+    (`agenda.raisable_now`, BRIEF 375): `agenda.due` at the moments the one
+    raiser asks it with (`agenda.RAISE_MOMENTS`), never a superseded item, a
+    held-down family, a cooled want or a topic not worked now. The refusal
+    names the item (`/health.mind.say.due_item`); the items set aside are
+    counted by reason (`/health.mind.say.passed_over`), never as a refusal.
+    Until 375 this asked `due` over all five openings and counted cooled and
+    unworked items, so a want the robot could not raise refused the question
+    (793 times on the evening read of 2026-11-06);
   * outside the refractory (`BRAIN_MIND_SAY_REFRACTORY_S`, default 1800) and
     the retry floor after an unreachable tier (`ReflectiveJobs.asked_due`).
 
@@ -146,7 +153,12 @@ class SayTask:
             "asked": 0, **{o: 0 for o in OUTCOMES},
             "refused_by": {}, "not_asked": {r: 0 for r in NOT_ASKED},
             "arrivals_noted": 0,
+            #: BRIEF 375: the agenda items set aside as not raisable now, by
+            #: `agenda.due_refusal`'s reason, on the ticks that reached the read.
+            "passed_over": {},
         }
+        #: BRIEF 375: the item that last refused the ask, named.
+        self.due_item: dict[str, Any] | None = None
         self.last_ask_at: float | None = None
         self.last: dict[str, Any] | None = None
 
@@ -225,21 +237,35 @@ class SayTask:
                 return key, f"arrival:{name}"
         return (present[0], "present") if present else None
 
-    @staticmethod
-    def due_for(state: Mapping[str, Any], target: str, now: float, tz: str
+    def due_for(self, state: Mapping[str, Any], target: str, now: float, tz: str
                 ) -> list[dict[str, Any]]:
-        """What the agenda would raise with them here, at ANY opening.
+        """What the agenda could IN FACT raise with them here now (BRIEF 375).
 
-        `agenda.due` itself, once per opening moment -- the agenda's reader
-        and not a second one -- so an untargeted want (an IDEA) counts as
-        something it already has to say to whoever is here.
+        `agenda.raisable_now`: the agenda's own `due` at the raiser's moments,
+        less a cooled want and a topic not worked now -- the topic's worked
+        state read here, through `mind.topics`, because `mind.agenda` has no
+        store. An untargeted want counts as something it already has to say
+        to whoever is here. The set-aside counts land on `passed_over`.
         """
-        seen: dict[str, dict[str, Any]] = {}
-        for moment in agenda_engine.OPENING_MOMENTS:
-            for row in agenda_engine.due(state, now=now, moment=moment,
-                                         present=[target], tz=tz):
-                seen.setdefault(str(row.get("id")), row)
-        return list(seen.values())
+        worked: set[str] | None = None
+
+        def topic_worked(key: str) -> bool:
+            nonlocal worked
+            if worked is None:
+                try:
+                    worked = {k for k, row in topics_engine.live(self.store, now)
+                              if topics_engine.raisable(row)}
+                except Exception:  # noqa: BLE001 - unreadable topics are unworked
+                    log.warning("say: the topics read failed", exc_info=True)
+                    worked = set()
+            return key in worked or topics_engine.follow(self.store, key) in worked
+
+        rows, passed = agenda_engine.raisable_now(state, now=now, present=[target],
+                                                  tz=tz, topic_worked=topic_worked)
+        by = self.counters["passed_over"]
+        for reason, n in passed.items():
+            by[reason] = by.get(reason, 0) + n
+        return rows
 
     # -------------------------------------------------------------- tick
 
@@ -267,7 +293,13 @@ class SayTask:
         state = agenda_engine.load(self.store)
         due = self.due_for(state, target, now, tz)
         if due:
-            return self._not(NOT_DUE, items=len(due))
+            first = due[0]
+            self.due_item = {"item": str(first.get("id") or ""),
+                             "origin": str(first.get("origin") or ""),
+                             "best_moment": str(first.get("best_moment") or ""),
+                             "target": first.get("target"), "at": round(now, 3)}
+            return self._not(NOT_DUE, items=len(due), item=self.due_item["item"],
+                             origin=self.due_item["origin"])
         jobs = getattr(self.mind, "reflective", None)
         if jobs is None or getattr(jobs, "gateway", None) is None:
             return self._not(NOT_UNWIRED)
@@ -486,6 +518,8 @@ class SayTask:
             "held": c[HELD],
             "not_asked": dict(c["not_asked"]),
             "arrivals_noted": c["arrivals_noted"],
+            "passed_over": dict(c["passed_over"]),
+            "due_item": dict(self.due_item) if self.due_item else None,
             "last_ask_age_s": (None if self.last_ask_at is None
                                else round(now - self.last_ask_at, 1)),
             "last": dict(self.last) if self.last else None,

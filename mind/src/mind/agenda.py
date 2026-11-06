@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -916,6 +916,55 @@ def cooling_factor(state: Mapping[str, Any], row: Mapping[str, Any], *,
     return cooling.factor(state, key_for(item), now=now)
 
 
+#: BRIEF 375: THE REFUSAL REASONS `due` APPLIES, one spelling each, which
+#: `mind_say` counts on `/health.mind.say.passed_over`. A family's reason is
+#: `FAMILY_PREFIX` plus `family_blocked`'s word (`today`, `cooling`,
+#: `taken_up`).
+DUE_SUPERSEDED = "superseded"
+DUE_EXPIRED = "expired"
+DUE_MOMENT = "moment"
+DUE_ABSENT = "absent"
+DUE_RAISED_TODAY = "raised today"
+DUE_FAMILY_PREFIX = "family "
+#: And the two `raisable_now` adds: a want the cooling scales below one, and a
+#: `topic` item whose topic is not worked now.
+DUE_COOLED = "cooled"
+DUE_UNWORKED = "unworked topic"
+
+
+def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
+                moment: str | None, present: Sequence[str] = (),
+                tz: str = DEFAULT_TZ) -> str:
+    """Why `due` leaves this row out at this opening, or "" when it is due.
+
+    BRIEF 375: `due`'s own test, row by row, so a reader that needs the REASON
+    (`raisable_now`, `/health.mind.say.passed_over`) reads the one test and
+    not a copy of it.
+    """
+    #: BRIEF 373: A RAW ITEM IS NEVER DUE, superseded or not, whatever its
+    #: age -- only a worked `topic` item brings a curiosity up.
+    if is_raw(row):
+        return DUE_SUPERSEDED
+    item = from_row(row)
+    created = as_float(row.get("created_ts"))
+    if item is None or not created or now - created >= item.shelf:
+        return DUE_EXPIRED
+    if not moment_matches(item, moment):
+        return DUE_MOMENT
+    if item.target is not None and item.target not in tuple(present):
+        return DUE_ABSENT
+    ident = str(row.get("id") or item.ident())
+    if not item.obligation and spent_today(state, ident, now=now, tz=tz):
+        return DUE_RAISED_TODAY
+    #: BRIEF 368: THE FAMILY'S REFUSAL -- raised today, cooling after a
+    #: raise he did not take up, or done for 14 days after one he did.
+    if not item.obligation:
+        held = family_blocked(state, row, now=now, tz=tz)
+        if held:
+            return DUE_FAMILY_PREFIX + held
+    return ""
+
+
 def due(state: Mapping[str, Any], *, now: float, moment: str | None,
         present: Sequence[str] = (), tz: str = DEFAULT_TZ) -> list[dict[str, Any]]:
     """The items this opening could raise, the most valuable first.
@@ -925,28 +974,11 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     person is not here (an item about somebody is not raised to the room), and
     raised already today (the same-day decline). An OBLIGATION skips the
     same-day rule -- a promise re-offered is not nagging, it is the promise --
-    but not the others.
+    but not the others. The test is `due_refusal`'s (BRIEF 375).
     """
     out: list[tuple[float, dict[str, Any]]] = []
     for row in state.get("items") or ():
-        #: BRIEF 373: A RAW ITEM IS NEVER DUE, superseded or not, whatever its
-        #: age -- only a worked `topic` item brings a curiosity up.
-        if is_raw(row):
-            continue
-        item = from_row(row)
-        created = as_float(row.get("created_ts"))
-        if item is None or not created or now - created >= item.shelf:
-            continue
-        if not moment_matches(item, moment):
-            continue
-        if item.target is not None and item.target not in tuple(present):
-            continue
-        ident = str(row.get("id") or item.ident())
-        if not item.obligation and spent_today(state, ident, now=now, tz=tz):
-            continue
-        #: BRIEF 368: THE FAMILY'S REFUSAL -- raised today, cooling after a
-        #: raise he did not take up, or done for 14 days after one he did.
-        if not item.obligation and family_blocked(state, row, now=now, tz=tz):
+        if due_refusal(state, row, now=now, moment=moment, present=present, tz=tz):
             continue
         #: TASK 310: **THE COOLING SCALES THE ORDER, NOT ONLY THE BID.** A
         #: cooled want that still sorted first would reach the gate ahead of a
@@ -954,7 +986,7 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
         #: refuse it on a value it was no longer offering. One multiplier, read
         #: through `cooling_factor`, used here and in `to_candidate` -- the two
         #: readers the module's header names.
-        out.append((float(item.value) * cooling_factor(state, row, now=now),
+        out.append((float(from_row(row).value) * cooling_factor(state, row, now=now),
                     dict(row)))
     #: Value descending, and an OBLIGATION ahead of everything at equal value:
     #: design 3.5 gives it "value enough to clear any availability short of a hard
@@ -962,6 +994,64 @@ def due(state: Mapping[str, Any], *, now: float, moment: str | None,
     out.sort(key=lambda pair: (pair[0], 1.0 if pair[1].get("must_by") else 0.0),
              reverse=True)
     return [row for _value, row in out]
+
+
+#: BRIEF 375: THE MOMENTS THE ONE RAISER ASKS `due` WITH. The agenda's items
+#: reach speech through `brain.social.moment`'s `_agenda_candidates`, which
+#: passes `_opening_kind(scene)` -- an attentive episode when somebody is
+#: attending, `any` otherwise, and nothing else (held equal by
+#: `tests/rules/test_375_...`). An item whose best moment is one of the other
+#: four openings is never due there, so it cannot hold `mind_say` back.
+RAISE_MOMENTS: tuple[str, ...] = (MOMENT_ATTENTIVE, MOMENT_ANY)
+
+
+def raisable_now(state: Mapping[str, Any], *, now: float, present: Sequence[str] = (),
+                 tz: str = DEFAULT_TZ,
+                 topic_worked: Callable[[str], bool] | None = None,
+                 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """BRIEF 375: the items that could IN FACT be raised now, and the rest by reason.
+
+    `due` at each of `RAISE_MOMENTS` (the raiser's own reader, so never a
+    superseded item or a held-down family), then two more refusals the gate
+    applies by price rather than by rule: a COOLED want (`cooling_factor`
+    below one: the gate bids on a fraction of it and its pressure is dropped
+    every tick) and a `topic` item whose topic is not worked now
+    (`topic_worked(store_key)` false; with no `topic_worked`, every topic
+    item counts as worked). An obligation is never cooled and is never set
+    aside here. Returns `(rows, {reason: count})`, the rows in `due`'s order.
+    """
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for moment in RAISE_MOMENTS:
+        for row in due(state, now=now, moment=moment, present=present, tz=tz):
+            ident = str(row.get("id"))
+            if ident not in seen:
+                seen.add(ident)
+                rows.append(row)
+    passed: dict[str, int] = {}
+
+    def set_aside(reason: str) -> None:
+        passed[reason] = passed.get(reason, 0) + 1
+
+    for row in state.get("items") or ():
+        if str(row.get("id")) in seen:
+            continue
+        reasons = [due_refusal(state, row, now=now, moment=m, present=present, tz=tz)
+                   for m in RAISE_MOMENTS]
+        set_aside(next((r for r in reasons if r and r != DUE_MOMENT), DUE_MOMENT))
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        item = from_row(row)
+        if item is not None and not item.obligation and \
+                cooling_factor(state, row, now=now) < 1.0:
+            set_aside(DUE_COOLED)
+            continue
+        if item is not None and item.origin == TOPIC_ORIGIN and topic_worked is not None \
+                and not topic_worked(str(item.store_key or item.subject)):
+            set_aside(DUE_UNWORKED)
+            continue
+        out.append(row)
+    return out, passed
 
 
 def motive_gain(item: Item, gains: Mapping[str, float] | None) -> float:
@@ -1756,6 +1846,9 @@ __all__ = [
     "key_for",
     "spent_today",
     "due",
+    "due_refusal",
+    "raisable_now",
+    "RAISE_MOMENTS",
     "empty_state",
     "from_row",
     "load",
