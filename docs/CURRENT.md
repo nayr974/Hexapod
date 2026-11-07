@@ -374,6 +374,29 @@ forward sentence (33 tokens). CONTRACT TEST NARROWED, ACCEPTED by the planning s
 `test_console_mind_views` (370) now allows `InnerLife.run` ONE pass, only through `_scene_due`
 (event-armed, 45 s, capped 8 a day), writing no row of its own; POLL_S still cannot drive
 the row rate, which is what the contract protected.
+AND (2026-11-07 07:23Z): THE EVENING READ 374 to 384 (gx10-2, taken 06:48Z, six LIVE rows given evidence in
+d61264c1, no state change; INSTRUMENT CORRECTION: the 11-06 bins were 10 min and counted his
+presence, so the baseline 9.1/h is 4.87/h on true 5-min bins). 374: 36 acts since 06:39Z, 32
+want-less (29 rung-2 glances, 3 rung-0 answers), 2.76/h against 4.87, a 45% drop (the replay
+said 73%), 0 taken up, steps 0 x19, 1 x7, 2 x2, 3 x1. 375/376: no `mind.say` ever (not_asked
+asleep 49, voice turn 30, no known person 5); 2 rituals moved to any, one raised ("Hey, welcome
+back!"); 1 expectation, 2 topics raised; Doppler taken up and held to 11-20; goals 1 pass,
+active 3, none complete. 377-379: 33 flag windows (68 min), 7 real, 3 OPEN, 26 PHANTOM
+(remark windows of 95 s opened by `social.initiate` decided 1 with chars 0, eight at a glance,
+some with no act, one on an empty room; contradicts 359); asides with the flag 53 (0.78/min
+against 2.2), in OPEN 9, all returned, none in his speech; 43 of 48 returns within 24.5 deg;
+0 activity starts in a window; the 04:18Z exchange had NO look-away. LOOK-AWAYS >= 3 s: 20,
+none by an aside: departure 8 (504 s; face lost, the Pi releases to centre after about 7 s,
+person.leave 10 to 45 s later), watch still holding the head 6 (53 s), track or identity
+churn 3 (48 s), arrival 2, phantom 1; worst non-departure 27.4 s (a return to a stale 52.9
+deg, his face re-keyed to a new track, Follow passed no frames, head released). The hold
+re-arms about once a second (167 arms, 25 releases), some with the flag closed. 380-384: scene
+passes 0, reactions 0; the 4 armings since 384 held because the robot is ASLEEP (unproven,
+not failed); binds 5; no "reseal failed" since 05:08Z; 0 `speaker_bound` since 383 (no voice
+turn of his since 04:21Z). SURPRISES: the empty-bid run dies at a restart and each boot has
+a bid burst; `/health` armed_today 0 against rows 1 to 4 (a day boundary); `mind.say` counted
+30 "voice turn" refusals in a child that heard only overheard speech (lyrics count as his
+turn). The 379 prose IS on origin (personality.md:218-220). BRIEFS 385 to 387 FOLLOW.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -776,7 +799,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 385 (a window opens on speech) -> 386 (the head keeps his last bearing) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -797,16 +820,17 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. THE EVENING READ (RUNNING NOW, 374 to 384 counted; one commit of row moves; ALSO READ, for 377 to 379: asides, returns,
-   deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
-   left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;
-   read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
-   rows 3.4 agenda, 4.1 mull, 4.3 mind_relief and 4.4 still BUILT-OFF): want-less acts per
-   hour with him present against 9.1 and the replay's 2.5, with `empty_bid_run` steps and
-   resets (374); the first `mind.say` ask and item, `due_item`, `passed_over` (375);
-   `agenda.moment_any` rows since 06:39:22Z and any ritual, expectation or music item raised,
-   quoted (376); topics worked and raisable; any goal created or completed. One commit of row
-   moves, no restart.
+0. 385: a window opens on speech, not on a glance (26 of 33 flag windows were phantoms; the
+   hold re-arms once a second; 359 contradicted).
+1. 386: the head keeps his last bearing while the room holds him (face loss then the Pi's
+   release to centre is now the whole of looking away: 8 departures, 504 s; identity churn 3).
+2. 387: overheard speech is not his turn (lyrics counted as his turn for the aside deferral
+   and 30 `mind.say` refusals), and the empty-bid run survives a restart (a bid burst at each
+   boot); the scene day is one day (health 0 against rows 1 to 4).
+2b. THE NEXT READ, when he reports or on 11-08 04:40Z: the first scene pass and reaction (384
+   unproven: the robot slept through its 4 armings), the first `mind.say`, the first
+   `speaker_bound` with a standing rule, want-less acts per hour on TRUE 5-min bins against
+   2.76 and 4.87.
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
