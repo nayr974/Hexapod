@@ -567,6 +567,15 @@ speaker_relabel/speaker_bound on a change, label only, never an opener; LOOK nam
 only from the roster. NOTED, no brief: a window with a who admits any reply without checking
 the speaker is that person (one person in the room today). Rows 2.3 and 3.2 carry 394.
 393 RUNNING.
+AND (2026-11-07 20:23Z): HIS WORD on the Gemma 4 links he sent (the 31B TP1/TP2 recipe, PR 157's 26B-A4B
+recipes, the AEON-7 abliterated NVFP4, rikkarth's README with 6K in / 23 out in 1.4 s, TTFT
+p50 107 ms, decode p50 66 tok/s on AEON-7's image): "I'd perfer the NVFP4A16 version of the
+model" and then "let's try it as the main model for the live turn, from what I've heard it is
+better at writing, prose, and conversation than the qwen model. I'd like to try it" (decision
+152). 395, after 393: `bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` (official weights,
+weight-only 4-bit, 16-bit activations) proved to load and serve on gx10-2 first, then the
+swap on gx10-1 by the checklist in turn-latency-invariants.md; the qwen38 container is never
+removed and is the way back; his conversation is the judgement.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -969,7 +978,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 393 (the stop inside its budget; the pose read off the tick; the shutdown gaze race) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 393 (the stop inside its budget; the pose read off the tick; the shutdown gaze race) -> 395 (Gemma 4 NVFP4A16 as the live model) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -993,6 +1002,11 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 0. 393 (RUNNING, with the gaze-relay race at shutdown added): the outgoing child stops inside its budget (the one boot line left, since
    the order change), the pose read leaves the tick (its own socket), the main thread's 38%
    with the room empty found at its cause, last_error cleared at the quiet's end.
+1. 395, after 393: GEMMA 4 26B-A4B NVFP4A16 AS THE LIVE MODEL (decision 152), in two stages:
+   (i) on gx10-2, the checkpoint loads on a stock vLLM image and the robot's real prefix,
+   streaming and a tool call work, ten minutes of numbers; (ii) if it does, the swap on gx10-1
+   by the migration checklist through `live_plan.py`, the qwen container kept as the way back,
+   one restart; Ryan judges the conversation. The live engine's recorded numbers beside it.
 2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `/health.social.windows.who` and
    `reply_refused_no_who` after a social remark to him; an overheard line of his labelled
    Ryan; the first nightly note at

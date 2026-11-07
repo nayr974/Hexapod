@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 152. Gemma 4 26B-A4B NVFP4A16 as the live model (his own session, 2026-11-07 20:23Z)
+
+**What.** He sent four links in turn: the 31B TP1/TP2 recipe (dense, 16.6 prose tok/s on one Spark, prefix cache lost with the draft model), PR 157 on spark-vllm-docker (26B-A4B recipes in NVFP4 and NVFP4A16, unmerged, no numbers), the AEON-7 abliterated NVFP4 checkpoint (50 to 67 tok/s on its author's custom vLLM image), and rikkarth's README on that checkpoint and image (6K tokens in and 23 out in 1.4 s, TTFT p50 107 ms, decode p50 66 tok/s with the DFlash drafter). The planning session recommended a bench of the official weights on a stock image, on gx10-2 only, and said the 31B is too slow for a voice turn and the abliterated build and custom image are not candidates. **His words:** "I'd perfer the NVFP4A16 version of the model"; then "let's try it as the main model for the live turn, from what I've heard it is better at writing, prose, and conversation than the qwen model. I'd like to try it" **Effect:** 395: `bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` (official Google weights, weight-only 4-bit, 16-bit activations, no abliteration) is proved to load and serve on gx10-2 on a stock vLLM image, then becomes the live engine on gx10-1 by the migration checklist, through `live_plan.py`, with the Qwen container kept as the way back; his conversation with it decides whether it stays. The 31B and the AEON-7 build are out.
+
 ### 151. A speaker binding is kept while he is present in the room (his own session, 2026-11-07 04:41Z)
 
 **What.** The planning session explained that a speaker tag is bound to his face for one turn only, by design after a 2026-09 standing map named a stranger Ryan. **His words:** why is it never kept?? it should be kept until "Ryan" expires (I can't remember the exact time, but something like 15 minutes after the person is last dectected?) **Effect:** 383 amended: a tag bound to him stays bound while the room model holds him present (the room's own expiry), across turns and conversations; a contradicting face alone in view rebinds that turn; the binder's row says which rule bound it.
