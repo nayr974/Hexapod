@@ -603,7 +603,10 @@ with a 14 GiB floor; tier-b's own watchdog (16 GiB floor) docker-killed tier-b a
 tts-qwen3-vc stopped cleanly as a Requires= dependent (Result=success, so Restart=always did
 not fire) and the watchdog stopped through BindsTo; stt-nemo-speech, stt-second-pass and
 decision-d3-flash stayed up. THE ROBOT HAD NO VOICE from 21:20:31Z until the restore (tier-b
-self-restarting; the watchdog and tts queued with --no-block at 21:22Z; times to follow).
+self-restarting; the watchdog and tts queued with --no-block at 21:22Z). RESTORED on the unit
+clocks: tier-b and its watchdog active 21:23:58Z, tts-qwen3-vc 21:24:33Z (health 200); the
+voice out 21:20:31Z to 21:24:33Z, about 4 minutes; MemAvailable 45.8 GB after. The
+incidents.md entry is b910afd4.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
