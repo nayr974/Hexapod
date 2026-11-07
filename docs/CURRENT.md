@@ -291,6 +291,22 @@ a want-less bid is held while a reaction is due; the bind matches the event's co
 to an open intention or live curiosity (`event_notes`, `mind.inner_life.bound` row). Live at
 03:45Z: armed_today 1, reactions 0, binds 0. Rows 2.2 and 4.1 marked IN THE TREE by the
 worker though live since the restart; the read moves them on evidence. 381 running.
+AND (2026-11-07 04:21Z): 381 LANDED 92fa5f78 (LIGHT, 12070 passed, 10 new tests) and THE BRAIN runs live
+tree 92fa5f78 since the 2026-11-07 04:18:40Z restart (gate open, rc 0), child 3743032, MUSIC=1,
+second pass parakeet-tdt; body stays 0.8.16. As built: `mind/seen_activity.py`, a ledger of
+what he is seen doing from `room_now.doing` (the gist's activity is a closed enum), two
+observations within 630 s confirm a sighting, key phrase@cell (rhythm's wkdy|wknd:hour);
+novel by a 3/3 vote of three lexical judges (VOTES is the seam for a model vote), any match
+vetoes; returning after 14 d with 3 sightings; caps 8 events and 4 mints a day (curiosity.add
+origin activity); rows `seen_activity.novel` and `seen_activity.returning` (named so, not
+`activity.*`, to avoid the robot's own activity rows); state `mind.seen_activity_day` by the
+minute tick, folded nightly by `seen_activity_fold` (ORDER 98); an ActivityRaise arms 380's
+scene_change with its reason, outside SEV's floor, gap and cap, worded "never seen here
+before" or "back after a long while". Live 04:20Z: pending 1, confirmed 0. LIMIT: the cell is
+stored, not yet read. KNOWN LINE, no brief: "history: the reseal failed (the aligned prefix
+counts N tokens now and was sealed at 17600 ... keeping the previous seal)", 7 in the first
+minute, hundreds in the rotated logs since before this week; safe by its own text; it is
+briefed only if a latency read shows the seal costing a turn.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -693,7 +709,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 381 (what is usual) -> 382 (a reaction spoken at once) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 382 (a reaction spoken at once) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -714,8 +730,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 381 (RUNNING, decision 148): what is usual
-0b. 382, after it (decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
+0. 382 (RUNNING, decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
    related to the last hour's conversation, open or not). (the activity ledger; `activity.novel` and `activity.returning`).
 2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
