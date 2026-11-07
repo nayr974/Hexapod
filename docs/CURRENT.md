@@ -324,6 +324,20 @@ seal_history refuses (assembly.py:1099). Same at the 03:44 boot. EFFECT: content
 but every new line sits after "ignore it" and is never cached (19200 of about 21200), the
 region stuck at 1 block, the summary fold cannot advance until the next restart. The "reseal
 failed" line I called known is this race at every boot. BRIEF 383 FOLLOWS.
+AND (2026-11-07 05:11Z): 382 LANDED a1485ed0 (LIGHT, 12082 passed, 12 new tests) and THE BRAIN runs live
+tree a1485ed0 since the 2026-11-07 05:08:22Z restart (gate open, rc 0), child 3852061, MUSIC=1,
+second pass parakeet-tdt, first minute known lines only. As built: immediate if (a) novelty
+and salience both >= 0.6 (`IMMEDIATE_BAND`) or (b) the referent matches one of his turns or
+the robot's within 3600 s by `topics.score` > `BIND_SCORE_FLOOR`; an immediate reaction gets
+`must_by` at its shelf's end, priced 30, spent at rung 4 on the next tick, no hold; one per
+60 s, 8 a day; held while `his_speech_live`, dropped when the shelf passes; cause fields
+immediate, immediate_by, immediate_match; `/health` scene.immediate, spoken, dropped_shelf,
+dropped_speech. Rows 2.2 and 3.4 moved by the worker. TWO FLAGS: (1) `BIND_SCORE_FLOOR` is
+0.0, so any lexical overlap with any turn of the last hour makes a reaction immediate; (2)
+380's eight scene_change ARMINGS (03:45 to 04:06Z, novelty 0.71 to 1.0) ran NO PASS: exactly
+one inner_life pass since 03:44 (arrival 03:51), 0 reaction mind.say rows, 0 event-cause
+acts, verdicts faint 6, capped 6; the cap counts armings, so unspent armings used the day
+(armed_today 8 survives the restart); why the gate spent none is not read. BRIEF 384 FOLLOWS.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -726,7 +740,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 382 (a reaction spoken at once) -> 383 (the transcript as the model sees it) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 383 (the transcript as the model sees it) -> 384 (an arming is spent) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -750,8 +764,8 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
 0. 383, right after 382 and ahead of the read: the transcript as the model sees it (his name
    in the history, the binding KEPT while the room holds him (decision 151), the filler's
    header, the registration race that breaks the seal).
-1. 382 (RUNNING, decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
-   related to the last hour's conversation, open or not). (the activity ledger; `activity.novel` and `activity.returning`).
+1. 384, after 383: an arming is spent, and the cap counts what was spent (380's eight armings
+   ran no pass and used the day; the bind's floor is 0.0).
 2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
    left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;
