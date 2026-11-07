@@ -760,8 +760,17 @@ def test_is_pass_is_a_positive_predicate_over_every_row_shape_task_191() -> None
     #: `tests/rules/test_a_conversation_is_an_exchange_with_a_person.py::
     #: test_THE_ROW_IS_WRITTEN_AT_THE_EDGE_AND_NOT_WHILE_IT_STAYS_ARMED`,
     #: which ticks a standing `ended` four times and asserts ONE row.
-    assert "self._row(" not in _run_src and "self._pass(" not in _run_src, (
-        "`run` can write a pass row or take a pass again, so the row rate is "
+    #: **BRIEF 384 NARROWS IT AGAIN, FOR ONE TRIGGER.** `run` now takes the
+    #: scene pass itself (the gate's mull never afforded one), and only
+    #: through `_scene_due`: that pass is bounded by the scene's own edges --
+    #: one arming per `SCENE_MIN_GAP_S`, `SCENE_CAP_PER_DAY` passes a day --
+    #: and never by `POLL_S`. Any other pass or a row of its own is still out.
+    assert "self._row(" not in _run_src, (
+        "`run` can write a pass row again, so the row rate is a function of "
+        "POLL_S once more")
+    assert _run_src.count("self._pass(") <= 1 and (
+        "self._pass(" not in _run_src or "self._scene_due(" in _run_src), (
+        "`run` can take a pass that is not the scene's, so the row rate is "
         "a function of POLL_S once more")
     assert "_note_arming(" in _run_src, (
         "the arming row is gone from the tick, so a false-to-true edge leaves "
