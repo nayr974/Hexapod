@@ -1,0 +1,46 @@
+BRIEF 393 -- the read-only readings on gx10-1, 2026-11-07 (box clock UTC), as taken.
+Every command started `ssh ryan@192.168.88.1 '...'`; store reads were mode=ro or
+Store.open_read_only; nothing was restarted, edited or written on gx10-1.
+
+(1) THE STOP. `grep "shutdown finished in" brain.log brain.log.1 brain.log.*.gz`:
+    54 stops of 3.006-3.252 s, the first 2026-10-29 03:23:03Z; 17 clean, the seven
+    since then at 10-29 02:46:14Z, 10-30 11:29:40Z, 12:38:41Z, 11-07 08:47:55Z,
+    10:35:31Z, 11:37:50Z, 12:40:24Z (0.009-0.030 s). 292 (roon close at shutdown)
+    = 9ed5e36f, 2026-10-28 18:46 -0700. Scrobbler cron `*/10 6-23` local (-07:00).
+    At 16:36:12.270Z "scheduler stopped", 16:36:15.275Z the ERROR, 3.006 s; no
+    "brain stopped" line (the rest of stop() was abandoned).
+    roon_close_wait.py (websocket-client 1.9.2, live venv) against
+    ws://10.0.0.31:9330/api, a bare handshake read by a run_forever thread:
+      library default (timeout=3): close took 3.004 s
+      timeout=0:                   close took 0.000 s
+    store socket at 18:21Z: `ss -xp | grep store.sock` -> one ESTAB peer (perception).
+
+(3) THE 38%. brain child 1129688, started 18:12:01Z, main thread 1129688:
+    ps -L: 44.6 %CPU, 4:04 TIME at 18:21:08Z.
+    /proc/1129688/task/1129688/stat utime+stime over 10 s: 394+68 ticks (46%);
+    status voluntary_ctxt_switches +485 / 10 s.
+    per-thread /proc/.../task/<tid>/io over 10 s: main thread rchar +1130.96 MB,
+    syscr +276,236 (4,094 B each: SQLite pages), utime +406 ticks; every other
+    thread <= 227 MB and <= 20 ticks.
+    py-spy not installed; kernel.yama.ptrace_scope 1; perf_event_paranoid 4;
+    /proc/<pid>/task/<tid>/syscall: Operation not permitted. No profiler attaches.
+    main_thread_jobs.py, 18:13:01-18:21:23Z: all scheduler jobs' logged durations
+    14.69% of wall time, mind_presence 10.70% (457 runs; it runs in to_thread).
+    views_render_cost.py (Store.open_read_only on the live file):
+      render_all wall 197.1 ms cpu 197.1 ms read 54.1 MB syscr 13215 (x3, after a 215.9 ms first)
+    views_render_profile.py: _entities 189.2 ms; _self_rows 1.4; _render_mind 1.1;
+      cProfile: scan_entities 0.188 s of render_all's 0.194 s, all in sqlite execute.
+    ROOM.md mtime sampled every 20 ms for 10 s: 19 rewrites.
+    state rows sampled 6x at 0.25 s: body_pose updated_at advancing ~4-5 Hz (brain.body).
+    entities: 218,208 rows (object 216,899, person 1,309); indexes entities_kind,
+      entities_face_person.
+    entities_index.py (in-memory copy of the live entities table, 218,210 rows):
+      before person 0.83 ms  SEARCH ... USING INDEX entities_kind (kind=?) + USE TEMP B-TREE FOR ORDER BY
+      before object 215.28 ms  (the same plan)
+      create index 75 ms
+      after  person 0.03 ms  SEARCH ... USING INDEX entities_kind_last_seen (kind=?)
+      after  object 0.12 ms  (the same)
+      null last_seen: person 23
+
+(4)/race. 18:11:56.926Z WARNING brain.body.gaze_relay: gaze relay: stale (449 ms old
+    against a 400 ms horizon), from the outgoing child; before_drain at 18:11:56.928Z.

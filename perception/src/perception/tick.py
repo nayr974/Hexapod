@@ -959,6 +959,30 @@ class RetryingLogLedger(LogLedger):
         }
 
 
+def pose_reader_for(sink: Any, *, faces_path: Any, wall: Callable[[], float]) -> Any:
+    """The tick's `PoseReader`. BRIEF 393 (2): OFF THE TICK, ON ITS OWN SOCKET.
+
+    The deployed build (no `faces_path`, the same test 391's beat makes) reads
+    the pose from a `pose-read` thread through a store-socket client of its
+    own, so the tick takes the newest completed read and never waits on the
+    brain's loop -- p95 about 180 ms and max 647 ms in 391's read, which was
+    the tick's wait every fifth pass. Its own client because
+    `StoreSocketLedger` is one socket with no lock (`RetryingLogLedger`'s "WHY
+    NOT A THREAD"): a second thread on the sink's socket is a protocol error.
+    A sink with no socket path (the store deliberately off) and a replay keep
+    the synchronous read, exactly as before.
+    """
+    from .body_pose import PoseReader
+
+    get = getattr(sink, "get", None)
+    path = getattr(sink, "path", None) if faces_path is None else None
+    if callable(get) and isinstance(path, str) and path:
+        client = StoreSocketLedger(path, connect_timeout=STORE_PROBE_CONNECT_TIMEOUT_S)
+        return PoseReader(client.get, clock=wall, background=True,
+                          close_get=client.close)
+    return PoseReader(get if callable(get) else _no_pose_get, clock=wall)
+
+
 def _no_pose_get(table: str, key: str) -> None:  # noqa: ARG001
     """The `get` a `LogLedger` does not have. Always `None`, never a raise.
 
@@ -2197,7 +2221,7 @@ def build_stages(
     if mode != "full":
         raise ValueError(f"{STAGES_ENV}={mode!r}: expected 'full' or 'ingest'")
 
-    from .body_pose import HeadPoseMotion, PoseReader
+    from .body_pose import HeadPoseMotion
     from .faces_feed import FacesFeed
     from .faces_stage import FaceStage
     from .gaze import GazeStage, open_sink
@@ -2307,11 +2331,12 @@ def build_stages(
     # a retrying sink raises `StoreNotYet` instead, which `PoseReader` counts
     # as `errors` with the words on `last_error` -- the reading that says "the
     # store is not here", as against `absent`'s "there is no pose row".
-    get = getattr(sink, "get", None)
-    pose = PoseReader(
-        get if callable(get) else _no_pose_get,
-        clock=wall,
-    )
+    #
+    # BRIEF 393 (2): the deployed reader has its own client on the sink's
+    # path and its own thread, which retries a missing socket every
+    # `POSE_READ_RETRY_S` and counts each failure as `errors` the same way --
+    # so it follows the socket into the store by itself, with no restart.
+    pose = pose_reader_for(sink, faces_path=faces_path, wall=wall)
     # rules 4's camera-motion compensation, re-derived off the pose delta
     # (E.2). `objects` is attached after it is built, below; the tracker cannot
     # wait for it because `PersonsStage` builds on the tracker.
@@ -2569,6 +2594,11 @@ def build_stages(
             gaze.close()
         except Exception:              # noqa: BLE001 -- a close never fails a stop
             log.exception("perception: closing the gaze beat failed")
+        # BRIEF 393 (2): the pose reader's thread and its own socket.
+        try:
+            pose.close()
+        except Exception:              # noqa: BLE001 -- a close never fails a stop
+            log.exception("perception: closing the pose reader failed")
         for stage in part_d:
             try:
                 stage.close()          # type: ignore[attr-defined]

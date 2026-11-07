@@ -1240,6 +1240,42 @@ for on all 108.
     brain's own read AFTER the service has answered, the one candidate left for
     299's 544.6 ms turn.
 
+22. **A VIEW HOOK ON EVERY STATE WRITE RUNS ON WHOEVER WROTE, AND ITS COST IS
+    THE TABLE'S, NOT THE ROW'S.** Brief 393, 2026-11-07, gx10-1, read-only
+    (no profiler attaches there: `ptrace_scope` 1, `perf_event_paranoid` 4).
+    The brain's main thread sat at **44-46% CPU** with the room empty, 48
+    context switches a second (work, not a poll), and **read 1,131 MB through
+    276,236 `read(2)`s of 4 KiB in 10 s** (`/proc/<pid>/task/<tid>/io`) -- SQLite
+    pages. `RenderedViews.on_write` renders SELF.md, ROOM.md and the mind views
+    after every `state` write (0.5 s debounce), on the writer's thread, and
+    `state.body_pose` is written about five times a second from the body
+    server ON THE LOOP: ROOM.md was rewritten **19 times in 10 s**. One render,
+    timed on the live file through `Store.open_read_only`: **197 ms of CPU and
+    54 MB**, 189 ms of it `scan_entities`' object read, `kind = 'object' ORDER
+    BY last_seen DESC LIMIT 64` with only an index on `kind` -- a sort of
+    **216,899** rows to keep 64 (the scan's own comment sized it on 246).
+    Every store-socket call perception makes waits behind it: that is 391's
+    pose read, p95 179-189 ms every minute, max 647 ms, and 1 target in 5 late.
+    `LiveBlockSource` runs the same scan once per turn. Migration 0022
+    (`entities (kind, last_seen)`) makes it 215.28 -> 0.12 ms on a copy of the
+    table (`bench/393/entities_index.py`). **The check:** a table that grows
+    without bound behind an `ORDER BY ... LIMIT` read is an `EXPLAIN QUERY
+    PLAN` with `USE TEMP B-TREE` in it; read the plan of the SQL the reader
+    actually sends (`tests/rules/test_393_the_roster_read_is_a_range_read.py`
+    captures it off the store's connection), and read the table's row count
+    against the number the code's comment assumed.
+
+    AND INVARIANT 16's SHAPE AT SHUTDOWN (2026-11-07): `roonapi` 0.1.6's
+    `RoonApi.stop()` -> `websocket-client` 1.9.2 `WebSocket.close(timeout=3)`
+    waits for a close frame its own `run_forever` thread reads first, so it
+    waits the whole 3 s -- measured **3.004 s** against the live core, **0.000
+    s** with `timeout=0` (`bench/393/roon_close_wait.py`) -- synchronously, on
+    the loop, inside `Brain.stop`. It was the outgoing child's "shutdown did
+    not finish inside its 3.0 s budget; last step 'stop'" at 54 restarts from
+    2026-10-29 03:23Z, present exactly when the child had opened a Roon client.
+    A stop of 3.077 or 3.252 s is the tell: a cancelled await always reads
+    3.00x, a blocking call overruns.
+
 ## Migration checklist for a new model or engine
 
 Written for the Qwen4.0-Next-Flash migration Ryan expects and for any

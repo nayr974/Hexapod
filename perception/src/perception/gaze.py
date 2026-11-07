@@ -268,6 +268,16 @@ DOCUMENT_FRAMES = 16
 #: a deployed parser.
 DOCUMENT_FIELDS = ("ts", "seq", "frames")
 
+#: BRIEF 393: the key the LAST document carries, `true`, when this process
+#: stops on purpose (`GazeDocument.stop`, from `GazeStage.close`, which
+#: `close_all` runs on SIGTERM). The relay reads it as `stopped` -- INFO, no
+#: `last_error` -- instead of letting the document age into `stale` at WARNING
+#: while `tools/restart_ordered.py` has perception down and the outgoing brain
+#: still polling. `brain.body.gaze_relay.DOCUMENT_STOPPED` is the same word,
+#: held equal by `tests/rules/test_393_a_planned_stop_writes_no_stale_line.py`.
+#: Only on the last document, so `DOCUMENT_FIELDS` stays every live one's keys.
+DOCUMENT_STOPPED = "stopped"
+
 #: What `frame_ts` was built from, on every target frame's record. Not on the
 #: wire: the wire field is one ISO string and the contract says so. These are
 #: counters and a `describe()` field, so a run whose every frame_ts came from
@@ -634,6 +644,10 @@ class GazeDocument:
         {"ts": 1789..., "seq": 412, "frames": [{"seq": 411, "frame": {...}},
                                                {"seq": 412, "frame": {...}}]}
 
+    BRIEF 393: the LAST document a process writes on a clean stop also
+    carries `"stopped": true` (`DOCUMENT_STOPPED`, `stop`), and a relay reads
+    it as the producer stopping on purpose, never as `stale`.
+
     `ts` is epoch seconds on gx10-1 -- a NUMBER, like `faces.json`'s and unlike
     the ISO `ts` inside each frame, and the difference is not an inconsistency:
     the frames are wire objects governed by the frozen schema and the envelope
@@ -699,9 +713,13 @@ class GazeDocument:
         self.heartbeats = 0
         self.errors = 0
         self.last_error: str | None = None
+        #: BRIEF 393: set by `stop`; nothing is written after it.
+        self.stopped = False
 
     def send(self, frame: dict[str, Any]) -> bool:
         with self._lock:
+            if self.stopped:
+                return False
             self._seq += 1
             self._frames.append({"seq": self._seq, "frame": frame})
             if len(self._frames) > self.keep:
@@ -737,18 +755,38 @@ class GazeDocument:
         and 0 WARNING at either end.
         """
         with self._lock:
+            if self.stopped:
+                return False
             ok = self._write()
             if ok:
                 self.heartbeats += 1
             return ok
+
+    def stop(self) -> bool:
+        """BRIEF 393: write the last document, marked `stopped`. Idempotent.
+
+        The same frames and `seq` -- nothing new is published, so a relay's
+        cursor has nothing to push -- and a fresh `ts`, with `DOCUMENT_STOPPED`
+        set. After it, `send` and `heartbeat` write nothing, so a tick or a
+        beat that is still finishing cannot overwrite the statement with a
+        document that will age into `stale`.
+        """
+        with self._lock:
+            if self.stopped:
+                return False
+            self.stopped = True
+            return self._write()
 
     def document(self) -> dict[str, Any]:
         with self._lock:
             return self._document()
 
     def _document(self) -> dict[str, Any]:
-        return {"ts": round(self._clock(), 3), "seq": self._seq,
-                "frames": list(self._frames)}
+        doc = {"ts": round(self._clock(), 3), "seq": self._seq,
+               "frames": list(self._frames)}
+        if self.stopped:
+            doc[DOCUMENT_STOPPED] = True
+        return doc
 
     def _write(self) -> bool:
         target = pathlib.Path(self.path)
@@ -1320,11 +1358,24 @@ class GazeStage:
                 log.debug("gaze beat raised", exc_info=True)
 
     def close(self) -> None:
-        """Stop the beat. The document then ages like any stopped writer's."""
+        """Stop the beat, then say so in the document. BRIEF 393.
+
+        Until 393 the document then aged like any stopped writer's, and a relay
+        reading it 400 ms later wrote `stale` at WARNING for a stop that was
+        planned. The sink's `stop` (the file sink has one; the null sink does
+        not) writes the last document marked `stopped`, AFTER the beat thread
+        has been joined so the beat cannot write a plain heartbeat over it.
+        """
         self._beat_stop.set()
         thread, self._beat_thread = self._beat_thread, None
         if thread is not None:
             thread.join(timeout=1.0)
+        stop = getattr(self.sink, "stop", None)
+        if callable(stop):
+            try:
+                stop()
+            except Exception:          # noqa: BLE001 -- a close never fails a stop
+                log.exception("perception: the gaze document's stop failed")
 
     def hold(self, *, yaw_deg: float, pitch_deg: float,
              ttl_ms: int = HOLD_TTL_MS) -> dict[str, Any]:
@@ -1430,6 +1481,15 @@ class GazeStage:
 
     def describe(self) -> dict[str, Any]:
         sink = getattr(self.sink, "describe", None)
+        sink_detail = sink() if callable(sink) else {"sink": "unknown"}
+        age = getattr(self.pose, "read_age_ms_max_60s", None)
+        if callable(age) and isinstance(sink_detail.get("counters"), dict):
+            # BRIEF 393 (2): how old the pose was when a tick took it, beside
+            # the document's own write intervals -- a target is built from
+            # that pose, so its age is part of how late the target is.
+            sink_detail["counters"]["pose_read_age_ms_max_60s"] = age()
+            sink_detail["counters"]["pose_reads_taken"] = int(
+                getattr(self.pose, "reads_taken", 0) or 0)
         return {
             "target_ttl_ms": self.target_ttl_ms,
             #: TASK 149 ITEM 2, on the tick summary where `target_ttl_ms`
@@ -1454,7 +1514,7 @@ class GazeStage:
                 "poll_ms": round(self.beat_poll_s * 1000.0, 3),
                 "tick_alive_s": self.tick_alive_s,
             },
-            "sink_detail": sink() if callable(sink) else {"sink": "unknown"},
+            "sink_detail": sink_detail,
             "counters": {
                 "ticks": self.ticks,
                 "ticks_stale": self.ticks_stale,
@@ -1501,6 +1561,7 @@ def _confidence(entity: Any) -> float | None:
 __all__ = [
     "CONTRACT_GAZE_HZ",
     "DOCUMENT_FIELDS",
+    "DOCUMENT_STOPPED",
     "DOCUMENT_FRAMES",
     "FRAME_TS_ARRIVAL",
     "FRAME_TS_HEADER",

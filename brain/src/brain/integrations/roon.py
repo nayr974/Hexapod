@@ -1250,6 +1250,46 @@ class ReadOnlyBrowseError(LookupError):
     """
 
 
+#: BRIEF 393: how long a close waits for the core's close frame. `roonapi`
+#: 0.1.6's `RoonApiWebSocket.stop()` calls `WebSocketApp.close()` with no
+#: arguments, and `websocket-client` 1.9.2's `WebSocket.close(timeout=3)` then
+#: reads frames for up to 3 s waiting for the reply. The reply never reaches
+#: that read: the socket's own `run_forever` thread is reading the same
+#: connection and takes it. So every close of a connected client cost exactly
+#: 3 s on the calling thread -- at shutdown, the brain's event loop
+#: (`Brain.stop` -> `integrations.aclose` -> `RoonClients.close_all`), which is
+#: the "shutdown did not finish inside its 3.0 s budget; last step 'stop'" line
+#: of every restart since 292 (2026-10-29), and absent exactly when the child
+#: had never opened a client (the scrobbler's cron is 06-23 local). Zero: the
+#: close frame is still SENT, then the socket is shut down at once.
+CLOSE_WAIT_S = 0.0
+
+
+def stop_without_close_wait(api: Any, *, wait_s: float = CLOSE_WAIT_S) -> bool:
+    """`RoonApi.stop()` without the 3 s close-frame wait. True if it applied.
+
+    What `RoonApi.stop()` does, in its order, against roonapi 0.1.6: mark the
+    client exiting (`_exit`, which the `_socket_watcher` thread tests before it
+    reconnects), mark the socket thread exiting (so `run()` takes the "socket
+    connection closed" branch and not "unexpectedly disconnected"), then close
+    the `WebSocketApp` -- here with `timeout=wait_s` instead of the library's
+    3 s. The unsubscribes `RoonApiWebSocket.stop()` sends first are skipped:
+    the core drops a connection's subscriptions with the connection.
+
+    False, and nothing touched, when the client is not that shape (a test
+    double, a future roonapi), so the caller falls back to `stop()`.
+    """
+    sock = getattr(api, "_roonsocket", None)
+    app = getattr(sock, "_socket", None)
+    close = getattr(app, "close", None)
+    if sock is None or not callable(close):
+        return False
+    api._exit = True
+    sock._exit = True
+    close(timeout=float(wait_s))
+    return True
+
+
 class RoonAdapter:
     """THE ONE SEAM over `roonapi`, so every test fakes this and not a library.
 
@@ -1338,7 +1378,15 @@ class RoonAdapter:
                         "cannot be reaped (roonapi's shape has changed)")
             return False
         try:
-            stop()
+            #: BRIEF 393: the library's `stop()` ends in `WebSocket.close()`,
+            #: which waits up to 3 s for the core's close frame -- and the
+            #: frame is read by the socket's own `run_forever` thread, so the
+            #: wait is always the whole 3 s, on whatever thread called this.
+            #: At shutdown that thread is the brain's event loop. The close
+            #: below is the same stop without that wait; `stop()` is the
+            #: fallback for a client whose shape this does not recognise.
+            if not stop_without_close_wait(api):
+                stop()
         except Exception as exc:  # noqa: BLE001 - a repair never raises
             log.warning("roon: closing the client failed (%s: %s); its socket "
                         "thread may still be reconnecting",

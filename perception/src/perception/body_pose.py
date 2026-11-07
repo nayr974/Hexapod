@@ -93,6 +93,7 @@ from __future__ import annotations
 
 import logging
 import math
+import threading
 import time
 from collections import deque
 from collections.abc import Callable
@@ -147,6 +148,22 @@ POSE_STALE_S = 0.3
 #: 32 at 10 Hz is 3.2 s, comfortably longer than any frame is old by the time
 #: a stage sees it, and small enough that the walk is free.
 POSE_RING = 32
+
+#: BRIEF 393 (2): the off-tick reader's cadence. The tick asked the store once
+#: per tick (about 8 Hz) and WAITED for the reply: p50 about 0.4 ms, p95
+#: 179-189 ms in every minute of 391's read, max 647 ms -- the brain's event
+#: loop answering after a 197 ms view render (393 (3)). Off the tick the wait
+#: is the reader thread's, and the tick takes whatever the newest completed
+#: read holds. 50 ms is 2.5x the tick rate, so the pose a tick takes is at
+#: most one read period plus one round trip older than a synchronous read
+#: would have been, and `read_age_ms` on the row says how old it was.
+POSE_READ_EVERY_S = 0.05
+#: After a failed read, the next one waits this long instead: a socket that
+#: is not there (the brain restarting) is retried twice a second, not twenty.
+POSE_READ_RETRY_S = 0.5
+#: The window `read_age_ms_max_60s` is the maximum over: one `tick_summary`
+#: period, so each row says how old the oldest pose a tick took that minute was.
+POSE_READ_AGE_WINDOW_S = 60.0
 
 
 class HeadPose:
@@ -269,9 +286,43 @@ class PoseReader:
         clock: Callable[[], float] = time.time,
         stale_s: float = POSE_STALE_S,
         ring: int = POSE_RING,
+        background: bool = False,
+        read_every_s: float = POSE_READ_EVERY_S,
+        mono: Callable[[], float] = time.monotonic,
+        close_get: Callable[[], Any] | None = None,
     ) -> None:
         self._get = get
         self._clock = clock
+        #: BRIEF 393 (2): OFF THE TICK. With `background` the `get` is called
+        #: by a `pose-read` thread every `read_every_s` and never by the tick;
+        #: `poll` takes the newest completed read without waiting for one. The
+        #: deployed build gives that thread ITS OWN store-socket client
+        #: (`tick.build_stages`), because `StoreSocketLedger` is one socket
+        #: with no lock and the sink's is the tick's. `close_get` closes it.
+        #: A replay keeps the synchronous read: its clock is the recording's.
+        self.background = bool(background)
+        self.read_every_s = max(0.005, float(read_every_s))
+        self._mono = mono
+        self._close_get = close_get
+        self._latest_lock = threading.Lock()
+        #: (read number, row or exception, monotonic instant it completed).
+        self._latest: tuple[int, Any, float] | None = None
+        self._taken = 0
+        self._reader: threading.Thread | None = None
+        self._reader_stop = threading.Event()
+        #: Off-tick counters: reads the thread made, and the longest one --
+        #: the wait the tick no longer pays -- and how old the read was that
+        #: the newest tick took (`read_age_ms`), its maximum, and ticks that
+        #: found no read newer than the one they had already taken.
+        self.thread_reads = 0
+        self.read_ms_last: float | None = None
+        self.read_ms_max = 0.0
+        self.read_age_ms: float | None = None
+        self.read_age_ms_max = 0.0
+        self._ages: deque[tuple[float, float]] = deque()
+        self.reads_taken = 0
+        self.reused = 0
+        self.waiting = 0
         self.stale_s = float(stale_s)
         self._ring: deque[HeadPose] = deque(maxlen=int(ring))
         self._last_seq: int | None = None
@@ -308,6 +359,82 @@ class PoseReader:
         """
         self.poll()
 
+    # -- BRIEF 393 (2): the reader thread -------------------------------------
+
+    def start(self) -> None:
+        """Start the reader thread, if this reader is a background one. Idempotent."""
+        if not self.background or self._reader is not None:
+            return
+        self._reader_stop.clear()
+        self._reader = threading.Thread(target=self._read_loop, name="pose-read",
+                                        daemon=True)
+        self._reader.start()
+
+    def close(self) -> None:
+        """Stop the reader thread and close its own client. Never raises."""
+        self._reader_stop.set()
+        thread, self._reader = self._reader, None
+        if thread is not None:
+            thread.join(timeout=2.0)
+        if self._close_get is not None:
+            try:
+                self._close_get()
+            except Exception:  # noqa: BLE001 -- a close never fails a stop
+                log.debug("pose: closing the reader's client failed", exc_info=True)
+
+    def read_once(self) -> None:
+        """One off-tick read, stored for the next tick. The thread's body."""
+        began = self._mono()
+        try:
+            result: Any = self._get(POSE_TABLE, BODY_POSE_STATE_KEY)
+        except Exception as exc:  # noqa: BLE001 -- counted when a tick takes it
+            result = exc
+        done = self._mono()
+        ms = max(0.0, (done - began) * 1000.0)
+        with self._latest_lock:
+            self.thread_reads += 1
+            self.read_ms_last = ms
+            self.read_ms_max = max(self.read_ms_max, ms)
+            self._latest = (self.thread_reads, result, done)
+
+    def _read_loop(self) -> None:
+        while not self._reader_stop.is_set():
+            self.read_once()
+            failed = isinstance(self._latest[1], Exception) if self._latest else False
+            self._reader_stop.wait(POSE_READ_RETRY_S if failed else self.read_every_s)
+
+    def _take(self) -> tuple[bool, Any]:
+        """The newest completed read the tick has not taken: (fresh, row|exc)."""
+        if not self._reader_stop.is_set():
+            self.start()
+        with self._latest_lock:
+            latest = self._latest
+        if latest is None:
+            self.waiting += 1
+            return False, None
+        number, result, done = latest
+        now = self._mono()
+        age = max(0.0, (now - done) * 1000.0)
+        self.read_age_ms = age
+        self.read_age_ms_max = max(self.read_age_ms_max, age)
+        self._ages.append((now, age))
+        self._roll_ages(now)
+        if number == self._taken:
+            self.reused += 1
+            return False, None
+        self._taken = number
+        self.reads_taken += 1
+        return True, result
+
+    def _roll_ages(self, now: float) -> None:
+        while self._ages and now - self._ages[0][0] > POSE_READ_AGE_WINDOW_S:
+            self._ages.popleft()
+
+    def read_age_ms_max_60s(self) -> float:
+        """The oldest read a tick took in the last minute, ms. 0.0 with none."""
+        self._roll_ages(self._mono())
+        return round(max((a for _, a in self._ages), default=0.0), 3)
+
     # -- the poll -----------------------------------------------------------
 
     def poll(self) -> HeadPose | None:
@@ -322,12 +449,27 @@ class PoseReader:
         repeated one without comparing floats".
         """
         self.reads += 1
+        if self.background:
+            # BRIEF 393 (2): never wait. A read not yet newer than the last
+            # one taken leaves the ring as it is.
+            fresh, row = self._take()
+            if not fresh:
+                return self.latest_raw()
+            if isinstance(row, Exception):
+                self.errors += 1
+                self.last_error = f"{type(row).__name__}: {row}"
+                return self.latest_raw()
+            return self._accept(row)
         try:
             row = self._get(POSE_TABLE, BODY_POSE_STATE_KEY)
         except Exception as exc:  # noqa: BLE001 -- a lost read costs a pose, never a tick
             self.errors += 1
             self.last_error = f"{type(exc).__name__}: {exc}"
             return self.latest_raw()
+        return self._accept(row)
+
+    def _accept(self, row: Any) -> HeadPose | None:
+        """One read's row, into the ring if it is a new pose."""
         pose = HeadPose.from_row(row)
         if pose is None:
             self.absent += 1
@@ -404,7 +546,25 @@ class PoseReader:
             "held": len(self._ring),
             "last": None if pose is None else pose.as_dict(now=now),
             "last_error": self.last_error,
+            #: BRIEF 393 (2): where the read happens, and its age at the tick.
+            "read": {
+                "off_tick": self.background,
+                "running": self._reader is not None,
+                "every_ms": round(self.read_every_s * 1000.0, 3),
+                #: `None` until a tick has taken a read: not yet, not zero.
+                "age_ms": (None if self.read_age_ms is None
+                           else round(self.read_age_ms, 3)),
+                "ms_last": (None if self.read_ms_last is None
+                            else round(self.read_ms_last, 3)),
+            },
             "counters": {
+                "read_age_ms_max_60s": self.read_age_ms_max_60s(),
+                "read_age_ms_max": round(self.read_age_ms_max, 3),
+                "read_ms_max": round(self.read_ms_max, 3),
+                "thread_reads": self.thread_reads,
+                "reads_taken": self.reads_taken,
+                "reused": self.reused,
+                "waiting": self.waiting,
                 "reads": self.reads,
                 "errors": self.errors,
                 "absent": self.absent,

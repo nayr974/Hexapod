@@ -325,6 +325,21 @@ FEED_VANISHED = "vanished"
 #: ERROR -- and named so that every poll outcome has exactly one condition
 #: and `entries` below is a true denominator.
 FEED_FAULTED = "faulted"
+#: BRIEF 393: the producer STOPPED ON PURPOSE and said so -- its last document
+#: carries `"stopped": true` (`perception.gaze.GazeDocument.stop`, written as
+#: perception closes on SIGTERM). Not `stale`, whatever its age: `stale` is
+#: "the writer stopped" said by a clock, and this is the writer saying it.
+#: `tools/restart_ordered.py` stops perception about 0.4 s before it restarts
+#: the brain, and the outgoing child's relay polled in that gap and wrote
+#: "gaze relay: stale (449 ms old against a 400 ms horizon)" at 18:11:56.926Z
+#: on 2026-11-07 for a stop that was planned. A crashed or killed perception
+#: writes no such document and still reads `stale`.
+FEED_STOPPED = "stopped"
+#: BRIEF 393: the envelope key the producer sets on its last document.
+#: `perception/src/perception/gaze.py` spells it `DOCUMENT_STOPPED` too, and
+#: `tests/rules/test_393_a_planned_stop_writes_no_stale_line.py` holds the two
+#: equal (perception keeps no import of the brain package).
+DOCUMENT_STOPPED = "stopped"
 
 #: THE VOCABULARY, AS A SET, SO IT CAN BE ASSERTED EXACTLY IN BOTH
 #: DIRECTIONS. `tools/pytest_clock_shift.py:189-190`'s shape, which is the
@@ -335,7 +350,7 @@ FEED_FAULTED = "faulted"
 #: with dead words in it, and a dead word on `/health` is read as a live one.
 FEED_CONDITIONS: frozenset[str] = frozenset({
     FEED_RELAYING, FEED_IDLE, FEED_STALE, FEED_UNARMED, FEED_VANISHED,
-    FEED_FAULTED,
+    FEED_FAULTED, FEED_STOPPED,
 })
 
 #: The four the finding's table names: the conditions whose ONLY symptom is
@@ -361,6 +376,7 @@ FEED_WHY: dict[str, str] = {
                   "written, or the two sides resolved different paths",
     FEED_VANISHED: "the document was being read and has been deleted",
     FEED_FAULTED: "the document is there and will not parse",
+    FEED_STOPPED: "perception stopped its feed on purpose and said so",
 }
 
 #: What a transition is logged AT. `idle` and `relaying` are INFO because they
@@ -374,6 +390,8 @@ FEED_LEVELS: dict[str, int] = {
     FEED_UNARMED: logging.WARNING,
     FEED_VANISHED: logging.WARNING,
     FEED_FAULTED: logging.WARNING,
+    #: BRIEF 393: a planned stop is the feed working as designed, so INFO.
+    FEED_STOPPED: logging.INFO,
 }
 
 #: HOW LONG A CONDITION MUST HOLD BEFORE IT IS REPORTED, and it is the reason
@@ -737,6 +755,8 @@ class FeedCondition:
         self.boot_since: float | None = None
         self.boot_ended_by: str | None = None if self.boot_quiet_s > 0 else "off"
         self.boot_held = 0
+        #: BRIEF 393: the relay's `last_error` the quiet's end cleared, if any.
+        self.boot_cleared_error: str | None = None
         self.condition: str | None = None
         self.detail: str = ""
         self.since: float | None = None
@@ -790,7 +810,8 @@ class FeedCondition:
         left = (None if self.boot_ended_by is not None or self.boot_since is None
                 else round(max(0.0, self.boot_since + self.boot_quiet_s - at), 3))
         return {"quiet_s": round(self.boot_quiet_s, 3), "held": self.boot_held,
-                "ended_by": self.boot_ended_by, "left_s": left}
+                "ended_by": self.boot_ended_by, "left_s": left,
+                "cleared_error": self.boot_cleared_error}
 
     def observe(self, condition: str, detail: str, at: float) -> bool:
         """True when a row is owed. See the class docstring for the dwell."""
@@ -1193,7 +1214,8 @@ class DropWatch:
 class DocumentError(Exception):
     """A document that will not be relayed, and the one word for why.
 
-    `reason` is one of `absent`, `unreadable`, `malformed`, `stale`; it is the
+    `reason` is one of `absent`, `unreadable`, `malformed`, `stale`, `stopped`
+    (BRIEF 393); it is the
     counter's name as well as the log's, so a reading on `/health` and a line
     in the journal cannot describe the same refusal in two vocabularies.
     """
@@ -1385,6 +1407,8 @@ class RelayCounters:
     unreadable: int = 0
     malformed: int = 0
     stale: int = 0
+    #: BRIEF 393: documents the producer marked `stopped` (`FEED_STOPPED`).
+    stopped: int = 0
     #: documents parsed, fresh, and accepted for relay.
     documents: int = 0
     #: accepted documents with nothing past the cursor.
@@ -1575,6 +1599,8 @@ class GazeRelay:
         #: "grew stderr.log to 624 MB"; here the same feed would write eight
         #: lines a second for as long as the fault lasts.
         self._logged: set[str] = set()
+        #: BRIEF 393: the `last_error` written while the boot quiet held.
+        self._quiet_error: str | None = None
         #: TASK 146 ITEM 1: the conversation hold. Released at boot, so a brain
         #: that never builds `MomentTask` (today: `BRAIN_SOCIAL_MOMENT=0`)
         #: behaves exactly as it did before this existed -- `in_force` is False
@@ -1652,6 +1678,10 @@ class GazeRelay:
         if frames and last != int(seq):
             raise DocumentError(
                 "malformed", f"the document seq {seq} is not its newest frame's {last}")
+        if document.get(DOCUMENT_STOPPED) is True:
+            # BRIEF 393: before the age, because a stopped document's age is
+            # how long ago perception stopped and not a fault of its writer.
+            raise DocumentError("stopped", f"perception stopped its feed at seq {seq}")
 
         age_ms = max(0.0, (float(now) - float(ts)) * 1000.0)
         horizon = min(target_ttl_ms(frames) or DEFAULT_TARGET_TTL_MS, MAX_HORIZON_MS)
@@ -2017,7 +2047,11 @@ class GazeRelay:
         event by construction (`CONDITION_DWELL_S`) and each one is worth a
         line every time it happens.
         """
-        if not self.feed.observe(condition, detail, at):
+        quiet = self.feed.boot_ended_by is None
+        owed = self.feed.observe(condition, detail, at)
+        if quiet and self.feed.boot_ended_by == "frame":
+            self._end_quiet_error()
+        if not owed:
             return
         counts = self._reach_counts()
         log.log(FEED_LEVELS.get(condition, logging.WARNING),
@@ -2029,6 +2063,20 @@ class GazeRelay:
                 counts["passed"], counts["policy_dropped"], counts["delivered"],
                 counts["dropped"], counts["no_client"],
                 self.feed.transitions, self.feed.flaps)
+
+    def _end_quiet_error(self) -> None:
+        """BRIEF 393: the boot quiet ended on a fresh document; forget its error.
+
+        Only the error the quiet itself held is cleared -- `last_error` equal
+        to what was written while the quiet held -- so an error from anything
+        else (a policy tick, a raised read) is left standing. The text is kept
+        on `feed.boot.cleared_error`, so the clearing is a reading and not a
+        disappearance.
+        """
+        held, self._quiet_error = self._quiet_error, None
+        if held is not None and self.last_error == held:
+            self.last_error = None
+            self.feed.boot_cleared_error = held
 
     def _reach_verdict(self, at: float) -> tuple[str, bool]:
         """What the pair adds up to, and whether a face is reaching the body.
@@ -2081,11 +2129,29 @@ class GazeRelay:
                 condition = FEED_VANISHED if self.seen else FEED_UNARMED
             elif exc.reason == "stale":
                 condition = FEED_STALE
+            elif exc.reason == "stopped":
+                condition = FEED_STOPPED
             else:
                 condition = FEED_FAULTED
             self._note_condition(condition, exc.detail, at)
-            if exc.reason != "absent":
+            if exc.reason == "stopped":
+                # BRIEF 393: no `last_error` and no WARNING -- nothing failed.
+                # Once per stop, and it re-arms the warnings exactly as the
+                # document going away does, so a producer that comes back and
+                # then really goes stale says so.
+                if self._present:
+                    self._present = False
+                    self._logged -= {"relaying", "document:stale",
+                                     "document:malformed", "gap", "dropped"}
+                    log.info("gaze relay: %s; nothing is being relayed", exc.detail)
+            elif exc.reason != "absent":
                 self.last_error = str(exc)
+                if self.feed.boot_ended_by is None:
+                    # BRIEF 393: written while the boot quiet holds, so it is
+                    # the OUTGOING producer's document (391's "8860 ms" sat on
+                    # `/health` for a whole life). Cleared when the quiet ends
+                    # on a frame -- see `_note_condition`.
+                    self._quiet_error = self.last_error
                 #: BRIEF 390: and the once-per-life line waits for the boot
                 #: quiet too, or it would be the same stale said a second way.
                 if self.feed.boot_ended_by is not None:
@@ -2644,6 +2710,7 @@ __all__ = [
     "DEFAULT_TARGET_TTL_MS",
     "LEDGER_SOURCE",
     "DOCUMENT_FIELDS",
+    "DOCUMENT_STOPPED",
     "ENABLED_ENV",
     "FLAG_HEARTBEAT_ENV",
     "FLAG_HEARTBEAT_S",
@@ -2656,6 +2723,7 @@ __all__ = [
     "FEED_RELAYING",
     "FEED_SILENCES",
     "FEED_STALE",
+    "FEED_STOPPED",
     "FEED_UNARMED",
     "FEED_VANISHED",
     "FEED_WHY",

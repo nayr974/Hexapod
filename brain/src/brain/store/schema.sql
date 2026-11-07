@@ -319,6 +319,9 @@ CREATE TABLE IF NOT EXISTS entities (
 );
 
 CREATE INDEX IF NOT EXISTS entities_kind ON entities (kind);
+-- Migration 0022 (BRIEF 393): the roster read, `kind = ? ORDER BY last_seen
+-- DESC LIMIT ?`, as a range read instead of a sort of every row of the kind.
+CREATE INDEX IF NOT EXISTS entities_kind_last_seen ON entities (kind, last_seen);
 -- Migration 0011: pid -> the row that carries the name, for the enrolment tool.
 -- Not UNIQUE: rules 5 rekeys a person from `anon:<pid>` to `id:<name>` when they
 -- are named and the old row is not deleted, so one pid legitimately names two

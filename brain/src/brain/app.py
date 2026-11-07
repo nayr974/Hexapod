@@ -7548,6 +7548,7 @@ class Brain:
         if self._stopped:
             return
         self._stopped = True
+        self._shutdown_step = "stop.realign"
         if self._realign_task is not None and not self._realign_task.done():
             # It may be asleep on the throttle, and it would otherwise outlive
             # the gateway it is about to warm through.
@@ -7564,22 +7565,28 @@ class Brain:
                 # seen. It is not what held the loop; it was found reading for
                 # what did.
                 await self._history_task
+        self._shutdown_step = "stop.integrations"
         if self.integrations is not None:
             with contextlib.suppress(Exception):
                 await self.integrations.aclose()
+        self._shutdown_step = "stop.engine"
         if self.engine is not None:
             with contextlib.suppress(Exception):
                 await self.engine.aclose()
+        self._shutdown_step = "stop.voice_engines"
         for engine in (self.tts, self.stt):
             if engine is not None:
                 with contextlib.suppress(Exception):
                     await engine.aclose()
+        self._shutdown_step = "stop.gateway"
         if self.gateway is not None:
             with contextlib.suppress(Exception):
                 await self.gateway.aclose()
+        self._shutdown_step = "stop.store_socket"
         if self.store_server is not None:
             with contextlib.suppress(Exception):
                 await self.store_server.stop()
+        self._shutdown_step = "stop.store"
         if self.store is not None:
             self.store.close()
         log.info("brain stopped")

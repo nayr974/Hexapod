@@ -59,6 +59,7 @@ from brain.body.gaze_relay import (
     FEED_RELAYING,
     FEED_SILENCES,
     FEED_STALE,
+    FEED_STOPPED,
     FEED_UNARMED,
     FEED_VANISHED,
     FEED_WHY,
@@ -1269,7 +1270,7 @@ def test_every_condition_the_feed_can_be_in_is_declared_and_reachable(tmp_path):
     to accumulates dead words and a dead word on `/health` is read as a live
     one.
 
-    Six conditions are walked with one relay, so `entries` is the evidence
+    Seven conditions are walked with one relay, so `entries` is the evidence
     rather than a list of asserted names, and the walk is in the only order it
     can be: `unarmed` needs `seen` False and must come first.
     """
@@ -1298,6 +1299,11 @@ def test_every_condition_the_feed_can_be_in_is_declared_and_reachable(tmp_path):
     assert settle(fresh(2, [{"seq": 2, "frame": release}])) == FEED_IDLE
     assert settle(fresh(3, [{"seq": 3, "frame": target_frame()}],
                         age=5.0)) == FEED_STALE
+    # BRIEF 393: the producer's own last document, `stopped`, whatever its age
+    stopped = {"ts": now[0] - 5.0, "seq": 3,
+               "frames": [{"seq": 3, "frame": target_frame()}], "stopped": True}
+    assert settle(lambda: path.write_text(json.dumps(stopped), encoding="utf-8")) \
+        == FEED_STOPPED
     assert settle(lambda: path.write_text("{not json", encoding="utf-8")) \
         == FEED_FAULTED
     path.unlink()
@@ -1331,8 +1337,11 @@ def test_the_four_silences_are_the_findings_four_rows(tmp_path):
     assert FEED_SILENCES == {FEED_IDLE, FEED_STALE, FEED_UNARMED, FEED_VANISHED}
     # and only ONE of the four is harmless, which is the whole ambiguity gone
     assert FEED_SILENCES & FEED_HARMLESS == {FEED_IDLE}
-    # the two that are not silences are the two that already spoke
-    assert FEED_CONDITIONS - FEED_SILENCES == {FEED_RELAYING, FEED_FAULTED}
+    # the ones that are not silences are the ones that already spoke --
+    # BRIEF 393's `stopped` among them: the producer said it was stopping
+    assert FEED_CONDITIONS - FEED_SILENCES == {FEED_RELAYING, FEED_FAULTED,
+                                               FEED_STOPPED}
+    assert FEED_LEVELS[FEED_STOPPED] == logging.INFO
     assert FEED_LEVELS[FEED_IDLE] == logging.INFO
     for name in (FEED_STALE, FEED_UNARMED, FEED_VANISHED, FEED_FAULTED):
         assert FEED_LEVELS[name] == logging.WARNING, name

@@ -651,7 +651,9 @@ def test_the_declared_read_legs_are_the_sites_in_the_tree():
     #     the tree today are one of each.
     readers = {"get", "query"}
     found: set[str] = set()
-    for fname in ("build_stages", "main"):
+    # BRIEF 393: the pose leg's `getattr(sink, "get")` moved into
+    # `pose_reader_for`, which `build_stages` hands the sink to.
+    for fname in ("build_stages", "main", "pose_reader_for"):
         for node in ast.walk(fns[fname]):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
                     and node.func.id == "getattr" and len(node.args) >= 2

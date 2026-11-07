@@ -529,6 +529,13 @@ NET_ALLOWLIST: dict[str, str] = {
     "test_even_an_allowlisted_test_cannot_reach_the_engines_port":
         "Allowlisted, and still refused 127.0.0.1:8000. The receipt that an "
         "entry is not a blanket pass.",
+    "tests/rules/test_393_the_stop_inside_its_budget.py":
+        "BRIEF 393 (1): the library's own Roon client (`roonapi` 0.1.6's "
+        "`RoonApiWebSocket` over `websocket-client` 1.9.2) against a "
+        "`websockets` server on an ephemeral loopback port this test binds, "
+        "because the defect is the library's close waiting 3 s for a close "
+        "frame its own reader thread consumes -- a wait only a real socket "
+        "with a real reader thread can show. No Roon core is addressed.",
 }
 
 def _is_loopback(host: str) -> bool:

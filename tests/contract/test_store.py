@@ -1336,6 +1336,8 @@ def test_migration_0011_up_on_a_v10_store_keeps_every_entity_row(tmp_path: Path)
     assert _indexes_on(path, "entities") == [
         ("entities_face_person", 0, ["face_person_id"]),
         ("entities_kind", 0, ["kind"]),
+        # BRIEF 393: migration 0022, the roster read's range index.
+        ("entities_kind_last_seen", 0, ["kind", "last_seen"]),
     ]
     conn = sqlite3.connect(str(path))
     try:
