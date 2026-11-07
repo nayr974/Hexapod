@@ -933,7 +933,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 392 (a ritual while its condition holds; the record exists) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: the overheard-reply read (beside 392) -> 392 (a ritual while its condition holds; the record exists) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -954,7 +954,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 392 (RUNNING): a ritual is raised only while its condition holds, and the record the
+0. FIRST, HIS REPORT (2026-11-07 17:28Z), a READ-ONLY read by gx10-2 beside 392: "the robot is still
+   overhearing my lines immediately after it talks to me for a social bid": the remark at
+   17:26:34 local, his reply at 17:27:01 shown "speaker_1 · overheard". Read the remark's
+   end and window (385), the flag at his reply, the classifier's call and inputs (the 30 s
+   reply rule of 3.2, decision 127's 10 s), 387/389's part, the binder's state (why
+   speaker_1, not Ryan), and whether the reply was answered. The planning session briefs
+   from it.
+0b. 392 (RUNNING): a ritual is raised only while its condition holds, and the record the
    robot cites exists (last_seen rendered from person.enter; the prelude promises no notes
    that are not there; the nightly notes written or the promise removed).
 1. 393, after 392: the outgoing child stops inside its budget (the one boot line left, since
