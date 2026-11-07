@@ -1702,12 +1702,12 @@ def _windows_health(gates: Any) -> dict[str, Any]:
     a double of `Brain` reaches it. Never raises.
     """
     if gates is None:
-        return {"opened": None, "none": None,
+        return {"opened": None, "none": None, "who": None,
                 "reason": "no gate stack on this process"}
     try:
         return gates.windows_health()
     except Exception as exc:  # noqa: BLE001 - /health never fails a start
-        return {"opened": None, "none": None, "error": repr(exc)}
+        return {"opened": None, "none": None, "who": None, "error": repr(exc)}
 
 
 def _last_bid_cause_health(store: Any) -> dict[str, Any]:
@@ -3291,13 +3291,15 @@ class Brain:
         return self.gates.note_tick(**kw)
 
     def _addressing_robot_spoke(self, who: str | None, *, bid: bool = False,
-                                none: str | None = None) -> str | None:
+                                none: str | None = None,
+                                who_source: str | None = None) -> str | None:
         """The robot acted of its own. Delivered words open the window; a
         wordless `bid` (359) and an act that said nothing (`none`, 385) open
-        none and are counted."""
+        none and are counted. `who_source` is how `who` was chosen (394)."""
         if self.gates is None:
             return None
-        return self.gates.note_robot_spoke(who, bid=bid, none=none)
+        return self.gates.note_robot_spoke(who, bid=bid, none=none,
+                                           who_source=who_source)
 
     def _bind_last_bid_take_up(self, loop: Any) -> Any:
         """TASK 355: the `turns` hook that takes the bid's want up. A method so a

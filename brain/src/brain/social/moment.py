@@ -3821,6 +3821,12 @@ class MomentTask:
         rung that is not speech, an empty room. None for `result` is "nothing
         was said", never "assume it was".
 
+        **BRIEF 394: A SPOKEN ACT'S WINDOW IS AIMED AT THE PERSON IT WAS FOR.**
+        When a window opens, `who` is the item's person (the decision's
+        `target`), else the one known person on the act's roster, else the
+        known person there its LOOK names, else None -- `_window_who`. A None
+        `who` is still decision 138's opening aimed at nobody.
+
         Never raises: a missed stamp costs a reply window, never an act.
         """
         if self._note_robot_spoke is None:
@@ -3836,9 +3842,48 @@ class MomentTask:
             elif none is not None:
                 self._note_robot_spoke(who, none=none)
             else:
-                self._note_robot_spoke(who)
+                who, source = self._window_who(who, result)
+                self._note_robot_spoke(who, who_source=source)
         except Exception:  # noqa: BLE001 - one failed stamp is not a dead task
             log.warning("moment: the robot's utterance was not noted", exc_info=True)
+
+    def _window_who(self, target: str | None,
+                    result: Mapping[str, Any] | None) -> tuple[str | None, str]:
+        """BRIEF 394: the person a spoken act's window is aimed at, and how.
+
+        1. the item's person: the decision's `target`, as it always was;
+        2. else the ONE known person (`id:` roster key) on `_present_keys`,
+           the roster this act was decided on -- at 17:26Z on 2026-11-07 the
+           want-less remark had no target, he was the one known face, and
+           his reply was refused `no_who`;
+        3. else the known person on that roster the words' first
+           `[LOOK:<name>]` names (case-insensitive on the name after `id:`).
+           Matched against a key that is THERE and never minted from the tag
+           (task 142's "inventing `id:` + slug" rule), so a LOOK at somebody
+           not present, or with no known person present, names nobody;
+        4. else None, `none`: decision 138 then refuses a reply as written.
+        """
+        if target is not None:
+            return target, rows.WHO_SOURCE_ITEM
+        present = getattr(self, "_present_keys", None)
+        known = [k for k in (present if isinstance(present, list) else ())
+                 if isinstance(k, str) and k.startswith("id:") and len(k) > 3]
+        if len(known) == 1:
+            return known[0], rows.WHO_SOURCE_KNOWN_PRESENT
+        words = (result or {}).get("words")
+        text = str((words or {}).get("text") or "") if isinstance(words, Mapping) else ""
+        if known and text:
+            from ..body.look import LOOK_LABEL
+            from ..context.emotion_tags import parse_tags
+
+            #: The one parser for the tag grammar, as `LookAtTap` reads it.
+            ref = next((t.param for t in parse_tags(text)[1]
+                        if t.label == LOOK_LABEL and t.param), None)
+            if ref:
+                named = [k for k in known if k[3:].strip().lower() == ref.strip().lower()]
+                if len(named) == 1:
+                    return named[0], rows.WHO_SOURCE_LOOK
+        return None, rows.WHO_SOURCE_NONE
 
     def _no_window_reason(self, decision: Mapping[str, Any],
                           result: Mapping[str, Any] | None) -> str | None:

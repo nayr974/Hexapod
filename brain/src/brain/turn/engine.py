@@ -1538,19 +1538,34 @@ class RunEngine:
         Contract 3.3 and `engine.py:1391-1420`. Empty or whitespace text is
         discarded (`engine.py:1412-1413`); exceptions are swallowed, because
         cross-talk must never cost a turn.
+
+        **BRIEF 394: THE BINDER RUNS HERE TOO, FOR THE LABEL ONLY.** Until 394
+        the binder ran only on the run path (`_drive`), and this row carried no
+        `speaker_epoch`, so `binder.label_for` -- the console's and the
+        history's one resolution -- had no key and showed his overheard line
+        of 17:27Z on 2026-11-07 as `speaker_1`. The turn's sequence is minted
+        first, the face and 383's standing binding (`bind_speaker_to_face`,
+        which never raises) bind THIS turn's key, and the row carries the
+        epoch the key is read with. It names him and opens nothing: no gate
+        reads a binding, and decision 138's "a label change is never an
+        opener" is that fact. It is a local file read, no network call on the
+        loop (invariant 16).
         """
         text = (turn.text or "").strip()
         if not text:
             return None
         try:
+            seq = self._next_turn_seq(turn.session_id)
+            self.bind_speaker_to_face(turn, turn_seq=seq)
             row_id = self.store.append(
                 "turns",
                 {
                     "session_id": turn.session_id,
-                    "turn_seq": self._next_turn_seq(turn.session_id),
+                    "turn_seq": seq,
                     "role": "user",
                     "text": text,
                     "speaker": turn.speaker,
+                    "speaker_epoch": turn.speaker_epoch,
                     "source": "overheard",
                 },
                 writer=self.writer,

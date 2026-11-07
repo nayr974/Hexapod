@@ -2074,6 +2074,9 @@ class GateStack:
         #: social vocabulary is imported where it is used, not at import.
         self._windows_opened: dict[str, int] = {}
         self._windows_none: dict[str, int] = {}
+        #: BRIEF 394: the robot's spoken remark windows by how their `who`
+        #: was chosen (`rows.WHO_SOURCES`), one per `remark` transition.
+        self._windows_who: dict[str, int] = {}
         #: TASK 335: THE SHADOW ASK'S LIVE TASKS, AND WHY THEY ARE HELD.
         #: `asyncio.create_task` keeps no strong reference of its own, so a
         #: task nobody holds can be garbage-collected mid-flight and its
@@ -3183,14 +3186,21 @@ class GateStack:
         `rows.WINDOW_NONE_REASONS` is present, zeros included, so "none
         happened" and "not published" read differently; a reason outside the
         opener list (a future one) is still counted under its own word.
+
+        BRIEF 394: `who` counts every `remark` window (from CLOSED, or a new
+        remark re-opening an OPENING) by `rows.WHO_SOURCES`, zeros included.
+        So `who` sums to at least `opened.remark`; it is larger by the remarks
+        that re-opened a window already waiting.
         """
         rows = _social_rows()
         opened = dict.fromkeys(rows.WINDOW_OPENERS, 0) | self._windows_opened
         none = dict.fromkeys(rows.WINDOW_NONE_REASONS, 0) | self._windows_none
-        return {"opened": opened, "none": none}
+        who = dict.fromkeys(rows.WHO_SOURCES, 0) | self._windows_who
+        return {"opened": opened, "none": none, "who": who}
 
     def note_robot_spoke(self, who: str | None, *, bid: bool = False,
-                         none: str | None = None) -> str | None:
+                         none: str | None = None,
+                         who_source: str | None = None) -> str | None:
         """The robot finished saying something of its own -- the window's base.
 
         228 step 1b. This is the producer step 4's reply window CONSUMES, and
@@ -3227,9 +3237,18 @@ class GateStack:
             self._windows_none[none] = self._windows_none.get(none, 0) + 1
             return str(self.addressing.state)
         try:
+            rows = _social_rows()
+            #: BRIEF 394: a caller that named no source is read honestly --
+            #: nobody is `none`, a person it did not explain is the item's.
+            source = who_source or (rows.WHO_SOURCE_NONE if who is None
+                                    else rows.WHO_SOURCE_ITEM)
             step = _addressing_mod().step_robot_spoke(
-                self.addressing, who=who, now=self.clock.now())
+                self.addressing, who=who, now=self.clock.now(),
+                who_source=source)
             self._addressing_apply(step)
+            if (step.transition is not None
+                    and step.transition.reason == rows.ADDRESSING_BY_REMARK):
+                self._windows_who[source] = self._windows_who.get(source, 0) + 1
             return str(step.why)
         except Exception as exc:  # noqa: BLE001
             log.debug("addressing: the robot's utterance was not noted",

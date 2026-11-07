@@ -523,6 +523,21 @@ WINDOW_NONE_REASONS: tuple[str, ...] = (
     WINDOW_NONE_BID, WINDOW_NONE_REFUSED, WINDOW_NONE_UNDELIVERED,
     WINDOW_NONE_WORDLESS, WINDOW_NONE_EMPTY_ROOM,
 )
+#: **BRIEF 394: HOW A SPOKEN ACT'S WINDOW CHOSE ITS `who`.** In order: the
+#: agenda item's person (the decision's `target`); else the ONE known person
+#: (`id:` roster key) on the act's roster; else the known person on that
+#: roster its `[LOOK:<name>]` names; else nobody, `who` null, and decision
+#: 138 refuses a reply as it always has. On the `social.addressing` row as
+#: `who_source` and counted on `/health.social.windows.who`. At 17:26Z on
+#: 2026-11-07 a want-less remark to him, the one known face present, opened
+#: with `who` null and his reply 14.8 s on was dropped `addressing:no_who`.
+WHO_SOURCE_ITEM = "item"
+WHO_SOURCE_KNOWN_PRESENT = "known_present"
+WHO_SOURCE_LOOK = "look"
+WHO_SOURCE_NONE = "none"
+WHO_SOURCES: tuple[str, ...] = (
+    WHO_SOURCE_ITEM, WHO_SOURCE_KNOWN_PRESENT, WHO_SOURCE_LOOK, WHO_SOURCE_NONE,
+)
 #: THE VERDICT WORDS, which are NOT reasons: a reason is why the state changed
 #: and a `why` is why one utterance was admitted or overheard. They are
 #: separate vocabularies because the common case -- an utterance admitted
@@ -664,10 +679,15 @@ ADDRESSING_ABSENT_FOR_S = "absent_for_s"
 #: in production on every row, which is worse than no column: the next reader
 #: joins on it and gets silence.
 ADDRESSING_RUN_ID = _row_keys.TURN_KEY_RUN_ID
+#: **BRIEF 394: WHICH OF `WHO_SOURCES` CHOSE THIS ROW'S `who`.** Set on a
+#: `remark` row (the robot's own spoken act); null on every other row, whose
+#: `who` comes from a turn, a wake or the state it closes.
+ADDRESSING_WHO_SOURCE = "who_source"
 ADDRESSING_ROW_KEYS: frozenset[str] = frozenset({
     ADDRESSING_FROM, ADDRESSING_TO, ADDRESSING_REASON, ADDRESSING_WHO,
     ADDRESSING_TOKEN, ADDRESSING_CHARS, ADDRESSING_ROSTER,
     ADDRESSING_OVERHEARD, ADDRESSING_ABSENT_FOR_S, ADDRESSING_RUN_ID,
+    ADDRESSING_WHO_SOURCE,
 })
 
 #: `robot`, added to the wake list by opener 1 and declared here rather than
@@ -1442,6 +1462,12 @@ __all__ = [
     "WINDOW_NONE_WORDLESS",
     "WINDOW_OPENERS",
     "WINDOW_SPOKEN_RUNGS",
+    "WHO_SOURCES",
+    "WHO_SOURCE_ITEM",
+    "WHO_SOURCE_KNOWN_PRESENT",
+    "WHO_SOURCE_LOOK",
+    "WHO_SOURCE_NONE",
+    "ADDRESSING_WHO_SOURCE",
     "ADDRESSING_ROBOT_TOKEN",
     "ADDRESSING_ABSENT_FOR_S",
     "ADDRESSING_ROSTER",

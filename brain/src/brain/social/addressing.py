@@ -484,6 +484,9 @@ class Transition:
     #: It is DATA here, like `dismissal_confirmed`: the machine stays pure and
     #: the caller (`turn/gates.py`) is the only thing that knows a turn.
     run_id: str | None = None
+    #: **BRIEF 394: HOW THE ROBOT'S OWN SPOKEN ACT CHOSE `who`** (one of
+    #: `rows.WHO_SOURCES`). Set by `step_robot_spoke` alone; None elsewhere.
+    who_source: str | None = None
 
     def as_row(self) -> dict[str, Any]:
         return {
@@ -497,6 +500,7 @@ class Transition:
             rows.ADDRESSING_OVERHEARD: self.overheard,
             rows.ADDRESSING_ABSENT_FOR_S: self.absent_for_s,
             rows.ADDRESSING_RUN_ID: self.run_id,
+            rows.ADDRESSING_WHO_SOURCE: self.who_source,
         }
 
 
@@ -873,7 +877,8 @@ def step_wake(
     )
 
 
-def step_robot_spoke(state: Addressing, *, who: str | None, now: float) -> Step:
+def step_robot_spoke(state: Addressing, *, who: str | None, now: float,
+                     who_source: str | None = None) -> Step:
     """The robot is saying something unprompted -- the window's PROVISIONAL base.
 
     **THE OCCASION, NOT THE BASE, SINCE 260.** This fires before `perform`
@@ -887,6 +892,11 @@ def step_robot_spoke(state: Addressing, *, who: str | None, now: float) -> Step:
     conversation it changes no state and only re-stamps the base, because "a
     robot-initiated utterance while already OPEN changes nothing" (the brief's
     own line).
+
+    **BRIEF 394: `who_source`** is how the caller chose `who` (one of
+    `rows.WHO_SOURCES`) and rides the OPENING's row; it decides nothing here.
+    A `who` of None is still the opening aimed at nobody, and decision 138's
+    refusal in `step_voice` is untouched.
     """
     if state.open:
         return Step(
@@ -898,7 +908,7 @@ def step_robot_spoke(state: Addressing, *, who: str | None, now: float) -> Step:
         )
     return _opening(
         state, who=who, now=now, reason=rows.ADDRESSING_BY_REMARK, spoke_at=now,
-        spoke_base=rows.ADDRESSING_BASE_GATEWAY,
+        spoke_base=rows.ADDRESSING_BASE_GATEWAY, who_source=who_source,
     )
 
 
@@ -1242,6 +1252,7 @@ def _opening(
     reason: str,
     spoke_at: float | None = None,
     spoke_base: str | None = None,
+    who_source: str | None = None,
 ) -> Step:
     #: `spoke_base` IS NOT DEFAULTED FROM `spoke_at`. Every caller that
     #: passes a stamp passes its kind beside it, because the pair's whole
@@ -1269,6 +1280,7 @@ def _opening(
             reason=reason,
             who=who,
             overheard=state.overheard,
+            who_source=who_source,
         ),
         admit=True,
         why=reason,
