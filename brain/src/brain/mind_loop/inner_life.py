@@ -44,8 +44,9 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
-from mind.common import DEFAULT_TZ, append_ledger, iso, read_state, write_state
+from mind.common import DEFAULT_TZ, append_ledger, iso, local_date, read_state, write_state
 
+from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from . import deliver, route_effects
 
 log = logging.getLogger("brain.mind_loop.inner_life")
@@ -181,7 +182,59 @@ TRIGGER_CAP_CLEARED = "cap_cleared"
 #: novelty today, and what is its distribution on a quiet hour -- because a
 #: floor chosen without that is the `effective_salience` fault again, a value
 #: compared against a scale nobody measured.
+#:
+#: **BRIEF 380 (decision 148) BRINGS IT BACK, ON THAT RETURN PATH.** The field
+#: is `sev_event.novelty` (the NoveltyRing's own score, `perception/sev.py`),
+#: and the live read answered the question above: Ryan's emitted events carry
+#: novelty 0.59 on average, salience 0.43, about 875 a day. The floor is the
+#: detector's own strong band (`SCENE_NOVELTY_FLOOR` below, twice its emit
+#: threshold), and the arming is bounded the way the old activity ledger was:
+#: once per `SCENE_MIN_GAP_S`, `SCENE_CAP_PER_DAY` a day. `object.enter` arms
+#: nothing, still.
 TRIGGER_SCENE = "scene_change"
+
+#: **BRIEF 380 (2): THE FLOOR, TAKEN FROM THE DETECTOR'S OWN STRONG BAND.** An
+#: EMITTED `sev_event` whose `novelty` is at or above this arms the trigger;
+#: below it the event is FAINT and arms nothing. `blocks.SEV_STRONG` is twice
+#: SEV's `EMIT_THRESHOLD` -- the band RRRobot's HAPPENING drew -- so the room
+#: block's "strong" and this floor are one number.
+SCENE_NOVELTY_FLOOR = SEV_STRONG
+#: RRRobot's `sev_fresh` window (`inner_voice.py:3492-3504`, 45 s): at most one
+#: arming per 45 s, and an event older than 45 s is not "just happened" to the
+#: trigger (the room block shows it for 180 s regardless).
+SCENE_MIN_GAP_S = 45.0
+SCENE_FRESH_S = 45.0
+#: The old activity-novelty ledger's day (`mind-faculties.md` section 23): 8.
+SCENE_CAP_PER_DAY = 8
+#: An arming the gate has not spent within the HAPPENING window is about
+#: something that is no longer happening: `arm` lets it go.
+SCENE_ARMED_MAX_AGE_S = HAPPENING_MAX_AGE_S
+#: The cursor's keys for the scene edge (`seen`), and the verdict a new event
+#: got -- one word each, for `/health.mind.inner_life.scene.verdicts`.
+SCENE_SEEN_KEY = "sev_ledger_id"
+SCENE_VERDICT_KEY = "scene_verdict"
+SCENE_AT_KEY = "scene_at"
+SCENE_DAY_KEY = "scene_day"
+SCENE_TODAY_KEY = "scene_today"
+SCENE_ARMED = "armed"
+SCENE_FAINT = "faint"
+SCENE_REFRACTORY = "refractory"
+SCENE_CAPPED = "capped"
+SCENE_EXPIRED = "expired"
+SCENE_VERDICTS = (SCENE_ARMED, SCENE_FAINT, SCENE_REFRACTORY, SCENE_CAPPED,
+                  SCENE_EXPIRED)
+#: `/health.mind.inner_life.scene`, in order.
+SCENE_HEALTH_FIELDS = ("novelty_floor", "min_gap_s", "fresh_s", "cap_per_day",
+                       "armed_today", "verdicts", "reactions", "binds")
+
+#: **BRIEF 380 (4): THE BIND.** An event whose referent matches an open
+#: intention or a live curiosity -- lexically, `mind.topics.score`, the
+#: content-word overlap the ring's Jaccard is the cousin of -- is written as a
+#: NOTE on that item under this field, newest kept, and nothing more: no
+#: firing, no agenda item, no status change.
+BIND_FIELD = "event_notes"
+BIND_KEPT = 5
+BOUND_EVENT = "mind.inner_life.bound"
 
 #: The order is the PRIORITY order when two are due in one tick, and it is
 #: deliberate: what just happened in the room outranks what it read, which
@@ -201,7 +254,12 @@ TRIGGER_SCENE = "scene_change"
 #: robot noticed by itself; it does not outrank a conversation that just
 #: ended, which is a thing that happened with somebody AND has words to think
 #: about. An arrival held behind an ended pass stays armed and fires next.
-TRIGGERS = (TRIGGER_ENDED, TRIGGER_ARRIVAL, TRIGGER_EXPECTATION,
+#:
+#: **BRIEF 380 PUTS THE SCENE THIRD**, after the arrival and before
+#: expectation, by the same sentence: what he just did in this room is a thing
+#: that happened in the room WITH somebody, and it does not outrank a
+#: conversation that ended or somebody coming in.
+TRIGGERS = (TRIGGER_ENDED, TRIGGER_ARRIVAL, TRIGGER_SCENE, TRIGGER_EXPECTATION,
             TRIGGER_BRIEFING, TRIGGER_QUIET)
 
 #: How often the tick asks whether a trigger is due. Not a cadence for passes:
@@ -360,6 +418,24 @@ def expectation_lines(readings: Readings | None) -> str:
         odds = "no probability on the row" if s.p is None else f"{s.p:.2f}"
         out.append(f"what surprised you: {s.event} at {s.at}, you gave it {odds}")
     return "\n".join(out)
+
+
+def scene_lines(arming: dict[str, Any], *, now: float) -> str:
+    """BRIEF 380 (3): what just happened, and the REACT line, for a scene pass."""
+    from ..context.blocks import ago
+
+    text = str((arming or {}).get("text") or "something")
+    at = (arming or {}).get("ts")
+    when = ago(None if not isinstance(at, (int, float)) else max(0.0, now - float(at)))
+    novelty = (arming or {}).get("novelty")
+    score = f"novelty {float(novelty):.2f}, " if isinstance(novelty, (int, float)) else ""
+    return (
+        f"What just happened in the room: {text} ({when}; {score}a striking event).\n"
+        "If what he just did is worth a word to him now, write ONE more line:\n"
+        "  REACT <what you would say to him about it, in your own words>\n"
+        "It waits about two minutes for a moment to be said and is then let go, "
+        "never said late. If it is not worth a word, write no REACT line."
+    )
 
 
 def frame(max_tool_calls: int = MAX_TOOL_CALLS, *, research: bool = False,
@@ -535,6 +611,31 @@ class Surprise:
 
 
 @dataclass(frozen=True)
+class SceneEvent:
+    """BRIEF 380: the newest EMITTED `sev_event` inside `SCENE_FRESH_S`.
+
+    Read through `SEV_EVENT_READS`' keys, off the row the room block reads
+    (`assembly.scan_scene_events`). `ledger_id` is the value edge: ids only go
+    up, so a new event is a new id and the same event is never armed twice.
+    """
+
+    ledger_id: int
+    text: str
+    novelty: float
+    salience: float
+    ts: float
+    id: str = ""
+    actor: str = ""
+
+    def arming(self, *, at: float) -> dict[str, Any]:
+        """The `armed[scene_change]` value: the event, so the pass can say
+        what happened and the reaction can be bound to it."""
+        return {"ledger_id": self.ledger_id, "id": self.id, "text": self.text,
+                "novelty": round(self.novelty, 4), "salience": round(self.salience, 4),
+                "ts": round(self.ts, 3), "actor": self.actor, "at": round(float(at), 3)}
+
+
+@dataclass(frozen=True)
 class Readings:
     """What the triggers are decided from, taken once per tick.
 
@@ -595,6 +696,9 @@ class Readings:
     #: the pass can say who without a roster lookup.
     arrival_ts: str = ""
     arrival_kind: str = ""
+    #: **BRIEF 380: THE NEWEST EMITTED SCENE EVENT**, or None when there is
+    #: none inside `SCENE_FRESH_S`.
+    scene_event: SceneEvent | None = None
 
 
 @dataclass(frozen=True)
@@ -655,6 +759,29 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
     #: the arming. A return goes through SEV novelty above a floor, never this
     #: cursor -- see the TRIGGER_SCENE block above for the question that must be
     #: answered before a floor is chosen.
+    #:
+    #: **BRIEF 380: THE RETURN, A VALUE EDGE ON THE EVENT'S LEDGER ID.** Every
+    #: new emitted event is SEEN (so it is judged once), and only one whose
+    #: novelty clears the floor, outside the 45 s refractory and under the
+    #: day's cap, is ARMED. The verdict rides the cursor for the health block.
+    #: An armed event the gate has not spent within `SCENE_ARMED_MAX_AGE_S` is
+    #: let go: it is no longer happening.
+    stale = armed.get(TRIGGER_SCENE)
+    if isinstance(stale, dict) and not _scene_arming_live(stale, now):
+        armed.pop(TRIGGER_SCENE, None)
+        seen[SCENE_VERDICT_KEY] = SCENE_EXPIRED
+        changed = True
+    ev = r.scene_event
+    if ev is not None and ev.ledger_id > int(seen.get(SCENE_SEEN_KEY) or 0):
+        seen[SCENE_SEEN_KEY] = ev.ledger_id
+        verdict = scene_verdict(ev, seen, now=now)
+        seen[SCENE_VERDICT_KEY] = verdict
+        changed = True
+        if verdict == SCENE_ARMED:
+            armed[TRIGGER_SCENE] = ev.arming(at=now)
+            seen[SCENE_DAY_KEY] = local_date(now, DEFAULT_TZ)
+            seen[SCENE_TODAY_KEY] = scene_today(seen, now=now) + 1
+            seen[SCENE_AT_KEY] = round(float(now), 3)
 
     if r.briefing_at and str(seen.get("briefing_at") or "") < r.briefing_at:
         armed[TRIGGER_BRIEFING] = r.briefing_at
@@ -724,6 +851,64 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
     return ({**cursor, "levels": levels, "armed": armed, "seen": seen}, changed)
 
 
+def scene_today(seen: dict[str, Any], *, now: float) -> int:
+    """Armings already spent today (local day), from the cursor's own stamps."""
+    if seen.get(SCENE_DAY_KEY) != local_date(now, DEFAULT_TZ):
+        return 0
+    count = seen.get(SCENE_TODAY_KEY)
+    return int(count) if isinstance(count, int) and not isinstance(count, bool) else 0
+
+
+def scene_verdict(ev: SceneEvent, seen: dict[str, Any], *, now: float) -> str:
+    """BRIEF 380 (2): what a NEW emitted event earns. PURE.
+
+    `faint` under the floor; `refractory` inside 45 s of the last arming;
+    `capped` past the day's eight; else `armed`.
+    """
+    if ev.novelty < SCENE_NOVELTY_FLOOR:
+        return SCENE_FAINT
+    last = seen.get(SCENE_AT_KEY)
+    if isinstance(last, (int, float)) and not isinstance(last, bool) \
+            and float(now) - float(last) < SCENE_MIN_GAP_S:
+        return SCENE_REFRACTORY
+    if scene_today(seen, now=now) >= SCENE_CAP_PER_DAY:
+        return SCENE_CAPPED
+    return SCENE_ARMED
+
+
+def _scene_arming_live(value: Any, now: float | None) -> bool:
+    """An `armed[scene_change]` that a pass may still think about: an SEV
+    arming (a mapping with its ledger id -- never the pre-decision-75 object
+    id an old cursor carries) that is still inside its window."""
+    if not isinstance(value, dict) or not isinstance(value.get("ledger_id"), int):
+        return False
+    if now is None:
+        return True
+    at = value.get("at")
+    return isinstance(at, (int, float)) and float(now) - float(at) <= SCENE_ARMED_MAX_AGE_S
+
+
+def live_armed(armed: Any, *, now: float | None = None) -> list[str]:
+    """BRIEF 380: the TRIGGERS armed and still to be thought about, in order.
+
+    ONE READER for the chooser and for the mull's value term
+    (`moment._armed_events`), so a stale scene key -- the object id a cursor
+    from before decision 75 still carries, or an arming past its window --
+    raises no want and fires no pass.
+    """
+    if not isinstance(armed, dict):
+        return []
+    out = []
+    for kind in TRIGGERS:
+        value = armed.get(kind)
+        if not value:
+            continue
+        if kind == TRIGGER_SCENE and not _scene_arming_live(value, now):
+            continue
+        out.append(kind)
+    return out
+
+
 def _deviation_stamp(deviation: Deviation | None) -> str:
     """`(kind, first_seen)` as one comparable string, or "" for none."""
     if deviation is None:
@@ -777,11 +962,21 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
             "them is not this thought's to do. Think about what you notice, "
             "and whether any of it is worth returning to later.",
         )
-    #: No `TRIGGER_SCENE` branch: nothing arms it (RYAN-DECISIONS 75). A stale
-    #: cursor from before the disabling can still CARRY `armed[scene_change]`
-    #: -- the key is not swept, because sweeping it would lose the record of
-    #: what the faculty was doing -- and this function must not fire on it,
-    #: which is what `test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE` drives.
+    #: **BRIEF 380: THE SCENE BRANCH RETURNS**, on an SEV arming only. A stale
+    #: cursor from before decision 75 can still CARRY `armed[scene_change]` as
+    #: an object id -- the key is not swept, because sweeping it would lose the
+    #: record of what the faculty was doing -- and this function must not fire
+    #: on it, which `test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE` still drives.
+    scene = armed.get(TRIGGER_SCENE)
+    if _scene_arming_live(scene, now):
+        what = str(scene.get("text") or "something")
+        return Trigger(
+            TRIGGER_SCENE,
+            "something striking happened in the room",
+            f"Something just happened in the room: {what}. Think about what "
+            "you make of it, and whether it is worth a word to him now.",
+            dict(scene),
+        )
     #: TASK 311. The OBSERVATION is the turn's text and carries no reading:
     #: what the robot expected and what surprised it reach the model through
     #: the FRAME (`_frame_for`), in the system position, which is where every
@@ -949,7 +1144,43 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
         surprise=_fresh_surprise(store, now) if expectation else None,
         arrival_ts=arrival_ts,
         arrival_kind=arrival_kind,
+        scene_event=newest_scene_event(store, now),
     )
+
+
+def newest_scene_event(store: Any, now: float, *,
+                       fresh_s: float = SCENE_FRESH_S) -> SceneEvent | None:
+    """BRIEF 380: the newest EMITTED `sev_event` inside `fresh_s`, or None.
+
+    The room block's own reader (`assembly.scan_scene_events`) and its own
+    filter (`blocks.happening`, which keeps emitted rows with a readable stamp
+    and ranks by salience) -- then the NEWEST by ledger id, because an edge is
+    about what happened last, not what was loudest. Never raises.
+    """
+    from ..context.assembly import scan_scene_events
+    from ..context.blocks import happening
+
+    try:
+        rows = scan_scene_events(store)
+    except Exception:  # noqa: BLE001 - an unreadable ledger is not a trigger
+        log.warning("inner_life: the scene events could not be read", exc_info=True)
+        return None
+    fresh = [e for e in happening(rows, now=now, max_age_s=fresh_s, top_n=len(rows))
+             if e.get("ledger_id") is not None]
+    if not fresh:
+        return None
+    best = max(fresh, key=lambda e: e["ledger_id"])
+    actor = ""
+    for row in rows:
+        if row.get("id") == best["ledger_id"]:
+            body = row.get("json") if isinstance(row.get("json"), dict) else {}
+            who = body.get("actor") if isinstance(body.get("actor"), dict) else {}
+            actor = str(who.get("name") or "")
+            break
+    return SceneEvent(ledger_id=int(best["ledger_id"]), text=str(best["text"]),
+                      novelty=float(best["novelty"] or 0.0),
+                      salience=float(best["salience"]), ts=float(best["ts"]),
+                      id=str(best.get("id") or ""), actor=actor)
 
 
 def _newest_arrival(store: Any) -> tuple[str, str]:
@@ -1248,7 +1479,7 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
 
 
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
-                  now: float) -> dict[str, int]:
+                  now: float, event: dict[str, Any] | None = None) -> dict[str, int]:
     """Every parsed line, applied by the MIND. Never by the model.
 
     The counts are the row's payload and the only record of what a pass did;
@@ -1279,6 +1510,8 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
     def drop(reason: str) -> None:
         counts["dropped"] += 1
         drops[reason] = drops.get(reason, 0) + 1
+    #: BRIEF 380 (3): ONE reaction per pass, and only on a scene pass.
+    reacted = False
     for effect in effects:
         kind = str(effect.get("kind"))
         text = str(effect.get("text") or "")
@@ -1415,6 +1648,26 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             if not _detail_curiosity(store, effect, now=now):
                 drop("detail_no_such_curiosity")
                 continue
+        elif kind == "REACT":
+            #: **BRIEF 380 (3): THE REACTION.** A scene pass that has something
+            #: to say about what he just did writes ONE agenda item of origin
+            #: `reaction`, through `mind_say`'s writer, bound to the event the
+            #: pass was armed by. Anywhere else the line has no event to be
+            #: about and is dropped by name; a second one in a pass likewise.
+            if not event:
+                drop("react_no_event")
+                continue
+            if reacted:
+                drop("react_extra")
+                continue
+            from .say import ITEM as SAY_ITEM
+            from .say import offer_reaction
+
+            said = offer_reaction(store, text, event=event, now=now)
+            if said.get("outcome") != SAY_ITEM:
+                drop(f"react_{said.get('outcome') or 'refused'}")
+                continue
+            reacted = True
         elif kind == "GOAL":
             route_effects.mark_moment(
                 store, f"goal {effect.get('id')} done", now=now,
@@ -1669,11 +1922,11 @@ EYES_STATE = "mind.inner_life.eyes"
 EYES_TIER = "b"
 EYES_HEADER = "What you see now:"
 #: The triggers that look whatever the gap. `TRIGGER_SCENE` is 342's event;
-#: NOTHING ARMS IT since RYAN-DECISIONS 75 (see its own comment), and it is
-#: named so the day it returns on SEV novelty the look follows with no second
-#: edit. `TRIGGER_ARRIVAL` (brief 352) is the one that arms today: somebody
-#: came in, so the pass looks whatever the gap, under the same cap and the
-#: same habituation.
+#: nothing armed it from RYAN-DECISIONS 75 until BRIEF 380 returned it on SEV
+#: novelty, and it was named here so the look follows with no second edit --
+#: a scene pass looks, under the same cap and habituation. `TRIGGER_ARRIVAL`
+#: (brief 352) arms too: somebody came in, so the pass looks whatever the gap,
+#: under the same cap and the same habituation.
 EYES_EVENT_TRIGGERS = (TRIGGER_SCENE, TRIGGER_ARRIVAL)
 EYES_MIN_GAP_S = 1800.0
 EYES_CAP_PER_DAY = 12
@@ -1796,6 +2049,25 @@ def eyes_health(mind: Any) -> dict[str, Any]:
     }
 
 
+def scene_health(mind: Any) -> dict[str, Any]:
+    """`/health.mind.inner_life.scene` (BRIEF 380): the floor, the gap, the
+    cap, today's armings off the cursor, and the running child's counters."""
+    faculty = getattr(mind, "inner_life", None)
+    counts = dict(getattr(faculty, "scene_counts", None) or {})
+    try:
+        seen = dict((read_state(mind.store, STATE) or {}).get("seen") or {})
+    except Exception:  # noqa: BLE001 - health never raises
+        seen = {}
+    now = float(mind.now()) if callable(getattr(mind, "now", None)) else time.time()
+    return {"novelty_floor": SCENE_NOVELTY_FLOOR, "min_gap_s": SCENE_MIN_GAP_S,
+            "fresh_s": SCENE_FRESH_S, "cap_per_day": SCENE_CAP_PER_DAY,
+            "armed_today": scene_today(seen, now=now),
+            "verdicts": {v: int((counts.get("verdicts") or {}).get(v, 0))
+                         for v in SCENE_VERDICTS},
+            "reactions": int(counts.get("reactions", 0) or 0),
+            "binds": int(counts.get("binds", 0) or 0)}
+
+
 def trigger_health(mind: Any) -> dict[str, int]:
     """`/health.mind.inner_life.triggers`: passes taken by trigger, this
     process. Every fireable trigger is a key (brief 352 added `arrival`)."""
@@ -1825,6 +2097,10 @@ class InnerLife:
         #: `/health.mind.inner_life.triggers`. Keyed by `TRIGGERS` so every
         #: fireable trigger reads 0 rather than absent.
         self.trigger_counts: dict[str, int] = {kind: 0 for kind in TRIGGERS}
+        #: BRIEF 380: the scene trigger's process counters -- each new emitted
+        #: event's verdict, the reactions written and the binds made.
+        self.scene_counts: dict[str, Any] = {
+            "verdicts": {v: 0 for v in SCENE_VERDICTS}, "reactions": 0, "binds": 0}
 
     async def run(self) -> dict[str, Any]:
         """One tick: ARM, and nothing else. **TASK 202 step 2.**
@@ -1876,8 +2152,26 @@ class InnerLife:
         #: AFTER the cursor is persisted: the row is a record of an arming that
         #: happened, and an arming that failed to persist did not happen.
         noted = _note_arming(store, readings, before, cursor, now=now)
+        self._scene_tick(readings, before, cursor, now=now)
         return {"armed": sorted(k for k, v in (cursor.get("armed") or {}).items() if v),
                 "changed": changed, "armed_row": noted}
+
+    def _scene_tick(self, readings: Readings, before: dict[str, Any],
+                    after: dict[str, Any], *, now: float) -> None:
+        """BRIEF 380: a NEW emitted event was judged this fold -- count its
+        verdict and bind it (4). Never raises; nothing here costs the tick."""
+        was = (before.get("seen") or {}).get(SCENE_SEEN_KEY)
+        seen = after.get("seen") or {}
+        if readings.scene_event is None or seen.get(SCENE_SEEN_KEY) == was:
+            return
+        verdict = str(seen.get(SCENE_VERDICT_KEY) or "")
+        verdicts = self.scene_counts["verdicts"]
+        verdicts[verdict] = verdicts.get(verdict, 0) + 1
+        try:
+            self.scene_counts["binds"] += len(bind_event(self.store, readings.scene_event,
+                                                         now=now))
+        except Exception:  # noqa: BLE001 - a bind never costs the tick
+            log.warning("inner_life: the scene event could not be bound", exc_info=True)
 
     async def _pass(self, trigger: Trigger, *, now: float,
                     research: bool = False,
@@ -1926,8 +2220,10 @@ class InnerLife:
             outcome.text, effect_re=deliver.INNER_LIFE_RE
         )
         counts = await asyncio.to_thread(
-            apply_effects, self.store, effects, now=now
+            apply_effects, self.store, effects, now=now,
+            event=(dict(trigger.cursor) if trigger.kind == TRIGGER_SCENE else None),
         )
+        self.scene_counts["reactions"] += int(counts.get("REACT", 0) or 0)
         #: **BRIEF 330: THE CLOSING LINE.** Taken from the SAME output the
         #: effects came from and never from them: `parse_thought` reads the
         #: model's own last sentence, so a pass that wrote no line has no gist
@@ -2131,6 +2427,7 @@ class InnerLife:
         if changed:
             write_state(store, STATE, cursor, writer=WRITER)
         _note_arming(store, readings, before, cursor, now=at)
+        self._scene_tick(readings, before, cursor, now=at)
         if getattr(self.mind, "engine", None) is None:
             return {"skipped": "no engine", "discharged": False}
         if str(topic or "").strip():
@@ -2376,6 +2673,11 @@ class InnerLife:
         #: pass that did not look has the pre-342 frame byte for byte.
         if eyes:
             text = f"{text}\n\n{eyes}"
+        #: BRIEF 380 (3): A SCENE PASS IS TOLD WHAT HAPPENED, AND OFFERED THE
+        #: ONE LINE THAT CAN REACH HIM ABOUT IT. Appended only on this trigger,
+        #: so every other pass keeps its frame byte for byte.
+        if trigger.kind == TRIGGER_SCENE:
+            text = f"{text}\n\n{scene_lines(trigger.cursor, now=self.now())}"
         #: BRIEF 368 (amendment 17:03Z): the subjects already raised with him
         #: in 14 days, marked taken up or not, so the pass does not re-derive
         #: them. Appended only when there is one: an empty agenda leaves the
@@ -2523,15 +2825,113 @@ def _note_arming(store: Any, r: Readings, before: dict[str, Any],
     from the level, because a level that was already true and is re-read is not
     an edge and must not write a row.
     """
+    scene = _note_scene_arming(store, before, after, now=now)
     was = bool((before.get("armed") or {}).get(TRIGGER_ENDED))
     now_armed = bool((after.get("armed") or {}).get(TRIGGER_ENDED))
     if was or not now_armed:
-        return False
+        return scene
     try:
         append_ledger(store, LEDGER_SOURCE, ended_arming_row(r, now=now), writer=WRITER)
     except Exception:  # noqa: BLE001 - accounting never costs the arming
         log.warning("inner_life: the arming row was not written", exc_info=True)
     return True
+
+
+def scene_arming(arming: dict[str, Any], *, now: float, today: int) -> dict[str, Any]:
+    """BRIEF 380: the row written when a scene event ARMS the trigger. PURE.
+
+    `ended_arming_row`'s sibling under the same event name: the event's ledger
+    id and SEV id, its two scores, the floor it cleared and the day's count
+    against the cap -- the numbers a census of "why did it fire" needs.
+    """
+    return {"event": ARMED_EVENT, "at": now, "trigger": TRIGGER_SCENE,
+            "ledger_id": arming.get("ledger_id"), "sev_id": arming.get("id"),
+            "novelty": arming.get("novelty"), "salience": arming.get("salience"),
+            "floor": SCENE_NOVELTY_FLOOR, "today": today, "cap": SCENE_CAP_PER_DAY}
+
+
+def _note_scene_arming(store: Any, before: dict[str, Any], after: dict[str, Any], *,
+                       now: float) -> bool:
+    """The scene arming row, when THIS fold armed a new event. Never raises."""
+    new = (after.get("armed") or {}).get(TRIGGER_SCENE)
+    old = (before.get("armed") or {}).get(TRIGGER_SCENE)
+    if not _scene_arming_live(new, None):
+        return False
+    if isinstance(old, dict) and old.get("ledger_id") == new.get("ledger_id"):
+        return False
+    today = scene_today(dict(after.get("seen") or {}), now=now)
+    try:
+        append_ledger(store, LEDGER_SOURCE, scene_arming(new, now=now, today=today),
+                      writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs the arming
+        log.warning("inner_life: the scene arming row was not written", exc_info=True)
+    return True
+
+
+def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str]]:
+    """BRIEF 380 (4): note a scene event on every open intention and live
+    curiosity its REFERENT matches, and nothing more. Returns `(kind, key)`.
+
+    THE REFERENT is the event's content words less its actor's name (an event
+    about Ryan shares "ryan" with every intention about him, which is not a
+    referent). THE MATCH is `mind.topics.score` -- lexical, at
+    `topics.MIN_SHARED` shared content words, as the ring is lexical. One note
+    per event per item (its ledger id), the newest `BIND_KEPT` kept; one
+    `mind.inner_life.bound` row per note. No firing, no agenda item, no
+    status change.
+    """
+    from mind import intentions as intentions_engine
+    from mind import topics
+
+    referent = topics.words(ev.text) - topics.words(ev.actor)
+    if len(referent) < topics.MIN_SHARED:
+        return []
+    note = {"text": ev.text[:240], "ledger_id": ev.ledger_id, "sev_id": ev.id,
+            "at": iso(now)}
+
+    def noted(row: dict[str, Any]) -> bool:
+        notes = list(row.get(BIND_FIELD) or [])
+        if any(isinstance(n, dict) and n.get("ledger_id") == ev.ledger_id for n in notes):
+            return False
+        notes.append(dict(note))
+        row[BIND_FIELD] = notes[-BIND_KEPT:]
+        return True
+
+    bound: list[tuple[str, str]] = []
+    state = intentions_engine.load(store)
+    changed = False
+    for row in state.get("intentions") or ():
+        if not isinstance(row, dict) or row.get("status") != "open":
+            continue
+        trig = row.get("trigger") if isinstance(row.get("trigger"), dict) else {}
+        said = " ".join([str(row.get(intentions_engine.SENTENCE_FIELD) or ""),
+                         *[str(x) for x in trig.get("verbs") or ()],
+                         *[str(x) for x in trig.get("classes") or ()]])
+        if topics.score(referent, said) <= 0.0 or not noted(row):
+            continue
+        changed = True
+        bound.append(("intention", str(row.get("id") or "")))
+    if changed:
+        intentions_engine.save(store, state)
+    for key, row in topics.live(store, now):
+        question = str(row.get("question") or row.get("text") or "")
+        if topics.score(referent, question) <= 0.0:
+            continue
+        payload = dict(_state(store, key) or row)
+        if not noted(payload):
+            continue
+        try:
+            store.set("state", key, {"json": payload}, writer=WRITER)
+        except Exception:  # noqa: BLE001 - one refused note never costs the rest
+            log.warning("inner_life: curiosity %s could not take a bind", key,
+                        exc_info=True)
+            continue
+        bound.append(("curiosity", key))
+    for kind, key in bound:
+        append_ledger(store, LEDGER_SOURCE,
+                      {"event": BOUND_EVENT, "at": now, "kind": kind, "key": key,
+                       "ledger_id": ev.ledger_id, "sev_id": ev.id}, writer=WRITER)
+    return bound
 
 
 def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, Any]:
@@ -2647,6 +3047,18 @@ __all__ = [
     "TRIGGER_ARRIVAL",
     "arrival_who",
     "trigger_health",
+    "scene_health",
+    "SceneEvent",
+    "bind_event",
+    "live_armed",
+    "newest_scene_event",
+    "scene_verdict",
+    "BIND_FIELD",
+    "BOUND_EVENT",
+    "SCENE_CAP_PER_DAY",
+    "SCENE_MIN_GAP_S",
+    "SCENE_NOVELTY_FLOOR",
+    "TRIGGER_SCENE",
     "EYES_STATE",
     "camera_describe",
     "eyes_gist",

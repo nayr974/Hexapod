@@ -303,7 +303,29 @@ def agenda_item(decided: Mapping[str, Any]) -> agenda.Item:
                        why=truncate(decided.get("why"), WHY_CHARS))
 
 
+#: BRIEF 380 (3): the reaction's origin, the agenda's own constant. A
+#: reaction is a want about what he JUST did, written by the inner life's scene
+#: pass through this faculty's writer (`brain.mind_loop.say.offer_reaction`).
+REACTION_ORIGIN = agenda.REACTION_ORIGIN
+
+
+def reaction_item(want: str, *, event_text: str, event_id: Any,
+                  target: str | None = None) -> agenda.Item:
+    """THE ONE agenda item a scene pass offers: what the robot would say about
+    what he just did, bound to the scene event (its text and ledger id), at
+    `any`, on the reaction's own shelf and value. A want, never a line."""
+    text = truncate(event_text, agenda.EVENT_TEXT_CHARS).strip()
+    return agenda.Item(subject=truncate(want, WANT_CHARS).strip(),
+                       origin=REACTION_ORIGIN, target=target,
+                       best_moment=agenda.MOMENT_ANY,
+                       shelf_life_s=agenda.REACTION_SHELF_S,
+                       why=truncate(f"what just happened: {text}", WHY_CHARS),
+                       event_id=str(event_id), event_text=text)
+
+
 __all__ = [
+    "REACTION_ORIGIN",
+    "reaction_item",
     "ANSWERS",
     "EVENT",
     "MAX_TOKENS",

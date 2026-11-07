@@ -218,7 +218,7 @@ def test_A_NEW_OBJECT_IS_NO_LONGER_A_TRIGGER(store):
             "would be a stamp nobody can act on")
 
 
-def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it():
+def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_returns_on_sev():
     """Brief 189 step 0: the trigger set EQUALS the three.
 
     **FOUR SINCE TASK 311**, and the name of this test is kept: what it pins is
@@ -236,11 +236,15 @@ def test_THE_TRIGGER_SET_IS_THE_THREE_and_scene_change_is_not_in_it():
     carry the spelling and a census of past passes needs it -- so this asserts
     the two things separately: the name exists, and it is not in the set.
     """
+    #: **BRIEF 380 RETURNED `scene_change`** (decision 148), third, armed by
+    #: SEV novelty above the detector's strong band and never by an object
+    #: id -- the return path decision 75 named. The spelling is the one the
+    #: old rows carry, so the census still reads one name.
     assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_ARRIVAL,
-                           il.TRIGGER_EXPECTATION, il.TRIGGER_BRIEFING,
+                           il.TRIGGER_SCENE, il.TRIGGER_EXPECTATION,
+                           il.TRIGGER_BRIEFING,
                            il.TRIGGER_QUIET)  # brief 352 added arrival
     assert il.TRIGGER_SCENE == "scene_change", "the spelling is kept for the census"
-    assert il.TRIGGER_SCENE not in il.TRIGGERS
 
 
 def test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE(store):

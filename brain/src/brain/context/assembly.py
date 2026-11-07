@@ -556,6 +556,30 @@ def scan_entities(store: Any, *, persons: int = PERSON_SCAN,
     return rows
 
 
+#: BRIEF 380 (1): how many `sev_event` rows one turn reads, newest first. A
+#: SCAN WIDTH, not a line count -- `blocks.happening` keeps the emitted events
+#: of the last 180 s and prints five. 875 describes a day is one every ~100 s
+#: on average and a burst of motion fires every few seconds, so 40 covers the
+#: window on the busiest minute; the read is migration 0016's indexed
+#: `(source, event, id desc)`, never a source scan.
+SCENE_EVENT_SCAN = 40
+#: Perception's ledger source and SEV's event, the writer's own spellings
+#: (`perception/sev.py`: `SEV_WRITER` appends under `perception`).
+SCENE_EVENT_SOURCE = "perception"
+
+
+def scan_scene_events(store: Any, *, limit: int = SCENE_EVENT_SCAN) -> list[dict[str, Any]]:
+    """The newest `sev_event` ledger rows, newest first. A store error is the
+    caller's to swallow. BRIEF 380; one reader for the room block and the
+    inner life's scene trigger, so the two cannot disagree about what happened.
+    """
+    from ..row_keys import SEV_EVENT
+
+    return list(store.query("ledger", where={"source": SCENE_EVENT_SOURCE,
+                                             "event": SEV_EVENT},
+                            order="id desc", limit=int(limit)))
+
+
 class LiveBlockSource:
     """The `state` and `entities` rows the two live blocks are rendered from.
 
@@ -629,10 +653,16 @@ class LiveBlockSource:
         except Exception:  # noqa: BLE001
             self.log.debug("live blocks: entities unreadable", exc_info=True)
             entities = []
+        try:
+            events = scan_scene_events(self.store)
+        except Exception:  # noqa: BLE001 - a store hiccup must not cost a turn
+            self.log.debug("live blocks: scene events unreadable", exc_info=True)
+            events = []
         text = render_room(room, entities, now=now,
                            budget=self.room_budget, count_tokens=self.count_tokens,
                            provisional=self._provisional(now),
-                           seeing_after_blind_s=self._blind_transition(room, now))
+                           seeing_after_blind_s=self._blind_transition(room, now),
+                           events=events)
         gist = room.get(ROOM_GIST) if isinstance(room, Mapping) else None
         return text, (gist if isinstance(gist, Mapping) else None)
 

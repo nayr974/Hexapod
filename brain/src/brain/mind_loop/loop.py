@@ -1807,7 +1807,10 @@ class MindLoop:
             #: child.
             #: BRIEF 352: passes by trigger, `arrival` among them.
             "inner_life": {"eyes": self._eyes_health(),
-                           "triggers": self._trigger_health()},
+                           "triggers": self._trigger_health(),
+                           #: BRIEF 380: the scene trigger's floor, gap, cap
+                           #: and counters.
+                           "scene": self._scene_health()},
             "counters": self.counters.as_dict(),
             "last_error": self.last_error,
         })
@@ -1854,6 +1857,11 @@ class MindLoop:
         from .inner_life import eyes_health
 
         return eyes_health(self)
+
+    def _scene_health(self) -> dict[str, Any]:
+        from .inner_life import scene_health
+
+        return scene_health(self)
 
     def _trigger_health(self) -> dict[str, int]:
         from .inner_life import trigger_health

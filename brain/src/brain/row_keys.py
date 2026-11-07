@@ -4289,13 +4289,14 @@ SEV_EVENT_WRITES: frozenset[str] = frozenset({
     SEV_STARTED_AT, SEV_CLIP, SEV_EGOMOTION, SEV_FORM,
 })
 
-#: DECLARED AND UNEXERCISED, and recorded as such rather than left to be
-#: inferred -- the same state `BODY_POSE_READS` was in between task 38 Part B
-#: and Part E. Task 42 Part C is the reader (the room block's "Happening"
-#: section and `mind-faculties.md` section 23's ledger); until it lands
-#: nothing outside `perception/sev.py` names these. CLAUDE.md's rule is that a
-#: reader and a writer share the key as one constant, and the only way to keep
-#: that across a slice boundary is to write the constant down with the writer.
+#: EXERCISED SINCE BRIEF 380 (decision 148). Until then this was DECLARED AND
+#: UNEXERCISED -- task 42 Part C's reader never landed and nothing outside
+#: `perception/sev.py` named these. The readers now: `brain/context/blocks.py`
+#: `happening` (the room block's HAPPENING lines, every turn and every pass)
+#: and, through it, `brain/mind_loop/inner_life.py` `newest_scene_event` (the
+#: scene_change trigger and the bind), both off `assembly.scan_scene_events`.
+#: `ROOM_DOING` is read by `blocks._doing_line`. CLAUDE.md's rule is that a
+#: reader and a writer share the key as one constant.
 SEV_EVENT_READS: frozenset[str] = frozenset({
     EVENT, SEV_ID, SEV_TS, SEV_TEXT, SEV_DOING, SEV_ACTOR, SEV_INTERVAL,
     SEV_SALIENCE, SEV_NOVELTY, SEV_EMITTED, SEV_CONFIRMED, SEV_KEYFRAME,

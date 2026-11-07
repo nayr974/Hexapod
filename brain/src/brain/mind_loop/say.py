@@ -374,33 +374,8 @@ class SayTask:
         return self._write(ITEM, row)
 
     def duplicate_of(self, item: agenda_engine.Item, now: float) -> str | None:
-        """Why this want is already the agenda's, or None. The AGENDA'S rules:
-
-          * `identity`: the same `Item.ident()` is on the agenda now;
-          * `raised today`: `agenda.spent_today` for that ident (the same-day
-            rule, which outlives a swept item for the day);
-          * `topic`: an item for the same person (or for anyone) whose
-            `agenda.key_for` -- the cooling's topic identity, word order not
-            part of it -- equals this one's, on the agenda or spent today.
-        """
-        tz = self._tz()
-        state = agenda_engine.load(self.store)
-        ident = item.ident()
-        rows = list(state.get("items") or ())
-        if any(str(r.get("id")) == ident for r in rows):
-            return "identity"
-        if agenda_engine.spent_today(state, ident, now=now, tz=tz):
-            return "raised today"
-        key = agenda_engine.key_for(item)
-        if not key:
-            return None
-        for r in rows:
-            other = agenda_engine.from_row(r)
-            if other is None or other.target not in (None, item.target):
-                continue
-            if agenda_engine.key_for(other) == key:
-                return "topic"
-        return None
+        """Why this want is already the agenda's, or None (`duplicate_of`)."""
+        return duplicate_of(self.store, item, now, tz=self._tz())
 
     def _write(self, outcome: str, row: dict[str, Any]) -> dict[str, Any]:
         self.counters[outcome] = self.counters.get(outcome, 0) + 1
@@ -526,6 +501,97 @@ class SayTask:
         }
 
 
+def duplicate_of(store: Any, item: agenda_engine.Item, now: float, *,
+                 tz: str = DEFAULT_TZ) -> str | None:
+    """Why this want is already the agenda's, or None. The AGENDA'S rules:
+
+      * `identity`: the same `Item.ident()` is on the agenda now;
+      * `raised today`: `agenda.spent_today` for that ident (the same-day
+        rule, which outlives a swept item for the day);
+      * `topic`: an item for the same person (or for anyone) whose
+        `agenda.key_for` -- the cooling's topic identity, word order not
+        part of it -- equals this one's, on the agenda or spent today.
+
+    A module function since BRIEF 380, so the reaction writer below and the
+    ask share the one set of rules.
+    """
+    state = agenda_engine.load(store)
+    ident = item.ident()
+    rows = list(state.get("items") or ())
+    if any(str(r.get("id")) == ident for r in rows):
+        return "identity"
+    if agenda_engine.spent_today(state, ident, now=now, tz=tz):
+        return "raised today"
+    key = agenda_engine.key_for(item)
+    if not key:
+        return None
+    for r in rows:
+        other = agenda_engine.from_row(r)
+        if other is None or other.target not in (None, item.target):
+            continue
+        if agenda_engine.key_for(other) == key:
+            return "topic"
+    return None
+
+
+#: BRIEF 380 (3): the `mind.say` row's `trigger` for a reaction -- the inner
+#: life's scene pass, not an arrival or a presence.
+TRIGGER_REACTION = "reaction"
+
+
+def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: float,
+                   tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """BRIEF 380 (3): ONE reaction item, through THIS faculty's writer. Never raises.
+
+    The inner life's scene pass found something to say about what he just
+    did; this is the rest of `mind_say`'s path for it -- `say.reaction_item`
+    (the item, bound to the event), the agenda's duplicate rules
+    (`duplicate_of`), the one `agenda.offer` and its `agenda.created` row, and
+    the `mind.say` row with `trigger: reaction`. No act, no gate, no turn: the
+    moment alone spends it, at `any`, inside its 120 s shelf.
+
+    `event` is the scene arming (`inner_life.SceneEvent.arming`): its
+    `ledger_id` and `text` are what the item is bound to.
+    """
+    ledger_id = event.get("ledger_id")
+    text = str(event.get("text") or "")
+    row: dict[str, Any] = {"event": say_engine.EVENT, "at": round(now, 3),
+                           "ts": iso(now), "trigger": TRIGGER_REACTION,
+                           "target": None, "event_id": ledger_id,
+                           "sev_id": str(event.get("id") or "")}
+    try:
+        item = say_engine.reaction_item(want, event_text=text, event_id=ledger_id)
+    except (TypeError, ValueError) as exc:
+        row.update(outcome=REFUSED, refused=say_engine.REFUSED_NO_WANT,
+                   detail=f"{type(exc).__name__}: {exc}")
+        return _append_row(store, row)
+    row.update(want=item.subject, moment=item.best_moment, shelf_life_s=item.shelf)
+    dup = duplicate_of(store, item, now, tz=tz)
+    if dup:
+        row.update(outcome=DUPLICATE, duplicate_of=dup)
+        return _append_row(store, row)
+    try:
+        ref, _created = agenda_engine.offer(store, item, now=now)
+    except Exception as exc:  # noqa: BLE001 - the write never costs the pass
+        log.warning("say: the reaction item was not written", exc_info=True)
+        ref = None
+        row["error"] = f"{type(exc).__name__}: {exc}"
+    if ref is None:
+        row.update(outcome=REFUSED, refused="agenda write failed")
+        return _append_row(store, row)
+    row.update(outcome=ITEM, agenda_ref=ref)
+    return _append_row(store, row)
+
+
+def _append_row(store: Any, row: dict[str, Any]) -> dict[str, Any]:
+    try:
+        append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs the pass
+        log.warning("say: the %s row was not written", say_engine.EVENT, exc_info=True)
+    log.info("say: reaction -> %s", row.get("outcome"))
+    return row
+
+
 def register_jobs(scheduler: Any, mind: Any) -> list[str]:
     """The faculty's one job. Always: no knob closes it (decision 83)."""
     from ..scheduler.jobs import JobSpec
@@ -545,6 +611,9 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 
 
 __all__ = [
+    "TRIGGER_REACTION",
+    "duplicate_of",
+    "offer_reaction",
     "ARRIVAL_FRESH_S",
     "JOB",
     "NOT_ASKED",

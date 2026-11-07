@@ -784,6 +784,8 @@ EFFECT_WORDS = {
     "REMEMBER": ("memory", "memories"),
     "GOAL": ("goal step", "goal steps"),
     "RESOLVE": ("answer", "answers"),
+    #: BRIEF 380: a scene pass's one thing to say about what he just did.
+    "REACT": ("reaction", "reactions"),
     "dropped": ("dropped line", "dropped lines"),
     "idea_default_moment": ("idea with no moment", "ideas with no moment"),
 }

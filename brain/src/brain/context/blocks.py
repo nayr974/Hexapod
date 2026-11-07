@@ -48,7 +48,18 @@ from zoneinfo import ZoneInfo
 from mind.agenda import STATE as AGENDA_STATE_KEY
 
 from ..room_sight import ROOM_FRESH_S, Sight, room_sight
-from ..row_keys import ROOM_CAMERA_OK, ROOM_GIST, ROOM_UNKNOWNS
+from ..row_keys import (
+    ROOM_CAMERA_OK,
+    ROOM_DOING,
+    ROOM_GIST,
+    ROOM_UNKNOWNS,
+    SEV_EMITTED,
+    SEV_ID,
+    SEV_NOVELTY,
+    SEV_SALIENCE,
+    SEV_TEXT,
+    SEV_TS,
+)
 from ..social.last_bid import STATE_KEY as LAST_BID_STATE_KEY
 
 DEFAULT_TZ = "America/Vancouver"
@@ -143,6 +154,35 @@ GIST_MAX_AGE_S = 180.0
 #: room the robot is standing in holds before the list stops being a room and
 #: starts being a database.
 ROOM_MAX_ENTITIES = 5
+
+#: **BRIEF 380 (1): HAPPENING, THE ROOM BLOCK'S READER OF SEV** (decision 148:
+#: about 875 describes of him a day reached a `sev_event` row and an
+#: unrendered `room_now.doing`, and nothing read either). RRRobot's consumer
+#: (`sev_iv.py:48-102`), ported: the EMITTED events of the last 180 s, the top
+#: five by salience, each "strong" or "faint" and with its age.
+#:
+#: `SEV_EMIT_THRESHOLD` IS THE DETECTOR'S OWN `perception.sev.EMIT_THRESHOLD`,
+#: MIRRORED because the brain never imports perception (the two `row_keys`
+#: files' bargain) and held equal by
+#: `test_380...::test_the_strong_band_is_twice_the_detectors_own_emit_threshold`.
+#: `SEV_STRONG` is the strong band RRRobot drew at twice that floor -- "strong
+#: ~ 2x the 0.3 sev_emit_threshold floor" -- and it is ALSO the novelty floor
+#: the scene trigger is armed above (`inner_life.SCENE_NOVELTY_FLOOR`), so the
+#: band and the floor are one number the detector already implies.
+SEV_EMIT_THRESHOLD = 0.3
+SEV_STRONG = 2.0 * SEV_EMIT_THRESHOLD
+#: RRRobot's `sev_iv_event_max_age_s`, and this module's own `GIST_MAX_AGE_S`
+#: (below) by coincidence of design: react to what JUST happened.
+HAPPENING_MAX_AGE_S = 180.0
+HAPPENING_TOP_N = 5
+#: One event's line is clamped like the Scene line, on a word boundary.
+HAPPENING_EVENT_CHARS = 100
+#: The block's ceiling grows by the HAPPENING's own cost, up to this, so the
+#: events never cost the roster a name (`_cap_lines` drops from the bottom).
+#: Five clamped events at about 20 tokens each.
+HAPPENING_BUDGET_TOKENS = 110
+HAPPENING_HEADER = "Happening (scene events, last 3 min, strongest first):"
+DOING_PREFIX = "Doing ("
 
 #: How recently an `entities` row must have been seen to be one of the people
 #: the head names, and -- since task 34 -- one of the people the ROSTER
@@ -330,8 +370,13 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
                 max_entities: int = ROOM_MAX_ENTITIES,
                 present_s: float = ROOM_PRESENT_S,
                 provisional: Mapping[str, str] = MappingProxyType({}),
-                seeing_after_blind_s: float | None = None) -> str:
+                seeing_after_blind_s: float | None = None,
+                events: Sequence[Mapping[str, Any]] = ()) -> str:
     """The room the robot believes it is in, or the blind block.
+
+    ``events`` (BRIEF 380) are `sev_event` ledger rows, newest first as
+    `assembly.scan_scene_events` reads them; the HAPPENING lines are rendered
+    from them by `happening`, and never on a blind block.
 
     `docs/rules/brain-core.md` section 8, "Room model freshness":
     ``ROOM_NOW_FRESH_S`` 360 s, "blind -> whole body withheld". The reason is
@@ -410,6 +455,16 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     scene = _gist_line(room, now=now)
     if scene:
         lines.append(scene)
+    #: BRIEF 380 (1): what the detector says he is doing, and what just
+    #: happened. After the Scene line and ABOVE the roster, with the block's
+    #: ceiling grown by exactly what these lines cost (up to
+    #: `HAPPENING_BUDGET_TOKENS`), so a striking event is never the first line
+    #: the budget drops and never costs the roster a name.
+    sev_lines = [x for x in (_doing_line(room, now=now),) if x]
+    sev_lines += happening_lines(happening(events, now=now), now=now)
+    lines += sev_lines
+    if budget is not None and sev_lines:
+        budget += min(HAPPENING_BUDGET_TOKENS, count_tokens("\n".join(sev_lines)))
     collapsed = _collapse_objects(
         [e for e in ordered_all if _roster_admits(e, now=now, present_s=present_s)])
     ordered = collapsed[:max_entities]
@@ -508,6 +563,83 @@ def _gist_line(room: Mapping[str, Any], *, now: float,
     if age > max_age_s:
         return ""
     return f"{SCENE_PREFIX}vlm, {ago(age)}): {_clamp(text, max_chars)}"
+
+
+def _payload(row: Any) -> Mapping[str, Any] | None:
+    """A `sev_event` payload out of a ledger row (`{id, ts, json}`) or itself."""
+    if not isinstance(row, Mapping):
+        return None
+    body = row.get("json") if "json" in row else row
+    return body if isinstance(body, Mapping) else None
+
+
+def happening(rows: Sequence[Mapping[str, Any]], *, now: float,
+              max_age_s: float = HAPPENING_MAX_AGE_S,
+              top_n: int = HAPPENING_TOP_N) -> list[dict[str, Any]]:
+    """BRIEF 380 (1): the emitted scene events of the last `max_age_s`, top
+    `top_n` by salience (the newer first on a tie). PURE.
+
+    Read through `SEV_EVENT_READS`' own keys: `emitted` (only what the
+    detector stood behind -- RRRobot's `emitted_only`), `ts` (the payload's
+    own stamp, aged against THIS turn's clock, `_gist_line`'s rule), `text`,
+    `salience`, `novelty`, `id`. A row with no readable stamp is withheld,
+    the fail-closed direction the gist takes.
+    """
+    out: list[dict[str, Any]] = []
+    for row in rows or ():
+        body = _payload(row)
+        if body is None or body.get(SEV_EMITTED) is not True:
+            continue
+        text = _text(body.get(SEV_TEXT))
+        seen = as_epoch(body.get(SEV_TS))
+        if not text or seen is None:
+            continue
+        age = float(now) - seen
+        if age < -5.0 or age > max_age_s:
+            continue
+        sal = body.get(SEV_SALIENCE)
+        sal = float(sal) if isinstance(sal, (int, float)) and not isinstance(sal, bool) else 0.0
+        nov = body.get(SEV_NOVELTY)
+        nov = float(nov) if isinstance(nov, (int, float)) and not isinstance(nov, bool) else None
+        ledger_id = row.get("id") if isinstance(row, Mapping) and "json" in row else None
+        out.append({"text": text, "salience": sal, "novelty": nov,
+                    "age_s": max(0.0, age), "ts": seen,
+                    "strong": sal >= SEV_STRONG, "id": str(body.get(SEV_ID) or ""),
+                    "ledger_id": ledger_id if isinstance(ledger_id, int) else None})
+    out.sort(key=lambda e: (e["salience"], e["ts"]), reverse=True)
+    return out[:max(0, int(top_n))]
+
+
+def happening_lines(events: Sequence[Mapping[str, Any]], *, now: float) -> list[str]:
+    """The HAPPENING header and one line per event, or `[]` when none."""
+    del now
+    if not events:
+        return []
+    return [HAPPENING_HEADER] + [
+        f"- {_clamp(str(e['text']), HAPPENING_EVENT_CHARS)} "
+        f"({'strong' if e.get('strong') else 'faint'}, {ago(e.get('age_s'))})"
+        for e in events]
+
+
+def _doing_line(room: Mapping[str, Any], *, now: float,
+                max_age_s: float = GIST_MAX_AGE_S) -> str:
+    """BRIEF 380 (1): `state.room_now.doing` -- SEV's sustained state -- or "".
+
+    `perception/room.py:_sev_fold` withholds it past the detector's liveness
+    bound at PUBLISH; the row itself can be older by the time a turn reads it,
+    so the age is re-derived from the fold's own `ts`, as the Scene line's is.
+    """
+    doing = room.get(ROOM_DOING)
+    if not isinstance(doing, Mapping):
+        return ""
+    text = _text(doing.get("text"))
+    seen = as_epoch(doing.get("ts"))
+    if not text or seen is None:
+        return ""
+    age = max(0.0, now - seen)
+    if age > max_age_s:
+        return ""
+    return f"{DOING_PREFIX}sev, {ago(age)}): {_clamp(text, HAPPENING_EVENT_CHARS)}"
 
 
 def scene_line(block: str) -> str:

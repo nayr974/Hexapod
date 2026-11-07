@@ -501,18 +501,19 @@ def test_A_PENDING_EVENT_RAISES_THE_SAME_WANT_AND_ACCUMULATES(store):
 
 
 def test_A_RETIRED_TRIGGERS_STALE_ARMED_KEY_RAISES_NOTHING(store):
-    """`scene_change` is armed by nothing (RYAN-DECISIONS 75) and a cursor
-    written before it was disabled still CARRIES the key -- it is not swept,
-    because sweeping it would lose the record of what the faculty was doing.
+    """`scene_change` was armed by nothing (RYAN-DECISIONS 75) and a cursor
+    written before it was disabled still CARRIES the key, as an object id --
+    it is not swept, because sweeping it would lose the record of what the
+    faculty was doing.
 
-    `choose_trigger` already refuses to fire on it; the value term has to
-    refuse too, or a stale key from a retired trigger raises this want for
-    ever with nothing to spend it on. The set comes from
-    `inner_life.TRIGGERS`, imported and not typed.
+    BRIEF 380 returned the trigger on SEV novelty, and an SEV arming is a
+    mapping with its ledger id; the old integer is still refused, by the
+    chooser and by the value term, through ONE reader (`inner_life.live_armed`),
+    or a stale key from the retired arming raises this want for ever.
     """
     from brain.mind_loop import inner_life as il
 
-    assert il.TRIGGER_SCENE not in il.TRIGGERS
+    assert il.TRIGGER_SCENE in il.TRIGGERS
     task = _mull_task(store)
     write_state(store, "mind.drives", {"ts": DAY_WALL, "levels": {"restless": 0.0}},
                 writer="test")

@@ -382,9 +382,10 @@ async def test_the_arming_keeps_the_last_thought_on_the_shared_row(store):
 
 def test_the_trigger_table_order_and_the_eyes_events_are_pinned():
     assert il.TRIGGER_ARRIVAL == "arrival"
+    #: Brief 380 returned `scene_change` third, after the arrival.
     assert il.TRIGGERS == (il.TRIGGER_ENDED, il.TRIGGER_ARRIVAL,
-                           il.TRIGGER_EXPECTATION, il.TRIGGER_BRIEFING,
-                           il.TRIGGER_QUIET)
+                           il.TRIGGER_SCENE, il.TRIGGER_EXPECTATION,
+                           il.TRIGGER_BRIEFING, il.TRIGGER_QUIET)
     assert il.EYES_EVENT_TRIGGERS == (il.TRIGGER_SCENE, il.TRIGGER_ARRIVAL)
 
 

@@ -172,6 +172,10 @@ def act_row(*, ts: str, kind: str, rung: int, who: str | None, why: str,
 
 #: BRIEF 367: the cause's kind for an act that ANSWERED his look (`answer`).
 CAUSE_ANSWER = "answer"
+#: BRIEF 380 (3): the cause's kind for an act that raised a REACTION -- the
+#: scene event it is about, its ledger id as `source` and its text as `why`,
+#: rather than the agenda item that carried it.
+CAUSE_EVENT = "event"
 #: The cause's fields, in order. Every cause row has every one.
 #: BRIEF 374: `empty_bid_step`, the want-less run's step the act was priced at
 #: (want-less bids delivered before it and not taken up), last.
@@ -216,8 +220,14 @@ def cause_of(decision: Mapping[str, Any]) -> dict[str, Any] | None:
     kind = str(decision.get("source") or "")
     if not kind:
         return None
-    return cause_row(kind=kind, source=str(decision.get("cause_source") or ""),
-                     why=str(decision.get("why_text") or ""),
+    source = str(decision.get("cause_source") or "")
+    why = str(decision.get("why_text") or "")
+    #: BRIEF 380 (3): A REACTION'S CAUSE IS THE EVENT, not the agenda item that
+    #: carried it -- "what caused this bid" is what he just did.
+    if decision.get("event_id"):
+        kind, source = CAUSE_EVENT, str(decision.get("event_id") or "")
+        why = str(decision.get("event_text") or "")
+    return cause_row(kind=kind, source=source, why=why,
                      value=decision.get("value"), cost=decision.get("floor"),
                      pressure=decision.get("pressure"), act_p=decision.get("act_p"),
                      empty_bid=decision.get("empty_bid"),

@@ -1314,6 +1314,12 @@ class Moment:
 
         self._empty_run = _empty_bid.Run()
         self._last_row: dict[str, Any] | None = None
+        #: BRIEF 380 (3): the wall instant the newest DUE reaction item's shelf
+        #: runs out, or None -- set by `MomentTask._agenda_candidates` from the
+        #: agenda's own `due` each tick, read by the gate. While it is ahead, a
+        #: want-less bid is held: the robot has something to say about what he
+        #: just did, and a wordless glance would spend the moment on nothing.
+        self._reaction_due_until: float | None = None
         self.writes = 0
         self.openness_rows = 0
         #: TASK 242: how many focus keys this process has forgotten. A map that
@@ -1631,6 +1637,16 @@ class Moment:
 
         now = self._wall() if at is None else float(at)
         return empty_bid.reset_run(self._empty_run, cause, at=now)
+
+    def note_reaction_due(self, until: float | None) -> None:
+        """BRIEF 380 (3): a reaction item is due until `until` (None: none is)."""
+        self._reaction_due_until = None if until is None else float(until)
+
+    def reaction_due(self, *, at: float | None = None) -> bool:
+        """BRIEF 380 (3): is a reaction item due now? A pure read."""
+        until = self._reaction_due_until
+        now = self._wall() if at is None else float(at)
+        return until is not None and now < until
 
     def empty_bid_term(self, key: str, *, at: float | None = None) -> float:
         """BRIEF 367 (3b): what a want-less act toward `key` pays on top of its
@@ -3163,6 +3179,12 @@ class MomentTask:
                 #: `act_p`, `empty_bid`) are already on the decision.
                 "candidate_why": str(getattr(candidate, "why", "") or ""),
                 "cause_source": _cause_source(candidate),
+                #: BRIEF 380 (3): a reaction's bound scene event, which
+                #: `bid.cause_of` names as the cause. "" for every other want.
+                "event_id": str((getattr(candidate, "meta", None) or {})
+                                .get("event_id") or ""),
+                "event_text": str((getattr(candidate, "meta", None) or {})
+                                  .get("event_text") or ""),
                 "why_text": str((getattr(candidate, "meta", None) or {})
                                 .get("why_text") or ""),
                 "opening_who": (opening or {}).get("who"),
@@ -3353,6 +3375,7 @@ class MomentTask:
 
     def _agenda_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind.candidates import pressure_key
+        from mind.common import as_float
 
         from mind import agenda, motive_gains
 
@@ -3374,6 +3397,11 @@ class MomentTask:
                    if isinstance(p, dict) and isinstance(p.get("who"), str)]
         due = agenda.due(state, now=wall, moment=_opening_kind(scene),
                          present=[w for w in present if isinstance(w, str)])
+        #: BRIEF 380 (3): a DUE reaction holds every want-less bid until its
+        #: shelf runs out, read off the agenda's own `due` and never re-derived.
+        until = [as_float(r.get("created_ts")) + float(r.get("shelf_life_s") or 0.0)
+                 for r in due if agenda.is_reaction(r)]
+        self._moment.note_reaction_due(max(until) if until else None)
         #: **TASK 310: THE COOLING IS READ ONCE AND SPENT TWICE**, on the bid's
         #: value and on the want's accumulated pressure. `agenda.due` has
         #: already ORDERED by the same multiplier; reading it again here rather
@@ -3501,12 +3529,15 @@ class MomentTask:
         from mind.common import read_state as _read
 
         from ..mind_loop.inner_life import STATE as IV_STATE
-        from ..mind_loop.inner_life import TRIGGERS
+        from ..mind_loop.inner_life import live_armed
 
         armed = (_read(self._store, IV_STATE) or {}).get("armed")
-        if not isinstance(armed, dict):
-            return 0
-        return sum(1 for kind in TRIGGERS if armed.get(kind))
+        #: BRIEF 380: the inner life's own reader of what is armed, so a stale
+        #: scene key (the pre-75 object id, or an arming past its window)
+        #: raises no want here either.
+        moment = getattr(self, "_moment", None)
+        now = moment._wall() if moment is not None else time.time()
+        return len(live_armed(armed, now=now))
 
     def _rhythm_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind.common import read_state
@@ -4532,6 +4563,17 @@ class Gate:
             self._reset_empty_bid_run()
             run_step = int(self._moment.empty_bid_run()["step"])
             run_hold = self._moment.empty_bid_hold()
+        #: **BRIEF 380 (3): AND HELD WHILE A REACTION IS DUE**, on the same
+        #: hold and at its price: the robot has something to say about what he
+        #: just did, so a bid with nothing to say waits (refused as `cost`, its
+        #: pressure banked) until the reaction is raised or its 120 s are out.
+        #: A want pays none, the reaction least of all.
+        reaction_due = bool(wantless and getattr(self._moment, "reaction_due",
+                                                 lambda: False)())
+        if reaction_due:
+            from . import empty_bid as _eb
+
+            run_hold = max(run_hold, _eb.RUN_HOLD_COST)
         empty_term += run_hold
         floor += empty_term
         #: **DESIGN 3.6's COMPARISON, AT LAST** (141 commit 1): `benefit = drive x (1 +
@@ -4578,6 +4620,8 @@ class Gate:
             #: delivered before it and not taken up) and the hold's part of
             #: `empty_bid`.
             "empty_bid_step": run_step, "empty_bid_hold": round(run_hold, 4),
+            #: BRIEF 380 (3): whether the hold was a due reaction's.
+            "reaction_due": reaction_due,
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly

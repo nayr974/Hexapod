@@ -290,7 +290,13 @@ SELF_EFFECT_KINDS = ("GOAL", "NOTE", "REFLECT", "REMEMBER")
 #: resolved. They are NOT in the proposer's set above, because the proposer's
 #: grammar is the old robot's and is quoted verbatim in `IV_PROPOSER_FRAME`;
 #: widening it there would change a prompt nothing is testing today.
-INNER_LIFE_KINDS = (*SELF_EFFECT_KINDS, "FEEL", "WONDER", "IDEA", "RESOLVE", "DETAIL")
+#:
+#: BRIEF 380 adds `REACT <what you would say to him about it>`: the one line a
+#: SCENE pass may write when what he just did is worth a word, applied as ONE
+#: agenda item of origin `reaction` (`inner_life.apply_effects`). Its shape is
+#: free text, like NOTE; outside a scene pass it is dropped by name.
+INNER_LIFE_KINDS = (*SELF_EFFECT_KINDS, "FEEL", "WONDER", "IDEA", "RESOLVE", "DETAIL",
+                    "REACT")
 
 
 def effect_re(kinds: tuple[str, ...]) -> re.Pattern[str]:

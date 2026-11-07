@@ -115,6 +115,8 @@ NAMED_ORIGINS: dict[tuple[str, str], str] = {
     ("mind/relief.py", "ORIGIN"): relief_mod.ORIGIN,
     #: BRIEF 364: the deliberation's one want (`say.agenda_item`).
     ("mind/say.py", "ORIGIN"): say_mod.ORIGIN,
+    #: BRIEF 380: the reaction a scene pass offers (`say.reaction_item`).
+    ("mind/say.py", "REACTION_ORIGIN"): say_mod.REACTION_ORIGIN,
     #: BRIEF 369: the one writer of a WORKED topic (`topics.agenda_items`).
     ("mind/topics.py", "ORIGIN"): topics_mod.ORIGIN,
 }
@@ -243,6 +245,9 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 364: the ninth writer, ONE site -- `say.agenda_item`, the one
         #: want a `mind_say` deliberation offers for the person it was about.
         "deliberation": ["mind/say.py"],
+        #: BRIEF 380: the tenth writer, ONE site -- `say.reaction_item`, the
+        #: one thing a scene pass may say about what he just did.
+        "reaction": ["mind/say.py"],
     }, found
 
     #: ONE SITE PER ORIGIN, asserted separately, because the file-level
@@ -256,7 +261,7 @@ def test_the_writers_found_are_the_ones_expected_and_the_walk_can_fail():
         #: BRIEF 370: the second `goal` site is the finished enrichment
         #: goal's one offer (`goals._offer_finished`), beside the focus offer.
         "goal": 2,
-        "relief": 1, "deliberation": 1}, found
+        "relief": 1, "deliberation": 1, "reaction": 1}, found
 
     #: THE PLANTED WRITER, so a walk that matched nothing cannot read as a clean
     #: tree. Five instruments on these boxes in one night reported "no output".

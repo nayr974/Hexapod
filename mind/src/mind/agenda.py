@@ -210,8 +210,20 @@ SHELF_LIFE_S: dict[str, float] = {
     #: topic stays on the list before the expire/re-add 309 measured -- at most
     #: once in two days rather than daily.
     "topic": 2 * DAY_S,
+    #: BRIEF 380 (3): TWO MINUTES, AND THEN KEPT AND NEVER RAISED. A reaction
+    #: is about what he JUST did; said ten minutes later it is about nothing.
+    #: Past its shelf `due` refuses it as expired like any item, and `sweep`
+    #: KEEPS it (`REACTION_KEPT_S`) rather than dropping it, so the record of
+    #: what the robot meant to say stays on the list for the day.
+    "reaction": 120.0,
 }
 DEFAULT_SHELF_LIFE_S = DAY_S
+#: BRIEF 380 (3): the reaction origin, its shelf, and how long a spent one is
+#: kept. `mind.say.reaction_item` is its one writer; `brain.mind_loop.say.
+#: offer_reaction` its one caller, from a scene pass of the inner life.
+REACTION_ORIGIN = "reaction"
+REACTION_SHELF_S = SHELF_LIFE_S[REACTION_ORIGIN]
+REACTION_KEPT_S = DAY_S
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
 
 #: WHAT AN ITEM IS WORTH, from design section 7's starting values verbatim: "an
@@ -276,6 +288,12 @@ VALUE_BY_ORIGIN: dict[str, float] = {
     #: worked past the bar names its own price (`self_priced`). Below every
     #: want of HIS; raised on pressure, never on arrival.
     "topic": 5.0,
+    #: BRIEF 380 (3): NINE, BETWEEN A GOAL'S 6 AND AN INTENTION'S 12 -- the
+    #: brief's own placing, and the midpoint. Above every reflection of the
+    #: robot's own, because it is about something HE just did, and above rung
+    #: 4's 8.0, so a reaction can be said on its own value while it is fresh;
+    #: below anything he asked for.
+    "reaction": 9.0,
 }
 DEFAULT_VALUE = 4.0
 #: Design section 7: "an obligation 30" -- "value enough to clear any availability
@@ -305,6 +323,9 @@ SUBJECT_CHARS = 48
 #: unbounded key from some later faculty cannot grow this state row without
 #: anybody noticing, which is 190's unseen-bound fault in a new place.
 STORE_KEY_CHARS = 128
+#: BRIEF 380: a bound event's text, as SEV wrote it (its describes run 40-120
+#: characters; this is a bound, not a cut).
+EVENT_TEXT_CHARS = 240
 
 #: BRIEF 368: A SUBJECT BROUGHT UP AND NOT TAKEN UP STAYS DOWN. The family is
 #: 369's topic key (`Item.family`); its state lives beside `raised` and
@@ -410,6 +431,12 @@ class Item:
     #: research goal's finished offer) names it here. NOT IN `ident()`, for
     #: `store_key`'s reason.
     family: str = ""
+    #: BRIEF 380 (3): THE SCENE EVENT A REACTION IS BOUND TO -- its `sev_event`
+    #: ledger id and its text, verbatim. "" for every other origin, and absent
+    #: on their rows. NOT IN `ident()`, for `store_key`'s reason. Carried to the
+    #: candidate so the act's cause can name the event (`bid.cause_of`).
+    event_id: str = ""
+    event_text: str = ""
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -524,6 +551,10 @@ class Item:
             #: is what `stamp_families` resolves on first touch; a present ""
             #: is a resolved "no family" and is never looked up again.
             **({FAMILY_FIELD: str(self.family)[:STORE_KEY_CHARS]} if self.family else {}),
+            #: BRIEF 380: ONLY WHEN BOUND, so no other origin's row changes shape.
+            **({"event_id": str(self.event_id)[:STORE_KEY_CHARS],
+                "event_text": str(self.event_text)[:EVENT_TEXT_CHARS]}
+               if self.event_id else {}),
         }
 
 
@@ -560,9 +591,26 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             #: `collect` rewrites loom's and reverie's rows with it.
             topic_key=str(row.get("topic_key") or ""),
             family=str(row.get(FAMILY_FIELD) or ""),
+            event_id=str(row.get("event_id") or ""),
+            event_text=str(row.get("event_text") or ""),
         )
     except (TypeError, ValueError):
         return None
+
+
+def is_reaction(row: Mapping[str, Any] | Item | None) -> bool:
+    """BRIEF 380: is this a reaction -- an item carrying something to say
+    about what he just did? Such an item is exempt from 368's family hold and
+    310's cooling, and kept rather than swept once its shelf is spent."""
+    if row is None:
+        return False
+    origin = row.origin if isinstance(row, Item) else row.get("origin")
+    return str(origin or "") == REACTION_ORIGIN
+
+
+def _spent_reaction(row: Mapping[str, Any], now: float) -> bool:
+    return is_reaction(row) and \
+        float(now) - as_float(row.get("created_ts")) >= REACTION_SHELF_S
 
 
 # ------------------------------------------------------------------- the state
@@ -764,6 +812,14 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
     #: The OLDEST goes when the cap is reached, the held queue's rule and for its
     #: reason: dropping by value would starve a quiet item for ever.
     rows.sort(key=lambda r: as_float(r.get("created_ts")))
+    #: BRIEF 380: A SPENT REACTION GOES FIRST. It is kept for the day as a
+    #: record and can never be raised, so the cap lets it go before any want
+    #: that still could be -- eight a day must never push out an intention.
+    while len(rows) > CAP:
+        spent = next((r for r in rows if _spent_reaction(r, now)), None)
+        if spent is None:
+            break
+        rows.remove(spent)
     state["items"] = rows[-CAP:]
     return state
 
@@ -820,6 +876,11 @@ def sweep(state: dict[str, Any], *, now: float, tz: str = DEFAULT_TZ) -> list[st
             dropped.append(str(row.get("id") or "?"))
             continue
         if now - created >= item.shelf:
+            #: BRIEF 380: a reaction past its shelf is KEPT (never due again,
+            #: `due_refusal`'s expiry) until `REACTION_KEPT_S`.
+            if is_reaction(item) and now - created < REACTION_KEPT_S:
+                kept.append(dict(row))
+                continue
             dropped.append(str(row.get("id")))
             continue
         if item.must_by is not None and now >= item.must_by:
@@ -984,7 +1045,10 @@ def cooling_factor(state: Mapping[str, Any], row: Mapping[str, Any], *,
     cooled want back is the value this would be scaling down.
     """
     item = from_row(row)
-    if item is None or item.obligation:
+    #: BRIEF 380: nor a reaction, which carries something to say about what
+    #: he just did and lives two minutes -- a subject he let pass yesterday
+    #: is no reason to say nothing about what he did now.
+    if item is None or item.obligation or is_reaction(item):
         return 1.0
     return cooling.factor(state, key_for(item), now=now)
 
@@ -1254,7 +1318,11 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
         #: (the key reached the model as the thing the robot meant to say).
         meta={"agenda_id": str(row.get("id") or item.ident()),
               "subject": item.subject, "origin": item.origin,
-              "store_key": item.store_key},
+              "store_key": item.store_key,
+              #: BRIEF 380: the bound event, for the act's cause. Only when
+              #: bound, so no other origin's candidate changes shape.
+              **({"event_id": item.event_id, "event_text": item.event_text}
+                 if item.event_id else {})},
     )
 
 
@@ -1426,7 +1494,8 @@ def family_blocked(state: Mapping[str, Any], row: Mapping[str, Any], *,
     or whose time has run out, is due again.
     """
     family = str(row.get(FAMILY_FIELD) or "")
-    if not family:
+    #: BRIEF 380: a reaction is exempt from the family hold, as from 310.
+    if not family or is_reaction(row):
         return ""
     fam = family_row(state, family)
     if not fam:
@@ -1862,6 +1931,10 @@ def count(state: Mapping[str, Any]) -> int:
 
 __all__ = [
     "CAP",
+    "REACTION_KEPT_S",
+    "REACTION_ORIGIN",
+    "REACTION_SHELF_S",
+    "is_reaction",
     "COOL_STEPS_DAYS",
     "FAMILIES_KEY",
     "FAMILY_FIELD",
