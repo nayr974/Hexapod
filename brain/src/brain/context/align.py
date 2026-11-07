@@ -128,16 +128,24 @@ _LOG = logging.getLogger(__name__)
 #: `BRAIN_ALIGN_HEAD_CONTINUES`, which was absent live; 383 RETIRES THE SWITCH
 #: rather than defaulting it, so there is one header and no arm.
 #:
-#: **ITS TOKEN LENGTH IS HELD AT 34, AND THAT IS THE WHOLE COST ARGUMENT.**
-#: It sits INSIDE every filler run, so its length is what the filler must
-#: make up for; a header that crosses a block boundary is not free.
-#: Verified 2026-09-25 at 34 tokens under Qwen3.5-4B, Qwen3.8-Flash-Next,
-#: Qwen3.6-35B-A3B and Qwen3.8-27B, the same count the retired header had,
-#: and held by `test_the_header_holds_its_token_length`.
+#: **BRIEF 384 (the planning session's addition): THE SENTENCE NAMES WHAT IS
+#: ABOVE AND WHAT FOLLOWS.** 383's text said the lines above were "your own
+#: recent speech", which under `per_turn` is false -- the sealed region holds
+#: both sides of the conversation -- and pointed at padding rather than at
+#: the newest lines. The sentence inside the parentheses is now planning's,
+#: verbatim; the frame around it (the title, the parentheses) is unchanged.
+#:
+#: **ITS TOKEN LENGTH IS 33, ONE UNDER THE 34 IT WAS, AND THAT IS THE WHOLE
+#: COST ARGUMENT.** It sits INSIDE every filler run, so its length is what the
+#: filler must make up for; a header that crosses a block boundary is not
+#: free, one token shorter is one filler word more, which is. 34 does not fit
+#: the fixed sentence in the unchanged frame; 33 is the nearest, counted
+#: 2026-11-07 under Qwen3.5-4B, Qwen3.8-Flash-Next-NVFP4, Qwen3.6-35B-A3B-NVFP4
+#: and Qwen3.8-27B-NVFP4 (34 each for 383's text and the retired one), held by
+#: `test_the_header_holds_its_token_length`.
 ALIGN_HEAD = (
-    "\n\n## Block alignment filler\n\n(The lines above are your own recent speech, and the "
-    "words below are padding that carries no content. The conversation continues directly "
-    "after them.)\n")
+    "\n\n## Block alignment filler\n\n(The lines above are the conversation so far, both "
+    "sides, in order; the sealed part ends here and the newest lines follow.)\n")
 
 
 def align_head() -> str:
@@ -575,7 +583,8 @@ class AlignedPrefix:
     #: `align` then aims at the first boundary strictly above
     #: `base + ALIGN_HEAD + 1`. **The last `ALIGN_HEAD` tokens below every
     #: boundary therefore cannot reach that boundary and pay the next one
-    #: instead.** `ALIGN_HEAD` costs 34 real tokens on gx10-1's Tier A (read
+    #: instead.** `ALIGN_HEAD` cost 34 real tokens on gx10-1's Tier A (33 since
+    #: brief 384's sentence) (read
     #: three ways out of three live alignment lines with three different
     #: filler counts: 1551-1517, 1569-1535, 815-781, all 34), so at
     #: `block=1600` the trap is a 34-token window in 1,600 (2.1 %) and a base

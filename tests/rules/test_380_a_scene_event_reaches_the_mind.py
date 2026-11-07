@@ -264,7 +264,9 @@ def test_the_scene_trigger_does_not_fire_past_the_days_cap(store):
         cursor, trigger = armed(store, at + 1.0, cursor)
         if trigger is not None and trigger.kind == il.TRIGGER_SCENE:
             fired += 1
+            #: BRIEF 384: the cap counts PASSES RUN, so each is a pass here
             cursor = spent(cursor)
+            cursor = {**cursor, "seen": il.scene_spent(cursor["seen"], now=at + 2.0)}
     assert il.SCENE_CAP_PER_DAY == 8
     assert fired == il.SCENE_CAP_PER_DAY
     assert cursor["seen"][il.SCENE_VERDICT_KEY] == il.SCENE_CAPPED
@@ -329,14 +331,15 @@ async def test_a_seeded_appraisal_yields_one_reaction_item_and_the_act_cause_is_
     loop, faculty, gateway = bench(store, box, PASS_OUTPUT)
     ledger_id = strong(store, now - 3.0)
 
-    await faculty.run()
+    #: BRIEF 384: the tick that arms it also takes the pass
+    ran = await faculty.run()
     arming = [r["json"] for r in store.query("ledger", where={"source": il.LEDGER_SOURCE},
                                              order="id")
               if r["json"].get("event") == il.ARMED_EVENT]
     assert [a["trigger"] for a in arming] == [il.TRIGGER_SCENE]
     assert arming[0]["ledger_id"] == ledger_id
 
-    got = await faculty.mull("afforded", now=now)
+    got = ran["scene_pass"]
     assert got["trigger"] == il.TRIGGER_SCENE, got
     #: the pass was shown the event, and the room block's HAPPENING rides the
     #: same assembler every turn uses.
@@ -508,7 +511,8 @@ async def test_the_scene_health_is_read_off_the_running_faculty(store):
     strong(store, now - 2.0)
     await faculty.run()
     health = loop.health()["inner_life"]
-    assert health["triggers"][il.TRIGGER_SCENE] == 0
+    #: BRIEF 384: the tick took the pass
+    assert health["triggers"][il.TRIGGER_SCENE] == 1
     scene = health["scene"]
     assert scene["novelty_floor"] == il.SCENE_NOVELTY_FLOOR
     assert scene["min_gap_s"] == il.SCENE_MIN_GAP_S

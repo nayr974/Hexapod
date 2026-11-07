@@ -220,7 +220,30 @@ SCENE_SEEN_KEY = "sev_ledger_id"
 SCENE_VERDICT_KEY = "scene_verdict"
 SCENE_AT_KEY = "scene_at"
 SCENE_DAY_KEY = "scene_day"
+#: **BRIEF 384: THE DAY'S COUNT IS PASSES RUN, NOT ARMINGS.** Until 384 this
+#: moved at the arming, and on 2026-11-07 eight armings no pass ever took spent
+#: the day's cap, so nothing could be reacted to for the rest of it. It moves
+#: now when a scene pass is ADMITTED (`scene_spent`, from `_pass`); an arming
+#: let go past its window, replaced by a newer one, or refused by the engine
+#: charges nothing and is counted as DROPPED in the tally below.
 SCENE_TODAY_KEY = "scene_today"
+#: The day's other three counts, one dict on the cursor's `seen`, keyed by its
+#: own local day: `armed`, `dropped`, `capped` (`scene_tally`).
+SCENE_TALLY_KEY = "scene_tally"
+#: **BRIEF 384: THE ONE-TIME RESET.** The eight armings of 2026-11-07 were
+#: charged under the old meaning; this landing's first start zeroes the day's
+#: spent count ONCE (`reset_scene_spent_once`) and writes one row saying so.
+#: IDEMPOTENT BY A MARKER ON THE SAME STATE ROW AS THE COUNT, written in the
+#: same write: a second start reads the marker and does nothing, and a write
+#: that failed left no marker and no row, so the next start tries again.
+SCENE_RESET_KEY = "scene_reset"
+SCENE_RESET_BRIEF = 384
+SCENE_RESET_EVENT = "mind.inner_life.scene_reset"
+#: **BRIEF 384 (1): THE TICK SPENDS A SCENE ARMING ITSELF, BEHIND HIS TURN.**
+#: A turn of his inside this long holds the tick's scene pass to a later tick;
+#: it is the scene's own 45 s (`SCENE_MIN_GAP_S`), so a held arming still has
+#: two of the 60 s ticks inside its 180 s window (`SCENE_ARMED_MAX_AGE_S`).
+SCENE_HIS_TURN_HOLD_S = SCENE_MIN_GAP_S
 SCENE_ARMED = "armed"
 SCENE_FAINT = "faint"
 SCENE_REFRACTORY = "refractory"
@@ -232,8 +255,11 @@ SCENE_VERDICTS = (SCENE_ARMED, SCENE_FAINT, SCENE_REFRACTORY, SCENE_CAPPED,
 #: immediate reactions and what became of them: spoken, dropped because the
 #: shelf passed (`dropped_shelf`) or because his speech outlived it
 #: (`dropped_speech`) -- the decider's tally (`moment.REACTIONS_STATE`).
+#: BRIEF 384 adds today's spent, dropped and capped beside `armed_today`, which
+#: is now the armings made today and no longer what the cap reads.
 SCENE_HEALTH_FIELDS = ("novelty_floor", "min_gap_s", "fresh_s", "cap_per_day",
-                       "armed_today", "verdicts", "reactions", "binds",
+                       "armed_today", "spent_today", "dropped_today", "capped_today",
+                       "verdicts", "reactions", "binds",
                        "immediate", "spoken", "dropped_shelf", "dropped_speech")
 
 #: **BRIEF 382 (decisions 149, 150): A REACTION SPOKEN AT ONCE.** (a) Its event
@@ -263,10 +289,33 @@ IMMEDIATE_MIN_GAP_S = 60.0
 #: firing, no agenda item, no status change.
 BIND_FIELD = "event_notes"
 BIND_KEPT = 5
-#: The bind's threshold: a `topics.score` ABOVE this is a match. 0.0, because
-#: `score` is already 0 under `topics.MIN_SHARED` shared content words; named
-#: so BRIEF 382's conversational match is the bind's own test and not a copy.
-BIND_SCORE_FLOOR = 0.0
+#: **BRIEF 384 (3): THE BIND'S FLOOR, ON `topics.score`'s OWN SCALE.** The
+#: score is containment, `shared / min(|a|, |b|)`, and 0 under
+#: `topics.MIN_SHARED`. A match is now BOTH: at least `BIND_MIN_SHARED` content
+#: words in common (stop words out, the actor's name out -- `event_referent`),
+#: counted here and not left to `score`'s internal zero, AND a score at or
+#: above `BIND_SCORE_FLOOR`.
+#:
+#: THE FLOOR IS THE SCORE TWO WORDS GIVE ON THE LONGEST USUAL REFERENT:
+#: `BIND_MIN_SHARED / BIND_REFERENT_SPAN` = 2 / 8 = 0.25. Since
+#: `min(|a|, |b|) <= |referent|`, two shared words clear it on every referent
+#: of up to 8 content words, which was 3,848 of 3,891 SEV events (98.9 %) on
+#: gx10-1 from 2026-11-04 to 2026-11-07 (`sev_event` rows,
+#: `len(event_referent(text, actor.name))`; median 5). On a longer referent
+#: two words are a smaller share of what happened and three are needed
+#: (`3 / 12` is 0.25). Until 384 the floor was 0.0 with `>`, so two shared
+#: words of an eleven-word description matched at 0.2.
+#:
+#: One floor, one test (`bind_score`): 380's bind and 382's case (b) both.
+BIND_MIN_SHARED = 2
+BIND_REFERENT_SPAN = 8
+BIND_SCORE_FLOOR = BIND_MIN_SHARED / BIND_REFERENT_SPAN
+#: BRIEF 384 (3): the robot's own REACTION lines are never what an event is
+#: matched against -- its last reaction to the mug would make the next mug
+#: event immediate on its own words. A reaction line is the reply of a
+#: remark run whose `social.submit` row spent an agenda item of origin
+#: `reaction` (`agenda.REACTION_ORIGIN`, the item id's first field).
+REACTION_SUBMITS_SCAN = 200
 BOUND_EVENT = "mind.inner_life.bound"
 
 #: **BRIEF 381: WHAT IS USUAL RAISES THIS TRIGGER TOO, WITH ITS REASON.** A
@@ -855,10 +904,17 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
     #: day's cap, is ARMED. The verdict rides the cursor for the health block.
     #: An armed event the gate has not spent within `SCENE_ARMED_MAX_AGE_S` is
     #: let go: it is no longer happening.
+    #:
+    #: **BRIEF 384: THE ARMING CHARGES NOTHING.** The day's count moves when
+    #: a pass runs (`scene_spent`); here the tally records what was armed, what
+    #: the cap refused, and what was DROPPED -- let go past its window, or
+    #: replaced while still live by a newer arming.
     stale = armed.get(TRIGGER_SCENE)
     if isinstance(stale, dict) and not _scene_arming_live(stale, now):
         armed.pop(TRIGGER_SCENE, None)
         seen[SCENE_VERDICT_KEY] = SCENE_EXPIRED
+        if isinstance(stale.get("ledger_id"), int):
+            seen = _tally_bump(seen, "dropped", now=now)
         changed = True
     ev = r.scene_event
     if ev is not None and ev.ledger_id > int(seen.get(SCENE_SEEN_KEY) or 0):
@@ -866,10 +922,13 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
         verdict = scene_verdict(ev, seen, now=now)
         seen[SCENE_VERDICT_KEY] = verdict
         changed = True
+        if verdict == SCENE_CAPPED:
+            seen = _tally_bump(seen, "capped", now=now)
         if verdict == SCENE_ARMED:
+            if _scene_arming_live(armed.get(TRIGGER_SCENE), now):
+                seen = _tally_bump(seen, "dropped", now=now)
             armed[TRIGGER_SCENE] = ev.arming(at=now)
-            seen[SCENE_DAY_KEY] = local_date(now, DEFAULT_TZ)
-            seen[SCENE_TODAY_KEY] = scene_today(seen, now=now) + 1
+            seen = _tally_bump(seen, "armed", now=now)
             seen[SCENE_AT_KEY] = round(float(now), 3)
     #: BRIEF 381: the seen-activity edge, after the SEV one so it replaces an
     #: SEV arming made in the same fold (see `ACTIVITY_SEEN_KEY`).
@@ -878,7 +937,10 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
         seen[ACTIVITY_SEEN_KEY] = act.ledger_id
         changed = True
         if float(now) - act.at <= ACTIVITY_FRESH_S:
+            if _scene_arming_live(armed.get(TRIGGER_SCENE), now):
+                seen = _tally_bump(seen, "dropped", now=now)
             armed[TRIGGER_SCENE] = act.arming(at=now)
+            seen = _tally_bump(seen, "armed", now=now)
 
     if r.briefing_at and str(seen.get("briefing_at") or "") < r.briefing_at:
         armed[TRIGGER_BRIEFING] = r.briefing_at
@@ -949,11 +1011,38 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
 
 
 def scene_today(seen: dict[str, Any], *, now: float) -> int:
-    """Armings already spent today (local day), from the cursor's own stamps."""
+    """Scene PASSES run today (local day), from the cursor's own stamps --
+    what the cap reads (BRIEF 384: passes, never armings)."""
     if seen.get(SCENE_DAY_KEY) != local_date(now, DEFAULT_TZ):
         return 0
     count = seen.get(SCENE_TODAY_KEY)
     return int(count) if isinstance(count, int) and not isinstance(count, bool) else 0
+
+
+def scene_spent(seen: dict[str, Any], *, now: float) -> dict[str, Any]:
+    """BRIEF 384 (2): a scene pass RAN -- the day's count moves. PURE."""
+    out = dict(seen)
+    out[SCENE_TODAY_KEY] = scene_today(seen, now=now) + 1
+    out[SCENE_DAY_KEY] = local_date(now, DEFAULT_TZ)
+    return out
+
+
+_TALLY_COUNTS = ("armed", "dropped", "capped")
+
+
+def scene_tally(seen: dict[str, Any], *, now: float) -> dict[str, int]:
+    """BRIEF 384 (2): today's armed, dropped and capped, off the cursor. PURE."""
+    got = seen.get(SCENE_TALLY_KEY)
+    if not isinstance(got, dict) or got.get("day") != local_date(now, DEFAULT_TZ):
+        return {k: 0 for k in _TALLY_COUNTS}
+    return {k: int(got.get(k) or 0) for k in _TALLY_COUNTS}
+
+
+def _tally_bump(seen: dict[str, Any], what: str, *, now: float) -> dict[str, Any]:
+    tally: dict[str, Any] = dict(scene_tally(seen, now=now))
+    tally[what] += 1
+    tally["day"] = local_date(now, DEFAULT_TZ)
+    return {**seen, SCENE_TALLY_KEY: tally}
 
 
 def scene_verdict(ev: SceneEvent, seen: dict[str, Any], *, now: float) -> str:
@@ -2206,9 +2295,14 @@ def scene_health(mind: Any) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - health never raises
         seen = {}
     now = float(mind.now()) if callable(getattr(mind, "now", None)) else time.time()
+    tally = scene_tally(seen, now=now)
     return {"novelty_floor": SCENE_NOVELTY_FLOOR, "min_gap_s": SCENE_MIN_GAP_S,
             "fresh_s": SCENE_FRESH_S, "cap_per_day": SCENE_CAP_PER_DAY,
-            "armed_today": scene_today(seen, now=now),
+            #: BRIEF 384: four separate counts; the cap reads `spent_today`.
+            "armed_today": tally["armed"],
+            "spent_today": scene_today(seen, now=now),
+            "dropped_today": tally["dropped"],
+            "capped_today": tally["capped"],
             "verdicts": {v: int((counts.get("verdicts") or {}).get(v, 0))
                          for v in SCENE_VERDICTS},
             "reactions": int(counts.get("reactions", 0) or 0),
@@ -2269,7 +2363,12 @@ class InnerLife:
             "verdicts": {v: 0 for v in SCENE_VERDICTS}, "reactions": 0, "binds": 0}
 
     async def run(self) -> dict[str, Any]:
-        """One tick: ARM, and nothing else. **TASK 202 step 2.**
+        """One tick: ARM, and -- BRIEF 384 -- take a live scene arming. **TASK 202 step 2.**
+
+        BRIEF 384 amends the paragraphs below for ONE trigger: a scene arming
+        is about something that is happening now, the gate's mull never
+        afforded one (see the comment at the take), so this tick spends it.
+        Every other trigger is still the gate's alone.
 
         **THE PASS DOES NOT HAPPEN HERE ANY MORE.** Until 202 this function
         was the faculty's whole decision: it chose a trigger, asked five hard
@@ -2319,8 +2418,47 @@ class InnerLife:
         #: happened, and an arming that failed to persist did not happen.
         noted = _note_arming(store, readings, before, cursor, now=now)
         self._scene_tick(readings, before, cursor, now=now)
-        return {"armed": sorted(k for k, v in (cursor.get("armed") or {}).items() if v),
-                "changed": changed, "armed_row": noted}
+        out: dict[str, Any] = {"changed": changed, "armed_row": noted}
+        #: **BRIEF 384 (1): AN ARMING IS SPENT, BY THIS TICK.** The read of
+        #: 2026-11-07 03:45-04:06Z: eight armings, and the only spender was
+        #: the social gate's mull, which is asked only at an OPENING (five in
+        #: the span, four with a live arming) and priced one armed event at
+        #: `drives.VALUE_PER_EVENT` 8.0 against the mull's 11.0 with the need
+        #: at zero (he had just arrived; the arrival pass discharged it) -- so
+        #: none was ever afforded and each was let go at 180 s. A scene event
+        #: is "just happened"; it is thought about now or not at all, so the
+        #: tick takes it: behind a conversation that ended and an arrival
+        #: (`choose_trigger`'s order, which leaves those to the gate), behind
+        #: his turn (`SCENE_HIS_TURN_HOLD_S`) and sleep, ahead of expectation,
+        #: the briefing and the quiet pass.
+        trigger = self._scene_due(readings, cursor, now=now)
+        if trigger is not None:
+            cursor = _disarm(store, cursor, trigger)
+            #: THE PLAIN BUDGET: the job's wall cap is `PASS_TIMEOUT_S + 30`,
+            #: and a research pass's 300 s would be cancelled mid-pass.
+            out["scene_pass"] = await self._pass(trigger, now=now, research=False,
+                                                 readings=readings)
+        out["armed"] = sorted(k for k, v in (cursor.get("armed") or {}).items() if v)
+        return out
+
+    def _scene_due(self, readings: Readings, cursor: dict[str, Any], *,
+                   now: float) -> Trigger | None:
+        """BRIEF 384 (1): the scene trigger, when this tick is to take it."""
+        if getattr(self.mind, "engine", None) is None:
+            return None
+        trigger = choose_trigger(readings, cursor, now=now)
+        if trigger is None or trigger.kind != TRIGGER_SCENE:
+            return None
+        since = since_his_turn_s(self.store, now=now)
+        if since is not None and since < SCENE_HIS_TURN_HOLD_S:
+            return None
+        door = getattr(self.mind, "asleep", None)
+        try:
+            if door is not None and bool(door()):
+                return None
+        except Exception:  # noqa: BLE001 - a bad read is not a dead tick
+            log.warning("inner_life: the asleep read raised", exc_info=True)
+        return trigger
 
     def _scene_tick(self, readings: Readings, before: dict[str, Any],
                     after: dict[str, Any], *, now: float) -> None:
@@ -2359,6 +2497,11 @@ class InnerLife:
                          readings=readings, eyes=eyes_block)
         started = time.monotonic()
         run_id, admission = await self.mind.engine.submit(turn)
+        if trigger.kind == TRIGGER_SCENE:
+            #: BRIEF 384 (2): the day's count moves HERE, when the pass is
+            #: admitted; a refused call took the arming and ran nothing, so it
+            #: is a drop. Both spenders (the tick and the mull) pass this line.
+            _scene_account(self.store, spent=run_id is not None, now=now)
         if run_id is None:
             value = getattr(admission, "value", str(admission))
             log.info("inner_life: %s", value)
@@ -3030,10 +3173,14 @@ def _note_scene_arming(store: Any, before: dict[str, Any], after: dict[str, Any]
         return False
     if isinstance(old, dict) and old.get("ledger_id") == new.get("ledger_id"):
         return False
-    today = scene_today(dict(after.get("seen") or {}), now=now)
+    seen = dict(after.get("seen") or {})
+    today = scene_today(seen, now=now)
+    row = scene_arming(new, now=now, today=today)
+    #: BRIEF 384: `today` is the day's PASSES (what the cap reads); the
+    #: armings made today ride beside it.
+    row["armed_today"] = scene_tally(seen, now=now)["armed"]
     try:
-        append_ledger(store, LEDGER_SOURCE, scene_arming(new, now=now, today=today),
-                      writer=WRITER)
+        append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
     except Exception:  # noqa: BLE001 - accounting never costs the arming
         log.warning("inner_life: the scene arming row was not written", exc_info=True)
     return True
@@ -3055,7 +3202,7 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
     from mind import topics
 
     referent = event_referent(ev.text, ev.actor)
-    if len(referent) < topics.MIN_SHARED:
+    if len(referent) < BIND_MIN_SHARED:
         return []
     note = {"text": ev.text[:240], "ledger_id": ev.ledger_id, "sev_id": ev.id,
             "at": iso(now)}
@@ -3078,7 +3225,7 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
         said = " ".join([str(row.get(intentions_engine.SENTENCE_FIELD) or ""),
                          *[str(x) for x in trig.get("verbs") or ()],
                          *[str(x) for x in trig.get("classes") or ()]])
-        if topics.score(referent, said) <= BIND_SCORE_FLOOR or not noted(row):
+        if bind_score(referent, said) <= 0.0 or not noted(row):
             continue
         changed = True
         bound.append(("intention", str(row.get("id") or "")))
@@ -3086,7 +3233,7 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
         intentions_engine.save(store, state)
     for key, row in topics.live(store, now):
         question = str(row.get("question") or row.get("text") or "")
-        if topics.score(referent, question) <= BIND_SCORE_FLOOR:
+        if bind_score(referent, question) <= 0.0:
             continue
         payload = dict(_state(store, key) or row)
         if not noted(payload):
@@ -3112,6 +3259,42 @@ def event_referent(text: Any, actor: Any = "") -> set[str]:
     return topics.words(text) - topics.words(actor)
 
 
+def bind_score(referent: set[str], said: Any) -> float:
+    """BRIEF 384 (3): THE one match test -- `topics.score` when the two share
+    at least `BIND_MIN_SHARED` content words AND it reaches `BIND_SCORE_FLOOR`,
+    else 0.0. 380's bind and 382's case (b) both ask this. PURE."""
+    from mind import topics
+
+    theirs = topics.words(said)
+    if len(referent & theirs) < BIND_MIN_SHARED:
+        return 0.0
+    score = topics.score(referent, theirs)
+    return score if score >= BIND_SCORE_FLOOR else 0.0
+
+
+def reaction_runs(store: Any) -> set[str]:
+    """BRIEF 384 (3): the run ids of the robot's spoken REACTIONS -- remark
+    runs whose `social.submit` row spent a `reaction` agenda item. The newest
+    `REACTION_SUBMITS_SCAN` submits, on the `(source, event, id)` index.
+    Never raises; an unreadable ledger excludes nothing."""
+    from mind.agenda import REACTION_ORIGIN
+
+    from ..social import rows as social_rows
+
+    try:
+        found = store._conn.execute(
+            "SELECT json_extract(json, '$.run_id'), json_extract(json, '$.agenda_id') "
+            "FROM ledger WHERE source = ? AND json_extract(json, '$.event') = ? "
+            "ORDER BY id DESC LIMIT ?",
+            (social_rows.SOURCE, social_rows.SUBMIT, REACTION_SUBMITS_SCAN),
+        ).fetchall()
+    except Exception:  # noqa: BLE001 - a reading never costs the pass
+        log.warning("inner_life: the reaction submits could not be read", exc_info=True)
+        return set()
+    return {str(run) for run, ident in found
+            if run and str(ident or "").split(":", 1)[0] == REACTION_ORIGIN}
+
+
 def conversation_match(store: Any, text: str, *, actor: str = "", now: float,
                        session_id: str = "reachy") -> dict[str, Any] | None:
     """BRIEF 382 (b): the turn of the last hour the event is ABOUT, or None.
@@ -3120,15 +3303,17 @@ def conversation_match(store: Any, text: str, *, actor: str = "", now: float,
     impulses) and the robot's (`assistant`) on the robot's own session, the
     newest `IMMEDIATE_TURNS_SCAN`, those inside `IMMEDIATE_CONVERSATION_S`
     -- whether or not the conversation flag is open. THE MATCH IS THE BIND'S:
-    the event's referent against the turn's text by `topics.score`, above
-    `BIND_SCORE_FLOOR`. The best score wins, the newest on a tie. Never raises.
+    the event's referent against the turn's text by `bind_score` (BRIEF 384:
+    two content words and `BIND_SCORE_FLOOR`), the robot's own reaction lines
+    excluded (`reaction_runs`). The best score wins, the newest on a tie.
+    Never raises.
     """
     from mind import topics
 
     from ..row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
 
     referent = event_referent(text, actor)
-    if len(referent) < topics.MIN_SHARED:
+    if len(referent) < BIND_MIN_SHARED:
         return None
     try:
         found = store.query("turns", where={"session_id": session_id},
@@ -3136,6 +3321,9 @@ def conversation_match(store: Any, text: str, *, actor: str = "", now: float,
     except Exception:  # noqa: BLE001 - a reading never costs the pass
         log.warning("inner_life: the hour's turns could not be read", exc_info=True)
         return None
+    #: BRIEF 384 (3): read once, and only when the robot has spoken in the scan.
+    own = (reaction_runs(store)
+           if any(r.get("role") == "assistant" for r in found) else set())
     best: dict[str, Any] | None = None
     for row in found:
         at = _epoch(str(row.get("ts") or ""))
@@ -3145,12 +3333,14 @@ def conversation_match(store: Any, text: str, *, actor: str = "", now: float,
         if role == TURN_ROLE_HIS and row.get("source") in HIS_TURN_SOURCES:
             who = "his"
         elif role == "assistant":
+            if str(row.get("run_id") or "") in own:
+                continue
             who = "the robot's"
         else:
             continue
         said = str(row.get("text") or "")
-        score = topics.score(referent, said)
-        if score <= BIND_SCORE_FLOOR or (best is not None and score <= best["score"]):
+        score = bind_score(referent, said)
+        if score <= 0.0 or (best is not None and score <= best["score"]):
             continue
         shared = sorted(referent & topics.words(said))
         best = {"score": round(score, 4), "turn_id": row.get("id"), "who": who,
@@ -3254,6 +3444,50 @@ def note_thought(store: Any, gist: str, *, trigger: str, now: float) -> dict[str
     return payload
 
 
+def _scene_account(store: Any, *, spent: bool, now: float) -> None:
+    """BRIEF 384 (2): a scene pass was admitted (`spent`) or refused (a drop),
+    onto the cursor. Read-modify-write on the loop thread. Never raises."""
+    try:
+        cursor = read_state(store, STATE) or {}
+        seen = dict(cursor.get("seen") or {})
+        seen = (scene_spent(seen, now=now) if spent
+                else _tally_bump(seen, "dropped", now=now))
+        write_state(store, STATE, {**cursor, "seen": seen}, writer=WRITER)
+    except Exception:  # noqa: BLE001 - accounting never costs the pass
+        log.warning("inner_life: the scene count was not written", exc_info=True)
+
+
+def reset_scene_spent_once(store: Any, *, now: float) -> dict[str, Any] | None:
+    """BRIEF 384: zero the day's spent count ONCE, with one row. Never raises.
+
+    The marker (`SCENE_RESET_KEY`) is written in the SAME state write as the
+    zero, so a second start finds it and does nothing; a store with no cursor
+    has nothing to reset and writes nothing. Returns the row, or None.
+    """
+    try:
+        cursor = read_state(store, STATE)
+        if not cursor:
+            return None
+        seen = dict(cursor.get("seen") or {})
+        if seen.get(SCENE_RESET_KEY) == SCENE_RESET_BRIEF:
+            return None
+        was = seen.get(SCENE_TODAY_KEY)
+        day = seen.get(SCENE_DAY_KEY)
+        seen[SCENE_TODAY_KEY] = 0
+        seen[SCENE_RESET_KEY] = SCENE_RESET_BRIEF
+        if not write_state(store, STATE, {**cursor, "seen": seen}, writer=WRITER):
+            return None
+        row = {"event": SCENE_RESET_EVENT, "at": now, "brief": SCENE_RESET_BRIEF,
+               "was": was, "day": day, "now": 0,
+               "why": "the day's count was charged by armings; it counts passes now"}
+        append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
+    except Exception:  # noqa: BLE001 - a reset never costs the start
+        log.warning("inner_life: the one-time scene reset failed", exc_info=True)
+        return None
+    log.info("inner_life: scene count reset once (brief 384), was %s on %s", was, day)
+    return row
+
+
 # ------------------------------------------------------------ registration
 
 
@@ -3265,6 +3499,8 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
         return []
     faculty = InnerLife(mind)
     mind.inner_life = faculty
+    #: BRIEF 384: once, at this landing's first start (see `SCENE_RESET_KEY`).
+    reset_scene_spent_once(mind.store, now=float(mind.now()))
     spec = JobSpec(
         name=JOB, every_s=POLL_S, handler=JOB, misfire="skip",
         #: The pass's own deadline plus the submit and the writes. A cap below
@@ -3312,6 +3548,13 @@ __all__ = [
     "BOUND_EVENT",
     "SCENE_CAP_PER_DAY",
     "BIND_SCORE_FLOOR",
+    "BIND_MIN_SHARED",
+    "BIND_REFERENT_SPAN",
+    "bind_score",
+    "reaction_runs",
+    "reset_scene_spent_once",
+    "scene_spent",
+    "scene_tally",
     "IMMEDIATE_BAND",
     "IMMEDIATE_CONVERSATION",
     "IMMEDIATE_CONVERSATION_S",

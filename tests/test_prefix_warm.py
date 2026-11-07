@@ -566,7 +566,8 @@ async def test_a_withdrawal_moves_the_prefix_too():
 #: tokens): `13688 -> 14400, 678 filler words`, `14527 -> 16000, 1439` and
 #: `16785 -> 17600, 781`. All three land on the FIRST boundary above the base,
 #: so all three read `skipped 0` -- and they read the same under this file's
-#: 28-token stub header (26 before brief 383), which is why the stub can stand in for the box here.
+#: 26-token stub header (28 under 383, 26 before it and since 384), which is
+#: why the stub can stand in for the box here.
 LIVE_BASES = ((13688, 14400), (14527, 16000), (16785, 17600))
 
 #: The base the withdrawal test above lands on once task 104's `+276` has
@@ -641,8 +642,8 @@ def test_a_skipped_boundary_is_loud_and_says_what_to_trim(caplog):
 
     The trim is `base + ALIGN_HEAD + 1 - boundary`, which is the exact cut
     that puts the base at the largest value still sealing at `boundary`:
-    7,727 - head (28 stub words since brief 383) = 7,699, and
-    `sealed_total(7699, 8)` is 7,728.
+    7,727 - head (26 stub words since brief 384) = 7,701, and
+    `sealed_total(7701, 8)` is 7,728.
     """
     base, block, _ = FAILING_SHAPE
     with caplog.at_level(logging.INFO, logger="brain.context.align"):
@@ -691,10 +692,11 @@ def test_a_base_already_on_a_boundary_says_its_slack_is_zero(caplog):
     assert [m for lvl, m in alignment_lines(caplog) if lvl >= logging.WARNING] == []
 
     # the padded branch reports the real thing: how far the base may grow
-    # before the seal moves up. 14400 - 13688 - head - 1 (28 stub words
-    # since brief 383 made the forward-pointing header the only one).
+    # before the seal moves up. 14400 - 13688 - head - 1 (26 stub words
+    # since brief 384 gave the header planning's sentence).
     padded = align_at(13688, 1600)
-    assert padded.slack == 14400 - 13688 - STUB_ALIGN_HEAD_TOKENS - 1 == 683
+    assert STUB_ALIGN_HEAD_TOKENS == 26
+    assert padded.slack == 14400 - 13688 - STUB_ALIGN_HEAD_TOKENS - 1 == 685
 
 
 def test_a_caller_that_asked_for_a_floor_is_not_reported_as_a_skipped_boundary(caplog):

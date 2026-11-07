@@ -270,7 +270,8 @@ def test_the_filler_header_says_the_conversation_continues(store):
     assert "the newest words" in after and "the newest reply" in after, (
         "precondition: the unsealed turns sit after the padding")
     head = after[:after.index(")") + 1].lower()
-    assert "conversation continues" in head, head
+    #: BRIEF 384: planning's sentence -- the newest lines follow
+    assert "the newest lines follow" in head, head
     for at in [i for i in range(len(system)) if system.startswith(header, i)]:
         filler_head = system[at:system.index(")", at) + 1].lower()
         assert "ignore" not in filler_head, ("no filler header says ignore it", filler_head)

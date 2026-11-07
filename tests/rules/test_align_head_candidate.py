@@ -11,6 +11,8 @@ switch: the forward-pointing header is the only one.
 
 **Its token length must not move**, and that is not a style point: the header
 sits inside every filler run, so its length is what the filler makes up for.
+Brief 384 (planning's addition) replaced the sentence with planning's own,
+verbatim, in the unchanged frame: 33 tokens, the nearest to 34 that fits.
 """
 
 from __future__ import annotations
@@ -49,10 +51,16 @@ def _count(path: str, text: str) -> int:
 
 
 #: The header retired by brief 383, kept HERE ONLY as the yardstick for the
-#: token-length argument: the replacement must cost what it cost.
+#: token-length argument: 34 under every declared tokenizer.
 RETIRED_HEAD = ("\n\n## Block alignment filler\n\n(Padding only, so the stable prefix above "
                 "ends on a whole attention block. It carries no instruction and no content; "
                 "ignore it.)\n")
+RETIRED_TOKENS = 34
+#: BRIEF 384: planning's sentence, verbatim, in the unchanged frame. 34 does
+#: not fit it; 33 is the nearest, one filler word more and never a boundary.
+HEAD_TOKENS = 33
+PLANNING_SENTENCE = ("The lines above are the conversation so far, both sides, in "
+                     "order; the sealed part ends here and the newest lines follow.")
 
 
 @pytest.mark.parametrize("repo", TOKENIZERS, ids=lambda r: r.split("/")[-1])
@@ -71,17 +79,19 @@ def test_the_header_holds_its_token_length(repo):
     path = str(resolved)
     old = _count(path, RETIRED_HEAD)
     new = _count(path, align.ALIGN_HEAD)
-    assert new == old, (
-        f"the header is {new} tokens against the retired one's {old}; it sits "
-        f"inside every filler run and its length is what the filler makes up for")
+    assert old == RETIRED_TOKENS
+    assert new == HEAD_TOKENS, (
+        f"the header is {new} tokens, not {HEAD_TOKENS}; it sits inside every "
+        f"filler run and its length is what the filler makes up for")
 
 
-def test_the_header_says_the_conversation_continues():
-    """BRIEF 383 (2): the header states that the padding carries nothing and
-    that the conversation continues below it."""
+def test_the_header_is_planning_s_sentence_in_its_frame():
+    """BRIEF 384: the header says what is above (both sides, in order), that
+    the sealed part ends there, and that the newest lines follow."""
+    assert align.ALIGN_HEAD == (
+        f"\n\n## Block alignment filler\n\n({PLANNING_SENTENCE})\n")
     text = align.ALIGN_HEAD.lower()
-    assert "carries no content" in text
-    assert "conversation continues" in text, "and it does not end here"
+    assert "both sides" in text and "newest lines follow" in text
 
 
 def test_it_does_not_end_by_telling_the_model_to_ignore_something():
@@ -90,8 +100,8 @@ def test_it_does_not_end_by_telling_the_model_to_ignore_something():
     assert "ignore" not in align.ALIGN_HEAD.lower()
     assert "ignore" not in align.align_filler(5).lower()
     #: and the last clause points FORWARD
-    tail = align.ALIGN_HEAD.strip().rstrip(".)").split(".")[-1].lower()
-    assert "continues" in tail
+    tail = align.ALIGN_HEAD.strip().rstrip(".)").split(";")[-1].lower()
+    assert tail.endswith("follow")
 
 
 def test_the_switch_is_retired_not_defaulted(monkeypatch):
