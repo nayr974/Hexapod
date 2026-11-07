@@ -618,6 +618,8 @@ class Counters:
     #: already open or opening, or a voice turn was admitted inside the
     #: grace. `/health.mind.presence_wakes.greet_skipped_in_conversation`.
     presence_greet_skipped_in_conversation: int = 0
+    #: BRIEF 392: room events stamped on `mind.people` as a sighting.
+    presence_sightings: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return dict(self.__dict__)
@@ -1524,6 +1526,10 @@ class MindLoop:
                 await asyncio.to_thread(
                     presence.record, self.store, wake, now=now, spoke=False, why=why
                 )
+                #: BRIEF 392 (2): an enter or a leave of a named person is a
+                #: sighting, stamped on `mind.people` as it is consumed.
+                if await asyncio.to_thread(presence.note_sighting, self.store, wake):
+                    self.counters.presence_sightings += 1
                 last, consumed = wake.row_id, consumed + 1
                 continue
             age = now - wake.at
@@ -1663,6 +1669,15 @@ class MindLoop:
 
     # -------------------------------------------------------------- health
 
+    def _rituals_health(self) -> dict[str, Any]:
+        """BRIEF 392 (4): `rituals.raise_health`, or the reason it is absent."""
+        try:
+            from mind import rituals as mind_rituals
+
+            return mind_rituals.raise_health(self.store)
+        except Exception as exc:  # noqa: BLE001 - a surface never costs /health
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
     def health(self) -> dict[str, Any]:
         now = self.now()
         appraisal = read_state(self.store, "mind.appraisal") or {}
@@ -1729,6 +1744,8 @@ class MindLoop:
                 #: BRIEF 357: arrivals consumed unspoken into a conversation.
                 "greet_skipped_in_conversation":
                     self.counters.presence_greet_skipped_in_conversation,
+                #: BRIEF 392: enters and leaves stamped as `last_seen`.
+                "sightings": self.counters.presence_sightings,
             },
             # Task 14 Part D: the yield valve, set by the voice gateway's two
             # signals and read by the scheduler at every ambient job's fire.
@@ -1811,6 +1828,9 @@ class MindLoop:
             #: now, with its state, step and next-eligible time. NESTED: no
             #: `HEALTH_WRITES` entry.
             "agenda": self._agenda_health(),
+            #: BRIEF 392 (4): ritual raises, and the ones refused because the
+            #: ritual's condition no longer held. NESTED: no `HEALTH_WRITES`.
+            "rituals": self._rituals_health(),
             #: BRIEF 370 (4): the open enrichment goal (kind, steps done of
             #: planned, age) and the counts of created, advanced, completed,
             #: set aside and refused plans. A NESTED key: no `HEALTH_WRITES`.

@@ -224,7 +224,6 @@ def render_prelude(
             f" (the robot's day, which runs 04:00 to 04:00)."]
     if session_id:
         head.append(f"This session is `{session_id}`; it opened at that boundary.")
-    head += ["", UNTRUSTED_GUARD]
     #: **281: THE NAMES SIT IN THE HEAD, ABOVE THE MEMORY FILES AND INSIDE
     #: THE SEAL.** Above them because the head is "the part that is true
     #: whether or not any memory file exists" and this is such a part: it is
@@ -246,6 +245,13 @@ def render_prelude(
     if people_block:
         head += ["", people_block]
     text = "\n".join(head)
+    #: BRIEF 392 (3): NO PROMISE OF NOTES THAT ARE NOT THERE. The guard says
+    #: "the fenced sections below are ... memory notes, written by the nightly
+    #: jobs", and it was emitted whether or not one followed -- on 11-07 with 0
+    #: files, and the model cited "my daily notes" it did not have. It is
+    #: written now immediately before the FIRST note and only then; its cost is
+    #: charged to the budget it introduces.
+    guard = "\n\n" + UNTRUSTED_GUARD
     spent = count_tokens(text)
     sources: list[PreludeSource] = []
     if memory_root is not None:
@@ -270,11 +276,15 @@ def render_prelude(
                 # does; a cap that only counts the body is a cap that is missed
                 # by the wrapper on every file.
                 overhead = count_tokens(f"\n\n### {title}\n{FENCE}\n\n{FENCE}")
+                if not sources:
+                    overhead += count_tokens(guard)
                 body, truncated = _clip(body, min(file_budget, remaining) - overhead,
                                         count_tokens)
                 if not body:
                     continue
                 section = f"\n\n### {title}\n{FENCE}\n{body}\n{FENCE}"
+                if not sources:
+                    section = guard + section
                 text += section
                 spent += count_tokens(section)
                 sources.append(PreludeSource(day=day, slug=slug, path=path,
@@ -296,7 +306,12 @@ def default_memory_root(store_path: str | pathlib.Path | None) -> pathlib.Path |
     """
     if store_path is None:
         return None
-    return pathlib.Path(store_path).expanduser().parent / "memory"
+    #: BRIEF 392: ONE RULE, owned beside the note's writer (`mind.daynotes`),
+    #: so the dir the nightly writes and the dir this reads cannot drift. The
+    #: override is passed in by the caller (`BRAIN_MEMORY_DIR`), not re-read.
+    from mind.daynotes import MEMORY_DIRNAME
+
+    return pathlib.Path(store_path).expanduser().parent / MEMORY_DIRNAME
 
 
 def prelude_for_store(store: Any, memory_root: str | pathlib.Path | None = None,

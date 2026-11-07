@@ -915,6 +915,44 @@ def record(
     return append_ledger(store, SOURCE, row, writer=WRITER)
 
 
+#: BRIEF 392 (2): the two room events that are a SIGHTING of a named person.
+#: The arrival wake row is not one of them: it rides beside its own
+#: `person.enter`, and counting both would stamp one sighting twice.
+SIGHTING_EVENTS = (PERSON_ENTER, PERSON_LEAVE)
+
+
+def note_sighting(store: Any, wake: Wake) -> str | None:
+    """Stamp `mind.people.<name>.last_seen` from a consumed room event. Never raises.
+
+    BRIEF 392: the record the robot cites when asked "when did you last see
+    me" is written HERE, as the enter happens, and not by the nightly pass from
+    a column perception overwrites. The name is the row's `identity`, or --
+    when a re-key leaves it null (`retired_from`) -- the roster key resolved
+    through `people.record_key_for`, which is the `entities` table and never
+    the key's own suffix. Returns the record key stamped, or None.
+    """
+    payload = wake.payload or {}
+    if str(payload.get("event") or "") not in SIGHTING_EVENTS:
+        return None
+    try:
+        from mind import people as mind_people
+
+        name = payload.get("identity")
+        if not name:
+            name = mind_people.record_key_for(store, payload.get("key"))
+        if not name:
+            return None
+        at = epoch(payload.get("at")) or float(wake.at or 0.0)
+        if not at:
+            return None
+        record = mind_people.note_seen(store, name, at=at)
+        return str(record.get("name") or name) if record else None
+    except Exception:  # noqa: BLE001 - a sighting never costs the cursor
+        log.warning("presence: the sighting on row %s could not be recorded",
+                    wake.row_id, exc_info=True)
+        return None
+
+
 def cursor(store: Any) -> dict[str, Any]:
     return read_state(store, CURSOR_STATE) or {}
 

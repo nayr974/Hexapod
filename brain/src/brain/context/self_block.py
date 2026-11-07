@@ -101,6 +101,7 @@ from .blocks import (
     DEFAULT_TZ,
     INTEGRATION_LINES,
     INTEGRATION_PREFIX,
+    ROOM_FRESH_S,
     SOMA_FRESH_S,
     _text,
     as_epoch,
@@ -667,6 +668,75 @@ def _briefing(ctx: Ctx) -> str:
     return f"Briefing: no news today: {reason}." if reason else "Briefing: no news today."
 
 
+#: BRIEF 392 (2): THE RECORD THE ROBOT CITES. `mind.people.<name>` is stamped
+#: from `person.enter`/`person.leave` as they happen (`mind.people.note_seen`),
+#: and this line renders it for each known person in the room, so "when did
+#: you last see me" is READ and not invented (11-07: "last Saturday ... my
+#: daily notes", with nothing in the context naming a date). For a person in
+#: the room the useful sighting is the one BEFORE this visit. A person with no
+#: live sighting gets no line: a nightly date is not a time and is not claimed.
+PEOPLE_KEY = "mind.people"
+ROOM_KEY = "room_now"
+LAST_SEEN_PEOPLE = 3
+
+
+def _day_word(ts: float, now: float, tz: str) -> str:
+    zone = ZoneInfo(tz)
+    then = _dt.datetime.fromtimestamp(ts, zone)
+    days = (_dt.datetime.fromtimestamp(now, zone).date() - then.date()).days
+    if days <= 0:
+        return "today"
+    if days == 1:
+        return "yesterday"
+    if days < 7:
+        return then.strftime("%A")
+    return then.strftime("%B ") + str(then.day)
+
+
+def _present_names(ctx: Ctx) -> list[str]:
+    """Named people on a FRESH room row's roster, as written (`Ryan`)."""
+    room = ctx.row(ROOM_KEY)
+    stamp = as_epoch((room or {}).get("ts"))
+    if room is None or not stamp or ctx.now - stamp > ROOM_FRESH_S:
+        return []
+    names: list[str] = []
+    for entry in room.get("roster") or ():
+        if not isinstance(entry, Mapping):
+            continue
+        name = _text(entry.get("identity"))
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def _last_seen(ctx: Ctx) -> str:
+    people = (ctx.row(PEOPLE_KEY) or {}).get("people")
+    if not isinstance(people, Mapping):
+        return ""
+    from mind.common import slug
+
+    parts: list[str] = []
+    for name in _present_names(ctx)[:LAST_SEEN_PEOPLE]:
+        record = people.get(slug(name))
+        if not isinstance(record, Mapping):
+            continue
+        before = as_epoch(record.get("before_visit_ts"))
+        since = as_epoch(record.get("visit_since_ts"))
+        if not before or not since:
+            continue
+        zone = ZoneInfo(ctx.tz)
+        at = _dt.datetime.fromtimestamp(before, zone).strftime("%H:%M")
+        back = _dt.datetime.fromtimestamp(since, zone).strftime("%H:%M")
+        hours = max(0, int(round((since - before) / 3600.0)))
+        parts.append(f"you last saw {name} {_day_word(before, ctx.now, ctx.tz)} {at}, "
+                     f"before this visit (back {back}, {hours} "
+                     f"hour{'s' if hours != 1 else ''} away)")
+    if not parts:
+        return ""
+    text = "; ".join(parts)
+    return "Seen: " + text[0].upper() + text[1:] + "."
+
+
 #: The order is §6's, top to bottom, and it is a priority order: the budget in
 #: `blocks.render_self` drops whole lines from the end
 #: (`docs/rules/brain-core.md` section 8's port note, D13).
@@ -695,6 +765,8 @@ LINES: tuple[LineSpec, ...] = (
     #: tracking for someone else -- which is §6's ordering, not a new one.
     LineSpec("goal", "§6 line 11", (GOALS_KEY,), _goal),
     LineSpec("intent", "§6 line 13", (DURABLE_INTENT_KEY,), _intent),
+    #: BRIEF 392: above the briefing, so the budget drops the news first.
+    LineSpec("last_seen", "brief 392", (PEOPLE_KEY, ROOM_KEY), _last_seen),
     LineSpec("briefing", "task 170 step 2", (BRIEFING_KEY,), _briefing),
 )
 

@@ -59,6 +59,8 @@ from .common import (
     clamp,
     epoch,
     half_life_scale,
+    local_date,
+    local_dt,
     read_state,
     slug,
     truncate,
@@ -220,6 +222,154 @@ def load_archive(store: StoreLike) -> dict[str, Any]:
 
 def save_archive(store: StoreLike, archive: Mapping[str, Any]) -> bool:
     return write_state(store, ARCHIVE_STATE, archive, writer=WRITER)
+
+
+# ------------------------------------------------------- live sightings (392)
+
+#: BRIEF 392 (2): THE RECORD EXISTS. `last_seen` was a DATE written only by the
+#: nightly pass, from `entities.last_seen` falling on the target day -- a column
+#: perception overwrites on every sighting, so a person seen after local
+#: midnight and before the 00:45 pass was "not seen" on the day before (11-06:
+#: `seen: []`, Ryan seen every day). It is now written from `person.enter` and
+#: `person.leave` AS THEY HAPPEN, in the robot's zone, and the nightly only ever
+#: moves it forward.
+#:
+#: `last_seen` stays the local `YYYY-MM-DD` it always was (every reader of the
+#: record compares dates); beside it:
+#:   * `last_seen_at` -- the local ISO minute, `2026-11-07T08:08-08:00`;
+#:   * `last_seen_ts` -- the same instant as epoch seconds;
+#:   * `visit_since_ts` -- when the current visit began (a sighting after a gap
+#:     of at least `VISIT_BREAK_S`);
+#:   * `before_visit_ts` -- the last sighting BEFORE that visit, which is what
+#:     "when did you last see me" means while the person is in the room;
+#:   * `absence_h` -- the gap between the two, in hours: the welcome-back
+#:     ritual's condition, measured from `person.enter`;
+#:   * `seen_days` -- the last `SEEN_DAYS_KEPT` local days a sighting fell on,
+#:     which the nightly's "who was around" reads.
+SEEN_FIELDS = ("last_seen_at", "last_seen_ts", "visit_since_ts", "before_visit_ts",
+               "absence_h", "seen_days")
+#: A gap shorter than this is the same visit (a re-key, a turn of the head,
+#: the kitchen). Perception's own re-greet rule is 300 s; a visit is longer.
+VISIT_BREAK_S = 1800.0
+SEEN_DAYS_KEPT = 14
+
+
+def _local_minute(ts: float, tz: str) -> str:
+    return local_dt(ts, tz).isoformat(timespec="minutes")
+
+
+def note_seen(store: StoreLike, name: Any, *, at: float, tz: str = DEFAULT_TZ,
+              state: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """Stamp one sighting of `name` at `at` on its record. Returns the record.
+
+    Only an EXISTING record is stamped: enrollment is the nightly's gate
+    ("records only for keys perception knows", s7) and a sighting does not
+    bypass it. A sighting OLDER than the one already recorded changes nothing,
+    so a backlog replayed after a restart cannot move the record backwards.
+    Never raises.
+    """
+    key = slug(name)
+    if not key:
+        return None
+    try:
+        own = state is None
+        state = load(store) if own else state
+        people = dict(state.get("people") or {})
+        raw = people.get(key)
+        if not isinstance(raw, Mapping):
+            return None
+        record = dict(raw)
+        at = float(at)
+        prev = as_float(record.get("last_seen_ts"))
+        if prev and at <= prev:
+            return record
+        day = local_date(at, tz)
+        if not prev or at - prev >= VISIT_BREAK_S:
+            record["visit_since_ts"] = round(at, 3)
+            record["before_visit_ts"] = round(prev, 3) if prev else None
+            record["absence_h"] = round((at - prev) / 3600.0, 2) if prev else None
+        record["last_seen_ts"] = round(at, 3)
+        record["last_seen_at"] = _local_minute(at, tz)
+        if str(record.get("last_seen") or "") < day:
+            record["last_seen"] = day
+        days = [d for d in (record.get("seen_days") or ()) if isinstance(d, str)]
+        if day not in days:
+            days.append(day)
+        record["seen_days"] = sorted(days)[-SEEN_DAYS_KEPT:]
+        people[key] = record
+        state["people"] = people
+        if own:
+            save(store, state)
+        return record
+    except Exception:  # noqa: BLE001 - a sighting never costs the consumer
+        log.warning("people: a sighting of %s could not be recorded", key, exc_info=True)
+        return None
+
+
+def absence_hours(record: Mapping[str, Any] | None) -> float | None:
+    """The gap before the person's current visit, in hours; None if unknown.
+
+    None is NOT zero and NOT "long": a record with no live sighting yet (the
+    first enter after this landed, or a person never seen live) cannot show
+    that an absence condition holds, and a caller refuses on it.
+    """
+    if not isinstance(record, Mapping):
+        return None
+    value = record.get("absence_h")
+    if value is None:
+        return None
+    return as_float(value)
+
+
+def display_name(store: StoreLike, key: Any, *,
+                 record: Mapping[str, Any] | None = None) -> str:
+    """The person's name as perception's roster WRITES it (`Ryan`), for a sentence.
+
+    The record's own `display` is often the slug it was minted from (`ryan`);
+    the `entities` label is the spelling the household gave. Falls back to the
+    record's display, then the key. Never raises.
+    """
+    wanted = slug(key)
+    try:
+        for row in store.query("entities", where={"kind": "person"}, limit=500):
+            label = str(row.get("label") or "").strip()
+            if label and slug(label) == wanted:
+                return label
+    except Exception:  # noqa: BLE001 - a reading never costs a sentence
+        pass
+    return str((record or {}).get("display") or key or "")
+
+
+def seen_live_on(state: Mapping[str, Any], target_date: _date) -> set[str]:
+    """The records whose live `seen_days` include the target date (392)."""
+    day = target_date.isoformat()
+    out: set[str] = set()
+    for key, record in (state.get("people") or {}).items():
+        if isinstance(record, Mapping) and day in (record.get("seen_days") or ()):
+            out.add(str(key))
+    return out
+
+
+def _merge_live_seen(store: StoreLike, people: dict[str, Any]) -> None:
+    """Carry the live sightings written while the nightly ran onto its copy.
+
+    The nightly loads the state, spends minutes in model calls, and writes the
+    whole row back; a `note_seen` that landed in between would be lost and the
+    record moved backwards. So the fresh row is read just before the save and,
+    per person, the newer sighting wins.
+    """
+    fresh = (load(store).get("people") or {})
+    for key, record in people.items():
+        live = fresh.get(key)
+        if not isinstance(live, Mapping) or not isinstance(record, dict):
+            continue
+        if as_float(live.get("last_seen_ts")) >= as_float(record.get("last_seen_ts")) \
+                and live.get("last_seen_ts") is not None:
+            for name in SEEN_FIELDS:
+                if name in live:
+                    record[name] = live[name]
+        if str(live.get("last_seen") or "") > str(record.get("last_seen") or ""):
+            record["last_seen"] = live["last_seen"]
 
 
 # --------------------------------------------------------------- presence
@@ -835,7 +985,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     archive = load_archive(store)
     people = dict(state.get("people") or {})
     known = enrolled(store, state)
-    seen = seen_on(store, target_date, tz=tz)
+    seen = seen_on(store, target_date, tz=tz) | seen_live_on(state, target_date)
     events = arrival_events(store, now=now)
     taste_words = _taste_words(store)
     tombstoned = {slug(n) for n in (state.get("forgotten") or ())}
@@ -856,7 +1006,9 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
     for key, raw in list(people.items()):
         record = dict(raw)
         record.setdefault("name", key)
-        if key in seen:
+        if key in seen and str(record.get("last_seen") or "") < day:
+            #: 392: only ever FORWARD -- the live writer may already have
+            #: stamped today, and the target date is yesterday.
             record["last_seen"] = day
         familiarity_step(record, date=day, seen=key in seen)
         warmth_step(record, date=day)
@@ -891,6 +1043,7 @@ def nightly(store: StoreLike, digest: Any, target_date: _date, *,
             seeds.append(seeded)
         people[key] = record
 
+    _merge_live_seen(store, people)
     state["people"] = people
     state["version"] = STATE_VERSION
     save(store, state)

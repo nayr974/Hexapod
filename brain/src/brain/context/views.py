@@ -64,6 +64,7 @@ from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
 from .blocks import (
     INTEGRATION_PREFIX,
     ROOM_FRESH_S,
+    SELF_EXTRA_KEYS,
     SELF_LINES,
     ago,
     as_epoch,
@@ -595,6 +596,7 @@ class RenderedViews:
         renders the ones that exist.
         """
         rows = {key: self._state(key) for key, _ in SELF_LINES}
+        rows.update({key: self._state(key) for key in SELF_EXTRA_KEYS})
         try:
             found = self.store.query("state", where={"key": {"like": INTEGRATION_PREFIX + "%"}})
         except Exception:  # noqa: BLE001 - a view is never worth a failed read

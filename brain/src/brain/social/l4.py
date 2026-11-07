@@ -552,13 +552,21 @@ UNANSWERED_FRAME = (
 )
 
 
+#: BRIEF 392: the measured cause, quoted as fact and bounded to it.
+CAUSE_FRAME = (
+    "\n\nWhat is measured, and all that is: {cause} Do not say it has been "
+    "longer or shorter than that."
+)
+
+
 def _times(n: int) -> str:
     return "once" if n == 1 else ("twice" if n == 2 else f"{n} times")
 
 
 def words_frame(*, subject: str = "", origin: str = "", why: str = "",
                 note: str = "", store_key: str = "",
-                raised_today: int = 0, unanswered: int = 0) -> str:
+                raised_today: int = 0, unanswered: int = 0,
+                cause: str = "") -> str:
     """`WORDS_FRAME` with the want the remark is for, or with the empty-want clause.
 
     One function, because the frame and the want must agree about which branch
@@ -605,9 +613,14 @@ def words_frame(*, subject: str = "", origin: str = "", why: str = "",
         already = RAISED_TODAY_FRAME.format(n=_times(int(raised_today)))
         if int(unanswered) > 0:
             already += UNANSWERED_FRAME
+    #: BRIEF 392: THE CAUSE, MEASURED. A ritual's subject ("welcome back")
+    #: says nothing about how long; the line does, so the model is never left
+    #: to invent "a week". Appended only when there is one.
+    measured = CAUSE_FRAME.format(cause=" ".join(str(cause).split())) \
+        if str(cause or "").strip() else ""
     return WORDS_FRAME + WANT_FRAME.format(
         subject=quoted, origin=where,
-        why=f", and now is the moment for it ({tag})" if tag else "") + already
+        why=f", and now is the moment for it ({tag})" if tag else "") + measured + already
 
 
 def want_text(*, subject: str = "", note: str = "", store_key: str = "") -> str:
@@ -772,6 +785,8 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
                 #: off the agenda's cooling table. Counts, never words, and
                 #: never re-derived here for the reason the block above gives.
                 raised_today: int = 0, unanswered: int = 0,
+                #: BRIEF 392: a ritual's measured cause, from `rituals.claim`.
+                cause: str = "",
                 in_conversation: bool = False,
                 now: float | None = None) -> dict[str, Any]:
     """One remark, or the reason there was none. ONE Tier A call. Never raises.
@@ -802,7 +817,8 @@ async def words(engine: Any, store: Any, *, enabled: bool, rest_factor: float,
     #: untouched and only the system position differs between remarks.
     frame = words_frame(subject=subject, origin=origin, why=why,
                         note=note, store_key=store_key,
-                        raised_today=raised_today, unanswered=unanswered)
+                        raised_today=raised_today, unanswered=unanswered,
+                        cause=cause)
     #: TASK 219 step 1: computed ONCE, from the same predicate the frame branched
     #: on, and carried onto every row written after the frame exists. It is a
     #: fact about the FRAME, so it is written whatever the reply turns out to be.

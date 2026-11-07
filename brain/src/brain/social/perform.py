@@ -86,10 +86,15 @@ RITUAL_ORIGIN = "ritual"
 #: rituals would not fire" from "the gate refused".
 REFUSAL_RITUAL_UNCLAIMED = "ritual_unclaimed"
 
+#: BRIEF 392 (1): the raise whose ritual's CONDITION no longer held (a
+#: welcome-back item at a 7 h absence). Separate from `ritual_unclaimed`: that
+#: is "not now", this is "not true", and the item is marked superseded.
+REFUSAL_RITUAL_CONDITION = "ritual_condition"
+
 REFUSALS: tuple[str, ...] = ("not_chosen", "speech_off", "no_answerer", "no_rung",
                              REFUSAL_WORTH_HOLD, REFUSAL_WORTH_DROP,
                              REFUSAL_NO_MULLER, REFUSAL_MULL_FAILED,
-                             REFUSAL_RITUAL_UNCLAIMED)
+                             REFUSAL_RITUAL_UNCLAIMED, REFUSAL_RITUAL_CONDITION)
 
 
 async def perform(decision: Mapping[str, Any], *, store: Any, engine: Any = None,
@@ -395,12 +400,56 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
     #: `agenda_items` OFFERS and `claim` is the authority on whether a beat
     #: fires (the faculty's own docstring draws that line). The item is left on
     #: the agenda: not-selectable-now is not spent.
+    #:
+    #: **BRIEF 392: THE ITEM'S OWN RITUAL, AND ITS CONDITION, AT THE RAISE.** The
+    #: claim used to fire WHICHEVER beat was selectable, so on 11-07 the
+    #: welcome-back item claimed morning-greeting and the model was told "welcome
+    #: back" after a 7 h absence, and said "a week". Now the item's ritual is
+    #: the only one claimable, its condition is re-checked first (refused and the
+    #: item marked superseded when it no longer holds), and the cause line with
+    #: the measured gap rides into the frame.
     ritual = None
+    ritual_cause = ""
     if str(decision.get("origin") or "") == RITUAL_ORIGIN:
-        ritual = _claim_ritual(store, present=present, at=row_at)
+        ritual_id = _ritual_of(store, decision)
+        names = _record_names(store, present)
+        try:
+            from mind import rituals as mind_rituals
+        except Exception:  # noqa: BLE001 - an unbuilt faculty is a refusal, not a crash
+            mind_rituals = None
+        if ritual_id and mind_rituals is not None:
+            cond = mind_rituals.check_condition(store, ritual_id, present=names,
+                                                now=float(row_at))
+            if cond.get("holds") is False:
+                detail = {k: cond.get(k) for k in ("ritual_id", "reason", "person",
+                                                   "absence_h", "threshold_h")}
+                detail["agenda_id"] = str(decision.get("agenda_id") or "")
+                mind_rituals.count_raise(store, mind_rituals.REFUSED_CONDITION,
+                                         now=float(row_at), detail=detail)
+                if detail["agenda_id"]:
+                    from mind import agenda as mind_agenda
+
+                    mind_agenda.supersede_condition(store, detail["agenda_id"],
+                                                    now=float(row_at), detail=detail)
+                return {"performed": False, "reason": REFUSAL_RITUAL_CONDITION,
+                        "rung": rung, "gate_reason": str(decision.get("why") or ""),
+                        "condition": detail}
+        if not ritual_id:
+            #: An item that names no ritual this faculty has cannot be claimed
+            #: for some OTHER beat -- that substitution is the 11-07 fault.
+            return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
+                    "rung": rung, "gate_reason": str(decision.get("why") or "")}
+        ritual = _claim_ritual(store, present=present, at=row_at, ritual_id=ritual_id)
         if ritual is None:
             return {"performed": False, "reason": REFUSAL_RITUAL_UNCLAIMED,
                     "rung": rung, "gate_reason": str(decision.get("why") or "")}
+        ritual_cause = str(ritual.get("cause") or "")
+        if mind_rituals is not None:
+            mind_rituals.count_raise(store, mind_rituals.RAISED, now=float(row_at), detail={
+                "ritual_id": str(ritual.get("id") or ""),
+                "person": ritual.get("person"), "absence_h": ritual.get("absence_h"),
+                "agenda_id": str(decision.get("agenda_id") or ""),
+                "cause": ritual_cause})
     #: TASK 316: the sentence the honour needs, "" until there is one. The
     #: `finally` is what makes `rituals.honor` run on EVERY exit of this path --
     #: spoken, silent, every refusal `l4.words` reports, and an exception -- and
@@ -443,6 +492,9 @@ async def _words(decision: Mapping[str, Any], *, rung: int, who: str | None,
                               store_key=store_key, note=note,
                               #: TASK 310 step 5: counts only, read just above.
                               raised_today=raised_today, unanswered=unanswered,
+                              #: BRIEF 392: the measured cause ("Ryan has been
+                              #: away 7 hours ..."), "" for every other origin.
+                              cause=ritual_cause,
                               in_conversation=in_conversation, now=at)
         #: `delivered` IS THE RUN'S OWN OUTCOME, not the submission's: `l4.words` reports
         #: `reason=""` only when the reply was words, and `stay_silent`, `instead`,
@@ -836,8 +888,54 @@ def _stamp_goal_raise(store: Any, decision: Mapping[str, Any], *,
     return row
 
 
+def _ritual_of(store: Any, decision: Mapping[str, Any]) -> str:
+    """BRIEF 392: the ritual id the raised item is FOR, or "". Never raises.
+
+    The agenda row's own `ritual_id` (written since 392); for a row written
+    before it, the ritual whose slugged id is the item's subject -- which is
+    how `as_row` stored it, `slug(row["id"])`, inside rituals' own vocabulary.
+    """
+    try:
+        from mind.common import slug
+
+        from mind import agenda as mind_agenda
+        from mind import rituals as mind_rituals
+
+        agenda_id = str(decision.get("agenda_id") or "")
+        if agenda_id:
+            for row in mind_agenda.load(store).get("items") or ():
+                if str(row.get("id")) == agenda_id and row.get("ritual_id"):
+                    return str(row["ritual_id"])
+        subject = slug(decision.get("subject") or "")
+        for row in mind_rituals.load(store).get("rituals") or ():
+            if subject and slug(row.get("id") or "") == subject:
+                return str(row.get("id"))
+    except Exception:  # noqa: BLE001 - an unresolved item is a refusal, not a crash
+        log.warning("perform: the raised item's ritual could not be read", exc_info=True)
+    return ""
+
+
+def _record_names(store: Any, present: Sequence[str]) -> list[str]:
+    """The present roster keys as `mind.people` record keys, through the one join."""
+    names: list[str] = []
+    try:
+        from mind import people as mind_people
+    except Exception:  # noqa: BLE001
+        return names
+    for key in present or ():
+        if not isinstance(key, str) or not key:
+            continue
+        try:
+            name = mind_people.record_key_for(store, key)
+        except Exception:  # noqa: BLE001 - a reading never costs a decision
+            name = None
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def _claim_ritual(store: Any, *, present: Sequence[str],
-                  at: float) -> Mapping[str, Any] | None:
+                  at: float, ritual_id: str | None = None) -> Mapping[str, Any] | None:
     """TASK 316: claim the raised beat, or None. Never raises.
 
     **THE TWO PERSON VOCABULARIES MEET AT `people.record_key_for` AND NOWHERE
@@ -876,7 +974,7 @@ def _claim_ritual(store: Any, *, present: Sequence[str],
         if name and name not in names:
             names.append(name)
     try:
-        return rituals.claim(store, now=float(at), present=names)
+        return rituals.claim(store, now=float(at), present=names, ritual_id=ritual_id)
     except Exception:  # noqa: BLE001 - a failed claim is a refusal, not a crash
         log.warning("perform: the beat could not be claimed", exc_info=True)
         return None

@@ -678,8 +678,11 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
     empty union is the explicit "no one detected" line, not silence.
     """
     names: list[str] = []
+    labels: dict[str, str] = {}
     try:
         for row in store.query("entities", where={"kind": "person"}, limit=200):
+            if row.get("label"):
+                labels.setdefault(slug(row.get("label")), str(row.get("label")).strip())
             if on_day(row.get("last_seen"), target_date, tz=tz):
                 label = str(row.get("label") or row.get("key") or "").strip()
                 if label and label not in names:
@@ -691,6 +694,23 @@ def _corpus_present(store: StoreLike, target_date: _date, tz: str) -> dict[str, 
             text = str(name).strip()
             if text and text not in names:
                 names.append(text)
+    #: BRIEF 392: THE LIVE SIGHTINGS. `entities.last_seen` is overwritten by
+    #: every sighting, so a person seen after local midnight and before this
+    #: pass read as "not around" on the day that ended (11-06: `around: []`,
+    #: Ryan seen hundreds of times); the perception tail above is the newest
+    #: 800 rows and does not reach back a day. `mind.people`'s `seen_days` is
+    #: written from `person.enter` as it happens.
+    try:
+        from . import people as _people
+
+        state = _people.load(store)
+        for key in sorted(_people.seen_live_on(state, target_date)):
+            record = (state.get("people") or {}).get(key) or {}
+            label = labels.get(key) or str(record.get("display") or key).strip()
+            if label and slug(label) not in {slug(n) for n in names}:
+                names.append(label)
+    except Exception:  # noqa: BLE001 - a reading never costs the digest
+        pass
     return {"names": sorted(names), "detected": bool(names)}
 
 
@@ -1402,10 +1422,20 @@ def nightly_daily_digest(store: StoreLike, digest: Any, target_date: _date, *,
     payload = {"date": day, "rows": rows,
                "line": "A quiet day." if quiet else "", "quiet": quiet}
     write_state(store, DAILY_DIGEST_STATE, payload, writer=WRITER)
+    #: BRIEF 392 (3): THE DAY NOTE THE PRELUDE READS. Nothing wrote
+    #: `memory/<date>.md` since the port moved this block into the store, so
+    #: the prelude fenced 0 files while its guard said nightly notes followed.
+    from . import daynotes
+
+    note = daynotes.write_note(store, day, rows, quiet=quiet)
     ledger(store, "daily_digest", {"date": day, "quiet": quiet,
-                                   "counts": {k: len(v) for k, v in rows.items()}})
+                                   "counts": {k: len(v) for k, v in rows.items()},
+                                   "note": note.get("path"),
+                                   **({"note_error": note["error"]}
+                                      if note.get("error") else {})})
     return {"ok": True, "date": day, "quiet": quiet,
-            "counts": {k: len(v) for k, v in rows.items()}}
+            "counts": {k: len(v) for k, v in rows.items()},
+            "note": note.get("path"), "note_error": note.get("error")}
 
 
 #: Task 20 Part A.3. The outcomes that mean a reply was attempted out loud.

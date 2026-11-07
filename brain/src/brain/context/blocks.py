@@ -1123,6 +1123,13 @@ SELF_LINES: tuple[tuple[str, str], ...] = (
 )
 
 
+#: BRIEF 392: rows the Self block READS that `SELF.md` does not list whole
+#: (`mind.people` is a 20 KB card file and `room_now` is the Room view's), for
+#: the `Seen:` line. `LiveBlockSource.self_block` and `views._self_rows` add
+#: them to the read set.
+SELF_EXTRA_KEYS: tuple[str, ...] = ("mind.people", "room_now")
+
+
 def render_self(state: Mapping[str, Any], *, now: float,
                 budget: int | None = SELF_BUDGET_TOKENS,
                 count_tokens: TokenCounter = approx_tokens,

@@ -71,6 +71,7 @@ from .blocks import (
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
     SELF_BUDGET_TOKENS,
+    SELF_EXTRA_KEYS,
     SELF_LINES,
     TAIL_BUDGET_TOKENS,
     TailBlock,
@@ -727,6 +728,7 @@ class LiveBlockSource:
 
     def self_block(self, now: float) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
+        rows.update({key: self._state(key) for key in SELF_EXTRA_KEYS})
         return render_self(rows, now=now, budget=self.self_budget,
                            count_tokens=self.count_tokens,
                            soma_enabled=self.soma_enabled)

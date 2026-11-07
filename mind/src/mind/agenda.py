@@ -382,6 +382,13 @@ SUPERSEDED_TOPIC_FIELD = "superseded_topic"
 SUPERSEDED_WORK_FIELD = "superseded_work"
 #: The topic state a supersede recorded when no live topic took its text.
 SUPERSEDED_NO_TOPIC = "no_topic"
+#: BRIEF 392: a ritual item whose condition no longer held at its raise is
+#: marked `superseded: condition` and is not due for this long; then the
+#: next raise re-checks it. An hour, because a condition like an absence does
+#: not come true again inside a visit.
+SUPERSEDED_CONDITION = "condition"
+SUPERSEDED_CONDITION_FIELD = "superseded_condition"
+CONDITION_RECHECK_S = 3600.0
 
 
 @dataclass(frozen=True)
@@ -461,6 +468,12 @@ class Item:
     #: every other item. NOT IN `ident()`, for `store_key`'s reason.
     immediate: str = ""
     immediate_match: str = ""
+    #: BRIEF 392: A RITUAL'S ITEM CARRIES THE CONDITION THAT JUSTIFIED IT, and
+    #: the ritual it is for -- a FIELD and not `meta`, because `meta` is not
+    #: persisted (the note above) and the raise reads the stored row. "" and
+    #: {} on every other origin, and both absent from its row.
+    ritual_id: str = ""
+    condition: Mapping[str, Any] = field(default_factory=dict)
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -583,6 +596,10 @@ class Item:
             **({"immediate": str(self.immediate),
                 "immediate_match": str(self.immediate_match)[:IMMEDIATE_MATCH_CHARS]}
                if self.immediate else {}),
+            #: BRIEF 392: ONLY ON A RITUAL'S ITEM, so no other row changes shape.
+            **({"ritual_id": str(self.ritual_id)[:STORE_KEY_CHARS],
+                "condition": dict(self.condition or {})}
+               if self.ritual_id else {}),
         }
 
 
@@ -623,6 +640,9 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             event_text=str(row.get("event_text") or ""),
             immediate=str(row.get("immediate") or ""),
             immediate_match=str(row.get("immediate_match") or ""),
+            ritual_id=str(row.get("ritual_id") or ""),
+            condition=dict(row.get("condition") or {})
+            if isinstance(row.get("condition"), Mapping) else {},
         )
     except (TypeError, ValueError):
         return None
@@ -834,6 +854,33 @@ def supersede_raw(store: Any, state: dict[str, Any], *, now: float) -> int:
     return marked
 
 
+def supersede_condition(store: Any, ident: str, *, now: float,
+                        detail: Mapping[str, Any] | None = None) -> bool:
+    """BRIEF 392: mark one item `superseded: condition` -- KEPT, not dropped.
+
+    The raise refused it because its ritual's condition no longer held (an
+    absence of 7 h is not 48). It stays on the agenda as the record, is not
+    due for `CONDITION_RECHECK_S`, and carries what was measured. Returns
+    whether a row was marked. Never raises.
+    """
+    try:
+        state = load(store, now=now)
+        marked = False
+        for row in state.get("items") or ():
+            if str(row.get("id")) == str(ident):
+                row[SUPERSEDED_FIELD] = SUPERSEDED_CONDITION
+                row[SUPERSEDED_TS_FIELD] = round(float(now), 3)
+                row[SUPERSEDED_CONDITION_FIELD] = dict(detail or {})
+                marked = True
+        if marked:
+            save(store, state)
+        return marked
+    except Exception:  # noqa: BLE001
+        log.warning("agenda: item %s could not be marked superseded", ident,
+                    exc_info=True)
+        return False
+
+
 def save(store: Any, state: Mapping[str, Any]) -> bool:
     return write_state(store, STATE, state, writer=WRITER)
 
@@ -857,7 +904,7 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
             #: BRIEF 376: nor forgets the moment an item had asked for.
             for name in (SUPERSEDED_FIELD, SUPERSEDED_TS_FIELD,
                          SUPERSEDED_TOPIC_FIELD, SUPERSEDED_WORK_FIELD,
-                         ASKED_MOMENT_FIELD):
+                         SUPERSEDED_CONDITION_FIELD, ASKED_MOMENT_FIELD):
                 if name in existing:
                     row[name] = existing[name]
             rows[index] = row
@@ -1142,6 +1189,11 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     #: BRIEF 373: A RAW ITEM IS NEVER DUE, superseded or not, whatever its
     #: age -- only a worked `topic` item brings a curiosity up.
     if is_raw(row):
+        return DUE_SUPERSEDED
+    #: BRIEF 392: a ritual item refused on its condition rests for
+    #: `CONDITION_RECHECK_S` before it is offered again (and re-checked again).
+    if row.get(SUPERSEDED_FIELD) == SUPERSEDED_CONDITION and \
+            now - as_float(row.get(SUPERSEDED_TS_FIELD)) < CONDITION_RECHECK_S:
         return DUE_SUPERSEDED
     item = from_row(row)
     created = as_float(row.get("created_ts"))

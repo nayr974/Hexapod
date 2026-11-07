@@ -66,7 +66,7 @@ from .common import (
     write_state,
 )
 from .digest import Digest
-from .people import arrival_events, cadence_days
+from .people import absence_hours, arrival_events, cadence_days
 
 log = logging.getLogger("mind.rituals")
 
@@ -487,11 +487,25 @@ def heartbeat(state: dict[str, Any], *, present: Sequence[str], now: float,
 
 def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
                seen_before: Mapping[str, Any], cadence: Mapping[str, float | None],
-               tz: str) -> list[dict[str, Any]]:
-    """s5's fire selection. "Candidates never fire" -- only `confirmed`."""
+               tz: str, absence: Mapping[str, float | None] | None = None,
+               ritual_id: str | None = None) -> list[dict[str, Any]]:
+    """s5's fire selection. "Candidates never fire" -- only `confirmed`.
+
+    BRIEF 392: `absence` is each present person's gap before this visit, in
+    hours, measured from `person.enter` (`people.absence_hours`). When it is
+    given it is the ONLY measure of a return: the heartbeat below is stamped
+    only when a claim runs, so a person seen every day but not claimed for
+    three read as three days away. A person in the map with None (no live
+    sighting yet) cannot show an absence and no return fires for them.
+    `ritual_id` restricts the selection to the beat the raise was FOR, so an
+    item about one ritual can never claim another (11-07: the welcome-back
+    item claimed morning-greeting and was framed as a welcome back).
+    """
     out = []
     for row in state.get("rituals") or ():
         if row.get("status") != "confirmed":
+            continue
+        if ritual_id is not None and str(row.get("id") or "") != str(ritual_id):
             continue
         trigger = row.get("trigger") or {}
         want = str(trigger.get("person") or "any")
@@ -510,6 +524,12 @@ def selectable(state: Mapping[str, Any], *, person: str, now: float, today: str,
             cad = cadence.get(person)
             if cad:
                 gap_h = max(gap_h, ABSENCE_CADENCE_FRACTION * float(cad) * 24.0)
+            if absence is not None and person in absence:
+                away = absence.get(person)
+                if away is None or away < gap_h:
+                    continue
+                out.append(row)
+                continue
             last = as_float((seen_before.get(person) or {}).get("last_present_at"))
             if not last or (now - last) < gap_h * 3600.0:
                 continue
@@ -568,7 +588,9 @@ def agenda_items(store: StoreLike, *, now: float,
         else:
             target, why_no_target = people.roster_key_for(store, person, state=state)
         meta = {"ritual_id": str(row.get("id") or ""), "person_slug": person,
-                "trigger_kind": kind}
+                "trigger_kind": kind,
+                #: BRIEF 392: what must still hold when the item is raised.
+                "condition": condition_for(row)}
         if why_no_target:
             #: THE REASON RIDES IN `meta`, because an item that silently lost its
             #: person is indistinguishable from one that never had one -- which is
@@ -588,13 +610,16 @@ def agenda_items(store: StoreLike, *, now: float,
             #: window and absence gap `selectable` admits.
             best_moment=agenda.MOMENT_ANY,
             why="ritual",
+            ritual_id=str(row.get("id") or ""),
+            condition=condition_for(row),
             meta=meta,
         ))
     return out
 
 
 def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
-          tz: str = DEFAULT_TZ, force: bool = False) -> dict[str, Any] | None:
+          tz: str = DEFAULT_TZ, force: bool = False,
+          ritual_id: str | None = None) -> dict[str, Any] | None:
     """s5's claim transaction, under one write: heartbeat, reconcile, accrue,
     lifecycle, select. Returns the claimed beat, or None.
 
@@ -630,12 +655,21 @@ def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
             accrue(state, person=person, kind="return_after_absence", today=today, now=now)
     lifecycle(state, today=today, cadence=cadence, confirm=True)
 
+    #: BRIEF 392: the absence a return is measured by, from `person.enter`.
+    records = people_records(store)
+    #: Only a person whose record is LIVE-tracked (`last_seen_ts`) is measured
+    #: this way; one with no live sighting yet keeps the heartbeat, and the
+    #: raise's own `check_condition` refuses an unknown absence regardless.
+    absence = {slug(n): absence_hours(records.get(slug(n))) for n in present
+               if slug(n) and isinstance(records.get(slug(n)), Mapping)
+               and records[slug(n)].get("last_seen_ts") is not None}
     claimed = None
     if not blocked and not _recently_fired(state, now):
         for name in present:
             person = slug(name)
             rows = selectable(state, person=person, now=now, today=today,
-                              seen_before=seen_before, cadence=cadence, tz=tz)
+                              seen_before=seen_before, cadence=cadence, tz=tz,
+                              absence=absence, ritual_id=ritual_id)
             if not rows:
                 continue
             row = rows[0]
@@ -657,13 +691,210 @@ def claim(store: StoreLike, *, now: float, present: Sequence[str] = (),
             log_event(state, "claimed", id=row["id"], fire_id=fire_id, person=person, at=now)
             claimed = {"id": row["id"], "fire_id": fire_id, "person": person,
                        "title": row.get("title"), "prompt": row.get("prompt"),
-                       "say_contract": STAY_IF, "priority": row.get("priority")}
+                       "say_contract": STAY_IF, "priority": row.get("priority"),
+                       #: BRIEF 392: the measured gap and the sentence naming it.
+                       "absence_h": absence.get(person),
+                       "cause": cause_line(store, row, person=person,
+                                           record=records.get(person), now=now, tz=tz)}
             break
     save(store, state)
     if claimed:
         append_ledger(store, LEDGER_SOURCE, {"event": "claimed", **claimed, "at": now},
                       writer=WRITER)
     return claimed
+
+
+# ------------------------------------------- the condition at the raise (392)
+
+#: BRIEF 392 (1): A RITUAL HOLDS ITS CONDITION TO THE MOMENT. The reasons a
+#: raise is refused on its ritual's condition, one spelling each; `/health.mind.
+#: rituals.refused_by` counts them.
+COND_ABSENCE_SHORT = "absence_short"
+COND_ABSENCE_UNKNOWN = "absence_unknown"
+COND_NOBODY = "nobody_present"
+COND_NOT_CONFIRMED = "not_confirmed"
+#: The raise counters on `state.mind.rituals` (`/health.mind.rituals`).
+RAISES_KEY = "raises"
+RAISED = "raised"
+REFUSED_CONDITION = "refused_condition"
+
+
+def people_records(store: StoreLike) -> dict[str, Any]:
+    """`mind.people`'s records, `{}` when there are none. Never raises."""
+    try:
+        from . import people as _people
+
+        return dict(_people.load(store).get("people") or {})
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def condition_for(row: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The condition that justifies an item of this ritual, as data (392).
+
+    Rides on the agenda item's `meta.condition`, so the item says what must
+    still be true when it is raised -- for welcome-back, the absence in hours.
+    """
+    trigger = (row or {}).get("trigger") or {}
+    kind = str(trigger.get("kind") or "")
+    out: dict[str, Any] = {"kind": kind, "person": str(trigger.get("person") or "any")}
+    if kind == "return_after_absence":
+        out["min_absence_hours"] = as_float(trigger.get("min_absence_hours"), 48.0)
+        out["measured_from"] = "person.enter"
+    elif kind == "first_presence_in_window":
+        out["window"] = [trigger.get("window_start"), trigger.get("window_end")]
+    return out
+
+
+def _threshold_h(trigger: Mapping[str, Any], cadence: float | None) -> float:
+    gap_h = as_float(trigger.get("min_absence_hours"), 48.0)
+    if cadence:
+        gap_h = max(gap_h, ABSENCE_CADENCE_FRACTION * float(cadence) * 24.0)
+    return gap_h
+
+
+def check_condition(store: StoreLike, ritual_id: str, *, present: Sequence[str],
+                    now: float, tz: str = DEFAULT_TZ) -> dict[str, Any]:
+    """Does `ritual_id`'s condition hold NOW, for someone present? Never raises.
+
+    `{"holds", "reason", "ritual_id", "kind", "person", "absence_h",
+    "threshold_h"}`. `holds` is THREE-VALUED on purpose:
+
+    * False -- the condition is FALSE now (an absence of 7 h is not 48) or
+      cannot be shown (no live sighting): the raise is refused and the item
+      superseded;
+    * True -- it holds, with the measured `absence_h`;
+    * None -- not this check's question: a window, the once-a-day rule, an
+      unconfirmed beat or nobody named present are "not NOW", and they stay the
+      claim's (`ritual_unclaimed`, the item kept).
+
+    `present` is record keys (slugs). The absence is the gap before the
+    person's current visit, from `mind.people` (`person.enter`).
+    """
+    out: dict[str, Any] = {"holds": None, "reason": "", "ritual_id": str(ritual_id),
+                           "kind": "", "person": None, "absence_h": None,
+                           "threshold_h": None}
+    try:
+        state = load(store)
+        row = find(state, str(ritual_id))
+        if row is None or row.get("status") != "confirmed":
+            out["reason"] = COND_NOT_CONFIRMED
+            return out
+        trigger = row.get("trigger") or {}
+        kind = str(trigger.get("kind") or "")
+        out["kind"] = kind
+        if kind != "return_after_absence":
+            return out
+        want = str(trigger.get("person") or "any")
+        names = [slug(n) for n in present if slug(n) and want in ("any", slug(n))]
+        if not names:
+            out["reason"] = COND_NOBODY
+            return out
+        records = people_records(store)
+        events = arrival_events(store, now=now)
+        best: tuple[float, str, float] | None = None
+        for name in names:
+            away = absence_hours(records.get(name))
+            if away is None:
+                continue
+            threshold = _threshold_h(trigger, cadence_days(events.get(name, ())))
+            if best is None or away > best[0]:
+                best = (away, name, threshold)
+        if best is None:
+            out.update(holds=False, reason=COND_ABSENCE_UNKNOWN, person=names[0])
+            return out
+        away, name, threshold = best
+        out.update(person=name, absence_h=round(away, 2), threshold_h=threshold)
+        if away < threshold:
+            out.update(holds=False, reason=COND_ABSENCE_SHORT)
+            return out
+        out["holds"] = True
+        return out
+    except Exception:  # noqa: BLE001 - a failed reading refuses, it never raises
+        log.warning("rituals: the condition of %s could not be read", ritual_id,
+                    exc_info=True)
+        out.update(holds=False, reason=COND_ABSENCE_UNKNOWN)
+        return out
+
+
+def _day_word(ts: float, now: float, tz: str) -> str:
+    then, today = local_dt(ts, tz), local_dt(now, tz)
+    days = (today.date() - then.date()).days
+    if days <= 0:
+        return "today"
+    if days == 1:
+        return "yesterday"
+    if days < 7:
+        return then.strftime("%A")
+    return then.strftime("%B %-d")
+
+
+def cause_line(store: StoreLike, row: Mapping[str, Any], *, person: str,
+               record: Mapping[str, Any] | None, now: float,
+               tz: str = DEFAULT_TZ) -> str:
+    """The act's cause in words, with the REAL gap (392): "a week" cannot be read
+    off "Ryan has been away 7 hours". "" when there is nothing measured to say."""
+    try:
+        from . import people as _people
+
+        who = _people.display_name(store, person, record=record) or person
+        kind = str((row.get("trigger") or {}).get("kind") or "")
+        if kind == "return_after_absence":
+            away = absence_hours(record)
+            if away is None:
+                return ""
+            hours = int(round(away))
+            text = f"{who} has been away {hours} hour{'s' if hours != 1 else ''}"
+            before = as_float((record or {}).get("before_visit_ts"))
+            if before:
+                when = local_dt(before, tz).strftime("%H:%M")
+                text += f" (you last saw {who} {_day_word(before, now, tz)} {when})"
+            return text + "."
+        if kind == "first_presence_in_window":
+            return f"{who} is here, and you have not greeted {who} yet today."
+    except Exception:  # noqa: BLE001
+        log.warning("rituals: the cause line could not be written", exc_info=True)
+    return ""
+
+
+def count_raise(store: StoreLike, outcome: str, *, now: float,
+                detail: Mapping[str, Any] | None = None) -> None:
+    """Count one ritual raise on `state.mind.rituals.raises`. Never raises.
+
+    `outcome` is `raised` or `refused_condition`; a refusal also counts its
+    reason under `refused_by` and keeps the last one whole, so `/health` can
+    say "refused at 7.0 h of a 48 h condition" without a ledger read.
+    """
+    try:
+        state = load(store)
+        raises = dict(state.get(RAISES_KEY) or {})
+        raises[outcome] = as_int(raises.get(outcome)) + 1
+        if outcome == REFUSED_CONDITION:
+            by = dict(raises.get("refused_by") or {})
+            reason = str((detail or {}).get("reason") or "unknown")
+            by[reason] = as_int(by.get(reason)) + 1
+            raises["refused_by"] = by
+        raises[f"last_{outcome}"] = {"at": round(float(now), 3), **dict(detail or {})}
+        state[RAISES_KEY] = raises
+        save(store, state)
+        #: A refusal is its own ledger row (nothing else records it); a raise
+        #: already has the claim's `claimed` row and gets no second one.
+        if outcome == REFUSED_CONDITION:
+            append_ledger(store, LEDGER_SOURCE,
+                          {"event": outcome, "at": now, **dict(detail or {})},
+                          writer=WRITER)
+    except Exception:  # noqa: BLE001
+        log.warning("rituals: a raise could not be counted", exc_info=True)
+
+
+def raise_health(store: StoreLike) -> dict[str, Any]:
+    """`/health.mind.rituals` (392): the raise counters off the faculty's own row."""
+    raises = dict(load(store).get(RAISES_KEY) or {})
+    return {RAISED: as_int(raises.get(RAISED)),
+            REFUSED_CONDITION: as_int(raises.get(REFUSED_CONDITION)),
+            "refused_by": dict(raises.get("refused_by") or {}),
+            "last_raised": raises.get(f"last_{RAISED}"),
+            "last_refused_condition": raises.get(f"last_{REFUSED_CONDITION}")}
 
 
 def _recently_fired(state: Mapping[str, Any], now: float) -> bool:

@@ -212,10 +212,12 @@ def test_the_order_is_section_sixes_order():
     #: rendered lines above are unchanged by its arrival.
     #: BRIEF 370: `Today you finished:` right after it, for the same priority
     #: reason; it renders nothing here (no `satisfaction` on the mood row).
+    #: BRIEF 392: the `Seen:` line, after line 13 and above the briefing; it
+    #: renders nothing here (no `mind.people` or `room_now` row).
     assert [spec.section for spec in LINES] == [
         "§6 line 1", "§6 line 2", "task 355", "brief 370",
         *(f"§6 line {n}" for n in (3, 4, 5, 7, 8, 11, 13)),
-        "task 170 step 2",
+        "brief 392", "task 170 step 2",
     ]
     assert "social.last_bid" not in rows
     assert not any(line.startswith("Just now") for line in got)
@@ -233,7 +235,10 @@ def test_every_key_a_line_reads_is_in_the_read_set():
     """`LiveBlockSource.self_block` reads exactly the keys `SELF_LINES` names,
     so a line that reads a key the tuple does not name would be a line that is
     never emitted on the robot and always emitted in a test."""
-    read_set = {key for key, _ in SELF_LINES}
+    #: BRIEF 392: `SELF_EXTRA_KEYS` is read beside it by the same two readers.
+    from brain.context.blocks import SELF_EXTRA_KEYS
+
+    read_set = {key for key, _ in SELF_LINES} | set(SELF_EXTRA_KEYS)
     for spec in LINES:
         for key in spec.keys:
             assert key in read_set, f"{spec.name} reads {key}, which SELF_LINES does not name"
