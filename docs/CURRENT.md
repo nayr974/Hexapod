@@ -709,7 +709,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 382 (a reaction spoken at once) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the transcript read (ahead of everything) -> 382 (a reaction spoken at once) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -730,7 +730,21 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 382 (RUNNING, decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
+0. FIRST, HIS REPORT (2026-11-07 04:23Z): "something still seems wrong with the robots transcripts, it
+   doesn't have or doesn't understand the way the transcript is presented. It often acts like
+   it as no idea what was just said by it or to it". His paste, 2026-11-07 04:19Z: the robot
+   spoke "Honestly? To get Ryan to stop asking me the same question every week and never wait
+   for the answer." (Ryan in the THIRD PERSON); he asked "Should I do that?"; it answered "Do
+   what?" and then said its view of the evening is "a summary, not the transcript", then that
+   it has "the last ten or so lines, verbatim". A READ-ONLY read by gx10-2 of that session:
+   (1) what act or turn produced the 04:19 "Honestly?" line (its origin, cause, writer; a
+   reaction, a mind.say, a topic, or a turn) and whether it was WRITTEN INTO the turn history
+   the model sees; (2) the exact history block in the 04:19:16 and 04:19:30 prompts (how many
+   verbatim turns, how the robot's own lines are labelled, where the condensed summary sits);
+   (3) the reseal state at that time (the "reseal failed ... keeping the previous seal" line
+   and what the model actually received); (4) why its own spoken line names him in the third
+   person. The planning session briefs from it.
+0b. 382 (RUNNING, decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
    related to the last hour's conversation, open or not). (the activity ledger; `activity.novel` and `activity.returning`).
 2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
