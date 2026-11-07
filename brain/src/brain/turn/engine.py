@@ -121,6 +121,7 @@ from . import rows as turn_rows
 from . import why
 from .clock import Clock, LoopClock
 from .committed import COMMITS
+from .committed import MAX_AGE_S as COMMITS_MAX_AGE_S
 from .echo import (
     DEFAULT_HOLD_MS,
     DEFAULT_SIMILARITY,
@@ -720,6 +721,26 @@ class RunEngine:
 
     # ---------------------------------------------------------------- submit
 
+    @staticmethod
+    def _ruling_key(turn: Turn) -> float | None:
+        """BRIEF 389: the wall instant this utterance was committed, or None.
+
+        `Turn.committed_at` when the submitter set it (the driven socket);
+        else the gateway's mark for the session (`committed.COMMITS`, the
+        deployed path, where the Pi submits the transcript over `/robot`),
+        PEEKED so the admitted row's own `take` still finds it, and refused
+        past the registry's own staleness bound. Never raises.
+        """
+        if turn.committed_at is not None:
+            return float(turn.committed_at)
+        try:
+            at = COMMITS.peek(turn.session_id)
+        except Exception:  # noqa: BLE001 - an unkeyed ruling is 387's ruling
+            return None
+        if at is None or (time.time() - at) > COMMITS_MAX_AGE_S:
+            return None
+        return float(at)
+
     async def submit(self, turn: Turn) -> tuple[str | None, Admission]:
         """Admit, queue, coalesce or drop one turn. Returns (run_id, admission).
 
@@ -759,6 +780,13 @@ class RunEngine:
         #: turn comes back through here and must keep the id its gate rows
         #: already carry.
         turn.run_id = turn.run_id or new_run_id()
+        #: BRIEF 389: THE RULING'S KEY, TAKEN BEFORE THE CLASSIFIER IS ASKED.
+        #: The gate's ask is awaited, and a newer utterance may begin -- and
+        #: commit -- while it runs; the session's commit mark read AFTER the
+        #: ask could be that newer utterance's. Read, never taken: the
+        #: `turn_admitted` row's `take` is unchanged.
+        heard_at = (self._ruling_key(turn)
+                    if turn.trigger in speech_onset.VOICE_TRIGGERS else None)
         decision = await self._gate_decision(turn)
         if not decision.admit:
             # Contract 4.1 and invariant 1: the null-run ack is the only frame
@@ -789,7 +817,7 @@ class RunEngine:
                 if turn.trigger in speech_onset.VOICE_TRIGGERS:
                     try:
                         speech_onset.writer().note_overheard(
-                            session_id=turn.session_id)
+                            session_id=turn.session_id, heard_at=heard_at)
                     except Exception:  # noqa: BLE001 - a ruling never costs a drop
                         log.warning("overheard: the onset ruling was not noted",
                                     exc_info=True)

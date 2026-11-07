@@ -29,9 +29,10 @@ documents that 52 % of perception's migrations go DOWN the key ladder and that a
   not see each other are two different NAMED people's, which is the per-person
   term the brief asks for.
 
-The ledger is process memory on the `Moment` (shared by the gate and the
-answerer), pruned as it decays; a restart forgets at most a few minutes' worth.
-The RUN below is not (BRIEF 387): it is kept in `state.social.empty_bid_run`.
+The ledger lives on the `Moment` (shared by the gate and the answerer), pruned
+as it decays. The RUN below is kept in `state.social.empty_bid_run` (BRIEF 387),
+and since BRIEF 389 so is this ledger, beside the run as the row's `recent`:
+a restart that forgot it priced the next want-less act as the first.
 
 **BRIEF 374: A WANT-LESS BID NOT TAKEN UP MAKES THE NEXT ONE DEARER.** The
 evening read of 2026-11-06: 41 of 44 delivered acts want-less, 9.1 an hour with
@@ -253,7 +254,13 @@ RUN_STATE_EVENT = "social.empty_bid_run"
 #: The row's fields: the run itself, wall-clock stamps throughout, so a new
 #: process ages it by the same clock it was written in.
 RUN_STATE_FIELDS: tuple[str, ...] = ("event", "step", "last_at", "last_gap_s",
-                                     "reset_by", "reset_at", "resets")
+                                     "reset_by", "reset_at", "resets", "recent")
+#: BRIEF 389: the 367 term's own ledger, `[key, wall]` per delivered want-less
+#: act still above `PRUNE_BELOW`, kept on the run's row BESIDE the run. Until
+#: 389 it was process memory, so a restart priced the next want-less act as if
+#: none had been made: a burst the room would notice. Bounded by the prune and,
+#: for a row written by anything else, by this cap on what is taken up.
+RECENT_MAX = 64
 
 #: BRIEF 387: no want-less bid is DELIVERED in this long after boot, while the
 #: room is re-read (the scene, the roster and the run itself are all being
@@ -263,15 +270,33 @@ BOOT_HOLD_S = 60.0
 BOOT_REFUSAL = "booting"
 
 
-def run_row(run: Run) -> dict[str, Any]:
-    """`state.social.empty_bid_run`'s payload. PURE."""
+def boot_hold_left(booted_at: float | None, now: float) -> float:
+    """Seconds left of the boot hold at `now`, or 0. PURE.
+
+    BRIEF 389: ONE rule for every door a want-less act goes through -- the
+    gate's (387) and the Answerer's rung-0 and rung-1 answers to a look (389) --
+    on whichever monotonic clock the caller was handed with its `booted_at`.
+    `booted_at` None is a caller with no boot (every test double): no hold.
+    """
+    if booted_at is None:
+        return 0.0
+    return max(0.0, BOOT_HOLD_S - (float(now) - float(booted_at)))
+
+
+def run_row(run: Run, recent: Iterable[tuple[str, float]] = ()) -> dict[str, Any]:
+    """`state.social.empty_bid_run`'s payload. PURE.
+
+    BRIEF 389: `recent` is the 367 term's ledger (`term`'s first argument),
+    written beside the run so a new process prices as the old one would have.
+    """
     return {"event": RUN_STATE_EVENT, "step": int(run.step),
             "last_at": None if run.last_at is None else round(float(run.last_at), 3),
             "last_gap_s": (None if run.last_gap_s is None
                            else round(float(run.last_gap_s), 3)),
             "reset_by": run.reset_by or "",
             "reset_at": None if run.reset_at is None else round(float(run.reset_at), 3),
-            "resets": {k: int(run.resets.get(k, 0)) for k in RESETS}}
+            "resets": {k: int(run.resets.get(k, 0)) for k in RESETS},
+            "recent": [[str(k), round(float(at), 3)] for k, at in recent]}
 
 
 def _num(value: Any) -> float | None:
@@ -305,26 +330,61 @@ def run_from_row(row: Any) -> Run | None:
                reset_at=_num(row.get("reset_at")), resets=resets)
 
 
-def save_run(store: Any, run: Run, *, writer: str) -> bool:
-    """Write the run's row. Returns whether it landed. Never raises."""
+def recent_from_row(row: Any, *, now: float) -> list[tuple[str, float]]:
+    """BRIEF 389: the 367 ledger a stored row carries, pruned at `now`. PURE.
+
+    A row written before 389 has no `recent` and reads as none, which is what
+    the process before 389 would have had after a restart. An entry that is not
+    `[str, finite number]` is skipped, never a raise; an entry stamped in the
+    future is skipped too (a clock that ran ahead would price for ever).
+    """
+    if not isinstance(row, Mapping):
+        return []
+    got = row.get("recent")
+    if not isinstance(got, list):
+        return []
+    out: list[tuple[str, float]] = []
+    for entry in got[-RECENT_MAX:]:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+            continue
+        key, at = entry
+        stamp = _num(at)
+        if not isinstance(key, str) or not key or stamp is None or stamp > now:
+            continue
+        out.append((key, stamp))
+    return prune(out, now=now)
+
+
+def save_run(store: Any, run: Run, *, writer: str,
+             recent: Iterable[tuple[str, float]] = ()) -> bool:
+    """Write the run's row (and, BRIEF 389, the 367 ledger beside it).
+
+    Returns whether it landed. Never raises.
+    """
     if store is None:
         return False
     try:
-        store.set("state", RUN_STATE_KEY, {"json": run_row(run)}, writer=writer)
+        store.set("state", RUN_STATE_KEY, {"json": run_row(run, recent)},
+                  writer=writer)
     except Exception:  # noqa: BLE001 - the run's row never costs a bid
         return False
     return True
 
 
-def load_run(store: Any) -> Run | None:
-    """The run the previous process left, or None. Never raises."""
+def load_row(store: Any) -> Any:
+    """The stored row's payload, or None. Never raises."""
     if store is None:
         return None
     try:
         got = store.get("state", RUN_STATE_KEY)
     except Exception:  # noqa: BLE001 - an unreadable row is a fresh run
         return None
-    return run_from_row((got or {}).get("json"))
+    return (got or {}).get("json")
+
+
+def load_run(store: Any) -> Run | None:
+    """The run the previous process left, or None. Never raises."""
+    return run_from_row(load_row(store))
 
 
 def has_want(candidate: Any) -> bool:
@@ -341,13 +401,14 @@ def has_want(candidate: Any) -> bool:
     return bool(str(meta.get("agenda_id") or "") or str(meta.get("subject") or ""))
 
 
-__all__ = ["BOOT_HOLD_S", "BOOT_REFUSAL", "COST_ENV", "DEFAULT_COST",
+__all__ = ["BOOT_HOLD_S", "BOOT_REFUSAL", "COST_ENV", "RECENT_MAX", "DEFAULT_COST",
            "DEFAULT_HALF_LIFE_S", "HALF_LIFE_ENV",
            "RESETS", "RESET_ADDRESSED", "RESET_ARRIVAL", "RESET_TAKE_UP",
            "ROOM", "RUN_FIRST_SPACING_S", "RUN_HEALTH_FIELDS", "RUN_HOLD_COST",
            "RUN_SPACING_CAP_S", "RUN_STATE_EVENT", "RUN_STATE_FIELDS",
            "RUN_STATE_KEY",
            "RUN_STEP_DECAY_S", "Run", "cost", "half_life_s",
-           "has_want", "hold", "key_for", "knobs", "load_run", "note_run", "prune",
+           "boot_hold_left", "has_want", "hold", "key_for", "knobs", "load_row",
+           "load_run", "note_run", "prune", "recent_from_row",
            "reset_run", "run_from_row", "run_row", "run_state", "save_run",
            "spacing_s", "term"]

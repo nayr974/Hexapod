@@ -100,7 +100,10 @@ from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
 from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING, SPEECH_COUNTS
 from .gates import (
+    REASON_ECHO_SHORT,
     REASON_NOT_AUDIBLE,
+    SHORT_ECHO_EVENT,
+    SHORT_ECHO_WINDOW_S,
     TRIGGER_COMMIT,
     TRIGGER_ONSET,
     TRIGGER_PARTIAL,
@@ -534,6 +537,10 @@ class VoiceSession:
         #: `ECHO_FRESHNESS_S` old"). Cleared with the turn.
         self._tts_text = ""
         self._tts_text_at: float | None = None
+        #: BRIEF 389: the same text clause by clause, `(monotonic, shaped)`, so
+        #: "what the robot spoke in the last few seconds" can be read without a
+        #: body position (`gates.SHORT_ECHO_WINDOW_S`). Cleared with the turn.
+        self._tts_clauses: list[tuple[float, str]] = []
         #: When THIS SOCKET last barged, for the cooldown gate; None until it
         #: has. On the socket and not the session, which is a real limit and is
         #: written down rather than implied: on the deployed topology the
@@ -1839,6 +1846,11 @@ class VoiceSession:
         # hear coming back.
         self._tts_text = f"{self._tts_text} {shaped}".strip()
         self._tts_text_at = time.monotonic()
+        # BRIEF 389: and clause by clause, for the short echo's window.
+        self._tts_clauses.append((self._tts_text_at, shaped))
+        self._tts_clauses = [
+            c for c in self._tts_clauses
+            if self._tts_text_at - c[0] <= SHORT_ECHO_WINDOW_S]
         if self._worker is None:
             if not await self._open_tts():
                 return
@@ -3102,6 +3114,7 @@ class VoiceSession:
             tts_text=self._tts_text,
             tts_text_age_s=(None if self._tts_text_at is None
                             else now - self._tts_text_at),
+            tts_recent_text=self._recent_own_text(now),
             since_last_barge_s=(None if self._last_barge_at is None
                                 else now - self._last_barge_at),
         )
@@ -3149,6 +3162,66 @@ class VoiceSession:
 
     def _disarm_barge(self) -> None:
         self._barge_armed_audio_s = None
+
+    def recent_spoken_text(self, now: float | None = None) -> str:
+        """BRIEF 389: the text this socket handed the TTS in the last
+        `gates.SHORT_ECHO_WINDOW_S`, oldest first. Never raises."""
+        at = time.monotonic() if now is None else now
+        return " ".join(text for handed, text in self._tts_clauses
+                        if at - handed <= SHORT_ECHO_WINDOW_S)
+
+    def _recent_own_text(self, now: float) -> str:
+        """BRIEF 389: what the robot spoke a moment ago, as this gateway knows it.
+
+        This socket's own clauses; and when it has handed none, the floor
+        holder's -- on a topology where the reply is spoken on another socket
+        the holder is the one that knows. A holder that cannot be asked gives
+        nothing. Never raises.
+        """
+        own = self.recent_spoken_text(now)
+        if own:
+            return own
+        holder = FLOOR.holder(self.session_id)
+        probe = getattr(holder, "recent_spoken_text", None)
+        if holder is self or not callable(probe):
+            return ""
+        try:
+            return str(probe(now) or "")
+        except Exception:  # noqa: BLE001 - an unreadable holder gives nothing
+            return ""
+
+    def _note_short_echo(self, inp: BargeInput, verdict: Any) -> None:
+        """BRIEF 389: a short echo refused a barge -- counted, and one row.
+
+        The row carries the MATCHED WORDS, which are the robot's own, and where
+        the text they matched came from. Never raises: the ledger never breaks
+        a turn.
+        """
+        SPEECH_COUNTS.note_echo_refused()
+        echo = next((v for v in verdict.votes if v.gate == "echo"), None)
+        from .gates import short_echo
+
+        found = short_echo(inp)
+        log.info("voice: a %d-word final is the robot's own voice (%s); no barge",
+                 len(inp.heard_text.split()), echo.detail if echo else "")
+        if self.ledger is None:
+            return
+        try:
+            self.ledger({
+                "event": SHORT_ECHO_EVENT,
+                "session_id": self.session_id,
+                "socket_id": self.socket_id,
+                "run_id": self._turn_run_id or inp.playback.run_id,
+                "trigger": inp.trigger,
+                "matched": "" if found is None else found.matched,
+                "matched_from": "" if found is None else found.matched_from,
+                "words": len(inp.heard_text.split()),
+                "position_source": inp.playback.source,
+                "barge_gate": verdict.reason,
+                "ts": marks_iso(time.time()),
+            })
+        except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+            log.exception("voice: writing the short-echo row failed")
 
     def speaking_a_run(self) -> bool:
         """BRIEF 388: has this socket been handed text of a run? Never raises.
@@ -3200,6 +3273,10 @@ class VoiceSession:
         )
         verdict = decide_barge(inp)
         self.barge_verdict = verdict
+        if not verdict.fire and verdict.reason == REASON_ECHO_SHORT:
+            # BRIEF 389: his "turn" was the robot's own short echo. Once per
+            # turn: only a final is tested, and the commit leg asks once.
+            self._note_short_echo(inp, verdict)
         if not verdict.fire:
             if verdict.reason != self._words_logged:
                 self._words_logged = verdict.reason
@@ -4500,6 +4577,7 @@ class VoiceSession:
         # robot said a minute ago.
         self._tts_text = ""
         self._tts_text_at = None
+        self._tts_clauses = []
         self._disarm_barge()
         self._barge_logged = ""
         # TASK 93 PART C: taken with everything else that is per REPLY. A

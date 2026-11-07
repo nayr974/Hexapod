@@ -787,6 +787,10 @@ def test_every_reason_in_the_closed_vocabulary_can_actually_appear():
     produced.add(decide_barge(BargeInput(
         playback=PlaybackWindow(), heard_text="Excuse me.", heard_is_final=True,
         trigger=G.TRIGGER_COMMIT, floor_held=True)).reason)
+    # BRIEF 389: a two-word final that is the robot's own last words.
+    produced.add(decide_barge(BargeInput(
+        playback=window(text_played="Okay, then."), heard_text="Okay.",
+        heard_is_final=True, trigger=G.TRIGGER_COMMIT, floor_held=True)).reason)
     missing = set(BARGE_REASONS) - produced
     assert missing == set(), (
         f"these reasons are declared and no path produces them: {sorted(missing)}")

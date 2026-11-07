@@ -63,6 +63,7 @@ WHAT IS NOT EXERCISED YET, SAID HERE RATHER THAN ONLY IN A REPORT
 from __future__ import annotations
 
 import dataclasses
+import math
 import re
 from collections.abc import Callable
 from typing import Any, NamedTuple
@@ -75,6 +76,12 @@ __all__ = [
     "CARRIED",
     "ECHO_FRESHNESS_S",
     "ECHO_MIN_WORDS",
+    "REASON_ECHO_SHORT",
+    "SHORT_ECHO_EVENT",
+    "SHORT_ECHO_FROM_POSITION",
+    "SHORT_ECHO_FROM_RECENT",
+    "SHORT_ECHO_MAX_WORDS",
+    "SHORT_ECHO_WINDOW_S",
     "HALLUCINATION_TIERS",
     "BARGE_COOLDOWN_S",
     "BARGE_COOLDOWN_OVERRIDE_S",
@@ -93,6 +100,8 @@ __all__ = [
     "decide_barge",
     "echo_check",
     "normalise",
+    "recent_own_text",
+    "short_echo",
 ]
 
 # =========================================================================
@@ -146,6 +155,32 @@ ECHO_MIN_WORDS = 3
 #: than `ECHO_FRESHNESS_S`, so it cannot become the freshness test by accident.
 ECHO_POSITION_SLACK_S = 1.0
 
+#: BRIEF 389: A SHORT ECHO IS NOT A BARGE. `ECHO_MIN_WORDS` keeps the text
+#: vote off a one- or two-word transcript, for its own reason ("a single common
+#: word like 'yes' appears in too many sentences"), and 388's word legs then
+#: let such a turn barge at its commit: an "Okay" of the robot's own voice
+#: coming back as a committed turn cut the robot off. So a FINAL of one or two
+#: words is tested against a narrower text than the reply -- what the robot
+#: itself spoke in the last few seconds -- where "too many sentences" is one:
+#:
+#:   position known  the tail of the body's `text_played` covering the last
+#:                   `SHORT_ECHO_WINDOW_S` of what the listener has heard;
+#:   else            the text this gateway handed to the TTS in the last
+#:                   `SHORT_ECHO_WINDOW_S` (`BargeInput.tts_recent_text`).
+#:
+#: The words must appear there IN ORDER AND WHOLE ("okay" is in "Okay, then";
+#: "stop" is not, and barges as 388 built). A partial is not tested: rules 4's
+#: trust words already hold a one- or two-word partial for its final.
+SHORT_ECHO_MAX_WORDS = ECHO_MIN_WORDS - 1
+#: "the last 5 s of text": the window is the echo freshness rule's own number.
+SHORT_ECHO_WINDOW_S = ECHO_FRESHNESS_S
+#: Where the short echo's text came from, on its row.
+SHORT_ECHO_FROM_POSITION = "position"
+SHORT_ECHO_FROM_RECENT = "recent_text"
+#: BRIEF 389: the row a short echo writes (`source='gateway'` ledger), with the
+#: matched words: the robot's OWN words, which may be recorded.
+SHORT_ECHO_EVENT = "barge_short_echo"
+
 #: BRIEF 388: what put the question to the table. Spelled here rather than
 #: imported from `floor.py` so this module keeps its one import; asserted equal
 #: to `floor.BARGE_TRIGGERS` by `tests/rules/test_388_a_barge_on_his_words.py`.
@@ -195,6 +230,9 @@ REASON_ECHO_NO_MATCH = "no_text_match"
 #: this vote on the row is the evidence that the position check earned its
 #: keep.
 REASON_ECHO_REFUTED = "echo_refuted_by_position"
+#: BRIEF 389: a one- or two-word final whose words are in what the robot itself
+#: spoke in the last few seconds (`SHORT_ECHO_MAX_WORDS`). Suppresses.
+REASON_ECHO_SHORT = "short_echo"
 BARGE_REASONS: tuple[str, ...] = (
     REASON_FIRED,
     REASON_FIRED_WORDS,
@@ -207,6 +245,7 @@ BARGE_REASONS: tuple[str, ...] = (
     REASON_ECHO_TEXT_ONLY,
     REASON_NAME_GATE,
     REASON_ECHO_REFUTED,
+    REASON_ECHO_SHORT,
 )
 #: **EVERY MEMBER ABOVE IS PRODUCED BY A PATH IN THIS MODULE**, asserted by
 #: `tests/rules/test_playback_gates.py`. A `position_untrusted` member was
@@ -254,6 +293,10 @@ class BargeInput:
     #: and how old that handing is. The echo check's second vote.
     tts_text: str = ""
     tts_text_age_s: float | None = None
+    #: BRIEF 389: the part of it handed over in the last `SHORT_ECHO_WINDOW_S`
+    #: -- the short echo's text when the body gives no position. Empty from a
+    #: caller that does not fill it, which then reads `tts_text` while fresh.
+    tts_recent_text: str = ""
 
     #: Seconds since this session last barged, or None if it never has.
     since_last_barge_s: float | None = None
@@ -368,6 +411,10 @@ class EchoVerdict:
     #: Seconds of the reply the listener has heard, or None when there was no
     #: trusted position. `None` with `text_match` True is the `text_only` path.
     heard_through_s: float | None = None
+    #: BRIEF 389: on a short echo, the matched words (normalised) and where
+    #: the text they matched came from (`SHORT_ECHO_FROM_*`). Empty otherwise.
+    matched: str = ""
+    matched_from: str = ""
 
 
 _WORD = re.compile(r"[^a-z0-9 ]+")
@@ -382,6 +429,53 @@ def normalise(text: str) -> str:
     strings and the check never fires.
     """
     return " ".join(_WORD.sub(" ", (text or "").lower()).split())
+
+
+def _contains_words(haystack: str, words: list[str]) -> bool:
+    """Whether `words` occur in `haystack` in order, contiguous and whole."""
+    hay = haystack.split()
+    n = len(words)
+    return n > 0 and any(hay[i:i + n] == words for i in range(len(hay) - n + 1))
+
+
+def recent_own_text(inp: BargeInput) -> tuple[str, str]:
+    """BRIEF 389: what the robot itself spoke in the last few seconds.
+
+    Returns `(normalised text, SHORT_ECHO_FROM_*)`, or `("", "")` when there is
+    none. The body's position first: the tail of `text_played` that the last
+    `SHORT_ECHO_WINDOW_S` of heard audio covers, taken in proportion to the
+    seconds heard (the gateway knows the text, the body the audio, and this is
+    the one place they meet). Else the gateway's own last window of text.
+    """
+    played = normalise(inp.playback.text_played)
+    heard_through = inp.playback.heard_through_s()
+    if played and heard_through is not None:
+        words = played.split()
+        if heard_through > SHORT_ECHO_WINDOW_S:
+            keep = math.ceil(len(words) * SHORT_ECHO_WINDOW_S / heard_through)
+            words = words[-max(keep, SHORT_ECHO_MAX_WORDS):]
+        return " ".join(words), SHORT_ECHO_FROM_POSITION
+    recent = normalise(inp.tts_recent_text)
+    if not recent and inp.tts_text_age_s is not None \
+            and inp.tts_text_age_s <= SHORT_ECHO_WINDOW_S:
+        recent = normalise(inp.tts_text)
+    return (recent, SHORT_ECHO_FROM_RECENT) if recent else ("", "")
+
+
+def short_echo(inp: BargeInput) -> EchoVerdict | None:
+    """BRIEF 389: a one- or two-word FINAL that is the robot's own recent words.
+
+    None when the rule does not apply (a partial, no words, three or more) or
+    the words are not in what it spoke in the last few seconds.
+    """
+    heard = normalise(inp.heard_text).split()
+    if not inp.heard_is_final or not 1 <= len(heard) <= SHORT_ECHO_MAX_WORDS:
+        return None
+    own, source = recent_own_text(inp)
+    if not own or not _contains_words(own, heard):
+        return None
+    return EchoVerdict(True, REASON_ECHO_SHORT, True, inp.playback.heard_through_s(),
+                       matched=" ".join(heard), matched_from=source)
 
 
 def echo_check(inp: BargeInput) -> EchoVerdict:
@@ -426,6 +520,11 @@ def echo_check(inp: BargeInput) -> EchoVerdict:
     )
     heard_through = inp.playback.heard_through_s()
     if not text_match:
+        #: BRIEF 389: below `ECHO_MIN_WORDS`, a final is still the robot's own
+        #: voice when its words are in what the robot spoke a moment ago.
+        short = short_echo(inp)
+        if short is not None:
+            return short
         return EchoVerdict(False, "", False, heard_through)
     if heard_through is None:
         return EchoVerdict(True, REASON_ECHO_TEXT_ONLY, True, None)
@@ -553,6 +652,9 @@ def _gate_echo(inp: BargeInput) -> Vote:
     verdict = echo_check(inp)
     reason = verdict.reason or REASON_ECHO_NO_MATCH
     detail = f"text_match={verdict.text_match} heard_through={verdict.heard_through_s}"
+    if verdict.matched:
+        #: BRIEF 389: the short echo's own evidence, for the row.
+        detail += f" matched={verdict.matched!r} from={verdict.matched_from}"
     return Vote("echo", reason, verdict.is_echo, detail)
 
 

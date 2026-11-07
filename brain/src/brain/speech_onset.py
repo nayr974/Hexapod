@@ -52,6 +52,7 @@ import pathlib
 import tempfile
 import threading
 import time
+from collections import deque
 from typing import Any
 
 from .row_keys import (
@@ -131,6 +132,11 @@ __all__ = [
 #: during the tail of a long answer -- which is the fail-open direction, and
 #: the direction every other decision in this file takes as well.
 CEILING_S = 30.0
+
+#: BRIEF 389: how many recent onsets a ruling may be keyed against. A ruling
+#: arrives within a second or two of its utterance's commit (the classifier's
+#: ask), and a handful of onsets covers every pause inside that.
+ONSET_HISTORY = 16
 
 #: `BRAIN_SPEECH_ONSET=0` restores today's behaviour exactly: nothing is
 #: stamped, no file is written, and an existing file is removed at start so a
@@ -265,6 +271,19 @@ class OnsetWriter:
         #: again until the classifier has spoken on it.
         self._overheard_seq: int | None = None
         self.ruled_overheard = 0
+        #: BRIEF 389: ONE RULING PER UTTERANCE. The recent onsets as
+        #: `(seq, first_voiced_wall)`, newest last, so a ruling is keyed by
+        #: the onset of the utterance it was made on: the classifier rules an
+        #: utterance some hundreds of milliseconds after its commit, and a
+        #: NEWER onset that began in between is not the one it ruled. Before
+        #: 389 the ruling marked whatever onset was current when it arrived.
+        self._onsets: deque[tuple[int, float]] = deque(maxlen=ONSET_HISTORY)
+        #: Rulings whose utterance's onset is no longer the current one: a
+        #: newer onset began after that utterance and keeps its own standing.
+        self.ruled_superseded = 0
+        #: Rulings with no commit stamp to key them by (387's behaviour: the
+        #: current onset is marked).
+        self.ruled_unkeyed = 0
 
     # ---- the writer's two events ------------------------------------
 
@@ -305,6 +324,7 @@ class OnsetWriter:
             return
         with self._lock:
             self._seq += 1
+            self._onsets.append((self._seq, float(first_voiced_wall)))
             self._busy = True
             self._session_id = session_id
             self._run_id = None
@@ -380,15 +400,25 @@ class OnsetWriter:
             self._run_id = run_id
             self._write_locked()
 
-    def note_overheard(self, *, session_id: str | None = None) -> bool:
+    def note_overheard(self, *, session_id: str | None = None,
+                       heard_at: float | None = None) -> bool:
         """BRIEF 387: the classifier ruled the utterance under way OVERHEARD.
 
         Called from the run engine's gate-drop branch when the addressing gate
         stores the turn as `overheard` (`RunEngine.submit`), and from nowhere
-        else. Marks the CURRENT onset as ruled; it does not clear it, write the
-        file, or touch a bound run. Refused (returns False) when no onset is
-        busy, when a run is already bound to it (an admitted turn of his owns
-        it), or when the session differs from the one that heard it.
+        else. Marks the onset as ruled; it does not clear it, write the file,
+        or touch a bound run. Refused (returns False) when no onset is busy,
+        when a run is already bound to it (an admitted turn of his owns it),
+        or when the session differs from the one that heard it.
+
+        BRIEF 389: `heard_at` is the ruled utterance's COMMIT, wall clock
+        (`Turn.committed_at`, else the gateway's `committed.COMMITS` mark, read
+        before the classifier was asked). The utterance's onset is the newest
+        one that began at or before it; only when that is the CURRENT onset is
+        the current onset marked. An onset that began after the ruled
+        utterance keeps its own standing until it is ruled itself
+        (`ruled_superseded`). With no `heard_at` the current onset is marked,
+        387's behaviour, counted as `ruled_unkeyed`.
         """
         if not self.enabled:
             return False
@@ -398,9 +428,24 @@ class OnsetWriter:
             if (self._session_id is not None and session_id is not None
                     and session_id != self._session_id):
                 return False
+            if heard_at is None:
+                self.ruled_unkeyed += 1
+            else:
+                own = self._onset_of_locked(float(heard_at))
+                if own != self._seq:
+                    self.ruled_superseded += 1
+                    return False
             self._overheard_seq = self._seq
             self.ruled_overheard += 1
             return True
+
+    def _onset_of_locked(self, heard_at: float) -> int | None:
+        """BRIEF 389: the seq of the newest onset that began by `heard_at`."""
+        own: int | None = None
+        for seq, began in self._onsets:
+            if began <= heard_at:
+                own = seq
+        return own
 
     def expire(self) -> bool:
         """Clear the state if the ceiling has passed. Safe to call at any time.
@@ -446,6 +491,10 @@ class OnsetWriter:
                                   and self._run_id is None
                                   and self._overheard_seq == self._seq),
                 "ruled_overheard": self.ruled_overheard,
+                #: BRIEF 389: rulings that found a newer onset under way and
+                #: left it alone, and rulings with no commit to key them by.
+                "ruled_superseded": self.ruled_superseded,
+                "ruled_unkeyed": self.ruled_unkeyed,
                 ONSET_SEQ: self._seq,
                 ONSET_PID: self.pid,
                 ONSET_REASON: self._reason,

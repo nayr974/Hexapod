@@ -61,7 +61,13 @@ def onset(tmp_path):
     writer = speech_onset.OnsetWriter(str(tmp_path / "speech-onset.json"))
     before = speech_onset.set_writer(writer)
     writer.start()
+    #: BRIEF 389: a ruling is keyed by the session's commit mark, a process
+    #: singleton; another file's mark must not key this file's rulings.
+    from brain.turn.committed import COMMITS
+
+    COMMITS.clear()
     yield writer
+    COMMITS.clear()
     speech_onset.set_writer(before)
     speaking_state.WRITER = speaking_before
 

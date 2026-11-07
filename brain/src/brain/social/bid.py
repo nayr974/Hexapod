@@ -483,10 +483,18 @@ class Answerer:
     def __init__(
         self, store: Any, moment: Any, *, hub: Any = None, relay: Any = None,
         session_id: str = "", clock: Callable[[], float] = time.monotonic,
-        wall: Callable[[], float] = time.time,
+        wall: Callable[[], float] = time.time, booted_at: float | None = None,
     ) -> None:
         self._store = store
         self._moment = moment
+        #: BRIEF 389: the process's boot instant ON THIS ANSWERER'S CLOCK, or
+        #: None (no boot: every test double). 387's minute after boot held the
+        #: gate's want-less bids and not these answers, and an answer to a look
+        #: is a want-less act too: the hold is whole only with this door shut.
+        self._booted_at = None if booted_at is None else float(booted_at)
+        #: BRIEF 389: answers refused, by the refusal's reason. `booting` is
+        #: the only one: every other decline is `declined` alone, as before.
+        self.declined_by: dict[str, int] = {}
         self._hub = hub
         self._relay = relay
         self._session_id = session_id
@@ -579,6 +587,17 @@ class Answerer:
                           cooldown_left_s=left):
             self.declined += 1
             return None
+        #: BRIEF 389: NO ANSWER IN THE MINUTE AFTER BOOT, with the gate's own
+        #: reason (`empty_bid.BOOT_REFUSAL`). A rule, like the gate's: no row,
+        #: no cooldown set, nothing banked -- the look is simply not answered
+        #: while the room is being re-read.
+        if self.boot_hold_left() > 0.0:
+            from . import empty_bid
+
+            self.declined += 1
+            self.declined_by[empty_bid.BOOT_REFUSAL] = (
+                self.declined_by.get(empty_bid.BOOT_REFUSAL, 0) + 1)
+            return None
         policy_kind = getattr(self._moment, "_policy_kind", None)
         rung = rung_for(kind=kind, episode_s=episode_s, policy_kind=policy_kind)
         if rung is None:
@@ -617,6 +636,13 @@ class Answerer:
         if isinstance(who, str):
             self._moment._cooldowns[who] = self._clock() + rows.ACT_COOLDOWN_S
         return row
+
+    def boot_hold_left(self, now: float | None = None) -> float:
+        """BRIEF 389: seconds left of the boot hold on this answerer's clock."""
+        from . import empty_bid
+
+        at = self._clock() if now is None else float(now)
+        return empty_bid.boot_hold_left(self._booted_at, at)
 
     def _plainer(self, rung: int, who: Any, *, policy_kind: str | None) -> int:
         """TASK 141 commit 2: a low ANSWERED posterior makes the answer PLAINER.
@@ -1270,6 +1296,10 @@ class Answerer:
                 "wantless": self.wantless,
                 "by_cause": dict(sorted(self.by_cause.items())),
                 "declined": self.declined, "outcomes": self.outcomes,
+                #: BRIEF 389: the boot hold's refusals of an answer, by reason,
+                #: and what is left of the minute after boot.
+                "declined_by": dict(sorted(self.declined_by.items())),
+                "boot_hold_left_s": round(self.boot_hold_left(), 3),
                 "pending": len(self._pending), "plainer": self.plainer,
                 #: BRIEF 326: the raise's own four. `awaiting` non-zero is a
                 #: remark being spoken right now; `abandoned` non-zero is a run

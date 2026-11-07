@@ -356,7 +356,8 @@ class SpeechCounts:
     raises; locked for `SpeechFloor`'s reason.
     """
 
-    __slots__ = ("_barges", "_last", "_lock", "_never_attached", "_refused")
+    __slots__ = ("_barges", "_echo_refused", "_last", "_lock", "_never_attached",
+                 "_refused")
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -364,6 +365,13 @@ class SpeechCounts:
         self._refused: dict[str, int] = {}
         self._never_attached = 0
         self._last: dict | None = None
+        #: BRIEF 389: committed one- or two-word turns ruled the robot's own
+        #: voice coming back (`gates.REASON_ECHO_SHORT`), which barged nothing.
+        self._echo_refused = 0
+
+    def note_echo_refused(self) -> None:
+        with self._lock:
+            self._echo_refused += 1
 
     def note_barge(self, trigger: str) -> None:
         with self._lock:
@@ -388,6 +396,7 @@ class SpeechCounts:
         with self._lock:
             return {
                 "barges": dict(self._barges),
+                "echo_refused": self._echo_refused,
                 "never_spoken": {
                     "body_refused": sum(self._refused.values()),
                     "body_refused_by_why": dict(self._refused),
@@ -403,6 +412,7 @@ class SpeechCounts:
             self._refused = {}
             self._never_attached = 0
             self._last = None
+            self._echo_refused = 0
 
 
 #: The process's one set of counts.

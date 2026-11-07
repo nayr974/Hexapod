@@ -125,6 +125,12 @@ def test_two_words_is_below_the_echo_check_s_own_floor():
     how it sounds: it is a floor on SUPPRESSION, not on admission. A two-word
     final cannot be called an echo of the robot, which with music playing is
     exactly the final that should be doubted most.
+
+    BRIEF 389 (2026-11-07) changed the second half: the 3-word floor still
+    holds the TEXT vote, but a one- or two-word final whose words are in what
+    the robot spoke in the last 5 s is now `short_echo` (388's named risk: such
+    an echo committed as a turn barged the robot). Below the floor and not in
+    its recent words, it is still not an echo.
     """
     assert gw.ECHO_MIN_WORDS == 3
     assert len(PHANTOM.split()) == 2
@@ -136,7 +142,13 @@ def test_two_words_is_below_the_echo_check_s_own_floor():
         tts_text_age_s=0.5,
     )
     assert echoing.words < gw.ECHO_MIN_WORDS
-    assert gw.echo_check(echoing).is_echo is False
+    verdict = gw.echo_check(echoing)
+    assert verdict.reason == gw.REASON_ECHO_SHORT, "389: its own recent words"
+    assert verdict.matched_from == gw.SHORT_ECHO_FROM_RECENT
+    import dataclasses
+
+    elsewhere = dataclasses.replace(echoing, tts_text="Something else entirely.")
+    assert gw.echo_check(elsewhere).is_echo is False
 
 
 def test_the_min_turn_guard_is_the_only_energy_question_and_eou_skips_it():

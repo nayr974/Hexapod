@@ -3047,9 +3047,12 @@ class Brain:
             self.social_moment = Moment(
                 self.store, relay=self.gaze_relay, rest=self.gates.rest)
             if cfg.social_answer:
+                #: BRIEF 389: and the answerer the same instant, so the
+                #: minute after boot holds its answers to a look too.
                 self.social_answerer = Answerer(
                     self.store, self.social_moment, hub=self.hub,
-                    relay=self.gaze_relay, session_id=cfg.session_id)
+                    relay=self.gaze_relay, session_id=cfg.session_id,
+                    booted_at=self._started_mono)
             #: BRIEF 387: the boot instant, on the gate's own (monotonic)
             #: clock, so no want-less bid goes in the minute after boot.
             self.social_gate = Gate(self.store, self.social_moment,

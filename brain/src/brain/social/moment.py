@@ -1325,6 +1325,7 @@ class Moment:
         #: BRIEF 367 (3b): `(key, wall)` per DELIVERED want-less initiation, on
         #: the moment because the gate prices with it and the answerer writes
         #: it, and both already share this object. Keys are `empty_bid.key_for`'s.
+        #: BRIEF 389: taken up from `state.social.empty_bid_run` below.
         self._empty_bids: list[tuple[str, float]] = []
         self.empty_bids_noted = 0
         #: BRIEF 374: the room's RUN of want-less bids delivered and not taken
@@ -1334,9 +1335,15 @@ class Moment:
         #: step 0, and nine restarts were nine bid bursts.
         from . import empty_bid as _empty_bid
 
-        self._empty_run = _empty_bid.load_run(store) or _empty_bid.Run()
+        _stored = _empty_bid.load_row(store)
+        self._empty_run = _empty_bid.run_from_row(_stored) or _empty_bid.Run()
         self.empty_run_loaded = self._empty_run.step > 0 or self._empty_run.last_at is not None
         self.empty_run_writes = 0
+        #: BRIEF 389: AND THE 367 TERM'S RECENT ACTS, from the same row. Until
+        #: 389 `_empty_bids` began every process empty, so the first want-less
+        #: act after a restart paid none of the acts the minute before it.
+        self._empty_bids = _empty_bid.recent_from_row(_stored, now=self._wall())
+        self.empty_bids_loaded = len(self._empty_bids)
         self._last_row: dict[str, Any] | None = None
         #: BRIEF 380 (3): the wall instant the newest DUE reaction item's shelf
         #: runs out, or None -- set by `MomentTask._agenda_candidates` from the
@@ -1644,10 +1651,15 @@ class Moment:
         self._save_empty_run()
 
     def _save_empty_run(self) -> None:
-        """BRIEF 387: the run's row, on every change. Never raises."""
+        """BRIEF 387: the run's row, on every change. Never raises.
+
+        BRIEF 389: with the 367 ledger beside it (`recent`), so both are one
+        write and a reader of the row sees the two as they were together.
+        """
         from . import empty_bid
 
-        if empty_bid.save_run(self._store, self._empty_run, writer=WRITER):
+        if empty_bid.save_run(self._store, self._empty_run, writer=WRITER,
+                              recent=self._empty_bids):
             self.empty_run_writes += 1
         else:
             log.warning("moment: the empty-bid run was not written")
@@ -2445,6 +2457,9 @@ class Moment:
                 #: and how many times it has written the run's row.
                 "empty_bid_run_loaded": self.empty_run_loaded,
                 "empty_bid_run_writes": self.empty_run_writes,
+                #: BRIEF 389: how many of the 367 term's recent acts this
+                #: process took up from the same row at boot.
+                "empty_bids_loaded": self.empty_bids_loaded,
                 #: TASK 142 PART 3, AND ON `/health` THE SAME COMMIT THAT WRITES
                 #: THEM. The part before this one was the arming reads with no
                 #: surface: `describe()` existed, nothing rendered it, and two
@@ -5206,10 +5221,8 @@ class Gate:
         """BRIEF 387: seconds left of the boot hold on this gate's clock, or 0."""
         from . import empty_bid
 
-        if self._booted_at is None:
-            return 0.0
         at = self._clock() if now is None else float(now)
-        return max(0.0, empty_bid.BOOT_HOLD_S - (at - self._booted_at))
+        return empty_bid.boot_hold_left(self._booted_at, at)
 
     def _refuse(self, *, who: Any, subject: str, rung: int, episode: str, now: float,
                 depth: float, speaking: bool, act_p: float,
