@@ -623,6 +623,11 @@ class RunEngine:
         #: (`binder/asd_binder.py:191`, `self._last_sent.get(speaker) != label`).
         self._face_bound: dict[str, tuple[str, str, str]] = {}
         self._face_crowd_said: set[str] = set()
+        #: BRIEF 383 / DECISION 151: `(session_id, tag) -> binder.Standing`,
+        #: the tag a known face bound, kept while the room model holds that
+        #: person (`binder.room_holds`). In memory: a restart starts with none,
+        #: and the next turn his face is in view stands it up again.
+        self._standing_bindings: dict[tuple[str, str], Any] = {}
         self._holds: dict[str, Any] = {}
         self._sessions: dict[str, _Session] = {}
         self._admit = asyncio.Lock()
@@ -1775,6 +1780,7 @@ class RunEngine:
         except Exception:  # noqa: BLE001 -- a binder that throws costs no turn
             log.warning("speaker binder: look() raised", exc_info=True)
             return None
+        decision, rule = self._apply_standing(session_id, speaker, decision, now)
         if decision.outcome == _binder.CROWD:
             self._record_face_crowd(session_id, speaker, decision)
             return decision
@@ -1798,7 +1804,9 @@ class RunEngine:
                     speaker,
                     decision.name,
                     confidence=decision.confidence,
-                    bound_by=_binder.BOUND_BY,
+                    #: BRIEF 383: the RULE that bound this turn, on this
+                    #: turn's own row. `face` is task 32's, unchanged.
+                    bound_by=rule or _binder.BOUND_BY,
                     face_id=decision.pid,
                     speaker_epoch=turn.speaker_epoch,
                     turn_seq=seq,
@@ -1815,7 +1823,7 @@ class RunEngine:
                     {
                         "face_id": decision.pid,
                         "confidence": decision.confidence,
-                        "bound_by": _binder.BOUND_BY,
+                        "bound_by": rule or _binder.BOUND_BY,
                         # Migration 0013, and this branch needs it as much as
                         # the named one: the name arrives later on THIS row,
                         # and a row that reached its name with an empty floor
@@ -1836,13 +1844,46 @@ class RunEngine:
         if unchanged:
             return decision
         self._face_bound[session_id] = mark
-        self._face_ledger(session_id, speaker, decision, "speaker_bound")
-        log.info("speaker binder: %s is face %s%s on turn %d "
+        self._face_ledger(session_id, speaker, decision, "speaker_bound", rule=rule)
+        log.info("speaker binder: %s is face %s%s on turn %d by rule %s "
                  "(confidence %.2f, snapshot %.2f s)",
                  speaker, decision.pid,
                  f" -- {decision.name}" if decision.name else " (unnamed)",
-                 seq, decision.confidence, decision.age_s or 0.0)
+                 seq, rule or _binder.BOUND_BY, decision.confidence,
+                 decision.age_s or 0.0)
         return decision
+
+    def _apply_standing(self, session_id: str, speaker: str, decision: Any,
+                        now: float | None) -> tuple[Any, str]:
+        """BRIEF 383 / DECISION 151: keep the tag bound while the room holds him.
+
+        The face decides when one face is in view (`binder.apply_standing`);
+        otherwise the tag's standing binding binds the turn -- but only while
+        the room model still holds that person (`binder.room_holds`, the
+        room's own `IDENTITY_LINGER_S` expiry). A standing binding the room no
+        longer holds lapses here, before it can name anybody. Never raises: on
+        any failure the face's own decision stands, which is task 32's rule.
+        """
+        key = (session_id, speaker)
+        try:
+            at = float(now) if now is not None else float(
+                getattr(self.face_binder, "clock", time.time)())
+            standing = self._standing_bindings.get(key)
+            if standing is not None and not _binder.room_holds(self.store,
+                                                               standing.name, at):
+                self._standing_bindings.pop(key, None)
+                log.info("speaker binder: %s's standing binding to %s lapsed -- "
+                         "the room model no longer holds him", speaker, standing.name)
+                standing = None
+            out, rule, after = _binder.apply_standing(decision, standing, now=at)
+        except Exception:  # noqa: BLE001 -- a standing binding never costs a turn
+            log.warning("speaker binder: the standing binding failed", exc_info=True)
+            return decision, (_binder.RULE_FACE if decision.bound else "")
+        if after is None:
+            self._standing_bindings.pop(key, None)
+        else:
+            self._standing_bindings[key] = after
+        return out, rule
 
     def _record_face_crowd(self, session_id: str, speaker: str, decision: Any) -> None:
         """Two or more in frame: say so once per session, then stay quiet.
@@ -1902,7 +1943,7 @@ class RunEngine:
         )
 
     def _face_ledger(self, session_id: str, speaker: str, decision: Any,
-                     event: str) -> None:
+                     event: str, *, rule: str = "") -> None:
         try:
             self.store.append(
                 "ledger",
@@ -1919,6 +1960,8 @@ class RunEngine:
                         "faces": decision.faces,
                         "snapshot_age_s": decision.age_s,
                         "reason": decision.reason or None,
+                        #: BRIEF 383: which binder rule bound the turn.
+                        "rule": rule or None,
                     },
                 },
                 writer=self.writer,

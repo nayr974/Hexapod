@@ -115,58 +115,35 @@ METRICS_BLOCK_RE = re.compile(r'[{,]block_size="(\d+)"')
 
 _LOG = logging.getLogger(__name__)
 
-#: TASK 110 B.1, candidate (d). TODAY'S HEADER, and the default.
+#: THE FILLER'S HEADER, AND SINCE BRIEF 383 THE ONLY ONE.
 #:
-#: The suspicion it is a candidate for: its LAST instruction is "ignore it",
-#: and it sits immediately before the user's new line in every filler run. A
-#: header that ends by telling the model to ignore something, a few tokens
-#: before the thing it must attend to, is the cheapest suspect for the
-#: last-line salience fault (task 110, results 109 B).
-ALIGN_HEAD = ("\n\n## Block alignment filler\n\n(Padding only, so the stable prefix above ends "
-              "on a whole attention block. It carries no instruction and no content; ignore it.)\n")
-
-#: The candidate. It says the two things today's does not -- that the lines
-#: above are the robot's OWN RECENT SPEECH, and that the conversation
-#: CONTINUES after the padding -- and it ends pointing FORWARD rather than on
-#: "ignore".
+#: Until 383 the header ended "It carries no instruction and no content;
+#: ignore it.)", and under the `per_turn` layout the newest unsealed lines of
+#: the conversation are appended AFTER the padding (`history.py`,
+#: `SessionHistory.per_turn_body`), so the last instruction the model read
+#: before his newest words told it to ignore what followed. Gx10-2's read of
+#: the 2026-11-07 04:19Z exchange found exactly that shape on every turn, and
+#: Ryan's report was "it often acts like it has no idea what was just said by
+#: it or to it". Task 110 B.1 had built this text as a candidate behind
+#: `BRAIN_ALIGN_HEAD_CONTINUES`, which was absent live; 383 RETIRES THE SWITCH
+#: rather than defaulting it, so there is one header and no arm.
 #:
 #: **ITS TOKEN LENGTH IS HELD AT 34, AND THAT IS THE WHOLE COST ARGUMENT.**
-#: Results 109 B measured the aligner absorbing a +440-char prompt change at
-#: zero blocks, so prompt text is free -- but this header is not ordinary
-#: prompt text: it sits INSIDE every filler run, so its length is what the
-#: filler must make up for. A header one token longer is one filler word
-#: fewer, which is free; a header that crosses a block boundary is not. Held
-#: rather than assumed: `test_the_candidate_header_holds_its_token_length`
-#: counts both under the real tokenizers on the box.
-#:
+#: It sits INSIDE every filler run, so its length is what the filler must
+#: make up for; a header that crosses a block boundary is not free.
 #: Verified 2026-09-25 at 34 tokens under Qwen3.5-4B, Qwen3.8-Flash-Next,
-#: Qwen3.6-35B-A3B and Qwen3.8-27B -- the whole Tier A/B family. (BAAI's
-#: bge-small counts 35 against 36, and is named here only so nobody reads
-#: "held" as "held under every tokenizer in existence"; it is an embedding
-#: model and counts no prompt.)
-ALIGN_HEAD_CONTINUES = (
+#: Qwen3.6-35B-A3B and Qwen3.8-27B, the same count the retired header had,
+#: and held by `test_the_header_holds_its_token_length`.
+ALIGN_HEAD = (
     "\n\n## Block alignment filler\n\n(The lines above are your own recent speech, and the "
     "words below are padding that carries no content. The conversation continues directly "
     "after them.)\n")
 
-#: TASK 110 B.1's knob. DEFAULTS TO TODAY: unset or `0` keeps the header the
-#: robot has now, so a restart that does not name it changes nothing about the
-#: prompt. `1` selects the candidate. gx10-1 runs it as an arm against arm A
-#: on the sealed 25 units.
-ALIGN_HEAD_ENV = "BRAIN_ALIGN_HEAD_CONTINUES"
-
 
 def align_head() -> str:
-    """The header the filler uses, today's unless the knob says otherwise.
-
-    Read at call time rather than import time: an arm is selected by the
-    environment of the process that runs it, and a module-level snapshot would
-    make the knob depend on import order.
-    """
-    import os
-
-    flag = (os.environ.get(ALIGN_HEAD_ENV) or "").strip().lower()
-    return ALIGN_HEAD_CONTINUES if flag in ("1", "true", "yes", "on") else ALIGN_HEAD
+    """The header the filler uses. One header since brief 383; kept as a
+    function because `align_filler` and the bench scripts call it."""
+    return ALIGN_HEAD
 
 # Short, common words, one BPE token each, so the count moves in steps of one
 # and an exact multiple is reachable. Taken from bench/03/loadgen.py's

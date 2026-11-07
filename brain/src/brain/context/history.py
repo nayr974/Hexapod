@@ -207,6 +207,12 @@ SILENT_MARKER = "[stayed silent]"
 #: `compaction.py:_who`: "user" when the row names no speaker.
 USER_LABEL = "user"
 
+#: BRIEF 383: the key `HistorySource.refresh` puts the RESOLVED speaker name
+#: under, on its own copy of a `turns` row. Not a `turns` column: the column
+#: `speaker` keeps the raw diarizer tag by contract (`schema.sql`), and the
+#: name is resolved at render time, as `label_for` does for the live line.
+SPEAKER_LABEL_KEY = "speaker_label"
+
 #: TASK 137 E2. A `turns` row with `role='user'` and `source='social'` is the
 #: ROBOT'S OWN IMPULSE, not a person's turn: the proactive submitter writes one
 #: where a person's turn would go, because the user/assistant pairing is what every
@@ -257,6 +263,17 @@ ROBOT_ROW_MARKERS: dict[str, str | None] = {
 #: THAT the robot spoke unprompted. The inner voice's `DELIVER_TEXT` is the same
 #: shape of fixed marker for the same reason.
 SOCIAL_MARKER = "[spoke first, unprompted]"
+
+#: BRIEF 383: WHAT A `presence` ROW IS, RENDERED AS WHAT IT IS. Task 163 moved
+#: it from Ryan's label to the robot's, which made a wake's text ("Ryan just
+#: arrived") read as something the ROBOT SAID -- and on 2026-11-07 gx10-2's read
+#: of the 04:19Z exchange counted every "Ryan" the model read in its history as
+#: a third-person note like that one. It is neither his speech nor the robot's:
+#: it is a note the robot made to itself about the room. So it carries NO
+#: speaker label at all, and says in the robot's own voice that it is a note.
+#: The row's own text is kept (task 163's reason stands).
+PRESENCE_SOURCE = "presence"
+PRESENCE_NOTE = "(my own note, not speech: {text})"
 
 #: `compaction.py:_who` returns the robot's own name for an assistant row.
 #: A knob (`BRAIN_HISTORY_ROBOT_LABEL`) because this brain's persona files are
@@ -987,7 +1004,13 @@ class HistoryTurn:
         by anything the speaker said. Task 14 Part F.6.
         """
         head = f"{self.label}: "
-        body = self.line[len(head):] if self.line.startswith(head) else self.line
+        #: BRIEF 383: ONE LABEL. With the line stamps on, `line` is
+        #: `"19:48 Reachy: ..."` (and may open with a day marker), so a
+        #: `startswith(head)` missed and the whole line -- label and all -- was
+        #: quoted under the label again: `Reachy: "19:48 Reachy: ..."`. The
+        #: label is found where it is, and only the words after it are quoted.
+        at = self.line.find(head) if self.label else -1
+        body = self.line[at + len(head):] if at >= 0 else self.line
         return f'{self.label}: "{body}"'
 
 
@@ -1340,6 +1363,13 @@ class SessionHistory:
             # persists `""` for a SILENT run, so empty *is* the silence.
             body = text or SILENT_MARKER
             label = self.robot_label
+        elif row.get("source") == PRESENCE_SOURCE:
+            #: BRIEF 383: a note, not a line of speech -- no label, his or the
+            #: robot's. `label` is empty so nothing downstream can quote it.
+            if not text:
+                return None
+            body = PRESENCE_NOTE.format(text=_clip(text, self.turn_chars))
+            label = ""
         elif row.get("source") in ROBOT_ROW_MARKERS:
             #: TASK 137 E2, widened to all four robot paths by task 163: the
             #: robot's own impulse, under the ROBOT's label and with a short
@@ -1355,8 +1385,17 @@ class SessionHistory:
             if not text:
                 return None
             body = text
-            label = _collapse(str(row.get("speaker") or "")) or USER_LABEL
-        line = f"{label}: {_clip(body, self.turn_chars)}"
+            #: BRIEF 383 (1): HIS NAME, NOT THE DIARIZER'S TAG. The live line has
+            #: been `Ryan:` since task 40 (`RunEngine._speaker_label`), while
+            #: this line kept `speaker_1:` -- so the model saw two speakers
+            #: where there was one. `HistorySource.refresh` resolves the row's
+            #: own binding through `binder.label_for`, the ONE resolution the
+            #: live line uses, and leaves it on the row as `speaker_label`. An
+            #: unbound tag keeps its tag; a row nobody resolved keeps today's.
+            label = (_collapse(str(row.get(SPEAKER_LABEL_KEY) or ""))
+                     or _collapse(str(row.get("speaker") or "")) or USER_LABEL)
+        clipped = _clip(body, self.turn_chars)
+        line = f"{label}: {clipped}" if label else clipped
         if history_line_stamps():
             # TASK 110 B.5. Both the stamp and the day come from THIS ROW's
             # ts, so the line is fixed when it is written. The marker is baked
@@ -2156,12 +2195,60 @@ class HistorySource:
 
     def __init__(self, store: Any, *, logger: logging.Logger | None = None,
                  limit: int = 400,
-                 swallowed: Callable[[str, BaseException], None] | None = None) -> None:
+                 swallowed: Callable[[str, BaseException], None] | None = None,
+                 label_for: Callable[[Any, Any, Any], str | None] | None = None) -> None:
         self.store = store
         self.log = logger or _LOG
         self.limit = max(1, int(limit))
         #: Task 123: the brain's swallowed-exception recorder, or None.
         self._swallowed = swallowed
+        #: BRIEF 383 (1): `(speaker, speaker_epoch, turn_seq) -> label`, the
+        #: live line's own resolution. `None` is `binder.label_for` over this
+        #: source's store -- the one owner the live line, the console's route
+        #: and its live event already share (task 303) -- imported at call
+        #: time because `brain.turn` imports this module.
+        self._label_for = label_for
+
+    def speaker_label(self, row: Mapping[str, Any]) -> str | None:
+        """The bound NAME for a user row's tag, or None. Never raises.
+
+        BRIEF 383 (1). The row's own binding, keyed on its own
+        `<epoch>:<turn_seq>:<tag>`, which is the binding the live line read
+        when that turn was the live one: `RunEngine.bind_speaker_to_face`
+        writes it before the turn row is persisted, so it is there by the time
+        this reads the row. A tag with no binding, or a binding with no name,
+        answers None and the line keeps its tag.
+        """
+        speaker = row.get("speaker")
+        if not speaker or row.get("role") != "user":
+            return None
+        try:
+            resolve = self._label_for
+            if resolve is None:
+                from ..turn import binder as _binder
+
+                label = _binder.label_for(self.store, speaker, row.get("speaker_epoch"),
+                                          row.get("turn_seq"))
+            else:
+                label = resolve(speaker, row.get("speaker_epoch"), row.get("turn_seq"))
+        except Exception:  # noqa: BLE001 - a label is not worth a turn
+            self.log.debug("history: speaker label unresolved", exc_info=True)
+            return None
+        if not label or str(label) == str(speaker):
+            return None
+        return str(label)
+
+    def labelled(self, rows: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+        """`rows`, with each bound user row carrying `SPEAKER_LABEL_KEY`.
+
+        A COPY of the row, never the store's own mapping: the `turns` row keeps
+        its raw tag (`schema.sql`), and only the rendering learns the name.
+        """
+        out: list[Mapping[str, Any]] = []
+        for row in rows:
+            name = self.speaker_label(row)
+            out.append({**row, SPEAKER_LABEL_KEY: name} if name else row)
+        return out
 
     def boundary_seq(self, unreadable: int = 0) -> int:
         """`state.day_boundary.boundary_seq`, or 0 before the first boundary.
@@ -2274,7 +2361,7 @@ class HistorySource:
             self.log.debug("history: turns unreadable for %s", history.session_id,
                            exc_info=True)
             return 0
-        return history.append_rows(rows,
+        return history.append_rows(self.labelled(rows),
                                    tool_calls_by_run=self.tool_calls_by_run(rows))
 
     # -- task 73 D.1 -------------------------------------------------------

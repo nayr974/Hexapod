@@ -142,6 +142,26 @@ the knob (`BRAIN_DECIDE_ADDRESSED`) is unchanged -- whichever way decision
    (`AmbientAborted`) where cached NULL is unknown, not zero.
    `Brain.start()` is driven by no test, so the publish was the reorder's
    first exercise.
+   *2026-11-07 (brief 383, gx10-2's read of gx10-1 on 92fa5f78): THE SAME
+   SEAL, BROKEN FROM THE OTHER SIDE -- A REGISTRATION DURING THE REALIGN.*
+   `_on_tools_changed` returned early whenever `_realign_task` was not done,
+   on the comment "it re-reads the registry when it runs"; but
+   `realign_and_rewarm` read the specs at its START, so a family registering
+   while it aligned, re-sealed or re-warmed was never counted. At 04:18:49
+   home_assistant scheduled the realign (`prefix REaligned 15964 -> 17600 ...
+   15 tool(s) counted`) and roon's 8 tools landed during its re-warm: turns
+   sent 23 tools (`turn_request.tool_count`) against a 15-tool prefix, every
+   per-turn reseal after it was refused (`aligned prefix counts 19113 tokens
+   now and was sealed at 17600`, `assembly.py` `seal_history`), and
+   `/health.history_reseed.ok` read false -- the 03:44 boot did the same.
+   Symptom: `prefix_tools` on `/health` below the ledger's `tool_count`; a
+   "reseal failed" WARNING per turn. Fix (383): the task re-reads the registry
+   after its re-warm and runs another align + reseal + re-warm pass on a
+   difference (cap `REALIGN_MAX_PASSES` 3, then `realign.unsettled`), the
+   realign's reseal writes `/health.history_reseed` (`via: realign`), and
+   `/health` carries `turn_tools` and `prefix_tools_differ`. Check: those two
+   fields equal and false, and no "reseal failed" line after the boot's last
+   `tools: family ... changed the rendered specs` line.
 4. **Under mamba `align`, a prefix caches one prefill chunk per pass.**
    A prefix longer than `--max-num-batched-tokens` needs several warms
    to cache in full (16,023 tokens: 11,200 → 15,200 → 16,000; results

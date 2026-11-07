@@ -226,9 +226,16 @@ def test_THE_RENDERER_PUTS_ALL_FOUR_UNDER_THE_ROBOT_LABEL_AND_NULL_UNDER_HIS() -
             "role": "user", "source": source,
             "text": "the robot's own words", "speaker": None})
         assert entry is not None, source
-        assert entry.label == renderer.robot_label, (
-            f"a {source} row renders under {entry.label!r}, not the robot's -- "
-            f"the model would read the robot's own turn as something Ryan said")
+        if source == history_mod.PRESENCE_SOURCE:
+            #: BRIEF 383: a presence wake is a NOTE the robot made, neither his
+            #: speech nor the robot's -- so it carries no speaker label at all.
+            assert entry.label == "", (source, entry.label)
+            assert not entry.line.startswith(f"{renderer.robot_label}:"), entry.line
+            assert "my own note" in entry.line, entry.line
+        else:
+            assert entry.label == renderer.robot_label, (
+                f"a {source} row renders under {entry.label!r}, not the robot's -- "
+                f"the model would read the robot's own turn as something Ryan said")
         assert entry.label != history_mod.USER_LABEL, source
         assert "Ryan" not in entry.line, (source, entry.line)
 

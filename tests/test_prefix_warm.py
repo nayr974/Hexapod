@@ -566,7 +566,7 @@ async def test_a_withdrawal_moves_the_prefix_too():
 #: tokens): `13688 -> 14400, 678 filler words`, `14527 -> 16000, 1439` and
 #: `16785 -> 17600, 781`. All three land on the FIRST boundary above the base,
 #: so all three read `skipped 0` -- and they read the same under this file's
-#: 26-token stub header, which is why the stub can stand in for the box here.
+#: 28-token stub header (26 before brief 383), which is why the stub can stand in for the box here.
 LIVE_BASES = ((13688, 14400), (14527, 16000), (16785, 17600))
 
 #: The base the withdrawal test above lands on once task 104's `+276` has
@@ -641,7 +641,8 @@ def test_a_skipped_boundary_is_loud_and_says_what_to_trim(caplog):
 
     The trim is `base + ALIGN_HEAD + 1 - boundary`, which is the exact cut
     that puts the base at the largest value still sealing at `boundary`:
-    7,727 - 26 = 7,701, and `sealed_total(7701, 8)` is 7,728.
+    7,727 - head (28 stub words since brief 383) = 7,699, and
+    `sealed_total(7699, 8)` is 7,728.
     """
     base, block, _ = FAILING_SHAPE
     with caplog.at_level(logging.INFO, logger="brain.context.align"):
@@ -655,10 +656,10 @@ def test_a_skipped_boundary_is_loud_and_says_what_to_trim(caplog):
     assert "only 1 token(s) under the 7728 boundary" in line, line
     assert f"ALIGN_HEAD costs {STUB_ALIGN_HEAD_TOKENS} tokens" in line, line
     assert f"go to {aligned.tokens_after} instead" in line, line
-    assert "TRIM 26 token(s)" in line, line
+    assert f"TRIM {STUB_ALIGN_HEAD_TOKENS} token(s)" in line, line
     assert "stop paying 32 cached prefix tokens on every turn" in line, line
     # and the trim is not a slogan: it lands on the lower boundary
-    assert sealed_total(base - 26, block) == 7728
+    assert sealed_total(base - STUB_ALIGN_HEAD_TOKENS, block) == 7728
 
     # ... and it is SILENT on a clean landing. A guard that cannot be silent
     # is a guard nobody will read twice.
@@ -690,9 +691,10 @@ def test_a_base_already_on_a_boundary_says_its_slack_is_zero(caplog):
     assert [m for lvl, m in alignment_lines(caplog) if lvl >= logging.WARNING] == []
 
     # the padded branch reports the real thing: how far the base may grow
-    # before the seal moves up. 14400 - 13688 - 26 - 1.
+    # before the seal moves up. 14400 - 13688 - head - 1 (28 stub words
+    # since brief 383 made the forward-pointing header the only one).
     padded = align_at(13688, 1600)
-    assert padded.slack == 14400 - 13688 - STUB_ALIGN_HEAD_TOKENS - 1 == 685
+    assert padded.slack == 14400 - 13688 - STUB_ALIGN_HEAD_TOKENS - 1 == 683
 
 
 def test_a_caller_that_asked_for_a_floor_is_not_reported_as_a_skipped_boundary(caplog):

@@ -311,6 +311,158 @@ CROWD_REASON = (
 )
 
 
+# --------------------------------------------------------------------------
+# BRIEF 383 / DECISION 151: THE BINDING IS KEPT WHILE THE ROOM HOLDS HIM
+# --------------------------------------------------------------------------
+#
+# Ryan, 2026-11-07 04:41Z: "why is it never kept?? it should be kept until
+# 'Ryan' expires (I can't remember the exact time, but something like 15
+# minutes after the person is last dectected?)". Until 383 a tag was bound for
+# ONE turn by the face in view, so the turn after he looked away was
+# `speaker_1` again, and the history carried both.
+#
+# The rows above stay per-turn evidence -- the KEY still carries the turn and
+# nothing is inherited through the table. What is kept is a STANDING binding
+# in the engine, per `(session, tag)`, written when a known face binds the tag
+# and applied to a later turn only while THE ROOM MODEL still holds that
+# person. No new timer: the expiry is the room model's own --
+# `perception.track.IDENTITY_LINGER_S`, 600 s from the room's last sighting of
+# him ("how long the room model will go on believing a person it can no longer
+# see is still about"), read off the room's own record of that sighting (the
+# `entities` row `id:<name>`'s `last_seen`, which perception stamps on every
+# sighting and keeps at the last real one on his departure) or off the room
+# row's tri-state `identity_states` naming him. When neither does, the
+# standing binding lapses.
+#
+# THE RULES, one name per turn, written to that turn's row as `bound_by` (and
+# to the `speaker_bound` ledger row) so the 2026-09 stranger-named-Ryan case
+# can be read off the rows if it recurs:
+
+#: One attentive face in view, bound by itself. Task 32's rule, unchanged, and
+#: `BOUND_BY`'s value -- so every row written before 383 reads as this rule.
+RULE_FACE = BOUND_BY
+#: One known face in view that is NOT the person the tag stood bound to: that
+#: face binds this turn, and the tag now stands bound to it.
+RULE_FACE_REBIND = "face_rebind"
+#: One UNNAMED face in view whose pid is not the standing person's. A face that
+#: is not his contradicts the standing binding, so this turn carries the pid
+#: and no name -- the stranger alone in front of the camera is not called Ryan.
+#: The standing binding is not dropped: the room still holds him.
+RULE_FACE_UNNAMED = "face_unnamed"
+#: The standing binding applied: nobody attentive in view ...
+RULE_STANDING_NOBODY = "standing_nobody"
+#: ... two or more in view (no DoA, so no face can be chosen; the room holds
+#: him and the tag is his) ...
+RULE_STANDING_CROWD = "standing_crowd"
+#: ... the snapshot could not be read or is stale ...
+RULE_STANDING_UNREADABLE = "standing_unreadable"
+#: ... or the one face in view is HIS pid, not yet named on this frame.
+RULE_STANDING_SAME_FACE = "standing_same_face"
+
+STANDING_RULES = frozenset({RULE_STANDING_NOBODY, RULE_STANDING_CROWD,
+                            RULE_STANDING_UNREADABLE, RULE_STANDING_SAME_FACE})
+BINDER_RULES = frozenset({RULE_FACE, RULE_FACE_REBIND, RULE_FACE_UNNAMED,
+                          *STANDING_RULES})
+
+#: `perception.track.IDENTITY_LINGER_S`, mirrored because the brain does not
+#: import perception (the `enrolment.PROVISIONAL_TTL_S` and
+#: `presence.PENDING_TTL_S` precedent). NOT A NEW TIMER: it is the room
+#: model's own expiry for a person it can no longer see, held equal to the
+#: producer's constant by `tests/rules/test_383_transcript_as_model_sees_it.py`.
+ROOM_IDENTITY_LINGER_S = 600.0
+#: `entities.key` for a named person (`perception/room.py`, `id:<name>`).
+KNOWN_ENTITY_PREFIX = "id:"
+
+
+@dataclasses.dataclass(frozen=True)
+class Standing:
+    """A tag bound to a known person by his face, kept while the room holds him."""
+
+    name: str
+    pid: str
+    confidence: float
+    bound_at: float
+
+
+def _iso_epoch(value: Any) -> float | None:
+    import datetime as _dt
+
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        stamp = _dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=_dt.UTC)
+    return stamp.timestamp()
+
+
+def room_holds(store: Any, name: str, now: float, *,
+               linger_s: float = ROOM_IDENTITY_LINGER_S) -> bool:
+    """Does the room model still hold `name` present? Never raises.
+
+    Yes when the room row's tri-state `identity_states` names him (perception
+    rules 6: `present`, or `uncertain` within the linger; absent is omitted),
+    or when the room's own record of his last sighting -- `entities`
+    `id:<name>`.`last_seen` -- is within `IDENTITY_LINGER_S` of `now`. No
+    store, no row, an unreadable row: no.
+    """
+    if store is None or not name:
+        return False
+    try:
+        from .gates import read_room, room_age
+
+        room = read_room(store)
+        if isinstance(room, Mapping) and room_age(room, now).fresh:
+            states = room.get("identity_states")
+            if isinstance(states, Mapping) and name in states:
+                return True
+    except Exception:  # noqa: BLE001 - presence unknown is not presence
+        log.debug("speaker binder: room row unreadable", exc_info=True)
+    try:
+        row = store.get("entities", f"{KNOWN_ENTITY_PREFIX}{name}")
+    except Exception:  # noqa: BLE001
+        log.debug("speaker binder: entities unreadable", exc_info=True)
+        return False
+    if not row or row.get("merged_into"):
+        return False
+    seen = _iso_epoch(row.get("last_seen"))
+    return seen is not None and (now - seen) <= linger_s
+
+
+def apply_standing(decision: Decision, standing: Standing | None, *, now: float
+                   ) -> tuple[Decision, str, Standing | None]:
+    """The rule for one turn: `(decision to write, rule, standing after)`.
+
+    Pure. `standing` is the tag's standing binding, already checked against
+    the room (a lapsed one is passed as None). A face in view decides when it
+    is one face; otherwise the standing binding, if any, binds the turn.
+    """
+    if decision.bound:
+        if decision.name:
+            fresh = Standing(decision.name, decision.pid, decision.confidence, now)
+            if standing is not None and decision.name != standing.name:
+                return decision, RULE_FACE_REBIND, fresh
+            return decision, RULE_FACE, fresh
+        if standing is None:
+            return decision, RULE_FACE, None
+        if decision.pid and decision.pid == standing.pid:
+            return (dataclasses.replace(decision, name=standing.name),
+                    RULE_STANDING_SAME_FACE, standing)
+        return decision, RULE_FACE_UNNAMED, standing
+    if standing is None:
+        return decision, "", None
+    rule = {CROWD: RULE_STANDING_CROWD, NOBODY: RULE_STANDING_NOBODY}.get(
+        decision.outcome, RULE_STANDING_UNREADABLE)
+    kept = Decision(BOUND, pid=standing.pid, name=standing.name,
+                    confidence=standing.confidence, faces=decision.faces,
+                    age_s=decision.age_s,
+                    reason=f"standing binding ({decision.outcome}: {decision.reason})")
+    return kept, rule, standing
+
+
 @dataclasses.dataclass(frozen=True)
 class Decision:
     """What the binder decided, and enough to say why in one line."""
@@ -397,8 +549,22 @@ __all__ = [
     "label_for",
     "speaker_of_key",
     "turn_seq_of_key",
+    "BINDER_RULES",
     "BOUND",
     "BOUND_BY",
+    "KNOWN_ENTITY_PREFIX",
+    "ROOM_IDENTITY_LINGER_S",
+    "RULE_FACE",
+    "RULE_FACE_REBIND",
+    "RULE_FACE_UNNAMED",
+    "RULE_STANDING_CROWD",
+    "RULE_STANDING_NOBODY",
+    "RULE_STANDING_SAME_FACE",
+    "RULE_STANDING_UNREADABLE",
+    "STANDING_RULES",
+    "Standing",
+    "apply_standing",
+    "room_holds",
     "CROWD",
     "CROWD_REASON",
     "NOBODY",

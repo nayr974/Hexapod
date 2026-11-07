@@ -303,6 +303,13 @@ WARM_DEADLINE_S = 120.0
 #: preferred to running it behind the reply.
 WARM_PRIORITY = 1
 
+#: BRIEF 383 (3): how many align + reseal + re-warm passes one realign task
+#: runs before it stops chasing a registry that keeps moving. Pass 2 is the
+#: one 2026-11-07 needed (roon registering during home_assistant's re-warm);
+#: a third covers a third family in the same boot burst. Past it the task
+#: stops, marks `unsettled`, and `/health.prefix_tools_differ` says so.
+REALIGN_MAX_PASSES = 3
+
 
 # ---------------------------------------------------------------------------
 # Task 36 Part K: the engine is the record.
@@ -3736,6 +3743,13 @@ class Brain:
         # process that does not exit. That is what 2026-09-13T21:34:19Z was.
         await self.shutdown()
 
+    def _turn_tool_count(self) -> int:
+        """`len(warm_tool_specs())`, the count a turn sends. Never raises."""
+        try:
+            return len(self.warm_tool_specs() or ())
+        except Exception:  # noqa: BLE001 - a health field is not worth a 500
+            return 0
+
     def warm_tool_specs(self) -> list[dict[str, Any]] | None:
         """The `tools` field the warm sends: the registry's, or `None`.
 
@@ -4906,8 +4920,21 @@ class Brain:
             log.exception("tools: the registry could not render its specs for the realign")
             return
         if self._realign_task is not None and not self._realign_task.done():
-            # One is already pending. It re-reads the registry when it runs,
-            # so this change is in it.
+            # One is already pending or RUNNING. BRIEF 383: this comment used
+            # to say "it re-reads the registry when it runs, so this change is
+            # in it" -- true of a task still in its throttle sleep, and false
+            # of one already past its read: `realign_and_rewarm` took the
+            # specs at its start, so on 2026-11-07 roon's eight tools,
+            # registered 514 ms after home_assistant's realign began and while
+            # it re-warmed, were never counted (15 in the prefix, 23 on every
+            # turn) and every reseal after it was refused as stale. The task
+            # now re-reads the registry after its re-warm and runs again on a
+            # difference (`REALIGN_MAX_PASSES`), so this change IS in it.
+            log.info(
+                "tools: family %r changed the rendered specs while a realign is "
+                "pending; it re-reads the registry after its re-warm",
+                family or "?",
+            )
             return
         try:
             loop = asyncio.get_running_loop()
@@ -4952,30 +4979,34 @@ class Brain:
                 result["reason"] = "alignment is disabled"
                 return result
             result["ran"] = True
-            result["tools"] = len(specs or ())
-            before = self.aligned.tokens_after if self.aligned else None
-            t0 = time.monotonic()
-            # Off the loop: one alignment is up to ten synchronous POSTs and
-            # this runs while the brain is serving turns.
-            await asyncio.to_thread(self._align_now, specs)
-            result["prefix_tokens"] = self.aligned.tokens_after if self.aligned else None
-            result["prefix_tokens_before"] = before
-            result["align_ms"] = int((time.monotonic() - t0) * 1000)
-            self._log_alignment("prefix REaligned")
-            # TASK 70 PART A.3, the durable half. The prefix under every
-            # history region has just moved, so every region sealed onto the
-            # old one is sealed against a base that no longer exists: its
-            # recorded size is a subtraction across two different prompts and
-            # its padding lands nowhere. Nothing said so until this line, and
-            # a region keeps the bytes it was sealed with for ever.
-            #
-            # Before the warm, never after: the warm's whole job is to put the
-            # prompt the next turn sends into Tier A's prefix cache, and until
-            # the regions are re-sealed that is not the prompt the next turn
-            # sends.
-            result["resealed"] = await self._reseal_regions(specs)
-            if self.config.prefix_warm:
-                result["warm"] = await self.warm_prefix()
+            result["prefix_tokens_before"] = self.aligned.tokens_after if self.aligned else None
+            passes = 0
+            while True:
+                passes += 1
+                await self._realign_pass(specs, result)
+                # BRIEF 383 (3): THE REGISTRY IS RE-READ AFTER THE RE-WARM. A
+                # family that registered while this pass aligned, re-sealed or
+                # warmed returned early from `_on_tools_changed` on the promise
+                # that this task would count it, so the promise is kept here:
+                # no await lies between this read and the task's end, so no
+                # registration can fall between them.
+                latest = self.warm_tool_specs()
+                if latest == specs:
+                    break
+                if passes >= REALIGN_MAX_PASSES:
+                    result["unsettled"] = True
+                    log.warning(
+                        "tools: the registry moved again during realign pass %d "
+                        "(%d -> %d tools); stopping at the cap -- /health "
+                        "prefix_tools_differ says so until the next change",
+                        passes, len(specs or ()), len(latest or ()))
+                    break
+                log.info(
+                    "tools: the registry moved while the realign ran (%d -> %d "
+                    "tools); realigning again (pass %d)",
+                    len(specs or ()), len(latest or ()), passes + 1)
+                specs = latest
+            result["passes"] = passes
             result["ok"] = True
         except asyncio.CancelledError:
             raise
@@ -4993,6 +5024,36 @@ class Brain:
                     0.0, self.config.tool_realign_min_s)
             self.realign = result
         return result
+
+    async def _realign_pass(self, specs: list[dict[str, Any]] | None,
+                            result: dict[str, Any]) -> None:
+        """One align + reseal + re-warm with `specs`. Raises; the caller records.
+
+        Split out of `realign_and_rewarm` by brief 383 so a registration that
+        lands during a pass gets a second pass of exactly the same steps.
+        """
+        result["tools"] = len(specs or ())
+        t0 = time.monotonic()
+        # Off the loop: one alignment is up to ten synchronous POSTs and
+        # this runs while the brain is serving turns.
+        await asyncio.to_thread(self._align_now, specs)
+        result["prefix_tokens"] = self.aligned.tokens_after if self.aligned else None
+        result["align_ms"] = int((time.monotonic() - t0) * 1000)
+        self._log_alignment("prefix REaligned")
+        # TASK 70 PART A.3, the durable half. The prefix under every
+        # history region has just moved, so every region sealed onto the
+        # old one is sealed against a base that no longer exists: its
+        # recorded size is a subtraction across two different prompts and
+        # its padding lands nowhere. Nothing said so until this line, and
+        # a region keeps the bytes it was sealed with for ever.
+        #
+        # Before the warm, never after: the warm's whole job is to put the
+        # prompt the next turn sends into Tier A's prefix cache, and until
+        # the regions are re-sealed that is not the prompt the next turn
+        # sends.
+        result["resealed"] = await self._reseal_regions(specs)
+        if self.config.prefix_warm:
+            result["warm"] = await self.warm_prefix()
 
     async def _reseal_regions(self, specs: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
         """Re-seal every history region against the prefix as it stands now.
@@ -5034,12 +5095,35 @@ class Brain:
                             "until the next seal", session_id, exc)
                 out.append({"session": session_id,
                             "error": f"{type(exc).__name__}: {exc}"})
+                self._note_realign_reseal(session_id, ok=False,
+                                          error=f"{type(exc).__name__}: {exc}")
                 continue
             if reseed is None:
                 continue
             self._record_history_row(reseed)
             out.append(reseed.as_dict())
+            self._note_realign_reseal(session_id, ok=True, reseed=reseed.as_dict())
         return out
+
+    def _note_realign_reseal(self, session_id: str, *, ok: bool,
+                             reseed: dict[str, Any] | None = None,
+                             error: str | None = None) -> None:
+        """BRIEF 383: a realign's reseal IS a reseal, so `/health.history_reseed`
+        says so.
+
+        Until 383 only `reseal_history` wrote this field, so a per-turn reseal
+        refused as stale while a realign was settling stayed on `/health` as
+        `ok: false` after the realign had re-sealed every region onto the new
+        prefix -- the reading the publishing restart's first-minute step line
+        is taken from. `via` tells the two writers apart.
+        """
+        record: dict[str, Any] = {"ran": True, "ok": ok, "session": session_id,
+                                  "via": "realign"}
+        if reseed is not None:
+            record["reseed"] = reseed
+        if error is not None:
+            record["error"] = error
+        self.history_reseed = record
 
     # ------------------------------------------------- task 13 Part E
     def _on_history_reseed(self, region: Any) -> None:
@@ -6732,6 +6816,15 @@ class Brain:
             # of a sealed tools-bearing prefix from the 14,112 of a prefix
             # sealed without them.
             "prefix_tools": len(self.aligned_tool_specs or ()),
+            #: BRIEF 383 (3): how many tool definitions a TURN sends now, and
+            #: whether that differs from what the prefix was aligned with. On
+            #: 2026-11-07 these were 15 and 23 for hours with nothing on this
+            #: endpoint to say so -- every reseal was refused as stale and the
+            #: only witness was a WARNING line per turn in `brain.log`.
+            "turn_tools": self._turn_tool_count(),
+            "prefix_tools_differ": (self.aligned is not None
+                                    and self._turn_tool_count()
+                                    != len(self.aligned_tool_specs or ())),
             "realign": self.realign,
             # Task 11 Part F: the block the prefix was padded to, and which of
             # `env` | `metrics` | `log` | `default` said so. `default` means
