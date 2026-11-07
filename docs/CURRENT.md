@@ -437,6 +437,22 @@ does not), so the second reply exists as text and is never spoken. Last armed ba
 385's `_note_spoke`, 383, 386, 378. UNEXPLAINED: cut/cancelled rows on replies whose speaker
 drained fully (writer unknown); no Silero onset on "Excuse me"; an endpointer clock that moved
 2.6 s in 73 s of wall time at 02:49Z. BRIEF 388 FOLLOWS.
+AND (2026-11-07 10:38Z): 388 LANDED 01471205 (LIGHT, 12146 passed) and BOTH HALVES ARE LIVE: the brain
+runs live tree 01471205 since the 2026-11-07 10:35:29Z restart (gate open, rs 0, socket in
+1.6 s, ERROR 2 / WARNING 3 all known lines), MUSIC=1, second pass parakeet-tdt; the Pi runs
+BODY 0.8.17 since 10:36:56Z (wheel built on gx10-1, sha256 matched, pip show 0.8.17, daemon
+route; `/status` 0.8.17, camera ok, link connected, hello_seen 1, reconnects 0). As built:
+a voice turn of his admitted while the robot is audible or the floor has a holder barges by
+`floor.barge` at the first partial with content or at commit, reason on the row;
+`/health.voice.barges` {onset, partial, commit, body_refused, never_attached}, all 0 at boot;
+the body's second run attaches when the current run ends (`audio_detail.second_run`
+{attached_late, pending, refused}), a 10 s idle re-ask bounded by the 15 s unstarted deadline.
+TWO NARROWINGS, ACCEPTED by the planning session (2026-11-07 10:38Z): a floor holder is one handed run
+text, so a socket waiting for this very turn's reply is not barged; with no body playback
+position the word legs ignore the drain guard. NOTED: a two-word turn ("Excuse me.") barges at
+commit, not at the partial (the trust-word gate holds short partials); RISK for the next read:
+a 1-2 word echo of the robot's own voice that commits as a turn cuts it off (the echo gate
+needs 3 words). Rows 2.5 and 12 carry the note, LIVE. 387 RUNNING.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -839,7 +855,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 388 (a barge-in on his words) -> 387 (overheard is not his turn) -> the next read; then briefs 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 387 (overheard is not his turn) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -860,13 +876,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 388, ahead of 387: a barge-in on his words, not only on an onset (the read: 47 of 47 armed
-   barges worked; the failures are turns that never armed one, and the body never asks for
-   the second reply's speech; a body bump).
-1. 387, after the barge-in read: overheard speech is not his turn (lyrics counted as his turn for the aside deferral
+0. 387 (RUNNING): overheard speech is not his turn (lyrics counted as his turn for the aside deferral
    and 30 `mind.say` refusals), and the empty-bid run survives a restart (a bid burst at each
    boot); the scene day is one day (health 0 against rows 1 to 4).
-2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `/health.social.windows` openers and
+2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `/health.voice.barges` by reason and
+   the Pi's `audio_detail.second_run` once he talks over the robot, 388's owed read; whether a
+   1-2 word echo of its own voice ever committed as a turn and cut it off; `/health.social.windows` openers and
    none reasons, hold_rearms, hold_refused_closed over a real evening, 385's owed read): the first scene pass and reaction (384
    unproven: the robot slept through its 4 armings), the first `mind.say`, the first
    `speaker_bound` with a standing rule, want-less acts per hour on TRUE 5-min bins against
