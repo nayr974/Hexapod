@@ -469,6 +469,20 @@ running turn still hold). FINDINGS: the day mismatch did not reproduce from the 
 the boot hold does not cover the Answerer's rung-0 answers and 367's recent want-less term is
 still process memory; a newer onset that began before an older utterance's ruling is marked
 too. Rows 2.5, 3.4, 4.1 say IN THE TREE and go LIVE in 389's row commit. BRIEF 389 FOLLOWS.
+AND (2026-11-07 12:43Z): 389 LANDED 042d53c8 (LIGHT, 12181 passed, 20 new tests, all failed on 6ef56770)
+and THE BRAIN runs live tree 042d53c8 since the 2026-11-07 12:40:21Z restart (gate open, rs 0,
+socket 1.3 s, ERROR 2 / WARNING 3 known lines), MUSIC=1, second pass parakeet-tdt; body stays
+0.8.17. As built: the Answerer shares the gate's 60 s boot hold (reason booting,
+`/health.social.answerer.declined_by`); 367's recent want-less acts persist as `recent` in
+`state.social.empty_bid_run` (`empty_bids_loaded`; still unloaded: no bid step was written
+between the 387 and 389 restarts); an overheard ruling is keyed to its utterance's commit
+time (`ruled_superseded`, `ruled_unkeyed`); a one- or two-word FINAL whose words appear in
+order in the robot's last 5 s of speech barges nothing and writes `barge_short_echo` (matched,
+trigger, run_id, position_source; the window is proportional to text_played when the position
+is trusted), refused only as a barge, the turn still goes through the gates; "Stop" barges
+(`/health.voice.barges.echo_refused`). Rows 2.5, 3.4, 4.1 LIVE for 387 and 389; row 4.1
+BUILT-OFF -> LIVE; 388's clause in 2.5 LIVE. LEFT: a ruling-order race (a newer utterance
+already committed by submit can be keyed by COMMITS). BRIEF 390 FOLLOWS.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -871,7 +885,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 389 (the boot hold, one ruling per utterance, a short echo) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 390 (a clean boot) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -892,9 +906,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 389: the boot hold covers every want-less act, an overheard ruling marks one utterance,
-   and a short echo of its own voice is not a barge (387's points 3 and 4, 388's risk).
-2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: 387's day mismatch re-checked against
+0. 390: a clean boot (the five lines written at every boot cease: mind_propose not registered,
+   the two gaze stale lines, Cancel 1 running task, the ASGI exception; the ruling-order race;
+   `hexapod-bootcount.py` to `tools/`).
+2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `echo_refused` and `barge_short_echo`
+   rows; `ruled_superseded` against `ruled_overheard`; `declined_by.booting` and
+   `empty_bids_loaded` > 0 after a restart; 387's day mismatch re-checked against
    384's meaning change and local midnight 08:00Z; `empty_bid_run_loaded` true after the next
    restart; `ruled_overheard` while music plays; `/health.voice.barges` by reason and
    the Pi's `audio_detail.second_run` once he talks over the robot, 388's owed read; whether a
