@@ -513,6 +513,24 @@ nightly notes follow. `mind.people.ryan.last_seen` is 2026-11-05 (stale) and is 
 rendered. The prefix is reconstructed, not stored. So: the nightly pass fires but writes
 no notes; the ritual raised on a false condition; the robot, asked for its record, had
 none and made one up. BRIEF 392 FOLLOWS, after 391.
+AND (2026-11-07 16:39Z): 391 LANDED 23e0c18f (FULL by the classifier, perception/ is the replay arm;
+receipt 16:34:19Z sum-of-exits 0 over 5 gates, 12204 passed, 5 new tests) and THE BRAIN runs
+live tree c5c3d6c3 (contains it) since the 2026-11-07 16:36:11Z restart, MUSIC=1, second
+pass parakeet-tdt; body stays 0.8.17. CAUSE: perception's tick waits synchronously in the
+pose stage on the brain's store socket (p95 about 180 ms each minute, max 647 ms) and
+gaze.json was written only inside the tick (interval p99 382 ms, max 470 ms). FIX: a 25 ms
+gaze-beat thread re-stamps the envelope while the tick is alive (within 2 s); targets still
+come only from the tick. LIVE 16:37Z: interval_max_ms_60s 125.8 over 723 intervals,
+over_horizon 0, beats_off_tick 348, relay flaps 2 (boot). 390's PROOF: WARNING 0, ERROR 1;
+Cancel/ASGI, mind_propose and both gaze stale lines GONE; LEFT, the outgoing child on 390
+code: "shutdown did not finish inside its 3.0 s budget; last step 'stop'" (scheduler
+stopped 16:36:12.270, then 3.0 s in 'stop'; present at 14:27 and now, absent before the
+order change, so likely the store socket's peer gone when perception stops first; a cause to
+find, not a known line). FINDINGS: the brain's main thread about 38% CPU with the room
+empty, the 180 ms store waits behind it (likely invariant 16); targets still about 180 ms
+late on 1 pass in 5 with someone in frame (the pose read off the tick needs its own
+socket); `/health.body.gaze_relay.last_error` keeps a boot-quiet value (8860 ms). Row 3.1
+LIVE. BRIEF 393 FOLLOWS, after 392.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -915,7 +933,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 391 (perception's cadence inside the horizon; 390's proof) -> 392 (a ritual while its condition holds; the record exists) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 392 (a ritual while its condition holds; the record exists) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -936,12 +954,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 391 (RUNNING): perception's write cadence stays inside the relay's horizon
-   ("gaze relay: stale (455 ms old against a 400 ms horizon)", feed flaps 3); its restart is
-   390's proof (the outgoing child on 390 code: lines 1 to 4 gone).
-1. 392, after 391: a ritual is raised only while its condition holds, and the record the
+0. 392 (RUNNING): a ritual is raised only while its condition holds, and the record the
    robot cites exists (last_seen rendered from person.enter; the prelude promises no notes
    that are not there; the nightly notes written or the promise removed).
+1. 393, after 392: the outgoing child stops inside its budget (the one boot line left, since
+   the order change), the pose read leaves the tick (its own socket), the main thread's 38%
+   with the room empty found at its cause, last_error cleared at the quiet's end.
 2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: the first-minute count of 391's
    restart, expected 0; `echo_refused` and `barge_short_echo`
    rows; `ruled_superseded` against `ruled_overheard`; `declined_by.booting` and
