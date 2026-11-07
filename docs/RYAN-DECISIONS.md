@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 151. A speaker binding is kept while he is present in the room (his own session, 2026-11-07 04:41Z)
+
+**What.** The planning session explained that a speaker tag is bound to his face for one turn only, by design after a 2026-09 standing map named a stranger Ryan. **His words:** why is it never kept?? it should be kept until "Ryan" expires (I can't remember the exact time, but something like 15 minutes after the person is last dectected?) **Effect:** 383 amended: a tag bound to him stays bound while the room model holds him present (the room's own expiry), across turns and conversations; a contradicting face alone in view rebinds that turn; the binder's row says which rule bound it.
+
 ### 150. "Related to conversation" reaches back an hour, not just the open conversation (his own session, 2026-11-07 03:50Z)
 
 **What.** 382 as first written made the conversational case of an immediate reaction depend on the conversation flag being open. **His words:** "a conversation is open" shouldn't be the gate, that's too short. If I pick up the coffee a few minutes later that would be a good time for it to speak up on its own, even if the conversation is no longer open. **Effect:** 382 amended: the event's words are matched against the last hour of his and the robot's turns, flag open or not; the match is named in the cause.

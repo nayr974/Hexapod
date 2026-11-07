@@ -748,7 +748,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 0. 383, right after 382 and ahead of the read: the transcript as the model sees it (his name
-   in the history, the filler's header, the registration race that breaks the seal).
+   in the history, the binding KEPT while the room holds him (decision 151), the filler's
+   header, the registration race that breaks the seal).
 1. 382 (RUNNING, decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
    related to the last hour's conversation, open or not). (the activity ledger; `activity.novel` and `activity.returning`).
 2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
