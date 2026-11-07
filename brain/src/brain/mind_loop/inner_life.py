@@ -41,9 +41,11 @@ import json as _json
 import logging
 import re
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from mind.agenda import IMMEDIATE_CONVERSATION, IMMEDIATE_STRONG
 from mind.common import DEFAULT_TZ, append_ledger, iso, local_date, read_state, write_state
 from mind.seen_activity import EVENT_RETURNING as ACTIVITY_RETURNING
 from mind.seen_activity import EVENTS as ACTIVITY_EVENTS
@@ -226,9 +228,33 @@ SCENE_CAPPED = "capped"
 SCENE_EXPIRED = "expired"
 SCENE_VERDICTS = (SCENE_ARMED, SCENE_FAINT, SCENE_REFRACTORY, SCENE_CAPPED,
                   SCENE_EXPIRED)
-#: `/health.mind.inner_life.scene`, in order.
+#: `/health.mind.inner_life.scene`, in order. BRIEF 382 adds today's
+#: immediate reactions and what became of them: spoken, dropped because the
+#: shelf passed (`dropped_shelf`) or because his speech outlived it
+#: (`dropped_speech`) -- the decider's tally (`moment.REACTIONS_STATE`).
 SCENE_HEALTH_FIELDS = ("novelty_floor", "min_gap_s", "fresh_s", "cap_per_day",
-                       "armed_today", "verdicts", "reactions", "binds")
+                       "armed_today", "verdicts", "reactions", "binds",
+                       "immediate", "spoken", "dropped_shelf", "dropped_speech")
+
+#: **BRIEF 382 (decisions 149, 150): A REACTION SPOKEN AT ONCE.** (a) Its event
+#: is above the strong band on BOTH scores: `(novelty, salience)`, the
+#: detector's own strong band for each (`SCENE_NOVELTY_FLOOR` is
+#: `blocks.SEV_STRONG`, twice SEV's emit threshold), ONE tuple and not typed
+#: twice. At or above both, as the floor is "at or above".
+IMMEDIATE_BAND: tuple[float, float] = (SCENE_NOVELTY_FLOOR, SEV_STRONG)
+#: (b) Its event's REFERENT (the bind's) matches a turn of his or the robot's
+#: within this long, whether or not a conversation is open (decision 150: "If
+#: I pick up the coffee a few minutes later that would be a good time for it
+#: to speak up on its own, even if the conversation is no longer open").
+IMMEDIATE_CONVERSATION_S = 3600.0
+#: How many of the session's newest turns the one query reads; an hour of
+#: conversation is well inside it.
+IMMEDIATE_TURNS_SCAN = 200
+#: At most one immediate reaction a minute; the day's cap is the armings' own
+#: (`SCENE_CAP_PER_DAY`). Counted on the agenda's record (`agenda.IMMEDIATE_KEY`).
+IMMEDIATE_MIN_GAP_S = 60.0
+#: The kinds are the agenda's own (`IMMEDIATE_STRONG`, `IMMEDIATE_CONVERSATION`,
+#: imported above).
 
 #: **BRIEF 380 (4): THE BIND.** An event whose referent matches an open
 #: intention or a live curiosity -- lexically, `mind.topics.score`, the
@@ -237,6 +263,10 @@ SCENE_HEALTH_FIELDS = ("novelty_floor", "min_gap_s", "fresh_s", "cap_per_day",
 #: firing, no agenda item, no status change.
 BIND_FIELD = "event_notes"
 BIND_KEPT = 5
+#: The bind's threshold: a `topics.score` ABOVE this is a match. 0.0, because
+#: `score` is already 0 under `topics.MIN_SHARED` shared content words; named
+#: so BRIEF 382's conversational match is the bind's own test and not a copy.
+BIND_SCORE_FLOOR = 0.0
 BOUND_EVENT = "mind.inner_life.bound"
 
 #: **BRIEF 381: WHAT IS USUAL RAISES THIS TRIGGER TOO, WITH ITS REASON.** A
@@ -1590,7 +1620,8 @@ def _rows_since(store: Any, cutoff: float, *, limit: int = 500,
 
 
 def apply_effects(store: Any, effects: list[dict[str, Any]], *,
-                  now: float, event: dict[str, Any] | None = None) -> dict[str, int]:
+                  now: float, event: dict[str, Any] | None = None,
+                  session_id: str = "reachy") -> dict[str, int]:
     """Every parsed line, applied by the MIND. Never by the model.
 
     The counts are the row's payload and the only record of what a pass did;
@@ -1774,7 +1805,12 @@ def apply_effects(store: Any, effects: list[dict[str, Any]], *,
             from .say import ITEM as SAY_ITEM
             from .say import offer_reaction
 
-            said = offer_reaction(store, text, event=event, now=now)
+            #: BRIEF 382: above a threshold it is spoken at once -- the
+            #: judgment here, the bound in the writer, the speaking the
+            #: decider's (an obligation, never a second speaker).
+            said = offer_reaction(store, text, event=event, now=now,
+                                  immediate=reaction_immediacy(
+                                      store, event, now=now, session_id=session_id))
             if said.get("outcome") != SAY_ITEM:
                 drop(f"react_{said.get('outcome') or 'refused'}")
                 continue
@@ -2176,7 +2212,26 @@ def scene_health(mind: Any) -> dict[str, Any]:
             "verdicts": {v: int((counts.get("verdicts") or {}).get(v, 0))
                          for v in SCENE_VERDICTS},
             "reactions": int(counts.get("reactions", 0) or 0),
-            "binds": int(counts.get("binds", 0) or 0)}
+            "binds": int(counts.get("binds", 0) or 0),
+            **_immediate_health(mind.store, now=now)}
+
+
+def _immediate_health(store: Any, *, now: float) -> dict[str, int]:
+    """BRIEF 382: today's immediate reactions (the agenda's record) and what
+    the decider made of them (`moment.REACTIONS_STATE`). Never raises."""
+    from mind import agenda
+
+    from ..social.moment import REACTIONS_STATE, reaction_tally
+
+    try:
+        made, _last = agenda.immediate_today(agenda.load(store, now=now), now=now)
+        tally = reaction_tally(read_state(store, REACTIONS_STATE) or {}, now=now)
+    except Exception:  # noqa: BLE001 - health never raises
+        log.warning("inner_life: the immediate reactions could not be read", exc_info=True)
+        made, tally = 0, {}
+    return {"immediate": int(made),
+            **{k: int(tally.get(k, 0) or 0)
+               for k in ("spoken", "dropped_shelf", "dropped_speech")}}
 
 
 def trigger_health(mind: Any) -> dict[str, int]:
@@ -2333,6 +2388,8 @@ class InnerLife:
         counts = await asyncio.to_thread(
             apply_effects, self.store, effects, now=now,
             event=(dict(trigger.cursor) if trigger.kind == TRIGGER_SCENE else None),
+            session_id=str(getattr(getattr(self.mind, "config", None), "session_id",
+                                   "reachy") or "reachy"),
         )
         self.scene_counts["reactions"] += int(counts.get("REACT", 0) or 0)
         #: **BRIEF 330: THE CLOSING LINE.** Taken from the SAME output the
@@ -2997,7 +3054,7 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
     from mind import intentions as intentions_engine
     from mind import topics
 
-    referent = topics.words(ev.text) - topics.words(ev.actor)
+    referent = event_referent(ev.text, ev.actor)
     if len(referent) < topics.MIN_SHARED:
         return []
     note = {"text": ev.text[:240], "ledger_id": ev.ledger_id, "sev_id": ev.id,
@@ -3021,7 +3078,7 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
         said = " ".join([str(row.get(intentions_engine.SENTENCE_FIELD) or ""),
                          *[str(x) for x in trig.get("verbs") or ()],
                          *[str(x) for x in trig.get("classes") or ()]])
-        if topics.score(referent, said) <= 0.0 or not noted(row):
+        if topics.score(referent, said) <= BIND_SCORE_FLOOR or not noted(row):
             continue
         changed = True
         bound.append(("intention", str(row.get("id") or "")))
@@ -3029,7 +3086,7 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
         intentions_engine.save(store, state)
     for key, row in topics.live(store, now):
         question = str(row.get("question") or row.get("text") or "")
-        if topics.score(referent, question) <= 0.0:
+        if topics.score(referent, question) <= BIND_SCORE_FLOOR:
             continue
         payload = dict(_state(store, key) or row)
         if not noted(payload):
@@ -3046,6 +3103,90 @@ def bind_event(store: Any, ev: SceneEvent, *, now: float) -> list[tuple[str, str
                       {"event": BOUND_EVENT, "at": now, "kind": kind, "key": key,
                        "ledger_id": ev.ledger_id, "sev_id": ev.id}, writer=WRITER)
     return bound
+
+
+def event_referent(text: Any, actor: Any = "") -> set[str]:
+    """The bind's REFERENT: an event's content words less its actor's name."""
+    from mind import topics
+
+    return topics.words(text) - topics.words(actor)
+
+
+def conversation_match(store: Any, text: str, *, actor: str = "", now: float,
+                       session_id: str = "reachy") -> dict[str, Any] | None:
+    """BRIEF 382 (b): the turn of the last hour the event is ABOUT, or None.
+
+    His turns (`HIS_TURN_SOURCES`, never the social layer's `role='user'`
+    impulses) and the robot's (`assistant`) on the robot's own session, the
+    newest `IMMEDIATE_TURNS_SCAN`, those inside `IMMEDIATE_CONVERSATION_S`
+    -- whether or not the conversation flag is open. THE MATCH IS THE BIND'S:
+    the event's referent against the turn's text by `topics.score`, above
+    `BIND_SCORE_FLOOR`. The best score wins, the newest on a tie. Never raises.
+    """
+    from mind import topics
+
+    from ..row_keys import HIS_TURN_SOURCES, TURN_ROLE_HIS
+
+    referent = event_referent(text, actor)
+    if len(referent) < topics.MIN_SHARED:
+        return None
+    try:
+        found = store.query("turns", where={"session_id": session_id},
+                            order="id desc", limit=IMMEDIATE_TURNS_SCAN)
+    except Exception:  # noqa: BLE001 - a reading never costs the pass
+        log.warning("inner_life: the hour's turns could not be read", exc_info=True)
+        return None
+    best: dict[str, Any] | None = None
+    for row in found:
+        at = _epoch(str(row.get("ts") or ""))
+        if at is None or now - at > IMMEDIATE_CONVERSATION_S:
+            continue
+        role = row.get("role")
+        if role == TURN_ROLE_HIS and row.get("source") in HIS_TURN_SOURCES:
+            who = "his"
+        elif role == "assistant":
+            who = "the robot's"
+        else:
+            continue
+        said = str(row.get("text") or "")
+        score = topics.score(referent, said)
+        if score <= BIND_SCORE_FLOOR or (best is not None and score <= best["score"]):
+            continue
+        shared = sorted(referent & topics.words(said))
+        best = {"score": round(score, 4), "turn_id": row.get("id"), "who": who,
+                "age_s": round(max(0.0, now - at), 1), "words": shared}
+    if best is None:
+        return None
+    minutes = int(best["age_s"] // 60)
+    best["named"] = (f"{', '.join(best['words'])} ({best['who']} turn "
+                     f"{'just now' if minutes < 1 else f'{minutes} min ago'})")
+    return best
+
+
+def reaction_immediacy(store: Any, event: Mapping[str, Any], *, now: float,
+                       session_id: str = "reachy") -> dict[str, Any] | None:
+    """BRIEF 382: is a reaction to this event to be spoken AT ONCE, and why.
+
+    `{"by": IMMEDIATE_STRONG, "match": "", ...bound}` when the event is at or above
+    `IMMEDIATE_BAND` on both scores; else `{"by": IMMEDIATE_CONVERSATION,
+    "match": <named>}` when it matches a turn of the last hour
+    (`conversation_match`); else None, and the reaction stays as 380 built it.
+    The bound (`min_gap_s` one a minute, `cap` the armings' day) rides on the
+    judgment and is applied by the writer, `offer_reaction`.
+    """
+    #: the bound travels with the judgment: the writer imports nothing of ours
+    bound = {"min_gap_s": IMMEDIATE_MIN_GAP_S, "cap": SCENE_CAP_PER_DAY}
+    novelty, salience = event.get("novelty"), event.get("salience")
+    floor_n, floor_s = IMMEDIATE_BAND
+    if isinstance(novelty, (int, float)) and isinstance(salience, (int, float)) \
+            and float(novelty) >= floor_n and float(salience) >= floor_s:
+        return {"by": IMMEDIATE_STRONG, "match": "", **bound}
+    match = conversation_match(store, str(event.get("text") or ""),
+                               actor=str(event.get("actor") or ""), now=now,
+                               session_id=session_id)
+    if match is not None:
+        return {"by": IMMEDIATE_CONVERSATION, "match": match["named"], **bound}
+    return None
 
 
 def _disarm(store: Any, cursor: dict[str, Any], trigger: Trigger) -> dict[str, Any]:
@@ -3170,6 +3311,15 @@ __all__ = [
     "BIND_FIELD",
     "BOUND_EVENT",
     "SCENE_CAP_PER_DAY",
+    "BIND_SCORE_FLOOR",
+    "IMMEDIATE_BAND",
+    "IMMEDIATE_CONVERSATION",
+    "IMMEDIATE_CONVERSATION_S",
+    "IMMEDIATE_MIN_GAP_S",
+    "IMMEDIATE_STRONG",
+    "conversation_match",
+    "event_referent",
+    "reaction_immediacy",
     "SCENE_MIN_GAP_S",
     "SCENE_NOVELTY_FLOOR",
     "TRIGGER_SCENE",

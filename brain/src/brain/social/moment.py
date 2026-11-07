@@ -2578,6 +2578,10 @@ class MomentTask:
         self.drained: dict[str, int] = {}
         self.decided = 0
         self.held = 0
+        #: BRIEF 382: ticks an immediate reaction waited for his turn's end.
+        self.reactions_deferred = 0
+        #: BRIEF 382: idents already judged spoken or dropped, this process.
+        self._reactions_judged: set[str] = set()
         self.dropped: dict[str, int] = {}
         #: TASK 206: THE DECLINES, running and by reason, so `/health` answers
         #: "did sleep hold the mull" live rather than from an absence. Seeded
@@ -2873,7 +2877,8 @@ class MomentTask:
         #: read advances the cursor; initiating never re-reads them.
         decisions = self._initiate(
             scene=scene, present=[w for w in present if isinstance(w, str)],
-            speaking=speaking, answered=answered, openings=openings)
+            speaking=speaking, answered=answered, openings=openings,
+            his_turn=his_speech_live(conversation))
         #: TASK 141 commit 2: **THE OUTCOMES ARE SCORED HERE, AND BEFORE THIS NOTHING
         #: CALLED `score` AT ALL.** `Bid.score` had no production caller anywhere in
         #: `brain/` -- the acts went onto `_pending` and the window closed on a list
@@ -2912,7 +2917,8 @@ class MomentTask:
 
     def _initiate(self, *, scene: dict[str, Any], present: list[str], speaking: bool,
                   answered: set[str],
-                  openings: list[tuple[int, dict[str, Any]]]) -> list[dict[str, Any]]:
+                  openings: list[tuple[int, dict[str, Any]]],
+                  his_turn: bool = False) -> list[dict[str, Any]]:
         """TASK 139: candidates in, gate decisions out. Performs nothing.
 
         **THE GATE IS ASKED ONLY AT AN OPENING, OR FOR AN OBLIGATION.** Never on a bare
@@ -2953,6 +2959,18 @@ class MomentTask:
         #: cumulative total it replaced.
         drained_before = dict(self.drained)
         fresh = self._drain(scene)
+        #: **BRIEF 382: NEVER OVER HIS SPEECH.** An immediate reaction is an
+        #: obligation and would get its own occasion this tick; while his turn
+        #: is live (`his_speech_live`) it is held out of the tick instead -- not
+        #: queued, it is re-drained from the agenda next tick -- and the
+        #: deferral is recorded, so a shelf that runs out under his speech is
+        #: counted `dropped_speech` and not `dropped_shelf`.
+        if his_turn:
+            waiting = [c for c in fresh if _immediate_reaction(c)]
+            if waiting:
+                fresh = [c for c in fresh if not _immediate_reaction(c)]
+                self._note_reactions_deferred(
+                    [str((c.meta or {}).get("agenda_id") or "") for c in waiting])
         obligations = [c for c in fresh if getattr(c, "obligation", False)]
         #: TASK 142 PART 2, RYAN-DECISIONS 43's third input: "or it's own thoughts about
         #: a present person". A drained candidate IS one of the robot's own thoughts --
@@ -3185,6 +3203,12 @@ class MomentTask:
                                 .get("event_id") or ""),
                 "event_text": str((getattr(candidate, "meta", None) or {})
                                   .get("event_text") or ""),
+                #: BRIEF 382: which threshold made a reaction immediate, and
+                #: the conversational match, for the cause. "" otherwise.
+                "immediate": str((getattr(candidate, "meta", None) or {})
+                                 .get("immediate") or ""),
+                "immediate_match": str((getattr(candidate, "meta", None) or {})
+                                       .get("immediate_match") or ""),
                 "why_text": str((getattr(candidate, "meta", None) or {})
                                 .get("why_text") or ""),
                 "opening_who": (opening or {}).get("who"),
@@ -3373,6 +3397,92 @@ class MomentTask:
             out.extend(got)
         return out
 
+    def _reactions_row(self) -> dict[str, Any]:
+        from mind.common import read_state
+
+        try:
+            row = read_state(self._store, REACTIONS_STATE)
+        except Exception:  # noqa: BLE001 - a reading never costs a tick
+            log.warning("moment: the reactions row could not be read", exc_info=True)
+            return {}
+        return dict(row) if isinstance(row, Mapping) else {}
+
+    def _save_reactions(self, row: dict[str, Any]) -> None:
+        from mind.common import write_state
+
+        for name in ("deferred", "done"):
+            row[name] = list(row.get(name) or ())[-REACTIONS_KEPT:]
+        try:
+            write_state(self._store, REACTIONS_STATE, row, writer=WRITER)
+        except Exception:  # noqa: BLE001 - accounting never costs a tick
+            log.warning("moment: the reactions row was not written", exc_info=True)
+
+    def _note_reactions_deferred(self, idents: list[str]) -> None:
+        """BRIEF 382: these immediate reactions waited for his turn's end."""
+        row = self._reactions_row()
+        deferred = list(row.get("deferred") or ())
+        new = [i for i in idents if i and i not in deferred]
+        self.reactions_deferred += len(idents)
+        if not new:
+            return
+        row["deferred"] = deferred + new
+        self._save_reactions(row)
+
+    def _observe_reactions(self, state: Mapping[str, Any], wall: float) -> None:
+        """BRIEF 382: SPOKEN or DROPPED, once per immediate reaction. Never raises.
+
+        Read off the agenda state this tick already loaded: an immediate
+        reaction raised today was SPOKEN (`perform` marks a raise only when the
+        robot said it); one whose shelf has run out unraised was DROPPED --
+        `dropped_speech` if his turn ever deferred it, else `dropped_shelf`.
+        Each is judged once: its ident joins the row's `done` (persisted, so a
+        restart counts nothing twice) and this process's own set, so a judged
+        reaction kept on the list for its day costs no further read. The tally
+        is `REACTIONS_STATE`, this task its one writer;
+        `/health.mind.inner_life.scene` reads it.
+        """
+        from mind.common import as_float
+
+        from mind import agenda
+
+        try:
+            rows_ = [r for r in (state.get("items") or ())
+                     if isinstance(r, Mapping) and agenda.is_immediate(r)
+                     and str(r.get("id") or "") not in self._reactions_judged]
+            if not rows_:
+                return
+            row = self._reactions_row()
+            tally = reaction_tally(row, now=wall)
+            done = list(row.get("done") or ())
+            deferred = set(row.get("deferred") or ())
+            changed = False
+            for item in rows_:
+                ident = str(item.get("id") or "")
+                if not ident or ident in done:
+                    self._reactions_judged.add(ident)
+                    continue
+                created = as_float(item.get("created_ts"))
+                shelf = float(item.get("shelf_life_s") or agenda.REACTION_SHELF_S)
+                if agenda.spent_today(state, ident, now=wall):
+                    outcome = REACTION_SPOKEN
+                elif wall - created >= shelf:
+                    outcome = (REACTION_DROPPED_SPEECH if ident in deferred
+                               else REACTION_DROPPED_SHELF)
+                else:
+                    continue
+                tally[outcome] = int(tally.get(outcome, 0)) + 1
+                done.append(ident)
+                self._reactions_judged.add(ident)
+                changed = True
+                log.info("moment: immediate reaction %s", outcome)
+            if changed:
+                row.update(tally)
+                row["done"] = done
+                self._save_reactions(row)
+        except Exception:  # noqa: BLE001 - accounting never costs a tick
+            log.warning("moment: the immediate reactions could not be observed",
+                        exc_info=True)
+
     def _agenda_candidates(self, scene: dict[str, Any], now: float) -> list[Any]:
         from mind.candidates import pressure_key
         from mind.common import as_float
@@ -3402,6 +3512,9 @@ class MomentTask:
         until = [as_float(r.get("created_ts")) + float(r.get("shelf_life_s") or 0.0)
                  for r in due if agenda.is_reaction(r)]
         self._moment.note_reaction_due(max(until) if until else None)
+        #: BRIEF 382: what became of each immediate reaction, read off the
+        #: same state: spoken (raised today), or dropped unsaid at its shelf.
+        self._observe_reactions(state, wall)
         #: **TASK 310: THE COOLING IS READ ONCE AND SPENT TWICE**, on the bid's
         #: value and on the want's accumulated pressure. `agenda.due` has
         #: already ORDERED by the same multiplier; reading it again here rather
@@ -4282,6 +4395,60 @@ class MomentTask:
                 "response": (None if self._response_decider is None
                              else self._response_decider.describe()),
                 "moment": self._moment.describe()}
+
+
+#: **BRIEF 382: THE DECIDER'S TALLY OF IMMEDIATE REACTIONS**, one state row,
+#: this module its one writer (`MomentTask._observe_reactions`): today's
+#: `spoken`, `dropped_shelf` and `dropped_speech`, and the idents deferred by
+#: his speech and already judged (the newest `REACTIONS_KEPT` of each).
+REACTIONS_STATE = "social.reactions"
+REACTION_SPOKEN = "spoken"
+REACTION_DROPPED_SHELF = "dropped_shelf"
+REACTION_DROPPED_SPEECH = "dropped_speech"
+REACTION_OUTCOMES: tuple[str, ...] = (REACTION_SPOKEN, REACTION_DROPPED_SHELF,
+                                      REACTION_DROPPED_SPEECH)
+REACTIONS_KEPT = 32
+
+
+def reaction_tally(row: Mapping[str, Any], *, now: float) -> dict[str, Any]:
+    """Today's outcome counts off `REACTIONS_STATE`, zero on a new day. PURE."""
+    from mind.common import DEFAULT_TZ, local_date
+
+    today = local_date(now, DEFAULT_TZ)
+    if row.get("day") != today:
+        return {"day": today, **{k: 0 for k in REACTION_OUTCOMES}}
+    return {"day": today, **{k: int(row.get(k, 0) or 0) for k in REACTION_OUTCOMES}}
+
+
+def his_speech_live(conversation: Mapping[str, Any]) -> bool:
+    """BRIEF 382: must an immediate reaction wait -- is HIS turn under way?
+
+    `onset_busy` is the microphone's effective onset, which only a person
+    drives (`his_turn_live`'s own evidence); `runs_in_flight > 0` is a turn
+    being answered. The second can also be one of the robot's own remarks on
+    the same session (`his_turn_live`'s docstring says why), and waiting for
+    that is the safe direction: an immediate reaction is never spoken over a
+    turn, his or the reply to it. Read off the scene's own conversation
+    readings (`scene.conversation_block`), never re-derived. The robot's own
+    audio is `speaking`, which already initiates nothing.
+    """
+    if not isinstance(conversation, Mapping):
+        return False
+    try:
+        runs = int(conversation.get("runs_in_flight") or 0)
+    except (TypeError, ValueError):
+        runs = 0
+    return bool(conversation.get("onset_busy")) or runs > 0
+
+
+def _immediate_reaction(candidate: Any) -> bool:
+    """BRIEF 382: is this candidate an immediate reaction (`agenda.is_immediate`)?"""
+    from mind import agenda
+
+    meta = getattr(candidate, "meta", None) or {}
+    return (getattr(candidate, "obligation", False)
+            and str(meta.get("origin") or "") == agenda.REACTION_ORIGIN
+            and str(meta.get("immediate") or "") in agenda.IMMEDIATE_KINDS)
 
 
 def _opening_kind(scene: dict[str, Any]) -> str:

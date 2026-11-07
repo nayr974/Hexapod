@@ -224,6 +224,25 @@ DEFAULT_SHELF_LIFE_S = DAY_S
 REACTION_ORIGIN = "reaction"
 REACTION_SHELF_S = SHELF_LIFE_S[REACTION_ORIGIN]
 REACTION_KEPT_S = DAY_S
+#: BRIEF 382 (decisions 149, 150): A REACTION SPOKEN AT ONCE. Which of the two
+#: thresholds made it immediate -- (a) its event above the strong band on both
+#: novelty and salience, (b) its event's words matching a turn of the last
+#: hour -- is the item's `immediate`; "" is a reaction as 380 built it. The
+#: judgment is the inner life's (`inner_life.reaction_immediacy`), the bound
+#: `brain.mind_loop.say.offer_reaction`'s. An immediate reaction carries a
+#: `must_by` at the end of its shelf: the decider's existing immediacy, an
+#: obligation, which bypasses the held queue and gets its own occasion with no
+#: opening. Never a second speaker.
+IMMEDIATE_STRONG = "strong"
+IMMEDIATE_CONVERSATION = "conversation"
+IMMEDIATE_KINDS: tuple[str, ...] = (IMMEDIATE_STRONG, IMMEDIATE_CONVERSATION)
+#: The state's record of today's immediate reactions -- `{"day", "count",
+#: "last_at"}` -- written by `add` in the SAME load and save that puts the item
+#: on the list, so the cap and the minute bound are counted where the items
+#: are and survive the cap letting a spent reaction go.
+IMMEDIATE_KEY = "immediate"
+#: How much of the match (b) a row and a cause carry.
+IMMEDIATE_MATCH_CHARS = 160
 ORIGINS: tuple[str, ...] = (*SHELF_LIFE_S,)
 
 #: WHAT AN ITEM IS WORTH, from design section 7's starting values verbatim: "an
@@ -437,6 +456,11 @@ class Item:
     #: candidate so the act's cause can name the event (`bid.cause_of`).
     event_id: str = ""
     event_text: str = ""
+    #: BRIEF 382: which threshold made a reaction immediate (`IMMEDIATE_KINDS`)
+    #: and, for (b), the match named -- the shared words and the turn. "" for
+    #: every other item. NOT IN `ident()`, for `store_key`'s reason.
+    immediate: str = ""
+    immediate_match: str = ""
     meta: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -555,6 +579,10 @@ class Item:
             **({"event_id": str(self.event_id)[:STORE_KEY_CHARS],
                 "event_text": str(self.event_text)[:EVENT_TEXT_CHARS]}
                if self.event_id else {}),
+            #: BRIEF 382: ONLY WHEN IMMEDIATE, so no other row changes shape.
+            **({"immediate": str(self.immediate),
+                "immediate_match": str(self.immediate_match)[:IMMEDIATE_MATCH_CHARS]}
+               if self.immediate else {}),
         }
 
 
@@ -593,6 +621,8 @@ def from_row(row: Mapping[str, Any]) -> Item | None:
             family=str(row.get(FAMILY_FIELD) or ""),
             event_id=str(row.get("event_id") or ""),
             event_text=str(row.get("event_text") or ""),
+            immediate=str(row.get("immediate") or ""),
+            immediate_match=str(row.get("immediate_match") or ""),
         )
     except (TypeError, ValueError):
         return None
@@ -606,6 +636,31 @@ def is_reaction(row: Mapping[str, Any] | Item | None) -> bool:
         return False
     origin = row.origin if isinstance(row, Item) else row.get("origin")
     return str(origin or "") == REACTION_ORIGIN
+
+
+def is_immediate(row: Mapping[str, Any] | Item | None) -> bool:
+    """BRIEF 382: is this a reaction to be spoken at once?"""
+    if not is_reaction(row):
+        return False
+    kind = row.immediate if isinstance(row, Item) else (row or {}).get("immediate")
+    return str(kind or "") in IMMEDIATE_KINDS
+
+
+def immediate_today(state: Mapping[str, Any], *, now: float,
+                    tz: str = DEFAULT_TZ) -> tuple[int, float | None]:
+    """BRIEF 382: `(count, last_at)` of today's immediate reactions. PURE.
+
+    `last_at` survives the day's turn, so the minute bound holds across
+    midnight; the count is today's only.
+    """
+    record = state.get(IMMEDIATE_KEY)
+    if not isinstance(record, Mapping):
+        return 0, None
+    last = record.get("last_at")
+    last_at = float(last) if isinstance(last, (int, float)) else None
+    if record.get("day") != local_date(now, tz):
+        return 0, last_at
+    return as_int(record.get("count")), last_at
 
 
 def _spent_reaction(row: Mapping[str, Any], now: float) -> bool:
@@ -809,6 +864,12 @@ def add(state: dict[str, Any], item: Item, *, now: float) -> dict[str, Any]:
             break
     else:
         rows.append(row)
+        #: BRIEF 382: A NEW IMMEDIATE REACTION IS COUNTED HERE, in the same
+        #: write that lists it (an upsert of one already listed is not new).
+        if is_immediate(item):
+            count, _last = immediate_today(state, now=now)
+            state[IMMEDIATE_KEY] = {"day": local_date(now, DEFAULT_TZ),
+                                    "count": count + 1, "last_at": round(float(now), 3)}
     #: The OLDEST goes when the cap is reached, the held queue's rule and for its
     #: reason: dropping by value would starve a quiet item for ever.
     rows.sort(key=lambda r: as_float(r.get("created_ts")))
@@ -1091,7 +1152,10 @@ def due_refusal(state: Mapping[str, Any], row: Mapping[str, Any], *, now: float,
     if item.target is not None and item.target not in tuple(present):
         return DUE_ABSENT
     ident = str(row.get("id") or item.ident())
-    if not item.obligation and spent_today(state, ident, now=now, tz=tz):
+    #: BRIEF 382: AN IMMEDIATE REACTION IS AN OBLIGATION AND STILL SAID ONCE.
+    #: A promise re-offered is the promise; a reaction re-said is nagging.
+    if (not item.obligation or is_reaction(item)) and \
+            spent_today(state, ident, now=now, tz=tz):
         return DUE_RAISED_TODAY
     #: BRIEF 368: THE FAMILY'S REFUSAL -- raised today, cooling after a
     #: raise he did not take up, or done for 14 days after one he did.
@@ -1322,7 +1386,11 @@ def to_candidate(row: Mapping[str, Any], *, now: float,
               #: BRIEF 380: the bound event, for the act's cause. Only when
               #: bound, so no other origin's candidate changes shape.
               **({"event_id": item.event_id, "event_text": item.event_text}
-                 if item.event_id else {})},
+                 if item.event_id else {}),
+              #: BRIEF 382: which threshold made it immediate, for the cause.
+              **({"immediate": item.immediate,
+                  "immediate_match": item.immediate_match}
+                 if item.immediate else {})},
     )
 
 
@@ -1934,6 +2002,12 @@ __all__ = [
     "REACTION_KEPT_S",
     "REACTION_ORIGIN",
     "REACTION_SHELF_S",
+    "IMMEDIATE_CONVERSATION",
+    "IMMEDIATE_KEY",
+    "IMMEDIATE_KINDS",
+    "IMMEDIATE_STRONG",
+    "immediate_today",
+    "is_immediate",
     "is_reaction",
     "COOL_STEPS_DAYS",
     "FAMILIES_KEY",

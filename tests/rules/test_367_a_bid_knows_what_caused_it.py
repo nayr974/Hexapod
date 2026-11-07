@@ -222,7 +222,10 @@ def test_a_curiosity_acts_row_and_last_bid_carry_its_cause(store):
                      "act_p": pytest.approx(5.0, abs=1e-3), "empty_bid": 0.0,
                      "opening": rows.OPENING_ATTENTIVE,
                      #: BRIEF 374: the first want-less bid of a run is step 0.
-                     "empty_bid_step": 0}
+                     "empty_bid_step": 0,
+                     #: BRIEF 382: no reaction, so not immediate.
+                     "immediate": False, "immediate_by": None,
+                     "immediate_match": None}
 
     kept = last_bid.read(store)
     assert kept is not None and kept["state"] == last_bid.STATE_CAUSE

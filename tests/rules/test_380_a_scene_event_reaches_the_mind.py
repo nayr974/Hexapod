@@ -352,8 +352,13 @@ async def test_a_seeded_appraisal_yields_one_reaction_item_and_the_act_cause_is_
     assert item["event_text"] == STRONG_TEXT
     assert item["best_moment"] == agenda.MOMENT_ANY
     assert item["shelf_life_s"] == agenda.REACTION_SHELF_S == 120.0
-    assert (agenda.VALUE_BY_ORIGIN["goal"] < item["value"]
+    assert (agenda.VALUE_BY_ORIGIN["goal"] < agenda.VALUE_BY_ORIGIN[agenda.REACTION_ORIGIN]
             < agenda.VALUE_BY_ORIGIN["intention"])
+    #: BRIEF 382: this event clears the strong band on BOTH scores, so its
+    #: reaction is IMMEDIATE -- an obligation, priced as one; a reaction that
+    #: is not stays at its origin's 9.0 (test_382's unsalient arm).
+    assert item["immediate"] == agenda.IMMEDIATE_STRONG
+    assert item["value"] == agenda.OBLIGATION_VALUE
     #: written through mind_say's own writer, its row and its trigger
     said = [r["json"] for r in store.query("ledger", where={"source": say_task.LEDGER_SOURCE},
                                            order="id")

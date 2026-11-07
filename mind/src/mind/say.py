@@ -310,17 +310,32 @@ REACTION_ORIGIN = agenda.REACTION_ORIGIN
 
 
 def reaction_item(want: str, *, event_text: str, event_id: Any,
-                  target: str | None = None) -> agenda.Item:
+                  target: str | None = None, immediate: str = "",
+                  immediate_match: str = "", now: float | None = None) -> agenda.Item:
     """THE ONE agenda item a scene pass offers: what the robot would say about
     what he just did, bound to the scene event (its text and ledger id), at
-    `any`, on the reaction's own shelf and value. A want, never a line."""
+    `any`, on the reaction's own shelf and value. A want, never a line.
+
+    BRIEF 382: an IMMEDIATE reaction (`immediate` one of
+    `agenda.IMMEDIATE_KINDS`, `now` its instant) carries a `must_by` at the end
+    of its shelf -- the decider's existing immediacy -- and nothing else
+    changes: the same subject, moment, shelf and binding.
+    """
+    if immediate and immediate not in agenda.IMMEDIATE_KINDS:
+        raise ValueError(f"immediate {immediate!r} is not one of {agenda.IMMEDIATE_KINDS}")
+    if immediate and now is None:
+        raise ValueError("an immediate reaction needs its instant for its must_by")
     text = truncate(event_text, agenda.EVENT_TEXT_CHARS).strip()
     return agenda.Item(subject=truncate(want, WANT_CHARS).strip(),
                        origin=REACTION_ORIGIN, target=target,
                        best_moment=agenda.MOMENT_ANY,
                        shelf_life_s=agenda.REACTION_SHELF_S,
+                       must_by=(float(now) + agenda.REACTION_SHELF_S
+                                if immediate and now is not None else None),
                        why=truncate(f"what just happened: {text}", WHY_CHARS),
-                       event_id=str(event_id), event_text=text)
+                       event_id=str(event_id), event_text=text,
+                       immediate=immediate,
+                       immediate_match=str(immediate_match or "") if immediate else "")
 
 
 __all__ = [

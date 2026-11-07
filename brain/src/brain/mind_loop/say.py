@@ -537,10 +537,34 @@ def duplicate_of(store: Any, item: agenda_engine.Item, now: float, *,
 #: BRIEF 380 (3): the `mind.say` row's `trigger` for a reaction -- the inner
 #: life's scene pass, not an arrival or a presence.
 TRIGGER_REACTION = "reaction"
+#: BRIEF 382: why a reaction the inner life judged immediate was written as
+#: 380 built it instead -- inside the minute of the last immediate one, or past
+#: the day's cap (380's armings' own, `inner_life.SCENE_CAP_PER_DAY`).
+IMMEDIATE_REFUSED_GAP = "gap"
+IMMEDIATE_REFUSED_CAP = "cap"
+
+
+def _immediate_bound(store: Any, immediate: Mapping[str, Any], *, now: float,
+                     tz: str) -> str:
+    """BRIEF 382: "" when one more immediate reaction may be made now, else
+    why not. Read off the agenda's own record (`agenda.immediate_today`)
+    against the bound the judgment carries (`min_gap_s`, `cap`: the inner
+    life's own constants, handed in because this faculty imports nothing that
+    can speak). A judgment carrying no cap is capped at 0: fail closed."""
+    gap = float(immediate.get("min_gap_s") or 0.0)
+    cap = int(immediate.get("cap") or 0)
+    count, last_at = agenda_engine.immediate_today(agenda_engine.load(store, now=now),
+                                                   now=now, tz=tz)
+    if last_at is not None and float(now) - last_at < gap:
+        return IMMEDIATE_REFUSED_GAP
+    if count >= cap:
+        return IMMEDIATE_REFUSED_CAP
+    return ""
 
 
 def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: float,
-                   tz: str = DEFAULT_TZ) -> dict[str, Any]:
+                   tz: str = DEFAULT_TZ,
+                   immediate: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """BRIEF 380 (3): ONE reaction item, through THIS faculty's writer. Never raises.
 
     The inner life's scene pass found something to say about what he just
@@ -552,6 +576,14 @@ def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: floa
 
     `event` is the scene arming (`inner_life.SceneEvent.arming`): its
     `ledger_id` and `text` are what the item is bound to.
+
+    BRIEF 382: `immediate` is the inner life's judgment
+    (`inner_life.reaction_immediacy`: `{"by", "match", "min_gap_s", "cap"}`,
+    or None). Inside the bound it carries -- one a minute, `SCENE_CAP_PER_DAY`
+    a day -- the item is written
+    immediate (a `must_by`, spent at once); outside it, as 380 built it, with
+    the reason on the row. The row always says which: `immediate` is the kind
+    or None.
     """
     ledger_id = event.get("ledger_id")
     text = str(event.get("text") or "")
@@ -565,6 +597,17 @@ def offer_reaction(store: Any, want: str, *, event: Mapping[str, Any], now: floa
         row.update(outcome=REFUSED, refused=say_engine.REFUSED_NO_WANT,
                    detail=f"{type(exc).__name__}: {exc}")
         return _append_row(store, row)
+    by = str((immediate or {}).get("by") or "")
+    row.update(immediate=None, immediate_match=None)
+    if by:
+        refused = _immediate_bound(store, immediate or {}, now=now, tz=tz)
+        if refused:
+            row["immediate_refused"] = refused
+        else:
+            match = str((immediate or {}).get("match") or "")
+            item = say_engine.reaction_item(want, event_text=text, event_id=ledger_id,
+                                            immediate=by, immediate_match=match, now=now)
+            row.update(immediate=by, immediate_match=match or None)
     row.update(want=item.subject, moment=item.best_moment, shelf_life_s=item.shelf)
     dup = duplicate_of(store, item, now, tz=tz)
     if dup:
@@ -612,6 +655,8 @@ def register_jobs(scheduler: Any, mind: Any) -> list[str]:
 
 __all__ = [
     "TRIGGER_REACTION",
+    "IMMEDIATE_REFUSED_CAP",
+    "IMMEDIATE_REFUSED_GAP",
     "duplicate_of",
     "offer_reaction",
     "ARRIVAL_FRESH_S",
