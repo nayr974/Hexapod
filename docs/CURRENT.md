@@ -261,6 +261,22 @@ OFF the tracker by 10.97 and 20.25 deg). `_refuse_yaw_pull` raises on body_yaw a
 Substitutes: excited head roll 0.15 at 2.5 Hz, happy roll 0.25 at 0.9 Hz, affectionate's
 roll sway 0.22 to 0.30. THE BUILD QUEUE IS EMPTY; what follows is the read and his word on
 how conversation now looks.
+AND (2026-11-07 02:59Z): THE SEV READ (gx10-2, read-only, 10-31 to 11-07): 6,123 SEV events with him as
+actor, 5,004 emitted (about 875 a day; the 0.3 bar passes 82%), e.g. "Stands up from the
+chair." 0.868/0.750, "Lowers the white mug after taking a drink." 0.709/0.501. WHERE THEY GO:
+a ledger row and `state.room_now.doing`, which NOTHING READS (`ROOM_DOING` declared READ, no
+reader; `render_room` never renders doing; `SEV_EVENT_READS` "declared and unexercised", Task
+42 Part C never landed); the scene_change trigger disabled since decision 75 (its return path
+"armed by SEV novelty above a floor" not built; window triggers: conversation_ended 118,
+arrival 114, expectation 43, briefing 41, quiet_pressure 5, scene_change 0). CITED AS A CAUSE:
+never; no SEV cause kind; opening=activity_change is the GIST enum. NOVELTY TODAY: the
+NoveltyRing is lexical Jaccard over the last 40 events (recency, not habit); rhythm deviations
+are presence and music only; predict's desk_activity and drinks can never occur (no `action`
+rows); object novelty by label only. RRROBOT: the same detector, log-only; its inner voice
+consumed emitted events under 180 s (HAPPENING block, strong at 0.6), sev_fresh re-appraisal
+inside 45 s, a cross-modal BIND to open intents and curiosities, a directed-bid pressure; and
+a separate activity_novelty ledger over gist `doing` (novel by a 3/3 vote, 8 events and 4
+mints a day; returning after 14 days). Hexapod has no port. BRIEFS 380 AND 381 FOLLOW.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -663,7 +679,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the SEV read -> the evening read (11-07 04:40Z) -> briefs from them, the reaction to a novel event first; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 380 (a scene event reaches the mind) -> 381 (what is usual) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -684,18 +700,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. FIRST, HIS REPORT (2026-11-07 02:49Z): "The SEV doesn't seem to do much. I've never heard the robot
-   actively comment on something I've done. The old app had a novelty score for events, and
-   highly novel events would evoke a reaction. I feel like we're missing that." A READ-ONLY
-   read by gx10-2: (1) SEV describes in the last 7 days with him present: count per day, what
-   they said (five quoted), and WHERE each output goes (room model, inner life, agenda, the
-   social decider, nowhere); (2) whether any bid, act or spoken turn ever cited a SEV event or
-   an `activity.*` row as its cause, with the query; (3) what novelty exists today (the
-   expectation ledger, `presence_unexpected`, salience) and whether anything scores an EVENT
-   against what is usual; (4) in the old RRRobot source (read-only): what the novelty score
-   was computed from, its threshold, and what a high score triggered. The planning session
-   briefs from it.
-0b. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
+0. 380 (decision 148): a scene event reaches the mind, and a striking one gets a reaction
+   (HAPPENING in the room block; the scene_change trigger armed on novelty; a reaction item).
+1. 381, after it: what is usual (the activity ledger; `activity.novel` and `activity.returning`).
+2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
    left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
