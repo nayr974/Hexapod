@@ -2487,9 +2487,15 @@ def build_stages(
     # that stood here ("the NULL sink unless PERCEPTION_GAZE_PATH is set ...
     # the reader does not exist yet") is retired. `gaze_sink_path` is what
     # keeps a replay out of the live document.
+    #
+    # BRIEF 391: THE BEAT IS ON FOR THE DEPLOYED PATH ONLY -- the same test
+    # `gaze_sink_path` makes. A replay's clock is the recording's, so a beat
+    # thread reading it would be timing a file against a clock that is not
+    # running; a replay writes its document from the tick, as before.
     gaze = GazeStage(persons, pose=pose, clock=clock, wall=wall,
                      sink=open_sink(gaze_sink_path(gaze_path, faces_path),
-                                    clock=wall))
+                                    clock=wall),
+                     beat=faces_path is None)
     # `faces_path=None` is the deployed behaviour (the env, then
     # $XDG_RUNTIME_DIR). A replay passes its own path instead, because writing a
     # recorded frame's faces into the live `faces.json` would hand the robot a
@@ -2558,6 +2564,11 @@ def build_stages(
     }
 
     def close_all() -> None:
+        # BRIEF 391: the beat first, so the document stops with the tick.
+        try:
+            gaze.close()
+        except Exception:              # noqa: BLE001 -- a close never fails a stop
+            log.exception("perception: closing the gaze beat failed")
         for stage in part_d:
             try:
                 stage.close()          # type: ignore[attr-defined]

@@ -178,7 +178,9 @@ import math
 import os
 import pathlib
 import tempfile
+import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from typing import Any, Protocol
 
@@ -309,10 +311,52 @@ FRAME_TS_ARRIVAL = "arrival"
 #: `ingest_head.MAX_PULL_HZ` = 15 Hz (66 ms), so a 100 ms period is one write
 #: every one or two ticks, of a document the stale-tick path was already
 #: holding in memory.
+#:
+#: *BRIEF 391, 2026-11-07: THE LAST PARAGRAPH WAS FALSE ON THE LIVE BOX, and
+#: the period was never the problem.* "One write every one or two ticks"
+#: assumed the tick keeps its slot. It does not: the `pose` stage is a
+#: synchronous `get` over the store socket, which the brain answers on its
+#: event loop (that thread read about 38% of a core with the room empty, 3:41
+#: of CPU in 576 s), and on gx10-1 it read p50 0.39 ms
+#: and p95 **180 to 189 ms in every one of 61 minutes** (13:35Z to 14:35Z,
+#: max 647 ms; `tick_summary.stages.pose`), with `room` and `publish` (the
+#: other two socket legs) at about 200 ms max each. The document was written
+#: only from inside the tick, so its interval was the tick's: p50 153, p99 382,
+#: max 470 ms over 645 writes in 120 s (14:32Z, gaze.json's mtime), 6 of them
+#: past the relay's horizon, and the relay counted 82 stale polls in its first
+#: 8,205. That is 390's "455 ms old against a 400 ms horizon". The period
+#: stays; WHAT WRITES IT MOVED (`BEAT_POLL_S`, `GazeStage.beat_once`).
 HEARTBEAT_DIVISOR = 4
 HEARTBEAT_PERIOD_MS = TARGET_TTL_MS // HEARTBEAT_DIVISOR
 HEARTBEAT_PERIOD_S = HEARTBEAT_PERIOD_MS / 1000.0
 HEARTBEAT_HZ = 1000.0 / HEARTBEAT_PERIOD_MS
+
+#: BRIEF 391: HOW OFTEN THE BEAT THREAD ASKS WHETHER A HEARTBEAT IS DUE. The
+#: document's envelope is rewritten from a thread of its own, so its cadence
+#: no longer waits on whatever the tick is waiting on. A quarter period, so
+#: the longest interval the beat itself allows is one period plus one poll,
+#: 125 ms, against a 300 ms target and the 400 ms horizon. It costs 40 wakeups
+#: a second that each read one clock and, ten times a second, write about
+#: 40 bytes to tmpfs.
+BEAT_POLL_S = HEARTBEAT_PERIOD_S / 4.0
+
+#: BRIEF 391: HOW LONG THE TICK MAY GO WITHOUT REACHING THIS STAGE BEFORE THE
+#: BEAT STOPS. This is what keeps `stale` at the relay meaning "the writer
+#: stopped" (task 149's reading): a beat that ran whatever the tick did would
+#: keep a dead tick's document fresh for ever. 2.0 s is
+#: `StoreSocketLedger`'s request bound -- the longest one store call may hold
+#: the tick by design -- so a tick that is slow on the socket is still a
+#: writer, and a tick that is stuck past any bound it has is called stale at
+#: the relay 2.4 s after its last pass. Live, the slowest pass in the hour read
+#: was 1,053 ms (`tick_summary.stages.total.max_ms`, 14:20:40Z).
+BEAT_TICK_ALIVE_S = 2.0
+
+#: BRIEF 391: THE WRITE INTERVAL THE DOCUMENT IS HELD TO, and the window its
+#: max is read over. 300 ms is the brief's p99 target, 100 ms inside the
+#: horizon; the window is the minute `tick_summary` is written on, so the max
+#: on each row is that row's minute.
+WRITE_INTERVAL_TARGET_MS = 300
+WRITE_INTERVAL_WINDOW_S = 60.0
 
 
 def iso_ms(epoch_s: float) -> str:
@@ -617,15 +661,35 @@ class GazeDocument:
 
     THE WRITE IS tmp-then-rename, which is rules 13's shape for every published
     file and is what makes a reader's parse atomic rather than lucky.
+
+    BRIEF 391: TWO THREADS WRITE IT NOW -- the tick (`send`, and its own
+    heartbeat) and `GazeStage`'s beat thread (`heartbeat`) -- so the frame list
+    and the write are under one lock. And the document times ITS OWN WRITES on
+    the monotonic clock: `interval_max_ms_60s` on `describe()["counters"]` is
+    the longest gap between two landed writes in the last minute, which is the
+    quantity the relay's horizon judges, measured where it is made.
     """
 
     name = "file"
 
     def __init__(self, path: str, *, keep: int = DOCUMENT_FRAMES,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time,
+                 mono: Callable[[], float] = time.monotonic) -> None:
         self.path = str(path)
         self.keep = int(keep)
         self._clock = clock
+        self._mono = mono
+        self._lock = threading.Lock()
+        #: BRIEF 391: (monotonic end, interval ms) for every landed write in
+        #: the last `WRITE_INTERVAL_WINDOW_S`, and the stamp of the last one.
+        self._intervals: deque[tuple[float, float]] = deque()
+        self._last_landed: float | None = None
+        #: Lifetime counts beside the window, so a reader differencing two
+        #: rows can size how often the target and the horizon were crossed.
+        self.intervals = 0
+        self.intervals_over_target = 0
+        self.intervals_over_horizon = 0
+        self.interval_max_ms = 0.0
         self._frames: list[dict[str, Any]] = []
         self._seq = 0
         self.writes = 0
@@ -637,11 +701,12 @@ class GazeDocument:
         self.last_error: str | None = None
 
     def send(self, frame: dict[str, Any]) -> bool:
-        self._seq += 1
-        self._frames.append({"seq": self._seq, "frame": frame})
-        if len(self._frames) > self.keep:
-            del self._frames[: len(self._frames) - self.keep]
-        return self._write()
+        with self._lock:
+            self._seq += 1
+            self._frames.append({"seq": self._seq, "frame": frame})
+            if len(self._frames) > self.keep:
+                del self._frames[: len(self._frames) - self.keep]
+            return self._write()
 
     def heartbeat(self) -> bool:
         """Rewrite the document with an UNCHANGED `seq` and a moving `ts`.
@@ -671,12 +736,17 @@ class GazeDocument:
         locked. Twelve minutes of that was measured on 2026-10-09 with 0 ERROR
         and 0 WARNING at either end.
         """
-        ok = self._write()
-        if ok:
-            self.heartbeats += 1
-        return ok
+        with self._lock:
+            ok = self._write()
+            if ok:
+                self.heartbeats += 1
+            return ok
 
     def document(self) -> dict[str, Any]:
+        with self._lock:
+            return self._document()
+
+    def _document(self) -> dict[str, Any]:
         return {"ts": round(self._clock(), 3), "seq": self._seq,
                 "frames": list(self._frames)}
 
@@ -687,7 +757,7 @@ class GazeDocument:
             fd, tmp = tempfile.mkstemp(dir=str(target.parent), prefix=".gaze-")
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                    json.dump(self.document(), fh, separators=(",", ":"))
+                    json.dump(self._document(), fh, separators=(",", ":"))
                 os.replace(tmp, target)
             except BaseException:
                 with contextlib.suppress(OSError):
@@ -698,18 +768,56 @@ class GazeDocument:
             self.last_error = f"{type(exc).__name__}: {exc}"
             return False
         self.writes += 1
+        self._landed(self._mono())
         return True
 
+    def _landed(self, at: float) -> None:
+        """BRIEF 391: one landed write, timed against the one before it."""
+        last, self._last_landed = self._last_landed, at
+        if last is None:
+            return
+        ms = max(0.0, (at - last) * 1000.0)
+        self.intervals += 1
+        self.interval_max_ms = max(self.interval_max_ms, ms)
+        if ms > WRITE_INTERVAL_TARGET_MS:
+            self.intervals_over_target += 1
+        if ms > TARGET_TTL_MS:
+            self.intervals_over_horizon += 1
+        self._intervals.append((at, ms))
+        self._roll(at)
+
+    def _roll(self, at: float) -> None:
+        while self._intervals and at - self._intervals[0][0] > WRITE_INTERVAL_WINDOW_S:
+            self._intervals.popleft()
+
     def describe(self) -> dict[str, Any]:
-        return {
-            "sink": self.name,
-            "path": self.path,
-            "keep": self.keep,
-            "last_error": self.last_error,
-            "counters": {"writes": self.writes, "heartbeats": self.heartbeats,
-                         "frames": self.writes - self.heartbeats,
-                         "errors": self.errors, "seq": self._seq},
-        }
+        with self._lock:
+            self._roll(self._mono())
+            counters: dict[str, Any] = {
+                "writes": self.writes, "heartbeats": self.heartbeats,
+                "frames": self.writes - self.heartbeats,
+                "errors": self.errors, "seq": self._seq,
+                "intervals": self.intervals,
+                "intervals_over_target": self.intervals_over_target,
+                "intervals_over_horizon": self.intervals_over_horizon,
+                "interval_max_ms": round(self.interval_max_ms, 1),
+                "intervals_60s": len(self._intervals),
+            }
+            #: ABSENT, NOT ZERO, when no two writes landed in the window: a
+            #: max of nothing is not a 0 ms interval (CLAUDE.md's false zero),
+            #: and `intervals_60s` 0 beside the missing key says which it is.
+            if self._intervals:
+                counters["interval_max_ms_60s"] = round(
+                    max(ms for _at, ms in self._intervals), 1)
+            return {
+                "sink": self.name,
+                "path": self.path,
+                "keep": self.keep,
+                "last_error": self.last_error,
+                "interval_target_ms": WRITE_INTERVAL_TARGET_MS,
+                "interval_window_s": WRITE_INTERVAL_WINDOW_S,
+                "counters": counters,
+            }
 
 
 def default_gaze_path() -> str:
@@ -894,6 +1002,9 @@ class GazeStage:
         frame_h: int = DECODED_H,
         target_ttl_ms: int = TARGET_TTL_MS,
         heartbeat_period_s: float = HEARTBEAT_PERIOD_S,
+        beat: bool = False,
+        beat_poll_s: float = BEAT_POLL_S,
+        tick_alive_s: float = BEAT_TICK_ALIVE_S,
     ) -> None:
         self.persons = persons
         #: `body_pose.PoseReader`. Required and keyword-only: a gaze stage
@@ -942,6 +1053,31 @@ class GazeStage:
         #: back within a tick, not within a tick plus 100 ms.
         self._last_write_at: float | None = None
 
+        #: BRIEF 391: THE BEAT, the heartbeat taken off the tick. `beat` is
+        #: False by default so every rig that drives this stage by hand keeps
+        #: the one-thread shape; `tick.build_stages` turns it on for the
+        #: deployed path. The thread starts at the FIRST tick, never before it,
+        #: so a process still loading its models has no document and the
+        #: relay's `absent` keeps meaning "not running yet".
+        self.beat = bool(beat)
+        self.beat_poll_s = float(beat_poll_s)
+        self.tick_alive_s = float(tick_alive_s)
+        #: The tick's last arrival at this stage, monotonic. The beat writes
+        #: only while this is younger than `tick_alive_s`.
+        self._tick_at: float | None = None
+        #: One lock over the two writers of `_last_write_at` and the sink:
+        #: the tick's `_send` and heartbeat, and the beat's heartbeat.
+        self._write_lock = threading.RLock()
+        self._beat_stop = threading.Event()
+        self._beat_thread: threading.Thread | None = None
+        #: Heartbeats the BEAT wrote (a subset of `heartbeats`): how often the
+        #: document would have waited on the tick without it.
+        self.beats_off_tick = 0
+        #: Beat polls that wrote nothing because the tick had not reached this
+        #: stage for longer than `tick_alive_s`. Counted per POLL (40 a
+        #: second), so a stall's length is this over `1 / beat_poll_s`.
+        self.beat_polls_withheld = 0
+
     # -- the tick -----------------------------------------------------------
 
     def __call__(self, slot: Any) -> None:
@@ -956,6 +1092,9 @@ class GazeStage:
         for: `select()` returned `None` and `release()` had nothing to release.
         """
         self.ticks += 1
+        self._tick_at = self._clock()
+        if self.beat and self._beat_thread is None:
+            self.start_beat()
         if getattr(slot, "fresh", False):
             entity = self.select(self._clock())
             if entity is None:
@@ -1103,7 +1242,10 @@ class GazeStage:
         A failed write still advances `_last_write_at`, so a sink that cannot
         write is retried once a period and not once a tick.
         """
-        at = self._clock() if now is None else float(now)
+        with self._write_lock:
+            return self._heartbeat(self._clock() if now is None else float(now))
+
+    def _heartbeat(self, at: float) -> bool:
         if self._last_write_at is not None and \
                 at - self._last_write_at < self.heartbeat_period_s:
             return False
@@ -1126,6 +1268,63 @@ class GazeStage:
         else:
             self.heartbeats_failed += 1
         return ok
+
+    # -- the beat, BRIEF 391 ------------------------------------------------
+
+    def beat_once(self, *, now: float | None = None) -> bool:
+        """One poll of the beat: a heartbeat if one is due and the tick lives.
+
+        **BRIEF 391, AND THIS IS THE FIX.** The document used to be written
+        only from inside the tick, so every wait the tick made was a gap in
+        the file: live, the `pose` stage's store-socket `get` waited 180 ms on
+        about one tick in five (the brain answers it on its event loop), and
+        the document's interval ran to p99 382 ms and
+        max 470 ms against the relay's 400 ms horizon. Here the same
+        `heartbeat()` is asked from a thread of its own, so the tick's waits
+        stop being the document's. It moves the envelope's `ts` only -- no
+        frame, no `seq` -- exactly as task 149's heartbeat does, and a target
+        still goes out only from the tick, on a new measurement.
+
+        THE GATE IS WHAT KEEPS `stale` HONEST. A tick that has not reached this
+        stage for `tick_alive_s` is not a writer any more, whatever this thread
+        is doing, so the beat stops and the relay calls the document stale
+        `tick_alive_s` plus one horizon after the last pass. Before the first
+        tick there is nothing to keep alive.
+        """
+        at = self._clock() if now is None else float(now)
+        tick_at = self._tick_at
+        if tick_at is None:
+            return False
+        if at - tick_at > self.tick_alive_s:
+            self.beat_polls_withheld += 1
+            return False
+        wrote = self.heartbeat(now=at)
+        if wrote:
+            self.beats_off_tick += 1
+        return wrote
+
+    def start_beat(self) -> None:
+        """Start the beat thread, once. A daemon: it holds nothing to flush."""
+        if self._beat_thread is not None:
+            return
+        self._beat_stop.clear()
+        self._beat_thread = threading.Thread(
+            target=self._beat_loop, name="gaze-beat", daemon=True)
+        self._beat_thread.start()
+
+    def _beat_loop(self) -> None:
+        while not self._beat_stop.wait(self.beat_poll_s):
+            try:
+                self.beat_once()
+            except Exception:  # noqa: BLE001 -- a beat that raised is a missed beat
+                log.debug("gaze beat raised", exc_info=True)
+
+    def close(self) -> None:
+        """Stop the beat. The document then ages like any stopped writer's."""
+        self._beat_stop.set()
+        thread, self._beat_thread = self._beat_thread, None
+        if thread is not None:
+            thread.join(timeout=1.0)
 
     def hold(self, *, yaw_deg: float, pitch_deg: float,
              ttl_ms: int = HOLD_TTL_MS) -> dict[str, Any]:
@@ -1207,6 +1406,10 @@ class GazeStage:
         return wire
 
     def _send(self, frame: dict[str, Any]) -> None:
+        with self._write_lock:
+            self._send_locked(frame)
+
+    def _send_locked(self, frame: dict[str, Any]) -> None:
         self.last_frame = frame
         # TASK 149 ITEM 2: a send IS a write of the document, so it resets the
         # heartbeat's clock. Recorded before the call and whatever the sink
@@ -1244,6 +1447,13 @@ class GazeStage:
             ),
             "locked_track": self._locked,
             "hold": None if self._held is None else list(self._held),
+            #: BRIEF 391: whether the heartbeat runs off the tick, and its gate.
+            "beat": {
+                "on": self.beat,
+                "running": self._beat_thread is not None,
+                "poll_ms": round(self.beat_poll_s * 1000.0, 3),
+                "tick_alive_s": self.tick_alive_s,
+            },
             "sink_detail": sink() if callable(sink) else {"sink": "unknown"},
             "counters": {
                 "ticks": self.ticks,
@@ -1259,6 +1469,8 @@ class GazeStage:
                 "lock_changes": self.lock_changes,
                 "heartbeats": self.heartbeats,
                 "heartbeats_failed": self.heartbeats_failed,
+                "beats_off_tick": self.beats_off_tick,
+                "beat_polls_withheld": self.beat_polls_withheld,
             },
         }
 
@@ -1297,6 +1509,10 @@ __all__ = [
     "HEARTBEAT_HZ",
     "HEARTBEAT_PERIOD_MS",
     "HEARTBEAT_PERIOD_S",
+    "BEAT_POLL_S",
+    "BEAT_TICK_ALIVE_S",
+    "WRITE_INTERVAL_TARGET_MS",
+    "WRITE_INTERVAL_WINDOW_S",
     "HOLD_TTL_MS",
     "MEASURED_FRESH_HZ",
     "JOURNAL_ENV",
