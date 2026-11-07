@@ -3700,17 +3700,19 @@ class MomentTask:
         #: replies the robot made to being spoken to and not for the remarks
         #: it started, which are exactly the ones step 4 means to wait after.
         #:
-        #: **BEFORE THE AWAIT AND NOT AFTER**, which is deliberate and is the
-        #: opposite of what "where the reply finishes" first suggests.
-        #: `perform` is what speaks; awaiting it and stamping afterwards puts
-        #: the window's base at the END of the robot's sentence on a path
-        #: whose own `now` is taken at the start, and a turn arriving mid-act
-        #: would be judged against a base that did not exist yet. The state
-        #: machine's contract is that the stamp is the occasion, and a
-        #: `perform` that declines to speak costs one re-stamp of a window
-        #: nobody is waiting on -- the cheap direction.
-        self._note_spoke(decision)
-        return await perform_mod.perform(
+        #: **BRIEF 385: AFTER THE AWAIT, ON WHAT WAS SAID.** From 228 to 385
+        #: this stamp ran BEFORE `perform`, on the decision's rung, and so a
+        #: decision that said nothing opened a 95 s `remark` window: a refused
+        #: one (`act` false still reaches here), a remark whose reply came back
+        #: as a glance (`instead`, `overlong`), a `stay_silent`, a mull, and a
+        #: remark to an empty room -- 26 of the 33 flag windows of 11-06/07.
+        #: `perform` returns at the words run's TERMINAL, before the first PCM
+        #: (0.41 to 0.59 s later, task 75 Part B), so the stamp still precedes
+        #: the audio and `step_speech_ended` re-stamps the base as before. What
+        #: is given up is a turn of his DURING the words run, before a word
+        #: exists: it is judged against CLOSED, which is right -- there was
+        #: nothing yet to reply to.
+        result = await perform_mod.perform(
             decision, store=self._store, engine=self._engine,
             answerer=self._answerer, speech_enabled=self._speech_enabled(),
             rest_factor=self._moment.rest_factor(),
@@ -3740,14 +3742,26 @@ class MomentTask:
             #: tick, so there is no newer answer to prefer.
             present=self._present_keys,
             now=self._moment._wall())
+        self._note_spoke(decision, result)
+        return result
 
-    def _note_spoke(self, decision: Mapping[str, Any]) -> None:
-        """Tell the addressing state machine the robot is about to speak.
+    def _note_spoke(self, decision: Mapping[str, Any],
+                    result: Mapping[str, Any] | None = None) -> None:
+        """Tell the addressing state machine what the robot's act SAID.
 
         The person is the decision's `target`, which is the roster key the
         act is aimed at; None for an act aimed at the room, which
         `step_robot_spoke` takes -- an OPENING with no `who` is the robot
         talking to nobody in particular and the window is still the window.
+
+        **BRIEF 385: A WINDOW OPENS ONLY ON WORDS THAT WERE SAID.** `result`
+        is `perform`'s return. A `remark` window opens for a spoken rung
+        (`rows.WINDOW_SPOKEN_RUNGS`) whose words job delivered a non-empty
+        line to a room with somebody in it; everything else steps nothing
+        and is counted by why (`rows.WINDOW_NONE_REASONS`): a refused
+        decision, a wordless bid (359), a spoken rung that said nothing, a
+        rung that is not speech, an empty room. None for `result` is "nothing
+        was said", never "assume it was".
 
         Never raises: a missed stamp costs a reply window, never an act.
         """
@@ -3756,21 +3770,47 @@ class MomentTask:
         try:
             who = decision.get("target")
             who = str(who) if isinstance(who, str) and who else None
-            rung = decision.get("rung")
-            #: **359 / DECISION 138: A WORDLESS BID OPENS NO WINDOW.** Rungs 0
-            #: to 3 say nothing (`perform` routes them to `bid.initiate`,
-            #: never to the words job), so there is no sentence to reply to.
-            #: The producer is told it was a bid -- it counts `bid_no_window`
-            #: and steps nothing -- and the keyword goes only with those
-            #: rungs, so a producer bound in the old one-argument shape still
-            #: takes every spoken act unchanged.
-            if (isinstance(rung, int) and not isinstance(rung, bool)
-                    and rows.RUNG_GLANCE <= rung <= rows.RUNG_VALENCE):
+            none = self._no_window_reason(decision, result)
+            if none == rows.WINDOW_NONE_BID:
+                #: **359 / DECISION 138: A WORDLESS BID OPENS NO WINDOW.** The
+                #: producer counts `bid_no_window` and steps nothing.
                 self._note_robot_spoke(who, bid=True)
+            elif none is not None:
+                self._note_robot_spoke(who, none=none)
             else:
                 self._note_robot_spoke(who)
         except Exception:  # noqa: BLE001 - one failed stamp is not a dead task
             log.warning("moment: the robot's utterance was not noted", exc_info=True)
+
+    def _no_window_reason(self, decision: Mapping[str, Any],
+                          result: Mapping[str, Any] | None) -> str | None:
+        """BRIEF 385: why this act opens NO window, or None when it opens one.
+
+        In order: the gate refused it; it is a wordless bid (rungs 0 to 3,
+        359's rule); it is not a spoken rung (the mull, no rung); its words
+        were not delivered or were empty (`perform`'s `performed` and the
+        words job's `text`); nobody was on the last tick's roster. The roster
+        is `_present_keys`, the reading `perform` itself is handed, set by
+        the tick that made the decision; an object with no such reading is
+        not read as an empty room.
+        """
+        if not decision.get("act"):
+            return rows.WINDOW_NONE_REFUSED
+        rung = decision.get("rung")
+        if not isinstance(rung, int) or isinstance(rung, bool):
+            return rows.WINDOW_NONE_WORDLESS
+        if rows.RUNG_GLANCE <= rung <= rows.RUNG_VALENCE:
+            return rows.WINDOW_NONE_BID
+        if rung not in rows.WINDOW_SPOKEN_RUNGS:
+            return rows.WINDOW_NONE_WORDLESS
+        words = (result or {}).get("words")
+        text = str((words or {}).get("text") or "") if isinstance(words, Mapping) else ""
+        if not (result or {}).get("performed") or not text.strip():
+            return rows.WINDOW_NONE_UNDELIVERED
+        present = getattr(self, "_present_keys", None)
+        if isinstance(present, list) and not present:
+            return rows.WINDOW_NONE_EMPTY_ROOM
+        return None
 
     def bind_addressing(self, *, tick: Any = None, robot_spoke: Any = None) -> None:
         """228 step 1b: wire the two addressing producers this task drives.
@@ -3966,12 +4006,35 @@ class MomentTask:
         #: between his turns while the addressing gate is still OPEN; armed on
         #: it alone the hold was in force 262 ticks of 8,037. The flag arms it
         #: and keeps it through his level's decay, for as long as it is open.
+        #: BRIEF 385: THE FLAG IS READ IN THREE STATES. CLOSED releases (one
+        #: row, at the close) and never arms; OPEN arms once and holds to the
+        #: close, through his level's decay and a tick with nobody on the
+        #: roster; "cannot say" (the gate not enforcing) is 146's rule below.
+        reading_of = getattr(relay, "conversation_reading", None)
         flag_read = getattr(relay, "conversation_flag", None)
         try:
-            flag = bool(flag_read()) if callable(flag_read) else False
+            if callable(reading_of):
+                reading = reading_of()
+            elif callable(flag_read):
+                reading = True if flag_read() else None
+            else:
+                reading = None
         except Exception:  # noqa: BLE001 - the head never costs a tick
-            flag = False
+            reading = None
+        flag = reading is True
         armed = getattr(relay, "hold", None)
+        if reading is False or (flag and who is None):
+            if flag:
+                #: Open with nobody on this tick's roster: the window keeps
+                #: its hold (the departure close is what ends it).
+                return bool(armed is not None and armed.who is not None)
+            try:
+                relay.release_head(now=now)
+            except Exception:  # noqa: BLE001 - the head never costs a tick
+                log.warning("moment: releasing the head failed", exc_info=True)
+                return False
+            self.hold_releases += 1
+            return False
         in_force = bool(armed is not None and armed.in_force(now)
                         and armed.who == who)
         if who is None or (band(level) == rows.FOCUS_BAND_SILENT and not flag) \

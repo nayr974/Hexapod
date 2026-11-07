@@ -343,6 +343,12 @@ def test_A_TICK_ON_A_CLOSED_STATE_WRITES_NO_ROW(store):
 # --------------------------------------------------------------------------
 
 
+#: BRIEF 385: the window opens on what `perform` RETURNED, after it, and only
+#: for delivered words -- so every remark below is driven as one that was said.
+SAID = {"performed": True, "reason": "", "rung": 4,
+        "words": {"admitted": True, "reason": "", "text": "Nice light today."}}
+
+
 def test_A_REMARK_OPENS_THE_REPLY_WINDOW_FROM_THE_DECISION(store):
     """Driven with a DECISION through `_note_spoke`, the moment task's own
     hook, not by calling `step_robot_spoke`.
@@ -354,7 +360,7 @@ def test_A_REMARK_OPENS_THE_REPLY_WINDOW_FROM_THE_DECISION(store):
     stack = stack_for(store)
     task = moment_task(stack)
 
-    task._note_spoke({"target": "id:Ryan", "rung": 4})
+    task._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
 
     assert stack.addressing.state == social_rows.ADDRESSING_OPENING
     assert stack.addressing.spoke_at == T0
@@ -369,7 +375,7 @@ def test_A_REMARK_AIMED_AT_THE_ROOM_STILL_OPENS_A_WINDOW(store):
     Decision 138 / brief 359: a wordless act (rungs 0-3) opens no window by
     design, so this is driven at rung 4, a spoken rung, where it still holds."""
     stack = stack_for(store)
-    moment_task(stack)._note_spoke({"rung": 4})
+    moment_task(stack)._note_spoke({"rung": 4, "act": True}, SAID)
 
     assert stack.addressing.state == social_rows.ADDRESSING_OPENING
     assert stack.addressing.who is None
@@ -450,7 +456,7 @@ def test_THE_FALLING_EDGE_OF_THE_ROBOTS_OWN_SPEECH_RE_STAMPS_THE_BASE(store):
     writer = speaking_writer(store)
     brain_with(stack, writer)
 
-    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4})
+    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
     assert stack.addressing.spoke_at == T0, "the occasion is the provisional base"
 
     writer.note(True, "enqueue", session_id="reachy")
@@ -480,7 +486,7 @@ def test_A_PERFORM_THAT_DECLINES_TO_SPEAK_DOES_NOT_MOVE_THE_STAMP(store):
     writer = speaking_writer(store)
     brain_with(stack, writer)
 
-    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4})
+    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
     stack.clock.advance(60.0)
 
     writer.note(False, "drained", session_id="reachy")
@@ -498,7 +504,7 @@ def test_A_BARGE_IN_ENDS_THE_SENTENCE_AS_SURELY_AS_RUNNING_OUT_OF_CLAUSES(store)
     writer = speaking_writer(store)
     brain_with(stack, writer)
 
-    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4})
+    moment_task(stack)._note_spoke({"target": "id:Ryan", "rung": 4, "act": True}, SAID)
     writer.note(True, "enqueue", session_id="reachy")
     stack.clock.advance(2.0)
     writer.note(False, "cancelled", session_id="reachy")

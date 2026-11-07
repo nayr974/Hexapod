@@ -175,9 +175,11 @@ def test_health_carries_a_social_key_and_names_the_disabled_case():
     #: whose reader must not depend on this process's moment.
     #: BRIEF 367: and `last_bid_cause` (the cause beside 355's five) and
     #: `bid_economy` (the three knobs), for the same reason.
+    #: BRIEF 385: and `windows` (opened by opener, none by why), the gate's.
     assert set(health["social"]) == {"enabled", "reason", "addressing",
                                      "decision", "addressed_shadow", "last_bid",
-                                     "last_bid_cause", "bid_economy"}
+                                     "last_bid_cause", "bid_economy", "windows"}
+    assert health["social"]["windows"]["opened"] is None, "no gate stack: not zeros"
     assert health["social"]["addressing"]["mode"] is None, (
         "no gate stack before start(), and the block says so rather than lying"
     )
@@ -244,6 +246,8 @@ def test_the_enabled_block_names_its_whole_key_set(store):
         #: BRIEF 367: the last kept act's cause, and the knobs of the two
         #: economies (curiosity habituation, the empty-bid cost).
         "last_bid_cause", "bid_economy",
+        #: BRIEF 385: windows by what opened them, and acts that opened none.
+        "windows",
         "enabled", "notified", "skipped", "ticks", "answered", "scored",
         "focus_raised", "migrated", "migration_rows", "migrations_empty",
         "migrations_stale",

@@ -1691,6 +1691,23 @@ def log_send_ahead(voice: VoiceConfig | None) -> None:
 # and left nothing anyone could COUNT. This is the countable trace.
 # ---------------------------------------------------------------------------
 
+def _windows_health(gates: Any) -> dict[str, Any]:
+    """`/health.social.windows`: `opened` by opener and `none` by why (385).
+
+    The gate owns the counts (`GateStack.windows_health`). None for both
+    with no gate stack -- not zeros: a process with no gates opens no window
+    because it cannot. A module function, like `_last_bid_cause_health`, so
+    a double of `Brain` reaches it. Never raises.
+    """
+    if gates is None:
+        return {"opened": None, "none": None,
+                "reason": "no gate stack on this process"}
+    try:
+        return gates.windows_health()
+    except Exception as exc:  # noqa: BLE001 - /health never fails a start
+        return {"opened": None, "none": None, "error": repr(exc)}
+
+
 def _last_bid_cause_health(store: Any) -> dict[str, Any]:
     """BRIEF 367: `/health.social.last_bid_cause`. Never raises."""
     from .social import last_bid
@@ -3227,12 +3244,14 @@ class Brain:
             return None
         return self.gates.note_tick(**kw)
 
-    def _addressing_robot_spoke(self, who: str | None, *, bid: bool = False) -> str | None:
-        """The robot is about to act of its own. A spoken act opens the
-        window; a wordless `bid` (359) opens none and is counted."""
+    def _addressing_robot_spoke(self, who: str | None, *, bid: bool = False,
+                                none: str | None = None) -> str | None:
+        """The robot acted of its own. Delivered words open the window; a
+        wordless `bid` (359) and an act that said nothing (`none`, 385) open
+        none and are counted."""
         if self.gates is None:
             return None
-        return self.gates.note_robot_spoke(who, bid=bid)
+        return self.gates.note_robot_spoke(who, bid=bid, none=none)
 
     def _bind_last_bid_take_up(self, loop: Any) -> Any:
         """TASK 355: the `turns` hook that takes the bid's want up. A method so a
@@ -6438,7 +6457,10 @@ class Brain:
         #: five fields), and the two economies' knobs as the running child reads
         #: them -- curiosity habituation and the empty-bid cost.
         extra = {"last_bid_cause": _last_bid_cause_health(getattr(self, "store", None)),
-                 "bid_economy": _bid_economy_health()}
+                 "bid_economy": _bid_economy_health(),
+                 #: BRIEF 385: windows by what opened them, and acts that
+                 #: opened none by why.
+                 "windows": _windows_health(getattr(self, "gates", None))}
         if task is None:
             return {"enabled": False,
                     "reason": "BRAIN_SOCIAL_MOMENT=0 or unavailable",

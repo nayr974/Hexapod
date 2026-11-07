@@ -493,6 +493,34 @@ ADDRESSING_REASONS: frozenset[str] = frozenset({
     ADDRESSING_BY_MUTE, ADDRESSING_BY_SILENCE, ADDRESSING_BY_UNANSWERED,
 })
 
+#: **BRIEF 385: A WINDOW OPENS ON SPEECH OR ON HIM, AND NOTHING ELSE.** The
+#: reasons that take addressing out of CLOSED -- `/health.social.windows`
+#: counts each one -- and the five ways the robot's own act opens NOTHING.
+#: The evening read of 2026-11-07: 26 of 33 flag windows since 17:20Z were
+#: `remark` OPENINGs (chars 0) opened by a `social.initiate` decided 1 whose
+#: act said nothing -- a refused decision, a remark that came back as a
+#: glance (`instead`/`overlong`), a mull, one on an empty room -- because
+#: `MomentTask._note_spoke` ran BEFORE `perform` and read the decision's rung,
+#: not what was said.
+WINDOW_OPENERS: tuple[str, ...] = (
+    ADDRESSING_BY_NAME, ADDRESSING_BY_ARRIVAL, ADDRESSING_BY_WAKE,
+    ADDRESSING_BY_ADDRESSED, ADDRESSING_BY_REMARK,
+)
+#: 359's wordless bid (rungs 0 to 3), counted beside its old `bid_no_window`.
+WINDOW_NONE_BID = "bid"
+#: The gate decided and refused (`act` false): nothing was tried.
+WINDOW_NONE_REFUSED = "refused"
+#: A spoken rung that said nothing: speech off, a worth hold, `stay_silent`,
+#: a refusal at submit, or a reply that became a glance.
+WINDOW_NONE_UNDELIVERED = "undelivered"
+#: A rung that is not speech and not a bid (the mull, or no rung at all).
+WINDOW_NONE_WORDLESS = "wordless"
+#: A delivered remark with nobody on the roster to reply.
+WINDOW_NONE_EMPTY_ROOM = "empty_room"
+WINDOW_NONE_REASONS: tuple[str, ...] = (
+    WINDOW_NONE_BID, WINDOW_NONE_REFUSED, WINDOW_NONE_UNDELIVERED,
+    WINDOW_NONE_WORDLESS, WINDOW_NONE_EMPTY_ROOM,
+)
 #: THE VERDICT WORDS, which are NOT reasons: a reason is why the state changed
 #: and a `why` is why one utterance was admitted or overheard. They are
 #: separate vocabularies because the common case -- an utterance admitted
@@ -1169,6 +1197,8 @@ ACT_COMPOSED = "composed"
 #: away.
 RUNG_WORDS = 4
 RUNG_OPEN = 5
+#: BRIEF 385: the rungs whose DELIVERED words open a `remark` window.
+WINDOW_SPOKEN_RUNGS: tuple[int, ...] = (RUNG_WORDS, RUNG_OPEN)
 #: TASK 138 E3.1: the two SPEECH kinds, so a census can tell a remark from a question
 #: without reading the rung. Design 3.6 names them: rung 4 is a "remark" (one short
 #: sentence, no question) and rung 5 "open" (a question or a topic).
@@ -1402,6 +1432,14 @@ __all__ = [
     "ADDRESSING_OVERHEARD",
     "ADDRESSING_REASON",
     "ADDRESSING_REASONS",
+    "WINDOW_NONE_BID",
+    "WINDOW_NONE_EMPTY_ROOM",
+    "WINDOW_NONE_REASONS",
+    "WINDOW_NONE_REFUSED",
+    "WINDOW_NONE_UNDELIVERED",
+    "WINDOW_NONE_WORDLESS",
+    "WINDOW_OPENERS",
+    "WINDOW_SPOKEN_RUNGS",
     "ADDRESSING_ROBOT_TOKEN",
     "ADDRESSING_ABSENT_FOR_S",
     "ADDRESSING_ROSTER",

@@ -21,9 +21,9 @@ admits nobody (`reply_refused_no_who`); a name or an arrival after a glance
 opens as today.
 
 The act's producer is driven exactly as `MomentTask._perform` reaches it
-(`_note_spoke`, called before `perform`). Every clock derives from a row this
-file seeds (`make test-clock`). The store is never named `hexapod.db`: gx10-2
-must never have one.
+(`_note_spoke`, called after `perform` with its result since 385). Every
+clock derives from a row this file seeds (`make test-clock`). The store is
+never named `hexapod.db`: gx10-2 must never have one.
 """
 
 from __future__ import annotations
@@ -113,7 +113,12 @@ class Rig:
         self._room()
 
     def act(self, who: str | None, rung: int) -> None:
-        self.task._note_spoke({"target": who, "rung": rung, "act": True})
+        #: BRIEF 385: the producer is told what `perform` returned, and a
+        #: spoken rung's window opens on DELIVERED words; this rig's spoken
+        #: act is one that was said.
+        said = {"performed": True, "reason": "", "rung": rung,
+                "words": {"admitted": True, "reason": "", "text": "Hello there."}}
+        self.task._note_spoke({"target": who, "rung": rung, "act": True}, said)
 
     async def say(self, text: str, speaker: str = "speaker_1",
                   speaker_epoch: str = "40926bc0"):

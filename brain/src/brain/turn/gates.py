@@ -2068,6 +2068,12 @@ class GateStack:
         #: BRIEF 359's counters, process-local like every `/health` counter.
         self._addressing_counts: dict[str, int] = {
             "bid_no_window": 0, "reply_refused_no_who": 0}
+        #: BRIEF 385: windows by what OPENED them (a transition out of
+        #: CLOSED, by reason) and the robot's acts that opened NONE, by why.
+        #: Process-local like every `/health` counter; filled lazily so the
+        #: social vocabulary is imported where it is used, not at import.
+        self._windows_opened: dict[str, int] = {}
+        self._windows_none: dict[str, int] = {}
         #: TASK 335: THE SHADOW ASK'S LIVE TASKS, AND WHY THEY ARE HELD.
         #: `asyncio.create_task` keeps no strong reference of its own, so a
         #: task nobody holds can be garbage-collected mid-flight and its
@@ -3070,6 +3076,7 @@ class GateStack:
         """
         self.addressing = step.state
         if step.transition is not None:
+            self._count_window(step.transition)
             self._addressing_row(step.transition)
             if step.transition.reason == _social_rows().ADDRESSING_BY_DISMISSAL:
                 self._addressing_withdraw(step.transition.who)
@@ -3157,7 +3164,33 @@ class GateStack:
         """359: `bid_no_window` and `reply_refused_no_who`, for `/health`."""
         return dict(self._addressing_counts)
 
-    def note_robot_spoke(self, who: str | None, *, bid: bool = False) -> str | None:
+    def _count_window(self, transition: Any) -> None:
+        """BRIEF 385: one more window opened by `transition.reason`. Never raises."""
+        try:
+            rows = _social_rows()
+            if (transition.frm == rows.ADDRESSING_CLOSED
+                    and transition.to in (rows.ADDRESSING_OPENING,
+                                          rows.ADDRESSING_OPEN)):
+                reason = str(transition.reason)
+                self._windows_opened[reason] = self._windows_opened.get(reason, 0) + 1
+        except Exception:  # noqa: BLE001 - a counter never costs a transition
+            log.debug("addressing: the window was not counted", exc_info=True)
+
+    def windows_health(self) -> dict[str, dict[str, int]]:
+        """BRIEF 385: `/health.social.windows` -- `opened` by opener, `none` by why.
+
+        Every opener in `rows.WINDOW_OPENERS` and every reason in
+        `rows.WINDOW_NONE_REASONS` is present, zeros included, so "none
+        happened" and "not published" read differently; a reason outside the
+        opener list (a future one) is still counted under its own word.
+        """
+        rows = _social_rows()
+        opened = dict.fromkeys(rows.WINDOW_OPENERS, 0) | self._windows_opened
+        none = dict.fromkeys(rows.WINDOW_NONE_REASONS, 0) | self._windows_none
+        return {"opened": opened, "none": none}
+
+    def note_robot_spoke(self, who: str | None, *, bid: bool = False,
+                         none: str | None = None) -> str | None:
         """The robot finished saying something of its own -- the window's base.
 
         228 step 1b. This is the producer step 4's reply window CONSUMES, and
@@ -3184,6 +3217,14 @@ class GateStack:
             #: base. Twice on 2026-11-01 (18:10Z, 19:01Z) a glance's window
             #: took somebody's unaddressed line as its reply.
             self._addressing_counts["bid_no_window"] += 1
+            none = _social_rows().WINDOW_NONE_BID
+        if none is not None:
+            #: **BRIEF 385: AN ACT THAT SAID NOTHING OPENS NOTHING.** A refused
+            #: decision, a spoken rung that delivered no words, a rung that is
+            #: not speech, an empty room: `step_robot_spoke` is not stepped and
+            #: the flag is not raised. 26 of 33 flag windows of 11-06/07 were
+            #: these, opened as `remark` with chars 0.
+            self._windows_none[none] = self._windows_none.get(none, 0) + 1
             return str(self.addressing.state)
         try:
             step = _addressing_mod().step_robot_spoke(

@@ -1398,6 +1398,11 @@ class RelayCounters:
     #: and writes that failed.
     hold_rows: int = 0
     hold_row_errors: int = 0
+    #: BRIEF 385: arms REFUSED because the flag read closed (no row, no
+    #: hold), and re-arms inside an open window, which are no-ops with no row.
+    #: The read of 11-07: 167 arms to 25 releases, some with the flag closed.
+    hold_refused_closed: int = 0
+    hold_rearms: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return asdict(self)
@@ -1797,10 +1802,44 @@ class GazeRelay:
         rig drives both from one dial.
         """
         at = self._clock() if now is None else float(now)
+        #: **BRIEF 385: ONE ARM PER WINDOW, NEVER WITH THE FLAG CLOSED.** The
+        #: flag is the addressing gate's (True OPEN/OPENING, False CLOSED, None
+        #: "cannot say" -- the gate not enforcing). Closed refuses the arm
+        #: outright. Open and already armed is a REFRESH -- the person and the
+        #: expiry move, the episode and its glance do not, and no row is
+        #: written -- because `until` is `hold_window_s(level)` and a decayed
+        #: level gives a window that has lapsed by the next tick: armed that
+        #: way the hold re-armed about once a second (167 arms, 25 releases).
+        #: None keeps 146's rule, so a brain with the gate off is unchanged.
+        reading = self.conversation_reading()
+        if reading is False:
+            self.counters.hold_refused_closed += 1
+            return False
+        if reading is True and self.hold.who is not None:
+            self.hold.who = str(who)
+            self.hold.until = float(until)
+            self.counters.hold_rearms += 1
+            return False
         fresh = self.hold.arm(str(who), float(until), at)
         if fresh:
             self._hold_row(row_keys.GAZE_HOLD_ARM, at)
         return fresh
+
+    def conversation_reading(self) -> bool | None:
+        """BRIEF 385: the flag as the gate gives it -- True, False or None.
+
+        `conversation_flag` below folds None into False for the head's
+        refusals; the hold needs the three, because "closed" refuses an arm
+        and "cannot say" keeps 146's rule. Never raises: a reader that raised
+        is None.
+        """
+        if self.conversation is None:
+            return None
+        try:
+            got = self.conversation()
+        except Exception:  # noqa: BLE001 - a flag read never stops the head
+            return None
+        return got if isinstance(got, bool) else None
 
     def conversation_flag(self) -> bool:
         """BRIEF 378: is the addressing gate's conversation OPEN? Never raises.
@@ -1834,7 +1873,11 @@ class GazeRelay:
         than to whatever policy it displaced. Never put on `/health`.
         """
         at = self._clock() if now is None else float(now)
-        return self.hold.who if self.hold.in_force(at) else None
+        if self.hold.in_force(at):
+            return self.hold.who
+        #: BRIEF 385: inside an open window the hold is his until it closes,
+        #: even when the level's own expiry has lapsed.
+        return self.hold.who if self.conversation_flag() else None
 
     def _hold_row(self, edge: str, at: float, *, expired: bool | None = None) -> None:
         """BRIEF 378: one `body.gaze_hold` row per arm and per release. Never raises.
