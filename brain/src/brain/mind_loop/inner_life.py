@@ -45,6 +45,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mind.common import DEFAULT_TZ, append_ledger, iso, local_date, read_state, write_state
+from mind.seen_activity import EVENT_RETURNING as ACTIVITY_RETURNING
+from mind.seen_activity import EVENTS as ACTIVITY_EVENTS
+from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from . import deliver, route_effects
@@ -236,6 +239,24 @@ BIND_FIELD = "event_notes"
 BIND_KEPT = 5
 BOUND_EVENT = "mind.inner_life.bound"
 
+#: **BRIEF 381: WHAT IS USUAL RAISES THIS TRIGGER TOO, WITH ITS REASON.** A
+#: `seen_activity.novel` or `seen_activity.returning` row (`mind/seen_activity`,
+#: `source = "rhythm"`) arms `scene_change` with the row's event as the
+#: arming's `reason` and its ledger id as the arming's `ledger_id`, so a novel
+#: activity can get a reaction and a returning one a remark through 380's own
+#: REACT line. Its OWN value edge (`ACTIVITY_SEEN_KEY`): the SEV edge compares
+#: SEV ledger ids and must not be spent by a row of another source. Not under
+#: the SEV floor, gap or cap -- the ledger has its own cap (8 a day) and its
+#: own confirmation -- and it REPLACES an unspent SEV arming, because what he
+#: has never been seen doing says more than what was loud. A row older than
+#: `ACTIVITY_FRESH_S` is seen and arms nothing: it is no longer happening.
+SCENE_REASON_SEV = "sev"
+ACTIVITY_SEEN_KEY = "activity_ledger_id"
+ACTIVITY_FRESH_S = SCENE_ARMED_MAX_AGE_S
+#: How far back the one query looks for the newest lifecycle row among
+#: rhythm's own (deduped deviations, a handful a day).
+ACTIVITY_SCAN = 20
+
 #: The order is the PRIORITY order when two are due in one tick, and it is
 #: deliberate: what just happened in the room outranks what it read, which
 #: outranks having nothing to do.
@@ -421,7 +442,11 @@ def expectation_lines(readings: Readings | None) -> str:
 
 
 def scene_lines(arming: dict[str, Any], *, now: float) -> str:
-    """BRIEF 380 (3): what just happened, and the REACT line, for a scene pass."""
+    """BRIEF 380 (3): what just happened, and the REACT line, for a scene pass.
+
+    BRIEF 381: an arming raised by the seen-activity ledger says WHY in its
+    own words -- never seen before, or not seen for so many days -- in place
+    of the SEV score."""
     from ..context.blocks import ago
 
     text = str((arming or {}).get("text") or "something")
@@ -429,8 +454,15 @@ def scene_lines(arming: dict[str, Any], *, now: float) -> str:
     when = ago(None if not isinstance(at, (int, float)) else max(0.0, now - float(at)))
     novelty = (arming or {}).get("novelty")
     score = f"novelty {float(novelty):.2f}, " if isinstance(novelty, (int, float)) else ""
+    reason = (arming or {}).get("reason")
+    if reason in ACTIVITY_EVENTS:
+        kind = ("something he does, back after a long while"
+                if reason == ACTIVITY_RETURNING else "something not seen here before")
+        head = f"What he is doing now: {text} ({when}; {kind})."
+    else:
+        head = f"What just happened in the room: {text} ({when}; {score}a striking event)."
     return (
-        f"What just happened in the room: {text} ({when}; {score}a striking event).\n"
+        f"{head}\n"
         "If what he just did is worth a word to him now, write ONE more line:\n"
         "  REACT <what you would say to him about it, in your own words>\n"
         "It waits about two minutes for a moment to be said and is then let go, "
@@ -636,6 +668,31 @@ class SceneEvent:
 
 
 @dataclass(frozen=True)
+class ActivityRaise:
+    """BRIEF 381: the newest `seen_activity.novel`/`.returning` row.
+
+    `ledger_id` is the value edge; `reason` is the row's event; `text` is the
+    row's own sentence (`seen_activity.raise_text`); `at` its epoch stamp.
+    """
+
+    ledger_id: int
+    reason: str
+    text: str
+    at: float
+    phrase: str = ""
+    who: str = ""
+
+    def arming(self, *, at: float) -> dict[str, Any]:
+        """The `armed[scene_change]` value, in `SceneEvent.arming`'s shape plus
+        the `reason`, so the pass, the reaction and the arming row read it
+        through one reader."""
+        return {"ledger_id": self.ledger_id, "id": "", "text": self.text,
+                "reason": self.reason, "phrase": self.phrase, "novelty": None,
+                "salience": None, "ts": round(self.at, 3), "actor": self.who,
+                "at": round(float(at), 3)}
+
+
+@dataclass(frozen=True)
 class Readings:
     """What the triggers are decided from, taken once per tick.
 
@@ -699,6 +756,8 @@ class Readings:
     #: **BRIEF 380: THE NEWEST EMITTED SCENE EVENT**, or None when there is
     #: none inside `SCENE_FRESH_S`.
     scene_event: SceneEvent | None = None
+    #: **BRIEF 381: THE NEWEST SEEN-ACTIVITY LIFECYCLE ROW**, or None.
+    activity_raise: ActivityRaise | None = None
 
 
 @dataclass(frozen=True)
@@ -782,6 +841,14 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
             seen[SCENE_DAY_KEY] = local_date(now, DEFAULT_TZ)
             seen[SCENE_TODAY_KEY] = scene_today(seen, now=now) + 1
             seen[SCENE_AT_KEY] = round(float(now), 3)
+    #: BRIEF 381: the seen-activity edge, after the SEV one so it replaces an
+    #: SEV arming made in the same fold (see `ACTIVITY_SEEN_KEY`).
+    act = r.activity_raise
+    if act is not None and act.ledger_id > int(seen.get(ACTIVITY_SEEN_KEY) or 0):
+        seen[ACTIVITY_SEEN_KEY] = act.ledger_id
+        changed = True
+        if float(now) - act.at <= ACTIVITY_FRESH_S:
+            armed[TRIGGER_SCENE] = act.arming(at=now)
 
     if r.briefing_at and str(seen.get("briefing_at") or "") < r.briefing_at:
         armed[TRIGGER_BRIEFING] = r.briefing_at
@@ -968,6 +1035,18 @@ def choose_trigger(r: Readings, cursor: dict[str, Any], *, now: float) -> Trigge
     #: record of what the faculty was doing -- and this function must not fire
     #: on it, which `test_A_STALE_ARMED_SCENE_KEY_DOES_NOT_FIRE` still drives.
     scene = armed.get(TRIGGER_SCENE)
+    if _scene_arming_live(scene, now) and scene.get("reason") in ACTIVITY_EVENTS:
+        #: BRIEF 381: the ledger's reason, in its own sentence.
+        what = str(scene.get("text") or "he is doing something unusual")
+        return Trigger(
+            TRIGGER_SCENE,
+            ("he is doing something he has not done in a long while"
+             if scene.get("reason") == ACTIVITY_RETURNING
+             else "he is doing something never seen here before"),
+            f"{what}. Think about what you make of it, and whether it is "
+            "worth a word to him now.",
+            dict(scene),
+        )
     if _scene_arming_live(scene, now):
         what = str(scene.get("text") or "something")
         return Trigger(
@@ -1145,7 +1224,39 @@ def take_readings(store: Any, now: float, *, scene_key: str = "social.scene",
         arrival_ts=arrival_ts,
         arrival_kind=arrival_kind,
         scene_event=newest_scene_event(store, now),
+        activity_raise=newest_activity_raise(store),
     )
+
+
+def newest_activity_raise(store: Any) -> ActivityRaise | None:
+    """BRIEF 381: the newest seen-activity lifecycle row, or None. Never raises.
+
+    ONE query over `source = "rhythm"` newest first; the first row whose event
+    is one of `seen_activity.EVENTS` is the reading.
+    """
+    try:
+        rows = store.query("ledger", where={"source": ACTIVITY_SOURCE},
+                           order="id desc", limit=ACTIVITY_SCAN)
+    except Exception:  # noqa: BLE001 - an unreadable ledger is not a trigger
+        log.warning("inner_life: the seen-activity rows could not be read", exc_info=True)
+        return None
+    for row in rows or ():
+        body = row.get("json") if isinstance(row, dict) else None
+        if isinstance(body, str):
+            try:
+                body = _json.loads(body)
+            except ValueError:
+                continue
+        if not isinstance(body, dict) or body.get("event") not in ACTIVITY_EVENTS:
+            continue
+        at = body.get("at")
+        if not isinstance(at, (int, float)) or not isinstance(row.get("id"), int):
+            continue
+        return ActivityRaise(ledger_id=int(row["id"]), reason=str(body["event"]),
+                             text=str(body.get("reason") or body.get("text") or ""),
+                             at=float(at), phrase=str(body.get("phrase") or ""),
+                             who=str(body.get("who") or ""))
+    return None
 
 
 def newest_scene_event(store: Any, now: float, *,
@@ -2847,7 +2958,10 @@ def scene_arming(arming: dict[str, Any], *, now: float, today: int) -> dict[str,
     return {"event": ARMED_EVENT, "at": now, "trigger": TRIGGER_SCENE,
             "ledger_id": arming.get("ledger_id"), "sev_id": arming.get("id"),
             "novelty": arming.get("novelty"), "salience": arming.get("salience"),
-            "floor": SCENE_NOVELTY_FLOOR, "today": today, "cap": SCENE_CAP_PER_DAY}
+            "floor": SCENE_NOVELTY_FLOOR, "today": today, "cap": SCENE_CAP_PER_DAY,
+            #: BRIEF 381: which source armed it -- `sev`, or the seen-activity
+            #: event that raised it.
+            "reason": arming.get("reason") or SCENE_REASON_SEV}
 
 
 def _note_scene_arming(store: Any, before: dict[str, Any], after: dict[str, Any], *,
@@ -3059,6 +3173,8 @@ __all__ = [
     "SCENE_MIN_GAP_S",
     "SCENE_NOVELTY_FLOOR",
     "TRIGGER_SCENE",
+    "ActivityRaise",
+    "newest_activity_raise",
     "EYES_STATE",
     "camera_describe",
     "eyes_gist",

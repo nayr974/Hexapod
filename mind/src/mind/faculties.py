@@ -76,6 +76,9 @@ ENGINE_MODULES = (
     "motive_gains",
     # Task 20 Part B.1: rule 160's 04:45 fold and rule 159's mint.
     "rhythm",
+    # BRIEF 381: what is usual -- the seen-activity ledger's nightly fold,
+    # deterministic, beside rhythm's.
+    "seen_activity",
     # Task 20 Part C: the two weekly jobs.
     "eras",
     "reflect",
@@ -120,6 +123,10 @@ ORDER: dict[str, int] = {
     "receptivity": 97,
     # Task 20 Part B.1: deterministic, depends on nothing the night writes.
     "rhythm_fold": 98,
+    # BRIEF 381: the seen-activity fold, rhythm's peer at the same number (ties
+    # break on registration order, so it runs after rhythm's). Deterministic,
+    # reads only its own day row.
+    "seen_activity_fold": 98,
     # BRIEF 325: how the robot's RAISES have landed, per agenda ORIGIN. A new
     # slot AFTER `receptivity`, and 99 rather than something between 97 and 98
     # because there is nothing between them -- the gaps this table promises are

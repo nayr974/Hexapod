@@ -73,6 +73,7 @@ from mind import mood as mood_engine
 from mind import motive_gains as motive_gains_engine
 from mind import rhythm as rhythm_engine
 from mind import route as route_engine
+from mind import seen_activity as seen_activity_engine
 from mind import soma as soma_engine
 from mind import taste as taste_engine
 
@@ -975,9 +976,20 @@ class MindLoop:
 
     async def tick_rhythm(self) -> dict[str, Any]:
         async with self._lock:
-            return await asyncio.to_thread(
+            row = await asyncio.to_thread(
                 rhythm_engine.tick, self.store, self.now(), tz=self.config.tz
             )
+            #: BRIEF 381: WHAT IS USUAL, on rhythm's minute. One observation of
+            #: `room_now.doing` per tick -- the old organ's 60 s cadence over
+            #: the gist -- confirmed by two, judged against the seen-activity
+            #: ledger. Its own guard: a fault here never costs rhythm's row.
+            try:
+                await asyncio.to_thread(
+                    seen_activity_engine.tick, self.store, self.now(), tz=self.config.tz
+                )
+            except Exception:  # noqa: BLE001 - one engine never costs the other
+                log.warning("mind: the seen-activity tick failed", exc_info=True)
+            return row
 
     async def tick_route(self) -> dict[str, Any]:
         """The decay half. `route.tick` with no bid: "what a tick with nothing
@@ -1806,6 +1818,11 @@ class MindLoop:
             #: BRIEF 342: the eyes' knob, state and counters, off the running
             #: child.
             #: BRIEF 352: passes by trigger, `arrival` among them.
+            #: BRIEF 381: the seen-activity ledger -- what HE is seen doing,
+            #: not the robot's own `activities` above -- its size, the days
+            #: not yet folded, and today's judgments against the caps. NESTED:
+            #: no `HEALTH_WRITES` entry.
+            "activity": self._activity_health(),
             "inner_life": {"eyes": self._eyes_health(),
                            "triggers": self._trigger_health(),
                            #: BRIEF 380: the scene trigger's floor, gap, cap
@@ -1857,6 +1874,14 @@ class MindLoop:
         from .inner_life import eyes_health
 
         return eyes_health(self)
+
+    def _activity_health(self) -> dict[str, Any]:
+        """BRIEF 381: `/health.mind.activity`, off the two seen-activity rows."""
+        try:
+            return seen_activity_engine.health(self.store, self.now(), tz=self.config.tz)
+        except Exception:  # noqa: BLE001 - /health never raises for a block
+            log.warning("mind: the seen-activity health could not be read", exc_info=True)
+            return {k: None for k in seen_activity_engine.HEALTH_FIELDS}
 
     def _scene_health(self) -> dict[str, Any]:
         from .inner_life import scene_health

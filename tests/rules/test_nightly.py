@@ -588,6 +588,10 @@ RULE_TIMEOUTS: dict[str, tuple[float, str]] = {
     # deterministic arithmetic over one day of samples plus a threshold over the
     # occurrence ledger, with no model call, so it takes a short one.
     "rhythm_fold": (60.0, "no rule (rule 160 gives the fold no cap; it is model-free)"),
+    # BRIEF 381. No rule: the old activity ledger had no nightly half. The fold
+    # moves the closed days' sightings into the ledger -- arithmetic over one
+    # state row, no model -- so it takes `rhythm_fold`'s short cap beside it.
+    "seen_activity_fold": (60.0, "no rule (brief 381's fold is model-free)"),
     # Task 141 commit 2. No rule: design 3.10 names the posteriors and no deadline.
     # Deterministic arithmetic over one cursor's worth of `social.outcome` rows plus
     # a multiply per person, no model call, so it takes `rhythm_fold`'s short one --
