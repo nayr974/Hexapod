@@ -607,6 +607,17 @@ self-restarting; the watchdog and tts queued with --no-block at 21:22Z). RESTORE
 clocks: tier-b and its watchdog active 21:23:58Z, tts-qwen3-vc 21:24:33Z (health 200); the
 voice out 21:20:31Z to 21:24:33Z, about 4 minutes; MemAvailable 45.8 GB after. The
 incidents.md entry is b910afd4.
+AND (2026-11-07 21:35Z): THE 2b READ (gx10-2, 21:24 to 21:32Z, read-only). ONE FAULT: perception's text
+"No activity observed." was minted as a NOVEL activity (`seen_activity.novel` 5145567, 20:50Z),
+drove the 21:13Z wordless glance (5149458) and is still last_bid_cause (both rows verified).
+LIVE: overheard lines bound to Ryan 86 of 104 with an epoch; booting holds 52,
+empty_bids_loaded 6, empty_bid_run_loaded true; standing_nobody at 18:54Z; want-less acts
+2.05/h on true 5-min bins (against 2.76 and 4.87); 393's new child had a clean first minute.
+NO EVIDENCE YET (no remark since 394, no music or voice turn in this child): windows.who, the
+barge counters, a scene pass, mind.say, ruled_overheard, rituals. The 387 day mismatch is
+resolved; local midnight is 07:00Z (not 08:00Z); the first nightly note comes at 08:45Z, so
+the next read is a MORNING read at 09:00Z. The 21:00Z restart wiped the evening's /health
+counters. BRIEF 396 FOLLOWS, now, while 395 is held.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1023,7 +1034,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the 2b read (now) -> 395 (Gemma 4 NVFP4A16 as the live model; held on Ryan's drop_caches) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 396 (a null observation is not an activity; now) -> 395 (Gemma 4 NVFP4A16 as the live model; held on Ryan's drop_caches) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1050,22 +1061,16 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    streaming and a tool call work, ten minutes of numbers; (ii) if it does, the swap on gx10-1
    by the migration checklist through `live_plan.py`, the qwen container kept as the way back,
    one restart; Ryan judges the conversation. The live engine's recorded numbers beside it.
-2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `/health.social.windows.who` and
-   `reply_refused_no_who` after a social remark to him; an overheard line of his labelled
-   Ryan; the first nightly note at
-   ~/.local/share/hexapod/memory/<date>.md and its arrival in the prelude at the 04:00-local
-   rebuild; `/health.mind.rituals` raised and refused_condition; the first-minute count of 393's
-   restart, expected 0; `echo_refused` and `barge_short_echo`
-   rows; `ruled_superseded` against `ruled_overheard`; `declined_by.booting` and
-   `empty_bids_loaded` > 0 after a restart; 387's day mismatch re-checked against
-   384's meaning change and local midnight 08:00Z; `empty_bid_run_loaded` true after the next
-   restart; `ruled_overheard` while music plays; `/health.voice.barges` by reason and
-   the Pi's `audio_detail.second_run` once he talks over the robot, 388's owed read; whether a
-   1-2 word echo of its own voice ever committed as a turn and cut it off; `/health.social.windows` openers and
-   none reasons, hold_rearms, hold_refused_closed over a real evening, 385's owed read): the first scene pass and reaction (384
-   unproven: the robot slept through its 4 armings), the first `mind.say`, the first
-   `speaker_bound` with a standing rule, want-less acts per hour on TRUE 5-min bins against
-   2.76 and 4.87.
+1. 396, now, while 395 is held: a null observation is not an activity ("No activity
+   observed." was minted novel and drove a glance; the ledger refuses the empty gist and no
+   act is caused by one).
+2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
+   08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
+   the items with no evidence yet (a social remark to him and `windows.who`, his reply
+   admitted; a barge on his words and `barges` by reason and the Pi's second_run; a scene
+   pass and reaction; `mind.say`; `ruled_overheard` while music plays; `rituals` raised and
+   refused_condition); want-less acts per hour on true 5-min bins against 2.05, 2.76, 4.87;
+   the first-minute count of the next restart (393's second half and 395's).
 3. if Ryan says the opening word's shade reads wrong, the name opening the conversation
    mid-utterance (a brain brief).
 LANDED 2026-11-05 12:28Z, 362 (f774af7a, tree 761070fc, LIGHT by the classifier, the brief's FULL was
