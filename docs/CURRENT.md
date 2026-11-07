@@ -903,7 +903,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 391 (perception's cadence inside the horizon; 390's proof) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: the last-seen read (a read, beside 391) -> 391 (perception's cadence inside the horizon; 390's proof) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -924,7 +924,14 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 391: perception's write cadence stays inside the relay's horizon (the one live line left
+0. FIRST, HIS REPORT (2026-11-07 16:26Z), a READ-ONLY read by gx10-2: the robot told him "My own record
+   says I last saw you last Saturday ... My daily notes. The record of who was around, kept
+   for me by the nightly pass" (console 16:25 local). Read the turn's prefix as the model saw
+   it (self-state, identity, any last-seen or people line, the day notes it was given), the
+   nightly faculties' last runs and what they wrote about him this week, his `person.enter`
+   rows per local day for 8 days, and whether any line names a date. Verdict: which line
+   said Saturday, or the model invented it. The planning session briefs from it.
+0b. 391: perception's write cadence stays inside the relay's horizon (the one live line left
    after 390: "gaze relay: stale (455 ms old against a 400 ms horizon)", feed flaps 3); its
    restart is 390's proof (the outgoing child on 390 code: lines 1 to 4 gone).
 2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: the first-minute count of 391's
