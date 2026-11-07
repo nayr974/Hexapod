@@ -256,9 +256,10 @@ SCENE_VERDICTS = (SCENE_ARMED, SCENE_FAINT, SCENE_REFRACTORY, SCENE_CAPPED,
 #: shelf passed (`dropped_shelf`) or because his speech outlived it
 #: (`dropped_speech`) -- the decider's tally (`moment.REACTIONS_STATE`).
 #: BRIEF 384 adds today's spent, dropped and capped beside `armed_today`, which
-#: is now the armings made today and no longer what the cap reads.
+#: is now the armings made today and no longer what the cap reads. BRIEF 387
+#: adds the `day` they are of, the robot's local day (`scene_day`).
 SCENE_HEALTH_FIELDS = ("novelty_floor", "min_gap_s", "fresh_s", "cap_per_day",
-                       "armed_today", "spent_today", "dropped_today", "capped_today",
+                       "day", "armed_today", "spent_today", "dropped_today", "capped_today",
                        "verdicts", "reactions", "binds",
                        "immediate", "spoken", "dropped_shelf", "dropped_speech")
 
@@ -847,7 +848,8 @@ class Trigger:
     cursor: dict[str, Any] = field(default_factory=dict)
 
 
-def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, Any], bool]:
+def arm(r: Readings, cursor: dict[str, Any], *, now: float,
+        tz: str | None = None) -> tuple[dict[str, Any], bool]:
     """Fold this tick's readings into the cursor. Returns `(cursor, changed)`.
 
     **THE SCENE'S `ended` IS A LEVEL AND THE FIRST VERSION TREATED ITS STAMP
@@ -914,21 +916,21 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
         armed.pop(TRIGGER_SCENE, None)
         seen[SCENE_VERDICT_KEY] = SCENE_EXPIRED
         if isinstance(stale.get("ledger_id"), int):
-            seen = _tally_bump(seen, "dropped", now=now)
+            seen = _tally_bump(seen, "dropped", now=now, tz=tz)
         changed = True
     ev = r.scene_event
     if ev is not None and ev.ledger_id > int(seen.get(SCENE_SEEN_KEY) or 0):
         seen[SCENE_SEEN_KEY] = ev.ledger_id
-        verdict = scene_verdict(ev, seen, now=now)
+        verdict = scene_verdict(ev, seen, now=now, tz=tz)
         seen[SCENE_VERDICT_KEY] = verdict
         changed = True
         if verdict == SCENE_CAPPED:
-            seen = _tally_bump(seen, "capped", now=now)
+            seen = _tally_bump(seen, "capped", now=now, tz=tz)
         if verdict == SCENE_ARMED:
             if _scene_arming_live(armed.get(TRIGGER_SCENE), now):
-                seen = _tally_bump(seen, "dropped", now=now)
+                seen = _tally_bump(seen, "dropped", now=now, tz=tz)
             armed[TRIGGER_SCENE] = ev.arming(at=now)
-            seen = _tally_bump(seen, "armed", now=now)
+            seen = _tally_bump(seen, "armed", now=now, tz=tz)
             seen[SCENE_AT_KEY] = round(float(now), 3)
     #: BRIEF 381: the seen-activity edge, after the SEV one so it replaces an
     #: SEV arming made in the same fold (see `ACTIVITY_SEEN_KEY`).
@@ -938,9 +940,9 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
         changed = True
         if float(now) - act.at <= ACTIVITY_FRESH_S:
             if _scene_arming_live(armed.get(TRIGGER_SCENE), now):
-                seen = _tally_bump(seen, "dropped", now=now)
+                seen = _tally_bump(seen, "dropped", now=now, tz=tz)
             armed[TRIGGER_SCENE] = act.arming(at=now)
-            seen = _tally_bump(seen, "armed", now=now)
+            seen = _tally_bump(seen, "armed", now=now, tz=tz)
 
     if r.briefing_at and str(seen.get("briefing_at") or "") < r.briefing_at:
         armed[TRIGGER_BRIEFING] = r.briefing_at
@@ -1010,42 +1012,63 @@ def arm(r: Readings, cursor: dict[str, Any], *, now: float) -> tuple[dict[str, A
     return ({**cursor, "levels": levels, "armed": armed, "seen": seen}, changed)
 
 
-def scene_today(seen: dict[str, Any], *, now: float) -> int:
+def scene_day(now: float, tz: str | None = None) -> str:
+    """BRIEF 387: THE SCENE'S ONE DAY -- the robot's own local day, as rhythm's.
+
+    `rhythm.tick` keys its day as `local_date(now, tz)` with `tz` the mind's
+    configured zone (`MindConfig.tz`, handed in by `MindLoop.tick_rhythm`); the
+    scene's cap, `/health`'s counts and the arming row's `today` all read this,
+    with the same zone, so no two of them can name different days. A missing
+    or empty zone is `DEFAULT_TZ`, as `MindConfig`'s own default.
+    """
+    return local_date(now, str(tz or "") or DEFAULT_TZ)
+
+
+def mind_tz(mind: Any) -> str:
+    """The zone the mind runs in (`MindConfig.tz`), as rhythm reads it."""
+    return str(getattr(getattr(mind, "config", None), "tz", "") or "") or DEFAULT_TZ
+
+
+def scene_today(seen: dict[str, Any], *, now: float, tz: str | None = None) -> int:
     """Scene PASSES run today (local day), from the cursor's own stamps --
     what the cap reads (BRIEF 384: passes, never armings)."""
-    if seen.get(SCENE_DAY_KEY) != local_date(now, DEFAULT_TZ):
+    if seen.get(SCENE_DAY_KEY) != scene_day(now, tz):
         return 0
     count = seen.get(SCENE_TODAY_KEY)
     return int(count) if isinstance(count, int) and not isinstance(count, bool) else 0
 
 
-def scene_spent(seen: dict[str, Any], *, now: float) -> dict[str, Any]:
+def scene_spent(seen: dict[str, Any], *, now: float,
+                tz: str | None = None) -> dict[str, Any]:
     """BRIEF 384 (2): a scene pass RAN -- the day's count moves. PURE."""
     out = dict(seen)
-    out[SCENE_TODAY_KEY] = scene_today(seen, now=now) + 1
-    out[SCENE_DAY_KEY] = local_date(now, DEFAULT_TZ)
+    out[SCENE_TODAY_KEY] = scene_today(seen, now=now, tz=tz) + 1
+    out[SCENE_DAY_KEY] = scene_day(now, tz)
     return out
 
 
 _TALLY_COUNTS = ("armed", "dropped", "capped")
 
 
-def scene_tally(seen: dict[str, Any], *, now: float) -> dict[str, int]:
+def scene_tally(seen: dict[str, Any], *, now: float,
+                tz: str | None = None) -> dict[str, int]:
     """BRIEF 384 (2): today's armed, dropped and capped, off the cursor. PURE."""
     got = seen.get(SCENE_TALLY_KEY)
-    if not isinstance(got, dict) or got.get("day") != local_date(now, DEFAULT_TZ):
+    if not isinstance(got, dict) or got.get("day") != scene_day(now, tz):
         return {k: 0 for k in _TALLY_COUNTS}
     return {k: int(got.get(k) or 0) for k in _TALLY_COUNTS}
 
 
-def _tally_bump(seen: dict[str, Any], what: str, *, now: float) -> dict[str, Any]:
-    tally: dict[str, Any] = dict(scene_tally(seen, now=now))
+def _tally_bump(seen: dict[str, Any], what: str, *, now: float,
+                tz: str | None = None) -> dict[str, Any]:
+    tally: dict[str, Any] = dict(scene_tally(seen, now=now, tz=tz))
     tally[what] += 1
-    tally["day"] = local_date(now, DEFAULT_TZ)
+    tally["day"] = scene_day(now, tz)
     return {**seen, SCENE_TALLY_KEY: tally}
 
 
-def scene_verdict(ev: SceneEvent, seen: dict[str, Any], *, now: float) -> str:
+def scene_verdict(ev: SceneEvent, seen: dict[str, Any], *, now: float,
+                  tz: str | None = None) -> str:
     """BRIEF 380 (2): what a NEW emitted event earns. PURE.
 
     `faint` under the floor; `refractory` inside 45 s of the last arming;
@@ -1057,7 +1080,7 @@ def scene_verdict(ev: SceneEvent, seen: dict[str, Any], *, now: float) -> str:
     if isinstance(last, (int, float)) and not isinstance(last, bool) \
             and float(now) - float(last) < SCENE_MIN_GAP_S:
         return SCENE_REFRACTORY
-    if scene_today(seen, now=now) >= SCENE_CAP_PER_DAY:
+    if scene_today(seen, now=now, tz=tz) >= SCENE_CAP_PER_DAY:
         return SCENE_CAPPED
     return SCENE_ARMED
 
@@ -2295,12 +2318,16 @@ def scene_health(mind: Any) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - health never raises
         seen = {}
     now = float(mind.now()) if callable(getattr(mind, "now", None)) else time.time()
-    tally = scene_tally(seen, now=now)
+    #: BRIEF 387: the mind's own zone, the one the fold and the row use.
+    tz = mind_tz(mind)
+    tally = scene_tally(seen, now=now, tz=tz)
     return {"novelty_floor": SCENE_NOVELTY_FLOOR, "min_gap_s": SCENE_MIN_GAP_S,
             "fresh_s": SCENE_FRESH_S, "cap_per_day": SCENE_CAP_PER_DAY,
+            #: BRIEF 387: the day the four counts are of (`scene_day`).
+            "day": scene_day(now, tz),
             #: BRIEF 384: four separate counts; the cap reads `spent_today`.
             "armed_today": tally["armed"],
-            "spent_today": scene_today(seen, now=now),
+            "spent_today": scene_today(seen, now=now, tz=tz),
             "dropped_today": tally["dropped"],
             "capped_today": tally["capped"],
             "verdicts": {v: int((counts.get("verdicts") or {}).get(v, 0))
@@ -2411,12 +2438,13 @@ class InnerLife:
         readings = take_readings(store, now, expectation=self._expectation())
         cursor = read_state(store, STATE) or {}
         before = cursor
-        cursor, changed = arm(readings, cursor, now=now)
+        tz = mind_tz(self.mind)
+        cursor, changed = arm(readings, cursor, now=now, tz=tz)
         if changed:
             write_state(store, STATE, cursor, writer=WRITER)
         #: AFTER the cursor is persisted: the row is a record of an arming that
         #: happened, and an arming that failed to persist did not happen.
-        noted = _note_arming(store, readings, before, cursor, now=now)
+        noted = _note_arming(store, readings, before, cursor, now=now, tz=tz)
         self._scene_tick(readings, before, cursor, now=now)
         out: dict[str, Any] = {"changed": changed, "armed_row": noted}
         #: **BRIEF 384 (1): AN ARMING IS SPENT, BY THIS TICK.** The read of
@@ -2501,7 +2529,8 @@ class InnerLife:
             #: BRIEF 384 (2): the day's count moves HERE, when the pass is
             #: admitted; a refused call took the arming and ran nothing, so it
             #: is a drop. Both spenders (the tick and the mull) pass this line.
-            _scene_account(self.store, spent=run_id is not None, now=now)
+            _scene_account(self.store, spent=run_id is not None, now=now,
+                           tz=mind_tz(self.mind))
         if run_id is None:
             value = getattr(admission, "value", str(admission))
             log.info("inner_life: %s", value)
@@ -2734,10 +2763,11 @@ class InnerLife:
         readings = take_readings(store, at, expectation=self._expectation())
         cursor = read_state(store, STATE) or {}
         before = cursor
-        cursor, changed = arm(readings, cursor, now=at)
+        tz = mind_tz(self.mind)
+        cursor, changed = arm(readings, cursor, now=at, tz=tz)
         if changed:
             write_state(store, STATE, cursor, writer=WRITER)
-        _note_arming(store, readings, before, cursor, now=at)
+        _note_arming(store, readings, before, cursor, now=at, tz=tz)
         self._scene_tick(readings, before, cursor, now=at)
         if getattr(self.mind, "engine", None) is None:
             return {"skipped": "no engine", "discharged": False}
@@ -3128,7 +3158,7 @@ def ended_arming_row(r: Readings, *, now: float) -> dict[str, Any]:
 
 
 def _note_arming(store: Any, r: Readings, before: dict[str, Any],
-                 after: dict[str, Any], *, now: float) -> bool:
+                 after: dict[str, Any], *, now: float, tz: str | None = None) -> bool:
     """Write the arming row when THIS fold armed the ended trigger. Never raises.
 
     The edge is read from the cursor either side rather than from `changed`,
@@ -3136,7 +3166,7 @@ def _note_arming(store: Any, r: Readings, before: dict[str, Any],
     from the level, because a level that was already true and is re-read is not
     an edge and must not write a row.
     """
-    scene = _note_scene_arming(store, before, after, now=now)
+    scene = _note_scene_arming(store, before, after, now=now, tz=tz)
     was = bool((before.get("armed") or {}).get(TRIGGER_ENDED))
     now_armed = bool((after.get("armed") or {}).get(TRIGGER_ENDED))
     if was or not now_armed:
@@ -3165,7 +3195,7 @@ def scene_arming(arming: dict[str, Any], *, now: float, today: int) -> dict[str,
 
 
 def _note_scene_arming(store: Any, before: dict[str, Any], after: dict[str, Any], *,
-                       now: float) -> bool:
+                       now: float, tz: str | None = None) -> bool:
     """The scene arming row, when THIS fold armed a new event. Never raises."""
     new = (after.get("armed") or {}).get(TRIGGER_SCENE)
     old = (before.get("armed") or {}).get(TRIGGER_SCENE)
@@ -3174,11 +3204,13 @@ def _note_scene_arming(store: Any, before: dict[str, Any], after: dict[str, Any]
     if isinstance(old, dict) and old.get("ledger_id") == new.get("ledger_id"):
         return False
     seen = dict(after.get("seen") or {})
-    today = scene_today(seen, now=now)
+    today = scene_today(seen, now=now, tz=tz)
     row = scene_arming(new, now=now, today=today)
     #: BRIEF 384: `today` is the day's PASSES (what the cap reads); the
-    #: armings made today ride beside it.
-    row["armed_today"] = scene_tally(seen, now=now)["armed"]
+    #: armings made today ride beside it. BRIEF 387: on the same day as
+    #: `/health` and the cap (`scene_day`), which the row now names.
+    row["armed_today"] = scene_tally(seen, now=now, tz=tz)["armed"]
+    row["day"] = scene_day(now, tz)
     try:
         append_ledger(store, LEDGER_SOURCE, row, writer=WRITER)
     except Exception:  # noqa: BLE001 - accounting never costs the arming
@@ -3444,14 +3476,15 @@ def note_thought(store: Any, gist: str, *, trigger: str, now: float) -> dict[str
     return payload
 
 
-def _scene_account(store: Any, *, spent: bool, now: float) -> None:
+def _scene_account(store: Any, *, spent: bool, now: float,
+                   tz: str | None = None) -> None:
     """BRIEF 384 (2): a scene pass was admitted (`spent`) or refused (a drop),
     onto the cursor. Read-modify-write on the loop thread. Never raises."""
     try:
         cursor = read_state(store, STATE) or {}
         seen = dict(cursor.get("seen") or {})
-        seen = (scene_spent(seen, now=now) if spent
-                else _tally_bump(seen, "dropped", now=now))
+        seen = (scene_spent(seen, now=now, tz=tz) if spent
+                else _tally_bump(seen, "dropped", now=now, tz=tz))
         write_state(store, STATE, {**cursor, "seen": seen}, writer=WRITER)
     except Exception:  # noqa: BLE001 - accounting never costs the pass
         log.warning("inner_life: the scene count was not written", exc_info=True)
@@ -3555,6 +3588,8 @@ __all__ = [
     "reset_scene_spent_once",
     "scene_spent",
     "scene_tally",
+    "scene_day",
+    "mind_tz",
     "IMMEDIATE_BAND",
     "IMMEDIATE_CONVERSATION",
     "IMMEDIATE_CONVERSATION_S",

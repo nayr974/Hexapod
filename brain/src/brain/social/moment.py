@@ -261,6 +261,25 @@ def look_credit(held_s: float) -> float:
     return rows.FOCUS_LOOK_FULL * math.pow(x, rows.FOCUS_LOOK_CURVE)
 
 
+def his_onset(conversation: Mapping[str, Any]) -> bool:
+    """BRIEF 387: is the speech ONSET under way his -- busy, and not ruled overheard?
+
+    `onset_busy` is the microphone's effective onset, which any voice in the room
+    drives: the "Fix You" lyrics of 2026-11-06 (18:03-18:51Z) held it busy for
+    most of 48 minutes, because an utterance the classifier stores as
+    `overheard` buys no run and so nothing clears the onset before its 30 s
+    ceiling. The onset still counts UNTIL THE CLASSIFIER HAS SPOKEN, so nothing
+    talks over a turn that has not been ruled; once the scene's
+    `onset_overheard` says it was ruled overheard it is not his. A new onset is
+    a new ruling. A missing `onset_overheard` (a row written before 387) is
+    "not ruled", which is the deferring direction.
+    """
+    if not isinstance(conversation, Mapping):
+        return False
+    return (bool(conversation.get("onset_busy"))
+            and not bool(conversation.get("onset_overheard")))
+
+
 def his_turn_live(conversation: Mapping[str, Any]) -> bool:
     """Is the conversation the scene is reporting HIS? TASK 227 STEP 1.
 
@@ -307,7 +326,7 @@ def his_turn_live(conversation: Mapping[str, Any]) -> bool:
     """
     if not isinstance(conversation, Mapping):
         return False
-    if bool(conversation.get("onset_busy")):
+    if his_onset(conversation):
         return True
     since = conversation.get("since_last_turn_end_s")
     if not isinstance(since, (int, float)) or isinstance(since, bool):
@@ -1118,6 +1137,7 @@ __all__ = [
     "focus_keys",
     "focus_row",
     "glance_aside_period_s",
+    "his_onset",
     "his_turn_live",
     "hold_window_s",
     "interruptible_reading",
@@ -1308,11 +1328,15 @@ class Moment:
         self._empty_bids: list[tuple[str, float]] = []
         self.empty_bids_noted = 0
         #: BRIEF 374: the room's RUN of want-less bids delivered and not taken
-        #: up, which raises the same term (`empty_bid.Run`). Process memory for
-        #: the ledger's reason: a restart forgets a run, which is the cheap way.
+        #: up, which raises the same term (`empty_bid.Run`). **BRIEF 387: KEPT
+        #: IN STATE** (`state.social.empty_bid_run`), written on every change
+        #: and taken up here: a restart that forgot the run began every boot at
+        #: step 0, and nine restarts were nine bid bursts.
         from . import empty_bid as _empty_bid
 
-        self._empty_run = _empty_bid.Run()
+        self._empty_run = _empty_bid.load_run(store) or _empty_bid.Run()
+        self.empty_run_loaded = self._empty_run.step > 0 or self._empty_run.last_at is not None
+        self.empty_run_writes = 0
         self._last_row: dict[str, Any] | None = None
         #: BRIEF 380 (3): the wall instant the newest DUE reaction item's shelf
         #: runs out, or None -- set by `MomentTask._agenda_candidates` from the
@@ -1616,6 +1640,17 @@ class Moment:
         self.empty_bids_noted += 1
         #: BRIEF 374: and the run takes a step.
         empty_bid.note_run(self._empty_run, now=now)
+        #: BRIEF 387: and the step is kept.
+        self._save_empty_run()
+
+    def _save_empty_run(self) -> None:
+        """BRIEF 387: the run's row, on every change. Never raises."""
+        from . import empty_bid
+
+        if empty_bid.save_run(self._store, self._empty_run, writer=WRITER):
+            self.empty_run_writes += 1
+        else:
+            log.warning("moment: the empty-bid run was not written")
 
     def empty_bid_run(self, *, at: float | None = None) -> dict[str, Any]:
         """BRIEF 374: the run as of `at` (`empty_bid.run_state`). A pure read."""
@@ -1636,7 +1671,11 @@ class Moment:
         from . import empty_bid
 
         now = self._wall() if at is None else float(at)
-        return empty_bid.reset_run(self._empty_run, cause, at=now)
+        ended = empty_bid.reset_run(self._empty_run, cause, at=now)
+        if ended:
+            #: BRIEF 387: a reset is a change, and is kept like a step.
+            self._save_empty_run()
+        return ended
 
     def note_reaction_due(self, until: float | None) -> None:
         """BRIEF 380 (3): a reaction item is due until `until` (None: none is)."""
@@ -2402,6 +2441,10 @@ class Moment:
                 #: BRIEF 374: the run -- its step, the spacing it asks for, the
                 #: hold still owed, and what last reset it.
                 "empty_bid_run": self.empty_bid_run(),
+                #: BRIEF 387: whether this process took a run up from state,
+                #: and how many times it has written the run's row.
+                "empty_bid_run_loaded": self.empty_run_loaded,
+                "empty_bid_run_writes": self.empty_run_writes,
                 #: TASK 142 PART 3, AND ON `/health` THE SAME COMMIT THAT WRITES
                 #: THEM. The part before this one was the arming reads with no
                 #: surface: `describe()` existed, nothing rendered it, and two
@@ -4501,7 +4544,8 @@ def his_speech_live(conversation: Mapping[str, Any]) -> bool:
         runs = int(conversation.get("runs_in_flight") or 0)
     except (TypeError, ValueError):
         runs = 0
-    return bool(conversation.get("onset_busy")) or runs > 0
+    #: BRIEF 387: an onset ruled overheard is not his speech (`his_onset`).
+    return his_onset(conversation) or runs > 0
 
 
 def _immediate_reaction(candidate: Any) -> bool:
@@ -4688,12 +4732,18 @@ class Gate:
     def __init__(self, store: Any, moment: Moment, *,
                  clock: Callable[[], float] = time.monotonic,
                  wall: Callable[[], float] = time.time,
-                 rng: Any = None) -> None:
+                 rng: Any = None, booted_at: float | None = None) -> None:
         self._store = store
         self._moment = moment
         self._clock = clock
         self._wall = wall
         self._rng = rng
+        #: BRIEF 387: the process's boot instant ON THIS GATE'S CLOCK, or None
+        #: (a gate with no boot, every test double). Inside
+        #: `empty_bid.BOOT_HOLD_S` of it no want-less bid is delivered: the
+        #: room is being re-read, and the nine boots of 2026-11-06 each began
+        #: with a burst (3 acts inside 0.2 s at 17:21:01Z).
+        self._booted_at = None if booted_at is None else float(booted_at)
         #: (who, rung, episode) -> True, so a draw happens ONCE per episode.
         #: Keyed by the episode's own identity rather than by a timestamp, because
         #: "once per episode" is a fact about the episode and a time window would
@@ -4806,6 +4856,10 @@ class Gate:
             run_hold = max(run_hold, _eb.RUN_HOLD_COST)
         empty_term += run_hold
         floor += empty_term
+        #: BRIEF 387: AND NONE IN THE FIRST MINUTE AFTER BOOT. A rule, not a
+        #: price: refused as `booting`, ahead of the economics, so it banks no
+        #: pressure and epsilon cannot override it. A want pays none.
+        booting = bool(wantless and self.boot_hold_left(now) > 0.0)
         #: **DESIGN 3.6's COMPARISON, AT LAST** (141 commit 1): `benefit = drive x (1 +
         #: gain) x welcome` against `intrude = cost x penalty x (1 - welcome)`. `act_p` is
         #: the first product already, so benefit is `act_p x welcome`; at a welcome of 0.5
@@ -4825,7 +4879,8 @@ class Gate:
         intrude = floor * (1.0 - welcome)
         refusal = self._refuse(who=who, subject=subject, rung=rung, episode=episode,
                                now=now, depth=depth, speaking=speaking, act_p=act_p,
-                               floor=floor, benefit=benefit, intrude=intrude)
+                               floor=floor, benefit=benefit, intrude=intrude,
+                               booting=booting)
         decision = {
             "who": who, "rung": rung, "value": round(value, 4),
             "dampers": round(damper_total, 4), "damper_why": damper_why,
@@ -4852,6 +4907,8 @@ class Gate:
             "empty_bid_step": run_step, "empty_bid_hold": round(run_hold, 4),
             #: BRIEF 380 (3): whether the hold was a due reaction's.
             "reaction_due": reaction_due,
+            #: BRIEF 387: whether it fell inside the minute after boot.
+            "booting": booting,
         }
         #: EPSILON OVERRIDES THE ECONOMIC REFUSALS AND ONLY THOSE. `posterior` and
         #: `cost` are both "the robot judged it not worth doing", which is exactly
@@ -5145,14 +5202,28 @@ class Gate:
         """
         return 0.0 if who is None or who not in present else 0.25
 
+    def boot_hold_left(self, now: float | None = None) -> float:
+        """BRIEF 387: seconds left of the boot hold on this gate's clock, or 0."""
+        from . import empty_bid
+
+        if self._booted_at is None:
+            return 0.0
+        at = self._clock() if now is None else float(now)
+        return max(0.0, empty_bid.BOOT_HOLD_S - (at - self._booted_at))
+
     def _refuse(self, *, who: Any, subject: str, rung: int, episode: str, now: float,
                 depth: float, speaking: bool, act_p: float,
-                floor: float, benefit: float, intrude: float) -> str | None:
+                floor: float, benefit: float, intrude: float,
+                booting: bool = False) -> str | None:
         """The first refusal, in the order they outrank each other, or None."""
         if depth > 0.0:
             return "resting"
         if speaking:
             return "speaking"
+        if booting:
+            from . import empty_bid
+
+            return empty_bid.BOOT_REFUSAL
         if rung not in rows.BUILT_RUNGS:
             #: **WIDENED TO 0-5 BY TASK 138 E3** (ruled 2026-10-03), which built the
             #: two speech rungs. Until then this refused 4 and 5 with a REASON rather
@@ -5284,4 +5355,6 @@ class Gate:
                 "episodes_acted": len(self._acted),
                 "welcome_draws": len(self._welcome),
                 "prior": [PRIOR_ALPHA, PRIOR_BETA],
-                "epsilon": EPSILON_PER_PERSON_DAY}
+                "epsilon": EPSILON_PER_PERSON_DAY,
+                #: BRIEF 387: what is left of the minute after boot.
+                "boot_hold_left_s": round(self.boot_hold_left(), 3)}

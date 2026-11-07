@@ -58,7 +58,13 @@ class VoiceAdmission:
             return False
         try:
             state = writer().snapshot()
-            if state['enabled'] and state['busy_effective']:
+            #: BRIEF 387: an onset the classifier ruled OVERHEARD is not a turn
+            #: of his: no run is coming, so there is nothing to clear the way
+            #: for, and `mind.say`'s "voice turn" refusal (30 in a child that
+            #: heard only the room) reads this valve. The robot's own reply
+            #: still holds it (`SpeechHold.hold`), and so does any run.
+            if (state['enabled'] and state['busy_effective']
+                    and not state.get('overheard')):
                 return True
         except Exception as exc:  # this observation cannot erase the independent run guard
             self.read_errors += 1

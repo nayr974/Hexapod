@@ -141,6 +141,8 @@ SCENE_PERSON_KEYS = frozenset({
 SCENE_CONVERSATION_KEYS = frozenset({
     "state", "ended", "runs_in_flight", "speaking", "onset_busy",
     "since_last_turn_end_s", "muted",
+    #: BRIEF 387: the onset under way was ruled overheard (not his turn).
+    "onset_overheard",
 })
 
 #: The identity classes, closed. A fourth is a fourth constant here.

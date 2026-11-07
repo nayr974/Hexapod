@@ -31,6 +31,7 @@ documents that 52 % of perception's migrations go DOWN the key ladder and that a
 
 The ledger is process memory on the `Moment` (shared by the gate and the
 answerer), pruned as it decays; a restart forgets at most a few minutes' worth.
+The RUN below is not (BRIEF 387): it is kept in `state.social.empty_bid_run`.
 
 **BRIEF 374: A WANT-LESS BID NOT TAKEN UP MAKES THE NEXT ONE DEARER.** The
 evening read of 2026-11-06: 41 of 44 delivered acts want-less, 9.1 an hour with
@@ -241,6 +242,91 @@ def reset_run(run: Run, cause: str, *, at: float) -> bool:
     return True
 
 
+# ------------------------------------------------- 387: the run survives a restart
+
+#: BRIEF 387: the run's own state row. Until 387 the run was process memory, so
+#: each of the nine restarts of 2026-11-06 began at step 0 and was followed by a
+#: bid burst (3 acts inside 0.2 s at 17:21:01Z). Written on every change (a
+#: step, a reset) and read once when the `Moment` is built.
+RUN_STATE_KEY = "social.empty_bid_run"
+RUN_STATE_EVENT = "social.empty_bid_run"
+#: The row's fields: the run itself, wall-clock stamps throughout, so a new
+#: process ages it by the same clock it was written in.
+RUN_STATE_FIELDS: tuple[str, ...] = ("event", "step", "last_at", "last_gap_s",
+                                     "reset_by", "reset_at", "resets")
+
+#: BRIEF 387: no want-less bid is DELIVERED in this long after boot, while the
+#: room is re-read (the scene, the roster and the run itself are all being
+#: taken up again). A rule refusal (`booting`), so it banks no pressure and
+#: epsilon cannot override it.
+BOOT_HOLD_S = 60.0
+BOOT_REFUSAL = "booting"
+
+
+def run_row(run: Run) -> dict[str, Any]:
+    """`state.social.empty_bid_run`'s payload. PURE."""
+    return {"event": RUN_STATE_EVENT, "step": int(run.step),
+            "last_at": None if run.last_at is None else round(float(run.last_at), 3),
+            "last_gap_s": (None if run.last_gap_s is None
+                           else round(float(run.last_gap_s), 3)),
+            "reset_by": run.reset_by or "",
+            "reset_at": None if run.reset_at is None else round(float(run.reset_at), 3),
+            "resets": {k: int(run.resets.get(k, 0)) for k in RESETS}}
+
+
+def _num(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if math.isfinite(float(value)) else None
+
+
+def run_from_row(row: Any) -> Run | None:
+    """The run a stored row describes, or None when it cannot be read. PURE.
+
+    A step with no `last_at` is not a run (nothing to age it from), so it
+    reads as step 0 rather than as a hold that never ends.
+    """
+    if not isinstance(row, Mapping):
+        return None
+    step = row.get("step")
+    if isinstance(step, bool) or not isinstance(step, int) or step < 0:
+        return None
+    last_at = _num(row.get("last_at"))
+    resets = dict.fromkeys(RESETS, 0)
+    got = row.get("resets")
+    if isinstance(got, Mapping):
+        for k in RESETS:
+            v = got.get(k)
+            if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+                resets[k] = v
+    return Run(step=step if last_at is not None else 0, last_at=last_at,
+               last_gap_s=_num(row.get("last_gap_s")),
+               reset_by=str(row.get("reset_by") or ""),
+               reset_at=_num(row.get("reset_at")), resets=resets)
+
+
+def save_run(store: Any, run: Run, *, writer: str) -> bool:
+    """Write the run's row. Returns whether it landed. Never raises."""
+    if store is None:
+        return False
+    try:
+        store.set("state", RUN_STATE_KEY, {"json": run_row(run)}, writer=writer)
+    except Exception:  # noqa: BLE001 - the run's row never costs a bid
+        return False
+    return True
+
+
+def load_run(store: Any) -> Run | None:
+    """The run the previous process left, or None. Never raises."""
+    if store is None:
+        return None
+    try:
+        got = store.get("state", RUN_STATE_KEY)
+    except Exception:  # noqa: BLE001 - an unreadable row is a fresh run
+        return None
+    return run_from_row((got or {}).get("json"))
+
+
 def has_want(candidate: Any) -> bool:
     """Whether a candidate is FOR something it would say: an agenda item.
 
@@ -255,9 +341,13 @@ def has_want(candidate: Any) -> bool:
     return bool(str(meta.get("agenda_id") or "") or str(meta.get("subject") or ""))
 
 
-__all__ = ["COST_ENV", "DEFAULT_COST", "DEFAULT_HALF_LIFE_S", "HALF_LIFE_ENV",
+__all__ = ["BOOT_HOLD_S", "BOOT_REFUSAL", "COST_ENV", "DEFAULT_COST",
+           "DEFAULT_HALF_LIFE_S", "HALF_LIFE_ENV",
            "RESETS", "RESET_ADDRESSED", "RESET_ARRIVAL", "RESET_TAKE_UP",
            "ROOM", "RUN_FIRST_SPACING_S", "RUN_HEALTH_FIELDS", "RUN_HOLD_COST",
-           "RUN_SPACING_CAP_S", "RUN_STEP_DECAY_S", "Run", "cost", "half_life_s",
-           "has_want", "hold", "key_for", "knobs", "note_run", "prune", "reset_run",
-           "run_state", "spacing_s", "term"]
+           "RUN_SPACING_CAP_S", "RUN_STATE_EVENT", "RUN_STATE_FIELDS",
+           "RUN_STATE_KEY",
+           "RUN_STEP_DECAY_S", "Run", "cost", "half_life_s",
+           "has_want", "hold", "key_for", "knobs", "load_run", "note_run", "prune",
+           "reset_run", "run_from_row", "run_row", "run_state", "save_run",
+           "spacing_s", "term"]

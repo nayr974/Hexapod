@@ -358,8 +358,16 @@ def scene_row(
 def conversation_block(
     *, runs_in_flight: int, speaking: bool, onset_busy: bool,
     since_last_turn_end_s: float | None, muted: bool | None,
+    onset_overheard: bool = False,
 ) -> dict[str, Any]:
     """The conversation half, with the READINGS beside the verdict.
+
+    BRIEF 387: `onset_overheard` is the onset's own ruling
+    (`speech_onset.OnsetWriter.note_overheard`): the speech under way was
+    classified overheard. It changes nothing here -- `state`, `ended` and
+    `onset_busy` read the room as before -- and is carried so the readers of
+    "his turn" (`moment.his_turn_live`, `moment.his_speech_live`) can refuse an
+    onset that is not his.
 
     `ended` is the conjunction; the four readings it is built from stay on the
     row so a reader can see WHY it is what it is without re-deriving it from
@@ -385,6 +393,7 @@ def conversation_block(
         "runs_in_flight": runs_in_flight,
         "speaking": bool(speaking),
         "onset_busy": bool(onset_busy),
+        "onset_overheard": bool(onset_busy and onset_overheard),
         "since_last_turn_end_s": (None if since_last_turn_end_s is None
                                   else round(since_last_turn_end_s, 3)),
         "muted": muted,
@@ -682,13 +691,14 @@ class SceneTask:
                 absence_before_s=None,
             ))
 
-        onset = self._onset_busy()
+        onset, overheard = self._onset_reading()
         conversation = conversation_block(
             runs_in_flight=self._runs_in_flight(),
             speaking=bool(speaking_state.writer().describe().get("busy")),
             onset_busy=onset,
             since_last_turn_end_s=self._since_last_turn_end(),
             muted=self._muted(),
+            onset_overheard=overheard,
         )
         now_wall = self._wall()
         activity, interruptible = self._gist_reading(payload, now_wall)
@@ -743,12 +753,15 @@ class SceneTask:
         return (rows.UNKNOWN if activity is None else activity,
                 rows.UNKNOWN if interruptible is None else interruptible)
 
-    def _onset_busy(self) -> bool:
+    def _onset_reading(self) -> tuple[bool, bool]:
+        """`(busy, overheard)` off ONE snapshot of the onset writer."""
         from .. import speech_onset
         snap = speech_onset.writer().snapshot()
         #: `busy_effective`, not `busy`: the latter is what the FILE says and
         #: stays true past its deadline (`speech_onset.py:398`).
-        return bool(snap.get("busy_effective"))
+        busy = bool(snap.get("busy_effective"))
+        #: BRIEF 387: the classifier's ruling on the onset under way.
+        return busy, busy and bool(snap.get("overheard"))
 
     def _since_last_turn_end(self) -> float | None:
         """Seconds since HIS last turn ended, or None when none is known.

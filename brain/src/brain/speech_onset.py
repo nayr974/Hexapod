@@ -253,6 +253,18 @@ class OnsetWriter:
         self.cleared_ceiling = 0
         self.last_write_us = 0.0
         self.last_error: str | None = None
+        #: BRIEF 387: the onset `seq` the addressing classifier ruled OVERHEARD
+        #: (a gate drop stored as `turns.source='overheard'`), or None. An
+        #: overheard utterance buys no run, so nothing clears the onset before
+        #: its 30 s ceiling, and under continuous room speech (the "Fix You"
+        #: lyrics, 2026-11-06 18:03-18:51Z) the onset read busy for most of 48
+        #: minutes -- his turn, to every reader of it. The ruling is kept
+        #: BESIDE the state and never clears it: the file perception reads is
+        #: unchanged, and a reader that asks "is this his turn" reads
+        #: `overheard` (`snapshot`). The next onset is a new `seq`, so it defers
+        #: again until the classifier has spoken on it.
+        self._overheard_seq: int | None = None
+        self.ruled_overheard = 0
 
     # ---- the writer's two events ------------------------------------
 
@@ -368,6 +380,28 @@ class OnsetWriter:
             self._run_id = run_id
             self._write_locked()
 
+    def note_overheard(self, *, session_id: str | None = None) -> bool:
+        """BRIEF 387: the classifier ruled the utterance under way OVERHEARD.
+
+        Called from the run engine's gate-drop branch when the addressing gate
+        stores the turn as `overheard` (`RunEngine.submit`), and from nowhere
+        else. Marks the CURRENT onset as ruled; it does not clear it, write the
+        file, or touch a bound run. Refused (returns False) when no onset is
+        busy, when a run is already bound to it (an admitted turn of his owns
+        it), or when the session differs from the one that heard it.
+        """
+        if not self.enabled:
+            return False
+        with self._lock:
+            if not self._busy or self._run_id is not None:
+                return False
+            if (self._session_id is not None and session_id is not None
+                    and session_id != self._session_id):
+                return False
+            self._overheard_seq = self._seq
+            self.ruled_overheard += 1
+            return True
+
     def expire(self) -> bool:
         """Clear the state if the ceiling has passed. Safe to call at any time.
 
@@ -404,6 +438,14 @@ class OnsetWriter:
                 ONSET_BUSY: self._busy,
                 "busy_effective": self._busy and not expired,
                 "expired": expired,
+                #: BRIEF 387: the onset under way was ruled overheard by the
+                #: classifier, so it is not a turn of his (`busy_effective`
+                #: still says the room is speaking).
+                #: A run bound to the onset since is his turn, ruled or not.
+                "overheard": bool(self._busy and not expired
+                                  and self._run_id is None
+                                  and self._overheard_seq == self._seq),
+                "ruled_overheard": self.ruled_overheard,
                 ONSET_SEQ: self._seq,
                 ONSET_PID: self.pid,
                 ONSET_REASON: self._reason,

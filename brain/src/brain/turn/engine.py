@@ -781,6 +781,18 @@ class RunEngine:
                 #: frame, and it swallows its own exceptions, so a failed
                 #: overheard row cannot cost the drop its ledger row above.
                 self.overheard(turn)
+                #: BRIEF 387: AND THE CLASSIFIER HAS SPOKEN ON THE ONSET. The
+                #: drop buys no run, so nothing clears the onset before its
+                #: ceiling; marking it ruled is what stops overheard speech
+                #: reading as his turn (`moment.his_turn_live`, the voice
+                #: admission). A voice turn only: the onset is the mic's.
+                if turn.trigger in speech_onset.VOICE_TRIGGERS:
+                    try:
+                        speech_onset.writer().note_overheard(
+                            session_id=turn.session_id)
+                    except Exception:  # noqa: BLE001 - a ruling never costs a drop
+                        log.warning("overheard: the onset ruling was not noted",
+                                    exc_info=True)
         for frame in decision.frames:
             self._emit_raw(turn.session_id, frame)
         if not decision.admit:

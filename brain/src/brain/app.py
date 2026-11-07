@@ -3050,7 +3050,10 @@ class Brain:
                 self.social_answerer = Answerer(
                     self.store, self.social_moment, hub=self.hub,
                     relay=self.gaze_relay, session_id=cfg.session_id)
-            self.social_gate = Gate(self.store, self.social_moment)
+            #: BRIEF 387: the boot instant, on the gate's own (monotonic)
+            #: clock, so no want-less bid goes in the minute after boot.
+            self.social_gate = Gate(self.store, self.social_moment,
+                                    booted_at=self._started_mono)
             self.social_moment_task = MomentTask(
                 self.store, self.social_moment, answerer=self.social_answerer,
                 gate=self.social_gate,
