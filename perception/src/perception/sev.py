@@ -478,11 +478,22 @@ ROWS_MAX = 64
 #: unexercised in front of the one thing (a parseable reply) whose absence
 #: looks exactly like a dead feed. The three-line form is what the four-way
 #: permissive parse below is written against. RE-DECIDED, recorded, untested.
+#:
+#: BRIEF 397 DEPARTS FROM THE QUOTE IN ONE CLAUSE, on the DOING line: it offers
+#: the literal `NONE` for a room where no one is doing anything (the EVENT
+#: line's own sentinel) and says the camera moving is not an activity. DOING
+#: had no null class, so the model wrote "No activity observed.", "NONE" or
+#: "No specific activity is visible in the room." in its own words and the
+#: mind had to guess (396's rows 5045708, 5048282, 5145567), and narrated the
+#: robot's own pan as something a person did ("Camera pans slowly across a
+#: room...", row 5047662). `classify_doing` below is the guarantee; the clause
+#: only makes the guarantee's job smaller.
 PROMPT = (
     "Short video clip. Reply with EXACTLY three lines, nothing else:\n"
     "DOING: <the ongoing activity, <=16 words. Name the specific object/food/device "
     "you clearly see ('typing on a laptop', 'drinking from a blue bottle'); stay "
-    "general only if you can't tell.>\n"
+    "general only if you can't tell; or NONE if no one is doing anything. The "
+    "camera moving is not an activity.>\n"
     "EVENT: <what JUST CHANGED across the clip — a person's new action, named "
     "concretely ('picks up a yellow bag of chips', 'puts on a jacket', 'stands up', "
     "'hands a mug to someone'); or NONE if nothing really changed. NEVER invent a "
@@ -1540,6 +1551,105 @@ RESULT_CLASSES = (RESULT_EVENT, RESULT_FILTERED_ABSENT, *FILTERS)
 
 _DONNING = re.compile(r"\b(puts?\s+on|putting\s+on|dons?)\b\s+(.+)$", re.IGNORECASE)
 
+# =====================================================================
+# BRIEF 397: the DOING line's closed classes, at the boundary
+# =====================================================================
+
+#: What a DOING line IS, decided here before anything downstream reads it.
+#: `activity` is the only class that becomes `room_now.doing.text`; the other
+#: two publish an EMPTY text with their class, so the sustained state says
+#: "nobody is doing anything" instead of keeping the last activity for 75 s,
+#: and the mind's ledger (`mind/seen_activity.py`) refuses them by class
+#: before its own text normalisation (396's), which is now the second line.
+DOING_ACTIVITY = "activity"
+DOING_NULL = "none"
+DOING_NOT_ACTIVITY = "not_activity"
+DOING_CLASSES = (DOING_ACTIVITY, DOING_NULL, DOING_NOT_ACTIVITY)
+
+#: THE NULL CLASS: the prompt's literal `NONE`, and the few whole-field words
+#: that mean the same. Matched on the WHOLE field only; a sentence that says
+#: nothing happened in its own words is the mind's second line (`is_null`).
+_DOING_NULL = re.compile(
+    r"^[\s\"'(\[<*_]*(none|n/?a|nothing|null|nil|nobody|no one|unknown|empty)"
+    r"[\s\"')\]>*_.!]*$", re.IGNORECASE)
+
+#: THE CAMERA IS NOT AN ACTOR. Matched on `not_activity_words` (lowercased,
+#: apostrophes dropped, everything else a space). A DOING whose SUBJECT is the
+#: camera, the view, the frame, the lens or the robot itself, or that opens on
+#: the camera's own motion or a static view, is not something a person did.
+#: The object of a person's action is NOT matched: "looking at the camera",
+#: "walks into the frame", "adjusting the camera", "holding a camera" and
+#: "tilting head back" are activities (the live survey in brief 397's DONE).
+#:
+#: DECLARED TWICE ON PURPOSE, here and in `mind/seen_activity.py`, because
+#: perception takes no dependency on the mind; `tests/rules/
+#: test_397_doing_has_a_null_class.py` holds the two tuples equal.
+NOT_ACTIVITY_PATTERNS: tuple[str, ...] = (
+    #: The subject opens the field: "Camera pans slowly across a room",
+    #: "The view shifts", "The frame shows a desk", "The robot looks left".
+    r"^(the |a |my |this |our )?(robots? )?(camera|camera view|cameras view|view|"
+    r"viewpoint|frame|lens|footage|robot)\b(?! (vacuum|vac|mower|toy|arm)\b)",
+    #: The camera's motion with no subject at all: "Panning across a room".
+    r"^(slowly |slow |a slow |gently )?(pan|pans|panning|panned)\b",
+    #: A static view as the activity: "Recording a static view of a room",
+    #: "A still view of the desk", "View of a dark room".
+    r"^(recording|showing|filming|capturing) (a |the )?(static |still |fixed |wide )?"
+    r"(view|shot|scene|image|footage)\b",
+    r"^(a |the )?(static|still|fixed|wide|slow) (view|shot|image|frame)\b",
+    #: The robot as "I", subject of its own motion (`_EGO_TALK`'s verbs).
+    r"^i (am |was )?(turn|turning|move|moving|look|looking|glance|glancing|pan|"
+    r"panning|tilt|tilting|rotate|rotating|shift|shifting|swivel|swiveling|scan|"
+    r"scanning)\b",
+)
+_NOT_ACTIVITY = tuple(re.compile(p) for p in NOT_ACTIVITY_PATTERNS)
+_NOT_ACTIVITY_WORD = re.compile(r"[a-z0-9]+")
+
+
+def not_activity_words(text: Any) -> str:
+    """The field's words, lowercased, apostrophes dropped ("robot's" is
+    "robots"), one space between. The mind's copy is the same function."""
+    raw = str(text or "").lower().replace("'", "").replace("\u2019", "")
+    return " ".join(_NOT_ACTIVITY_WORD.findall(raw))
+
+
+def is_not_activity(text: Any) -> bool:
+    """BRIEF 397: is this DOING the camera, the view or the robot narrated as
+    if it were something a person did?"""
+    words = not_activity_words(text)
+    return bool(words) and any(p.search(words) for p in _NOT_ACTIVITY)
+
+
+def classify_doing(text: str | None) -> str | None:
+    """BRIEF 397: the DOING field's class at the boundary, or None when the
+    reply carried no DOING at all (no observation; the sustained state is
+    left as it was, the pre-397 behaviour).
+
+    An EMPTY field ("DOING:" with nothing after it) and the literal `NONE`
+    are the null class; camera narration is `not_activity`; anything else is
+    an activity.
+    """
+    if text is None:
+        return None
+    if not text.strip() or _DOING_NULL.match(text):
+        return DOING_NULL
+    if is_not_activity(text):
+        return DOING_NOT_ACTIVITY
+    return DOING_ACTIVITY
+
+
+#: A key line captured as a value: `^DOING:\s*(.+?)$` lets `\s*` run past the
+#: end of an EMPTY field and take the NEXT line ("DOING:\nEVENT: NONE" parsed
+#: DOING as "EVENT: NONE"). A captured value that is itself a key line is the
+#: empty field it really was.
+_KEY_LINE = re.compile(r"^(DOING|EVENT|SIGNIFICANCE)\s*[:\-]", re.IGNORECASE)
+
+
+def _field(match: re.Match[str] | None) -> str | None:
+    if match is None:
+        return None
+    value = match.group(1).strip()
+    return "" if _KEY_LINE.match(value) else value
+
 
 @dataclass
 class Reply:
@@ -1553,11 +1663,15 @@ class Reply:
     #: occurrence looked like a dead feed, not like a parse error.
     form: str = "none"
     raw_chars: int = 0
+    #: BRIEF 397: `classify_doing`'s answer. `doing` is the text ONLY for
+    #: `DOING_ACTIVITY`; for the null class and camera narration it is None
+    #: and this says which, so nothing downstream sees the refused words.
+    doing_class: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {"doing": self.doing, "event": self.event,
                 "vl_score": self.vl_score, "form": self.form,
-                "raw_chars": self.raw_chars}
+                "raw_chars": self.raw_chars, "doing_class": self.doing_class}
 
 
 def parse_reply(text: str) -> Reply:
@@ -1590,17 +1704,23 @@ def parse_reply(text: str) -> Reply:
         form = "loose"
     if doing is None and event is None and sig is None:
         sentence = re.split(r"(?<=[.!?])\s+", body.strip(), maxsplit=1)[0].strip()
-        return Reply(doing=sentence or None, event=None, vl_score=None,
-                     form="prose" if sentence else "none", raw_chars=len(raw))
+        #: BRIEF 397: the prose rung's sentence is a DOING too, and is
+        #: classified like one (camera narration arrives in prose as well).
+        kind = classify_doing(sentence) if sentence else None
+        return Reply(doing=(sentence if kind == DOING_ACTIVITY else None), event=None,
+                     vl_score=None, form="prose" if sentence else "none",
+                     raw_chars=len(raw), doing_class=kind)
     score: float | None = None
     if sig is not None:
         try:
             score = min(max(float(sig.group(1)), 0.0), 1.0)
         except ValueError:
             score = None
-    return Reply(doing=(doing.group(1).strip() if doing else None),
-                 event=(event.group(1).strip() if event else None),
-                 vl_score=score, form=form, raw_chars=len(raw))
+    text = _field(doing)
+    kind = classify_doing(text)
+    return Reply(doing=(text if kind == DOING_ACTIVITY else None),
+                 event=_field(event) or None,
+                 vl_score=score, form=form, raw_chars=len(raw), doing_class=kind)
 
 
 def filter_event(event: str | None, doing: str | None
@@ -2269,6 +2389,10 @@ class SevCounters:
     #: fails a test instead of silently rejoining the bucket.
     by_non_event: dict[str, int] = field(
         default_factory=lambda: dict.fromkeys(NON_EVENT_REASONS, 0))
+    #: BRIEF 397: describes whose DOING was refused at the boundary, by class.
+    #: Published as `doing_null` and `doing_not_activity`.
+    doing_null: int = 0
+    doing_not_activity: int = 0
     #: TASK 106 PART D.2. A BOUNDED DEQUE, and it was the only unbounded
     #: series in this dataclass -- `onset_to_read_ms` is
     #: `deque(maxlen=ONSET_LATENCY_MAX)` four fields up and says so in its own
@@ -3630,7 +3754,20 @@ class SevStage:
             state_confirm = self.confirmer.offer_state(reply.doing, now=now)
             self.doing = {"text": reply.doing, "ts": _iso(now), "wall": now,
                           "actor": self._actor(), "trigger": trigger,
-                          **state_confirm.as_dict()}
+                          "class": DOING_ACTIVITY, **state_confirm.as_dict()}
+        elif reply.doing_class in (DOING_NULL, DOING_NOT_ACTIVITY):
+            # BRIEF 397: REFUSED AT THE BOUNDARY. Counted, never offered to the
+            # confirmer, and the sustained state becomes an EMPTY doing with
+            # its class: nobody is doing anything now, so the last activity is
+            # not carried for another 75 s, and every reader that renders
+            # `text` already renders nothing for "".
+            if reply.doing_class == DOING_NULL:
+                c.doing_null += 1
+            else:
+                c.doing_not_activity += 1
+            self.doing = {"text": "", "ts": _iso(now), "wall": now, "actor": None,
+                          "trigger": trigger, "class": reply.doing_class,
+                          "confirmed": False, "confirm_via": None}
         # 4. Section 7's four filters, on the EVENT line only, before novelty
         #    or salience are computed.
         event_text, dropped_by, non_event_why = filter_event(reply.event, reply.doing)
@@ -3795,6 +3932,10 @@ class SevStage:
             # fixes -- see `NON_EVENT_REASONS`.
             "result_class": result_class,
             "non_event_reason": non_event_reason,
+            # BRIEF 397: the DOING line's class (`activity`, `none`,
+            # `not_activity`), None when there was no reply or no DOING. A
+            # class, never the text, for the reason above.
+            "doing_class": (None if reply is None else reply.doing_class),
             # TASK 111 E.9. EVERY FIELD BELOW THAT DESCRIBES A CALL IS `None`
             # WHEN THERE WAS NO CALL (`result_class='filtered_absent'`), and
             # `None` is distinguishable from the zero a call could return.
@@ -3997,7 +4138,9 @@ class SevStage:
         return {"text": self.doing["text"], "ts": self.doing["ts"],
                 "age_s": round(age, 3), "actor": self.doing["actor"],
                 "confirmed": self.doing.get("confirmed", False),
-                "confirm_via": self.doing.get("confirm_via")}
+                "confirm_via": self.doing.get("confirm_via"),
+                #: BRIEF 397: `activity`, `none` or `not_activity`.
+                "class": self.doing.get("class", DOING_ACTIVITY)}
 
     # ---- the record ------------------------------------------------------
 
@@ -4163,6 +4306,9 @@ class SevStage:
                 # split rather than a second opinion.
                 **{f"non_event_{reason}": c.by_non_event.get(reason, 0)
                    for reason in NON_EVENT_REASONS},
+                # BRIEF 397: DOING lines refused at the boundary, by class.
+                "doing_null": c.doing_null,
+                "doing_not_activity": c.doing_not_activity,
                 # TASK 106 PART D.5. THE COUNTER THAT COUNTS THE ROW.
                 # `clips_dropped` counts six things and only five of them
                 # write a `sev_dropped` row -- `speech_held` writes

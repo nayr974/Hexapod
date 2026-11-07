@@ -77,6 +77,19 @@ minted is archived as `retracted` with `retracted_by`, and the phrase goes on
 the day row's `retracted` list, which `known` reads so the usual-activity table
 does not carry it. The sightings themselves stay in their buckets.
 
+**BRIEF 397: THE DOING HAS A NULL CLASS, AND THE CAMERA IS NOT AN ACTOR.**
+SEV's prompt now offers DOING the literal `NONE`, and its parser
+(`perception/sev.py:classify_doing`) publishes a refused DOING as an EMPTY
+`room_now.doing.text` with `class` `none` or `not_activity`; this module
+refuses both BY CLASS first, so 396's text normalisation is the second line.
+Camera narration ("Camera pans slowly across a room...", row 5047662, minted
+novel) is `is_not_activity`: never pending, confirmed, minted or returning,
+counted as `today.not_activity`. The retraction sweep covers it at
+`RETRACT_VERSION` 2 (why `not an activity`); a not-activity row's phrase is
+put on `retracted.phrases` only when the phrase itself is refused, because
+the confirm may have counted it under a real phrase another describe pended
+(5047662 was counted under "sitting room record collection").
+
 Each judgment that surfaces writes ONE lifecycle row (`source = "rhythm"`,
 the occurrence source -- `ledger.source` is CHECK-constrained -- event
 `seen_activity.novel` or `seen_activity.returning`), and the inner life arms
@@ -122,8 +135,11 @@ EVENTS = (EVENT_NOVEL, EVENT_RETURNING)
 #: nothing arms on it.
 EVENT_RETRACT = "seen_activity.retract"
 RETRACT_WHY_NULL = "null observation"
-#: Bumped when `is_null` learns a wording, so the sweep runs once more.
-RETRACT_VERSION = 1
+#: BRIEF 397: camera narration, the robot's own view narrated as an activity.
+RETRACT_WHY_NOT_ACTIVITY = "not an activity"
+#: Bumped when `is_null` or `is_not_activity` learns a wording, so the sweep
+#: runs once more. 2: brief 397's not-activity class.
+RETRACT_VERSION = 2
 #: The curiosity's archive reason (`residents.DROP_KINDS`).
 RETRACT_DROP_KIND = "retracted"
 #: The curiosity's origin (`curiosity.add(origin=...)`), the old `--origin
@@ -171,8 +187,14 @@ VETOED = "vetoed"
 CAPPED = "capped"
 #: BRIEF 396: a doing that says nothing happened. Counted, never observed.
 NULL = "null"
+#: BRIEF 397: a doing whose subject is the camera, the view or the robot.
+NOT_ACTIVITY = "not_activity"
 TODAY_COUNTS = ("observed", "confirmed", NOVEL, RETURNING, ROUTINE, VETOED,
-                CAPPED, "minted", NULL)
+                CAPPED, "minted", NULL, NOT_ACTIVITY)
+#: BRIEF 397: `room_now.doing.class` as `perception/sev.py:DOING_CLASSES`
+#: spells it (the brain and the mind never import perception).
+DOING_CLASS_NULL = "none"
+DOING_CLASS_NOT_ACTIVITY = "not_activity"
 #: `/health.mind.activity`, in order.
 HEALTH_FIELDS = ("phrases", "keys", "sightings", "unfolded_days", "pending",
                  "last_fold", "today", "confirm_count", "events_per_day",
@@ -224,24 +246,73 @@ def is_null(text: Any) -> bool:
     return any(p.search(words) for p in _NULL_PATTERNS)
 
 
+#: BRIEF 397: THE CAMERA IS NOT AN ACTOR. `perception/sev.py:
+#: NOT_ACTIVITY_PATTERNS`, declared again here because the mind never imports
+#: perception; `tests/rules/test_397_doing_has_a_null_class.py` holds the two
+#: tuples equal. Matched on `not_activity_words`; the object of a person's
+#: action ("looking at the camera", "walks into the frame") is not matched.
+NOT_ACTIVITY_PATTERNS: tuple[str, ...] = (
+    r"^(the |a |my |this |our )?(robots? )?(camera|camera view|cameras view|view|"
+    r"viewpoint|frame|lens|footage|robot)\b(?! (vacuum|vac|mower|toy|arm)\b)",
+    r"^(slowly |slow |a slow |gently )?(pan|pans|panning|panned)\b",
+    r"^(recording|showing|filming|capturing) (a |the )?(static |still |fixed |wide )?"
+    r"(view|shot|scene|image|footage)\b",
+    r"^(a |the )?(static|still|fixed|wide|slow) (view|shot|image|frame)\b",
+    r"^i (am |was )?(turn|turning|move|moving|look|looking|glance|glancing|pan|"
+    r"panning|tilt|tilting|rotate|rotating|shift|shifting|swivel|swiveling|scan|"
+    r"scanning)\b",
+)
+_NOT_ACTIVITY = tuple(re.compile(p) for p in NOT_ACTIVITY_PATTERNS)
+_NOT_ACTIVITY_WORD = re.compile(r"[a-z0-9]+")
+
+
+def not_activity_words(text: Any) -> str:
+    """Lowercased, apostrophes dropped, one space between words; the same
+    function as perception's."""
+    raw = str(text or "").lower().replace("'", "").replace("\u2019", "")
+    return " ".join(_NOT_ACTIVITY_WORD.findall(raw))
+
+
+def is_not_activity(text: Any) -> bool:
+    """BRIEF 397: is this doing the camera, the view or the robot narrated as
+    if a person did it?"""
+    words = not_activity_words(text)
+    return bool(words) and any(p.search(words) for p in _NOT_ACTIVITY)
+
+
+def refused_why(text: Any) -> str | None:
+    """The retraction's `why` for a doing no ledger should carry, or None."""
+    if is_null(text):
+        return RETRACT_WHY_NULL
+    if is_not_activity(text):
+        return RETRACT_WHY_NOT_ACTIVITY
+    return None
+
+
+def is_refused(text: Any) -> bool:
+    """BRIEF 396 and 397: null, or not an activity."""
+    return refused_why(text) is not None
+
+
 _MINT_SEEN = re.compile(r"\bwas seen (.*) for the first time\b", re.IGNORECASE | re.DOTALL)
 
 
 def is_null_mint(row: Mapping[str, Any]) -> bool:
     """BRIEF 396: is this curiosity row one this ledger minted from a null
     doing? Read off the row alone (its `mint_question` and its `about`), so a
-    reader needs no ledger query. False for every other origin."""
+    reader needs no ledger query. False for every other origin. BRIEF 397:
+    a mint from camera narration answers True too (`is_refused`)."""
     if not isinstance(row, Mapping) or str(row.get("origin") or "") != MINT_ORIGIN:
         return False
     if row.get("retracted_by") is not None:
         return True
     seen = _MINT_SEEN.search(str(row.get("question") or ""))
-    if seen is not None and is_null(seen.group(1)):
+    if seen is not None and is_refused(seen.group(1)):
         return True
     about = str(row.get("about") or "")
     if about.startswith("activity-"):
         phrase = about[len("activity-"):].replace("-", " ").strip()
-        return not phrase or phrase in NULL_SENTINELS
+        return not phrase or phrase in NULL_SENTINELS or is_not_activity(phrase)
     return False
 
 
@@ -491,9 +562,18 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ,
     today = _today(day, date)
     day["last_doing_ts"] = stamp
     text = str(doing.get("text") or "").strip()[:TEXT_CHARS]
+    #: BRIEF 397: THE BOUNDARY'S CLASS FIRST. Perception publishes a refused
+    #: DOING as an empty text with its class; the text checks after it are
+    #: the second line, for a reply the parser let through.
+    kind = str(doing.get("class") or "")
+    if kind == DOING_CLASS_NOT_ACTIVITY or (kind != DOING_CLASS_NULL
+                                            and is_not_activity(text)):
+        today[NOT_ACTIVITY] += 1
+        write_state(store, DAY_STATE, day, writer=WRITER)
+        return {"reason": NOT_ACTIVITY}
     #: BRIEF 396: THE LEDGER REFUSES THE EMPTY GIST, before the phrase is made
     #: and before any vote: never pending, confirmed, minted or returning.
-    if is_null(text):
+    if kind == DOING_CLASS_NULL or is_null(text):
         today[NULL] += 1
         write_state(store, DAY_STATE, day, writer=WRITER)
         return {"reason": NULL}
@@ -626,7 +706,8 @@ def _lifecycle_rows(store: StoreLike) -> list[tuple[int, dict[str, Any]]]:
     return out
 
 
-def _retire_curiosity(store: StoreLike, key: str, *, by: int, now: float) -> bool:
+def _retire_curiosity(store: StoreLike, key: str, *, by: int, now: float,
+                      why: str = RETRACT_WHY_NULL) -> bool:
     """Archive a minted curiosity as `retracted` through residents' own drop
     (its `curiosity.drop` row included), stamped with the retraction's id. A
     row ALREADY closed keeps its status and its own archive reason and only
@@ -642,7 +723,7 @@ def _retire_curiosity(store: StoreLike, key: str, *, by: int, now: float) -> boo
     row = got.get("json") if isinstance(got, Mapping) else None
     if not isinstance(row, Mapping) or row.get("retracted_by") is not None:
         return False
-    stamp = {"retracted_by": int(by), "retracted_why": RETRACT_WHY_NULL}
+    stamp = {"retracted_by": int(by), "retracted_why": why}
     if is_open(row):
         residents.drop_curiosity(store, key, now, RETRACT_DROP_KIND, fields=stamp)
     else:
@@ -651,7 +732,8 @@ def _retire_curiosity(store: StoreLike, key: str, *, by: int, now: float) -> boo
 
 
 def retract_null(store: StoreLike, now: float) -> dict[str, Any]:
-    """BRIEF 396: supersede every lifecycle row whose doing was null.
+    """BRIEF 396: supersede every lifecycle row whose doing was null. BRIEF
+    397: and every one whose doing was not an activity (`refused_why`).
 
     IDEMPOTENT AND VERSIONED: the day row's `retracted.v` says the sweep for
     this `RETRACT_VERSION` is done, so a later tick costs one state read. A
@@ -675,7 +757,8 @@ def retract_null(store: StoreLike, now: float) -> dict[str, Any]:
                   if b.get("event") == EVENT_RETRACT and isinstance(b.get("retracts"), int)}
     wrote = 0
     for rid, body in lifecycle:
-        if body.get("event") not in EVENTS or not is_null(body.get("text")):
+        why = refused_why(body.get("text")) if body.get("event") in EVENTS else None
+        if why is None:
             continue
         phrase = str(body.get("phrase") or "")
         minted = str(body.get("minted") or "")
@@ -686,25 +769,30 @@ def retract_null(store: StoreLike, now: float) -> dict[str, Any]:
                 "retracts": rid, "retracted_event": body.get("event"),
                 "retracted_ts": body.get("ts"), "phrase": phrase or None,
                 "key": body.get("key"), "text": body.get("text"),
-                "minted": minted or None, "why": RETRACT_WHY_NULL,
+                "minted": minted or None, "why": why,
                 "v": RETRACT_VERSION}, writer=WRITER)
             if not isinstance(by, int):
                 #: Not written: the sweep is NOT marked done, so it runs again.
                 return {"ran": True, "error": "retract row not written"}
             wrote += 1
         rows_done[str(rid)] = by
-        if phrase:
+        #: BRIEF 397: a not-activity row's phrase is the one the confirm
+        #: counted it under, which can be a real phrase another describe
+        #: pended; it leaves the usual-activity table only when it is itself
+        #: refused. A null row's phrase always does (396).
+        if phrase and (why == RETRACT_WHY_NULL or is_refused(phrase)):
             phrases.add(phrase)
-        if minted and _retire_curiosity(store, minted, by=by, now=now):
+        if minted and _retire_curiosity(store, minted, by=by, now=now, why=why):
             retired += 1
     #: The vocabulary's own null phrases, wherever a sighting put them.
     for _key, entry in _all_entries(store, day):
         phrase = str(entry.get("phrase") or "")
         if phrase and phrase in NULL_SENTINELS:
             phrases.add(phrase)
-    #: A pending null doing (written before the refusal) can never confirm.
+    #: A pending null or not-activity doing (written before the refusal) can
+    #: never confirm.
     day["pending"] = {k: v for k, v in dict(day.get("pending") or {}).items()
-                      if not (isinstance(v, Mapping) and is_null(v.get("text")))}
+                      if not (isinstance(v, Mapping) and is_refused(v.get("text")))}
     day["retracted"] = {"v": RETRACT_VERSION, "phrases": sorted(phrases),
                         "rows": rows_done, "curiosities": retired,
                         "at": iso(now)}
@@ -819,7 +907,9 @@ def register_faculties() -> None:
 __all__ = [
     "CONFIRM_COUNT", "DAY_STATE", "EVENTS", "EVENTS_PER_DAY", "EVENT_NOVEL",
     "EVENT_RETRACT", "EVENT_RETURNING", "HEALTH_FIELDS", "LEDGER_SOURCE",
-    "LEDGER_STATE", "MINTS_PER_DAY", "NULL", "RETRACT_VERSION", "RETURNING_GAP_S",
-    "RETURNING_MIN_COUNT", "fold", "health", "is_null", "is_null_mint", "known",
-    "nightly", "normalise", "register_faculties", "retract_null", "tick",
+    "LEDGER_STATE", "MINTS_PER_DAY", "NOT_ACTIVITY", "NOT_ACTIVITY_PATTERNS", "NULL",
+    "RETRACT_VERSION", "RETRACT_WHY_NOT_ACTIVITY", "RETURNING_GAP_S",
+    "RETURNING_MIN_COUNT", "fold", "health", "is_not_activity", "is_null",
+    "is_null_mint", "is_refused", "known", "nightly", "normalise",
+    "register_faculties", "retract_null", "refused_why", "tick",
 ]

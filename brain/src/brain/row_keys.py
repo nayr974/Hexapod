@@ -367,6 +367,7 @@ __all__ = [
     "SEV_CALL_CLIP_BYTES",
     "SEV_CALL_CLIP_FRAMES",
     "SEV_CALL_DESCRIBE_N",
+    "SEV_CALL_DOING_CLASS",
     "SEV_CALL_EVENT_CHARS",
     "SEV_CALL_FINISH_REASON",
     "SEV_CALL_FIRE_AT",
@@ -4520,6 +4521,9 @@ TURN_ADMITTED_READS: frozenset[str] = frozenset({
 #: on every trigger lever is "unknowable today".
 SEV_CALL_RESULT_CLASS = "result_class"
 SEV_CALL_NON_EVENT_REASON = "non_event_reason"
+#: BRIEF 397: the DOING line's class at the boundary (`perception/sev.py`
+#: `DOING_CLASSES`), never its text.
+SEV_CALL_DOING_CLASS = "doing_class"
 #: The LENGTHS, never the text. `raw_chars` is `Reply.raw_chars` (the whole
 #: reply, already computed and dropped on every filtered describe today);
 #: `event_chars` is the EVENT line that was filtered, so "the model said
@@ -4600,6 +4604,7 @@ SEV_NON_EVENT_REASONS: tuple[str, ...] = (SEV_NON_EVENT_NO_LINE,
 SEV_CALL_WRITES: frozenset[str] = frozenset({
     EVENT, "at", SEV_ID, SEV_TS, SEV_STARTED_AT, SEV_CALL_MS,
     SEV_CALL_DESCRIBE_N, SEV_CALL_RESULT_CLASS, SEV_CALL_NON_EVENT_REASON,
+    SEV_CALL_DOING_CLASS,
     SEV_FORM, SEV_CALL_RAW_CHARS, SEV_CALL_EVENT_CHARS,
     SEV_PROMPT_TOKENS, SEV_COMPLETION_TOKENS, SEV_CALL_FINISH_REASON,
     SEV_TRIGGER, SEV_CALL_FIRE_AT, SEV_CALL_GATE_MOTION, SEV_MOTION,
