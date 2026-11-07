@@ -618,6 +618,17 @@ barge counters, a scene pass, mind.say, ruled_overheard, rituals. The 387 day mi
 resolved; local midnight is 07:00Z (not 08:00Z); the first nightly note comes at 08:45Z, so
 the next read is a MORNING read at 09:00Z. The 21:00Z restart wiped the evening's /health
 counters. BRIEF 396 FOLLOWS, now, while 395 is held.
+AND (2026-11-07 22:10Z): 396 LANDED 0b9e5d76 (LIGHT, 12252 passed, 17 new tests) and THE BRAIN runs live
+tree 0b9e5d76 since the 2026-11-07 22:07:26Z restart, MUSIC=1, second pass parakeet-tdt;
+body stays 0.8.17. 390 AND 393 PROVEN: the first minute WARNING 0 / ERROR 0, "clean"; the
+shutdown finished in 0.016 s (last step stop.store), from 3.006 s. As built: the ledger
+refuses the null class; the first tick retracted three rows (5155372-4) covering 5045708 ("No
+specific activity is visible in the room."), 5048282 ("NONE") and 5145567 ("No activity
+observed."); the curiosity someone-was-seen-no-activity archived (reason retracted);
+`/health.mind.activity.retracted` {rows 3, curiosities 2, phrases 3}; `last_bid_cause` null.
+FINDINGS: SEV's DOING is free text with no null class (offer NONE in its prompt); 5047662
+("Camera pans slowly across a room...") was minted novel, camera narration landing in DOING.
+BRIEF 397 FOLLOWS, now, while 395 is held.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1034,7 +1045,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 396 (a null observation is not an activity; now) -> 395 (Gemma 4 NVFP4A16 as the live model; held on Ryan's drop_caches) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 397 (DOING has a null class; camera narration is not an activity; now) -> 395 (Gemma 4 NVFP4A16 as the live model; held on Ryan's drop_caches) -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1061,9 +1072,9 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    streaming and a tool call work, ten minutes of numbers; (ii) if it does, the swap on gx10-1
    by the migration checklist through `live_plan.py`, the qwen container kept as the way back,
    one restart; Ryan judges the conversation. The live engine's recorded numbers beside it.
-1. 396, now, while 395 is held: a null observation is not an activity ("No activity
-   observed." was minted novel and drove a glance; the ledger refuses the empty gist and no
-   act is caused by one).
+1. 397, now, while 395 is held: the scene's DOING has a null class and camera narration is
+   not an activity (SEV's prompt offers NONE; "Camera pans slowly across a room" refused and
+   5047662 retracted).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
    08:45Z local midnight being 07:00Z): the note's existence and its arrival in the prelude;
    the items with no evidence yet (a social remark to him and `windows.who`, his reply
