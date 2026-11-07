@@ -634,6 +634,16 @@ about 22:44Z): MemFree 44.7 GB, MemAvailable 45.6 GB, Cached 4.3 GB, all live un
 395 STAGE (i) RESUMED under the standing: the container capped at 22 GiB, stopping itself
 under 20 GiB MemAvailable, no pressure of any kind, a device-init OOM stops and reports; the
 patch a named finding, the 07-09 template, batched tokens 2560. 397 builds in parallel.
+AND (2026-11-07 23:26Z): 395 STAGE (i) BLOCKED, results `docs/results/395-gemma4-nvfp4a16.md` (193 lines,
+a9f10fab): stock vLLM 0.33.0 refuses `bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16` ("no
+module or parameter named 'layers.0.moe' in Gemma4Model": the 128 experts are stored
+unfused and neither 0.33 nor upstream main maps them); the card's gemma4_patched.py fails to
+import on 0.33 (FusedMoE); the load peaked at 23.7 GiB before any KV cache; no latency
+numbers; Gemma's tools render after the system text (invariant 3). Memory never below
+19.88 GiB available (the self-stop), tier-b's floor never near, the live units up. The
+container is gone; image and weights kept on gx10-2. STAGE (ii) NOT DONE; the planning
+session's view: FAILS as briefed, and the way forward is Ryan's (port the patch, screen
+NVIDIA's own NVFP4 checkpoint, or wait for upstream).
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1050,7 +1060,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 395 (Gemma 4 NVFP4A16 as the live model; stage (i) running) and 397 (DOING has a null class) in parallel -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 397 (DOING has a null class) -> the morning read; 395 waits on Ryan's call -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1071,13 +1081,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 395 (RUNNING since 22:44Z, stage (i) on gx10-2, container capped 22 GiB, self-stop under
-   20 GiB MemAvailable): GEMMA 4 26B-A4B NVFP4A16 AS THE LIVE MODEL (decision 152), in two stages:
-   (i) on gx10-2, the checkpoint loads on a stock vLLM image and the robot's real prefix,
-   streaming and a tool call work, ten minutes of numbers; (ii) if it does, the swap on gx10-1
-   by the migration checklist through `live_plan.py`, the qwen container kept as the way back,
-   one restart; Ryan judges the conversation. The live engine's recorded numbers beside it.
-1. 397 (RUNNING in parallel, a worktree with no engine): the scene's DOING has a null class and camera narration is
+0. 395 BLOCKED at stage (i) (results a9f10fab): stock vLLM 0.33 refuses the NVFP4A16
+   checkpoint (unfused experts, no mapping upstream); the card's patch does not import on
+   0.33. RYAN'S CALL: port the patch (a patched engine under the live robot), screen NVIDIA's
+   own `nvidia/Gemma-4-26B-A4B-NVFP4` instead, or wait for upstream. Nothing deployed.
+1. 397 (RUNNING, receipt): the scene's DOING has a null class and camera narration is
    not an activity (SEV's prompt offers NONE; "Camera pans slowly across a room" refused and
    5047662 retracted).
 2b. THE MORNING READ, when he reports or on 11-08 09:00Z (after the first nightly note at
