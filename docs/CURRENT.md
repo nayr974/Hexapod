@@ -411,6 +411,16 @@ the close, never arms with the flag closed (`hold_refused_closed`), a repeat arm
 without a row (`hold_rearms`); a remark window opens only when words are delivered to an
 occupied room. Rows cleared as asked (374, 377, 378, 381, 383 now LIVE-dated). TRADE-OFF: his
 turn during a remark's generation, before any words, is judged against CLOSED.
+AND (2026-11-07 08:50Z): 386 LANDED de7f4971 (LIGHT, 12127 passed, 13 new tests) and THE BRAIN runs live
+tree de7f4971 since the 2026-11-07 08:47:52Z restart (gate open, rc 0), child 95568, MUSIC=1,
+second pass parakeet-tdt, seal ok. As built: Follow(id:<name>) drops perception's release
+frame while `binder.room_holds` (600 s) holds him and re-sends his last bearing every
+SYNTH_PERIOD_S so the Pi's 400 ms TTL never lapses; release on `person.leave` naming him, the
+room's expiry (rechecked 1.0 s), an unreadable room, or sleep, by ceasing to send; a frame
+whose key is bound to him passes on its first frame; `/health` held_after_loss,
+released_on_leave, released_on_expiry, hold_resumed, hold_room_unknown, rekeyed_followed. Live
+08:49Z: held_after_loss 48, hold_resumed 47 (his face flickers about once a second). The
+23:28Z re-key was a bare track with no id yet, so the hold, not churn, covers that case.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -813,7 +823,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the barge-in read (ahead of everything) -> 386 (the head keeps his last bearing) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the barge-in read (ahead of everything) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -844,9 +854,7 @@ RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In 
    whether 382's `his_speech_live` hold, 385's judged-against-CLOSED, or 378's deferral is in
    the path. The planning session briefs from it; a regression of today's work is reverted
    at the cause, not patched around.
-0b. 386 (RUNNING): the head keeps his last bearing while the room holds him (face loss then the Pi's
-   release to centre is now the whole of looking away: 8 departures, 504 s; identity churn 3).
-2. 387: overheard speech is not his turn (lyrics counted as his turn for the aside deferral
+1. 387, after the barge-in read: overheard speech is not his turn (lyrics counted as his turn for the aside deferral
    and 30 `mind.say` refusals), and the empty-bid run survives a restart (a bid burst at each
    boot); the scene day is one day (health 0 against rows 1 to 4).
 2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `/health.social.windows` openers and
