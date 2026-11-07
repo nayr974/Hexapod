@@ -576,6 +576,25 @@ better at writing, prose, and conversation than the qwen model. I'd like to try 
 weight-only 4-bit, 16-bit activations) proved to load and serve on gx10-2 first, then the
 swap on gx10-1 by the checklist in turn-latency-invariants.md; the qwen38 container is never
 removed and is the way back; his conversation is the judgement.
+AND (2026-11-07 21:03Z): 393 LANDED 790b7f02 (FULL, receipt 20:57:14Z sum-of-exits 0, 12236 passed) and
+THE BRAIN runs live tree 790b7f02 since the 2026-11-07 20:59:55Z ordered restart (WARNING 1 /
+ERROR 1, both the OUTGOING 394 child: the 3.006 s 'stop' and a gaze-feed stale as old
+perception wrote no stopped document; the new child wrote 0 lines; the NEXT restart proves
+both gone), MUSIC=1, second pass parakeet-tdt; body stays 0.8.17; schema_version 22. CAUSES:
+(1) the 'stop' hang was `RoonApi.stop()` -> websocket-client `close(timeout=3)` blocking the
+loop for the full 3 s, not the restart order (54 such stops since 10-29; only children that
+never opened Roon stopped clean); now a close with no wait, each close named by step;
+(2) the pose read on its own thread and socket every 50 ms (thread_reads 1042, read_age_ms_max
+266 in 60 s); (3) THE 38% was `RenderedViews.on_write` re-rendering ROOM.md on every
+`state.body_pose` write at about 5 Hz, each a `scan_entities` sort over 216,899 entities rows
+(190 ms); migration 0022 adds `entities(kind, last_seen)`, 215 ms -> 0.12 ms; main thread 44%
+-> 7% (process 20%); (4) last_error cleared at the quiet's end; perception's clean stop writes
+stopped:true and the relay reads it as `stopped`, no stale. Invariant 22 added (a view hook
+on every state write runs on the writer's thread). NOTED: the way back past 393 means
+resetting schema_migrations and state.schema_version (store writes); the entities table grows
+about 33k rows a day, the index fixes the cost not the growth (a brief when it matters); the
+Roon reader thread outlives close as a daemon. Rows 3.1 and 7.1 LIVE. 395 RUNNING (stage (i)
+on gx10-2 beside tier-b, stt and tts, GPU headroom checked first).
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -978,7 +997,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 393 (the stop inside its budget; the pose read off the tick; the shutdown gaze race) -> 395 (Gemma 4 NVFP4A16 as the live model) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 395 (Gemma 4 NVFP4A16 as the live model) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -999,10 +1018,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 393 (RUNNING, with the gaze-relay race at shutdown added): the outgoing child stops inside its budget (the one boot line left, since
-   the order change), the pose read leaves the tick (its own socket), the main thread's 38%
-   with the room empty found at its cause, last_error cleared at the quiet's end.
-1. 395, after 393: GEMMA 4 26B-A4B NVFP4A16 AS THE LIVE MODEL (decision 152), in two stages:
+0. 395 (RUNNING): GEMMA 4 26B-A4B NVFP4A16 AS THE LIVE MODEL (decision 152), in two stages:
    (i) on gx10-2, the checkpoint loads on a stock vLLM image and the robot's real prefix,
    streaming and a tool call work, ten minutes of numbers; (ii) if it does, the swap on gx10-1
    by the migration checklist through `live_plan.py`, the qwen container kept as the way back,
