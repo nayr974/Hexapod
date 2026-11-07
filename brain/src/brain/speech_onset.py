@@ -284,6 +284,9 @@ class OnsetWriter:
         #: Rulings with no commit stamp to key them by (387's behaviour: the
         #: current onset is marked).
         self.ruled_unkeyed = 0
+        #: BRIEF 390: rulings whose submission's words matched no held commit,
+        #: so nothing was marked rather than the newest utterance.
+        self.ruled_unmatched = 0
 
     # ---- the writer's two events ------------------------------------
 
@@ -401,7 +404,8 @@ class OnsetWriter:
             self._write_locked()
 
     def note_overheard(self, *, session_id: str | None = None,
-                       heard_at: float | None = None) -> bool:
+                       heard_at: float | None = None,
+                       unmatched: bool = False) -> bool:
         """BRIEF 387: the classifier ruled the utterance under way OVERHEARD.
 
         Called from the run engine's gate-drop branch when the addressing gate
@@ -419,6 +423,11 @@ class OnsetWriter:
         utterance keeps its own standing until it is ruled itself
         (`ruled_superseded`). With no `heard_at` the current onset is marked,
         387's behaviour, counted as `ruled_unkeyed`.
+
+        BRIEF 390: `unmatched` -- the submission's words matched no commit the
+        gateway holds, so the only commit to hand would be another utterance's.
+        Nothing is marked (`ruled_unmatched`); the onset keeps its standing
+        until its own ruling or its ceiling.
         """
         if not self.enabled:
             return False
@@ -427,6 +436,9 @@ class OnsetWriter:
                 return False
             if (self._session_id is not None and session_id is not None
                     and session_id != self._session_id):
+                return False
+            if unmatched:
+                self.ruled_unmatched += 1
                 return False
             if heard_at is None:
                 self.ruled_unkeyed += 1
@@ -495,6 +507,7 @@ class OnsetWriter:
                 #: left it alone, and rulings with no commit to key them by.
                 "ruled_superseded": self.ruled_superseded,
                 "ruled_unkeyed": self.ruled_unkeyed,
+                "ruled_unmatched": self.ruled_unmatched,
                 ONSET_SEQ: self._seq,
                 ONSET_PID: self.pid,
                 ONSET_REASON: self._reason,

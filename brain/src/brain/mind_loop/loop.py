@@ -2078,6 +2078,13 @@ class MindLoop:
         return self._with_orphans(frozenset({ROUTE_JOB, APPRAISE_JOB}))
 
     @classmethod
+    def orphaned_jobs(cls, registered: Any) -> list[str]:
+        """BRIEF 390: registered armed jobs with none of their hands registered."""
+        have = set(registered)
+        return sorted(job for job, hands in cls.ARMED_BY.items()
+                      if job in have and hands and not (hands & have))
+
+    @classmethod
     def _with_orphans(cls, removed: frozenset[str]) -> frozenset[str]:
         """`removed`, plus every armed job left with no hand to arm it.
 
@@ -2344,21 +2351,26 @@ class MindLoop:
         #: drove is how twenty test files came to exercise a pipeline the robot
         #: was not running (task 84 B). `test_mind_loop.py` asserts both arms.
         superseded = self.superseded_jobs()
-        #: SAID ONCE PER START, at WARNING, for the armed jobs that went with
-        #: their hands rather than on their own account -- the line a reader
-        #: of the boot log needs, since these jobs leave no row at all.
-        for job in sorted(superseded):
-            hands = self.ARMED_BY.get(job)
-            if hands:
-                log.warning(
-                    "mind: %s is not registered either -- every job that can arm "
-                    "it (%s) is superseded, and a registered job nothing can arm "
-                    "is a fault wearing a healthy last_status (brief 173)",
-                    job, ", ".join(sorted(hands)))
+        #: BRIEF 390: THE ARMED JOBS THAT WENT WITH THEIR HANDS ARE SAID ONCE
+        #: PER START, AT INFO, ON THEIR OWN `not registered` LINE. Until 390
+        #: this was a separate WARNING at every boot ("mind_propose is not
+        #: registered either"), but nothing asks for `mind_propose` under the
+        #: knob -- its one `_arm` is in `tick_appraise`, which the moment's
+        #: gate replaces -- so its absence is the cure for brief 173's orphan
+        #: and not the orphan. The fault 173 named, a REGISTERED job none of
+        #: whose hands is registered, is checked after registration below and
+        #: is the WARNING; a healthy boot never writes it.
         for spec in JOB_SPECS:
             if spec.name in superseded:
-                log.info("mind: %s not registered -- the moment's gate has it "
-                         "(%s=1)", spec.name, "BRAIN_SOCIAL_MOMENT")
+                hands = self.ARMED_BY.get(spec.name)
+                if hands:
+                    log.info("mind: %s not registered -- every job that can arm "
+                             "it (%s) is superseded (%s=1); brief 173",
+                             spec.name, ", ".join(sorted(hands)),
+                             "BRAIN_SOCIAL_MOMENT")
+                else:
+                    log.info("mind: %s not registered -- the moment's gate has "
+                             "it (%s=1)", spec.name, "BRAIN_SOCIAL_MOMENT")
                 continue
             try:
                 scheduler.add_job(spec, handlers[spec.name])
@@ -2421,6 +2433,15 @@ class MindLoop:
         except Exception:  # noqa: BLE001 - a missing faculty is not a dead loop
             log.warning("mind: the inner life could not be registered", exc_info=True)
         log.info("mind: %d job(s) registered: %s", len(registered), ", ".join(registered))
+        #: BRIEF 390: brief 173's fault, checked where it can actually occur --
+        #: an armed job that IS registered while every hand that arms it is not
+        #: (a hand whose `add_job` raised above). Not reachable on a healthy
+        #: boot under either arm of the knob; `orphaned_jobs` says so.
+        for job in self.orphaned_jobs(registered):
+            log.warning(
+                "mind: %s is registered and nothing registered can arm it (%s "
+                "missing) -- a fault wearing a healthy last_status (brief 173)",
+                job, ", ".join(sorted(self.ARMED_BY[job])))
         #: BRIEF 173 STEP 2: recorded here, at the end, so the lists are what
         #: this process ACTUALLY registered -- a job that raised on
         #: `add_job` above is in neither list, which is the honest answer and

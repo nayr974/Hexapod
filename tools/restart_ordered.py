@@ -1,9 +1,22 @@
 #!/usr/bin/env python3
-"""Restart the brain, WAIT FOR THE STORE SOCKET TO ANSWER, then restart perception.
+"""Stop perception, restart the brain, WAIT FOR THE STORE SOCKET, then start perception.
 
     tools/restart_ordered.py                 # the whole ordered restart
-    tools/restart_ordered.py --dry-run       # print the two commands, run neither
+    tools/restart_ordered.py --dry-run       # print the three commands, run none
     tools/restart_ordered.py --wait-only     # restart nothing; just read the socket
+
+BRIEF 390: PERCEPTION IS STOPPED FIRST, AND STARTED (NOT RESTARTED) LAST. Until
+390 this tool restarted the brain and then RESTARTED perception, so perception
+ran across the brain's restart and was replaced about a second after the new
+brain came up. The new brain's gaze relay therefore read the outgoing
+perception's last document on its first poll -- about a second old, against a
+400 ms horizon -- and every boot wrote `gaze feed: stale` and `gaze relay:
+stale` at WARNING (2026-11-07 10:35:33Z, 11:37:51Z, 12:40:25Z: 958, 1085 and
+984 ms), and with a person in frame `the document seq went backwards` as the
+replaced producer's seq restarted under it. Stopped first, perception is never
+replaced under a running relay: the new brain sees only the old document (too
+old to read) and then the new producer's first one. The socket rule below is
+unchanged -- perception still starts only after the store takes a call.
 
 WHY THIS FILE EXISTS, AND IT IS NOT A CONVENIENCE. On 2026-10-17 19:26:39Z a
 `systemctl --user restart brain.service perception.service` restarted both IN
@@ -81,19 +94,23 @@ NO SUDO, BY CONSTRUCTION
 
 Both units are `--user` units and need no privilege. There is no flag to
 change the command: the argv is built here as
-`["systemctl", "--user", "restart", <unit>]`, the unit names are matched
+`["systemctl", "--user", <stop|restart|start>, <unit>]`, the unit names are matched
 against `^[A-Za-z0-9@._-]+\\.service$` and anything else exits 3, and no shell
 is involved (`subprocess.run` with a list, `shell=False`). There is nowhere for
 `sudo`, a pipe or a second command to enter.
 
 EXIT CODES
-    0   brain restarted, the socket answered, perception restarted
-        (with --wait-only: the socket answered)
+    0   perception stopped, brain restarted, the socket answered, perception
+        started (with --wait-only: the socket answered)
     2   usage (argparse's own)
     3   refused: a unit name that is not a plain `<name>.service`
-    4   the brain's restart command exited non-zero -- perception NOT restarted
-    5   the socket never answered within the ceiling -- perception NOT restarted
-    6   perception's restart command exited non-zero
+    4   the brain's restart command exited non-zero -- perception NOT started
+    5   the socket never answered within the ceiling -- perception NOT started
+    6   perception's start command exited non-zero
+    7   perception's stop command exited non-zero -- the brain NOT restarted
+
+A perception left stopped by exit 4 or 5 is said so on the last line, with the
+command that starts it once the brain answers.
 
 Every line goes to stdout, in order, with a UTC stamp, so the caller's log is
 the record of which step reached where.
@@ -140,6 +157,10 @@ EXIT_REFUSED_UNIT = 3
 EXIT_BRAIN_RESTART_FAILED = 4
 EXIT_SOCKET_NEVER_ANSWERED = 5
 EXIT_PERCEPTION_RESTART_FAILED = 6
+EXIT_PERCEPTION_STOP_FAILED = 7
+
+#: The three verbs this tool runs, and nothing else.
+VERBS = ("stop", "restart", "start")
 
 
 def utcnow() -> str:
@@ -252,32 +273,46 @@ def wait_for_socket(
         sleep(max(0.0, min(poll_s, deadline - now)))
 
 
+def unit_argv(verb: str, unit: str) -> list[str]:
+    """The only commands this tool runs. No shell, no sudo, no override."""
+    if verb not in VERBS:
+        raise ValueError(f"{verb!r} is not one of {VERBS}")
+    return ["systemctl", "--user", verb, unit]
+
+
 def restart_argv(unit: str) -> list[str]:
-    """The only command this tool runs. No shell, no sudo, no override."""
-    return ["systemctl", "--user", "restart", unit]
+    """The brain's command (kept under its old name)."""
+    return unit_argv("restart", unit)
 
 
-def _restart(unit: str, *, dry_run: bool,
-             run: Callable[..., Any] = subprocess.run) -> int:
-    argv = restart_argv(unit)
+def _unit(verb: str, unit: str, *, dry_run: bool,
+          run: Callable[..., Any] = subprocess.run) -> int:
+    argv = unit_argv(verb, unit)
     if dry_run:
         say(f"DRY RUN, not run: {' '.join(argv)}")
         return 0
     say(f"running: {' '.join(argv)}")
     proc = run(argv, check=False)
     rc = int(getattr(proc, "returncode", 1) or 0)
-    say(f"{unit} restart exited {rc}")
+    say(f"{unit} {verb} exited {rc}")
     return rc
 
 
-def main(argv: list[str] | None = None) -> int:
+def _restart(unit: str, *, dry_run: bool,
+             run: Callable[..., Any] = subprocess.run) -> int:
+    return _unit("restart", unit, dry_run=dry_run, run=run)
+
+
+def main(argv: list[str] | None = None, *,
+         run: Callable[..., Any] = subprocess.run,
+         wait: Callable[..., tuple[bool, float, int, str]] | None = None) -> int:
     ap = argparse.ArgumentParser(
         prog="tools/restart_ordered.py",
         description=__doc__.splitlines()[0],
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="exit: 0 ok, 3 refused unit name, 4 brain restart failed, "
-               "5 the socket never answered (perception NOT restarted), "
-               "6 perception restart failed",
+               "5 the socket never answered (perception NOT started), "
+               "6 perception start failed, 7 perception stop failed",
     )
     ap.add_argument("--socket", default=None,
                     help="the store socket path (default: PERCEPTION_STORE_SOCKET, "
@@ -290,7 +325,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--brain-unit", default=BRAIN_UNIT)
     ap.add_argument("--perception-unit", default=PERCEPTION_UNIT)
     ap.add_argument("--dry-run", action="store_true",
-                    help="print both restart commands and run neither; the socket "
+                    help="print the three commands and run none; the socket "
                          "is still probed, so the ordering is exercised for real")
     ap.add_argument("--wait-only", action="store_true",
                     help="restart nothing; probe the socket and exit 0 on an answer, "
@@ -303,34 +338,46 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_REFUSED_UNIT
 
     path = args.socket or default_socket_path()
-    say(f"ordered restart: {args.brain_unit} -> the store socket at {path} -> "
-        f"{args.perception_unit} (ceiling {args.ceiling_s:g}s, poll {args.poll_s:g}s"
+    wait = wait or wait_for_socket
+    say(f"ordered restart: {args.perception_unit} stopped -> {args.brain_unit} "
+        f"restarted -> the store socket at {path} -> {args.perception_unit} started "
+        f"(ceiling {args.ceiling_s:g}s, poll {args.poll_s:g}s"
         f"{', DRY RUN' if args.dry_run else ''})")
 
     if args.wait_only:
-        answered, _waited, _probes, _last = wait_for_socket(
+        answered, _waited, _probes, _last = wait(
             path, ceiling_s=args.ceiling_s, poll_s=args.poll_s)
         return EXIT_OK if answered else EXIT_SOCKET_NEVER_ANSWERED
 
-    rc = _restart(args.brain_unit, dry_run=args.dry_run)
+    left = (f"{args.perception_unit} is STOPPED; once the brain answers, start it: "
+            f"tools/restart_ordered.py --wait-only && systemctl --user start "
+            f"{args.perception_unit}")
+
+    rc = _unit("stop", args.perception_unit, dry_run=args.dry_run, run=run)
     if rc != 0:
-        say(f"STOP: {args.brain_unit} did not restart cleanly; "
-            f"{args.perception_unit} was NOT restarted")
+        say(f"STOP: {args.perception_unit} did not stop cleanly; "
+            f"{args.brain_unit} was NOT restarted")
+        return EXIT_PERCEPTION_STOP_FAILED
+
+    rc = _unit("restart", args.brain_unit, dry_run=args.dry_run, run=run)
+    if rc != 0:
+        say(f"STOP: {args.brain_unit} did not restart cleanly. {left}")
         return EXIT_BRAIN_RESTART_FAILED
 
-    answered, waited, _probes, last = wait_for_socket(
+    answered, waited, _probes, last = wait(
         path, ceiling_s=args.ceiling_s, poll_s=args.poll_s)
     if not answered:
-        say(f"STOP: the store socket never answered; {args.perception_unit} was NOT "
-            f"restarted. A perception started now would hold a log-only sink "
-            f"(it would retry, but every read leg is built at start). Last: {last}")
+        say(f"STOP: the store socket never answered. A perception started now "
+            f"would hold a log-only sink (it would retry, but every read leg is "
+            f"built at start). Last: {last}. {left}")
         return EXIT_SOCKET_NEVER_ANSWERED
 
-    rc = _restart(args.perception_unit, dry_run=args.dry_run)
+    rc = _unit("start", args.perception_unit, dry_run=args.dry_run, run=run)
     if rc != 0:
-        say(f"{args.perception_unit} did not restart cleanly")
+        say(f"{args.perception_unit} did not start cleanly")
         return EXIT_PERCEPTION_RESTART_FAILED
-    say(f"done: both units restarted in order, the socket answered after {waited:.3f}s")
+    say(f"done: perception stopped, the brain restarted, the socket answered "
+        f"after {waited:.3f}s, perception started")
     return EXIT_OK
 
 

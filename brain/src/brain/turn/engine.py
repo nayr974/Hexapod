@@ -120,7 +120,7 @@ from . import enrolment_wake as _enrolment_wake
 from . import rows as turn_rows
 from . import why
 from .clock import Clock, LoopClock
-from .committed import COMMITS
+from .committed import COMMITS, KEY_UNMATCHED
 from .committed import MAX_AGE_S as COMMITS_MAX_AGE_S
 from .echo import (
     DEFAULT_HOLD_MS,
@@ -722,24 +722,34 @@ class RunEngine:
     # ---------------------------------------------------------------- submit
 
     @staticmethod
-    def _ruling_key(turn: Turn) -> float | None:
-        """BRIEF 389: the wall instant this utterance was committed, or None.
+    def _ruling_key(turn: Turn) -> tuple[float | None, bool]:
+        """BRIEF 389/390: `(the wall instant this utterance was committed,
+        unmatched)`.
 
-        `Turn.committed_at` when the submitter set it (the driven socket);
-        else the gateway's mark for the session (`committed.COMMITS`, the
-        deployed path, where the Pi submits the transcript over `/robot`),
-        PEEKED so the admitted row's own `take` still finds it, and refused
-        past the registry's own staleness bound. Never raises.
+        `Turn.committed_at` when the submitter set it (the driven socket).
+        Else, on the deployed path (the Pi submits the transcript over
+        `/robot`), BRIEF 390: THE KEY CARRIED ON THE SUBMISSION, which is its
+        own words -- `committed.COMMITS.key_for` finds the commit the gateway
+        noted with those words, so a NEWER utterance that has already
+        committed by the time this submission arrives is not taken for it.
+        389 peeked the session's one slot, which holds the newest commit.
+        `unmatched` True: commits with words are held and none is this
+        submission's, so the ruling has no key and marks nothing. A registry
+        that holds no words answers from the slot, as 389 did. The slot is
+        never taken here, so the admitted row's own `take` is unchanged.
+        Never raises.
         """
         if turn.committed_at is not None:
-            return float(turn.committed_at)
+            return float(turn.committed_at), False
         try:
-            at = COMMITS.peek(turn.session_id)
+            at, how = COMMITS.key_for(turn.session_id, turn.text_raw or turn.text)
         except Exception:  # noqa: BLE001 - an unkeyed ruling is 387's ruling
-            return None
+            return None, False
+        if how == KEY_UNMATCHED:
+            return None, True
         if at is None or (time.time() - at) > COMMITS_MAX_AGE_S:
-            return None
-        return float(at)
+            return None, False
+        return float(at), False
 
     async def submit(self, turn: Turn) -> tuple[str | None, Admission]:
         """Admit, queue, coalesce or drop one turn. Returns (run_id, admission).
@@ -785,8 +795,9 @@ class RunEngine:
         #: commit -- while it runs; the session's commit mark read AFTER the
         #: ask could be that newer utterance's. Read, never taken: the
         #: `turn_admitted` row's `take` is unchanged.
-        heard_at = (self._ruling_key(turn)
-                    if turn.trigger in speech_onset.VOICE_TRIGGERS else None)
+        heard_at, unmatched = (self._ruling_key(turn)
+                               if turn.trigger in speech_onset.VOICE_TRIGGERS
+                               else (None, False))
         decision = await self._gate_decision(turn)
         if not decision.admit:
             # Contract 4.1 and invariant 1: the null-run ack is the only frame
@@ -817,7 +828,8 @@ class RunEngine:
                 if turn.trigger in speech_onset.VOICE_TRIGGERS:
                     try:
                         speech_onset.writer().note_overheard(
-                            session_id=turn.session_id, heard_at=heard_at)
+                            session_id=turn.session_id, heard_at=heard_at,
+                            unmatched=unmatched)
                     except Exception:  # noqa: BLE001 - a ruling never costs a drop
                         log.warning("overheard: the onset ruling was not noted",
                                     exc_info=True)

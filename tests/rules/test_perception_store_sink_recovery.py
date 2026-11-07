@@ -446,8 +446,9 @@ def test_the_probe_is_not_satisfied_by_a_file_that_exists(tmp_path):
 @pytest.mark.asyncio
 async def test_the_tool_restarts_the_brain_then_waits_then_restarts_perception(
         tmp_path, capsys):
-    """The order is the product. `--dry-run` prints both commands and runs
-    neither; the socket is probed for real."""
+    """The order is the product. `--dry-run` prints the commands and runs
+    none; the socket is probed for real. BRIEF 390: perception is STOPPED
+    before the brain and STARTED after the socket answers."""
     from brain.store.server import StoreServer
     from brain.store.store import Store
 
@@ -465,10 +466,11 @@ async def test_the_tool_restarts_the_brain_then_waits_then_restarts_perception(
 
     assert rc == 0
     out = capsys.readouterr().out
+    stop_at = out.index("systemctl --user stop perception.service")
     brain_at = out.index("restart brain.service")
     answered_at = out.index("ANSWERED")
-    perception_at = out.index("restart perception.service")
-    assert brain_at < answered_at < perception_at, out
+    perception_at = out.index("systemctl --user start perception.service")
+    assert stop_at < brain_at < answered_at < perception_at, out
     assert "DRY RUN, not run: systemctl --user restart brain.service" in out
     assert "sudo" not in out
 
@@ -484,7 +486,8 @@ def test_the_tool_does_not_restart_perception_when_the_socket_never_answers(
     out = capsys.readouterr().out
     assert rc == restart_ordered.EXIT_SOCKET_NEVER_ANSWERED == 5
     assert "restart brain.service" in out
-    assert "restart perception.service" not in out
+    assert "not run: systemctl --user start perception.service" not in out
+    assert "perception.service is STOPPED" in out, "BRIEF 390: said, with the way back"
     assert "did NOT answer" in out
 
 

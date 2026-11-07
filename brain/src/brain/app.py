@@ -83,6 +83,7 @@ import pathlib
 import re
 import sys
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -2875,6 +2876,7 @@ class Brain:
             # durable (`passed` against `policy_dropped`) reached `/health` and
             # NO ROW, so the 27.449 s freeze of 2026-10-13T23:40Z could only be
             # reconstructed by inference seventy minutes later.
+            from .body.gaze_relay import GAZE_BOOT_QUIET_S
             from .body.gaze_relay import LEDGER_SOURCE as GAZE_DROP_SOURCE
             from .body.gaze_relay import WRITER as GAZE_DROP_WRITER
 
@@ -2900,6 +2902,10 @@ class Brain:
                 #: carries it, so the resting colour does not hang on gaze
                 #: freshness.
                 flag_heartbeat_s=cfg.gaze_flag_heartbeat_s,
+                #: BRIEF 390: nothing reported until the first fresh document
+                #: or `GAZE_BOOT_QUIET_S`, so the outgoing perception's last
+                #: document is not called stale at every boot.
+                boot_quiet_s=GAZE_BOOT_QUIET_S,
                 policy=GazePolicyDriver(
                     boot_policy(cfg.gaze_policy),
                     on_change=self._gaze_policy_row,
@@ -7395,6 +7401,40 @@ class Brain:
             },
         }
 
+    async def before_drain(self) -> None:
+        """BRIEF 390: what must end BEFORE uvicorn drains its connections.
+
+        Called by `draining_server` at the top of uvicorn's `Server.shutdown`,
+        ahead of `timeout_graceful_shutdown` (`DEFAULT_SHUTDOWN_DRAIN_S`) and
+        long before this brain's own `shutdown` (the lifespan teardown, which
+        uvicorn runs only after the drain). Two things, each a loop turn:
+
+          * the console's SSE streams are ended (`EventBus.close_streams`). A
+            stream never ends on its own, so a console open at the stop was
+            cancelled at the drain's timeout and wrote `Cancel 1 running
+            task(s)` and `Exception in ASGI application` at ERROR -- at every
+            routine restart since a console was left open;
+          * the gaze relay stops polling. The robot's socket is about to close
+            and perception may already be stopped (`tools/restart_ordered.py`
+            stops it first), so there is nothing left to relay and nothing to
+            report a silence about. `shutdown` stops it again; `stop` is
+            idempotent.
+
+        Never raises: a failure here is a line, and the drain goes on.
+        """
+        closed = 0
+        if self.events is not None:
+            try:
+                closed = self.events.close_streams()
+            except Exception:  # noqa: BLE001 - the drain still has to run
+                log.warning("brain: the console streams could not be closed "
+                            "before the drain", exc_info=True)
+        if self.gaze_relay is not None:
+            with contextlib.suppress(Exception):
+                await self.gaze_relay.stop()
+        log.info("brain: before the drain: %d console stream(s) ended, gaze "
+                 "relay stopped", closed)
+
     async def shutdown(self) -> None:
         """The whole of SIGTERM-to-exit, under one deadline. Task 36 Part A.2.
 
@@ -7676,7 +7716,7 @@ async def serve(config: Config) -> None:
         # same unbounded shape one layer up, and nothing else bounds it.
         timeout_graceful_shutdown=config.shutdown_drain_s,
     )
-    server = uvicorn.Server(uconfig)
+    server = draining_server(uvicorn, uconfig, before_drain=brain.before_drain)
     voice = config.voice
     second = voice.port if voice and voice.enabled else 0
     pairs = [(host, config.port) for host in hosts]
@@ -7701,6 +7741,31 @@ async def serve(config: Config) -> None:
         await server.serve(sockets=sockets)
     finally:
         await brain.stop()
+
+
+def draining_server(uvicorn: Any, uconfig: Any, *,
+                    before_drain: Callable[[], Awaitable[Any]]) -> Any:
+    """BRIEF 390: a `uvicorn.Server` that runs `before_drain` first on stop.
+
+    uvicorn's `Server.shutdown` closes the listeners, asks each connection to
+    shut down, waits `timeout_graceful_shutdown` for them to finish and then
+    cancels the rest. A response that never finishes on its own -- the
+    console's SSE stream -- can only be cancelled there, which is the ERROR
+    pair the outgoing child wrote at every restart. `before_drain` is where
+    such a response is told to finish, so it ends inside the drain. A
+    `before_drain` that raises is logged and the drain runs anyway.
+    """
+
+    class DrainingServer(uvicorn.Server):  # type: ignore[misc, name-defined]
+        async def shutdown(self, sockets: Any = None) -> None:
+            try:
+                await before_drain()
+            except Exception:  # noqa: BLE001 - the drain must still run
+                log.warning("brain: before_drain raised; draining anyway",
+                            exc_info=True)
+            await super().shutdown(sockets=sockets)
+
+    return DrainingServer(uconfig)
 
 
 def _hosts(spec: str | None) -> list[str]:

@@ -1192,16 +1192,22 @@ async def test_the_knob_ON_supersedes_THE_PROPOSER_WITH_ITS_HAND_and_says_so(sto
     on.config.social_moment = True
     assert on.superseded_jobs() == frozenset({ROUTE_JOB, APPRAISE_JOB, PROPOSE_JOB})
 
-    with caplog.at_level(logging.WARNING, logger="brain.mind"):
+    with caplog.at_level(logging.INFO, logger="brain.mind_loop"):
         registered = set(on.attach(_FakeScheduler()))
 
     assert PROPOSE_JOB not in registered, "a job nothing can arm stayed registered"
     assert DELIVER_JOB in registered, "a job `tick_residents` still arms was taken"
     #: SAID OUT LOUD ONCE, naming the job and the hand, because these jobs
     #: leave no row at all and the boot log is where a reader will be.
-    said = [r.getMessage() for r in caplog.records if "is not registered either" in r.getMessage()]
-    assert len(said) == 1, said
-    assert PROPOSE_JOB in said[0] and APPRAISE_JOB in said[0]
+    #: BRIEF 390: at INFO, on the job's own `not registered` line -- the
+    #: supersede is the cure for the orphan, not the orphan, and a WARNING at
+    #: every boot made the first-minute count unreadable.
+    said = [r for r in caplog.records
+            if r.getMessage().startswith(f"mind: {PROPOSE_JOB} not registered")]
+    assert len(said) == 1, [r.getMessage() for r in said]
+    assert APPRAISE_JOB in said[0].getMessage()
+    assert said[0].levelno == logging.INFO
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
 
 async def test_the_arming_graph_matches_the_SOURCE(store):

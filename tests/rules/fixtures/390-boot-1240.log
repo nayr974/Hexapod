@@ -1,0 +1,17 @@
+2026-11-07 12:40:21,270 INFO    brain.scheduler: job mind_presence success in 79 ms (fire)
+INFO:     Shutting down
+2026-11-07 12:40:22,022 INFO    brain.gateway_voice.server: voice: socket closed on session reachy (close 1012 service restart)
+INFO:     Waiting for connections to close. (CTRL+C to force quit)
+2026-11-07 12:40:23,271 INFO    brain.scheduler: job mind_presence success in 77 ms (fire)
+ERROR:    Cancel 1 running task(s), timeout graceful shutdown exceeded
+INFO:     Waiting for application shutdown.
+ERROR:    Exception in ASGI application
+Traceback (most recent call last):
+asyncio.exceptions.CancelledError: Task cancelled, timeout graceful shutdown exceeded
+2026-11-07 12:40:24,132 INFO    brain.app: brain: shutdown finished in 0.009 s (budget 3.0 s, last step 'stop')
+2026-11-07 12:40:24,601 INFO    brain.app: store: /home/ryan/.local/share/hexapod/hexapod.db (schema version 21)
+2026-11-07 12:40:25,564 WARNING brain.mind_loop: mind: mind_propose is not registered either -- every job that can arm it (mind_appraise) is superseded, and a registered job nothing can arm is a fault wearing a healthy last_status (brief 173)
+2026-11-07 12:40:25,573 WARNING brain.body.gaze_relay: gaze feed: stale -- the document is not being rewritten: perception stopped (984 ms old against a 400 ms horizon). policy follow
+2026-11-07 12:40:25,573 WARNING brain.body.gaze_relay: gaze relay: stale (984 ms old against a 400 ms horizon)
+2026-11-07 12:40:25,607 INFO    brain.body.gaze_relay: gaze relay: relaying /run/user/1000/hexapod-perception/gaze.json onto /robot session 'reachy' (poll 30.0 Hz, horizon 400 ms)
+2026-11-07 12:41:30,000 WARNING brain.app: a line outside the first minute

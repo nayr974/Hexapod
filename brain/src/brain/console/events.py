@@ -271,6 +271,12 @@ class Subscriber:
             # Clear first, then re-check: an `offer` that lands between the
             # two sets the flag again and the wait returns immediately.
             self._wake.clear()
+            #: BRIEF 390: and a CLOSED subscriber never waits. `close` sets
+            #: the flag this just cleared, so a close that landed while the
+            #: stream was writing (not waiting) would otherwise be slept
+            #: through for a whole heartbeat -- past uvicorn's drain.
+            if self.closed:
+                return []
             if not self._queue:
                 try:
                     await asyncio.wait_for(self._wake.wait(), timeout)
@@ -296,6 +302,35 @@ class EventBus:
         #: which is how a view can tell "no `perception` events yet" from
         #: "perception is broken".
         self.counts: dict[str, int] = {}
+        #: BRIEF 390: set by `close_streams` when the server begins to stop, so
+        #: a stream that subscribes after it ends at once rather than holding
+        #: a connection the shutdown must then cancel.
+        self.closing = False
+        #: Streams ended by `close_streams`, for the outgoing child's own line.
+        self.streams_closed = 0
+
+    # ----------------------------------------------------------- stopping
+
+    def close_streams(self) -> int:
+        """BRIEF 390: end every live SSE stream, before uvicorn drains.
+
+        uvicorn's shutdown waits `timeout_graceful_shutdown` for connections to
+        close and then CANCELS what is left, writing `Cancel 1 running
+        task(s)` and `Exception in ASGI application` (the CancelledError in
+        starlette's `listen_for_disconnect`) at ERROR. A console stream never
+        ends on its own, so every restart with a console open wrote both.
+        Closing each subscriber wakes its `sse_stream`, which returns; the
+        response completes and the connection closes inside the drain.
+        Returns how many were closed. Never raises.
+        """
+        with self._lock:
+            self.closing = True
+            subscribers = tuple(self._subscribers)
+        for subscriber in subscribers:
+            with contextlib.suppress(Exception):
+                subscriber.close()
+        self.streams_closed += len(subscribers)
+        return len(subscribers)
 
     # ----------------------------------------------------------- publishing
 
@@ -357,6 +392,9 @@ class EventBus:
                         if e.id > last_event_id and e.for_sessions(sessions)]
             subscriber = Subscriber(seed, self.ring_max, sessions=sessions)
             self._subscribers.add(subscriber)
+            closing = self.closing
+        if closing:
+            subscriber.close()
         return subscriber
 
     def unsubscribe(self, subscriber: Subscriber) -> None:

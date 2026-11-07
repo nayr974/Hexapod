@@ -391,6 +391,22 @@ FEED_LEVELS: dict[str, int] = {
 #: blind exactly when somebody is looking at it after a restart.
 CONDITION_DWELL_S = MAX_HORIZON_MS / 1000.0
 
+#: BRIEF 390: HOW LONG A RELAY THAT HAS NOT YET READ A FRESH DOCUMENT KEEPS
+#: ITS SILENCES TO ITSELF. At every boot since 383 the first poll read the
+#: OUTGOING perception's last document -- about a second old, because
+#: `tools/restart_ordered.py` restarted perception only after the new brain's
+#: socket answered -- and wrote `gaze feed: stale` and `gaze relay: stale` at
+#: WARNING for a producer that was about to be replaced on purpose. A relay
+#: that has never had a frame has nothing to call stale yet: until its first
+#: fresh document (`idle` or `relaying`) or until this has lapsed, a silence
+#: is OBSERVED (`feed.observed`, `feed.boot.held`) and not REPORTED. 30 s is
+#: about four times the measured gap from the relay's first poll to the new
+#: producer's first document (2026-11-07 12:40:25.561Z -> 12:40:32.283Z,
+#: 6.7 s), so a perception that has not written by then is a fault and is
+#: reported inside the boot's first minute. 0 restores the pre-390 rule (the
+#: first reading reported at once); every caller but `brain/app.py` gets 0.
+GAZE_BOOT_QUIET_S = 30.0
+
 #: THE COUNTER-PAIR WINDOW (item 3's second half). Ten seconds is about 55
 #: target frames at the producer's measured 5.531 Hz -- pinned to that
 #: measurement by `test_the_reach_window_holds_a_real_denominator`, which
@@ -710,8 +726,17 @@ class FeedCondition:
     and a zero are different answers.
     """
 
-    def __init__(self, *, dwell_s: float = CONDITION_DWELL_S) -> None:
+    def __init__(self, *, dwell_s: float = CONDITION_DWELL_S,
+                 boot_quiet_s: float = 0.0) -> None:
         self.dwell_s = float(dwell_s)
+        #: BRIEF 390: the boot quiet (`GAZE_BOOT_QUIET_S`). `boot_since` is the
+        #: first poll's instant, `boot_ended_by` is `frame` (a fresh document
+        #: was read) or `timeout` once it is over, and `boot_held` counts the
+        #: polls whose silence was observed and not reported meanwhile.
+        self.boot_quiet_s = max(0.0, float(boot_quiet_s))
+        self.boot_since: float | None = None
+        self.boot_ended_by: str | None = None if self.boot_quiet_s > 0 else "off"
+        self.boot_held = 0
         self.condition: str | None = None
         self.detail: str = ""
         self.since: float | None = None
@@ -738,8 +763,39 @@ class FeedCondition:
         """
         return self.observed is not None and self.observed != self.condition
 
+    def booting(self, condition: str, detail: str, at: float) -> bool:
+        """BRIEF 390: True while this reading is HELD by the boot quiet.
+
+        A harmless reading (the feed is alive) ends the quiet at once and is
+        reported as ever; so does the quiet's own timeout. Until either, a
+        silence is the instantaneous `observed` reading and nothing else: no
+        settled condition, no transition, no row, no line.
+        """
+        if self.boot_ended_by is not None:
+            return False
+        if self.boot_since is None:
+            self.boot_since = at
+        if condition in FEED_HARMLESS:
+            self.boot_ended_by = "frame"
+            return False
+        if at - self.boot_since >= self.boot_quiet_s:
+            self.boot_ended_by = "timeout"
+            return False
+        self.observed = condition
+        self.detail = detail
+        self.boot_held += 1
+        return True
+
+    def boot_snapshot(self, at: float) -> dict[str, Any]:
+        left = (None if self.boot_ended_by is not None or self.boot_since is None
+                else round(max(0.0, self.boot_since + self.boot_quiet_s - at), 3))
+        return {"quiet_s": round(self.boot_quiet_s, 3), "held": self.boot_held,
+                "ended_by": self.boot_ended_by, "left_s": left}
+
     def observe(self, condition: str, detail: str, at: float) -> bool:
         """True when a row is owed. See the class docstring for the dwell."""
+        if self.booting(condition, detail, at):
+            return False
         self.observed = condition
         if condition == self.condition:
             if self._candidate is not None:
@@ -790,6 +846,9 @@ class FeedCondition:
             "flaps": self.flaps,
             "dwell_s": round(self.dwell_s, 3),
             "entries": dict(self.entries),
+            #: BRIEF 390: the boot quiet, so `condition: null` with polls
+            #: behind it reads as "held until the first frame", not as blind.
+            "boot": self.boot_snapshot(at),
         }
 
 
@@ -1430,6 +1489,7 @@ class GazeRelay:
         aside_window_s: float | None = None,
         conversation: Any = None,
         flag_heartbeat_s: float = FLAG_HEARTBEAT_S,
+        boot_quiet_s: float = 0.0,
     ) -> None:
         self.hub = hub
         #: TASK 356: `() -> bool | None`, the addressing gate's
@@ -1527,7 +1587,9 @@ class GazeRelay:
         self.last_hold_refusal: str | None = None
         #: TASK 149 ITEM 3. Which silence, settled and counted, and the pair
         #: over a bounded window with its denominator.
-        self.feed = FeedCondition()
+        #: BRIEF 390: `boot_quiet_s` is `GAZE_BOOT_QUIET_S` from `brain/app.py`
+        #: and 0 (the pre-390 first-reading rule) for every other caller.
+        self.feed = FeedCondition(boot_quiet_s=boot_quiet_s)
         self.reach = ReachWindow()
         #: TASK 168 ITEM 2: the same pair as `reach`, made DURABLE at its state
         #: changes. `reach` answers "what is it doing now" and dies with the
@@ -2024,8 +2086,11 @@ class GazeRelay:
             self._note_condition(condition, exc.detail, at)
             if exc.reason != "absent":
                 self.last_error = str(exc)
-                self._log_once(f"document:{exc.reason}", logging.WARNING,
-                               "gaze relay: %s (%s)", exc.reason, exc.detail)
+                #: BRIEF 390: and the once-per-life line waits for the boot
+                #: quiet too, or it would be the same stale said a second way.
+                if self.feed.boot_ended_by is not None:
+                    self._log_once(f"document:{exc.reason}", logging.WARNING,
+                                   "gaze relay: %s (%s)", exc.reason, exc.detail)
             elif self._present:
                 # It was there and now it is not: perception stopped, or its
                 # tmpfs was cleaned. Worth exactly one line -- and it is the
@@ -2594,6 +2659,7 @@ __all__ = [
     "FEED_UNARMED",
     "FEED_VANISHED",
     "FEED_WHY",
+    "GAZE_BOOT_QUIET_S",
     "GAZE_FILENAME",
     "HOLD_BUDGETED",
     "HOLD_GLANCE_BUDGET",

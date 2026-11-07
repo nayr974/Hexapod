@@ -3649,8 +3649,11 @@ class VoiceSession:
         # sequences this task is about cannot be ordered from turn rows.
         commit_mark = self.marks.get("commit")
         if commit_mark is not None:
+            #: BRIEF 390: with the words committed, so the submission these
+            #: words come back as is keyed by its own commit (`key_for`).
             COMMITS.note(
-                self.session_id, time.time() - (time.monotonic() - commit_mark))
+                self.session_id, time.time() - (time.monotonic() - commit_mark),
+                text=text)
         await self.send(protocol.final(text, fields))
         await self.send(protocol.turn_end(fields))
         if not self.drive or rejected or not has_speech(text):

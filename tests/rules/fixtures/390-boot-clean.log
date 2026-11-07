@@ -1,0 +1,5 @@
+2026-11-08 09:00:00,100 INFO    brain.app: brain: before the drain: 1 console stream(s) ended, gaze relay stopped
+INFO:     Shutting down
+2026-11-08 09:00:00,400 INFO    brain.app: brain: shutdown finished in 0.009 s (budget 3.0 s, last step 'stop')
+2026-11-08 09:00:01,900 INFO    brain.mind_loop: mind: mind_propose not registered -- every job that can arm it (mind_appraise) is superseded (BRAIN_SOCIAL_MOMENT=1); brief 173
+2026-11-08 09:00:09,000 INFO    brain.body.gaze_relay: gaze feed: idle -- the feed is alive and nobody is in frame -- the harmless case (seq 0, 0 frame(s) held)

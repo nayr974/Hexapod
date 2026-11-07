@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import threading
 import time
+from typing import Any
 
 #: How long a commit mark may wait for its turn before it is not that turn's.
 #: `eos -> commit` is 352 ms and the final lands ~470 ms after eos (results
@@ -55,20 +56,80 @@ import time
 MAX_AGE_S: float = 5.0
 
 
+#: BRIEF 390: how many recent commits per session are kept WITH THEIR WORDS,
+#: for `key_for`. The Pi submits one `chat.send` per `final`, in order, a round
+#: trip after it; a handful covers any backlog inside `MAX_AGE_S`.
+WORDS_HISTORY = 16
+
+#: What `key_for` answered from. `words`: the submission's own words matched a
+#: commit. `unmatched`: commits with words are held and none is this
+#: submission's, so there is NO key -- never the newest commit, which may be a
+#: newer utterance's. `untexted`: no commit with words is held (a caller that
+#: notes none), so the slot's mark answers as before 390.
+KEY_WORDS = "words"
+KEY_UNMATCHED = "unmatched"
+KEY_UNTEXTED = "untexted"
+
+
+def words_key(text: str | None) -> str:
+    """The comparison form of a transcript: whitespace collapsed, case folded."""
+    return " ".join(str(text or "").split()).casefold()
+
+
 class CommitRegistry:
-    """Session id -> the wall-clock second the endpointer committed."""
+    """Session id -> the wall-clock second the endpointer committed.
+
+    BRIEF 390: and, beside the one slot, the session's recent commits WITH THE
+    WORDS the gateway committed, so a submission can be keyed by its own words
+    (`key_for`) rather than by whichever commit happens to be newest when it
+    arrives. The slot (`note`/`take`/`peek`) is unchanged.
+    """
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._at: dict[str, float] = {}
+        #: session -> [[at, words, claimed]], oldest first.
+        self._words: dict[str, list[list[Any]]] = {}
 
-    def note(self, session_id: str, at: float) -> None:
+    def note(self, session_id: str, at: float, *, text: str | None = None) -> None:
         """The gateway saw the commit. Overwrites: the newest wins, which is
-        the ruling this whole task implements."""
+        the ruling this whole task implements. BRIEF 390: `text`, the words
+        committed, is kept beside it for `key_for`."""
         if not session_id:
             return
         with self._lock:
             self._at[session_id] = float(at)
+            if text is not None:
+                held = self._words.setdefault(session_id, [])
+                held.append([float(at), words_key(text), False])
+                del held[:-WORDS_HISTORY]
+
+    def key_for(self, session_id: str, text: str | None, *,
+                now: float | None = None) -> tuple[float | None, str]:
+        """BRIEF 390: the commit of THE UTTERANCE THESE WORDS ARE, and how.
+
+        The OLDEST unclaimed commit inside `MAX_AGE_S` whose words are these,
+        claimed so the next submission of the same words takes the next one
+        (the Pi submits finals in order). `(None, KEY_UNMATCHED)` when commits
+        with words are held and none matches: a newer utterance's commit is
+        not this one's key. `(peek, KEY_UNTEXTED)` when none is held.
+        """
+        now = time.time() if now is None else now
+        want = words_key(text)
+        with self._lock:
+            held = [e for e in self._words.get(session_id, [])
+                    if (now - e[0]) <= MAX_AGE_S and e[0] <= now + 1.0]
+            self._words[session_id] = held
+            if held:
+                for entry in held:
+                    if not entry[2] and entry[1] == want:
+                        entry[2] = True
+                        return entry[0], KEY_WORDS
+                return None, KEY_UNMATCHED
+            at = self._at.get(session_id)
+        if at is None or (now - at) > MAX_AGE_S:
+            return None, KEY_UNTEXTED
+        return at, KEY_UNTEXTED
 
     def take(self, session_id: str, *, now: float | None = None) -> float | None:
         """Claim this session's commit mark, once. None if absent or stale."""
@@ -86,14 +147,17 @@ class CommitRegistry:
     def forget(self, session_id: str) -> None:
         with self._lock:
             self._at.pop(session_id, None)
+            self._words.pop(session_id, None)
 
     def clear(self) -> None:
         """Tests, and nothing else."""
         with self._lock:
             self._at.clear()
+            self._words.clear()
 
 
 #: The one registry. `gateway_voice/session.py` notes, `turn/engine.py` takes.
 COMMITS = CommitRegistry()
 
-__all__ = ["COMMITS", "MAX_AGE_S", "CommitRegistry"]
+__all__ = ["COMMITS", "KEY_UNMATCHED", "KEY_UNTEXTED", "KEY_WORDS", "MAX_AGE_S",
+           "WORDS_HISTORY", "CommitRegistry", "words_key"]
