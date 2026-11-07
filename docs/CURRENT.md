@@ -813,7 +813,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 386 (the head keeps his last bearing) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the barge-in read (ahead of everything) -> 386 (the head keeps his last bearing) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -834,7 +834,17 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 386 (RUNNING): the head keeps his last bearing while the room holds him (face loss then the Pi's
+0. FIRST, HIS REPORT (2026-11-07 08:47Z): "barge-in's have stopped working. The barge in is detected, but
+   the speech for the first audio response is not clobbered and the second audio response does
+   not get generated". A READ-ONLY read by gx10-2 of the latest barge-ins (today's turns of
+   his, `source IN ('voice','web')`): for each onset during the robot's speech, the rows of the
+   onset, the cancel (or its absence), the first run's TTS and whether it was stopped, and the
+   second run (generated, refused, held, by what); the last barge-in that WORKED and the first
+   that did not, against today's restarts (05:08, 05:54, 06:45, 08:12Z) to name the landing;
+   whether 382's `his_speech_live` hold, 385's judged-against-CLOSED, or 378's deferral is in
+   the path. The planning session briefs from it; a regression of today's work is reverted
+   at the cause, not patched around.
+0b. 386 (RUNNING): the head keeps his last bearing while the room holds him (face loss then the Pi's
    release to centre is now the whole of looking away: 8 departures, 504 s; identity churn 3).
 2. 387: overheard speech is not his turn (lyrics counted as his turn for the aside deferral
    and 30 `mind.say` refusals), and the empty-bid run survives a restart (a bid burst at each
