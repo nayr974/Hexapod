@@ -715,8 +715,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
 0. 381 (RUNNING, decision 148): what is usual
-0b. 382, after it (decision 149): above a threshold a reaction is spoken at once (novel, or
-   related to the open conversation). (the activity ledger; `activity.novel` and `activity.returning`).
+0b. 382, after it (decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
+   related to the last hour's conversation, open or not). (the activity ledger; `activity.novel` and `activity.returning`).
 2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
    left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;

@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 150. "Related to conversation" reaches back an hour, not just the open conversation (his own session, 2026-11-07 03:50Z)
+
+**What.** 382 as first written made the conversational case of an immediate reaction depend on the conversation flag being open. **His words:** "a conversation is open" shouldn't be the gate, that's too short. If I pick up the coffee a few minutes later that would be a good time for it to speak up on its own, even if the conversation is no longer open. **Effect:** 382 amended: the event's words are matched against the last hour of his and the robot's turns, flag open or not; the match is named in the cause.
+
 ### 149. Above a threshold, a scene event makes the robot speak at once (his own session, 2026-11-07 03:47Z)
 
 **What.** 380 landed: a striking scene event becomes a `reaction` item of value 9.0 with a 120 s shelf, still spent through the decider's ordinary pace. **His words:** "there should be a treshhold where something causes the robot to immediately speak. Something novel or related to conversation?" **Effect:** brief 382: a reaction whose event is above the strong band, or which binds to the open conversation, is spoken at the next tick (never over his speech; within its shelf), through the one social decider's immediacy and not a new speaker; the planning session's reading of "related to conversation" is an event whose words match the open conversation's recent turns or topic.
