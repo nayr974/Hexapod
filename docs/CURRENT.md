@@ -644,6 +644,11 @@ numbers; Gemma's tools render after the system text (invariant 3). Memory never 
 container is gone; image and weights kept on gx10-2. STAGE (ii) NOT DONE; the planning
 session's view: FAILS as briefed, and the way forward is Ryan's (port the patch, screen
 NVIDIA's own NVFP4 checkpoint, or wait for upstream).
+AND (2026-11-07 23:34Z): HIS WORD on the three options: "let's try 1 for a trial" (decision 153). 395
+resumes with `nvidia/Gemma-4-26B-A4B-NVFP4` (NVIDIA's own quantisation, activations quantised
+too) in place of the A16 checkpoint, every other term of the brief as written: a stock image,
+no patch (a checkpoint that needs one is BLOCKED again, not patched), the memory standing from
+the incident, stage (ii) only on a pass, the way back kept, his conversation the judgement.
 The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
 RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
 (c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
@@ -1060,7 +1065,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 397 (DOING has a null class) -> the morning read; 395 waits on Ryan's call -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 397 (DOING has a null class) -> 395 (the NVIDIA NVFP4 trial) -> the morning read -> the morning read -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1081,10 +1086,10 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 395 BLOCKED at stage (i) (results a9f10fab): stock vLLM 0.33 refuses the NVFP4A16
-   checkpoint (unfused experts, no mapping upstream); the card's patch does not import on
-   0.33. RYAN'S CALL: port the patch (a patched engine under the live robot), screen NVIDIA's
-   own `nvidia/Gemma-4-26B-A4B-NVFP4` instead, or wait for upstream. Nothing deployed.
+0. 395 RESUMES as a TRIAL with `nvidia/Gemma-4-26B-A4B-NVFP4` (decision 153), ahead of the
+   morning read once 397 lands: stage (i) on gx10-2 under the same memory standing (cap 22 GiB,
+   self-stop under 20 GiB, no pressure), stock vLLM, no patch; stage (ii) on gx10-1 by the
+   checklist if it passes; the Qwen container kept as the way back; Ryan judges.
 1. 397 (RUNNING, receipt): the scene's DOING has a null class and camera narration is
    not an activity (SEV's prompt offers NONE; "Camera pans slowly across a room" refused and
    5047662 retracted).
