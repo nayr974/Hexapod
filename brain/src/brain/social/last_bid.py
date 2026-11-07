@@ -97,7 +97,29 @@ WANTLESS_STATES: tuple[str, ...] = (STATE_CAUSE, STATE_NONE)
 #: SEPARATE key because 355 pins `last_bid` to exactly its five.
 CAUSE_HEALTH_FIELDS: tuple[str, ...] = ("state", "kind", "source", "why", "value",
                                         "cost", "pressure", "act_p", "empty_bid",
-                                        "opening", "empty_bid_step")
+                                        "opening", "empty_bid_step", "retracted")
+
+
+def _null_cause(store: Any, cause: Any) -> tuple[bool, int | None]:
+    """BRIEF 396: is this cause a curiosity minted from a null observation?
+    `(null, retracted_by)`: the second is the `seen_activity.retract` row's id
+    once the retraction has archived it. Never raises."""
+    if not isinstance(cause, Mapping) or cause.get("kind") != "curiosity":
+        return False, None
+    key = str(cause.get("source") or "")
+    if not key:
+        return False, None
+    try:
+        from mind.seen_activity import is_null_mint
+
+        got = store.get("state", key)
+        row = got.get("json") if isinstance(got, Mapping) else None
+        if not isinstance(row, Mapping) or not is_null_mint(row):
+            return False, None
+        by = row.get("retracted_by")
+        return True, (int(by) if isinstance(by, int) else None)
+    except Exception:  # noqa: BLE001 - an unreadable cause is kept as it was
+        return False, None
 
 
 def state_of(act: Mapping[str, Any]) -> str | None:
@@ -184,6 +206,10 @@ def record(store: Any, act: Mapping[str, Any], *, at: float, agenda_id: str = ""
     if state is None:
         return None
     cause = act.get("cause") if isinstance(act.get("cause"), Mapping) else None
+    #: BRIEF 396: NO ACT FROM NOTHING. A cause that is a null observation's
+    #: curiosity is never kept; the earlier row stands.
+    if not want and _null_cause(store, cause)[0]:
+        return None
     rung = act.get("rung")
     row = {
         "at": round(float(at), 3),
@@ -296,9 +322,15 @@ def cause_health(store: Any) -> dict[str, Any]:
     row = read(store) or {}
     cause = row.get("cause") if isinstance(row.get("cause"), Mapping) else {}
     state = row.get("state") or (STATE_WANT if str(row.get("want") or "") else None)
+    #: BRIEF 396: a cause the seen-activity retraction superseded is not
+    #: named: every field None and `retracted` the retraction's ledger id.
+    null, by = _null_cause(store, cause) if cause and not row.get("want") else (False, None)
+    if null:
+        return {**dict.fromkeys(CAUSE_HEALTH_FIELDS), "retracted": by}
     out: dict[str, Any] = {"state": state if row else None}
-    for name in CAUSE_HEALTH_FIELDS[1:]:
+    for name in CAUSE_HEALTH_FIELDS[1:-1]:
         out[name] = cause.get(name) if cause else None
+    out["retracted"] = None
     return out
 
 

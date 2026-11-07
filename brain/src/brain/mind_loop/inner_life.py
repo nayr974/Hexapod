@@ -50,6 +50,7 @@ from mind.common import DEFAULT_TZ, append_ledger, iso, local_date, read_state, 
 from mind.seen_activity import EVENT_RETURNING as ACTIVITY_RETURNING
 from mind.seen_activity import EVENTS as ACTIVITY_EVENTS
 from mind.seen_activity import LEDGER_SOURCE as ACTIVITY_SOURCE
+from mind.seen_activity import is_null as is_null_activity
 
 from ..context.blocks import HAPPENING_MAX_AGE_S, SEV_STRONG
 from . import deliver, route_effects
@@ -1390,6 +1391,10 @@ def newest_activity_raise(store: Any) -> ActivityRaise | None:
             except ValueError:
                 continue
         if not isinstance(body, dict) or body.get("event") not in ACTIVITY_EVENTS:
+            continue
+        #: BRIEF 396: a row written from a null observation (before the
+        #: ledger refused them) is no activity and arms nothing.
+        if is_null_activity(body.get("text")):
             continue
         at = body.get("at")
         if not isinstance(at, (int, float)) or not isinstance(row.get("id"), int):

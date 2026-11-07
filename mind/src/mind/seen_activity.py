@@ -59,6 +59,24 @@ bucket is closed and the fold reads it whole. The judgments read the ledger
 plus every bucket the ledger has not folded, so a sighting is known from the
 minute it is confirmed, not from the next night.
 
+**BRIEF 396: A NULL OBSERVATION IS NOT AN ACTIVITY.** SEV's DOING line is
+free text from the VLM and it says nothing happened in many words ("No
+activity observed.", "NONE", "No specific activity is visible in the room.");
+the normaliser drops "no" as a function word, so "No activity observed." became
+the phrase "activity observed" and was minted NOVEL on 2026-11-07 (row
+5145567), drove a wordless glance and stood as `last_bid_cause`. Perception has
+no null class for DOING to refuse at its boundary, so this module is the one
+place: `is_null` reads the doing's lowercased words BEFORE the phrase is made
+and the lexical vote is asked, and a null doing is never pending, confirmed,
+minted or returning -- it counts `today.null` and writes no row.
+
+A row already written is RETRACTED, never deleted or edited (`retract_null`,
+run from the tick, idempotent, versioned by `RETRACT_VERSION`): one
+`seen_activity.retract` row names the row it supersedes, the curiosity it
+minted is archived as `retracted` with `retracted_by`, and the phrase goes on
+the day row's `retracted` list, which `known` reads so the usual-activity table
+does not carry it. The sightings themselves stay in their buckets.
+
 Each judgment that surfaces writes ONE lifecycle row (`source = "rhythm"`,
 the occurrence source -- `ledger.source` is CHECK-constrained -- event
 `seen_activity.novel` or `seen_activity.returning`), and the inner life arms
@@ -68,6 +86,7 @@ the occurrence source -- `ledger.source` is CHECK-constrained -- event
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable, Mapping
 from datetime import date as _date
@@ -85,6 +104,8 @@ from .common import (
     write_state,
 )
 
+log = logging.getLogger("mind.seen_activity")
+
 WRITER = "mind.seen_activity"
 #: The ledger (nightly writes it) and the day (the tick writes it).
 LEDGER_STATE = "mind.seen_activity"
@@ -97,6 +118,14 @@ LEDGER_SOURCE = "rhythm"
 EVENT_NOVEL = "seen_activity.novel"
 EVENT_RETURNING = "seen_activity.returning"
 EVENTS = (EVENT_NOVEL, EVENT_RETURNING)
+#: BRIEF 396: the row that supersedes a lifecycle row. NOT in `EVENTS`, so
+#: nothing arms on it.
+EVENT_RETRACT = "seen_activity.retract"
+RETRACT_WHY_NULL = "null observation"
+#: Bumped when `is_null` learns a wording, so the sweep runs once more.
+RETRACT_VERSION = 1
+#: The curiosity's archive reason (`residents.DROP_KINDS`).
+RETRACT_DROP_KIND = "retracted"
 #: The curiosity's origin (`curiosity.add(origin=...)`), the old `--origin
 #: activity`.
 MINT_ORIGIN = "activity"
@@ -140,14 +169,80 @@ RETURNING = "returning"
 ROUTINE = "routine"
 VETOED = "vetoed"
 CAPPED = "capped"
+#: BRIEF 396: a doing that says nothing happened. Counted, never observed.
+NULL = "null"
 TODAY_COUNTS = ("observed", "confirmed", NOVEL, RETURNING, ROUTINE, VETOED,
-                CAPPED, "minted")
+                CAPPED, "minted", NULL)
 #: `/health.mind.activity`, in order.
 HEALTH_FIELDS = ("phrases", "keys", "sightings", "unfolded_days", "pending",
                  "last_fold", "today", "confirm_count", "events_per_day",
-                 "mints_per_day", "returning_gap_days", "returning_min_count")
+                 "mints_per_day", "returning_gap_days", "returning_min_count",
+                 "retracted")
 
 _WORD = re.compile(r"[a-z0-9']+")
+
+#: BRIEF 396: THE NULL CLASS, matched as language on the lowercased words
+#: (SEV's own lesson for EVENT, `sev._NON_EVENT`: "the sentinel value has to be
+#: matched as language"). A whole doing that is one of these says nothing;
+#: `unknown` is the gist vocabulary's own null (`perception/gist.py`).
+NULL_SENTINELS = frozenset({
+    "none", "n/a", "na", "nothing", "nobody", "no one", "noone", "null", "nil",
+    "unknown", "empty", "nothing much", "nothing happening", "nothing visible",
+})
+_NULL_WORD = re.compile(r"[a-z0-9/]+")
+_NULL_PATTERNS = (
+    #: It OPENS with a negation: "No activity observed.", "Nothing much",
+    #: "Nobody is at the desk.", "There is no one in the room".
+    re.compile(r"^(there (is|are|was|were) |theres |i (can )?see )?"
+               r"(no|none|nothing|nobody|noone|not|n/a)\b"),
+    #: It says the activity is absent, anywhere: "a static room, no visible
+    #: activity", "activity not observed".
+    re.compile(r"\b(no|zero) (\w+ ){0,2}(activity|activities|action|actions|movement|"
+               r"motion|change|changes)\b"),
+    re.compile(r"\b(activity|action|movement|motion|anyone|anybody|person|people) "
+               r"(is |are |was |were )?not (observed|visible|seen|detected|present|"
+               r"discernible|apparent)\b"),
+    #: The empty room: "The room is empty.", "An empty office".
+    re.compile(r"\b(room|scene|frame|office|desk|space|view) (is|appears|seems) "
+               r"(to be )?(\w+ )?empty\b"),
+    re.compile(r"^(an |the )?empty (room|scene|frame|office|desk|chair|space)\b"),
+)
+
+
+def null_words(text: Any) -> str:
+    """The doing's words, lowercased, function words KEPT (the "no" that
+    `normalise` drops is the whole sentence here)."""
+    return " ".join(_NULL_WORD.findall(str(text or "").lower().replace("'", "")))
+
+
+def is_null(text: Any) -> bool:
+    """BRIEF 396: does this doing say that nothing is happening? Empty text is
+    null. Matched before the phrase is made and before any vote."""
+    words = null_words(text)
+    if not words or words in NULL_SENTINELS:
+        return True
+    return any(p.search(words) for p in _NULL_PATTERNS)
+
+
+_MINT_SEEN = re.compile(r"\bwas seen (.*) for the first time\b", re.IGNORECASE | re.DOTALL)
+
+
+def is_null_mint(row: Mapping[str, Any]) -> bool:
+    """BRIEF 396: is this curiosity row one this ledger minted from a null
+    doing? Read off the row alone (its `mint_question` and its `about`), so a
+    reader needs no ledger query. False for every other origin."""
+    if not isinstance(row, Mapping) or str(row.get("origin") or "") != MINT_ORIGIN:
+        return False
+    if row.get("retracted_by") is not None:
+        return True
+    seen = _MINT_SEEN.search(str(row.get("question") or ""))
+    if seen is not None and is_null(seen.group(1)):
+        return True
+    about = str(row.get("about") or "")
+    if about.startswith("activity-"):
+        phrase = about[len("activity-"):].replace("-", " ").strip()
+        return not phrase or phrase in NULL_SENTINELS
+    return False
 
 
 # ------------------------------------------------------------------ phrases
@@ -281,6 +376,9 @@ def known(ledger: Mapping[str, Any], day: Mapping[str, Any]) -> dict[str, dict[s
     """`{phrase: {count, first_seen, last_seen}}` over the ledger AND every
     bucket the ledger has not folded. PURE."""
     folded = set(ledger.get("folded_days") or ())
+    #: BRIEF 396: a retracted phrase is not part of what is usual. Its
+    #: sightings stay where they are; this table does not carry them.
+    retracted = set(dict(day.get("retracted") or {}).get("phrases") or ())
     out: dict[str, dict[str, Any]] = {}
     entries = list(dict(ledger.get("activities") or {}).values())
     for date, bucket in dict(day.get("days") or {}).items():
@@ -289,6 +387,8 @@ def known(ledger: Mapping[str, Any], day: Mapping[str, Any]) -> dict[str, dict[s
         entries.extend(dict(bucket or {}).values())
     for entry in entries:
         if not isinstance(entry, Mapping) or not entry.get("phrase"):
+            continue
+        if str(entry["phrase"]) in retracted:
             continue
         agg = out.setdefault(str(entry["phrase"]), {"count": 0})
         _merge(agg, {k: entry.get(k) for k in ("count", "first_seen", "last_seen")})
@@ -366,11 +466,21 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ,
     """
     from .rhythm import cell_key
 
+    #: BRIEF 396: the retraction sweep, before anything else and whether or
+    #: not anyone is in frame. One state read once it has run.
+    try:
+        retract_null(store, now)
+    except Exception:  # noqa: BLE001 - a failed sweep never costs the observation
+        log.warning("seen_activity: the null retraction failed", exc_info=True)
     room = read_room(store) if room is None else room
     doing = (room or {}).get("doing") if isinstance(room, Mapping) else None
-    if not isinstance(doing, Mapping) or not str(doing.get("text") or "").strip():
+    if not isinstance(doing, Mapping):
         return {"reason": "no_doing"}
     stamp = str(doing.get("ts") or "")
+    #: BRIEF 396: an EMPTY text from a live describe is the null class too; a
+    #: doing with no stamp is no observation at all.
+    if not stamp and not str(doing.get("text") or "").strip():
+        return {"reason": "no_doing"}
     seen_at = epoch(stamp)
     if seen_at is None or not 0.0 <= now - seen_at <= DOING_FRESH_S:
         return {"reason": "stale"}
@@ -381,6 +491,12 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ,
     today = _today(day, date)
     day["last_doing_ts"] = stamp
     text = str(doing.get("text") or "").strip()[:TEXT_CHARS]
+    #: BRIEF 396: THE LEDGER REFUSES THE EMPTY GIST, before the phrase is made
+    #: and before any vote: never pending, confirmed, minted or returning.
+    if is_null(text):
+        today[NULL] += 1
+        write_state(store, DAY_STATE, day, writer=WRITER)
+        return {"reason": NULL}
     who = _who(doing.get("actor"))
     phrase = normalise(text, actor=who)
     if not phrase:
@@ -487,6 +603,125 @@ def tick(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ,
     return {**out, "reason": ROUTINE}
 
 
+# ------------------------------------------------------------ the retraction
+
+
+def _lifecycle_rows(store: StoreLike) -> list[tuple[int, dict[str, Any]]]:
+    """Every row this module wrote under `LEDGER_SOURCE`, oldest first. The
+    source holds rhythm's deduped deviations and these: about a hundred."""
+    import json as _json
+
+    out: list[tuple[int, dict[str, Any]]] = []
+    for row in store.query("ledger", where={"source": LEDGER_SOURCE}, order="id asc") or ():
+        if not isinstance(row, Mapping) or str(row.get("writer") or "") != WRITER:
+            continue
+        body = row.get("json")
+        if isinstance(body, str):
+            try:
+                body = _json.loads(body)
+            except ValueError:
+                continue
+        if isinstance(body, Mapping) and isinstance(row.get("id"), int):
+            out.append((int(row["id"]), dict(body)))
+    return out
+
+
+def _retire_curiosity(store: StoreLike, key: str, *, by: int, now: float) -> bool:
+    """Archive a minted curiosity as `retracted` through residents' own drop
+    (its `curiosity.drop` row included), stamped with the retraction's id. A
+    row ALREADY closed keeps its status and its own archive reason and only
+    gains the stamp. Idempotent: a row already stamped is left alone. Returns
+    whether it acted."""
+    from . import residents
+    from .curiosity import is_open
+
+    try:
+        got = store.get("state", key)
+    except Exception:  # noqa: BLE001 - an unreadable row is retired next time
+        return False
+    row = got.get("json") if isinstance(got, Mapping) else None
+    if not isinstance(row, Mapping) or row.get("retracted_by") is not None:
+        return False
+    stamp = {"retracted_by": int(by), "retracted_why": RETRACT_WHY_NULL}
+    if is_open(row):
+        residents.drop_curiosity(store, key, now, RETRACT_DROP_KIND, fields=stamp)
+    else:
+        store.set("state", key, {"json": {**dict(row), **stamp}}, writer=residents.WRITER)
+    return True
+
+
+def retract_null(store: StoreLike, now: float) -> dict[str, Any]:
+    """BRIEF 396: supersede every lifecycle row whose doing was null.
+
+    IDEMPOTENT AND VERSIONED: the day row's `retracted.v` says the sweep for
+    this `RETRACT_VERSION` is done, so a later tick costs one state read. A
+    row already superseded (a `seen_activity.retract` naming it) gets no
+    second one; its curiosity is retired if it is not yet. Nothing is deleted
+    and no row is edited: the original stays, the retraction is a new row, the
+    curiosity is archived through its own writer, and the phrase goes on the
+    day row's `retracted.phrases`, which `known` reads.
+
+    Run from the tick, so the day row has its one writer.
+    """
+    day = dict(read_state(store, DAY_STATE) or _empty_day())
+    mark = dict(day.get("retracted") or {})
+    if int(mark.get("v") or 0) >= RETRACT_VERSION:
+        return {"ran": False}
+    phrases = set(mark.get("phrases") or ())
+    rows_done = {str(k): v for k, v in dict(mark.get("rows") or {}).items()}
+    retired = int(mark.get("curiosities") or 0)
+    lifecycle = _lifecycle_rows(store)
+    superseded = {int(b["retracts"]): rid for rid, b in lifecycle
+                  if b.get("event") == EVENT_RETRACT and isinstance(b.get("retracts"), int)}
+    wrote = 0
+    for rid, body in lifecycle:
+        if body.get("event") not in EVENTS or not is_null(body.get("text")):
+            continue
+        phrase = str(body.get("phrase") or "")
+        minted = str(body.get("minted") or "")
+        by = superseded.get(rid)
+        if by is None:
+            by = append_ledger(store, LEDGER_SOURCE, {
+                "event": EVENT_RETRACT, "at": round(now, 3), "ts": iso(now),
+                "retracts": rid, "retracted_event": body.get("event"),
+                "retracted_ts": body.get("ts"), "phrase": phrase or None,
+                "key": body.get("key"), "text": body.get("text"),
+                "minted": minted or None, "why": RETRACT_WHY_NULL,
+                "v": RETRACT_VERSION}, writer=WRITER)
+            if not isinstance(by, int):
+                #: Not written: the sweep is NOT marked done, so it runs again.
+                return {"ran": True, "error": "retract row not written"}
+            wrote += 1
+        rows_done[str(rid)] = by
+        if phrase:
+            phrases.add(phrase)
+        if minted and _retire_curiosity(store, minted, by=by, now=now):
+            retired += 1
+    #: The vocabulary's own null phrases, wherever a sighting put them.
+    for _key, entry in _all_entries(store, day):
+        phrase = str(entry.get("phrase") or "")
+        if phrase and phrase in NULL_SENTINELS:
+            phrases.add(phrase)
+    #: A pending null doing (written before the refusal) can never confirm.
+    day["pending"] = {k: v for k, v in dict(day.get("pending") or {}).items()
+                      if not (isinstance(v, Mapping) and is_null(v.get("text")))}
+    day["retracted"] = {"v": RETRACT_VERSION, "phrases": sorted(phrases),
+                        "rows": rows_done, "curiosities": retired,
+                        "at": iso(now)}
+    write_state(store, DAY_STATE, day, writer=WRITER)
+    return {"ran": True, "rows": len(rows_done), "wrote": wrote, "retired": retired,
+            "phrases": len(phrases)}
+
+
+def _all_entries(store: StoreLike, day: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
+    ledger = read_state(store, LEDGER_STATE) or _empty_ledger()
+    out = [(k, v) for k, v in dict(ledger.get("activities") or {}).items()
+           if isinstance(v, Mapping)]
+    for bucket in dict(day.get("days") or {}).values():
+        out.extend((k, v) for k, v in dict(bucket or {}).items() if isinstance(v, Mapping))
+    return out
+
+
 # ----------------------------------------------------------------- the night
 
 
@@ -560,7 +795,17 @@ def health(store: StoreLike, now: float, *, tz: str = DEFAULT_TZ) -> dict[str, A
             "confirm_count": CONFIRM_COUNT, "events_per_day": EVENTS_PER_DAY,
             "mints_per_day": MINTS_PER_DAY,
             "returning_gap_days": RETURNING_GAP_S / 86400.0,
-            "returning_min_count": RETURNING_MIN_COUNT}
+            "returning_min_count": RETURNING_MIN_COUNT,
+            #: BRIEF 396: what the sweep superseded. Counts, never phrases.
+            "retracted": _retracted_health(day)}
+
+
+def _retracted_health(day: Mapping[str, Any]) -> dict[str, Any]:
+    mark = dict(day.get("retracted") or {})
+    return {"rows": len(dict(mark.get("rows") or {})),
+            "curiosities": int(mark.get("curiosities") or 0),
+            "phrases": len(list(mark.get("phrases") or ())),
+            "v": int(mark.get("v") or 0) or None}
 
 
 def register_faculties() -> None:
@@ -573,7 +818,8 @@ def register_faculties() -> None:
 
 __all__ = [
     "CONFIRM_COUNT", "DAY_STATE", "EVENTS", "EVENTS_PER_DAY", "EVENT_NOVEL",
-    "EVENT_RETURNING", "HEALTH_FIELDS", "LEDGER_SOURCE", "LEDGER_STATE",
-    "MINTS_PER_DAY", "RETURNING_GAP_S", "RETURNING_MIN_COUNT", "fold", "health",
-    "known", "nightly", "normalise", "register_faculties", "tick",
+    "EVENT_RETRACT", "EVENT_RETURNING", "HEALTH_FIELDS", "LEDGER_SOURCE",
+    "LEDGER_STATE", "MINTS_PER_DAY", "NULL", "RETRACT_VERSION", "RETURNING_GAP_S",
+    "RETURNING_MIN_COUNT", "fold", "health", "is_null", "is_null_mint", "known",
+    "nightly", "normalise", "register_faculties", "retract_null", "tick",
 ]

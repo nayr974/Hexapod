@@ -246,7 +246,14 @@ def is_open(row: Mapping[str, Any]) -> bool:
 
 
 def open_rows(store: StoreLike) -> list[tuple[str, dict[str, Any]]]:
-    return [(k, r) for k, r in read_curiosities(store) if is_open(r)]
+    """Every open row, LESS any the seen-activity ledger minted from a null
+    observation (brief 396): "No activity observed." is nothing to wonder
+    about, so it is no candidate, no arm and no render, whether or not the
+    retraction has archived it yet."""
+    from .seen_activity import is_null_mint
+
+    return [(k, r) for k, r in read_curiosities(store)
+            if is_open(r) and not is_null_mint(r)]
 
 
 def armed(store: StoreLike, now: float, *, limit: int) -> list[dict[str, str]]:

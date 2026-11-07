@@ -900,7 +900,9 @@ def note_for_key(store: StoreLike, key: str, *, limit: int = NOTE_CHARS) -> str:
 #: ours (they are literals at the call sites in `curiosity.decay_curiosities`),
 #: but a row that forwards an unvetted string is one caller away from carrying
 #: a slug, and this row's whole contract is counts and kinds.
-DROP_KINDS = ("expired", "ephemeral untouched 3 h", "durable untouched 30 d")
+DROP_KINDS = ("expired", "ephemeral untouched 3 h", "durable untouched 30 d",
+              #: BRIEF 396: a curiosity minted from a null observation.
+              "retracted")
 
 
 def drop_kind(why: str) -> str:
@@ -924,7 +926,8 @@ def drop_kind(why: str) -> str:
     return "other"
 
 
-def drop_curiosity(store: StoreLike, key: str, now: float, why: str) -> None:
+def drop_curiosity(store: StoreLike, key: str, now: float, why: str, *,
+                   fields: Mapping[str, Any] | None = None) -> None:
     """Archive one row. `curiosity.py:576-591`: the overflow is abandoned.
 
     **AND IT LEAVES A LEDGER ROW (brief 195 step 2).** Until now this wrote
@@ -943,6 +946,8 @@ def drop_curiosity(store: StoreLike, key: str, now: float, why: str) -> None:
     row["status"] = "archived"
     row["archived_at"] = iso(now)
     row["archived_why"] = why
+    #: BRIEF 396: a caller's own marks on the same write (the retraction's id).
+    row.update(dict(fields or {}))
     _write(store, key, row)
     #: AFTER the write, so a row that failed to archive leaves no record saying
     #: it did; and never raising, because accounting must not cost the drop.
