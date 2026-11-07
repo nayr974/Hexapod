@@ -421,6 +421,22 @@ whose key is bound to him passes on its first frame; `/health` held_after_loss,
 released_on_leave, released_on_expiry, hold_resumed, hold_room_unknown, rekeyed_followed. Live
 08:49Z: held_after_loss 48, hold_resumed 47 (his face flickers about once a second). The
 23:28Z re-key was a bare track with no id yet, so the hold, not churn, covers that case.
+AND (2026-11-07 09:03Z): THE BARGE-IN READ (gx10-2, read-only, 10-28 to 11-07): NO LANDING BROKE IT; the
+fault is older (the body guard is 25db6d40, 2026-09-15) and successes and failures interleave
+within the same builds. WORKS: every ARMED barge fired, 47 of 47 (a Silero onset while the
+robot was audible -> `floor.barge`, the first speaker cancelled, the next reply generated, 41
+spoken). FAILS, his report: his words reach a committed turn WITHOUT arming a barge, three
+ways: (a) no onset while the robot plays and the turn cut by partial_stall (11-07 02:51:03
+"Excuse me.", whose reply "Sorry. I'll stop." was generated and never spoken); (b) his onset
+before the reply's audio started; (c) the onset already spent on a previous barge. Then
+nothing calls `floor.barge`, the first reply plays out, and `body/shell/audio.py:3812-3832`
+`_on_assistant_delta` RETURNS without `begin_speech` while the current run is neither ended
+nor cancelled and never asks again (its comment assumes the gateway serialises replies; it
+does not), so the second reply exists as text and is never spoken. Last armed barge 11-07
+04:21:03Z; first failure in the window 10-29 18:40:27Z. RULED OUT with file:line: 382's hold,
+385's `_note_spoke`, 383, 386, 378. UNEXPLAINED: cut/cancelled rows on replies whose speaker
+drained fully (writer unknown); no Silero onset on "Excuse me"; an endpointer clock that moved
+2.6 s in 73 s of wall time at 02:49Z. BRIEF 388 FOLLOWS.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -823,7 +839,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the barge-in read (ahead of everything) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 388 (a barge-in on his words) -> 387 (overheard is not his turn) -> the next read; then briefs 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -844,16 +860,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. FIRST, HIS REPORT (2026-11-07 08:47Z): "barge-in's have stopped working. The barge in is detected, but
-   the speech for the first audio response is not clobbered and the second audio response does
-   not get generated". A READ-ONLY read by gx10-2 of the latest barge-ins (today's turns of
-   his, `source IN ('voice','web')`): for each onset during the robot's speech, the rows of the
-   onset, the cancel (or its absence), the first run's TTS and whether it was stopped, and the
-   second run (generated, refused, held, by what); the last barge-in that WORKED and the first
-   that did not, against today's restarts (05:08, 05:54, 06:45, 08:12Z) to name the landing;
-   whether 382's `his_speech_live` hold, 385's judged-against-CLOSED, or 378's deferral is in
-   the path. The planning session briefs from it; a regression of today's work is reverted
-   at the cause, not patched around.
+0. 388, ahead of 387: a barge-in on his words, not only on an onset (the read: 47 of 47 armed
+   barges worked; the failures are turns that never armed one, and the body never asks for
+   the second reply's speech; a body bump).
 1. 387, after the barge-in read: overheard speech is not his turn (lyrics counted as his turn for the aside deferral
    and 30 `mind.say` refusals), and the empty-bid run survives a restart (a bid burst at each
    boot); the scene day is one day (health 0 against rows 1 to 4).
