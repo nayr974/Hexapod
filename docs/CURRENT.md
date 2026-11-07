@@ -277,6 +277,20 @@ consumed emitted events under 180 s (HAPPENING block, strong at 0.6), sev_fresh 
 inside 45 s, a cross-modal BIND to open intents and curiosities, a directed-bid pressure; and
 a separate activity_novelty ledger over gist `doing` (novel by a 3/3 vote, 8 events and 4
 mints a day; returning after 14 days). Hexapod has no port. BRIEFS 380 AND 381 FOLLOW.
+AND (2026-11-07 03:46Z): 380 LANDED 5cd7cb60 (LIGHT, 12060 passed, 13 new tests) and THE BRAIN runs live
+tree 5cd7cb60 since the 2026-11-07 03:44:09Z restart (gate open, rc 0), child 3699439, MUSIC=1,
+second pass parakeet-tdt, first minute known lines only; body stays 0.8.16. As built:
+HAPPENING in `render_room` (top 5 emitted sev_event rows of the last 180 s by salience, strong
+at 0.6 or faint, with age, plus a Doing line; 110 tokens on the room ceiling); the
+scene_change trigger is third in TRIGGERS, armed by a new emitted event under 45 s with
+novelty >= 0.6, once per 45 s, 8 a day, an unspent arming dropped after 180 s, one
+`mind.inner_life.armed` row each; the first REACT line of a scene pass becomes one `reaction`
+agenda item (`say.offer_reaction`, value 9.0, shelf 120 s then kept a day and never raised,
+exempt from 368 and 310, carries event_id and event_text); the act's cause is kind `event`;
+a want-less bid is held while a reaction is due; the bind matches the event's content words
+to an open intention or live curiosity (`event_notes`, `mind.inner_life.bound` row). Live at
+03:45Z: armed_today 1, reactions 0, binds 0. Rows 2.2 and 4.1 marked IN THE TREE by the
+worker though live since the restart; the read moves them on evidence. 381 running.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -679,7 +693,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 380 (a scene event reaches the mind) -> 381 (what is usual) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 381 (what is usual) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -700,9 +714,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 380 (decision 148): a scene event reaches the mind, and a striking one gets a reaction
-   (HAPPENING in the room block; the scene_change trigger armed on novelty; a reaction item).
-1. 381, after it: what is usual (the activity ledger; `activity.novel` and `activity.returning`).
+0. 381 (RUNNING, decision 148): what is usual (the activity ledger; `activity.novel` and `activity.returning`).
 2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
    left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;
