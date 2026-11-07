@@ -1,0 +1,8 @@
+2026-11-07T21:06:38Z
+Fetching 15 files:   0%|          | 0/15 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 15 files:   7%|▋         | 1/15 [00:00<00:03,  4.31it/s]Fetching 15 files:  20%|██        | 3/15 [00:00<00:02,  5.38it/s]Fetching 15 files:  40%|████      | 6/15 [00:00<00:01,  7.79it/s]Fetching 15 files:  53%|█████▎    | 8/15 [00:00<00:00,  9.69it/s]Fetching 15 files:  67%|██████▋   | 10/15 [00:01<00:00, 10.36it/s]Fetching 15 files:  73%|███████▎  | 11/15 [00:20<00:00, 10.36it/s]Fetching 15 files:  80%|████████  | 12/15 [00:24<00:11,  3.89s/it]Fetching 15 files:  87%|████████▋ | 13/15 [00:42<00:13,  6.64s/it]Fetching 15 files:  93%|█████████▎| 14/15 [02:33<00:29, 29.00s/it]Fetching 15 files: 100%|██████████| 15/15 [02:42<00:00, 24.23s/it]Fetching 15 files: 100%|██████████| 15/15 [02:42<00:00, 10.82s/it]
+/home/ryan/.cache/huggingface/hub/models--bg-digitalservices--Gemma-4-26B-A4B-it-NVFP4A16/snapshots/92b6b7a332bd27e2356321b13473daaa494c5c26
+Fetching 6 files:   0%|          | 0/6 [00:00<?, ?it/s]Fetching 6 files:  17%|█▋        | 1/6 [00:00<00:00,  5.87it/s]Fetching 6 files:  33%|███▎      | 2/6 [00:00<00:00,  6.53it/s]Fetching 6 files:  67%|██████▋   | 4/6 [00:00<00:00,  6.05it/s]Fetching 6 files:  83%|████████▎ | 5/6 [00:01<00:00,  3.00it/s]Fetching 6 files: 100%|██████████| 6/6 [00:09<00:00,  2.82s/it]Fetching 6 files: 100%|██████████| 6/6 [00:09<00:00,  1.63s/it]
+/home/ryan/.cache/huggingface/hub/models--z-lab--gemma-4-26B-A4B-it-DFlash/snapshots/77d4202772dfe50b2396ec7bac9cfffc7b9e7057
+exit 0
+2026-11-07T21:09:31Z

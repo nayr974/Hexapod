@@ -1,0 +1,69 @@
+W1107 21:14:59.744000 1 torch/_opaque_base.py:6] torch._opaque_base is deprecated, use torch._custom_class_base instead
+W1107 21:14:59.744000 1 torch/_library/opaque_object.py:288] register_opaque_type is deprecated, use register_custom_class instead
+W1107 21:14:59.744000 1 torch/_library/opaque_object.py:211] typ='value' is deprecated, use typ='constant' instead
+(APIServer pid=1) INFO 11-07 21:15:02 [startup.py:38] 
+(APIServer pid=1) INFO 11-07 21:15:02 [startup.py:38]        █     █     █▄   ▄█
+(APIServer pid=1) INFO 11-07 21:15:02 [startup.py:38]  ▄▄ ▄█ █     █     █ ▀▄▀ █  version 0.33.0
+(APIServer pid=1) INFO 11-07 21:15:02 [startup.py:38]   █▄█▀ █     █     █     █  model   bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16
+(APIServer pid=1) INFO 11-07 21:15:02 [startup.py:38]    ▀▀  ▀▀▀▀▀ ▀▀▀▀▀ ▀     ▀
+(APIServer pid=1) INFO 11-07 21:15:02 [startup.py:38] 
+(APIServer pid=1) INFO 11-07 21:15:02 [startup.py:96] non-default args: {'model_tag': 'bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16', 'enable_auto_tool_choice': True, 'tool_call_parser': 'gemma4', 'enable_prompt_tokens_details': True, 'host': '127.0.0.1', 'port': 18395, 'model': 'bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16', 'revision': '92b6b7a332bd27e2356321b13473daaa494c5c26', 'max_model_len': 262144, 'quantization': 'compressed-tensors', 'served_model_name': ['gemma-4-26b-a4b-it-nvfp4a16'], 'load_format': 'safetensors', 'safetensors_load_strategy': 'lazy', 'reasoning_parser': 'gemma4', 'distributed_executor_backend': 'mp', 'gpu_memory_utilization': 0.2, 'kv_cache_dtype': 'fp8', 'enable_prefix_caching': True, 'mm_processor_cache_gb': 0.0, 'max_num_batched_tokens': 2048, 'max_num_seqs': 4, 'scheduling_policy': 'priority', 'enable_chunked_prefill': True, 'async_scheduling': True}
+(APIServer pid=1) INFO 11-07 21:15:02 [arg_utils.py:941] HF_HUB_OFFLINE is True, replace model_id [bg-digitalservices/Gemma-4-26B-A4B-it-NVFP4A16] to model_path [/root/.cache/huggingface/hub/models--bg-digitalservices--Gemma-4-26B-A4B-it-NVFP4A16/snapshots/92b6b7a332bd27e2356321b13473daaa494c5c26]
+(APIServer pid=1) INFO 11-07 21:15:08 [model.py:744] Resolved architecture: Gemma4ForConditionalGeneration
+(APIServer pid=1) INFO 11-07 21:15:08 [model.py:2170] Using max model len 262144
+(APIServer pid=1) INFO 11-07 21:15:10 [cache.py:484] Using fp8 data type to store kv cache. It reduces the GPU memory footprint and boosts the performance. Meanwhile, it may cause accuracy drop without a proper scaling factor
+(APIServer pid=1) INFO 11-07 21:15:11 [config.py:364] Gemma4 model has heterogeneous head dimensions {'sliding_attention': 256, 'full_attention': 512}. FA4 not available, forcing TRITON_ATTN backend.
+(APIServer pid=1) INFO 11-07 21:15:11 [kernel.py:480] Final IR op priority after setting platform defaults: IrOpPriorityConfig(rms_norm=['native'], fused_add_rms_norm=['native'], gelu_and_mul_sparse=['triton', 'native'])
+(APIServer pid=1) WARNING 11-07 21:15:11 [cuda.py:341] Forcing --disable_chunked_mm_input for models with multimodal-bidirectional attention.
+(APIServer pid=1) INFO 11-07 21:15:11 [compilation.py:317] Enabled custom fusions: act_quant
+Traceback (most recent call last):
+  File "/usr/local/bin/vllm", line 10, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/cli/main.py", line 117, in main
+    args.dispatch_function(args)
+  File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/cli/serve.py", line 156, in cmd
+    uvloop.run(run_server(args))
+  File "/usr/local/lib/python3.12/dist-packages/uvloop/__init__.py", line 96, in run
+    return __asyncio.run(
+           ^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 194, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "uvloop/loop.pyx", line 1515, in uvloop.loop.Loop.run_until_complete
+  File "/usr/local/lib/python3.12/dist-packages/uvloop/__init__.py", line 48, in wrapper
+    return await main
+           ^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/launchers/api_server/entry.py", line 176, in run_server
+    await run_server_worker(listen_address, sock, args, **uvicorn_kwargs)
+  File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/launchers/api_server/entry.py", line 190, in run_server_worker
+    async with build_async_engine_client(
+  File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/launchers/api_server/entry.py", line 60, in build_async_engine_client
+    async with build_async_engine_client_from_engine_args(
+  File "/usr/lib/python3.12/contextlib.py", line 210, in __aenter__
+    return await anext(self.gen)
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/entrypoints/launchers/api_server/entry.py", line 94, in build_async_engine_client_from_engine_args
+    async_llm = AsyncLLM.from_vllm_config(
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py", line 264, in from_vllm_config
+    return cls(
+           ^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/async_llm.py", line 170, in __init__
+    self.input_processor = InputProcessor(self.vllm_config, renderer)
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/v1/engine/input_processor.py", line 72, in __init__
+    mm_budget = MultiModalBudget(vllm_config, mm_registry)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/multimodal/encoder_budget.py", line 119, in __init__
+    encoder_compute_budget, encoder_cache_size = compute_mm_encoder_budget(
+                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.12/dist-packages/vllm/v1/core/encoder_cache_manager.py", line 366, in compute_mm_encoder_budget
+    raise ValueError(
+ValueError: Chunked MM input disabled but max_tokens_per_mm_item (2496) is larger than max_num_batched_tokens (2048). Please increase max_num_batched_tokens.

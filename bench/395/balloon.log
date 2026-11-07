@@ -1,0 +1,6 @@
+2026-11-07T21:19:41Z before {'MemFree': 5988, 'MemAvailable': 37135, 'Cached': 27493, 'SwapFree': 16378, 'Inactive(file)': 28048}
+held 20992 MiB at stop {'MemFree': 859, 'MemAvailable': 16151, 'Cached': 32699, 'SwapFree': 16378}
+2026-11-07T21:19:52Z after {'MemFree': 21906, 'MemAvailable': 37172, 'Cached': 11707, 'SwapFree': 16378, 'Inactive(file)': 12411}
+2026-11-07T21:20:13Z before {'MemFree': 21876, 'MemAvailable': 37142, 'Cached': 11708, 'SwapFree': 16378, 'Inactive(file)': 12412}
+held 26112 MiB at stop {'MemFree': 46636, 'MemAvailable': 60812, 'Cached': 36765, 'SwapFree': 16325}
+2026-11-07T21:20:28Z after {'MemFree': 72844, 'MemAvailable': 86950, 'Cached': 10639, 'SwapFree': 16325, 'Inactive(file)': 10979}

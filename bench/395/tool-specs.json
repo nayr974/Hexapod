@@ -1,0 +1,674 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "briefing_read",
+   "description": "Read today's news briefing: the stories from the last fetch of the configured feeds (and the weather first, when a weather source is configured). Takes no arguments. Only call it when asked about the news, the headlines or the weather -- the summary's own age is in the answer, so say how old it is if it is not from today.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "camera",
+   "description": "Look through the robot's eyes: take one frame from the camera now and return a detailed description of what is in it -- every person and what they are doing, the objects and where they sit, any readable text, the setting and the light. If you pass a question, it is answered first and in full, then the rest of the scene. Two reasons to call it, and no others: (1) the person asks about what is visible -- 'look at this', 'what am I holding', 'how does this look' -- or (2) your Room model block says it is blind or stale (the freshness window is 360 seconds) and the answer depends on who or what is actually here. Do NOT call it to decorate an answer, to confirm something the Room model already says, or because a reply would sound better with a detail in it. It takes about __B3_LOOK_P50_S__ seconds and the person waits through them, so say a short line before you call it. Set detail=true only when asked to look closely at something small or to read text in the scene.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "Optional: what to look for, e.g. 'is the desk lamp on?'. Omit for a general description of the scene."
+     },
+     "detail": {
+      "type": "boolean",
+      "description": "Look closely, with the larger model. Only when the person has asked you to read something in the scene or to examine something small; it is slower. Default false."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "deep_think",
+   "description": "Think a hard question through properly: one slow, deliberate pass with reasoning switched on and room to use it. For genuinely difficult reasoning, planning or nuanced judgment -- NOT routine turns. It takes a few seconds, so say a short 'let me think about that properly' first. Returns a considered answer to weave into your own reply.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "The hard question, stated in full and on its own."
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "enrol_face",
+   "description": "Registers the face currently in view under a name. A person you know well by voice still has no registered face until you call this: faces are registered only here, and after a wake saying a face is not registered, calling this is the normal next step and not an exception. If you have their name -- they just gave it, or you already know them by it -- call it. Call it with confirmed omitted the moment you have the name: that records the name as provisional and tells you to say it back to them ('Ryan, is that right?'). When they agree, on a LATER turn, call it again with the same name and confirmed=true, and only then is the name kept. Never pass confirmed=true on the same turn you first heard the name -- a name heard once and not checked is how a robot ends up calling someone Rich for a year. If nobody is looking at you, or more than one person is, the tool says so and you should say so too rather than guess which of them you have just been talking to.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The name they gave, as they gave it. One to three words."
+     },
+     "confirmed": {
+      "type": "boolean",
+      "description": "True only after you said the name back and they agreed, on an earlier turn than the one you first heard it. A JSON boolean: true or false, not \"true\" in quotes (the quoted spellings are accepted, but the bare boolean is what this field is)."
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ha_call_service",
+   "description": "Act on one named device: turn a light or switch on or off, open or close a cover, lock or unlock a lock, control a media player. The domain, the service and the entity are all fixed lists -- there is no free-form call. Read the entity first if you are not sure of its id.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "domain": {
+      "type": "string",
+      "enum": [
+       "climate",
+       "cover",
+       "fan",
+       "input_boolean",
+       "light",
+       "lock",
+       "media_player",
+       "scene",
+       "script",
+       "switch"
+      ]
+     },
+     "service": {
+      "type": "string",
+      "enum": [
+       "close_cover",
+       "lock",
+       "media_next_track",
+       "media_pause",
+       "media_play",
+       "media_previous_track",
+       "media_stop",
+       "open_cover",
+       "stop_cover",
+       "toggle",
+       "turn_off",
+       "turn_on",
+       "unlock",
+       "volume_down",
+       "volume_up"
+      ]
+     },
+     "entity_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$"
+     },
+     "brightness_pct": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "Only for light.turn_on."
+     }
+    },
+    "required": [
+     "domain",
+     "service",
+     "entity_id"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ha_get_state",
+   "description": "Read one entity's current state and its attributes, by exact entity_id (for example 'light.kitchen' or 'sensor.living_room_temperature').",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "entity_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*\\.[a-z0-9_]+$",
+      "description": "An exact entity id, 'domain.name'."
+     }
+    },
+    "required": [
+     "entity_id"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ha_list_areas",
+   "description": "List the areas (rooms) Home Assistant knows about, with how many devices are in each. Takes no arguments. Use it before guessing a room name.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "ha_list_entities",
+   "description": "List the devices and sensors Home Assistant can see, with their current state. Filter by domain (light, switch, sensor, ...) or by a word in the name. Use it to find the exact entity_id before reading or changing anything.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "domain": {
+      "type": "string",
+      "enum": [
+       "light",
+       "switch",
+       "fan",
+       "cover",
+       "lock",
+       "climate",
+       "media_player",
+       "scene",
+       "script",
+       "input_boolean",
+       "sensor",
+       "binary_sensor",
+       "person",
+       "device_tracker"
+      ],
+      "description": "Only entities of this kind."
+     },
+     "search": {
+      "type": "string",
+      "description": "A word from the entity's name or id, e.g. 'kitchen'."
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "mark_moment",
+   "description": "Mark this moment as one worth remembering -- something happened that you want to be able to look back on. One line saying what it was, in your own words. Not for facts about people (use remember_fact).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "moment": {
+      "type": "string",
+      "description": "What happened, one line."
+     },
+     "significance": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "high"
+      ],
+      "description": "high for something you would bring up again; normal otherwise."
+     }
+    },
+    "required": [
+     "moment"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "note_curiosity",
+   "description": "Note a question you actually want the answer to and cannot answer now -- something you would chase up later, not a rhetorical one. It is kept as an open question you can come back to.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "The question, as you would ask it."
+     },
+     "topic": {
+      "type": "string",
+      "description": "One or two words for what it is about, e.g. 'roon', 'the hall light'."
+     },
+     "why": {
+      "type": "string",
+      "description": "Why you want to know. One line."
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "recall_memory",
+   "description": "Search your own memory on purpose, when the automatic recall has not already given you what you need. Use it when the person refers to something from before that you cannot see, when you are asked whether you remember something, or when a fact about someone would change what you are about to say. Not on every turn: what you need is usually already in front of you.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "What to look for, in your own words. Required for every kind but 'day' and 'week', where a date range alone is enough. A date (2026-09-01) or a week (2026-W36) here is a direct lookup of that day or that week."
+     },
+     "about": {
+      "type": "string",
+      "description": "Whose facts to look in, if it is about one person."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "fact",
+       "moment",
+       "conversation",
+       "day",
+       "week",
+       "made",
+       "any"
+      ],
+      "description": "Which memory to search: facts you were told, moments you marked, this conversation, a day of your own life, a week of it, something you made and finished (by its id or its words), or all of them."
+     },
+     "since": {
+      "type": "string",
+      "description": "Only things from this date onward, YYYY-MM-DD."
+     },
+     "until": {
+      "type": "string",
+      "description": "Only things up to and including this date, YYYY-MM-DD. With 'since' it is a range over your days and weeks."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "remember_fact",
+   "description": "Remember one durable fact about a person -- who they are, what they like, how they are related to someone, something true of them that will still be true tomorrow. One fact per call, stated plainly. Not for passing events (use mark_moment) and not for things you want to find out (use note_curiosity). It is stored immediately and you can recall it later in this conversation.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "The person the fact is about, e.g. 'ryan'."
+     },
+     "fact": {
+      "type": "string",
+      "description": "The fact, one sentence, in your own words."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "life",
+       "trait",
+       "pref",
+       "relation",
+       "state",
+       "event"
+      ],
+      "description": "life: biography. trait: how they are. pref: what they like. relation: who they are to someone. state: true for now. event: something that happened to them."
+     },
+     "provenance": {
+      "type": "string",
+      "description": "How you know: 'stated' (they said so), 'observed', 'inferred'."
+     },
+     "pin": {
+      "type": "boolean",
+      "description": "Keep this one in front of you."
+     },
+     "valid_until": {
+      "type": "string",
+      "description": "YYYY-MM-DD, when the fact stops being true. Omit if it does not."
+     }
+    },
+    "required": [
+     "who",
+     "fact"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "rest",
+   "description": "Put your BODY to sleep / doze off when asked to nap, rest, or sleep (a body state -- you keep hearing and thinking). action='doze' drifts you fully to sleep (eyes off, head sinks; your NAME wakes you, nearby talk only stirs you lighter); action='drowsy' just eases you half-asleep. Acknowledge briefly FIRST, then call this -- the doze takes hold right after your reply lands (calling it doesn't wake you back up).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "doze",
+       "drowsy"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_browse",
+   "description": "Look through the music library WITHOUT playing anything. Give a browse path from the top, e.g. [\"Library\", \"Artists\"] or [\"Library\", \"Artists\", \"Neil Young\"]; leave path out for the top level. Returns the titles and subtitles at that level, how many there are in all, and a key per row that roon_play will accept. Use this to find your way when a search comes back empty or times out -- it cannot play, queue or change anything. `filter` narrows a long level to the titles containing a word and `start` skips ahead, so a level of three thousand artists need not be read from the top.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "The zone's name, as Roon shows it."
+     },
+     "path": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "A browse path from the top of the library. Absent or empty is the top."
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "filter": {
+      "type": "string",
+      "description": "Only titles containing this, ignoring case."
+     },
+     "start": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Skip this many rows of the level first."
+     }
+    },
+    "required": [
+     "zone"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_now_playing",
+   "description": "What is playing in one zone. Also the way to check after a play that was sent but not confirmed.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "The zone's name, as Roon shows it."
+     }
+    },
+    "required": [
+     "zone"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_play",
+   "description": "Play a result he has already been shown and picked, by its key from roon_search or roon_browse. For \"play X\" with no list in front of him, roon_play_music is the one call. A path given here PLAYS, it does not list. The answer's action_fired is the action the core actually offered and this fired: say it if it is not \"Play Now\".",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "The zone's name, as Roon shows it."
+     },
+     "key": {
+      "type": "string",
+      "description": "A key from roon_search or roon_browse."
+     },
+     "path": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Instead of a key: a browse path from the root, e.g. [\"Library\", \"Artists\", \"Neil Young\"]. This PLAYS what it finds; roon_browse is the way to look at the same path."
+     }
+    },
+    "required": [
+     "zone"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_play_music",
+   "description": "PLAY MUSIC. The one call for \"play X\": it searches, finds the first match and starts it, all in one go. Give the zone, what to play as a plain query (\"Ninajirachi\", \"Harvest Neil Young\"), and the type. It answers with the title and subtitle it chose, so say back what you started. It also answers with the action the core offered and this fired, and `say` is the words for it: an artist's page often offers only Shuffle, which IS how an artist plays, so use `say` -- \"shuffling Neil Young\" -- and never report it as Play Now. Use this first and nearly always; roon_search and roon_play are for showing him a list and playing what he then picks. If it refuses, tell him what it said -- do not try a second route without saying so.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "The zone's name, as Roon shows it."
+     },
+     "query": {
+      "type": "string",
+      "description": "What to play, in plain words."
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "track",
+       "album",
+       "artist",
+       "playlist"
+      ],
+      "description": "Which kind of thing to look for."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "Play Now",
+       "Add Next",
+       "Queue",
+       "Start Radio"
+      ],
+      "description": "What to do with it. Play Now unless he asked to queue it."
+     }
+    },
+    "required": [
+     "zone",
+     "query",
+     "type"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_search",
+   "description": "Search the music library and return what is there WITHOUT playing it -- for \"what do I have by X\". To just play something, use roon_play_music instead of searching first. Returns a key for each result; pass one to roon_play when he has picked from a list you showed him.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "The zone's name, as Roon shows it."
+     },
+     "query": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string",
+      "enum": [
+       "track",
+       "album",
+       "artist",
+       "playlist"
+      ]
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+     }
+    },
+    "required": [
+     "zone",
+     "query",
+     "type"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_transport",
+   "description": "Pause, resume, stop or skip in a zone.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "The zone's name, as Roon shows it."
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "pause",
+       "resume",
+       "stop",
+       "next",
+       "previous"
+      ]
+     }
+    },
+    "required": [
+     "zone",
+     "action"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_volume",
+   "description": "Set a zone's volume, 0 to 70 percent.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "zone": {
+      "type": "string",
+      "description": "The zone's name, as Roon shows it."
+     },
+     "percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 70
+     }
+    },
+    "required": [
+     "zone",
+     "percent"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "roon_zones",
+   "description": "List the music zones and what each is playing.",
+   "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "web_fetch",
+   "description": "Fetch a web page and return its text. Give a full http(s) URL. Large pages are truncated and non-text URLs are refused. Say one short line before you call it.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "The full http:// or https:// URL."
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "web_search",
+   "description": "Search the web and get back the top results, each a title, a short summary and a link. Use it for anything current, anything you cannot confirm from what you already know, and anything you would otherwise guess at. Follow up with web_fetch when a result needs reading in full. Say one short line before you call it.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "What to search for, as you would type it."
+     },
+     "max_results": {
+      "type": "integer",
+      "description": "How many results to return. Defaults to 5.",
+      "minimum": 1,
+      "maximum": 20
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   }
+  }
+ }
+]

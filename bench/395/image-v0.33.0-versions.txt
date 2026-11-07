@@ -1,0 +1,31 @@
+vllm 0.33.0 torch 2.14.0+cu130 cuda 13.0 transformers 5.20.2
+flashinfer 0.7.2.post1
+flashinfer_cubin True flashinfer_jit_cache True
+gemma4 model ['/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/gemma4.py', '/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/gemma4_mtp.py', '/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/gemma4_unified.py', '/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/gemma4_mm.py', '/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/gemma4_dspark.py']
+/usr/local/lib/python3.12/dist-packages/vllm/config/__pycache__/speculative.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/config/__pycache__/vllm.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/config/vllm.py
+/usr/local/lib/python3.12/dist-packages/vllm/config/speculative.py
+/usr/local/lib/python3.12/dist-packages/vllm/v1/spec_decode/__pycache__/dflash.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/v1/spec_decode/__pycache__/utils.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/v1/spec_decode/__pycache__/llm_base_proposer.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/v1/spec_decode/llm_base_proposer.py
+/usr/local/lib/python3.12/dist-packages/vllm/v1/spec_decode/dflash.py
+/usr/local/lib/python3.12/dist-packages/vllm/v1/spec_decode/utils.py
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/laguna_dflash.py
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/gemma4_dspark.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/laguna_dflash.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/lilicorr.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/registry.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/utils.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/qwen3_dspark.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/qwen3_dflash.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/qwen3_xpress.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/qwen3_dflash2.cpython-312.pyc
+/usr/local/lib/python3.12/dist-packages/vllm/model_executor/models/__pycache__/config.cpython-312.pyc
+/usr/local/lib/python3.12/dist-pack
+/usr/local/lib/python3.12/dist-packages/vllm/reasoning/__init__.py:55:    "gemma4": (
+/usr/local/lib/python3.12/dist-packages/vllm/reasoning/__init__.py:56:        "gemma4_engine_reasoning_parser",
+/usr/local/lib/python3.12/dist-packages/vllm/tool_parsers/__init__.py:253:    "gemma4": (
+/usr/local/lib/python3.12/dist-packages/vllm/tool_parsers/__init__.py:254:        "gemma4_engine_tool_parser",
+

@@ -1,0 +1,57 @@
+7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+rev 7c4f1bc1a2d6847e0cbc01ac6b823f00251de8dd
+chat_template.jinja
+config.json
+export-manifest.json
+generation_config.json
+hf_quant_config.json
+merges.txt
+model-00001-of-00036.safetensors
+model-00002-of-00036.safetensors
+model-00003-of-00036.safetensors
+model-00004-of-00036.safetensors
+model-00005-of-00036.safetensors
+model-00006-of-00036.safetensors
+model-00007-of-00036.safetensors
+model-00008-of-00036.safetensors
+model-00009-of-00036.safetensors
+model-00010-of-00036.safetensors
+model-00011-of-00036.safetensors
+model-00012-of-00036.safetensors
+model-00013-of-00036.safetensors
+model-00014-of-00036.safetensors
+model-00015-of-00036.safetensors
+model-00016-of-00036.safetensors
+model-00017-of-00036.safetensors
+model-00018-of-00036.safetensors
+model-00019-of-00036.safetensors
+model-00020-of-00036.safetensors
+model-00021-of-00036.safetensors
+model-00022-of-00036.safetensors
+model-00023-of-00036.safetensors
+model-00024-of-00036.safetensors
+model-00025-of-00036.safetensors
+model-00026-of-00036.safetensors
+model-00027-of-00036.safetensors
+model-00028-of-00036.safetensors
+model-00029-of-00036.safetensors
+model-00030-of-00036.safetensors
+model-00031-of-00036.safetensors
+model-00032-of-00036.safetensors
+model-00033-of-00036.safetensors
+model-00034-of-00036.safetensors
+model-00035-of-00036.safetensors
+model-00036-of-00036.safetensors
+model.safetensors.index.json
+preprocessor_config.json
+README.md
+tokenizer_config.json
+tokenizer.json
+video_preprocessor_config.json
+vocab.json
+0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3  tokenizer.json
+b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27  tokenizer_config.json
+c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041  chat_template.jinja
+ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003  vocab.json
+a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d  merges.txt
+tc chat_template in tokenizer_config: True
