@@ -531,6 +531,18 @@ empty, the 180 ms store waits behind it (likely invariant 16); targets still abo
 late on 1 pass in 5 with someone in frame (the pose read off the tick needs its own
 socket); `/health.body.gaze_relay.last_error` keeps a boot-quiet value (8860 ms). Row 3.1
 LIVE. BRIEF 393 FOLLOWS, after 392.
+AND (2026-11-07 17:34Z): HIS REPORT (the console clock is UTC): the robot's want-less remark at 17:26:34Z
+("I've been thinking about that whole 'a week' thing ..."), his reply at 17:27:01Z "Or the
+fact that we ha talked like a minute ago" shown "speaker_1 · overheard", DROPPED and
+unanswered. THE READ (gx10-2, rows verified): the remark opened its window (5100124, 94.3 s)
+with who=null because `social.act`'s target was null, and decision 138's rule ("an opening
+aimed at nobody admits nobody", addressing.py:744-757) refused his reply `addressing:no_who`
+at 5100262, with 78.9 s of the window left and his reply 14.8 s after the drain, inside
+3.2's 30 s rule; decision 127's 10 s is the outcome-scoring window only. 387 and 389 acted
+only after the drop. UNNAMED because the binder runs only on the run path (engine.py:2519)
+and `overheard()` writes no speaker_epoch, so the console shows the raw tag; he was the known
+face in view. So 138 is right and the act was wrong: a remark spoken to the one known
+person in the room was recorded as aimed at nobody. BRIEF 394 FOLLOWS, after 392, ahead of 393.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -933,7 +945,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the overheard-reply read (beside 392) -> 392 (a ritual while its condition holds; the record exists) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 392 (a ritual while its condition holds; the record exists) -> 394 (a spoken remark to him is aimed at him) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -954,17 +966,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. FIRST, HIS REPORT (2026-11-07 17:28Z), a READ-ONLY read by gx10-2 beside 392: "the robot is still
-   overhearing my lines immediately after it talks to me for a social bid": the remark at
-   17:26:34 local, his reply at 17:27:01 shown "speaker_1 · overheard". Read the remark's
-   end and window (385), the flag at his reply, the classifier's call and inputs (the 30 s
-   reply rule of 3.2, decision 127's 10 s), 387/389's part, the binder's state (why
-   speaker_1, not Ryan), and whether the reply was answered. The planning session briefs
-   from it.
-0b. 392 (RUNNING): a ritual is raised only while its condition holds, and the record the
+0. 392 (RUNNING): a ritual is raised only while its condition holds, and the record the
    robot cites exists (last_seen rendered from person.enter; the prelude promises no notes
    that are not there; the nightly notes written or the promise removed).
-1. 393, after 392: the outgoing child stops inside its budget (the one boot line left, since
+1. 394, after 392 and ahead of 393: a spoken remark to him is aimed at him (its window's
+   `who` is the person it spoke to, so his reply within the window is admitted; an
+   overheard line of his still carries his name).
+2. 393, after 394: the outgoing child stops inside its budget (the one boot line left, since
    the order change), the pose read leaves the tick (its own socket), the main thread's 38%
    with the room empty found at its cause, last_error cleared at the quiet's end.
 2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: the first-minute count of 391's
