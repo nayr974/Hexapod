@@ -554,6 +554,19 @@ prelude promises no notes (209 to 140 tokens from 0 files); the nightly note goe
 ~/.local/share/hexapod/memory/<date>.md at the next nightly and reaches the prelude at the
 04:00-local rebuild or a restart. The local offset is -07:00 (tzdata America/Vancouver, both
 boxes), so the earlier read's "PST" readings were an hour off. 394 RUNNING.
+AND (2026-11-07 18:14Z): 394 LANDED 573b58b2 (LIGHT, 12222 passed, 10 new tests) and THE BRAIN runs live
+tree 573b58b2 since the 2026-11-07 18:11:56Z restart (rs 0; WARNING 1 / ERROR 1, both the
+OUTGOING child: the 'stop' budget line, and NEW "gaze relay: stale (449 ms)", a race in the
+restart order where perception stops at +0.0 s and the old relay is stopped only in
+before_drain, so a poll in the gap reports stale; missed at 16:36 and 17:34, hit now; added
+to 393), MUSIC=1, second pass parakeet-tdt; body stays 0.8.17. As built: the window a
+spoken act opens carries the resolved who (item, known_present, look, none;
+`/health.social.windows.who`, `reply_refused_no_who`), `social.act.who` itself stays the
+decision's target; the overheard path runs the whole binder (face, then standing), writing
+speaker_relabel/speaker_bound on a change, label only, never an opener; LOOK names a person
+only from the roster. NOTED, no brief: a window with a who admits any reply without checking
+the speaker is that person (one person in the room today). Rows 2.3 and 3.2 carry 394.
+393 RUNNING.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -956,7 +969,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 394 (a spoken remark to him is aimed at him) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 393 (the stop inside its budget; the pose read off the tick; the shutdown gaze race) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -977,13 +990,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 394 (RUNNING): a spoken remark to him is aimed at him (its window's
-   `who` is the person it spoke to, so his reply within the window is admitted; an
-   overheard line of his still carries his name).
-1. 393, after 394: the outgoing child stops inside its budget (the one boot line left, since
+0. 393 (RUNNING, with the gaze-relay race at shutdown added): the outgoing child stops inside its budget (the one boot line left, since
    the order change), the pose read leaves the tick (its own socket), the main thread's 38%
    with the room empty found at its cause, last_error cleared at the quiet's end.
-2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: the first nightly note at
+2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `/health.social.windows.who` and
+   `reply_refused_no_who` after a social remark to him; an overheard line of his labelled
+   Ryan; the first nightly note at
    ~/.local/share/hexapod/memory/<date>.md and its arrival in the prelude at the 04:00-local
    rebuild; `/health.mind.rituals` raised and refused_condition; the first-minute count of 393's
    restart, expected 0; `echo_refused` and `barge_short_echo`
