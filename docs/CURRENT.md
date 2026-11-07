@@ -501,6 +501,18 @@ ceiling; perception down 3 to 4 s longer per restart, accepted. `tools/hexapod-b
 is gx10-1's live-tree copy (f38ef311); the legacy ~/.local/bin copy untouched.
 `/health.body.gaze_relay.feed.boot` {quiet_s 30, held 64, ended_by frame}. Rows 7.1 and 2.5
 LIVE. BRIEF 391 FOLLOWS.
+AND (2026-11-07 16:35Z): HIS REPORT, the robot at 16:25Z 11-07 (turns 19097, 19099): "My own record says I
+last saw you last Saturday ... My daily notes ... kept for me by the nightly pass." THE READ
+(gx10-2, read-only): NOTHING IN THE CONTEXT NAMED A SATURDAY LAST-SEEN; the model invented
+it (the only Saturday it saw was today's, in the prelude, the history day marker and Now).
+"A week" began at turn 19085, a want-less remark raised from the ritual agenda item
+"welcome back" (directive sha e3350128), written by the 48-HOUR welcome-back ritual while
+the real gap was 7 h and he was seen every day; the claimed ritual was morning-greeting.
+No day notes exist: the memory dir is absent, the prelude had 0 files, yet the prelude says
+nightly notes follow. `mind.people.ryan.last_seen` is 2026-11-05 (stale) and is never
+rendered. The prefix is reconstructed, not stored. So: the nightly pass fires but writes
+no notes; the ritual raised on a false condition; the robot, asked for its record, had
+none and made one up. BRIEF 392 FOLLOWS, after 391.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -903,7 +915,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the last-seen read (a read, beside 391) -> 391 (perception's cadence inside the horizon; 390's proof) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 391 (perception's cadence inside the horizon; 390's proof) -> 392 (a ritual while its condition holds; the record exists) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -924,16 +936,12 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. FIRST, HIS REPORT (2026-11-07 16:26Z), a READ-ONLY read by gx10-2: the robot told him "My own record
-   says I last saw you last Saturday ... My daily notes. The record of who was around, kept
-   for me by the nightly pass" (console 16:25 local). Read the turn's prefix as the model saw
-   it (self-state, identity, any last-seen or people line, the day notes it was given), the
-   nightly faculties' last runs and what they wrote about him this week, his `person.enter`
-   rows per local day for 8 days, and whether any line names a date. Verdict: which line
-   said Saturday, or the model invented it. The planning session briefs from it.
-0b. 391: perception's write cadence stays inside the relay's horizon (the one live line left
-   after 390: "gaze relay: stale (455 ms old against a 400 ms horizon)", feed flaps 3); its
-   restart is 390's proof (the outgoing child on 390 code: lines 1 to 4 gone).
+0. 391 (RUNNING): perception's write cadence stays inside the relay's horizon
+   ("gaze relay: stale (455 ms old against a 400 ms horizon)", feed flaps 3); its restart is
+   390's proof (the outgoing child on 390 code: lines 1 to 4 gone).
+1. 392, after 391: a ritual is raised only while its condition holds, and the record the
+   robot cites exists (last_seen rendered from person.enter; the prelude promises no notes
+   that are not there; the nightly notes written or the promise removed).
 2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: the first-minute count of 391's
    restart, expected 0; `echo_refused` and `barge_short_echo`
    rows; `ruled_superseded` against `ruled_overheard`; `declined_by.booting` and
