@@ -421,7 +421,11 @@ def playback(
 #:     The body socket is not schema-validated inbound at runtime
 #:     (`brain/body/server.py` validates only `_validate_out`), so this too
 #:     costs the label and not the row.
-SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled")
+#: `refused` JOINED IN body 0.8.17 (brief 388): a reply this body HELD behind
+#: another one and then did not speak. One report, every count 0, and
+#: `refused_why` saying which of `audio.REFUSED_WHYS` it was -- so a reply the
+#: brain wrote and the room never heard is a row, never silence.
+SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled", "refused")
 
 
 def speaker_report(
@@ -440,6 +444,7 @@ def speaker_report(
     end_reason: str,
     samples_out: int = 0,
     ts: str | None = None,
+    refused_why: str | None = None,
 ) -> Frame:
     """Contract 3.11. ONE record per reply, at the end of its audio.
 
@@ -520,7 +525,12 @@ def speaker_report(
         raise ValueError(
             f"end_reason must be one of {SPEAKER_END_REASONS}: {end_reason!r}"
         )
+    extra: dict = {}
+    if refused_why is not None:
+        #: Brief 388. ABSENT, not null, on every report that is not a refusal.
+        extra["refused_why"] = str(refused_why)
     return {
+        **extra,
         "type": "speaker_report",
         "ts": ts or iso_ms(),
         "run_id": run_id,

@@ -109,6 +109,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from ..gateway_voice.floor import SPEECH_COUNTS
 from ..gateway_voice.playback import device_ms
 from ..row_keys import (
     BODY_DOA_EVENT,
@@ -805,7 +806,13 @@ class BodyTelemetry:
         #: window's base, and its answer is the only record that it did. A
         #: row written first and a re-stamp taken after would separate the
         #: act from the evidence by a store write that is allowed to fail.
-        window_base = self._window_base(data.get("run_id"))
+        refused = data.get("end_reason") == "refused"
+        if refused:
+            # BRIEF 388: a reply the body held and never spoke. Counted on
+            # `/health.voice.barges.never_spoken`, and it moves NO reply
+            # window: nothing was heard, so there is no window to measure.
+            SPEECH_COUNTS.note_refused(data.get("run_id"), data.get("refused_why"))
+        window_base = None if refused else self._window_base(data.get("run_id"))
         self._append({
             EVENT: BODY_SPEAKER_EVENT,
             "session_id": session_id,
@@ -822,6 +829,9 @@ class BodyTelemetry:
             "behind_ms": data.get("behind_ms"),
             "device_rate": data.get("device_rate"),
             "end_reason": data.get("end_reason"),
+            #: BRIEF 388: `replaced`, `aborted`, `barge`, `session_reset` or
+            #: `brain_reconnected` on a `refused` row; None on every other.
+            "refused_why": data.get("refused_why"),
             # TASK 135 PART B. **THE WHITELIST IS THE FAULT THIS CLOSES.**
             # This row was read through fifteen names on 2026-10-02 and
             # `samples_out` -- the one field on the frame that measures

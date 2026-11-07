@@ -60,6 +60,15 @@ schema, its conformance test in both directions, and this line.
   stale, a non-boolean, a reconnect or a `hello` all read UNKNOWN, which
   lights `curious` as before. An older body ignores the field (2.2).
 
+* **2026-11-07 — `speaker_report` gains `refused`.** Brief 388, body 0.8.17.
+  A reply whose first `assistant_delta` arrives while another reply is still
+  speaking is HELD by the body and asked for (one driven `tts`) when the first
+  ends or is cancelled; one that is superseded, barged, aborted, reset or
+  orphaned by a reconnect while held is reported once as `end_reason:
+  refused` with every count 0 and `refused_why` (`replaced`, `aborted`,
+  `barge`, `session_reset`, `brain_reconnected`). Additive: an older brain
+  parses the row with a null label, and an older body never sends it.
+
 * **2026-09-24 — `speaker_report` gains `cancelled` and the underrun split.**
   Task 83 Part B, body 0.8.4. Two additive changes in one commit with their
   tests and both sides of the wire.
@@ -867,7 +876,7 @@ lifetime counters already have.
 | `cleared_samples`, `clears` | what a buffer clear threw away and how often it fired. **This is the drop that can take speech**: a barge-in, or a write failed by a generation bump. The size and the count are both here because the count alone cannot tell a barge at the first word from one at the last |
 | `behind_ms` | wall milliseconds between the gateway finishing **sending** (`audio.end`) and the device finishing **playing**: the backlog the speaker still had when the stream stopped. Both instants are the body's own monotonic clock, so the brain/robot skew (~3 s) and the Pi's BST against the brain's UTC do not enter it. Quantised by the body's 0.1 s position poll |
 | `device_rate` | the rate every sample count here is in — the **speaker's** (16000), never the gateway's `sample_rate` of 24000 |
-| `end_reason` | `drained` (the speaker really emptied; `behind_ms` is a measurement), `deadline` (the drain deadline fired on a device that stopped consuming; `behind_ms` is a **lower bound**), or `cancelled` (body 0.8.4: a barge or a cancel cut the reply off, so `cleared_samples` is the audio thrown away and `behind_ms` is **not a drain measurement**) |
+| `end_reason` | `drained` (the speaker really emptied; `behind_ms` is a measurement), `deadline` (the drain deadline fired on a device that stopped consuming; `behind_ms` is a **lower bound**), `cancelled` (body 0.8.4: a barge or a cancel cut the reply off, so `cleared_samples` is the audio thrown away and `behind_ms` is **not a drain measurement**), or `refused` (body 0.8.17: a reply the body held behind another and never spoke; every count is 0 and `refused_why` names why) |
 | `underruns_speech` / `underruns_filler` | body 0.8.4. `underruns` split by what the device was playing. The total alone cannot answer "did the speaker starve on THIS reply", because an ambient-filler stop inside the reply's window counts in it -- measured at about one every three minutes while idle (task 83). The two decompose `underruns`, which is still carried whole. |
 
 **Additive, and the rollback depends on it.** body 0.8.2 is the way back and

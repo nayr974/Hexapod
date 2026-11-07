@@ -276,7 +276,9 @@ SPEAKER_REPORT_FIELDS = dict(
 #: label. It sat in a `BODY_ONLY_END_REASONS` tuple for exactly one build,
 #: with the assertions below written to FAIL the moment the brain half landed
 #: rather than to pass quietly; that is what sent this edit here.
-SCHEMA_END_REASONS = ("drained", "deadline", "cancelled")
+#: `refused` joined on 2026-11-07 (brief 388, body 0.8.17), body, brain and
+#: schema in one commit, as `cancelled` did.
+SCHEMA_END_REASONS = ("drained", "deadline", "cancelled", "refused")
 
 
 def test_producer_speaker_report() -> None:

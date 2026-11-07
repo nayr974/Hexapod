@@ -247,6 +247,11 @@ class RunObserver:
         #: another driven `tts` request, and is attached afresh; nothing here
         #: keeps a sink across two runs.
         self._bound: list[SpeechSink] = []
+        #: BRIEF 388: was ANY sink ever handed text of the current run?
+        #: `_bound` cannot answer that at the next `_begin`, because every
+        #: cancel path detaches its socket from it. Set by `_bind`, cleared at
+        #: `_begin`.
+        self._run_bound = False
 
     # ------------------------------------------------------------ lifecycle
 
@@ -333,6 +338,7 @@ class RunObserver:
 
     def _bind(self, sink: SpeechSink) -> None:
         """Record that this sink has been given text of the current run."""
+        self._run_bound = True
         if not any(s is sink for s in self._bound):
             self._bound.append(sink)
 
@@ -648,6 +654,21 @@ class RunObserver:
             return False
 
     def _begin(self, run_id: str) -> None:
+        if (self.run_id is not None and not self._run_bound
+                and self.done == "final" and self.text.strip()):
+            # BRIEF 388: THE REPLY NEVER SPOKEN, SEEN FROM HERE. A run with
+            # words reached `final` and the session has moved on with no
+            # socket ever handed its text -- the body did not ask for it
+            # (`body/shell/audio.py:_on_assistant_delta` before 0.8.17 kept it
+            # as text whenever another reply was still speaking). Counted
+            # here because this is the one object that sees every run of the
+            # session; `/health.voice.barges.never_spoken.never_attached`.
+            floor.SPEECH_COUNTS.note_never_attached(
+                self.run_id, self.session_id, len(self.text))
+            log.warning(
+                "voice: run %s on %s reached final with %d chars and no socket "
+                "ever spoke it", self.run_id, self.session_id, len(self.text))
+        self._run_bound = False
         if self.run_id is not None and self._bound:
             # The sockets that were speaking the run that just ended do not
             # speak this one: reply *n*'s socket is still draining its audio

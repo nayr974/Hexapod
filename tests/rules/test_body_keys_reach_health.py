@@ -314,7 +314,9 @@ def _frames() -> dict[str, dict[str, Any]]:
             run_id="r-1", buffered_max=8192, buffered_end=0, underruns=1,
             underruns_speech=1, underruns_filler=0, filler_dropped_samples=320,
             cleared_samples=0, clears=0, behind_ms=12.5, device_rate=16000,
-            end_reason="drained", samples_out=48000,
+            # BRIEF 388: a `refused` report, so `refused_why` -- which the
+            # builder emits on that member only in practice -- is exercised.
+            end_reason="refused", samples_out=48000, refused_why="replaced",
         ),
         "status": bf.status(
             app_version="0.8.8", uptime_s=412.6, brain_reachable=True,

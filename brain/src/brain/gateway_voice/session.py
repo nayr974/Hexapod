@@ -57,6 +57,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
 import secrets
 import time
@@ -97,8 +98,15 @@ from .config import VoiceConfig
 from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
 from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
-from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
-from .gates import BargeInput, decide_barge
+from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING, SPEECH_COUNTS
+from .gates import (
+    REASON_NOT_AUDIBLE,
+    TRIGGER_COMMIT,
+    TRIGGER_ONSET,
+    TRIGGER_PARTIAL,
+    BargeInput,
+    decide_barge,
+)
 from .ingest import INGEST, build_mic_ingest_row
 from .marks import FIRST_HEARD, build_diarization_row, build_turn_marks_row
 from .marks import _iso as marks_iso
@@ -140,6 +148,13 @@ from .turn_end import VAD_THRESHOLD, EouVote, HallucinationFilter, TurnEndpointe
 from .vad import VadVote
 
 log = logging.getLogger(__name__)
+
+#: BRIEF 388: the marks a turn of HIS writes before its final -- the VAD's end
+#: of speech, his first partial, the commit, the engine's final and the
+#: endpointer's. `_finish_turn` leaves these for his own row when a barge from
+#: his words ends a reply on this socket (`VoiceSession._keeping_his_turn`).
+_HIS_TURN_MARKS = frozenset(("speech_end", "first_partial", "commit",
+                             "stt_final", "final"))
 
 __all__ = ["VoiceSession", "has_speech"]
 
@@ -535,6 +550,26 @@ class VoiceSession:
         #: holds on every 20 ms frame writes one line rather than fifty a
         #: second. Cleared when the arm clears.
         self._barge_logged = ""
+        #: BRIEF 388: has a barge -- by onset or by his words -- already fired
+        #: for the turn now being heard? One turn, one barge, "whichever is
+        #: first". Cleared at that turn's final, so the NEXT turn starts able
+        #: to barge even when no onset of its own ever arms (case (c)).
+        self._turn_barged = False
+        #: BRIEF 388: the word legs' suppression line, logged once per reason
+        #: per turn for `_barge_logged`'s reason.
+        self._words_logged = ""
+        #: BRIEF 388: the commit leg's task, which `_emit_final` waits on
+        #: before it writes his turn's own fields (see `_emit_final`).
+        self._word_barge_task: asyncio.Task[Any] | None = None
+        #: BRIEF 388: True while a barge from his words is ending a reply on
+        #: THIS socket. Such a barge lands after his turn's marks exist (his
+        #: partial, his commit), and on body protocol v2 this one socket is
+        #: his microphone AND the reply's speaker, so the reply's
+        #: `_finish_turn` would take his `speech_end`/`commit` marks, his word
+        #: tags and his cut row with it -- and his own turn's row, written at
+        #: his final, would lose the eos legs invariant 11 reads. While this is
+        #: set `_finish_turn` leaves his half where it is (`_HIS_TURN_MARKS`).
+        self._keeping_his_turn = False
         #: The last verdict `gates.decide_barge` returned on this socket, for
         #: the gate row and for a test. Public, because that is what it is for.
         self.barge_verdict: Any = None
@@ -1677,6 +1712,12 @@ class VoiceSession:
             # the speech-run gate, which is rules 4's own rule.
             if self._barge_armed_audio_s is not None:
                 await self._maybe_barge()
+            # BRIEF 388, THE PARTIAL LEG: his words, on a turn no onset has
+            # barged for -- never armed (case a), armed against a silent robot
+            # and spent (case b), or spent on the turn before (case c).
+            if not self._turn_barged:
+                await self._maybe_barge_on_words(
+                    TRIGGER_PARTIAL, event.text or "", final=False)
         elif event.kind == "final":
             self._note_engine_final(event)
 
@@ -3109,6 +3150,80 @@ class VoiceSession:
     def _disarm_barge(self) -> None:
         self._barge_armed_audio_s = None
 
+    def speaking_a_run(self) -> bool:
+        """BRIEF 388: has this socket been handed text of a run? Never raises.
+
+        The floor's holder may be a driven socket that attached BEFORE any run
+        -- waiting for the reply to the very turn now being committed -- and a
+        holder like that is not a reply his words could be talking over.
+        """
+        return self._turn_run_id is not None
+
+    def _floor_held_by_a_reply(self) -> bool:
+        """BRIEF 388: "the floor has a holder", read as a REPLY holding it.
+
+        A holder that cannot be asked (a double, another implementation of
+        `floor.Speaker`) counts as holding: the floor's own rule is that a
+        holder is believed until its probe says otherwise.
+        """
+        holder = FLOOR.holder(self.session_id)
+        if holder is None:
+            return False
+        probe = getattr(holder, "speaking_a_run", None)
+        if not callable(probe):
+            return True
+        try:
+            return bool(probe())
+        except Exception:  # noqa: BLE001 - an unreadable holder is believed
+            return True
+
+    async def _maybe_barge_on_words(self, trigger: str, text: str, *,
+                                    final: bool) -> None:
+        """BRIEF 388: **his words barge a reply his onset never did.**
+
+        Asked at every partial of a turn that has not barged yet, and once at
+        that turn's final (the commit's answer) -- whichever fires first. The
+        same table, the same `_barge_in`, the same `floor.barge`, the same row;
+        `gates.TRIGGERS` says which gates each leg answers to and why, and the
+        row carries the leg as `barge_trigger`.
+
+        The commit leg is not marked on `_turn_barged`: it is asked at the
+        final, which is the turn's end, and the flag it would set belongs to
+        the NEXT turn.
+        """
+        if not self.config.barge_in or self.closed or not has_speech(text):
+            return
+        inp = dataclasses.replace(
+            self._barge_input(), trigger=trigger, heard_text=text,
+            heard_is_final=final,
+            floor_held=self._floor_held_by_a_reply(),
+        )
+        verdict = decide_barge(inp)
+        self.barge_verdict = verdict
+        if not verdict.fire:
+            if verdict.reason != self._words_logged:
+                self._words_logged = verdict.reason
+                # A silent robot with an empty floor is EVERY ordinary turn of
+                # his, so that one reason is DEBUG; every other hold is a
+                # reply his words did not cut, and is said.
+                level = (logging.DEBUG if verdict.reason == REASON_NOT_AUDIBLE
+                         else logging.INFO)
+                log.log(level, "voice: barge on his %s held by %s (audible via %s)",
+                        trigger, verdict.reason, verdict.audible.source)
+            return
+        self._barge_decided_at = time.monotonic()
+        self._barge_decided_ts = utcnow()
+        log.info("voice: barge-in fired on his %s (audible via %s, floor %s)",
+                 trigger, verdict.audible.source,
+                 "held" if inp.floor_held else "free")
+        self._last_barge_at = self._barge_decided_at
+        if trigger != TRIGGER_COMMIT:
+            self._turn_barged = True
+        self._disarm_barge()
+        self._barge_logged = ""
+        self._words_logged = ""
+        await self._barge_in(trigger)
+
     async def _maybe_barge(self) -> None:
         """Ask the table, and say what it said. Called while the arm is set.
 
@@ -3141,11 +3256,12 @@ class VoiceSession:
         self._barge_decided_ts = utcnow()
         log.info("voice: barge-in fired (audible via %s)", verdict.audible.source)
         self._last_barge_at = self._barge_decided_at
+        self._turn_barged = True  # BRIEF 388: the word legs stand down
         self._disarm_barge()
         self._barge_logged = ""
         await self._barge_in()
 
-    async def _barge_in(self) -> None:
+    async def _barge_in(self, trigger: str = TRIGGER_ONSET) -> None:
         """Contract 5.7 / rules 4: Silero onset during playback, gated.
 
         **A BARGE CLEARS THE QUEUE**, as results 30 Part C ruled ("a new reply
@@ -3167,7 +3283,20 @@ class VoiceSession:
         """
         from .floor import barge as clear_floor
 
-        log.info("voice: barge-in on speech onset during playback")
+        log.info("voice: barge-in on his %s during playback", trigger)
+        SPEECH_COUNTS.note_barge(trigger)
+        # BRIEF 388: a barge from his words keeps his turn's half of the
+        # socket's state (`_keeping_his_turn`); the onset barge is unchanged.
+        keep = trigger != TRIGGER_ONSET
+        if keep:
+            self._keeping_his_turn = True
+        try:
+            await self._barge_in_inner(clear_floor)
+        finally:
+            if keep:
+                self._keeping_his_turn = False
+
+    async def _barge_in_inner(self, clear_floor: Any) -> None:
         await self.send(protocol.barge_in())
         # TASK 93 PART C: **THE CANCEL FRAME IS ON THE SOCKET.** After the
         # await, so it is the handover and not the intention. Everything below
@@ -3360,6 +3489,21 @@ class VoiceSession:
     def _on_final(self, text: str, reason: str, rejected: bool) -> None:
         """The endpointer's single `emit_final`, once per turn."""
         self.marks["final"] = time.monotonic()
+        # BRIEF 388, THE COMMIT LEG: the commit's own answer, ~41 ms after the
+        # commit request (invariant 11), and the first moment the turn's words
+        # are known when no partial carried enough of them -- "Excuse me." is
+        # two words, which rules 4 makes wait for the final. Not on a rejected
+        # final: that is no turn of his. Spawned BEFORE `_emit_final`, so the
+        # `barge_in` frame is ahead of this turn's `final` on the socket and
+        # the body has cancelled the first reply before it submits the turn
+        # whose reply must be spoken.
+        if not rejected and not self._turn_barged and has_speech(text):
+            self._word_barge_task = self._spawn(
+                self._maybe_barge_on_words(TRIGGER_COMMIT, text, final=True),
+                "voice:barge-words")
+        # The next turn starts able to barge, onset or none (case (c)).
+        self._turn_barged = False
+        self._words_logged = ""
         self._spawn(self._emit_final(text, reason, rejected), "voice:final")
 
     async def _emit_final(self, text: str, reason: str, rejected: bool) -> None:
@@ -3371,6 +3515,18 @@ class VoiceSession:
         # branch: `transcribe` returns `text` unchanged on a timeout, an
         # error, an empty transcript or no audio.
         text = await self._maybe_second_pass(text)
+        # BRIEF 388: the commit leg's barge ends the FIRST reply's row before
+        # this turn writes its own fields -- `_turn_text` is the reply's
+        # transcript until the line below, and a barge that finished after it
+        # would write this turn's words under the barged reply. AFTER the
+        # second pass, so the two overlap rather than add; on a turn that did
+        # not barge there is nothing to wait for and this costs nothing. On a
+        # barged turn it costs the barge's own local work (one frame, the
+        # floor, the cancel), which `barge_decide_to_sent_ms` measures.
+        task, self._word_barge_task = self._word_barge_task, None
+        if task is not None and not task.done():
+            with contextlib.suppress(Exception):
+                await asyncio.shield(task)
         self._turn_text = text
         # Task 34 D.2. The turn's word tags, reduced once, here, and consumed:
         # the next turn starts with none. `fields` is the contract's four,
@@ -4308,7 +4464,17 @@ class VoiceSession:
         # and `_heard_block` returns None for a run it cannot name. Absent,
         # never wrong.
         heard = self._heard_block(self._turn_run_id)
-        marks, self.marks = self.marks, {}
+        # BRIEF 388: a barge from HIS WORDS ends the reply while his own turn
+        # is open on this socket, so his half of `marks` stays for his row
+        # (`_keeping_his_turn`'s note). Every other caller takes all of it.
+        keeping = self._keeping_his_turn
+        if keeping:
+            marks = {k: v for k, v in self.marks.items()
+                     if k not in _HIS_TURN_MARKS}
+            self.marks = {k: v for k, v in self.marks.items()
+                          if k in _HIS_TURN_MARKS}
+        else:
+            marks, self.marks = self.marks, {}
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
         self._clause_index = -1
         # TASK 44: the anchor axis and its ledger are per REPLY, taken here
@@ -4361,8 +4527,11 @@ class VoiceSession:
         # Task 34 D.2: taken with everything else, so the split is recorded on
         # the turn it belongs to and the next turn starts with none.
         speakers, self._turn_speakers = self._turn_speakers, None
-        self._turn_words = ()
-        self._turn_epoch = None
+        if not keeping:
+            # His word tags belong to his turn's final (task 34 D.2); a word
+            # barge leaves them for it.
+            self._turn_words = ()
+            self._turn_epoch = None
         self._run_done = False
         if self.ledger is None or (not marks and trace is None and null_run is None):
             return
@@ -4391,6 +4560,10 @@ class VoiceSession:
                     speech_end_key=(
                         marks.get("speech_end")
                         if "speech_end" in marks
+                        # BRIEF 388: under a word barge the session's newest
+                        # speech_end is HIS NEW turn's, not the one the
+                        # barged reply answered; absent beats wrong.
+                        else None if keeping
                         else SPEECH_ENDS.peek(self.session_id)
                     ),
                     speaker=_speaker_block(speakers),
@@ -4399,7 +4572,7 @@ class VoiceSession:
                     #: above it claimed the property it did not implement --
                     #: which is how a wake turn came to publish a voice turn's
                     #: second-pass numbers.
-                    stt_source=self._take_stt_source(),
+                    stt_source=None if keeping else self._take_stt_source(),
                     #: TASK 44: what the LISTENER got. `None` on every socket
                     #: and every reply the body reported no position for, which
                     #: is the deployed app and every test double -- absent, not
@@ -4455,7 +4628,7 @@ class VoiceSession:
                 )
             except Exception:  # noqa: BLE001 - the ledger never breaks a turn
                 log.exception("voice: writing the tts_trace row failed")
-        if marks and (self.cut.ready or self.cut.pending):
+        if marks and not keeping and (self.cut.ready or self.cut.pending):
             # TASK 47's SIBLING ROW. Written after the marks row so the
             # `turn_marks_id` on it is this turn's and not the previous
             # turn's -- `why.build_null_run_row` below joins the same way and

@@ -377,6 +377,25 @@ END_IDLE_GRACE_S = 10.0
 #: and only in the case the reconnect hook did not already cover.
 UNSTARTED_RUN_DEADLINE_S = 15.0
 
+#: BRIEF 388, body 0.8.17: why a HELD reply was not spoken. A reply whose first
+#: `assistant_delta` arrives while another is still speaking is held (one slot)
+#: and asked for when the first ends or is cancelled; these are the ways a held
+#: reply ends without that, each written to the brain as a `speaker_report`
+#: with `end_reason: refused`, so a reply the brain wrote and the room never
+#: heard is a row and not silence:
+#:
+#:   replaced           a newer reply arrived while this one was held; of two
+#:                      replies nobody has heard, the newer one answers what he
+#:                      just said (the floor's own rule, `floor.QUEUE_MAX`).
+#:   aborted            its run reached `aborted` or `error` while held.
+#:   barge              a barge clears the queue (results 30 Part C, Ryan
+#:                      2026-09-11 16:10Z), held replies included.
+#:   session_reset      the conversation was reset under it.
+#:   brain_reconnected  the brain that wrote it is gone.
+REFUSED_WHYS: tuple[str, ...] = (
+    "replaced", "aborted", "barge", "session_reset", "brain_reconnected",
+)
+
 #: 19.4, carried WITH THE RELATION, not the number: audio `SCHED_RR 50` against
 #: the motion tick's 40, "so the PortAudio callback wins when both want a
 #: core, which fixes the ~300 ms callback gaps ... that lost speech samples at
@@ -2567,6 +2586,19 @@ class AudioService:
         self._run_lock = threading.Lock()
         self._run: SpeechRun | None = None
         self._epoch = 0
+        #: BRIEF 388, body 0.8.17: the one reply HELD behind the one speaking,
+        #: under `_run_lock` with `_run` because the two are read and written
+        #: by two threads (the brain link's `assistant_delta`, the voice
+        #: link's `audio.end`) and a hold set between the other's check and
+        #: its attach would sit until the next reply ended.
+        self._held = False
+        self._held_run_id: str | None = None
+        #: Held replies later asked for, and held replies refused (by
+        #: `REFUSED_WHYS`). Zero is a real reading; `/status`
+        #: `audio_detail.second_run`.
+        self.second_run_attached_late = 0
+        self.second_run_refused = 0
+        self.second_run_refused_by_why: dict[str, int] = {}
         self._sfx_stop: dict[str, threading.Event] = {}
         self._listening = False
         self.sfx_played = 0
@@ -2968,6 +3000,8 @@ class AudioService:
         """The gateway decided. Rules section 9, carried: a barge clears the
         queue, and results 30 Part C ruled that."""
         self.voice.stats.barge_ins += 1
+        # BRIEF 388: the queue a barge clears includes the reply held here.
+        self._refuse_held("barge")
         run = self._current_run()
         if run is not None:
             self._cancel_run(run, reason="barge_in")
@@ -3231,11 +3265,15 @@ class AudioService:
         `end` -- up to three seconds of it, which is the speaker's high-water
         mark -- and Part E's echo check reads that number.
         """
-        run = self._current_run()
-        if run is None or run.ended:
-            return
-        run.ended = True
-        run.ended_at = self.clock.mono()
+        with self._run_lock:
+            run = self._run
+            if run is None or run.ended:
+                return
+            run.ended = True
+            run.ended_at = self.clock.mono()
+        # BRIEF 388: the gateway has finished this reply (its terminal goes
+        # out before `audio.end`), so a held reply's driven request is taken.
+        self._attach_held()
 
     def _on_audio_cancelled(self) -> None:
         run = self._current_run()
@@ -3267,6 +3305,9 @@ class AudioService:
         `playback` `cancelled` frame `_cancel_run` emits is the honest report
         and it goes to whoever is listening now.
         """
+        # BRIEF 388: a reply held for the old brain will never be asked for by
+        # anyone who knows it; recorded and let go before anything else.
+        self._refuse_held("brain_reconnected")
         run = self._current_run()
         if run is None:
             return False
@@ -3357,6 +3398,11 @@ class AudioService:
             # coordinator is the gateway, so this body never raises them.
             self._send_frame(frames.chat_abort(run.run_id, reason))
             self.abort_sent.append(reason)
+        # BRIEF 388: the `tts_cancel` above is on the socket ahead of any
+        # request this sends, so the gateway has ended the cancelled reply
+        # when it reads the ask for the held one. A barge refused the held
+        # reply before it got here, so this asks for nothing then.
+        self._attach_held()
 
     # -- the filler flush (task 40 piece 1) ---------------------------------
 
@@ -3805,6 +3851,7 @@ class AudioService:
         elif kind == "assistant_delta":
             self._on_assistant_delta(frame)
         elif kind == "session_reset":
+            self._refuse_held("session_reset")
             run = self._current_run()
             if run is not None and not run.ended:
                 self._cancel_run(run, reason=None, abort=False)
@@ -3819,25 +3866,110 @@ class AudioService:
         on the first PCM.
         """
         run_id = str(frame.get("run_id") or "")
-        current = self._current_run()
-        if current is not None and current.run_id == run_id and not current.ended:
-            return
-        if current is not None and not current.ended and not current.cancelled:
-            # Rules section 9, "one voice at a time": a second reply does not
-            # overlap the first. The deployed app blocks the new session's
-            # drain loop on the predecessor's done event; here the gateway
-            # serialises replies per session, so the body's job is only to not
-            # attach twice. Recorded as a DIFFERENCE, not as a carried rule.
+        replaced: str | None = None
+        with self._run_lock:
+            current = self._run
+            if current is not None and current.run_id == run_id and not current.ended:
+                return
+            if current is not None and not current.ended and not current.cancelled:
+                # Rules section 9, "one voice at a time": a second reply does
+                # not overlap the first. **AND IT IS NOT DROPPED (brief 388,
+                # body 0.8.17).** Until 0.8.17 this returned here on the
+                # comment "the gateway serialises replies per session, so the
+                # body's job is only to not attach twice" -- which was false:
+                # one duplex socket carries one driven request per reply and
+                # the gateway IGNORES a second while the first is in progress
+                # (`gateway_voice/session.py:attach_driven`, contract 10.1 as
+                # amended), so asking now would be dropped there, and this
+                # body never asked again. The second reply existed as text and
+                # was never spoken ("Sorry. I'll stop.", rf6e237b73e02,
+                # 2026-11-07 02:51Z). It is HELD instead and asked for at the
+                # first moment the gateway will take it: `audio.end` (the
+                # gateway's terminal goes before it) or this body's own cancel
+                # (whose `tts_cancel` goes before the request on the same FIFO
+                # socket). See `_attach_held`.
+                if self._held and self._held_run_id == (run_id or None):
+                    return
+                if self._held:
+                    replaced = self._held_run_id or ""
+                self._held = True
+                self._held_run_id = run_id or None
+            else:
+                if self._held:
+                    # Asked for now, or overtaken by the reply asked for now
+                    # (only reachable while stopping, when `_attach_held`
+                    # declines to ask).
+                    if self._held_run_id != (run_id or None):
+                        replaced = self._held_run_id or ""
+                    self._held = False
+                    self._held_run_id = None
+                current = None
+        if replaced is not None:
+            self._report_refused(replaced or None, "replaced")
+        if current is not None:
             return
         self.begin_speech(run_id or None)
 
+    def _attach_held(self) -> None:
+        """BRIEF 388: the reply ahead has ended or been cancelled; ask for the
+        held one. Called only where the gateway is known to be done with the
+        reply ahead -- after `audio.end`, and at the end of `_cancel_run`
+        (whose `tts_cancel` the gateway reads first). Never while stopping."""
+        if self._stopping.is_set():
+            return
+        with self._run_lock:
+            if not self._held:
+                return
+            current = self._run
+            if current is not None and not current.ended and not current.cancelled:
+                return
+            run_id = self._held_run_id
+            self._held = False
+            self._held_run_id = None
+        self.second_run_attached_late += 1
+        log.info("the reply ahead is over; asking for the held reply %s", run_id)
+        self.begin_speech(run_id)
+
+    def _refuse_held(self, why: str) -> None:
+        """BRIEF 388: the held reply will not be spoken. One row, never silence."""
+        with self._run_lock:
+            if not self._held:
+                return
+            run_id = self._held_run_id
+            self._held = False
+            self._held_run_id = None
+        self._report_refused(run_id, why)
+
+    def _report_refused(self, run_id: str | None, why: str) -> None:
+        self.second_run_refused += 1
+        self.second_run_refused_by_why[why] = (
+            self.second_run_refused_by_why.get(why, 0) + 1)
+        log.info("held reply %s refused (%s)", run_id, why)
+        self._send_frame(
+            frames.speaker_report(
+                run_id=run_id, buffered_max=0, buffered_end=0, underruns=0,
+                underruns_speech=0, underruns_filler=0,
+                filler_dropped_samples=0, cleared_samples=0, clears=0,
+                behind_ms=0.0, device_rate=self.cfg.speaker_rate,
+                end_reason="refused", samples_out=0, refused_why=why,
+            )
+        )
+
     def _on_run_state(self, frame: dict) -> None:
+        state = str(frame.get("state") or "")
+        if state in ("aborted", "error"):
+            # BRIEF 388: a held reply whose run ended badly is not asked for.
+            with self._run_lock:
+                held = self._held and str(self._held_run_id or "") == str(
+                    frame.get("run_id") or "")
+            if held:
+                self._refuse_held("aborted")
+                return
         run = self._current_run()
         if run is None:
             return
         if str(frame.get("run_id") or "") != str(run.run_id or ""):
             return
-        state = str(frame.get("state") or "")
         if state in ("aborted", "error") and not run.ended:
             self._cancel_run(run, reason=None, abort=False)
 
@@ -4299,6 +4431,14 @@ class AudioService:
             #: released, and by which of the two paths.
             "orphans_cleared": self.orphans_cleared,
             "last_orphan": self.last_orphan,
+            #: BRIEF 388, body 0.8.17: the reply held behind the one speaking,
+            #: how many were asked for late, and how many were refused and why.
+            "second_run": {
+                "pending": self._held_run_id if self._held else None,
+                "attached_late": self.second_run_attached_late,
+                "refused": self.second_run_refused,
+                "refused_by_why": dict(self.second_run_refused_by_why),
+            },
             "unstarted_run_deadline_s": UNSTARTED_RUN_DEADLINE_S,
             "sfx": {
                 "banks": list(self.banks.names()),

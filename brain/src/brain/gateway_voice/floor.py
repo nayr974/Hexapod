@@ -326,6 +326,89 @@ class SpeechFloor:
 FLOOR = SpeechFloor()
 
 
+#: BRIEF 388. What decided a gateway barge, closed: `onset` is the Silero arm
+#: (task 39 Part E, unchanged), `partial` and `commit` are his words on a turn
+#: that never armed one. The same words ride the `speech_dropped` row as
+#: `barge_trigger` (`gates.BargeVerdict.as_row`).
+BARGE_TRIGGER_ONSET = "onset"
+BARGE_TRIGGER_PARTIAL = "partial"
+BARGE_TRIGGER_COMMIT = "commit"
+BARGE_TRIGGERS: tuple[str, ...] = (
+    BARGE_TRIGGER_ONSET, BARGE_TRIGGER_PARTIAL, BARGE_TRIGGER_COMMIT,
+)
+
+
+class SpeechCounts:
+    """BRIEF 388: `/health.voice.barges`. Barges by trigger, replies never spoken.
+
+    Two witnesses of "never spoken", kept apart because they are different
+    instruments and one reply can reach both:
+
+      `body_refused`    the body said so: a `speaker_report` with
+                        `end_reason: refused` (body 0.8.17), by `refused_why`.
+      `never_attached`  the brain saw it: a run with words reached `final` and
+                        the session's next run began with no socket ever
+                        handed its text (`driven.RunObserver._begin`). This is
+                        the one that reads the fault on a body older than
+                        0.8.17, which refuses nothing and asks for nothing.
+
+    Process lifetime, like every other counter on `/health.voice`; never
+    raises; locked for `SpeechFloor`'s reason.
+    """
+
+    __slots__ = ("_barges", "_last", "_lock", "_never_attached", "_refused")
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._barges: dict[str, int] = dict.fromkeys(BARGE_TRIGGERS, 0)
+        self._refused: dict[str, int] = {}
+        self._never_attached = 0
+        self._last: dict | None = None
+
+    def note_barge(self, trigger: str) -> None:
+        with self._lock:
+            key = trigger if trigger in self._barges else BARGE_TRIGGER_ONSET
+            self._barges[key] += 1
+
+    def note_refused(self, run_id: str | None, why: str | None) -> None:
+        key = str(why or "unknown")
+        with self._lock:
+            self._refused[key] = self._refused.get(key, 0) + 1
+            self._last = {"run_id": run_id, "session_id": None, "chars": None,
+                          "why": f"body_refused:{key}"}
+
+    def note_never_attached(self, run_id: str | None, session_id: str | None,
+                            chars: int) -> None:
+        with self._lock:
+            self._never_attached += 1
+            self._last = {"run_id": run_id, "session_id": session_id,
+                          "chars": int(chars), "why": "never_attached"}
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            return {
+                "barges": dict(self._barges),
+                "never_spoken": {
+                    "body_refused": sum(self._refused.values()),
+                    "body_refused_by_why": dict(self._refused),
+                    "never_attached": self._never_attached,
+                    "last": None if self._last is None else dict(self._last),
+                },
+            }
+
+    def clear(self) -> None:
+        """Tests, and nothing else."""
+        with self._lock:
+            self._barges = dict.fromkeys(BARGE_TRIGGERS, 0)
+            self._refused = {}
+            self._never_attached = 0
+            self._last = None
+
+
+#: The process's one set of counts.
+SPEECH_COUNTS = SpeechCounts()
+
+
 async def barge(session_id: str, *, run_id: str | None = None,
                 floor: SpeechFloor | None = None, gate: dict | None = None) -> Barge:
     """Clear the floor and end everything that was on it. The one barge path.
@@ -371,6 +454,10 @@ async def barge(session_id: str, *, run_id: str | None = None,
 
 
 __all__ = [
+    "BARGE_TRIGGERS",
+    "BARGE_TRIGGER_COMMIT",
+    "BARGE_TRIGGER_ONSET",
+    "BARGE_TRIGGER_PARTIAL",
     "DROP_BARGE",
     "DROP_QUEUE_REPLACED",
     "DROP_RUN_TERMINAL",
@@ -380,9 +467,11 @@ __all__ = [
     "QUEUE_MAX",
     "ROLE_QUEUED",
     "ROLE_SPEAKING",
+    "SPEECH_COUNTS",
     "Admission",
     "Barge",
     "Speaker",
+    "SpeechCounts",
     "SpeechFloor",
     "barge",
 ]

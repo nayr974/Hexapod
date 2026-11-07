@@ -107,6 +107,7 @@ from .gateway_voice import VoiceConfig
 from .gateway_voice import protocol as voice_protocol
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
 from .gateway_voice.driven import on_speech_unverified
+from .gateway_voice.floor import SPEECH_COUNTS as VOICE_SPEECH_COUNTS
 from .gateway_voice.ingest import INGEST
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.vadratio import VAD_TURNS
@@ -7376,6 +7377,15 @@ class Brain:
                 # and a `None` here would make "no socket ever opened"
                 # indistinguishable from "the publisher is unbound".
                 "speaking": speaking_writer().describe(),
+                # BRIEF 388: gateway barges by what decided them (`onset`,
+                # `partial`, `commit`), and replies never spoken -- the body's
+                # own refusals (`speaker_report` `end_reason: refused`, body
+                # 0.8.17) beside the brain's sight of a final run no socket
+                # ever took (`driven.RunObserver._begin`), the one that reads
+                # the fault on an older body. UNCONDITIONAL, like `speaking`:
+                # process counters, zero until something happens. A NESTED
+                # key, so no `HEALTH_WRITES` entry.
+                "barges": VOICE_SPEECH_COUNTS.snapshot(),
             },
         }
 

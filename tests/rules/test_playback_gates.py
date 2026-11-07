@@ -783,6 +783,10 @@ def test_every_reason_in_the_closed_vocabulary_can_actually_appear():
     produced.add(decide_barge(echo_input(
         playback=window(position_source=SOURCE_BUFFER),
         heard_text="how was your day")).reason)
+    # BRIEF 388: the word legs' fire, on a floor with a holder.
+    produced.add(decide_barge(BargeInput(
+        playback=PlaybackWindow(), heard_text="Excuse me.", heard_is_final=True,
+        trigger=G.TRIGGER_COMMIT, floor_held=True)).reason)
     missing = set(BARGE_REASONS) - produced
     assert missing == set(), (
         f"these reasons are declared and no path produces them: {sorted(missing)}")

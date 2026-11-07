@@ -148,7 +148,10 @@ BODY_FRAMES: tuple[str, ...] = (
 #: `body.frames` for `POSITION_SOURCES`' reason -- the brain does not import
 #: the body -- and asserted equal to `body.frames.SPEAKER_END_REASONS` and the
 #: schema's enum by the conformance test.
-SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled")
+#: `refused` joined on 2026-11-07 (brief 388, body 0.8.17): a reply the body
+#: held while another was speaking and then did not speak -- superseded,
+#: barged, aborted -- reported once with zero counts and its `refused_why`.
+SPEAKER_END_REASONS: tuple[str, ...] = ("drained", "deadline", "cancelled", "refused")
 
 #: Contract 2.1: the converge push, in this order, after `hello`. The first
 #: four are v1's and unchanged; `volume` is step 5, added 2026-09-15 (4.14),
@@ -968,6 +971,12 @@ def parse(frame: Any) -> Inbound | None:
                 "behind_ms": _float_or(frame.get("behind_ms"), 0.0),
                 "device_rate": _int_or(frame.get("device_rate")),
                 "end_reason": reason if reason in SPEAKER_END_REASONS else None,
+                # BRIEF 388: why a `refused` reply was not spoken, as the body
+                # spelled it; None on every other report.
+                "refused_why": (
+                    str(frame.get("refused_why"))
+                    if reason == "refused" and frame.get("refused_why") else None
+                ),
                 # TASK 135 PART B. body 0.8.7's two fields (task 134 item 3),
                 # and the ONLY two on this frame that are NOT coerced to zero:
                 # `_number_or_none`, never `_int_or`/`_float_or`, because these

@@ -2,6 +2,19 @@
 
 REWRITE-PLAN.md section 4.
 
+0.8.17 (brief 388, 2026-11-07) -- A SECOND REPLY IS SPOKEN OR REFUSED, NEVER KEPT.
+
+  `_on_assistant_delta` returned without `begin_speech` while the current run
+  was neither ended nor cancelled, on the comment that the gateway serialises
+  replies; it does not (one driven request per reply on the one socket, a
+  second ignored while the first is in progress), and the body never asked
+  again, so the reply existed as text and was never heard. The reply is now
+  HELD (one slot) and asked for at the first reply's `audio.end` or at this
+  body's own cancel, whose `tts_cancel` the gateway reads first. A held reply
+  that is superseded, barged, aborted, reset or orphaned by a reconnect is a
+  `speaker_report` with `end_reason: refused` and its `refused_why`.
+  `/status` `audio_detail.second_run` counts both.
+
 0.8.16 (task 379, 2026-11-06) -- AN EMOTION NEVER TURNS THE BODY.
 
   Ryan, decision 147: "emotions should not turn the body". The integrator
@@ -229,4 +242,4 @@ RANGES, AND A COMPOSED ACT GIVES UP THE FACING CHANNELS INSTEAD.
     counter, and published 0.32 s for a reply that played in full.
 """
 
-__version__ = "0.8.16"
+__version__ = "0.8.17"

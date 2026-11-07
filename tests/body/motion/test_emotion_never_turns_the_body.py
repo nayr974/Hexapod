@@ -249,6 +249,10 @@ def test_the_body_wiggles_are_carried_by_the_head_roll(
 # The version, in its four places
 # ---------------------------------------------------------------------
 
+#: HISTORY (brief 388, body 0.8.17): 379 shipped as 0.8.16 and this test
+#: pinned that version in the four places. The four places now move with
+#: `tests/body/test_388_a_second_run_is_spoken.py`; this test keeps them
+#: agreeing with each other and keeps 0.8.16's entry in the version history.
 BODY_VERSION = "0.8.16"
 
 
@@ -267,5 +271,5 @@ def test_the_body_version_agrees_in_its_four_places() -> None:
         "tests/test_import_smoke.py": re.search(
             r'"body": "([^"]+)"', smoke).group(1),
     }
-    assert set(found.values()) == {BODY_VERSION}, found
+    assert len(set(found.values())) == 1, found
     assert body.__doc__ and f"{BODY_VERSION} (task 379" in body.__doc__

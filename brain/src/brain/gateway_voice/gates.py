@@ -79,6 +79,10 @@ __all__ = [
     "BARGE_COOLDOWN_S",
     "BARGE_COOLDOWN_OVERRIDE_S",
     "BARGE_TRUST_WORDS",
+    "TRIGGER_COMMIT",
+    "TRIGGER_ONSET",
+    "TRIGGER_PARTIAL",
+    "TRIGGERS",
     "MIN_BARGE_SPEECH_RUN_S",
     "BargeInput",
     "BargeVerdict",
@@ -142,9 +146,37 @@ ECHO_MIN_WORDS = 3
 #: than `ECHO_FRESHNESS_S`, so it cannot become the freshness test by accident.
 ECHO_POSITION_SLACK_S = 1.0
 
+#: BRIEF 388: what put the question to the table. Spelled here rather than
+#: imported from `floor.py` so this module keeps its one import; asserted equal
+#: to `floor.BARGE_TRIGGERS` by `tests/rules/test_388_a_barge_on_his_words.py`.
+#:
+#:   onset    Silero's arm, asked on every frame and partial (task 39 Part E,
+#:            UNCHANGED by 388: every gate applies exactly as before).
+#:   partial  his words on a turn whose onset never armed a barge or was spent:
+#:            a partial while the robot is audible OR the floor has a holder.
+#:            The trust-word gate still applies -- rules 4: "partials shorter
+#:            than this wait for the final" -- and so do the echo, the cooldown
+#:            and the crowd gate. The speech-run gate does not: it measures an
+#:            onset's run, and this leg has none by definition.
+#:   commit   the commit's own final on such a turn. A final, so trust words
+#:            and the crowd gate already pass it; the cooldown does not apply,
+#:            because its reason is "solo PARTIAL machine-gunning" and a
+#:            committed turn is a turn. The echo gate still applies: the
+#:            robot's own voice must never be a barge, on any leg.
+TRIGGER_ONSET = "onset"
+TRIGGER_PARTIAL = "partial"
+TRIGGER_COMMIT = "commit"
+TRIGGERS: tuple[str, ...] = (TRIGGER_ONSET, TRIGGER_PARTIAL, TRIGGER_COMMIT)
+
 #: `BARGE_REASONS` is closed, and it is what the `speech_dropped` gate rows
 #: carry in `barge_gate`. Each is the name of the gate that decided.
 REASON_FIRED = "onset_during_playback"
+#: BRIEF 388: the same verdict when HIS WORDS decided it -- a partial the
+#: gates trust, or the commit's final -- on a turn that never armed an onset.
+#: Its own member rather than `REASON_FIRED` because that name says "onset",
+#: and a row naming an onset that never happened is the fault this table's
+#: vocabulary exists to stop.
+REASON_FIRED_WORDS = "words_during_playback"
 REASON_NOT_AUDIBLE = "not_audible"
 REASON_TRUST_WORDS = "short_partial"
 REASON_SPEECH_RUN = "speech_run_too_short"
@@ -165,6 +197,7 @@ REASON_ECHO_NO_MATCH = "no_text_match"
 REASON_ECHO_REFUTED = "echo_refuted_by_position"
 BARGE_REASONS: tuple[str, ...] = (
     REASON_FIRED,
+    REASON_FIRED_WORDS,
     REASON_ECHO_NO_MATCH,
     REASON_NOT_AUDIBLE,
     REASON_TRUST_WORDS,
@@ -231,6 +264,16 @@ class BargeInput:
     faces: int = 0
     wake_name_heard: bool = False
 
+    #: BRIEF 388. Which leg asked (`TRIGGERS`), and whether the session's
+    #: floor has a holder. `floor_held` is read ONLY by the word legs: the
+    #: onset leg's audibility is exactly what it was.
+    trigger: str = TRIGGER_ONSET
+    floor_held: bool = False
+
+    @property
+    def on_words(self) -> bool:
+        return self.trigger != TRIGGER_ONSET
+
     @property
     def words(self) -> int:
         return len(self.heard_text.split())
@@ -268,6 +311,8 @@ class BargeVerdict:
     #: `playback.position_source` as the window carried it when this was
     #: decided. See `as_row`.
     position_source: str = SOURCE_UNREAD
+    #: BRIEF 388: which leg asked. On the row as `barge_trigger`.
+    trigger: str = TRIGGER_ONSET
 
     @property
     def suppressed_by(self) -> str | None:
@@ -302,6 +347,9 @@ class BargeVerdict:
             #: with `barge_echo: echo_text_only` is the Pi's old answer, on a
             #: row that says so.
             "barge_position_source": self.position_source,
+            #: BRIEF 388: `onset`, `partial` or `commit` -- what put the
+            #: question. Present on every gateway barge row from 388 on.
+            "barge_trigger": self.trigger,
         }
 
 
@@ -419,6 +467,25 @@ class Gate(NamedTuple):
 
 def _gate_audible(inp: BargeInput) -> Vote:
     audible = inp.audible
+    if (inp.on_words and audible.audible and audible.source == "gateway_send"
+            and not inp.gateway_sending and not inp.floor_held):
+        #: BRIEF 388: with no body position, the drain guard after the send
+        #: stopped (`playback.DRAIN_GUARD_S`) is the ONSET leg's bridge over
+        #: `audio.end`. It also covers a send that stopped because the reply
+        #: was CANCELLED, after which nothing is playing; his words on a body
+        #: that reports no position barge only an open send or a reply
+        #: holding the floor. A body sending `playback` frames (every v2
+        #: body) never reaches this branch.
+        return Vote("audible", REASON_NOT_AUDIBLE, True,
+                    "source=gateway_send drain only, no send open, floor free")
+    if inp.on_words and inp.floor_held and not audible.audible:
+        #: BRIEF 388: "while the robot is audible, OR WHILE THE FLOOR HAS A
+        #: HOLDER". A reply that has taken the floor and not made a sound yet
+        #: is the reply his words are about to be answered over -- case (b),
+        #: his onset before the reply's audio began. The onset leg does not
+        #: read this: it is unchanged.
+        return Vote("audible", REASON_NOT_AUDIBLE, False,
+                    f"source={audible.source} floor_held=True")
     return Vote(
         "audible", REASON_NOT_AUDIBLE, not audible.audible,
         f"source={audible.source}",
@@ -453,12 +520,24 @@ def _gate_speech_run(inp: BargeInput) -> Vote:
     #: for. So the gate only applies below the trust-word count.
     if inp.words >= BARGE_TRUST_WORDS:
         return Vote("speech_run", REASON_SPEECH_RUN, False, "skipped: 3+ words")
+    if inp.on_words:
+        #: BRIEF 388: the run is an ONSET's measure and a word leg has no
+        #: onset. Its evidence is the words: three on a partial (the gate
+        #: above), the final on a commit.
+        return Vote("speech_run", REASON_SPEECH_RUN, False,
+                    f"skipped: {inp.trigger}, no onset to measure")
     short = inp.speech_run_s < MIN_BARGE_SPEECH_RUN_S
     return Vote("speech_run", REASON_SPEECH_RUN, short, f"run={inp.speech_run_s:.3f}s")
 
 
 def _gate_cooldown(inp: BargeInput) -> Vote:
     since = inp.since_last_barge_s
+    if inp.trigger == TRIGGER_COMMIT:
+        #: BRIEF 388, case (c): the reason is "solo PARTIAL machine-gunning
+        #: re-killing each fresh reply", and a committed turn is not a
+        #: partial. Its own turn will be answered; the reply it barges would
+        #: otherwise play out over it.
+        return Vote("cooldown", REASON_COOLDOWN, False, "skipped: a committed turn")
     if since is None:
         return Vote("cooldown", REASON_COOLDOWN, False, "no earlier barge")
     #: The override: a long speech run is a person, not partial machine-gunning,
@@ -576,8 +655,11 @@ def decide_barge(inp: BargeInput) -> BargeVerdict:
     source = inp.playback.source
     for vote in votes:
         if vote.suppress:
-            return BargeVerdict(False, vote.reason, votes, audible, source)
-    return BargeVerdict(True, REASON_FIRED, votes, audible, source)
+            return BargeVerdict(False, vote.reason, votes, audible, source,
+                                inp.trigger)
+    return BargeVerdict(
+        True, REASON_FIRED_WORDS if inp.on_words else REASON_FIRED, votes,
+        audible, source, inp.trigger)
 
 
 # =========================================================================
