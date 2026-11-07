@@ -138,7 +138,18 @@ once a minute turns the frame into a closed vocabulary (activity, how
 interruptible, how many people) that the mind can act on, confirmed across two
 reads before it moves anything. The scene's description of a person never
 becomes something the robot says to him.
-
+A striking scene event reaches the mind, not only the log: the strongest events of the
+last three minutes are in the room the mind reads, and one with novelty and salience
+both high, or one that matches something said in the last hour, is a candidate to
+react to, spoken at once rather than waiting for an opening, no more than one a
+minute and a few a day (Ryan, 2026-11-06, decisions 148 to 150: "there should be a
+treshhold where something causes the robot to immediately speak"; "If I pick up the
+coffee a few minutes later that would be a good time for it to speak up on its own,"
+so the reach back is an hour, not the open flag; 380, 382, 384). What is usual is
+learned, not assumed: an activity seen twice within ten minutes is confirmed, named
+novel the first time and returning after that, and only the novel one is worth a
+word (381). An arming is spent when it is counted, so the cap counts passes made,
+not events seen (384).
 **2.3 The social scene.** The brain keeps one live model of the room as a
 state rather than a reading taken per turn: who is here and for how long,
 whether anyone is attending to the robot, whether a conversation is over, and
@@ -168,7 +179,16 @@ the robot, to the room, to someone else, or to nobody. Overheard speech is
 counted by kind and never answered unless the robot is addressed (Ryan's
 word). Non-speech sound is OUT OF SCOPE (Ryan, 2026-10-31, decision 131: "Non-speech
 hearing mark as out of scope"); it is not a later sense of this rewrite.
-
+Overheard speech is never his turn: what holds the robot's own remarks and its inner
+voice is an addressed turn of his, while the onset of any voice still defers an aside
+until the ruling is in, so nothing talks over him; a ruling marks the one utterance it
+was made on (387, 389). A barge-in is on his words, not only on the detector's onset:
+a turn of his admitted while the robot is audible cuts the reply at the first trusted
+partial or at commit, and the body speaks the second reply when the first ends, never
+keeping it silently as text (Ryan, 2026-11-07: "the speech for the first audio response
+is not clobbered and the second audio response does not get generated"; 388). A one-
+or two-word turn whose words the robot itself just spoke is its own echo and cuts
+nothing; "Stop" still does (389).
 **2.6 The body's senses.** Touch on the head is a mute pair and nothing
 else (RYAN-DECISIONS 20); the direction of a voice may turn the head.
 
@@ -221,7 +241,11 @@ refuse a yaw pull at import (377, 379). In an open conversation the head stays o
 a glance aside waits while it is his turn, comes at most once a minute, keeps his face
 in the camera's frame, and always ends with a return to him; no activity or policy swap
 moves the head between turns (378).
-
+A lost face is not a departure: while the room still holds him present (the same ten
+minutes 7.1 keeps his name), the head waits on his last bearing rather than drifting
+home, and releases only when he is seen to leave, the room expires him, or the robot
+sleeps; when his face re-keys to a new track the follow moves with it (Ryan, 2026-11-07,
+decision 151; 386).
 **3.2 Openness (the visible state).** One variable, rendered as a motion
 pattern the person can read without asking: *available* (exploring with
 check-ins), *engaged* (following, with glances away: a timed state inside the
@@ -234,7 +258,11 @@ following against a band of 1.5 to 4.0), *absorbed* (in its own
 activity, a look still answered one rung lower), *withdrawn* (toward a person
 who asked for quiet, until the cooldown), *resting*. It is written on change
 and persisted, so the robot's body says what its gate is doing.
-
+A window of the robot's own opens only on speech or on him: words delivered to an
+occupied room, a greeted arrival, or his addressing it; a glance, a refused act, an
+undelivered decision and an empty room open nothing, and the hold on the head arms
+once per window and releases once at its close (385, which found 26 of 33 windows in
+an evening were opened by glances).
 Whether a voice is addressed to the robot is a state, not a score. A
 conversation opens on its name, or on a reply within 30 seconds of the robot
 finishing a sentence it started; open, it stays open through pauses and
@@ -339,7 +367,9 @@ existed is never raised: it is kept, marked superseded, and its text joins its t
 A bid with nothing to say that he does not take up makes the next such bid wait, seven
 minutes, then fifteen, thirty, an hour; his answer, his word to it, or an arrival clears
 the count, and a bid that carries something to say is never held (374).
-
+That run and the recent want-less acts it counts are state, not memory: a restart
+changes nothing the room would notice, and in its first minute the robot delivers no
+want-less act of any kind while it re-reads the room (387, 389).
 **3.5 The moment (L3).** On an opening the gate decides, deterministically:
 
 ```
@@ -638,7 +668,12 @@ line, a recalled line's stamp, a history line's, a briefing's, so a memory and
 the present never disagree about what time it is (211, 2026-10-16: a recalled
 line rendered its stored UTC stamp beside a local Now line and the inner life
 spent a pass on the gap).
-
+The transcript reads as a conversation, not as a log: his lines carry his name once he
+is bound to a voice, the robot's own notes to itself say they are not speech, and the
+binding of a voice to him stands while the room holds him present, ten minutes past
+the last sighting, so a closed conversation does not unname him (Ryan, 2026-11-07,
+decision 151: "it should be kept until 'Ryan' expires"; 383). The seal on the prefix
+holds across a boot because the tools are registered before it is taken (383).
 **7.2 Recall that arrives on its own, and on request.** Memory reaches
 conversation without a tool call, and the robot can also ask its own memory a
 question when the conversation refers to something the automatic recall did
