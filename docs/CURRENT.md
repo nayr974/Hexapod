@@ -306,7 +306,24 @@ before" or "back after a long while". Live 04:20Z: pending 1, confirmed 0. LIMIT
 stored, not yet read. KNOWN LINE, no brief: "history: the reseal failed (the aligned prefix
 counts N tokens now and was sealed at 17600 ... keeping the previous seal)", 7 in the first
 minute, hundreds in the rotated logs since before this week; safe by its own text; it is
-briefed only if a latency read shows the seal costing a turn.
+briefed only if a latency read shows the seal costing a turn. [WRONG, see the transcript read.]
+AND (2026-11-07 04:32Z): THE TRANSCRIPT READ (gx10-2, read-only, the 04:19Z exchange). NO TURN WAS LOST:
+the "Honestly?" line is turn 18436, an ordinary reply to "What do you want, robot?" (18435),
+and the next request's history_row_ids end 18435, 18436. THREE FAULTS: (1) HIS NAME: in the
+history he is "speaker_1:" or "user:" (history.py:1358) while the live line says "Ryan:"
+(engine.py:1693-1721); every "Ryan" the model sees is a note ABOUT him (the summary, presence
+lines, the room block), so it answered in that register; the summary doubles the label
+(Reachy: "19:48 Reachy: ...") and keeps presence rows under the robot's own label. (2) THE
+FILLER: the newest lines sit AFTER "## Block alignment filler (... ignore it.)" and 819 filler
+words, because BRAIN_ALIGN_HEAD_CONTINUES is absent (align.py:125). (3) THE SEAL: from
+04:19:03 every per-turn reseal failed ("aligned prefix counts 19113 ... sealed at 17600"): at
+boot home_assistant registers and schedules realign_and_rewarm; roon registers its 8 tools
+while that task runs and app.py:4908-4911 drops the change ("it re-reads the registry when it
+runs", false once the realign half has read it); turns send 23 tools, the prefix counts 15,
+seal_history refuses (assembly.py:1099). Same at the 03:44 boot. EFFECT: content complete,
+but every new line sits after "ignore it" and is never cached (19200 of about 21200), the
+region stuck at 1 block, the summary fold cannot advance until the next restart. The "reseal
+failed" line I called known is this race at every boot. BRIEF 383 FOLLOWS.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -709,7 +726,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the transcript read (ahead of everything) -> 382 (a reaction spoken at once) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 382 (a reaction spoken at once) -> 383 (the transcript as the model sees it) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -730,21 +747,9 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. FIRST, HIS REPORT (2026-11-07 04:23Z): "something still seems wrong with the robots transcripts, it
-   doesn't have or doesn't understand the way the transcript is presented. It often acts like
-   it as no idea what was just said by it or to it". His paste, 2026-11-07 04:19Z: the robot
-   spoke "Honestly? To get Ryan to stop asking me the same question every week and never wait
-   for the answer." (Ryan in the THIRD PERSON); he asked "Should I do that?"; it answered "Do
-   what?" and then said its view of the evening is "a summary, not the transcript", then that
-   it has "the last ten or so lines, verbatim". A READ-ONLY read by gx10-2 of that session:
-   (1) what act or turn produced the 04:19 "Honestly?" line (its origin, cause, writer; a
-   reaction, a mind.say, a topic, or a turn) and whether it was WRITTEN INTO the turn history
-   the model sees; (2) the exact history block in the 04:19:16 and 04:19:30 prompts (how many
-   verbatim turns, how the robot's own lines are labelled, where the condensed summary sits);
-   (3) the reseal state at that time (the "reseal failed ... keeping the previous seal" line
-   and what the model actually received); (4) why its own spoken line names him in the third
-   person. The planning session briefs from it.
-0b. 382 (RUNNING, decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
+0. 383, right after 382 and ahead of the read: the transcript as the model sees it (his name
+   in the history, the filler's header, the registration race that breaks the seal).
+1. 382 (RUNNING, decisions 149, 150): above a threshold a reaction is spoken at once (novel, or
    related to the last hour's conversation, open or not). (the activity ledger; `activity.novel` and `activity.returning`).
 2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
