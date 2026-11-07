@@ -483,6 +483,24 @@ is trusted), refused only as a barge, the turn still goes through the gates; "St
 (`/health.voice.barges.echo_refused`). Rows 2.5, 3.4, 4.1 LIVE for 387 and 389; row 4.1
 BUILT-OFF -> LIVE; 388's clause in 2.5 LIVE. LEFT: a ruling-order race (a newer utterance
 already committed by submit can be keyed by COMMITS). BRIEF 390 FOLLOWS.
+AND (2026-11-07 14:30Z): 390 LANDED 6ee96b10 (LIGHT, 12199 passed, 18 new tests; the first land refused
+exit 5 because the prose commit 684885ae touched personality.md, a read dependency of
+test_332:870, and was re-landed) and THE BRAIN runs live tree 6ee96b10 since the 2026-11-07
+14:26:57Z restart (the new `restart_ordered.py`: perception stop 0.25 s, brain restart 5.4 s,
+socket 1.35 s), MUSIC=1, second pass parakeet-tdt; body stays 0.8.17. FIRST MINUTE NOT CLEAN,
+ERROR 3 / WARNING 2, as expected on the boundary: four lines are the OUTGOING child on old
+code (Cancel 1 running task, the ASGI exception, a gaze-feed stale as perception stopped
+first, a shutdown past its 3.0 s budget, which is the 5.4 s); the fifth is the NEW child,
+a FINDING: 14:27:13Z "gaze relay: stale (455 ms old against a 400 ms horizon)", last_error
+now 408 ms, feed flaps 3, so after boot perception's write gaps sometimes exceed the
+horizon (masked before 390 by the once-per-life line spent at boot). 390's proof is the
+NEXT restart, with the outgoing child on 390 code (no bare restart for it: 391's landing
+is the restart). RULED: `mind_propose` stays INFO, not registered (registering it brings
+back 173's orphan); an unmatched ruling marks nothing, so its onset holds to the 30 s
+ceiling; perception down 3 to 4 s longer per restart, accepted. `tools/hexapod-bootcount.py`
+is gx10-1's live-tree copy (f38ef311); the legacy ~/.local/bin copy untouched.
+`/health.body.gaze_relay.feed.boot` {quiet_s 30, held 64, ended_by frame}. Rows 7.1 and 2.5
+LIVE. BRIEF 391 FOLLOWS.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -885,7 +903,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 390 (a clean boot) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: 391 (perception's cadence inside the horizon; 390's proof) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -906,10 +924,11 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 390: a clean boot (the five lines written at every boot cease: mind_propose not registered,
-   the two gaze stale lines, Cancel 1 running task, the ASGI exception; the ruling-order race;
-   `hexapod-bootcount.py` to `tools/`).
-2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `echo_refused` and `barge_short_echo`
+0. 391: perception's write cadence stays inside the relay's horizon (the one live line left
+   after 390: "gaze relay: stale (455 ms old against a 400 ms horizon)", feed flaps 3); its
+   restart is 390's proof (the outgoing child on 390 code: lines 1 to 4 gone).
+2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: the first-minute count of 391's
+   restart, expected 0; `echo_refused` and `barge_short_echo`
    rows; `ruled_superseded` against `ruled_overheard`; `declined_by.booting` and
    `empty_bids_loaded` > 0 after a restart; 387's day mismatch re-checked against
    384's meaning change and local midnight 08:00Z; `empty_bid_run_loaded` true after the next
