@@ -595,6 +595,29 @@ resetting schema_migrations and state.schema_version (store writes); the entitie
 about 33k rows a day, the index fixes the cost not the growth (a brief when it matters); the
 Roon reader thread outlives close as a daemon. Rows 3.1 and 7.1 LIVE. 395 RUNNING (stage (i)
 on gx10-2 beside tier-b, stt and tts, GPU headroom checked first).
+AND (2026-11-07 21:23Z): INCIDENT in 395 stage (i), gx10-2: the first Gemma launch hit CUDA OOM at
+device init (MemAvailable 33 GB but MemFree 1.1 GB; GB10 CUDA counts MemFree; about 28 GB was
+root-owned page cache from the image extract, out of drop-pagecache.py's reach, task 04's
+finding); the worker then applied an anonymous-memory balloon to force reclaim, its pass 2
+with a 14 GiB floor; tier-b's own watchdog (16 GiB floor) docker-killed tier-b at 21:20:22Z,
+tts-qwen3-vc stopped cleanly as a Requires= dependent (Result=success, so Restart=always did
+not fire) and the watchdog stopped through BindsTo; stt-nemo-speech, stt-second-pass and
+decision-d3-flash stayed up. THE ROBOT HAD NO VOICE from 21:20:31Z until the restore (tier-b
+self-restarting; the watchdog and tts queued with --no-block at 21:22Z; times to follow).
+The fault is ours (gx10-2's words): the memory-safety limits did not name tier-b's floor.
+RULED: (a) Ryan runs the root drop_caches on gx10-2 himself and 395 resumes on his word;
+(c), stage (i) on gx10-1 in an outage window, only on his word; never (b). STANDING: no
+memory pressure on a box with live units; a bench's memory is MemFree after the drop minus
+every live unit's watchdog floor, read before the pull. An incidents.md entry is gx10-2's.
+STAGE (i) FINDINGS so far (nothing committed; the container removed; image
+vllm/vllm-openai:v0.33.0 and the weights, 16.5 GB + 0.86 GB drafter, stay on gx10-2): the
+checkpoint is modelopt NVFP4 (quantization resolves to modelopt_fp4, not compressed-tensors);
+the card asks for its gemma4_patched.py and --moe-backend marlin (allowed for stage (i) as a
+named finding; a patched image under the live robot is Ryan's call); max-num-batched-tokens
+must be >= 2560 (live 2048); the tokenizer is Google upstream with the April chat template,
+Google's 2026-07-09 template fixes tool loops (use it, record the hash); tools render AFTER
+the system text so a reseal recomputes them (invariant 3). Bench inputs prepared: the real
+20.8k sealed prefix, 20 turns, 23 tools. THE 2b READ RUNS MEANWHILE.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -997,7 +1020,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 395 (Gemma 4 NVFP4A16 as the live model) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
+party once 347 is done. Order: the 2b read (now) -> 395 (Gemma 4 NVFP4A16 as the live model; held on Ryan's drop_caches) -> 393 (the stop inside its budget; the pose read off the tick) -> the next read; then briefs from the read and his reports. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -1018,7 +1041,8 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 395 (RUNNING): GEMMA 4 26B-A4B NVFP4A16 AS THE LIVE MODEL (decision 152), in two stages:
+0. 395 (HELD on Ryan's hand: a root drop_caches on gx10-2, then it resumes; the 2b read runs
+   meanwhile): GEMMA 4 26B-A4B NVFP4A16 AS THE LIVE MODEL (decision 152), in two stages:
    (i) on gx10-2, the checkpoint loads on a stock vLLM image and the robot's real prefix,
    streaming and a tool call work, ten minutes of numbers; (ii) if it does, the swap on gx10-1
    by the migration checklist through `live_plan.py`, the qwen container kept as the way back,
