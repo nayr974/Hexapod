@@ -663,7 +663,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the SEV read -> the evening read (11-07 04:40Z) -> briefs from them, the reaction to a novel event first; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -684,7 +684,18 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
+0. FIRST, HIS REPORT (2026-11-07 02:49Z): "The SEV doesn't seem to do much. I've never heard the robot
+   actively comment on something I've done. The old app had a novelty score for events, and
+   highly novel events would evoke a reaction. I feel like we're missing that." A READ-ONLY
+   read by gx10-2: (1) SEV describes in the last 7 days with him present: count per day, what
+   they said (five quoted), and WHERE each output goes (room model, inner life, agenda, the
+   social decider, nowhere); (2) whether any bid, act or spoken turn ever cited a SEV event or
+   an `activity.*` row as its cause, with the query; (3) what novelty exists today (the
+   expectation ledger, `presence_unexpected`, salience) and whether anything scores an EVENT
+   against what is usual; (4) in the old RRRobot source (read-only): what the novelty score
+   was computed from, its threshold, and what a high score triggered. The planning session
+   briefs from it.
+0b. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
    left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
