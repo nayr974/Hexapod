@@ -13,6 +13,10 @@ each section.
 
 ## Answered
 
+### 149. Above a threshold, a scene event makes the robot speak at once (his own session, 2026-11-07 03:47Z)
+
+**What.** 380 landed: a striking scene event becomes a `reaction` item of value 9.0 with a 120 s shelf, still spent through the decider's ordinary pace. **His words:** "there should be a treshhold where something causes the robot to immediately speak. Something novel or related to conversation?" **Effect:** brief 382: a reaction whose event is above the strong band, or which binds to the open conversation, is spoken at the next tick (never over his speech; within its shelf), through the one social decider's immediacy and not a new speaker; the planning session's reading of "related to conversation" is an event whose words match the open conversation's recent turns or topic.
+
 ### 148. A striking scene event evokes a reaction (his own session, 2026-11-07 02:59Z)
 
 **What.** He reported that the scene-event detector (SEV) never leads to a comment on what he does, and that the old app's novelty score did. gx10-2's read: about 875 describes of him a day reach a ledger row and an unrendered `room_now.doing`; nothing reads them; the scene_change trigger is disabled; the old app's consumer (HAPPENING, sev_fresh, bind, the activity-novelty ledger) was never ported. **His words:** "The SEV doesn't seem to do much. I've never heard the robot actively comment on something I've done. The old app had a novelty score for events, and highly novel events would evoke a reaction. I feel like we're missing that." **Effect:** briefs 380 (a scene event reaches the mind; a striking one gets a reaction) and 381 (what is usual: the activity ledger).
