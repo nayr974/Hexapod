@@ -2221,6 +2221,35 @@ class Brain:
                         exc_info=True)
             return None
 
+    def _gaze_room_hold(self, who: str, since: float, at: float) -> str | None:
+        """BRIEF 386: does the room still hold `who` while his face is lost?
+
+        `ROOM_LEFT` when a `person.leave` naming him was written since his last
+        face (`binder.left_since`); else 383's test, reused and not retyped
+        (`binder.room_holds`: `identity_states` names him, or his `entities`
+        row was seen inside `IDENTITY_LINGER_S`): `ROOM_HOLDS` or
+        `ROOM_EXPIRED`. None -- release -- when the ledger cannot be read.
+        """
+        from .body import gaze_policy as gp
+        from .turn import binder
+
+        if not who.startswith(binder.KNOWN_ENTITY_PREFIX):
+            return None
+        name = who[len(binder.KNOWN_ENTITY_PREFIX):]
+        left = binder.left_since(self.store, name, since)
+        if left is None:
+            return None
+        if left:
+            return gp.ROOM_LEFT
+        return gp.ROOM_HOLDS if binder.room_holds(self.store, name, at) else gp.ROOM_EXPIRED
+
+    def _gaze_bound(self, key: str, who: str) -> bool | None:
+        """BRIEF 386: is the face key `key` the room's for `who` (a re-keyed
+        track)? `binder.key_bound_to`."""
+        from .turn import binder
+
+        return binder.key_bound_to(self.store, key, who)
+
     async def start(self) -> Any:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
         from .body import emotion as body_emotion
@@ -2883,6 +2912,10 @@ class Brain:
                     #: BRIEF 378: the conversation flag, so an aside in an
                     #: open conversation is small and rare.
                     conversation=self._conversation_open,
+                    #: BRIEF 386: his face lost while the room holds him keeps
+                    #: his last bearing; his re-keyed track is followed.
+                    room_hold=self._gaze_room_hold,
+                    bound=self._gaze_bound,
                     rest=lambda: (self.gates.rest.depth, self.gates.rest.resting)))
             # TASK 210 RULING 2: every `body_pose` row carries the gaze
             # command in force when the frame came back, which is what makes

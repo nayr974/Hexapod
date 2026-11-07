@@ -688,7 +688,12 @@ def test_the_snapshot_key_set_is_pinned_in_both_directions(tmp_path) -> None:
                        #: a due aside held to one a minute in an open
                        #: conversation, and the dwells that ended with the
                        #: head sent back to him.
-                       "asides_defer_failed", "asides_spaced", "aside_returns"}
+                       "asides_defer_failed", "asides_spaced", "aside_returns",
+                       #: BRIEF 386: his face lost while the room holds him --
+                       #: holds begun, how each ended, re-keyed tracks followed.
+                       "held_after_loss", "released_on_leave",
+                       "released_on_expiry", "hold_resumed",
+                       "hold_room_unknown", "rekeyed_followed"}
     assert counts == declared_counts, (
         f"policy.counts drifted: +{sorted(counts - declared_counts)} "
         f"-{sorted(declared_counts - counts)}")

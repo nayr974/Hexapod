@@ -432,6 +432,64 @@ def room_holds(store: Any, name: str, now: float, *,
     return seen is not None and (now - seen) <= linger_s
 
 
+#: BRIEF 386: how many of the newest `person.leave` rows `left_since` reads.
+#: Newest first and stopped at the first row older than `since`, so this only
+#: bounds a burst of departures inside one hold, never the answer for him.
+LEAVE_SCAN_ROWS = 16
+
+
+def left_since(store: Any, name: str, since: float) -> bool | None:
+    """Has a `person.leave` naming `name` been written at or after `since`?
+
+    BRIEF 386: the release of the gaze hold that comes before the room's own
+    expiry. Perception's row (`perception/room.py:_ledger_event`, source
+    `perception`) carries the entity's `key` and `identity`; it names him by
+    either. Its `at` is the event's own wall instant (the column `ts` when it
+    has none). Read through the ledger's event index, newest first. None when
+    the ledger cannot be read.
+    """
+    if store is None or not name:
+        return None
+    from .. import row_keys
+    from ..social.rows import PERCEPTION_SOURCE
+
+    try:
+        rows = store.query("ledger", {"source": PERCEPTION_SOURCE,
+                                      "event": row_keys.PERSON_LEAVE},
+                           "id desc", LEAVE_SCAN_ROWS)
+    except Exception:  # noqa: BLE001 - unknown is not a departure
+        log.debug("gaze hold: the ledger could not be read", exc_info=True)
+        return None
+    key = f"{KNOWN_ENTITY_PREFIX}{name}"
+    for row in rows or ():
+        payload = row.get("json") if isinstance(row, Mapping) else None
+        payload = payload if isinstance(payload, Mapping) else {}
+        at = _iso_epoch(payload.get("at")) or _iso_epoch(row.get("ts"))
+        if at is None or at < since:
+            continue
+        if payload.get("identity") == name or payload.get("key") == key:
+            return True
+    return False
+
+
+def key_bound_to(store: Any, key: str, who: str) -> bool | None:
+    """Is the face key `key` bound to the person `who` (`id:<name>`) in the room?
+
+    BRIEF 386: his face re-keyed to a new track. Perception's own pointer is
+    `entities[key].merged_into` (`perception/room.py`, task 36 Part D.1): a
+    retired row names the survivor it was merged into, so `anon:<pid>` merged
+    into `id:Ryan` IS him. None when the row cannot be read.
+    """
+    if store is None or not key or not who or key == who:
+        return None
+    try:
+        row = store.get("entities", key)
+    except Exception:  # noqa: BLE001
+        log.debug("gaze hold: entities unreadable", exc_info=True)
+        return None
+    return bool(row) and row.get("merged_into") == who
+
+
 def apply_standing(decision: Decision, standing: Standing | None, *, now: float
                    ) -> tuple[Decision, str, Standing | None]:
     """The rule for one turn: `(decision to write, rule, standing after)`.
@@ -565,6 +623,9 @@ __all__ = [
     "Standing",
     "apply_standing",
     "room_holds",
+    "left_since",
+    "key_bound_to",
+    "LEAVE_SCAN_ROWS",
     "CROWD",
     "CROWD_REASON",
     "NOBODY",

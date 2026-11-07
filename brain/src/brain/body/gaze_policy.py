@@ -183,6 +183,30 @@ def open_aside_bound_deg() -> float:
 OPEN_ASIDE_MIN_GAP_S = 60.0
 
 
+#: BRIEF 386: does the room still hold `who` present? `(who, since, at) ->`
+#: one of `ROOM_HOLDS`, `ROOM_LEFT` (a `person.leave` naming him was written
+#: after `since`, his last face sent), `ROOM_EXPIRED` (the room's own
+#: `IDENTITY_LINGER_S` test, `turn/binder.room_holds`, no longer holds him), or
+#: None for "cannot say", which releases: presence unknown is not presence.
+#: `brain/app.py` owns the store reads; this module stays geometry.
+RoomHoldRead = Callable[[str, float, float], "str | None"]
+ROOM_HOLDS = "holds"
+ROOM_LEFT = "left"
+ROOM_EXPIRED = "expired"
+
+#: BRIEF 386: is the face key `key` bound to the identity `who` in the room
+#: (`entities[key].merged_into == who`)? `(key, who) -> bool | None`.
+BoundRead = Callable[[str, str], "bool | None"]
+
+#: BRIEF 386: how often a hold re-reads the room. The release it waits for is
+#: perception's `person.leave` (42 s after the last sighting) or the 600 s
+#: linger, so a second of lag is noise against either, and a ledger query per
+#: 0.1 s poll for the length of a departure is not.
+ROOM_RECHECK_S = 1.0
+
+
+
+
 #: TASK 226 STEP 2: is a turn of HIS in flight right now?
 #:
 #: Design 3.1: "somewhat more often while the robot speaks (a speaker looks away
@@ -235,6 +259,12 @@ SYNTH_PERIOD_S = 0.18
 SYNTH_TTL_MS = 400
 #: A face frame newer than this means a person is present for a check-in.
 PRESENT_S = 2.0
+#: BRIEF 386: how long his face may go unsent before the hold pushes his last
+#: bearing. DERIVED, not picked: the body releases a target `ttl_ms` past its
+#: `ts` (`body/motion/gaze.py`'s TTL release, perception's 400 ms, the same as
+#: `SYNTH_TTL_MS`), so the first hold push has to leave at least one push period
+#: (`SYNTH_PERIOD_S`) before that deadline. 0.22 s.
+HOLD_GAP_S = SYNTH_TTL_MS / 1000.0 - SYNTH_PERIOD_S
 #: `Away` keeps its targets at least this far from the person's last bearing.
 AWAY_CLEAR_DEG = 35.0
 #: `ExploreBuckets`, ported from `body/motion/idle.py`: twelve buckets over
@@ -588,6 +618,12 @@ def is_hold(frame: Any) -> bool:
     return isinstance(frame, dict) and "hold" in frame
 
 
+def is_release(frame: Any) -> bool:
+    """Contract 4.10.2: perception's target release, `target: null`, once."""
+    return (isinstance(frame, dict) and "target" in frame
+            and frame.get("target") is None and "hold" not in frame)
+
+
 def _iso(at: float) -> str:
     return v2.iso_ms(_dt.datetime.fromtimestamp(float(at), _dt.UTC))
 
@@ -733,6 +769,19 @@ class DriverCounts:
     #: bearing. Beside `asides`, so `asides - aside_returns` is the asides that
     #: had no bearing to come back to (or are still in flight).
     aside_returns: int = 0
+    #: BRIEF 386: his face lost while the room holds him -- holds begun, each
+    #: one keeping his last bearing as the target so the body's TTL never
+    #: lapses; and how each ended. `released_on_leave` a `person.leave` naming
+    #: him, `released_on_expiry` the room's linger, `hold_resumed` his face
+    #: back, `hold_room_unknown` a room read that could not say (released).
+    held_after_loss: int = 0
+    released_on_leave: int = 0
+    released_on_expiry: int = 0
+    hold_resumed: int = 0
+    hold_room_unknown: int = 0
+    #: BRIEF 386: face frames passed under `Follow(who)` because their key is
+    #: bound to `who` (a re-keyed track), counted once per key per `Follow`.
+    rekeyed_followed: int = 0
 
 
 class GazePolicyDriver:
@@ -754,8 +803,32 @@ class GazePolicyDriver:
                  aside_dwell: tuple[float, float] | None = None,
                  on_aside: Any = None,
                  aside_defer: AsideDeferRead | None = None,
-                 conversation: ConversationRead | None = None) -> None:
+                 conversation: ConversationRead | None = None,
+                 room_hold: RoomHoldRead | None = None,
+                 bound: BoundRead | None = None) -> None:
         self.rng = rng or random.Random()
+        #: BRIEF 386: the room's hold on him, and his re-keyed tracks. Both
+        #: None on every caller that is not `brain/app.py`: no hold, no
+        #: re-key, the pre-386 head.
+        self.room_hold = room_hold
+        self.bound = bound
+        #: BRIEF 386: HIS last face sent under `Follow(who)` -- when and where.
+        #: Not `last_face_*`, which any face frame moves, dropped or not.
+        self._his_who: str | None = None
+        self._his_sent_at: float | None = None
+        self._his_yaw = 0.0
+        self._his_pitch = 0.0
+        #: The hold in force (when it began), whether this loss's hold has
+        #: been released (re-armed by his face), the cached room reading, and
+        #: the keys the room has bound to him under this `Follow`.
+        self._hold_since: float | None = None
+        self._hold_spent = False
+        self._room_read_at: float | None = None
+        self._room_state: str | None = None
+        self._bound_keys: set[str] = set()
+        #: When the last synthetic target went out, so a hold starting right
+        #: after his face knows the head is on his face and not mid-slew.
+        self._last_synth_at: float | None = None
         #: `(depth, resting)` from the brain's one in-process `RestScalar`, or
         #: None for "awake". See `RestRead`. READ ONLY, never ticked or woken
         #: from here: the wake path is the scalar's own business.
@@ -908,6 +981,13 @@ class GazePolicyDriver:
         #: new policy decides where the head goes. The aside's row is written
         #: now, with no return, so every aside still has exactly one row.
         self._abandon_aside(float(at))
+        #: BRIEF 386: a policy change ends a hold; his bearing survives only
+        #: into a `Follow` of the same person.
+        self._end_hold()
+        self._bound_keys.clear()
+        if not (isinstance(policy, Follow) and policy.who == self._his_who):
+            self._his_who = None
+            self._his_sent_at = None
         # `previous`, NOT `self.previous`: the two are different policies
         # whenever the outgoing one is transient. `self.previous` is the
         # RETURN target (the last non-transient policy, assigned above only
@@ -1087,6 +1167,14 @@ class GazePolicyDriver:
         passes = False
         if isinstance(policy, (Follow, Glance)):
             passes = (policy.who is None or who == policy.who) and not resting
+            #: BRIEF 386: OR a re-keyed track the room has bound to him. His
+            #: face re-keyed to a new track and `Follow(id:Ryan)` passed none
+            #: of its frames (11-06 23:28Z); now the first frame whose key is
+            #: bound to him passes, in the poll it arrives in.
+            rekeyed = (not passes and not resting and isinstance(policy, Follow)
+                       and is_face_target(frame)
+                       and self._rekeyed(frame, who, policy, at))
+            passes = passes or rekeyed
             #: **TASK 226: AND NOT MID-ASIDE.** The stop for a face-passing
             #: policy has to live here as well as in `tick` -- RYAN-DECISIONS 68's
             #: reason, one block up: `on_frame` returns perception's own frame, so
@@ -1103,6 +1191,14 @@ class GazePolicyDriver:
             #: return -- the head is back on him and perception has him again.
             if passes and is_face_target(frame) and self._return_until is not None:
                 self._return_until = None
+            #: BRIEF 386: perception's release while the room holds him is
+            #: DROPPED -- the hold sends his last bearing instead, so the body
+            #: neither releases at once nor on the TTL.
+            if (passes and is_release(frame) and isinstance(policy, Follow)
+                    and self._hold_applies(at, policy)):
+                passes = False
+            if passes and is_face_target(frame) and isinstance(policy, Follow):
+                self._note_his_face(frame, policy, at, his=rekeyed or who == policy.who)
         elif isinstance(policy, Explore):
             # A check-in passes a real face frame, which moves the head. Asleep
             # that is a push, and the rule says NONE -- so it is gated here as
@@ -1179,6 +1275,10 @@ class GazePolicyDriver:
         policy = self.policy
         depth, resting = self._rest()
         if resting:
+            #: BRIEF 386: asleep, the head drifts centred (RYAN-DECISIONS 68),
+            #: and a hold in force is over -- waking does not send it back.
+            if self._hold_since is not None:
+                self._end_hold(spent=True)
             return self._asleep(at)
         if self._asleep_since is not None:
             self._on_wake(at)
@@ -1216,7 +1316,13 @@ class GazePolicyDriver:
             # switches it OFF, above.
             return self._step_and_push(at)
         if isinstance(policy, Follow):
-            return self._aside_step(at, policy, factor=factor)
+            frame = self._aside_step(at, policy, factor=factor)
+            if (frame is not None or self._aside_until is not None
+                    or self._return_until is not None):
+                return frame
+            #: BRIEF 386: no aside or return in flight -- the hold, if his
+            #: face is lost while the room holds him.
+            return self._hold_step(at, policy, factor=factor)
         return None
 
     def _aside_step(self, at: float, policy: Follow, *,
@@ -1375,6 +1481,130 @@ class GazePolicyDriver:
         self._aside_open = bool(open_now)
         self._aside_dwell = dwell
         return frame
+
+    # ---- brief 386: the hold after his face is lost ------------------
+
+    def _note_his_face(self, frame: Frame, policy: Follow, at: float, *,
+                       his: bool) -> None:
+        """His face (or his re-keyed track's) went to the body: his bearing,
+        and the end of any hold -- the head is on him again."""
+        if policy.who is None or not his:
+            return
+        self._his_who = policy.who
+        self._his_sent_at = at
+        self._his_yaw = float(frame["target"]["yaw_deg"])
+        self._his_pitch = float(frame["target"]["pitch_deg"])
+        if self._hold_since is not None:
+            self.counts.hold_resumed += 1
+        self._end_hold()
+
+    def _end_hold(self, *, spent: bool = False) -> None:
+        self._hold_since = None
+        self._hold_spent = spent
+        self._room_read_at = None
+        self._room_state = None
+
+    def _rekeyed(self, frame: Frame, who: str | None, policy: Follow,
+                 at: float) -> bool:
+        """Is this frame's key bound to the person `Follow` names? BRIEF 386.
+
+        By the frame's own `label` (his name on a key that is not his), or by
+        the room: `bound(key, who)`, perception's `entities[key].merged_into`.
+        The room is asked only while his own face is not live -- while it is,
+        another key is somebody else -- and a key once bound stays bound for
+        this `Follow`.
+        """
+        target = policy.who
+        if not target or not target.startswith(ID_KEY_PREFIX) or not who:
+            return False
+        if who in self._bound_keys:
+            return True
+        name = target[len(ID_KEY_PREFIX):]
+        label = frame.get("label")
+        bound = isinstance(label, str) and label == name
+        if (not bound and self.bound is not None
+                and who.startswith(GLANCE_KEY_SPACES)
+                and (self._his_sent_at is None or at - self._his_sent_at > HOLD_GAP_S)):
+            try:
+                bound = self.bound(who, target) is True
+            except Exception as exc:  # noqa: BLE001 - a read never stops the head
+                self.last_error = f"bound: {type(exc).__name__}: {exc}"
+                bound = False
+        if bound:
+            self._bound_keys.add(who)
+            self.counts.rekeyed_followed += 1
+        return bound
+
+    def _read_room(self, at: float, who: str) -> str | None:
+        """The room's hold on `who`, re-read at most every `ROOM_RECHECK_S`."""
+        if self._room_read_at is not None and at - self._room_read_at < ROOM_RECHECK_S:
+            return self._room_state
+        self._room_read_at = at
+        since = self._his_sent_at if self._his_sent_at is not None else at
+        try:
+            state = self.room_hold(who, since, at) if self.room_hold is not None else None
+        except Exception as exc:  # noqa: BLE001 - a read never stops the head
+            self.last_error = f"room_hold: {type(exc).__name__}: {exc}"
+            state = None
+        self._room_state = state if state in (ROOM_HOLDS, ROOM_LEFT, ROOM_EXPIRED) else None
+        return self._room_state
+
+    def _hold_applies(self, at: float, policy: Follow) -> bool:
+        """BRIEF 386: should the head keep his last bearing NOW? Begins the
+        hold, or releases it, as the room says. Never raises.
+
+        Only under `Follow(id:<name>)` with a bearing of his sent under it,
+        once per loss (a released hold stays released until his face is back),
+        and only while the room holds him. The release is the first of
+        `person.leave` (`ROOM_LEFT`) and the room's expiry (`ROOM_EXPIRED`);
+        a room that cannot be read releases, counted -- the pre-386 head.
+        """
+        who = policy.who
+        if (self.room_hold is None or self._hold_spent or not who
+                or not who.startswith(ID_KEY_PREFIX) or self._his_who != who
+                or self._his_sent_at is None):
+            return False
+        state = self._read_room(at, who)
+        if state == ROOM_HOLDS:
+            if self._hold_since is None:
+                self._hold_since = at
+                self.counts.held_after_loss += 1
+                self.goal_yaw = self._his_yaw
+                self.goal_pitch = self._his_pitch
+                #: The head IS on his face when his face was the last thing
+                #: sent; otherwise it slews there from the synthetic yaw.
+                if self._last_synth_at is None or self._last_synth_at <= self._his_sent_at:
+                    self.yaw = self._his_yaw
+                    self.pitch = self._his_pitch
+                self._last_step_at = at
+                self._next_push_at = at
+            return True
+        if self._hold_since is not None:
+            if state == ROOM_LEFT:
+                self.counts.released_on_leave += 1
+            elif state == ROOM_EXPIRED:
+                self.counts.released_on_expiry += 1
+            else:
+                self.counts.hold_room_unknown += 1
+        elif state is None:
+            self.counts.hold_room_unknown += 1
+        self._end_hold(spent=True)
+        return False
+
+    def _hold_step(self, at: float, policy: Follow, *,
+                   factor: float = 1.0) -> Frame | None:
+        """BRIEF 386: his face lost while the room holds him -- send his last
+        bearing at the synthetic cadence, so the body's target TTL never
+        lapses and the head waits where he was."""
+        if self._his_sent_at is None or at - self._his_sent_at < HOLD_GAP_S:
+            return None
+        if self._hold_since is None and self._hold_spent:
+            return None
+        if not self._hold_applies(at, policy):
+            return None
+        self.goal_yaw = self._his_yaw
+        self.goal_pitch = self._his_pitch
+        return self._step_and_push(at, factor=factor)
 
     def _open_aside_goal(self, base: float) -> float:
         """BRIEF 378: one bearing `open_aside_bound_deg` off `base`, inside reach.
@@ -1731,6 +1961,7 @@ class GazePolicyDriver:
         if at < self._next_push_at:
             return None
         self._next_push_at = at + SYNTH_PERIOD_S
+        self._last_synth_at = at
         self.counts.synthetic += 1
         return synthetic_target(self.yaw, self.pitch, at=at)
 
@@ -1771,6 +2002,14 @@ __all__ = [
     "CHECKIN_DWELL_S",
     "CHECKIN_S",
     "GLANCE_HISTORY_S",
+    "HOLD_GAP_S",
+    "ROOM_EXPIRED",
+    "ROOM_HOLDS",
+    "ROOM_LEFT",
+    "ROOM_RECHECK_S",
+    "BoundRead",
+    "RoomHoldRead",
+    "is_release",
     "GLANCE_KEY_SPACES",
     "EXPLORE_PERIOD_S",
     "FOLLOW_ANY",
