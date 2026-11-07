@@ -355,6 +355,25 @@ its re-warm, up to 3 passes. Invariant 3 dated in turn-latency-invariants.md. FI
 brief's rows were wrong (2.4 is expectation, no row 1), filed in 7.1; standing bindings are in
 memory, so after a restart the first turn needs his face in view; the kept header "The lines
 above are your own recent speech" is loose (wording given to gx10-2 for 384's agent).
+AND (2026-11-07 06:48Z): 384 LANDED 6b58acbc (LIGHT, 12108 passed, 14 new tests) and THE BRAIN runs live
+tree 6b58acbc since the 2026-11-07 06:45:50Z restart (gate open, rc 0), child 4052058, MUSIC=1,
+second pass parakeet-tdt, seal ok, prefix_tools 23. WHY NONE OF THE EIGHT WAS SPENT: the 60 s
+tick only ARMED; only the social gate's mull spent an arming, and the gate is asked only at an
+opening; openings fell outside the 180 s freshness or chose arrival first, and the mull's
+worth (restless x16 + 8 x armed against 11.0) is 8 while restless is 0 within 75 min of
+engagement; `arm()` charged the day at arming. As built: `run()` calls `_scene_due`, which
+takes scene_change when `choose_trigger` names it (behind conversation_ended and arrival),
+his last turn >= 45 s ago, not asleep, then disarms and runs the pass; the cap counts
+admitted passes (`scene_spent`), dropped armings charge nothing, health spent_today,
+dropped_today, capped_today; `reset_scene_spent_once` wrote one `scene_reset` row (was 8, now
+0). PREMISE CORRECTED: `topics.score` already needed 2 shared words; the real defects were a
+two-word match in a long referent scoring 0.2 and the robot's own reaction line being
+matchable; now `BIND_SCORE_FLOOR` 0.25 (2 / span 8; 98.9% of referents have <= 8 content
+words), one `bind_score` for 380 and 382, reaction remarks skipped. ALIGN_HEAD carries the
+forward sentence (33 tokens). CONTRACT TEST NARROWED, ACCEPTED by the planning session:
+`test_console_mind_views` (370) now allows `InnerLife.run` ONE pass, only through `_scene_due`
+(event-armed, 45 s, capped 8 a day), writing no row of its own; POLL_S still cannot drive
+the row rate, which is what the contract protected.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -757,7 +776,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 384 (an arming is spent) -> the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: the evening read (11-07 04:40Z); then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -778,9 +797,7 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 384 (RUNNING): an arming is spent, and the cap counts what was spent (380's eight armings
-   ran no pass and used the day; the bind's floor is 0.0).
-2. THE EVENING READ of 2026-11-06 (ARMED by gx10-2; ALSO READ, for 377 to 379: asides, returns,
+0. THE EVENING READ (RUNNING NOW, 374 to 384 counted; one commit of row moves; ALSO READ, for 377 to 379: asides, returns,
    deferrals and `body.gaze_hold` rows per open-conversation minute, and any stretch the head
    left him in an open conversation with its cause; taken 2026-11-07 04:40Z, or sooner on Ryan's report;
    read-only, the ledger and `/health`; its justification is 374 to 376 unproven live and
