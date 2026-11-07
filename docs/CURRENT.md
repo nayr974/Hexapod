@@ -397,6 +397,20 @@ turn of his since 04:21Z). SURPRISES: the empty-bid run dies at a restart and ea
 a bid burst; `/health` armed_today 0 against rows 1 to 4 (a day boundary); `mind.say` counted
 30 "voice turn" refusals in a child that heard only overheard speech (lyrics count as his
 turn). The 379 prose IS on origin (personality.md:218-220). BRIEFS 385 to 387 FOLLOW.
+AND (2026-11-07 08:14Z): 385 LANDED 62a75685 (LIGHT, 12114 passed, 6 new tests) and THE BRAIN runs live
+tree 62a75685 since the 2026-11-07 08:12:13Z restart (gate open, rc 0), child 7173 (pids
+wrapped), MUSIC=1, second pass parakeet-tdt, seal ok. ROOT CAUSE: `MomentTask._note_spoke`
+ran BEFORE perform and read the decision's rung, not what was said, so a refused rung-4, a
+remark turned into a glance by `l4.words`, stay_silent, a rung-6 mull and an empty room each
+opened a 95 s remark window; the hold re-armed because `until` lapsed as his level decayed
+while 378 sustained the hold on the flag. As built: `_note_spoke(decision, result)` after
+perform; `_no_window_reason` (refused, wordless bid, not speech, undelivered or empty text,
+empty roster); `WINDOW_OPENERS` (name, arrival, wake, addressed, remark);
+`/health.social.windows` {opened, none}; `_hold_head` arms once per open window and releases at
+the close, never arms with the flag closed (`hold_refused_closed`), a repeat arm refreshes
+without a row (`hold_rearms`); a remark window opens only when words are delivered to an
+occupied room. Rows cleared as asked (374, 377, 378, 381, 383 now LIVE-dated). TRADE-OFF: his
+turn during a remark's generation, before any words, is judged against CLOSED.
 
 ## The robot (2026-11-01 20:25Z)
 
@@ -799,7 +813,7 @@ before arming" binds the brief, not the announce.
 gx10-2 is the one developer session. gx10-1 is a box it operates over SSH (346,
 347); gx10-1's session finishes 341 and 346 and then launches nothing. The lock,
 the receipt announcement and the wait on the other box's window have no second
-party once 347 is done. Order: 385 (a window opens on speech) -> 386 (the head keeps his last bearing) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
+party once 347 is done. Order: 386 (the head keeps his last bearing) -> 387 (overheard is not his turn; the run survives a restart) -> the next read; then briefs from the read and his reports; the evening read of 11-06 (11-07 04:40Z); then briefs from them; the 11-06 nightly read; the 11-06 nightly read; then briefs from the read and his reports -> the evening read and its row moves; the 11-06 nightly read. THE PLANNING
 SESSION'S OWN RULE from 2026-10-31 02:11Z: no docs push while ANY `refs/push-take/*` ref
 stands on origin, a `receipt-done-*` included, until its due time has passed.
 
@@ -820,14 +834,13 @@ clause carry these. Still owed from the old session's work: `hexapod-bootcount.p
 ## Queue, gx10-2 (the one developer session)
 
 RESUMED 2026-11-05 08:07Z. 361 and the row moves are landed (the top block). In order:
-0. 385: a window opens on speech, not on a glance (26 of 33 flag windows were phantoms; the
-   hold re-arms once a second; 359 contradicted).
-1. 386: the head keeps his last bearing while the room holds him (face loss then the Pi's
+0. 386 (RUNNING): the head keeps his last bearing while the room holds him (face loss then the Pi's
    release to centre is now the whole of looking away: 8 departures, 504 s; identity churn 3).
 2. 387: overheard speech is not his turn (lyrics counted as his turn for the aside deferral
    and 30 `mind.say` refusals), and the empty-bid run survives a restart (a bid burst at each
    boot); the scene day is one day (health 0 against rows 1 to 4).
-2b. THE NEXT READ, when he reports or on 11-08 04:40Z: the first scene pass and reaction (384
+2b. THE NEXT READ, when he reports or on 11-08 04:40Z (ALSO: `/health.social.windows` openers and
+   none reasons, hold_rearms, hold_refused_closed over a real evening, 385's owed read): the first scene pass and reaction (384
    unproven: the robot slept through its 4 armings), the first `mind.say`, the first
    `speaker_bound` with a standing rule, want-less acts per hour on TRUE 5-min bins against
    2.76 and 4.87.
